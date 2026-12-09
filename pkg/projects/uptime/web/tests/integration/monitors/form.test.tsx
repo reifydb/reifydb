@@ -4,7 +4,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Store, type SubscriptionCallbacks } from '@reifydb/react'
+import { Store, type EphemeralSubscriptionCallbacks } from '@reifydb/react'
 import type { BridgeClient, TestFactory } from '@reifydb/reifydb'
 import { MonitorNewPage } from '@/pages/monitors/new.tsx'
 import { regions } from '@/store/queries'
@@ -116,11 +116,11 @@ describe('a create error the command runner did not record', () => {
       query: pending,
       command,
       admin: pending,
-      unsubscribe: async () => undefined,
-      subscribe: async (subscriptions) => {
+      ephemeralUnsubscribe: async () => undefined,
+      ephemeralSubscribe: async (subscriptions) => {
         const item = subscriptions.find((subscription) => subscription.rql === regions.rql)
         if (!item) return pending()
-        ;(item.callbacks as SubscriptionCallbacks<{ id: string; label: string }>).onInsert?.([
+        ;(item.callbacks as EphemeralSubscriptionCallbacks<{ id: string; label: string }>).onInsert?.([
           { '#rownum': 1, id: 'not-a-uuid', label: 'US East' },
         ])
         return subscriptions.map((_, index) => `sub-${index}`)

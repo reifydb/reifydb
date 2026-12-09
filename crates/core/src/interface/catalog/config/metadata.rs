@@ -164,12 +164,12 @@ impl ConfigKey {
 				"Byte budget of one catch-up loader read from the commit log on behalf of flows that are \
 				 behind the in-memory commit queue. Identical concurrent requests share a single read."
 			}
-			ConfigKey::SubscriptionLoadBatchBytes => {
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
 				"Byte budget of one catch-up loader read from the commit log on behalf of the subscription \
 				 reader when it is behind the in-memory commit queue. A read always returns at least one \
 				 commit, so a commit larger than this budget still loads."
 			}
-			ConfigKey::SubscriptionWaitTimeout => {
+			ConfigKey::EphemeralSubscriptionWaitTimeout => {
 				"Backstop timeout for the subscription reader's wait for a dispatch reply from the \
 				 subscription workers. A lost reply would otherwise wedge the reader forever; on timeout the \
 				 process aborts with a report naming the consumer, the pending work and the batch. \
@@ -217,9 +217,9 @@ impl ConfigKey {
 				 eviction, filter rebuilds). A long slice on one actor holds a thread, so a count of 1 lets \
 				 the slowest task delay every other one. Must be >= 1. Changes require restart."
 			}
-			ConfigKey::SubscriptionWorkerThreads => {
+			ConfigKey::EphemeralSubscriptionWorkerThreads => {
 				"Number of subscription worker actors that fan out committed changes to ephemeral \
-				 subscriptions in parallel. 0 means auto (size to the system thread pool). Higher values \
+				 ephemeral_subscriptions in parallel. 0 means auto (size to the system thread pool). Higher values \
 				 raise fan-out parallelism for many concurrent subscriptions. Changes require restart."
 			}
 			ConfigKey::MetricsFlushInterval => {
@@ -293,8 +293,8 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => true,
 			ConfigKey::FlowPullBatchBytes => true,
 			ConfigKey::FlowLoadBatchBytes => true,
-			ConfigKey::SubscriptionLoadBatchBytes => true,
-			ConfigKey::SubscriptionWaitTimeout => false,
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => true,
+			ConfigKey::EphemeralSubscriptionWaitTimeout => false,
 			ConfigKey::FlowJoinProbeBlockSize => false,
 			ConfigKey::FlowLookupTrackerEntries => true,
 			ConfigKey::FlowLookupCacheEntries => false,
@@ -304,7 +304,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask => true,
 			ConfigKey::ThreadsCompute => true,
 			ConfigKey::ThreadsMaintenance => true,
-			ConfigKey::SubscriptionWorkerThreads => true,
+			ConfigKey::EphemeralSubscriptionWorkerThreads => true,
 			ConfigKey::MetricsFlushInterval => false,
 			ConfigKey::MetricsSampleInterval => true,
 			ConfigKey::MetricsSnapshotInterval => true,
@@ -352,8 +352,8 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => &[ValueType::Uint64],
 			ConfigKey::FlowPullBatchBytes => &[ValueType::Uint64],
 			ConfigKey::FlowLoadBatchBytes => &[ValueType::Uint64],
-			ConfigKey::SubscriptionLoadBatchBytes => &[ValueType::Uint64],
-			ConfigKey::SubscriptionWaitTimeout => &[ValueType::Duration],
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => &[ValueType::Uint64],
+			ConfigKey::EphemeralSubscriptionWaitTimeout => &[ValueType::Duration],
 			ConfigKey::FlowJoinProbeBlockSize => &[ValueType::Uint64],
 			ConfigKey::FlowLookupTrackerEntries => &[ValueType::Uint64],
 			ConfigKey::FlowLookupCacheEntries => &[ValueType::Uint64],
@@ -363,7 +363,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask => &[ValueType::Uint16],
 			ConfigKey::ThreadsCompute => &[ValueType::Uint16],
 			ConfigKey::ThreadsMaintenance => &[ValueType::Uint16],
-			ConfigKey::SubscriptionWorkerThreads => &[ValueType::Uint16],
+			ConfigKey::EphemeralSubscriptionWorkerThreads => &[ValueType::Uint16],
 			ConfigKey::MetricsFlushInterval => &[ValueType::Duration],
 			ConfigKey::MetricsSampleInterval => &[ValueType::Duration],
 			ConfigKey::MetricsSnapshotInterval => &[ValueType::Duration],
@@ -411,8 +411,8 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => false,
 			ConfigKey::FlowPullBatchBytes => false,
 			ConfigKey::FlowLoadBatchBytes => false,
-			ConfigKey::SubscriptionLoadBatchBytes => false,
-			ConfigKey::SubscriptionWaitTimeout => false,
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => false,
+			ConfigKey::EphemeralSubscriptionWaitTimeout => false,
 			ConfigKey::FlowJoinProbeBlockSize => false,
 			ConfigKey::FlowLookupTrackerEntries => false,
 			ConfigKey::FlowLookupCacheEntries => false,
@@ -422,7 +422,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask => false,
 			ConfigKey::ThreadsCompute => false,
 			ConfigKey::ThreadsMaintenance => false,
-			ConfigKey::SubscriptionWorkerThreads => false,
+			ConfigKey::EphemeralSubscriptionWorkerThreads => false,
 			ConfigKey::MetricsFlushInterval => false,
 			ConfigKey::MetricsSampleInterval => false,
 			ConfigKey::MetricsSnapshotInterval => true,

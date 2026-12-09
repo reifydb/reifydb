@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	id::subscription::SubscriptionId,
-	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_value::{
 	params::Params,
@@ -11,11 +11,11 @@ use reifydb_value::{
 };
 use tracing::debug;
 
-use crate::{errors::CreateSubscriptionError, host::SubscribeHost};
+use crate::{errors::CreateEphemeralSubscriptionError, host::EphemeralSubscribeHost};
 
-pub enum CreateSubscriptionResult {
+pub enum CreateEphemeralSubscriptionResult {
 	Local {
-		id: SubscriptionId,
+		id: EphemeralSubscriptionId,
 		hydration: HydrationConfig,
 		throttle: Option<Duration>,
 		linger: Option<Duration>,
@@ -30,34 +30,34 @@ pub enum CreateSubscriptionResult {
 	},
 }
 
-pub async fn create_subscription<H: SubscribeHost>(
+pub async fn create_ephemeral_subscription<H: EphemeralSubscribeHost>(
 	host: &H,
 	identity: IdentityId,
 	query: &str,
 	params: Params,
-	options: SubscribeOptions,
-) -> Result<CreateSubscriptionResult, CreateSubscriptionError<H::Error>> {
-	debug!("Subscription query: {}", query);
+	options: EphemeralSubscribeOptions,
+) -> Result<CreateEphemeralSubscriptionResult, CreateEphemeralSubscriptionError<H::Error>> {
+	debug!("Ephemeral subscription query: {}", query);
 
 	let outcome = host
-		.execute_subscribe(identity, query.to_string(), params, options.clone())
+		.execute_ephemeral_subscribe(identity, query.to_string(), params, options.clone())
 		.await
-		.map_err(CreateSubscriptionError::Execute)?;
+		.map_err(CreateEphemeralSubscriptionError::Execute)?;
 
 	Ok(match outcome {
-		SubscribeOutcome::Local {
+		EphemeralSubscribeOutcome::Local {
 			id,
-		} => CreateSubscriptionResult::Local {
+		} => CreateEphemeralSubscriptionResult::Local {
 			id,
 			hydration: options.hydration,
 			throttle: options.throttle,
 			linger: options.linger,
 		},
-		SubscribeOutcome::Remote {
+		EphemeralSubscribeOutcome::Remote {
 			address,
 			body,
 			token,
-		} => CreateSubscriptionResult::Remote {
+		} => CreateEphemeralSubscriptionResult::Remote {
 			address,
 			body,
 			token,

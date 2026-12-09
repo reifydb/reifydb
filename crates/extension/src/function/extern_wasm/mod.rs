@@ -65,7 +65,31 @@ impl ExternWasmScalarFunction {
 	fn call(&self, bound: &mut BoundInstance, args: &[Value]) -> Result<Value, RoutineError> {
 		let row = encode_values_row(&bound.shape, args).map_err(|e| self.err(e.to_string()))?;
 		let output = bound.instance.call("scalar", &row).map_err(|e| self.err(e.to_string()))?;
-		from_bytes(&output).map_err(|e| self.err(format!("the guest result is not one value: {e}")))
+		let value: Value =
+			from_bytes(&output).map_err(|e| self.err(format!("the guest result is not one value: {e}")))?;
+		if let Some((what, version, expected)) = wrong_uuid_version(&value) {
+			return Err(self.err(format!("guest {what} is a uuid v{version}, not a uuid v{expected}")));
+		}
+		Ok(match value {
+			Value::None {
+				..
+			}
+			| Value::Any(_) => value,
+			value => Value::Any(Box::new(value)),
+		})
+	}
+}
+
+pub(crate) fn wrong_uuid_version(value: &Value) -> Option<(&'static str, usize, usize)> {
+	let (what, uuid, expected) = match value {
+		Value::Uuid4(uuid) => ("uuid4", uuid.0, 4),
+		Value::Uuid7(uuid) => ("uuid7", uuid.0, 7),
+		Value::IdentityId(id) => ("identity id", id.0.0, 7),
+		_ => return None,
+	};
+	match uuid.get_version_num() {
+		version if version != expected => Some((what, version, expected)),
+		_ => None,
 	}
 }
 

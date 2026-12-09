@@ -8,13 +8,13 @@ pub mod catalog;
 pub mod change;
 pub mod commit;
 pub mod consolidate;
+pub mod ephemeral_subscription;
 pub mod evaluate;
 pub mod flow;
 pub mod identifier;
 pub mod operator;
 pub mod resolved;
 pub mod store;
-pub mod subscription;
 pub mod version;
 
 pub trait WithEventBus {

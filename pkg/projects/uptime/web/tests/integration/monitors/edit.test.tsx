@@ -147,15 +147,15 @@ describe('edit monitor flow', () => {
     })
     const slowRegions: StoreClient = {
       ...client,
-      subscribe: async (subscriptions) => {
+      ephemeralSubscribe: async (subscriptions) => {
         if (subscriptions.some((subscription) => subscription.rql === monitorRegions.rql)) await gate
-        return client.subscribe(subscriptions)
+        return client.ephemeralSubscribe(subscriptions)
       },
     }
     const gated = new Store(slowRegions, STORE_OPTIONS)
     const held = [
-      gated.subscribe(monitors, null),
-      gated.subscribe(regions, null),
+      gated.ephemeralSubscribe(monitors, null),
+      gated.ephemeralSubscribe(regions, null),
     ]
     await caughtUp(store, client)
     expect(gated.getEntry(monitors, null).status).toBe('ready')

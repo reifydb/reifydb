@@ -36,8 +36,8 @@ export function guestStore(id: string): Store {
     }) as unknown as StoreClient['query'],
     command: pending,
     admin: pending,
-    subscribe: pending,
-    unsubscribe: async () => undefined,
+    ephemeralSubscribe: pending,
+    ephemeralUnsubscribe: async () => undefined,
   }
   return new Store(client)
 }

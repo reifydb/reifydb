@@ -66,7 +66,7 @@ impl RequestMetricsInterceptor {
 				fingerprint: ctx.metrics.fingerprint,
 				statements: ctx.metrics.statements.clone(),
 			}),
-			Operation::Subscribe => None,
+			Operation::EphemeralSubscribe => None,
 		}
 	}
 }
@@ -90,7 +90,7 @@ impl RequestInterceptor for RequestMetricsInterceptor {
 			let Some(request_record) = Self::build_request_record(&accumulator, ctx, success) else {
 				reifydb_assertions! {
 					assert!(
-						matches!(ctx.operation, Operation::Subscribe),
+						matches!(ctx.operation, Operation::EphemeralSubscribe),
 						"build_request_record returned None for a metered operation {:?}; only Subscribe \
 						 requests are exempt from RequestExecutedEvent, so a None here silently drops \
 						 metrics for a request that should have been recorded",

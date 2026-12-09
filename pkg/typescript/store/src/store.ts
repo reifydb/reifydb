@@ -5,10 +5,10 @@ import type {StoreApi} from 'zustand/vanilla';
 import {ReifyError} from '@reifydb/core';
 import type {FrameResults, ShapeNode} from '@reifydb/core';
 import type {
-    SubscribeItem,
-    SubscriptionCallbacks,
-    SubscriptionConfig,
-    SubscriptionRow
+    EphemeralSubscribeItem,
+    EphemeralSubscriptionCallbacks,
+    EphemeralSubscriptionConfig,
+    EphemeralSubscriptionRow
 } from '@reifydb/client';
 import type {StoreClient} from './client';
 import {entryKey} from './key';
@@ -35,7 +35,7 @@ interface Subscription {
 interface Queued {
     key: string;
     sub: Subscription;
-    request: SubscribeItem;
+    request: EphemeralSubscribeItem;
 }
 
 function toError(error: unknown): Error {
@@ -55,7 +55,7 @@ export class Store {
         this.onBackgroundError = options.onBackgroundError ?? (() => undefined);
     }
 
-    subscribe<S extends ShapeNode, P extends object | null>(spec: ReadSpec<S, P>, params: NoInfer<P>): Release {
+    ephemeralSubscribe<S extends ShapeNode, P extends object | null>(spec: ReadSpec<S, P>, params: NoInfer<P>): Release {
         const key = entryKey(spec.rql, params, spec.shape);
         const sub = this.subscriptions.get(key) ?? this.open(key, spec.rql, params, spec.shape, spec.config);
         sub.refcount += 1;
@@ -87,7 +87,7 @@ export class Store {
             this.setEntry(key, tuple ? tupleLoading(shapes.length) : LOADING);
         }
         try {
-            const frames = await this.client.query(spec.rql, params, shapes) as SubscriptionRow<unknown>[][];
+            const frames = await this.client.query(spec.rql, params, shapes) as EphemeralSubscriptionRow<unknown>[][];
             this.setEntry(key, tuple ? upsertFrames(frames) : withStatus(upsertRows(LOADING, frames[0]), 'ready'));
             return (tuple ? frames : frames[0]) as SpecData<ReadSpec<S, P>>;
         } catch (error) {
@@ -142,16 +142,16 @@ export class Store {
         this.state.setState({entries: {}});
     }
 
-    private open(key: string, rql: string, params: any, shape: ShapeNode, config?: SubscriptionConfig): Subscription {
+    private open(key: string, rql: string, params: any, shape: ShapeNode, config?: EphemeralSubscriptionConfig): Subscription {
         const sub: Subscription = {refcount: 0, id: undefined, closed: false};
         this.subscriptions.set(key, sub);
         this.setEntry(key, LOADING);
-        const merge = (rows: SubscriptionRow<unknown>[]) => {
+        const merge = (rows: EphemeralSubscriptionRow<unknown>[]) => {
             if (!sub.closed) {
                 this.update(key, entry => upsertRows(entry, rows));
             }
         };
-        const callbacks: SubscriptionCallbacks<unknown> = {
+        const callbacks: EphemeralSubscriptionCallbacks<unknown> = {
             onInsert: merge,
             onUpdate: merge,
             onRemove: rows => {
@@ -174,7 +174,7 @@ export class Store {
                     this.update(key, entry => withStatus(entry, 'error', error));
                 }
             },
-            onResubscribe: id => this.attach(key, sub, id, new Map()),
+            onEphemeralResubscribe: id => this.attach(key, sub, id, new Map()),
         };
         this.queued.push({key, sub, request: {rql, params, shape, callbacks, config}});
         this.scheduleFlush();
@@ -196,7 +196,7 @@ export class Store {
         const releasing = this.releasing;
         this.releasing = [];
         if (releasing.length > 0) {
-            this.client.unsubscribe(releasing).catch(error => this.onBackgroundError(toError(error)));
+            this.client.ephemeralUnsubscribe(releasing).catch(error => this.onBackgroundError(toError(error)));
         }
         const queued = this.queued;
         this.queued = [];
@@ -204,10 +204,10 @@ export class Store {
         if (live.length === 0) {
             return;
         }
-        const acked = this.client.subscribe(live.map(entry => entry.request)).then(
-            subscriptionIds => {
+        const acked = this.client.ephemeralSubscribe(live.map(entry => entry.request)).then(
+            ephemeralSubscriptionIds => {
                 live.forEach(({key, sub}, index) => {
-                    const id = subscriptionIds[index];
+                    const id = ephemeralSubscriptionIds[index];
                     if (id === undefined) {
                         this.reject(key, sub, new Error('the subscribe ack named no id for this subscription'));
                         return;
@@ -227,7 +227,7 @@ export class Store {
 
     private attach(key: string, sub: Subscription, id: string, rows?: Map<number, unknown>): void {
         if (sub.closed) {
-            this.unsubscribeLater(id);
+            this.ephemeralUnsubscribeLater(id);
             return;
         }
         sub.id = id;
@@ -248,11 +248,11 @@ export class Store {
             this.state.setState({entries});
         }
         if (sub.id !== undefined) {
-            this.unsubscribeLater(sub.id);
+            this.ephemeralUnsubscribeLater(sub.id);
         }
     }
 
-    private unsubscribeLater(id: string): void {
+    private ephemeralUnsubscribeLater(id: string): void {
         this.releasing.push(id);
         this.scheduleFlush();
     }

@@ -16,8 +16,8 @@ describe('store specs', () => {
         const store = new Store(client);
         const first = rql(item)<{id: number}>`from test::items filter { id == $id }`;
         const second = rql(item)<{id: number}>`from test::items filter { id == $id }`;
-        store.subscribe(first, {id: 1});
-        store.subscribe(second, {id: 1});
+        store.ephemeralSubscribe(first, {id: 1});
+        store.ephemeralSubscribe(second, {id: 1});
         await flush();
         expect(client.subscribes).toHaveLength(1);
         expect(client.subscribes[0].subscriptions).toHaveLength(1);
@@ -31,8 +31,8 @@ describe('store specs', () => {
         // One entry for two shapes would hand rows decoded for one shape to a caller typed by the other.
         const client = new FakeClient();
         const store = new Store(client);
-        store.subscribe(rql(item)`from test::items`, null);
-        store.subscribe(rql(total)`from test::items`, null);
+        store.ephemeralSubscribe(rql(item)`from test::items`, null);
+        store.ephemeralSubscribe(rql(total)`from test::items`, null);
         await flush();
         expect(client.subscribes).toHaveLength(1);
         expect(client.subscribes[0].subscriptions).toHaveLength(2);
@@ -54,7 +54,7 @@ describe('store specs', () => {
         const client = new FakeClient();
         const store = new Store(client);
         const spec = rql(item)<{id: number}>`from test::items filter { id == $id }`.options({config});
-        store.subscribe(spec, {id: 7});
+        store.ephemeralSubscribe(spec, {id: 7});
         await flush();
         const request = client.subscribes[0].subscriptions[0];
         expect(request.rql).toBe('from test::items filter { id == $id }');

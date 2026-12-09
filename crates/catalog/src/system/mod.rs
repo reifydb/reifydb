@@ -13,6 +13,7 @@ pub mod configs;
 pub mod dictionaries;
 pub mod enum_variants;
 pub mod enums;
+pub mod ephemeral_subscription_positions;
 pub mod event_variants;
 pub mod events;
 pub mod flow_edges;
@@ -48,7 +49,6 @@ pub mod row_shape_fields;
 pub mod row_shapes;
 pub mod sequence;
 pub mod series;
-pub mod subscription_positions;
 pub mod subscriptions;
 pub mod tables;
 pub mod tables_virtual;
@@ -67,6 +67,7 @@ use configs::configs;
 use dictionaries::dictionaries;
 use enum_variants::enum_variants;
 use enums::enums;
+use ephemeral_subscription_positions::ephemeral_subscription_positions;
 use event_variants::event_variants;
 use events::events;
 use flow_edges::flow_edges;
@@ -101,7 +102,6 @@ use row_shape_fields::row_shape_fields;
 use row_shapes::row_shapes;
 use sequence::sequences;
 use series::series;
-use subscription_positions::subscription_positions;
 use subscriptions::subscriptions;
 use tables::tables;
 use tables_virtual::virtual_tables;
@@ -161,8 +161,8 @@ impl SystemCatalog {
 		flow_units()
 	}
 
-	pub fn get_system_subscription_positions_table() -> Arc<VTable> {
-		subscription_positions()
+	pub fn get_system_ephemeral_subscription_positions_table() -> Arc<VTable> {
+		ephemeral_subscription_positions()
 	}
 
 	pub fn get_system_subscriptions_table() -> Arc<VTable> {

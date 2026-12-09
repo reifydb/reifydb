@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
+use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_value::{
 	error::Diagnostic,
 	value::{diff_type::DiffType, duration::Duration},
@@ -18,26 +18,26 @@ pub enum DeliveryResult {
 	Disconnected,
 }
 
-pub trait SubscriptionDelivery: Send + Sync {
+pub trait EphemeralSubscriptionDelivery: Send + Sync {
 	fn try_deliver(
 		&self,
-		subscription: &SubscriptionId,
+		ephemeral_subscription: &EphemeralSubscriptionId,
 		op: DiffType,
 		layout: Arc<RowLayout>,
 		rows: Vec<Row>,
 	) -> DeliveryResult;
 
-	fn active_subscriptions(&self) -> Vec<SubscriptionId>;
+	fn active_ephemeral_subscriptions(&self) -> Vec<EphemeralSubscriptionId>;
 
-	fn active_subscriptions_into(&self, out: &mut Vec<SubscriptionId>) {
-		out.extend(self.active_subscriptions());
+	fn active_ephemeral_subscriptions_into(&self, out: &mut Vec<EphemeralSubscriptionId>) {
+		out.extend(self.active_ephemeral_subscriptions());
 	}
 
 	fn flush(&self) -> Option<Duration> {
 		None
 	}
 
-	fn terminate(&self, _subscription: &SubscriptionId, _diagnostic: Diagnostic) {}
+	fn terminate(&self, _ephemeral_subscription: &EphemeralSubscriptionId, _diagnostic: Diagnostic) {}
 
 	fn register_waker(&self, _waker: Arc<Notify>) {}
 

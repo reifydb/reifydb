@@ -12,6 +12,8 @@ mod changes;
 pub mod client;
 #[cfg(all(feature = "dst", reifydb_single_threaded))]
 pub mod dst;
+#[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
+pub mod ephemeral_subscription;
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 pub mod error;
 #[cfg(feature = "grpc")]
@@ -24,8 +26,6 @@ mod reconnect;
 pub mod reconnect_attempts;
 #[cfg(any(feature = "http", feature = "ws"))]
 mod session;
-#[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
-pub mod subscription;
 #[cfg(feature = "ws")]
 mod utils;
 #[cfg(feature = "ws")]
@@ -38,10 +38,14 @@ use std::sync::Arc;
 
 #[cfg(all(feature = "dst", reifydb_single_threaded))]
 pub use dst::DstClient;
+#[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
+pub use ephemeral_subscription::{
+	EphemeralSubscribeItem, EphemeralSubscriptionConfig, HydrationConfig, Linger, Throttle,
+};
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 pub use error::ClientError;
 #[cfg(feature = "grpc")]
-pub use grpc::{GrpcChange, GrpcClient, GrpcClientOptions, GrpcSubscription, RawChangePayload};
+pub use grpc::{GrpcChange, GrpcClient, GrpcClientOptions, GrpcEphemeralSubscription, RawChangePayload};
 #[cfg(feature = "http")]
 pub use http::HttpClient;
 #[cfg(any(feature = "ws", feature = "grpc"))]
@@ -57,10 +61,10 @@ pub use reifydb_codec::frame::{
 #[cfg(any(feature = "http", feature = "ws"))]
 use reifydb_codec::json::{to::value_to_json, wire_type::WireValueType};
 pub use reifydb_value as value;
+#[cfg(any(feature = "http", feature = "ws"))]
+use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 use reifydb_value::value::queue::claim_count::ClaimCount;
-#[cfg(any(feature = "http", feature = "ws"))]
-use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 pub use reifydb_value::{
 	params::Params,
 	value::{
@@ -75,10 +79,8 @@ pub use reifydb_value::{
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-#[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
-pub use subscription::{HydrationConfig, Linger, SubscribeItem, SubscriptionConfig, Throttle};
 #[cfg(feature = "ws")]
-pub use ws::{WsClient, WsClientOptions, WsSubscription};
+pub use ws::{WsClient, WsClientOptions, WsEphemeralSubscription};
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
@@ -179,8 +181,8 @@ pub fn params_to_wire(params: Params) -> Option<WireParams> {
 }
 
 #[cfg(feature = "ws")]
-fn subscription_options_to_wire(config: &SubscriptionConfig) -> WireSubscribeOptions {
-	WireSubscribeOptions {
+fn ephemeral_subscription_options_to_wire(config: &EphemeralSubscriptionConfig) -> WireEphemeralSubscribeOptions {
+	WireEphemeralSubscribeOptions {
 		hydration: WireHydrationOptions {
 			enabled: Some(config.hydration.enabled),
 			rows_max: config.hydration.rows_max,
@@ -206,8 +208,8 @@ pub enum RequestPayload {
 	Admin(AdminRequest),
 	Command(CommandRequest),
 	Query(QueryRequest),
-	Subscribe(SubscribeRequest),
-	Unsubscribe(UnsubscribeRequest),
+	EphemeralSubscriptionSubscribe(EphemeralSubscriptionSubscribeRequest),
+	EphemeralSubscriptionUnsubscribe(EphemeralSubscriptionUnsubscribeRequest),
 	Call(CallRequest),
 	QueueClaim(WsQueueClaimRequest),
 	Logout,
@@ -263,7 +265,7 @@ pub struct WireHydrationOptions {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireSubscribeOptions {
+pub struct WireEphemeralSubscribeOptions {
 	pub hydration: WireHydrationOptions,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub throttle: Option<WireValue>,
@@ -273,23 +275,23 @@ pub struct WireSubscribeOptions {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct SubscribeRequest {
-	pub subscriptions: Vec<WireSubscribeItem>,
+pub struct EphemeralSubscriptionSubscribeRequest {
+	pub ephemeral_subscriptions: Vec<WireEphemeralSubscribeItem>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub format: Option<WireFormat>,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct UnsubscribeRequest {
-	pub subscription_ids: Vec<String>,
+pub struct EphemeralSubscriptionUnsubscribeRequest {
+	pub ephemeral_subscription_ids: Vec<String>,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireSubscribeItem {
+pub struct WireEphemeralSubscribeItem {
 	pub rql: String,
-	pub options: WireSubscribeOptions,
+	pub options: WireEphemeralSubscribeOptions,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -346,8 +348,8 @@ pub enum ResponsePayload {
 	Admin(AdminResponse),
 	Command(CommandResponse),
 	Query(QueryResponse),
-	Subscribed(SubscribedResponse),
-	Unsubscribed(UnsubscribedResponse),
+	EphemeralSubscriptionSubscribed(EphemeralSubscriptionSubscribedResponse),
+	EphemeralSubscriptionUnsubscribed(EphemeralSubscriptionUnsubscribedResponse),
 	Call(CallResponse),
 	Logout(LogoutResponsePayload),
 }
@@ -410,21 +412,21 @@ pub struct CallResponse {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct SubscribedResponse {
-	pub subscriptions: Vec<SubscriptionInfo>,
+pub struct EphemeralSubscriptionSubscribedResponse {
+	pub ephemeral_subscriptions: Vec<EphemeralSubscriptionInfo>,
 }
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
-pub struct SubscriptionInfo {
+pub struct EphemeralSubscriptionInfo {
 	pub index: usize,
-	pub subscription_id: String,
+	pub ephemeral_subscription_id: String,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct UnsubscribedResponse {
-	pub subscription_ids: Vec<String>,
+pub struct EphemeralSubscriptionUnsubscribedResponse {
+	pub ephemeral_subscription_ids: Vec<String>,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -437,8 +439,8 @@ pub struct LogoutResponsePayload {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum ServerPush {
-	Change(WireChangePayload),
-	SubscriptionClosed(WireSubscriptionClosedPayload),
+	EphemeralSubscriptionChange(WireChangePayload),
+	EphemeralSubscriptionClosed(WireEphemeralSubscriptionClosedPayload),
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -450,15 +452,15 @@ pub struct WireChangePayload {
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WireChangeEntry {
-	pub subscription_id: String,
+	pub ephemeral_subscription_id: String,
 	pub content_type: String,
 	pub body: JsonValue,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WireSubscriptionClosedPayload {
-	pub subscription_id: String,
+pub struct WireEphemeralSubscriptionClosedPayload {
+	pub ephemeral_subscription_id: String,
 }
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
@@ -478,7 +480,7 @@ pub struct FrameChange {
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
 pub struct ChangePayload {
-	pub subscription_id: String,
+	pub ephemeral_subscription_id: String,
 	pub content_type: String,
 	pub body: JsonValue,
 	#[cfg_attr(any(feature = "http", feature = "ws"), serde(skip, default))]

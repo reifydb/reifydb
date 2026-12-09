@@ -28,18 +28,18 @@ import type {
     LogoutRequest,
     LogoutResponse,
     ResponseMeta,
-    SubscribeRequest,
-    SubscribedResponse,
-    SubscriptionConfig,
-    UnsubscribeRequest,
-    UnsubscribedResponse,
+    EphemeralSubscriptionSubscribeRequest,
+    EphemeralSubscriptionSubscribedResponse,
+    EphemeralSubscriptionConfig,
+    EphemeralSubscriptionUnsubscribeRequest,
+    EphemeralSubscriptionUnsubscribedResponse,
     ChangeMessage,
-    SubscribeItem,
-    SubscriptionClosedMessage,
-    SubscriptionInfo
+    EphemeralSubscribeItem,
+    EphemeralSubscriptionClosedMessage,
+    EphemeralSubscriptionInfo
 } from "./types";
 import {
-    encodeSubscribeOptions,
+    encodeEphemeralSubscribeOptions,
     ReifyError
 } from "./types";
 import {jsonResponseToRows} from "./json-decode";
@@ -47,7 +47,7 @@ import {encodeParams} from "./encoder";
 import {rbcf} from "./rbcf";
 import {CONTENT_TYPE_RBCF} from "./content-types";
 import {toCamelCaseKeys, toSnakeCaseKeys, WIRE_PASSTHROUGH_KEYS} from "./case";
-import {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, envelopeIdOf, reportSubscriptionError} from "./subscription-decode";
+import {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, envelopeIdOf, reportEphemeralSubscriptionError} from "./ephemeral-subscription-decode";
 
 export interface WsClientOptions {
     url: string;
@@ -72,9 +72,9 @@ export interface WsClientOptions {
     onAuthFailed?: (error: ReifyError) => void;
 }
 
-interface SubscriptionState<T = any> extends SubscribeItem<T> {
-    subscriptionId: string;
-    group: SubscriptionState[];
+interface EphemeralSubscriptionState<T = any> extends EphemeralSubscribeItem<T> {
+    ephemeralSubscriptionId: string;
+    group: EphemeralSubscriptionState[];
 }
 
 interface Caller<T> {
@@ -82,8 +82,8 @@ interface Caller<T> {
     reject: (error: unknown) => void;
 }
 
-interface SubscribeIntent {
-    subscriptions: SubscribeItem[];
+interface EphemeralSubscribeIntent {
+    subscriptions: EphemeralSubscribeItem[];
     caller?: Caller<string[]>;
 }
 
@@ -99,7 +99,7 @@ const CONNECTION_LOST: ErrorResponse = {
     }
 };
 
-type ResponsePayload = ErrorResponse | AdminResponse | AuthResponse | CommandResponse | QueryResponse | CallResponse | SubscribedResponse | UnsubscribedResponse | LogoutResponse;
+type ResponsePayload = ErrorResponse | AdminResponse | AuthResponse | CommandResponse | QueryResponse | CallResponse | EphemeralSubscriptionSubscribedResponse | EphemeralSubscriptionUnsubscribedResponse | LogoutResponse;
 
 async function createWebSocket(url: string): Promise<WebSocket> {
     let socket: WebSocket;
@@ -134,9 +134,9 @@ export class WsClient {
     private isReconnecting: boolean = false;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     private reconnectCancel: (() => void) | null = null;
-    private subscriptions = new Map<string, SubscriptionState>();
-    private resubscribing = new Map<string, SubscriptionState>();
-    private waiting: SubscribeIntent[] = [];
+    private subscriptions = new Map<string, EphemeralSubscriptionState>();
+    private resubscribing = new Map<string, EphemeralSubscriptionState>();
+    private waiting: EphemeralSubscribeIntent[] = [];
 
     private constructor(socket: WebSocket, options: WsClientOptions) {
         this.options = options;
@@ -333,7 +333,7 @@ export class WsClient {
         return { frames: transformFrames(result, shapes), meta };
     }
 
-    async subscribe(subscriptions: SubscribeItem[]): Promise<string[]> {
+    async ephemeralSubscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {
         if (subscriptions.length === 0) {
             throw new Error("subscribe requires at least one subscription");
         }
@@ -342,7 +342,7 @@ export class WsClient {
         });
     }
 
-    private dispatch(intent: SubscribeIntent): void {
+    private dispatch(intent: EphemeralSubscribeIntent): void {
         if (this.socket.readyState === 1) {
             this.sendIntent(intent);
         } else if (this.shouldReconnect) {
@@ -352,11 +352,11 @@ export class WsClient {
         }
     }
 
-    private sendIntent(intent: SubscribeIntent): Promise<void> {
+    private sendIntent(intent: EphemeralSubscribeIntent): Promise<void> {
         return new Promise(done => {
-            let request: SubscribeRequest;
+            let request: EphemeralSubscriptionSubscribeRequest;
             try {
-                request = this.subscribeRequest(intent);
+                request = this.ephemeralSubscriptionSubscribeRequest(intent);
             } catch (error) {
                 this.failIntent(intent, error);
                 done();
@@ -377,41 +377,41 @@ export class WsClient {
         });
     }
 
-    private subscribeRequest(intent: SubscribeIntent): SubscribeRequest {
+    private ephemeralSubscriptionSubscribeRequest(intent: EphemeralSubscribeIntent): EphemeralSubscriptionSubscribeRequest {
         const format = this.options.format === "rbcf" ? "rbcf" : "frames";
         return {
             id: `sub-${this.nextId++}`,
-            type: "Subscribe",
+            type: "EphemeralSubscriptionSubscribe",
             payload: {
-                subscriptions: intent.subscriptions.map(m => ({
+                ephemeralSubscriptions: intent.subscriptions.map(m => ({
                     rql: m.rql,
                     params: m.params !== undefined && m.params !== null ? encodeParams(m.params) : undefined,
-                    options: encodeSubscribeOptions(m.config)
+                    options: encodeEphemeralSubscribeOptions(m.config)
                 })) as any,
                 format
             }
         };
     }
 
-    private settleIntent(intent: SubscribeIntent, response: ResponsePayload): void {
+    private settleIntent(intent: EphemeralSubscribeIntent, response: ResponsePayload): void {
         if (response.type === "Err") {
             this.failIntent(intent, new ReifyError(response));
-        } else if (response.type === "Subscribed") {
-            this.attach(intent, response.payload.subscriptions);
+        } else if (response.type === "EphemeralSubscriptionSubscribed") {
+            this.attach(intent, response.payload.ephemeralSubscriptions);
         } else {
             this.failIntent(intent, new Error("Unexpected response type"));
         }
     }
 
-    private attach(intent: SubscribeIntent, acked: SubscriptionInfo[]): void {
-        const group: SubscriptionState[] = [];
-        const subscriptionIds: string[] = new Array(intent.subscriptions.length);
+    private attach(intent: EphemeralSubscribeIntent, acked: EphemeralSubscriptionInfo[]): void {
+        const group: EphemeralSubscriptionState[] = [];
+        const ephemeralSubscriptionIds: string[] = new Array(intent.subscriptions.length);
         for (const info of acked) {
             const subscription = intent.subscriptions[info.index];
             if (!subscription) continue;
-            subscriptionIds[info.index] = info.subscriptionId;
-            const state: SubscriptionState = {
-                subscriptionId: info.subscriptionId,
+            ephemeralSubscriptionIds[info.index] = info.ephemeralSubscriptionId;
+            const state: EphemeralSubscriptionState = {
+                ephemeralSubscriptionId: info.ephemeralSubscriptionId,
                 rql: subscription.rql,
                 params: subscription.params,
                 shape: subscription.shape,
@@ -420,52 +420,52 @@ export class WsClient {
                 group
             };
             group.push(state);
-            this.subscriptions.set(info.subscriptionId, state);
+            this.subscriptions.set(info.ephemeralSubscriptionId, state);
         }
         if (intent.caller) {
-            intent.caller.resolve(subscriptionIds);
+            intent.caller.resolve(ephemeralSubscriptionIds);
             return;
         }
-        const released: SubscriptionState[] = [];
+        const released: EphemeralSubscriptionState[] = [];
         intent.subscriptions.forEach((subscription, index) => {
-            const id = subscriptionIds[index];
+            const id = ephemeralSubscriptionIds[index];
             const state = id === undefined ? undefined : this.subscriptions.get(id);
             if (!this.drop(subscription)) {
                 if (state) released.push(state);
             } else if (state) {
-                this.notifyResubscribed(state);
+                this.notifyEphemeralResubscribed(state);
             } else {
-                reportSubscriptionError(subscription, new Error("the subscribe ack named no id for this subscription"));
+                reportEphemeralSubscriptionError(subscription, new Error("the subscribe ack named no id for this subscription"));
             }
         });
         this.giveBack(released);
     }
 
-    private notifyResubscribed(state: SubscriptionState): void {
+    private notifyEphemeralResubscribed(state: EphemeralSubscriptionState): void {
         try {
-            state.callbacks.onResubscribe?.(state.subscriptionId);
+            state.callbacks.onEphemeralResubscribe?.(state.ephemeralSubscriptionId);
         } catch (error) {
-            reportSubscriptionError(state, error);
+            reportEphemeralSubscriptionError(state, error);
         }
     }
 
-    private failIntent(intent: SubscribeIntent, error: unknown): void {
+    private failIntent(intent: EphemeralSubscribeIntent, error: unknown): void {
         if (intent.caller) {
             intent.caller.reject(error);
             return;
         }
-        intent.subscriptions.filter(subscription => this.drop(subscription)).forEach(subscription => reportSubscriptionError(subscription, error));
+        intent.subscriptions.filter(subscription => this.drop(subscription)).forEach(subscription => reportEphemeralSubscriptionError(subscription, error));
     }
 
-    private held(subscription: SubscribeItem): boolean {
-        return this.resubscribing.get((subscription as SubscriptionState).subscriptionId) === subscription;
+    private held(subscription: EphemeralSubscribeItem): boolean {
+        return this.resubscribing.get((subscription as EphemeralSubscriptionState).ephemeralSubscriptionId) === subscription;
     }
 
-    private drop(subscription: SubscribeItem): boolean {
-        return this.held(subscription) && this.resubscribing.delete((subscription as SubscriptionState).subscriptionId);
+    private drop(subscription: EphemeralSubscribeItem): boolean {
+        return this.held(subscription) && this.resubscribing.delete((subscription as EphemeralSubscriptionState).ephemeralSubscriptionId);
     }
 
-    private stillWanted(intent: SubscribeIntent): SubscribeIntent | undefined {
+    private stillWanted(intent: EphemeralSubscribeIntent): EphemeralSubscribeIntent | undefined {
         if (intent.caller) {
             return intent;
         }
@@ -473,19 +473,19 @@ export class WsClient {
         return subscriptions.length > 0 ? {...intent, subscriptions} : undefined;
     }
 
-    private giveBack(states: SubscriptionState[]): void {
+    private giveBack(states: EphemeralSubscriptionState[]): void {
         if (states.length === 0) return;
-        this.unsubscribe(states.map(state => state.subscriptionId))
-            .catch(error => states.forEach(state => reportSubscriptionError(state, error)));
+        this.ephemeralUnsubscribe(states.map(state => state.ephemeralSubscriptionId))
+            .catch(error => states.forEach(state => reportEphemeralSubscriptionError(state, error)));
     }
 
-    private unregister(subscriptionId: string): void {
-        this.subscriptions.delete(subscriptionId);
+    private unregister(ephemeralSubscriptionId: string): void {
+        this.subscriptions.delete(ephemeralSubscriptionId);
     }
 
-    async unsubscribe(subscriptionIds: string[]): Promise<void> {
-        const held = subscriptionIds.filter(id => this.subscriptions.has(id));
-        subscriptionIds.filter(id => !this.subscriptions.has(id)).forEach(id => this.resubscribing.delete(id));
+    async ephemeralUnsubscribe(ephemeralSubscriptionIds: string[]): Promise<void> {
+        const held = ephemeralSubscriptionIds.filter(id => this.subscriptions.has(id));
+        ephemeralSubscriptionIds.filter(id => !this.subscriptions.has(id)).forEach(id => this.resubscribing.delete(id));
         if (held.length === 0) return;
         if (this.socket.readyState !== 1) {
             held.forEach(id => this.unregister(id));
@@ -494,27 +494,27 @@ export class WsClient {
 
         const id = `unsub-${this.nextId++}`;
 
-        const request: UnsubscribeRequest = {
+        const request: EphemeralSubscriptionUnsubscribeRequest = {
             id,
-            type: "Unsubscribe",
-            payload: {subscriptionIds: held}
+            type: "EphemeralSubscriptionUnsubscribe",
+            payload: {ephemeralSubscriptionIds: held}
         };
 
         return new Promise((resolve, reject) => {
             this.pending.set(id, {
-                type: "Unsubscribe",
+                type: "EphemeralSubscriptionUnsubscribe",
                 handler: (response) => {
                     if (response.type === "Err") {
                         reject(new ReifyError(response));
-                    } else if (response.type === "Unsubscribed") {
-                        held.forEach(subscriptionId => this.unregister(subscriptionId));
+                    } else if (response.type === "EphemeralSubscriptionUnsubscribed") {
+                        held.forEach(ephemeralSubscriptionId => this.unregister(ephemeralSubscriptionId));
                         resolve();
                     } else {
                         reject(new Error("Unexpected response type"));
                     }
                 },
                 onConnectionLost: () => {
-                    held.forEach(subscriptionId => this.unregister(subscriptionId));
+                    held.forEach(ephemeralSubscriptionId => this.unregister(ephemeralSubscriptionId));
                     resolve();
                 }
             });
@@ -930,7 +930,7 @@ export class WsClient {
                 }
             }
 
-            if (await this.resubscribeAll()) {
+            if (await this.ephemeralResubscribeAll()) {
                 this.options.onReconnect?.();
             }
         } catch (error) {
@@ -939,18 +939,18 @@ export class WsClient {
         }
     }
 
-    private async resubscribeAll(): Promise<boolean> {
+    private async ephemeralResubscribeAll(): Promise<boolean> {
         const socket = this.socket;
-        const groups = new Set<SubscriptionState[]>();
+        const groups = new Set<EphemeralSubscriptionState[]>();
         this.subscriptions.forEach(state => groups.add(state.group));
-        const intents: SubscribeIntent[] = [
-            ...Array.from(groups, (group): SubscribeIntent => ({
-                subscriptions: group.filter(state => this.subscriptions.get(state.subscriptionId) === state)
+        const intents: EphemeralSubscribeIntent[] = [
+            ...Array.from(groups, (group): EphemeralSubscribeIntent => ({
+                subscriptions: group.filter(state => this.subscriptions.get(state.ephemeralSubscriptionId) === state)
             })),
             ...this.waiting
         ];
 
-        this.subscriptions.forEach(state => this.resubscribing.set(state.subscriptionId, state));
+        this.subscriptions.forEach(state => this.resubscribing.set(state.ephemeralSubscriptionId, state));
         this.subscriptions.clear();
         this.waiting = [];
 
@@ -969,27 +969,27 @@ export class WsClient {
 
     private handleChangeMessage(msg: ChangeMessage): void {
         for (const entry of msg.payload.entries) {
-            this.deliverChange(entry.subscriptionId, entry.contentType, entry.body);
+            this.deliverChange(entry.ephemeralSubscriptionId, entry.contentType, entry.body);
         }
     }
 
-    private deliverChange(subscriptionId: string, contentType: string, body: any): void {
-        const state = this.subscriptions.get(subscriptionId);
+    private deliverChange(ephemeralSubscriptionId: string, contentType: string, body: any): void {
+        const state = this.subscriptions.get(ephemeralSubscriptionId);
         if (!state) {
-            console.error('No state for subscriptionId:', subscriptionId);
+            console.error('No state for ephemeralSubscriptionId:', ephemeralSubscriptionId);
             return;
         }
         dispatchChange(state, contentType, body);
     }
 
-    private handleSubscriptionClosed(msg: SubscriptionClosedMessage): void {
-        const state = this.subscriptions.get(msg.payload.subscriptionId);
+    private handleEphemeralSubscriptionClosed(msg: EphemeralSubscriptionClosedMessage): void {
+        const state = this.subscriptions.get(msg.payload.ephemeralSubscriptionId);
         if (!state) return;
-        this.unregister(state.subscriptionId);
+        this.unregister(state.ephemeralSubscriptionId);
         try {
             state.callbacks.onClosed?.(msg.payload.reason);
         } catch (error) {
-            reportSubscriptionError(state, error);
+            reportEphemeralSubscriptionError(state, error);
         }
     }
 
@@ -1015,11 +1015,11 @@ export class WsClient {
 
             if (!msg.id) {
                 switch (msg.type) {
-                    case "Change":
+                    case "EphemeralSubscriptionChange":
                         this.handleChangeMessage(msg);
                         return;
-                    case "SubscriptionClosed":
-                        this.handleSubscriptionClosed(msg);
+                    case "EphemeralSubscriptionClosed":
+                        this.handleEphemeralSubscriptionClosed(msg);
                         return;
                 }
                 return;
@@ -1128,16 +1128,16 @@ export class WsClient {
             return;
         }
         for (const entry of envelope.entries) {
-            const state = this.subscriptions.get(entry.subscriptionId);
+            const state = this.subscriptions.get(entry.ephemeralSubscriptionId);
             if (!state) {
-                console.error('No state for subscriptionId:', entry.subscriptionId);
+                console.error('No state for ephemeralSubscriptionId:', entry.ephemeralSubscriptionId);
                 continue;
             }
             let frames: any[];
             try {
                 frames = rbcf.decode(entry.rbcf);
             } catch (e) {
-                reportSubscriptionError(state, e);
+                reportEphemeralSubscriptionError(state, e);
                 continue;
             }
             dispatchChange(state, CONTENT_TYPE_RBCF, {frames});

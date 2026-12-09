@@ -22,16 +22,16 @@ use crate::{
 	AdminRequest, AdminResult, AuthRequest, CallRequest, ChangePayload, CommandRequest, CommandResult, LoginResult,
 	QueryRequest, QueryResult, QueueClaimRequest, ReconnectOptions, Request, RequestPayload, Response,
 	ResponseMeta, ResponsePayload, WireFormat, WsQueueClaimRequest,
+	ephemeral_subscription::EphemeralSubscriptionConfig,
 	error::ClientError,
 	params_to_wire,
 	session::{parse_admin_response, parse_call_response, parse_command_response, parse_query_response},
-	subscription::SubscriptionConfig,
 	utils::generate_request_id,
 };
 
 mod client_trait;
 mod connection;
-mod subscribe;
+mod ephemeral_subscribe;
 mod wire;
 
 pub(crate) enum ClientResponse {
@@ -46,7 +46,7 @@ type PendingRequests = Arc<Mutex<HashMap<String, oneshot::Sender<ClientResponse>
 
 struct SubEntry {
 	rql: String,
-	config: SubscriptionConfig,
+	config: EphemeralSubscriptionConfig,
 	sender: mpsc::Sender<ChangePayload>,
 	server_id: Option<String>,
 	call_id: u64,
@@ -433,17 +433,17 @@ impl Drop for WsClient {
 	}
 }
 
-pub struct WsSubscription {
-	subscription_id: String,
+pub struct WsEphemeralSubscription {
+	ephemeral_subscription_id: String,
 	change_rx: mpsc::Receiver<ChangePayload>,
 }
 
-impl WsSubscription {
-	pub fn subscription_id(&self) -> &str {
-		&self.subscription_id
+impl WsEphemeralSubscription {
+	pub fn ephemeral_subscription_id(&self) -> &str {
+		&self.ephemeral_subscription_id
 	}
 
-	pub async fn recv(&mut self) -> Option<ChangePayload> {
+	pub async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
 		self.change_rx.recv().await
 	}
 }

@@ -42,7 +42,7 @@ export function useLive(client: CanvasClient, onError: (message: string) => void
     let closed = false
     let ids: string[] = []
     client
-      .subscribe([
+      .ephemeralSubscribe([
         {
           rql: EDIT_RQL,
           params: {},
@@ -57,14 +57,14 @@ export function useLive(client: CanvasClient, onError: (message: string) => void
       ])
       .then(
         (subscribed) => {
-          if (closed) void client.unsubscribe(subscribed)
+          if (closed) void client.ephemeralUnsubscribe(subscribed)
           else ids = subscribed
         },
         (error: unknown) => onError(`Live updates failed: ${error instanceof Error ? error.message : String(error)}`),
       )
     return () => {
       closed = true
-      if (ids.length > 0) void client.unsubscribe(ids)
+      if (ids.length > 0) void client.ephemeralUnsubscribe(ids)
     }
   }, [client, live, onError])
 

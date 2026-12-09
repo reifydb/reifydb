@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	interface::catalog::{subscription::SubscriptionInspectorRef, vtable::VTable},
+	interface::catalog::{ephemeral_subscription::EphemeralSubscriptionInspectorRef, vtable::VTable},
 	util::ioc::IocContainer,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -42,8 +42,8 @@ impl BaseVTable for SystemSubscriptions {
 			return Ok(None);
 		}
 
-		let subscriptions = match self.ioc.try_resolve::<SubscriptionInspectorRef>() {
-			Some(inspector) => inspector.active_subscriptions(),
+		let subscriptions = match self.ioc.try_resolve::<EphemeralSubscriptionInspectorRef>() {
+			Some(inspector) => inspector.active_ephemeral_subscriptions(),
 			None => vec![],
 		};
 

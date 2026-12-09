@@ -15,7 +15,9 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-use crate::{error::ExtensionError, loader::extern_wasm::ExternWasmModule};
+use crate::{
+	error::ExtensionError, function::extern_wasm::wrong_uuid_version, loader::extern_wasm::ExternWasmModule,
+};
 
 fn ext_err(err: ExtensionError) -> RoutineError {
 	RoutineError::Wrapped(Box::new(ValueError::from(SdkError::Other(err.to_string()))))
@@ -93,6 +95,13 @@ fn checked_output(procedure: &Fragment, output: ProcedureOutput) -> Result<Proce
 
 fn decoded_output(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {
 	let (shape, rows) = decode_rows(bytes).map_err(|e| ext_err(ExtensionError::Invocation(e.to_string())))?;
+	for (row_index, row) in rows.iter().enumerate() {
+		if let Some((what, version, expected)) = row.overlay().iter().find_map(wrong_uuid_version) {
+			return Err(ext_err(ExtensionError::Invocation(format!(
+				"guest {what} at row {row_index} is a uuid v{version}, not a uuid v{expected}"
+			))));
+		}
+	}
 	let columns = shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
 	Ok(ProcedureOutput {
 		columns,

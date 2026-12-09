@@ -95,85 +95,85 @@ export interface CallResponse {
     };
 }
 
-export interface SubscribeRequest {
+export interface EphemeralSubscriptionSubscribeRequest {
     id: string;
-    type: "Subscribe";
+    type: "EphemeralSubscriptionSubscribe";
     payload: {
-        subscriptions: {
+        ephemeralSubscriptions: {
             rql: string;
             params?: Params;
-            options?: SubscribeOptions;
+            options?: EphemeralSubscribeOptions;
         }[];
         format?: "json" | "frames" | "rbcf";
     };
 }
 
-export interface SubscriptionInfo {
+export interface EphemeralSubscriptionInfo {
     index: number;
-    subscriptionId: string;
+    ephemeralSubscriptionId: string;
 }
 
-export interface SubscribedResponse {
+export interface EphemeralSubscriptionSubscribedResponse {
     id: string;
-    type: "Subscribed";
+    type: "EphemeralSubscriptionSubscribed";
     payload: {
-        subscriptions: SubscriptionInfo[];
+        ephemeralSubscriptions: EphemeralSubscriptionInfo[];
     };
 }
 
-export interface UnsubscribeRequest {
+export interface EphemeralSubscriptionUnsubscribeRequest {
     id: string;
-    type: "Unsubscribe";
+    type: "EphemeralSubscriptionUnsubscribe";
     payload: {
-        subscriptionIds: string[];
+        ephemeralSubscriptionIds: string[];
     };
 }
 
-export interface UnsubscribedResponse {
+export interface EphemeralSubscriptionUnsubscribedResponse {
     id: string;
-    type: "Unsubscribed";
+    type: "EphemeralSubscriptionUnsubscribed";
     payload: {
-        subscriptionIds: string[];
+        ephemeralSubscriptionIds: string[];
     };
 }
 
 export interface ChangeEntry {
-    subscriptionId: string;
+    ephemeralSubscriptionId: string;
     contentType: string;
     body: any;
 }
 
 export interface ChangeMessage {
-    type: "Change";
+    type: "EphemeralSubscriptionChange";
     payload: {
         entries: ChangeEntry[];
     };
 }
 
-export interface SubscriptionClosedMessage {
-    type: "SubscriptionClosed";
+export interface EphemeralSubscriptionClosedMessage {
+    type: "EphemeralSubscriptionClosed";
     payload: {
-        subscriptionId: string;
+        ephemeralSubscriptionId: string;
         reason?: Diagnostic;
     };
 }
 
-export type SubscriptionOperation = 'INSERT' | 'UPDATE' | 'REMOVE';
+export type EphemeralSubscriptionOperation = 'INSERT' | 'UPDATE' | 'REMOVE';
 
 /**
  * Every subscription row carries the server's identity for the underlying row under `#rownum`.
  * `#` is not a legal character in a user column name, so this key can never be shadowed.
  * Use it to key client-side state; `id` is a user column and may not exist or may not be unique.
  */
-export type SubscriptionRow<T> = T & { "#rownum": number };
+export type EphemeralSubscriptionRow<T> = T & { "#rownum": number };
 
-export interface SubscriptionCallbacks<T = any> {
-    onInsert?: (rows: SubscriptionRow<T>[]) => void;
-    onUpdate?: (rows: SubscriptionRow<T>[]) => void;
-    onRemove?: (rows: SubscriptionRow<T>[]) => void;
+export interface EphemeralSubscriptionCallbacks<T = any> {
+    onInsert?: (rows: EphemeralSubscriptionRow<T>[]) => void;
+    onUpdate?: (rows: EphemeralSubscriptionRow<T>[]) => void;
+    onRemove?: (rows: EphemeralSubscriptionRow<T>[]) => void;
     // A change that cannot be decoded is reported here; without it the rows would be dropped silently.
     onError?: (error: Error) => void;
-    onResubscribe?: (subscriptionId: string) => void;
+    onEphemeralResubscribe?: (ephemeralSubscriptionId: string) => void;
     onClosed?: (reason?: Diagnostic) => void;
 }
 
@@ -182,13 +182,13 @@ export interface HydrationConfig {
     maxRows?: number;
 }
 
-export interface SubscriptionConfig {
+export interface EphemeralSubscriptionConfig {
     hydration?: HydrationConfig;
     throttle?: DurationValue;
     linger?: DurationValue;
 }
 
-export interface SubscribeOptions {
+export interface EphemeralSubscribeOptions {
     hydration: { enabled?: boolean; maxRows?: number };
     throttle?: { type: WireType; value: string };
     linger?: { type: WireType; value: string };
@@ -198,7 +198,7 @@ export function defaultHydrationConfig(): HydrationConfig {
     return { enabled: true };
 }
 
-export function defaultSubscriptionConfig(): SubscriptionConfig {
+export function defaultEphemeralSubscriptionConfig(): EphemeralSubscriptionConfig {
     return { hydration: defaultHydrationConfig() };
 }
 
@@ -212,8 +212,8 @@ function durationOption(knob: string, value: DurationValue): { type: WireType; v
     return (encodeParams([value]) as { type: WireType; value: string }[])[0];
 }
 
-export function encodeSubscribeOptions(config?: SubscriptionConfig): SubscribeOptions {
-    const options: SubscribeOptions = { hydration: config?.hydration ?? defaultHydrationConfig() };
+export function encodeEphemeralSubscribeOptions(config?: EphemeralSubscriptionConfig): EphemeralSubscribeOptions {
+    const options: EphemeralSubscribeOptions = { hydration: config?.hydration ?? defaultHydrationConfig() };
     if (config?.throttle !== undefined) {
         options.throttle = durationOption('throttle', config.throttle);
     }
@@ -223,12 +223,12 @@ export function encodeSubscribeOptions(config?: SubscriptionConfig): SubscribeOp
     return options;
 }
 
-export interface SubscribeItem<T = any> {
+export interface EphemeralSubscribeItem<T = any> {
     rql: string;
     params?: any;
     shape?: ShapeNode;
-    callbacks: SubscriptionCallbacks<T>;
-    config?: SubscriptionConfig;
+    callbacks: EphemeralSubscriptionCallbacks<T>;
+    config?: EphemeralSubscriptionConfig;
 }
 
 export interface AuthRequest {

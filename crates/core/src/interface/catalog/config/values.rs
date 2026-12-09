@@ -43,8 +43,8 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes,
 			ConfigKey::FlowPullBatchBytes,
 			ConfigKey::FlowLoadBatchBytes,
-			ConfigKey::SubscriptionLoadBatchBytes,
-			ConfigKey::SubscriptionWaitTimeout,
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes,
+			ConfigKey::EphemeralSubscriptionWaitTimeout,
 			ConfigKey::FlowJoinProbeBlockSize,
 			ConfigKey::FlowLookupTrackerEntries,
 			ConfigKey::FlowLookupCacheEntries,
@@ -54,7 +54,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask,
 			ConfigKey::ThreadsCompute,
 			ConfigKey::ThreadsMaintenance,
-			ConfigKey::SubscriptionWorkerThreads,
+			ConfigKey::EphemeralSubscriptionWorkerThreads,
 			ConfigKey::MetricsFlushInterval,
 			ConfigKey::MetricsSampleInterval,
 			ConfigKey::MetricsSnapshotInterval,
@@ -136,10 +136,12 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH.as_bytes()),
-			ConfigKey::SubscriptionLoadBatchBytes => {
-				Value::Uint64(default::subscription::LOAD_BATCH.as_bytes())
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
+				Value::Uint64(default::ephemeral_subscription::LOAD_BATCH.as_bytes())
 			}
-			ConfigKey::SubscriptionWaitTimeout => Value::Duration(default::subscription::WAIT_TIMEOUT),
+			ConfigKey::EphemeralSubscriptionWaitTimeout => {
+				Value::Duration(default::ephemeral_subscription::WAIT_TIMEOUT)
+			}
 			ConfigKey::FlowJoinProbeBlockSize => Value::Uint64(default::flow::JOIN_PROBE_BLOCK_SIZE),
 			ConfigKey::FlowLookupTrackerEntries => Value::Uint64(default::flow::LOOKUP_TRACKER_ENTRIES),
 			ConfigKey::FlowLookupCacheEntries => Value::Uint64(default::flow::LOOKUP_CACHE_ENTRIES),
@@ -149,7 +151,9 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask => Value::Uint16(default::threads::TASK),
 			ConfigKey::ThreadsCompute => Value::Uint16(default::threads::COMPUTE),
 			ConfigKey::ThreadsMaintenance => Value::Uint16(default::threads::MAINTENANCE),
-			ConfigKey::SubscriptionWorkerThreads => Value::Uint16(default::threads::SUBSCRIPTION_WORKER),
+			ConfigKey::EphemeralSubscriptionWorkerThreads => {
+				Value::Uint16(default::threads::EPHEMERAL_SUBSCRIPTION_WORKER)
+			}
 			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL),
 			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL),
 			ConfigKey::MetricsSnapshotInterval => {
@@ -235,11 +239,11 @@ impl ConfigKey {
 			}
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH_TESTING.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH_TESTING.as_bytes()),
-			ConfigKey::SubscriptionLoadBatchBytes => {
-				Value::Uint64(default::subscription::LOAD_BATCH_TESTING.as_bytes())
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
+				Value::Uint64(default::ephemeral_subscription::LOAD_BATCH_TESTING.as_bytes())
 			}
-			ConfigKey::SubscriptionWaitTimeout => {
-				Value::Duration(default::subscription::WAIT_TIMEOUT_TESTING)
+			ConfigKey::EphemeralSubscriptionWaitTimeout => {
+				Value::Duration(default::ephemeral_subscription::WAIT_TIMEOUT_TESTING)
 			}
 			ConfigKey::FlowJoinProbeBlockSize => {
 				Value::Uint64(default::flow::JOIN_PROBE_BLOCK_SIZE_TESTING)
@@ -254,8 +258,8 @@ impl ConfigKey {
 			ConfigKey::ThreadsTask => Value::Uint16(default::threads::TASK_TESTING),
 			ConfigKey::ThreadsCompute => Value::Uint16(default::threads::COMPUTE_TESTING),
 			ConfigKey::ThreadsMaintenance => Value::Uint16(default::threads::MAINTENANCE_TESTING),
-			ConfigKey::SubscriptionWorkerThreads => {
-				Value::Uint16(default::threads::SUBSCRIPTION_WORKER_TESTING)
+			ConfigKey::EphemeralSubscriptionWorkerThreads => {
+				Value::Uint16(default::threads::EPHEMERAL_SUBSCRIPTION_WORKER_TESTING)
 			}
 			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL_TESTING),
 			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL_TESTING),

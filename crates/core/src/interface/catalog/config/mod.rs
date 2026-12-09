@@ -83,8 +83,8 @@ pub enum ConfigKey {
 	CommitQueueBytes,
 	FlowPullBatchBytes,
 	FlowLoadBatchBytes,
-	SubscriptionLoadBatchBytes,
-	SubscriptionWaitTimeout,
+	EphemeralSubscriptionLoadBatchBytes,
+	EphemeralSubscriptionWaitTimeout,
 	FlowJoinProbeBlockSize,
 	FlowLookupTrackerEntries,
 	FlowLookupCacheEntries,
@@ -94,7 +94,7 @@ pub enum ConfigKey {
 	ThreadsTask,
 	ThreadsCompute,
 	ThreadsMaintenance,
-	SubscriptionWorkerThreads,
+	EphemeralSubscriptionWorkerThreads,
 	MetricsFlushInterval,
 	MetricsSampleInterval,
 	MetricsSnapshotInterval,
@@ -142,8 +142,10 @@ impl fmt::Display for ConfigKey {
 			ConfigKey::CommitQueueBytes => write!(f, "COMMIT_QUEUE_BYTES"),
 			ConfigKey::FlowPullBatchBytes => write!(f, "FLOW_PULL_BATCH_BYTES"),
 			ConfigKey::FlowLoadBatchBytes => write!(f, "FLOW_LOAD_BATCH_BYTES"),
-			ConfigKey::SubscriptionLoadBatchBytes => write!(f, "SUBSCRIPTION_LOAD_BATCH_BYTES"),
-			ConfigKey::SubscriptionWaitTimeout => write!(f, "SUBSCRIPTION_WAIT_TIMEOUT"),
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
+				write!(f, "EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES")
+			}
+			ConfigKey::EphemeralSubscriptionWaitTimeout => write!(f, "EPHEMERAL_SUBSCRIPTION_WAIT_TIMEOUT"),
 			ConfigKey::FlowJoinProbeBlockSize => write!(f, "FLOW_JOIN_PROBE_BLOCK_SIZE"),
 			ConfigKey::FlowLookupTrackerEntries => write!(f, "FLOW_LOOKUP_TRACKER_ENTRIES"),
 			ConfigKey::FlowLookupCacheEntries => write!(f, "FLOW_LOOKUP_CACHE_ENTRIES"),
@@ -153,7 +155,9 @@ impl fmt::Display for ConfigKey {
 			ConfigKey::ThreadsTask => write!(f, "THREADS_TASK"),
 			ConfigKey::ThreadsCompute => write!(f, "THREADS_COMPUTE"),
 			ConfigKey::ThreadsMaintenance => write!(f, "THREADS_MAINTENANCE"),
-			ConfigKey::SubscriptionWorkerThreads => write!(f, "SUBSCRIPTION_WORKER_THREADS"),
+			ConfigKey::EphemeralSubscriptionWorkerThreads => {
+				write!(f, "EPHEMERAL_SUBSCRIPTION_WORKER_THREADS")
+			}
 			ConfigKey::MetricsFlushInterval => write!(f, "METRICS_FLUSH_INTERVAL"),
 			ConfigKey::MetricsSampleInterval => write!(f, "METRICS_SAMPLE_INTERVAL"),
 			ConfigKey::MetricsSnapshotInterval => write!(f, "METRICS_SNAPSHOT_INTERVAL"),
@@ -205,8 +209,8 @@ impl FromStr for ConfigKey {
 			"COMMIT_QUEUE_BYTES" => Ok(ConfigKey::CommitQueueBytes),
 			"FLOW_PULL_BATCH_BYTES" => Ok(ConfigKey::FlowPullBatchBytes),
 			"FLOW_LOAD_BATCH_BYTES" => Ok(ConfigKey::FlowLoadBatchBytes),
-			"SUBSCRIPTION_LOAD_BATCH_BYTES" => Ok(ConfigKey::SubscriptionLoadBatchBytes),
-			"SUBSCRIPTION_WAIT_TIMEOUT" => Ok(ConfigKey::SubscriptionWaitTimeout),
+			"EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES" => Ok(ConfigKey::EphemeralSubscriptionLoadBatchBytes),
+			"EPHEMERAL_SUBSCRIPTION_WAIT_TIMEOUT" => Ok(ConfigKey::EphemeralSubscriptionWaitTimeout),
 			"FLOW_JOIN_PROBE_BLOCK_SIZE" => Ok(ConfigKey::FlowJoinProbeBlockSize),
 			"FLOW_LOOKUP_TRACKER_ENTRIES" => Ok(ConfigKey::FlowLookupTrackerEntries),
 			"FLOW_LOOKUP_CACHE_ENTRIES" => Ok(ConfigKey::FlowLookupCacheEntries),
@@ -216,7 +220,7 @@ impl FromStr for ConfigKey {
 			"THREADS_TASK" => Ok(ConfigKey::ThreadsTask),
 			"THREADS_COMPUTE" => Ok(ConfigKey::ThreadsCompute),
 			"THREADS_MAINTENANCE" => Ok(ConfigKey::ThreadsMaintenance),
-			"SUBSCRIPTION_WORKER_THREADS" => Ok(ConfigKey::SubscriptionWorkerThreads),
+			"EPHEMERAL_SUBSCRIPTION_WORKER_THREADS" => Ok(ConfigKey::EphemeralSubscriptionWorkerThreads),
 			"METRICS_FLUSH_INTERVAL" => Ok(ConfigKey::MetricsFlushInterval),
 			"METRICS_SAMPLE_INTERVAL" => Ok(ConfigKey::MetricsSampleInterval),
 			"METRICS_SNAPSHOT_INTERVAL" => Ok(ConfigKey::MetricsSnapshotInterval),

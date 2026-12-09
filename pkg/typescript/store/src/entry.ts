@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import {ROW_NUMBER_KEY} from '@reifydb/core';
-import type {SubscriptionRow} from '@reifydb/client';
+import type {EphemeralSubscriptionRow} from '@reifydb/client';
 
 export type EntryStatus = 'loading' | 'ready' | 'error';
 
@@ -44,7 +44,7 @@ export function withStatus(entry: Entry<unknown[]>, status: EntryStatus, error?:
     return {...entry, status, error};
 }
 
-export function upsertRows<T>(entry: Entry<unknown[]>, rows: SubscriptionRow<T>[]): Entry<unknown[]> {
+export function upsertRows<T>(entry: Entry<unknown[]>, rows: EphemeralSubscriptionRow<T>[]): Entry<unknown[]> {
     const next = new Map(entry.rows);
     for (const row of rows) {
         const {[ROW_NUMBER_KEY]: rownum, ...data} = row;
@@ -53,7 +53,7 @@ export function upsertRows<T>(entry: Entry<unknown[]>, rows: SubscriptionRow<T>[
     return withRows(entry, next);
 }
 
-export function removeRows<T>(entry: Entry<unknown[]>, rows: SubscriptionRow<T>[]): Entry<unknown[]> {
+export function removeRows<T>(entry: Entry<unknown[]>, rows: EphemeralSubscriptionRow<T>[]): Entry<unknown[]> {
     const next = new Map(entry.rows);
     let changed = false;
     for (const row of rows) {
@@ -62,7 +62,7 @@ export function removeRows<T>(entry: Entry<unknown[]>, rows: SubscriptionRow<T>[
     return changed ? withRows(entry, next) : entry;
 }
 
-export function upsertFrames(frames: SubscriptionRow<unknown>[][]): Entry<unknown[][]> {
+export function upsertFrames(frames: EphemeralSubscriptionRow<unknown>[][]): Entry<unknown[][]> {
     const entries = frames.map(rows => upsertRows(LOADING, rows));
     return {
         status: 'ready',

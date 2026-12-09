@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	interface::catalog::subscription::{SubscribeOptions, SubscribeOutcome},
+	interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	metrics::execution::ExecutionMetrics,
 };
 
@@ -21,7 +21,7 @@ pub enum Operation {
 	Query,
 	Command,
 	Admin,
-	Subscribe,
+	EphemeralSubscribe,
 }
 
 pub type ServerHandle = ActorHandle<ServerMessage>;
@@ -55,12 +55,12 @@ pub enum ServerMessage {
 		reply: Reply<ServerResponse>,
 	},
 
-	Subscribe {
+	EphemeralSubscribe {
 		identity: IdentityId,
 		rql: String,
 		params: Params,
-		options: SubscribeOptions,
-		reply: Reply<ServerSubscribeResponse>,
+		options: EphemeralSubscribeOptions,
+		reply: Reply<ServerEphemeralSubscribeResponse>,
 	},
 
 	Authenticate {
@@ -123,9 +123,9 @@ pub enum ServerLogoutResponse {
 	Error(String),
 }
 
-pub enum ServerSubscribeResponse {
-	Subscribed {
-		outcome: SubscribeOutcome,
+pub enum ServerEphemeralSubscribeResponse {
+	EphemeralSubscribed {
+		outcome: EphemeralSubscribeOutcome,
 		duration: Duration,
 	},
 
@@ -161,6 +161,6 @@ pub fn build_server_message(
 			params,
 			reply,
 		},
-		Operation::Subscribe => unreachable!("subscribe uses a different dispatch path"),
+		Operation::EphemeralSubscribe => unreachable!("subscribe uses a different dispatch path"),
 	}
 }

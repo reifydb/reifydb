@@ -18,7 +18,7 @@ export interface TileSink {
 }
 
 export class TileStream {
-  private subscriptionIds: string[] = []
+  private ephemeralSubscriptionIds: string[] = []
   private queue: Promise<void> = Promise.resolve()
 
   constructor(
@@ -28,11 +28,11 @@ export class TileStream {
   ) {}
 
   start(): Promise<void> {
-    return this.enqueue(() => this.subscribe())
+    return this.enqueue(() => this.ephemeralSubscribe())
   }
 
   close(): Promise<void> {
-    return this.enqueue(() => this.unsubscribe())
+    return this.enqueue(() => this.ephemeralUnsubscribe())
   }
 
   private enqueue(run: () => Promise<void>): Promise<void> {
@@ -40,7 +40,7 @@ export class TileStream {
     return this.queue
   }
 
-  private async subscribe(): Promise<void> {
+  private async ephemeralSubscribe(): Promise<void> {
     const chunks = []
     for (let row = 0; row < TILES_PER_SIDE; row += CHUNK_ROWS) {
       chunks.push({
@@ -54,13 +54,13 @@ export class TileStream {
         },
       })
     }
-    this.subscriptionIds = await this.client.subscribe(chunks)
+    this.ephemeralSubscriptionIds = await this.client.ephemeralSubscribe(chunks)
   }
 
-  private async unsubscribe(): Promise<void> {
-    const subscriptionIds = this.subscriptionIds
-    this.subscriptionIds = []
-    if (subscriptionIds.length > 0) await this.client.unsubscribe(subscriptionIds)
+  private async ephemeralUnsubscribe(): Promise<void> {
+    const ephemeralSubscriptionIds = this.ephemeralSubscriptionIds
+    this.ephemeralSubscriptionIds = []
+    if (ephemeralSubscriptionIds.length > 0) await this.client.ephemeralUnsubscribe(ephemeralSubscriptionIds)
   }
 
   private async receive(rows: Row[]): Promise<void> {

@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
 import {DurationValue, Shape} from '@reifydb/core';
-import {rql, useAdmin, useCommand, useQuery, useSubscription} from '../src';
+import {rql, useAdmin, useCommand, useQuery, useEphemeralSubscription} from '../src';
 import {flush} from './fake-client';
 import {setup} from './support';
 
@@ -14,10 +14,10 @@ const byId = rql(item)<{id: number}>`from test::items filter { id == $id }`;
 const pair = rql([item, total])`output from test::items; output from test::totals`;
 
 describe('hook specs', () => {
-    it('useSubscription hands the spec rql, params, shape and config to the client unchanged', async () => {
+    it('useEphemeralSubscription hands the spec rql, params, shape and config to the client unchanged', async () => {
         // The hook no longer takes config itself, so a spec config it dropped would never reach the server.
         const {client, wrapper} = setup();
-        renderHook(() => useSubscription(byId.options({config}), {id: 7}), {wrapper});
+        renderHook(() => useEphemeralSubscription(byId.options({config}), {id: 7}), {wrapper});
         await act(flush);
         expect(client.subscribes).toHaveLength(1);
         expect(client.subscribes[0].subscriptions).toHaveLength(1);

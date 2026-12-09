@@ -2,4 +2,4 @@
 // Copyright (c) 2026 ReifyDB
 mod client;
 
-pub use client::{WsClient, WsClientOptions, WsSubscription};
+pub use client::{WsClient, WsClientOptions, WsEphemeralSubscription};

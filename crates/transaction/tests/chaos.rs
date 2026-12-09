@@ -10,7 +10,7 @@ use reifydb_testing_chaos::fuzz::{run_reported, split};
 use reifydb_testing_macro::chaos_test;
 
 #[allow(dead_code)]
-#[path = "simulation/simulator/mod.rs"]
+#[path = "suite/simulation/simulator/mod.rs"]
 mod simulator;
 
 use simulator::{

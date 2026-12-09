@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import { useCallback, useMemo } from 'react'
-import { ListValue, rql, useCommand, useSubscription, Utf8Value, Uuid7Value } from '@reifydb/react'
+import { ListValue, rql, useCommand, useEphemeralSubscription, Utf8Value, Uuid7Value } from '@reifydb/react'
 import {
   statusPageMonitors,
   statusPages,
@@ -56,8 +56,8 @@ function statusPageParams(id: string, input: StatusPageInput) {
 }
 
 export function useStatusPages(): Live<StatusPage[]> {
-  const pages = useSubscription(statusPages, null)
-  const members = useSubscription(statusPageMonitors, null)
+  const pages = useEphemeralSubscription(statusPages, null)
+  const members = useEphemeralSubscription(statusPageMonitors, null)
   return useMemo(() => {
     const error = pages.error ?? members.error
     if (error != null || pages.status !== 'ready' || members.status !== 'ready') {

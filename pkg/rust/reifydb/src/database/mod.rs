@@ -48,8 +48,8 @@ use crate::{
 	subsystem::Subsystems,
 };
 
+mod ephemeral_subscribe;
 mod shutdown;
-mod subscribe;
 
 pub struct Database {
 	engine: StandardEngine,

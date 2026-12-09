@@ -3,22 +3,22 @@
 
 use std::fmt;
 
-pub enum CreateSubscriptionError<E> {
+pub enum CreateEphemeralSubscriptionError<E> {
 	Execute(E),
 }
 
-impl<E: fmt::Display> fmt::Display for CreateSubscriptionError<E> {
+impl<E: fmt::Display> fmt::Display for CreateEphemeralSubscriptionError<E> {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			CreateSubscriptionError::Execute(e) => write!(f, "{}", e),
+			CreateEphemeralSubscriptionError::Execute(e) => write!(f, "{}", e),
 		}
 	}
 }
 
-impl<E: fmt::Debug> fmt::Debug for CreateSubscriptionError<E> {
+impl<E: fmt::Debug> fmt::Debug for CreateEphemeralSubscriptionError<E> {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			CreateSubscriptionError::Execute(e) => f.debug_tuple("Execute").field(e).finish(),
+			CreateEphemeralSubscriptionError::Execute(e) => f.debug_tuple("Execute").field(e).finish(),
 		}
 	}
 }

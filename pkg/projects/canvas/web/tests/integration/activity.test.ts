@@ -23,7 +23,7 @@ describe('activity from the live edit stream', () => {
     await markReady(db)
     const alice = await userClient(db, 'alice')
     const activity = new Activity(() => 7)
-    await alice.subscribe([
+    await alice.ephemeralSubscribe([
       {
         rql: EDIT_RQL,
         params: {},

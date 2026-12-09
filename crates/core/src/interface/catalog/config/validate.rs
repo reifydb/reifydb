@@ -59,8 +59,8 @@ impl ConfigKey {
 				Value::Uint64(0) => Err("FLOW_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::SubscriptionLoadBatchBytes => match value {
-				Value::Uint64(0) => Err("SUBSCRIPTION_LOAD_BATCH_BYTES must be greater than zero".to_string()),
+			ConfigKey::EphemeralSubscriptionLoadBatchBytes => match value {
+				Value::Uint64(0) => Err("EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiPointBufferTotalBytes => match value {
@@ -193,12 +193,12 @@ impl ConfigKey {
 				Value::Uint16(0) => Err("FLOW_COMMITTER_SHARDS must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::SubscriptionWaitTimeout => match value {
+			ConfigKey::EphemeralSubscriptionWaitTimeout => match value {
 				Value::Duration(d) => {
 					if d.is_positive() {
 						Ok(())
 					} else {
-						Err("SUBSCRIPTION_WAIT_TIMEOUT must be greater than zero".to_string())
+						Err("EPHEMERAL_SUBSCRIPTION_WAIT_TIMEOUT must be greater than zero".to_string())
 					}
 				}
 				_ => Ok(()),
@@ -243,7 +243,7 @@ impl ConfigKey {
 				Value::Uint16(0) => Err("THREADS_MAINTENANCE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::SubscriptionWorkerThreads => Ok(()),
+			ConfigKey::EphemeralSubscriptionWorkerThreads => Ok(()),
 			ConfigKey::MetricsFlushInterval => match value {
 				Value::Duration(d) => {
 					if d.is_positive() {

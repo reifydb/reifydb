@@ -23,7 +23,7 @@ use reifydb_sub_server::{
 	accept::{BACKOFF_MIN, backoff_after_accept_error},
 	state::AppState,
 };
-use reifydb_sub_subscription::{poller::StoreBackedPoller, store::SubscriptionStore};
+use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::error::ValueError;
 use tokio::{
 	io::{AsyncRead, AsyncWrite},
@@ -36,8 +36,8 @@ use tracing::{debug, info, warn};
 
 use crate::{
 	acceptor::{Access, WsStreamAcceptor},
+	ephemeral_subscription::registry::EphemeralSubscriptionRegistry,
 	handler::{configure_stream, handle_connection},
-	subscription::registry::SubscriptionRegistry,
 };
 
 pub struct WsSubsystem {
@@ -65,11 +65,11 @@ pub struct WsSubsystem {
 
 	runtime: Handle,
 
-	registry: Arc<SubscriptionRegistry>,
+	registry: Arc<EphemeralSubscriptionRegistry>,
 
 	poll_batch_size: usize,
 
-	subscription_store: Option<Arc<SubscriptionStore>>,
+	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
 }
 
 impl WsSubsystem {
@@ -79,7 +79,7 @@ impl WsSubsystem {
 		state: AppState,
 		runtime: Handle,
 		poll_batch_size: usize,
-		subscription_store: Option<Arc<SubscriptionStore>>,
+		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
 	) -> Result<Self, ValueError> {
 		let connections_max = state.connections_max();
 		let clock = state.clock().clone();
@@ -96,13 +96,13 @@ impl WsSubsystem {
 			admin_shutdown_complete_rx: Mutex::new(None),
 			connection_semaphore: Arc::new(Semaphore::new(connections_max.connections())),
 			runtime,
-			registry: Arc::new(SubscriptionRegistry::new(clock)),
+			registry: Arc::new(EphemeralSubscriptionRegistry::new(clock)),
 			poll_batch_size,
-			subscription_store,
+			ephemeral_subscription_store,
 		};
 
 		let (shutdown_tx, shutdown_rx) = watch::channel(false);
-		subsystem.spawn_subscription_poller_if_configured(shutdown_rx.clone());
+		subsystem.spawn_ephemeral_subscription_poller_if_configured(shutdown_rx.clone());
 		subsystem.spawn_main_server(shutdown_rx)?;
 		*subsystem.shutdown_tx.lock() = Some(shutdown_tx);
 		subsystem.spawn_admin_server()?;
@@ -145,8 +145,8 @@ impl WsSubsystem {
 	}
 
 	#[inline]
-	fn spawn_subscription_poller_if_configured(&self, shutdown_rx: watch::Receiver<bool>) {
-		let Some(ref store) = self.subscription_store else {
+	fn spawn_ephemeral_subscription_poller_if_configured(&self, shutdown_rx: watch::Receiver<bool>) {
+		let Some(ref store) = self.ephemeral_subscription_store else {
 			return;
 		};
 		let poller = Arc::new(StoreBackedPoller::new(store.clone(), self.poll_batch_size));
@@ -332,7 +332,7 @@ fn local_addr_or_err(listener: &TcpListener) -> Result<SocketAddr, ValueError> {
 async fn run_accept_loop(
 	listener: TcpListener,
 	state: AppState,
-	registry: Arc<SubscriptionRegistry>,
+	registry: Arc<EphemeralSubscriptionRegistry>,
 	semaphore: Arc<Semaphore>,
 	active_connections: Arc<AtomicUsize>,
 	mut shutdown_rx: watch::Receiver<bool>,
@@ -376,7 +376,7 @@ async fn run_accept_loop(
 fn handle_accept_result(
 	accept: (TcpStream, SocketAddr),
 	state: &AppState,
-	registry: &Arc<SubscriptionRegistry>,
+	registry: &Arc<EphemeralSubscriptionRegistry>,
 	semaphore: &Arc<Semaphore>,
 	active_connections: &Arc<AtomicUsize>,
 	shutdown_rx: &watch::Receiver<bool>,
@@ -403,7 +403,7 @@ pub(crate) fn spawn_connection<S>(
 	stream: S,
 	peer: Option<SocketAddr>,
 	state: &AppState,
-	registry: &Arc<SubscriptionRegistry>,
+	registry: &Arc<EphemeralSubscriptionRegistry>,
 	semaphore: &Arc<Semaphore>,
 	active_connections: &Arc<AtomicUsize>,
 	shutdown_rx: &watch::Receiver<bool>,

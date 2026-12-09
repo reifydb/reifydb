@@ -12,16 +12,16 @@ describe('reset', () => {
     it('reset unsubscribes every live subscription and clears all entries', async () => {
         const client = new FakeClient();
         const store = new Store(client);
-        store.subscribe(items, null);
-        store.subscribe(rql(shape)`from test::items filter id == 1`, null);
+        store.ephemeralSubscribe(items, null);
+        store.ephemeralSubscribe(rql(shape)`from test::items filter id == 1`, null);
         await flush();
         client.subscribes[0].resolve(['sub-1', 'sub-2']);
         await flush();
         store.reset();
         expect(store.getSnapshot().entries).toEqual({});
         await flush();
-        expect(client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-1', 'sub-2']]);
-        store.subscribe(items, null);
+        expect(client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-1', 'sub-2']]);
+        store.ephemeralSubscribe(items, null);
         await flush();
         expect(client.subscribes).toHaveLength(2);
     });

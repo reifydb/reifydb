@@ -34,7 +34,7 @@ impl Database {
 
 		let mut errors = ShutdownErrors::new("database");
 		if drain {
-			self.drain_subscriptions(Duration::from_seconds(10).unwrap());
+			self.drain_ephemeral_subscriptions(Duration::from_seconds(10).unwrap());
 		}
 
 		self.subsystems.shutdown_all(&mut errors);
@@ -109,7 +109,7 @@ impl Database {
 	}
 
 	#[cfg(all(feature = "sub_flow", not(reifydb_single_threaded)))]
-	fn drain_subscriptions(&self, timeout: Duration) {
+	fn drain_ephemeral_subscriptions(&self, timeout: Duration) {
 		if self.sub_flow().is_none() {
 			return;
 		}
@@ -167,8 +167,8 @@ impl Database {
 	/// body it is not gated on the flow subsystem: the subscription subsystem consumes the commit log on its
 	/// own, and settling is already a no-op when neither is present.
 	#[cfg(all(feature = "sub_flow", reifydb_dst))]
-	fn drain_subscriptions(&self, _timeout: Duration) {
-		if let Err(e) = self.settle_subscriptions_within(SettleBudget::Default) {
+	fn drain_ephemeral_subscriptions(&self, _timeout: Duration) {
+		if let Err(e) = self.settle_ephemeral_subscriptions_within(SettleBudget::Default) {
 			warn!(error = %e, "shutdown drain did not settle; flushing already-committed data anyway");
 		}
 	}
@@ -176,5 +176,5 @@ impl Database {
 	/// Single-threaded non-dst targets have no way to drive a consumer from here: there is no
 	/// worker thread and no steppable actor system, so there is nothing to drain.
 	#[cfg(any(not(feature = "sub_flow"), all(reifydb_single_threaded, not(reifydb_dst))))]
-	fn drain_subscriptions(&self, _timeout: Duration) {}
+	fn drain_ephemeral_subscriptions(&self, _timeout: Duration) {}
 }

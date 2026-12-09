@@ -4,10 +4,12 @@
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_core::{actors::server::ServerMessage, interface::catalog::id::subscription::SubscriptionId};
+use reifydb_core::{
+	actors::server::ServerMessage, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
+};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
-use reifydb_sub_core::cleanup::cleanup_subscription;
+use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription;
 use reifydb_sub_server::{actor::ServerActor, execute::ExecuteError, state::AppState};
 use reifydb_value::{
 	error::ValueError,
@@ -28,6 +30,10 @@ use uuid::Builder;
 
 use crate::{
 	acceptor::Access,
+	ephemeral_subscription::{
+		handler::{handle_ephemeral_subscribe, handle_ephemeral_unsubscribe},
+		registry::{EphemeralSubscriptionRegistry, PushMessage},
+	},
 	handler::{
 		auth::{handle_auth, handle_logout},
 		call::handle_call,
@@ -35,10 +41,6 @@ use crate::{
 	},
 	protocol::{Request, RequestPayload},
 	response::{Response, ServerPush},
-	subscription::{
-		handler::{handle_subscribe, handle_unsubscribe},
-		registry::{PushMessage, SubscriptionRegistry},
-	},
 };
 
 mod auth;
@@ -55,7 +57,7 @@ pub async fn handle_connection<S>(
 	stream: S,
 	peer: Option<SocketAddr>,
 	state: AppState,
-	registry: Arc<SubscriptionRegistry>,
+	registry: Arc<EphemeralSubscriptionRegistry>,
 	mut shutdown: watch::Receiver<bool>,
 	access: Access,
 ) where
@@ -79,7 +81,7 @@ pub async fn handle_connection<S>(
 	let mut identity: Option<IdentityId> = Some(IdentityId::anonymous());
 	let mut auth_token: Option<String> = None;
 
-	let mut remote_tasks: HashMap<SubscriptionId, JoinHandle<()>> = HashMap::new();
+	let mut remote_tasks: HashMap<EphemeralSubscriptionId, JoinHandle<()>> = HashMap::new();
 
 	let mut hydration_tasks: Vec<JoinHandle<()>> = Vec::new();
 
@@ -118,8 +120,8 @@ pub async fn handle_connection<S>(
 				let msg = match push {
 					PushMessage::ChangeJson { entries } => Message::Text(ServerPush::change(entries).to_json().into()),
 					PushMessage::ChangeRbcf { envelope } => Message::Binary(envelope.into()),
-					PushMessage::SubscriptionClosed { subscription_id, reason } => {
-						Message::Text(ServerPush::subscription_closed(subscription_id.to_string(), reason).to_json().into())
+					PushMessage::EphemeralSubscriptionClosed { ephemeral_subscription_id, reason } => {
+						Message::Text(ServerPush::ephemeral_subscription_closed(ephemeral_subscription_id.to_string(), reason).to_json().into())
 					}
 				};
 				if sender.send(msg).await.is_err() {
@@ -198,7 +200,9 @@ pub async fn handle_connection<S>(
 	abort_remote_tasks(remote_tasks, hydration_tasks);
 	if shutting_down {
 		registry.cleanup_connection(connection_id);
-	} else if let Err(error) = cleanup_connection_subscriptions(state.engine(), &registry, connection_id).await {
+	} else if let Err(error) =
+		cleanup_connection_ephemeral_subscriptions(state.engine(), &registry, connection_id).await
+	{
 		panic!("websocket connection {connection_id} failed to clean up: {error}");
 	}
 
@@ -240,7 +244,10 @@ fn spawn_connection_actor(
 }
 
 #[inline]
-fn abort_remote_tasks(remote_tasks: HashMap<SubscriptionId, JoinHandle<()>>, hydration_tasks: Vec<JoinHandle<()>>) {
+fn abort_remote_tasks(
+	remote_tasks: HashMap<EphemeralSubscriptionId, JoinHandle<()>>,
+	hydration_tasks: Vec<JoinHandle<()>>,
+) {
 	for (_, handle) in remote_tasks {
 		handle.abort();
 	}
@@ -250,14 +257,14 @@ fn abort_remote_tasks(remote_tasks: HashMap<SubscriptionId, JoinHandle<()>>, hyd
 }
 
 #[inline]
-async fn cleanup_connection_subscriptions(
+async fn cleanup_connection_ephemeral_subscriptions(
 	engine: &StandardEngine,
-	registry: &Arc<SubscriptionRegistry>,
+	registry: &Arc<EphemeralSubscriptionRegistry>,
 	connection_id: Uuid7,
 ) -> Result<(), ValueError> {
-	let subscription_ids = registry.cleanup_connection(connection_id);
-	for subscription_id in subscription_ids {
-		cleanup_subscription(engine, subscription_id).await?;
+	let ephemeral_subscription_ids = registry.cleanup_connection(connection_id);
+	for ephemeral_subscription_id in ephemeral_subscription_ids {
+		cleanup_ephemeral_subscription(engine, ephemeral_subscription_id).await?;
 	}
 	Ok(())
 }
@@ -270,9 +277,9 @@ pub(crate) struct ConnectionContext<'a> {
 	pub identity: &'a mut Option<IdentityId>,
 	pub auth_token: &'a mut Option<String>,
 	pub connection_id: ConnectionId,
-	pub registry: &'a Arc<SubscriptionRegistry>,
+	pub registry: &'a Arc<EphemeralSubscriptionRegistry>,
 	pub push_tx: mpsc::UnboundedSender<PushMessage>,
-	pub remote_tasks: &'a mut HashMap<SubscriptionId, JoinHandle<()>>,
+	pub remote_tasks: &'a mut HashMap<EphemeralSubscriptionId, JoinHandle<()>>,
 	pub hydration_tasks: &'a mut Vec<JoinHandle<()>>,
 	pub claim_tasks: &'a mut Vec<JoinHandle<()>>,
 	pub deferred_tx: mpsc::UnboundedSender<WsResponse>,
@@ -319,11 +326,13 @@ async fn process_message(text: &str, conn: &mut ConnectionContext<'_>) -> Result
 				Err(msg) => Some(WsResponse::Text(msg)),
 			}
 		}
-		RequestPayload::Subscribe(sub) => handle_subscribe(&request.id, sub, conn).await?.map(WsResponse::Text),
+		RequestPayload::EphemeralSubscriptionSubscribe(sub) => {
+			handle_ephemeral_subscribe(&request.id, sub, conn).await?.map(WsResponse::Text)
+		}
 		RequestPayload::QueueClaim(claim) => handle_queue_claim(&request.id, claim, conn),
 		RequestPayload::Logout => handle_logout(&request.id, conn).await,
-		RequestPayload::Unsubscribe(unsub) => {
-			handle_unsubscribe(&request.id, unsub, conn).await?.map(WsResponse::Text)
+		RequestPayload::EphemeralSubscriptionUnsubscribe(unsub) => {
+			handle_ephemeral_unsubscribe(&request.id, unsub, conn).await?.map(WsResponse::Text)
 		}
 	})
 }
@@ -334,8 +343,8 @@ fn required_access(payload: &RequestPayload) -> Access {
 		RequestPayload::Command(_) | RequestPayload::Call(_) | RequestPayload::QueueClaim(_) => Access::Command,
 		RequestPayload::Auth(_)
 		| RequestPayload::Query(_)
-		| RequestPayload::Subscribe(_)
-		| RequestPayload::Unsubscribe(_)
+		| RequestPayload::EphemeralSubscriptionSubscribe(_)
+		| RequestPayload::EphemeralSubscriptionUnsubscribe(_)
 		| RequestPayload::Logout => Access::Query,
 	}
 }

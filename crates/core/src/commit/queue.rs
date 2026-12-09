@@ -401,7 +401,7 @@ impl CommitQueuePosition {
 pub struct FlowQueuePosition(pub CommitQueuePosition);
 
 #[derive(Clone)]
-pub struct SubscriptionQueuePosition(pub CommitQueuePosition);
+pub struct EphemeralSubscriptionQueuePosition(pub CommitQueuePosition);
 
 pub fn lsn_through(
 	entries: &[Arc<CommitEntry>],

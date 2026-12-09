@@ -188,7 +188,7 @@ fn transactional_unsupported(ty: &OperatorDef) -> Option<&'static str> {
 		OperatorDef::SinkQueueView {
 			..
 		} => Some("queue storage"),
-		OperatorDef::SinkSubscription {
+		OperatorDef::SinkEphemeralSubscription {
 			..
 		} => Some("subscription sink"),
 	}

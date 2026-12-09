@@ -4,7 +4,7 @@
 // The realtime path, end to end and in-process.
 //
 // Every other test in this directory seeds the store by hand, so nothing has ever exercised what
-// the dashboard actually runs on: a `useSubscription` that hydrates from the real schema and then
+// the dashboard actually runs on: a `useEphemeralSubscription` that hydrates from the real schema and then
 // keeps receiving changes. Here the rows arrive the way they do in production, over the same
 // encoded envelopes the WebSocket transport sends, with only the transport swapped for the native
 // bridge.
@@ -119,8 +119,8 @@ describe('the dashboard over one batched subscription', () => {
     renderWithProviders(<DashboardPage />, store)
     await caughtUp(store, client)
 
-    expect(client.subscribe).toHaveBeenCalledTimes(1)
-    const subscriptions = (client.subscribe as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]
+    expect(client.ephemeralSubscribe).toHaveBeenCalledTimes(1)
+    const subscriptions = (client.ephemeralSubscribe as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]
     expect(subscriptions.map((subscription: { rql: string }) => subscription.rql).sort()).toEqual([
       'from uptime::daily_totals',
       'from uptime::daily_ups',

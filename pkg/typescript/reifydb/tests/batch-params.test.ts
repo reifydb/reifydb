@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { Shape } from '@reifydb/core'
-import type { SubscriptionRow } from '@reifydb/client'
+import type { EphemeralSubscriptionRow } from '@reifydb/client'
 import { Reifydb } from '../src/reifydb'
 import { storeClient } from '../src/store-client'
 
@@ -30,9 +30,9 @@ describe('batch subscription params over the native bridge', () => {
     await client.command(`insert app::t [{ id: 1, owner: 'a' }]`, null, [])
     await client.caughtUp()
 
-    const first: SubscriptionRow<any>[] = []
-    const second: SubscriptionRow<any>[] = []
-    await client.subscribe([
+    const first: EphemeralSubscriptionRow<any>[] = []
+    const second: EphemeralSubscriptionRow<any>[] = []
+    await client.ephemeralSubscribe([
       { rql, params: { owner: 'a' }, shape: rowShape, callbacks: { onInsert: (rows) => first.push(...rows) } },
       { rql, params: { owner: 'b' }, shape: rowShape, callbacks: { onInsert: (rows) => second.push(...rows) } },
     ])

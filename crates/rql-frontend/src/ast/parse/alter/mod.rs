@@ -109,10 +109,11 @@ impl<'bump> Parser<'bump> {
 			return self.parse_alter_policy(token, AstPolicyTargetType::Dictionary);
 		}
 
-		if self.current()?.is_keyword(Keyword::Subscription) {
+		if self.current()?.is_keyword(Keyword::Ephemeral) {
+			self.consume_keyword(Keyword::Ephemeral)?;
 			self.consume_keyword(Keyword::Subscription)?;
 			self.consume_keyword(Keyword::Policy)?;
-			return self.parse_alter_policy(token, AstPolicyTargetType::Subscription);
+			return self.parse_alter_policy(token, AstPolicyTargetType::EphemeralSubscription);
 		}
 
 		if self.current()?.is_keyword(Keyword::Feature) {

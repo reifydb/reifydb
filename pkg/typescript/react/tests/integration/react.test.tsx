@@ -5,17 +5,17 @@ import {render, screen, waitFor} from '@testing-library/react';
 import {Shape} from '@reifydb/core';
 import type {WsClient} from '@reifydb/client';
 import {Store} from '@reifydb/store';
-import {StoreProvider, useSubscription} from '../../src';
+import {StoreProvider, useEphemeralSubscription} from '../../src';
 import {connect, namespace, poll, readSpec, writeSpec} from './setup';
 
 const ns = namespace('react_it');
 const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
-const subscriptionRow = Shape.object({id: Shape.uint64()});
+const ephemeralSubscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;
 
-async function subscriptionCount(client: WsClient): Promise<number> {
-    const [rows] = await client.query('from system::subscriptions', null, [subscriptionRow]);
+async function ephemeralSubscriptionCount(client: WsClient): Promise<number> {
+    const [rows] = await client.query('from system::subscriptions', null, [ephemeralSubscriptionRow]);
     return rows.length;
 }
 
@@ -44,13 +44,13 @@ describe('react against a live server', () => {
     it('a component subscribes, a command inserts and updates, and unmount removes the server subscription', async () => {
         const name = await table('items');
         function Items() {
-            const entry = useSubscription(readSpec(items, `from ${name}`), null);
+            const entry = useEphemeralSubscription(readSpec(items, `from ${name}`), null);
             return <ul data-testid={entry.status}>{entry.data.map(row => <li key={row.id}>{row.name}</li>)}</ul>;
         }
-        const before = await subscriptionCount(client);
+        const before = await ephemeralSubscriptionCount(client);
         const {unmount} = render(<StoreProvider store={store}><Items/></StoreProvider>);
         await screen.findByTestId('ready');
-        expect(await subscriptionCount(client)).toBe(before + 1);
+        expect(await ephemeralSubscriptionCount(client)).toBe(before + 1);
 
         await store.command(writeSpec([], `insert ${name} [{ id: 1, name: 'a' }]`), null);
         await screen.findByText('a');
@@ -60,6 +60,6 @@ describe('react against a live server', () => {
         await waitFor(() => expect(screen.queryByText('a')).toBeNull());
 
         unmount();
-        await poll(async () => (await subscriptionCount(client)) === before);
+        await poll(async () => (await ephemeralSubscriptionCount(client)) === before);
     });
 });

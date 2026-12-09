@@ -18,5 +18,5 @@ CREATE MIGRATION 'canvas_commit' {
         from: { filter { true } },
         update: { filter { $identity.kind == "anonymous" } }
     };
-    create session policy canvas_realtime { subscription: { filter { true } } }
+    create session policy canvas_realtime { ephemeral_subscription: { filter { true } } }
 };

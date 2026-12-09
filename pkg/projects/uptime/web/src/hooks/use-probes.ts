@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import { useMemo } from 'react'
-import { Shape, rql, useSubscription, type InferShape } from '@reifydb/react'
+import { Shape, rql, useEphemeralSubscription, type InferShape } from '@reifydb/react'
 import type { Probe } from '@/lib/types'
 
 const probeShape = Shape.object({
@@ -22,7 +22,7 @@ function toProbe(row: ProbeRow): Probe {
 }
 
 function useProbeRows() {
-  return useSubscription(probes, null)
+  return useEphemeralSubscription(probes, null)
 }
 
 export function useProbes(): { data: Probe[] | undefined; isLoading: boolean; error: Error | undefined } {

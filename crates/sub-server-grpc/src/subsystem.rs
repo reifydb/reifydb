@@ -24,7 +24,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{accept::accept_admitted, state::AppState};
-use reifydb_sub_subscription::{poller::StoreBackedPoller, store::SubscriptionStore};
+use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::error::ValueError;
 use tokio::{
 	io::{AsyncRead, AsyncWrite, ReadBuf},
@@ -36,8 +36,8 @@ use tonic::transport::{Error as TonicError, Server, server::Connected};
 use tracing::info;
 
 use crate::{
-	generated::reify_db_server::ReifyDbServer, server_state::GrpcServerState, service::ReifyDbService,
-	subscription::SubscriptionRegistry,
+	ephemeral_subscription::EphemeralSubscriptionRegistry, generated::reify_db_server::ReifyDbServer,
+	server_state::GrpcServerState, service::ReifyDbService,
 };
 
 pub struct GrpcSubsystem {
@@ -54,10 +54,10 @@ pub struct GrpcSubsystem {
 	connection_semaphore: Arc<Semaphore>,
 	handle: Handle,
 	poll_batch_size: usize,
-	registry: Mutex<Option<Arc<SubscriptionRegistry>>>,
-	subscription_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
+	registry: Mutex<Option<Arc<EphemeralSubscriptionRegistry>>>,
+	ephemeral_subscription_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
 	poller_stop_tx: Mutex<Option<watch::Sender<bool>>>,
-	subscription_store: Option<Arc<SubscriptionStore>>,
+	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
 }
 
 impl GrpcSubsystem {
@@ -67,7 +67,7 @@ impl GrpcSubsystem {
 		state: AppState,
 		handle: Handle,
 		poll_batch_size: usize,
-		subscription_store: Option<Arc<SubscriptionStore>>,
+		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
 	) -> Result<Self, ValueError> {
 		let connection_semaphore = Arc::new(Semaphore::new(state.connections_max().connections()));
 		let subsystem = Self {
@@ -85,15 +85,15 @@ impl GrpcSubsystem {
 			handle,
 			poll_batch_size,
 			registry: Mutex::new(None),
-			subscription_shutdown_tx: Mutex::new(None),
+			ephemeral_subscription_shutdown_tx: Mutex::new(None),
 			poller_stop_tx: Mutex::new(None),
-			subscription_store,
+			ephemeral_subscription_store,
 		};
 
-		let registry = subsystem.init_subscription_registry();
-		let sub_shutdown_rx = subsystem.create_subscription_shutdown_channel();
+		let registry = subsystem.init_ephemeral_subscription_registry();
+		let sub_shutdown_rx = subsystem.create_ephemeral_subscription_shutdown_channel();
 		let (poller_stop_tx, poller_stop_rx) = watch::channel(false);
-		subsystem.spawn_subscription_poller_if_configured(registry.clone(), poller_stop_rx);
+		subsystem.spawn_ephemeral_subscription_poller_if_configured(registry.clone(), poller_stop_rx);
 		subsystem.spawn_main_server(registry, sub_shutdown_rx, poller_stop_tx)?;
 		subsystem.spawn_admin_server()?;
 		Ok(subsystem)
@@ -120,26 +120,26 @@ impl GrpcSubsystem {
 	}
 
 	#[inline]
-	fn init_subscription_registry(&self) -> Arc<SubscriptionRegistry> {
-		let registry = Arc::new(SubscriptionRegistry::new(self.state.clock().clone()));
+	fn init_ephemeral_subscription_registry(&self) -> Arc<EphemeralSubscriptionRegistry> {
+		let registry = Arc::new(EphemeralSubscriptionRegistry::new(self.state.clock().clone()));
 		*self.registry.lock() = Some(registry.clone());
 		registry
 	}
 
 	#[inline]
-	fn create_subscription_shutdown_channel(&self) -> watch::Receiver<bool> {
+	fn create_ephemeral_subscription_shutdown_channel(&self) -> watch::Receiver<bool> {
 		let (sub_shutdown_tx, sub_shutdown_rx) = watch::channel(false);
-		*self.subscription_shutdown_tx.lock() = Some(sub_shutdown_tx);
+		*self.ephemeral_subscription_shutdown_tx.lock() = Some(sub_shutdown_tx);
 		sub_shutdown_rx
 	}
 
 	#[inline]
-	fn spawn_subscription_poller_if_configured(
+	fn spawn_ephemeral_subscription_poller_if_configured(
 		&self,
-		registry: Arc<SubscriptionRegistry>,
+		registry: Arc<EphemeralSubscriptionRegistry>,
 		poller_stop_rx: watch::Receiver<bool>,
 	) {
-		let Some(ref store) = self.subscription_store else {
+		let Some(ref store) = self.ephemeral_subscription_store else {
 			return;
 		};
 		let poller = Arc::new(StoreBackedPoller::new(store.clone(), self.poll_batch_size));
@@ -150,7 +150,7 @@ impl GrpcSubsystem {
 
 	fn spawn_main_server(
 		&self,
-		registry: Arc<SubscriptionRegistry>,
+		registry: Arc<EphemeralSubscriptionRegistry>,
 		sub_shutdown_rx: watch::Receiver<bool>,
 		poller_stop_tx: watch::Sender<bool>,
 	) -> Result<(), ValueError> {
@@ -197,7 +197,8 @@ impl GrpcSubsystem {
 		let (admin_complete_tx, admin_complete_rx) = oneshot::channel();
 		let admin_server_state = GrpcServerState::new(self.state.clone());
 		let admin_registry = self.registry.lock().as_ref().unwrap().clone();
-		let admin_sub_shutdown_rx = self.subscription_shutdown_tx.lock().as_ref().unwrap().subscribe();
+		let admin_sub_shutdown_rx =
+			self.ephemeral_subscription_shutdown_tx.lock().as_ref().unwrap().subscribe();
 		let semaphore = self.connection_semaphore.clone();
 		self.handle.spawn(async move {
 			let admin_service =
@@ -243,7 +244,7 @@ impl Shutdown for GrpcSubsystem {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		let mut errors = ShutdownErrors::new("grpc");
 		self.close_registry();
-		self.signal_subscription_and_poller_stop();
+		self.signal_ephemeral_subscription_and_poller_stop();
 		self.shutdown_admin_server_and_wait(&mut errors);
 		self.shutdown_main_server_and_wait(&mut errors);
 		self.running.store(false, Ordering::SeqCst);
@@ -260,8 +261,8 @@ impl GrpcSubsystem {
 	}
 
 	#[inline]
-	fn signal_subscription_and_poller_stop(&self) {
-		if let Some(tx) = self.subscription_shutdown_tx.lock().take() {
+	fn signal_ephemeral_subscription_and_poller_stop(&self) {
+		if let Some(tx) = self.ephemeral_subscription_shutdown_tx.lock().take() {
 			let _ = tx.send(true);
 		}
 		if let Some(tx) = self.poller_stop_tx.lock().take() {

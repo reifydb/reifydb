@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use std::sync::Arc;
+
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
+use reifydb_runtime::context::{
+	clock::{Clock, MockClock},
+	rng::Rng,
+};
+use reifydb_sub_core::registry::PromoteResult;
+use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_value::value::{
+	Value,
+	diff_type::DiffType,
+	duration::Duration,
+	uuid::Uuid7,
+	value_type::{ValueType, field::FieldType},
+};
+
+use super::*;
+
+fn deliver(
+	registry: &impl EphemeralSubscriptionDelivery,
+	id: &EphemeralSubscriptionId,
+	op: DiffType,
+	columns: (RowLayout, Vec<Row>),
+) -> DeliveryResult {
+	let (layout, rows) = columns;
+	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
+
+type Events = mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>;
+
+fn single_int_columns(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(
+		name.to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int64),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
+}
+
+fn registry_with_sink() -> (EphemeralSubscriptionRegistry, Uuid7, GrpcWireSink, Events) {
+	let clock = Clock::Mock(MockClock::from_millis(1000));
+	let rng = Rng::seeded(42);
+	let registry: EphemeralSubscriptionRegistry = EphemeralSubscriptionRegistry::new(clock.clone());
+	let connection_id = Uuid7::generate(&clock, &rng);
+	let (tx, rx) = mpsc::unbounded_channel();
+	(registry, connection_id, GrpcWireSink::new(tx), rx)
+}
+
+fn next_event(rx: &mut Events) -> ephemeral_subscription_event::Event {
+	rx.try_recv().expect("an event").expect("ok").event.expect("a filled event")
+}
+
+#[tokio::test]
+async fn one_flush_coalesces_two_ephemeral_subscriptions_into_one_change_event() {
+	let (registry, connection_id, sink, mut rx) = registry_with_sink();
+
+	let sub_a = EphemeralSubscriptionId(1);
+	let sub_b = EphemeralSubscriptionId(2);
+	for sub in [sub_a, sub_b] {
+		registry.ephemeral_subscribe(
+			sub,
+			connection_id,
+			sink.clone(),
+			WireFormat::Rbcf,
+			None,
+			Duration::zero(),
+			Duration::zero(),
+		);
+	}
+
+	assert!(matches!(
+		deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1)),
+		DeliveryResult::Delivered
+	));
+	assert!(matches!(
+		deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("v", 2)),
+		DeliveryResult::Delivered
+	));
+
+	assert!(rx.try_recv().is_err());
+
+	registry.flush();
+
+	let event = next_event(&mut rx);
+	assert!(rx.try_recv().is_err());
+	match event {
+		ephemeral_subscription_event::Event::Change(c) => {
+			let mut ids: Vec<String> =
+				c.entries.iter().map(|e| e.ephemeral_subscription_id.clone()).collect();
+			ids.sort();
+			assert_eq!(ids, vec![sub_a.to_string(), sub_b.to_string()]);
+		}
+		other => panic!("expected Change, got {:?}", other),
+	}
+}
+
+#[tokio::test]
+async fn test_push_frames_for_remote_ephemeral_subscription() {
+	let (registry, connection_id, sink, mut rx) = registry_with_sink();
+	let sub_remote = EphemeralSubscriptionId(42);
+	registry.ephemeral_subscribe_remote(sub_remote, connection_id, sink, WireFormat::Rbcf);
+
+	let frames = vec![frame_from_rows(single_int_columns("v", 99))];
+	assert!(registry.push_frames(sub_remote, frames));
+
+	registry.flush();
+	match next_event(&mut rx) {
+		ephemeral_subscription_event::Event::Change(c) => {
+			assert_eq!(c.entries.len(), 1);
+			assert_eq!(c.entries[0].ephemeral_subscription_id, sub_remote.to_string());
+		}
+		other => panic!("expected Change, got {:?}", other),
+	}
+}
+
+#[tokio::test]
+async fn closing_a_remote_ephemeral_subscription_sends_its_pending_change_then_the_close() {
+	let (registry, connection_id, sink, mut rx) = registry_with_sink();
+	let sub = EphemeralSubscriptionId(123);
+	registry.ephemeral_subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
+	assert!(registry.push_frames(sub, vec![frame_from_rows(single_int_columns("v", 1))]));
+
+	assert!(registry.close(sub));
+
+	match next_event(&mut rx) {
+		ephemeral_subscription_event::Event::Change(c) => {
+			assert_eq!(c.entries.len(), 1);
+			assert_eq!(c.entries[0].ephemeral_subscription_id, sub.to_string());
+		}
+		other => panic!("expected the pending Change first, got {:?}", other),
+	}
+	match next_event(&mut rx) {
+		ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(m) => {
+			assert_eq!(m.ephemeral_subscription_id, sub.to_string())
+		}
+		other => panic!("expected EphemeralSubscriptionClosed, got {:?}", other),
+	}
+	assert!(rx.try_recv().is_err(), "nothing may follow the close");
+}
+
+#[tokio::test]
+async fn test_warming_buffers_until_promote() {
+	let (registry, connection_id, sink, mut rx) = registry_with_sink();
+
+	let sub = EphemeralSubscriptionId(7001);
+	registry.ephemeral_subscribe(
+		sub,
+		connection_id,
+		sink,
+		WireFormat::Rbcf,
+		Some(16),
+		Duration::zero(),
+		Duration::zero(),
+	);
+
+	assert!(matches!(
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1)),
+		DeliveryResult::Delivered
+	));
+	assert!(matches!(
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2)),
+		DeliveryResult::Delivered
+	));
+	registry.flush();
+	assert!(rx.try_recv().is_err(), "no pushes while warming");
+
+	match registry.promote_to_live(sub) {
+		PromoteResult::Promoted(n) => assert_eq!(n, 2),
+		other => panic!("unexpected promote result: {:?}", other),
+	}
+	assert!(rx.try_recv().is_err(), "promote queues the buffered changes for the next flush");
+
+	registry.flush();
+	match next_event(&mut rx) {
+		ephemeral_subscription_event::Event::Change(c) => {
+			assert_eq!(c.entries.len(), 1, "both buffered changes travel in the one entry");
+			assert_eq!(c.entries[0].ephemeral_subscription_id, sub.to_string());
+		}
+		other => panic!("expected Change, got {:?}", other),
+	}
+	assert!(rx.try_recv().is_err());
+
+	assert!(matches!(
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3)),
+		DeliveryResult::Delivered
+	));
+	registry.flush();
+	assert!(matches!(next_event(&mut rx), ephemeral_subscription_event::Event::Change(_)));
+}
+
+#[tokio::test]
+async fn test_warming_overflow_marks_ephemeral_subscription() {
+	let (registry, connection_id, sink, _rx) = registry_with_sink();
+
+	let sub = EphemeralSubscriptionId(7002);
+	registry.ephemeral_subscribe(
+		sub,
+		connection_id,
+		sink,
+		WireFormat::Rbcf,
+		Some(2),
+		Duration::zero(),
+		Duration::zero(),
+	);
+
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3));
+
+	match registry.promote_to_live(sub) {
+		PromoteResult::Overflowed => {}
+		other => panic!("expected Overflowed, got {:?}", other),
+	}
+}
+
+fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+	let (layout, rows) = columns;
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}

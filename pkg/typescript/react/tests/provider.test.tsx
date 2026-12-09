@@ -3,7 +3,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {act, render, renderHook} from '@testing-library/react';
 import {Shape} from '@reifydb/core';
-import {StoreProvider, rql, useStore, useSubscription} from '../src';
+import {StoreProvider, rql, useStore, useEphemeralSubscription} from '../src';
 import {flush} from './fake-client';
 import {setup} from './support';
 
@@ -25,7 +25,7 @@ describe('StoreProvider', () => {
         const first = setup();
         const second = setup();
         function Consumer() {
-            const entry = useSubscription(items, null);
+            const entry = useEphemeralSubscription(items, null);
             return <span>{entry.status}</span>;
         }
         const {container, rerender} = render(<StoreProvider store={first.store}><Consumer/></StoreProvider>);
@@ -37,7 +37,7 @@ describe('StoreProvider', () => {
         expect(container.textContent).toBe('ready');
         rerender(<StoreProvider store={second.store}><Consumer/></StoreProvider>);
         await act(flush);
-        expect(first.client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-1']]);
+        expect(first.client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-1']]);
         expect(first.store.getSnapshot().entries).toEqual({});
         expect(second.client.subscribes).toHaveLength(1);
         expect(container.textContent).toBe('loading');

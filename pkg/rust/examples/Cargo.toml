@@ -22,143 +22,177 @@ tracing-subscriber = { workspace = true }
 [[bin]]
 name = "basic-hello-world"
 path = "examples/basic/01_hello_world.rs"
+test = false
 
 [[bin]]
 name = "basic-tables"
 path = "examples/basic/02_tables.rs"
+test = false
 
 [[bin]]
 name = "basic-enums"
 path = "examples/basic/03_enums.rs"
+test = false
 
 [[bin]]
 name = "basic-events-and-handlers"
 path = "examples/basic/04_events_and_handlers.rs"
+test = false
 
 # RQL examples (ReifyDB Query Language)
 [[bin]]
 name = "rql-from"
 path = "examples/rql/01_from_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-map"
 path = "examples/rql/02_map_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-filter"
 path = "examples/rql/03_filter_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-sort"
 path = "examples/rql/04_sort_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-take"
 path = "examples/rql/05_take_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-aggregate"
 path = "examples/rql/06_aggregate_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-join"
 path = "examples/rql/07_join_operator.rs"
+test = false
 
 [[bin]]
 name = "rql-arithmetic"
 path = "examples/rql/08_arithmetic_expressions.rs"
+test = false
 
 [[bin]]
 name = "rql-comparison"
 path = "examples/rql/09_comparison_operators.rs"
+test = false
 
 [[bin]]
 name = "rql-logical"
 path = "examples/rql/10_logical_operators.rs"
+test = false
 
 [[bin]]
 name = "rql-extend"
 path = "examples/rql/11_extend_operator.rs"
+test = false
 
 [[bin]]
 name = "storage-memory"
 path = "examples/storage/01_memory_storage.rs"
+test = false
 
 [[bin]]
 name = "storage-sqlite"
 path = "examples/storage/02_sqlite_storage.rs"
+test = false
 
 # Interceptor examples
 [[bin]]
 name = "intercept-table-view"
 path = "examples/intercept/01_table_view_interceptors.rs"
+test = false
 
 # Router examples (remote namespace / query forwarding)
 [[bin]]
 name = "router-data"
 path = "examples/router/data.rs"
+test = false
 
 [[bin]]
 name = "router"
 path = "examples/router/router.rs"
+test = false
 
 # Export / Import examples
 [[bin]]
 name = "export-roundtrip"
 path = "examples/export/01_full_roundtrip.rs"
+test = false
 
 [[bin]]
 name = "export-schema-data-split"
 path = "examples/export/02_schema_data_split.rs"
+test = false
 
 [[bin]]
 name = "export-selective"
 path = "examples/export/03_selective.rs"
+test = false
 
 [[bin]]
 name = "export-tuning"
 path = "examples/export/04_tuning.rs"
+test = false
 
 # Queue examples (CREATE QUEUE + queue::* procedures)
 [[bin]]
 name = "queue-enqueue-claim"
 path = "examples/queue/01_enqueue_and_claim.rs"
+test = false
 
 [[bin]]
 name = "queue-extend-lease"
 path = "examples/queue/02_extend_lease.rs"
+test = false
 
 [[bin]]
 name = "queue-retry"
 path = "examples/queue/03_retry_on_failure.rs"
+test = false
 
 [[bin]]
 name = "queue-dead-replay"
 path = "examples/queue/04_dead_and_replay.rs"
+test = false
 
 [[bin]]
 name = "queue-ordered"
 path = "examples/queue/05_ordered_by_key.rs"
+test = false
 
 [[bin]]
 name = "queue-partitions"
 path = "examples/queue/06_partitions.rs"
+test = false
 
 [[bin]]
 name = "queue-deduplication"
 path = "examples/queue/07_deduplication.rs"
+test = false
 
 [[bin]]
 name = "queue-delayed"
 path = "examples/queue/08_delayed_jobs.rs"
+test = false
 
 [[bin]]
 name = "queue-introspection"
 path = "examples/queue/09_introspection.rs"
+test = false
 
 [[bin]]
 name = "queue-long-poll"
 path = "examples/queue/10_long_poll.rs"
+test = false
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

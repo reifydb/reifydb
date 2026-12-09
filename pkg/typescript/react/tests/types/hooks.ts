@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {Shape, Uuid7Value} from '@reifydb/core';
-import {rql, useAdmin, useCommand, useQuery, useSubscription, type Entry} from '../../src';
+import {rql, useAdmin, useCommand, useQuery, useEphemeralSubscription, type Entry} from '../../src';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 
@@ -24,7 +24,7 @@ function unknownParamKeysFailOnEveryHook() {
     // An extra key the RQL never reads is dropped silently, so a typo in a filter param would go unnoticed.
 
     // @ts-expect-error
-    useSubscription(byId, {id, name: id});
+    useEphemeralSubscription(byId, {id, name: id});
     // @ts-expect-error
     useQuery(byId, {id, name: id});
     const command = useCommand(create);
@@ -56,11 +56,11 @@ function paramsMustMatchTheSpecExactly() {
     none.run();
 }
 
-function tupleSpecsCannotBeSubscribed() {
+function tupleSpecsCannotBeEphemeralSubscribed() {
     // The engine allows one statement per subscription, so a tuple spec there could never hydrate.
 
     // @ts-expect-error
-    useSubscription(pair, null);
+    useEphemeralSubscription(pair, null);
 }
 
 function specKindsStayOnTheirOwnHooks() {
@@ -69,7 +69,7 @@ function specKindsStayOnTheirOwnHooks() {
     // @ts-expect-error
     useQuery(create, {id});
     // @ts-expect-error
-    useSubscription(create, {id});
+    useEphemeralSubscription(create, {id});
     // @ts-expect-error
     useCommand(rql([monitor])`from uptime::monitors`);
     // @ts-expect-error
@@ -78,8 +78,8 @@ function specKindsStayOnTheirOwnHooks() {
 
 function returnTypesComeFromTheSpec() {
     // A result type that drifts from the spec lets a component read a frame or field that never arrives.
-    const live = useSubscription(byId, {id});
-    const subscriptionIsTypedByData: Equal<typeof live, Entry<Monitor[]>> = true;
+    const live = useEphemeralSubscription(byId, {id});
+    const ephemeralSubscriptionIsTypedByData: Equal<typeof live, Entry<Monitor[]>> = true;
 
     const one = useQuery(byId, {id});
     const queryIsTypedByData: Equal<typeof one, Entry<Monitor[]>> = true;

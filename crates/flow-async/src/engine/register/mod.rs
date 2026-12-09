@@ -255,11 +255,11 @@ impl FlowEngineInner {
 					kind: "SinkQueueView",
 				}));
 			}
-			OperatorDef::SinkSubscription {
+			OperatorDef::SinkEphemeralSubscription {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
-					kind: "SinkSubscription",
+					kind: "SinkEphemeralSubscription",
 				}));
 			}
 			OperatorDef::Filter {

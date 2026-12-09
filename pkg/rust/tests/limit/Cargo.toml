@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[build-dependencies]
+reifydb-build = { workspace = true }
+
 [dev-dependencies]
 reifydb = { workspace = true, features = ["testing"] }
 reifydb-testing = { path = "../../../../crates/testing" }

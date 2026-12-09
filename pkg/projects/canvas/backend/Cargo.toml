@@ -16,6 +16,7 @@ doctest = false
 [[bin]]
 name = "reifydb-canvas"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 reifydb = { workspace = true, features = ["server", "sub_flow"] }

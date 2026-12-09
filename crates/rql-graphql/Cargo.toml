@@ -13,6 +13,9 @@ doctest = false
 [features]
 default = []
 
+[build-dependencies]
+reifydb-build = { workspace = true }
+
 [dependencies]
 bumpalo = { workspace = true }
 reifydb-catalog = { workspace = true }

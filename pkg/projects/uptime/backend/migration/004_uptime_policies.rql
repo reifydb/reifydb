@@ -1,6 +1,6 @@
 CREATE MIGRATION 'uptime_policies' {
     create session policy uptime_realtime {
-        subscription: { filter { true } }
+        ephemeral_subscription: { filter { true } }
     };
     create table policy uptime_monitors on uptime::monitors {
         from: { filter { owner == $identity.id or $identity.kind == "service" } },

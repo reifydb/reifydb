@@ -59,7 +59,7 @@ fn version_history_classes_respect_every_reader_of_a_snapshot() {
 }
 
 #[test]
-fn a_lagging_subscription_must_not_pin_buffer_history_between_batches() {
+fn a_lagging_ephemeral_subscription_must_not_pin_buffer_history_between_batches() {
 	assert!(
 		LifecycleClass::BufferHistoricalGc.constrained_by(FloorTerm::LeaseMin),
 		"an in-flight subscription batch protects its reads through its lease, so LeaseMin must stay"

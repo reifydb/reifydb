@@ -137,8 +137,8 @@ impl ProfilerInstruments {
 				FLOW_BOUNDS,
 			),
 			subscription: duration_histogram(
-				"profiler.subscription.duration_us",
-				"Profiler category Subscription duration (us)",
+				"profiler.ephemeral_subscription.duration_us",
+				"Profiler category Ephemeral subscription duration (us)",
 				FLOW_BOUNDS,
 			),
 			server: duration_histogram(
@@ -245,7 +245,7 @@ impl ProfilerInstruments {
 			ProfilerCategory::Storage => &self.storage,
 			ProfilerCategory::Plan => &self.plan,
 			ProfilerCategory::Flow => &self.flow,
-			ProfilerCategory::Subscription => &self.subscription,
+			ProfilerCategory::EphemeralSubscription => &self.subscription,
 			ProfilerCategory::Server => &self.server,
 			ProfilerCategory::Wire => &self.wire,
 			ProfilerCategory::Auth => &self.auth,
