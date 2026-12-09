@@ -23,7 +23,7 @@ use reifydb_value::{
 	util::hash::Hash128,
 	value::{
 		datetime::DateTime, dictionary::DictionaryId, duration::Duration, row_number::RowNumber,
-		sumtype::SumTypeId,
+		sumtype::SumTypeId, system_columns::SystemColumn,
 	},
 };
 
@@ -103,6 +103,7 @@ pub struct JoinOperator {
 	alias: Option<String>,
 	left_schema: SchemaRef,
 	right_schema: SchemaRef,
+	left_system: Vec<SystemColumn>,
 	output_sumtypes: HashMap<String, SumTypeId>,
 	left_kept: Vec<(String, DictionaryId)>,
 	right_kept: Vec<(String, DictionaryId)>,
@@ -177,6 +178,7 @@ impl JoinOperator {
 			alias,
 			left_schema,
 			right_schema,
+			left_system: Vec::new(),
 			left_kept,
 			right_kept,
 			routines,
@@ -202,6 +204,11 @@ impl JoinOperator {
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
 			sealed_removes: DropCounter::new(operator, SEALED_REMOVES),
 		})
+	}
+
+	pub fn with_left_system(mut self, left_system: Vec<SystemColumn>) -> Self {
+		self.left_system = left_system;
+		self
 	}
 
 	pub fn with_drop(mut self, left: Option<Duration>, right: Option<Duration>) -> Self {

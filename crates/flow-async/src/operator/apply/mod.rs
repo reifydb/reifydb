@@ -32,7 +32,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		BoxedHostOperator, HostOperator, TimedOutput,
+		BoxedHostOperator, DERIVED_SYSTEM_COLUMNS, HostOperator, TimedOutput,
 		drops::{DropCounter, merge_drops, seal_drops},
 		host::HostContext,
 		join::kept::dictionary_columns,
@@ -157,7 +157,10 @@ impl ApplyOperator {
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		self.schema.as_deref().map(RowLayout::from_schema).transpose()
+		self.schema
+			.as_deref()
+			.map(|schema| RowLayout::from_schema(schema)?.with_system_columns(DERIVED_SYSTEM_COLUMNS))
+			.transpose()
 	}
 }
 

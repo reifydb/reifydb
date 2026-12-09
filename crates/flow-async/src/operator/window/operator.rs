@@ -36,7 +36,7 @@ use super::{
 };
 use crate::{
 	operator::{
-		HostOperator, TimedOutput,
+		DERIVED_SYSTEM_COLUMNS, HostOperator, TimedOutput,
 		aggregation::core::Aggregation,
 		host::HostContext,
 		state::seal::{ledger::FiredAt, rule::SealRule},
@@ -313,6 +313,7 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?))
+		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?
+			.with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
 	}
 }

@@ -18,7 +18,7 @@ use reifydb_value::{
 	reifydb_assertions,
 	value::{
 		dictionary::DictionaryId,
-		system_columns::{require_row_numbers, restamp_row_numbers},
+		system_columns::{SystemColumn, require_row_numbers, restamp_row_numbers},
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field},
@@ -119,7 +119,17 @@ impl AppendOperator {
 		if let [Some(first), Some(second)] = parent_layouts.as_slice() {
 			check_lanes(&first.user_schema(), &second.user_schema())?;
 		}
-		let parent_layout = parent_layouts.swap_remove(0);
+		let second_system = parent_layouts[1].as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let parent_layout = parent_layouts
+			.swap_remove(0)
+			.map(|first| {
+				let missing: Vec<SystemColumn> = second_system
+					.into_iter()
+					.filter(|column| !first.system_columns().contains(column))
+					.collect();
+				first.with_system_columns(missing)
+			})
+			.transpose()?;
 		let lanes = assign_lanes(flow, operator)?;
 		Ok(Self::new(operator, parent_layout, inputs.to_vec(), lanes))
 	}

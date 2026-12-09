@@ -29,7 +29,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		datetime::DateTime, dictionary::DictionaryId, duration::Duration, partition::Partition,
-		row_number::RowNumber, sumtype::SumTypeId,
+		row_number::RowNumber, sumtype::SumTypeId, system_columns::SystemColumn,
 	},
 };
 
@@ -111,6 +111,7 @@ pub struct LookupOperator {
 	output_sumtypes: HashMap<String, SumTypeId>,
 	left_kept: Vec<(String, DictionaryId)>,
 	left_store: Store,
+	left_system: Vec<SystemColumn>,
 	waiting: HashMap<Partition, DateTime>,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
@@ -243,11 +244,17 @@ impl LookupOperator {
 			output_sumtypes,
 			left_kept,
 			left_store: Store::new(JoinSide::Left),
+			left_system: Vec::new(),
 			waiting: HashMap::new(),
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
 			sealed_removes: DropCounter::new(operator, SEALED_REMOVES),
 		})
+	}
+
+	pub fn with_left_system(mut self, left_system: Vec<SystemColumn>) -> Self {
+		self.left_system = left_system;
+		self
 	}
 
 	fn drop_sealed(

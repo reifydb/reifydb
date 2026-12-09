@@ -19,7 +19,7 @@ use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::{datetime::DateTime, duration::Duration},
+	value::{datetime::DateTime, duration::Duration, system_columns::SystemColumn},
 };
 
 use crate::{
@@ -67,7 +67,12 @@ impl HostOperator for JoinOperator {
 			self.natural,
 			SequenceColumn::Drop,
 		);
-		Ok(Some(RowLayout::from_schema(&builder.schema(&self.left_schema, &self.right_schema))?))
+		let system = SystemColumn::ALL.into_iter().filter(|column| {
+			*column == SystemColumn::RowNumbers
+				|| (*column != SystemColumn::Sequence && self.left_system.contains(column))
+		});
+		Ok(Some(RowLayout::from_schema(&builder.schema(&self.left_schema, &self.right_schema))?
+			.with_system_columns(system)?))
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {

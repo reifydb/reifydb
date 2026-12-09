@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
@@ -33,7 +34,7 @@ impl FlowEngineInner {
 		self.add_source(flow.id, operator_id, ObjectId::table(table.id));
 		self.operators.insert(
 			(flow.id, operator_id),
-			Box::new(SourceOperator::from_columns(operator_id, &table.columns, tags)?),
+			Box::new(SourceOperator::from_columns(operator_id, &table.columns, tags, RowFamily::Table)?),
 		);
 		Ok(())
 	}
@@ -51,7 +52,7 @@ impl FlowEngineInner {
 		self.add_source(flow.id, operator_id, ObjectId::ringbuffer(rb.id));
 		self.operators.insert(
 			(flow.id, operator_id),
-			Box::new(SourceOperator::from_columns(operator_id, &rb.columns, tags)?),
+			Box::new(SourceOperator::from_columns(operator_id, &rb.columns, tags, RowFamily::RingBuffer)?),
 		);
 		Ok(())
 	}
@@ -83,7 +84,12 @@ impl FlowEngineInner {
 		self.add_source(flow.id, operator_id, ObjectId::view(view.id()));
 		self.operators.insert(
 			(flow.id, operator_id),
-			Box::new(SourceOperator::from_columns(operator_id, view.columns(), tags)?),
+			Box::new(SourceOperator::from_columns(
+				operator_id,
+				view.columns(),
+				tags,
+				view.storage_kind().row_family(),
+			)?),
 		);
 		Ok(())
 	}

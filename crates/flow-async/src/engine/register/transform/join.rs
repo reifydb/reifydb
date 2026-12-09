@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_schema::Schema;
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::{join_key_type_mismatch, lookup_key_type_mismatch, lookup_right_unsupported},
@@ -76,7 +76,7 @@ impl FlowEngineInner {
 		let left_node = inputs[0];
 		let right_node = inputs[1];
 
-		let left_schema = self
+		let left_layout = self
 			.operators
 			.get(&(flow_id, left_node))
 			.ok_or_else(|| {
@@ -84,9 +84,10 @@ impl FlowEngineInner {
 					input: "left parent".to_string(),
 				})
 			})?
-			.output_layout()?
-			.map(|layout| layout.user_schema())
-			.unwrap_or_else(|| Arc::new(Schema::empty()));
+			.output_layout()?;
+		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let left_schema =
+			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
 		let right_schema = self
@@ -149,7 +150,8 @@ impl FlowEngineInner {
 					forget_right,
 					Arc::clone(ctx),
 				)?
-				.with_drop(drop_left, drop_right),
+				.with_drop(drop_left, drop_right)
+				.with_left_system(left_system),
 			),
 		);
 		Ok(())
@@ -187,7 +189,7 @@ impl FlowEngineInner {
 
 		let left_node = inputs[0];
 		let right_node = inputs.get(1).copied();
-		let left_schema = self
+		let left_layout = self
 			.operators
 			.get(&(flow_id, left_node))
 			.ok_or_else(|| {
@@ -195,9 +197,10 @@ impl FlowEngineInner {
 					input: "left parent".to_string(),
 				})
 			})?
-			.output_layout()?
-			.map(|layout| layout.user_schema())
-			.unwrap_or_else(|| Arc::new(Schema::empty()));
+			.output_layout()?;
+		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let left_schema =
+			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
 		let (storage, family, deferred, columns, partition_by) = match right {
@@ -272,7 +275,8 @@ impl FlowEngineInner {
 			ctx: Arc::clone(ctx),
 			writes: self.substrate.writes.register(storage),
 			cache_entries: self.catalog.get_config_uint64(ConfigKey::FlowLookupCacheEntries) as usize,
-		})?;
+		})?
+		.with_left_system(left_system);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		if let (LookupObject::View(view), true) = (right, deferred) {
 			self.add_lookup_source(flow_id, operator_id, ObjectId::view(view));

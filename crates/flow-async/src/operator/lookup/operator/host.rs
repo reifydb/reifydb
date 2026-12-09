@@ -15,7 +15,7 @@ use reifydb_flow::{error::FlowGraphError, operator::source::mark_diffs};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, duration::Duration},
+	value::{datetime::DateTime, duration::Duration, system_columns::SystemColumn},
 };
 
 use crate::{
@@ -170,6 +170,11 @@ impl HostOperator for LookupOperator {
 		Ok(Some(RowLayout::from_schema(
 			&self.builder(&self.config.left_schema)
 				.schema(&self.config.left_schema, &self.config.right_schema),
+		)?
+		.with_system_columns(
+			SystemColumn::ALL.into_iter().filter(|column| {
+				*column == SystemColumn::RowNumbers || self.left_system.contains(column)
+			}),
 		)?))
 	}
 }

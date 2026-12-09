@@ -91,6 +91,29 @@ impl RowLayout {
 		self.columns.iter().filter(|column| SystemColumn::from_name(&column.name).is_none())
 	}
 
+	pub fn system_columns(&self) -> Vec<SystemColumn> {
+		self.columns.iter().filter_map(|column| SystemColumn::from_name(&column.name)).collect()
+	}
+
+	pub fn with_system_columns(
+		mut self,
+		system: impl IntoIterator<Item = SystemColumn>,
+	) -> Result<Self, ValueError> {
+		let mut next = self.columns.iter().filter(|column| matches!(column.slot, RowSlot::Overlay(_))).count();
+		for column in system {
+			self.columns.push(LayoutColumn {
+				name: column.name().to_string(),
+				field_type: FieldType {
+					value_type: Some(column.ty()),
+					..FieldType::default()
+				},
+				slot: RowSlot::Overlay(RowOverlayIndex::try_from(next)?),
+			});
+			next += 1;
+		}
+		Ok(self)
+	}
+
 	pub fn values(&self, row: &Row) -> SmallVec<[Value; OVERLAY_INLINE_CAP]> {
 		self.columns.iter().map(|column| row.value(column.slot)).collect()
 	}

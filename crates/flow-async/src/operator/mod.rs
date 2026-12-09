@@ -176,6 +176,10 @@ pub trait HostOperator: Send {
 #[cfg(feature = "runtime")]
 pub type BoxedHostOperator = Box<dyn HostOperator>;
 
+#[cfg(feature = "runtime")]
+pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 4] =
+	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
+
 pub fn latest_row_time(changes: &[Change]) -> Result<Option<DateTime>, ValueError> {
 	let mut latest = None;
 	for change in changes {

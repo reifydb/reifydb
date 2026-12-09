@@ -56,6 +56,10 @@ pub fn schema_context<'a>(
 	}
 }
 
+pub(crate) fn forwarded(system: &[SystemColumn]) -> Vec<SystemColumn> {
+	system.iter().copied().filter(|column| FORWARDED_SYSTEM_COLUMNS.contains(column)).collect()
+}
+
 pub(crate) fn forward_system_columns(batch: &RecordBatch) -> Result<RecordBatch, ValueError> {
 	keep_system_columns(batch, &FORWARDED_SYSTEM_COLUMNS)
 }

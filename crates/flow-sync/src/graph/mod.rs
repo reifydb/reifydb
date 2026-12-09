@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::flow::OperatorId,
@@ -48,14 +48,24 @@ pub fn build<T: Lookup>(
 			} => {
 				let columns = txn.table(table)?.columns;
 				let tags = sumtype_tags(&columns);
-				Node::Source(SourceOperator::from_columns(*operator_id, &columns, tags)?)
+				Node::Source(SourceOperator::from_columns(
+					*operator_id,
+					&columns,
+					tags,
+					RowFamily::Table,
+				)?)
 			}
 			OperatorDef::SourceView {
 				view,
 			} => {
 				let view = txn.view(view)?;
 				let tags = sumtype_tags(view.columns());
-				Node::Source(SourceOperator::from_columns(*operator_id, view.columns(), tags)?)
+				Node::Source(SourceOperator::from_columns(
+					*operator_id,
+					view.columns(),
+					tags,
+					view.storage_kind().row_family(),
+				)?)
 			}
 			OperatorDef::SourceRingBuffer {
 				..
@@ -76,34 +86,44 @@ pub fn build<T: Lookup>(
 			OperatorDef::Map {
 				expressions,
 			} => {
-				let parent =
-					parent_layout(&nodes, first_input(inputs)?)?.map(|layout| layout.user_schema());
+				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
+				let input_system =
+					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+				let parent = parent_layout.map(|layout| layout.user_schema());
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
-				Node::Map(MapOperator::new(
-					parent,
-					*operator_id,
-					expressions,
-					routines.clone(),
-					runtime_context.clone(),
-					Arc::clone(&ctx),
-				)?)
+				Node::Map(
+					MapOperator::new(
+						parent,
+						*operator_id,
+						expressions,
+						routines.clone(),
+						runtime_context.clone(),
+						Arc::clone(&ctx),
+					)?
+					.with_input_system(input_system),
+				)
 			}
 			OperatorDef::Extend {
 				expressions,
 			} => {
-				let parent =
-					parent_layout(&nodes, first_input(inputs)?)?.map(|layout| layout.user_schema());
+				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
+				let input_system =
+					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+				let parent = parent_layout.map(|layout| layout.user_schema());
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
-				Node::Extend(ExtendOperator::new(
-					parent,
-					*operator_id,
-					expressions,
-					routines.clone(),
-					runtime_context.clone(),
-					Arc::clone(&ctx),
-				)?)
+				Node::Extend(
+					ExtendOperator::new(
+						parent,
+						*operator_id,
+						expressions,
+						routines.clone(),
+						runtime_context.clone(),
+						Arc::clone(&ctx),
+					)?
+					.with_input_system(input_system),
+				)
 			}
 			OperatorDef::Append {} => {
 				let mut parent_layouts = Vec::with_capacity(inputs.len());

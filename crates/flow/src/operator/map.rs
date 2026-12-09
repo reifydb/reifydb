@@ -22,9 +22,12 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
-	value::value_type::{
-		ValueType,
-		field::{FieldType, is_sumtype_tag, to_field},
+	value::{
+		system_columns::SystemColumn,
+		value_type::{
+			ValueType,
+			field::{FieldType, is_sumtype_tag, to_field},
+		},
 	},
 };
 use tracing::instrument;
@@ -33,7 +36,7 @@ use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forward_system_columns, schema_context, with_system_columns_of,
+		forward_system_columns, forwarded, schema_context, with_system_columns_of,
 	},
 	txn::Find,
 };
@@ -41,6 +44,7 @@ use crate::{
 pub struct MapOperator {
 	parent_schema: Option<SchemaRef>,
 	decoded_schema: Option<SchemaRef>,
+	input_system: Vec<SystemColumn>,
 	operator: OperatorId,
 	expressions: BoundExpressions,
 	labels: Vec<String>,
@@ -65,6 +69,7 @@ impl MapOperator {
 		Ok(Self {
 			parent_schema,
 			decoded_schema: None,
+			input_system: Vec::new(),
 			operator,
 			expressions: BoundExpressions::new(expressions, true),
 			labels,
@@ -77,6 +82,11 @@ impl MapOperator {
 
 	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
 		self.decoded_schema = decoded_schema;
+		self
+	}
+
+	pub fn with_input_system(mut self, input_system: Vec<SystemColumn>) -> Self {
+		self.input_system = input_system;
 		self
 	}
 
@@ -94,7 +104,7 @@ impl MapOperator {
 				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone()), &ctx))
 				.collect::<Vec<FieldRef>>(),
 		);
-		Ok(Some(RowLayout::from_schema(&schema)?))
+		Ok(Some(RowLayout::from_schema(&schema)?.with_system_columns(forwarded(&self.input_system))?))
 	}
 
 	#[instrument(name = "flow::operator::map::project", level = "trace", skip_all, fields(rows = columns.num_rows()))]

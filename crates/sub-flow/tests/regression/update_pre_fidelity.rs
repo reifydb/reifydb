@@ -568,7 +568,7 @@ mod source {
 	use std::collections::HashMap;
 
 	use arrow_array::RecordBatch;
-	use reifydb_codec::row::layout::RowLayout;
+	use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, TimeSource},
 		interface::{
@@ -688,17 +688,29 @@ mod source {
 				declare(engine);
 				match kind {
 					"series" => Op::Series(
-						SourceOperator::from_columns(SOURCE, &[], HashMap::new()).unwrap(),
+						SourceOperator::from_columns(
+							SOURCE,
+							&[],
+							HashMap::new(),
+							RowFamily::Series,
+						)
+						.unwrap(),
 					),
 					"table" => Op::Table(
-						SourceOperator::from_columns(SOURCE, &table().columns, HashMap::new())
-							.unwrap(),
+						SourceOperator::from_columns(
+							SOURCE,
+							&table().columns,
+							HashMap::new(),
+							RowFamily::Table,
+						)
+						.unwrap(),
 					),
 					"view" => Op::View(
 						SourceOperator::from_columns(
 							SOURCE,
 							series_view().columns(),
 							HashMap::new(),
+							RowFamily::Series,
 						)
 						.unwrap(),
 					),
@@ -707,6 +719,7 @@ mod source {
 							SOURCE,
 							&ringbuffer().columns,
 							HashMap::new(),
+							RowFamily::RingBuffer,
 						)
 						.unwrap(),
 					),
@@ -757,17 +770,29 @@ mod source {
 				declare(engine);
 				match kind {
 					"series" => Op::Series(
-						SourceOperator::from_columns(SOURCE, &[], HashMap::new()).unwrap(),
+						SourceOperator::from_columns(
+							SOURCE,
+							&[],
+							HashMap::new(),
+							RowFamily::Series,
+						)
+						.unwrap(),
 					),
 					"table" => Op::Table(
-						SourceOperator::from_columns(SOURCE, &table().columns, HashMap::new())
-							.unwrap(),
+						SourceOperator::from_columns(
+							SOURCE,
+							&table().columns,
+							HashMap::new(),
+							RowFamily::Table,
+						)
+						.unwrap(),
 					),
 					"view" => Op::View(
 						SourceOperator::from_columns(
 							SOURCE,
 							series_view().columns(),
 							HashMap::new(),
+							RowFamily::Series,
 						)
 						.unwrap(),
 					),
@@ -776,6 +801,7 @@ mod source {
 							SOURCE,
 							&ringbuffer().columns,
 							HashMap::new(),
+							RowFamily::RingBuffer,
 						)
 						.unwrap(),
 					),

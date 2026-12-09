@@ -39,7 +39,7 @@ use super::{
 };
 use crate::{
 	operator::{
-		HostOperator,
+		DERIVED_SYSTEM_COLUMNS, HostOperator,
 		host::HostContext,
 		row_times,
 		state::{seal::coord::Coord, store},
@@ -79,7 +79,8 @@ impl AggregateOperator {
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?))
+		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?
+			.with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
 	}
 }
 

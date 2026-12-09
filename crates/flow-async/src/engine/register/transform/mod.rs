@@ -113,7 +113,9 @@ impl FlowEngineInner {
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
-		let parent_schema = self.parent_layout(flow_id, input)?.map(|layout| layout.user_schema());
+		let parent = self.parent_layout(flow_id, input)?;
+		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let parent_schema = parent.map(|layout| layout.user_schema());
 		let decoded_schema =
 			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
@@ -130,7 +132,8 @@ impl FlowEngineInner {
 					self.runtime_context.clone(),
 					Arc::clone(ctx),
 				)?
-				.with_decoded_schema(decoded_schema),
+				.with_decoded_schema(decoded_schema)
+				.with_input_system(input_system),
 			),
 		);
 		Ok(())
@@ -147,7 +150,9 @@ impl FlowEngineInner {
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
-		let parent_schema = self.parent_layout(flow_id, input)?.map(|layout| layout.user_schema());
+		let parent = self.parent_layout(flow_id, input)?;
+		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let parent_schema = parent.map(|layout| layout.user_schema());
 		let decoded_schema =
 			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
@@ -164,7 +169,8 @@ impl FlowEngineInner {
 					self.runtime_context.clone(),
 					Arc::clone(ctx),
 				)?
-				.with_decoded_schema(decoded_schema),
+				.with_decoded_schema(decoded_schema)
+				.with_input_system(input_system),
 			),
 		);
 		Ok(())

@@ -20,14 +20,17 @@ use reifydb_core::{
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{error::ValueError, value::system_columns::user_columns};
+use reifydb_value::{
+	error::ValueError,
+	value::system_columns::{SystemColumn, user_columns},
+};
 use tracing::instrument;
 
 use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forward_system_columns,
+		forward_system_columns, forwarded,
 		map::schema_column,
 		schema_context, with_system_columns_of,
 	},
@@ -37,6 +40,7 @@ use crate::{
 pub struct ExtendOperator {
 	parent_schema: Option<SchemaRef>,
 	decoded_schema: Option<SchemaRef>,
+	input_system: Vec<SystemColumn>,
 	operator: OperatorId,
 	expressions: BoundExpressions,
 	labels: Vec<String>,
@@ -61,6 +65,7 @@ impl ExtendOperator {
 		Ok(Self {
 			parent_schema,
 			decoded_schema: None,
+			input_system: Vec::new(),
 			operator,
 			expressions: BoundExpressions::new(expressions, true),
 			labels,
@@ -73,6 +78,11 @@ impl ExtendOperator {
 
 	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
 		self.decoded_schema = decoded_schema;
+		self
+	}
+
+	pub fn with_input_system(mut self, input_system: Vec<SystemColumn>) -> Self {
+		self.input_system = input_system;
 		self
 	}
 
@@ -91,7 +101,8 @@ impl ExtendOperator {
 			.expressions()
 			.iter()
 			.map(|expr| schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone()), &ctx)));
-		Ok(Some(RowLayout::from_schema(&Schema::new(fields))?))
+		Ok(Some(RowLayout::from_schema(&Schema::new(fields))?
+			.with_system_columns(forwarded(&self.input_system))?))
 	}
 
 	#[instrument(name = "flow::operator::extend::extend", level = "trace", skip_all, fields(rows = columns.num_rows()))]

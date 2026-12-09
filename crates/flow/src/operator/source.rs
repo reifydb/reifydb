@@ -5,7 +5,7 @@ use std::{collections::HashMap, iter::once, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	common::CommitVersion,
 	expression::{
@@ -54,8 +54,9 @@ impl SourceOperator {
 		operator: OperatorId,
 		columns: &[Column],
 		sumtypes: HashMap<String, SumTypeId>,
+		family: RowFamily,
 	) -> Result<Self, ValueError> {
-		let layout = source_layout(columns, &[SystemColumn::RowNumbers, SystemColumn::CommitVersion])?;
+		let layout = source_layout(columns, &source_system_columns(family))?;
 		Ok(Self {
 			operator,
 			layout,
@@ -68,7 +69,8 @@ impl SourceOperator {
 		let data = series.data_columns().map(|col| column_field(col).0);
 		Ok(Self {
 			operator,
-			layout: RowLayout::from_schema(&Schema::new(once(key).chain(data).collect::<Vec<_>>()))?,
+			layout: RowLayout::from_schema(&Schema::new(once(key).chain(data).collect::<Vec<_>>()))?
+				.with_system_columns(source_system_columns(RowFamily::Series))?,
 			sumtypes: HashMap::new(),
 		})
 	}
@@ -90,6 +92,16 @@ impl SourceOperator {
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Change::from_flow(self.operator, change.version, diffs, change.changed_at))
 	}
+}
+
+fn source_system_columns(family: RowFamily) -> Vec<SystemColumn> {
+	SystemColumn::ALL
+		.into_iter()
+		.filter(|column| {
+			matches!(column, SystemColumn::RowNumbers | SystemColumn::CommitVersion)
+				|| family.system_columns().contains(column)
+		})
+		.collect()
 }
 
 fn stamp_commit_version(

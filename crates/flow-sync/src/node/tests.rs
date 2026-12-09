@@ -4,6 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
@@ -125,7 +126,8 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	let sol = txn.intern(&symbols(), &[utf8("sol")]).unwrap()[0];
 	let eth = txn.intern(&symbols(), &[utf8("eth")]).unwrap()[0];
 	let mut source = Node::Source(
-		SourceOperator::from_columns(OperatorId(1), &trades_table().columns, HashMap::new()).unwrap(),
+		SourceOperator::from_columns(OperatorId(1), &trades_table().columns, HashMap::new(), RowFamily::Table)
+			.unwrap(),
 	);
 
 	let out = source

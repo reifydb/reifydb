@@ -5,7 +5,7 @@ use std::ops::Deref;
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
-	view::{RowOverlayIndex, RowSlot},
+	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -91,18 +91,38 @@ pub fn source_layout(columns: &[Column], system: &[SystemColumn]) -> Result<RowL
 			},
 		});
 	}
-	for (stamp, column) in system.iter().enumerate() {
-		if !matches!(column, SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion)
-		{
-			return Err(internal_error!("a source layout carries no {} header column", column.name()));
-		}
+	let mut stamp = 0;
+	for column in system {
+		let slot = match column {
+			SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion => {
+				let slot = RowSlot::Overlay(RowOverlayIndex::try_from(stamp)?);
+				stamp += 1;
+				slot
+			}
+			SystemColumn::CreatedAt => RowSlot::Header {
+				base: 0,
+				value: RowHeader::CreatedAt,
+			},
+			SystemColumn::UpdatedAt => RowSlot::Header {
+				base: 0,
+				value: RowHeader::UpdatedAt,
+			},
+			SystemColumn::Time => RowSlot::Header {
+				base: 0,
+				value: RowHeader::Time,
+			},
+			SystemColumn::Sequence => RowSlot::Header {
+				base: 0,
+				value: RowHeader::Sequence,
+			},
+		};
 		layout.push(LayoutColumn {
 			name: column.name().to_string(),
 			field_type: FieldType {
 				value_type: Some(column.ty()),
 				..FieldType::default()
 			},
-			slot: RowSlot::Overlay(RowOverlayIndex::try_from(stamp)?),
+			slot,
 		});
 	}
 	Ok(RowLayout::new(layout))

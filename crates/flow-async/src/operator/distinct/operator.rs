@@ -38,7 +38,7 @@ use tracing::instrument;
 use crate::{
 	error::FlowAsyncError,
 	operator::{
-		HostOperator,
+		DERIVED_SYSTEM_COLUMNS, HostOperator,
 		distinct::state::{DistinctEntry, DistinctLayout, DistinctState, SerializedRow},
 		drops::DropCounter,
 		host::HostContext,
@@ -92,7 +92,14 @@ impl DistinctOperator {
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(self.plan.parent_layout.clone())
+		self.plan
+			.parent_layout
+			.as_ref()
+			.map(|layout| {
+				RowLayout::new(layout.user_columns().cloned().collect())
+					.with_system_columns(DERIVED_SYSTEM_COLUMNS)
+			})
+			.transpose()
 	}
 }
 
