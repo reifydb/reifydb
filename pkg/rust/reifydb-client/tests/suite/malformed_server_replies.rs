@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_client::{HttpClient, EphemeralSubscribeItem, EphemeralSubscriptionConfig, WireFormat, ws::WsClient};
+use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, HttpClient, WireFormat, ws::WsClient};
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{Value as RowValue, duration::Duration, value_type::ValueType};

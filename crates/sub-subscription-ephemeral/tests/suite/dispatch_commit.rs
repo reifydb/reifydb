@@ -16,8 +16,8 @@ use reifydb::{
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
-	ephemeral_subscription::{HydrationConfig, EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};

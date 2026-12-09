@@ -64,7 +64,10 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 	assert_eq!(
 		sink.send_change(
 			WireFormat::Rbcf,
-			vec![(EphemeralSubscriptionId(1), vec![frame_from_rows(columns.clone()).with_op(DiffType::Insert)])]
+			vec![(
+				EphemeralSubscriptionId(1),
+				vec![frame_from_rows(columns.clone()).with_op(DiffType::Insert)]
+			)]
 		),
 		ChangeDelivery::Delivered {
 			failed: vec![EphemeralSubscriptionId(1)]

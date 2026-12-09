@@ -4,7 +4,10 @@
 use std::{error::Error, future::Future, sync::Arc};
 
 use reifydb::runtime::context::clock::Clock;
-use reifydb_client::{Frame, GrpcChange, GrpcClient, GrpcEphemeralSubscription, EphemeralSubscribeItem, EphemeralSubscriptionConfig, WireFormat};
+use reifydb_client::{
+	EphemeralSubscribeItem, EphemeralSubscriptionConfig, Frame, GrpcChange, GrpcClient, GrpcEphemeralSubscription,
+	WireFormat,
+};
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 use tokio::{runtime::Runtime, time::timeout};

@@ -15,9 +15,7 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-use crate::{
-	error::ExtensionError, function::extern_wasm::wrong_uuid_version, loader::extern_wasm::ExternWasmModule,
-};
+use crate::{error::ExtensionError, function::extern_wasm::wrong_uuid_version, loader::extern_wasm::ExternWasmModule};
 
 fn ext_err(err: ExtensionError) -> RoutineError {
 	RoutineError::Wrapped(Box::new(ValueError::from(SdkError::Other(err.to_string()))))

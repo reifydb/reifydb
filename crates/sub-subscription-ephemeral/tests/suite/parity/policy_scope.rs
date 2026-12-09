@@ -18,7 +18,9 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId},
 };
 
-use crate::parity::common::{ColumnValues, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id};
+use crate::parity::common::{
+	ColumnValues, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id,
+};
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));

@@ -15,8 +15,8 @@ use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, duration::Duration, identity::IdentityId, row_number::RowNumber,
-		ephemeral_subscription::hydration_rows::HydrationRows, system_columns::SystemColumn, value_type::ValueType,
+		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
+		row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 

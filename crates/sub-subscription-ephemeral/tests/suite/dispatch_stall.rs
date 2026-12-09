@@ -25,8 +25,8 @@ use reifydb::{
 };
 use reifydb_core::interface::catalog::{
 	config::ConfigKey,
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
-	ephemeral_subscription::{HydrationConfig, EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType};

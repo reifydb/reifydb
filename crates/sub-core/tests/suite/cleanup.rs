@@ -19,7 +19,10 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{duration::Duration, identity::IdentityId, ephemeral_subscription::hydration_rows::HydrationRows, uuid::Uuid7},
+	value::{
+		duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
+		uuid::Uuid7,
+	},
 };
 use tokio::{runtime::Builder, sync::watch};
 

@@ -30,8 +30,8 @@ use reifydb_transaction::{
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		diff_type::DiffType, duration::Duration, identity::IdentityId, partition::ScanPartitions,
-		row_number::RowNumber, ephemeral_subscription::hydration_rows::HydrationRows,
+		diff_type::DiffType, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
+		identity::IdentityId, partition::ScanPartitions, row_number::RowNumber,
 	},
 };
 

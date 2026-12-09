@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
+	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
+	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},

@@ -26,7 +26,13 @@ impl DeliveryBuffer {
 		}
 	}
 
-	pub fn push(&self, ephemeral_subscription_id: EphemeralSubscriptionId, op: DiffType, layout: Arc<RowLayout>, rows: Vec<Row>) {
+	pub fn push(
+		&self,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
+		op: DiffType,
+		layout: Arc<RowLayout>,
+		rows: Vec<Row>,
+	) {
 		self.staging.lock().entry(ephemeral_subscription_id).or_default().push((op, layout, rows));
 	}
 

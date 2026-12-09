@@ -12,7 +12,7 @@ use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, Hy
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
-	value::{duration::Duration, identity::IdentityId, ephemeral_subscription::hydration_rows::HydrationRows},
+	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
 };
 use tracing::debug;
 

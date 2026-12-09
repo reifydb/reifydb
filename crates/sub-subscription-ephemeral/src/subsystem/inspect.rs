@@ -8,7 +8,10 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::{
-	interface::catalog::{id::ephemeral_subscription::EphemeralSubscriptionId, ephemeral_subscription::EphemeralSubscriptionInspector},
+	interface::catalog::{
+		ephemeral_subscription::EphemeralSubscriptionInspector,
+		id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
 	internal_error,
 };
 use reifydb_value::{

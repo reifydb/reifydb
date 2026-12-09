@@ -64,7 +64,12 @@ fn columns_with_row_number(id: i64, row_number: u64) -> (RowLayout, Vec<Row>) {
 	(layout, vec![Row::new(Default::default(), vec![Value::Int64(id), Value::Uint64(row_number)].into())])
 }
 
-fn encode_one(sub_id: EphemeralSubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>), format: WireFormat) -> PushMessage {
+fn encode_one(
+	sub_id: EphemeralSubscriptionId,
+	op: DiffType,
+	columns: (RowLayout, Vec<Row>),
+	format: WireFormat,
+) -> PushMessage {
 	let (message, failed) = encode_entries(format, vec![(sub_id, vec![frame_from_rows(columns).with_op(op)])]);
 	assert!(failed.is_empty(), "a well formed change must encode");
 	message.expect("one encoded entry yields one push")

@@ -3,7 +3,7 @@
 
 use std::thread;
 
-use reifydb::{HydrationConfig, Params, EphemeralSubscription, testing::db::TestDb};
+use reifydb::{EphemeralSubscription, HydrationConfig, Params, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::change::StagedBatch;
 use reifydb_runtime::context::clock::Clock;

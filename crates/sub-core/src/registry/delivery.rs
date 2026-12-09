@@ -37,7 +37,10 @@ impl<S: WireSink> EphemeralSubscriptionDelivery for EphemeralSubscriptionRegistr
 			return DeliveryResult::Delivered;
 		}
 		let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
-			panic!("subscription {} staged rows do not collect into a frame: {error}", ephemeral_subscription_id.0)
+			panic!(
+				"subscription {} staged rows do not collect into a frame: {error}",
+				ephemeral_subscription_id.0
+			)
 		});
 		let now = self.clock.now().to_millis();
 		state.pending.push(frame.with_op(op), now);
