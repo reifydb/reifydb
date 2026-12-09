@@ -124,6 +124,7 @@ impl<'a> RowColumns<'a> {
 	}
 }
 
+#[cfg(all(feature = "mount", reifydb_target = "host", not(reifydb_dst)))]
 pub(crate) fn entry_ids(rows: &[Row], column: &LayoutColumn, position: usize) -> Result<Vec<DictionaryEntryId>, SdkError> {
 	let mut ids = Vec::with_capacity(rows.len());
 	for row in rows {
