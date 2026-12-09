@@ -15,10 +15,7 @@ pub mod convert;
 pub mod device;
 pub mod error;
 pub mod persist;
-pub mod predicate;
 pub mod reader;
-pub mod scalar;
-pub mod selection;
 pub mod session;
 pub mod store;
 #[cfg(feature = "testing")]

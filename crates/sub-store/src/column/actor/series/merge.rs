@@ -16,7 +16,7 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	value::batch::combine::concat_columns,
 };
-use reifydb_engine::vm::volcano::scan::column_decode::{BlockDecoder, Decoded};
+use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
 use reifydb_store_column::{
 	block::BlockData,
 	bucket::{Bucket, is_closed},
@@ -95,12 +95,7 @@ impl SeriesMaterializationActor {
 					block: block.id,
 				})?
 				.read(None)?;
-			let Decoded::Block(data) = decoder.decode(stored, None)? else {
-				return Err(SubStoreError::BlockFileMissing {
-					block: block.id,
-				}
-				.into());
-			};
+			let data = decoder.decode(stored)?;
 			per_block.push(self.block_columns(&data)?);
 		}
 		let schema: Vec<(String, ValueType)> =

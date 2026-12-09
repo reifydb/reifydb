@@ -4,14 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_value::{
-	error::ValueError,
 	reifydb_assertions,
 	value::value_type::{ValueType, field::FieldType},
 };
 use serde::{Deserialize, Serialize};
 use vortex_array::ArrayRef;
-
-use crate::error::vortex;
 
 #[derive(Clone)]
 pub struct ColumnChunks {
@@ -126,28 +123,6 @@ impl BlockData {
 
 	pub fn column_by_name(&self, name: &str) -> Option<(usize, &ColumnChunks)> {
 		self.schema.iter().position(|(n, _, _)| n == name).map(|i| (i, &self.columns[i]))
-	}
-
-	pub fn view_range(&self, start: usize, end: usize) -> Result<BlockData, ValueError> {
-		reifydb_assertions! {
-			assert!(start <= end, "view_range: start {start} > end {end}");
-		}
-		let mut sliced_columns = Vec::with_capacity(self.columns.len());
-		for column in &self.columns {
-			let ranges = column.iter_range_chunks(start, end);
-			let mut sliced_chunks = Vec::with_capacity(ranges.len());
-			for (idx, s, e) in ranges {
-				sliced_chunks.push(column.chunks[idx].slice(s..e).map_err(vortex("view_range"))?);
-			}
-			sliced_columns.push(ColumnChunks::new(
-				column.ty.clone(),
-				column.nullable,
-				column.field_type.clone(),
-				sliced_chunks,
-			));
-		}
-		Ok(BlockData::new(Arc::clone(&self.schema), sliced_columns)
-			.with_block_encoding(self.block_encoding.clone()))
 	}
 }
 

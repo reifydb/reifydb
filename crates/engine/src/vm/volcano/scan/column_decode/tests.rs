@@ -29,7 +29,7 @@ use reifydb_value::{
 	},
 };
 
-use super::{BlockDecoder, Decoded};
+use super::BlockDecoder;
 
 struct Counting {
 	decodes: Arc<AtomicUsize>,
@@ -163,19 +163,12 @@ fn delta_decoder() -> BlockDecoder {
 	BlockDecoder::new(BlockEncodings::builder().register(DELTA, DeltaEncoding::new).configure(), new_session())
 }
 
-fn decoded(result: Result<Decoded, ValueError>) -> BlockData {
-	match result.unwrap() {
-		Decoded::Block(data) => data,
-		Decoded::Skip(_) => panic!("expected a decoded block, got a skip"),
-	}
+fn decoded(result: Result<BlockData, ValueError>) -> BlockData {
+	result.unwrap()
 }
 
-fn read_all(data: BlockData, predicate: Option<Predicate>) -> Vec<RecordBatch> {
+fn read_all(data: BlockData) -> Vec<RecordBatch> {
 	let reader = BlockReader::new(Arc::new(data), 1024, new_session());
-	let reader = match predicate {
-		Some(predicate) => reader.with_predicate(predicate),
-		None => reader,
-	};
 	reader.collect::<Result<Vec<_>, ValueError>>().unwrap()
 }
 
@@ -193,7 +186,7 @@ fn int64_values(batches: &[RecordBatch], name: &str) -> Vec<i64> {
 		.collect()
 }
 
-fn error_of(result: Result<Decoded, ValueError>) -> (String, String) {
+fn error_of(result: Result<BlockData, ValueError>) -> (String, String) {
 	let Err(err) = result else {
 		panic!("expected the decode to fail");
 	};
@@ -233,14 +226,14 @@ fn mask_decodes_the_whole_block() {
 #[test]
 fn unknown_name_fails() {
 	let decoder = BlockDecoder::new(BlockEncodings::empty(), new_session());
-	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2], vec![5, 6], 1), None));
+	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2], vec![5, 6], 1)));
 	assert_eq!(code, "BENC_001");
 	assert!(message.contains(DELTA), "the error must name the encoding: {message}");
 }
 
 #[test]
 fn newer_version_fails() {
-	let (code, message) = error_of(delta_decoder().decode(encoded_block(vec![1, 2], vec![5, 6], 2), None));
+	let (code, message) = error_of(delta_decoder().decode(encoded_block(vec![1, 2], vec![5, 6], 2)));
 	assert_eq!(code, "BENC_002");
 	assert!(message.contains('2') && message.contains('1'), "the error must name both versions: {message}");
 }
@@ -249,7 +242,7 @@ fn newer_version_fails() {
 fn a_decode_that_drops_a_user_column_fails() {
 	let decoder =
 		BlockDecoder::new(BlockEncodings::builder().register(DELTA, || Truncating).configure(), new_session());
-	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2, 3], vec![5, 6, 9], 1), None));
+	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2, 3], vec![5, 6, 9], 1)));
 	assert_eq!(code, "BENC_011");
 	assert!(message.contains(DELTA), "the error must name the encoding: {message}");
 }
@@ -281,7 +274,7 @@ fn skipped_block_schema_matches_a_decoded_block() {
 
 #[test]
 fn system_columns_rejoin_in_order() {
-	let data = decoded(delta_decoder().decode(encoded_block(vec![1, 2, 3], vec![5, 6, 9], 1), None));
+	let data = decoded(delta_decoder().decode(encoded_block(vec![1, 2, 3], vec![5, 6, 9], 1)));
 	let schema: Vec<_> = data.schema.iter().map(|(name, ty, _)| (name.as_str(), ty.clone())).collect();
 	assert_eq!(
 		schema,
@@ -295,7 +288,7 @@ fn system_columns_rejoin_in_order() {
 		]
 	);
 	assert!(data.block_encoding.is_none(), "a decoded block must not carry the header into the reader");
-	let batches = read_all(data, None);
+	let batches = read_all(data);
 	let commit: Vec<u64> = batches
 		.iter()
 		.flat_map(|batch| {

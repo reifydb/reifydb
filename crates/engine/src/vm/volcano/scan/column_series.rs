@@ -3,7 +3,10 @@
 
 use std::{cmp::Reverse, collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	common::TimeSource,
 	error::diagnostic::{internal::internal, query::no_column_block},
@@ -26,7 +29,6 @@ use crate::vm::volcano::{
 	scan::{
 		column_block_sequence::BlockSequenceReader,
 		column_decode::BlockDecoder,
-		column_predicate::series_scan_predicate,
 		column_prune::prune_series_blocks,
 		series::series_entries,
 		source_system_columns,
@@ -48,6 +50,8 @@ pub struct ColumnSeriesScanNode {
 	partition: Option<Partition>,
 	context: Arc<QueryContext>,
 	layout: RowLayout,
+	key_slot: RowSlot,
+	tag_slot: Option<RowSlot>,
 	ready: VecDeque<Row>,
 	state: ScanState,
 }
@@ -66,6 +70,11 @@ impl ColumnSeriesScanNode {
 			source_system_columns(!def.partition_by.is_empty(), def.time != TimeSource::None, true, false);
 		let layout =
 			overlay_layout(series_entries(def, &system_columns)?, format!("column series {}", def.name))?;
+		let key_slot = layout_slot(&layout, def.key.column(), &def.name)?;
+		let tag_slot = match variant_tag {
+			Some(_) => Some(layout_slot(&layout, "tag", &def.name)?),
+			None => None,
+		};
 		Ok(Self {
 			series,
 			key_range_start,
@@ -74,6 +83,8 @@ impl ColumnSeriesScanNode {
 			partition,
 			context,
 			layout,
+			key_slot,
+			tag_slot,
 			ready: VecDeque::new(),
 			state: ScanState::Unopened,
 		})
@@ -115,8 +126,6 @@ impl ColumnSeriesScanNode {
 
 		let blocks_were_empty = blocks.is_empty();
 
-		let predicate = series_scan_predicate(def, self.key_range_start, self.key_range_end, self.variant_tag);
-
 		let mut pruned = prune_series_blocks(blocks, self.key_range_start, self.key_range_end);
 		if blocks_were_empty && self.series_reads_as_empty(rx, def)? {
 			return Ok(ScanState::Done);
@@ -140,13 +149,39 @@ impl ColumnSeriesScanNode {
 
 		Ok(ScanState::Reading(Box::new(
 			BlockSequenceReader::new(Arc::clone(&store), pruned, self.context.batch_size as usize)
-				.with_predicate(predicate)
 				.with_decoder(Some(BlockDecoder::new(
 					services.block_encodings.clone(),
 					store.session().clone(),
 				))),
 		)))
 	}
+
+	fn admits(&self, row: &Row) -> Result<bool, ValueError> {
+		if let (Some(tag), Some(slot)) = (self.variant_tag, self.tag_slot)
+			&& row.u8(slot) != Some(tag)
+		{
+			return Ok(false);
+		}
+		if self.key_range_start.is_none() && self.key_range_end.is_none() {
+			return Ok(true);
+		}
+		let def = self.series.def();
+		let value = row.value(self.key_slot);
+		let Some(key) = def.key_to_u64(value.clone()) else {
+			return Err(ValueError(Box::new(internal(format!(
+				"series {} holds key {} in a column block, which has no u64 key",
+				def.name, value
+			)))));
+		};
+		Ok(self.key_range_start.is_none_or(|start| key >= start) && self.key_range_end.is_none_or(|end| key < end))
+	}
+}
+
+fn layout_slot(layout: &RowLayout, column: &str, series: &str) -> Result<RowSlot, ValueError> {
+	let position = layout.position(column).ok_or_else(|| {
+		ValueError(Box::new(internal(format!("column series {series} has no column {column} in its layout"))))
+	})?;
+	Ok(layout.columns()[position].slot)
 }
 
 fn bucket_order(block: &ColumnBlock) -> (u64, Option<Partition>) {
@@ -176,11 +211,18 @@ impl QueryNode for ColumnSeriesScanNode {
 			};
 			match reader.next()? {
 				Some(batch) => {
-					self.ready = split_against(
+					let rows = split_against(
 						&self.layout,
 						&batch,
 						&format!("a column block of series {}", self.series.def().name),
-					)?
+					)?;
+					let mut ready = VecDeque::with_capacity(rows.len());
+					for row in rows {
+						if self.admits(&row)? {
+							ready.push_back(row);
+						}
+					}
+					self.ready = ready;
 				}
 				None => self.state = ScanState::Done,
 			}

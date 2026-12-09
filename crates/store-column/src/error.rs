@@ -37,13 +37,6 @@ pub enum StoreColumnError {
 		reason: String,
 	},
 
-	#[error("predicate: {value} cannot be compared with column '{column}' of type {ty}")]
-	PredicateValue {
-		column: String,
-		ty: String,
-		value: String,
-	},
-
 	#[error("persist: column '{column}' is stored as {stored} but its field type reads as {expected}")]
 	DTypeMismatch {
 		column: String,
@@ -140,25 +133,6 @@ impl IntoDiagnostic for StoreColumnError {
 				fragment: Fragment::None,
 				label: None,
 				help: None,
-				notes: vec![],
-				cause: None,
-				operator_chain: None,
-			},
-
-			StoreColumnError::PredicateValue {
-				column,
-				ty,
-				value,
-			} => Diagnostic {
-				code: "COL_022".to_string(),
-				rql: None,
-				message: format!(
-					"predicate: {value} cannot be compared with column '{column}' of type {ty}"
-				),
-				column: None,
-				fragment: Fragment::None,
-				label: Some("value type does not match the column".to_string()),
-				help: Some("compare the column with a value of its own type".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

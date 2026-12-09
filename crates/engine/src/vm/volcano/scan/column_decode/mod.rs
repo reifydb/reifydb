@@ -7,10 +7,8 @@ use reifydb_catalog::store::series::shape::deserialize_encoding_config;
 use reifydb_core::value::batch::{batch, combine::concat_columns};
 use reifydb_extension::block_encoding::{error::BlockEncodingError, registry::BlockEncodings};
 use reifydb_store_column::{
-	block::{BlockData, ColumnChunks, Schema},
+	block::{BlockData, ColumnChunks},
 	convert::{to_arrow, to_vortex},
-	predicate::{Predicate, evaluate},
-	selection::Selection,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -18,11 +16,6 @@ use reifydb_value::{
 	value::{system_columns::SystemColumn, value_type::field::to_field},
 };
 use vortex_session::VortexSession;
-
-pub enum Decoded {
-	Skip(Schema),
-	Block(BlockData),
-}
 
 pub struct BlockDecoder {
 	encodings: BlockEncodings,
@@ -37,22 +30,10 @@ impl BlockDecoder {
 		}
 	}
 
-	pub fn decode(&self, data: BlockData, predicate: Option<&Predicate>) -> Result<Decoded, ValueError> {
+	pub fn decode(&self, data: BlockData) -> Result<BlockData, ValueError> {
 		let Some(header) = data.block_encoding.clone() else {
-			return Ok(Decoded::Block(data));
+			return Ok(data);
 		};
-		if let Some(predicate) = predicate
-			&& matches!(evaluate(&data, predicate, &self.session)?, Selection::None_)
-		{
-			let mut schema: Vec<_> =
-				header.user.iter().map(|c| (c.name.clone(), c.ty.clone(), c.nullable)).collect();
-			schema.extend(data
-				.schema
-				.iter()
-				.filter(|(name, _, _)| SystemColumn::from_name(name).is_some())
-				.cloned());
-			return Ok(Decoded::Skip(Arc::new(schema)));
-		}
 		let encoding = self.encodings.get(&header.name).ok_or_else(|| BlockEncodingError::UnknownName {
 			name: header.name.clone(),
 			fragment: Fragment::None,
@@ -120,7 +101,7 @@ impl BlockDecoder {
 			schema.push(entry);
 			columns.push(chunks);
 		}
-		Ok(Decoded::Block(BlockData::new(Arc::new(schema), columns)))
+		Ok(BlockData::new(Arc::new(schema), columns))
 	}
 }
 

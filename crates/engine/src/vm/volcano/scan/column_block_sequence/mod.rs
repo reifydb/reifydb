@@ -6,12 +6,10 @@ use std::sync::Arc;
 use arrow_array::RecordBatch;
 use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock};
 use reifydb_extension::block_encoding::error::BlockEncodingError;
-use reifydb_store_column::{
-	block::Schema, device::BlockFileKey, predicate::Predicate, reader::BlockReader, store::ColumnStore,
-};
+use reifydb_store_column::{device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_value::error::ValueError;
 
-use crate::vm::volcano::scan::column_decode::{BlockDecoder, Decoded};
+use crate::vm::volcano::scan::column_decode::BlockDecoder;
 
 pub(crate) struct BlockSequenceReader {
 	store: Arc<ColumnStore>,
@@ -19,8 +17,6 @@ pub(crate) struct BlockSequenceReader {
 	batch_size: usize,
 	index: usize,
 	current: Option<BlockReader>,
-	schema: Option<Schema>,
-	predicate: Option<Predicate>,
 	decoder: Option<BlockDecoder>,
 }
 
@@ -32,15 +28,8 @@ impl BlockSequenceReader {
 			batch_size,
 			index: 0,
 			current: None,
-			schema: None,
-			predicate: None,
 			decoder: None,
 		}
-	}
-
-	pub(crate) fn with_predicate(mut self, predicate: Option<Predicate>) -> Self {
-		self.predicate = predicate;
-		self
 	}
 
 	pub(crate) fn with_decoder(mut self, decoder: Option<BlockDecoder>) -> Self {
@@ -84,27 +73,11 @@ impl BlockSequenceReader {
 					}
 					.into());
 				}
-				(Some(decoder), Some(_)) => match decoder.decode(data, self.predicate.as_ref())? {
-					Decoded::Skip(schema) => {
-						if self.schema.is_none() {
-							self.schema = Some(schema);
-						}
-						continue;
-					}
-					Decoded::Block(data) => data,
-				},
+				(Some(decoder), Some(_)) => decoder.decode(data)?,
 			};
-			let data = Arc::new(data);
 
-			if self.schema.is_none() {
-				self.schema = Some(Arc::clone(&data.schema));
-			}
-
-			let reader = BlockReader::new(data, self.batch_size, self.store.session().clone());
-			self.current = Some(match self.predicate.clone() {
-				Some(predicate) => reader.with_predicate(predicate),
-				None => reader,
-			});
+			self.current =
+				Some(BlockReader::new(Arc::new(data), self.batch_size, self.store.session().clone()));
 		}
 	}
 }
