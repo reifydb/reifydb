@@ -246,8 +246,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 		)?;
 		let capabilities = <C as OperatorMetadata>::CAPABILITIES;
 		let mounted = mount(core, self.operator_id, capabilities);
-		let schema = mounted.output_layout()?.map(|layout| layout.user_schema());
-		let operator = ApplyOperator::new(schema, self.operator_id, mounted, &self.with)?
+		let layout = mounted.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
+		let operator = ApplyOperator::new(layout, self.operator_id, mounted, &self.with)?
 			.with_input_layout(self.input_layout)
 			.with_bound_layouts()?;
 

@@ -3,7 +3,6 @@
 
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	common::JoinType,
@@ -86,7 +85,7 @@ fn widest(left: Option<Duration>, right: Option<Duration>) -> Option<Duration> {
 pub struct JoinSideConfig {
 	pub operator: OperatorId,
 	pub exprs: Vec<Expression>,
-	pub schema: SchemaRef,
+	pub layout: RowLayout,
 }
 
 pub struct JoinOperator {
@@ -98,8 +97,8 @@ pub struct JoinOperator {
 	right_exprs: Vec<Expression>,
 	bound: RefCell<Vec<(JoinSide, RowLayout, Arc<Vec<KeyRead>>)>>,
 	alias: Option<String>,
-	left_schema: SchemaRef,
-	right_schema: SchemaRef,
+	left_user_layout: RowLayout,
+	right_user_layout: RowLayout,
 	left_system: Vec<SystemColumn>,
 	left_layout: Option<RowLayout>,
 	right_layout: Option<RowLayout>,
@@ -150,14 +149,14 @@ impl JoinOperator {
 		let right_node = right.operator;
 		let left_exprs = left.exprs;
 		let right_exprs = right.exprs;
-		let left_schema = left.schema;
-		let right_schema = right.schema;
+		let left_user_layout = left.layout;
+		let right_user_layout = right.layout;
 		let strategy = JoinStrategy::from(join_type, pick.is_some());
-		let left_kept = dictionary_columns(&left_schema)?.into_iter().collect();
-		let right_kept = dictionary_columns(&right_schema)?.into_iter().collect();
+		let left_kept = dictionary_columns(&left_user_layout)?.into_iter().collect();
+		let right_kept = dictionary_columns(&right_user_layout)?.into_iter().collect();
 
-		let left_layout = Some(RowLayout::from_schema(&left_schema)?);
-		let right_layout = Some(RowLayout::from_schema(&right_schema)?);
+		let left_layout = Some(left_user_layout.clone());
+		let right_layout = Some(right_user_layout.clone());
 		Ok(Self {
 			operator,
 			strategy,
@@ -168,8 +167,8 @@ impl JoinOperator {
 			bound: RefCell::new(Vec::new()),
 			columns: JoinedRowsCache::new(alias.clone(), natural),
 			alias,
-			left_schema,
-			right_schema,
+			left_user_layout,
+			right_user_layout,
 			left_system: Vec::new(),
 			left_layout,
 			right_layout,

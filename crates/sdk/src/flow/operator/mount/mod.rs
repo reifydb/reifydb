@@ -23,7 +23,7 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 };
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, TimedOutput, apply::declared_schema, host::HostContext},
+	operator::{BoxedHostOperator, HostOperator, TimedOutput, apply::declared_layout, host::HostContext},
 	timer::Timer,
 };
 use reifydb_runtime::fatal::{
@@ -179,9 +179,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		declared_schema(self.output_columns.iter().map(|column| (column.name, &column.type_constraint)))
-			.map(|schema| RowLayout::from_schema(&schema))
-			.transpose()
+		declared_layout(self.output_columns.iter().map(|column| (column.name, &column.type_constraint)))
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {

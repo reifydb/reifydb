@@ -3,7 +3,6 @@
 
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::{LayoutColumn, RowLayout},
@@ -94,8 +93,8 @@ pub struct LookupConfig {
 	pub partition_by: Vec<String>,
 	pub shape: RowShape,
 	pub left: Vec<Expression>,
-	pub left_schema: SchemaRef,
-	pub right_schema: SchemaRef,
+	pub left_user_layout: RowLayout,
+	pub right_user_layout: RowLayout,
 	pub alias: Option<String>,
 	pub left_drop: Option<Duration>,
 	pub left_forget: Option<Duration>,
@@ -231,11 +230,11 @@ impl LookupOperator {
 	pub fn new(config: LookupConfig) -> Result<Self, ValueError> {
 		let forget = LookupForget::new(config.left_forget);
 		let columns = JoinedRowsCache::new(config.alias.clone(), false);
-		let left_kept = dictionary_columns(&config.left_schema)?.into_iter().collect();
+		let left_kept = dictionary_columns(&config.left_user_layout)?.into_iter().collect();
 		let cache = RefCell::new(LookupCache::new(config.cache_entries));
 		let operator = config.operator;
-		let left_layout = Some(RowLayout::from_schema(&config.left_schema)?);
-		let right_layout = Some(RowLayout::from_schema(&config.right_schema)?);
+		let left_layout = Some(config.left_user_layout.clone());
+		let right_layout = Some(config.right_user_layout.clone());
 		let stored_right = stored_layout(&config.shape)?;
 		Ok(Self {
 			config,

@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{Expression, name::display_label},
@@ -12,12 +11,9 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	value::{batch::empty_batch, column::factory::tag_label},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::{
-	expression::context::EvalContext,
-	tree::{Layout, Tree},
-};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
@@ -26,7 +22,7 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, is_sumtype_tag, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -36,14 +32,14 @@ use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forwarded, project_rows, schema_context, schema_input_layout,
+		forwarded, layout_context, parent_input_layout, project_rows,
 	},
 	txn::Find,
 };
 
 pub struct MapOperator {
-	parent_schema: Option<SchemaRef>,
-	decoded_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
+	decoded_layout: Option<RowLayout>,
 	input_system: Vec<SystemColumn>,
 	input_layout: Option<RowLayout>,
 	operator: OperatorId,
@@ -55,7 +51,7 @@ pub struct MapOperator {
 
 impl MapOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		expressions: Vec<Expression>,
 		routines: Routines,
@@ -63,8 +59,8 @@ impl MapOperator {
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		Ok(Self {
-			parent_schema,
-			decoded_schema: None,
+			parent_layout,
+			decoded_layout: None,
 			input_system: Vec::new(),
 			input_layout: None,
 			operator,
@@ -75,8 +71,8 @@ impl MapOperator {
 		})
 	}
 
-	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
-		self.decoded_schema = decoded_schema;
+	pub fn with_decoded_layout(mut self, decoded_layout: Option<RowLayout>) -> Self {
+		self.decoded_layout = decoded_layout;
 		self
 	}
 
@@ -91,20 +87,19 @@ impl MapOperator {
 	}
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		let parent = self.parent_schema.as_ref();
-		let typing = self.decoded_schema.as_ref().or(parent);
+		let parent = self.parent_layout.as_ref();
+		let typing = self.decoded_layout.as_ref().or(parent);
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),
 		};
-		let ctx = schema_context(typing, &self.routines, &self.runtime_context, &self.ctx, &statement);
-		let schema = Schema::new(
-			self.expressions
-				.expressions()
-				.iter()
-				.map(|expr| schema_column(parent, expr, &ctx))
-				.collect::<Vec<FieldRef>>(),
-		);
-		Ok(Some(RowLayout::from_schema(&schema)?.with_system_columns(forwarded(&self.input_system))?))
+		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
+		let columns = self
+			.expressions
+			.expressions()
+			.iter()
+			.map(|expr| layout_column(parent, typing, expr, &ctx))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Some(RowLayout::overlay(columns)?.with_system_columns(forwarded(&self.input_system))?))
 	}
 
 	#[instrument(name = "flow::operator::map::project", level = "trace", skip_all, fields(rows = rows.len()))]
@@ -150,42 +145,51 @@ impl MapOperator {
 	}
 }
 
-pub fn schema_column(parent: Option<&SchemaRef>, expression: &Expression, ctx: &EvalContext) -> FieldRef {
+pub fn layout_column(
+	parent: Option<&RowLayout>,
+	typing: Option<&RowLayout>,
+	expression: &Expression,
+	ctx: &EvalContext,
+) -> Result<(String, FieldType), ValueError> {
 	let source = match expression {
 		Expression::Alias(alias) => alias.expression.as_ref(),
 		other => other,
 	};
 	let label = display_label(expression);
+	let column_named = |parent: &RowLayout, name: &str| {
+		parent.columns().iter().find(|column| column.name == name).map(|column| column.field_type.clone())
+	};
 	let (parent_field, resolved) = match (parent, source) {
 		(Some(parent), Expression::Column(column)) => {
 			let name = column.0.name.text();
-			match parent.field_with_name(name) {
-				Ok(field) => (Some(field), false),
-				Err(_) => (
-					parent.field_with_name(&format!("{name}_tag"))
-						.ok()
-						.filter(|field| is_sumtype_tag(field)),
+			match column_named(parent, name) {
+				Some(field_type) => (Some(field_type), false),
+				None => (
+					column_named(parent, &format!("{name}_tag"))
+						.filter(|field_type| field_type.sumtype.is_some()),
 					true,
 				),
 			}
 		}
 		_ => (None, false),
 	};
-	let resolved_field = || {
-		Tree::resolve(expression, &Layout::of(ctx.batch.schema()), ctx)
+	let field_type = match parent_field {
+		Some(field_type) => Some(field_type),
+		None => RowExpr::bind(expression, typing.unwrap_or(&RowLayout::empty()), ctx)
 			.ok()
-			.map(|tree| tree.field().as_ref().clone())
+			.map(|expr| expr.field_type())
+			.transpose()?,
 	};
-	match parent_field.cloned().or_else(resolved_field) {
-		Some(field) => {
-			let name = match resolved {
-				true => tag_label(&field, label.text()),
+	Ok(match field_type {
+		Some(field_type) => {
+			let name = match resolved && field_type.sumtype.is_some() && !label.text().ends_with("_tag") {
+				true => format!("{}_tag", label.text()),
 				false => label.text().to_string(),
 			};
-			Arc::new(field.with_name(name))
+			(name, field_type)
 		}
-		None => Arc::new(to_field(label.text(), &FieldType::from(ValueType::Any))),
-	}
+		None => (label.text().to_string(), FieldType::from(ValueType::Any)),
+	})
 }
 
 impl MapOperator {
@@ -196,7 +200,7 @@ impl MapOperator {
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
 		let input = match &self.input_layout {
 			Some(layout) => Some(layout.clone()),
-			None => schema_input_layout(self.parent_schema.as_ref(), &self.input_system)?,
+			None => parent_input_layout(self.parent_layout.as_ref(), &self.input_system)?,
 		};
 		let mut result = Vec::new();
 		let mut literals = None;

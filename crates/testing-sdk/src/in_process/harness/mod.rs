@@ -25,7 +25,7 @@ use reifydb_core::{
 use reifydb_flow_async::{
 	operator::{
 		HostOperator,
-		apply::{ApplyOperator, output_schema_of},
+		apply::{ApplyOperator, output_layout_of},
 		host::TxnHostContext,
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
@@ -92,13 +92,13 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	) -> Result<ApplyOperator, SdkError> {
 		let logic = C::create(operator_id, &ExtensionParams::new("operator", params.clone()), with)?;
 		let mounted = mount(logic, operator_id, <C as OperatorMetadata>::CAPABILITIES);
-		let declared = mounted.output_layout()?.map(|layout| layout.user_schema());
+		let declared = mounted.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		let sources = match input {
 			Some(_) => mounted.output_dictionaries(),
 			None => Vec::new(),
 		};
-		let schema = output_schema_of(input.map(RowLayout::user_schema), declared, &sources)?;
-		Ok(ApplyOperator::new(schema, operator_id, mounted, with)?
+		let layout = output_layout_of(input.map(RowLayout::user_layout).transpose()?, declared, &sources)?;
+		Ok(ApplyOperator::new(layout, operator_id, mounted, with)?
 			.with_input_layout(input.cloned())
 			.with_bound_layouts()?)
 	}

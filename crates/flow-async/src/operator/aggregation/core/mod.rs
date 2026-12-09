@@ -3,7 +3,7 @@
 
 use std::{borrow::Cow, collections::HashMap, mem::size_of, sync::Arc};
 
-use arrow_schema::{Field, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	error::diagnostic::flow::aggregate::{
 		flow_digest_accuracy_given_for_digest, flow_digest_accuracy_required, flow_digest_input_rejected,
@@ -13,10 +13,7 @@ use reifydb_core::{
 	internal_err,
 	metrics::heap::HeapSize,
 };
-use reifydb_evaluate::{
-	expression::context::EvalContext,
-	tree::{Layout, Tree},
-};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{
 	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
 	context::FlowContext,
@@ -32,7 +29,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::{Digest, DigestError},
 		row_number::RowNumber,
-		value_type::{ValueType, field::from_field},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -225,9 +222,9 @@ impl SlotViews {
 fn declared_slot_type(
 	kind: SlotKind,
 	input: &SlotInput,
-	parent_schema: Option<&SchemaRef>,
+	parent_layout: Option<&RowLayout>,
 	args: &[Expression],
-	schema_ctx: &EvalContext,
+	layout_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match kind {
 		SlotKind::Count {
@@ -236,10 +233,10 @@ fn declared_slot_type(
 		SlotKind::WindowStart | SlotKind::WindowEnd | SlotKind::WindowLast => Some(ValueType::DateTime),
 		SlotKind::WindowDuration => Some(ValueType::Duration),
 		SlotKind::Min | SlotKind::Max | SlotKind::First | SlotKind::Last => {
-			slot_input_type(input, parent_schema, args, schema_ctx)
+			slot_input_type(input, parent_layout, args, layout_ctx)
 		}
-		SlotKind::Sum => sum_type(&slot_input_type(input, parent_schema, args, schema_ctx)?),
-		SlotKind::Avg => avg_type(&slot_input_type(input, parent_schema, args, schema_ctx)?),
+		SlotKind::Sum => sum_type(&slot_input_type(input, parent_layout, args, layout_ctx)?),
+		SlotKind::Avg => avg_type(&slot_input_type(input, parent_layout, args, layout_ctx)?),
 		SlotKind::Digest {
 			..
 		} => None,
@@ -248,23 +245,25 @@ fn declared_slot_type(
 
 fn slot_input_type(
 	input: &SlotInput,
-	parent_schema: Option<&SchemaRef>,
+	parent_layout: Option<&RowLayout>,
 	args: &[Expression],
-	schema_ctx: &EvalContext,
+	layout_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match input {
-		SlotInput::Column(name) => known_inner_type(parent_schema?.field_with_name(name).ok()?),
+		SlotInput::Column(name) => {
+			known_inner_type(&parent_layout?.columns().iter().find(|column| column.name == *name)?.field_type)
+		}
 		SlotInput::Expr(index) => {
-			let tree = Tree::resolve(args.get(*index)?, &Layout::of(schema_ctx.batch.schema()), schema_ctx)
-				.ok()?;
-			known_inner_type(tree.field().as_ref())
+			let typing = parent_layout.cloned().unwrap_or_default();
+			let expr = RowExpr::bind(args.get(*index)?, &typing, layout_ctx).ok()?;
+			known_inner_type(&expr.field_type().ok()?)
 		}
 		_ => None,
 	}
 }
 
-fn known_inner_type(field: &Field) -> Option<ValueType> {
-	match from_field(field).ok()?.value_type?.inner_type() {
+fn known_inner_type(field_type: &FieldType) -> Option<ValueType> {
+	match field_type.value_type.as_ref()?.inner_type() {
 		ValueType::Any => None,
 		inner => Some(inner.clone()),
 	}
@@ -355,7 +354,7 @@ fn row_types(row: &EmitRow) -> Vec<Option<ValueType>> {
 
 pub struct Aggregation {
 	pub operator: OperatorId,
-	pub output_schema: SchemaRef,
+	pub output_layout: RowLayout,
 	pub group_by: Vec<Expression>,
 	pub group_names: Vec<String>,
 	pub aggregate_output_names: Vec<String>,

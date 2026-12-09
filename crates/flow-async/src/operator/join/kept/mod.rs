@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{expression::Expression, row::JoinPick};
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		dictionary::DictionaryId,
-		value_type::{ValueType, field::from_field},
+		value_type::ValueType,
 	},
 };
 
 pub(crate) fn kept_dictionary_columns(
-	left: &Schema,
-	right: &Schema,
+	left: &RowLayout,
+	right: &RowLayout,
 	left_keys: &[Expression],
 	right_keys: &[Expression],
 	pick: Option<&JoinPick>,
@@ -49,27 +49,27 @@ pub(crate) fn kept_dictionary_columns(
 	}
 }
 
-pub(crate) fn entry_schema(raw: &Schema, decoded: &Schema, kept: &HashMap<String, DictionaryId>) -> SchemaRef {
-	let fields: Vec<FieldRef> = raw
-		.fields()
-		.iter()
-		.zip(decoded.fields())
-		.map(|(raw, decoded)| match kept.contains_key(raw.name()) {
-			true => raw.clone(),
-			false => decoded.clone(),
-		})
-		.collect();
-	Arc::new(Schema::new(fields))
+pub(crate) fn entry_layout(
+	raw: &RowLayout,
+	decoded: &RowLayout,
+	kept: &HashMap<String, DictionaryId>,
+) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(raw.columns().iter().zip(decoded.columns()).map(|(raw, decoded)| {
+		match kept.contains_key(&raw.name) {
+			true => (raw.name.clone(), raw.field_type.clone()),
+			false => (decoded.name.clone(), decoded.field_type.clone()),
+		}
+	}))
 }
 
-pub(crate) fn dictionary_columns(schema: &Schema) -> Result<HashMap<String, DictionaryId>, ValueError> {
+pub(crate) fn dictionary_columns(layout: &RowLayout) -> Result<HashMap<String, DictionaryId>, ValueError> {
 	let mut columns = HashMap::new();
-	for field in schema.fields() {
-		let field_type = from_field(field)?;
+	for column in layout.columns() {
+		let field_type = &column.field_type;
 		if let (Some(value_type), Some(dictionary)) = (&field_type.value_type, field_type.dictionary_id)
 			&& *value_type.inner_type() == ValueType::DictionaryId
 		{
-			columns.insert(field.name().clone(), dictionary);
+			columns.insert(column.name.clone(), dictionary);
 		}
 	}
 	Ok(columns)

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
@@ -37,8 +35,7 @@ const FORWARDED_SYSTEM_COLUMNS: [SystemColumn; 6] = [
 	SystemColumn::Sequence,
 ];
 
-pub fn schema_context<'a>(
-	parent: Option<&SchemaRef>,
+pub fn layout_context<'a>(
 	routines: &'a Routines,
 	runtime_context: &'a RuntimeContext,
 	ctx: &'a FlowContext,
@@ -51,21 +48,18 @@ pub fn schema_context<'a>(
 		runtime_context,
 		statement,
 		identity: ctx.identity,
-		batch: parent.map(|parent| RecordBatch::new_empty(parent.clone())).unwrap_or_else(empty_batch),
+		batch: empty_batch(),
 		row_count: 1,
 		target: None,
 		take: None,
 	}
 }
 
-pub(crate) fn schema_input_layout(
-	parent: Option<&SchemaRef>,
+pub(crate) fn parent_input_layout(
+	parent: Option<&RowLayout>,
 	system: &[SystemColumn],
 ) -> Result<Option<RowLayout>, ValueError> {
-	match parent {
-		Some(schema) => Ok(Some(RowLayout::from_schema(schema)?.with_system_columns(system.iter().copied())?)),
-		None => Ok(None),
-	}
+	parent.map(|layout| layout.clone().with_system_columns(system.iter().copied())).transpose()
 }
 
 pub(crate) fn forwarded(system: &[SystemColumn]) -> Vec<SystemColumn> {

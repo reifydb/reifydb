@@ -247,11 +247,13 @@ impl Harness<ApplyOperator> {
 	) -> Self {
 		Self::new(|_| {
 			let mounted = mount(logic, operator, capabilities);
-			let schema = mounted
+			let layout = mounted
 				.output_layout()
 				.expect("mounted operator output layout")
-				.map(|layout| layout.user_schema());
-			ApplyOperator::new(schema, operator, mounted, with)
+				.map(|layout| layout.user_layout())
+				.transpose()
+				.expect("mounted operator user layout");
+			ApplyOperator::new(layout, operator, mounted, with)
 				.and_then(ApplyOperator::with_bound_layouts)
 				.expect("apply operator build")
 		})

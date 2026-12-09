@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
@@ -25,7 +24,7 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field},
+			field::FieldType,
 		},
 	},
 };
@@ -51,16 +50,16 @@ pub struct AppendOperator {
 	lanes: AppendLanes,
 }
 
-fn check_lanes(first: &SchemaRef, second: &SchemaRef) -> Result<(), ValueError> {
-	for field in first.fields() {
-		let Ok(other) = second.field_with_name(field.name()) else {
+fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> {
+	for column in first.user_columns() {
+		let Some(other) = second.user_columns().find(|other| other.name == column.name) else {
 			continue;
 		};
-		if let (Some(expected), Some(found)) = (lane_type(&from_field(field)?), lane_type(&from_field(other)?))
+		if let (Some(expected), Some(found)) = (lane_type(&column.field_type), lane_type(&other.field_type))
 			&& expected != found
 		{
 			return Err(ValueError::from(FlowGraphError::AppendLaneMismatch {
-				column: field.name().clone(),
+				column: column.name.clone(),
 				expected: describe(&expected),
 				found: describe(&found),
 			}));
@@ -121,7 +120,7 @@ impl AppendOperator {
 			}));
 		}
 		if let [Some(first), Some(second)] = parent_layouts.as_slice() {
-			check_lanes(&first.user_schema(), &second.user_schema())?;
+			check_lanes(first, second)?;
 		}
 		let input_layouts = parent_layouts.clone();
 		let second_system = parent_layouts[1].as_ref().map(RowLayout::system_columns).unwrap_or_default();

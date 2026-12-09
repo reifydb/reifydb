@@ -3,7 +3,6 @@
 
 use std::{cell::RefCell, iter::repeat_n, sync::Arc};
 
-use arrow_schema::Schema;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
@@ -16,10 +15,10 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		row_number::RowNumber,
-		system_columns::{SystemColumn, is_system_field},
+		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field},
+			field::FieldType,
 		},
 	},
 };
@@ -58,23 +57,23 @@ fn right_names(left: &[&str], right: &[&str], alias: &Option<String>, natural: b
 }
 
 pub(crate) fn joined_layout(
-	left: &Schema,
-	right: &Schema,
+	left: &RowLayout,
+	right: &RowLayout,
 	alias: &Option<String>,
 	natural: bool,
 	join_type: JoinType,
 	system: impl IntoIterator<Item = SystemColumn>,
 ) -> Result<RowLayout, ValueError> {
-	let left_fields: Vec<_> = left.fields().iter().filter(|field| !is_system_field(field)).collect();
-	let right_fields: Vec<_> = right.fields().iter().filter(|field| !is_system_field(field)).collect();
-	let left_names: Vec<&str> = left_fields.iter().map(|field| field.name().as_str()).collect();
-	let right_names_of: Vec<&str> = right_fields.iter().map(|field| field.name().as_str()).collect();
+	let left_fields: Vec<_> = left.columns().iter().filter(|column| !column.name.starts_with('#')).collect();
+	let right_fields: Vec<_> = right.columns().iter().filter(|column| !column.name.starts_with('#')).collect();
+	let left_names: Vec<&str> = left_fields.iter().map(|column| column.name.as_str()).collect();
+	let right_names_of: Vec<&str> = right_fields.iter().map(|column| column.name.as_str()).collect();
 	let mut columns = Vec::with_capacity(left_fields.len() + right_fields.len());
-	for field in &left_fields {
-		columns.push((field.name().clone(), from_field(field)?));
+	for column in &left_fields {
+		columns.push((column.name.clone(), column.field_type.clone()));
 	}
 	for (idx, name) in right_names(&left_names, &right_names_of, alias, natural) {
-		let field_type = from_field(right_fields[idx])?;
+		let field_type = right_fields[idx].field_type.clone();
 		columns.push((
 			name,
 			match join_type {

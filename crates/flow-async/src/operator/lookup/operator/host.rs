@@ -85,8 +85,8 @@ impl HostOperator for LookupOperator {
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		Ok(Some(joined_layout(
-			&self.config.left_schema,
-			&self.config.right_schema,
+			&self.config.left_user_layout,
+			&self.config.right_user_layout,
 			&self.config.alias,
 			false,
 			self.config.join_type,

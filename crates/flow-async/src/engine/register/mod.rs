@@ -23,11 +23,11 @@ use reifydb_core::{
 use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
-	operator::source::decoded_schema,
+	operator::source::decoded_layout,
 	time_domain::{check_join_drop_requirements, check_window_time_requirements},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
-use reifydb_value::{error::ValueError, reifydb_assertions, value::value_type::field::from_field};
+use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::{info, instrument};
 
 use crate::{
@@ -367,16 +367,16 @@ impl FlowEngineInner {
 		let Some(layout) = self.parent_layout(flow_id, input)? else {
 			return Ok(None);
 		};
-		let decoded = decoded_schema(&layout.user_schema(), |id| self.catalog.find_dictionary(txn, id))?;
+		let decoded = decoded_layout(&layout.user_layout()?, |id| self.catalog.find_dictionary(txn, id))?;
 		let columns = layout
 			.columns()
 			.iter()
-			.map(|column| match decoded.field_with_name(&column.name) {
-				Ok(field) => Ok(LayoutColumn {
-					field_type: from_field(field)?,
+			.map(|column| match decoded.columns().iter().find(|decoded| decoded.name == column.name) {
+				Some(decoded) => Ok(LayoutColumn {
+					field_type: decoded.field_type.clone(),
 					..column.clone()
 				}),
-				Err(_) => Ok(column.clone()),
+				None => Ok(column.clone()),
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Some(RowLayout::new(columns)))

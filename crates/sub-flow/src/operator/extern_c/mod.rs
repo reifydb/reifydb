@@ -9,7 +9,6 @@ use std::{
 	str::from_utf8,
 };
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	shape::{RowFamily, RowShape, RowShapeField},
@@ -37,7 +36,7 @@ use reifydb_extension::{
 	},
 };
 use reifydb_flow_async::{
-	operator::{HostOperator, TimedOutput, apply::declared_schema, host::HostContext},
+	operator::{HostOperator, TimedOutput, apply::declared_layout, host::HostContext},
 	timer::Timer,
 };
 use reifydb_sdk::{
@@ -65,7 +64,10 @@ use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,
 	error::ValueError,
-	value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn,
+		value_type::ValueType,
+	},
 };
 use smallvec::SmallVec;
 use tracing::{Span, error, field, instrument};
@@ -85,7 +87,7 @@ pub struct ExternCOperatorHandle {
 	operator_id: OperatorId,
 
 	builder_registry: BuilderRegistry,
-	schema: Option<SchemaRef>,
+	output_columns: Vec<(String, TypeConstraint)>,
 	dictionaries: Vec<(String, String)>,
 	input: Option<InputShapes>,
 	output: Option<OutputShape>,
@@ -192,7 +194,8 @@ impl ExternCOperatorHandle {
 		// SAFETY: the descriptor comes from the loaded library, whose column buffers stay mapped while it is
 		// loaded.
 		let outputs = unsafe { extract_column_defs(&descriptor.output_columns) };
-		let schema = declared_schema(outputs.iter().map(|column| (column.name.as_str(), &column.field_type)));
+		let output_columns =
+			outputs.iter().map(|column| (column.name.clone(), column.field_type.clone())).collect();
 		let dictionaries = outputs
 			.iter()
 			.filter_map(|column| column.dictionary_of.clone().map(|input| (column.name.clone(), input)))
@@ -200,7 +203,7 @@ impl ExternCOperatorHandle {
 
 		Self {
 			capabilities,
-			schema,
+			output_columns,
 			dictionaries,
 			class,
 			vtable,
@@ -272,7 +275,7 @@ impl HostOperator for ExternCOperatorHandle {
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		self.schema.as_deref().map(RowLayout::from_schema).transpose()
+		declared_layout(self.output_columns.iter().map(|(name, constraint)| (name.as_str(), constraint)))
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {

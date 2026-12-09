@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
@@ -17,23 +16,26 @@ use reifydb_core::{
 use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
+use reifydb_value::{
+	error::ValueError,
+	value::{system_columns::SystemColumn, value_type::field::FieldType},
+};
 use tracing::instrument;
 
 use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forwarded,
-		map::schema_column,
-		project_rows, schema_context, schema_input_layout,
+		forwarded, layout_context,
+		map::layout_column,
+		parent_input_layout, project_rows,
 	},
 	txn::Find,
 };
 
 pub struct ExtendOperator {
-	parent_schema: Option<SchemaRef>,
-	decoded_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
+	decoded_layout: Option<RowLayout>,
 	input_system: Vec<SystemColumn>,
 	input_layout: Option<RowLayout>,
 	operator: OperatorId,
@@ -45,7 +47,7 @@ pub struct ExtendOperator {
 
 impl ExtendOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		expressions: Vec<Expression>,
 		routines: Routines,
@@ -53,8 +55,8 @@ impl ExtendOperator {
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		Ok(Self {
-			parent_schema,
-			decoded_schema: None,
+			parent_layout,
+			decoded_layout: None,
 			input_system: Vec::new(),
 			input_layout: None,
 			operator,
@@ -65,8 +67,8 @@ impl ExtendOperator {
 		})
 	}
 
-	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
-		self.decoded_schema = decoded_schema;
+	pub fn with_decoded_layout(mut self, decoded_layout: Option<RowLayout>) -> Self {
+		self.decoded_layout = decoded_layout;
 		self
 	}
 
@@ -81,22 +83,20 @@ impl ExtendOperator {
 	}
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		let Some(parent) = self.parent_schema.as_ref() else {
+		let Some(parent) = self.parent_layout.as_ref() else {
 			return Ok(None);
 		};
-		let mut fields: Vec<FieldRef> = parent.fields().iter().cloned().collect();
-		let typing = self.decoded_schema.as_ref().unwrap_or(parent);
+		let mut columns: Vec<(String, FieldType)> =
+			parent.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect();
+		let typing = self.decoded_layout.as_ref().unwrap_or(parent);
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),
 		};
-		let ctx = schema_context(Some(typing), &self.routines, &self.runtime_context, &self.ctx, &statement);
-		fields.extend(self
-			.expressions
-			.expressions()
-			.iter()
-			.map(|expr| schema_column(Some(parent), expr, &ctx)));
-		Ok(Some(RowLayout::from_schema(&Schema::new(fields))?
-			.with_system_columns(forwarded(&self.input_system))?))
+		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
+		for expr in self.expressions.expressions() {
+			columns.push(layout_column(Some(parent), Some(typing), expr, &ctx)?);
+		}
+		Ok(Some(RowLayout::overlay(columns)?.with_system_columns(forwarded(&self.input_system))?))
 	}
 
 	#[instrument(name = "flow::operator::extend::extend", level = "trace", skip_all, fields(rows = rows.len()))]
@@ -150,7 +150,7 @@ impl ExtendOperator {
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
 		let input = match &self.input_layout {
 			Some(layout) => Some(layout.clone()),
-			None => schema_input_layout(self.parent_schema.as_ref(), &self.input_system)?,
+			None => parent_input_layout(self.parent_layout.as_ref(), &self.input_system)?,
 		};
 		let mut result = Vec::new();
 		let mut literals = None;

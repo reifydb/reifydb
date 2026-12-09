@@ -11,7 +11,7 @@ use arrow_array::{
 	},
 };
 use arrow_buffer::{BooleanBuffer, NullBuffer, ScalarBuffer};
-use arrow_schema::{Field, FieldRef};
+use arrow_schema::FieldRef;
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -40,7 +40,7 @@ use reifydb_value::value::{
 	uuid::{Uuid4, Uuid7},
 	value_type::{
 		ValueType,
-		field::{FieldType, is_sumtype_tag, named},
+		field::{FieldType, named},
 	},
 };
 
@@ -319,21 +319,6 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 pub fn rename(column: (FieldRef, ArrayRef), name: &str) -> (FieldRef, ArrayRef) {
 	let (field, array) = column;
 	(Arc::new(field.as_ref().clone().with_name(name)), array)
-}
-
-pub fn tag_label(field: &Field, label: &str) -> String {
-	match is_sumtype_tag(field) && !label.ends_with("_tag") {
-		true => format!("{label}_tag"),
-		false => label.to_string(),
-	}
-}
-
-pub fn rename_keeping_tag(column: (FieldRef, ArrayRef), label: &str, resolved: bool) -> (FieldRef, ArrayRef) {
-	let name = match resolved {
-		true => tag_label(&column.0, label),
-		false => label.to_string(),
-	};
-	rename(column, &name)
 }
 
 pub fn column_reference(expression: &Expression) -> Option<String> {

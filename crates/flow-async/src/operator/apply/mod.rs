@@ -4,10 +4,8 @@
 use std::{
 	collections::{BTreeSet, HashMap},
 	mem::take,
-	sync::Arc,
 };
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
@@ -23,7 +21,6 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	operator_with::{ApplyWith, WithSpan},
 	state::timer::TimerKind,
-	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow::operator::source::map_sides;
 use reifydb_routine_abi::value_call::rows_layout;
@@ -35,10 +32,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		duration::Duration,
 		system_columns::SystemColumn,
-		value_type::{
-			ValueType,
-			field::{from_field, to_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;
@@ -65,7 +59,7 @@ use crate::{
 const FORGET_PASS_BATCH: usize = 256;
 
 pub struct ApplyOperator {
-	schema: Option<SchemaRef>,
+	layout: Option<RowLayout>,
 	input_layout: Option<RowLayout>,
 	operator: OperatorId,
 	inner: BoxedHostOperator,
@@ -79,13 +73,13 @@ pub struct ApplyOperator {
 
 impl ApplyOperator {
 	pub fn new(
-		schema: Option<SchemaRef>,
+		layout: Option<RowLayout>,
 		operator: OperatorId,
 		inner: BoxedHostOperator,
 		with: &ApplyWith,
 	) -> Result<Self, ValueError> {
 		Ok(Self {
-			schema,
+			layout,
 			input_layout: None,
 			operator,
 			inner,
@@ -194,10 +188,7 @@ impl ApplyOperator {
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		self.schema
-			.as_deref()
-			.map(|schema| RowLayout::from_schema(schema)?.with_system_columns(DERIVED_SYSTEM_COLUMNS))
-			.transpose()
+		self.layout.clone().map(|layout| layout.with_system_columns(DERIVED_SYSTEM_COLUMNS)).transpose()
 	}
 }
 
@@ -300,19 +291,24 @@ fn stamp_created(layout: &RowLayout, rows: &[Row], at: DateTime) -> Result<Vec<R
 		.collect())
 }
 
-pub fn declared_schema<'a>(columns: impl IntoIterator<Item = (&'a str, &'a TypeConstraint)>) -> Option<SchemaRef> {
-	let fields: Vec<FieldRef> = columns
+pub fn declared_layout<'a>(
+	columns: impl IntoIterator<Item = (&'a str, &'a TypeConstraint)>,
+) -> Result<Option<RowLayout>, ValueError> {
+	let columns: Vec<(String, FieldType)> = columns
 		.into_iter()
-		.map(|(name, constraint)| ColumnBuilder::with_capacity(constraint.get_type(), 0).finish(name).0)
+		.map(|(name, constraint)| (name.to_string(), FieldType::from(constraint.get_type())))
 		.collect();
-	(!fields.is_empty()).then(|| Arc::new(Schema::new(fields)))
+	match columns.is_empty() {
+		true => Ok(None),
+		false => RowLayout::overlay(columns).map(Some),
+	}
 }
 
-pub fn output_schema_of(
-	parent: Option<SchemaRef>,
-	declared: Option<SchemaRef>,
+pub fn output_layout_of(
+	parent: Option<RowLayout>,
+	declared: Option<RowLayout>,
 	sources: &[(String, String)],
-) -> Result<Option<SchemaRef>, ValueError> {
+) -> Result<Option<RowLayout>, ValueError> {
 	let Some(declared) = declared else {
 		return Ok(parent);
 	};
@@ -326,17 +322,17 @@ pub fn output_schema_of(
 		(Some(dictionary), None) => Some(dictionary),
 		_ => None,
 	};
-	let fields = declared
-		.fields()
+	let columns = declared
+		.columns()
 		.iter()
-		.map(|field| {
-			let mut field_type = from_field(field)?;
+		.map(|column| {
+			let mut field_type = column.field_type.clone();
 			let untagged_id = field_type.dictionary_id.is_none()
 				&& field_type
 					.value_type
 					.as_ref()
 					.is_some_and(|t| *t.inner_type() == ValueType::DictionaryId);
-			let dictionary = match sources.iter().find(|(output, _)| output == field.name()) {
+			let dictionary = match sources.iter().find(|(output, _)| *output == column.name) {
 				Some((output, input)) if untagged_id => {
 					Some(*parent_dictionaries.get(input).ok_or_else(|| {
 						internal_error!(
@@ -356,14 +352,13 @@ pub fn output_schema_of(
 				None if untagged_id => single,
 				None => None,
 			};
-			let Some(dictionary) = dictionary else {
-				return Ok(field.clone());
-			};
-			field_type.dictionary_id = Some(dictionary);
-			Ok(Arc::new(to_field(field.name(), &field_type)))
+			if let Some(dictionary) = dictionary {
+				field_type.dictionary_id = Some(dictionary);
+			}
+			Ok((column.name.clone(), field_type))
 		})
-		.collect::<Result<Vec<FieldRef>, ValueError>>()?;
-	Ok(Some(Arc::new(Schema::new(fields))))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	RowLayout::overlay(columns).map(Some)
 }
 
 pub fn engine_seal_span(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {

@@ -17,7 +17,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field},
+			field::FieldType,
 		},
 	},
 };
@@ -94,8 +94,10 @@ impl Aggregation {
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		for (index, name) in self.group_names.iter().enumerate() {
-			let declared = from_field(self.output_schema.field(index))?
+			let declared = self.output_layout.columns()[index]
+				.field_type
 				.value_type
+				.clone()
 				.filter(|value_type| !matches!(value_type.inner_type(), ValueType::Any));
 			column_type(name, declared, rows.iter().map(|row| &row.group_values[index]))?;
 		}

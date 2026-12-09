@@ -81,7 +81,7 @@ pub fn build<T: Lookup>(
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
 				let input_system =
 					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
-				let parent = parent_layout.as_ref().map(RowLayout::user_schema);
+				let parent = parent_layout.as_ref().map(RowLayout::user_layout).transpose()?;
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Map(
@@ -103,7 +103,7 @@ pub fn build<T: Lookup>(
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
 				let input_system =
 					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
-				let parent = parent_layout.as_ref().map(RowLayout::user_schema);
+				let parent = parent_layout.as_ref().map(RowLayout::user_layout).transpose()?;
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Extend(

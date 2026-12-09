@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, iter::once, mem, sync::Arc};
+use std::{collections::HashMap, iter::once, mem};
 
-use arrow_array::ArrayRef;
-use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_codec::row::{
 	layout::RowLayout,
 	shape::RowFamily,
@@ -27,7 +25,6 @@ use reifydb_core::{
 		identifier::ColumnIdentifier,
 	},
 	internal_error,
-	value::{batch::mark_field, column::builder::ColumnBuilder},
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
@@ -41,7 +38,7 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field},
+			field::FieldType,
 		},
 	},
 };
@@ -262,38 +259,38 @@ pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {
 	}
 }
 
-pub fn decoded_schema(
-	schema: &SchemaRef,
+pub fn decoded_layout(
+	layout: &RowLayout,
 	mut dictionary: impl FnMut(DictionaryId) -> Result<Option<Dictionary>, ValueError>,
-) -> Result<SchemaRef, ValueError> {
-	let mut fields = Vec::with_capacity(schema.fields().len());
-	for field in schema.fields() {
-		let field_type = from_field(field)?;
-		let (optional, bare) = match field_type.value_type {
-			Some(ValueType::Option(inner)) => (true, *inner),
+) -> Result<RowLayout, ValueError> {
+	let mut columns = Vec::with_capacity(layout.columns().len());
+	for column in layout.columns() {
+		let field_type = &column.field_type;
+		let (optional, bare) = match &field_type.value_type {
+			Some(ValueType::Option(inner)) => (true, inner.as_ref()),
 			Some(bare) => (false, bare),
 			None => {
-				fields.push(field.clone());
+				columns.push((column.name.clone(), field_type.clone()));
 				continue;
 			}
 		};
 		let (ValueType::DictionaryId, Some(id)) = (bare, field_type.dictionary_id) else {
-			fields.push(field.clone());
+			columns.push((column.name.clone(), field_type.clone()));
 			continue;
 		};
 		let dictionary = dictionary(id)?.ok_or_else(|| {
 			ValueError::from(FlowSinkError::DictionaryNotFound {
 				dictionary_id: format!("{:?}", id),
-				column: field.name().clone(),
+				column: column.name.clone(),
 			})
 		})?;
 		let value_type = match optional && !dictionary.value_type.is_option() {
 			true => ValueType::Option(Box::new(dictionary.value_type)),
 			false => dictionary.value_type,
 		};
-		fields.push(ColumnBuilder::with_capacity(value_type, 0).finish(field.name()).0);
+		columns.push((column.name.clone(), FieldType::from(value_type)));
 	}
-	Ok(Arc::new(Schema::new(fields)))
+	RowLayout::overlay(columns)
 }
 
 pub fn sumtype_tags(columns: &[Column]) -> HashMap<String, SumTypeId> {
@@ -306,7 +303,7 @@ pub fn sumtype_tags(columns: &[Column]) -> HashMap<String, SumTypeId> {
 }
 
 pub fn expand_enum_groups(
-	parent: Option<&SchemaRef>,
+	parent: Option<&RowLayout>,
 	expressions: Vec<Expression>,
 	mut sumtype: impl FnMut(SumTypeId) -> Result<SumType, ValueError>,
 ) -> Result<Vec<Expression>, ValueError> {
@@ -330,8 +327,9 @@ pub fn expand_enum_groups(
 			}
 		};
 		let name = column.0.name.text().to_string();
-		let id = match (parent.field_with_name(&name), parent.field_with_name(&format!("{name}_tag"))) {
-			(Err(_), Ok(tag)) => from_field(tag)?.sumtype,
+		let column_named = |name: &str| parent.columns().iter().find(|column| column.name == name);
+		let id = match (column_named(&name), column_named(&format!("{name}_tag"))) {
+			(None, Some(tag)) => tag.field_type.sumtype,
 			_ => None,
 		};
 		let Some(id) = id else {
@@ -366,33 +364,41 @@ pub fn expand_enum_groups(
 	Ok(expanded)
 }
 
-pub fn mark_schema(schema: &SchemaRef, sumtypes: &HashMap<String, SumTypeId>) -> Result<SchemaRef, ValueError> {
-	let fields = schema
-		.fields()
+pub fn mark_layout(layout: &RowLayout, sumtypes: &HashMap<String, SumTypeId>) -> Result<RowLayout, ValueError> {
+	let columns = layout
+		.columns()
 		.iter()
-		.map(|field| match sumtypes.get(field.name()) {
-			Some(id) => mark_field(field, *id),
-			None => Ok(field.clone()),
+		.map(|column| {
+			let mut field_type = column.field_type.clone();
+			if let Some(id) = sumtypes.get(&column.name) {
+				if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {
+					return Err(internal_error!("sumtype tag column {} is not uint8", column.name));
+				}
+				field_type.sumtype = Some(*id);
+			}
+			Ok((column.name.clone(), field_type))
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
-	Ok(Arc::new(Schema::new(fields)))
+	RowLayout::overlay(columns)
 }
 
-pub fn catalog_schema(columns: &[Column]) -> SchemaRef {
-	Arc::new(Schema::new(columns.iter().map(|column| column_field(column).0).collect::<Vec<_>>()))
+pub fn catalog_layout(columns: &[Column]) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(columns.iter().map(|column| (column.name.clone(), column_field_type(column))))
 }
 
-fn column_field(column: &Column) -> (FieldRef, ArrayRef) {
+fn column_field_type(column: &Column) -> FieldType {
 	let Some(id) = column.dictionary_id else {
-		return ColumnBuilder::with_capacity(column.constraint.get_type(), 0).finish(&column.name);
+		return FieldType::from(column.constraint.get_type());
 	};
 	let value_type = match column.constraint.get_type() {
 		ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
 		_ => ValueType::DictionaryId,
 	};
-	let mut builder = ColumnBuilder::with_capacity(value_type, 0);
-	builder.set_dictionary_id(id);
-	builder.finish(&column.name)
+	FieldType {
+		value_type: Some(value_type),
+		dictionary_id: Some(id),
+		..FieldType::default()
+	}
 }
 
 fn keeps(kept: &[Column]) -> impl Fn(&str, DictionaryId) -> bool + '_ {

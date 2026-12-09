@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
@@ -12,17 +12,14 @@ use reifydb_flow::{
 	aggregate::{AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates},
 	compiler::operator::aggregate_validation::aggregate_call_diagnostic,
 	context::FlowContext,
-	operator::{map::schema_column, schema_context},
+	operator::{layout_context, map::layout_column},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
-	value::value_type::{
-		ValueType,
-		field::{FieldType, from_field, to_field},
-	},
+	value::value_type::{ValueType, field::FieldType},
 };
 
 use crate::{
@@ -37,7 +34,7 @@ impl Aggregation {
 	#[allow(clippy::too_many_arguments)]
 	pub fn new(
 		operator: OperatorId,
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		group_by: Vec<Expression>,
 		aggregations: Vec<Expression>,
 		routines: Routines,
@@ -99,7 +96,7 @@ impl Aggregation {
 		let statement = StatementContext {
 			time: runtime_context.clock.now(),
 		};
-		let schema_ctx = schema_context(parent_schema.as_ref(), &routines, &runtime_context, &ctx, &statement);
+		let layout_ctx = layout_context(&routines, &runtime_context, &ctx, &statement);
 		let slot_types: Vec<Option<ValueType>> = match &slot_kinds {
 			Some(kinds) => kinds
 				.iter()
@@ -108,9 +105,9 @@ impl Aggregation {
 					declared_slot_type(
 						*kind,
 						input,
-						parent_schema.as_ref(),
+						parent_layout.as_ref(),
 						&slot_args,
-						&schema_ctx,
+						&layout_ctx,
 					)
 				})
 				.collect(),
@@ -123,26 +120,26 @@ impl Aggregation {
 				Some(declared) => ValueType::Option(Box::new(declared)),
 				None => ValueType::Any,
 			};
-			Arc::new(to_field(name, &FieldType::from(value_type)))
+			(name.clone(), FieldType::from(value_type))
 		});
-		let output_schema = Arc::new(Schema::new(
-			group_by.iter()
-				.map(|e| schema_column(parent_schema.as_ref(), e, &schema_ctx))
-				.chain(aggregate_fields)
-				.collect::<Vec<FieldRef>>(),
-		));
+		let mut output_columns = group_by
+			.iter()
+			.map(|e| layout_column(parent_layout.as_ref(), parent_layout.as_ref(), e, &layout_ctx))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		output_columns.extend(aggregate_fields);
+		let output_layout = RowLayout::overlay(output_columns)?;
 		let group_names: Vec<String> =
-			(0..group_by.len()).map(|index| output_schema.field(index).name().clone()).collect();
+			(0..group_by.len()).map(|index| output_layout.columns()[index].name.clone()).collect();
 		let mut all_declared = slot_kinds.is_some() && slot_types.iter().all(Option::is_some);
 		for index in 0..group_names.len() {
-			let declared = from_field(output_schema.field(index))?.value_type;
+			let declared = output_layout.columns()[index].field_type.value_type.clone();
 			all_declared &=
 				declared.is_some_and(|value_type| !matches!(value_type.inner_type(), ValueType::Any));
 		}
 
 		Ok(Self {
 			operator,
-			output_schema,
+			output_layout,
 			group_by,
 			group_names,
 			aggregate_output_names,

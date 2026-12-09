@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_schema::Schema;
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	operator_with::ApplyWith,
@@ -13,7 +13,7 @@ use reifydb_engine::subscription::SubscriptionContext;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::{engine::FlowEngineInner, operator::apply::ApplyOperator};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::field::from_field};
+use reifydb_value::error::ValueError;
 
 use crate::delivery::{
 	DeliveryBuffer,
@@ -43,8 +43,8 @@ pub(crate) fn register_ephemeral_flow(
 					.operator(flow.id, operator.inputs[0])
 					.expect("Parent operator not found")
 					.output_layout()?;
-				let parent_schema = parent_layout.as_ref().map(|layout| layout.user_schema());
-				let names = enum_names(catalog, txn, parent_schema.as_deref())?;
+				let parent_user_layout = parent_layout.as_ref().map(RowLayout::user_layout).transpose()?;
+				let names = enum_names(catalog, txn, parent_user_layout.as_ref())?;
 				let op = EphemeralSinkSubscriptionOperator::new(
 					*operator_id,
 					ctx.id,
@@ -58,7 +58,7 @@ pub(crate) fn register_ephemeral_flow(
 					*operator_id,
 					Box::new(
 						ApplyOperator::new(
-							parent_schema,
+							parent_user_layout,
 							*operator_id,
 							Box::new(op),
 							&ApplyWith::default(),
@@ -76,10 +76,14 @@ pub(crate) fn register_ephemeral_flow(
 	Ok(())
 }
 
-fn enum_names(catalog: &Catalog, txn: &mut Transaction<'_>, schema: Option<&Schema>) -> Result<EnumNames, ValueError> {
+fn enum_names(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	layout: Option<&RowLayout>,
+) -> Result<EnumNames, ValueError> {
 	let mut names = HashMap::new();
-	for field in schema.map(|schema| schema.fields().iter()).into_iter().flatten() {
-		let Some(id) = from_field(field)?.sumtype else {
+	for column in layout.map(RowLayout::columns).into_iter().flatten() {
+		let Some(id) = column.field_type.sumtype else {
 			continue;
 		};
 		if names.contains_key(&id) {

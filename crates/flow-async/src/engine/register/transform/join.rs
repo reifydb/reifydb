@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	common::JoinType,
@@ -27,21 +26,21 @@ use reifydb_core::{
 use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
-	operator::source::{catalog_schema, decoded_schema, mark_schema, sumtype_tags},
+	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::value_type::{ValueType, field::from_field},
+	value::value_type::ValueType,
 };
 
 use crate::{
 	engine::FlowEngineInner,
 	operator::{
 		join::{
-			kept::{entry_schema, kept_dictionary_columns},
+			kept::{entry_layout, kept_dictionary_columns},
 			operator::{JoinOperator, JoinSideConfig},
 		},
 		lookup::operator::{LookupConfig, LookupOperator},
@@ -87,9 +86,8 @@ impl FlowEngineInner {
 			.output_layout()?;
 		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let left_input = left_layout.clone();
-		let left_schema =
-			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
-		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
+		let left_user_layout = left_layout.map(|layout| layout.user_layout()).transpose()?.unwrap_or_default();
+		let left_decoded = decoded_layout(&left_user_layout, |id| self.catalog.find_dictionary(txn, id))?;
 
 		let right_input = self
 			.operators
@@ -100,14 +98,14 @@ impl FlowEngineInner {
 				})
 			})?
 			.output_layout()?;
-		let right_schema = right_input
+		let right_user_layout = right_input
 			.as_ref()
-			.map(RowLayout::user_schema)
-			.expect("right side of join must have a statically known schema");
-		let right_decoded = decoded_schema(&right_schema, |id| self.catalog.find_dictionary(txn, id))?;
+			.map(RowLayout::user_layout)
+			.expect("right side of join must have a statically known layout")?;
+		let right_decoded = decoded_layout(&right_user_layout, |id| self.catalog.find_dictionary(txn, id))?;
 
 		let (left_exprs, right_exprs) = if natural {
-			let common = common_column_names(&left_schema, &right_schema);
+			let common = common_column_names(&left_user_layout, &right_user_layout);
 			let keys: Vec<Expression> = common.iter().map(|name| natural_key_expr(name)).collect();
 			(keys.clone(), keys)
 		} else {
@@ -115,14 +113,14 @@ impl FlowEngineInner {
 		};
 		ensure_join_key_types(&left_exprs, &right_exprs, &left_decoded, &right_decoded)?;
 		let (left_kept, right_kept) = kept_dictionary_columns(
-			&left_schema,
-			&right_schema,
+			&left_user_layout,
+			&right_user_layout,
 			&left_exprs,
 			&right_exprs,
 			with.pick.as_ref(),
 		)?;
-		let left_schema = entry_schema(&left_schema, &left_decoded, &left_kept);
-		let right_schema = entry_schema(&right_schema, &right_decoded, &right_kept);
+		let left_user_layout = entry_layout(&left_user_layout, &left_decoded, &left_kept)?;
+		let right_user_layout = entry_layout(&right_user_layout, &right_decoded, &right_kept)?;
 
 		let (forget_left, forget_right) = (with.forget_left(), with.forget_right());
 		let (drop_left, drop_right) = (with.effective_drop_left(), with.effective_drop_right());
@@ -132,12 +130,12 @@ impl FlowEngineInner {
 			Box::new(
 				JoinOperator::new(
 					JoinSideConfig {
-						schema: left_schema,
+						layout: left_user_layout,
 						operator: left_node,
 						exprs: left_exprs,
 					},
 					JoinSideConfig {
-						schema: right_schema,
+						layout: right_user_layout,
 						operator: right_node,
 						exprs: right_exprs,
 					},
@@ -204,9 +202,8 @@ impl FlowEngineInner {
 			.output_layout()?;
 		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let left_input = left_layout.clone();
-		let left_schema =
-			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
-		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
+		let left_user_layout = left_layout.map(|layout| layout.user_layout()).transpose()?.unwrap_or_default();
+		let left_decoded = decoded_layout(&left_user_layout, |id| self.catalog.find_dictionary(txn, id))?;
 
 		let right_input = match right_node {
 			Some(node) => self
@@ -254,13 +251,13 @@ impl FlowEngineInner {
 
 		let shape = row_shape_from_columns(family, &columns);
 		let right_tags = sumtype_tags(&columns);
-		let right_stored = catalog_schema(&columns);
+		let right_stored = catalog_layout(&columns)?;
 		let right_keys: Vec<Expression> = partition_by.iter().map(|name| natural_key_expr(name)).collect();
 		let (left_kept, right_kept) =
-			kept_dictionary_columns(&left_schema, &right_stored, &left, &right_keys, None)?;
-		let left_schema = entry_schema(&left_schema, &left_decoded, &left_kept);
-		let right_decoded = decoded_schema(&right_stored, |id| self.catalog.find_dictionary(txn, id))?;
-		let right_schema = mark_schema(&entry_schema(&right_stored, &right_decoded, &right_kept), &right_tags)?;
+			kept_dictionary_columns(&left_user_layout, &right_stored, &left, &right_keys, None)?;
+		let left_user_layout = entry_layout(&left_user_layout, &left_decoded, &left_kept)?;
+		let right_decoded = decoded_layout(&right_stored, |id| self.catalog.find_dictionary(txn, id))?;
+		let right_user_layout = mark_layout(&entry_layout(&right_stored, &right_decoded, &right_kept)?, &right_tags)?;
 		let right_kept = right_kept.into_iter().collect();
 		let left_drop = with.effective_drop();
 		let left_forget = with.forget;
@@ -283,8 +280,8 @@ impl FlowEngineInner {
 			partition_by,
 			shape,
 			left,
-			left_schema,
-			right_schema,
+			left_user_layout,
+			right_user_layout,
 			alias,
 			left_drop,
 			left_forget,
@@ -306,7 +303,7 @@ impl FlowEngineInner {
 
 fn ensure_lookup_key_types(
 	left: &[Expression],
-	left_schema: &Schema,
+	left_layout: &RowLayout,
 	columns: &[Column],
 	partition_by: &[String],
 ) -> Result<(), ValueError> {
@@ -314,7 +311,7 @@ fn ensure_lookup_key_types(
 		let Some(right_column) = columns.iter().find(|column| &column.name == name) else {
 			continue;
 		};
-		let Some(left_type) = key_type(key, left_schema)? else {
+		let Some(left_type) = key_type(key, left_layout) else {
 			continue;
 		};
 		let right_type = right_column.constraint.get_type();
@@ -332,12 +329,12 @@ fn ensure_lookup_key_types(
 fn ensure_join_key_types(
 	left: &[Expression],
 	right: &[Expression],
-	left_schema: &Schema,
-	right_schema: &Schema,
+	left_layout: &RowLayout,
+	right_layout: &RowLayout,
 ) -> Result<(), ValueError> {
 	for (left_key, right_key) in left.iter().zip(right) {
 		let (Some(left_type), Some(right_type)) =
-			(key_type(left_key, left_schema)?, key_type(right_key, right_schema)?)
+			(key_type(left_key, left_layout), key_type(right_key, right_layout))
 		else {
 			continue;
 		};
@@ -352,25 +349,22 @@ fn ensure_join_key_types(
 	Ok(())
 }
 
-fn key_type(key: &Expression, schema: &Schema) -> Result<Option<ValueType>, ValueError> {
+fn key_type(key: &Expression, layout: &RowLayout) -> Option<ValueType> {
 	let name = match key {
 		Expression::Column(ColumnExpression(column)) => column.name.text(),
 		Expression::AccessSource(access) => access.column.name.text(),
-		_ => return Ok(None),
+		_ => return None,
 	};
-	let Some(field) = schema.fields().iter().find(|field| field.name() == name) else {
-		return Ok(None);
-	};
-	Ok(from_field(field)?.value_type)
+	layout.columns().iter().find(|column| column.name == name)?.field_type.value_type.clone()
 }
 
 fn lookup_key_types_compatible(left: &ValueType, right: &ValueType) -> bool {
 	left == right || (left.is_number() && right.is_number())
 }
 
-fn common_column_names(left: &Schema, right: &Schema) -> Vec<String> {
-	let right_names: Vec<String> = right.fields().iter().map(|field| field.name().clone()).collect();
-	left.fields().iter().map(|field| field.name().clone()).filter(|name| right_names.contains(name)).collect()
+fn common_column_names(left: &RowLayout, right: &RowLayout) -> Vec<String> {
+	let right_names: Vec<String> = right.columns().iter().map(|column| column.name.clone()).collect();
+	left.columns().iter().map(|column| column.name.clone()).filter(|name| right_names.contains(name)).collect()
 }
 
 fn natural_key_expr(name: &str) -> Expression {

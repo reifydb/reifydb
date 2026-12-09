@@ -3,7 +3,6 @@
 
 use std::{slice, sync::Arc};
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
@@ -42,7 +41,7 @@ use crate::{
 const CAPABILITIES: &[OperatorCapability] = OperatorCapability::STANDARD;
 
 pub struct WindowConfig {
-	pub parent_schema: Option<SchemaRef>,
+	pub parent_layout: Option<RowLayout>,
 	pub operator: OperatorId,
 	pub kind: WindowKind,
 	pub group_by: Vec<Expression>,
@@ -67,10 +66,10 @@ pub struct WindowOperator {
 
 impl WindowOperator {
 	pub fn new(config: WindowConfig) -> Result<Self, ValueError> {
-		let input_layout = config.parent_schema.as_deref().map(RowLayout::from_schema).transpose()?;
+		let input_layout = config.parent_layout.clone();
 		let core = Aggregation::new(
 			config.operator,
-			config.parent_schema,
+			config.parent_layout,
 			config.group_by,
 			config.aggregations,
 			config.routines,
@@ -313,7 +312,6 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?
-			.with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
+		Ok(Some(self.core.output_layout.clone().with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
 	}
 }

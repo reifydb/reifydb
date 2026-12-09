@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
 		system_columns::SystemColumn,
-		value_type::field::{FieldType, from_field, to_field},
+		value_type::field::FieldType,
 	},
 };
 use smallvec::SmallVec;
@@ -58,23 +55,6 @@ impl RowLayout {
 		})
 	}
 
-	pub fn from_schema(schema: &Schema) -> Result<Self, ValueError> {
-		let columns = schema
-			.fields()
-			.iter()
-			.map(|field| Ok((field.name().clone(), from_field(field)?)))
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Self::overlay(columns)
-	}
-
-	pub fn user_schema(&self) -> SchemaRef {
-		Arc::new(Schema::new(
-			self.user_columns()
-				.map(|column| to_field(&column.name, &column.field_type))
-				.collect::<Vec<_>>(),
-		))
-	}
-
 	pub fn columns(&self) -> &[LayoutColumn] {
 		&self.columns
 	}
@@ -89,6 +69,10 @@ impl RowLayout {
 
 	pub fn user_columns(&self) -> impl Iterator<Item = &LayoutColumn> {
 		self.columns.iter().filter(|column| SystemColumn::from_name(&column.name).is_none())
+	}
+
+	pub fn user_layout(&self) -> Result<RowLayout, ValueError> {
+		Self::overlay(self.user_columns().map(|column| (column.name.clone(), column.field_type.clone())))
 	}
 
 	pub fn system_columns(&self) -> Vec<SystemColumn> {

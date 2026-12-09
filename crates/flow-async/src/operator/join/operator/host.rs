@@ -66,8 +66,8 @@ impl HostOperator for JoinOperator {
 				|| (*column != SystemColumn::Sequence && self.left_system.contains(column))
 		});
 		Ok(Some(joined_layout(
-			&self.left_schema,
-			&self.right_schema,
+			&self.left_user_layout,
+			&self.right_user_layout,
 			&self.alias,
 			self.natural,
 			self.join_type,

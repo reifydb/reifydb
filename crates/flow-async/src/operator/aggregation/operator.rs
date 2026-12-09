@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
@@ -56,19 +55,19 @@ pub struct AggregateOperator {
 
 impl AggregateOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		by: Vec<Expression>,
 		map: Vec<Expression>,
 		routines: Routines,
 		runtime_context: RuntimeContext,
 	) -> Result<Self, ValueError> {
-		let input_layout = parent_schema.as_deref().map(RowLayout::from_schema).transpose()?;
+		let input_layout = parent_layout.clone();
 		Ok(Self {
 			input_layout,
 			core: Aggregation::new(
 				operator,
-				parent_schema,
+				parent_layout,
 				by,
 				map,
 				routines,
@@ -85,8 +84,7 @@ impl AggregateOperator {
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?
-			.with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
+		Ok(Some(self.core.output_layout.clone().with_system_columns(DERIVED_SYSTEM_COLUMNS)?))
 	}
 }
 
