@@ -4,13 +4,12 @@
 use std::vec::IntoIter;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
-	environment::create_env_columns,
+	environment::create_env_rows,
 	vm::volcano::query::{QueryContext, QueryNode},
 };
 
@@ -22,7 +21,7 @@ pub(crate) struct EnvironmentNode {
 impl EnvironmentNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::environment::compile")]
 	pub fn new() -> Result<Self, ValueError> {
-		let (layout, rows) = split_batch(&create_env_columns()?)?;
+		let (layout, rows) = create_env_rows()?;
 		Ok(Self {
 			layout,
 			rows: rows.into_iter(),
