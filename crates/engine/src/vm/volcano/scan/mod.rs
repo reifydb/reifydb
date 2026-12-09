@@ -32,7 +32,6 @@ pub mod column_decode;
 #[cfg(feature = "column")]
 pub mod column_encode;
 #[cfg(feature = "column")]
-#[cfg(feature = "column")]
 pub mod column_prune;
 pub mod dictionary;
 pub mod index;
