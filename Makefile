@@ -164,20 +164,20 @@ help:
 # =============================================================================
 
 .PHONY: all
-all: pull-siblings precheck build test-full-local test-chaos-ci test-crate-loom all-siblings push
+all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
 
 .PHONY: precheck
 precheck: format-check check-code-quality check-workspace
 
 .PHONY: precheck-all
 precheck-all:
-	cd $(TEST_SUITE_DIR) && $(MAKE) precheck
-	cd $(TEST_CRATE_DIR) && $(MAKE) precheck
-	cd $(TEST_CHAOS_DIR) && $(MAKE) precheck
-	cd $(TEST_QUERY_DIR) && $(MAKE) precheck
-	cd $(TEST_DST_DIR) && $(MAKE) precheck
-	cd $(TEST_REGRESSION_DIR) && $(MAKE) precheck
-	cd $(TEST_FUZZ_DIR) && $(MAKE) precheck
+	cd $(TEST_SUITE_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_CRATE_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_CHAOS_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_QUERY_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_DST_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) precheck-from-parent
+	cd $(TEST_FUZZ_DIR) && $(MAKE) precheck-from-parent
 
 .PHONY: test-chaos-ci
 test-chaos-ci:
