@@ -19,7 +19,6 @@ use reifydb_core::{
 		GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::IntoGroupStateKey,
 	},
 	metrics::heap::{HeapSize, OperatorSample},
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
@@ -121,8 +120,6 @@ impl GateOperator {
 			runtime_context: &self.runtime_context,
 			statement,
 			identity: self.ctx.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};

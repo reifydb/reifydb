@@ -19,10 +19,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
 	internal_error,
-	value::{
-		batch::empty_batch,
-		column::{cast::cast_scalar, write::check_digest_write_type},
-	},
+	value::column::{cast::cast_scalar, write::check_digest_write_type},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
@@ -209,8 +206,6 @@ pub fn sink_rows(
 		runtime_context,
 		statement: &statement,
 		identity: IdentityId::system(),
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

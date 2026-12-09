@@ -14,7 +14,6 @@ use reifydb_core::{
 		typed::direction::{Asc, Desc},
 	},
 	row::JoinPick,
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_value::{
@@ -52,8 +51,6 @@ impl JoinOperator {
 			runtime_context: &self.runtime_context,
 			statement: &self.statement,
 			identity: self.ctx.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};

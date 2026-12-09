@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{interface::change::Diff, value::batch::empty_batch};
+use reifydb_core::interface::change::Diff;
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	tree::row::{RowExpr, overlay_row},
@@ -181,8 +181,6 @@ impl Aggregation {
 			runtime_context: &self.runtime_context,
 			statement: &self.statement,
 			identity: self.ctx.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		}

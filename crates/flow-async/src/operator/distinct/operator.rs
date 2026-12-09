@@ -28,7 +28,6 @@ use reifydb_core::{
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
@@ -240,8 +239,6 @@ impl DistinctPlan {
 					runtime_context: &self.runtime_context,
 					statement,
 					identity: self.ctx.identity,
-					batch: empty_batch(),
-					row_count: 1,
 					target: None,
 					take: None,
 				};

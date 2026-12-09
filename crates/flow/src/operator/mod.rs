@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
 };
-use reifydb_core::{interface::catalog::flow::OperatorId, value::batch::empty_batch};
+use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -48,8 +48,6 @@ pub fn layout_context<'a>(
 		runtime_context,
 		statement,
 		identity: ctx.identity,
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	}

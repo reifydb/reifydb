@@ -11,7 +11,6 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
@@ -122,8 +121,6 @@ impl ExtendOperator {
 			runtime_context: &self.runtime_context,
 			statement,
 			identity: self.ctx.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};

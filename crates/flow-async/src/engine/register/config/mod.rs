@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::LazyLock};
 
-use reifydb_core::{expression::Expression, value::batch::empty_batch};
+use reifydb_core::expression::Expression;
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::row::eval_constant};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -33,8 +33,6 @@ pub fn evaluate_operator_params(
 		runtime_context,
 		statement: &statement,
 		identity: IdentityId::system(),
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

@@ -7,7 +7,6 @@ use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout};
 use reifydb_core::{
 	common::{CommitVersion, JoinType, SourceVersion},
 	flow::operator::LookupObject,
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::statement::StatementContext;
@@ -37,8 +36,6 @@ impl LookupOperator {
 			runtime_context: &self.config.runtime_context,
 			statement,
 			identity: self.config.ctx.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};
