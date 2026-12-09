@@ -224,9 +224,6 @@ codegen-units = 256
 [profile.gate-dst]
 inherits = "gate"
 
-[profile.gate-chaos]
-inherits = "gate"
-
 [profile.gate-loom]
 inherits = "gate"
 

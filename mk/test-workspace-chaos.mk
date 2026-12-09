@@ -46,7 +46,7 @@ test-workspace-chaos:
 	@echo "🌀 Running chaos tests (N=$(if $(ITERATIONS),$(ITERATIONS),32)$(if $(SEED), SEED=$(SEED),)$(if $(FILTER), FILTER=$(FILTER),))"
 	@echo "   packages: $(CHAOS_SELECTED)"
 	@REIFYDB_ASSERTIONS=1 $(if $(ITERATIONS),ITERATIONS=$(ITERATIONS),) $(if $(SEED),SEED=$(SEED),) \
-		cargo nextest run --cargo-profile gate-chaos \
+		cargo nextest run --cargo-profile gate \
 		$(foreach p,$(CHAOS_SELECTED),-p $(p)) \
 		--features chaos -E '$(SELECT)' \
 		--no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE)
@@ -55,6 +55,6 @@ test-workspace-chaos:
 list-chaos:
 	@echo "   packages: $(CHAOS_SELECTED)"
 	@REIFYDB_ASSERTIONS=1 $(if $(ITERATIONS),ITERATIONS=$(ITERATIONS),) \
-		cargo nextest list --cargo-profile gate-chaos \
+		cargo nextest list --cargo-profile gate \
 		$(foreach p,$(CHAOS_SELECTED),-p $(p)) \
 		--features chaos -E '$(SELECT)' $(CARGO_OFFLINE)
