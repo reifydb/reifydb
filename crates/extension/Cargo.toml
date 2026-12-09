@@ -37,8 +37,6 @@ tracing = { workspace = true }
 vortex-array = { workspace = true }
 
 [dev-dependencies]
-arrow-array = { workspace = true }
-arrow-schema = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true }
 tempfile = { workspace = true }

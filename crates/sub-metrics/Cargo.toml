@@ -43,7 +43,6 @@ server = ["dep:reifydb-sub-server"]
 libc = { workspace = true }
 
 [dev-dependencies]
-arrow-array = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_metric_profiler", "testing"] }
 reifydb-test-harness = { workspace = true }

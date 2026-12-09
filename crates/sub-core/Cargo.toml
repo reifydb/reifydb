@@ -30,9 +30,7 @@ tracing = { workspace = true }
 tokio = { workspace = true }
 
 [dev-dependencies]
-reifydb-routine-abi = { workspace = true }
 reifydb-test-harness = { workspace = true }
-arrow-array = { workspace = true }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

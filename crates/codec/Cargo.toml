@@ -36,7 +36,6 @@ zstd = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
-reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-testing-flow = { workspace = true }
 serde_bytes = { workspace = true }

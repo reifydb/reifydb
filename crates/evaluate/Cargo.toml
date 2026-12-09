@@ -26,7 +26,6 @@ smallvec = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-arrow-select = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-evaluate = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }

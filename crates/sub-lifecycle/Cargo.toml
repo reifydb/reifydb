@@ -38,9 +38,7 @@ reifydb-test-harness = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-testing = { workspace = true }
-reifydb-routine-abi = { workspace = true }
 reifydb-testing-flow = { workspace = true }
-arrow-array = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
