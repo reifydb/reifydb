@@ -6,10 +6,6 @@ mod call;
 mod member;
 mod operator;
 
-use std::sync::Arc;
-
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
@@ -28,18 +24,14 @@ use reifydb_value::{
 	error::{BinaryOp, ValueError},
 	value::{
 		Value,
-		column_view::ColumnView,
-		system_columns::is_system_field,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field, to_field},
-		},
+		constraint::{precision::Precision, scale::Scale},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::{
 	expression::{
-		compile::{type_column, variable_field_scalar, variable_scalar},
+		compile::{variable_field_scalar, variable_scalar},
 		constant::constant_value,
 		context::EvalContext,
 	},
@@ -67,8 +59,8 @@ pub(super) struct Binder<'c, 'a> {
 }
 
 impl Node {
-	pub(crate) fn new(kind: Kind, field: FieldRef) -> Result<Self, ValueError> {
-		let shape = Shape::of(&field)?;
+	pub(crate) fn new(kind: Kind, field: (String, FieldType)) -> Result<Self, ValueError> {
+		let shape = Shape::of(&field.1);
 		Ok(Self {
 			kind,
 			none: shape.none(),
@@ -78,8 +70,8 @@ impl Node {
 	}
 
 	pub(crate) fn renamed(self, name: &str) -> Result<Self, ValueError> {
-		let field = Arc::new(self.field.as_ref().clone().with_name(name));
-		Node::new(self.kind, field)
+		let field_type = self.field.1;
+		Node::new(self.kind, (name.to_string(), field_type))
 	}
 
 	pub(crate) fn is_untyped(&self) -> bool {
@@ -87,52 +79,75 @@ impl Node {
 	}
 
 	pub(crate) fn inner_type(&self) -> Result<ValueType, ValueError> {
-		match from_field(&self.field)?.value_type {
+		match &self.field.1.value_type {
 			Some(value_type) => Ok(value_type.inner_type().clone()),
-			None => Err(internal_error!("operand {} has no value type", self.field.name())),
+			None => Err(internal_error!("operand {} has no value type", self.field.0)),
 		}
 	}
 
 	pub(crate) fn is_nullable(&self) -> bool {
-		self.field.is_nullable()
+		is_optional(&self.field.1)
 	}
 }
 
-fn base_type(field: &FieldRef) -> Result<ValueType, ValueError> {
-	Ok(match from_field(field)?.value_type {
-		Some(ValueType::Option(inner)) => *inner,
-		Some(other) => other,
-		None => ValueType::Any,
-	})
+fn is_optional(field_type: &FieldType) -> bool {
+	matches!(field_type.value_type, None | Some(ValueType::Option(_)))
 }
 
-fn view_type(field: &FieldRef) -> Result<ValueType, ValueError> {
-	let base = base_type(field)?;
-	Ok(match field.is_nullable() {
+fn base_type(field_type: &FieldType) -> ValueType {
+	match &field_type.value_type {
+		Some(ValueType::Option(inner)) => inner.as_ref().clone(),
+		Some(other) => other.clone(),
+		None => ValueType::Any,
+	}
+}
+
+fn view_type(field_type: &FieldType) -> ValueType {
+	let base = base_type(field_type);
+	match is_optional(field_type) {
 		true => ValueType::Option(Box::new(base)),
 		false => base,
-	})
+	}
 }
 
-fn bool_field(name: &str, nullable: bool) -> FieldRef {
+fn bool_field(name: &str, nullable: bool) -> (String, FieldType) {
 	typed_field(name, ValueType::Bool, nullable)
 }
 
-fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> FieldRef {
+fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> (String, FieldType) {
 	let value_type = match nullable {
 		true => ValueType::Option(Box::new(value_type)),
 		false => value_type,
 	};
-	Arc::new(to_field(name, &FieldType::from(value_type)))
+	(name.to_string(), FieldType::from(value_type))
 }
 
-fn constant_of(column: &(FieldRef, ArrayRef)) -> Result<Node, ValueError> {
-	let value = ColumnView::try_from(column)?.get_value(0);
-	Node::new(Kind::Constant(value), column.0.clone())
+fn value_field(value: &Value) -> FieldType {
+	match value {
+		Value::Decimal(decimal) => FieldType::from(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale()))),
+		Value::None {
+			inner: ValueType::Any,
+		} => FieldType::default(),
+		Value::None {
+			inner,
+		} => FieldType::from(ValueType::Option(Box::new(inner.inner_type().clone()))),
+		Value::Any(inner) if matches!(inner.as_ref(), Value::None { .. }) => {
+			FieldType::from(ValueType::Option(Box::new(ValueType::Any)))
+		}
+		Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => {
+			FieldType::from(ValueType::Any)
+		}
+		other => FieldType::from(other.get_type()),
+	}
+}
+
+fn constant_of(name: &str, value: Value) -> Result<Node, ValueError> {
+	let field_type = value_field(&value);
+	Node::new(Kind::Constant(value), (name.to_string(), field_type))
 }
 
 fn scalar_constant(name: &str, value: Value, field_type: &FieldType) -> Result<Node, ValueError> {
-	Node::new(Kind::Constant(value), Arc::new(to_field(name, field_type)))
+	Node::new(Kind::Constant(value), (name.to_string(), field_type.clone()))
 }
 
 fn none_bool(name: &str) -> Result<Node, ValueError> {
@@ -161,7 +176,8 @@ impl Binder<'_, '_> {
 			Expression::Column(column) => Ok(self.column(column)?),
 			Expression::AccessSource(access) => Ok(self.access(access)?),
 			Expression::Constant(constant) => {
-				Ok(constant_of(&constant_value(constant, display_label(expression).text(), 1)?)?)
+				let (value, field_type) = constant_value(constant)?;
+				Ok(Node::new(Kind::Constant(value), (display_label(expression).text().to_string(), field_type))?)
 			}
 			Expression::Prefix(prefix) => match prefix.operator {
 				PrefixOperator::Not(_) => self.not(expression, prefix),
@@ -225,7 +241,7 @@ impl Binder<'_, '_> {
 			Expression::Call(call) => self.call(expression, call),
 			Expression::Variable(variable) => Ok(self.variable(variable)?),
 			Expression::Parameter(parameter) => Ok(self.parameter(parameter)?),
-			Expression::Type(ty) => Ok(constant_of(&type_column(1, &ty.ty, &ty.fragment))?),
+			Expression::Type(ty) => Ok(constant_of(ty.fragment.text(), Value::Type(ty.ty.clone()))?),
 			Expression::FieldAccess(access) => match access.object.as_ref() {
 				Expression::Variable(variable) => {
 					let (value, field_type) =
@@ -260,10 +276,10 @@ impl Binder<'_, '_> {
 	pub(super) fn column(&mut self, column: &ColumnExpression) -> Result<Node, ValueError> {
 		let name = column.0.name.text();
 		if let Some(index) = self.layout.resolve(name) {
-			let field = self.layout.field(index);
-			let field = match is_system_field(&field) {
-				true => Arc::new(field.as_ref().clone().with_name(name)),
-				false => field,
+			let (column_name, field_type) = self.layout.field(index);
+			let field = match column_name.starts_with('#') {
+				true => (name.to_string(), field_type),
+				false => (column_name, field_type),
 			};
 			return Node::new(Kind::Slot(self.slot(index)?), field);
 		}

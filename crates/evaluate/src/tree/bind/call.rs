@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc};
+use std::str::FromStr;
 
-use arrow_schema::FieldRef;
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	expression::{
@@ -12,7 +11,6 @@ use reifydb_core::{
 		name::display_label,
 		reference::{CallExpression, FieldAccessExpression},
 	},
-	value::column::factory,
 };
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_value::{
@@ -22,14 +20,13 @@ use reifydb_value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::FieldType,
 		},
 	},
 };
 
 use crate::{
 	error::EvaluateError,
-	expression::compile::type_column,
 	tree::{
 		Call, Construct, Kind, Node,
 		bind::{Binder, base_type, bool_field, constant_of, operator::is_enum, typed_field},
@@ -47,16 +44,16 @@ fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
 	args.iter()
 		.map(|node| {
 			Ok((
-				base_type(&node.field)?,
+				base_type(&node.field.1),
 				node.is_nullable(),
 			))
 		})
 		.collect()
 }
 
-fn routine_field(name: &str, function: &dyn Function, value_type: &ValueType) -> FieldRef {
+fn routine_field(name: &str, function: &dyn Function, value_type: &ValueType) -> (String, FieldType) {
 	if !function.propagates_options() && *value_type == ValueType::Option(Box::new(ValueType::Any)) {
-		return Arc::new(to_field(name, &FieldType::default()));
+		return (name.to_string(), FieldType::default());
 	}
 	typed_field(name, value_type.inner_type().clone(), value_type.is_option())
 }
@@ -73,13 +70,13 @@ impl Binder<'_, '_> {
 		}
 		let name = fragment.text();
 		if items.is_empty() {
-			return Ok(constant_of(&factory::any(name, [shape.value(vec![])]))?);
+			return Ok(constant_of(name, shape.value(vec![]))?);
 		}
 		let mut nodes = Vec::with_capacity(items.len());
 		for item in items {
 			nodes.push(self.node(item)?);
 		}
-		let (field, _) = factory::any(name, []);
+		let field = (name.to_string(), FieldType::from(ValueType::Any));
 		Ok(Node::new(
 			Kind::Construct {
 				shape,
@@ -110,7 +107,7 @@ impl Binder<'_, '_> {
 		access: &FieldAccessExpression,
 	) -> Result<Node, ValueError> {
 		let object = self.node(&access.object)?;
-		let field = Arc::new(object.field.as_ref().clone().with_name(display_label(expression).text()));
+		let field = (display_label(expression).text().to_string(), object.field.1.clone());
 		Ok(Node::new(
 			Kind::FieldAccess {
 				object: Box::new(object),
@@ -128,9 +125,9 @@ impl Binder<'_, '_> {
 			.resolve(&format!("{column}_tag"))
 			.or_else(|| self.layout.resolve(&column).filter(|index| self.layout.is_sumtype_tag(*index)));
 		if let Some(index) = tag_column {
-			let field = self.layout.field(index);
-			let nullable = field.is_nullable();
-			let uint8 = match from_field(&field)?.value_type {
+			let (_, field_type) = self.layout.field(index);
+			let nullable = matches!(field_type.value_type, None | Some(ValueType::Option(_)));
+			let uint8 = match field_type.value_type {
 				Some(ValueType::Uint8) => true,
 				Some(ValueType::Option(inner)) => *inner == ValueType::Uint8,
 				_ => false,
@@ -145,7 +142,9 @@ impl Binder<'_, '_> {
 				);
 			}
 		}
-		constant_of(&factory::none_typed(name, ValueType::Bool, 1))
+		constant_of(name, Value::None {
+			inner: ValueType::Bool,
+		})
 	}
 
 	pub(super) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {
@@ -169,7 +168,7 @@ impl Binder<'_, '_> {
 			let node = match arg {
 				Expression::Column(column) if type_indexes.contains(&index) => {
 					match ValueType::from_str(column.0.name.text()) {
-						Ok(ty) => constant_of(&type_column(1, &ty, &column.0.name))?,
+						Ok(ty) => constant_of(column.0.name.text(), Value::Type(ty))?,
 						Err(_) => self.node(arg)?,
 					}
 				}
@@ -225,14 +224,14 @@ impl Binder<'_, '_> {
 }
 
 fn enum_as_text(node: Node) -> Result<Node, ValueError> {
-	let Some(value_type) = from_field(&node.field)?.value_type.map(|value_type| value_type.inner_type().clone())
+	let Some(value_type) = node.field.1.value_type.as_ref().map(|value_type| value_type.inner_type().clone())
 	else {
 		return Ok(node);
 	};
 	if !is_enum(&value_type) {
 		return Ok(node);
 	}
-	let field = typed_field(node.field.name(), ValueType::Utf8, node.is_nullable());
+	let field = typed_field(&node.field.0, ValueType::Utf8, node.is_nullable());
 	Node::new(
 		Kind::Widen {
 			inner: Box::new(node),

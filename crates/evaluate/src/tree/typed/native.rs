@@ -33,8 +33,6 @@ pub(crate) trait Native: Sized + Clone + Ord + Send + Sync + 'static {
 	fn read(row: &Row, slot: RowSlot) -> Result<Option<Self>, ValueError>;
 
 	fn of(value: &Value) -> Option<Self>;
-
-	fn into_value(self) -> Value;
 }
 
 macro_rules! impl_native {
@@ -61,10 +59,6 @@ macro_rules! impl_native {
 						Value::$variant(value) => Some(value.clone()),
 						_ => None,
 					}
-				}
-
-				fn into_value(self) -> Value {
-					Value::$variant(self)
 				}
 			}
 		)*

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -20,7 +18,7 @@ use reifydb_value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{FieldType, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -173,7 +171,7 @@ impl Binder<'_, '_> {
 		let name = display_label(expression);
 		let name = name.text();
 		let field = match (left.is_untyped(), right.is_untyped()) {
-			(true, true) => Arc::new(to_field(name, &FieldType::default())),
+			(true, true) => (name.to_string(), FieldType::default()),
 			(true, false) => typed_field(name, right.inner_type()?, true),
 			(false, true) => typed_field(name, left.inner_type()?, true),
 			(false, false) => typed_field(
@@ -228,13 +226,13 @@ impl Binder<'_, '_> {
 			Compare::EnumText
 		} else {
 			let Some(target) =
-				field_compare_target((&left.field, &left_type), (&right.field, &right_type), equality)?
+				field_compare_target((&left.field.1, &left_type), (&right.field.1, &right_type), equality)
 			else {
 				return Err(not_applicable(op, left_type, right_type, fragment).into());
 			};
 			match left_type == target && right_type == target {
 				true => Compare::Direct,
-				false => Compare::Kernel,
+				false => Compare::Widen(target),
 			}
 		};
 		Ok(Node::new(
@@ -243,7 +241,6 @@ impl Binder<'_, '_> {
 				how,
 				left: Box::new(left),
 				right: Box::new(right),
-				fragment,
 			},
 			field,
 		)?)
@@ -257,31 +254,33 @@ impl Binder<'_, '_> {
 		let value = self.node(&between.value)?;
 		let lower = self.node(&between.lower)?;
 		let upper = self.node(&between.upper)?;
-		check_between(&value, &lower, &between.fragment)?;
-		check_between(&value, &upper, &between.fragment)?;
+		let targets = (
+			check_between(&value, &lower, &between.fragment)?,
+			check_between(&value, &upper, &between.fragment)?,
+		);
 		let nullable = [&value, &lower, &upper].iter().any(|node| node.is_nullable());
 		Ok(Node::new(
 			Kind::Between {
 				value: Box::new(value),
 				lower: Box::new(lower),
 				upper: Box::new(upper),
-				fragment: between.fragment.clone(),
+				targets,
 			},
 			bool_field(display_label(expression).text(), nullable),
 		)?)
 	}
 }
 
-fn check_between(value: &Node, bound: &Node, fragment: &Fragment) -> Result<(), ValueError> {
+fn check_between(value: &Node, bound: &Node, fragment: &Fragment) -> Result<Option<ValueType>, ValueError> {
 	if value.is_untyped() || bound.is_untyped() {
-		return Ok(());
+		return Ok(None);
 	}
 	let (value_type, bound_type) = (value.inner_type()?, bound.inner_type()?);
 	if is_enum(&value_type) || is_enum(&bound_type) {
 		return Err(not_applicable(BinaryOp::Between, value_type, bound_type, fragment.clone()));
 	}
-	match field_compare_target((&value.field, &value_type), (&bound.field, &bound_type), false)? {
-		Some(_) => Ok(()),
+	match field_compare_target((&value.field.1, &value_type), (&bound.field.1, &bound_type), false) {
+		Some(target) => Ok(Some(target)),
 		None => Err(not_applicable(BinaryOp::Between, value_type, bound_type, fragment.clone())),
 	}
 }

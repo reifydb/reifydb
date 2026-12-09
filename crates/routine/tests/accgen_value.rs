@@ -6,7 +6,10 @@ use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::value::column::{builder::ColumnBuilder, factory::none, view::group_by::GroupId};
+use reifydb_core::value::{
+	column::{builder::ColumnBuilder, factory::none},
+	group::GroupId,
+};
 use reifydb_routine::function::{
 	math::{avg::Avg, count::Count, max::Max, min::Min, sum::Sum},
 	series::GenerateSeries,

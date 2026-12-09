@@ -1,31 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem::discriminant;
-
-use arrow_array::{Array, ArrayRef};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
 use reifydb_core::{
 	expression::reference::VariableExpression,
-	value::{
-		cast::error::CastError,
-		column::{
-			arith::{length_mismatch, option::binary_op_unwrap_option},
-			factory,
-		},
-	},
+	value::cast::error::CastError,
 };
 use reifydb_value::{
-	error::{BinaryOp, IntoDiagnostic, RuntimeErrorKind, TypeError, ValueError},
+	error::{BinaryOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
-		constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
+		constraint::{Constraint, TypeConstraint},
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
@@ -35,7 +24,7 @@ use reifydb_value::{
 
 use crate::{
 	expression::{
-		compare::{Equal, compare_columns},
+		compare::{compare_target, compare_widened},
 		context::EvalContext,
 	},
 	stack::{Variable, field_label},
@@ -240,193 +229,28 @@ pub(crate) fn variable_field_scalar(
 	}
 }
 
-pub(crate) fn type_column(row_count: usize, ty: &ValueType, fragment: &Fragment) -> (FieldRef, ArrayRef) {
-	let values: Vec<Value> = (0..row_count).map(|_| Value::Type(ty.clone())).collect();
-	factory::any(fragment.text(), values)
+pub(crate) fn list_contains(list: &Value, element: &Value) -> bool {
+	let items = match list {
+		Value::List(items) | Value::Tuple(items) => items,
+		Value::Any(boxed) => match boxed.as_ref() {
+			Value::List(items) | Value::Tuple(items) => items,
+			_ => return false,
+		},
+		_ => return false,
+	};
+	items.iter().any(|item| item == element || equal_widened(item, element))
 }
 
-pub(crate) fn combine_bool_columns(
-	left: (FieldRef, ArrayRef),
-	right: (FieldRef, ArrayRef),
-	fragment: Fragment,
-	combine_fn: fn(bool, bool) -> bool,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	if left.1.len() != right.1.len() {
-		return Err(length_mismatch(left.1.len(), right.1.len(), &fragment));
-	}
-
-	binary_op_unwrap_option(&left, &right, fragment.clone(), |left, right| {
-		let (left, right) = (ColumnView::try_from(left)?, ColumnView::try_from(right)?);
-		match (&left.data, &right.data) {
-			(ViewData::Bool(l), ViewData::Bool(r)) => {
-				let len = l.len();
-				let mut data = Vec::with_capacity(len);
-				let mut bitvec = Vec::with_capacity(len);
-
-				for i in 0..len {
-					data.push(combine_fn(l.value(i), r.value(i)));
-					bitvec.push(true);
-				}
-
-				Ok(factory::bool_with_bitvec(fragment.text(), data, bitvec))
-			}
-			_ => {
-				unreachable!("combine_bool_columns should only be called with boolean columns")
-			}
-		}
-	})
-}
-
-fn list_items_contain(items: &[Value], element: &Value, fragment: &Fragment) -> bool {
-	if items.iter().any(|item| item == element) {
-		return true;
-	}
-	if items.is_empty() {
+fn equal_widened(item: &Value, element: &Value) -> bool {
+	if matches!(item, Value::None { .. }) || matches!(element, Value::None { .. }) {
 		return false;
 	}
-
-	if let Some(items_col) = build_homogeneous_buffer(items, fragment.text()) {
-		let elems_col = factory::from_many(fragment.text(), element.clone(), items.len());
-		return compare_columns::<Equal>(&items_col, &elems_col, fragment.clone(), |f, l, r| {
-			TypeError::BinaryOperatorNotApplicable {
-				operator: BinaryOp::Equal,
-				left: l,
-				right: r,
-				fragment: f,
-			}
-			.into_diagnostic()
-		})
-		.and_then(|c| bool_column_has_true(&c))
-		.unwrap_or(false);
-	}
-
-	list_items_contain_per_item(items, element, fragment)
-}
-
-fn list_items_contain_per_item(items: &[Value], element: &Value, fragment: &Fragment) -> bool {
-	items.iter().any(|item| {
-		let item_col = factory::from_one(fragment.text(), item.clone());
-		let elem_col = factory::from_one(fragment.text(), element.clone());
-		compare_columns::<Equal>(&item_col, &elem_col, fragment.clone(), |f, l, r| {
-			TypeError::BinaryOperatorNotApplicable {
-				operator: BinaryOp::Equal,
-				left: l,
-				right: r,
-				fragment: f,
-			}
-			.into_diagnostic()
-		})
-		.and_then(|c| {
-			let view = ColumnView::try_from(&c)?;
-			Ok(match &view.data {
-				ViewData::Bool(b) if view.logical_nulls().is_none() => b.value(0),
-				_ => false,
-			})
-		})
-		.unwrap_or(false)
-	})
-}
-
-fn bool_column_has_true(col: &(FieldRef, ArrayRef)) -> Result<bool, ValueError> {
-	let view = ColumnView::try_from(col)?;
-	Ok(match &view.data {
-		ViewData::Bool(b) => match view.logical_nulls() {
-			Some(nulls) => (nulls.inner() & b.values()).has_true(),
-			None => b.values().has_true(),
-		},
-		_ => false,
-	})
-}
-
-fn build_homogeneous_buffer(items: &[Value], name: &str) -> Option<(FieldRef, ArrayRef)> {
-	let first = items.first()?;
-	let first_disc = discriminant(first);
-	if !items.iter().all(|v| discriminant(v) == first_disc) {
-		return None;
-	}
-
-	macro_rules! collect {
-		($variant:ident, $constructor:ident $([$($arg:expr),*])?, |$x:ident| $convert:expr) => {{
-			let data: Vec<_> = items
-				.iter()
-				.map(|v| match v {
-					Value::$variant($x) => $convert,
-					_ => unreachable!("homogeneous check guarantees variant"),
-				})
-				.collect();
-			Some(factory::$constructor(name, $($($arg,)*)? data))
-		}};
-	}
-
-	match first {
-		Value::Bool(_) => collect!(Bool, bool, |x| *x),
-		Value::Float32(_) => collect!(Float32, float32, |x| x.value()),
-		Value::Float64(_) => collect!(Float64, float64, |x| x.value()),
-		Value::Int8(_) => collect!(Int8, int8, |x| *x),
-		Value::Int16(_) => collect!(Int16, int16, |x| *x),
-		Value::Int32(_) => collect!(Int32, int32, |x| *x),
-		Value::Int64(_) => collect!(Int64, int64, |x| *x),
-		Value::Int128(_) => collect!(Int128, int128, |x| *x),
-		Value::Uint8(_) => collect!(Uint8, uint8, |x| *x),
-		Value::Uint16(_) => collect!(Uint16, uint16, |x| *x),
-		Value::Uint32(_) => collect!(Uint32, uint32, |x| *x),
-		Value::Uint64(_) => collect!(Uint64, uint64, |x| *x),
-		Value::Uint128(_) => collect!(Uint128, uint128, |x| *x),
-		Value::Utf8(_) => collect!(Utf8, utf8, |x| x.clone()),
-		Value::Date(_) => collect!(Date, date, |x| *x),
-		Value::DateTime(_) => collect!(DateTime, datetime, |x| *x),
-		Value::Time(_) => collect!(Time, time, |x| *x),
-		Value::Duration(_) => collect!(Duration, duration, |x| *x),
-		Value::Uuid4(_) => collect!(Uuid4, uuid4, |x| *x),
-		Value::Uuid7(_) => collect!(Uuid7, uuid7, |x| *x),
-		Value::IdentityId(_) => collect!(IdentityId, identityid, |x| *x),
-		Value::Blob(_) => collect!(Blob, blob, |x| x.clone()),
-		Value::Decimal(_) => {
-			let scale = items
-				.iter()
-				.filter_map(|v| match v {
-					Value::Decimal(d) => Some(d.scale()),
-					_ => None,
-				})
-				.max()?;
-			if !items.iter().all(|v| matches!(v, Value::Decimal(d) if d.rescale(scale).is_some())) {
-				return None;
-			}
-			collect!(Decimal, decimal[Precision::MAX, Scale::new(scale)], |x| x.clone())
+	match compare_target(&item.get_type(), &element.get_type()) {
+		None | Some(ValueType::DictionaryId) => false,
+		Some(target) => {
+			compare_widened(&BinaryOp::Equal, item.clone(), element.clone(), &target).unwrap_or(false)
 		}
-		Value::DictionaryId(_) => collect!(DictionaryId, dictionary_id, |x| *x),
-
-		_ => None,
 	}
-}
-
-pub(crate) fn list_contains_element(
-	list_col: &(FieldRef, ArrayRef),
-	element_col: &(FieldRef, ArrayRef),
-	fragment: &Fragment,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let (list_view, element_view) = (ColumnView::try_from(list_col)?, ColumnView::try_from(element_col)?);
-	let len = list_col.1.len();
-	let mut data = Vec::with_capacity(len);
-
-	for i in 0..len {
-		let list_value = list_view.get_value(i);
-		let element_value = element_view.get_value(i);
-
-		let contained = match &list_value {
-			Value::List(items) => list_items_contain(items, &element_value, fragment),
-			Value::Tuple(items) => list_items_contain(items, &element_value, fragment),
-			Value::Any(boxed) => match boxed.as_ref() {
-				Value::List(items) => list_items_contain(items, &element_value, fragment),
-				Value::Tuple(items) => list_items_contain(items, &element_value, fragment),
-				_ => false,
-			},
-			_ => false,
-		};
-		data.push(contained);
-	}
-
-	Ok(factory::bool(fragment.text(), data))
 }
 
 pub(crate) fn is_truthy(value: &Value) -> bool {

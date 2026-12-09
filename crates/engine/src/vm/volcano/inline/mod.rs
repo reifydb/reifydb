@@ -11,7 +11,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
-	value::{column::headers::ColumnHeaders, rows::typed_rows},
+	value::rows::typed_rows,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
@@ -35,7 +35,7 @@ pub(crate) struct InlineDataNode {
 
 pub(crate) struct InlineRows {
 	rows: Vec<Vec<AliasExpression>>,
-	headers: Option<ColumnHeaders>,
+	headers: Option<Vec<Fragment>>,
 	context: Option<Arc<QueryContext>>,
 	series_tag: Option<SumType>,
 }
@@ -64,10 +64,10 @@ impl InlineRows {
 		let headers = cloned_context.source.as_ref().map(|source| {
 			let mut layout = Self::create_columns_layout_from_source(source);
 			if Self::series_tag_id(source).is_some()
-				&& !layout.columns.iter().any(|c| c.text() == "tag")
+				&& !layout.iter().any(|c| c.text() == "tag")
 				&& rows.iter().flatten().any(|alias| alias.alias.0.text() == "tag")
 			{
-				layout.columns.push(Fragment::internal("tag"));
+				layout.push(Fragment::internal("tag"));
 			}
 			layout
 		});
@@ -93,10 +93,8 @@ impl InlineRows {
 		}
 	}
 
-	fn create_columns_layout_from_source(source: &ResolvedObject) -> ColumnHeaders {
-		ColumnHeaders {
-			columns: source.columns().iter().map(|col| Fragment::internal(&col.name)).collect(),
-		}
+	fn create_columns_layout_from_source(source: &ResolvedObject) -> Vec<Fragment> {
+		source.columns().iter().map(|col| Fragment::internal(&col.name)).collect()
 	}
 
 	fn series_tag_id(source: &ResolvedObject) -> Option<SumTypeId> {

@@ -11,7 +11,7 @@ use reifydb_core::{
 	internal_error,
 	value::{
 		cast::cast_scalar,
-		column::view::group_by::common_key_type,
+		group::common_key_type,
 		rows::{typed_column, typed_rows},
 	},
 };
@@ -248,7 +248,7 @@ impl InlineRows {
 			.rows
 			.iter()
 			.flatten()
-			.find(|alias| !headers.columns.iter().any(|c| c.text() == alias.alias.0.text()))
+			.find(|alias| !headers.iter().any(|c| c.text() == alias.alias.0.text()))
 		{
 			return_error!(column_not_found(unknown.fragment.clone()));
 		}
@@ -257,7 +257,7 @@ impl InlineRows {
 
 		let mut columns = Vec::new();
 
-		for column_name in &headers.columns {
+		for column_name in headers {
 			let (field_type, values) = Self::build_source_column(
 				&session,
 				source,

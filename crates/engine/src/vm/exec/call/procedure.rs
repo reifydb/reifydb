@@ -10,7 +10,6 @@ use reifydb_core::{
 		procedure::{Procedure, ProcedureParam, RunAs},
 	},
 	internal_error,
-	value::column::factory,
 };
 use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
 use reifydb_policy::inject_from_policies;
@@ -23,7 +22,6 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		column_view::ColumnView,
 		identity::IdentityId,
 		value_type::{ValueType, field::FieldType},
 	},
@@ -36,7 +34,7 @@ use crate::{
 		exec::call::{
 			CallContext, collect_call_result, frame_variable,
 			return_column::{
-				cast_to_parameter_type, cast_value_to_parameter_type, check_arity, unknown_procedure_error,
+				cast_value_to_parameter_type, check_arity, unknown_procedure_error,
 			},
 		},
 		services::Services,
@@ -62,9 +60,7 @@ impl<'a> Vm<'a> {
 				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &FieldType::default())?);
 				continue;
 			}
-			let argument = factory::from_one(strip_dollar_prefix(param.name.text()), arg);
-			let cast = cast_to_parameter_type(&ctx, param, argument)?;
-			arguments.push(ColumnView::try_from(&cast)?.get_value(0));
+			arguments.push(arg);
 		}
 
 		let saved_ip = self.ip;

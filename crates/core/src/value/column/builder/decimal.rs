@@ -11,15 +11,13 @@ use arrow_buffer::NullBuffer;
 use ethnum::I256;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	container::decimal_array::{self, DecimalArray, DecimalView, decimal_at, unscaled_to_arrow},
+	container::decimal_array::{self, DecimalArray, DecimalView, unscaled_to_arrow},
 	decimal::{
 		Decimal,
 		unscaled::DECIMAL128_MAX_PRECISION,
 		widen::{integer_digits, widened_decimal},
 	},
 };
-
-use crate::value::column::builder::array::primitive_builder;
 #[derive(Debug)]
 pub enum DecimalBuilder {
 	Decimal128 {
@@ -49,22 +47,6 @@ impl DecimalBuilder {
 				precision,
 				scale,
 			}
-		}
-	}
-
-	pub(crate) fn from_array(array: DecimalArray) -> Self {
-		let (precision, scale) = (array.precision(), array.scale());
-		match array {
-			DecimalArray::Decimal128(array) => DecimalBuilder::Decimal128 {
-				builder: primitive_builder(array),
-				precision,
-				scale,
-			},
-			DecimalArray::Decimal256(array) => DecimalBuilder::Decimal256 {
-				builder: primitive_builder(array),
-				precision,
-				scale,
-			},
 		}
 	}
 
@@ -143,38 +125,6 @@ impl DecimalBuilder {
 		}
 		let fitted = self.widen_for(value);
 		self.append_fitting(fitted.unscaled());
-	}
-
-	pub(crate) fn append_array(&mut self, array: DecimalView<'_>) {
-		match (self, array) {
-			(
-				DecimalBuilder::Decimal128 {
-					builder,
-					precision,
-					scale,
-				},
-				DecimalView::Decimal128(array),
-			) if array.precision() == precision.value() && array.scale() as u8 == scale.value() => builder.append_array(array),
-			(
-				DecimalBuilder::Decimal256 {
-					builder,
-					precision,
-					scale,
-				},
-				DecimalView::Decimal256(array),
-			) if array.precision() == precision.value() && array.scale() as u8 == scale.value() => builder.append_array(array),
-			(this, array) => {
-				let nulls = decimal_nulls(array);
-				for index in 0..array.len() {
-					if nulls.as_ref().is_some_and(|nulls| nulls.is_null(index)) {
-						this.append_null();
-						continue;
-					}
-					let value = decimal_at(array, index).expect("index is below the array length");
-					this.push(&value);
-				}
-			}
-		}
 	}
 
 	fn append_fitting(&mut self, unscaled: I256) {

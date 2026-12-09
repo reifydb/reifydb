@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::{
-	cast::{cast_scalar, convert::Convert},
-	column::{cast::cast_column_data, factory},
-};
+use reifydb_core::value::cast::{cast_scalar, convert::Convert};
 use reifydb_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql::nodes::FunctionParameter;
 use reifydb_value::{
@@ -14,26 +9,12 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::TypeConstraint,
 		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::error::EngineError;
-
-pub(crate) fn cast_to_declared_return_type(
-	ctx: impl Convert + Copy,
-	view: &ColumnView<'_>,
-	declared: &TypeConstraint,
-	name: &str,
-	fragment: &Fragment,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let target = declared.get_type();
-	let casted = cast_column_data(ctx, view, target.clone(), fragment.clone())
-		.map_err(|err| return_type_mismatch(err, target, name, fragment))?;
-	Ok(factory::rename(casted, name))
-}
 
 fn return_type_mismatch(err: ValueError, declared: ValueType, name: &str, fragment: &Fragment) -> ValueError {
 	EngineError::ReturnTypeMismatch {
@@ -43,18 +24,6 @@ fn return_type_mismatch(err: ValueError, declared: ValueType, name: &str, fragme
 		cause: Box::new(err.diagnostic()),
 	}
 	.into()
-}
-
-pub(crate) fn cast_to_parameter_type(
-	ctx: impl Convert + Copy,
-	parameter: &FunctionParameter,
-	argument: (FieldRef, ArrayRef),
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let Some(declared) = &parameter.type_constraint else {
-		return Ok(argument);
-	};
-	let fragment = Fragment::internal(strip_dollar_prefix(parameter.name.text()));
-	cast_column_data(ctx, &ColumnView::try_from(&argument)?, declared.get_type(), fragment)
 }
 
 pub(crate) fn cast_value_to_parameter_type(

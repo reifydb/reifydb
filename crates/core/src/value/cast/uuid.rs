@@ -49,7 +49,7 @@ pub(crate) fn value_to_uuid(
 
 macro_rules! impl_to_uuid {
 	($fn_name:ident, $type:ty, $target_type:expr, $parse_fn:expr) => {
-		pub(crate) fn $fn_name(val: &str, lazy_fragment: &impl LazyFragment) -> Result<$type, ValueError> {
+		fn $fn_name(val: &str, lazy_fragment: &impl LazyFragment) -> Result<$type, ValueError> {
 			let temp_fragment = Fragment::internal(val);
 
 			$parse_fn(temp_fragment).map_err(|mut e| {
@@ -71,7 +71,7 @@ impl_to_uuid!(text_to_uuid4, Uuid4, ValueType::Uuid4, parse_uuid4);
 impl_to_uuid!(text_to_uuid7, Uuid7, ValueType::Uuid7, parse_uuid7);
 impl_to_uuid!(text_to_identity_id, IdentityId, ValueType::IdentityId, parse_identity_id);
 
-pub(crate) fn retags(from: &ValueType, to: &ValueType) -> bool {
+fn retags(from: &ValueType, to: &ValueType) -> bool {
 	matches!(
 		(from, to),
 		(ValueType::Uuid4, ValueType::Uuid4)

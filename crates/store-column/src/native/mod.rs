@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod dictionary_entry;
+mod wide;
+
 use std::sync::Arc;
 
+use ethnum::I256;
 use postcard::{from_bytes, to_allocvec};
 use reifydb_codec::row::view::{Row, RowOverlayIndex, RowSlot};
 use reifydb_core::internal_error;
@@ -12,11 +16,6 @@ use reifydb_value::{
 		Value,
 		blob::Blob,
 		constraint::{precision::Precision, scale::Scale},
-		container::{
-			decimal_array::{unscaled_from_arrow, unscaled_to_arrow},
-			dictionary_array::{self, DICTIONARY_ENTRY_WIDTH},
-			wide_int_array::WideInt,
-		},
 		date::Date,
 		datetime::DateTime,
 		decimal::{Decimal, unscaled::DECIMAL128_MAX_PRECISION},
@@ -46,6 +45,10 @@ use vortex_array::{
 use vortex_buffer::{BitBuffer, Buffer};
 use vortex_session::VortexSession;
 
+use self::{
+	dictionary_entry::{DICTIONARY_ENTRY_WIDTH, decode, encode},
+	wide::WideInt,
+};
 use crate::error::{StoreColumnError, vortex};
 
 const WIDE_WIDTH: usize = 16;
@@ -300,7 +303,7 @@ impl ColumnWriter {
 						row.identity_id(slot).map(|value| value.as_bytes().to_vec())
 					}
 					_ => row.dictionary_id(slot).map(|entry| {
-						let mut stored = dictionary_array::encode(entry);
+						let mut stored = encode(entry);
 						stored.reverse();
 						stored.to_vec()
 					}),
@@ -563,7 +566,7 @@ pub fn column_values(
 					.try_into()
 					.map_err(|_| corrupt("a dictionary entry is not 17 bytes".to_string()))?;
 				entry.reverse();
-				Ok(Value::DictionaryId(dictionary_array::decode(&entry)))
+				Ok(Value::DictionaryId(decode(&entry)))
 			})
 		}
 		ValueType::Decimal {
@@ -576,7 +579,7 @@ pub fn column_values(
 			})
 			.ok_or_else(|| corrupt("a decimal does not widen to 256 bits".to_string()))?;
 			cells.collect(|index| {
-				Decimal::from_parts(unscaled_from_arrow(unscaled[index].into()), scale.value())
+				Decimal::from_parts(I256::from_le_bytes(unscaled[index].to_le_bytes()), scale.value())
 					.map(Value::Decimal)
 					.ok_or_else(|| corrupt(format!("{} is not a decimal of scale {}", unscaled[index], scale.value())))
 			})
@@ -673,7 +676,7 @@ fn unscaled(decimal: &Decimal, scale: u8) -> Result<i256, ValueError> {
 	let rescaled = decimal
 		.rescale(scale)
 		.ok_or_else(|| internal_error!("decimal {} does not rescale exactly to scale {}", decimal, scale))?;
-	Ok(unscaled_to_arrow(rescaled.unscaled()).into())
+	Ok(i256::from_le_bytes(rescaled.unscaled().to_le_bytes()))
 }
 
 fn encode_any(value: &Value) -> Result<Vec<u8>, ValueError> {

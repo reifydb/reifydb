@@ -7,27 +7,15 @@ use std::{
 	vec::IntoIter as VecIntoIter,
 };
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use indexmap::{IndexMap, IndexSet};
-use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
-use reifydb_value::{
-	error::ValueError,
-	value::{
-		Value,
-		column_view::ColumnView,
-		constraint::{precision::Precision, scale::Scale},
-		value_type::ValueType,
-	},
+use indexmap::IndexSet;
+use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_value::value::{
+	Value,
+	constraint::{precision::Precision, scale::Scale},
+	value_type::ValueType,
 };
 
-use crate::{
-	metrics::heap::HeapSize,
-	value::{
-		column::{builder::ColumnBuilder, factory::none},
-		key::extend_key,
-	},
-};
+use crate::metrics::heap::HeapSize;
 
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -38,8 +26,6 @@ impl GroupId {
 		self.0 as usize
 	}
 }
-
-pub type GroupRows = Vec<(GroupId, Vec<usize>)>;
 
 #[derive(Debug, Clone)]
 pub struct GroupSlots<T> {
@@ -155,24 +141,6 @@ impl GroupKeyDict {
 		self.key_rows.get(group.index()).cloned()
 	}
 
-	pub fn key_column(
-		&self,
-		column: usize,
-		declared: Option<ValueType>,
-		name: &str,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let values = self.key_rows.iter().filter_map(|row| row.get(column));
-		let first = values.clone().find(|value| !matches!(value, Value::None { .. }));
-		let mut builder = match first.map(|value| value.get_type()).or(declared) {
-			Some(key_type) => ColumnBuilder::with_capacity(key_type, self.len()),
-			None => ColumnBuilder::from_view(&ColumnView::try_from(&none(name, 0))?),
-		};
-		for value in values {
-			builder.push_value(value.clone());
-		}
-		Ok(builder.finish(name))
-	}
-
 	pub fn intern(&mut self, key: EncodedKey, values: impl FnOnce() -> Vec<Value>) -> GroupId {
 		if let Some(index) = self.entries.get_index_of(&key) {
 			return GroupId(index as u32);
@@ -215,28 +183,4 @@ impl HeapSize for GroupKeyDict {
 			+ self.entries.iter().map(HeapSize::heap_size).sum::<usize>()
 			+ self.key_rows.heap_size()
 	}
-}
-
-pub(crate) fn group_rows(
-	views: &[ColumnView<'_>],
-	row_count: usize,
-	dict: &mut GroupKeyDict,
-) -> Result<GroupRows, ValueError> {
-	let key_types: Vec<ValueType> = views.iter().map(ColumnView::base_type).collect();
-	let mut keys = Vec::with_capacity(row_count);
-	for row in 0..row_count {
-		let mut key = KeySerializer::new();
-		for (view, key_type) in views.iter().zip(&key_types) {
-			extend_key(&mut key, &view.get_value(row), key_type)?;
-		}
-		keys.push(key.finish());
-	}
-
-	let mut rows_by_group: IndexMap<GroupId, Vec<usize>> = IndexMap::new();
-	for (row, key) in keys.into_iter().enumerate() {
-		let group = dict.intern(key, || views.iter().map(|view| view.get_value(row)).collect());
-		rows_by_group.entry(group).or_default().push(row);
-	}
-
-	Ok(rows_by_group.into_iter().collect())
 }

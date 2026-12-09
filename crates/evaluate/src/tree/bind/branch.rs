@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, compound::IfExpression, constant::CastExpression, name::display_label},
 	interface::catalog::property::ColumnSaturationStrategy,
@@ -17,7 +14,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -33,7 +30,7 @@ use crate::{
 pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>, ValueError> {
 	let mut shared = None;
 	for node in nodes {
-		let Some(dictionary) = from_field(&node.field)?.dictionary_id else {
+		let Some(dictionary) = node.field.1.dictionary_id else {
 			return Ok(None);
 		};
 		if shared.is_some_and(|seen| seen != dictionary) {
@@ -44,36 +41,36 @@ pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>,
 	Ok(shared)
 }
 
-pub(super) fn dictionary_field(name: &str, dictionary: DictionaryId, nullable: bool) -> FieldRef {
+pub(super) fn dictionary_field(name: &str, dictionary: DictionaryId, nullable: bool) -> (String, FieldType) {
 	let value_type = match nullable {
 		true => ValueType::Option(Box::new(ValueType::DictionaryId)),
 		false => ValueType::DictionaryId,
 	};
-	Arc::new(to_field(
-		name,
-		&FieldType {
+	(
+		name.to_string(),
+		FieldType {
 			value_type: Some(value_type),
 			dictionary_id: Some(dictionary),
 			..FieldType::default()
 		},
-	))
+	)
 }
 
 type Described = Vec<(String, ValueType, bool)>;
 
 fn branch_layout(
-	branches: &[Vec<(FieldRef, bool)>],
+	branches: &[Vec<((String, FieldType), bool)>],
 	fragment: &Fragment,
 ) -> Result<(Option<ValueType>, Vec<Option<Diagnostic>>), ValueError> {
-	let describe = |(field, untyped): &(FieldRef, bool)| -> Result<(String, ValueType, bool), ValueError> {
+	let describe = |((name, field_type), untyped): &((String, FieldType), bool)| -> Result<(String, ValueType, bool), ValueError> {
 		let value_type = match untyped {
 			true => ValueType::Any,
-			false => match from_field(field)?.value_type {
+			false => match &field_type.value_type {
 				Some(value_type) => value_type.inner_type().clone(),
-				None => return Err(internal_error!("operand {} has no value type", field.name())),
+				None => return Err(internal_error!("operand {} has no value type", name)),
 			},
 		};
-		Ok((field.name().clone(), value_type, *untyped))
+		Ok((name.clone(), value_type, *untyped))
 	};
 	let described = branches
 		.iter()
@@ -103,7 +100,7 @@ fn branch_layout(
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn cast_field(&self, name: &str, to: &ValueType, input: &Node) -> FieldRef {
+	pub(super) fn cast_field(&self, name: &str, to: &ValueType, input: &Node) -> (String, FieldType) {
 		let drops_to_none = matches!(
 			TargetConvert {
 				target: self.ctx.target.as_ref(),
@@ -120,7 +117,7 @@ impl Binder<'_, '_> {
 		let to = cast.to.ty.clone();
 		if cast.to.constraint.is_none()
 			&& matches!(cast.expression.as_ref(), Expression::Constant(_))
-			&& view_type(&inner.field)? == to
+			&& view_type(&inner.field.1) == to
 		{
 			return Ok(inner.renamed(label.text())?);
 		}
@@ -138,7 +135,7 @@ impl Binder<'_, '_> {
 	}
 
 	pub(super) fn cast_branch(&self, node: Node, to: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
-		let field = self.cast_field(node.field.name(), to, &node);
+		let field = self.cast_field(&node.field.0.clone(), to, &node);
 		Node::new(
 			Kind::Cast {
 				inner: Box::new(node),
@@ -163,7 +160,7 @@ impl Binder<'_, '_> {
 			None => None,
 		};
 
-		let name = branches[0].field.name().clone();
+		let name = branches[0].field.0.clone();
 		let expressions: Vec<&Expression> = [e.then_expr.as_ref()]
 			.into_iter()
 			.chain(e.else_ifs.iter().map(|else_if| else_if.then_expr.as_ref()))
@@ -178,11 +175,11 @@ impl Binder<'_, '_> {
 			return Err(ValueError(Box::new(diagnostic.clone())).into());
 		}
 		let all: Vec<&Node> = branches.iter().chain(otherwise.iter()).collect();
-		let first = all[0].field.clone();
+		let first = all[0].field.1.clone();
 		let dictionary = shared_dictionary(&all)?;
 
 		let Some(target) = target else {
-			let field = Arc::new(first.as_ref().clone().with_name(&name));
+			let field = (name, first);
 			return Ok(Node::new(
 				Kind::If {
 					arms: conditions.into_iter().zip(branches).collect(),
@@ -233,7 +230,7 @@ impl Binder<'_, '_> {
 		&mut self,
 		expression: &Expression,
 		node: &Node,
-	) -> Result<Vec<(FieldRef, bool)>, ValueError> {
+	) -> Result<Vec<((String, FieldType), bool)>, ValueError> {
 		let parts = match expression {
 			Expression::Map(map) if map.expressions.len() != 1 => &map.expressions,
 			Expression::Extend(extend) if extend.expressions.len() != 1 => &extend.expressions,

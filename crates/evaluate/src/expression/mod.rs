@@ -8,5 +8,4 @@ pub(crate) mod constant;
 pub mod context;
 pub mod convert;
 pub mod eval;
-pub mod logic;
 pub mod udf_extract;

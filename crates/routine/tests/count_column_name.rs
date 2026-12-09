@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::value::column::{builder::ColumnBuilder, view::group_by::GroupId};
+use reifydb_core::value::{column::builder::ColumnBuilder, group::GroupId};
 use reifydb_routine::function::math::count::Count;
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

@@ -5,6 +5,7 @@ pub mod batch;
 pub mod arith;
 pub mod cast;
 pub mod column;
+pub mod group;
 pub mod index;
 pub mod key;
 pub mod rows;

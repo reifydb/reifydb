@@ -11,7 +11,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	error::diagnostic::operation,
 	internal_error,
-	value::{column::view::group_by::common_key_type, key::extend_key},
+	value::{group::common_key_type, key::extend_key},
 };
 use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;

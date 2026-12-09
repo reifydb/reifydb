@@ -8,24 +8,12 @@ pub(crate) mod routine;
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::{
-	frame::Frame,
-	row::{layout::RowLayout, view::Row},
-};
-use reifydb_core::{
-	internal_error,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, cast::cast_column_data, factory},
-	},
-};
+use reifydb_codec::{frame::Frame, row::layout::RowLayout};
+use reifydb_core::value::cast::cast_scalar;
 use reifydb_evaluate::{
 	stack::{ClosureValue, Variable, strip_dollar_prefix},
 	tree::row::overlay_row,
 };
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use reifydb_rql::instruction::{CompiledClosure, CompiledFunction};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -33,18 +21,29 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		Value, column_view::ColumnView, constraint::TypeConstraint, system_columns::user_columns,
-		value_type::ValueType,
+		Value,
+		constraint::TypeConstraint,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::vm::{
-	exec::call::return_column::cast_to_declared_return_type, services::Services, stack::ControlFlow, vm::Vm,
+	exec::call::return_column::declared_return_value, services::Services, stack::ControlFlow, vm::Vm,
 };
 
 pub(crate) struct CallContext<'a, 'b> {
 	pub services: &'a Arc<Services>,
 	pub tx: &'a mut Transaction<'b>,
+}
+
+fn coerced_field(source: &FieldType, target: &ValueType) -> FieldType {
+	if source.value_type.as_ref() == Some(target) {
+		return source.clone();
+	}
+	match (matches!(source.value_type, None | Some(ValueType::Option(_))), target) {
+		(true, target) if !target.is_option() => FieldType::from(ValueType::Option(Box::new(target.clone()))),
+		(_, target) => FieldType::from(target.clone()),
+	}
 }
 
 impl<'a> Vm<'a> {
@@ -59,42 +58,32 @@ impl<'a> Vm<'a> {
 			return Ok(result);
 		};
 		let ctx = self.eval_ctx(statement);
-		let coerce = |layout: &RowLayout, rows: &[Row]| -> Result<RecordBatch, ValueError> {
-			let columns = collect_batch(layout, rows)?;
-			let coerced: Vec<(FieldRef, ArrayRef)> = user_columns(&columns)
-				.map(|(field, array)| {
-					let casted = cast_to_declared_return_type(
-						&ctx,
-						&ColumnView::try_from((array, field.as_ref()))?,
-						declared,
-						name.text(),
-						name,
-					)?;
-					Ok(factory::rename(casted, field.name()))
-				})
-				.collect::<Result<Vec<_>, ValueError>>()?;
-			batch(coerced)
-		};
+		let target = declared.get_type();
+		let coerce = |value: Value| declared_return_value(&ctx, value, declared, name.text(), name);
 		match result {
 			Variable::Rows {
 				layout,
 				rows,
-			} => batch_variable(&coerce(&layout, &rows)?),
+			} => {
+				let columns: Vec<_> = layout.user_columns().collect();
+				let coerced_layout = RowLayout::overlay(
+					columns.iter()
+						.map(|column| (column.name.clone(), coerced_field(&column.field_type, &target))),
+				)?;
+				let mut coerced = Vec::with_capacity(rows.len());
+				for row in rows.iter() {
+					let values = columns
+						.iter()
+						.map(|column| coerce(row.value(column.slot)))
+						.collect::<Result<Vec<_>, ValueError>>()?;
+					coerced.push(overlay_row(values));
+				}
+				Ok(Variable::rows(Arc::new(coerced_layout), Arc::new(coerced)))
+			}
 			Variable::Scalar {
 				value,
 				field_type,
-			} => {
-				let layout = RowLayout::overlay([(name.text().to_string(), field_type)])?;
-				let coerced = coerce(&layout, &[overlay_row([value])])?;
-				let (layout, rows) = split_batch(&coerced)?;
-				match (layout.user_columns().next(), rows.first()) {
-					(Some(column), Some(row)) => Ok(Variable::typed_scalar(
-						row.value(column.slot),
-						column.field_type.clone(),
-					)),
-					_ => Err(internal_error!("a coerced return value must keep its one row")),
-				}
-			}
+			} => Ok(Variable::typed_scalar(coerce(value)?, coerced_field(&field_type, &target))),
 			other => Ok(other),
 		}
 	}
@@ -116,17 +105,8 @@ impl<'a> Vm<'a> {
 					.collect::<Result<Vec<_>, ValueError>>()?,
 			)),
 			(value, target) => {
-				let mut data = ColumnBuilder::with_capacity(value.get_type(), 1);
-				data.push_value(value);
-				let data = data.finish("value");
 				let ctx = self.eval_ctx(statement);
-				let cast = cast_column_data(
-					&ctx,
-					&ColumnView::try_from(&data)?,
-					target.clone(),
-					fragment,
-				)?;
-				Ok(ColumnView::try_from(&cast)?.get_value(0))
+				cast_scalar(&ctx, value, target.clone(), &fragment)
 			}
 		}
 	}
@@ -159,11 +139,6 @@ pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> 
 
 pub(crate) fn frame_variable(frame: Frame) -> Variable {
 	Variable::rows(frame.layout, Arc::new(frame.rows))
-}
-
-pub(crate) fn batch_variable(batch: &RecordBatch) -> Result<Variable, ValueError> {
-	let (layout, rows) = split_batch(batch)?;
-	Ok(Variable::rows(Arc::new(layout), Arc::new(rows)))
 }
 
 impl<'a> Vm<'a> {

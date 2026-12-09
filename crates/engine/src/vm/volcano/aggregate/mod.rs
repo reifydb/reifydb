@@ -21,7 +21,7 @@ use reifydb_core::{
 	internal_error,
 	metrics::heap::HeapSize,
 	value::{
-		column::view::group_by::{GroupId, GroupKeyDict},
+		group::{GroupId, GroupKeyDict},
 		key::extend_key,
 	},
 };

@@ -17,7 +17,7 @@ use std::{any::Any, sync::Arc};
 
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
-use reifydb_core::value::column::view::group_by::GroupId;
+use reifydb_core::value::group::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

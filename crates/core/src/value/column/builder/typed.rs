@@ -3,23 +3,13 @@
 
 use std::sync::Arc;
 
-use arrow_array::{
-	Array, ArrayRef,
-	builder::{ArrayBuilder, BooleanBuilder, NullBuilder},
-};
+use arrow_array::{ArrayRef, builder::ArrayBuilder};
 use reifydb_value::value::{
-	column_view::ViewData,
 	constraint::bytes::FieldBytes,
-	container::decimal_array::DecimalArray,
 	value_type::{ValueType, field::FieldType},
 };
 
-use crate::value::column::builder::{
-	TypedBuilder,
-	array::{fixed_size_builder, primitive_builder, varlen_builder},
-	decimal::DecimalBuilder,
-	wide::WideBuilder,
-};
+use crate::value::column::builder::TypedBuilder;
 impl TypedBuilder {
 	pub(crate) fn append_null(&mut self) {
 		match self {
@@ -64,7 +54,6 @@ impl TypedBuilder {
 				..
 			} => builder.append_null(),
 			TypedBuilder::Decimal(b) => b.append_null(),
-			TypedBuilder::None(b) => b.append_null(),
 		}
 	}
 
@@ -111,7 +100,6 @@ impl TypedBuilder {
 				..
 			} => builder.len(),
 			TypedBuilder::Decimal(b) => b.len(),
-			TypedBuilder::None(b) => b.len(),
 		}
 	}
 
@@ -163,7 +151,6 @@ impl TypedBuilder {
 				inner: Box::new(inner.clone()),
 				accuracy: *accuracy,
 			},
-			TypedBuilder::None(_) => ValueType::Any,
 		}
 	}
 
@@ -248,86 +235,6 @@ impl TypedBuilder {
 				mut builder,
 				..
 			} => bare(Arc::new(builder.finish())),
-			TypedBuilder::None(mut b) => (FieldType::default(), Arc::new(b.finish())),
-		}
-	}
-
-	pub(crate) fn from_view(data: &ViewData) -> TypedBuilder {
-		match data {
-			ViewData::Enum {
-				..
-			} => unreachable!("enum columns are only made at the result edge"),
-			ViewData::Bool(a) => {
-				let mut builder = BooleanBuilder::with_capacity(a.len());
-				builder.append_array(a);
-				TypedBuilder::Bool(builder)
-			}
-			ViewData::Int8(a) => TypedBuilder::Int8(primitive_builder((*a).clone())),
-			ViewData::Int16(a) => TypedBuilder::Int16(primitive_builder((*a).clone())),
-			ViewData::Int32(a) => TypedBuilder::Int32(primitive_builder((*a).clone())),
-			ViewData::Int64(a) => TypedBuilder::Int64(primitive_builder((*a).clone())),
-			ViewData::Int128(a) => TypedBuilder::Int128(WideBuilder::from_array(a)),
-			ViewData::Uint8(a) => TypedBuilder::Uint8(primitive_builder((*a).clone())),
-			ViewData::Uint16(a) => TypedBuilder::Uint16(primitive_builder((*a).clone())),
-			ViewData::Uint32(a) => TypedBuilder::Uint32(primitive_builder((*a).clone())),
-			ViewData::Uint64(a) => TypedBuilder::Uint64(primitive_builder((*a).clone())),
-			ViewData::Uint128(a) => TypedBuilder::Uint128(WideBuilder::from_array(a)),
-			ViewData::Float32(a) => TypedBuilder::Float32(primitive_builder((*a).clone())),
-			ViewData::Float64(a) => TypedBuilder::Float64(primitive_builder((*a).clone())),
-			ViewData::Date(a) => TypedBuilder::Date(primitive_builder((*a).clone())),
-			ViewData::DateTime(a) => TypedBuilder::DateTime(primitive_builder((*a).clone())),
-			ViewData::Time(a) => TypedBuilder::Time(primitive_builder((*a).clone())),
-			ViewData::Duration(a) => TypedBuilder::Duration(primitive_builder((*a).clone())),
-			ViewData::IdentityId(a) => TypedBuilder::IdentityId(fixed_size_builder(a)),
-			ViewData::Uuid4(a) => TypedBuilder::Uuid4(fixed_size_builder(a)),
-			ViewData::Uuid7(a) => TypedBuilder::Uuid7(fixed_size_builder(a)),
-			ViewData::DictionaryId {
-				container,
-				dictionary_id,
-			} => TypedBuilder::DictionaryId {
-				builder: fixed_size_builder(container),
-				dictionary_id: *dictionary_id,
-			},
-			ViewData::Utf8 {
-				container,
-				bytes_max,
-			} => TypedBuilder::Utf8 {
-				builder: varlen_builder((*container).clone()),
-				bytes_max: *bytes_max,
-			},
-			ViewData::Blob {
-				container,
-				bytes_max,
-			} => TypedBuilder::Blob {
-				builder: varlen_builder((*container).clone()),
-				bytes_max: *bytes_max,
-			},
-			ViewData::Decimal(a) => {
-				TypedBuilder::Decimal(DecimalBuilder::from_array(DecimalArray::from(*a)))
-			}
-			ViewData::Any {
-				container,
-				declared_type,
-			} => TypedBuilder::Any {
-				builder: varlen_builder((*container).clone()),
-				declared_type: declared_type.clone(),
-			},
-			ViewData::Digest {
-				container,
-				inner,
-				accuracy,
-			} => TypedBuilder::Digest {
-				builder: varlen_builder((*container).clone()),
-				inner: inner.clone(),
-				accuracy: *accuracy,
-			},
-			ViewData::None {
-				array,
-			} => {
-				let mut builder = NullBuilder::new();
-				builder.append_nulls(array.len());
-				TypedBuilder::None(builder)
-			}
 		}
 	}
 }

@@ -3,85 +3,85 @@
 
 pub mod temporal;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::{expression::constant::ConstantExpression, value::column::factory};
+use reifydb_core::expression::constant::ConstantExpression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	return_error,
 	value::{
+		Value,
 		boolean::parse::parse_bool,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::parse::parse_decimal,
 		number::parse::{parse_primitive_int, parse_primitive_uint},
 		temporal::parse::duration::parse_duration,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use temporal::TemporalParser;
 
-pub(crate) fn constant_value(
-	expr: &ConstantExpression,
-	name: &str,
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
+pub(crate) fn constant_value(expr: &ConstantExpression) -> Result<(Value, FieldType), ValueError> {
 	Ok(match expr {
 		ConstantExpression::Bool {
 			fragment,
 		} => match parse_bool(fragment.clone()) {
-			Ok(v) => {
-				return Ok(factory::bool(name, vec![v; row_count]));
-			}
+			Ok(v) => typed(Value::Bool(v)),
 			Err(err) => return_error!(err.diagnostic()),
 		},
 		ConstantExpression::Number {
 			fragment,
-		} => number_value(fragment, name, row_count)?,
+		} => number_value(fragment)?,
 		ConstantExpression::Text {
 			fragment,
-		} => factory::utf8_repeated(name, fragment.text(), row_count),
+		} => typed(Value::Utf8(fragment.text().to_string())),
 		ConstantExpression::Temporal {
 			fragment,
-		} => TemporalParser::parse_temporal(fragment.clone(), name, row_count)?,
+		} => typed(TemporalParser::parse_temporal(fragment.clone())?),
 		ConstantExpression::Duration {
 			fragment,
-		} => factory::duration(name, vec![parse_duration(fragment.clone())?; row_count]),
+		} => typed(Value::Duration(parse_duration(fragment.clone())?)),
 		ConstantExpression::None {
 			..
-		} => factory::none(name, row_count),
+		} => (Value::none(), FieldType::default()),
 	})
 }
 
-fn number_value(fragment: &Fragment, name: &str, row_count: usize) -> Result<(FieldRef, ArrayRef), ValueError> {
+fn typed(value: Value) -> (Value, FieldType) {
+	let field_type = FieldType::from(value.get_type());
+	(value, field_type)
+}
+
+fn number_value(fragment: &Fragment) -> Result<(Value, FieldType), ValueError> {
 	let text = fragment.text();
 	if text.contains(['.', 'e', 'E']) {
-		let value = parse_decimal(fragment.clone())?;
-		let precision = Precision::new(value.digits().max(value.scale()));
-		let scale = Scale::new(value.scale());
-		return Ok(factory::decimal(name, precision, scale, vec![value; row_count]));
+		return decimal_value(fragment);
 	}
 	if let Ok(v) = parse_primitive_int::<i8>(fragment.clone()) {
-		return Ok(factory::int8(name, vec![v; row_count]));
+		return Ok(typed(Value::Int8(v)));
 	}
 	if let Ok(v) = parse_primitive_int::<i16>(fragment.clone()) {
-		return Ok(factory::int16(name, vec![v; row_count]));
+		return Ok(typed(Value::Int16(v)));
 	}
 	if let Ok(v) = parse_primitive_int::<i32>(fragment.clone()) {
-		return Ok(factory::int32(name, vec![v; row_count]));
+		return Ok(typed(Value::Int32(v)));
 	}
 	if let Ok(v) = parse_primitive_int::<i64>(fragment.clone()) {
-		return Ok(factory::int64(name, vec![v; row_count]));
+		return Ok(typed(Value::Int64(v)));
 	}
 	if let Ok(v) = parse_primitive_int::<i128>(fragment.clone()) {
-		return Ok(factory::int128(name, vec![v; row_count]));
+		return Ok(typed(Value::Int128(v)));
 	}
 	if let Ok(v) = parse_primitive_uint::<u128>(fragment.clone()) {
-		return Ok(factory::uint128(name, vec![v; row_count]));
+		return Ok(typed(Value::Uint128(v)));
 	}
+	decimal_value(fragment)
+}
+
+fn decimal_value(fragment: &Fragment) -> Result<(Value, FieldType), ValueError> {
 	let value = parse_decimal(fragment.clone())?;
 	let precision = Precision::new(value.digits().max(value.scale()));
 	let scale = Scale::new(value.scale());
-	Ok(factory::decimal(name, precision, scale, vec![value; row_count]))
+	Ok((Value::Decimal(value), FieldType::from(ValueType::decimal(precision, scale))))
 }
 
 #[cfg(test)]

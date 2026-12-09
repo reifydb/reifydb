@@ -172,7 +172,7 @@ fn lower(node: &Node, slots: &[RowSlot]) -> Option<Typed> {
 		} => direct(op.clone(), lower(left, slots)?, lower(right, slots)?),
 		Kind::Compare {
 			op,
-			how: Compare::Kernel,
+			how: Compare::Widen(_),
 			left,
 			right,
 			..

@@ -10,7 +10,6 @@ use reifydb_core::{
 		reference::ParameterExpression,
 	},
 	internal_error,
-	value::column::factory,
 };
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
@@ -18,7 +17,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	expression::compare::{cast_to, field_compare_target},
+	expression::compare::{decimal_unscaled, field_compare_target, widen_value},
 	stack::Variable,
 	tree::{
 		Kind, Members, Node,
@@ -26,13 +25,16 @@ use crate::{
 			Binder, bool_field, constant_of, none_bool,
 			operator::{enum_comparable, is_enum, not_applicable},
 		},
-		cell::target_value,
+		cell::refit,
 		eval::enum_text,
 	},
 };
 
-fn is_wide(value_type: &ValueType) -> bool {
-	matches!(value_type, ValueType::Int128 | ValueType::Uint128)
+fn constant_value(node: &Node) -> Result<Value, ValueError> {
+	match &node.kind {
+		Kind::Constant(value) => Ok(value.clone()),
+		_ => Err(internal_error!("a list item did not bind to a constant")),
+	}
 }
 
 fn items(list: &Expression) -> &[Expression] {
@@ -52,7 +54,7 @@ impl Binder<'_, '_> {
 		let items = items(&e.list);
 		if items.is_empty() {
 			self.node(&e.value)?;
-			return Ok(constant_of(&factory::bool(name, [e.negated]))?);
+			return Ok(constant_of(name, Value::Bool(e.negated))?);
 		}
 		let mut nullable = false;
 		let mut tests = Vec::with_capacity(items.len());
@@ -103,7 +105,7 @@ impl Binder<'_, '_> {
 		let name = e.fragment.text();
 		let value = self.node(&e.value)?;
 		if values.is_empty() {
-			return Ok(constant_of(&factory::bool(name, [e.negated]))?);
+			return Ok(constant_of(name, Value::Bool(e.negated))?);
 		}
 		if value.is_untyped() {
 			return Ok(none_bool(name)?);
@@ -114,10 +116,8 @@ impl Binder<'_, '_> {
 		let mut target = None;
 		let mut columns = Vec::with_capacity(values.len());
 		let mut enum_items = Vec::new();
-		let mut wide = is_wide(&value_type);
 		for item in values {
-			let column = factory::from_one(name, item);
-			let node = constant_of(&column)?;
+			let node = constant_of(name, item)?;
 			if node.is_untyped() {
 				has_none = true;
 				continue;
@@ -147,7 +147,7 @@ impl Binder<'_, '_> {
 				continue;
 			}
 			let item_target =
-				field_compare_target((&value.field, &value_type), (&node.field, &item_type), true)?
+				field_compare_target((&value.field.1, &value_type), (&node.field.1, &item_type), true)
 					.ok_or_else(|| {
 						not_applicable(
 							BinaryOp::Equal,
@@ -161,26 +161,34 @@ impl Binder<'_, '_> {
 					.into());
 			}
 			nullable |= node.is_nullable();
-			wide |= is_wide(&item_type);
-			columns.push(column);
+			columns.push(node);
 		}
 		let members = match target {
 			_ if !enum_items.is_empty() => Members::EnumText(enum_items),
-			Some(target) if wide && matches!(target, ValueType::Decimal { .. }) => {
+			Some(ValueType::Decimal {
+				precision,
+				scale,
+			}) => {
 				let mut items = Vec::with_capacity(columns.len());
-				for column in &columns {
-					items.push(cast_to(column, &target)?);
+				for node in &columns {
+					items.push(match constant_value(node)? {
+						Value::None {
+							..
+						} => None,
+						item => Some(decimal_unscaled(&refit(item, &node.shape), precision, scale)?),
+					});
 				}
 				Members::Target {
-					target: (value_type != target).then_some(target),
+					precision,
+					scale,
 					items,
 				}
 			}
 			Some(target) => {
 				let mut items = HashSet::with_capacity(columns.len());
 				let mut item_none = false;
-				for column in &columns {
-					match target_value(column, &target)? {
+				for node in &columns {
+					match widen_value(refit(constant_value(node)?, &node.shape), &target)? {
 						Value::None {
 							..
 						} => item_none = true,
@@ -213,7 +221,7 @@ impl Binder<'_, '_> {
 		let value = self.node(&contains.value)?;
 		let list = items(&contains.list);
 		if list.is_empty() {
-			return Ok(constant_of(&factory::bool(name, [true]))?);
+			return Ok(constant_of(name, Value::Bool(true))?);
 		}
 		let optional = value.is_nullable();
 		let mut items = Vec::with_capacity(list.len());
@@ -224,7 +232,6 @@ impl Binder<'_, '_> {
 			Kind::Contains {
 				value: Box::new(value),
 				items,
-				fragment: contains.fragment.clone(),
 			},
 			bool_field(name, optional),
 		)?)

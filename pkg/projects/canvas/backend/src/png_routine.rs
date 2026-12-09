@@ -4,7 +4,7 @@
 use std::mem::take;
 
 use reifydb::{
-	core::value::column::view::group_by::{GroupId, GroupSlots},
+	core::value::group::{GroupId, GroupSlots},
 	routine::abi::{
 		Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
 		context::FunctionContext, error::RoutineError, literal_arguments::LiteralArguments,

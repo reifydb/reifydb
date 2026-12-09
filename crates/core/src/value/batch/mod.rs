@@ -5,41 +5,15 @@ use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, RecordBatchOptions};
 use arrow_schema::{ArrowError, FieldRef, Schema};
-use reifydb_value::{
-	error::ValueError,
-	value::{
-		Value,
-		column_view::ColumnView,
-		sumtype::SumTypeId,
-		value_type::{
-			ValueType,
-			field::{from_field, to_field},
-		},
-	},
-};
+use reifydb_value::{error::ValueError, value::Value};
 
-use crate::{
-	error::CoreError,
-	internal_error,
-	value::column::factory::from_one,
-};
-pub mod combine;
+use crate::{error::CoreError, value::column::factory::from_one};
 pub mod encoded;
-pub mod group;
 pub mod select;
 
 pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
 	let row_count = columns.first().map_or(0, |(_, array)| array.len());
 	assemble(columns, HashMap::new(), row_count)
-}
-
-pub fn mark_field(field: &FieldRef, id: SumTypeId) -> Result<FieldRef, ValueError> {
-	let mut field_type = from_field(field)?;
-	if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {
-		return Err(internal_error!("sumtype tag column {} is not uint8", field.name()));
-	}
-	field_type.sumtype = Some(id);
-	Ok(Arc::new(to_field(field.name(), &field_type).with_nullable(field.is_nullable())))
 }
 
 pub fn empty_batch() -> RecordBatch {
@@ -48,15 +22,6 @@ pub fn empty_batch() -> RecordBatch {
 
 pub fn single_row<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> Result<RecordBatch, ValueError> {
 	batch(values.into_iter().map(|(name, value)| from_one(name, value)).collect())
-}
-
-pub fn views(batch: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
-	batch.schema_ref()
-		.fields()
-		.iter()
-		.zip(batch.columns())
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect()
 }
 
 pub(crate) fn frame_error(error: ArrowError) -> ValueError {

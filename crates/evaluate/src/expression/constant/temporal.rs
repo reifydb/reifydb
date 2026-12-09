@@ -1,39 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
 use reifydb_value::{
 	error::{TemporalKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::temporal::parse::{
-		date::parse_date, datetime::parse_datetime, duration::parse_duration, time::parse_time,
+	value::{
+		Value,
+		temporal::parse::{date::parse_date, datetime::parse_datetime, duration::parse_duration, time::parse_time},
 	},
 };
 
 pub struct TemporalParser;
 
 impl TemporalParser {
-	pub fn parse_temporal(
-		fragment: Fragment,
-		name: &str,
-		row_count: usize,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
+	pub fn parse_temporal(fragment: Fragment) -> Result<Value, ValueError> {
 		let value = fragment.text();
 
 		if value.starts_with('P') || value.starts_with('p') {
-			let duration = parse_duration(fragment.clone())?;
-			Ok(factory::duration(name, vec![duration; row_count]))
+			Ok(Value::Duration(parse_duration(fragment.clone())?))
 		} else if value.contains(':') && value.contains('-') {
-			let datetime = parse_datetime(fragment.clone())?;
-			Ok(factory::datetime(name, vec![datetime; row_count]))
+			Ok(Value::DateTime(parse_datetime(fragment.clone())?))
 		} else if value.contains('-') {
-			let date = parse_date(fragment.clone())?;
-			Ok(factory::date(name, vec![date; row_count]))
+			Ok(Value::Date(parse_date(fragment.clone())?))
 		} else if value.contains(':') {
-			let time = parse_time(fragment.clone())?;
-			Ok(factory::time(name, vec![time; row_count]))
+			Ok(Value::Time(parse_time(fragment.clone())?))
 		} else {
 			Err(TypeError::Temporal {
 				kind: TemporalKind::UnrecognizedTemporalPattern,

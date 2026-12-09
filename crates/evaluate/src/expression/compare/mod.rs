@@ -1,113 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{fmt::Display, sync::Arc};
+use std::cmp::Ordering;
 
-use arrow_array::{
-	Array, ArrayRef, ArrowPrimitiveType, BooleanArray, Datum, FixedSizeBinaryArray, PrimitiveArray, Scalar,
-	types::{
-		Decimal128Type, Decimal256Type, Float64Type, Int16Type, Int32Type, Int64Type, UInt16Type, UInt32Type,
-		UInt64Type,
-	},
-};
-use arrow_ord::cmp;
-use arrow_schema::{Field, FieldRef};
 use ethnum::I256;
 use reifydb_core::{
-	error::CoreError,
 	internal_error,
-	value::{
-		arith::{family_digits, is_family},
-		column::{
-			arith::{length_mismatch, option::is_all_none},
-			factory::none_typed,
-			nulls::split_nulls,
-		},
-	},
+	value::arith::{family_digits, is_family},
 };
 use reifydb_value::{
-	error::{Diagnostic, ValueError},
-	fragment::Fragment,
-	return_error,
+	error::{BinaryOp, ValueError},
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
-		container::{
-			decimal_array::{self, DecimalView, unscaled_from_arrow, unscaled_to_arrow},
-			fixed_array,
-			wide_int_array::{WideInt, wide_array, wides},
-		},
 		decimal::{
 			Decimal,
 			unscaled::{self, DECIMAL128_MAX_PRECISION},
 		},
 		into::IntoValue,
 		ordered_f64::OrderedF64,
-		value_type::{ValueType, field::from_field},
+		value_type::{ValueType, field::FieldType},
 	},
 };
-
-use super::logic::bool_column;
-
-pub trait CompareOp {
-	const EQUALITY: bool = false;
-
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError>;
-}
-
-pub struct Equal;
-pub struct NotEqual;
-pub struct GreaterThan;
-pub struct GreaterThanEqual;
-pub struct LessThan;
-pub struct LessThanEqual;
-
-impl CompareOp for Equal {
-	const EQUALITY: bool = true;
-
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::eq(left, right))
-	}
-}
-
-impl CompareOp for NotEqual {
-	const EQUALITY: bool = true;
-
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::neq(left, right))
-	}
-}
-
-impl CompareOp for GreaterThan {
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::gt(left, right))
-	}
-}
-
-impl CompareOp for GreaterThanEqual {
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::gt_eq(left, right))
-	}
-}
-
-impl CompareOp for LessThan {
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::lt(left, right))
-	}
-}
-
-impl CompareOp for LessThanEqual {
-	fn kernel(left: &dyn Datum, right: &dyn Datum) -> Result<BooleanArray, ValueError> {
-		arrow_result(cmp::lt_eq(left, right))
-	}
-}
-
-fn arrow_result<E: Display>(result: Result<BooleanArray, E>) -> Result<BooleanArray, ValueError> {
-	Ok(result.map_err(|err| CoreError::FrameError {
-		message: err.to_string(),
-	})?)
-}
 
 fn signed_rank(ty: &ValueType) -> Option<u8> {
 	match ty {
@@ -193,115 +107,16 @@ pub(crate) fn compare_target(left: &ValueType, right: &ValueType) -> Option<Valu
 }
 
 pub(crate) fn field_compare_target(
-	(left, left_type): (&Field, &ValueType),
-	(right, right_type): (&Field, &ValueType),
+	(left, left_type): (&FieldType, &ValueType),
+	(right, right_type): (&FieldType, &ValueType),
 	equality: bool,
-) -> Result<Option<ValueType>, ValueError> {
+) -> Option<ValueType> {
 	let target = compare_target(left_type, right_type);
 	if target != Some(ValueType::DictionaryId) {
-		return Ok(target);
+		return target;
 	}
-	let dictionary = from_field(left)?.dictionary_id;
-	Ok((equality && dictionary.is_some() && dictionary == from_field(right)?.dictionary_id)
-		.then_some(ValueType::DictionaryId))
-}
-
-fn wide_unary<W: WideInt, T: ArrowPrimitiveType>(
-	array: &FixedSizeBinaryArray,
-	f: impl Fn(W) -> T::Native,
-) -> PrimitiveArray<T> {
-	PrimitiveArray::new(wides::<W>(array).into_iter().map(f).collect(), array.logical_nulls())
-}
-
-fn to_wide<T: ArrowPrimitiveType, W: WideInt>(
-	array: &PrimitiveArray<T>,
-	f: impl Fn(T::Native) -> W,
-) -> FixedSizeBinaryArray {
-	fixed_array::attach_nulls(wide_array(array.values().iter().map(|&v| f(v))), array.logical_nulls())
-}
-
-macro_rules! widen {
-	($array:expr, $to:ty, |$v:ident| $conv:expr) => {
-		Arc::new($array.unary::<_, $to>(|$v| $conv)) as ArrayRef
-	};
-}
-
-pub(crate) fn cast_to(column: &(FieldRef, ArrayRef), target: &ValueType) -> Result<ArrayRef, ValueError> {
-	let view = ColumnView::try_from(column)?;
-	if view.get_type().inner_type() == target {
-		return Ok(column.1.clone());
-	}
-	Ok(match (target, &view.data) {
-		(ValueType::Float64, ViewData::Float32(a)) => {
-			widen!(a, Float64Type, |v| float32_to_f64(v))
-		}
-		(ValueType::Float64, ViewData::Int8(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Int16(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Int32(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Int64(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Int128(a)) => Arc::new(wide_unary::<i128, Float64Type>(a, |v| v as f64)),
-		(ValueType::Float64, ViewData::Uint8(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Uint16(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Uint32(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Uint64(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Uint128(a)) => {
-			Arc::new(wide_unary::<u128, Float64Type>(a, |v| v as f64))
-		}
-		(ValueType::Int16, ViewData::Int8(a)) => widen!(a, Int16Type, |v| v as i16),
-		(ValueType::Int16, ViewData::Uint8(a)) => widen!(a, Int16Type, |v| v as i16),
-		(ValueType::Int32, ViewData::Int8(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int32, ViewData::Int16(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int32, ViewData::Uint8(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int32, ViewData::Uint16(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int64, ViewData::Int8(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Int16(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Int32(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Uint8(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Uint16(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Uint32(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Uint16, ViewData::Uint8(a)) => widen!(a, UInt16Type, |v| v as u16),
-		(ValueType::Uint32, ViewData::Uint8(a)) => widen!(a, UInt32Type, |v| v as u32),
-		(ValueType::Uint32, ViewData::Uint16(a)) => widen!(a, UInt32Type, |v| v as u32),
-		(ValueType::Uint64, ViewData::Uint8(a)) => widen!(a, UInt64Type, |v| v as u64),
-		(ValueType::Uint64, ViewData::Uint16(a)) => widen!(a, UInt64Type, |v| v as u64),
-		(ValueType::Uint64, ViewData::Uint32(a)) => widen!(a, UInt64Type, |v| v as u64),
-		(ValueType::Int128, ViewData::Int8(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Int16(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Int32(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Int64(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Uint8(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Uint16(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Uint32(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Uint64(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Uint128, ViewData::Uint8(a)) => Arc::new(to_wide(a, |v| v as u128)),
-		(ValueType::Uint128, ViewData::Uint16(a)) => Arc::new(to_wide(a, |v| v as u128)),
-		(ValueType::Uint128, ViewData::Uint32(a)) => Arc::new(to_wide(a, |v| v as u128)),
-		(ValueType::Uint128, ViewData::Uint64(a)) => Arc::new(to_wide(a, |v| v as u128)),
-		(ValueType::Float64, ViewData::Decimal(a)) => family_to_float(a),
-		(
-			ValueType::Utf8,
-			ViewData::Enum {
-				container,
-				..
-			},
-		) => Arc::new((*container).clone()),
-		(
-			ValueType::Decimal {
-				precision,
-				scale,
-			},
-			_,
-		) => family_array(&column.1, &view, *precision, *scale),
-		_ => unreachable!(),
-	})
-}
-
-fn family_to_float(array: &DecimalView) -> ArrayRef {
-	let divisor = 10f64.powi(i32::from(array.scale().value()));
-	match array {
-		DecimalView::Decimal128(a) => widen!(a, Float64Type, |v| unscaled_to_f64(I256::new(v), divisor)),
-		DecimalView::Decimal256(a) => widen!(a, Float64Type, |v| unscaled_to_f64(unscaled_from_arrow(v), divisor)),
-	}
+	let dictionary = left.dictionary_id;
+	(equality && dictionary.is_some() && dictionary == right.dictionary_id).then_some(ValueType::DictionaryId)
 }
 
 pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, ValueError> {
@@ -368,7 +183,7 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 	})
 }
 
-fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
+pub(crate) fn decimal_unscaled(value: &Value, precision: Precision, scale: Scale) -> Result<I256, ValueError> {
 	let (unscaled, from_scale) = match value {
 		Value::Int8(v) => (I256::new(i128::from(*v)), 0),
 		Value::Int16(v) => (I256::new(i128::from(*v)), 0),
@@ -384,13 +199,54 @@ fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Va
 		_ => return Err(internal_error!("widen has no decimal rule from {}", value.get_type())),
 	};
 	let by = scale.value() - from_scale;
-	let widened = match (precision.value() <= DECIMAL128_MAX_PRECISION, i128::try_from(unscaled).ok()) {
+	Ok(match (precision.value() <= DECIMAL128_MAX_PRECISION, i128::try_from(unscaled).ok()) {
 		(true, Some(narrow)) => I256::new(rescale128(narrow, 10i128.pow(u32::from(by)))),
 		_ => upscale_or_beyond(unscaled, by),
-	};
+	})
+}
+
+fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
+	let widened = decimal_unscaled(value, precision, scale)?;
 	Decimal::from_parts(widened, scale.value()).map(Value::Decimal).ok_or_else(|| {
 		internal_error!("widening {} to {} leaves the decimal family", value, ValueType::decimal(precision, scale))
 	})
+}
+
+pub(crate) fn ordered(op: &BinaryOp, order: Ordering) -> Result<bool, ValueError> {
+	Ok(match op {
+		BinaryOp::Equal => order.is_eq(),
+		BinaryOp::NotEqual => order.is_ne(),
+		BinaryOp::LessThan => order.is_lt(),
+		BinaryOp::LessThanEqual => order.is_le(),
+		BinaryOp::GreaterThan => order.is_gt(),
+		BinaryOp::GreaterThanEqual => order.is_ge(),
+		other => return Err(internal_error!("{:?} is not a comparison", other)),
+	})
+}
+
+pub(crate) fn compare_widened(op: &BinaryOp, left: Value, right: Value, target: &ValueType) -> Result<bool, ValueError> {
+	match target {
+		ValueType::Decimal {
+			precision,
+			scale,
+		} => {
+			let left = decimal_unscaled(&left, *precision, *scale)?;
+			let right = decimal_unscaled(&right, *precision, *scale)?;
+			ordered(op, left.cmp(&right))
+		}
+		_ => {
+			let (left, right) = (widen_value(left, target)?, widen_value(right, target)?);
+			Ok(match op {
+				BinaryOp::Equal => left == right,
+				BinaryOp::NotEqual => left != right,
+				BinaryOp::LessThan => left < right,
+				BinaryOp::LessThanEqual => left <= right,
+				BinaryOp::GreaterThan => left > right,
+				BinaryOp::GreaterThanEqual => left >= right,
+				other => return Err(internal_error!("{:?} is not a comparison", other)),
+			})
+		}
+	}
 }
 
 fn float32_to_f64(value: f32) -> f64 {
@@ -420,115 +276,6 @@ fn upscale_or_beyond(value: I256, by: u8) -> I256 {
 		unscaled::BEYOND_MAX.wrapping_neg()
 	} else {
 		unscaled::BEYOND_MAX
-	})
-}
-
-fn family_scale(view: &ColumnView) -> u8 {
-	match &view.data {
-		ViewData::Decimal(a) => a.scale().value(),
-		_ => 0,
-	}
-}
-
-macro_rules! rescale128 {
-	($array:expr, $factor:expr) => {
-		$array.unary::<_, Decimal128Type>(|v| rescale128(i128::from(v), $factor))
-	};
-}
-
-macro_rules! rescale256 {
-	($array:expr, $by:expr, |$v:ident| $wide:expr) => {
-		$array.unary::<_, Decimal256Type>(|$v| unscaled_to_arrow(upscale_or_beyond($wide, $by)))
-	};
-}
-
-fn family_array(column: &ArrayRef, view: &ColumnView, precision: Precision, scale: Scale) -> ArrayRef {
-	let data_type = decimal_array::data_type(precision, scale);
-	if let ViewData::Decimal(a) = &view.data
-		&& a.data_type() == &data_type
-	{
-		return column.clone();
-	}
-	let by = scale.value() - family_scale(view);
-	if precision.value() <= DECIMAL128_MAX_PRECISION {
-		let factor = 10i128.pow(u32::from(by));
-		let array = match &view.data {
-			ViewData::Int8(a) => rescale128!(a, factor),
-			ViewData::Int16(a) => rescale128!(a, factor),
-			ViewData::Int32(a) => rescale128!(a, factor),
-			ViewData::Int64(a) => rescale128!(a, factor),
-			ViewData::Uint8(a) => rescale128!(a, factor),
-			ViewData::Uint16(a) => rescale128!(a, factor),
-			ViewData::Uint32(a) => rescale128!(a, factor),
-			ViewData::Uint64(a) => rescale128!(a, factor),
-			ViewData::Decimal(DecimalView::Decimal128(a)) => rescale128!(a, factor),
-			_ => unreachable!(),
-		};
-		Arc::new(array.with_data_type(data_type))
-	} else {
-		let array = match &view.data {
-			ViewData::Int8(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Int16(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Int32(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Int64(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Int128(a) => {
-				wide_unary::<i128, Decimal256Type>(a, |v| unscaled_to_arrow(upscale_or_beyond(I256::new(v), by)))
-			}
-			ViewData::Uint8(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Uint16(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Uint32(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Uint64(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
-			ViewData::Uint128(a) => {
-				wide_unary::<u128, Decimal256Type>(a, |v| {
-					unscaled_to_arrow(upscale_or_beyond(I256::from_words(0, v as i128), by))
-				})
-			}
-			ViewData::Decimal(DecimalView::Decimal128(a)) => {
-				rescale256!(a, by, |v| I256::new(v))
-			}
-			ViewData::Decimal(DecimalView::Decimal256(a)) => rescale256!(a, by, |v| unscaled_from_arrow(v)),
-			_ => unreachable!(),
-		};
-		Arc::new(array.with_data_type(data_type))
-	}
-}
-
-pub fn compare_columns<Op: CompareOp>(
-	left: &(FieldRef, ArrayRef),
-	right: &(FieldRef, ArrayRef),
-	fragment: Fragment,
-	error_fn: impl FnOnce(Fragment, ValueType, ValueType) -> Diagnostic,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let len = match (left.1.len(), right.1.len()) {
-		(l, r) if l == r => l,
-		(1, r) => r,
-		(l, 1) => l,
-		(l, r) => return Err(length_mismatch(l, r, &fragment)),
-	};
-	let (left_data, left_nulls) = split_nulls(left.clone())?;
-	let (right_data, right_nulls) = split_nulls(right.clone())?;
-	if ColumnView::try_from(left)?.is_untyped_none() || ColumnView::try_from(right)?.is_untyped_none() {
-		return Ok(none_typed(fragment.text(), ValueType::Bool, len));
-	}
-	let (left_type, right_type) =
-		(ColumnView::try_from(&left_data)?.get_type(), ColumnView::try_from(&right_data)?.get_type());
-	let Some(target) = field_compare_target((&left.0, &left_type), (&right.0, &right_type), Op::EQUALITY)? else {
-		return_error!(error_fn(fragment, left_type, right_type))
-	};
-	if is_all_none(left_nulls.as_ref()) || is_all_none(right_nulls.as_ref()) {
-		return Ok(none_typed(fragment.text(), ValueType::Bool, len));
-	}
-	let left_array = cast_to(left, &target)?;
-	let right_array = cast_to(right, &target)?;
-	let result = kernel_compare::<Op>(left_array, right_array)?;
-	Ok(bool_column(fragment.text(), result, left.0.is_nullable() || right.0.is_nullable()))
-}
-
-fn kernel_compare<Op: CompareOp>(left_array: ArrayRef, right_array: ArrayRef) -> Result<BooleanArray, ValueError> {
-	Ok(match (left_array.len(), right_array.len()) {
-		(1, r) if r != 1 => Op::kernel(&Scalar::new(left_array), &right_array)?,
-		(l, 1) if l != 1 => Op::kernel(&left_array, &Scalar::new(right_array))?,
-		_ => Op::kernel(&left_array, &right_array)?,
 	})
 }
 

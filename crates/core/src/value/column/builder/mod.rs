@@ -5,8 +5,7 @@ use std::fmt::Debug;
 
 use arrow_array::{
 	builder::{
-		BooleanBuilder, FixedSizeBinaryBuilder, LargeBinaryBuilder, LargeStringBuilder, NullBuilder,
-		PrimitiveBuilder,
+		BooleanBuilder, FixedSizeBinaryBuilder, LargeBinaryBuilder, LargeStringBuilder, PrimitiveBuilder,
 	},
 	types::{
 		Date32Type, Float32Type, Float64Type, Int8Type, Int16Type, Int32Type, Int64Type,
@@ -73,7 +72,6 @@ pub enum TypedBuilder {
 		inner: ValueType,
 		accuracy: u32,
 	},
-	None(NullBuilder),
 }
 
 #[cfg(test)]

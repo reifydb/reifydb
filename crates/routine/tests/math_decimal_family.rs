@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::value::column::view::group_by::GroupId;
+use reifydb_core::value::group::GroupId;
 use reifydb_routine::function::math::{
 	abs::Abs,
 	add::basic::Add,

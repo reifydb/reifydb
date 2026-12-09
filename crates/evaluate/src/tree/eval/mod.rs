@@ -4,39 +4,34 @@
 pub(crate) mod arith;
 mod compare;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	internal_error,
-	value::{
-		cast::{cast_scalar, convert::TargetConvert},
-	},
+	value::cast::{cast_scalar, convert::TargetConvert},
 };
 use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
-	error::{BinaryOp, LogicalOp, RuntimeErrorKind, TypeError, ValueError},
+	error::{BinaryOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::{
 	expression::{
-		compare::{GreaterThanEqual, LessThanEqual, cast_to, compare_columns, widen_value},
-		compile::{
-			combine_bool_columns, enforce_value_constraint, is_truthy, list_contains_element,
-			wrap_cast_error,
-		},
-		logic::execute_logical_op,
+		compare::{compare_widened, decimal_unscaled, widen_value},
+		compile::{enforce_value_constraint, is_truthy, list_contains, wrap_cast_error},
 	},
 	tree::{
 		Call, Compare, Kind, Logic, Members, Node, Tree,
-		cell::{Shape, cell, conforms, target_value, value_at},
+		cell::{Shape, conforms, refit},
 		eval::{
 			arith::{compare_whole, prefix_value},
-			compare::{compare_error, compare_kernel, compare_texts, compare_values, member_of},
+			compare::{bound, compare_texts, compare_values},
 		},
 	},
 };
@@ -51,14 +46,11 @@ pub(crate) fn assert_declared_type(
 	what: &str,
 	fragment: &Fragment,
 	answered: Option<&ValueType>,
-	declared: &FieldRef,
+	declared: &FieldType,
 ) {
 	reifydb_assertions! {
 		let answered = answered.map(|value_type| value_type.inner_type().clone());
-		let declared_type = reifydb_value::value::value_type::field::from_field(declared)
-			.expect("an expression field always carries a parsable type")
-			.value_type
-			.map(|value_type| value_type.inner_type().clone());
+		let declared_type = declared.value_type.as_ref().map(|value_type| value_type.inner_type().clone());
 		assert_eq!(
 			answered,
 			declared_type,
@@ -125,10 +117,6 @@ impl Node {
 			(Shape::Any(_), value) => Value::Any(Box::new(value)),
 			(_, value) => value,
 		})
-	}
-
-	fn column(&self, row: &Row, statement: &StatementContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		cell(&self.shape, &self.field, self.eval(row, statement)?)
 	}
 
 	fn bool_none(&self) -> Value {
@@ -200,7 +188,6 @@ impl Node {
 				how,
 				left,
 				right,
-				fragment,
 			} => {
 				let left_value = left.eval(row, statement)?;
 				let right_value = right.eval(row, statement)?;
@@ -219,7 +206,7 @@ impl Node {
 							"an enum comparison read a value that is not text"
 						)),
 					},
-					Compare::Kernel => {
+					Compare::Widen(target) => {
 						let whole = compare_whole(
 							op,
 							(&left_value, &left.shape),
@@ -227,12 +214,12 @@ impl Node {
 						)?;
 						match whole {
 							Some(answer) => Ok(Value::Bool(answer)),
-							None => value_at(&compare_kernel(
+							None => Ok(Value::Bool(compare_widened(
 								op,
-								&cell(&left.shape, &left.field, left_value)?,
-								&cell(&right.shape, &right.field, right_value)?,
-								fragment,
-							)?),
+								refit(left_value, &left.shape),
+								refit(right_value, &right.shape),
+								target,
+							)?)),
 						}
 					}
 				}
@@ -241,24 +228,18 @@ impl Node {
 				value,
 				lower,
 				upper,
-				fragment,
+				targets: (lower_target, upper_target),
 			} => {
-				let value = value.column(row, statement)?;
-				let lower = lower.column(row, statement)?;
-				let upper = upper.column(row, statement)?;
-				let ge = compare_columns::<GreaterThanEqual>(
-					&value,
-					&lower,
-					fragment.clone(),
-					compare_error(BinaryOp::Between),
-				)?;
-				let le = compare_columns::<LessThanEqual>(
-					&value,
-					&upper,
-					fragment.clone(),
-					compare_error(BinaryOp::Between),
-				)?;
-				value_at(&execute_logical_op(&ge, &le, fragment, LogicalOp::And)?)
+				let evaluated = refit(value.eval(row, statement)?, &value.shape);
+				let low = refit(lower.eval(row, statement)?, &lower.shape);
+				let high = refit(upper.eval(row, statement)?, &upper.shape);
+				let ge = bound(&BinaryOp::GreaterThanEqual, &evaluated, low, lower_target)?;
+				let le = bound(&BinaryOp::LessThanEqual, &evaluated, high, upper_target)?;
+				Ok(match (ge, le) {
+					(Some(false), _) | (_, Some(false)) => Value::Bool(false),
+					(Some(true), Some(true)) => Value::Bool(true),
+					_ => self.bool_none(),
+				})
 			}
 			Kind::Cast {
 				inner,
@@ -279,7 +260,7 @@ impl Node {
 					}
 				};
 				enforce_value_constraint(&casted, to, constraint, fragment)?;
-				assert_declared_type("cast", fragment, Some(to), &self.field);
+				assert_declared_type("cast", fragment, Some(to), &self.field.1);
 				Ok(casted)
 			}
 			Kind::Widen {
@@ -331,20 +312,31 @@ impl Node {
 					Members::EnumText(items) => enum_text(&value.eval(row, statement)?)
 						.map(|text| items.contains(&text)),
 					Members::Target {
-						target,
+						precision,
+						scale,
 						items,
 					} => {
 						let evaluated = value.eval(row, statement)?;
 						match is_none(&evaluated) {
 							true => None,
 							false => {
-								let column =
-									cell(&value.shape, &value.field, evaluated)?;
-								let array = match target {
-									Some(target) => cast_to(&column, target)?,
-									None => column.1,
-								};
-								member_of(&array, items)?
+								let key = decimal_unscaled(
+									&refit(evaluated, &value.shape),
+									*precision,
+									*scale,
+								)?;
+								let mut found = Some(false);
+								for item in items {
+									match item {
+										Some(item) if *item == key => {
+											found = Some(true);
+											break;
+										}
+										Some(_) => {}
+										None => found = None,
+									}
+								}
+								found
 							}
 						}
 					}
@@ -357,9 +349,7 @@ impl Node {
 						match is_none(&evaluated) {
 							true => None,
 							false => {
-								let column =
-									cell(&value.shape, &value.field, evaluated)?;
-								let key = target_value(&column, target)?;
+								let key = widen_value(refit(evaluated, &value.shape), target)?;
 								match (is_none(&key), items.contains(&key)) {
 									(true, _) => None,
 									(false, true) => Some(true),
@@ -381,17 +371,14 @@ impl Node {
 			Kind::Contains {
 				value,
 				items,
-				fragment,
 			} => {
-				let value = value.column(row, statement)?;
-				let mut result =
-					list_contains_element(&value, &items[0].column(row, statement)?, fragment)?;
-				for item in &items[1..] {
-					let next =
-						list_contains_element(&value, &item.column(row, statement)?, fragment)?;
-					result = combine_bool_columns(result, next, fragment.clone(), |l, r| l && r)?;
+				let list = value.eval(row, statement)?;
+				let mut contained = true;
+				for item in items {
+					let element = refit(item.eval(row, statement)?, &item.shape);
+					contained &= list_contains(&list, &element);
 				}
-				value_at(&result)
+				Ok(Value::Bool(contained))
 			}
 			Kind::Construct {
 				shape,

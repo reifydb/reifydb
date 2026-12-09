@@ -71,9 +71,6 @@ impl ColumnBuilder {
 	}
 
 	pub fn try_push_value(&mut self, value: Value) -> Result<(), ValueError> {
-		if matches!(self.inner, TypedBuilder::None(_)) && !matches!(value, Value::None { .. }) {
-			panic!("the untyped none column can not take a value of type {:?}", value.get_type());
-		}
 		match value {
 			Value::Enum(_) => {
 				unreachable!("enum columns are only made at the result edge or from one value")

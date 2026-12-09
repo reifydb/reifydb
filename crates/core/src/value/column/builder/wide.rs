@@ -8,9 +8,9 @@ use arrow_array::{
 	builder::{ArrayBuilder, FixedSizeBinaryBuilder},
 };
 use arrow_buffer::{Buffer, NullBuffer};
-use reifydb_value::{error::ValueError, value::container::wide_int_array::WideInt};
+use reifydb_value::value::container::wide_int_array::WideInt;
 
-use crate::value::column::builder::array::{append_fixed, append_fixed_array, fixed_size_builder};
+use crate::value::column::builder::array::{append_fixed, append_fixed_array};
 #[derive(Debug)]
 pub struct WideBuilder<T: WideInt> {
 	builder: FixedSizeBinaryBuilder,
@@ -21,13 +21,6 @@ impl<T: WideInt> WideBuilder<T> {
 	pub(crate) fn with_capacity(capacity: usize) -> Self {
 		Self {
 			builder: FixedSizeBinaryBuilder::with_capacity(capacity, T::WIDTH as i32),
-			marker: PhantomData,
-		}
-	}
-
-	pub(crate) fn from_array(array: &FixedSizeBinaryArray) -> Self {
-		Self {
-			builder: fixed_size_builder(array),
 			marker: PhantomData,
 		}
 	}
@@ -48,10 +41,6 @@ impl<T: WideInt> WideBuilder<T> {
 		let mut row = [0u8; 16];
 		value.to_ordered(&mut row);
 		append_fixed(&mut self.builder, &row);
-	}
-
-	pub(crate) fn append_array(&mut self, array: &FixedSizeBinaryArray) -> Result<(), ValueError> {
-		append_fixed_array(&mut self.builder, array)
 	}
 
 	pub(crate) fn len(&self) -> usize {

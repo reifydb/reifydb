@@ -10,7 +10,7 @@ use arrow_array::{
 		UInt64Type,
 	},
 };
-use arrow_buffer::{BooleanBuffer, NullBuffer, ScalarBuffer};
+use arrow_buffer::{NullBuffer, ScalarBuffer};
 use arrow_schema::FieldRef;
 use reifydb_value::value::{
 	Value,
@@ -18,7 +18,6 @@ use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	container::{
 		any_array::{any_array, any_array_optional},
-		bool_array,
 		decimal_array::decimal_array,
 		dictionary_array::dictionary_array,
 		digest_array::digest_array,
@@ -44,8 +43,6 @@ use reifydb_value::value::{
 	},
 };
 
-use crate::expression::Expression;
-
 fn column(name: &str, value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 	let value_type = match array.null_count() > 0 {
 		true => ValueType::Option(Box::new(value_type)),
@@ -59,12 +56,6 @@ fn column(name: &str, value_type: ValueType, array: ArrayRef) -> (FieldRef, Arra
 		},
 		array,
 	)
-}
-
-fn validity(len: usize, bitvec: impl Into<BooleanBuffer>) -> Option<NullBuffer> {
-	let bitvec = bitvec.into();
-	assert_eq!(bitvec.len(), len);
-	bitvec.has_false().then(|| NullBuffer::new(bitvec))
 }
 
 fn native<T>(values: Vec<T::Native>, nulls: Option<NullBuffer>) -> ArrayRef
@@ -100,16 +91,6 @@ pub fn bool(name: &str, data: impl IntoIterator<Item = bool>) -> (FieldRef, Arra
 	column(name, ValueType::Bool, Arc::new(BooleanArray::from(values)))
 }
 
-pub fn bool_with_bitvec(
-	name: &str,
-	data: impl IntoIterator<Item = bool>,
-	bitvec: impl Into<BooleanBuffer>,
-) -> (FieldRef, ArrayRef) {
-	let values = data.into_iter().collect::<Vec<_>>();
-	let nulls = validity(values.len(), bitvec);
-	column(name, ValueType::Bool, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
-}
-
 native_factory!(float32, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
 native_factory!(float64, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
 native_factory!(int8, Int8Type, i8, ValueType::Int8);
@@ -136,10 +117,6 @@ built_factory!(blob, Blob, ValueType::Blob, |values: Vec<Blob>| blob_array(&valu
 pub fn utf8(name: &str, data: impl IntoIterator<Item = impl Into<String>>) -> (FieldRef, ArrayRef) {
 	let values = data.into_iter().map(Into::into).collect::<Vec<String>>();
 	column(name, ValueType::Utf8, Arc::new(LargeStringArray::from(values)))
-}
-
-pub fn utf8_repeated(name: &str, value: &str, count: usize) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Utf8, Arc::new(LargeStringArray::new_repeated(value, count)))
 }
 
 pub fn decimal(
@@ -183,13 +160,6 @@ fn declared(name: &str, array: ArrayRef, declared_type: ValueType) -> (FieldRef,
 
 pub fn none(name: &str, len: usize) -> (FieldRef, ArrayRef) {
 	named(name, FieldType::default(), Arc::new(NullArray::new(len)))
-}
-
-pub fn typed_none(name: &str, ty: &ValueType) -> (FieldRef, ArrayRef) {
-	match ty {
-		ValueType::Option(inner) => typed_none(name, inner),
-		_ => none_typed(name, ty.clone(), 1),
-	}
 }
 
 pub fn none_typed(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef) {
@@ -319,17 +289,6 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 pub fn rename(column: (FieldRef, ArrayRef), name: &str) -> (FieldRef, ArrayRef) {
 	let (field, array) = column;
 	(Arc::new(field.as_ref().clone().with_name(name)), array)
-}
-
-pub fn column_reference(expression: &Expression) -> Option<String> {
-	let source = match expression {
-		Expression::Alias(alias) => alias.expression.as_ref(),
-		other => other,
-	};
-	match source {
-		Expression::Column(column) => Some(column.0.name.text().to_string()),
-		_ => None,
-	}
 }
 
 pub(crate) fn with_validity(array: ArrayRef, nulls: NullBuffer) -> ArrayRef {

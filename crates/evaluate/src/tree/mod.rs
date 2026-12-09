@@ -9,8 +9,7 @@ pub mod typed;
 
 use std::{collections::HashSet, sync::Arc};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
+use ethnum::I256;
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
@@ -26,12 +25,12 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		constraint::Constraint,
+		constraint::{Constraint, precision::Precision, scale::Scale},
 		identity::IdentityId,
 		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, is_sumtype_tag_type, to_field},
+			field::{FieldType, is_sumtype_tag_type},
 		},
 	},
 };
@@ -58,9 +57,8 @@ impl Layout {
 		}
 	}
 
-	pub(crate) fn field(&self, index: usize) -> FieldRef {
-		let (name, field_type) = &self.columns[index];
-		Arc::new(to_field(name, field_type))
+	pub(crate) fn field(&self, index: usize) -> (String, FieldType) {
+		self.columns[index].clone()
 	}
 
 	pub fn resolve(&self, name: &str) -> Option<usize> {
@@ -124,11 +122,11 @@ impl Tree {
 	}
 
 	pub fn name(&self) -> &str {
-		self.root.field.name()
+		&self.root.field.0
 	}
 
 	pub fn field_type(&self) -> Result<FieldType, ValueError> {
-		from_field(&self.root.field)
+		Ok(self.root.field.1.clone())
 	}
 
 	pub fn reads(&self) -> &[usize] {
@@ -138,7 +136,7 @@ impl Tree {
 
 pub(crate) struct Node {
 	pub(crate) kind: Kind,
-	pub(crate) field: FieldRef,
+	pub(crate) field: (String, FieldType),
 	pub(crate) shape: Shape,
 	pub(crate) none: Value,
 }
@@ -152,15 +150,16 @@ pub(crate) enum Logic {
 pub(crate) enum Compare {
 	EnumText,
 	Direct,
-	Kernel,
+	Widen(ValueType),
 }
 
 pub(crate) enum Members {
 	Never,
 	EnumText(Vec<String>),
 	Target {
-		target: Option<ValueType>,
-		items: Vec<ArrayRef>,
+		precision: Precision,
+		scale: Scale,
+		items: Vec<Option<I256>>,
 	},
 	Values {
 		target: ValueType,
@@ -211,13 +210,12 @@ pub(crate) enum Kind {
 		how: Compare,
 		left: Box<Node>,
 		right: Box<Node>,
-		fragment: Fragment,
 	},
 	Between {
 		value: Box<Node>,
 		lower: Box<Node>,
 		upper: Box<Node>,
-		fragment: Fragment,
+		targets: (Option<ValueType>, Option<ValueType>),
 	},
 	Cast {
 		inner: Box<Node>,
@@ -247,7 +245,6 @@ pub(crate) enum Kind {
 	Contains {
 		value: Box<Node>,
 		items: Vec<Node>,
-		fragment: Fragment,
 	},
 	Construct {
 		shape: Construct,

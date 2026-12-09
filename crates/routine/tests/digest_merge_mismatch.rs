@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::value::column::view::group_by::GroupId;
+use reifydb_core::value::group::GroupId;
 use reifydb_routine::function::stats::digest::StatsDigest;
 use reifydb_routine_abi::{Accumulator, Function, context::FunctionContext, error::RoutineError};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

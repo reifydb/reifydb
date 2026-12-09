@@ -6,7 +6,7 @@ use std::mem;
 use reifydb_core::{
 	error::diagnostic::operation,
 	metrics::heap::HeapSize,
-	value::column::view::group_by::{GroupId, GroupSlots},
+	value::group::{GroupId, GroupSlots},
 };
 use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
