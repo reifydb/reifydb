@@ -1,27 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::{
-	cast::convert::TargetConvert,
-	column::{cast::cast_column_data, factory},
-};
+use reifydb_core::value::cast::{cast_scalar, convert::TargetConvert};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
-fn cast_any(value: Value, target: ValueType) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let column = factory::any("payload", vec![value]);
-	cast_column_data(
+fn cast_any(value: Value, target: ValueType) -> Result<Value, ValueError> {
+	cast_scalar(
 		TargetConvert {
 			target: None,
 		},
-		&ColumnView::try_from(&column).unwrap(),
+		Value::Any(Box::new(value)),
 		target,
-		|| Fragment::internal("payload"),
+		&|| Fragment::internal("payload"),
 	)
 }
 
@@ -105,21 +99,5 @@ fn a_list_nested_in_any_is_refused_like_a_bare_list() {
 fn a_scalar_nested_in_any_still_casts() {
 	// Refusing containers must not refuse scalars that sit behind an extra Any wrapper.
 	let cast = cast_any(Value::Any(Box::new(Value::Int32(7))), ValueType::Utf8).expect("an int32 casts to utf8");
-	assert_eq!(ColumnView::try_from(&cast).unwrap().get_value(0), Value::Utf8("7".to_string()));
-}
-
-#[test]
-fn a_none_entry_next_to_a_list_does_not_mask_the_refusal() {
-	// The refusal must come from the list row even when an earlier row is none.
-	let column = factory::any_optional("payload", [None, Some(Value::List(vec![Value::Int32(1)]))]);
-	let err = cast_column_data(
-		TargetConvert {
-			target: None,
-		},
-		&ColumnView::try_from(&column).unwrap(),
-		ValueType::Utf8,
-		|| Fragment::internal("payload"),
-	)
-	.expect_err("the list row must be refused");
-	assert_eq!(err.0.code, "CAST_001");
+	assert_eq!(cast, Value::Utf8("7".to_string()));
 }

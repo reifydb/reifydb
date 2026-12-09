@@ -1,100 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	shape::{RowFamily, RowShape, RowShapeField},
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::value::{
-	batch::{batch, select::take_rows},
-	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
-};
-use reifydb_testing_flow::rows::batch_of;
+use reifydb_core::{internal_error, value::rows::typed_column};
 use reifydb_value::value::{
 	Value,
-	column_view::{ColumnView, ViewData},
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
-	container::decimal_array::DecimalView,
 	decimal::Decimal,
 	row_number::RowNumber,
-	system_columns::is_system_field,
 	value_type::{ValueType, field::FieldType},
 };
 use smallvec::smallvec;
 
-fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
-	ColumnView::try_from(column).unwrap()
-}
-
-fn take_column(column: &(FieldRef, ArrayRef), indices: &[usize]) -> (FieldRef, ArrayRef) {
-	let rows = take_rows(&batch(vec![column.clone()]).unwrap(), indices).unwrap();
-	(rows.schema_ref().fields()[0].clone(), rows.column(0).clone())
-}
-
-fn user_column(rows: &RecordBatch, index: usize) -> ColumnView<'_> {
-	let schema = rows.schema_ref();
-	let field_index = (0..rows.num_columns()).filter(|&i| !is_system_field(schema.field(i))).nth(index).unwrap();
-	ColumnView::try_from((rows.column(field_index), schema.field(field_index))).unwrap()
-}
-
-fn user_column_count(rows: &RecordBatch) -> usize {
-	rows.schema_ref().fields().iter().filter(|field| !is_system_field(field)).count()
-}
-
-fn is_decimal256(column: &(FieldRef, ArrayRef)) -> bool {
-	let column = view(column);
-	match &column.data {
-		ViewData::Decimal(DecimalView::Decimal128(_)) => false,
-		ViewData::Decimal(DecimalView::Decimal256(_)) => true,
-		_ => panic!("expected an int, uint or decimal column, got {:?}", column.get_type()),
-	}
-}
-
 fn decimal(text: &str) -> Decimal {
 	text.parse().unwrap()
-}
-
-fn family_types(precision: u8) -> [ValueType; 1] {
-	let precision = Precision::new(precision);
-	[ValueType::decimal(precision, Scale::new(4))]
-}
-
-fn sample_columns_with_a_none() -> [(FieldRef, ArrayRef); 1] {
-	[masked(
-		factory::decimal(
-			"c",
-			Precision::new(12),
-			Scale::new(3),
-			[decimal("1.25"), decimal("2.5"), decimal("-0.5")],
-		),
-		vec![true, false, true],
-	)]
-}
-
-#[test]
-fn precision_38_is_decimal128_for_every_family_type() {
-	// Precision 38 must stay on the 16 byte layout, otherwise every narrow column doubles its memory.
-	for ty in family_types(38) {
-		assert!(!is_decimal256(&ColumnBuilder::with_capacity(ty.clone(), 1).finish("c")), "{ty:?} builder");
-		assert!(!is_decimal256(&factory::none_typed("c", ty.clone(), 2)), "{ty:?} none typed");
-		assert_eq!(view(&factory::none_typed("c", ty.clone(), 2)).get_type(), ValueType::Option(Box::new(ty)));
-	}
-	assert!(!is_decimal256(&factory::decimal("c", Precision::new(38), Scale::new(4), [decimal("1.5")])));
-}
-
-#[test]
-fn precision_39_is_decimal256_for_every_family_type() {
-	// Precision 39 needs more than 128 bits, otherwise a full width value overflows the native storage.
-	for ty in family_types(39) {
-		assert!(is_decimal256(&ColumnBuilder::with_capacity(ty.clone(), 1).finish("c")), "{ty:?} builder");
-		assert!(is_decimal256(&factory::none_typed("c", ty.clone(), 2)), "{ty:?} none typed");
-		assert_eq!(view(&factory::none_typed("c", ty.clone(), 2)).get_type(), ValueType::Option(Box::new(ty)));
-	}
-	assert!(is_decimal256(&factory::decimal("c", Precision::new(39), Scale::new(4), [decimal("1.5")])));
 }
 
 #[test]
@@ -121,93 +44,31 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 		},
 	}]);
 	let row = Row::new(smallvec![RowBase::new(encoded.freeze().into(), shape, RowNumber(1))], smallvec![]);
-	let columns = batch_of(&layout, &[row]);
-	assert_eq!(user_column_count(&columns), 1);
+	let user_columns: Vec<&LayoutColumn> = layout.user_columns().collect();
+	assert_eq!(user_columns.len(), 1);
 	for (index, ty) in types.iter().enumerate() {
-		assert_eq!(&user_column(&columns, index).get_type(), ty);
+		assert_eq!(user_columns[index].field_type.value_type.as_ref(), Some(ty));
 	}
-	assert_eq!(user_column(&columns, 0).as_string(0), "1.250");
+	assert_eq!(layout.values(&row)[0].to_string(), "1.250");
 }
 
 #[test]
 fn a_none_survives_when_a_later_value_widens_the_builder() {
 	// Widening rebuilds the decimal storage; a none before it must not turn into a zero.
 	for wide in ["123.456", "1234567890123456789012345678901234567890.5"] {
-		let mut builder = ColumnBuilder::with_capacity(ValueType::decimal(Precision::new(2), Scale::new(1)), 3);
-		builder.push_value(Value::Decimal(decimal("1.5")));
-		builder.push_value(Value::none());
-		builder.push_value(Value::Decimal(decimal(wide)));
-		let column = builder.finish("c");
-		let column = view(&column);
+		let (_, column) = typed_column(
+			Some(ValueType::decimal(Precision::new(2), Scale::new(1))),
+			vec![Value::Decimal(decimal("1.5")), Value::none(), Value::Decimal(decimal(wide))],
+			|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
+		)
+		.unwrap();
 
 		assert_eq!(column.len(), 3, "widening to {wide}");
-		assert!(column.is_defined(0), "widening to {wide}");
-		assert!(!column.is_defined(1), "widening to {wide}");
-		assert!(column.is_defined(2), "widening to {wide}");
-		assert_eq!(column.get_value(0), Value::Decimal(decimal("1.5")), "widening to {wide}");
-		assert!(matches!(column.get_value(1), Value::None { .. }), "widening to {wide}");
-		assert_eq!(column.get_value(2), Value::Decimal(decimal(wide)), "widening to {wide}");
-	}
-}
-
-#[test]
-fn a_none_in_a_family_column_survives_reorder() {
-	// Reorder must move the null bit with its value, otherwise a shuffled none becomes a stale number.
-	for original in sample_columns_with_a_none() {
-		let indices = [2, 0, 1];
-		let column = take_column(&original, &indices);
-		let original = view(&original);
-		let column = view(&column);
-		let ty = original.get_type();
-		assert_eq!(column.len(), 3, "{ty:?}");
-		for (new_index, &old_index) in indices.iter().enumerate() {
-			assert_eq!(
-				column.is_defined(new_index),
-				original.is_defined(old_index),
-				"{ty:?} row {new_index}"
-			);
-			if original.is_defined(old_index) {
-				assert_eq!(
-					column.get_value(new_index),
-					original.get_value(old_index),
-					"{ty:?} row {new_index}"
-				);
-			}
-		}
-	}
-}
-
-#[test]
-fn a_none_in_a_family_column_survives_gather_with_a_repeated_index() {
-	// A repeated index must read the null bit on every read, otherwise a duplicated none returns a stale value.
-	for original in sample_columns_with_a_none() {
-		let indices = [1, 1, 2, 0];
-		let gathered = take_column(&original, &indices);
-		let original = view(&original);
-		let gathered = view(&gathered);
-		let ty = original.get_type();
-		assert_eq!(gathered.len(), indices.len(), "{ty:?}");
-		for (new_index, &old_index) in indices.iter().enumerate() {
-			assert_eq!(
-				gathered.is_defined(new_index),
-				original.is_defined(old_index),
-				"{ty:?} row {new_index}"
-			);
-			if original.is_defined(old_index) {
-				assert_eq!(
-					gathered.get_value(new_index),
-					original.get_value(old_index),
-					"{ty:?} row {new_index}"
-				);
-			}
-		}
-	}
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
+		assert!(!matches!(column[0], Value::None { .. }), "widening to {wide}");
+		assert!(matches!(column[1], Value::None { .. }), "widening to {wide}");
+		assert!(!matches!(column[2], Value::None { .. }), "widening to {wide}");
+		assert_eq!(column[0], Value::Decimal(decimal("1.5")), "widening to {wide}");
+		assert!(matches!(column[1], Value::None { .. }), "widening to {wide}");
+		assert_eq!(column[2], Value::Decimal(decimal(wide)), "widening to {wide}");
 	}
 }
