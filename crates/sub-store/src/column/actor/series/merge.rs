@@ -161,6 +161,11 @@ impl SeriesMaterializationActor {
 		};
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
 		let catalog = self.engine.catalog();
+		for input in inputs {
+			if catalog.find_column_block(&mut Transaction::Admin(&mut admin), input.id)?.is_none() {
+				return Ok(());
+			}
+		}
 		let block = catalog.create_column_block(
 			&mut admin,
 			ColumnBlockToCreate {
