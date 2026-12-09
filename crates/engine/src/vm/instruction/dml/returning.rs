@@ -18,7 +18,6 @@ use reifydb_core::{
 	expression::Expression,
 	interface::catalog::{column::Column, dictionary::Dictionary, table::Table},
 	internal_err, internal_error,
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -436,8 +435,6 @@ pub(crate) fn evaluate_returning(
 		runtime_context: &services.runtime_context,
 		statement,
 		identity,
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

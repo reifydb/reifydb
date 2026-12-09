@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	shape::{RowFamily, RowShape},
@@ -164,7 +163,7 @@ fn layout(columns: &[(String, ValueType)]) -> Layout {
 			to_field(name, &FieldType::from(ValueType::Option(Box::new(value_type.clone()))))
 		})
 		.collect();
-	Layout::of(Arc::new(Schema::new(fields)))
+	Layout::of_fields(fields.into_iter().map(Arc::new).collect())
 }
 
 fn stored(columns: &[(String, ValueType)], values: &[Value]) -> Row {

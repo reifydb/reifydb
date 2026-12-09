@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{internal_error, value::batch::empty_batch};
+use reifydb_core::internal_error;
 use reifydb_evaluate::{expression::context::EvalContext, stack::Variable};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
@@ -52,8 +52,6 @@ impl<'a> Vm<'a> {
 			runtime_context: self.runtime_context,
 			statement,
 			identity: self.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};

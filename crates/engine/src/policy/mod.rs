@@ -7,7 +7,6 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -78,8 +77,6 @@ impl<'a> PolicyEvaluator<'a> {
 			runtime_context: &self.services.runtime_context,
 			statement: &statement,
 			identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};
@@ -135,8 +132,6 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 			runtime_context: &self.services.runtime_context,
 			statement: &statement,
 			identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		};

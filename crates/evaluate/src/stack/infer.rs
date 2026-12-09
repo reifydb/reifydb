@@ -506,7 +506,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			Instruction::Query(plan) => {
 				let variables = self.variables(&state)?;
-				let schema = self.typer.query(plan, &variables)?;
+				let schema = layout_schema(&self.typer.query(plan, &variables)?);
 				state.stack.push(Typed::Frame(schema));
 			}
 			Instruction::EvalScalar(node) => {
@@ -526,7 +526,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			return Ok(Typed::Column(field));
 		}
 		let variables = self.variables(state)?;
-		let schema = self.typer.query(&node.clone().into_query_plan(), &variables)?;
+		let schema = layout_schema(&self.typer.query(&node.clone().into_query_plan(), &variables)?);
 		Ok(match node {
 			ScalarNode::Expression(_) => Typed::Column(first_user(&schema)?),
 			ScalarNode::Variable(_) => Typed::Frame(schema),
@@ -656,7 +656,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 				.map(Typed::Column);
 		}
 		if let Some(schema) = self.typer.procedure(name)? {
-			return Ok(Typed::Frame(schema));
+			return Ok(Typed::Frame(layout_schema(&schema)));
 		}
 		let mut operands = Vec::with_capacity(arguments.len());
 		let mut args = Vec::with_capacity(arguments.len());
@@ -781,7 +781,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 
 	fn bound(&self, expression: Expression, operands: Vec<(&str, FieldRef)>) -> Result<FieldRef, ValueError> {
 		let fields: Vec<FieldRef> = operands.iter().map(|(name, field)| renamed(field, name)).collect();
-		let layout = Layout::of(Arc::new(Schema::new(fields)));
+		let layout = Layout::of_fields(fields);
 		Ok(Tree::resolve(&expression, &layout, self.ctx)?.field().clone())
 	}
 }

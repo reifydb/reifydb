@@ -4,7 +4,6 @@
 use std::{sync::Arc, vec::IntoIter};
 
 use arrow_array::new_empty_array;
-use arrow_schema::Schema;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{expression::Expression, value::column::nulls::split_nulls};
 use reifydb_evaluate::tree::{Layout, Tree, row::eval_constant};
@@ -17,7 +16,10 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::ColumnView,
-		value_type::{ValueType, field::FieldType},
+		value_type::{
+			ValueType,
+			field::{FieldType, to_field},
+		},
 	},
 };
 use tracing::instrument;
@@ -83,11 +85,12 @@ impl GeneratorNode {
 			generator.arity().check(&function_name, expressions.len())?;
 			let session = eval_context_from_query(context);
 			let eval_ctx = session.with_eval_empty();
-			let empty = Layout::of(Arc::new(Schema::empty()));
+			let empty = Layout::of(&RowLayout::empty());
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let field = Tree::resolve(expression, &empty, &eval_ctx)?.field().clone();
+					let tree = Tree::resolve(expression, &empty, &eval_ctx)?;
+					let field = Arc::new(to_field(tree.name(), &tree.field_type()?));
 					let column = (field.clone(), new_empty_array(field.data_type()));
 					Ok((
 						ColumnView::try_from(&split_nulls(column)?.0)?.get_type(),

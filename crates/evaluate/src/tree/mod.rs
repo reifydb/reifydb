@@ -10,8 +10,8 @@ pub mod typed;
 use std::{collections::HashSet, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, SchemaRef};
-use reifydb_codec::row::view::RowSlot;
+use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
 use reifydb_core::{
 	expression::{Expression, compound::PrefixOperator},
 	interface::evaluate::TargetColumn,
@@ -22,7 +22,15 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
 	fragment::Fragment,
-	value::{Value, constraint::Constraint, identity::IdentityId, value_type::ValueType},
+	value::{
+		Value,
+		constraint::Constraint,
+		identity::IdentityId,
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field, to_field},
+		},
+	},
 };
 
 use crate::{
@@ -35,9 +43,15 @@ pub struct Layout {
 }
 
 impl Layout {
-	pub fn of(schema: SchemaRef) -> Self {
+	pub fn of(layout: &RowLayout) -> Self {
+		Self::of_fields(
+			layout.columns().iter().map(|column| Arc::new(to_field(&column.name, &column.field_type))).collect(),
+		)
+	}
+
+	pub(crate) fn of_fields(fields: Vec<FieldRef>) -> Self {
 		Self {
-			batch: RecordBatch::new_empty(schema),
+			batch: RecordBatch::new_empty(Arc::new(Schema::new(fields))),
 		}
 	}
 
@@ -60,8 +74,16 @@ impl Tree {
 		bind(expression, layout, ctx)
 	}
 
-	pub fn field(&self) -> &FieldRef {
+	pub(crate) fn field(&self) -> &FieldRef {
 		&self.root.field
+	}
+
+	pub fn name(&self) -> &str {
+		self.root.field.name()
+	}
+
+	pub fn field_type(&self) -> Result<FieldType, ValueError> {
+		from_field(&self.root.field)
 	}
 
 	pub fn reads(&self) -> &[usize] {

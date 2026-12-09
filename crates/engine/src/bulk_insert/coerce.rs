@@ -5,10 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::column::Column,
-	value::{
-		batch::empty_batch,
-		column::{cast::cast_column_data, factory::from_one, write::check_digest_write_type},
-	},
+	value::column::{cast::cast_column_data, factory::from_one, write::check_digest_write_type},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
@@ -58,11 +55,11 @@ impl RowCoercer {
 		}
 		let column = from_one("value", value);
 		let casted =
-			cast_column_data(&self.context(1), &ColumnView::try_from(&column)?, cast_target, fragment)?;
+			cast_column_data(&self.context(), &ColumnView::try_from(&column)?, cast_target, fragment)?;
 		Ok(ColumnView::try_from(&casted)?.get_value(0))
 	}
 
-	fn context(&self, row_count: usize) -> EvalContext<'_> {
+	fn context(&self) -> EvalContext<'_> {
 		EvalContext {
 			params: &Params::None,
 			symbols: &self.symbols,
@@ -70,8 +67,6 @@ impl RowCoercer {
 			runtime_context: &self.ctx.runtime,
 			statement: &self.ctx.statement,
 			identity: self.ctx.identity.current,
-			batch: empty_batch(),
-			row_count,
 			target: None,
 			take: None,
 		}

@@ -3,7 +3,6 @@
 
 use std::{cell::RefCell, collections::HashMap, mem::take, sync::Arc};
 
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
@@ -37,7 +36,7 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		value_type::{
 			ValueType,
-			field::{FieldType, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -572,9 +571,9 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		}
 	}
 
-	fn catalog_procedure(&mut self, procedure: &Procedure, name: &Fragment) -> Result<SchemaRef, ValueError> {
+	fn catalog_procedure(&mut self, procedure: &Procedure, name: &Fragment) -> Result<RowLayout, ValueError> {
 		if let Some(declared) = procedure.return_type() {
-			return Ok(frame([(name.text().to_string(), FieldType::from(declared.get_type()))]));
+			return RowLayout::overlay([(name.text().to_string(), FieldType::from(declared.get_type()))]);
 		}
 		if let Some(handler) = procedure.handler_name() {
 			return self.routine_output(handler);
@@ -583,7 +582,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 			return Err(internal_error!("procedure {} has neither a handler nor a body", name.text()));
 		};
 		if self.active.iter().any(|active| active == name.text()) {
-			return Ok(frame([(name.text().to_string(), FieldType::default())]));
+			return RowLayout::overlay([(name.text().to_string(), FieldType::default())]);
 		}
 		let context = self.context;
 		let compiled = context.services.compiler.compile_with_policy(self.rx, body, inject_from_policies)?;
@@ -609,15 +608,15 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		self.active.push(name.text().to_string());
 		let result = infer_return_type(&callable, &arguments, &session.with_eval_empty(), self);
 		self.active.pop();
-		Ok(frame([(name.text().to_string(), FieldType::from(result?))]))
+		RowLayout::overlay([(name.text().to_string(), FieldType::from(result?))])
 	}
 
-	fn routine_output(&mut self, name: &str) -> Result<SchemaRef, ValueError> {
+	fn routine_output(&mut self, name: &str) -> Result<RowLayout, ValueError> {
 		match self.context.services.routines.get_procedure(name) {
 			Some(procedure) => match procedure.output() {
-				Some(output) => Ok(frame(output
-					.into_iter()
-					.map(|(name, value_type)| (name, FieldType::from(value_type))))),
+				Some(output) => RowLayout::overlay(
+					output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))),
+				),
 				None => Err(self
 					.typing
 					.refuse(&format!("the procedure {name}, which declares no output"))),
@@ -628,17 +627,16 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 }
 
 impl BodyTyper for QueryTyper<'_, '_, '_> {
-	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<SchemaRef, ValueError> {
+	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
 		let mut context = self.context.clone();
 		context.symbols.enter_scope();
 		for (name, variable) in variables {
 			context.symbols.set(name.clone(), variable.clone(), true)?;
 		}
-		let layout = plan_layout(plan.clone(), self.rx, Arc::new(context), &self.typing)?;
-		Ok(frame(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone()))))
+		plan_layout(plan.clone(), self.rx, Arc::new(context), &self.typing)
 	}
 
-	fn procedure(&mut self, name: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
 		let found = {
 			let mut tx = self.rx.reborrow();
 			self.context.services.catalog.find_procedure_by_qualified_name(&mut tx, name.text())?
@@ -682,12 +680,6 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 	fn widens_integers(&self) -> bool {
 		self.active.is_empty() && in_fixpoint(self.typing.name)
 	}
-}
-
-fn frame(columns: impl IntoIterator<Item = (String, FieldType)>) -> SchemaRef {
-	Arc::new(Schema::new(
-		columns.into_iter().map(|(name, field_type)| to_field(&name, &field_type)).collect::<Vec<_>>(),
-	))
 }
 
 fn joined(compiled: &[Compiled]) -> Vec<Instruction> {

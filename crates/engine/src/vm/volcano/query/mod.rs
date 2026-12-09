@@ -12,7 +12,6 @@ use reifydb_core::{
 	},
 	internal_error,
 	util::budget::MemoryBudget,
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
@@ -118,8 +117,6 @@ fn assert_canonical_row(row: &Row, layout: &RowLayout, boundary: &str) {
 pub fn eval_context_from_query<'a>(ctx: &'a QueryContext) -> EvalContext<'a> {
 	EvalContext {
 		target: None,
-		batch: empty_batch(),
-		row_count: 1,
 		take: None,
 		params: &ctx.params,
 		symbols: &ctx.symbols,

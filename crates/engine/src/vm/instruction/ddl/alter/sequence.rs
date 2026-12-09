@@ -6,7 +6,6 @@ use std::sync::LazyLock;
 use reifydb_core::{
 	error::diagnostic::sequence::can_not_alter_not_auto_increment,
 	interface::{evaluate::TargetColumn, resolved::object::ResolvedObject},
-	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -45,8 +44,6 @@ pub(crate) fn alter_table_sequence(
 		runtime_context: &services.runtime_context,
 		statement: &statement,
 		identity: txn.context().identity.current,
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

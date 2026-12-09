@@ -4,10 +4,7 @@
 use std::{collections::HashSet, sync::LazyLock};
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::{
-	interface::{catalog::identity::IdentityAttribute, evaluate::TargetColumn},
-	value::batch::empty_batch,
-};
+use reifydb_core::interface::{catalog::identity::IdentityAttribute, evaluate::TargetColumn};
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
@@ -108,8 +105,6 @@ fn evaluate_attribute_value(
 		runtime_context: &services.runtime_context,
 		statement,
 		identity,
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

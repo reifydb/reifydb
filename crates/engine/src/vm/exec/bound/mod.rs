@@ -21,8 +21,8 @@ use reifydb_core::{
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	tree::{
-		Tree,
-		row::{bind_layout, overlay_row},
+		Layout, Tree,
+		row::overlay_row,
 		typed::TypedTree,
 	},
 };
@@ -32,10 +32,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -106,7 +103,7 @@ impl BoundOp {
 	fn bind(op: VmOp, operands: &[FieldType], ctx: &EvalContext) -> Result<Self, ValueError> {
 		let names = operand_names(op, operands.len());
 		let layout = RowLayout::overlay(names.iter().cloned().zip(operands.iter().cloned()))?;
-		let tree = Tree::resolve(&expression(op, operands, &names), &bind_layout(&layout), ctx)?;
+		let tree = Tree::resolve(&expression(op, operands, &names), &Layout::of(&layout), ctx)?;
 		let reads = tree
 			.reads()
 			.iter()
@@ -133,7 +130,7 @@ impl BoundOp {
 	}
 
 	pub(crate) fn field_type(&self) -> Result<FieldType, ValueError> {
-		from_field(self.tree.field())
+		self.tree.field_type()
 	}
 }
 

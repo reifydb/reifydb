@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::batch::empty_batch;
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
@@ -20,8 +19,6 @@ fn with_ctx(check: impl FnOnce(&EvalContext, &StatementContext)) {
 	let (params, symbols, routines) = (Params::None, SymbolTable::new(), Routines::empty());
 	let ctx = EvalContext {
 		target: None,
-		batch: empty_batch(),
-		row_count: 1,
 		take: None,
 		params: &params,
 		symbols: &symbols,

@@ -3,11 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::{
-	internal_error,
-	testing::CapturedInvocation,
-	value::batch::empty_batch,
-};
+use reifydb_core::{internal_error, testing::CapturedInvocation};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -97,8 +93,6 @@ fn fire_handlers(
 		runtime_context: &services.runtime_context,
 		statement: &statement,
 		identity: tx.identity(),
-		batch: empty_batch(),
-		row_count: 1,
 		target: None,
 		take: None,
 	};

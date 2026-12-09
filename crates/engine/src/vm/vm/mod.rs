@@ -6,7 +6,7 @@ pub(crate) mod run;
 use std::sync::{Arc, LazyLock};
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{internal_error, value::batch::empty_batch};
+use reifydb_core::internal_error;
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
@@ -79,8 +79,6 @@ impl<'a> Vm<'a> {
 			runtime_context: self.runtime_context,
 			statement,
 			identity: self.identity,
-			batch: empty_batch(),
-			row_count: 1,
 			target: None,
 			take: None,
 		}
