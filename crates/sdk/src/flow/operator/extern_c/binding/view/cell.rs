@@ -1,28 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::tag::ValueKind;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
 		Value, date::Date, datetime::DateTime, decimal::Decimal, dictionary::DictionaryEntryId,
-		duration::Duration, time::Time,
+		duration::Duration, time::Time, value_type::ValueType,
 	},
 };
 
 use crate::{
-	common::buffer_check::bitvec_len,
 	error::SdkError,
 	flow::operator::{
 		change::BorrowedColumn,
-		extern_c::binding::view::{fixed_at, read_error, value_cell},
+		extern_c::binding::view::{read_error, value_cell},
 		view::BorrowedCell,
 	},
 };
 
 impl<'a> BorrowedCell<'a> for &'a str {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.type_code() != ValueKind::Utf8 {
+		if col.field_type() != ValueType::Utf8 {
 			return Err(read_error::<&str>(col, ColumnReadReason::WrongType));
 		}
 		col.str_at(index)
@@ -43,7 +41,7 @@ impl<'a> BorrowedCell<'a> for DictionaryEntryId {
 	const READS_ENTRY_ID: bool = true;
 
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.type_code() != ValueKind::DictionaryId {
+		if col.field_type() != ValueType::DictionaryId {
 			return Err(read_error::<DictionaryEntryId>(col, ColumnReadReason::WrongType));
 		}
 		col.dictionary_id_at(index)
@@ -62,7 +60,7 @@ impl<'a> BorrowedCell<'a> for DictionaryEntryId {
 
 impl<'a> BorrowedCell<'a> for &'a [u8] {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.type_code() != ValueKind::Blob {
+		if col.field_type() != ValueType::Blob {
 			return Err(read_error::<&[u8]>(col, ColumnReadReason::WrongType));
 		}
 		col.bytes_at(index)
@@ -81,11 +79,10 @@ impl<'a> BorrowedCell<'a> for &'a [u8] {
 
 impl<'a> BorrowedCell<'a> for bool {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.type_code() != ValueKind::Bool {
+		if col.field_type() != ValueType::Bool {
 			return Err(read_error::<bool>(col, ColumnReadReason::WrongType));
 		}
-		bitvec_len(col.data_bytes().len(), col.row_count(), col.name())?;
-		Ok(col.data_bytes().get(index / 8).map(|byte| (byte >> (index % 8)) & 1 == 1))
+		col.fixed_at::<bool>(index)
 	}
 
 	fn read_value(value: &'a Value, col: &BorrowedColumn<'_>) -> Result<Option<Self>, SdkError> {
@@ -97,8 +94,8 @@ macro_rules! widening_cell {
 	($t:ty => [$($kind:ident: $source:ty),*]) => {
 		impl<'a> BorrowedCell<'a> for $t {
 			fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-				match col.type_code() {
-					$(ValueKind::$kind => Ok(fixed_at::<$source>(col, index)?.map(<$t>::from)),)*
+				match col.field_type() {
+					$(ValueType::$kind => Ok(col.fixed_at::<$source>(index)?.map(<$t>::from)),)*
 					_ => Err(read_error::<$t>(col, ColumnReadReason::WrongType)),
 				}
 			}
@@ -126,15 +123,16 @@ widening_cell!(f64 => [Float32: f32, Float64: f64]);
 impl<'a> BorrowedCell<'a> for Decimal {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
 		let does_not_fit = || read_error::<Decimal>(col, ColumnReadReason::DoesNotFit);
-		match col.type_code() {
-			ValueKind::Decimal => match col.family_cell_at::<Decimal>(index)? {
-				Some(decoded) => decoded.map(Some).map_err(|_| does_not_fit()),
-				None => Ok(None),
-			},
-			ValueKind::Float64 => fixed_at::<f64>(col, index)?
+		match col.field_type() {
+			ValueType::Decimal {
+				..
+			} => col.decimal_at(index),
+			ValueType::Float64 => col
+				.fixed_at::<f64>(index)?
 				.map(|v| Decimal::from_f64(v).ok_or_else(does_not_fit))
 				.transpose(),
-			ValueKind::Float32 => fixed_at::<f32>(col, index)?
+			ValueType::Float32 => col
+				.fixed_at::<f32>(index)?
 				.map(|v| Decimal::from_f32(v).ok_or_else(does_not_fit))
 				.transpose(),
 			_ => Err(read_error::<Decimal>(col, ColumnReadReason::WrongType)),
@@ -150,10 +148,10 @@ macro_rules! temporal_cell {
 	($($t:ty => $kind:ident),*) => {$(
 		impl<'a> BorrowedCell<'a> for $t {
 			fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-				if col.type_code() != ValueKind::$kind {
+				if col.field_type() != ValueType::$kind {
 					return Err(read_error::<$t>(col, ColumnReadReason::WrongType));
 				}
-				fixed_at::<$t>(col, index)
+				col.fixed_at::<$t>(index)
 			}
 
 			fn read_value(value: &'a Value, col: &BorrowedColumn<'_>) -> Result<Option<Self>, SdkError> {

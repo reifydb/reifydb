@@ -161,10 +161,6 @@ pub(crate) fn pass_after_push(col: usize) -> SdkError {
 	SdkError::InvalidInput(format!("column {col} already holds pushed cells, so it cannot be passed through"))
 }
 
-pub(crate) fn foreign_source(col: usize) -> SdkError {
-	SdkError::InvalidInput(format!("column {col} cannot pass through an input of the other binding"))
-}
-
 pub(crate) fn unsupported_column(kind: ValueKind) -> SdkError {
 	SdkError::NotImplemented(format!("a row sink does not support column type {kind:?}"))
 }

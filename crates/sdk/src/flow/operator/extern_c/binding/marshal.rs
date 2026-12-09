@@ -3,141 +3,391 @@
 
 use std::ptr;
 
-use reifydb_core::interface::{
-	catalog::object::ObjectId,
-	change::{BatchChange, BatchDiff, ChangeOrigin},
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint},
+	view::{Row, RowSlot},
+	wire::{encode_shape, encode_values_row},
 };
-use reifydb_value::{error::ValueError, value::diff_type::DiffType};
+use reifydb_core::{
+	error::diagnostic::flow::external::extern_column_type_unsupported,
+	interface::{
+		catalog::object::ObjectId,
+		change::{Change, ChangeOrigin, Diff},
+	},
+};
+use reifydb_value::{
+	error,
+	error::ValueError,
+	value::{
+		Value,
+		constraint::TypeConstraint,
+		datetime::DateTime,
+		dictionary::DictionaryId,
+		diff_type::DiffType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
+};
 use tracing::instrument;
 
 use crate::{
-	common::{extern_c::wire::columns::ExternCColumns, extern_wasm::marshal::util::ensure_marshallable},
+	common::extern_c::wire::buffer::ExternCBuffer,
+	error::SdkError,
 	flow::{
-		extern_c::wire::change::{ExternCChange, ExternCDiff, ExternCOrigin},
+		extern_c::wire::change::{ExternCChange, ExternCDiff, ExternCOrigin, ExternCRows},
 		operator::extern_c::binding::arena::Arena,
 	},
 };
 
+pub struct InputShapes {
+	layout: RowLayout,
+	border: RowLayout,
+	slotted: bool,
+	user: Vec<usize>,
+	stored_order: bool,
+	row_numbers: Option<usize>,
+	time: Option<usize>,
+	dictionaries: Vec<u64>,
+	shape: RowShape,
+	shape_bytes: Vec<u8>,
+	matching: Vec<(RowShapeFingerprint, Vec<u8>)>,
+	rejected: Vec<RowShapeFingerprint>,
+}
+
+impl InputShapes {
+	pub fn new(layout: RowLayout) -> Result<Self, ValueError> {
+		let user: Vec<usize> = layout
+			.columns()
+			.iter()
+			.enumerate()
+			.filter(|(_, column)| SystemColumn::from_name(&column.name).is_none())
+			.map(|(position, _)| position)
+			.collect();
+		let stored_order = user.iter().enumerate().all(|(index, &position)| {
+			matches!(layout.columns()[position].slot, RowSlot::Base { base: 0, index: field } if usize::from(field) == index)
+		});
+		let row_numbers = layout.position(SystemColumn::RowNumbers.name());
+		let time = layout.position(SystemColumn::Time.name());
+		let border =
+			RowLayout::overlay(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())))?;
+		let slotted = layout.columns().iter().any(|column| !matches!(column.slot, RowSlot::Overlay(_)));
+		let mut fields = Vec::with_capacity(user.len());
+		let mut dictionaries = Vec::with_capacity(user.len());
+		for &position in &user {
+			let column = &layout.columns()[position];
+			fields.push(RowShapeField::new(column.name.clone(), field_constraint(&column.name, &column.field_type)?));
+			dictionaries.push(column.field_type.dictionary_id.map_or(0, |id| id.0));
+		}
+		let shape = RowShape::new(RowFamily::Operator, fields);
+		let shape_bytes = encode_shape(&shape).map_err(encode_error)?;
+		Ok(Self {
+			layout,
+			border,
+			slotted,
+			user,
+			stored_order,
+			row_numbers,
+			time,
+			dictionaries,
+			shape,
+			shape_bytes,
+			matching: Vec::new(),
+			rejected: Vec::new(),
+		})
+	}
+
+	fn stored_index(&mut self, stored: &RowShape) -> Result<Option<usize>, ValueError> {
+		let fingerprint = stored.fingerprint();
+		if let Some(index) = self.matching.iter().position(|(known, _)| *known == fingerprint) {
+			return Ok(Some(index));
+		}
+		if self.rejected.contains(&fingerprint) {
+			return Ok(None);
+		}
+		if !self.matches(stored) {
+			self.rejected.push(fingerprint);
+			return Ok(None);
+		}
+		self.matching.push((fingerprint, encode_shape(stored).map_err(encode_error)?));
+		Ok(Some(self.matching.len() - 1))
+	}
+
+	fn matches(&self, stored: &RowShape) -> bool {
+		self.stored_order
+			&& stored.field_count() == self.user.len()
+			&& stored.fields().iter().zip(self.shape.fields()).all(|(stored, layout)| {
+				stored.name == layout.name
+					&& stored.constraint.get_type().inner_type() == layout.constraint.get_type().inner_type()
+			})
+	}
+}
+
+fn field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint, ValueError> {
+	let value_type = field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any);
+	Ok(match value_type {
+		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8),
+		ValueType::DictionaryId => {
+			TypeConstraint::dictionary(field_type.dictionary_id.unwrap_or(DictionaryId(0)), ValueType::Uint128)
+		}
+		ValueType::Digest {
+			..
+		}
+		| ValueType::List(_)
+		| ValueType::Record(_)
+		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, value_type))),
+		value_type => TypeConstraint::unconstrained(value_type),
+	})
+}
+
+pub fn output_field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint, ValueError> {
+	let constraint = field_constraint(name, field_type)?;
+	match constraint.get_type().inner_type() {
+		ValueType::Any => Err(error!(extern_column_type_unsupported(name, ValueType::Any))),
+		_ => Ok(constraint),
+	}
+}
+
+fn encode_error(err: impl std::fmt::Display) -> ValueError {
+	SdkError::Other(err.to_string()).into()
+}
+
 impl Arena {
 	#[instrument(name = "flow::marshal::change", level = "trace", skip_all, fields(diff_count = change.diffs.len()))]
-	pub fn marshal_change(&mut self, change: &BatchChange) -> Result<ExternCChange, ValueError> {
-		for diff in change.diffs.iter() {
-			match diff {
-				BatchDiff::Insert {
-					post,
-					..
-				} => ensure_marshallable(post)?,
-				BatchDiff::Update {
-					pre,
-					post,
-					..
-				} => {
-					ensure_marshallable(pre)?;
-					ensure_marshallable(post)?;
-				}
-				BatchDiff::Remove {
-					pre,
-					..
-				} => ensure_marshallable(pre)?,
+	pub fn marshal_change(&mut self, change: &Change, shapes: &mut InputShapes) -> Result<ExternCChange, ValueError> {
+		let rows = change.diffs.iter().flat_map(diff_sides).flatten().flat_map(|rows| rows.iter());
+		let stored = stored_shape(rows, shapes)?;
+		let shape_bytes = match stored {
+			Some(index) => &shapes.matching[index].1,
+			None => &shapes.shape_bytes,
+		};
+		let shape = ExternCBuffer {
+			ptr: self.copy_bytes(shape_bytes),
+			len: shape_bytes.len(),
+			cap: 0,
+		};
+		let dictionaries = self.alloc(shapes.dictionaries.len() * size_of::<u64>()) as *mut u64;
+		// SAFETY: `alloc` reserved `dictionaries.len()` u64 slots at alignment 8 when non-empty, and
+		// the copy writes exactly that many from the separate `shapes` vector.
+		unsafe {
+			if !dictionaries.is_null() {
+				ptr::copy_nonoverlapping(shapes.dictionaries.as_ptr(), dictionaries, shapes.dictionaries.len());
 			}
 		}
 		let diffs_count = change.diffs.len();
-		let diffs_ptr = if diffs_count > 0 {
-			let diffs_array = self.alloc(diffs_count * size_of::<ExternCDiff>()) as *mut ExternCDiff;
-
-			// SAFETY: `diffs_count > 0` makes the arena block non-null, and it reserved
-			// `diffs_count * size_of::<ExternCDiff>()` bytes at alignment 8, so every `add(i)` with
-			// `i < diffs_count` is in bounds; ExternCDiff is Copy, so the stores drop nothing. The
-			// writes go through the raw pointer because a reference to the block would be invalid
-			// until every `diff_type` discriminant is written.
-			unsafe {
-				for (i, diff) in change.diffs.iter().enumerate() {
-					let marshalled = self.marshal_diff(diff)?;
-					*diffs_array.add(i) = marshalled;
-				}
-			}
-
-			diffs_array
-		} else {
-			ptr::null_mut()
-		};
-
+		let diffs = self.alloc(diffs_count * size_of::<ExternCDiff>()) as *mut ExternCDiff;
+		for (index, diff) in change.diffs.iter().enumerate() {
+			let marshalled = self.marshal_diff(diff, shapes, stored.is_some())?;
+			// SAFETY: `alloc` reserved `diffs_count` ExternCDiff slots at alignment 8, and
+			// `index < diffs_count`; ExternCDiff is Copy, so the store drops nothing.
+			unsafe { diffs.add(index).write(marshalled) };
+		}
 		Ok(ExternCChange {
-			origin: Self::marshal_origin(&change.origin),
+			origin: marshal_origin(&change.origin),
 			diff_count: diffs_count,
-			diffs: diffs_ptr,
+			diffs,
 			version: change.version.source.0,
 			changed_at: change.changed_at.to_nanos(),
+			shape,
+			field_dictionaries: dictionaries,
 		})
 	}
 
-	fn marshal_origin(origin: &ChangeOrigin) -> ExternCOrigin {
-		match origin {
-			ChangeOrigin::Flow(operator_id) => ExternCOrigin {
-				origin: 0,
-				id: operator_id.0,
-			},
-			ChangeOrigin::Object(object_id) => match object_id {
-				ObjectId::Table(id) => ExternCOrigin {
-					origin: 1,
-					id: id.0,
-				},
-				ObjectId::View(id) => ExternCOrigin {
-					origin: 2,
-					id: id.0,
-				},
-				ObjectId::TableVirtual(id) => ExternCOrigin {
-					origin: 3,
-					id: id.0,
-				},
-				ObjectId::RingBuffer(id) => ExternCOrigin {
-					origin: 4,
-					id: id.0,
-				},
-				ObjectId::Dictionary(id) => ExternCOrigin {
-					origin: 6,
-					id: id.0,
-				},
-				ObjectId::Series(id) => ExternCOrigin {
-					origin: 7,
-					id: id.0,
-				},
-				ObjectId::Queue(id) => ExternCOrigin {
-					origin: 8,
-					id: id.0,
-				},
-			},
+	#[instrument(name = "flow::marshal::diff", level = "trace", skip_all)]
+	fn marshal_diff(&mut self, diff: &Diff, shapes: &InputShapes, stored: bool) -> Result<ExternCDiff, ValueError> {
+		let [pre, post] = diff_sides(diff);
+		let diff_type = match diff {
+			Diff::Insert {
+				..
+			} => DiffType::Insert,
+			Diff::Update {
+				..
+			} => DiffType::Update,
+			Diff::Remove {
+				..
+			} => DiffType::Remove,
+		};
+		Ok(ExternCDiff {
+			diff_type,
+			pre: self.marshal_rows(pre, shapes, stored)?,
+			post: self.marshal_rows(post, shapes, stored)?,
+		})
+	}
+
+	fn marshal_rows(&mut self, rows: Option<&[Row]>, shapes: &InputShapes, stored: bool) -> Result<ExternCRows, ValueError> {
+		let Some(rows) = rows.filter(|rows| !rows.is_empty()) else {
+			return Ok(ExternCRows::empty());
+		};
+		let count = rows.len();
+		let layout = match shapes.slotted && rows[0].bases().is_empty() {
+			true => &shapes.border,
+			false => &shapes.layout,
+		};
+		let buffers = self.alloc(count * size_of::<ExternCBuffer>()) as *mut ExternCBuffer;
+		for (index, row) in rows.iter().enumerate() {
+			let buffer = match stored {
+				true => {
+					let bytes = row.bases()[0].bytes().as_slice();
+					ExternCBuffer {
+						ptr: bytes.as_ptr(),
+						len: bytes.len(),
+						cap: 0,
+					}
+				}
+				false => {
+					let encoded = encode_values_row(&shapes.shape, &user_values(row, shapes, layout)).map_err(encode_error)?;
+					ExternCBuffer {
+						ptr: self.copy_bytes(&encoded),
+						len: encoded.len(),
+						cap: 0,
+					}
+				}
+			};
+			// SAFETY: `alloc` reserved `count` ExternCBuffer slots at alignment 8 and `index < count`;
+			// ExternCBuffer is Copy, so the store drops nothing.
+			unsafe { buffers.add(index).write(buffer) };
 		}
-	}
-
-	#[instrument(name = "flow::marshal::diff", level = "trace", skip_all, fields(diff_type = ?diff.kind()))]
-	fn marshal_diff(&mut self, diff: &BatchDiff) -> Result<ExternCDiff, ValueError> {
-		Ok(match diff {
-			BatchDiff::Insert {
-				post,
-				..
-			} => ExternCDiff {
-				diff_type: DiffType::Insert,
-				pre: ExternCColumns::empty(),
-				post: self.marshal_columns(post)?,
-			},
-			BatchDiff::Update {
-				pre,
-				post,
-				..
-			} => ExternCDiff {
-				diff_type: DiffType::Update,
-				pre: self.marshal_columns(pre)?,
-				post: self.marshal_columns(post)?,
-			},
-			BatchDiff::Remove {
-				pre,
-				..
-			} => ExternCDiff {
-				diff_type: DiffType::Remove,
-				pre: self.marshal_columns(pre)?,
-				post: ExternCColumns::empty(),
-			},
+		let row_numbers = match shapes.row_numbers.map(|position| layout.columns()[position].slot) {
+			Some(slot) => {
+				let out = self.alloc(count * size_of::<u64>()) as *mut u64;
+				for (index, row) in rows.iter().enumerate() {
+					// SAFETY: `alloc` reserved `count` u64 slots at alignment 8 and `index < count`.
+					unsafe { out.add(index).write(row.u64(slot).unwrap_or(0)) };
+				}
+				out as *const u64
+			}
+			None => ptr::null(),
+		};
+		let (times, times_defined) = match shapes.time.map(|position| layout.columns()[position].slot) {
+			Some(slot) => {
+				let out = self.alloc(count * size_of::<DateTime>()) as *mut DateTime;
+				let mut defined = vec![0u8; count.div_ceil(8)];
+				let mut all_defined = true;
+				for (index, row) in rows.iter().enumerate() {
+					let time = row.datetime(slot);
+					all_defined &= time.is_some();
+					if time.is_some() {
+						defined[index / 8] |= 1 << (index % 8);
+					}
+					// SAFETY: `alloc` reserved `count` DateTime slots at alignment 8 and `index < count`;
+					// DateTime is Copy, so the store drops nothing.
+					unsafe { out.add(index).write(time.unwrap_or(DateTime::from_nanos(0))) };
+				}
+				let defined = match all_defined {
+					true => ExternCBuffer::empty(),
+					false => ExternCBuffer {
+						ptr: self.copy_bytes(&defined),
+						len: defined.len(),
+						cap: 0,
+					},
+				};
+				(out as *const i64, defined)
+			}
+			None => (ptr::null(), ExternCBuffer::empty()),
+		};
+		Ok(ExternCRows {
+			row_count: count,
+			rows: buffers,
+			row_numbers,
+			times,
+			times_defined,
 		})
+	}
+}
+
+fn stored_shape<'r>(
+	mut rows: impl Iterator<Item = &'r Row>,
+	shapes: &mut InputShapes,
+) -> Result<Option<usize>, ValueError> {
+	let Some(first) = rows.next() else {
+		return Ok(None);
+	};
+	let [base] = first.bases() else {
+		return Ok(None);
+	};
+	let fingerprint = base.shape().fingerprint();
+	let one_shape = rows.all(|row| matches!(row.bases(), [other] if other.shape().fingerprint() == fingerprint));
+	if !one_shape {
+		return Ok(None);
+	}
+	shapes.stored_index(base.shape())
+}
+
+fn user_values(row: &Row, shapes: &InputShapes, layout: &RowLayout) -> Vec<Value> {
+	shapes.user
+		.iter()
+		.zip(shapes.shape.fields())
+		.map(|(&position, field)| {
+			let value = row.value(layout.columns()[position].slot);
+			match (value, field.constraint.get_type().inner_type()) {
+				(
+					value @ Value::None {
+						..
+					},
+					_,
+				) => value,
+				(Value::Enum(variant), _) => Value::Utf8(variant.variant),
+				(value @ Value::Any(_), ValueType::Any) => value,
+				(value, ValueType::Any) => Value::Any(Box::new(value)),
+				(value, _) => value,
+			}
+		})
+		.collect()
+}
+
+fn diff_sides(diff: &Diff) -> [Option<&[Row]>; 2] {
+	match diff {
+		Diff::Insert {
+			post,
+			..
+		} => [None, Some(post)],
+		Diff::Update {
+			pre,
+			post,
+			..
+		} => [Some(pre), Some(post)],
+		Diff::Remove {
+			pre,
+			..
+		} => [Some(pre), None],
+	}
+}
+
+fn marshal_origin(origin: &ChangeOrigin) -> ExternCOrigin {
+	match origin {
+		ChangeOrigin::Flow(operator_id) => ExternCOrigin {
+			origin: 0,
+			id: operator_id.0,
+		},
+		ChangeOrigin::Object(object_id) => match object_id {
+			ObjectId::Table(id) => ExternCOrigin {
+				origin: 1,
+				id: id.0,
+			},
+			ObjectId::View(id) => ExternCOrigin {
+				origin: 2,
+				id: id.0,
+			},
+			ObjectId::TableVirtual(id) => ExternCOrigin {
+				origin: 3,
+				id: id.0,
+			},
+			ObjectId::RingBuffer(id) => ExternCOrigin {
+				origin: 4,
+				id: id.0,
+			},
+			ObjectId::Dictionary(id) => ExternCOrigin {
+				origin: 6,
+				id: id.0,
+			},
+			ObjectId::Series(id) => ExternCOrigin {
+				origin: 7,
+				id: id.0,
+			},
+			ObjectId::Queue(id) => ExternCOrigin {
+				origin: 8,
+				id: id.0,
+			},
+		},
 	}
 }

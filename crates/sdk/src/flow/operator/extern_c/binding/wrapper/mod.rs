@@ -184,7 +184,13 @@ pub unsafe extern "C" fn extern_c_apply<O: ExternCOperator>(
 		let wrapper = OperatorWrapper::<O>::from_ptr(instance);
 		// SAFETY: discharges BorrowedChange::from_raw; input was checked non-null above and extern_c_apply's
 		// contract keeps the ExternCChange and its buffers live for the borrow, which ends with this closure.
-		let borrowed = unsafe { BorrowedChange::from_raw(input) };
+		let borrowed = match unsafe { BorrowedChange::from_raw(input) } {
+			Ok(borrowed) => borrowed,
+			Err(e) => {
+				set_fatal_detail(format!("{:?}", e));
+				return -3;
+			}
+		};
 		let mut op_ctx = ExternCContext::new(ctx);
 		match wrapper.operator.apply(&mut op_ctx, borrowed) {
 			Ok(()) => 0,

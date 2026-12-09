@@ -3,34 +3,33 @@
 
 use core::{slice, str};
 
-use reifydb_codec::{extern_c::cells::decode_dictionary_id_cell, tag::ValueKind};
+use postcard::from_bytes;
+use reifydb_codec::row::shape::{Inner, RowShape};
 use reifydb_value::{
+	encoding::RowField,
 	reifydb_assertions,
 	value::{
 		datetime::DateTime,
+		decimal::Decimal,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		diff_type::DiffType,
 		row_number::RowNumber,
 		system_columns::RowTimes,
+		value_type::ValueType,
 	},
 };
 
 use crate::{
-	common::{
-		buffer_check::{bitvec_len, cell_range, malformed},
-		extern_c::wire::{
-			buffer::ExternCBuffer,
-			columns::{ExternCColumn, ExternCColumnData, ExternCColumns},
-		},
-		family::{FamilyValue, cell_width, family_params},
-	},
+	common::{buffer_check::malformed, extern_c::wire::buffer::ExternCBuffer},
 	error::SdkError,
-	flow::extern_c::wire::change::{ExternCChange, ExternCDiff, ExternCOrigin},
+	flow::extern_c::wire::change::{ExternCChange, ExternCDiff, ExternCOrigin, ExternCRows},
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct BorrowedChange<'a> {
 	extern_c: &'a ExternCChange,
+	shape: RowShape,
+	dictionaries: &'a [u64],
 }
 
 impl<'a> BorrowedChange<'a> {
@@ -38,15 +37,33 @@ impl<'a> BorrowedChange<'a> {
 	///
 	/// `ptr` must be non-null and point to a valid `ExternCChange` whose backing
 	/// buffers remain live for the lifetime `'a`.
-	pub unsafe fn from_raw(ptr: *const ExternCChange) -> Self {
+	pub unsafe fn from_raw(ptr: *const ExternCChange) -> Result<Self, SdkError> {
 		reifydb_assertions! {
 			assert!(!ptr.is_null(), "BorrowedChange::from_raw: null pointer");
 		}
-		Self {
-			// SAFETY: the `from_raw` contract above makes `ptr` non-null and a live, initialized
-			// `ExternCChange` that outlives `'a`.
-			extern_c: unsafe { &*ptr },
+		// SAFETY: the `from_raw` contract above makes `ptr` non-null and a live, initialized
+		// `ExternCChange` that outlives `'a`.
+		let extern_c: &'a ExternCChange = unsafe { &*ptr };
+		// SAFETY: `shape` is a host-produced descriptor kept live for `'a` by the `from_raw` contract.
+		let shape_bytes = unsafe { read_buffer(&extern_c.shape) };
+		let shape = decode_shape(shape_bytes)?;
+		let dictionaries = if extern_c.field_dictionaries.is_null() || shape.field_count() == 0 {
+			&[][..]
+		} else {
+			// SAFETY: the host marshal writes one `u64` per shape field and keeps the array live for `'a`
+			// under the `from_raw` contract.
+			unsafe { slice::from_raw_parts(extern_c.field_dictionaries, shape.field_count()) }
+		};
+		let change = Self {
+			extern_c,
+			shape,
+			dictionaries,
+		};
+		for diff in change.diffs() {
+			diff.pre().check_rows()?;
+			diff.post().check_rows()?;
 		}
+		Ok(change)
 	}
 
 	pub fn origin(&self) -> ExternCOrigin {
@@ -57,9 +74,8 @@ impl<'a> BorrowedChange<'a> {
 		self.extern_c.diff_count
 	}
 
-	pub fn diffs(&self) -> impl Iterator<Item = BorrowedDiff<'a>> + 'a {
-		let change = *self;
-		(0..self.extern_c.diff_count).filter_map(move |i| change.diff_at(i))
+	pub fn diffs(&self) -> impl Iterator<Item = BorrowedDiff<'a>> + '_ {
+		(0..self.extern_c.diff_count).filter_map(move |i| self.diff_at(i))
 	}
 
 	pub(crate) fn diff_at(&self, index: usize) -> Option<BorrowedDiff<'a>> {
@@ -71,13 +87,47 @@ impl<'a> BorrowedChange<'a> {
 		let diff: &'a ExternCDiff = unsafe { &*self.extern_c.diffs.add(index) };
 		Some(BorrowedDiff {
 			extern_c: diff,
+			shape: self.shape.clone(),
+			dictionaries: self.dictionaries,
 		})
 	}
 }
 
-#[derive(Clone, Copy)]
+pub(crate) fn decode_shape(bytes: &[u8]) -> Result<RowShape, SdkError> {
+	let inner: Inner =
+		from_bytes(bytes).map_err(|err| malformed(format!("extern-c row shape does not decode: {err}")))?;
+	let shape = RowShape::from_parts(inner.family, inner.fingerprint, inner.fields);
+	check_shape(&shape)?;
+	Ok(shape)
+}
+
+fn check_shape(shape: &RowShape) -> Result<(), SdkError> {
+	let static_size = shape.total_static_size();
+	if shape.data_offset() > static_size {
+		return Err(malformed(format!(
+			"extern-c row shape has a {} byte header and bitvec in a {static_size} byte static section",
+			shape.data_offset()
+		)));
+	}
+	for field in shape.fields() {
+		let end = field.offset as usize + field.size as usize;
+		if (field.offset as usize) < shape.data_offset() || end > static_size {
+			return Err(malformed(format!(
+				"extern-c row shape field {} spans {}..{end}, outside {}..{static_size}",
+				field.name,
+				field.offset,
+				shape.data_offset()
+			)));
+		}
+	}
+	Ok(())
+}
+
+#[derive(Clone)]
 pub struct BorrowedDiff<'a> {
 	extern_c: &'a ExternCDiff,
+	shape: RowShape,
+	dictionaries: &'a [u64],
 }
 
 impl<'a> BorrowedDiff<'a> {
@@ -88,19 +138,25 @@ impl<'a> BorrowedDiff<'a> {
 	pub fn pre(&self) -> BorrowedColumns<'a> {
 		BorrowedColumns {
 			extern_c: &self.extern_c.pre,
+			shape: self.shape.clone(),
+			dictionaries: self.dictionaries,
 		}
 	}
 
 	pub fn post(&self) -> BorrowedColumns<'a> {
 		BorrowedColumns {
 			extern_c: &self.extern_c.post,
+			shape: self.shape.clone(),
+			dictionaries: self.dictionaries,
 		}
 	}
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct BorrowedColumns<'a> {
-	extern_c: &'a ExternCColumns,
+	extern_c: &'a ExternCRows,
+	shape: RowShape,
+	dictionaries: &'a [u64],
 }
 
 impl<'a> BorrowedColumns<'a> {
@@ -109,20 +165,19 @@ impl<'a> BorrowedColumns<'a> {
 	}
 
 	pub fn column_count(&self) -> usize {
-		self.extern_c.column_count
+		self.shape.field_count()
 	}
 
 	pub fn is_empty(&self) -> bool {
-		self.extern_c.row_count == 0 && self.extern_c.column_count == 0
+		self.extern_c.row_count == 0
 	}
 
 	pub fn row_numbers(&self) -> &'a [RowNumber] {
 		if self.extern_c.row_numbers.is_null() || self.extern_c.row_count == 0 {
 			&[]
 		} else {
-			// SAFETY: `row_numbers` is non-null here and the host marshal takes it only from the batch's
-			// `#rownum` column, which a RecordBatch holds at exactly `row_count` entries; `RowNumber` is
-			// `repr(transparent)` over `u64`.
+			// SAFETY: `row_numbers` is non-null here and the host marshal writes exactly `row_count`
+			// entries; `RowNumber` is `repr(transparent)` over `u64`.
 			unsafe {
 				slice::from_raw_parts(
 					self.extern_c.row_numbers.cast::<RowNumber>(),
@@ -133,236 +188,195 @@ impl<'a> BorrowedColumns<'a> {
 	}
 
 	pub fn times(&self) -> RowTimes<'a> {
-		if self.extern_c.time.is_null() || self.extern_c.row_count == 0 {
+		if self.extern_c.times.is_null() || self.extern_c.row_count == 0 {
 			return RowTimes::EMPTY;
 		}
-		// SAFETY: `time` is non-null here and the host marshal takes it only from the batch's `#time`
-		// column, which a RecordBatch holds at exactly `row_count` entries; `DateTime` is
-		// `repr(transparent)` over `i64`.
+		// SAFETY: `times` is non-null here and the host marshal writes exactly `row_count` entries;
+		// `DateTime` is `repr(transparent)` over `i64`.
 		let values = unsafe {
-			slice::from_raw_parts(self.extern_c.time.cast::<DateTime>(), self.extern_c.row_count)
+			slice::from_raw_parts(self.extern_c.times.cast::<DateTime>(), self.extern_c.row_count)
 		};
-		// SAFETY: `time_defined` is a host-produced descriptor kept live for `'a` by the
+		// SAFETY: `times_defined` is a host-produced descriptor kept live for `'a` by the
 		// `from_raw` contract.
-		let defined = unsafe { read_buffer(&self.extern_c.time_defined) };
+		let defined = unsafe { read_buffer(&self.extern_c.times_defined) };
 		RowTimes::new(values, (!defined.is_empty()).then_some((defined, 0)))
 	}
 
-	pub fn columns(&self) -> impl Iterator<Item = BorrowedColumn<'a>> + 'a {
-		let count = self.extern_c.column_count;
-		let base = self.extern_c.columns;
-		(0..count).map(move |i| {
-			// SAFETY: `base` is the `column_count`-element `ExternCColumn` array `marshal_columns` wrote
-			// and fully initialized; `i < count` keeps the offset inside it.
-			let col: &'a ExternCColumn = unsafe { &*base.add(i) };
-			BorrowedColumn {
-				extern_c: col,
+	fn row_buffers(&self) -> &'a [ExternCBuffer] {
+		if self.extern_c.rows.is_null() || self.extern_c.row_count == 0 {
+			&[]
+		} else {
+			// SAFETY: `rows` is non-null here and the host marshal writes exactly `row_count` row
+			// descriptors, kept live for `'a` by the `from_raw` contract.
+			unsafe { slice::from_raw_parts(self.extern_c.rows, self.extern_c.row_count) }
+		}
+	}
+
+	pub fn row_bytes(&self, index: usize) -> Option<&'a [u8]> {
+		// SAFETY: every row descriptor is host-produced and kept live for `'a` by the `from_raw` contract.
+		self.row_buffers().get(index).map(|buf| unsafe { read_buffer(buf) })
+	}
+
+	fn check_rows(&self) -> Result<(), SdkError> {
+		if self.extern_c.row_count > 0 && self.extern_c.rows.is_null() {
+			return Err(malformed(format!("extern-c rows hold {} rows and no row array", self.row_count())));
+		}
+		let static_size = self.shape.total_static_size();
+		let dynamic_start = self.shape.dynamic_section_start();
+		for index in 0..self.row_count() {
+			let row = self.row_bytes(index).unwrap_or(&[]);
+			if row.len() < static_size {
+				return Err(malformed(format!(
+					"extern-c row {index} holds {} bytes, short of the {static_size} byte static section",
+					row.len()
+				)));
 			}
+			for (field_index, field) in self.shape.fields().iter().enumerate() {
+				if !is_dynamic(field.constraint.get_type().inner_type())
+					|| !self.shape.is_defined(row, field_index)
+				{
+					continue;
+				}
+				let (offset, len) = dynamic_ref(row, field.offset as usize);
+				let end = dynamic_start.checked_add(offset).and_then(|start| start.checked_add(len));
+				if end.is_none_or(|end| end > row.len()) {
+					return Err(malformed(format!(
+						"extern-c row {index} field {} spans {offset}+{len} past its {} bytes",
+						field.name,
+						row.len()
+					)));
+				}
+			}
+		}
+		Ok(())
+	}
+
+	pub fn columns(&self) -> impl Iterator<Item = BorrowedColumn<'a>> + '_ {
+		(0..self.shape.field_count()).map(move |index| BorrowedColumn {
+			rows: self.clone(),
+			index,
 		})
 	}
 
-	pub fn column(&self, name: &str) -> Result<Option<BorrowedColumn<'a>>, SdkError> {
-		for column in self.columns() {
-			if column.checked_name()? != name {
-				continue;
-			}
-			return self.checked_rows(name, column).map(Some);
-		}
-		Ok(None)
-	}
-
-	pub(crate) fn checked_rows(
-		&self,
-		name: &str,
-		column: BorrowedColumn<'a>,
-	) -> Result<BorrowedColumn<'a>, SdkError> {
-		if column.row_count() != self.row_count() {
-			return Err(malformed(format!(
-				"extern-c column {name} holds {} rows in a batch of {}",
-				column.row_count(),
-				self.row_count()
-			)));
-		}
-		Ok(column)
+	pub fn column(&self, name: &str) -> Option<BorrowedColumn<'a>> {
+		self.shape.find_field_index(name).map(|index| BorrowedColumn {
+			rows: self.clone(),
+			index,
+		})
 	}
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct BorrowedColumn<'a> {
-	extern_c: &'a ExternCColumn,
+	rows: BorrowedColumns<'a>,
+	index: usize,
 }
 
 impl<'a> BorrowedColumn<'a> {
-	pub(crate) fn wire(&self) -> &'a ExternCColumnData {
-		&self.extern_c.data
+	pub fn index(&self) -> usize {
+		self.index
 	}
 
-	pub fn name(&self) -> &'a str {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
-		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
-		unsafe { read_buffer_str(&self.extern_c.name) }
+	pub fn name(&self) -> &str {
+		&self.rows.shape.fields()[self.index].name
 	}
 
-	pub fn checked_name(&self) -> Result<&'a str, SdkError> {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
-		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
-		let bytes = unsafe { read_buffer(&self.extern_c.name) };
-		str::from_utf8(bytes).map_err(|_| malformed("extern-c column name is not utf8".to_string()))
-	}
-
-	pub fn type_code(&self) -> ValueKind {
-		self.extern_c.data.type_code
-	}
-
-	pub fn precision(&self) -> u8 {
-		self.extern_c.data.precision
-	}
-
-	pub fn scale(&self) -> u8 {
-		self.extern_c.data.scale
+	pub fn field_type(&self) -> ValueType {
+		self.rows.shape.fields()[self.index].constraint.get_type().inner_type().clone()
 	}
 
 	pub fn row_count(&self) -> usize {
-		self.extern_c.data.row_count
+		self.rows.row_count()
 	}
 
-	pub fn data_bytes(&self) -> &'a [u8] {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
-		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
-		unsafe { read_buffer(&self.extern_c.data.data) }
+	fn row(&self, row: usize) -> Result<&'a [u8], SdkError> {
+		self.rows.row_bytes(row).ok_or_else(|| {
+			SdkError::InvalidInput(format!(
+				"row {row} is out of range for column {} with {} rows",
+				self.name(),
+				self.row_count()
+			))
+		})
 	}
 
-	pub fn offsets(&self) -> &'a [u64] {
-		let buf = &self.extern_c.data.offsets;
-		if buf.ptr.is_null() || buf.len == 0 {
-			&[]
-		} else {
-			let count = buf.len / core::mem::size_of::<u64>();
-			// SAFETY: `buf.ptr` is non-null here and every offsets buffer is either a marshalled
-			// `&[u64]` or an 8-aligned arena block; `count` floors `buf.len / 8`, so that many
-			// initialized `u64` fit.
-			unsafe { slice::from_raw_parts(buf.ptr as *const u64, count) }
-		}
-	}
-
-	pub fn defined_bitvec(&self) -> &'a [u8] {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
-		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
-		unsafe { read_buffer(&self.extern_c.data.defined_bitvec) }
-	}
-
-	/// # Safety
-	///
-	/// The caller must ensure the column's underlying bytes are a valid,
-	/// properly aligned array of `T` for the column's row count.
-	pub unsafe fn as_slice<T: Copy>(&self) -> Option<&'a [T]> {
-		let bytes = self.data_bytes();
-		let count = self.row_count();
-		let elem = core::mem::size_of::<T>();
-		if elem == 0 || count.checked_mul(elem)? != bytes.len() {
-			return None;
-		}
-		// SAFETY: `count * size_of::<T>() == bytes.len()` was checked above, and the caller's contract
-		// makes those bytes an aligned, initialized `T` array.
-		Some(unsafe { slice::from_raw_parts(bytes.as_ptr() as *const T, count) })
-	}
-
-	pub(crate) fn str_at(&self, index: usize) -> Result<Option<&'a str>, SdkError> {
-		let Some(bytes) = self.bytes_at(index)? else {
-			return Ok(None);
-		};
-		str::from_utf8(bytes)
-			.map(Some)
-			.map_err(|_| malformed(format!("extern-c column {} cell {index} is not utf8", self.name())))
-	}
-
-	pub(crate) fn bytes_at(&self, index: usize) -> Result<Option<&'a [u8]>, SdkError> {
-		if index >= self.row_count() {
-			return Ok(None);
-		}
-		varlen_cell(self, index).map(Some)
+	pub fn defined_at(&self, row: usize) -> Result<bool, SdkError> {
+		Ok(self.rows.shape.is_defined(self.row(row)?, self.index))
 	}
 
 	pub fn dictionary(&self) -> Option<DictionaryId> {
-		match (self.type_code(), self.extern_c.data.dictionary_id) {
-			(ValueKind::DictionaryId, id) if id != 0 => Some(DictionaryId(id)),
+		match (self.field_type(), self.rows.dictionaries.get(self.index)) {
+			(ValueType::DictionaryId, Some(&id)) if id != 0 => Some(DictionaryId(id)),
 			_ => None,
 		}
 	}
 
-	pub(crate) fn dictionary_id_at(&self, index: usize) -> Result<Option<DictionaryEntryId>, SdkError> {
-		let Some(bytes) = self.bytes_at(index)? else {
+	pub(crate) fn fixed_at<T: RowField>(&self, row: usize) -> Result<Option<T>, SdkError> {
+		let bytes = self.row(row)?;
+		if !self.rows.shape.is_defined(bytes, self.index) {
 			return Ok(None);
-		};
-		decode_dictionary_id_cell(bytes).map(Some).map_err(|err| {
-			malformed(format!(
-				"extern-c column {} cell {index} is not a dictionary id: {err:?}",
-				self.name()
-			))
-		})
+		}
+		Ok(Some(self.rows.shape.get::<T>(bytes, self.index)))
 	}
 
-	#[inline]
-	pub fn defined_at(&self, index: usize) -> Result<bool, SdkError> {
-		let bv = self.defined_bitvec();
-		if bv.is_empty() {
-			return Ok(true);
+	pub(crate) fn decimal_at(&self, row: usize) -> Result<Option<Decimal>, SdkError> {
+		let bytes = self.row(row)?;
+		if !self.rows.shape.is_defined(bytes, self.index) {
+			return Ok(None);
 		}
-		bitvec_len(bv.len(), self.row_count(), self.name())?;
-		Ok(bv.get(index / 8).is_some_and(|b| (b >> (index % 8)) & 1 == 1))
+		Ok(Some(self.rows.shape.get_decimal(bytes, self.index)))
 	}
 
-	pub(crate) fn family_cell_at<T: FamilyValue>(
-		&self,
-		index: usize,
-	) -> Result<Option<Result<T, SdkError>>, SdkError> {
-		if self.type_code() != T::KIND {
+	pub(crate) fn bytes_at(&self, row: usize) -> Result<Option<&'a [u8]>, SdkError> {
+		let bytes = self.row(row)?;
+		if !self.rows.shape.is_defined(bytes, self.index) {
 			return Ok(None);
 		}
-		let (precision, scale) = family_params(T::KIND, self.precision(), self.scale()).ok_or_else(|| {
-			SdkError::InvalidInput(format!(
-				"column {} has invalid precision {} and scale {}",
-				self.name(),
-				self.precision(),
-				self.scale()
-			))
-		})?;
-		let width = cell_width(precision);
-		if index >= self.row_count() {
+		let field = &self.rows.shape.fields()[self.index];
+		let (offset, len) = dynamic_ref(bytes, field.offset as usize);
+		let start = self.rows.shape.dynamic_section_start() + offset;
+		Ok(Some(&bytes[start..start + len]))
+	}
+
+	pub(crate) fn str_at(&self, row: usize) -> Result<Option<&'a str>, SdkError> {
+		let Some(bytes) = self.bytes_at(row)? else {
 			return Ok(None);
-		}
-		let Some(cell) = index
-			.checked_mul(width)
-			.and_then(|start| self.data_bytes().get(start..start.checked_add(width)?))
-		else {
-			return Err(malformed(format!(
-				"extern-c column {} holds {} data bytes, too few for cell {index} of {width} bytes",
-				self.name(),
-				self.data_bytes().len()
-			)));
 		};
-		Ok(Some(T::decode_cell(cell, scale)))
+		str::from_utf8(bytes)
+			.map(Some)
+			.map_err(|_| malformed(format!("extern-c column {} cell {row} is not utf8", self.name())))
+	}
+
+	pub(crate) fn dictionary_id_at(&self, row: usize) -> Result<Option<DictionaryEntryId>, SdkError> {
+		let bytes = self.row(row)?;
+		if !self.rows.shape.is_defined(bytes, self.index) {
+			return Ok(None);
+		}
+		Ok(Some(self.rows.shape.get_dictionary_id(bytes, self.index)))
 	}
 }
 
-fn varlen_cell<'a>(column: &BorrowedColumn<'a>, index: usize) -> Result<&'a [u8], SdkError> {
-	let offsets_len = column.extern_c.data.offsets.len;
-	if !offsets_len.is_multiple_of(core::mem::size_of::<u64>()) {
-		return Err(malformed(format!(
-			"extern-c column {} holds {offsets_len} offset bytes, not a whole number of u64s",
-			column.name()
-		)));
-	}
-	let data = column.data_bytes();
-	let (start, end) = cell_range(column.offsets(), data.len(), index, column.name())?;
-	Ok(&data[start..end])
+fn is_dynamic(field_type: &ValueType) -> bool {
+	matches!(
+		field_type,
+		ValueType::Utf8
+			| ValueType::Blob
+			| ValueType::Any | ValueType::Digest {
+			..
+		}
+	)
+}
+
+fn dynamic_ref(row: &[u8], at: usize) -> (usize, usize) {
+	let offset = u32::from_le_bytes([row[at], row[at + 1], row[at + 2], row[at + 3]]) as usize;
+	let len = u32::from_le_bytes([row[at + 4], row[at + 5], row[at + 6], row[at + 7]]) as usize;
+	(offset, len)
 }
 
 /// # Safety
 ///
 /// `buf` must be a host-produced descriptor: either empty, or `buf.ptr` valid for `buf.len`
 /// initialized bytes that stay live as long as `buf` itself is borrowed.
-unsafe fn read_buffer(buf: &ExternCBuffer) -> &[u8] {
+pub(crate) unsafe fn read_buffer(buf: &ExternCBuffer) -> &[u8] {
 	if buf.ptr.is_null() || buf.len == 0 {
 		&[]
 	} else {
@@ -370,13 +384,4 @@ unsafe fn read_buffer(buf: &ExternCBuffer) -> &[u8] {
 		// makes the remaining `buf.len` bytes initialized and live for `'a`.
 		unsafe { slice::from_raw_parts(buf.ptr, buf.len) }
 	}
-}
-
-/// # Safety
-///
-/// Same contract as [`read_buffer`].
-unsafe fn read_buffer_str(buf: &ExternCBuffer) -> &str {
-	// SAFETY: forwarding this function's own contract, which is `read_buffer`'s.
-	let bytes: &[u8] = unsafe { read_buffer(buf) };
-	str::from_utf8(bytes).unwrap_or("")
 }

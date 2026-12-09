@@ -128,6 +128,10 @@ impl RowBase {
 		&self.shape
 	}
 
+	pub fn bytes(&self) -> &EncodedBytes {
+		&self.bytes
+	}
+
 	fn is_field_defined(&self, index: u16) -> bool {
 		let index = usize::from(index);
 		index < self.shape.field_count() && self.shape.is_defined(&self.bytes, index)

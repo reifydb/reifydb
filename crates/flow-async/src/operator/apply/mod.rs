@@ -103,6 +103,12 @@ impl ApplyOperator {
 		self
 	}
 
+	pub fn with_bound_layouts(mut self) -> Result<Self, ValueError> {
+		let output = self.output_layout()?;
+		self.inner.bind_layouts(self.input_layout.clone(), output)?;
+		Ok(self)
+	}
+
 	fn drop_sealed(&self, host: &mut dyn HostContext, mut change: Change) -> Result<Option<Change>, ValueError> {
 		let Some(seal) = self.input_seal else {
 			return Ok(Some(change));

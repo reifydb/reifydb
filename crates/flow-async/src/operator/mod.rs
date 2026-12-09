@@ -212,6 +212,10 @@ pub trait HostOperator: Send {
 	fn output_dictionaries(&self) -> Vec<(String, String)> {
 		Vec::new()
 	}
+
+	fn bind_layouts(&mut self, _input: Option<RowLayout>, _output: Option<RowLayout>) -> Result<(), ValueError> {
+		Ok(())
+	}
 }
 
 #[cfg(feature = "runtime")]

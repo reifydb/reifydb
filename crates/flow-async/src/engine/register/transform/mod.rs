@@ -307,7 +307,9 @@ impl FlowEngineInner {
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(
-				ApplyOperator::new(schema, operator_id, inner, &with)?.with_input_layout(input_layout),
+				ApplyOperator::new(schema, operator_id, inner, &with)?
+					.with_input_layout(input_layout)
+					.with_bound_layouts()?,
 			),
 		);
 		Ok(())

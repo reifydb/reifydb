@@ -28,7 +28,7 @@ fn dictionary_values(
 	columns: BorrowedColumns<'_>,
 ) -> Result<DictionaryValues, SdkError> {
 	let mut values = DictionaryValues::new();
-	for (index, column) in columns.columns().enumerate() {
+	for column in columns.columns() {
 		let Some(dictionary) = column.dictionary() else {
 			continue;
 		};
@@ -52,7 +52,7 @@ fn dictionary_values(
 			.zip(found)
 			.filter_map(|(id, value)| value.map(|value| (id, value)))
 			.collect::<HashMap<_, _>>();
-		values.insert(index, entries);
+		values.insert(column.index(), entries);
 	}
 	Ok(values)
 }

@@ -3,7 +3,9 @@
 
 use core::ffi::c_void;
 
-use crate::flow::operator::extern_c::wire::callbacks::OperatorCallbacks;
+use crate::{
+	common::extern_c::wire::buffer::ExternCBuffer, flow::operator::extern_c::wire::callbacks::OperatorCallbacks,
+};
 
 #[repr(C)]
 pub struct ExternCContextRaw {
@@ -12,6 +14,8 @@ pub struct ExternCContextRaw {
 	pub batch_time_nanos: i64,
 
 	pub operator_id: u64,
+
+	pub output_shape: ExternCBuffer,
 
 	pub callbacks: OperatorCallbacks,
 }

@@ -17,9 +17,7 @@ use reifydb_value::value::{
 	time::Time,
 };
 
-use crate::{
-	common::extern_c::wire::columns::ExternCColumnData, error::SdkError, flow::operator::change::BorrowedColumn,
-};
+use crate::{error::SdkError, flow::operator::change::BorrowedColumn};
 
 pub trait ViewCell<'a>: Sized {
 	const READS_ENTRY_ID: bool = false;
@@ -74,7 +72,6 @@ pub trait RowView {
 
 pub enum PassSource<'c> {
 	InProcess(&'c ColumnView<'c>),
-	ExternC(&'c ExternCColumnData),
 }
 
 pub trait ColumnsView {

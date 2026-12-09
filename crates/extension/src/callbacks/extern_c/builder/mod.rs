@@ -1,78 +1,62 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::Cell, collections::HashMap, ffi::c_void, mem, ptr};
+use std::{cell::Cell, collections::HashMap, ffi::c_void, mem, ptr, slice};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::tag::ValueKind;
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_sdk::common::{
-	extern_c::wire::{
-		callbacks::builder::{ColumnBufferHandle, EmitDiffKind},
-		status::{EXTERN_C_ERROR_INTERNAL, EXTERN_C_ERROR_ROW_NUMBER_MISMATCH, EXTERN_C_OK},
-	},
-	family::{cell_width, family_params, is_family},
+use reifydb_sdk::common::extern_c::wire::{
+	callbacks::builder::{EmitDiffKind, RowArenaHandle},
+	status::{EXTERN_C_ERROR_INTERNAL, EXTERN_C_ERROR_NULL_PTR, EXTERN_C_ERROR_ROW_NUMBER_MISMATCH, EXTERN_C_OK},
 };
-use reifydb_value::{
-	error::ValueError,
-	reifydb_assertions,
-	value::{
-		constraint::{precision::Precision, scale::Scale},
-		datetime::DateTime,
-	},
-};
-
-use crate::callbacks::extern_c::builder::assemble::{
-	ColumnsPtrs, assemble_columns_opt, elem_size_for, is_var_len, row_numbers_of,
-};
-
-mod assemble;
-mod finalize;
-pub(crate) mod passed;
-mod slots;
 
 pub struct BuilderRegistry {
 	inner: Mutex<RegistryInner>,
 }
 
 struct RegistryInner {
-	slots: HashMap<u64, BuilderSlot>,
+	slots: HashMap<u64, ArenaSlot>,
 
 	accumulator: Vec<EmittedDiff>,
 
 	next_id: u64,
-
-	failure: Option<ValueError>,
 }
 
-enum BuilderSlot {
-	Active(ActiveBuilder),
+enum ArenaSlot {
+	Active(RowArena),
 
-	Committed(CommittedBuilder),
+	Committed(RowArena),
 }
 
-pub struct ActiveBuilder {
-	pub type_code: ValueKind,
-	pub family: Option<(Precision, Scale)>,
-	pub elem_size: usize,
+struct RowArena {
+	data: Vec<u8>,
+	offsets: Vec<u64>,
+}
+
+pub struct EmittedRows {
 	pub data: Vec<u8>,
-	pub offsets: Option<Vec<u64>>,
-	pub bitvec: Option<Vec<u8>>,
-
-	pub generation: u64,
+	pub offsets: Vec<u64>,
+	pub row_numbers: Vec<u64>,
+	pub times: Vec<i64>,
 }
 
-pub struct CommittedBuilder {
-	pub type_code: ValueKind,
-	pub buffer: (FieldRef, ArrayRef),
-	pub row_count: usize,
+impl EmittedRows {
+	pub fn len(&self) -> usize {
+		self.row_numbers.len()
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.row_numbers.is_empty()
+	}
+
+	pub fn row(&self, index: usize) -> &[u8] {
+		&self.data[self.offsets[index] as usize..self.offsets[index + 1] as usize]
+	}
 }
 
 pub struct EmittedDiff {
 	pub kind: EmitDiffKind,
-	pub pre: Option<RecordBatch>,
-	pub post: Option<RecordBatch>,
+	pub pre: Option<EmittedRows>,
+	pub post: Option<EmittedRows>,
 }
 
 impl Default for BuilderRegistry {
@@ -88,7 +72,6 @@ impl BuilderRegistry {
 				slots: HashMap::new(),
 				accumulator: Vec::new(),
 				next_id: 1,
-				failure: None,
 			}),
 		}
 	}
@@ -96,38 +79,21 @@ impl BuilderRegistry {
 	pub fn drain(&self) -> Vec<EmittedDiff> {
 		let mut inner = self.inner.lock();
 		inner.slots.clear();
-		inner.failure = None;
 		mem::take(&mut inner.accumulator)
 	}
-
-	pub fn take_failure(&self) -> Option<ValueError> {
-		self.inner.lock().failure.take()
-	}
 }
 
-#[derive(Clone, Copy)]
-struct Handle {
-	id: u64,
-	generation: u64,
-}
-
-impl Handle {
-	fn encode(self) -> *mut ColumnBufferHandle {
-		reifydb_assertions! {
-			assert!(self.id != 0, "handle id 0 reserved");
+impl RegistryInner {
+	fn take_committed(&mut self, handle: *mut RowArenaHandle, len: usize) -> Result<Option<RowArena>, i32> {
+		if handle.is_null() {
+			return match len {
+				0 => Ok(None),
+				_ => Err(EXTERN_C_ERROR_NULL_PTR),
+			};
 		}
-
-		assert!(self.id < (1 << 48), "handle id overflow");
-		assert!(self.generation < (1 << 16), "handle generation overflow");
-		let packed = self.id | (self.generation << 48);
-		packed as *mut ColumnBufferHandle
-	}
-
-	fn decode(ptr: *mut ColumnBufferHandle) -> Self {
-		let packed = ptr as u64;
-		Self {
-			id: packed & ((1 << 48) - 1),
-			generation: packed >> 48,
+		match self.slots.remove(&(handle as u64)) {
+			Some(ArenaSlot::Committed(arena)) if arena.offsets.len() == len + 1 => Ok(Some(arena)),
+			_ => Err(EXTERN_C_ERROR_INTERNAL),
 		}
 	}
 }
@@ -150,272 +116,147 @@ pub fn with_registry<R>(registry: &BuilderRegistry, f: impl FnOnce() -> R) -> R 
 }
 
 /// # Safety
-/// `_ctx` may be null; all pointer access is guarded internally.
+/// `_ctx` may be null; it is not read.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_acquire(
-	_ctx: *mut c_void,
-	type_code: ValueKind,
-	precision: u8,
-	scale: u8,
-	capacity: usize,
-) -> *mut ColumnBufferHandle {
+pub unsafe extern "C" fn host_builder_acquire(_ctx: *mut c_void, rows: usize, bytes: usize) -> *mut RowArenaHandle {
 	let Some(registry) = current_registry() else {
 		return ptr::null_mut();
 	};
-	let family = if is_family(type_code) {
-		match family_params(type_code, precision, scale) {
-			Some(params) => Some(params),
-			None => return ptr::null_mut(),
-		}
-	} else {
-		None
-	};
-	let elem_size = match family {
-		Some((precision, _)) => cell_width(precision),
-		None => elem_size_for(type_code),
+	let Some(offsets) = rows.checked_add(1) else {
+		return ptr::null_mut();
 	};
 	let mut inner = registry.inner.lock();
 	let id = inner.next_id;
 	inner.next_id = inner.next_id.checked_add(1).unwrap_or(1);
-
-	let initial_data_capacity = capacity.saturating_mul(elem_size);
-	let active = ActiveBuilder {
-		type_code,
-		family,
-		elem_size,
-		data: Vec::with_capacity(initial_data_capacity),
-		offsets: if is_var_len(type_code) {
-			let mut o = Vec::with_capacity(capacity + 1);
-			o.push(0u64);
-			Some(o)
-		} else {
-			None
-		},
-		bitvec: None,
-		generation: 1,
-	};
-	let handle = Handle {
+	inner.slots.insert(
 		id,
-		generation: 1,
-	};
-	inner.slots.insert(id, BuilderSlot::Active(active));
-	handle.encode()
+		ArenaSlot::Active(RowArena {
+			data: vec![0; bytes],
+			offsets: vec![0; offsets],
+		}),
+	);
+	id as *mut RowArenaHandle
 }
 
 /// # Safety
-/// `handle` must be a value returned by `host_builder_acquire`, or null. The returned pointer is
-/// invalidated by the next call to `host_builder_grow` on the same handle; the caller must re-fetch it.
+/// `handle` must be a value returned by `host_builder_acquire`, or null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_data_ptr(handle: *mut ColumnBufferHandle) -> *mut u8 {
+pub unsafe extern "C" fn host_builder_data_ptr(handle: *mut RowArenaHandle) -> *mut u8 {
 	let Some(registry) = current_registry() else {
 		return ptr::null_mut();
 	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-	match inner.slots.get_mut(&h.id) {
-		Some(BuilderSlot::Active(active)) if active.generation == h.generation => active.data.as_mut_ptr(),
+	match registry.inner.lock().slots.get_mut(&(handle as u64)) {
+		Some(ArenaSlot::Active(arena)) => arena.data.as_mut_ptr(),
 		_ => ptr::null_mut(),
-	}
-}
-
-/// # Safety
-/// `handle` must be a value returned by `host_builder_acquire`, or null. The returned pointer is
-/// invalidated by the next call to `host_builder_grow` on the same handle; the caller must re-fetch it.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_offsets_ptr(handle: *mut ColumnBufferHandle) -> *mut u64 {
-	let Some(registry) = current_registry() else {
-		return ptr::null_mut();
-	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-	match inner.slots.get_mut(&h.id) {
-		Some(BuilderSlot::Active(active)) if active.generation == h.generation => match &mut active.offsets {
-			Some(offsets) => offsets.as_mut_ptr(),
-			None => ptr::null_mut(),
-		},
-		_ => ptr::null_mut(),
-	}
-}
-
-/// # Safety
-/// `handle` must be a value returned by `host_builder_acquire`, or null. The returned pointer is
-/// invalidated by the next call to `host_builder_grow` on the same handle; the caller must re-fetch it.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_bitvec_ptr(handle: *mut ColumnBufferHandle) -> *mut u8 {
-	let Some(registry) = current_registry() else {
-		return ptr::null_mut();
-	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-	match inner.slots.get_mut(&h.id) {
-		Some(BuilderSlot::Active(active)) if active.generation == h.generation => {
-			if active.bitvec.is_none() {
-				let elem_cap = active.data.capacity() / active.elem_size.max(1);
-				active.bitvec = Some(vec![0u8; elem_cap.div_ceil(8)]);
-			}
-			active.bitvec.as_mut().unwrap().as_mut_ptr()
-		}
-		_ => ptr::null_mut(),
-	}
-}
-
-/// # Safety
-/// `handle` must be a value returned by `host_builder_acquire`, or null. A successful grow may
-/// reallocate the builder's buffers, invalidating any pointer obtained before this call from
-/// `host_builder_data_ptr`, `host_builder_offsets_ptr`, or `host_builder_bitvec_ptr`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_grow(handle: *mut ColumnBufferHandle, additional: usize) -> i32 {
-	let Some(registry) = current_registry() else {
-		return EXTERN_C_ERROR_INTERNAL;
-	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-	match inner.slots.get_mut(&h.id) {
-		Some(BuilderSlot::Active(active)) if active.generation == h.generation => {
-			let elem = active.elem_size;
-			let extra_bytes = additional.saturating_mul(elem);
-			let target_cap = active.data.capacity().saturating_add(extra_bytes);
-			let needed_reserve = target_cap.saturating_sub(active.data.len());
-			active.data.reserve(needed_reserve);
-			if let Some(offsets) = active.offsets.as_mut() {
-				let target_off_cap = offsets.capacity().saturating_add(additional);
-				let needed_off_reserve = target_off_cap.saturating_sub(offsets.len());
-				offsets.reserve(needed_off_reserve);
-			}
-			if let Some(bitvec) = active.bitvec.as_mut() {
-				let needed_bytes = (additional + active.data.len() / elem.max(1)).div_ceil(8);
-				if bitvec.len() < needed_bytes {
-					bitvec.resize(needed_bytes, 0);
-				}
-			}
-			EXTERN_C_OK
-		}
-		_ => EXTERN_C_ERROR_INTERNAL,
 	}
 }
 
 /// # Safety
 /// `handle` must be a value returned by `host_builder_acquire`, or null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_commit(handle: *mut ColumnBufferHandle, written_count: usize) -> i32 {
+pub unsafe extern "C" fn host_builder_offsets_ptr(handle: *mut RowArenaHandle) -> *mut u64 {
 	let Some(registry) = current_registry() else {
-		return EXTERN_C_ERROR_INTERNAL;
+		return ptr::null_mut();
 	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-
-	let mut active = match inner.take_active(h) {
-		Ok(active) => active,
-		Err(code) => return code,
-	};
-	if let Err(code) = active.set_committed_lengths(written_count) {
-		return code;
+	match registry.inner.lock().slots.get_mut(&(handle as u64)) {
+		Some(ArenaSlot::Active(arena)) => arena.offsets.as_mut_ptr(),
+		_ => ptr::null_mut(),
 	}
-	inner.store_committed(h, active, written_count)
 }
 
 /// # Safety
 /// `handle` must be a value returned by `host_builder_acquire`, or null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_release(handle: *mut ColumnBufferHandle) {
+pub unsafe extern "C" fn host_builder_commit(handle: *mut RowArenaHandle, rows: usize) -> i32 {
 	let Some(registry) = current_registry() else {
-		return;
+		return EXTERN_C_ERROR_INTERNAL;
 	};
-	let h = Handle::decode(handle);
 	let mut inner = registry.inner.lock();
-	inner.slots.remove(&h.id);
+	let id = handle as u64;
+	let Some(ArenaSlot::Active(mut arena)) = inner.slots.remove(&id) else {
+		return EXTERN_C_ERROR_INTERNAL;
+	};
+	let is_well_formed = arena.offsets.len() == rows + 1
+		&& arena.offsets[0] == 0
+		&& arena.offsets.windows(2).all(|pair| pair[0] <= pair[1])
+		&& arena.offsets[rows] as usize <= arena.data.len();
+	if !is_well_formed {
+		return EXTERN_C_ERROR_INTERNAL;
+	}
+	arena.data.truncate(arena.offsets[rows] as usize);
+	inner.slots.insert(id, ArenaSlot::Committed(arena));
+	EXTERN_C_OK
 }
 
 /// # Safety
-/// All handle/name pointer arrays must be valid for the given counts, or null when the
-/// corresponding count is zero.
+/// Each handle must be a committed value from `host_builder_acquire`, or null with a zero length; each
+/// row number and time pointer must be valid for its side's length, or null when that length is zero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn host_builder_emit_diff(
-	batch_time_nanos: i64,
 	kind: EmitDiffKind,
-	pre_handles_ptr: *const *mut ColumnBufferHandle,
-	pre_name_ptrs: *const *const u8,
-	pre_name_lens: *const usize,
-	pre_count: usize,
-	pre_row_count: usize,
-	pre_row_numbers_ptr: *const u64,
-	pre_row_numbers_len: usize,
-	pre_times_ptr: *const i64,
-	pre_times_len: usize,
-	post_handles_ptr: *const *mut ColumnBufferHandle,
-	post_name_ptrs: *const *const u8,
-	post_name_lens: *const usize,
-	post_count: usize,
-	post_row_count: usize,
-	post_row_numbers_ptr: *const u64,
-	post_row_numbers_len: usize,
-	post_times_ptr: *const i64,
-	post_times_len: usize,
+	pre: *mut RowArenaHandle,
+	pre_row_numbers: *const u64,
+	pre_times: *const i64,
+	pre_len: usize,
+	post: *mut RowArenaHandle,
+	post_row_numbers: *const u64,
+	post_times: *const i64,
+	post_len: usize,
 ) -> i32 {
 	let Some(registry) = current_registry() else {
 		return EXTERN_C_ERROR_INTERNAL;
 	};
-
-	if matches!(kind, EmitDiffKind::Update) {
-		let pre_rows = match row_numbers_of(pre_row_numbers_ptr, pre_row_numbers_len) {
-			Ok(rows) => rows,
-			Err(code) => return code,
-		};
-		let post_rows = match row_numbers_of(post_row_numbers_ptr, post_row_numbers_len) {
-			Ok(rows) => rows,
-			Err(code) => return code,
-		};
-		if pre_rows != post_rows {
-			return EXTERN_C_ERROR_ROW_NUMBER_MISMATCH;
-		}
+	// SAFETY: the caller guarantees each pointer covers its side's length or is null with length zero.
+	let sides = unsafe {
+		(
+			read_side(pre_row_numbers, pre_times, pre_len),
+			read_side(post_row_numbers, post_times, post_len),
+		)
+	};
+	let ((pre_row_numbers, pre_times), (post_row_numbers, post_times)) = match sides {
+		(Ok(pre), Ok(post)) => (pre, post),
+		(Err(code), _) | (_, Err(code)) => return code,
+	};
+	if matches!(kind, EmitDiffKind::Update) && pre_row_numbers != post_row_numbers {
+		return EXTERN_C_ERROR_ROW_NUMBER_MISMATCH;
 	}
-
 	let mut inner = registry.inner.lock();
-	let batch_time = DateTime::from_nanos(batch_time_nanos);
-
-	let pre_columns = match assemble_columns_opt(
-		&mut inner,
-		ColumnsPtrs {
-			handles: pre_handles_ptr,
-			names: pre_name_ptrs,
-			name_lens: pre_name_lens,
-			count: pre_count,
-		},
-		pre_row_count,
-		pre_row_numbers_ptr,
-		pre_row_numbers_len,
-		pre_times_ptr,
-		pre_times_len,
-		batch_time,
-	) {
-		Ok(c) => c,
+	let pre = match inner.take_committed(pre, pre_len) {
+		Ok(arena) => arena,
 		Err(code) => return code,
 	};
-	let post_columns = match assemble_columns_opt(
-		&mut inner,
-		ColumnsPtrs {
-			handles: post_handles_ptr,
-			names: post_name_ptrs,
-			name_lens: post_name_lens,
-			count: post_count,
-		},
-		post_row_count,
-		post_row_numbers_ptr,
-		post_row_numbers_len,
-		post_times_ptr,
-		post_times_len,
-		batch_time,
-	) {
-		Ok(c) => c,
+	let post = match inner.take_committed(post, post_len) {
+		Ok(arena) => arena,
 		Err(code) => return code,
 	};
-
-	inner.accumulator.push(EmittedDiff {
+	let emitted = |arena: Option<RowArena>, row_numbers: &[u64], times: &[i64]| {
+		arena.map(|arena| EmittedRows {
+			data: arena.data,
+			offsets: arena.offsets,
+			row_numbers: row_numbers.to_vec(),
+			times: times.to_vec(),
+		})
+	};
+	let diff = EmittedDiff {
 		kind,
-		pre: pre_columns,
-		post: post_columns,
-	});
+		pre: emitted(pre, pre_row_numbers, pre_times),
+		post: emitted(post, post_row_numbers, post_times),
+	};
+	inner.accumulator.push(diff);
 	EXTERN_C_OK
+}
+
+/// # Safety
+/// `row_numbers` and `times` must each be valid for `len` reads, or null when `len` is zero.
+unsafe fn read_side<'a>(row_numbers: *const u64, times: *const i64, len: usize) -> Result<(&'a [u64], &'a [i64]), i32> {
+	if len == 0 {
+		return Ok((&[], &[]));
+	}
+	if row_numbers.is_null() || times.is_null() {
+		return Err(EXTERN_C_ERROR_NULL_PTR);
+	}
+	// SAFETY: both pointers are non-null here and the caller guarantees `len` initialized elements each.
+	Ok(unsafe { (slice::from_raw_parts(row_numbers, len), slice::from_raw_parts(times, len)) })
 }
 
 #[cfg(test)]

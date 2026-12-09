@@ -7,7 +7,7 @@ use std::marker::PhantomData;
 use reifydb_core::{common::OperatorClass, interface::catalog::flow::OperatorId};
 use reifydb_flow_async::operator::host::HostContext;
 use reifydb_sdk::{
-	common::extern_c::wire::status::EXTERN_C_ERROR_INTERNAL,
+	common::extern_c::wire::{buffer::ExternCBuffer, status::EXTERN_C_ERROR_INTERNAL},
 	flow::operator::extern_c::wire::{callbacks::OperatorCallbacks, context::ExternCContextRaw},
 };
 use reifydb_value::error::ValueError;
@@ -42,6 +42,7 @@ pub fn new_extern_c_context(
 	host: &mut ExternCHostContext<'_>,
 	operator_id: OperatorId,
 	callbacks: OperatorCallbacks,
+	output_shape: ExternCBuffer,
 ) -> ExternCContextRaw {
 	// SAFETY: `host` holds the &'a mut dyn HostContext ExternCHostContext::new was built from; PhantomData keeps
 	// that borrow live for 'a and &mut self makes this deref unique.
@@ -50,6 +51,7 @@ pub fn new_extern_c_context(
 		txn_ptr: host.as_ptr(),
 		batch_time_nanos,
 		operator_id: operator_id.0,
+		output_shape,
 		callbacks,
 	}
 }

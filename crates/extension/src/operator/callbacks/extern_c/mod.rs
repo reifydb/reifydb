@@ -4,7 +4,6 @@
 pub mod context;
 pub mod dictionary;
 mod marshal;
-mod pass_through;
 pub mod state;
 pub mod state_iterator;
 
@@ -47,17 +46,13 @@ pub fn create_host_callbacks() -> OperatorCallbacks {
 			forget_group_identities: state::row_number::host_forget_group_identities,
 		},
 		dictionary_get: dictionary::host_dictionary_get,
-		pass_through: pass_through::host_pass_through,
 		dictionary_find: dictionary::host_dictionary_find,
 		dictionary_intern: dictionary::host_dictionary_intern,
 		builder: BuilderCallbacks {
 			acquire: builder::host_builder_acquire,
 			data_ptr: builder::host_builder_data_ptr,
 			offsets_ptr: builder::host_builder_offsets_ptr,
-			bitvec_ptr: builder::host_builder_bitvec_ptr,
-			grow: builder::host_builder_grow,
 			commit: builder::host_builder_commit,
-			release: builder::host_builder_release,
 			emit_diff: builder::host_builder_emit_diff,
 		},
 	}

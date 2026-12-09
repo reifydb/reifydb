@@ -24,17 +24,3 @@ pub(crate) fn cell_range(
 	}
 	Ok((start, end))
 }
-
-pub(crate) fn fixed_len(data_len: usize, row_count: usize, width: usize, what: &str) -> Result<(), SdkError> {
-	if row_count.checked_mul(width) == Some(data_len) {
-		return Ok(());
-	}
-	Err(malformed(format!("{what} holds {data_len} data bytes for {row_count} rows of {width} bytes each")))
-}
-
-pub(crate) fn bitvec_len(bitvec_len: usize, row_count: usize, what: &str) -> Result<(), SdkError> {
-	if bitvec_len >= row_count.div_ceil(8) {
-		return Ok(());
-	}
-	Err(malformed(format!("{what} holds a {bitvec_len} byte bitvec for {row_count} rows")))
-}

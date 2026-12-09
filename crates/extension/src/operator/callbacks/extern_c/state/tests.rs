@@ -376,7 +376,7 @@ fn with_recording_context(call: impl FnOnce(*mut ExternCContextRaw) -> i32) -> (
 		row_shape_cache: HashMap::new(),
 	};
 	let mut host = ExternCHostContext::new(&mut recording, OperatorClass::Unmanaged);
-	let mut ctx = new_extern_c_context(&mut host, OperatorId(1), create_host_callbacks());
+	let mut ctx = new_extern_c_context(&mut host, OperatorId(1), create_host_callbacks(), ExternCBuffer::empty());
 	let status = call(&mut ctx as *mut ExternCContextRaw);
 
 	let seen = range.borrow().clone().map(|recorded| {
@@ -607,7 +607,7 @@ fn with_class_context(class: OperatorClass, call: impl FnOnce(*mut ExternCContex
 		row_shape_cache: HashMap::new(),
 	};
 	let mut host = ExternCHostContext::new(&mut recording, class);
-	let mut ctx = new_extern_c_context(&mut host, OperatorId(1), create_host_callbacks());
+	let mut ctx = new_extern_c_context(&mut host, OperatorId(1), create_host_callbacks(), ExternCBuffer::empty());
 	let status = call(&mut ctx as *mut ExternCContextRaw);
 	(status, reached.get())
 }

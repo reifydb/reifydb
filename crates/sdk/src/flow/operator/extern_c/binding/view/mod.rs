@@ -3,9 +3,8 @@
 
 mod cell;
 
-use std::{any::type_name, cell::OnceCell, collections::HashMap, marker::PhantomData, rc::Rc};
+use std::{any::type_name, collections::HashMap, marker::PhantomData, rc::Rc};
 
-use reifydb_codec::tag::{TypeTag, ValueKind};
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -20,12 +19,10 @@ use reifydb_value::{
 		system_columns::RowTimes,
 		time::Time,
 		try_from::{FromValueError, TryFromValue},
-		value_type::ValueType,
 	},
 };
 
 use crate::{
-	common::{buffer_check::fixed_len, family::family_params},
 	error::SdkError,
 	flow::operator::{
 		change::{BorrowedChange, BorrowedColumn, BorrowedColumns, BorrowedDiff},
@@ -41,7 +38,6 @@ type Entries<'a> = Option<&'a HashMap<DictionaryEntryId, Value>>;
 struct ExternCNames<'a> {
 	columns: BorrowedColumns<'a>,
 	dictionary: Option<&'a DictionaryValues>,
-	indexes: OnceCell<Option<HashMap<&'a str, (usize, BorrowedColumn<'a>)>>>,
 }
 
 impl<'a> ExternCNames<'a> {
@@ -49,38 +45,13 @@ impl<'a> ExternCNames<'a> {
 		Rc::new(Self {
 			columns,
 			dictionary,
-			indexes: OnceCell::new(),
 		})
 	}
 
-	fn column(&self, name: &str) -> Result<Option<(BorrowedColumn<'a>, Entries<'a>)>, SdkError> {
-		let indexes = self.indexes.get_or_init(|| {
-			let mut indexes = HashMap::with_capacity(self.columns.column_count());
-			for (index, column) in self.columns.columns().enumerate() {
-				indexes.entry(column.checked_name().ok()?).or_insert((index, column));
-			}
-			Some(indexes)
-		});
-		let found = match indexes {
-			Some(indexes) => indexes.get(name).copied(),
-			None => {
-				let mut found = None;
-				for (index, column) in self.columns.columns().enumerate() {
-					if column.checked_name()? == name {
-						found = Some((index, column));
-						break;
-					}
-				}
-				found
-			}
-		};
-		found.map(|(index, column)| {
-			Ok((
-				self.columns.checked_rows(name, column)?,
-				self.dictionary.and_then(|dictionary| dictionary.get(&index)),
-			))
-		})
-		.transpose()
+	fn column(&self, name: &str) -> Option<(BorrowedColumn<'a>, Entries<'a>)> {
+		let column = self.columns.column(name)?;
+		let entries = self.dictionary.and_then(|dictionary| dictionary.get(&column.index()));
+		Some((column, entries))
 	}
 }
 
@@ -128,7 +99,7 @@ pub struct ExternCRowView<'a> {
 
 impl<'a> ExternCRowView<'a> {
 	fn read<T: BorrowedCell<'a>>(&self, name: &str) -> Result<Option<T>, SdkError> {
-		match self.names.column(name)? {
+		match self.names.column(name) {
 			Some((col, entries)) => read_cell(&col, entries, self.index),
 			None => Ok(None),
 		}
@@ -137,7 +108,7 @@ impl<'a> ExternCRowView<'a> {
 
 impl<'a> RowView for ExternCRowView<'a> {
 	fn is_defined(&self, name: &str) -> Result<bool, SdkError> {
-		let Some((col, entries)) = self.names.column(name)? else {
+		let Some((col, entries)) = self.names.column(name) else {
 			return Ok(false);
 		};
 		if !col.defined_at(self.index)? {
@@ -266,29 +237,9 @@ impl<'a, T: BorrowedCell<'a>> ColumnCursor<T> for ExternCCursor<'a, T> {
 fn read_error<T: ?Sized>(col: &BorrowedColumn<'_>, reason: ColumnReadReason) -> SdkError {
 	SdkError::ColumnRead {
 		column: col.name().to_string(),
-		column_type: type_for_column(col),
+		column_type: col.field_type(),
 		target: type_name::<T>(),
 		reason,
-	}
-}
-
-pub(crate) fn fixed_at<T: Copy>(col: &BorrowedColumn<'_>, index: usize) -> Result<Option<T>, SdkError> {
-	fixed_len(col.data_bytes().len(), col.row_count(), size_of::<T>(), col.name())?;
-	// SAFETY: discharges BorrowedColumn::as_slice - every caller checks `col.type_code()` first and
-	// instantiates `T` as that code's element type, and the host marshals fixed-width columns
-	// zero-copy from a live `&[T]`, so the bytes are an initialised array of `T` aligned for it.
-	let slice = unsafe { col.as_slice::<T>() };
-	Ok(slice.and_then(|slice| slice.get(index).copied()))
-}
-
-fn type_for_column(col: &BorrowedColumn<'_>) -> ValueType {
-	let code = col.type_code();
-	match code {
-		ValueKind::Decimal => match family_params(code, col.precision(), col.scale()) {
-			Some((precision, scale)) => ValueType::decimal(precision, scale),
-			None => ValueType::Any,
-		},
-		_ => TypeTag::new(code, 0).ok().and_then(|tag| tag.to_type().ok()).unwrap_or(ValueType::Any),
 	}
 }
 
@@ -304,8 +255,9 @@ impl<'a> BorrowedColumns<'a> {
 	}
 
 	pub fn rows(self) -> impl Iterator<Item = ExternCRowView<'a>> {
+		let count = self.row_count();
 		let names = ExternCNames::new(self, None);
-		(0..self.row_count()).map(move |index| ExternCRowView {
+		(0..count).map(move |index| ExternCRowView {
 			names: Rc::clone(&names),
 			index,
 		})
@@ -325,7 +277,7 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 		&'c self,
 		name: &str,
 	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
-		Ok(self.names.column(name)?.map(|(col, entries)| ExternCCursor {
+		Ok(self.names.column(name).map(|(col, entries)| ExternCCursor {
 			col,
 			entries,
 			_value: PhantomData,
@@ -342,12 +294,12 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 		})
 	}
 
-	fn pass_source(&self, name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
-		Ok(self.names.column(name)?.map(|(col, _)| PassSource::ExternC(col.wire())))
+	fn pass_source(&self, _name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
+		Ok(None)
 	}
 
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError> {
-		Ok(self.names.column(name)?.and_then(|(col, _)| col.dictionary()))
+		Ok(self.names.column(name).and_then(|(col, _)| col.dictionary()))
 	}
 
 	fn row_numbers(&self) -> &[RowNumber] {
@@ -368,7 +320,7 @@ impl<'a> ColumnsView for BorrowedColumns<'a> {
 		&'c self,
 		name: &str,
 	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
-		Ok(BorrowedColumns::column(self, name)?.map(|col| ExternCCursor {
+		Ok(BorrowedColumns::column(self, name).map(|col| ExternCCursor {
 			col,
 			entries: None,
 			_value: PhantomData,
@@ -376,15 +328,15 @@ impl<'a> ColumnsView for BorrowedColumns<'a> {
 	}
 
 	fn row(&self, index: usize) -> Option<impl RowView + '_> {
-		(*self).row(index)
+		self.clone().row(index)
 	}
 
-	fn pass_source(&self, name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
-		Ok(BorrowedColumns::column(self, name)?.map(|col| PassSource::ExternC(col.wire())))
+	fn pass_source(&self, _name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
+		Ok(None)
 	}
 
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError> {
-		Ok(BorrowedColumns::column(self, name)?.and_then(|col| col.dictionary()))
+		Ok(BorrowedColumns::column(self, name).and_then(|col| col.dictionary()))
 	}
 
 	fn row_numbers(&self) -> &[RowNumber] {

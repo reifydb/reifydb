@@ -7,7 +7,11 @@ use core::ffi::c_void;
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{operator::state::OperatorState, pod::EncodedPodRow},
+	row::{
+		operator::{EncodedOperatorRow, state::OperatorState},
+		pod::EncodedPodRow,
+		shape::RowShape,
+	},
 };
 use reifydb_core::{
 	common::OperatorClass,
@@ -27,9 +31,13 @@ use reifydb_value::value::{
 };
 
 use crate::{
-	common::extern_c::binding::builder::{ColumnsBuilder, CommittedColumn},
+	common::extern_c::{
+		binding::builder::{EmittedRows, RowEmitter},
+		wire::callbacks::builder::EmitDiffKind,
+	},
 	error::SdkError,
 	flow::operator::{
+		change::{decode_shape, read_buffer},
 		column::row::Row,
 		context::{
 			ClassState, CustomClass, GuestBound, GuestContext, GuestEmit, GuestEmitContext, GuestState,
@@ -56,53 +64,69 @@ use crate::{
 };
 
 pub struct ExternCInsertEmit<'a> {
-	builder: ColumnsBuilder<'a>,
-	sink: ExternCRowSink<'a>,
+	emitter: RowEmitter<'a>,
+	sink: ExternCRowSink,
 }
 
-impl<'a> GuestEmit for ExternCInsertEmit<'a> {
-	type Sink = ExternCRowSink<'a>;
-	fn sink(&mut self) -> &mut ExternCRowSink<'a> {
+impl GuestEmit for ExternCInsertEmit<'_> {
+	type Sink = ExternCRowSink;
+	fn sink(&mut self) -> &mut ExternCRowSink {
 		&mut self.sink
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
-		let mut builder = self.builder;
-		let names = self.sink.names();
-		let columns = self.sink.finish_all()?;
-		builder.insert_named(&columns, names, row_numbers, times)
+		let mut emitter = self.emitter;
+		let rows = self.sink.finish()?;
+		let rows = row_slices(&rows);
+		emitter.emit(
+			EmitDiffKind::Insert,
+			None,
+			Some(EmittedRows {
+				rows: &rows,
+				row_numbers,
+				times,
+			}),
+		)
 	}
 }
 
 pub struct ExternCRemoveEmit<'a> {
-	builder: ColumnsBuilder<'a>,
-	sink: ExternCRowSink<'a>,
+	emitter: RowEmitter<'a>,
+	sink: ExternCRowSink,
 }
 
-impl<'a> GuestEmit for ExternCRemoveEmit<'a> {
-	type Sink = ExternCRowSink<'a>;
-	fn sink(&mut self) -> &mut ExternCRowSink<'a> {
+impl GuestEmit for ExternCRemoveEmit<'_> {
+	type Sink = ExternCRowSink;
+	fn sink(&mut self) -> &mut ExternCRowSink {
 		&mut self.sink
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
-		let mut builder = self.builder;
-		let names = self.sink.names();
-		let columns = self.sink.finish_all()?;
-		builder.remove_named(&columns, names, row_numbers, times)
+		let mut emitter = self.emitter;
+		let rows = self.sink.finish()?;
+		let rows = row_slices(&rows);
+		emitter.emit(
+			EmitDiffKind::Remove,
+			Some(EmittedRows {
+				rows: &rows,
+				row_numbers,
+				times,
+			}),
+			None,
+		)
 	}
 }
 
 pub struct ExternCUpdateEmit<'a> {
-	builder: ColumnsBuilder<'a>,
-	pre: ExternCRowSink<'a>,
-	post: ExternCRowSink<'a>,
+	emitter: RowEmitter<'a>,
+	pre: ExternCRowSink,
+	post: ExternCRowSink,
 }
 
-impl<'a> GuestUpdateEmit for ExternCUpdateEmit<'a> {
-	type Sink = ExternCRowSink<'a>;
-	fn pre(&mut self) -> &mut ExternCRowSink<'a> {
+impl GuestUpdateEmit for ExternCUpdateEmit<'_> {
+	type Sink = ExternCRowSink;
+	fn pre(&mut self) -> &mut ExternCRowSink {
 		&mut self.pre
 	}
-	fn post(&mut self) -> &mut ExternCRowSink<'a> {
+	fn post(&mut self) -> &mut ExternCRowSink {
 		&mut self.post
 	}
 	fn finish(
@@ -111,24 +135,29 @@ impl<'a> GuestUpdateEmit for ExternCUpdateEmit<'a> {
 		pre_times: &[DateTime],
 		post_times: &[DateTime],
 	) -> Result<(), SdkError> {
-		let mut builder = self.builder;
-		let pre_names = self.pre.names();
-		let post_names = self.post.names();
-		let pre_columns = self.pre.finish_all()?;
-		let post_columns = self.post.finish_all()?;
-		builder.update_named(
-			&pre_columns,
-			pre_names,
-			pre_columns.first().map_or(0, CommittedColumn::row_count),
-			row_numbers,
-			&post_columns,
-			post_names,
-			post_columns.first().map_or(0, CommittedColumn::row_count),
-			row_numbers,
-			pre_times,
-			post_times,
+		let mut emitter = self.emitter;
+		let pre = self.pre.finish()?;
+		let post = self.post.finish()?;
+		let pre = row_slices(&pre);
+		let post = row_slices(&post);
+		emitter.emit(
+			EmitDiffKind::Update,
+			Some(EmittedRows {
+				rows: &pre,
+				row_numbers,
+				times: pre_times,
+			}),
+			Some(EmittedRows {
+				rows: &post,
+				row_numbers,
+				times: post_times,
+			}),
 		)
 	}
+}
+
+fn row_slices(rows: &[EncodedOperatorRow]) -> Vec<&[u8]> {
+	rows.iter().map(EncodedOperatorRow::as_slice).collect()
 }
 
 pub struct ExternCContext {
@@ -220,10 +249,17 @@ impl ExternCContext {
 		forget_group_identities(self, groups, limit)
 	}
 
-	pub fn builder(&mut self) -> ColumnsBuilder<'_> {
-		ColumnsBuilder::new(self.ctx as *mut c_void, unsafe { (*self.ctx).callbacks.builder }, unsafe {
-			(*self.ctx).batch_time_nanos
-		})
+	pub fn emitter(&mut self) -> RowEmitter<'_> {
+		// SAFETY: ExternCContext::new asserts self.ctx is non-null, and the host keeps the
+		// ExternCContextRaw alive and aligned for at least the lifetime of &self.
+		RowEmitter::new(self.ctx as *mut c_void, unsafe { (*self.ctx).callbacks.builder })
+	}
+
+	pub(crate) fn output_shape(&self) -> Result<RowShape, SdkError> {
+		// SAFETY: ExternCContext::new asserts self.ctx is non-null, and the host keeps the
+		// ExternCContextRaw and its output shape buffer alive for at least the lifetime of &self.
+		let bytes = unsafe { read_buffer(&(*self.ctx).output_shape) };
+		decode_shape(bytes)
 	}
 }
 
@@ -389,31 +425,26 @@ impl GuestEmitContext for ExternCContext {
 		ExternCContext::set_row_numbers_for_groups(self, rows)
 	}
 	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCInsertEmit<'_>, SdkError> {
-		let ctx = self.ctx;
-		let mut builder = self.builder();
-		let sink = ExternCRowSink::new::<R>(&mut builder, ctx, row_capacity)?;
+		let sink = ExternCRowSink::new::<R>(self.output_shape()?, row_capacity)?;
 		Ok(ExternCInsertEmit {
-			builder,
+			emitter: self.emitter(),
 			sink,
 		})
 	}
 	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCUpdateEmit<'_>, SdkError> {
-		let ctx = self.ctx;
-		let mut builder = self.builder();
-		let pre = ExternCRowSink::new::<R>(&mut builder, ctx, row_capacity)?;
-		let post = ExternCRowSink::new::<R>(&mut builder, ctx, row_capacity)?;
+		let shape = self.output_shape()?;
+		let pre = ExternCRowSink::new::<R>(shape.clone(), row_capacity)?;
+		let post = ExternCRowSink::new::<R>(shape, row_capacity)?;
 		Ok(ExternCUpdateEmit {
-			builder,
+			emitter: self.emitter(),
 			pre,
 			post,
 		})
 	}
 	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCRemoveEmit<'_>, SdkError> {
-		let ctx = self.ctx;
-		let mut builder = self.builder();
-		let sink = ExternCRowSink::new::<R>(&mut builder, ctx, row_capacity)?;
+		let sink = ExternCRowSink::new::<R>(self.output_shape()?, row_capacity)?;
 		Ok(ExternCRemoveEmit {
-			builder,
+			emitter: self.emitter(),
 			sink,
 		})
 	}
