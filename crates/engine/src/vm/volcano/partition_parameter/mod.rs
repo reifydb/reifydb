@@ -8,7 +8,7 @@ use reifydb_core::{interface::catalog::object::ObjectId, internal_error};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::child_plans;
 use reifydb_rql::{nodes::PartitionKey, query::QueryPlan};
-use reifydb_transaction::transaction::{ScanLayout, Transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -96,9 +96,6 @@ pub(crate) fn choose_partition(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<ScanPartitions, ValueError> {
-	if txn.layout() == ScanLayout::Column {
-		return Ok(ScanPartitions::All);
-	}
 	let mut values = Vec::with_capacity(keys.len());
 	let mut unknown = false;
 	for key in keys {
@@ -120,7 +117,7 @@ pub(crate) fn choose_partitions(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<Option<ScanPartitions>, ValueError> {
-	let (ScanLayout::Row, [key]) = (txn.layout(), keys) else {
+	let [key] = keys else {
 		return Ok(None);
 	};
 	let (dictionary, key) = match key {

@@ -228,36 +228,6 @@ pub fn append_requires_deferred_view(fragment: Fragment) -> Diagnostic {
 	}
 }
 
-pub fn no_column_block(fragment: Fragment, name: &str) -> Diagnostic {
-	Diagnostic {
-		code: "QUERY_012".to_string(),
-		rql: None,
-		message: format!("no column block for series '{}'", name),
-		fragment,
-		label: Some("this series has not been materialized into the column store yet".to_string()),
-		help: Some("wait for the bucket to seal, or read the series with a regular query".to_string()),
-		column: None,
-		notes: vec![],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
-pub fn unsupported_in_column_layout(what: &str) -> Diagnostic {
-	Diagnostic {
-		code: "QUERY_013".to_string(),
-		rql: None,
-		message: format!("{} cannot be read from the column store", what),
-		fragment: Fragment::None,
-		label: Some("a column query reads only sealed series blocks".to_string()),
-		help: Some("run this query with a regular query instead".to_string()),
-		column: None,
-		notes: vec![],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
 pub fn unknown_apply_operator(fragment: Fragment) -> Diagnostic {
 	let name = fragment.text().to_string();
 	Diagnostic {

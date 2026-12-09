@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::column::ColumnBlockId;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	fragment::Fragment,
@@ -61,12 +60,6 @@ pub enum BlockEncodingError {
 	InvalidConfig {
 		name: String,
 		reason: String,
-	},
-
-	#[error("block {block} is encoded with '{name}' but reached a scan without a decoder")]
-	NoDecoder {
-		name: String,
-		block: ColumnBlockId,
 	},
 
 	#[error("series '{series}' user fields at seal differ from its catalog definition for encoding '{name}'")]
@@ -209,22 +202,6 @@ impl IntoDiagnostic for BlockEncodingError {
 				fragment: Fragment::None,
 				label: Some("invalid encoding config".to_string()),
 				help: Some("check the keys and values given to the encoding in the series WITH clause".to_string()),
-				notes: vec![],
-				cause: None,
-				operator_chain: None,
-			},
-
-			BlockEncodingError::NoDecoder {
-				name,
-				block,
-			} => Diagnostic {
-				code: "BENC_009".to_string(),
-				rql: None,
-				message: format!("block {block} is encoded with '{name}' but reached a scan without a decoder"),
-				column: None,
-				fragment: Fragment::None,
-				label: Some("encoded block without a decoder".to_string()),
-				help: Some("this scan path cannot read encoded blocks".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

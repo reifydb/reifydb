@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::pod::EncodedPodRow;
@@ -12,7 +14,10 @@ use reifydb_value::{
 		container::wide_int_array::wide_at,
 		datetime::DateTime,
 		sumtype::SumTypeId,
-		value_type::ValueType,
+		value_type::{
+			ValueType,
+			field::{FieldType, to_field},
+		},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -246,9 +251,21 @@ impl Series {
 			fields.push(factory::uint8("tag", Vec::new()).0);
 		}
 		for column in self.data_columns() {
-			fields.push(ColumnBuilder::with_capacity(column.constraint.get_type(), 0)
-				.finish(&column.name)
-				.0);
+			let declared = column.constraint.get_type();
+			fields.push(match column.dictionary_id {
+				Some(id) => Arc::new(to_field(
+					&column.name,
+					&FieldType {
+						value_type: Some(match declared {
+							ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
+							_ => ValueType::DictionaryId,
+						}),
+						dictionary_id: Some(id),
+						..FieldType::default()
+					},
+				)),
+				None => ColumnBuilder::with_capacity(declared, 0).finish(&column.name).0,
+			});
 		}
 		fields
 	}

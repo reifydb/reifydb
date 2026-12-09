@@ -5,7 +5,7 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{layout::RowLayout, view::Row},
+	row::{bytes::EncodedBytes, layout::RowLayout, view::Row},
 };
 use reifydb_core::{
 	common::TimeSource,
@@ -69,16 +69,16 @@ pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> R
 }
 
 pub struct SeriesScanNode {
-	series: ResolvedSeries,
-	key_range_start: Option<u64>,
-	key_range_end: Option<u64>,
-	variant_tag: Option<u8>,
-	partition: Option<Partition>,
-	context: Arc<QueryContext>,
+	pub(crate) series: ResolvedSeries,
+	pub(crate) key_range_start: Option<u64>,
+	pub(crate) key_range_end: Option<u64>,
+	pub(crate) variant_tag: Option<u8>,
+	pub(crate) partition: Option<Partition>,
+	pub(crate) context: Arc<QueryContext>,
 	stored: StoredRows,
 	ready: VecDeque<(EncodedKey, Row)>,
 	last_key: Option<TaggedKey>,
-	exhausted: bool,
+	pub(crate) exhausted: bool,
 	system_columns: Vec<SystemColumn>,
 	oldest_first: bool,
 	merge: Option<PartitionMerge>,
@@ -122,7 +122,7 @@ impl SeriesScanNode {
 		self
 	}
 
-	pub(crate) fn keep_dictionary_ids(mut self) -> Self {
+	pub fn keep_dictionary_ids(mut self) -> Self {
 		self.stored.keep_dictionary_ids();
 		self
 	}
@@ -153,9 +153,7 @@ impl SeriesScanNode {
 		stream: &mut dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>>,
 		batch_size: u64,
 		partitioned: bool,
-		has_tag: bool,
 	) -> Result<(Vec<Fetched>, Vec<EncodedKey>, Option<TaggedKey>), ValueError> {
-		let series = self.series.def();
 		let mut fetched = Vec::new();
 		let mut keys = Vec::new();
 		let mut last_key = None;
@@ -178,18 +176,7 @@ impl SeriesScanNode {
 			};
 
 			if let Some((key_val, sequence, variant_tag, partition)) = decoded {
-				let row_number = RowNumber(sequence);
-				let mut stamps = system_stamps(&self.system_columns, row_number, partition, None)?;
-				let mut leading = vec![series.key_from_u64(key_val)];
-				if has_tag {
-					leading.push(Value::Uint8(variant_tag.unwrap_or(0)));
-				}
-				stamps.insert_many(0, leading);
-				fetched.push(Fetched {
-					bytes: entry.bytes,
-					row_number,
-					stamps,
-				});
+				fetched.push(self.fetched(entry.bytes, key_val, sequence, variant_tag, partition)?);
 				keys.push(entry.key.encode());
 
 				last_key = Some(entry.key.clone());
@@ -200,6 +187,37 @@ impl SeriesScanNode {
 		}
 
 		Ok((fetched, keys, last_key))
+	}
+
+	pub(crate) fn fetched(
+		&self,
+		bytes: EncodedBytes,
+		key: u64,
+		sequence: u64,
+		variant_tag: Option<u8>,
+		partition: Option<Partition>,
+	) -> Result<Fetched, ValueError> {
+		let series = self.series.def();
+		let row_number = RowNumber(sequence);
+		let mut stamps = system_stamps(&self.system_columns, row_number, partition, None)?;
+		let mut leading = vec![series.key_from_u64(key)];
+		if series.tag.is_some() {
+			leading.push(Value::Uint8(variant_tag.unwrap_or(0)));
+		}
+		stamps.insert_many(0, leading);
+		Ok(Fetched {
+			bytes,
+			row_number,
+			stamps,
+		})
+	}
+
+	pub(crate) fn rows_of<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		fetched: Vec<Fetched>,
+	) -> Result<VecDeque<Row>, ValueError> {
+		self.stored.rows(rx, &self.context, fetched)
 	}
 }
 
@@ -274,10 +292,10 @@ impl SeriesScanNode {
 				.merge
 				.get_or_insert_with(|| PartitionMerge::new(MergeLayout::Series, storage, fixed));
 			let rows = merge.next(rx, batch_size)?;
-			self.drain_batch(&mut rows.into_iter().map(Ok), batch_size, partitioned, has_tag)?
+			self.drain_batch(&mut rows.into_iter().map(Ok), batch_size, partitioned)?
 		} else {
 			let mut stream = Self::open_range(rx, range, RangeScope::All, batch_size, self.oldest_first)?;
-			self.drain_batch(&mut stream, batch_size, partitioned, has_tag)?
+			self.drain_batch(&mut stream, batch_size, partitioned)?
 		};
 
 		if fetched.is_empty() {
@@ -286,7 +304,7 @@ impl SeriesScanNode {
 		}
 
 		self.last_key = last_key;
-		let rows = self.stored.rows(rx, &self.context, fetched)?;
+		let rows = self.rows_of(rx, fetched)?;
 		self.ready = keys.into_iter().zip(rows).collect();
 		Ok(())
 	}

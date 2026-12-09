@@ -25,7 +25,7 @@ use crate::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
 	single::{SingleTransaction, read::SingleReadTransaction},
-	transaction::{RqlExecutor, ScanLayout, Transaction},
+	transaction::{RqlExecutor, Transaction},
 };
 
 pub(crate) mod access_changes;
@@ -36,7 +36,6 @@ pub struct QueryTransaction {
 	pub(crate) single: SingleTransaction,
 
 	context: Arc<TransactionContext>,
-	pub layout: ScanLayout,
 
 	pub(crate) executor: Option<Arc<dyn RqlExecutor>>,
 	pub(crate) dictionary_allocators: DictionaryAllocatorRegistry,
@@ -53,7 +52,6 @@ impl QueryTransaction {
 			multi,
 			single,
 			context,
-			layout: ScanLayout::Row,
 			executor: None,
 			dictionary_allocators,
 		}

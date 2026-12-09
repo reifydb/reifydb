@@ -167,12 +167,6 @@ impl<'a> TestTransaction<'a> {
 	}
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ScanLayout {
-	Row,
-	Column,
-}
-
 pub enum Transaction<'a> {
 	Command(&'a mut CommandTransaction),
 	Admin(&'a mut AdminTransaction),
@@ -238,15 +232,6 @@ impl<'a> Transaction<'a> {
 			Transaction::Admin(txn) => txn.set_context(context),
 			Transaction::Query(txn) => txn.set_context(context),
 			Transaction::Test(t) => t.inner.set_context(context),
-		}
-	}
-
-	pub fn layout(&self) -> ScanLayout {
-		match self {
-			Transaction::Command(_) => ScanLayout::Row,
-			Transaction::Admin(_) => ScanLayout::Row,
-			Transaction::Query(txn) => txn.layout,
-			Transaction::Test(_) => ScanLayout::Row,
 		}
 	}
 

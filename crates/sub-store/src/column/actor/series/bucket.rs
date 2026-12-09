@@ -178,7 +178,8 @@ impl SeriesMaterializationActor {
 				*tag,
 				scan_partition,
 				Arc::clone(&context),
-			)?;
+			)?
+			.keep_dictionary_ids();
 			while let Some(row) = scan.next(&mut tx, &mut ctx)? {
 				rows.push(row);
 			}

@@ -20,18 +20,3 @@ pub(crate) fn extract_source_name_from_query(plan: &RqlQueryPlan) -> Option<Frag
 		_ => None,
 	}
 }
-
-#[cfg(feature = "column")]
-pub(crate) fn row_store_scan(plan: &RqlQueryPlan) -> Option<String> {
-	match plan {
-		RqlQueryPlan::ViewScan(node) => Some(format!("view '{}'", node.source.def().name())),
-		RqlQueryPlan::RingBufferScan(node) => Some(format!("ring buffer '{}'", node.source.def().name)),
-		RqlQueryPlan::QueueScan(node) => Some(format!("queue '{}'", node.source.def().name)),
-		RqlQueryPlan::DictionaryScan(node) => Some(format!("dictionary '{}'", node.source.def().name)),
-		RqlQueryPlan::IndexScan(node) => Some(format!("index scan of table '{}'", node.source.def().name)),
-		RqlQueryPlan::RowPointLookup(node) => Some(format!("row lookup on '{}'", node.source.name())),
-		RqlQueryPlan::RowListLookup(node) => Some(format!("row lookup on '{}'", node.source.name())),
-		RqlQueryPlan::RowRangeScan(node) => Some(format!("row range scan on '{}'", node.source.name())),
-		_ => None,
-	}
-}

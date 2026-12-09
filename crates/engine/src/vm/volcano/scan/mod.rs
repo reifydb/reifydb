@@ -34,10 +34,6 @@ pub mod column_encode;
 #[cfg(feature = "column")]
 #[cfg(feature = "column")]
 pub mod column_prune;
-#[cfg(feature = "column")]
-pub mod column_series;
-#[cfg(feature = "column")]
-pub mod column_unsupported;
 pub mod dictionary;
 pub mod index;
 mod merge;

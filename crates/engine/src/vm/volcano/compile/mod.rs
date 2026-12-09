@@ -27,17 +27,11 @@ use reifydb_rql::{
 	plan::logical::row_predicate::RowPredicate,
 	query::QueryPlan as RqlQueryPlan,
 };
-use reifydb_transaction::transaction::{ScanLayout, Transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::ScanPartitions};
 use tracing::instrument;
 
 use super::run_tests::RunTestsQueryNode;
-#[cfg(feature = "column")]
-use crate::vm::volcano::compile::source::row_store_scan;
-#[cfg(feature = "column")]
-use crate::vm::volcano::scan::{
-	column_series::ColumnSeriesScanNode, column_unsupported::UnsupportedColumnScanNode,
-};
 use crate::{
 	error::EngineError,
 	vm::volcano::{
@@ -56,7 +50,7 @@ use crate::{
 		partition_parameter::{choose_partition, choose_partitions},
 		query::{QueryContext, QueryNode},
 		row_lookup::{
-			choose_row_lookup, list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode,
+			list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys,
 		},
 		scan::{
 			dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan,
@@ -119,12 +113,6 @@ fn compile_in<'a>(
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	#[cfg(feature = "column")]
-	if rx.layout() == ScanLayout::Column
-		&& let Some(what) = row_store_scan(&plan)
-	{
-		return Ok(Box::new(UnsupportedColumnScanNode::new(what)));
-	}
 	Ok(match plan {
 		RqlQueryPlan::Aggregate(RqlAggregateNode {
 			by,
@@ -203,18 +191,9 @@ fn compile_in<'a>(
 			}
 		}
 
-		RqlQueryPlan::TableScan(node) => match rx.layout() {
-			ScanLayout::Row => {
-				Box::new(TableScanNode::new(node.source.clone(), node.partition, context, rx)?)
-			}
-			#[cfg(feature = "column")]
-			ScanLayout::Column => Box::new(UnsupportedColumnScanNode::new(format!(
-				"table '{}'",
-				node.source.fully_qualified_name()
-			))),
-			#[cfg(not(feature = "column"))]
-			ScanLayout::Column => unreachable!("column scan layout requires the engine column feature"),
-		},
+		RqlQueryPlan::TableScan(node) => {
+			Box::new(TableScanNode::new(node.source.clone(), node.partition, context, rx)?)
+		}
 		RqlQueryPlan::ViewScan(node) if node.source.def().storage_kind() == ViewStorageKind::RingBuffer => {
 			Box::new(RingBufferScan::for_view(node.source.clone(), node.partition, context, rx)?)
 		}
@@ -226,27 +205,14 @@ fn compile_in<'a>(
 		}
 		RqlQueryPlan::QueueScan(node) => Box::new(QueueScan::new(node.source.clone(), context, rx)?),
 		RqlQueryPlan::DictionaryScan(node) => Box::new(DictionaryScanNode::new(node.source.clone(), context)?),
-		RqlQueryPlan::SeriesScan(node) => match rx.layout() {
-			ScanLayout::Row => Box::new(TieredSeriesScanNode::new(VolcanoSeriesScanNode::new(
-				node.source.clone(),
-				node.key_range_start,
-				node.key_range_end,
-				node.variant_tag,
-				node.partition,
-				context,
-			)?)),
-			#[cfg(feature = "column")]
-			ScanLayout::Column => Box::new(ColumnSeriesScanNode::new(
-				node.source.clone(),
-				node.key_range_start,
-				node.key_range_end,
-				node.variant_tag,
-				node.partition,
-				context,
-			)?),
-			#[cfg(not(feature = "column"))]
-			ScanLayout::Column => unreachable!("column scan layout requires the engine column feature"),
-		},
+		RqlQueryPlan::SeriesScan(node) => Box::new(TieredSeriesScanNode::new(VolcanoSeriesScanNode::new(
+			node.source.clone(),
+			node.key_range_start,
+			node.key_range_end,
+			node.variant_tag,
+			node.partition,
+			context,
+		)?)),
 		RqlQueryPlan::IndexScan(node) => {
 			let table = node.source.def().clone();
 			let Some(pk) = table.primary_key.clone() else {
@@ -396,7 +362,7 @@ fn compile_in<'a>(
 			source,
 			predicate,
 			fallback,
-		}) => match choose_row_lookup(&predicate, rx.layout(), &context.symbols) {
+		}) => match resolve_row_keys(&predicate, &context.symbols) {
 			Some(RowPredicate::Point(row_number)) => {
 				Box::new(RowPointLookupNode::new(source, row_number, context, rx)?)
 			}

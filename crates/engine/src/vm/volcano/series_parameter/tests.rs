@@ -34,7 +34,6 @@ fn ranged(
 	ends: &[SeriesBound],
 	partition_keys: Option<&[PartitionKey]>,
 	key: &SeriesKey,
-	layout: ScanLayout,
 	symbols: &SymbolTable,
 ) -> Option<SeriesRange> {
 	let admin = create_test_admin_transaction();
@@ -43,7 +42,6 @@ fn ranged(
 		admin.single.clone(),
 		Arc::new(TransactionContext::system(admin.context().runtime.clone())),
 	);
-	query.layout = layout;
 	choose_series_range(
 		starts,
 		ends,
@@ -74,7 +72,7 @@ fn range(start: Option<u64>, end: Option<u64>) -> Option<SeriesRange> {
 #[test]
 fn variable_bounds_narrow_to_a_start_and_an_exclusive_end() {
 	let values = symbols(vec![("1", Value::Int32(3)), ("2", Value::Uint64(9))]);
-	let chosen = ranged(&[bound("$1")], &[bound("$2")], None, &integer_key(), ScanLayout::Row, &values);
+	let chosen = ranged(&[bound("$1")], &[bound("$2")], None, &integer_key(), &values);
 
 	assert_eq!(chosen, range(Some(3), Some(10)));
 }
@@ -87,7 +85,6 @@ fn the_tightest_of_several_bounds_wins() {
 		&[bound("$2"), SeriesBound::Constant(30)],
 		None,
 		&integer_key(),
-		ScanLayout::Row,
 		&values,
 	);
 
@@ -103,7 +100,6 @@ fn a_bound_that_is_not_a_key_value_is_dropped() {
 			&[],
 			None,
 			&integer_key(),
-			ScanLayout::Row,
 			&symbols(vec![("1", value.clone())]),
 		);
 		assert_eq!(chosen, range(None, None), "{value:?}");
@@ -113,7 +109,6 @@ fn a_bound_that_is_not_a_key_value_is_dropped() {
 		&[bound("$1")],
 		None,
 		&integer_key(),
-		ScanLayout::Row,
 		&symbols(vec![("1", Value::Uint64(u64::MAX))]),
 	);
 	assert_eq!(end_max, range(None, None));
@@ -128,10 +123,10 @@ fn a_datetime_bound_floors_to_the_key_precision() {
 	let at = DateTime::from_nanos(1_500_000_000);
 	let values = symbols(vec![("1", Value::DateTime(at)), ("2", Value::Int32(1))]);
 
-	let chosen = ranged(&[bound("$1")], &[bound("$1")], None, &key, ScanLayout::Row, &values);
+	let chosen = ranged(&[bound("$1")], &[bound("$1")], None, &key, &values);
 	assert_eq!(chosen, range(Some(1), Some(2)));
 
-	let integer_on_datetime = ranged(&[bound("$2")], &[], None, &key, ScanLayout::Row, &values);
+	let integer_on_datetime = ranged(&[bound("$2")], &[], None, &key, &values);
 	assert_eq!(integer_on_datetime, range(None, None));
 }
 
@@ -145,6 +140,6 @@ fn an_unresolved_partition_and_a_column_layout_keep_the_planned_scan() {
 	}];
 	let values = symbols(vec![("1", Value::Int32(3))]);
 
-	assert_eq!(ranged(&[bound("$1")], &[], Some(&keys), &integer_key(), ScanLayout::Row, &values), None);
+	assert_eq!(ranged(&[bound("$1")], &[], Some(&keys), &integer_key(), &values), None);
 	assert_eq!(ranged(&[bound("$1")], &[], None, &integer_key(), ScanLayout::Column, &values), None);
 }

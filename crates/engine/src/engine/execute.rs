@@ -23,8 +23,6 @@ use reifydb_core::{
 	metrics::sample::MetricKind,
 	retry::RetryStrategy,
 };
-#[cfg(feature = "column")]
-use reifydb_transaction::transaction::ScanLayout;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
 use reifydb_value::{
 	error,
@@ -153,31 +151,6 @@ impl StandardEngine {
 				return ExecutionResult::from_error(e);
 			}
 		};
-		let mut outcome = self.executor.query(
-			&mut txn,
-			Query {
-				rql,
-				params,
-			},
-		);
-		strip_unnamed_system_columns(&mut outcome);
-		if let Some(ref mut e) = outcome.error {
-			e.with_rql(rql.to_string());
-		}
-		outcome
-	}
-
-	#[cfg(feature = "column")]
-	#[instrument(name = "engine::query_column_as", level = "debug", skip(self, params), fields(rql = %rql))]
-	pub fn query_column_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		let mut txn = match self.begin_query(identity) {
-			Ok(t) => t,
-			Err(mut e) => {
-				e.with_rql(rql.to_string());
-				return ExecutionResult::from_error(e);
-			}
-		};
-		txn.layout = ScanLayout::Column;
 		let mut outcome = self.executor.query(
 			&mut txn,
 			Query {

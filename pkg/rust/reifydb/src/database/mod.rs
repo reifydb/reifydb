@@ -226,16 +226,6 @@ impl Database {
 		}
 	}
 
-	#[cfg(feature = "column")]
-	/// Read-only; rejects DDL and DML. Scans through the column layout.
-	pub fn query_column_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<Frame>, ValueError> {
-		let r = self.engine.query_column_as(IdentityId::root(), rql, params.into());
-		match r.error {
-			Some(e) => Err(e),
-			None => Ok(r.frames),
-		}
-	}
-
 	/// Admits DDL, DML and queries.
 	pub fn admin_as(
 		&self,

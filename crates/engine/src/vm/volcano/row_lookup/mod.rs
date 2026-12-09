@@ -22,7 +22,7 @@ use reifydb_rql::{
 };
 use reifydb_transaction::{
 	multi::RangeScope,
-	transaction::{ScanLayout, Transaction},
+	transaction::Transaction,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -129,18 +129,7 @@ fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 	}
 }
 
-pub(crate) fn choose_row_lookup(
-	predicate: &RowKeyPredicate,
-	layout: ScanLayout,
-	symbols: &SymbolTable,
-) -> Option<RowPredicate> {
-	match layout {
-		ScanLayout::Row => resolve_row_keys(predicate, symbols),
-		ScanLayout::Column => None,
-	}
-}
-
-fn resolve_row_keys(predicate: &RowKeyPredicate, symbols: &SymbolTable) -> Option<RowPredicate> {
+pub(crate) fn resolve_row_keys(predicate: &RowKeyPredicate, symbols: &SymbolTable) -> Option<RowPredicate> {
 	match predicate {
 		RowKeyPredicate::Point(key) => resolve_row_key(key, symbols).map(RowPredicate::Point),
 		RowKeyPredicate::List(keys) => keys

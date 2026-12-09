@@ -5,7 +5,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::series::SeriesKey;
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::{PartitionKey, SeriesBound};
-use reifydb_transaction::transaction::{ScanLayout, Transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -33,9 +33,6 @@ pub(crate) fn choose_series_range(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<Option<SeriesRange>, ValueError> {
-	if txn.layout() == ScanLayout::Column {
-		return Ok(None);
-	}
 	let partition = match partition_keys {
 		Some(keys) => match choose_partition(keys, catalog, txn, symbols)? {
 			ScanPartitions::One(partition) => Some(partition),
