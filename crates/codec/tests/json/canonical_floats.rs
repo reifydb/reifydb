@@ -7,24 +7,30 @@ use serde_json::json;
 
 #[test]
 fn json_column_parse_canonicalizes_floats() {
-	// JSON text can spell -0.0, so the column parse must canonicalize or compare splits zero.
-	let (_, _, values) = convert_column_to_data("c", ValueType::Float64, vec![json!("-0.0"), json!("1.5")]).unwrap();
-	let bits: Vec<u64> = values
+	// JSON text can spell -0.0 or -NaN; -0.0 must fold to 0.0 and a NaN must become none, never a stored NaN.
+	let (_, _, values) = convert_column_to_data("c", ValueType::Float64, vec![json!("-0.0"), json!("-NaN"), json!("1.5")]).unwrap();
+	let bits: Vec<Option<u64>> = values
 		.into_iter()
 		.map(|value| match value {
-			Value::Float64(value) => value.value().to_bits(),
+			Value::Float64(value) => Some(value.value().to_bits()),
+			Value::None {
+				..
+			} => None,
 			other => panic!("a float64 column holds {other:?}"),
 		})
 		.collect();
-	assert_eq!(bits, vec![0.0f64.to_bits(), 1.5f64.to_bits()]);
+	assert_eq!(bits, vec![Some(0.0f64.to_bits()), None, Some(1.5f64.to_bits())]);
 
-	let (_, _, values) = convert_column_to_data("c", ValueType::Float32, vec![json!("-0.0"), json!("1.5")]).unwrap();
-	let bits: Vec<u32> = values
+	let (_, _, values) = convert_column_to_data("c", ValueType::Float32, vec![json!("-0.0"), json!("-NaN"), json!("1.5")]).unwrap();
+	let bits: Vec<Option<u32>> = values
 		.into_iter()
 		.map(|value| match value {
-			Value::Float32(value) => value.value().to_bits(),
+			Value::Float32(value) => Some(value.value().to_bits()),
+			Value::None {
+				..
+			} => None,
 			other => panic!("a float32 column holds {other:?}"),
 		})
 		.collect();
-	assert_eq!(bits, vec![0.0f32.to_bits(), 1.5f32.to_bits()]);
+	assert_eq!(bits, vec![Some(0.0f32.to_bits()), None, Some(1.5f32.to_bits())]);
 }
