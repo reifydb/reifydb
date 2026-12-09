@@ -19,10 +19,7 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-value = { workspace = true }
-arrow-array = { workspace = true }
-arrow-buffer = { workspace = true }
 ethnum = { workspace = true }
-arrow-schema = { workspace = true }
 crc32fast = { workspace = true }
 uuid = { workspace = true }
 postcard = { workspace = true }

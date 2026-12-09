@@ -31,7 +31,6 @@ reifydb-sub-subscription = { workspace = true }
 reifydb-subscription = { workspace = true }
 reifydb-value = { workspace = true }
 
-arrow-array = { workspace = true }
 tokio = { workspace = true }
 tokio-tungstenite = { workspace = true }
 futures-util = { workspace = true }

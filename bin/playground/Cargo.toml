@@ -19,8 +19,6 @@ name = "ohlcv_bench"
 path = "src/ohlcv/main.rs"
 
 [dependencies]
-arrow-array = { workspace = true }
-arrow-schema = { workspace = true }
 reifydb = { workspace = true, features = ["alloc-jemalloc", "column"] }
 vortex-array = { workspace = true }
 

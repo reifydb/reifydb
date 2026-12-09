@@ -15,12 +15,14 @@ use reifydb::{
 		session::new_session,
 		store::ColumnStore,
 	},
-	core::value::column::factory,
-	value::value::{Value, column_view::ColumnView, value_type::field::from_field},
+	value::value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::{
-	data::{Column, Dataset, RowRef, Variant, columns, day_of, value_type},
+	data::{Column, Dataset, RowRef, Variant, column, columns, day_of},
 	profile_name,
 	report::{ColumnTally, Row},
 	solana::SolanaConfig,
@@ -117,11 +119,6 @@ fn by_name<'a>(names: &[String], columns: &'a [Vec<Value>], name: &str) -> &'a [
 	&columns[names.iter().position(|n| n == name).expect("column present")]
 }
 
-fn input_values(column: &Column) -> Vec<Value> {
-	let view = ColumnView::try_from(column).expect("factory columns have a view");
-	(0..view.len()).map(|row| view.get_value(row)).collect()
-}
-
 fn verify_transform(
 	ds: &Dataset,
 	layout: &Layout,
@@ -182,26 +179,26 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 	for (b, rows) in layout.blocks.iter().enumerate() {
 		let mut cols = columns(ds, rows, variant, layout.with_pool);
 		if layout.with_rownum {
-			cols.push(factory::uint64("#rownum", rows.iter().map(|&(_, i)| i as u64 + 1)));
+			cols.push(column("#rownum", ValueType::Uint64, rows.iter().map(|&(_, i)| Value::Uint64(i as u64 + 1))));
 		}
-		names = cols.iter().map(|c| c.0.name().to_string()).collect();
+		names = cols.iter().map(|c| c.name.clone()).collect();
 		let mut schema = Vec::with_capacity(cols.len());
 		let mut chunks = Vec::with_capacity(cols.len());
 		for col in &cols {
-			let ty = value_type(col);
-			let field_type = from_field(&col.0).map_err(err)?;
+			let ty = col.value_type.clone();
+			let field_type = FieldType::from(ty.clone());
 			let mut writer = ColumnWriter::new(&field_type);
-			for value in input_values(col) {
-				writer.append_value(value).map_err(err)?;
+			for value in &col.values {
+				writer.append_value(value.clone()).map_err(err)?;
 			}
 			let chunk = compressor.compress(ty.clone(), field_type, writer.finish()).map_err(err)?;
 			let single = BlockData::new(
-				Arc::new(vec![(col.0.name().to_string(), ty.clone(), false)]),
+				Arc::new(vec![(col.name.clone(), ty.clone(), false)]),
 				vec![chunk.clone()],
 			);
 			let single_bytes = serialize_block(&single, &session).map_err(err)?.len() as u64;
-			tally.add(col.0.name(), single_bytes, chunk.chunks[0].encoding_id().to_string());
-			schema.push((col.0.name().to_string(), ty, false));
+			tally.add(&col.name, single_bytes, chunk.chunks[0].encoding_id().to_string());
+			schema.push((col.name.clone(), ty, false));
 			chunks.push(chunk);
 		}
 		let data = BlockData::new(Arc::new(schema), chunks);
@@ -240,8 +237,8 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 			arrays.push(column_values(&column.chunks[0], &column.field_type, &session).map_err(err)?);
 		}
 		for (input, values) in inputs[b].iter().zip(&arrays) {
-			if verified.is_ok() && input_values(input) != *values {
-				verified = Err(format!("block {b} column {} differs after read-back", input.0.name()));
+			if verified.is_ok() && input.values != *values {
+				verified = Err(format!("block {b} column {} differs after read-back", input.name));
 			}
 		}
 		restored.push(arrays);

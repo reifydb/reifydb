@@ -3,12 +3,13 @@
 
 use std::ops::Range;
 
-use reifydb::{
-	core::value::column::factory,
-	value::value::{column_view::ColumnView, constraint::{precision::Precision, scale::Scale}, datetime::DateTime, decimal::Decimal, value_type::ValueType,},
+use reifydb::value::value::{
+	Value,
+	constraint::{precision::Precision, scale::Scale},
+	datetime::DateTime,
+	decimal::Decimal,
+	value_type::ValueType,
 };
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 
 use crate::{
 	equity,
@@ -16,7 +17,19 @@ use crate::{
 	transform::{Derived, Ohlc, forward},
 };
 
-pub type Column = (FieldRef, ArrayRef);
+pub struct Column {
+	pub name: String,
+	pub value_type: ValueType,
+	pub values: Vec<Value>,
+}
+
+pub fn column(name: &str, value_type: ValueType, values: impl IntoIterator<Item = Value>) -> Column {
+	Column {
+		name: name.to_string(),
+		value_type,
+		values: values.into_iter().collect(),
+	}
+}
 
 pub struct Series {
 	pub pool: u32,
@@ -158,13 +171,12 @@ fn decimal(value: i64) -> Decimal {
 
 fn price(name: &str, variant: Variant, values: Vec<i64>) -> Column {
 	match variant {
-		Variant::Decimal => factory::decimal(
+		Variant::Decimal => column(
 			name,
-			Precision::new(38),
-			Scale::new(2),
-			values.into_iter().map(decimal).collect::<Vec<_>>(),
+			ValueType::decimal(Precision::new(38), Scale::new(2)),
+			values.into_iter().map(|value| Value::Decimal(decimal(value))),
 		),
-		_ => factory::int64(name, values),
+		_ => column(name, ValueType::Int64, values.into_iter().map(Value::Int64)),
 	}
 }
 
@@ -175,19 +187,21 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 		|f: &dyn Fn(&Series, usize) -> u64| rows.iter().map(|&(s, i)| f(&ds.series[s], i)).collect::<Vec<_>>();
 	let key = i64s(&|s, i| s.key[i]);
 	let mut out = vec![match (variant, ds.key_type) {
-		(Variant::Datetime, _) => factory::datetime(ds.key_name, key.into_iter().map(DateTime::from_nanos)),
-		(_, KeyType::Int64) => factory::int64(ds.key_name, key),
-		(_, KeyType::Uint64) => factory::uint64(ds.key_name, key.into_iter().map(|k| k as u64)),
+		(Variant::Datetime, _) => {
+			column(ds.key_name, ValueType::DateTime, key.into_iter().map(|k| Value::DateTime(DateTime::from_nanos(k))))
+		}
+		(_, KeyType::Int64) => column(ds.key_name, ValueType::Int64, key.into_iter().map(Value::Int64)),
+		(_, KeyType::Uint64) => column(ds.key_name, ValueType::Uint64, key.into_iter().map(|k| Value::Uint64(k as u64))),
 	}];
 	if with_pool {
-		out.push(factory::uint32("pool", rows.iter().map(|&(s, _)| ds.series[s].pool)));
+		out.push(column("pool", ValueType::Uint32, rows.iter().map(|&(s, _)| Value::Uint32(ds.series[s].pool))));
 	}
 	match variant {
 		Variant::Derived => {
-			out.push(factory::int64("close", i64s(&|s, i| s.derived.close[i])));
-			out.push(factory::int64("gap", i64s(&|s, i| s.derived.gap[i])));
-			out.push(factory::uint64("upper", u64s(&|s, i| s.derived.upper[i])));
-			out.push(factory::uint64("lower", u64s(&|s, i| s.derived.lower[i])));
+			out.push(column("close", ValueType::Int64, i64s(&|s, i| s.derived.close[i]).into_iter().map(Value::Int64)));
+			out.push(column("gap", ValueType::Int64, i64s(&|s, i| s.derived.gap[i]).into_iter().map(Value::Int64)));
+			out.push(column("upper", ValueType::Uint64, u64s(&|s, i| s.derived.upper[i]).into_iter().map(Value::Uint64)));
+			out.push(column("lower", ValueType::Uint64, u64s(&|s, i| s.derived.lower[i]).into_iter().map(Value::Uint64)));
 		}
 		_ => {
 			out.push(price("open", variant, i64s(&|s, i| s.ohlc.open[i])));
@@ -196,10 +210,6 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 			out.push(price("close", variant, i64s(&|s, i| s.ohlc.close[i])));
 		}
 	}
-	out.push(factory::uint64("volume", u64s(&|s, i| s.volume[i])));
+	out.push(column("volume", ValueType::Uint64, u64s(&|s, i| s.volume[i]).into_iter().map(Value::Uint64)));
 	out
-}
-
-pub fn value_type(column: &Column) -> ValueType {
-	ColumnView::try_from(column).expect("factory columns have a view").get_type()
 }

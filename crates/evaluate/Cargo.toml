@@ -15,12 +15,7 @@ default = []
 testing = ["reifydb-runtime/testing"]
 
 [dependencies]
-arrow-arith = { workspace = true }
-arrow-array = { workspace = true }
-arrow-buffer = { workspace = true }
 ethnum = { workspace = true }
-arrow-ord = { workspace = true }
-arrow-schema = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-routine-abi = { workspace = true }

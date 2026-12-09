@@ -65,7 +65,6 @@ pub use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		iso::{IsoDate, IsoDateTime, IsoDuration, IsoTime},
 		ordered_f32::OrderedF32,
 		ordered_f64::OrderedF64,

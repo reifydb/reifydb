@@ -18,14 +18,11 @@ use reifydb::{
 	ValueError,
 	column::{block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values, persist::serialize_block, store::ColumnStore,},
 	core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
-	routine::abi::value_call::collect_batch,
 	embedded,
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
-	value::{params::Params, value::{Value, column_view::ColumnView, duration::Duration}},
+	value::{params::Params, value::{Value, duration::Duration}},
 };
-use arrow_array::{Array, ArrayRef, cast::AsArray, types::{Int64Type, TimestampNanosecondType, UInt32Type, UInt64Type},};
-use arrow_schema::{DataType, TimeUnit};
 
 use crate::{
 	data::{Column, Dataset, RowRef, Variant, columns},
@@ -70,18 +67,6 @@ pub fn insert_order(ds: &Dataset) -> Vec<RowRef> {
 	rows
 }
 
-fn as_i128(array: &ArrayRef) -> Result<Vec<i128>, String> {
-	Ok(match array.data_type() {
-		DataType::Int64 => array.as_primitive::<Int64Type>().values().iter().map(|&v| v as i128).collect(),
-		DataType::UInt64 => array.as_primitive::<UInt64Type>().values().iter().map(|&v| v as i128).collect(),
-		DataType::UInt32 => array.as_primitive::<UInt32Type>().values().iter().map(|&v| v as i128).collect(),
-		DataType::Timestamp(TimeUnit::Nanosecond, _) => {
-			array.as_primitive::<TimestampNanosecondType>().values().iter().map(|&v| v as i128).collect()
-		}
-		other => return Err(format!("unexpected column type {other}")),
-	})
-}
-
 fn values_as_i128(values: &[Value]) -> Result<Vec<i128>, String> {
 	values.iter()
 		.map(|value| match value {
@@ -95,15 +80,11 @@ fn values_as_i128(values: &[Value]) -> Result<Vec<i128>, String> {
 }
 
 fn named_rows(columns: &[Column]) -> Vec<Params> {
-	let views: Vec<(String, ColumnView<'_>)> = columns
-		.iter()
-		.map(|column| (column.0.name().to_string(), ColumnView::try_from(column).expect("factory columns have a view")))
-		.collect();
-	let len = columns.first().map_or(0, |column| column.1.len());
+	let len = columns.first().map_or(0, |column| column.values.len());
 	(0..len)
 		.map(|row| {
 			let cells: HashMap<String, Value> =
-				views.iter().map(|(name, view)| (name.clone(), view.get_value(row))).collect();
+				columns.iter().map(|column| (column.name.clone(), column.values[row].clone())).collect();
 			Params::Named(Arc::new(cells))
 		})
 		.collect()
@@ -190,19 +171,22 @@ fn column_read(db: &Database, run: &Run, expected: &[Column]) -> Result<Vec<Vec<
 	let frames = db.query_as_root(&format!("FROM {}", run.series), Params::None).map_err(err)?;
 	let mut read: Vec<Vec<i128>> = vec![Vec::new(); expected.len()];
 	for frame in &frames {
-		let read_batch = collect_batch(&frame.layout, &frame.rows).map_err(err)?;
-		for (c, (field, _)) in expected.iter().enumerate() {
-			let array = read_batch
-				.column_by_name(field.name())
-				.ok_or_else(|| format!("column read has no {}", field.name()))?;
-			read[c].extend(as_i128(array)?);
+		for (c, column) in expected.iter().enumerate() {
+			let slot = frame
+				.layout
+				.user_columns()
+				.find(|read_column| read_column.name == column.name)
+				.ok_or_else(|| format!("column read has no {}", column.name))?
+				.slot;
+			let values: Vec<Value> = frame.rows.iter().map(|row| row.value(slot)).collect();
+			read[c].extend(values_as_i128(&values)?);
 		}
 	}
 	Ok(read)
 }
 
 fn check_column_read(db: &Database, run: &Run, expected: &[Column]) -> Result<(), String> {
-	let inserted = to_rows(&expected.iter().map(|c| as_i128(&c.1)).collect::<Result<Vec<_>, _>>()?);
+	let inserted = to_rows(&expected.iter().map(|c| values_as_i128(&c.values)).collect::<Result<Vec<_>, _>>()?);
 	let read = column_read(db, run, expected)?;
 	if to_rows(&read) != inserted {
 		return Err(format!("FROM rows differ from inserted ({} vs {})", read[0].len(), inserted.len()));
@@ -269,7 +253,7 @@ pub fn measure(ds: &Dataset, run: &Run, profile: CompressionProfile) -> Result<R
 	let insert_secs = start.elapsed().as_secs_f64();
 
 	let expected = columns(ds, &order, run.variant, run.with_pool);
-	let names: Vec<String> = expected.iter().map(|c| c.0.name().to_string()).collect();
+	let names: Vec<String> = expected.iter().map(|c| c.name.clone()).collect();
 	let start = clock.instant();
 	let (materialized, live) = await_settled(&db, run, order.len())?;
 	let seal_secs = start.elapsed().as_secs_f64();
@@ -337,7 +321,7 @@ pub fn measure(ds: &Dataset, run: &Run, profile: CompressionProfile) -> Result<R
 	} else {
 		to_rows(&stored)
 	};
-	let inserted = to_rows(&expected.iter().map(|c| as_i128(&c.1)).collect::<Result<Vec<_>, _>>()?);
+	let inserted = to_rows(&expected.iter().map(|c| values_as_i128(&c.values)).collect::<Result<Vec<_>, _>>()?);
 	if verified.is_ok() && !run.encoded && restored != inserted {
 		verified = Err(format!("stored rows differ from inserted ({} vs {})", restored.len(), inserted.len()));
 	}
