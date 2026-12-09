@@ -25,8 +25,6 @@ pub use api::{
 	migration::{Migration, MigrationSource, MigrationStatement},
 	*,
 };
-pub use arrow_array;
-pub use arrow_schema;
 #[cfg(feature = "column")]
 pub use vortex_array;
 pub use builder::{

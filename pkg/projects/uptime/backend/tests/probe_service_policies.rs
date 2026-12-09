@@ -15,7 +15,7 @@ use reifydb::value::value::system_columns::column_view;
 use reifydb::routine::abi::value_call::collect_batch;
 use reifydb::value::error::ValueError;
 use reifydb::value::value::column_view::ColumnView;
-use reifydb::arrow_array::RecordBatch;
+use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
