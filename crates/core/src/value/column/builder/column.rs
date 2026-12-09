@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt::Debug;
-
 use arrow_array::{
 	Array, ArrayRef,
 	builder::{
@@ -13,16 +11,11 @@ use arrow_array::{
 };
 use arrow_schema::FieldRef;
 use reifydb_value::value::{
-	constraint::bytes::FieldBytes,
 	container::{dictionary_array::DICTIONARY_ENTRY_WIDTH, temporal_array::datetime_timezone, uuid_array::UUID_WIDTH},
-	dictionary::DictionaryId,
 	value_type::{ValueType, field::named},
 };
 
-use crate::value::column::{
-	builder::{ColumnBuilder, TypedBuilder, decimal::DecimalBuilder, wide::WideBuilder},
-	push::Push,
-};
+use crate::value::column::builder::{ColumnBuilder, TypedBuilder, decimal::DecimalBuilder, wide::WideBuilder};
 impl ColumnBuilder {
 	pub fn with_capacity(target: ValueType, capacity: usize) -> Self {
 		let inner = match target {
@@ -65,15 +58,12 @@ impl ColumnBuilder {
 			}
 			ValueType::DictionaryId => TypedBuilder::DictionaryId {
 				builder: FixedSizeBinaryBuilder::with_capacity(capacity, DICTIONARY_ENTRY_WIDTH as i32),
-				dictionary_id: None,
 			},
 			ValueType::Utf8 => TypedBuilder::Utf8 {
 				builder: LargeStringBuilder::with_capacity(capacity, capacity * 16),
-				bytes_max: FieldBytes::MAX,
 			},
 			ValueType::Blob => TypedBuilder::Blob {
 				builder: LargeBinaryBuilder::with_capacity(capacity, capacity * 32),
-				bytes_max: FieldBytes::MAX,
 			},
 			ValueType::Decimal {
 				precision,
@@ -99,53 +89,6 @@ impl ColumnBuilder {
 		ColumnBuilder {
 			inner,
 			optional: false,
-		}
-	}
-
-	pub fn inner(&self) -> &TypedBuilder {
-		&self.inner
-	}
-
-	pub fn push<T>(&mut self, value: T)
-	where
-		ColumnBuilder: Push<T>,
-		T: Debug,
-	{
-		<Self as Push<T>>::push(self, value)
-	}
-
-	pub fn set_dictionary_id(&mut self, id: DictionaryId) {
-		if let TypedBuilder::DictionaryId {
-			dictionary_id,
-			..
-		} = &mut self.inner
-		{
-			*dictionary_id = Some(id);
-		}
-	}
-
-	pub fn dictionary_id(&self) -> Option<DictionaryId> {
-		match &self.inner {
-			TypedBuilder::DictionaryId {
-				dictionary_id,
-				..
-			} => *dictionary_id,
-			_ => None,
-		}
-	}
-
-	pub fn len(&self) -> usize {
-		self.inner.len()
-	}
-
-	pub fn is_empty(&self) -> bool {
-		self.len() == 0
-	}
-
-	pub fn get_type(&self) -> ValueType {
-		match self.optional {
-			true => ValueType::Option(Box::new(self.inner.get_type())),
-			false => self.inner.get_type(),
 		}
 	}
 

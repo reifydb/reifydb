@@ -13,7 +13,7 @@ use arrow_array::{
 		UInt32Type, UInt64Type,
 	},
 };
-use reifydb_value::value::{constraint::bytes::FieldBytes, dictionary::DictionaryId, value_type::ValueType};
+use reifydb_value::value::value_type::ValueType;
 
 use crate::value::column::builder::{decimal::DecimalBuilder, wide::WideBuilder};
 pub(crate) mod array;
@@ -52,15 +52,12 @@ pub enum TypedBuilder {
 	Uuid7(FixedSizeBinaryBuilder),
 	DictionaryId {
 		builder: FixedSizeBinaryBuilder,
-		dictionary_id: Option<DictionaryId>,
 	},
 	Utf8 {
 		builder: LargeStringBuilder,
-		bytes_max: FieldBytes,
 	},
 	Blob {
 		builder: LargeBinaryBuilder,
-		bytes_max: FieldBytes,
 	},
 	Decimal(DecimalBuilder),
 	Any {

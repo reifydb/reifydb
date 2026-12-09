@@ -286,11 +286,6 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 	}
 }
 
-pub fn rename(column: (FieldRef, ArrayRef), name: &str) -> (FieldRef, ArrayRef) {
-	let (field, array) = column;
-	(Arc::new(field.as_ref().clone().with_name(name)), array)
-}
-
 pub(crate) fn with_validity(array: ArrayRef, nulls: NullBuffer) -> ArrayRef {
 	if array.as_any().is::<NullArray>() {
 		return array;

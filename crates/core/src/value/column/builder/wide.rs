@@ -3,10 +3,7 @@
 
 use std::{fmt::Debug, marker::PhantomData};
 
-use arrow_array::{
-	FixedSizeBinaryArray,
-	builder::{ArrayBuilder, FixedSizeBinaryBuilder},
-};
+use arrow_array::{FixedSizeBinaryArray, builder::FixedSizeBinaryBuilder};
 use arrow_buffer::{Buffer, NullBuffer};
 use reifydb_value::value::container::wide_int_array::WideInt;
 
@@ -41,10 +38,6 @@ impl<T: WideInt> WideBuilder<T> {
 		let mut row = [0u8; 16];
 		value.to_ordered(&mut row);
 		append_fixed(&mut self.builder, &row);
-	}
-
-	pub(crate) fn len(&self) -> usize {
-		self.builder.len()
 	}
 
 	pub(crate) fn finish(&mut self) -> FixedSizeBinaryArray {

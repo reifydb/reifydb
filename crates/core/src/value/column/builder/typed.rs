@@ -3,11 +3,8 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, builder::ArrayBuilder};
-use reifydb_value::value::{
-	constraint::bytes::FieldBytes,
-	value_type::{ValueType, field::FieldType},
-};
+use arrow_array::ArrayRef;
+use reifydb_value::value::value_type::{ValueType, field::FieldType};
 
 use crate::value::column::builder::TypedBuilder;
 impl TypedBuilder {
@@ -55,56 +52,6 @@ impl TypedBuilder {
 			} => builder.append_null(),
 			TypedBuilder::Decimal(b) => b.append_null(),
 		}
-	}
-
-	pub fn len(&self) -> usize {
-		match self {
-			TypedBuilder::Bool(b) => b.len(),
-			TypedBuilder::Int8(b) => b.len(),
-			TypedBuilder::Int16(b) => b.len(),
-			TypedBuilder::Int32(b) => b.len(),
-			TypedBuilder::Int64(b) => b.len(),
-			TypedBuilder::Int128(b) => b.len(),
-			TypedBuilder::Uint8(b) => b.len(),
-			TypedBuilder::Uint16(b) => b.len(),
-			TypedBuilder::Uint32(b) => b.len(),
-			TypedBuilder::Uint64(b) => b.len(),
-			TypedBuilder::Uint128(b) => b.len(),
-			TypedBuilder::Float32(b) => b.len(),
-			TypedBuilder::Float64(b) => b.len(),
-			TypedBuilder::Date(b) => b.len(),
-			TypedBuilder::DateTime(b) => b.len(),
-			TypedBuilder::Time(b) => b.len(),
-			TypedBuilder::Duration(b) => b.len(),
-			TypedBuilder::IdentityId(b) => b.len(),
-			TypedBuilder::Uuid4(b) => b.len(),
-			TypedBuilder::Uuid7(b) => b.len(),
-			TypedBuilder::DictionaryId {
-				builder,
-				..
-			} => builder.len(),
-			TypedBuilder::Utf8 {
-				builder,
-				..
-			} => builder.len(),
-			TypedBuilder::Blob {
-				builder,
-				..
-			}
-			| TypedBuilder::Any {
-				builder,
-				..
-			}
-			| TypedBuilder::Digest {
-				builder,
-				..
-			} => builder.len(),
-			TypedBuilder::Decimal(b) => b.len(),
-		}
-	}
-
-	pub fn is_empty(&self) -> bool {
-		self.len() == 0
 	}
 
 	pub fn get_type(&self) -> ValueType {
@@ -188,37 +135,13 @@ impl TypedBuilder {
 			TypedBuilder::Uuid7(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::DictionaryId {
 				mut builder,
-				dictionary_id,
-			} => (
-				FieldType {
-					value_type: Some(value_type),
-					dictionary_id,
-					..FieldType::default()
-				},
-				Arc::new(builder.finish()),
-			),
+			} => bare(Arc::new(builder.finish())),
 			TypedBuilder::Utf8 {
 				mut builder,
-				bytes_max,
-			} => (
-				FieldType {
-					value_type: Some(value_type),
-					bytes_max: limit(bytes_max),
-					..FieldType::default()
-				},
-				Arc::new(builder.finish()),
-			),
+			} => bare(Arc::new(builder.finish())),
 			TypedBuilder::Blob {
 				mut builder,
-				bytes_max,
-			} => (
-				FieldType {
-					value_type: Some(value_type),
-					bytes_max: limit(bytes_max),
-					..FieldType::default()
-				},
-				Arc::new(builder.finish()),
-			),
+			} => bare(Arc::new(builder.finish())),
 			TypedBuilder::Decimal(mut b) => bare(b.finish().into_array()),
 			TypedBuilder::Any {
 				mut builder,
@@ -237,8 +160,4 @@ impl TypedBuilder {
 			} => bare(Arc::new(builder.finish())),
 		}
 	}
-}
-
-fn limit(bytes_max: FieldBytes) -> Option<FieldBytes> {
-	(bytes_max != FieldBytes::MAX).then_some(bytes_max)
 }

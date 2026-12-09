@@ -64,12 +64,6 @@ fn mismatch(value: &str) -> ValueError {
 }
 
 impl ColumnBuilder {
-	pub fn push_value(&mut self, value: Value) {
-		if let Err(err) = self.try_push_value(value) {
-			panic!("{err}");
-		}
-	}
-
 	pub fn try_push_value(&mut self, value: Value) -> Result<(), ValueError> {
 		match value {
 			Value::Enum(_) => {

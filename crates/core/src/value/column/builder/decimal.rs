@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 
 use arrow_array::{
-	builder::{ArrayBuilder, PrimitiveBuilder},
+	builder::PrimitiveBuilder,
 	types::{Decimal128Type, Decimal256Type},
 };
 use arrow_buffer::NullBuffer;
@@ -74,23 +74,6 @@ impl DecimalBuilder {
 				..
 			} => *scale,
 		}
-	}
-
-	pub fn len(&self) -> usize {
-		match self {
-			DecimalBuilder::Decimal128 {
-				builder,
-				..
-			} => builder.len(),
-			DecimalBuilder::Decimal256 {
-				builder,
-				..
-			} => builder.len(),
-		}
-	}
-
-	pub fn is_empty(&self) -> bool {
-		self.len() == 0
 	}
 
 	pub fn finish(&mut self) -> DecimalArray {
