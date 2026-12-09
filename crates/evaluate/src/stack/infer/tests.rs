@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
-use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::internal_error;
 use reifydb_rql::{
 	instruction::{CompiledFunction, Instruction},
@@ -17,7 +17,7 @@ use reifydb_value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{FieldType, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -30,11 +30,11 @@ use crate::{
 struct NoTyper;
 
 impl BodyTyper for NoTyper {
-	fn query(&mut self, _: &QueryPlan, _: &[(String, Variable)]) -> Result<SchemaRef, ValueError> {
+	fn query(&mut self, _: &QueryPlan, _: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
 		Err(internal_error!("no query expected"))
 	}
 
-	fn procedure(&mut self, _: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, _: &Fragment) -> Result<Option<RowLayout>, ValueError> {
 		Ok(None)
 	}
 
@@ -44,18 +44,18 @@ impl BodyTyper for NoTyper {
 }
 
 struct Catalog {
-	query: Result<SchemaRef, String>,
-	procedure: Result<Option<SchemaRef>, String>,
+	query: Result<RowLayout, String>,
+	procedure: Result<Option<RowLayout>, String>,
 	seen: Vec<String>,
 }
 
 impl BodyTyper for Catalog {
-	fn query(&mut self, _: &QueryPlan, variables: &[(String, Variable)]) -> Result<SchemaRef, ValueError> {
+	fn query(&mut self, _: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
 		self.seen.extend(variables.iter().map(|(name, _)| name.clone()));
 		self.query.clone().map_err(|message| internal_error!("{}", message))
 	}
 
-	fn procedure(&mut self, name: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
 		self.seen.push(name.text().to_string());
 		self.procedure.clone().map_err(|message| internal_error!("{}", message))
 	}
@@ -65,12 +65,9 @@ impl BodyTyper for Catalog {
 	}
 }
 
-fn frame(columns: &[(&str, ValueType)]) -> SchemaRef {
-	Arc::new(Schema::new(
-		columns.iter()
-			.map(|(name, value_type)| to_field(name, &FieldType::from(value_type.clone())))
-			.collect::<Vec<_>>(),
-	))
+fn frame(columns: &[(&str, ValueType)]) -> RowLayout {
+	RowLayout::overlay(columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))))
+		.unwrap()
 }
 
 fn call(name: &str, arity: u8) -> Instruction {

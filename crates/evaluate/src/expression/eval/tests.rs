@@ -1,25 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	expression::{
-		Expression,
-		compound::{PrefixExpression, PrefixOperator},
-		constant::{CastExpression, ConstantExpression, TypeExpression},
-	},
-	value::column::factory::{bool, float32, float64, int8, int32},
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_core::expression::{
+	Expression,
+	compound::{PrefixExpression, PrefixOperator},
+	constant::{CastExpression, ConstantExpression, TypeExpression},
 };
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		column_view::{ColumnView, ViewData},
-		container::decimal_array::{decimal_at, decimals},
-		value_type::ValueType,
+		Value,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -28,19 +21,12 @@ use crate::{
 	tree::row::{RowExpr, overlay_row},
 };
 
-fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let (layout, rows) = split_batch(&ctx.batch)?;
-	let rows = match ctx.batch.num_columns() {
-		0 => (0..ctx.row_count).map(|_| overlay_row([])).collect(),
-		_ => rows,
-	};
+fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldType, Vec<Value>), ValueError> {
+	let layout = RowLayout::default();
+	let rows = [overlay_row([])];
 	let bound = RowExpr::bind(expr, &layout, ctx)?;
-	let rows = rows
-		.iter()
-		.map(|row| Ok(overlay_row([bound.eval(row, ctx.statement)?])))
-		.collect::<Result<Vec<Row>, ValueError>>()?;
-	let output = collect_batch(&RowLayout::overlay([(bound.name().to_string(), bound.field_type()?)])?, &rows)?;
-	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
+	let values = rows.iter().map(|row| bound.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
+	Ok((bound.field_type()?, values))
 }
 
 #[test]
@@ -62,7 +48,7 @@ fn test_cast_integer() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int32("", [42]).1.as_ref());
+	assert_eq!(result.1, vec![Value::Int32(42)]);
 }
 
 #[test]
@@ -88,7 +74,7 @@ fn test_cast_negative_integer() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int32("", [-42]).1.as_ref());
+	assert_eq!(result.1, vec![Value::Int32(-42)]);
 }
 
 #[test]
@@ -114,7 +100,7 @@ fn test_cast_negative_min() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int8("", [-128]).1.as_ref());
+	assert_eq!(result.1, vec![Value::Int8(-128)]);
 }
 
 #[test]
@@ -136,7 +122,7 @@ fn test_cast_float_8() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float64("", [4.2]).1.as_ref());
+	assert_eq!(result.1, vec![Value::float64(4.2)]);
 }
 
 #[test]
@@ -158,7 +144,7 @@ fn test_cast_float_4() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float32("", [4.2]).1.as_ref());
+	assert_eq!(result.1, vec![Value::float32(4.2_f32)]);
 }
 
 #[test]
@@ -180,7 +166,7 @@ fn test_cast_negative_float_4() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float32("", [-1.1]).1.as_ref());
+	assert_eq!(result.1, vec![Value::float32(-1.1_f32)]);
 }
 
 #[test]
@@ -202,7 +188,7 @@ fn test_cast_negative_float_8() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float64("", [-1.1]).1.as_ref());
+	assert_eq!(result.1, vec![Value::float64(-1.1)]);
 }
 
 #[test]
@@ -224,7 +210,7 @@ fn test_cast_string_to_bool() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), bool("", [false]).1.as_ref());
+	assert_eq!(result.1, vec![Value::Bool(false)]);
 }
 
 #[test]
@@ -299,10 +285,7 @@ fn test_cast_text_to_decimal() {
 	)
 	.unwrap();
 
-	if let ViewData::Decimal(container) = &ColumnView::try_from(&result).unwrap().data {
-		assert_eq!(container.len(), 1);
-		assert!(decimal_at(container, 0).is_some());
-		let value = &decimals(container)[0];
+	if let [Value::Decimal(value)] = result.1.as_slice() {
 		assert_eq!(value.to_string(), "123.4567890000");
 	} else {
 		panic!("Expected Decimal column data");

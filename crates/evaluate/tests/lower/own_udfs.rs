@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
-use reifydb_value::value::Value;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, bool, column, contains, is_variant, none, number, strings, xor,
+	Env, Recorded, and, batch, between, bool, col, column, contains, is_variant, masked, none, number, strings, xor,
 };
 
 #[test]
@@ -20,9 +16,9 @@ fn xor_follows_the_old_truth_table_with_none() {
 	for left in &values {
 		for right in &values {
 			let expression = xor(left.clone(), right.clone());
-			let lowered = env.lowered(&expression, batch(vec![factory::int32("r", [1])])).unwrap();
-			let old = recorded.old(&env, &expression, batch(vec![factory::int32("r", [1])])).unwrap();
-			assert_eq!(lowered.0, old.0, "field of {expression:?}");
+			let lowered = env.lowered(&expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])])).unwrap();
+			let old = recorded.old(&env, &expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])])).unwrap();
+			assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {expression:?}");
 			assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 		}
 	}
@@ -36,8 +32,8 @@ fn xor_over_columns_matches_the_old_path() {
 	]);
 	let env = Env::new();
 	let input = batch(vec![
-		factory::bool("l", [true, true, false, false]),
-		factory::bool("r", [true, false, true, false]),
+		col("l", ValueType::Bool, vec![Value::Bool(true), Value::Bool(true), Value::Bool(false), Value::Bool(false)]),
+		col("r", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)]),
 	]);
 	let expression = xor(column("l"), column("r"));
 
@@ -54,7 +50,7 @@ fn xor_over_a_non_boolean_errors_like_the_old_path() {
 		"OPERATOR_013 \"vxortrue\" Cannot apply XOR operator to number [\"XOR is a logical operator that performs exclusive or on boolean values\", \"To convert numbers to boolean, use comparison operators like: value != 0\", \"For bitwise operations on integers, use the bitwise XOR (^) operator instead\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("v", [1])]);
+	let input = batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1)])]);
 	let expression = xor(column("v"), bool("true"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -71,9 +67,10 @@ fn contains_matches_the_old_path_on_list_rows() {
 		"Field { name: \"contains\", data_type: Boolean } [\"true\", \"true\", \"true\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::any(
+	let input = batch(vec![col(
 		"l",
-		[
+		ValueType::Any,
+		vec![
 			Value::List(vec![Value::Int32(1), Value::Int32(2)]),
 			Value::List(vec![Value::Int32(2)]),
 			Value::Int32(1),
@@ -86,7 +83,7 @@ fn contains_matches_the_old_path_on_list_rows() {
 	] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		let old = recorded.old(&env, &expression, input.clone()).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {expression:?}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {expression:?}");
 		assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 	}
 }
@@ -99,13 +96,13 @@ fn is_variant_reads_the_tag_column_like_the_old_path() {
 		"Field { name: \"is circle\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let tagged = batch(vec![factory::uint8("shape_tag", [0, 1, 0])]);
-	let untagged = batch(vec![factory::int32("other", [1, 2, 3])]);
+	let tagged = batch(vec![col("shape_tag", ValueType::Uint8, vec![Value::Uint8(0), Value::Uint8(1), Value::Uint8(0)])]);
+	let untagged = batch(vec![col("other", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)])]);
 	let expression = is_variant("shape", 0);
 	for input in [tagged, untagged] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		let old = recorded.old(&env, &expression, input).unwrap();
-		assert_eq!(lowered.0, old.0);
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1));
 		assert_eq!(strings(&lowered), strings(&old));
 	}
 }
@@ -115,23 +112,15 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 	// Each own udf must keep the between beside it answering per row over a nullable column.
 	let env = Env::new();
 	let input = batch(vec![
-		masked(factory::int32("n", [5, 0]), vec![true, false]),
-		factory::bool("b", [true, false]),
-		factory::uint8("shape_tag", [0, 1]),
-		factory::any("l", [Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
+		masked(col("n", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0)]), vec![true, false]),
+		col("b", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false)]),
+		col("shape_tag", ValueType::Uint8, vec![Value::Uint8(0), Value::Uint8(1)]),
+		col("l", ValueType::Any, vec![Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
 	]);
 	let guard = || between(column("n"), number("0"), number("10"));
 	for kind in [xor(column("b"), bool("true")), contains(column("l"), vec![number("1")]), is_variant("shape", 0)] {
 		let expression = and(guard(), kind.clone());
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		assert_eq!(strings(&lowered)[0], strings(&env.lowered(&kind, input.clone()).unwrap())[0], "{kind:?}");
-	}
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
 	}
 }

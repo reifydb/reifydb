@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use arrow_select::concat::concat;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -22,7 +17,8 @@ use reifydb_value::value::{
 };
 
 use crate::common::{
-	COMPARE_OPS, Env, Recorded, batch, between, code_of, column, compare, none, number, strings, text, values_of,
+	COMPARE_OPS, Column, Env, Recorded, batch, between, code_of, col, column, compare, masked, none, number, strings,
+	text, values_of,
 };
 
 pub fn samples() -> Vec<(Value, Value)> {
@@ -65,12 +61,9 @@ pub fn samples() -> Vec<(Value, Value)> {
 	]
 }
 
-pub fn nullable_column(name: &str, (first, second): (Value, Value)) -> (FieldRef, ArrayRef) {
+pub fn nullable_column(name: &str, (first, second): (Value, Value)) -> Column {
 	let value_type = first.get_type();
-	let parts = [factory::from_many(name, first, 1), factory::from_many(name, second, 1)];
-	let (field, missing) = factory::none_typed(name, value_type, 1);
-	let array = concat(&[parts[0].1.as_ref(), parts[1].1.as_ref(), missing.as_ref()]).unwrap();
-	(field, array)
+	masked(col(name, value_type, vec![first, second.clone(), second]), vec![true, true, false])
 }
 
 #[test]
@@ -98,7 +91,7 @@ fn an_untyped_none_side_gives_none_on_every_row() {
 	// A bare none compared with anything is unknown, never false, or a negated filter would keep the row.
 	let mut recorded = Recorded::load("an_untyped_none_side_gives_none_on_every_row");
 	let env = Env::new();
-	let input = batch(vec![factory::int32("l", [1, 2])]);
+	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 
 	for op in COMPARE_OPS {
 		for expression in [compare(op, none(), column("l")), compare(op, column("l"), none())] {
@@ -117,7 +110,7 @@ fn a_type_mismatch_errors_even_when_the_batch_is_all_none() {
 	// The type check reads the field, so an all none int column against text still reports the mismatch.
 	let mut recorded = Recorded::load("a_type_mismatch_errors_even_when_the_batch_is_all_none");
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("l", ValueType::Int32, 2)]);
+	let input = batch(vec![masked(col("l", ValueType::Int32, vec![Value::Int32(0); 2]), vec![false; 2])]);
 
 	for op in COMPARE_OPS {
 		let expression = compare(op, column("l"), text("x"));
@@ -137,7 +130,7 @@ fn between_matches_the_old_path_on_columns_without_none() {
 		"Field { name: \"between\", data_type: Boolean } [\"false\", \"false\", \"false\", \"false\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("v", [1, 5, 10, 11])]);
+	let input = batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(10), Value::Int32(11)])]);
 
 	for expression in [
 		between(column("v"), number("5"), number("10")),
@@ -156,7 +149,7 @@ fn between_with_a_none_bound_follows_kleene_where_today_it_errors() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int32 with range of Option(Any) [\"Value is of type: Int32\", \"Range bounds are of type: Option(Any)\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("v", [1, 5])]);
+	let input = batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5)])]);
 	let expression = between(column("v"), none(), number("3"));
 
 	let lowered = env.lowered(&expression, input).unwrap();
@@ -172,7 +165,7 @@ fn between_over_a_nullable_column_keeps_its_defined_rows() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![masked(factory::int32("v", [1, 5, 0]), vec![true, true, false])]);
+	let input = batch(vec![masked(col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]), vec![true, true, false])]);
 	let expression = between(column("v"), number("2"), number("10"));
 
 	let lowered = env.lowered(&expression, input).unwrap();
@@ -189,20 +182,12 @@ fn between_with_a_bound_of_another_type_errors_like_the_old_path() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int32 with range of Utf8 [\"Value is of type: Int32\", \"Range bounds are of type: Utf8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("v", [1, 5])]);
+	let input = batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5)])]);
 
 	for expression in [between(column("v"), text("a"), number("3")), between(column("v"), number("1"), text("z"))] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap_err();
 		let old = recorded.old(&env, &expression, input.clone()).unwrap_err();
 		assert_eq!(lowered, old, "{expression:?}");
 		assert_eq!(lowered.code, "OPERATOR_028");
-	}
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
 	}
 }

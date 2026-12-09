@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::expression::constant::ConstantExpression;
-use reifydb_value::{fragment::Fragment, value::column_view::ColumnView};
+use reifydb_value::{fragment::Fragment, value::Value};
 
 use super::constant_value;
 
@@ -12,9 +12,7 @@ fn a_none_literal_is_a_none_column() {
 		fragment: Fragment::internal("none"),
 	};
 
-	let column = constant_value(&none, "none", 3).unwrap();
-	let view = ColumnView::try_from(&column).unwrap();
+	let (value, field_type) = constant_value(&none).unwrap();
 
-	assert!(view.is_none(), "got {:?}", view.get_type());
-	assert_eq!(view.len(), 3);
+	assert!(matches!(value, Value::None { .. }), "got {:?}", field_type);
 }

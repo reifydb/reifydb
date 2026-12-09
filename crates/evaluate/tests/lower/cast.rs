@@ -6,16 +6,17 @@ use reifydb_core::{
 		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 		evaluate::TargetColumn,
 	},
-	value::column::factory,
 };
 use reifydb_value::value::{
-	column_view::ColumnView,
+	Value,
 	constraint::{Constraint, bytes::FieldBytes},
 	value_type::ValueType,
 };
 
 use crate::{
-	common::{Env, Recorded, batch, bool, cast, cast_constrained, column, evaluate, none, rows, strings, text},
+	common::{
+		Env, Recorded, batch, bool, cast, cast_constrained, col, column, evaluate, masked, none, rows, strings, text,
+	},
 	compare::{nullable_column, samples},
 };
 
@@ -28,7 +29,7 @@ fn a_cast_lowers_to_the_field_and_array_of_the_old_path() {
 
 	for (first, second) in samples() {
 		let source = first.get_type();
-		let plain = factory::from_many("a", first.clone(), 2);
+		let plain = col("a", source.clone(), vec![first.clone(), first.clone()]);
 		let nullable = nullable_column("a", (first, second));
 		for input in [batch(vec![plain]), batch(vec![nullable])] {
 			for to in &targets {
@@ -50,7 +51,7 @@ fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 		"Field { name: \"cast(none, type)\", data_type: Null, nullable: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let none_type = ColumnView::try_from(&recorded.old(&env, &none(), rows(1)).unwrap()).unwrap().get_type();
+	let none_type = recorded.old(&env, &none(), rows(1)).unwrap().2[0].get_type();
 
 	for expression in [cast(bool("true"), ValueType::Bool), cast(none(), none_type)] {
 		let lowered = env.lowered(&expression, rows(2)).unwrap();
@@ -87,11 +88,12 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 		column_type: ValueType::Int8,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
-	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
+	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(300)])]);
+	let mut ctx = env.ctx();
 	ctx.target = Some(target);
 
-	let lowered = evaluate(&ctx, &expression);
-	let old = recorded.answer(evaluate(&ctx, &expression));
+	let lowered = evaluate(&ctx, &input, &expression);
+	let old = recorded.answer(evaluate(&ctx, &input, &expression));
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered.unwrap()), vec!["1", "none"]);
@@ -106,7 +108,7 @@ fn a_cast_of_all_none_matches_the_old_path() {
 		"Field { name: \"cast(a, type)\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("a", ValueType::Int32, 3)]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(0); 3]), vec![false; 3])]);
 
 	for to in [ValueType::Utf8, ValueType::Int64, ValueType::Bool] {
 		let expression = cast(column("a"), to.clone());
@@ -125,7 +127,7 @@ fn a_cast_over_its_byte_limit_fails_like_the_old_path() {
 	]);
 	let env = Env::new();
 	let expression = cast_constrained(column("a"), ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(4)));
-	let input = batch(vec![factory::utf8("a", ["ab", "abcdef"])]);
+	let input = batch(vec![col("a", ValueType::Utf8, vec![Value::Utf8("ab".to_string()), Value::Utf8("abcdef".to_string())])]);
 
 	let lowered = env.lowered(&expression, input.clone());
 	let old = recorded.old(&env, &expression, input);

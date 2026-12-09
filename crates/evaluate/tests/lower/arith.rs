@@ -6,12 +6,13 @@ use reifydb_core::{
 		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 		evaluate::TargetColumn,
 	},
-	value::column::factory,
 };
-use reifydb_value::value::value_type::{ValueType, field::from_field};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::{
-	common::{ARITH_OPS, Env, Recorded, arith, batch, bool, column, evaluate, none, number, rows, strings, text},
+	common::{
+		ARITH_OPS, Env, Recorded, arith, batch, bool, col, column, evaluate, masked, none, number, rows, strings, text,
+	},
 	compare::{nullable_column, samples},
 };
 
@@ -39,11 +40,11 @@ fn every_type_pair_computes_like_the_old_path() {
 fn int32_plus_int32_declares_an_int64_field() {
 	// The declared field is what every node above reads, so it must be the promoted type, not the left type.
 	let env = Env::new();
-	let input = batch(vec![factory::int32("l", [1]), factory::int32("r", [2])]);
+	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1)]), col("r", ValueType::Int32, vec![Value::Int32(2)])]);
 
 	let lowered = env.lowered(&arith("+", column("l"), column("r")), input).unwrap();
 
-	assert_eq!(from_field(&lowered.0).unwrap().value_type, Some(ValueType::Int64));
+	assert_eq!(lowered.1.value_type, Some(ValueType::Int64));
 }
 
 #[test]
@@ -53,7 +54,7 @@ fn an_overflow_errors_with_the_same_span_as_the_old_path() {
 		"NUMBER_002 \"l+r\" number out of range [\"valid range: -170_141_183_460_469_231_731_687_303_715_884_105_728 to 170_141_183_460_469_231_731_687_303_715_884_105_727\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int128("l", [i128::MAX]), factory::int128("r", [1])]);
+	let input = batch(vec![col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]), col("r", ValueType::Int128, vec![Value::Int128(1)])]);
 	let expression = arith("+", column("l"), column("r"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -69,7 +70,7 @@ fn a_division_by_zero_errors_like_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["NUMBER_007 \"l/r\" division by zero []", "NUMBER_007 \"l%r\" division by zero []"]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("l", [1]), factory::int32("r", [0])]);
+	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1)]), col("r", ValueType::Int32, vec![Value::Int32(0)])]);
 
 	for op in ["/", "%"] {
 		let expression = arith(op, column("l"), column("r"));
@@ -87,7 +88,7 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 		"Field { name: \"l + r\", data_type: FixedSizeBinary(16), nullable: true, metadata: {\"ARROW:extension:name\": \"reifydb.int128\"} } [\"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int128("l", [i128::MAX]), factory::int128("r", [1])]);
+	let input = batch(vec![col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]), col("r", ValueType::Int128, vec![Value::Int128(1)])]);
 	let expression = arith("+", column("l"), column("r"));
 	let target = TargetColumn::Partial {
 		source_name: None,
@@ -95,11 +96,11 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 		column_type: ValueType::Int128,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
-	let mut ctx = env.ctx(input);
+	let mut ctx = env.ctx();
 	ctx.target = Some(target);
 
-	let lowered = evaluate(&ctx, &expression).unwrap();
-	let old = recorded.answer(evaluate(&ctx, &expression)).unwrap();
+	let lowered = evaluate(&ctx, &input, &expression).unwrap();
+	let old = recorded.answer(evaluate(&ctx, &input, &expression)).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["none"]);
 	assert_eq!(lowered, old);
@@ -125,7 +126,7 @@ fn an_all_none_operand_keeps_the_declared_field() {
 	// The kernel types an all none batch from empty input, which must agree with the declared field.
 	let mut recorded = Recorded::load("an_all_none_operand_keeps_the_declared_field");
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("l", ValueType::Int32, 2), factory::int32("r", [1, 2])]);
+	let input = batch(vec![masked(col("l", ValueType::Int32, vec![Value::Int32(0); 2]), vec![false; 2]), col("r", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 
 	for op in ARITH_OPS {
 		let expression = arith(op, column("l"), column("r"));
@@ -139,7 +140,7 @@ fn an_untyped_none_operand_takes_the_other_sides_type() {
 	// none plus a column answers none typed as that column, so the declared field must follow the same rule.
 	let mut recorded = Recorded::load("an_untyped_none_operand_takes_the_other_sides_type");
 	let env = Env::new();
-	let input = batch(vec![factory::int32("r", [1, 2])]);
+	let input = batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 
 	for op in ARITH_OPS {
 		for expression in

@@ -3,9 +3,10 @@
 
 use std::{collections::HashMap, fs, sync::Arc, thread};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	frame::cell_text,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	expression::{
 		AliasExpression, Expression,
@@ -25,18 +26,14 @@ use reifydb_core::{
 		},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
-	value::column::factory,
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, SymbolTable, Variable},
-	tree::row::{RowExpr, overlay_row},
+	tree::row::RowExpr,
 };
 use reifydb_routine::function::in_process_functions_default;
-use reifydb_routine_abi::{
-	registry::Routines,
-	value_call::{collect_batch, split_batch},
-};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::CompiledClosure;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
 use reifydb_value::{
@@ -45,7 +42,6 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::Constraint,
 		identity::IdentityId,
 		value_type::{ValueType, field::FieldType},
@@ -92,12 +88,9 @@ impl Env {
 		}
 	}
 
-	pub fn ctx(&self, batch: RecordBatch) -> EvalContext<'_> {
-		let row_count = batch.num_rows();
+	pub fn ctx(&self) -> EvalContext<'_> {
 		EvalContext {
 			target: None,
-			batch,
-			row_count,
 			take: None,
 			params: &self.params,
 			symbols: &self.symbols,
@@ -108,41 +101,82 @@ impl Env {
 		}
 	}
 
-	pub fn lowered(&self, expression: &Expression, batch: RecordBatch) -> Result<(FieldRef, ArrayRef), ValueError> {
-		evaluate(&self.ctx(batch), expression)
+	pub fn lowered(&self, expression: &Expression, input: Input) -> Result<Output, ValueError> {
+		evaluate(&self.ctx(), &input, expression)
 	}
 }
 
-pub fn bind(expression: &Expression, ctx: &EvalContext) -> Result<RowExpr, ValueError> {
-	RowExpr::bind(expression, &split_batch(&ctx.batch)?.0, ctx)
+pub type Column = (String, FieldType, Vec<Value>);
+
+pub type Output = (String, FieldType, Vec<Value>);
+
+#[derive(Clone)]
+pub struct Input {
+	pub layout: RowLayout,
+	pub rows: Vec<Row>,
 }
 
-pub fn evaluate(ctx: &EvalContext, expression: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
-	run(&bind(expression, ctx)?, ctx)
+pub fn col(name: &str, value_type: ValueType, values: Vec<Value>) -> Column {
+	(name.to_string(), FieldType::from(value_type), values)
 }
 
-pub fn run(expr: &RowExpr, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let rows = split_batch(&ctx.batch)?
-		.1
-		.iter()
-		.map(|row| Ok(overlay_row([expr.eval(row, ctx.statement)?])))
-		.collect::<Result<Vec<Row>, ValueError>>()?;
-	let output = collect_batch(&RowLayout::overlay([(expr.name().to_string(), expr.field_type()?)])?, &rows)?;
-	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
+pub fn masked(column: Column, defined: Vec<bool>) -> Column {
+	let (name, field_type, values) = column;
+	if !defined.contains(&false) {
+		return (name, field_type, values);
+	}
+	let inner = field_type.value_type.clone().unwrap_or(ValueType::Any).inner_type().clone();
+	let values = values
+		.into_iter()
+		.zip(defined)
+		.map(|(value, defined)| match defined {
+			true => value,
+			false => Value::none_of(inner.clone()),
+		})
+		.collect();
+	(
+		name,
+		FieldType {
+			value_type: Some(ValueType::Option(Box::new(inner))),
+			..field_type
+		},
+		values,
+	)
 }
 
-pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = columns.into_iter().unzip();
-	RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap()
+pub fn bind(expression: &Expression, ctx: &EvalContext, input: &Input) -> Result<RowExpr, ValueError> {
+	RowExpr::bind(expression, &input.layout, ctx)
 }
 
-pub fn rows(count: usize) -> RecordBatch {
-	batch(vec![factory::int32("filler", vec![0; count])])
+pub fn evaluate(ctx: &EvalContext, input: &Input, expression: &Expression) -> Result<Output, ValueError> {
+	run(&bind(expression, ctx, input)?, ctx, input)
 }
 
-pub fn strings(result: &(FieldRef, ArrayRef)) -> Vec<String> {
-	let view = ColumnView::try_from(result).unwrap();
-	(0..result.1.len()).map(|i| view.as_string(i)).collect()
+pub fn run(expr: &RowExpr, ctx: &EvalContext, input: &Input) -> Result<Output, ValueError> {
+	let values =
+		input.rows.iter().map(|row| expr.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
+	Ok((expr.name().to_string(), expr.field_type()?, values))
+}
+
+pub fn batch(columns: Vec<Column>) -> Input {
+	let layout = RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.clone(), field_type.clone())))
+		.unwrap();
+	let count = columns.first().map_or(0, |(_, _, values)| values.len());
+	let rows = (0..count)
+		.map(|row| Row::new(Default::default(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.collect();
+	Input {
+		layout,
+		rows,
+	}
+}
+
+pub fn rows(count: usize) -> Input {
+	batch(vec![col("filler", ValueType::Int32, vec![Value::Int32(0); count])])
+}
+
+pub fn strings(result: &Output) -> Vec<String> {
+	result.2.iter().map(cell_text).collect()
 }
 
 pub fn frag(text: &str) -> Fragment {
@@ -482,9 +516,9 @@ pub fn map(expressions: Vec<Expression>) -> Expression {
 	})
 }
 
-pub fn describe(result: &Result<(FieldRef, ArrayRef), ValueError>) -> String {
+pub fn describe(result: &Result<Output, ValueError>) -> String {
 	match result {
-		Ok(column) => format!("{:?} {:?}", column.0, strings(column)),
+		Ok(output) => format!("{:?} {:?} {:?}", output.0, output.1, strings(output)),
 		Err(error) => format!("{} {:?} {} {:?}", error.code, error.fragment.text(), error.message, error.notes),
 	}
 	.replace('\n', "\\n")
@@ -516,15 +550,12 @@ impl Recorded {
 		&mut self,
 		env: &Env,
 		expression: &Expression,
-		batch: RecordBatch,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		self.answer(env.lowered(expression, batch))
+		input: Input,
+	) -> Result<Output, ValueError> {
+		self.answer(env.lowered(expression, input))
 	}
 
-	pub fn answer(
-		&mut self,
-		result: Result<(FieldRef, ArrayRef), ValueError>,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
+	pub fn answer(&mut self, result: Result<Output, ValueError>) -> Result<Output, ValueError> {
 		let expected = self.next();
 		assert_eq!(describe(&result), expected, "recorded old answer {}", self.next);
 		result
@@ -559,7 +590,7 @@ pub fn code_of(answer: &str) -> &str {
 
 pub fn name_of(answer: &str) -> String {
 	let mut name = String::new();
-	let mut chars = answer.strip_prefix("Field { name: \"").unwrap().chars();
+	let mut chars = answer.strip_prefix('"').unwrap().chars();
 	while let Some(c) = chars.next() {
 		match c {
 			'\\' => name.push(chars.next().unwrap()),

@@ -1,23 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::{Expression, compound::ExtendExpression},
-	value::column::{factory, nulls::with_nulls},
-};
+use reifydb_core::expression::{Expression, compound::ExtendExpression};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, column, compare, frag, list, map, number, strings, text, tuple,
+	Env, Input, Recorded, and, batch, between, col, column, compare, frag, list, map, masked, number, strings, text,
+	tuple,
 };
 
-fn input() -> RecordBatch {
+fn input() -> Input {
 	batch(vec![
-		factory::int32("a", [1, 2]),
-		factory::utf8("s", ["x", "y"]),
-		masked(factory::int32("n", [5, 0]), vec![true, false]),
+		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]),
+		col("s", ValueType::Utf8, vec![Value::Utf8("x".to_string()), Value::Utf8("y".to_string())]),
+		masked(col("n", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0)]), vec![true, false]),
 	])
 }
 
@@ -35,7 +31,7 @@ fn every_constructor_shape_matches_the_old_path() {
 	] {
 		let lowered = env.lowered(&expression, input()).unwrap();
 		let old = recorded.old(&env, &expression, input()).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {expression:?}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {expression:?}");
 		assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 	}
 }
@@ -47,7 +43,7 @@ fn an_empty_list_matches_the_old_path_on_one_row() {
 		"Field { name: \"[..]\", data_type: LargeBinary, metadata: {\"ARROW:extension:name\": \"reifydb.any\"} } [\"[]\"]",
 	]);
 	let env = Env::new();
-	let one = batch(vec![factory::int32("a", [1])]);
+	let one = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1)])]);
 	let expression = list(vec![]);
 
 	let lowered = env.lowered(&expression, one.clone()).unwrap();
@@ -85,12 +81,4 @@ fn a_constructor_lowers_with_the_rest_of_its_expression() {
 	}
 	let listed = and(guard(), compare("==", list(vec![guard()]), list(vec![guard()])));
 	assert_ne!(env.lowered(&listed, input()).unwrap_err().code, "OPERATOR_028", "a list must not fall back");
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

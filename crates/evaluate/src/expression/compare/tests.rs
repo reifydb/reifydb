@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::builder::ColumnBuilder;
-use reifydb_value::value::{dictionary::DictionaryId, value_type::ValueType};
+use reifydb_value::value::{
+	dictionary::DictionaryId,
+	value_type::{ValueType, field::FieldType},
+};
 
 use super::field_compare_target;
 
-fn id_field(dictionary: Option<DictionaryId>) -> FieldRef {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, 0);
-	if let Some(dictionary) = dictionary {
-		builder.set_dictionary_id(dictionary);
+fn id_field(dictionary: Option<DictionaryId>) -> FieldType {
+	FieldType {
+		dictionary_id: dictionary,
+		..FieldType::from(ValueType::DictionaryId)
 	}
-	builder.finish("c").0
 }
 
 fn target(left: Option<DictionaryId>, right: Option<DictionaryId>, equality: bool) -> Option<ValueType> {
 	let (left, right) = (id_field(left), id_field(right));
-	field_compare_target((&left, &ValueType::DictionaryId), (&right, &ValueType::DictionaryId), equality).unwrap()
+	field_compare_target((&left, &ValueType::DictionaryId), (&right, &ValueType::DictionaryId), equality)
 }
 
 #[test]

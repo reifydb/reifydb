@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, bool, code_of, column, none, not, number, or, rows, strings, values_of,
+	Column, Env, Input, Recorded, and, batch, bool, code_of, col, column, masked, none, not, number, or, rows,
+	strings, values_of,
 };
 
-fn operands() -> RecordBatch {
+fn operands() -> Input {
 	let left = [Some(true), Some(true), Some(true), Some(false), Some(false), Some(false), None, None, None];
 	let right = [Some(true), Some(false), None, Some(true), Some(false), None, Some(true), Some(false), None];
 	batch(vec![optional_bools("l", &left), optional_bools("r", &right)])
 }
 
-fn optional_bools(name: &str, values: &[Option<bool>]) -> (FieldRef, ArrayRef) {
-	let bits: Vec<bool> = values.iter().map(|v| v.unwrap_or(false)).collect();
+fn optional_bools(name: &str, values: &[Option<bool>]) -> Column {
+	let bits: Vec<Value> = values.iter().map(|v| Value::Bool(v.unwrap_or(false))).collect();
 	let validity: Vec<bool> = values.iter().map(|v| v.is_some()).collect();
-	factory::bool_with_bitvec(name, bits, BooleanBuffer::from(validity))
+	masked(col(name, ValueType::Bool, bits), validity)
 }
 
 #[test]
@@ -129,18 +127,10 @@ fn a_type_error_on_the_right_is_raised_even_when_the_left_decides() {
 fn a_typed_operand_that_is_all_none_fails_at_lowering() {
 	// The type check runs on the field, so an int column errors even when this batch holds only none.
 	let env = Env::new();
-	let input = batch(vec![masked(factory::int32("n", [0, 0]), vec![false, false])]);
+	let input = batch(vec![masked(col("n", ValueType::Int32, vec![Value::Int32(0), Value::Int32(0)]), vec![false, false])]);
 
 	let lowered = env.lowered(&and(column("n"), bool("true")), input.clone()).unwrap_err();
 	let typed = env.lowered(&and(number("1"), bool("true")), input).unwrap_err();
 
 	assert_eq!(lowered.code, typed.code);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

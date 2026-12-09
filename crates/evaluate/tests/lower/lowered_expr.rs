@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::common::{Env, Recorded, and, batch, between, column, compare, field_access, number};
+use crate::common::{Env, Recorded, and, batch, between, col, column, compare, field_access, masked, number};
 
 #[test]
 fn a_field_on_a_non_variable_object_keeps_the_old_error() {
@@ -16,7 +13,7 @@ fn a_field_on_a_non_variable_object_keeps_the_old_error() {
 		"QUERY_001 \"missing\" column not found []",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32("a", [1, 2])]);
+	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 
 	for (object, code) in [("a", "RUNTIME_009"), ("missing", "QUERY_001")] {
 		let expression = field_access(column(object), "f");
@@ -31,7 +28,7 @@ fn a_field_on_a_non_variable_object_keeps_the_old_error() {
 fn a_field_on_a_non_variable_object_lowers_with_the_rest_of_its_expression() {
 	// The field error must surface at run time after the between over a nullable column answers.
 	let env = Env::new();
-	let input = batch(vec![masked(factory::int32("a", [5, 0, 20]), vec![true, false, true])]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]), vec![true, false, true])]);
 	let expression = and(
 		between(column("a"), number("2"), number("10")),
 		compare("==", field_access(number("1"), "y"), number("1")),
@@ -40,12 +37,4 @@ fn a_field_on_a_non_variable_object_lowers_with_the_rest_of_its_expression() {
 	let lowered = env.lowered(&expression, input).unwrap_err();
 
 	assert_eq!(lowered.code, "RUNTIME_009");
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

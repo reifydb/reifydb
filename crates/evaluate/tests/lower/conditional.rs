@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, arith, batch, between, bool, code_of, column, compare, conditional, describe, name_of,
-	none, number, strings, text,
+	Env, Input, Recorded, and, arith, batch, between, bool, code_of, col, column, compare, conditional, describe,
+	masked, name_of, none, number, strings, text,
 };
 
-fn input() -> RecordBatch {
+fn input() -> Input {
 	batch(vec![
-		factory::bool("c", [true, false, true, false]),
-		factory::bool_with_bitvec("o", [true, false, false, true], vec![true, false, true, true]),
-		factory::int32("v", [0, 1, 2, 0]),
-		factory::utf8("s", ["", "x", "y", ""]),
-		factory::int32("a", [10, 20, 30, 40]),
-		factory::int64("b", [100, 200, 300, 400]),
-		masked(factory::int32("n", [5, 0, 20, 5]), vec![true, false, true, true]),
+		col("c", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)]),
+		masked(col("o", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(false), Value::Bool(true)]), vec![true, false, true, true]),
+		col("v", ValueType::Int32, vec![Value::Int32(0), Value::Int32(1), Value::Int32(2), Value::Int32(0)]),
+		col("s", ValueType::Utf8, vec![Value::Utf8("".to_string()), Value::Utf8("x".to_string()), Value::Utf8("y".to_string()), Value::Utf8("".to_string())]),
+		col("a", ValueType::Int32, vec![Value::Int32(10), Value::Int32(20), Value::Int32(30), Value::Int32(40)]),
+		col("b", ValueType::Int64, vec![Value::Int64(100), Value::Int64(200), Value::Int64(300), Value::Int64(400)]),
+		masked(col("n", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20), Value::Int32(5)]), vec![true, false, true, true]),
 	])
 }
 
@@ -45,12 +40,11 @@ fn every_if_shape_matches_the_old_path() {
 	for expression in shapes {
 		let old = recorded.next();
 		match env.lowered(&expression, input()) {
-			Ok(lowered) if old.starts_with("Field {") => {
-				let renamed =
-					(Arc::new(lowered.0.as_ref().clone().with_name(name_of(&old))), lowered.1);
+			Ok(lowered) if old.starts_with('"') => {
+				let renamed = (name_of(&old), lowered.1, lowered.2);
 				assert_eq!(describe(&Ok(renamed)), old, "{expression:?}");
 			}
-			Err(lowered) if !old.starts_with("Field {") => {
+			Err(lowered) if !old.starts_with('"') => {
 				assert_eq!(lowered.code, code_of(&old), "{expression:?}")
 			}
 			lowered => panic!("{expression:?}: lowered {lowered:?}, old {old}"),
@@ -66,7 +60,7 @@ fn an_if_is_named_after_its_then_branch_whatever_the_rows_pick() {
 
 	let lowered = env.lowered(&expression, input()).unwrap();
 
-	assert_eq!(lowered.0.name(), "\"yes\"");
+	assert_eq!(lowered.0, "\"yes\"");
 }
 
 #[test]
@@ -114,12 +108,4 @@ fn a_branch_of_another_type_errors_even_when_no_row_picks_it() {
 	assert_eq!(env.lowered(&never, input()).unwrap_err().code, "RUNTIME_012");
 	assert_eq!(env.lowered(&sometimes, input()).unwrap_err().code, "RUNTIME_012");
 	assert_eq!(recorded.old(&env, &sometimes, input()).unwrap_err().code, "RUNTIME_012");
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

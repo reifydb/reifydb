@@ -6,24 +6,17 @@ use std::sync::{
 	atomic::{AtomicUsize, Ordering},
 };
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	registry::Routines,
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, field::from_field},
-};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::{
 	common::{
-		Env, Recorded, and, batch, between, bind, call, cast, code_of, column, none, number, registry, rows,
-		run, strings, text, values_of,
+		Env, Recorded, and, batch, between, bind, call, cast, code_of, col, column, masked, none, number,
+		registry, rows, run, strings, text, values_of,
 	},
 	compare::{nullable_column, samples},
 };
@@ -63,7 +56,7 @@ fn routine_error_carries_the_name_token_fragment() {
 		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::utf8("a", ["x"])]);
+	let input = batch(vec![col("a", ValueType::Utf8, vec![Value::Utf8("x".to_string())])]);
 	let expression = call("math::abs", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -79,7 +72,7 @@ fn unknown_function_matches_the_old_path() {
 	// differently.
 	let mut recorded = Recorded::inline(&["FUNCTION_001 \"no::such\" Unknown function: no::such []"]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32("a", [1])]);
+	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1)])]);
 	let expression = call("no::such", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -112,7 +105,7 @@ fn all_none_args_match_the_old_path() {
 		"Field { name: \"math::abs(a)\", data_type: Int32, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::none_typed("a", ValueType::Int32, 3)]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(0); 3]), vec![false; 3])]);
 	let expression = call("math::abs", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone());
@@ -129,8 +122,7 @@ fn a_routine_over_a_nullable_column_without_nones_declares_the_old_field() {
 		"Field { name: \"math::abs(a)\", data_type: Int32, nullable: true } [\"1\", \"2\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let (field, array) = factory::int32("a", [1, -2]);
-	let input = batch(vec![(Arc::new(field.as_ref().clone().with_nullable(true)), array)]);
+	let input = batch(vec![col("a", ValueType::Option(Box::new(ValueType::Int32)), vec![Value::Int32(1), Value::Int32(-2)])]);
 	let expression = call("math::abs", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone());
@@ -182,7 +174,7 @@ fn is_type_with_a_type_argument_matches_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["Field { name: \"is::type(a, int32)\", data_type: Boolean } [\"true\", \"true\"]"]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32("a", [1, 2])]);
+	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 	let expression = call("is::type", vec![column("a"), column("int32")]);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap();
@@ -196,7 +188,7 @@ fn is_type_with_a_type_argument_matches_the_old_path() {
 fn aggregate_only_routine_in_a_filter_is_unknown() {
 	// A filter must resolve scalar routines only, so an aggregate-only name is unknown there, at its name.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32("a", [1, 2])]);
+	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
 
 	let lowered = env.lowered(&call("stats::digest", vec![column("a")]), input).unwrap_err();
 
@@ -257,10 +249,10 @@ fn a_routine_returning_a_typed_list_plans_and_keeps_its_list_type() {
 		.configure();
 	let env = Env::with_routines(routines, RuntimeContext::testing(0, 0));
 
-	let (field, array) = env.lowered(&call("test::keys", vec![]), rows(3)).unwrap();
+	let (_, field, array) = env.lowered(&call("test::keys", vec![]), rows(3)).unwrap();
 
 	assert_eq!(array.len(), 3);
-	assert_eq!(from_field(&field).unwrap().value_type, Some(ValueType::List(Box::new(ValueType::Uint16))));
+	assert_eq!(field.value_type, Some(ValueType::List(Box::new(ValueType::Uint16))));
 }
 
 struct CountedPrepare {
@@ -335,10 +327,9 @@ fn prepare_runs_once_per_statement_across_batches() {
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
 	let input = rows(4);
-	let lowered = bind(&call("test::counted", vec![number("5")]), &env.ctx(input.clone())).unwrap();
+	let lowered = bind(&call("test::counted", vec![number("5")]), &env.ctx(), &input).unwrap();
 
-	let answers: Vec<Vec<String>> =
-		(0..3).map(|_| strings(&run(&lowered, &env.ctx(input.clone())).unwrap())).collect();
+	let answers: Vec<Vec<String>> = (0..3).map(|_| strings(&run(&lowered, &env.ctx(), &input).unwrap())).collect();
 
 	assert_eq!(prepares.load(Ordering::SeqCst), 1);
 	assert!(answers.iter().all(|answer| answer == &vec!["5".to_string(); 4]), "{answers:?}");
@@ -349,11 +340,12 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 	// A setup kept past its statement would answer the previous statement's constant.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let first = bind(&call("test::counted", vec![number("5")]), &env.ctx(rows(2))).unwrap();
-	let second = bind(&call("test::counted", vec![number("9")]), &env.ctx(rows(2))).unwrap();
+	let input = rows(2);
+	let first = bind(&call("test::counted", vec![number("5")]), &env.ctx(), &input).unwrap();
+	let second = bind(&call("test::counted", vec![number("9")]), &env.ctx(), &input).unwrap();
 
-	let first_answer = strings(&run(&first, &env.ctx(rows(2))).unwrap());
-	let second_answer = strings(&run(&second, &env.ctx(rows(2))).unwrap());
+	let first_answer = strings(&run(&first, &env.ctx(), &input).unwrap());
+	let second_answer = strings(&run(&second, &env.ctx(), &input).unwrap());
 
 	assert_eq!(prepares.load(Ordering::SeqCst), 2);
 	assert_eq!(first_answer, vec!["5", "5"]);
@@ -373,7 +365,7 @@ fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
 	let old = recorded.old(&env, &expression, rows(2)).unwrap();
 
 	assert_eq!(lowered, old);
-	assert_eq!(from_field(&lowered.0).unwrap().value_type, None);
+	assert_eq!(lowered.1.value_type, None);
 }
 
 #[test]
@@ -384,8 +376,8 @@ fn a_fixed_type_routine_lowers_with_the_rest_of_its_expression() {
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![
-		factory::int32("a", [1, 2, 3]),
-		masked(factory::int32("v", [1, 5, 0]), vec![true, true, false]),
+		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
+		masked(col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]), vec![true, true, false]),
 	]);
 	let expression = and(
 		call("is::type", vec![column("a"), column("int32")]),
@@ -435,8 +427,8 @@ fn every_two_argument_arith_routine_declares_the_kernel_field_for_every_numeric_
 			let nullable =
 				batch(vec![nullable_column("l", left.clone()), nullable_column("r", right.clone())]);
 			let plain = batch(vec![
-				factory::from_many("l", left.0.clone(), 2),
-				factory::from_many("r", right.1.clone(), 2),
+				col("l", left.0.get_type(), vec![left.0.clone(); 2]),
+				col("r", right.1.get_type(), vec![right.1.clone(); 2]),
 			]);
 			for name in &names {
 				let expression = call(name, vec![column("l"), column("r")]);
@@ -530,7 +522,7 @@ fn a_none_argument_reaches_meta_type_through_every_other_override() {
 	// none.
 	let mut recorded = Recorded::load("a_none_argument_reaches_meta_type_through_every_other_override");
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![masked(factory::int32("a", [2024, 0]), vec![true, false])]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(2024), Value::Int32(0)]), vec![true, false])]);
 	let calls = [
 		call("math::power", vec![column("a"), number("2")]),
 		call("math::clamp", vec![column("a"), number("0"), number("10")]),
@@ -555,8 +547,7 @@ fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_th
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::add_none", vec![column("a"), column("a")])]);
-	let (field, array) = factory::from_many("a", Value::Int8(1), 3);
-	let without_none = batch(vec![(Arc::new(field.as_ref().clone().with_nullable(true)), array)]);
+	let without_none = batch(vec![col("a", ValueType::Option(Box::new(ValueType::Int8)), vec![Value::Int8(1); 3])]);
 	let with_none = batch(vec![nullable_column("a", (Value::Int8(1), Value::Int8(2)))]);
 
 	let without = strings(&env.lowered(&expression, without_none).unwrap());
@@ -564,12 +555,4 @@ fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_th
 
 	assert_eq!(without, with);
 	assert_ne!(values_of(&recorded.next()), without);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

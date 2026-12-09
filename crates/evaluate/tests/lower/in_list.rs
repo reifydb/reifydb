@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory, nulls::with_nulls};
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::common::{Env, Recorded, and, batch, between, column, in_list, none, number, strings, text};
+use crate::common::{
+	Column, Env, Recorded, and, batch, between, col, column, in_list, masked, none, number, strings, text,
+};
 
-fn int_columns() -> Vec<(FieldRef, ArrayRef)> {
-	vec![factory::int32("v", [1, 2, 3]), masked(factory::int32("n", [1, 0, 3]), vec![true, false, true])]
+fn int_columns() -> Vec<Column> {
+	vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]), masked(col("n", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(3)]), vec![true, false, true])]
 }
 
 #[test]
@@ -34,7 +33,7 @@ fn every_in_shape_matches_the_old_path() {
 	for expression in shapes {
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		let old = recorded.old(&env, &expression, input.clone()).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {expression:?}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {expression:?}");
 		assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 	}
 }
@@ -45,13 +44,13 @@ fn in_over_text_matches_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["Field { name: \"in\", data_type: Boolean } [\"true\", \"false\", \"false\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::utf8("s", ["a", "b", "A"])]);
+	let input = batch(vec![col("s", ValueType::Utf8, vec![Value::Utf8("a".to_string()), Value::Utf8("b".to_string()), Value::Utf8("A".to_string())])]);
 	let expression = in_list(column("s"), vec![text("a"), text("c")], false);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap();
 	let old = recorded.old(&env, &expression, input).unwrap();
 
-	assert_eq!(lowered.0, old.0);
+	assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1));
 	assert_eq!(strings(&lowered), vec!["true", "false", "false"]);
 	assert_eq!(strings(&lowered), strings(&old));
 }
@@ -86,12 +85,4 @@ fn in_lowers_with_the_rest_of_its_expression() {
 	let lowered = env.lowered(&expression, input).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["true", "none", "false"]);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

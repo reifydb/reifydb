@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::{Expression, compound::PrefixOperator},
-	value::column::{factory, nulls::with_nulls},
-};
-use reifydb_value::value::value_type::{ValueType, field::from_field};
+use reifydb_core::expression::{Expression, compound::PrefixOperator};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::{
-	common::{Env, Recorded, batch, column, frag, none, prefix, rows, strings},
+	common::{Env, Recorded, batch, col, column, frag, masked, none, prefix, rows, strings},
 	compare::{nullable_column, samples},
 };
 
@@ -63,8 +57,7 @@ fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
 		let lowered = env.lowered(&minus(column("a")), input.clone()).unwrap();
 		let old = recorded.old(&env, &minus(column("a")), input).unwrap();
 		assert_eq!(lowered, old, "{unsigned:?}");
-		let declared =
-			from_field(&lowered.0).unwrap().value_type.map(|value_type| value_type.inner_type().clone());
+		let declared = lowered.1.value_type.map(|value_type| value_type.inner_type().clone());
 		assert_eq!(declared, Some(signed), "{unsigned:?}");
 	}
 }
@@ -74,7 +67,7 @@ fn negating_the_smallest_signed_value_errors_with_the_prefix_fragment() {
 	// Negation must never wrap, otherwise -int8::MIN silently stays negative.
 	let mut recorded = Recorded::inline(&["NUMBER_002 \"-a\" number out of range [\"valid range: -128 to 127\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::int8("a", [i8::MIN])]);
+	let input = batch(vec![col("a", ValueType::Int8, vec![Value::Int8(i8::MIN)])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone());
 	let old = recorded.old(&env, &minus(column("a")), input);
@@ -88,7 +81,7 @@ fn an_unsigned_value_beyond_the_signed_range_errors_like_the_old_path() {
 	// A uint8 of 200 has no int8 negation, so it must error rather than wrap into the signed range.
 	let mut recorded = Recorded::inline(&["NUMBER_002 \"-a\" number out of range [\"valid range: -128 to 127\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint8("a", [200u8])]);
+	let input = batch(vec![col("a", ValueType::Uint8, vec![Value::Uint8(200u8)])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone());
 	let old = recorded.old(&env, &minus(column("a")), input);
@@ -105,7 +98,7 @@ fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 		"Field { name: \"-none\", data_type: Null, nullable: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![masked(factory::int32("a", [1, 0, -3]), vec![true, false, true])]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(-3)]), vec![true, false, true])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone()).unwrap();
 	let old = recorded.old(&env, &minus(column("a")), input).unwrap();
@@ -124,19 +117,11 @@ fn a_text_operand_errors_like_the_old_path() {
 		"ENG_001 \"\" Frame processing error: Cannot apply arithmetic prefix operator to text []",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::utf8("a", ["x"])]);
+	let input = batch(vec![col("a", ValueType::Utf8, vec![Value::Utf8("x".to_string())])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone());
 	let old = recorded.old(&env, &minus(column("a")), input);
 
 	assert!(old.is_err(), "{old:?}");
 	assert_eq!(lowered, old);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }
