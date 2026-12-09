@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod loader;
-
 use std::sync::Arc;
 
 use arrow_array::{Array, ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_core::value::{
 	batch::select::take_rows,
-	column::factory::{none, rename},
+	column::factory::{any_optional, none, rename},
 };
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::is_constant, context::FunctionContext,
@@ -18,7 +16,7 @@ use reifydb_routine_abi::{
 use reifydb_sdk::common::extern_wasm::marshal::{marshal_columns_to_bytes, unmarshal_columns_from_bytes};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{system_columns::user_columns, value_type::ValueType},
+	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
 };
 
 use crate::loader::extern_wasm::invoke_extern_wasm_module;
@@ -98,7 +96,20 @@ impl<'a> Routine<FunctionContext<'a>> for ExternWasmScalarFunction {
 			unmarshal_columns_from_bytes(&output_bytes).map_err(|e| self.err(e.to_string()))?;
 
 		match user_columns(&output_columns).next() {
-			Some((field, array)) => Ok(rename((field.clone(), array.clone()), ctx.fragment.text())),
+			Some((field, array)) => {
+				let column = (field.clone(), array.clone());
+				let view = ColumnView::try_from(&column).map_err(|e| self.err(e.to_string()))?;
+				if view.get_type().inner_type() == &ValueType::Any {
+					return Ok(rename(column, ctx.fragment.text()));
+				}
+				let values = (0..view.len()).map(|row| match view.get_value(row) {
+					Value::None {
+						..
+					} => None,
+					value => Some(value),
+				});
+				Ok(any_optional(ctx.fragment.text(), values))
+			}
 			None => Ok(none(ctx.fragment.text(), ctx.row_count)),
 		}
 	}
