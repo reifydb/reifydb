@@ -171,10 +171,13 @@ impl InlineRows {
 			let Some(none_type) = none_type else {
 				return Ok((FieldType::default(), all_values.iter().map(|_| Value::none()).collect()));
 			};
-			let base = match none_type {
-				ValueType::Tuple(_) => ValueType::Any,
-				other => other,
-			};
+			let mut base = none_type;
+			while let ValueType::Option(inner) = base {
+				base = *inner;
+			}
+			if let ValueType::Tuple(_) = base {
+				base = ValueType::Any;
+			}
 			return Ok((
 				FieldType::from(ValueType::Option(Box::new(base.clone()))),
 				all_values.iter().map(|_| Value::none_of(base.clone())).collect(),
