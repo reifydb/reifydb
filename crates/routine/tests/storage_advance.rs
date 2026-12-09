@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::view::{RowOverlayIndex, RowSlot},
+};
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
 use reifydb_routine::procedure::storage::advance::StorageAdvanceProcedure;
-use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError, value_call::procedure_batch};
+use reifydb_routine_abi::{
+	Routine, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	value_call::assert_declared_columns,
+};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::normalized_columns;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::column_view},
+	value::{Value, datetime::DateTime, identity::IdentityId},
 };
 
 fn bootstrapped() -> TestEngine {
@@ -40,11 +43,11 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 	let Some(frame) = frames.first() else {
 		return vec![];
 	};
-	let objects = frame_column(&frame, "object_id").unwrap().expect("object_id column");
-	let instants = frame_column(&frame, "complete_through").unwrap().expect("complete_through column");
+	let objects = frame_column(&frame, "object_id").expect("object_id column");
+	let instants = frame_column(&frame, "complete_through").expect("complete_through column");
 
 	let mut rows: Vec<(u64, String)> = (0..objects.len())
-		.filter_map(|row| match (objects.get_value(row), instants.get_value(row)) {
+		.filter_map(|row| match (objects[row].clone(), instants[row].clone()) {
 			(Value::Uint64(object), Value::DateTime(at)) => Some((object, at.to_string())),
 			_ => None,
 		})
@@ -56,8 +59,8 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 fn object_id(t: &TestEngine, name: &str) -> u64 {
 	let frames = t.query(&format!("from system::tables filter {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system::tables frame");
-	let ids = frame_column(&frame, "id").unwrap().expect("id column");
-	match ids.get_value(0) {
+	let ids = frame_column(&frame, "id").expect("id column");
+	match ids[0].clone() {
 		Value::Uint64(id) => id,
 		other => panic!("table '{name}' has no numeric id: {other:?}"),
 	}
@@ -75,7 +78,7 @@ fn assert_through_err(t: &TestEngine, objects: &str, instant: &str) -> String {
 	t.command_err(&format!("call storage::advance({objects}, cast('{instant}Z', datetime))"))
 }
 
-fn run_directly(t: &TestEngine, identity: IdentityId, args: Vec<Value>) -> Result<RecordBatch, RoutineError> {
+fn run_directly(t: &TestEngine, identity: IdentityId, args: Vec<Value>) -> Result<ProcedureOutput, RoutineError> {
 	let services = t.inner().services();
 	let catalog = services.catalog.clone();
 	let params = Params::from(args);
@@ -94,7 +97,8 @@ fn run_directly(t: &TestEngine, identity: IdentityId, args: Vec<Value>) -> Resul
 	};
 	let procedure = StorageAdvanceProcedure::new();
 	let output = procedure.execute(&mut ctx, &[])?;
-	procedure_batch(&procedure, output)
+	assert_declared_columns(&procedure, &output)?;
+	Ok(output)
 }
 
 #[test]
@@ -299,8 +303,8 @@ fn a_privileged_identity_asserts_through_the_same_path() {
 	)
 	.expect("a privileged identity must be able to assert completeness");
 
-	let ids = column_view(&columns, "object_id").unwrap().expect("object_id column");
-	assert_eq!(ids.get_value(0), Value::Uint64(trades), "the returned frame must name the asserted object");
+	let ids = output_column(&columns, "object_id").expect("object_id column");
+	assert_eq!(ids[0], Value::Uint64(trades), "the returned frame must name the asserted object");
 }
 
 fn advance_in(
@@ -308,7 +312,7 @@ fn advance_in(
 	txn: &mut CommandTransaction,
 	object: &str,
 	instant: DateTime,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let services = t.inner().services();
 	let catalog = services.catalog.clone();
 	let params = Params::from(vec![Value::Utf8(object.to_string()), Value::DateTime(instant)]);
@@ -326,7 +330,8 @@ fn advance_in(
 	};
 	let procedure = StorageAdvanceProcedure::new();
 	let output = procedure.execute(&mut ctx, &[])?;
-	procedure_batch(&procedure, output)
+	assert_declared_columns(&procedure, &output)?;
+	Ok(output)
 }
 
 #[test]
@@ -402,7 +407,12 @@ fn concurrent_assertions_on_the_same_object_conflict() {
 	assert_eq!(asserted(&t), vec![(trades, late.to_string())], "the winning assertion must stand alone");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
+}
+
+fn output_column(output: &ProcedureOutput, name: &str) -> Option<Vec<Value>> {
+	let index = output.columns.iter().position(|(column, _)| column == name)?;
+	let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap());
+	Some(output.rows.iter().map(|row| row.value(slot)).collect())
 }

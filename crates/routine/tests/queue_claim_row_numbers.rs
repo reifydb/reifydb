@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{
-	Value,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, row_numbers, system_column},
-};
+use reifydb_testing_flow::rows::{normalized_columns, row_values};
+use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -28,9 +20,9 @@ fn claim(t: &TestEngine, count_max: usize) -> Frame {
 }
 
 fn items(frame: &Frame) -> Vec<u64> {
-	let column = frame_column(&frame, "item").unwrap().expect("claim must return an item column");
+	let column = frame_column(&frame, "item").expect("claim must return an item column");
 	(0..frame.row_count())
-		.map(|i| match column.get_value(i) {
+		.map(|i| match column[i].clone() {
 			Value::Uint64(n) => n,
 			other => panic!("item must be Uint64, got {other:?}"),
 		})
@@ -45,10 +37,10 @@ fn an_empty_claim_still_carries_the_row_number_column() {
 	let frame = claim(&t, 5);
 	assert_eq!(frame.row_count(), 0, "nothing is enqueued, so nothing is claimed");
 	assert!(
-		system_column(&*Box::leak(Box::new(batch_from_frame(&frame))), SystemColumn::RowNumbers).is_some(),
+		frame.layout.position(SystemColumn::RowNumbers.name()).is_some(),
 		"an empty claim must still carry the row-number system column"
 	);
-	assert!(row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(), "an empty claim holds no row numbers");
+	assert!(row_numbers(&frame).is_empty(), "an empty claim holds no row numbers");
 }
 
 #[test]
@@ -68,16 +60,21 @@ fn claimed_rows_are_numbered_by_their_item_ids_not_by_position() {
 		claimed.iter().all(|item| *item > 2),
 		"the second claim must take items past the first two: {claimed:?}"
 	);
-	let numbers: Vec<u64> = row_numbers(&*Box::leak(Box::new(batch_from_frame(&second)))).unwrap().iter().map(|RowNumber(n)| *n).collect();
+	let numbers: Vec<u64> = row_numbers(&second);
 	assert_eq!(numbers, claimed, "the row numbers must be the claimed item ids");
 	assert_ne!(numbers, vec![1, 2], "the row numbers must not be the positional fallback");
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn row_numbers(frame: &Frame) -> Vec<u64> {
+	row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(n) => n,
+			other => panic!("row number must be Uint64, got {other:?}"),
+		})
+		.collect()
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
 }

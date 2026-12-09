@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	sync::{
@@ -18,6 +13,7 @@ use std::{
 use reifydb_codec::frame::Frame;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::normalized_columns;
 use reifydb_value::value::Value;
 
 const WORKERS: usize = 8;
@@ -64,26 +60,26 @@ fn claim(t: &TestEngine, worker: &str, count_max: usize) -> Vec<Delivery> {
 	let frame: &Frame = frames.first().expect("claim must always return a frame");
 
 	let column =
-		|name: &str| frame_column(&frame, name).unwrap().unwrap_or_else(|| panic!("claim must return a {name} column"));
+		|name: &str| frame_column(&frame, name).unwrap_or_else(|| panic!("claim must return a {name} column"));
 	let (items, tenants, tokens, attempts) = (column("item"), column("tenant"), column("token"), column("attempt"));
 
 	(0..frame.row_count())
 		.map(|i| {
-			let item = match items.get_value(i) {
+			let item = match items[i].clone() {
 				Value::Uint64(n) => n,
 				other => panic!("item must be Uint64, got {other:?}"),
 			};
 			Delivery {
 				item,
-				tenant: match tenants.get_value(i) {
+				tenant: match tenants[i].clone() {
 					Value::Utf8(tenant) => tenant,
 					other => panic!("tenant must be Utf8, got {other:?}"),
 				},
-				token: match tokens.get_value(i) {
+				token: match tokens[i].clone() {
 					Value::Utf8(t) => t,
 					other => panic!("token must be Utf8, got {other:?}"),
 				},
-				attempt: match attempts.get_value(i) {
+				attempt: match attempts[i].clone() {
 					Value::Uint32(n) => n,
 					other => panic!("attempt must be Uint32, got {other:?}"),
 				},
@@ -315,9 +311,9 @@ fn test_a_claim_never_hands_out_an_item_whose_payload_it_cannot_read() {
 					continue;
 				}
 				idle = 0;
-				let tenants = frame_column(&frame, "tenant").unwrap().unwrap();
+				let tenants = frame_column(&frame, "tenant").unwrap();
 				for i in 0..frame.row_count() {
-					if matches!(tenants.get_value(i), Value::None { .. }) {
+					if matches!(tenants[i], Value::None { .. }) {
 						*missing.lock() += 1;
 					}
 				}
@@ -327,7 +323,6 @@ fn test_a_claim_never_hands_out_an_item_whose_payload_it_cannot_read() {
 	assert_eq!(*missing.lock(), 0, "claim handed out items whose payload its snapshot cannot see");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
 }

@@ -4,7 +4,7 @@
 use std::{cmp::Ordering, str::FromStr};
 
 use ::uuid::Uuid as StdUuid;
-use arrow_buffer::i256;
+use ethnum::I256;
 use postcard::{from_bytes, to_allocvec};
 
 use super::*;
@@ -249,7 +249,7 @@ fn test_value_every_arm_round_trips() {
 		Value::Uuid4(Uuid4(StdUuid::from_u128(4))),
 		Value::Uuid7(Uuid7(StdUuid::from_u128(77))),
 		Value::Blob(Blob::new(vec![1, 2, 3])),
-		Value::Decimal(Decimal::from_parts(i256::from_i128(-12345), 3).unwrap()),
+		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int32)])),

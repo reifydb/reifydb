@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_routine::procedure::identity::{
 	remove_attribute::RemoveIdentityAttribute, set_attribute::SetIdentityAttribute,
 };
-use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError, value_call::procedure_batch};
+use reifydb_routine_abi::{
+	Routine, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	value_call::assert_declared_columns,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
 };
 
 fn run_set(
@@ -19,7 +22,7 @@ fn run_set(
 	tx: &mut Transaction<'_>,
 	identity: IdentityId,
 	args: Vec<Value>,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let services = t.services();
 	let catalog = t.catalog();
 	let params = Params::from(args);
@@ -36,7 +39,8 @@ fn run_set(
 	};
 	let procedure = SetIdentityAttribute::new();
 	let output = procedure.execute(&mut ctx, &[])?;
-	procedure_batch(&procedure, output)
+	assert_declared_columns(&procedure, &output)?;
+	Ok(output)
 }
 
 fn run_remove(
@@ -44,7 +48,7 @@ fn run_remove(
 	tx: &mut Transaction<'_>,
 	identity: IdentityId,
 	args: Vec<Value>,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let services = t.services();
 	let catalog = t.catalog();
 	let params = Params::from(args);
@@ -61,11 +65,19 @@ fn run_remove(
 	};
 	let procedure = RemoveIdentityAttribute::new();
 	let output = procedure.execute(&mut ctx, &[])?;
-	procedure_batch(&procedure, output)
+	assert_declared_columns(&procedure, &output)?;
+	Ok(output)
 }
 
-fn column_value(columns: &RecordBatch, index: usize) -> Value {
-	ColumnView::try_from((columns.column(index), columns.schema_ref().field(index))).unwrap().get_value(0)
+fn column_value(columns: &ProcedureOutput, index: usize) -> Value {
+	let (overlay, _) = columns
+		.columns
+		.iter()
+		.enumerate()
+		.filter(|(_, (name, _))| name != SystemColumn::RowNumbers.name())
+		.nth(index)
+		.unwrap();
+	columns.rows[0].value(RowSlot::Overlay(RowOverlayIndex::try_from(overlay).unwrap()))
 }
 
 fn stored_value(t: &TestEngine, tx: &mut Transaction<'_>, user: &str, attribute: &str) -> Option<String> {

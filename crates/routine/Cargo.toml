@@ -43,6 +43,7 @@ sha2 = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-test-harness = { workspace = true }
 reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-testing-flow = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

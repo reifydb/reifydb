@@ -3,13 +3,8 @@
 
 use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::value::{
-	column::{builder::ColumnBuilder, factory::none},
-	group::GroupId,
-};
+use reifydb_core::value::group::GroupId;
 use reifydb_routine::function::{
 	math::{avg::Avg, count::Count, max::Max, min::Min, sum::Sum},
 	series::GenerateSeries,
@@ -24,7 +19,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		duration::Duration,
@@ -61,16 +55,16 @@ fn decimal(text: &str) -> Value {
 	Value::Decimal(Decimal::parse(text).expect("the test decimal parses"))
 }
 
-fn column(value_type: ValueType, values: &[Value]) -> (FieldRef, ArrayRef) {
+fn column(value_type: ValueType, values: &[Value]) -> Vec<Value> {
 	// A none of an untyped column cannot go through a typed builder, so it is built as the untyped column.
 	if value_type == ValueType::Any {
-		return none("v", values.len());
+		return none(values.len());
 	}
-	let mut builder = ColumnBuilder::with_capacity(value_type, values.len());
-	for value in values {
-		builder.push_value(value.clone());
-	}
-	builder.finish("v")
+	values.to_vec()
+}
+
+fn none(len: usize) -> Vec<Value> {
+	vec![Value::none(); len]
 }
 
 fn accuracy() -> Vec<LiteralArgument> {
@@ -110,14 +104,13 @@ fn column_answer() -> &'static str {
 fn per_row(
 	function: &dyn Function,
 	literals: &[LiteralArgument],
-	column: &(FieldRef, ArrayRef),
+	column: &[Value],
 	groups: &[u32],
 ) -> Finalized {
 	// The per-value form sees the same rows one at a time, in row order.
 	let mut accumulator = function.accumulator(&mut ctx(), literals).unwrap().expect("an aggregate");
-	let view = ColumnView::try_from(column).unwrap();
 	for (row, group) in groups.iter().enumerate() {
-		accumulator.update(GroupId(*group), &[view.get_value(row)]).map_err(|error| format!("{error:?}"))?;
+		accumulator.update(GroupId(*group), &[column[row].clone()]).map_err(|error| format!("{error:?}"))?;
 	}
 	accumulator.finalize().map_err(|error| format!("{error:?}"))
 }
@@ -232,7 +225,7 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	let durations = column(ValueType::Duration, &[duration(5), duration(2), duration(9)]);
 	let texts = column(ValueType::Utf8, &[Value::utf8("a"), Value::utf8("b")]);
 	let none_texts = column(optional(ValueType::Utf8), &[Value::none_of(ValueType::Utf8)]);
-	let untyped = none("v", 2);
+	let untyped = none(2);
 	let digests = column(
 		optional(digest_of(&[Value::float64(1.0)]).get_type()),
 		&[
@@ -250,7 +243,7 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 		("avg", Box::new(Avg::new()), Vec::new()),
 		("digest", Box::new(StatsDigest::new()), accuracy()),
 	];
-	let inputs: [(&str, &(FieldRef, ArrayRef), &[u32]); 9] = [
+	let inputs: [(&str, &Vec<Value>, &[u32]); 9] = [
 		("ints", &ints, &[0, 1, 0, 1]),
 		("ints, a group of nones only", &ints, &[0, 1, 0, 1]),
 		("small", &small, &[1, 0, 1, 0]),
@@ -271,7 +264,7 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 			}
 		}
 		for (input, column) in [("none texts", &none_texts), ("untyped nones", &untyped)] {
-			let groups: Vec<u32> = (0..column.1.len() as u32).collect();
+			let groups: Vec<u32> = (0..column.len() as u32).collect();
 			let row = per_row(function.as_ref(), literals, column, &groups);
 			let batch = column_answer();
 			if format!("{row:?}") != batch {
@@ -281,7 +274,7 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	}
 	let merge = StatsDigest::new();
 	for (input, column) in [("digests", &digests), ("untyped nones, no accuracy", &untyped)] {
-		let groups: Vec<u32> = vec![0; column.1.len()];
+		let groups: Vec<u32> = vec![0; column.len()];
 		let row = per_row(&merge, &[], column, &groups);
 		let batch = column_answer();
 		if format!("{row:?}") != batch {
@@ -295,11 +288,7 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 fn count_per_row_counts_defined_values_whatever_the_column_is_called() {
 	// A count that takes every row of a column named dummy answers 3 for two defined values.
 	let none_int = Value::none_of(ValueType::Int32);
-	let mut builder = ColumnBuilder::with_capacity(optional(ValueType::Int32), 3);
-	for value in [Value::Int32(1), none_int, Value::Int32(3)] {
-		builder.push_value(value);
-	}
-	let dummy = builder.finish("dummy");
+	let dummy = column(optional(ValueType::Int32), &[Value::Int32(1), none_int, Value::Int32(3)]);
 
 	let counted = per_row(&Count::new(), &[], &dummy, &[0, 0, 0]);
 

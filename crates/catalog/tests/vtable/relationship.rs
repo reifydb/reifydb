@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::interface::catalog::{
@@ -14,10 +11,11 @@ use reifydb_core::interface::catalog::{
 	relationship::{RelationshipCardinality, RelationshipJunction},
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::normalized_columns;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{column_view::ColumnView, identity::IdentityId},
+	value::{Value, identity::IdentityId},
 };
 
 struct Fixture {
@@ -132,7 +130,7 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	];
 	for col_name in expected {
 		assert!(
-			Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().fields().iter().any(|f| f.name() == col_name),
+			frame.layout.columns().iter().any(|column| column.name == col_name),
 			"missing column {col_name}"
 		);
 	}
@@ -140,34 +138,34 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	let cardinality = column(frame, "cardinality");
 	assert_eq!(cardinality.len(), 4, "expected 4 relationship rows");
 
-	let card_values: Vec<String> = (0..cardinality.len()).map(|i| cardinality.as_string(i)).collect();
+	let card_values: Vec<String> = (0..cardinality.len()).map(|i| cardinality[i].to_string()).collect();
 	assert_eq!(card_values, vec!["1:1", "N:1", "1:N", "N:M"]);
 
-	let names: Vec<String> = (0..4).map(|i| column(frame, "name").as_string(i)).collect();
+	let names: Vec<String> = (0..4).map(|i| column(frame, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["r_one_one", "r_many_one", "r_one_many", "r_many_many"]);
 
 	let junction_table_id = column(frame, "junction_table_id");
-	assert_eq!(junction_table_id.as_string(0), "0");
-	assert_eq!(junction_table_id.as_string(1), "0");
-	assert_eq!(junction_table_id.as_string(2), "0");
-	assert_eq!(junction_table_id.as_string(3), f.junction_table.0.to_string());
+	assert_eq!(junction_table_id[0].to_string(), "0");
+	assert_eq!(junction_table_id[1].to_string(), "0");
+	assert_eq!(junction_table_id[2].to_string(), "0");
+	assert_eq!(junction_table_id[3].to_string(), f.junction_table.0.to_string());
 
 	let junction_source_column_id = column(frame, "junction_source_column_id");
-	assert_eq!(junction_source_column_id.as_string(0), "0");
-	assert_eq!(junction_source_column_id.as_string(3), f.junction_source.0.to_string());
+	assert_eq!(junction_source_column_id[0].to_string(), "0");
+	assert_eq!(junction_source_column_id[3].to_string(), f.junction_source.0.to_string());
 
 	let junction_target_column_id = column(frame, "junction_target_column_id");
-	assert_eq!(junction_target_column_id.as_string(0), "0");
-	assert_eq!(junction_target_column_id.as_string(3), f.junction_target.0.to_string());
+	assert_eq!(junction_target_column_id[0].to_string(), "0");
+	assert_eq!(junction_target_column_id[3].to_string(), f.junction_target.0.to_string());
 
 	let source_table_id = column(frame, "source_table_id");
 	for i in 0..4 {
-		assert_eq!(source_table_id.as_string(i), f.source_table.0.to_string());
+		assert_eq!(source_table_id[i].to_string(), f.source_table.0.to_string());
 	}
 
 	let namespace_id = column(frame, "namespace_id");
 	for i in 0..4 {
-		assert_eq!(namespace_id.as_string(i), f.namespace.0.to_string());
+		assert_eq!(namespace_id[i].to_string(), f.namespace.0.to_string());
 	}
 }
 
@@ -205,7 +203,7 @@ fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
 	let frames = t.query(&rql);
 	let frame = frames.first().expect("expected at least one frame");
 
-	let names: Vec<String> = (0..column(frame, "name").len()).map(|i| column(frame, "name").as_string(i)).collect();
+	let names: Vec<String> = (0..column(frame, "name").len()).map(|i| column(frame, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["from_parent"]);
 }
 
@@ -222,8 +220,8 @@ fn ddl_create_one_to_one_relationship_persists_and_appears_in_vtable() {
 	let frames = t.query("from system::relationships filter {name == 'r_one_one'}");
 	let frame = frames.first().unwrap();
 	assert_eq!(column(frame, "name").len(), 1);
-	assert_eq!(column(frame, "cardinality").as_string(0), "1:1");
-	assert_eq!(column(frame, "junction_table_id").as_string(0), "0");
+	assert_eq!(column(frame, "cardinality")[0].to_string(), "1:1");
+	assert_eq!(column(frame, "junction_table_id")[0].to_string(), "0");
 }
 
 #[test]
@@ -239,10 +237,10 @@ fn ddl_create_many_to_many_with_through_records_junction() {
 
 	let frames = t.query("from system::relationships filter {name == 'r_n_m'}");
 	let frame = frames.first().unwrap();
-	assert_eq!(column(frame, "cardinality").as_string(0), "N:M");
-	assert_eq!(column(frame, "junction_table_id").as_string(0), f.junction_table.0.to_string());
-	assert_eq!(column(frame, "junction_source_column_id").as_string(0), f.junction_source.0.to_string());
-	assert_eq!(column(frame, "junction_target_column_id").as_string(0), f.junction_target.0.to_string());
+	assert_eq!(column(frame, "cardinality")[0].to_string(), "N:M");
+	assert_eq!(column(frame, "junction_table_id")[0].to_string(), f.junction_table.0.to_string());
+	assert_eq!(column(frame, "junction_source_column_id")[0].to_string(), f.junction_source.0.to_string());
+	assert_eq!(column(frame, "junction_target_column_id")[0].to_string(), f.junction_target.0.to_string());
 }
 
 #[test]
@@ -331,8 +329,8 @@ fn ddl_duplicate_relationship_is_rejected() {
 	);
 }
 
-fn column<'a>(frame: &'a Frame, name: &str) -> ColumnView<'a> {
-	frame_try_column(&frame, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
+fn column(frame: &Frame, name: &str) -> Vec<Value> {
+	frame_try_column(frame, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
 }
 
 fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> RelationshipToCreate {
@@ -348,12 +346,10 @@ fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> R
 	}
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_try_column(frame: &Frame, name: &str) -> Result<ColumnView<'static>, String> {
-	let batch: &'static RecordBatch =
-		Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows).map_err(|e| e.to_string())?));
-	column_view(batch, name).map_err(|e| e.to_string())?.ok_or_else(|| format!("column not found: {name}"))
+fn frame_try_column(frame: &Frame, name: &str) -> Result<Vec<Value>, String> {
+	normalized_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _)| column == name)
+		.map(|(_, values)| values)
+		.ok_or_else(|| format!("column not found: {name}"))
 }

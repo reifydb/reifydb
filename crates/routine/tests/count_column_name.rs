@@ -3,13 +3,13 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::value::{column::builder::ColumnBuilder, group::GroupId};
+use reifydb_core::value::group::GroupId;
 use reifydb_routine::function::math::count::Count;
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
 fn ctx() -> FunctionContext<'static> {
@@ -29,16 +29,11 @@ fn ctx() -> FunctionContext<'static> {
 #[test]
 fn the_column_form_counts_and_retracts_defined_values_whatever_the_column_is_called() {
 	// A column named dummy must not make count count its none rows.
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Int32)), 3);
-	for value in [Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)] {
-		builder.push_value(value);
-	}
-	let dummy = builder.finish("dummy");
-	let view = ColumnView::try_from(&dummy).unwrap();
+	let dummy = [Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)];
 	let mut accumulator = Count::new().accumulator(&mut ctx(), &[]).unwrap().expect("count is an aggregate");
 
 	for row in 0..3 {
-		accumulator.update(GroupId(0), &[view.get_value(row)]).unwrap();
+		accumulator.update(GroupId(0), &[dummy[row].clone()]).unwrap();
 	}
 	let (_, groups) = accumulator.finalize().unwrap();
 

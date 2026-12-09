@@ -76,11 +76,20 @@ pub fn row_values(layout: &RowLayout, rows: &[Row], name: &str) -> Vec<Value> {
 }
 
 pub fn normalized_columns(layout: &RowLayout, rows: &[Row]) -> Vec<(String, Vec<Value>)> {
-	let layout = rows_layout(layout, rows).unwrap();
-	layout.user_columns().map(|column| (column.name.clone(), normalized_column(column, rows))).collect()
+	typed_columns(layout, rows).into_iter().map(|(name, _, values)| (name, values)).collect()
 }
 
-fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> Vec<Value> {
+pub fn typed_columns(layout: &RowLayout, rows: &[Row]) -> Vec<(String, ValueType, Vec<Value>)> {
+	let layout = rows_layout(layout, rows).unwrap();
+	layout.user_columns()
+		.map(|column| {
+			let (value_type, values) = normalized_column(column, rows);
+			(column.name.clone(), value_type, values)
+		})
+		.collect()
+}
+
+fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Value>) {
 	let declared = column.field_type.value_type.clone().unwrap_or(ValueType::Any);
 	let enum_name = match declared.inner_type() {
 		ValueType::Enum(name) => Some(name.clone()),
@@ -100,11 +109,16 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> Vec<Value> {
 		},
 		(None, ValueType::Any) => match any_column_type(column, &stored) {
 			Some(resolved) => resolved,
-			None => return stored.into_iter().map(|_| Value::none()).collect(),
+			None => {
+				return (
+					ValueType::Option(Box::new(ValueType::Any)),
+					stored.into_iter().map(|_| Value::none()).collect(),
+				);
+			}
 		},
 		(None, _) => declared.clone(),
 	};
-	let (field_type, values) = typed_column(Some(resolved), stored, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(resolved.clone()), stored, |row, expected, found| {
 		panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
 	})
 	.unwrap();
@@ -118,7 +132,23 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> Vec<Value> {
 			decimal_arrow_type(declared.inner_type())
 		);
 	}
-	match enum_name {
+	let built = field_type.value_type.clone().unwrap_or(resolved);
+	let declared_type = match declared.inner_type() {
+		ValueType::Any => built,
+		ValueType::Enum(name) => match declared.is_option() {
+			true => ValueType::Option(Box::new(ValueType::Enum(name.clone()))),
+			false => ValueType::Enum(name.clone()),
+		},
+		_ => declared.clone(),
+	};
+	let value_type = match values.iter().any(|value| matches!(value, Value::None { .. })) {
+		true => match declared_type {
+			ValueType::Option(_) => declared_type,
+			bare => ValueType::Option(Box::new(bare)),
+		},
+		false => declared_type,
+	};
+	let values = match enum_name {
 		Some(name) => values
 			.into_iter()
 			.map(|value| match value {
@@ -127,7 +157,8 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> Vec<Value> {
 			})
 			.collect(),
 		None => values,
-	}
+	};
+	(value_type, values)
 }
 
 fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<ValueType> {
