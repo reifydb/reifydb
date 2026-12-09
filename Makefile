@@ -220,6 +220,7 @@ check-code-quality:
 	@./scripts/check-em-dashes.sh
 	@./scripts/check-result-aliases.sh
 	@./scripts/check-plan-refs.sh
+	@./scripts/check-bin-test-false.sh
 	@cargo run -q --release -p tidy | tail -n 1
 	@cargo hakari generate --diff
 	@cargo hakari manage-deps --dry-run

@@ -13,6 +13,7 @@ doctest = false
 [[bin]]
 name = "reifydb-cli"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 reifydb = { workspace = true, features = ["alloc-jemalloc"] }

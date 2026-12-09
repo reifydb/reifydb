@@ -13,6 +13,7 @@ pco = ["reifydb/column-pco"]
 [[bin]]
 name = "playground"
 path = "src/main.rs"
+test = false
 
 [[bin]]
 name = "ohlcv_bench"

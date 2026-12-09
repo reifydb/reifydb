@@ -10,6 +10,7 @@ description = "WASI bridge for ReifyDB test suite"
 [[bin]]
 name = "bridge"
 path = "src/main.rs"
+test = false
 
 [build-dependencies]
 reifydb-build = { workspace = true }

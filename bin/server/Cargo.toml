@@ -10,6 +10,7 @@ publish = false
 [[bin]]
 name = "reifydb-server"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 reifydb = { workspace = true, features = ["alloc-jemalloc", "server", "sub_flow"] }
