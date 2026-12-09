@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, RecordBatchOptions};
-use arrow_schema::{ArrowError, FieldRef, Schema, SchemaRef};
+use arrow_schema::{ArrowError, FieldRef, Schema};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{
@@ -40,28 +40,6 @@ pub fn mark_field(field: &FieldRef, id: SumTypeId) -> Result<FieldRef, ValueErro
 	}
 	field_type.sumtype = Some(id);
 	Ok(Arc::new(to_field(field.name(), &field_type).with_nullable(field.is_nullable())))
-}
-
-pub fn batch_with(
-	schema: &SchemaRef,
-	columns: Vec<(FieldRef, ArrayRef)>,
-	row_count: usize,
-) -> Result<RecordBatch, ValueError> {
-	let reusable = schema.fields().len() == columns.len()
-		&& schema
-			.fields()
-			.iter()
-			.zip(&columns)
-			.all(|(cached, (field, _))| Arc::ptr_eq(cached, field) || cached == field);
-	if !reusable {
-		return assemble(columns, schema.metadata().clone(), row_count);
-	}
-	RecordBatch::try_new_with_options(
-		schema.clone(),
-		columns.into_iter().map(|(_, array)| array).collect(),
-		&RecordBatchOptions::new().with_row_count(Some(row_count)),
-	)
-	.map_err(frame_error)
 }
 
 pub fn empty_batch() -> RecordBatch {

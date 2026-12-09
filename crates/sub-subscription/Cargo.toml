@@ -32,13 +32,13 @@ reifydb-transaction = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-wal = { workspace = true }
 
-arrow-array = { workspace = true }
 arrow-schema = { workspace = true }
 dashmap = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+arrow-array = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
