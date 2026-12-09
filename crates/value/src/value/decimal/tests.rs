@@ -23,7 +23,7 @@ fn hash_of(decimal: &Decimal) -> u64 {
 
 #[test]
 fn test_new_decimal_valid() {
-	let decimal = Decimal::from_parts(i256::from_i128(12345), 2).unwrap();
+	let decimal = Decimal::from_parts(I256::new(12345), 2).unwrap();
 	assert_eq!(decimal.to_string(), "123.45");
 }
 
@@ -157,20 +157,20 @@ fn serde_keeps_the_scale_not_only_the_value() {
 
 #[test]
 fn display_prints_exactly_scale_fraction_digits() {
-	assert_eq!(Decimal::from_parts(i256::ZERO, 2).unwrap().to_string(), "0.00");
-	assert_eq!(Decimal::from_parts(i256::from_i128(5), 3).unwrap().to_string(), "0.005");
-	assert_eq!(Decimal::from_parts(i256::from_i128(-5), 3).unwrap().to_string(), "-0.005");
-	assert_eq!(Decimal::from_parts(i256::from_i128(-12345), 3).unwrap().to_string(), "-12.345");
-	assert_eq!(Decimal::from_parts(i256::from_i128(1000), 0).unwrap().to_string(), "1000");
+	assert_eq!(Decimal::from_parts(I256::ZERO, 2).unwrap().to_string(), "0.00");
+	assert_eq!(Decimal::from_parts(I256::new(5), 3).unwrap().to_string(), "0.005");
+	assert_eq!(Decimal::from_parts(I256::new(-5), 3).unwrap().to_string(), "-0.005");
+	assert_eq!(Decimal::from_parts(I256::new(-12345), 3).unwrap().to_string(), "-12.345");
+	assert_eq!(Decimal::from_parts(I256::new(1000), 0).unwrap().to_string(), "1000");
 	assert_eq!(Decimal::from_parts(unscaled::MIN, 76).unwrap().to_string(), format!("-0.{}", "9".repeat(76)));
 }
 
 #[test]
 fn from_parts_rejects_seventy_seven_digits_and_scales_past_seventy_six() {
 	assert!(Decimal::from_parts(unscaled::MAX, 76).is_some());
-	assert_eq!(Decimal::from_parts(unscaled::MAX.wrapping_add(i256::ONE), 0), None);
-	assert_eq!(Decimal::from_parts(unscaled::MIN.wrapping_sub(i256::ONE), 0), None);
-	assert_eq!(Decimal::from_parts(i256::ONE, 77), None);
+	assert_eq!(Decimal::from_parts(unscaled::MAX.wrapping_add(I256::ONE), 0), None);
+	assert_eq!(Decimal::from_parts(unscaled::MIN.wrapping_sub(I256::ONE), 0), None);
+	assert_eq!(Decimal::from_parts(I256::ONE, 77), None);
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn equality_order_and_hash_ignore_the_scale() {
 #[test]
 fn order_holds_when_rescaling_would_overflow() {
 	let huge = Decimal::from_parts(unscaled::MAX, 0).unwrap();
-	let tiny = Decimal::from_parts(i256::ONE, 76).unwrap();
+	let tiny = Decimal::from_parts(I256::ONE, 76).unwrap();
 	assert!(huge > tiny);
 	assert!(huge.negate() < tiny);
 	assert!(tiny < huge);
@@ -222,7 +222,7 @@ fn checked_mul_adds_the_scales() {
 	assert_eq!(dec("-1.5").checked_mul(&dec("1.5")).unwrap().to_string(), "-2.25");
 	let wide = Decimal::from_parts(unscaled::pow10(40).unwrap(), 0).unwrap();
 	assert_eq!(wide.checked_mul(&wide), None);
-	let deep = Decimal::from_parts(i256::ONE, 40).unwrap();
+	let deep = Decimal::from_parts(I256::ONE, 40).unwrap();
 	assert_eq!(deep.checked_mul(&deep), None);
 }
 
@@ -246,7 +246,7 @@ fn checked_rem_keeps_the_dividend_sign_and_the_larger_scale() {
 	assert_eq!(dec("7").checked_rem(&dec("0.3")).unwrap().to_string(), "0.1");
 	assert_eq!(dec("7").checked_rem(&dec("0")), None);
 	let huge = Decimal::from_parts(unscaled::MAX, 0).unwrap();
-	let tenths = Decimal::from_parts(i256::from_i128(3), 1).unwrap();
+	let tenths = Decimal::from_parts(I256::new(3), 1).unwrap();
 	assert_eq!(huge.checked_rem(&tenths).unwrap().to_string(), "0.0");
 	let small = dec("0.5");
 	assert_eq!(small.checked_rem(&huge).unwrap().to_string(), "0.5");
@@ -297,28 +297,28 @@ fn float_conversions_go_through_the_shortest_text() {
 
 #[test]
 fn trunc_drops_the_fraction_toward_zero() {
-	assert_eq!(dec("3.7").trunc(), i256::from_i128(3));
-	assert_eq!(dec("-3.7").trunc(), i256::from_i128(-3));
-	assert_eq!(dec("0.999").trunc(), i256::ZERO);
+	assert_eq!(dec("3.7").trunc(), I256::new(3));
+	assert_eq!(dec("-3.7").trunc(), I256::new(-3));
+	assert_eq!(dec("0.999").trunc(), I256::ZERO);
 }
 
 #[test]
 fn ceil_rounds_toward_positive_infinity_exactly() {
-	assert_eq!(dec("3.2").ceil(), i256::from_i128(4));
-	assert_eq!(dec("-3.7").ceil(), i256::from_i128(-3));
-	assert_eq!(dec("5.000").ceil(), i256::from_i128(5));
-	assert_eq!(dec("0.001").ceil(), i256::ONE);
-	assert_eq!(dec("-0.001").ceil(), i256::ZERO);
+	assert_eq!(dec("3.2").ceil(), I256::new(4));
+	assert_eq!(dec("-3.7").ceil(), I256::new(-3));
+	assert_eq!(dec("5.000").ceil(), I256::new(5));
+	assert_eq!(dec("0.001").ceil(), I256::ONE);
+	assert_eq!(dec("-0.001").ceil(), I256::ZERO);
 	assert_eq!(dec("12345678901234567890123456789.5").ceil(), dec("12345678901234567890123456790").unscaled());
 }
 
 #[test]
 fn floor_rounds_toward_negative_infinity_exactly() {
-	assert_eq!(dec("3.7").floor(), i256::from_i128(3));
-	assert_eq!(dec("-3.2").floor(), i256::from_i128(-4));
-	assert_eq!(dec("-5.00").floor(), i256::from_i128(-5));
-	assert_eq!(dec("-0.001").floor(), i256::MINUS_ONE);
-	assert_eq!(dec("0.001").floor(), i256::ZERO);
+	assert_eq!(dec("3.7").floor(), I256::new(3));
+	assert_eq!(dec("-3.2").floor(), I256::new(-4));
+	assert_eq!(dec("-5.00").floor(), I256::new(-5));
+	assert_eq!(dec("-0.001").floor(), I256::MINUS_ONE);
+	assert_eq!(dec("0.001").floor(), I256::ZERO);
 	assert_eq!(dec("-12345678901234567890123456789.5").floor(), dec("-12345678901234567890123456790").unscaled());
 }
 
@@ -354,12 +354,12 @@ fn saturating_ops_clamp_to_seventy_six_nines_with_the_exact_sign() {
 
 #[test]
 fn saturating_mul_rounds_a_scale_past_seventy_six_instead_of_clamping() {
-	let deep = Decimal::from_parts(i256::from_i128(15), 40).unwrap();
+	let deep = Decimal::from_parts(I256::new(15), 40).unwrap();
 	let product = deep.saturating_mul(&deep);
 	assert_eq!(product.scale(), 76);
 	assert_eq!(product, Decimal::zero());
-	let half = Decimal::from_parts(i256::from_i128(5), 40).unwrap();
-	let unit = Decimal::from_parts(i256::ONE, 37).unwrap();
-	assert_eq!(half.saturating_mul(&unit), Decimal::from_parts(i256::ONE, 76).unwrap());
-	assert_eq!(half.negate().saturating_mul(&unit), Decimal::from_parts(i256::MINUS_ONE, 76).unwrap());
+	let half = Decimal::from_parts(I256::new(5), 40).unwrap();
+	let unit = Decimal::from_parts(I256::ONE, 37).unwrap();
+	assert_eq!(half.saturating_mul(&unit), Decimal::from_parts(I256::ONE, 76).unwrap());
+	assert_eq!(half.negate().saturating_mul(&unit), Decimal::from_parts(I256::MINUS_ONE, 76).unwrap());
 }

@@ -1,27 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::sync::Arc;
 
-use arrow_array::{Array, ArrayRef, RecordBatch, make_array};
-use arrow_buffer::NullBuffer;
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::{
-	from::{frames_from_json, parse_json_value},
-	to::convert_frames,
+use reifydb_codec::{
+	frame::Frame,
+	json::{
+		from::{frames_from_json, parse_json_value},
+		to::convert_frames,
+	},
+	row::{layout::RowLayout, view::Row},
 };
+use reifydb_testing_flow::rows::normalized_columns;
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
-	container::any_array::any_array,
-	value_type::{
-		ValueType,
-		field::{FieldType, named},
-	},
+	value_type::{ValueType, field::FieldType},
 };
 use serde_json::json;
+use smallvec::{SmallVec, smallvec};
 
 fn list_int32() -> ValueType {
 	ValueType::list_of(ValueType::Int32)
@@ -39,13 +35,16 @@ fn declared(value_type: ValueType, declared_type: ValueType) -> FieldType {
 	}
 }
 
-fn frame(name: &str, field_type: FieldType, array: ArrayRef) -> Frame {
-	let (field, array) = named(name, field_type, array);
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+fn frame(name: &str, field_type: FieldType, value: Value) -> Frame {
+	Frame {
+		layout: Arc::new(RowLayout::overlay([(name.to_string(), field_type)]).unwrap()),
+		rows: vec![Row::new(SmallVec::new(), smallvec![value])],
+		op: None,
+	}
 }
 
 fn first_value(frame: &Frame) -> Value {
-	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap().get_value(0)
+	normalized_columns(&frame.layout, &frame.rows).remove(0).1.remove(0)
 }
 
 #[test]
@@ -94,7 +93,7 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 	let frame = frame(
 		"regions",
 		declared(declared_type.clone(), declared_type),
-		Arc::new(any_array(vec![Value::List(regions.clone())])),
+		Value::List(regions.clone()),
 	);
 
 	let response = convert_frames(&[frame]).unwrap();
@@ -109,16 +108,10 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 
 #[test]
 fn a_none_list_column_still_renders_as_the_none_marker() {
-	let masked = any_array(vec![Value::List(vec![Value::Int32(1)])])
-		.into_data()
-		.into_builder()
-		.nulls(Some(NullBuffer::from(vec![false])))
-		.build()
-		.unwrap();
 	let frame = frame(
 		"maybe_regions",
 		declared(ValueType::Option(Box::new(list_int32())), list_int32()),
-		make_array(masked),
+		Value::none_of(list_int32()),
 	);
 
 	let response = convert_frames(&[frame]).unwrap();
@@ -127,17 +120,4 @@ fn a_none_list_column_still_renders_as_the_none_marker() {
 	let json = serde_json::to_string(&response).unwrap();
 	let decoded = frames_from_json(&json).unwrap();
 	assert_eq!(first_value(&decoded[0]), Value::none_of(list_int32()));
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

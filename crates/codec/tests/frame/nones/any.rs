@@ -3,20 +3,12 @@
 
 use std::f64::consts::PI;
 
-use reifydb_value::value::{
-	Value,
-	blob::Blob,
-	container::any_array::{any_array, any_array_optional},
-	date::Date,
-	ordered_f64::OrderedF64,
-	uuid::Uuid4,
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, blob::Blob, date::Date, ordered_f64::OrderedF64, uuid::Uuid4, value_type::ValueType};
 
 use crate::common::{ColumnData, data, optional};
 
 fn make(v: Vec<Value>) -> ColumnData {
-	data(ValueType::Any, any_array(v))
+	data(ValueType::Any, v.into_iter().map(|value| Value::Any(Box::new(value))))
 }
 
 crate::nones_tests! {
@@ -35,7 +27,7 @@ fn any_cell_holding_none_of_duration_round_trips() {
 	// A none row next to a value must come back as a null row, never as an encoded none cell.
 	crate::common::round_trip_column(
 		"c",
-		optional(data(ValueType::Any, any_array_optional([None, Some(Value::Int32(5))])), &[false, true]),
+		optional(data(ValueType::Any, [Value::none(), Value::Any(Box::new(Value::Int32(5)))]), &[false, true]),
 	);
 }
 
@@ -45,7 +37,7 @@ fn any_cell_mixed_concrete_and_none_of_different_types_round_trips() {
 		"c",
 		data(
 			ValueType::Any,
-			any_array(vec![
+			[
 				Value::Int32(1),
 				Value::List(vec![Value::none_of(ValueType::Duration)]),
 				Value::Utf8("hello".to_string()),
@@ -54,7 +46,8 @@ fn any_cell_mixed_concrete_and_none_of_different_types_round_trips() {
 				Value::List(vec![Value::none()]),
 				Value::Date(Date::from_days_since_epoch(0).unwrap()),
 				Value::Uuid4(Uuid4(uuid::Uuid::nil())),
-			]),
+			]
+			.map(|value| Value::Any(Box::new(value))),
 		),
 	);
 }

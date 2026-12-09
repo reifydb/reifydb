@@ -3,64 +3,53 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, Int32Array, Int64Array, LargeStringArray, RecordBatch, UInt64Array};
-use arrow_schema::{FieldRef, Schema};
-
 use reifydb_value::value::{
-	column_view::ColumnView,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::{
-		ValueType,
-		field::{FieldType, from_field, to_field},
-	},
+	Value,
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 use smallvec::SmallVec;
 
 use super::*;
 use crate::row::{layout::RowLayout, view::Row};
 
-fn frame_of(batch: RecordBatch) -> Frame {
-	let schema = batch.schema_ref();
-	let mut columns = Vec::new();
-	let mut views = Vec::new();
-	for (field, array) in schema.fields().iter().zip(batch.columns()) {
-		columns.push((field.name().clone(), from_field(field).unwrap()));
-		views.push(ColumnView::try_from((array, field.as_ref())).unwrap());
-	}
-	let rows = (0..batch.num_rows())
-		.map(|row| Row::new(SmallVec::new(), views.iter().map(|view| view.get_value(row)).collect()))
+fn frame_of(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
+	let len = columns.first().map_or(0, |(_, _, values)| values.len());
+	let layout = RowLayout::overlay(columns.iter().map(|(name, value_type, _)| {
+		(
+			name.to_string(),
+			FieldType {
+				value_type: Some(value_type.clone()),
+				..FieldType::default()
+			},
+		)
+	}))
+	.unwrap();
+	let rows = (0..len)
+		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
 		.collect();
 	Frame {
-		layout: Arc::new(RowLayout::overlay(columns).unwrap()),
+		layout: Arc::new(layout),
 		rows,
 		op: None,
 	}
 }
 
-fn column(name: &str, value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
-	let field_type = FieldType {
-		value_type: Some(value_type),
-		..FieldType::default()
-	};
-	(Arc::new(to_field(name, &field_type)), array)
-}
-
 fn make_test_frame() -> Frame {
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = vec![
-		column("id", ValueType::Int64, Arc::new(Int64Array::from(vec![1i64, 2, 3]))),
-		column(
+	frame_of(vec![
+		("id", ValueType::Int64, vec![Value::Int64(1), Value::Int64(2), Value::Int64(3)]),
+		(
 			"name",
 			ValueType::Utf8,
-			Arc::new(LargeStringArray::from(vec!["Alice".to_string(), "Bob".to_string(), String::new()])),
+			vec![Value::Utf8("Alice".to_string()), Value::Utf8("Bob".to_string()), Value::Utf8(String::new())],
 		),
-		column("score", ValueType::Int32, Arc::new(Int32Array::from(vec![100i32, 85, 92]))),
-	]
-	.into_iter()
-	.unzip();
-	let batch = RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap();
-	let batch = with_system_column(batch, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64, 2, 3])))
-		.unwrap();
-	frame_of(batch)
+		("score", ValueType::Int32, vec![Value::Int32(100), Value::Int32(85), Value::Int32(92)]),
+		(
+			SystemColumn::RowNumbers.name(),
+			SystemColumn::RowNumbers.ty(),
+			vec![Value::Uint64(1), Value::Uint64(2), Value::Uint64(3)],
+		),
+	])
 }
 
 #[test]
@@ -76,7 +65,7 @@ fn test_row_count() {
 	let frame = make_test_frame();
 	assert_eq!(frame.row_count(), 3);
 
-	let empty = frame_of(RecordBatch::new_empty(Arc::new(Schema::empty())));
+	let empty = frame_of(vec![]);
 	assert_eq!(empty.row_count(), 0);
 }
 

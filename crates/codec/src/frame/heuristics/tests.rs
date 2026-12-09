@@ -1,44 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, BooleanArray, Int32Array, LargeStringArray};
-use arrow_schema::FieldRef;
 use reifydb_value::value::{
-	column_view::ColumnView,
+	Value,
 	constraint::{precision::Precision, scale::Scale},
-	container::{
-		decimal_array::decimal_array,
-		temporal_array::{date_array, datetime_array, time_array},
-	},
 	date::Date,
 	datetime::DateTime,
 	decimal::Decimal,
 	time::Time,
-	value_type::{
-		ValueType,
-		field::{FieldType, named},
-	},
+	value_type::ValueType,
 };
 
 use super::*;
 
-fn column(value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
-	named("c", FieldType::from(value_type), array)
+fn column(value_type: ValueType, values: impl IntoIterator<Item = Value>) -> (ValueType, Vec<Value>) {
+	(value_type, values.into_iter().collect())
 }
 
-fn view(column: &(FieldRef, ArrayRef)) -> Scratch {
-	let view = ColumnView::try_from(column).unwrap();
-	let mut scratch = Scratch::for_type(&view.base_type(), view.len());
-	for index in 0..view.len() {
-		scratch.push(view.get_value(index)).unwrap();
+fn view((value_type, values): &(ValueType, Vec<Value>)) -> Scratch {
+	let mut scratch = Scratch::for_type(value_type.inner_type(), values.len());
+	for value in values {
+		scratch.push(value.clone()).unwrap();
 	}
 	scratch
 }
 
-fn utf8(values: Vec<String>) -> (FieldRef, ArrayRef) {
-	column(ValueType::Utf8, Arc::new(LargeStringArray::from(values)))
+fn utf8(values: Vec<String>) -> (ValueType, Vec<Value>) {
+	column(ValueType::Utf8, values.into_iter().map(Value::Utf8))
+}
+
+fn decimals(scale: Scale, values: &[Decimal]) -> Vec<Value> {
+	values.iter().map(|value| Value::Decimal(value.rescale(scale.value()).unwrap())).collect()
 }
 
 #[test]
@@ -142,13 +134,13 @@ fn try_numeric_heuristic_i128_and_u128_pick_delta_rle_for_constant_stride() {
 
 #[test]
 fn choose_encoding_ignores_the_heuristic_entirely_when_compression_is_off() {
-	let data = column(ValueType::Int32, Arc::new(Int32Array::from_iter_values((0..100).map(|i| i * 3))));
+	let data = column(ValueType::Int32, (0..100).map(|i| Value::Int32(i * 3)));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::None), Encoding::Plain);
 }
 
 #[test]
 fn choose_encoding_stays_plain_below_min_rows_even_with_compression_on() {
-	let data = column(ValueType::Int32, Arc::new(Int32Array::from(vec![1, 2, 3])));
+	let data = column(ValueType::Int32, [1, 2, 3].map(Value::Int32));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::Fast), Encoding::Plain);
 }
 
@@ -156,14 +148,14 @@ fn choose_encoding_stays_plain_below_min_rows_even_with_compression_on() {
 fn choose_encoding_peels_the_option_wrapper_before_applying_the_heuristic() {
 	let wrapped = column(
 		ValueType::Option(Box::new(ValueType::Utf8)),
-		Arc::new(LargeStringArray::from((0..100).map(|i| format!("v{}", i % 5)).collect::<Vec<String>>())),
+		(0..100).map(|i| Value::Utf8(format!("v{}", i % 5))),
 	);
 	assert_eq!(choose_encoding(&view(&wrapped), CompressionLevel::Fast), Encoding::Dict);
 }
 
 #[test]
 fn choose_encoding_falls_back_to_plain_for_types_with_no_dedicated_heuristic() {
-	let data = column(ValueType::Bool, Arc::new(BooleanArray::from(vec![true, false, true, false, true])));
+	let data = column(ValueType::Bool, [true, false, true, false, true].map(Value::Bool));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::Fast), Encoding::Plain);
 }
 
@@ -171,19 +163,19 @@ fn choose_encoding_falls_back_to_plain_for_types_with_no_dedicated_heuristic() {
 fn choose_encoding_dispatches_temporal_columns_through_their_raw_representation() {
 	let dates = column(
 		ValueType::Date,
-		Arc::new(date_array((0..100).map(|i| Date::from_days_since_epoch(i * 2).unwrap()))),
+		(0..100).map(|i| Value::Date(Date::from_days_since_epoch(i * 2).unwrap())),
 	);
 	assert_eq!(choose_encoding(&view(&dates), CompressionLevel::Fast), Encoding::DeltaRle);
 
 	let datetimes = column(
 		ValueType::DateTime,
-		Arc::new(datetime_array((0..100).map(|i| DateTime::from_nanos(i as i64 * 1_000)))),
+		(0..100).map(|i| Value::DateTime(DateTime::from_nanos(i as i64 * 1_000))),
 	);
 	assert_eq!(choose_encoding(&view(&datetimes), CompressionLevel::Fast), Encoding::DeltaRle);
 
 	let times = column(
 		ValueType::Time,
-		Arc::new(time_array((0..100).map(|i| Time::from_nanos_since_midnight(i as u64 * 1_000).unwrap()))),
+		(0..100).map(|i| Value::Time(Time::from_nanos_since_midnight(i as u64 * 1_000).unwrap())),
 	);
 	assert_eq!(choose_encoding(&view(&times), CompressionLevel::Fast), Encoding::DeltaRle);
 }
@@ -196,12 +188,12 @@ fn choose_encoding_dispatches_fixed_width_family_columns_by_storage_width() {
 	let runny: Vec<Decimal> = (0..100i64).map(|i| Decimal::from_i64(i / 10)).collect();
 	let narrow_column = column(
 		ValueType::decimal(narrow, Scale::new(2)),
-		decimal_array(narrow, Scale::new(2), &runny).into_array(),
+		decimals(Scale::new(2), &runny),
 	);
 	assert_eq!(choose_encoding(&view(&narrow_column), CompressionLevel::Fast), Encoding::Rle);
 	let wide_column = column(
 		ValueType::decimal(wide, Scale::new(2)),
-		decimal_array(wide, Scale::new(2), &runny).into_array(),
+		decimals(Scale::new(2), &runny),
 	);
 	assert_eq!(choose_encoding(&view(&wide_column), CompressionLevel::Fast), Encoding::Rle);
 }

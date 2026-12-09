@@ -3,13 +3,12 @@
 
 use std::f32::consts::PI;
 
-use arrow_array::Float32Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<f32>) -> ColumnData {
-	data(ValueType::Float32, Float32Array::from(v))
+	data(ValueType::Float32, v.into_iter().map(Value::float32))
 }
 
 crate::plain_tests! {

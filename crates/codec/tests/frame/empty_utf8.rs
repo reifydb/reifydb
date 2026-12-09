@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::LargeStringArray;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions};
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data, frame_of, optional, view_at};
@@ -13,10 +11,7 @@ use crate::common::{ColumnData, data, frame_of, optional, view_at};
 
 fn column(values: Vec<&str>, defined: &[bool]) -> ColumnData {
 	optional(
-		data(
-			ValueType::Utf8,
-			LargeStringArray::from(values.into_iter().map(|v| v.to_string()).collect::<Vec<String>>()),
-		),
+		data(ValueType::Utf8, values.into_iter().map(|v| Value::Utf8(v.to_string()))),
 		defined,
 	)
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{blob::Blob, container::varlen_array::blob_array, value_type::ValueType};
+use reifydb_value::value::{Value, blob::Blob, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<Blob>) -> ColumnData {
-	data(ValueType::Blob, blob_array(&v))
+	data(ValueType::Blob, v.into_iter().map(Value::Blob))
 }
 
 crate::nones_tests! {

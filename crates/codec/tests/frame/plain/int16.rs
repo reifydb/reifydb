@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::Int16Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<i16>) -> ColumnData {
-	data(ValueType::Int16, Int16Array::from(v))
+	data(ValueType::Int16, v.into_iter().map(Value::Int16))
 }
 
 crate::plain_tests! {

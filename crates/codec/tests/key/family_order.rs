@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_codec::key::{deserializer::KeyDeserializer, serializer::KeySerializer};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
@@ -10,31 +10,31 @@ use reifydb_value::value::{
 
 const WIDTHS: [(u8, usize); 2] = [(38, 16), (76, 32)];
 
-fn nines(digits: u8) -> i256 {
+fn nines(digits: u8) -> I256 {
 	(0..digits)
-		.fold(i256::ZERO, |acc, _| acc.wrapping_mul(i256::from_i128(10)).wrapping_add(i256::ONE))
-		.wrapping_mul(i256::from_i128(9))
+		.fold(I256::ZERO, |acc, _| acc.wrapping_mul(I256::new(10)).wrapping_add(I256::ONE))
+		.wrapping_mul(I256::new(9))
 }
 
-fn signed_ladder(precision: u8) -> Vec<i256> {
+fn signed_ladder(precision: u8) -> Vec<I256> {
 	let max = nines(precision);
 	let mut ladder = vec![
 		max.wrapping_neg(),
-		i256::from_i128(-256),
-		i256::from_i128(-255),
-		i256::MINUS_ONE,
-		i256::ZERO,
-		i256::ONE,
-		i256::from_i128(255),
-		i256::from_i128(256),
+		I256::new(-256),
+		I256::new(-255),
+		I256::MINUS_ONE,
+		I256::ZERO,
+		I256::ONE,
+		I256::new(255),
+		I256::new(256),
 		max,
 	];
 	if precision > 38 {
-		ladder.insert(1, i256::from_i128(i128::MIN).wrapping_sub(i256::ONE));
-		ladder.insert(2, i256::from_i128(i128::MIN));
+		ladder.insert(1, I256::new(i128::MIN).wrapping_sub(I256::ONE));
+		ladder.insert(2, I256::new(i128::MIN));
 		let len = ladder.len();
-		ladder.insert(len - 1, i256::from_i128(i128::MAX));
-		ladder.insert(len, i256::from_i128(i128::MAX).wrapping_add(i256::ONE));
+		ladder.insert(len - 1, I256::new(i128::MAX));
+		ladder.insert(len, I256::new(i128::MAX).wrapping_add(I256::ONE));
 	}
 	ladder
 }
@@ -97,13 +97,13 @@ fn the_i256_key_layout_is_pinned() {
 	// Stored keys outlive the code, so the flipped sign bit, big-endian order and inversion must never drift.
 	let mut zero = [0xffu8; 32];
 	zero[0] = 0x7f;
-	assert_eq!(reifydb_codec::key::encode_i256(i256::ZERO), zero);
+	assert_eq!(reifydb_codec::key::encode_i256(I256::ZERO), zero);
 	let mut minus_one = [0x00u8; 32];
 	minus_one[0] = 0x80;
-	assert_eq!(reifydb_codec::key::encode_i256(i256::MINUS_ONE), minus_one);
-	assert_eq!(reifydb_codec::key::encode_i256(i256::MAX), [0x00u8; 32]);
-	assert_eq!(reifydb_codec::key::encode_i256(i256::MIN), [0xffu8; 32]);
-	for value in [i256::MIN, i256::MINUS_ONE, i256::ZERO, i256::ONE, i256::MAX] {
+	assert_eq!(reifydb_codec::key::encode_i256(I256::MINUS_ONE), minus_one);
+	assert_eq!(reifydb_codec::key::encode_i256(I256::MAX), [0x00u8; 32]);
+	assert_eq!(reifydb_codec::key::encode_i256(I256::MIN), [0xffu8; 32]);
+	for value in [I256::MIN, I256::MINUS_ONE, I256::ZERO, I256::ONE, I256::MAX] {
 		assert_eq!(reifydb_codec::key::decode_i256(reifydb_codec::key::encode_i256(value)), value);
 	}
 }
@@ -113,6 +113,6 @@ fn a_narrow_int_key_is_the_precision_byte_then_the_i128_encoding() {
 	// Precision 38 must reuse the int128 key bytes, so the header is the only difference from an Int128 key.
 	let key = decimal_key(&Decimal::parse("1.5").unwrap(), 76, 1);
 	let mut expected = vec![!76u8, !1u8];
-	expected.extend_from_slice(&reifydb_codec::key::encode_i256(i256::from_i128(15)));
+	expected.extend_from_slice(&reifydb_codec::key::encode_i256(I256::new(15)));
 	assert_eq!(key, expected);
 }

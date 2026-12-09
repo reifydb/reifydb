@@ -5,22 +5,18 @@
 //! wire format changed, which breaks the TypeScript port and every persisted byte sequence, so it
 //! is never a test to regenerate casually. REIFYDB_GOLDEN_WRITE=1 rewrites them deliberately.
 
-use reifydb_routine_abi::value_call::split_batch;
 use std::{fs, path::PathBuf, str::FromStr, sync::Arc};
 
-use arrow_array::{ArrayRef, BooleanArray, Int32Array, LargeStringArray, RecordBatch};
-use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::{encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
+	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::encode_value,
 };
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
-	container::any_array::any_array_optional,
 	date::Date,
 	datetime::DateTime,
 	decimal::Decimal,
@@ -31,8 +27,9 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::{ValueType, field::named},
+	value_type::ValueType,
 };
+use smallvec::SmallVec;
 
 fn golden_dir() -> PathBuf {
 	PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("golden")
@@ -151,25 +148,36 @@ fn golden_key_codec() {
 #[test]
 fn golden_rbcf_frames() {
 	// A bare Any column can not hold a none, so the anys column must carry its option layer.
-	let concrete_columns: Vec<(&str, ValueType, ArrayRef)> = vec![
-		("bools", ValueType::Bool, Arc::new(BooleanArray::from(vec![true, false, true]))),
-		("ints", ValueType::Int32, Arc::new(Int32Array::from(vec![1, 2, 3]))),
+	let concrete_columns: Vec<(&str, ValueType, Vec<Value>)> = vec![
+		("bools", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true)]),
+		("ints", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
 		(
 			"texts",
 			ValueType::Utf8,
-			Arc::new(LargeStringArray::from(vec!["a".to_string(), "bb".to_string(), "ccc".to_string()])),
+			vec![Value::Utf8("a".to_string()), Value::Utf8("bb".to_string()), Value::Utf8("ccc".to_string())],
 		),
 		(
 			"anys",
 			ValueType::Option(Box::new(ValueType::Any)),
-			Arc::new(any_array_optional([Some(Value::Int32(9)), None, Some(Value::Utf8("x".to_string()))])),
+			vec![
+				Value::Any(Box::new(Value::Int32(9))),
+				Value::none(),
+				Value::Any(Box::new(Value::Utf8("x".to_string()))),
+			],
 		),
 	];
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = concrete_columns
-		.into_iter()
-		.map(|(name, value_type, array)| named(name, value_type.into(), array))
-		.unzip();
-	let frame = frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap());
+	let layout = RowLayout::overlay(
+		concrete_columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
+	)
+	.unwrap();
+	let rows = (0..3)
+		.map(|row| Row::new(SmallVec::new(), concrete_columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.collect();
+	let frame = Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	};
 	let bytes = encode_frames(&[frame], &EncodeOptions::none()).unwrap();
 	check_case("frames/plain_mixed.bin", &bytes);
 }
@@ -218,14 +226,5 @@ fn golden_key_codec_decodes() {
 
 		assert_eq!(decoded, value, "golden fixture {path} must decode back to the value it was written from");
 		assert!(de.is_empty(), "golden fixture {path} must be consumed exactly, with no trailing bytes");
-	}
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
 	}
 }

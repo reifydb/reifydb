@@ -3,13 +3,12 @@
 
 use std::f64::consts::E;
 
-use arrow_array::Float64Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<f64>) -> ColumnData {
-	data(ValueType::Float64, Float64Array::from(v))
+	data(ValueType::Float64, v.into_iter().map(Value::float64))
 }
 
 crate::nones_tests! {

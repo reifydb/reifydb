@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::UInt64Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<u64>) -> ColumnData {
-	data(ValueType::Uint64, UInt64Array::from(v))
+	data(ValueType::Uint64, v.into_iter().map(Value::Uint64))
 }
 
 crate::nones_tests! {

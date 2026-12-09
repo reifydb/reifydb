@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{Int32Array, LargeStringArray};
-use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{
+	Frame,
 	decode::decode_frames,
 	encode::encode_frames,
 	format::{COLUMN_DESCRIPTOR_SIZE, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
 	options::EncodeOptions,
 };
-use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::common::{ColumnData, data, frame_of, optional, view_at};
+use crate::common::{ColumnData, ColumnRead, data, frame_of, optional, view_at};
 
 const DESCRIPTOR: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE;
 const TYPE_CODE_AT: usize = DESCRIPTOR;
@@ -22,7 +21,7 @@ fn option(inner: ColumnData, defined: &[bool]) -> ColumnData {
 }
 
 fn int32(values: Vec<i32>) -> ColumnData {
-	data(ValueType::Int32, Int32Array::from(values))
+	data(ValueType::Int32, values.into_iter().map(Value::Int32))
 }
 
 fn frame(input: ColumnData) -> Frame {
@@ -80,9 +79,9 @@ fn descriptor(bytes: &[u8]) -> Descriptor {
 	}
 }
 
-fn layers(view: &ColumnView<'_>) -> Vec<Vec<bool>> {
-	match view.is_nullable() {
-		true => vec![(0..view.len()).map(|i| !view.none_at(i)).collect()],
+fn layers(view: &ColumnRead) -> Vec<Vec<bool>> {
+	match view.get_type().is_option() {
+		true => vec![(0..view.len()).map(|i| view.is_defined(i)).collect()],
 		false => Vec::new(),
 	}
 }
@@ -160,7 +159,7 @@ fn option_option_utf8_is_rejected_under_every_encoding_choice() {
 	let strings: Vec<String> = (0..40).map(|i| format!("v{}", i % 4)).collect();
 	let outer: Vec<bool> = (0..40).map(|i| i % 5 != 0).collect();
 	let inner: Vec<bool> = (0..40).map(|i| outer[i] && i % 3 != 0).collect();
-	let column = option(data(ValueType::Utf8, LargeStringArray::from(strings.clone())), &inner);
+	let column = option(data(ValueType::Utf8, strings.iter().cloned().map(Value::Utf8)), &inner);
 	for options in [EncodeOptions::none(), EncodeOptions::default(), EncodeOptions::fast()] {
 		let bytes = with_outer_layer(encode(column.clone(), &options), &outer);
 		let d = descriptor(&bytes);

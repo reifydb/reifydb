@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::format::Encoding;
-use reifydb_value::value::{container::temporal_array::datetime_array, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<DateTime>) -> ColumnData {
-	data(ValueType::DateTime, datetime_array(v))
+	data(ValueType::DateTime, v.into_iter().map(Value::DateTime))
 }
 
 crate::delta_tests! {

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{container::temporal_array::duration_array, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<Duration>) -> ColumnData {
-	data(ValueType::Duration, duration_array(v))
+	data(ValueType::Duration, v.into_iter().map(Value::Duration))
 }
 
 crate::plain_tests! {

@@ -3,13 +3,12 @@
 
 use std::iter::repeat_n;
 
-use arrow_array::Int8Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<i8>) -> ColumnData {
-	data(ValueType::Int8, Int8Array::from(v))
+	data(ValueType::Int8, v.into_iter().map(Value::Int8))
 }
 
 crate::rle_tests! {

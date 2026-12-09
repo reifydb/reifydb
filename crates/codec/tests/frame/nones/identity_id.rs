@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{
-	container::uuid_array::identityid_array, identity::IdentityId, uuid::Uuid7, value_type::ValueType,
-};
+use reifydb_value::value::{Value, identity::IdentityId, uuid::Uuid7, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<IdentityId>) -> ColumnData {
-	data(ValueType::IdentityId, identityid_array(v))
+	data(ValueType::IdentityId, v.into_iter().map(Value::IdentityId))
 }
 
 crate::nones_tests! {

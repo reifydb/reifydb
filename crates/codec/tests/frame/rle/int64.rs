@@ -3,13 +3,12 @@
 
 use std::iter::repeat_n;
 
-use arrow_array::Int64Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<i64>) -> ColumnData {
-	data(ValueType::Int64, Int64Array::from(v))
+	data(ValueType::Int64, v.into_iter().map(Value::Int64))
 }
 
 crate::rle_tests! {

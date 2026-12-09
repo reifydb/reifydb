@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
+	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 	json::{
 		from::frames_from_json,
 		to::frames_to_json,
@@ -16,19 +12,15 @@ use reifydb_codec::{
 	},
 	key::serializer::KeySerializer,
 	reader::Reader,
+	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	typeinfo::{decode_value_type, encode_value_type},
 	value::{decode_value, encode_value},
 };
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	container::digest_array::digest_array,
-	digest::Digest,
-	duration::Duration,
-	value_type::{ValueType, field::named},
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
 use serde_json::json;
+use smallvec::{SmallVec, smallvec};
 
 const ACCURACY: u32 = 10_000;
 
@@ -71,21 +63,62 @@ fn duration_digest(millis: &[i64]) -> Digest {
 	digest
 }
 
-fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (ValueType, ArrayRef) {
+fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (ValueType, Vec<Value>) {
 	let value_type = match rows.iter().all(Option::is_some) {
-		true => digest_type(inner, ACCURACY),
-		false => ValueType::Option(Box::new(digest_type(inner, ACCURACY))),
+		true => digest_type(inner.clone(), ACCURACY),
+		false => ValueType::Option(Box::new(digest_type(inner.clone(), ACCURACY))),
 	};
-	(value_type, Arc::new(digest_array(rows)))
+	let values = rows
+		.into_iter()
+		.map(|row| match row {
+			Some(digest) => Value::Digest(Box::new(digest)),
+			None => Value::none_of(digest_type(inner.clone(), ACCURACY)),
+		})
+		.collect();
+	(value_type, values)
 }
 
-fn frame((value_type, array): (ValueType, ArrayRef)) -> Frame {
-	let (field, array) = named("d", value_type.into(), array);
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+fn frame((value_type, values): (ValueType, Vec<Value>)) -> Frame {
+	Frame {
+		layout: Arc::new(RowLayout::overlay([("d".to_string(), value_type.into())]).unwrap()),
+		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		op: None,
+	}
 }
 
-fn view(frame: &Frame) -> ColumnView<'_> {
-	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap()
+struct ColumnRead {
+	value_type: ValueType,
+	values: Vec<Value>,
+}
+
+impl ColumnRead {
+	fn len(&self) -> usize {
+		self.values.len()
+	}
+
+	fn get_type(&self) -> ValueType {
+		self.value_type.clone()
+	}
+
+	fn get_value(&self, row: usize) -> Value {
+		self.values[row].clone()
+	}
+
+	fn is_nullable(&self) -> bool {
+		self.value_type.is_option()
+	}
+
+	fn none_at(&self, row: usize) -> bool {
+		matches!(self.values[row], Value::None { .. })
+	}
+}
+
+fn view(frame: &Frame) -> ColumnRead {
+	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+	ColumnRead {
+		value_type,
+		values,
+	}
 }
 
 fn sample_rows() -> Vec<Option<Digest>> {
@@ -97,7 +130,7 @@ fn sample_rows() -> Vec<Option<Digest>> {
 	]
 }
 
-fn assert_same_cells(expected: &ColumnView, actual: &ColumnView) {
+fn assert_same_cells(expected: &ColumnRead, actual: &ColumnRead) {
 	assert_eq!(expected.len(), actual.len(), "row count changed");
 	for row in 0..expected.len() {
 		assert_eq!(expected.get_value(row), actual.get_value(row), "row {row} changed");
@@ -309,17 +342,4 @@ fn key_serializer_returns_an_error_for_a_digest_instead_of_panicking() {
 	let mut serializer = KeySerializer::new();
 	let nested = Value::List(vec![Value::Int32(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
 	assert!(serializer.try_extend_value(&nested).is_err(), "a digest inside a list reached the key");
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

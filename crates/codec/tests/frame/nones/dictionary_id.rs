@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{
-	container::dictionary_array::dictionary_array, dictionary::DictionaryEntryId, value_type::ValueType,
-};
+use reifydb_value::value::{Value, dictionary::DictionaryEntryId, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<DictionaryEntryId>) -> ColumnData {
-	data(ValueType::DictionaryId, dictionary_array(v))
+	data(ValueType::DictionaryId, v.into_iter().map(Value::DictionaryId))
 }
 
 crate::nones_tests! {

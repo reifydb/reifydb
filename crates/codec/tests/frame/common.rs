@@ -3,74 +3,163 @@
 
 #![allow(dead_code)]
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, RecordBatch, make_array};
-use arrow_buffer::NullBuffer;
-use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions};
+use reifydb_codec::{
+	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
+	row::{layout::RowLayout, view::Row},
+};
+use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::{
-		ValueType,
-		field::{FieldType, named},
-	},
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
+use smallvec::SmallVec;
 
-pub type ColumnData = (FieldType, ArrayRef);
+pub type ColumnData = (FieldType, Vec<Value>);
 
-pub fn data(value_type: ValueType, array: impl Array + 'static) -> ColumnData {
-	(FieldType::from(value_type), Arc::new(array))
+pub struct ColumnRead {
+	value_type: ValueType,
+	values: Vec<Value>,
 }
 
-pub fn optional((field_type, array): ColumnData, defined: &[bool]) -> ColumnData {
+impl ColumnRead {
+	pub fn len(&self) -> usize {
+		self.values.len()
+	}
+
+	pub fn get_type(&self) -> ValueType {
+		self.value_type.clone()
+	}
+
+	pub fn get_value(&self, index: usize) -> Value {
+		self.values[index].clone()
+	}
+
+	pub fn is_defined(&self, index: usize) -> bool {
+		index < self.values.len() && !matches!(self.values[index], Value::None { .. })
+	}
+}
+
+pub fn data(value_type: ValueType, values: impl IntoIterator<Item = Value>) -> ColumnData {
+	(FieldType::from(value_type), values.into_iter().collect())
+}
+
+pub fn optional((field_type, values): ColumnData, defined: &[bool]) -> ColumnData {
 	let value_type = field_type.value_type.clone().expect("an optional column needs a value type");
-	let nulls = NullBuffer::from(defined);
-	let array =
-		make_array(array.to_data().into_builder().nulls(Some(nulls)).build().expect("nulls fit the column"));
+	assert_eq!(values.len(), defined.len(), "nulls fit the column");
+	let values = values
+		.into_iter()
+		.zip(defined)
+		.map(|(value, defined)| match defined {
+			true => value,
+			false => Value::None {
+				inner: value_type.clone(),
+			},
+		})
+		.collect();
 	(
 		FieldType {
 			value_type: Some(ValueType::Option(Box::new(value_type))),
 			..field_type
 		},
-		array,
+		values,
 	)
 }
 
-pub fn column_of(name: &str, (field_type, array): ColumnData) -> (FieldRef, ArrayRef) {
-	named(name, field_type, array)
-}
-
 pub fn frame_of(columns: Vec<(&str, ColumnData)>) -> Frame {
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) =
-		columns.into_iter().map(|(name, data)| column_of(name, data)).unzip();
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).expect("valid batch"))
-}
-
-pub fn frame_without_columns() -> Frame {
-	frame_from_batch(RecordBatch::new_empty(Arc::new(Schema::empty())))
-}
-
-pub fn with_system(frame: Frame, column: SystemColumn, array: ArrayRef) -> Frame {
-	let op = frame.op;
+	let len = columns.first().map_or(0, |(_, (_, values))| values.len());
+	let layout = RowLayout::overlay(
+		columns.iter().map(|(name, (field_type, _))| (name.to_string(), field_type.clone())),
+	)
+	.expect("valid layout");
+	let rows = (0..len)
+		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, (_, values))| values[row].clone()).collect()))
+		.collect();
 	Frame {
-		op,
-		..frame_from_batch(
-			with_system_column(batch_from_frame(&frame), column, array).expect("system column fits the batch"),
-		)
+		layout: Arc::new(layout),
+		rows,
+		op: None,
 	}
 }
 
-pub fn view_at(frame: &Frame, index: usize) -> ColumnView<'static> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
-	ColumnView::try_from((batch.column(index), batch.schema_ref().field(index))).expect("valid column")
+pub fn frame_without_columns() -> Frame {
+	frame_of(vec![])
 }
 
-pub fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
+pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Frame {
+	let holds_nones = values.iter().any(|value| matches!(value, Value::None { .. }));
+	let field_type = FieldType {
+		value_type: Some(match holds_nones {
+			true => ValueType::Option(Box::new(column.ty())),
+			false => column.ty(),
+		}),
+		..FieldType::default()
+	};
+	let rank = |system: SystemColumn| SystemColumn::ALL.iter().position(|other| *other == system);
+	let mut fields: Vec<(String, FieldType)> =
+		frame.layout.columns().iter().map(|other| (other.name.clone(), other.field_type.clone())).collect();
+	let mut rows: Vec<Vec<Value>> = frame.rows.iter().map(|row| frame.layout.values(row).into_iter().collect()).collect();
+	if fields.is_empty() && rows.is_empty() {
+		rows = values.iter().map(|_| Vec::new()).collect();
+	}
+	assert_eq!(rows.len(), values.len(), "system column fits the batch");
+	match fields.iter().position(|(name, _)| name == column.name()) {
+		Some(index) => {
+			fields[index] = (column.name().to_string(), field_type);
+			for (row, value) in rows.iter_mut().zip(values) {
+				row[index] = value;
+			}
+		}
+		None => {
+			let index = fields
+				.iter()
+				.position(|(name, _)| {
+					SystemColumn::from_name(name).is_some_and(|other| rank(other) > rank(column))
+				})
+				.unwrap_or(fields.len());
+			fields.insert(index, (column.name().to_string(), field_type));
+			for (row, value) in rows.iter_mut().zip(values) {
+				row.insert(index, value);
+			}
+		}
+	}
+	Frame {
+		layout: Arc::new(RowLayout::overlay(fields).expect("valid layout")),
+		rows: rows.into_iter().map(|values| Row::new(SmallVec::new(), values.into_iter().collect())).collect(),
+		op: frame.op,
+	}
+}
+
+pub fn columns(frame: &Frame) -> Vec<(String, ColumnRead)> {
+	let mut columns: Vec<(String, ColumnRead)> = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.map(|(name, value_type, values)| (name, ColumnRead { value_type, values }))
+		.collect();
+	for system in SystemColumn::ALL {
+		if frame.layout.position(system.name()).is_none() {
+			continue;
+		}
+		let values = row_values(&frame.layout, &frame.rows, system.name());
+		let holds_nones = values.iter().any(|value| matches!(value, Value::None { .. }));
+		if !frame.rows.is_empty() && values.iter().all(|value| matches!(value, Value::None { .. })) {
+			continue;
+		}
+		let value_type = match holds_nones {
+			true => ValueType::Option(Box::new(system.ty())),
+			false => system.ty(),
+		};
+		columns.push((system.name().to_string(), ColumnRead { value_type, values }));
+	}
+	columns
+}
+
+pub fn view_at(frame: &Frame, index: usize) -> ColumnRead {
+	columns(frame).into_iter().nth(index).map(|(_, column)| column).expect("valid column")
+}
+
+pub fn assert_col_data_eq(a: &ColumnRead, b: &ColumnRead) {
 	assert_eq!(a.len(), b.len(), "column length mismatch");
 	assert_eq!(a.get_type(), b.get_type(), "column type mismatch");
 	for i in 0..a.len() {
@@ -81,11 +170,12 @@ pub fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
 }
 
 pub fn assert_frame_eq(a: &Frame, b: &Frame) {
-	assert_eq!(Box::leak(Box::new(batch_from_frame(a))).num_rows(), Box::leak(Box::new(batch_from_frame(b))).num_rows());
-	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns());
-	for (index, (fa, fb)) in Box::leak(Box::new(batch_from_frame(&a))).schema_ref().fields().iter().zip(Box::leak(Box::new(batch_from_frame(&b))).schema_ref().fields()).enumerate() {
-		assert_eq!(fa.name(), fb.name());
-		assert_col_data_eq(&view_at(a, index), &view_at(b, index));
+	assert_eq!(a.rows.len(), b.rows.len());
+	let (columns_a, columns_b) = (columns(a), columns(b));
+	assert_eq!(columns_a.len(), columns_b.len());
+	for ((name_a, column_a), (name_b, column_b)) in columns_a.iter().zip(&columns_b) {
+		assert_eq!(name_a, name_b);
+		assert_col_data_eq(column_a, column_b);
 	}
 }
 
@@ -481,17 +571,4 @@ macro_rules! delta_rle_tests {
 			$crate::common::round_trip_column("test", $crate::common::optional(make(values), &defined));
 		}
 	};
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

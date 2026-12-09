@@ -7,6 +7,7 @@
 
 use std::str::FromStr;
 
+use ethnum::I256;
 use reifydb_codec::value::{decode_value, encode_value};
 use reifydb_value::value::{
 	Value,
@@ -216,6 +217,6 @@ fn a_family_payload_outside_its_type_is_rejected() {
 	// value.
 	let mut decimal = encode_value(&Value::Decimal(Decimal::zero())).unwrap()[..1].to_vec();
 	decimal.push(77);
-	decimal.extend_from_slice(&arrow_buffer::i256::ONE.to_le_bytes());
+	decimal.extend_from_slice(&I256::ONE.to_le_bytes());
 	assert!(decode_value(&decimal).is_err(), "decimal scale past 76");
 }

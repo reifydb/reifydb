@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
 use reifydb_codec::json::{fixture::frames_from_fixture_json, from::frames_from_json};
-use reifydb_value::value::{column_view::ColumnView, value_type::ValueType};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::value_type::ValueType;
 
 fn fixture(ty: &str) -> String {
 	format!(
@@ -34,10 +32,9 @@ fn the_fixture_notation_carries_the_option_layer_into_the_column_data() {
 	// The notation is only a spelling: what it decodes to still has to be an optional column, or
 	// the corpus would be pinning the wrong thing.
 	let frames = frames_from_fixture_json(&fixture(r#"{"Option":"Int32"}"#)).expect("fixture notation must parse");
-	let batch = &batch_from_frame(&frames[0]);
-	let data = ColumnView::try_from((batch.column(0), batch.schema_ref().field(0))).unwrap();
-	assert_eq!(data.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
-	assert!(data.is_nullable(), "an Option type must decode into optional column data");
+	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows).remove(0);
+	assert_eq!(value_type, ValueType::Option(Box::new(ValueType::Int32)));
+	assert!(value_type.is_option(), "an Option type must decode into optional column data");
 }
 
 #[test]
@@ -55,8 +52,4 @@ fn the_wire_reader_rejects_the_fixture_notation() {
 	let err = frames_from_json(&fixture(r#""Int32""#))
 		.expect_err("the fixture notation must not be readable as the wire descriptor");
 	assert!(err.to_string().contains("expected a type descriptor object"), "got: {err}");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

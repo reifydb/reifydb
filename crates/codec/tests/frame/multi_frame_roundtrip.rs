@@ -5,24 +5,13 @@
 //! whose metadata arrays are present shifts the byte offsets of everything after it, so a decoder
 //! that mistakes their length reads the next column descriptor misaligned.
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use std::sync::Arc;
+use reifydb_codec::frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions};
+use reifydb_testing_flow::rows::row_values;
+use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
-use arrow_array::{ArrayRef, Int32Array, LargeStringArray, UInt64Array};
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
-use reifydb_value::value::{
-	column_view::ColumnView,
-	container::temporal_array::datetime_array,
-	datetime::DateTime,
-	system_columns::{SystemColumn, created_at, row_numbers, time, updated_at},
-	value_type::ValueType,
-};
+use crate::common::{ColumnData, ColumnRead, columns, data, frame_of, with_system};
 
-use crate::common::{ColumnData, data, frame_of, view_at, with_system};
-
-fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
+fn assert_col_data_eq(a: &ColumnRead, b: &ColumnRead) {
 	assert_eq!(a.len(), b.len(), "column length mismatch");
 	for i in 0..a.len() {
 		let va = a.get_value(i);
@@ -31,37 +20,63 @@ fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
 	}
 }
 
-fn names(frame: &Frame) -> Vec<&str> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
-	batch.schema_ref().fields().iter().map(|field| field.name().as_str()).collect()
+fn names(frame: &Frame) -> Vec<String> {
+	columns(frame).into_iter().map(|(name, _)| name).collect()
+}
+
+fn system_values(frame: &Frame, column: SystemColumn) -> Vec<Value> {
+	match columns(frame).iter().any(|(name, _)| name == column.name()) {
+		true => row_values(&frame.layout, &frame.rows, column.name()),
+		false => Vec::new(),
+	}
+}
+
+fn row_numbers(frame: &Frame) -> Vec<u64> {
+	system_values(frame, SystemColumn::RowNumbers)
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(row_number) => row_number,
+			other => panic!("a row number column holds {other:?}"),
+		})
+		.collect()
+}
+
+fn timestamps(frame: &Frame, column: SystemColumn) -> Vec<DateTime> {
+	system_values(frame, column)
+		.into_iter()
+		.map(|value| match value {
+			Value::DateTime(datetime) => datetime,
+			other => panic!("a {column} column holds {other:?}"),
+		})
+		.collect()
 }
 
 fn assert_frame_eq(a: &Frame, b: &Frame) {
-	let (batch_a, batch_b) = (batch_from_frame(a), batch_from_frame(b));
-	let (rows_a, rows_b) = (row_numbers(&batch_a).unwrap(), row_numbers(&batch_b).unwrap());
+	let (rows_a, rows_b) = (row_numbers(a), row_numbers(b));
 	assert_eq!(rows_a.len(), rows_b.len(), "row_numbers length mismatch");
 	for (i, (ra, rb)) in rows_a.iter().zip(rows_b).enumerate() {
-		assert_eq!(ra.value(), rb.value(), "row_number mismatch at {}", i);
+		assert_eq!(*ra, rb, "row_number mismatch at {}", i);
 	}
-	let (created_a, created_b) = (created_at(&batch_a).unwrap(), created_at(&batch_b).unwrap());
+	let (created_a, created_b) = (timestamps(a, SystemColumn::CreatedAt), timestamps(b, SystemColumn::CreatedAt));
 	assert_eq!(created_a.len(), created_b.len(), "created_at length mismatch");
 	for (i, (ca, cb)) in created_a.iter().zip(created_b).enumerate() {
 		assert_eq!(ca.to_nanos(), cb.to_nanos(), "created_at mismatch at {}", i);
 	}
-	let (updated_a, updated_b) = (updated_at(&batch_a).unwrap(), updated_at(&batch_b).unwrap());
+	let (updated_a, updated_b) = (timestamps(a, SystemColumn::UpdatedAt), timestamps(b, SystemColumn::UpdatedAt));
 	assert_eq!(updated_a.len(), updated_b.len(), "updated_at length mismatch");
 	for (i, (ua, ub)) in updated_a.iter().zip(updated_b).enumerate() {
 		assert_eq!(ua.to_nanos(), ub.to_nanos(), "updated_at mismatch at {}", i);
 	}
-	let (time_a, time_b) = (time(&batch_a).unwrap(), time(&batch_b).unwrap());
+	let (time_a, time_b) = (timestamps(a, SystemColumn::Time), timestamps(b, SystemColumn::Time));
 	assert_eq!(time_a.len(), time_b.len(), "time length mismatch");
 	for (i, (ta, tb)) in time_a.iter().zip(time_b).enumerate() {
 		assert_eq!(ta.to_nanos(), tb.to_nanos(), "time mismatch at {}", i);
 	}
-	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "column count mismatch");
-	for (index, (na, nb)) in names(a).into_iter().zip(names(b)).enumerate() {
+	let (columns_a, columns_b) = (columns(a), columns(b));
+	assert_eq!(columns_a.len(), columns_b.len(), "column count mismatch");
+	for ((na, column_a), (nb, column_b)) in columns_a.iter().zip(&columns_b) {
 		assert_eq!(na, nb);
-		assert_col_data_eq(&view_at(a, index), &view_at(b, index));
+		assert_col_data_eq(column_a, column_b);
 	}
 }
 
@@ -75,7 +90,7 @@ fn round_trip_multi(frames: Vec<Frame>) {
 }
 
 fn assert_frame_eq_with_idx(idx: usize, a: &Frame, b: &Frame) {
-	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "frame[{idx}] column count mismatch");
+	assert_eq!(columns(a).len(), columns(b).len(), "frame[{idx}] column count mismatch");
 	for (na, nb) in names(a).into_iter().zip(names(b)) {
 		assert_eq!(na, nb, "frame[{idx}] column name mismatch");
 	}
@@ -83,19 +98,19 @@ fn assert_frame_eq_with_idx(idx: usize, a: &Frame, b: &Frame) {
 }
 
 fn int32(values: Vec<i32>) -> ColumnData {
-	data(ValueType::Int32, Int32Array::from(values))
+	data(ValueType::Int32, values.into_iter().map(Value::Int32))
 }
 
 fn utf8(values: Vec<&str>) -> ColumnData {
-	data(ValueType::Utf8, LargeStringArray::from(values.into_iter().map(str::to_string).collect::<Vec<_>>()))
+	data(ValueType::Utf8, values.into_iter().map(|value| Value::Utf8(value.to_string())))
 }
 
-fn row_number_array(values: Vec<u64>) -> ArrayRef {
-	Arc::new(UInt64Array::from(values))
+fn row_number_array(values: Vec<u64>) -> Vec<Value> {
+	values.into_iter().map(Value::Uint64).collect()
 }
 
-fn datetimes(nanos: impl IntoIterator<Item = i64>) -> ArrayRef {
-	Arc::new(datetime_array(nanos.into_iter().map(DateTime::from_nanos)))
+fn datetimes(nanos: impl IntoIterator<Item = i64>) -> Vec<Value> {
+	nanos.into_iter().map(|n| Value::DateTime(DateTime::from_nanos(n))).collect()
 }
 
 fn frame_int32(name: &str, values: Vec<i32>) -> Frame {
@@ -185,8 +200,4 @@ fn frame_with_only_metadata_take_one_then_aggregate() {
 		("c", int32(vec![19, 21])),
 	]);
 	round_trip_multi(vec![sort_take_frame, aggregate_frame]);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
 
-use arrow_array::{LargeStringArray, RecordBatch};
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::{
-	from::{parse_json_value, parse_value},
-	none_marker,
-	to::convert_frames,
+use reifydb_codec::{
+	frame::Frame,
+	json::{
+		from::{parse_json_value, parse_value},
+		none_marker,
+		to::convert_frames,
+	},
+	row::{layout::RowLayout, view::Row},
 };
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, field::named},
-};
+use reifydb_value::value::{Value, value_type::ValueType};
+use smallvec::{SmallVec, smallvec};
 
 // An empty string is a value. A column holding one must stay distinguishable from a column holding
 // nothing, on the wire and back, or every empty cell silently reads as absent.
@@ -25,14 +23,21 @@ fn option_utf8() -> ValueType {
 }
 
 fn frame_with(values: Vec<&str>, defined: &[bool]) -> Frame {
-	let array = LargeStringArray::from(
-		values.into_iter()
-			.zip(defined)
-			.map(|(v, &d)| d.then(|| v.to_string()))
-			.collect::<Vec<Option<String>>>(),
-	);
-	let (field, array) = named("value", option_utf8().into(), Arc::new(array));
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	let layout = RowLayout::overlay([("value".to_string(), option_utf8().into())]).unwrap();
+	let rows = values
+		.into_iter()
+		.zip(defined)
+		.map(|(v, &d)| match d {
+			true => Value::Utf8(v.to_string()),
+			false => Value::none_of(ValueType::Utf8),
+		})
+		.map(|value| Row::new(SmallVec::new(), smallvec![value]))
+		.collect();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }
 
 #[test]
@@ -65,13 +70,4 @@ fn an_empty_string_and_a_none_survive_the_render_and_parse_round_trip() {
 		parse_json_value(&column.r#type.value_type, &column.payload[1]),
 		Ok(Value::none_of(ValueType::Utf8))
 	);
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
 }

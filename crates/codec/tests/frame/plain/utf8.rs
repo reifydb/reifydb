@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::LargeStringArray;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<String>) -> ColumnData {
-	data(ValueType::Utf8, LargeStringArray::from(v))
+	data(ValueType::Utf8, v.into_iter().map(Value::Utf8))
 }
 
 crate::plain_tests! {

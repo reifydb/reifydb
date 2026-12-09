@@ -3,13 +3,12 @@
 
 use std::iter::repeat_n;
 
-use arrow_array::UInt32Array;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<u32>) -> ColumnData {
-	data(ValueType::Uint32, UInt32Array::from(v))
+	data(ValueType::Uint32, v.into_iter().map(Value::Uint32))
 }
 
 crate::rle_tests! {

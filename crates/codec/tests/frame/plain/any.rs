@@ -3,12 +3,12 @@
 
 use std::f64::consts::PI;
 
-use reifydb_value::value::{Value, container::any_array::any_array, ordered_f64::OrderedF64, value_type::ValueType};
+use reifydb_value::value::{Value, ordered_f64::OrderedF64, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<Value>) -> ColumnData {
-	data(ValueType::Any, any_array(v))
+	data(ValueType::Any, v.into_iter().map(|value| Value::Any(Box::new(value))))
 }
 
 crate::plain_tests! {

@@ -5,30 +5,20 @@
 //! RBCF Any column, a row Any field, and a keycode key must present the same leading kind byte and
 //! round-trip to the same value.
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::sync::Arc;
 
-use arrow_array::{LargeBinaryArray, RecordBatch};
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
+	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::encode_value,
 };
+use reifydb_testing_flow::rows::row_values;
 use reifydb_value::value::{
-	Value,
-	blob::Blob,
-	constraint::TypeConstraint,
-	container::any_array::{self, any_array},
-	date::Date,
-	ordered_f64::OrderedF64,
-	value_type::{
-		ValueType,
-		field::{from_field, named},
-	},
+	Value, blob::Blob, constraint::TypeConstraint, date::Date, ordered_f64::OrderedF64, value_type::ValueType,
 };
+use smallvec::{SmallVec, smallvec};
 
 fn cross_codec_values() -> Vec<Value> {
 	vec![
@@ -66,15 +56,26 @@ fn kind_byte_is_identical_across_codecs() {
 #[test]
 fn value_codec_and_rbcf_any_column_round_trip_identically() {
 	let values: Vec<Value> = cross_codec_values().into_iter().map(|value| Value::List(vec![value])).collect();
-	let (field, array) = named("c", ValueType::Any.into(), Arc::new(any_array(values.clone())));
-	let frame = frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap());
+	let frame = Frame {
+		layout: Arc::new(RowLayout::overlay([("c".to_string(), ValueType::Any.into())]).unwrap()),
+		rows: values
+			.iter()
+			.map(|value| Row::new(SmallVec::new(), smallvec![Value::Any(Box::new(value.clone()))]))
+			.collect(),
+		op: None,
+	};
 	let bytes = encode_frames(&[frame], &EncodeOptions::fast()).unwrap();
 	let decoded = decode_frames(&bytes).unwrap();
-	let batch = &batch_from_frame(&decoded[0]);
-	let field = batch.schema_ref().field(0);
-	assert_eq!(from_field(field).unwrap().value_type, Some(ValueType::Any), "expected any column, got {field:?}");
-	let container = batch.column(0).as_any().downcast_ref::<LargeBinaryArray>().expect("expected any column");
-	for (expected, actual) in values.iter().zip(any_array::values(container).iter()) {
+	let field = &decoded[0].layout.columns()[0].field_type;
+	assert_eq!(field.value_type, Some(ValueType::Any), "expected any column, got {field:?}");
+	let container: Vec<Value> = row_values(&decoded[0].layout, &decoded[0].rows, "c")
+		.into_iter()
+		.map(|value| match value {
+			Value::Any(inner) => *inner,
+			other => panic!("expected any column, got {other:?}"),
+		})
+		.collect();
+	for (expected, actual) in values.iter().zip(container.iter()) {
 		assert_eq!(expected, actual, "wrapped value and its none inner type through RBCF");
 	}
 }
@@ -150,17 +151,4 @@ fn constraint_extern_c_round_trips_base_types() {
 		let back = decode_type_constraint_info(&mut Reader::new(&extern_c)).unwrap();
 		assert_eq!(back.get_type(), ty, "constraint base type must round-trip");
 	}
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

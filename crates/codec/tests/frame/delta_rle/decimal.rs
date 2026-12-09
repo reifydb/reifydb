@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
+	Value,
 	constraint::{precision::Precision, scale::Scale},
-	container::decimal_array::decimal_array,
 	decimal::Decimal,
 	value_type::{ValueType, field::FieldType},
 };
@@ -13,7 +13,7 @@ use crate::common::ColumnData;
 fn column(precision: u8, values: Vec<Decimal>) -> ColumnData {
 	(
 		FieldType::from(ValueType::decimal(Precision::new(precision), Scale::new(9))),
-		decimal_array(Precision::new(precision), Scale::new(9), values).into_array(),
+		values.into_iter().map(|value| Value::Decimal(value.rescale(9).unwrap())).collect(),
 	)
 }
 

@@ -3,12 +3,12 @@
 
 use std::iter::repeat_n;
 
-use reifydb_value::value::{container::temporal_array::date_array, date::Date, value_type::ValueType};
+use reifydb_value::value::{Value, date::Date, value_type::ValueType};
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<Date>) -> ColumnData {
-	data(ValueType::Date, date_array(v))
+	data(ValueType::Date, v.into_iter().map(Value::Date))
 }
 
 crate::rle_tests! {

@@ -1,30 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{iter::repeat_n, slice::from_ref, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, FixedSizeBinaryArray, RecordBatch, make_array};
-use arrow_buffer::NullBuffer;
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{
-	decode::decode_frames,
-	encode::encode_frames,
-	format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
-	options::EncodeOptions,
-};
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	container::{
-		dictionary_array::{self, dictionary_array},
-		fixed_array,
-		wide_int_array::{wide_array, wides},
+use reifydb_codec::{
+	frame::{
+		Frame,
+		decode::decode_frames,
+		encode::encode_frames,
+		format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
+		options::EncodeOptions,
 	},
-	dictionary::DictionaryEntryId,
-	value_type::{ValueType, field::named},
+	row::{layout::RowLayout, view::Row},
 };
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, dictionary::DictionaryEntryId, value_type::ValueType};
+use smallvec::{SmallVec, smallvec};
 
 const FIRST_COLUMN_ENCODING_BYTE: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
 
@@ -36,14 +27,29 @@ const UINT128_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
 
 const PAD: usize = 3;
 
-fn frame(value_type: ValueType, array: ArrayRef) -> Frame {
-	let (field, array) = named("c", value_type.into(), array);
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+fn frame(value_type: ValueType, values: Vec<Value>) -> Frame {
+	Frame {
+		layout: Arc::new(RowLayout::overlay([("c".to_string(), value_type.into())]).unwrap()),
+		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		op: None,
+	}
 }
 
-fn view(frame: &Frame) -> ColumnView<'_> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
-	ColumnView::try_from((batch.column(0), batch.schema_ref().field(0))).unwrap()
+fn view(frame: &Frame) -> (ValueType, Vec<Value>) {
+	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+	(value_type, values)
+}
+
+fn int128_values(values: Vec<i128>) -> Vec<Value> {
+	values.into_iter().map(Value::Int128).collect()
+}
+
+fn uint128_values(values: Vec<u128>) -> Vec<Value> {
+	values.into_iter().map(Value::Uint128).collect()
+}
+
+fn dictionary_values(entries: impl IntoIterator<Item = DictionaryEntryId>) -> Vec<Value> {
+	entries.into_iter().map(Value::DictionaryId).collect()
 }
 
 fn round_trip(frame: &Frame, encoding: Encoding) -> Frame {
@@ -90,38 +96,60 @@ fn uint128_shapes(encoding: Encoding) -> Vec<Vec<u128>> {
 	}
 }
 
-fn fixed(frame: &Frame, expected: ValueType) -> &FixedSizeBinaryArray {
-	let found = view(frame).get_type();
+fn fixed(frame: &Frame, expected: ValueType) -> Vec<Value> {
+	let (found, values) = view(frame);
 	assert_eq!(found, expected, "expected a {expected:?} column, found {found:?}");
-	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
-	batch.column(0).as_any().downcast_ref::<FixedSizeBinaryArray>().expect("a fixed size binary array")
+	values
 }
 
-fn int128s(frame: &Frame) -> &FixedSizeBinaryArray {
+fn int128s(frame: &Frame) -> Vec<i128> {
 	fixed(frame, ValueType::Int128)
+		.into_iter()
+		.map(|value| match value {
+			Value::Int128(value) => value,
+			other => panic!("an int128 column holds {other:?}"),
+		})
+		.collect()
 }
 
-fn uint128s(frame: &Frame) -> &FixedSizeBinaryArray {
+fn uint128s(frame: &Frame) -> Vec<u128> {
 	fixed(frame, ValueType::Uint128)
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint128(value) => value,
+			other => panic!("a uint128 column holds {other:?}"),
+		})
+		.collect()
 }
 
-fn dictionary_column(container: FixedSizeBinaryArray) -> Frame {
-	frame(ValueType::DictionaryId, Arc::new(container))
+fn dictionary_column(values: Vec<Value>) -> Frame {
+	frame(ValueType::DictionaryId, values)
 }
 
 fn dictionary_entries(frame: &Frame) -> Vec<DictionaryEntryId> {
-	dictionary_array::iter(fixed(frame, ValueType::DictionaryId)).collect()
+	fixed(frame, ValueType::DictionaryId)
+		.into_iter()
+		.map(|value| match value {
+			Value::DictionaryId(entry) => entry,
+			other => panic!("a dictionary id column holds {other:?}"),
+		})
+		.collect()
 }
 
-fn with_none_at_row_one(value_type: ValueType, inner: FixedSizeBinaryArray) -> Frame {
-	let defined: Vec<bool> = (0..inner.len()).map(|row| row != 1).collect();
-	let data = inner.into_data().into_builder().nulls(Some(NullBuffer::from(defined))).build().unwrap();
-	frame(ValueType::Option(Box::new(value_type)), make_array(data))
+fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> Frame {
+	let values = inner
+		.into_iter()
+		.enumerate()
+		.map(|(row, value)| match row != 1 {
+			true => value,
+			false => Value::none_of(value_type.clone()),
+		})
+		.collect();
+	frame(ValueType::Option(Box::new(value_type)), values)
 }
 
 fn row_values(frame: &Frame) -> Vec<Value> {
-	let view = view(frame);
-	(0..view.len()).map(|row| view.get_value(row)).collect()
+	view(frame).1
 }
 
 #[test]
@@ -130,8 +158,8 @@ fn int128_extremes_round_trip_through_every_encoding() {
 	for encoding in NUMERIC_ENCODINGS {
 		for values in int128_shapes(encoding) {
 			let decoded =
-				round_trip(&frame(ValueType::Int128, Arc::new(wide_array(values.clone()))), encoding);
-			assert_eq!(wides::<i128>(int128s(&decoded)), values, "{encoding:?}");
+				round_trip(&frame(ValueType::Int128, int128_values(values.clone())), encoding);
+			assert_eq!(int128s(&decoded), values, "{encoding:?}");
 		}
 	}
 }
@@ -142,8 +170,8 @@ fn uint128_width_boundaries_round_trip_through_every_encoding() {
 	for encoding in NUMERIC_ENCODINGS {
 		for values in uint128_shapes(encoding) {
 			let decoded =
-				round_trip(&frame(ValueType::Uint128, Arc::new(wide_array(values.clone()))), encoding);
-			assert_eq!(wides::<u128>(uint128s(&decoded)), values, "{encoding:?}");
+				round_trip(&frame(ValueType::Uint128, uint128_values(values.clone())), encoding);
+			assert_eq!(uint128s(&decoded), values, "{encoding:?}");
 		}
 	}
 }
@@ -159,7 +187,7 @@ fn dictionary_ids_round_trip_each_width_at_zero_and_its_max() {
 		vec![DictionaryEntryId::U16(0), DictionaryEntryId::U16(u128::MAX)],
 	];
 	for entries in columns {
-		let decoded = round_trip(&dictionary_column(dictionary_array(entries.clone())), Encoding::Plain);
+		let decoded = round_trip(&dictionary_column(dictionary_values(entries.clone())), Encoding::Plain);
 		assert_eq!(dictionary_entries(&decoded), entries);
 	}
 }
@@ -168,7 +196,7 @@ fn dictionary_ids_round_trip_each_width_at_zero_and_its_max() {
 fn mixed_width_dictionary_ids_keep_every_value_at_the_widest_width() {
 	// A row written at its own width inside a column read at the widest width would shift every later row.
 	let up_to_u4 = [DictionaryEntryId::U1(u8::MAX), DictionaryEntryId::U4(u32::MAX), DictionaryEntryId::U2(0)];
-	let decoded = round_trip(&dictionary_column(dictionary_array(up_to_u4)), Encoding::Plain);
+	let decoded = round_trip(&dictionary_column(dictionary_values(up_to_u4)), Encoding::Plain);
 	assert_eq!(
 		dictionary_entries(&decoded),
 		[DictionaryEntryId::U4(u8::MAX as u32), DictionaryEntryId::U4(u32::MAX), DictionaryEntryId::U4(0)]
@@ -183,7 +211,7 @@ fn mixed_width_dictionary_ids_keep_every_value_at_the_widest_width() {
 	];
 	let widened: Vec<DictionaryEntryId> =
 		up_to_u16.iter().map(|entry| DictionaryEntryId::U16(entry.to_u128())).collect();
-	let decoded = round_trip(&dictionary_column(dictionary_array(up_to_u16)), Encoding::Plain);
+	let decoded = round_trip(&dictionary_column(dictionary_values(up_to_u16)), Encoding::Plain);
 	assert_eq!(dictionary_entries(&decoded), widened);
 }
 
@@ -192,18 +220,18 @@ fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 	// Dropping the none row, or losing its inner type, would shift a value or return an untyped none.
 	for encoding in NUMERIC_ENCODINGS {
 		for values in int128_shapes(encoding) {
-			let column = with_none_at_row_one(ValueType::Int128, wide_array(values));
+			let column = with_none_at_row_one(ValueType::Int128, int128_values(values));
 			let decoded = round_trip(&column, encoding);
 			assert_eq!(row_values(&decoded), row_values(&column), "{encoding:?}");
 		}
 		for values in uint128_shapes(encoding) {
-			let column = with_none_at_row_one(ValueType::Uint128, wide_array(values));
+			let column = with_none_at_row_one(ValueType::Uint128, uint128_values(values));
 			let decoded = round_trip(&column, encoding);
 			assert_eq!(row_values(&decoded), row_values(&column), "{encoding:?}");
 		}
 	}
 	let entries = [DictionaryEntryId::U4(0), DictionaryEntryId::U4(7), DictionaryEntryId::U4(u32::MAX)];
-	let column = with_none_at_row_one(ValueType::DictionaryId, dictionary_array(entries));
+	let column = with_none_at_row_one(ValueType::DictionaryId, dictionary_values(entries));
 	let decoded = round_trip(&column, Encoding::Plain);
 	assert_eq!(row_values(&decoded), row_values(&column));
 }
@@ -228,17 +256,4 @@ fn sliced_columns_round_trip_only_their_window() {
 	let sliced = fixed_array::slice(&all, PAD, PAD + entries.len());
 	let decoded = round_trip(&dictionary_column(sliced), Encoding::Plain);
 	assert_eq!(dictionary_entries(&decoded), entries);
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }
