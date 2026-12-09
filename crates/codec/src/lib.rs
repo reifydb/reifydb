@@ -5,7 +5,6 @@ pub mod option_depth;
 
 pub mod constraint;
 pub mod error;
-pub mod extern_c;
 pub mod frame;
 #[cfg(feature = "json")]
 pub mod json;

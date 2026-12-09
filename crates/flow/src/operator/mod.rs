@@ -7,16 +7,9 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
 };
-use reifydb_core::{
-	interface::{
-		catalog::flow::OperatorId,
-		change::{BatchChange, Change},
-	},
-	internal_error,
-	value::batch::empty_batch,
-};
+use reifydb_core::{interface::catalog::flow::OperatorId, value::batch::empty_batch};
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
-use reifydb_routine_abi::{registry::Routines, value_call::from_batch_change};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
@@ -62,19 +55,6 @@ pub fn schema_context<'a>(
 		row_count: 1,
 		target: None,
 		take: None,
-	}
-}
-
-pub fn rows_change(change: BatchChange, layout: Option<RowLayout>) -> Result<Change, ValueError> {
-	match layout {
-		Some(layout) => from_batch_change(change, &layout),
-		None if change.diffs.is_empty() => Ok(Change {
-			origin: change.origin,
-			diffs: Default::default(),
-			version: change.version,
-			changed_at: change.changed_at,
-		}),
-		None => Err(internal_error!("rows from {:?} have no output layout", change.origin)),
 	}
 }
 

@@ -36,12 +36,6 @@ pub(crate) fn write_le(value: i256, slot: &mut [u8]) {
 	}
 }
 
-pub(crate) fn extend_le(value: i256, width: usize, buf: &mut Vec<u8>) {
-	let start = buf.len();
-	buf.resize(start + width, 0);
-	write_le(value, &mut buf[start..]);
-}
-
 pub(crate) fn read_le(slot: &[u8]) -> i256 {
 	match slot.len() {
 		NARROW => {

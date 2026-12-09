@@ -201,21 +201,6 @@ impl<'a> RowTimes<'a> {
 	}
 }
 
-#[allow(clippy::disallowed_methods)]
-pub fn row_times(batch: &RecordBatch) -> Result<RowTimes<'_>, ValueError> {
-	let Some(array) = system_column(batch, SystemColumn::Time) else {
-		return Ok(RowTimes::EMPTY);
-	};
-	let array = array.as_any().downcast_ref::<TimestampNanosecondArray>().ok_or_else(|| {
-		field_error(format!(
-			"system column {} holds arrow type {}",
-			SystemColumn::Time.name(),
-			array.data_type()
-		))
-	})?;
-	Ok(RowTimes::new(datetimes(array), array.nulls().map(|nulls| (nulls.validity(), nulls.offset()))))
-}
-
 pub fn require_row_numbers(batch: &RecordBatch) -> Result<&[RowNumber], ValueError> {
 	require(batch, SystemColumn::RowNumbers)?;
 	row_numbers(batch)

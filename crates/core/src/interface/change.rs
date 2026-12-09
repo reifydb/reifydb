@@ -3,7 +3,6 @@
 
 use std::{mem, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
@@ -21,8 +20,6 @@ use crate::{
 };
 
 pub type Diffs = SmallVec<[Diff; 4]>;
-
-pub type BatchDiffs = SmallVec<[BatchDiff; 4]>;
 
 pub type StagedBatch = (DiffType, Arc<RowLayout>, Vec<Row>);
 
@@ -186,122 +183,6 @@ impl Diff {
 	}
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum BatchDiff {
-	Insert {
-		post: RecordBatch,
-		origin: Option<ChangeOrigin>,
-	},
-	Update {
-		pre: RecordBatch,
-		post: RecordBatch,
-		origin: Option<ChangeOrigin>,
-	},
-	Remove {
-		pre: RecordBatch,
-		origin: Option<ChangeOrigin>,
-	},
-}
-
-impl BatchDiff {
-	pub fn insert(post: RecordBatch) -> Self {
-		BatchDiff::Insert {
-			post,
-			origin: None,
-		}
-	}
-
-	pub fn update(pre: RecordBatch, post: RecordBatch) -> Self {
-		Self::update_with_origin(pre, post, None)
-	}
-
-	pub fn update_with_origin(pre: RecordBatch, post: RecordBatch, origin: Option<ChangeOrigin>) -> Self {
-		assert!(
-			pre.num_rows() == post.num_rows(),
-			"an update change needs as many pre rows as post rows, got {} pre and {} post",
-			pre.num_rows(),
-			post.num_rows()
-		);
-		BatchDiff::Update {
-			pre,
-			post,
-			origin,
-		}
-	}
-
-	pub fn remove(pre: RecordBatch) -> Self {
-		BatchDiff::Remove {
-			pre,
-			origin: None,
-		}
-	}
-
-	pub fn pre(&self) -> Option<&RecordBatch> {
-		match self {
-			BatchDiff::Insert {
-				..
-			} => None,
-			BatchDiff::Update {
-				pre,
-				..
-			} => Some(pre),
-			BatchDiff::Remove {
-				pre,
-				..
-			} => Some(pre),
-		}
-	}
-
-	pub fn post(&self) -> Option<&RecordBatch> {
-		match self {
-			BatchDiff::Insert {
-				post,
-				..
-			} => Some(post),
-			BatchDiff::Update {
-				post,
-				..
-			} => Some(post),
-			BatchDiff::Remove {
-				..
-			} => None,
-		}
-	}
-
-	pub fn batches_mut(&mut self) -> impl Iterator<Item = &mut RecordBatch> {
-		let pair: [Option<&mut RecordBatch>; 2] = match self {
-			BatchDiff::Insert {
-				post,
-				..
-			} => [Some(post), None],
-			BatchDiff::Update {
-				pre,
-				post,
-				..
-			} => [Some(pre), Some(post)],
-			BatchDiff::Remove {
-				pre,
-				..
-			} => [Some(pre), None],
-		};
-		pair.into_iter().flatten()
-	}
-
-	pub fn kind(&self) -> DiffType {
-		match self {
-			BatchDiff::Insert {
-				..
-			} => DiffType::Insert,
-			BatchDiff::Update {
-				..
-			} => DiffType::Update,
-			BatchDiff::Remove {
-				..
-			} => DiffType::Remove,
-		}
-	}
-}
-
 #[derive(Debug, Clone)]
 pub struct Change {
 	pub origin: ChangeOrigin,
@@ -390,32 +271,5 @@ impl Change {
 		self.diffs =
 			SmallVec::from_vec(coalesce_diffs(original.into_vec(), &|diff| key(diff.or(Some(&origin))))?);
 		Ok(())
-	}
-}
-
-#[derive(Debug, Clone)]
-pub struct BatchChange {
-	pub origin: ChangeOrigin,
-
-	pub diffs: BatchDiffs,
-
-	pub version: ChangeVersion,
-
-	pub changed_at: DateTime,
-}
-
-impl BatchChange {
-	pub fn from_flow(
-		from: OperatorId,
-		version: ChangeVersion,
-		diffs: impl Into<BatchDiffs>,
-		changed_at: DateTime,
-	) -> Self {
-		Self {
-			origin: ChangeOrigin::Flow(from),
-			diffs: diffs.into(),
-			version,
-			changed_at,
-		}
 	}
 }

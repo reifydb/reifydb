@@ -12,7 +12,6 @@ use reifydb_codec::row::{
 	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
-	interface::change::{BatchChange, BatchDiff, BatchDiffs, Change, ChangeOrigin, Diff, Diffs},
 	internal_error,
 	value::{
 		batch::batch,
@@ -246,123 +245,6 @@ pub fn rows_layout(layout: &RowLayout, rows: &[Row]) -> Result<RowLayout, ValueE
 		true => border_layout(layout),
 		false => Ok(layout.clone()),
 	}
-}
-
-fn collect_side(layout: &RowLayout, rows: &[Row]) -> Result<RecordBatch, ValueError> {
-	collect_batch(&rows_layout(layout, rows)?, rows)
-}
-
-pub fn to_batch_change<'a>(
-	change: &Change,
-	layouts: &dyn Fn(&ChangeOrigin) -> Option<&'a RowLayout>,
-) -> Result<BatchChange, ValueError> {
-	let diffs = change
-		.diffs
-		.iter()
-		.map(|diff| {
-			let origin = diff.origin().unwrap_or(&change.origin);
-			let layout = layouts(origin)
-				.ok_or_else(|| internal_error!("no input layout for rows from {:?}", origin))?;
-			Ok(match diff {
-				Diff::Insert {
-					post,
-					origin,
-				} => BatchDiff::Insert {
-					post: collect_side(layout, post)?,
-					origin: origin.clone(),
-				},
-				Diff::Update {
-					pre,
-					post,
-					origin,
-				} => BatchDiff::update_with_origin(
-					collect_side(layout, pre)?,
-					collect_side(layout, post)?,
-					origin.clone(),
-				),
-				Diff::Remove {
-					pre,
-					origin,
-				} => BatchDiff::Remove {
-					pre: collect_side(layout, pre)?,
-					origin: origin.clone(),
-				},
-			})
-		})
-		.collect::<Result<BatchDiffs, ValueError>>()?;
-	Ok(BatchChange {
-		origin: change.origin.clone(),
-		diffs,
-		version: change.version,
-		changed_at: change.changed_at,
-	})
-}
-
-pub fn from_batch_change(change: BatchChange, layout: &RowLayout) -> Result<Change, ValueError> {
-	let diffs = change
-		.diffs
-		.into_iter()
-		.map(|diff| from_batch_diff(diff, layout))
-		.collect::<Result<Diffs, ValueError>>()?;
-	Ok(Change {
-		origin: change.origin,
-		diffs,
-		version: change.version,
-		changed_at: change.changed_at,
-	})
-}
-
-pub fn from_batch_diff(diff: BatchDiff, layout: &RowLayout) -> Result<Diff, ValueError> {
-	Ok(match diff {
-		BatchDiff::Insert {
-			post,
-			origin,
-		} => Diff::Insert {
-			post: remap_rows(&post, layout)?.into(),
-			origin,
-		},
-		BatchDiff::Update {
-			pre,
-			post,
-			origin,
-		} => Diff::update_with_origin(remap_rows(&pre, layout)?, remap_rows(&post, layout)?, origin),
-		BatchDiff::Remove {
-			pre,
-			origin,
-		} => Diff::Remove {
-			pre: remap_rows(&pre, layout)?.into(),
-			origin,
-		},
-	})
-}
-
-fn remap_rows(batch: &RecordBatch, layout: &RowLayout) -> Result<Vec<Row>, ValueError> {
-	let (split, rows) = split_batch(batch)?;
-	let sources: Vec<Option<RowSlot>> = layout
-		.columns()
-		.iter()
-		.map(|column| split.columns().iter().find(|found| found.name == column.name).map(|found| found.slot))
-		.collect();
-	Ok(rows.iter()
-		.map(|row| {
-			Row::new(
-				SmallVec::new(),
-				sources.iter()
-					.zip(layout.columns())
-					.map(|(source, column)| match source {
-						Some(slot) => row.value(*slot),
-						None => Value::none_of(
-							column.field_type
-								.value_type
-								.as_ref()
-								.map(|value_type| value_type.inner_type().clone())
-								.unwrap_or(ValueType::Any),
-						),
-					})
-					.collect(),
-			)
-		})
-		.collect())
 }
 
 fn storage_type(field_type: &FieldType) -> ValueType {
