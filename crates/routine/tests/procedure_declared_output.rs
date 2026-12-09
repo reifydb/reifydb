@@ -4,7 +4,7 @@
 use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
-	value_call::procedure_batch,
+	value_call::assert_declared_columns,
 };
 use reifydb_value::value::{Value, value_type::ValueType};
 
@@ -32,7 +32,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for DeclaresInt32AnswersUtf8 {
 		_ctx: &mut ProcedureContext<'a, 'tx>,
 		_args: &[Value],
 	) -> Result<ProcedureOutput, RoutineError> {
-		unreachable!("the test hands procedure_batch an answer directly")
+		unreachable!("the test hands assert_declared_columns an answer directly")
 	}
 }
 
@@ -49,5 +49,5 @@ fn an_answered_column_type_that_differs_from_the_declared_one_trips_the_check() 
 		columns: vec![("n".to_string(), ValueType::Utf8)],
 		rows: vec![Row::new(Default::default(), [Value::Utf8("one".to_string())].into_iter().collect())],
 	};
-	procedure_batch(&procedure, answer).expect("the declared-type check must trip before any batch is built");
+	assert_declared_columns(&procedure, &answer).expect("the declared-type check must trip before any batch is built");
 }
