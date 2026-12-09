@@ -3,19 +3,19 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::Row,
+};
 use reifydb_core::interface::catalog::{id::subscription::SubscriptionId, subscription::SubscriptionInspectorRef};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_value::{
-	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
-
-use crate::procedure::overlay_row;
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("subscription::inspect"));
 
@@ -88,30 +88,33 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for InspectSubscription {
 				.expect("SubscriptionInspector not registered in IoC");
 
 		match inspector.inspect(subscription_id)? {
-			Some(columns) => Ok(inspected_output(&columns)?),
+			Some((layout, rows)) => Ok(inspected_output(&layout, rows)),
 			None => Ok(ProcedureOutput::empty()),
 		}
 	}
 }
 
-fn inspected_output(batch: &RecordBatch) -> Result<ProcedureOutput, ValueError> {
-	let views = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(batch.columns())
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect::<Result<Vec<_>, _>>()?;
-	let columns = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(&views)
-		.map(|(field, view)| (field.name().to_string(), view.get_type()))
-		.collect();
-	let rows = (0..batch.num_rows()).map(|row| overlay_row(views.iter().map(|view| view.get_value(row)))).collect();
-	Ok(ProcedureOutput {
+fn inspected_output(layout: &RowLayout, rows: Vec<Row>) -> ProcedureOutput {
+	let columns = layout.columns().iter().map(|column| (column.name.clone(), output_type(column, &rows))).collect();
+	ProcedureOutput {
 		columns,
 		rows,
-	})
+	}
+}
+
+fn output_type(column: &LayoutColumn, rows: &[Row]) -> ValueType {
+	let declared = column.field_type.value_type.clone().unwrap_or(ValueType::Any);
+	let values: Vec<Value> = rows.iter().map(|row| row.value(column.slot)).collect();
+	let defined = match *declared.inner_type() == ValueType::Any {
+		true => values
+			.iter()
+			.find(|value| !matches!(value, Value::None { .. }))
+			.map_or(ValueType::Any, Value::get_type),
+		false => declared.inner_type().clone(),
+	};
+	let optional = declared.is_option() || values.iter().any(|value| matches!(value, Value::None { .. }));
+	match optional {
+		true => ValueType::Option(Box::new(defined)),
+		false => defined,
+	}
 }

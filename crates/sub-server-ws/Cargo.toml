@@ -47,6 +47,7 @@ reifydb-build = { workspace = true }
 arrow-array = { workspace = true }
 arrow-schema = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-routine-abi = { workspace = true }
 reifydb-test-harness = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

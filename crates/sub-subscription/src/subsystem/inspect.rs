@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{iter::repeat_n, sync::Arc};
+use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::Row,
+};
 use reifydb_core::{
 	interface::catalog::{id::subscription::SubscriptionId, subscription::SubscriptionInspector},
-	value::{
-		batch::{batch, combine::concat, from_rows},
-		column::factory::uint8,
-	},
+	internal_error,
 };
 use reifydb_value::{
 	error::ValueError,
-	value::system_columns::{is_system_field, user_columns},
+	value::{
+		Value,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::store::{SubscriptionStore, batches::Batches};
@@ -25,47 +28,71 @@ pub(crate) struct SubscriptionInspectorImpl {
 	pub(crate) store: Arc<SubscriptionStore>,
 }
 
-impl SubscriptionInspectorImpl {
-	fn with_op(input: &RecordBatch, ops: Vec<u8>) -> Result<RecordBatch, ValueError> {
-		let mut columns: Vec<(FieldRef, ArrayRef)> =
-			user_columns(input).map(|(field, array)| (field.clone(), array.clone())).collect();
-		columns.push(uint8(OP_COLUMN, ops));
-		columns.extend(input
-			.schema_ref()
-			.fields()
-			.iter()
-			.zip(input.columns())
-			.filter(|(field, _)| is_system_field(field))
-			.map(|(field, array)| (field.clone(), array.clone())));
-		batch(columns)
-	}
-}
-
 impl SubscriptionInspector for SubscriptionInspectorImpl {
 	fn active_subscriptions(&self) -> Vec<SubscriptionId> {
 		self.store.active_subscriptions()
 	}
 
-	fn inspect(&self, id: SubscriptionId) -> Result<Option<RecordBatch>, ValueError> {
-		let batches = self.store.drain(&id, Batches::new(usize::MAX));
-		if batches.is_empty() {
+	fn inspect(&self, id: SubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {
+		let staged = self.store.drain(&id, Batches::new(usize::MAX));
+		let Some((_, first, _)) = staged.first() else {
 			if !self.store.contains(&id) {
 				return Ok(None);
 			}
-			return Ok(Some(from_rows(&[OP_COLUMN], &[])?));
+			return Ok(Some((RowLayout::overlay([(OP_COLUMN.to_string(), FieldType::default())])?, Vec::new())));
+		};
+		let user: Vec<&LayoutColumn> = first.user_columns().collect();
+		let system: Vec<&LayoutColumn> = first
+			.columns()
+			.iter()
+			.filter(|column| SystemColumn::from_name(&column.name).is_some())
+			.filter(|column| {
+				staged.iter().all(|(_, _, rows)| rows.is_empty())
+					|| staged.iter().any(|(_, layout, rows)| {
+						layout.columns().iter().find(|found| found.name == column.name).is_some_and(
+							|found| {
+								rows.iter().any(|row| {
+									!matches!(row.value(found.slot), Value::None { .. })
+								})
+							},
+						)
+					})
+			})
+			.collect();
+		let mut output: Vec<(String, FieldType)> =
+			user.iter().map(|column| (column.name.clone(), column.field_type.clone())).collect();
+		output.push((OP_COLUMN.to_string(), FieldType::from(ValueType::Uint8)));
+		output.extend(system.iter().map(|column| (column.name.clone(), column.field_type.clone())));
+		let mut rows = Vec::new();
+		for (op, layout, staged_rows) in &staged {
+			let slots = user
+				.iter()
+				.chain(system.iter())
+				.map(|column| {
+					layout.columns()
+						.iter()
+						.find(|found| found.name == column.name)
+						.map(|found| found.slot)
+						.ok_or_else(|| {
+							internal_error!(
+								"staged rows of subscription {} have no column {}",
+								id.0,
+								column.name
+							)
+						})
+				})
+				.collect::<Result<Vec<_>, ValueError>>()?;
+			let (user_slots, system_slots) = slots.split_at(user.len());
+			for row in staged_rows {
+				let overlay = user_slots
+					.iter()
+					.map(|slot| row.value(*slot))
+					.chain([Value::Uint8(op.as_u8())])
+					.chain(system_slots.iter().map(|slot| row.value(*slot)))
+					.collect();
+				rows.push(Row::new(Default::default(), overlay));
+			}
 		}
-		if batches.len() == 1 {
-			let (op, input) = batches.into_iter().next().unwrap();
-			let ops = vec![op.as_u8(); input.num_rows()];
-			return Ok(Some(Self::with_op(&input, ops)?));
-		}
-
-		let mut all_ops = Vec::new();
-		for (op, input) in &batches {
-			all_ops.extend(repeat_n(op.as_u8(), input.num_rows()));
-		}
-		let inputs: Vec<RecordBatch> = batches.into_iter().map(|(_, input)| input).collect();
-		let merged = concat(&inputs)?;
-		Ok(Some(Self::with_op(&merged, all_ops)?))
+		Ok(Some((RowLayout::overlay(output)?, rows)))
 	}
 }

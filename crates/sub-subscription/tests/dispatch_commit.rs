@@ -18,6 +18,7 @@ use reifydb_core::interface::catalog::{
 	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
@@ -84,7 +85,8 @@ fn subscribe(db: &TestDb, rql: &str) -> SubscriptionId {
 
 fn drained_ids(subsystem: &SubscriptionSubsystem, sub_id: SubscriptionId) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, batch) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+		let batch = collect_batch(&layout, &rows).unwrap();
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {

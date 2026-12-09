@@ -20,6 +20,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true }
 reifydb-remote-proxy = { workspace = true, optional = true }
+reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-subscription = { workspace = true }
 reifydb-transaction = { workspace = true }

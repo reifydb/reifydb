@@ -7,10 +7,9 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{Array, LargeStringArray, RecordBatch, UInt8Array};
 use reifydb_codec::row::{
-	layout::RowLayout,
-	view::{Row, RowSlot},
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	interface::{
@@ -20,25 +19,22 @@ use reifydb_core::{
 	},
 	internal_err, internal_error,
 	metrics::heap::HeapSize,
-	value::batch::batch_with,
 };
 use reifydb_flow::operator::source::decode_change;
 use reifydb_flow_async::operator::{HostOperator, host::HostContext};
 use reifydb_macro::operator_state;
-use reifydb_routine_abi::value_call::{collect_batch, rows_layout};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
 		Value,
 		diff_type::DiffType,
+		enum_variant::EnumVariant,
 		row_number::RowNumber,
 		sumtype::SumTypeId,
-		system_columns::{SystemColumn, system_column},
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field, to_field},
-		},
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -57,48 +53,75 @@ impl EnumNames {
 		Self(names)
 	}
 
-	fn apply(&self, batch: RecordBatch) -> Result<RecordBatch, ValueError> {
-		if self.0.is_empty() {
-			return Ok(batch);
+	fn apply(&self, layout: RowLayout, rows: Vec<Row>) -> Result<(RowLayout, Vec<Row>), ValueError> {
+		let named: Vec<(usize, &String, &HashMap<u8, String>)> = layout
+			.columns()
+			.iter()
+			.enumerate()
+			.filter_map(|(index, column)| {
+				column.field_type.sumtype.and_then(|id| self.0.get(&id)).map(|(r#enum, variants)| (index, r#enum, variants))
+			})
+			.collect();
+		if named.is_empty() {
+			return Ok((layout, rows));
 		}
-		let schema = batch.schema();
-		let mut columns = Vec::with_capacity(batch.num_columns());
-		for (field, array) in schema.fields().iter().zip(batch.columns()) {
-			let field_type = from_field(field)?;
-			let Some((r#enum, variants)) = field_type.sumtype.and_then(|id| self.0.get(&id)) else {
-				columns.push((field.clone(), array.clone()));
-				continue;
+		let start = layout
+			.columns()
+			.iter()
+			.filter_map(|column| match column.slot {
+				RowSlot::Overlay(index) => Some(usize::from(index) + 1),
+				_ => None,
+			})
+			.max()
+			.unwrap_or(0);
+		let mut columns = layout.columns().to_vec();
+		for (offset, (index, r#enum, _)) in named.iter().enumerate() {
+			let column = &layout.columns()[*index];
+			let enum_type = ValueType::Enum((*r#enum).clone());
+			columns[*index] = LayoutColumn {
+				name: column.name.strip_suffix("_tag").unwrap_or(&column.name).to_string(),
+				field_type: FieldType::from(match column.field_type.value_type {
+					Some(ValueType::Option(_)) => ValueType::Option(Box::new(enum_type)),
+					_ => enum_type,
+				}),
+				slot: RowSlot::Overlay(RowOverlayIndex::try_from(start + offset)?),
 			};
-			let tags = array
-				.as_any()
-				.downcast_ref::<UInt8Array>()
-				.ok_or_else(|| internal_error!("sumtype tag column {} is not uint64", field.name()))?;
-			let names = tags
-				.iter()
-				.map(|tag| {
-					tag.map(|tag| {
-						variants.get(&tag).map(String::as_str).ok_or_else(|| {
-							internal_error!(
-								"tag {tag} of {} is outside its variants",
-								field.name()
-							)
-						})
-					})
-					.transpose()
-				})
-				.collect::<Result<Vec<_>, ValueError>>()?;
-			let enum_type = ValueType::Enum(r#enum.clone());
-			let enum_type = FieldType::from(match field_type.value_type {
-				Some(ValueType::Option(_)) => ValueType::Option(Box::new(enum_type)),
-				_ => enum_type,
-			});
-			let name = field.name().strip_suffix("_tag").unwrap_or(field.name());
-			columns.push((
-				Arc::new(to_field(name, &enum_type)),
-				Arc::new(LargeStringArray::from(names)) as _,
-			));
 		}
-		batch_with(&schema, columns, batch.num_rows())
+		let rows = rows
+			.into_iter()
+			.map(|row| {
+				let mut cells = Vec::with_capacity(named.len());
+				for (index, r#enum, variants) in &named {
+					let column = &layout.columns()[*index];
+					cells.push(match row.value(column.slot) {
+						Value::Uint8(tag) => {
+							let variant = variants.get(&tag).ok_or_else(|| {
+								internal_error!(
+									"tag {tag} of {} is outside its variants",
+									column.name
+								)
+							})?;
+							Value::Enum(EnumVariant::new(r#enum.as_str(), variant.clone()))
+						}
+						Value::None {
+							..
+						} => Value::none_of(ValueType::Enum((*r#enum).clone())),
+						other => {
+							return Err(internal_error!(
+								"sumtype tag column {} holds {:?}, not a uint8",
+								column.name,
+								other
+							));
+						}
+					});
+				}
+				let (bases, mut overlay) = row.into_parts();
+				overlay.truncate(start);
+				overlay.extend(cells);
+				Ok(Row::new(bases, overlay))
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok((RowLayout::new(columns), rows))
 	}
 }
 
@@ -157,21 +180,22 @@ impl EphemeralSinkPlan {
 				.cloned()
 				.collect(),
 		);
-		let batch = self.names.apply(collect_batch(&kept, rows)?)?;
+		let (kept, rows) = self.names.apply(kept, rows.to_vec())?;
 		reifydb_assertions! {
 			assert!(
-				batch.num_rows() == 0 || system_column(&batch, SystemColumn::RowNumbers).is_some(),
-				"a staged change batch carries no row numbers for {} rows, so a subscriber could not \
-				 identify which entity changed and would leak or drop rows",
-				batch.num_rows()
+				rows.is_empty()
+					|| kept.columns().iter().any(|column| column.name == SystemColumn::RowNumbers.name()),
+				"a staged change carries no row numbers for {} rows, so a subscriber could not identify \
+				 which entity changed and would leak or drop rows",
+				rows.len()
 			);
 		}
-		self.delivery.push(self.subscription_id, op, batch);
+		self.delivery.push(self.subscription_id, op, Arc::new(kept), rows);
 		Ok(())
 	}
 }
 
-fn staged_row_numbers(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
+pub(crate) fn staged_row_numbers(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
 	if rows.is_empty() {
 		return Ok(Vec::new());
 	}

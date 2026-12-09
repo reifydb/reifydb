@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
+use std::sync::Arc;
+
 use arrow_array::RecordBatch;
 use reifydb_core::value::batch::single_row;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
 use reifydb_sub_core::registry::PromoteResult;
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::value::{Value, diff_type::DiffType, duration::Duration, uuid::Uuid7};
 
 use super::*;
+
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
+	let (layout, rows) = split_batch(&columns).unwrap();
+	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
 
 type Events = mpsc::UnboundedReceiver<Result<SubscriptionEvent, Status>>;
 
@@ -50,11 +58,11 @@ async fn one_flush_coalesces_two_subscriptions_into_one_change_event() {
 	}
 
 	assert!(matches!(
-		registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		registry.try_deliver(&sub_b, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 
@@ -126,11 +134,11 @@ async fn test_warming_buffers_until_promote() {
 	registry.subscribe(sub, connection_id, sink, WireFormat::Rbcf, Some(16), Duration::zero(), Duration::zero());
 
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -153,7 +161,7 @@ async fn test_warming_buffers_until_promote() {
 	assert!(rx.try_recv().is_err());
 
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 3)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -167,9 +175,9 @@ async fn test_warming_overflow_marks_subscription() {
 	let sub = SubscriptionId(7002);
 	registry.subscribe(sub, connection_id, sink, WireFormat::Rbcf, Some(2), Duration::zero(), Duration::zero());
 
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1));
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 2));
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 3));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3));
 
 	match registry.promote_to_live(sub) {
 		PromoteResult::Overflowed => {}

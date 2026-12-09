@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_value::{
 	error::Diagnostic,
@@ -19,7 +19,13 @@ pub enum DeliveryResult {
 }
 
 pub trait SubscriptionDelivery: Send + Sync {
-	fn try_deliver(&self, subscription: &SubscriptionId, op: DiffType, batch: RecordBatch) -> DeliveryResult;
+	fn try_deliver(
+		&self,
+		subscription: &SubscriptionId,
+		op: DiffType,
+		layout: Arc<RowLayout>,
+		rows: Vec<Row>,
+	) -> DeliveryResult;
 
 	fn active_subscriptions(&self) -> Vec<SubscriptionId>;
 

@@ -8,6 +8,7 @@ use reifydb_core::{
 	interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 };
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire_hand_off_lease};
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
@@ -141,7 +142,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 	};
 
 	if !batches.is_empty() {
-		let row_count: usize = batches.iter().map(|(_, cols)| cols.num_rows()).sum();
+		let row_count: usize = batches.iter().map(|(_, _, rows)| rows.len()).sum();
 		debug!(
 			subscription_id = subscription_id.0,
 			version = version.0,
@@ -149,7 +150,10 @@ async fn run_subscription_hydrate<S: WireSink>(
 			row_count = row_count,
 			"hydrate completed"
 		);
-		let frames: Vec<Frame> = batches.into_iter().map(|(op, cols)| Frame::from(cols).with_op(op)).collect();
+		let frames: Vec<Frame> = batches
+			.into_iter()
+			.map(|(op, layout, rows)| Ok(Frame::from(collect_batch(&layout, &rows)?).with_op(op)))
+			.collect::<Result<_, ValueError>>()?;
 		match sink.send_change(format, vec![(subscription_id, frames)]) {
 			ChangeDelivery::Delivered {
 				failed,

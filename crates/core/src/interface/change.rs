@@ -4,7 +4,7 @@
 use std::{mem, sync::Arc};
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, diff_type::DiffType},
@@ -24,7 +24,7 @@ pub type Diffs = SmallVec<[Diff; 4]>;
 
 pub type BatchDiffs = SmallVec<[BatchDiff; 4]>;
 
-pub type StagedBatch = (DiffType, RecordBatch);
+pub type StagedBatch = (DiffType, Arc<RowLayout>, Vec<Row>);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ChangeOrigin {

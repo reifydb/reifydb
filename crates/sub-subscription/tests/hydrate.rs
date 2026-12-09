@@ -15,6 +15,7 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::{HydrateError, HydrationBound, SubscriptionServiceRef};
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::value::{
@@ -87,7 +88,7 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(1024))
 		.expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, 3, "snapshot should contain 3 seeded rows");
 }
 
@@ -116,7 +117,7 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(ROWS_BATCHED as u64))
 		.expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, ROWS_BATCHED, "batching must not drop or duplicate snapshot rows");
 
 	assert!(
@@ -144,7 +145,7 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5000))
 		.expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, ROWS_RING, "snapshot must carry every row the query returned, not the ring's last 1024");
 }
 
@@ -158,7 +159,8 @@ fn seed_backdated(db: &TestDb, table: &str, rows: &[(i32, u64)]) {
 
 fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, batch) in batches {
+	for (_, layout, rows) in batches {
+		let batch = &collect_batch(&layout, &rows).unwrap();
 		let id_col = column_view(batch, "id").unwrap().expect("id column");
 		for row_idx in 0..batch.num_rows() {
 			match id_col.get_value(row_idx) {
@@ -227,7 +229,7 @@ fn hydrate_snapshot_announces_inserts_only() {
 		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(50))
 		.expect("hydrate succeeds");
 
-	for (op, _) in &outcome.batches {
+	for (op, _, _) in &outcome.batches {
 		assert_eq!(*op, DiffType::Insert, "hydration snapshot must announce inserts only, saw op={:?}", op);
 	}
 }
@@ -250,7 +252,8 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 
 	let mut announced: HashSet<u64> = HashSet::new();
 	let mut seen = 0usize;
-	for (op, batch) in &outcome.batches {
+	for (op, layout, rows) in &outcome.batches {
+		let batch = &collect_batch(&layout, &rows).unwrap();
 		let row_numbers = row_numbers(batch).unwrap();
 		assert_eq!(
 			row_numbers.len(),
@@ -364,10 +367,11 @@ fn hydrate_applies_the_filter_before_the_take() {
 		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
 		.expect("hydrate succeeds at cap=5 (matches TAKE 5)");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert!(total_rows > 0, "snapshot must deliver at least one filtered row");
 
-	for (_, cols) in &outcome.batches {
+	for (_, layout, rows) in &outcome.batches {
+		let cols = &collect_batch(&layout, &rows).unwrap();
 		let kind_col = column_view(cols, "kind").unwrap().expect("kind column present");
 		for i in 0..cols.num_rows() {
 			match kind_col.get_value(i) {
@@ -492,7 +496,7 @@ fn drain_live(db: &TestDb, sub_id: SubscriptionId) -> Vec<StagedBatch> {
 }
 
 fn ids_with_op(batches: &[StagedBatch], want: DiffType) -> Vec<i32> {
-	let only: Vec<StagedBatch> = batches.iter().filter(|(op, _)| *op == want).cloned().collect();
+	let only: Vec<StagedBatch> = batches.iter().filter(|(op, _, _)| *op == want).cloned().collect();
 	announced_ids(&only)
 }
 

@@ -6,6 +6,7 @@ use std::{collections::HashSet, mem, sync::Arc};
 use dashmap::DashMap;
 use reifydb_codec::wire::RawChangePayload;
 use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::{
 	error::Diagnostic,
@@ -265,7 +266,13 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 			}
 			let now = self.clock.now().to_millis();
 			let count = warming.buffered.len();
-			for (op, columns) in warming.buffered {
+			for (op, layout, rows) in warming.buffered {
+				let columns = collect_batch(&layout, &rows).unwrap_or_else(|error| {
+					panic!(
+						"subscription {} warmed rows do not collect into a frame: {error}",
+						subscription_id.0
+					)
+				});
 				state.pending.push(Frame::from(columns).with_op(op), now);
 			}
 			count

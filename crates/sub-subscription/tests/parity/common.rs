@@ -19,6 +19,7 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value,
@@ -111,7 +112,8 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 	// For subscriptions that preserve the source schema: replays each batch's op (Insert, Update, Remove)
 	// against a RowNumber-keyed map to reduce the diff sequence to the final sink state.
 	let mut state: BTreeMap<RowNumber, (i32, i32, i64)> = BTreeMap::new();
-	for (op, cols) in batches {
+	for (op, layout, rows) in batches {
+		let cols = collect_batch(&layout, &rows).unwrap();
 		let id_col = column_view(&cols, "id").unwrap();
 		let qty_col = column_view(&cols, "qty").unwrap();
 		let ts_col = column_view(&cols, "ts_ms").unwrap();
@@ -156,7 +158,8 @@ pub fn normalize_aggregated(batches: Vec<StagedBatch>) -> Vec<Vec<(String, Strin
 	// For output schemas that are not (id, qty, ts_ms): captures every column as (name, debug value) so the
 	// comparison works whatever shape the operator emits.
 	let mut out: Vec<Vec<(String, String)>> = Vec::new();
-	for (_, cols) in batches {
+	for (_, layout, rows) in batches {
+		let cols = collect_batch(&layout, &rows).unwrap();
 		let mut row_records: Vec<Vec<(String, String)>> = vec![Vec::new(); cols.num_rows()];
 		for (field, array) in user_columns(&cols) {
 			let col = ColumnView::try_from((array, field.as_ref())).unwrap();
@@ -245,7 +248,8 @@ pub fn announced_inserts(batches: &[StagedBatch]) -> Vec<i32> {
 
 fn announced_ids(batches: &[StagedBatch], want_op: DiffType) -> Vec<i32> {
 	let mut out: Vec<i32> = Vec::new();
-	for (op, cols) in batches {
+	for (op, layout, rows) in batches {
+		let cols = &collect_batch(&layout, &rows).unwrap();
 		if *op != want_op {
 			continue;
 		}

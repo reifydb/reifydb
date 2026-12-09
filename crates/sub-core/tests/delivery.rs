@@ -5,10 +5,12 @@ use std::{sync::Arc, time::Duration as StdDuration};
 
 use arrow_array::RecordBatch;
 use reifydb_codec::{
+	row::{layout::RowLayout, view::Row},
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
 use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},
@@ -124,6 +126,11 @@ fn row(value: i64) -> RecordBatch {
 	single_row([("v", Value::Int64(value))]).unwrap()
 }
 
+fn staged(value: i64) -> (Arc<RowLayout>, Vec<Row>) {
+	let (layout, rows) = split_batch(&row(value)).unwrap();
+	(Arc::new(layout), rows)
+}
+
 fn frame(value: i64) -> Frame {
 	Frame::from(row(value)).with_op(DiffType::Insert)
 }
@@ -168,8 +175,9 @@ impl Fixture {
 	}
 
 	fn deliver(&self, id: u64, value: i64) {
+		let (layout, rows) = staged(value);
 		assert!(matches!(
-			self.registry.try_deliver(&SubscriptionId(id), DiffType::Insert, row(value)),
+			self.registry.try_deliver(&SubscriptionId(id), DiffType::Insert, layout, rows),
 			DeliveryResult::Delivered
 		));
 	}
@@ -290,8 +298,9 @@ fn a_lagged_subscription_is_closed_and_forgotten() {
 
 	assert_eq!(sink.calls(), vec![Call::Closed(SubscriptionId(1))]);
 	assert!(!f.registry.active_subscriptions().contains(&SubscriptionId(1)));
+	let (layout, rows) = staged(1);
 	assert!(matches!(
-		f.registry.try_deliver(&SubscriptionId(1), DiffType::Insert, row(1)),
+		f.registry.try_deliver(&SubscriptionId(1), DiffType::Insert, layout, rows),
 		DeliveryResult::Disconnected
 	));
 }

@@ -12,6 +12,7 @@ use reifydb_core::interface::{
 	catalog::subscription::{HydrationConfig, SubscribeOptions},
 	change::StagedBatch,
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::value::{Value, identity::IdentityId, system_columns::column_view};
 
 use crate::common::{drain_after_consumer_caught_up, extract_sub_id};
@@ -47,7 +48,8 @@ fn insert_docs(db: &TestDb, alice: IdentityId, bob: IdentityId) {
 
 fn contents(batches: &[StagedBatch]) -> Vec<String> {
 	let mut out = Vec::new();
-	for (_, cols) in batches {
+	for (_, layout, rows) in batches {
+		let cols = &collect_batch(&layout, &rows).unwrap();
 		let Some(content) = column_view(cols, "content").unwrap() else {
 			continue;
 		};

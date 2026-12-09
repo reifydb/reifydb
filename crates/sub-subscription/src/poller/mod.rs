@@ -66,8 +66,8 @@ impl StoreBackedPoller {
 			}
 			drained.clear();
 			self.store.drain_into(sub_id, Batches::new(self.batch_size), drained);
-			for (op, columns) in drained.drain(..) {
-				match delivery.try_deliver(sub_id, op, columns) {
+			for (op, layout, rows) in drained.drain(..) {
+				match delivery.try_deliver(sub_id, op, layout, rows) {
 					DeliveryResult::Delivered => {}
 					DeliveryResult::Disconnected => {
 						self.store.unregister(sub_id);

@@ -11,6 +11,7 @@ use reifydb::{
 		interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 		value::batch::single_row,
 	},
+	routine::abi::value_call::split_batch,
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::SubscriptionRegistry,
@@ -89,7 +90,10 @@ fn stage(id: SubscriptionId, values: &[i64]) -> HashMap<SubscriptionId, Vec<Stag
 		id,
 		values.iter()
 			.copied()
-			.map(|value| (DiffType::Insert, single_row([("v", Value::Int64(value))]).unwrap()))
+			.map(|value| {
+				let (layout, rows) = split_batch(&single_row([("v", Value::Int64(value))]).unwrap()).unwrap();
+				(DiffType::Insert, Arc::new(layout), rows)
+			})
 			.collect(),
 	);
 	staged

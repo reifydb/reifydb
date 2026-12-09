@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
+use arrow_array::RecordBatch;
 use reifydb_core::{
 	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::subscription::SubscriptionId,
 	value::batch::single_row,
 };
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -14,10 +18,15 @@ use reifydb_sub_server_ws::{
 	response::ServerPush,
 	subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink},
 };
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::value::{Value, diff_type::DiffType, duration::Duration, uuid::Uuid7};
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc::unbounded_channel;
+
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
+	let (layout, rows) = split_batch(&columns).unwrap();
+	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
 
 #[test]
 fn a_lagged_subscription_is_closed_with_its_diagnostic_and_no_pending_rows() {
@@ -35,7 +44,7 @@ fn a_lagged_subscription_is_closed_with_its_diagnostic_and_no_pending_rows() {
 		Duration::zero(),
 		Duration::zero(),
 	);
-	registry.try_deliver(&id, DiffType::Insert, single_row([("v", Value::Int64(1))]).unwrap());
+	deliver(&registry, &id, DiffType::Insert, single_row([("v", Value::Int64(1))]).unwrap());
 	let diagnostic = subscription_lagged(7, 1024, 3);
 
 	registry.terminate(&id, diagnostic.clone());

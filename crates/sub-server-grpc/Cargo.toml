@@ -48,6 +48,7 @@ tracing = { workspace = true }
 arrow-array = { workspace = true }
 arrow-schema = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-routine-abi = { workspace = true }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

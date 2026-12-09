@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
-use arrow_array::ArrayRef;
+use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -14,7 +15,7 @@ use reifydb_runtime::context::{
 use reifydb_sub_core::wire_sink::{ChangeDelivery, WireSink};
 use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_server_ws::subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink};
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::value::{
 	container::digest_array::digest_array,
 	diff_type::DiffType,
@@ -28,6 +29,11 @@ use reifydb_value::value::{
 	},
 };
 use tokio::sync::mpsc::unbounded_channel;
+
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
+	let (layout, rows) = split_batch(&columns).unwrap();
+	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
 
 fn change(column: (FieldRef, ArrayRef)) -> Vec<Frame> {
 	let frame = Frame::from(batch(vec![column]).unwrap());
@@ -81,7 +87,7 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 		Duration::zero(),
 		Duration::zero(),
 	);
-	registry.try_deliver(&SubscriptionId(1), DiffType::Insert, columns);
+	deliver(&registry, &SubscriptionId(1), DiffType::Insert, columns);
 	registry.flush();
 
 	match push_rx.try_recv() {

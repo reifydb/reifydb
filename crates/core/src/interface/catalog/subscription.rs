@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, subscription::hydration_rows::HydrationRows},
@@ -12,7 +12,7 @@ use reifydb_value::{
 use crate::interface::catalog::id::subscription::SubscriptionId;
 
 pub trait SubscriptionInspector: Send + Sync {
-	fn inspect(&self, id: SubscriptionId) -> Result<Option<RecordBatch>, ValueError>;
+	fn inspect(&self, id: SubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError>;
 
 	fn active_subscriptions(&self) -> Vec<SubscriptionId>;
 }

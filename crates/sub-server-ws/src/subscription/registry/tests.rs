@@ -6,6 +6,7 @@ use std::{collections::HashSet, sync::Arc};
 use arrow_array::{RecordBatch, UInt64Array};
 use reifydb_codec::frame::decode::decode_frames;
 use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -22,6 +23,11 @@ use reifydb_value::value::{
 };
 
 use super::*;
+
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
+	let (layout, rows) = split_batch(&columns).unwrap();
+	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
 
 fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 	let mock = MockClock::from_millis(1000);
@@ -229,11 +235,11 @@ async fn one_flush_coalesces_two_subscriptions_of_a_connection() {
 	subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 0);
 
 	assert!(matches!(
-		registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("value", 10)),
+		deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 10)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		registry.try_deliver(&sub_b, DiffType::Insert, single_int_columns("value", 20)),
+		deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("value", 20)),
 		DeliveryResult::Delivered
 	));
 
@@ -257,8 +263,8 @@ async fn one_flush_merges_repeated_subscription_deliveries() {
 	let sub_a = SubscriptionId(100);
 	subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 0);
 
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("value", 1));
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("value", 2));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 1));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 2));
 
 	registry.flush();
 
@@ -277,11 +283,11 @@ async fn test_warming_buffers_until_promote() {
 	registry.subscribe(sub, connection_id, sink, WireFormat::Frames, Some(16), Duration::zero(), Duration::zero());
 
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -301,7 +307,7 @@ async fn test_warming_buffers_until_promote() {
 	assert!(push_rx.try_recv().is_err());
 
 	assert!(matches!(
-		registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 3)),
+		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3)),
 		DeliveryResult::Delivered
 	));
 	assert!(push_rx.try_recv().is_err(), "a live change waits for the next flush");
@@ -317,9 +323,9 @@ async fn test_warming_overflow_marks_subscription() {
 	let sub = SubscriptionId(7002);
 	registry.subscribe(sub, connection_id, sink, WireFormat::Frames, Some(2), Duration::zero(), Duration::zero());
 
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1));
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 2));
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 3));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3));
 
 	match registry.promote_to_live(sub) {
 		PromoteResult::Overflowed => {}
@@ -345,8 +351,8 @@ async fn test_linger_respects_each_subscription_independently_not_max() {
 	subscribe_shaped(&registry, sub_short, connection_id, &sink, 0, 5);
 	subscribe_shaped(&registry, sub_long, connection_id, &sink, 0, 50);
 
-	registry.try_deliver(&sub_short, DiffType::Insert, single_int_columns("v", 1));
-	registry.try_deliver(&sub_long, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_short, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_long, DiffType::Insert, single_int_columns("v", 2));
 
 	registry.flush();
 	assert!(push_rx.try_recv().is_err(), "no subscription is due before its own linger elapses");
@@ -379,9 +385,9 @@ async fn test_linger_concatenates_changes_within_its_window() {
 	let sub_a = SubscriptionId(7);
 	subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 10);
 
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1));
 	mock.advance_millis(5);
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 2));
 
 	registry.flush();
 	assert!(
@@ -404,7 +410,7 @@ async fn test_linger_zero_flushes_on_the_next_flush() {
 	let sub_z = SubscriptionId(9);
 	subscribe_shaped(&registry, sub_z, connection_id, &sink, 0, 0);
 
-	registry.try_deliver(&sub_z, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_z, DiffType::Insert, single_int_columns("v", 1));
 	registry.flush();
 	let entries = entries_of(
 		push_rx.try_recv().expect("a zero-linger subscription is due immediately, with no added latency"),
@@ -431,7 +437,7 @@ async fn test_single_subscription_honors_linger() {
 		Duration::from_milliseconds(10).unwrap(),
 	);
 
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
 	registry.flush();
 	assert!(
 		push_rx.try_recv().is_err(),
@@ -450,12 +456,12 @@ async fn a_subscription_honors_throttle() {
 	let sub = SubscriptionId(22);
 	subscribe_shaped(&registry, sub, connection_id, &sink, 10, 0);
 
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
 	registry.flush();
 	assert!(push_rx.try_recv().is_ok(), "the first change flushes immediately (throttle not yet fired)");
 
 	mock.advance_millis(5);
-	registry.try_deliver(&sub, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
 	registry.flush();
 	assert!(push_rx.try_recv().is_err(), "throttle must hold a second change that lands inside its interval");
 
@@ -473,8 +479,8 @@ async fn test_linger_next_deadline_tracks_the_nearest_subscription() {
 	subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 5);
 	subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 50);
 
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("v", 1));
-	registry.try_deliver(&sub_b, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("v", 2));
 
 	assert_eq!(
 		registry.flush(),
@@ -497,8 +503,8 @@ async fn an_unsubscribed_subscription_sends_none_of_its_queued_changes() {
 	let sub_b = SubscriptionId(2);
 	subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 0);
 	subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 0);
-	registry.try_deliver(&sub_a, DiffType::Insert, single_int_columns("value", 1));
-	registry.try_deliver(&sub_b, DiffType::Insert, single_int_columns("value", 2));
+	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 1));
+	deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("value", 2));
 
 	registry.unsubscribe(sub_a);
 	registry.flush();

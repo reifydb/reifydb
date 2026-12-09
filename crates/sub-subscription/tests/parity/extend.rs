@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::change::StagedBatch;
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::value::{Value, system_columns::column_view};
 
 use crate::common::{Row, normalize_aggregated, random_rows, run_path_incremental, run_path_snapshot};
@@ -36,7 +37,8 @@ fn as_i64(value: Value) -> i64 {
 fn qty_and_doubled(batches: Vec<StagedBatch>) -> Vec<(i64, i64)> {
 	// Pulls (qty, qty_x2) per row so the assertion is independent of batch and row ordering.
 	let mut out = Vec::new();
-	for (_, cols) in batches {
+	for (_, layout, rows) in batches {
+		let cols = collect_batch(&layout, &rows).unwrap();
 		let qty_col = column_view(&cols, "qty").unwrap().expect("output must carry the source qty column");
 		let x2_col = column_view(&cols, "qty_x2").unwrap().expect("EXTEND must add the computed qty_x2 column");
 		for i in 0..cols.num_rows() {

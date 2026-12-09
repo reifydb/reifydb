@@ -7,6 +7,8 @@ use std::sync::Arc;
 #[cfg(feature = "sub_flow")]
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire_hand_off_lease};
 #[cfg(feature = "sub_flow")]
+use reifydb_routine_abi::value_call::collect_batch;
+#[cfg(feature = "sub_flow")]
 use reifydb_sub_core::cleanup::cleanup_subscription_sync;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::SubscriptionSubsystem};
@@ -114,7 +116,10 @@ impl Database {
 		let (_, lease) = acquire_hand_off_lease(&self.engine, &[id])?;
 		let rows_max = hydration.rows_max.unwrap_or(HydrationRows::new(u64::MAX));
 		let outcome = service.hydrate(id, identity, lease, rows_max).map_err(hydrate_error_to_error)?;
-		Ok(outcome.batches.into_iter().map(|(op, columns)| Frame::from(columns).with_op(op)).collect())
+		outcome.batches
+			.into_iter()
+			.map(|(op, layout, rows)| Ok(Frame::from(collect_batch(&layout, &rows)?).with_op(op)))
+			.collect()
 	}
 
 	/// Use after `stop()` + reopen: a handle from `subscribe_as` holds the pre-restart store and

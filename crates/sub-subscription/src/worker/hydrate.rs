@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, mem, num::NonZeroU64, sync::Arc};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
@@ -16,7 +16,6 @@ use reifydb_core::{
 		change::{Change, StagedBatch},
 	},
 	internal_err,
-	value::batch::{combine::concat, select::take_rows},
 };
 use reifydb_engine::{
 	backfill,
@@ -33,13 +32,15 @@ use reifydb_value::{
 	value::{
 		diff_type::DiffType, duration::Duration, identity::IdentityId, partition::ScanPartitions,
 		row_number::RowNumber, subscription::hydration_rows::HydrationRows,
-		system_columns::require_row_numbers,
 	},
 };
 
 use super::{SubscriptionFlowState, SubscriptionWorkerActor, SubscriptionWorkerState};
 use crate::{
-	delivery::hydration::{backfill_sources, hydration_bound, sorted_view_source},
+	delivery::{
+		hydration::{backfill_sources, hydration_bound, sorted_view_source},
+		sink::staged_row_numbers,
+	},
 	store::HydrationGuard,
 	transaction::EphemeralTransaction,
 };
@@ -189,7 +190,7 @@ fn row_batch_size(catalog: &Catalog) -> Result<NonZeroU64, ValueError> {
 
 #[derive(Default)]
 struct Snapshot {
-	batches: Vec<RecordBatch>,
+	batches: Vec<(Arc<RowLayout>, Vec<Row>)>,
 	rows: HashMap<RowNumber, (usize, usize)>,
 	stored: usize,
 }
@@ -200,22 +201,22 @@ impl Snapshot {
 	}
 
 	fn fold(&mut self, staged: Vec<StagedBatch>) -> Result<(), ValueError> {
-		for (op, batch) in staged {
-			if batch.num_rows() == 0 {
+		for (op, layout, rows) in staged {
+			if rows.is_empty() {
 				continue;
 			}
 			match op {
 				DiffType::Insert | DiffType::Update => {
 					let at = self.batches.len();
-					for (index, row_number) in require_row_numbers(&batch)?.iter().enumerate() {
+					for (index, row_number) in staged_row_numbers(&layout, &rows)?.iter().enumerate() {
 						self.rows.insert(*row_number, (at, index));
 					}
-					self.stored += batch.num_rows();
-					self.batches.push(batch);
+					self.stored += rows.len();
+					self.batches.push((layout, rows));
 				}
 				DiffType::Remove => {
-					for row_number in require_row_numbers(&batch)? {
-						self.rows.remove(row_number);
+					for row_number in staged_row_numbers(&layout, &rows)? {
+						self.rows.remove(&row_number);
 					}
 				}
 			}
@@ -229,18 +230,18 @@ impl Snapshot {
 	fn compact(&mut self) -> Result<(), ValueError> {
 		let mut live: Vec<(usize, usize)> = self.rows.values().copied().collect();
 		live.sort_unstable();
-		let mut parts: Vec<RecordBatch> = Vec::new();
+		let mut batches: Vec<(Arc<RowLayout>, Vec<Row>)> = Vec::new();
 		for run in live.chunk_by(|left, right| left.0 == right.0) {
-			let indices: Vec<usize> = run.iter().map(|(_, index)| *index).collect();
-			parts.push(take_rows(&self.batches[run[0].0], &indices)?);
-		}
-		let mut batches: Vec<RecordBatch> = Vec::new();
-		for run in parts.chunk_by(same_columns) {
-			batches.push(concat(run)?);
+			let (layout, rows) = &self.batches[run[0].0];
+			let picked = run.iter().map(|(_, index)| rows[*index].clone());
+			match batches.last_mut() {
+				Some((last, merged)) if **last == **layout => merged.extend(picked),
+				_ => batches.push((layout.clone(), picked.collect())),
+			}
 		}
 		self.rows.clear();
-		for (at, batch) in batches.iter().enumerate() {
-			for (index, row_number) in require_row_numbers(batch)?.iter().enumerate() {
+		for (at, (layout, rows)) in batches.iter().enumerate() {
+			for (index, row_number) in staged_row_numbers(layout, rows)?.iter().enumerate() {
 				self.rows.insert(*row_number, (at, index));
 			}
 		}
@@ -252,21 +253,15 @@ impl Snapshot {
 	fn into_batches(mut self, newest_first: bool) -> Result<Vec<StagedBatch>, ValueError> {
 		self.compact()?;
 		if !newest_first {
-			return Ok(self.batches.into_iter().map(|batch| (DiffType::Insert, batch)).collect());
+			return Ok(self.batches.into_iter().map(|(layout, rows)| (DiffType::Insert, layout, rows)).collect());
 		}
-		let mut reversed = Vec::with_capacity(self.batches.len());
-		for batch in self.batches.iter().rev() {
-			let indices: Vec<usize> = (0..batch.num_rows()).rev().collect();
-			reversed.push((DiffType::Insert, take_rows(batch, &indices)?));
-		}
-		Ok(reversed)
+		Ok(self.batches
+			.into_iter()
+			.rev()
+			.map(|(layout, mut rows)| {
+				rows.reverse();
+				(DiffType::Insert, layout, rows)
+			})
+			.collect())
 	}
-}
-
-fn same_columns(left: &RecordBatch, right: &RecordBatch) -> bool {
-	left.schema_ref().fields().iter().map(|field| field.name()).eq(right
-		.schema_ref()
-		.fields()
-		.iter()
-		.map(|field| field.name()))
 }

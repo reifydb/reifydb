@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription::store::{SubscriptionStore, batches::Batches};
 use reifydb_value::value::frame::frame::Frame;
@@ -53,7 +54,12 @@ impl Subscription {
 				.store
 				.drain(&self.id, Batches::new(remaining))
 				.into_iter()
-				.map(|(op, columns)| Frame::from(columns).with_op(op)));
+				.map(|(op, layout, rows)| {
+					let columns = collect_batch(&layout, &rows).unwrap_or_else(|error| {
+						panic!("subscription {} staged rows do not collect into a frame: {error}", self.id.0)
+					});
+					Frame::from(columns).with_op(op)
+				}));
 		}
 		out
 	}

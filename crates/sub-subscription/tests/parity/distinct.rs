@@ -6,6 +6,7 @@ use reifydb_core::interface::{
 	catalog::subscription::{HydrationConfig, SubscribeOptions},
 	change::StagedBatch,
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::value::{Value, diff_type::DiffType, identity::IdentityId, system_columns::column_view};
 
 use crate::common::{
@@ -52,7 +53,8 @@ fn distinct_emits_most_recent_row_per_key() {
 fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
 	// normalize collapses the op sequence into a final state, so an insert and an update read alike there.
 	let mut out = Vec::new();
-	for (op, cols) in batches {
+	for (op, layout, rows) in batches {
+		let cols = collect_batch(&layout, &rows).unwrap();
 		let qty_col = column_view(&cols, "qty").unwrap().expect("subscription output carries qty");
 		for i in 0..cols.num_rows() {
 			let qty = match qty_col.get_value(i) {

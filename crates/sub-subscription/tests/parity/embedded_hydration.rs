@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::thread;
+use std::{sync::Arc, thread};
 
 use reifydb::{HydrationConfig, Params, Subscription, testing::db::TestDb};
 use reifydb_core::interface::change::StagedBatch;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::{diff_type::DiffType, duration::Duration, frame::frame::Frame};
 
@@ -53,7 +54,12 @@ fn drain_collect(sub: &Subscription) -> Vec<StagedBatch> {
 	}
 	// The op rides the frame now, so it must be carried alongside the columns or normalize cannot tell a
 	// remove from an insert.
-	acc.into_iter().map(|f| (f.op.unwrap_or(DiffType::Insert), f.batch)).collect()
+	acc.into_iter()
+		.map(|f| {
+			let (layout, rows) = split_batch(&f.batch).unwrap();
+			(f.op.unwrap_or(DiffType::Insert), Arc::new(layout), rows)
+		})
+		.collect()
 }
 
 fn wait_caught_up(db: &TestDb) {

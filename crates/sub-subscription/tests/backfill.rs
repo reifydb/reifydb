@@ -24,6 +24,7 @@ use reifydb_engine::{
 	},
 };
 use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use reifydb_runtime::{
 	RuntimeConfig,
 	context::clock::{Clock, MockClock},
@@ -242,7 +243,8 @@ fn sorted(rows: &[&str]) -> Vec<String> {
 
 fn announced(batches: &[StagedBatch]) -> Vec<(DiffType, i32)> {
 	let mut out = Vec::new();
-	for (op, batch) in batches {
+	for (op, layout, rows) in batches {
+		let batch = &collect_batch(&layout, &rows).unwrap();
 		if batch.num_rows() == 0 {
 			continue;
 		}
@@ -281,7 +283,8 @@ struct Rows {
 
 impl Rows {
 	fn apply(&mut self, channel: &str, batches: &[StagedBatch]) {
-		for (op, batch) in batches {
+		for (op, layout, rows) in batches {
+			let batch = &collect_batch(&layout, &rows).unwrap();
 			if batch.num_rows() == 0 {
 				continue;
 			}
@@ -401,7 +404,7 @@ fn late_equals_early(case: Case) {
 		db.admin(ddl);
 	}
 	let mut early = Watcher::open(&db, IdentityId::root(), case.rql);
-	assert!(early.snapshot.iter().all(|(_, batch)| batch.num_rows() == 0), "nothing exists yet to backfill");
+	assert!(early.snapshot.iter().all(|(_, _, rows)| rows.is_empty()), "nothing exists yet to backfill");
 	for rql in case.history {
 		write(&db, rql);
 	}
@@ -725,7 +728,10 @@ fn collect_embedded(sub: &Subscription) -> Vec<StagedBatch> {
 			quiet += 1;
 		} else {
 			quiet = 0;
-			out.extend(frames.into_iter().map(|frame| (frame.op.unwrap_or(DiffType::Insert), frame.batch)));
+			out.extend(frames.into_iter().map(|frame| {
+				let (layout, rows) = split_batch(&frame.batch).unwrap();
+				(frame.op.unwrap_or(DiffType::Insert), Arc::new(layout), rows)
+			}));
 		}
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
 	}
@@ -998,7 +1004,7 @@ fn writes_between_chunks_move_a_take_window_only_after_the_whole_snapshot() {
 }
 
 fn render_all(batches: &[StagedBatch]) -> Vec<String> {
-	batches.iter().flat_map(|(_, batch)| render(batch)).collect()
+	batches.iter().flat_map(|(_, layout, rows)| render(&collect_batch(layout, rows).unwrap())).collect()
 }
 
 #[test]

@@ -1,21 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::{
+	panic::{AssertUnwindSafe, catch_unwind},
+	sync::Arc,
+};
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::batch, column::factory::uint8};
-use reifydb_value::value::diff_type::DiffType;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_value::value::{
+	Value,
+	diff_type::DiffType,
+	value_type::{ValueType, field::FieldType},
+};
 
 use super::{batches::Batches, store_capacity::StoreCapacity, *};
 
-fn test_columns(value: u8) -> RecordBatch {
-	batch(vec![uint8("test", vec![value])]).unwrap()
+fn test_columns(value: u8) -> (Arc<RowLayout>, Vec<Row>) {
+	let layout = RowLayout::overlay([("test".to_string(), FieldType::from(ValueType::Uint8))]).unwrap();
+	(Arc::new(layout), vec![Row::new(Default::default(), [Value::Uint8(value)].into_iter().collect())])
 }
 
 fn stage(id: SubscriptionId, values: &[u8]) -> HashMap<SubscriptionId, Vec<StagedBatch>> {
 	let mut map = HashMap::new();
-	map.insert(id, values.iter().copied().map(|v| (DiffType::Insert, test_columns(v))).collect());
+	map.insert(
+		id,
+		values.iter()
+			.copied()
+			.map(|v| {
+				let (layout, rows) = test_columns(v);
+				(DiffType::Insert, layout, rows)
+			})
+			.collect(),
+	);
 	map
 }
 

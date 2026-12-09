@@ -9,6 +9,7 @@ use reifydb_core::interface::catalog::{
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value,
@@ -58,7 +59,8 @@ fn a_live_subscription_carries_rownum_it_never_names() {
 
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut seen: Vec<(i32, u64)> = Vec::new();
-	for (_, batch) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+		let batch = collect_batch(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(&batch).unwrap().len(),
 			batch.num_rows(),
@@ -94,7 +96,8 @@ fn hydration_carries_rownum_it_never_names() {
 		.expect("hydrate succeeds");
 
 	let mut seen: Vec<u64> = Vec::new();
-	for (_, batch) in &outcome.batches {
+	for (_, layout, rows) in &outcome.batches {
+		let batch = &collect_batch(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(batch).unwrap().len(),
 			batch.num_rows(),

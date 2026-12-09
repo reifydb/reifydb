@@ -6,11 +6,14 @@ use std::{
 	sync::atomic::{AtomicBool, Ordering},
 };
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::batch, column::factory::uint8};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::Diagnostic,
-	value::{Value, column_view::ColumnView, diff_type::DiffType},
+	value::{
+		Value,
+		diff_type::DiffType,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use super::*;
@@ -39,11 +42,17 @@ impl RecordingDelivery {
 }
 
 impl SubscriptionDelivery for RecordingDelivery {
-	fn try_deliver(&self, subscription: &SubscriptionId, _op: DiffType, columns: RecordBatch) -> DeliveryResult {
+	fn try_deliver(
+		&self,
+		subscription: &SubscriptionId,
+		_op: DiffType,
+		layout: Arc<RowLayout>,
+		rows: Vec<Row>,
+	) -> DeliveryResult {
 		if self.disconnected.load(Ordering::SeqCst) {
 			return DeliveryResult::Disconnected;
 		}
-		self.delivered.lock().push((*subscription, first_value(&columns)));
+		self.delivered.lock().push((*subscription, first_value(&layout, &rows)));
 		DeliveryResult::Delivered
 	}
 
@@ -56,13 +65,13 @@ impl SubscriptionDelivery for RecordingDelivery {
 	}
 }
 
-fn columns(value: u8) -> RecordBatch {
-	batch(vec![uint8("test", vec![value])]).unwrap()
+fn columns(value: u8) -> (Arc<RowLayout>, Vec<Row>) {
+	let layout = RowLayout::overlay([("test".to_string(), FieldType::from(ValueType::Uint8))]).unwrap();
+	(Arc::new(layout), vec![Row::new(Default::default(), [Value::Uint8(value)].into_iter().collect())])
 }
 
-fn first_value(columns: &RecordBatch) -> u8 {
-	let first = ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column");
-	match first.get_value(0) {
+fn first_value(layout: &RowLayout, rows: &[Row]) -> u8 {
+	match rows[0].value(layout.columns()[0].slot) {
 		Value::Uint8(value) => value,
 		other => panic!("expected Uint8, got {other:?}"),
 	}
@@ -70,7 +79,16 @@ fn first_value(columns: &RecordBatch) -> u8 {
 
 fn stage(id: SubscriptionId, values: &[u8]) -> HashMap<SubscriptionId, Vec<StagedBatch>> {
 	let mut staged = HashMap::new();
-	staged.insert(id, values.iter().copied().map(|value| (DiffType::Insert, columns(value))).collect());
+	staged.insert(
+		id,
+		values.iter()
+			.copied()
+			.map(|value| {
+				let (layout, rows) = columns(value);
+				(DiffType::Insert, layout, rows)
+			})
+			.collect(),
+	);
 	staged
 }
 
