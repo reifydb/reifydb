@@ -36,8 +36,7 @@ use super::run_tests::RunTestsQueryNode;
 use crate::vm::volcano::compile::source::row_store_scan;
 #[cfg(feature = "column")]
 use crate::vm::volcano::scan::{
-	column_series::ColumnSeriesScanNode, column_table::ColumnTableScanNode,
-	column_unsupported::UnsupportedColumnScanNode,
+	column_series::ColumnSeriesScanNode, column_unsupported::UnsupportedColumnScanNode,
 };
 use crate::{
 	error::EngineError,
@@ -208,12 +207,10 @@ fn compile_in<'a>(
 				Box::new(TableScanNode::new(node.source.clone(), node.partition, context, rx)?)
 			}
 			#[cfg(feature = "column")]
-			ScanLayout::Column if node.partition.is_some() => Box::new(UnsupportedColumnScanNode::new(format!(
-				"a partition scan of table '{}'",
+			ScanLayout::Column => Box::new(UnsupportedColumnScanNode::new(format!(
+				"table '{}'",
 				node.source.fully_qualified_name()
 			))),
-			#[cfg(feature = "column")]
-			ScanLayout::Column => Box::new(ColumnTableScanNode::new(node.source.clone(), context)?),
 			#[cfg(not(feature = "column"))]
 			ScanLayout::Column => unreachable!("column scan layout requires the engine column feature"),
 		},

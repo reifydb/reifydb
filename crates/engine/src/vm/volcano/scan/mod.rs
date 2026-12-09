@@ -38,8 +38,6 @@ pub mod column_prune;
 #[cfg(feature = "column")]
 pub mod column_series;
 #[cfg(feature = "column")]
-pub mod column_table;
-#[cfg(feature = "column")]
 pub mod column_unsupported;
 pub mod dictionary;
 pub mod index;
