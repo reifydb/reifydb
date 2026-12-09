@@ -164,7 +164,7 @@ help:
 # =============================================================================
 
 .PHONY: all
-all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom test-regression all-siblings push
+all: pull-siblings precheck build test-full-local test-chaos-ci test-crate-loom all-siblings push
 
 .PHONY: precheck
 precheck: format-check check-code-quality check-workspace
@@ -193,13 +193,13 @@ rebase:
 
 .PHONY: all-siblings
 all-siblings:
-	cd $(TEST_SUITE_DIR) && $(MAKE) all
-	cd $(TEST_CRATE_DIR) && $(MAKE) all
-	cd $(TEST_CHAOS_DIR) && $(MAKE) all
-	cd $(TEST_QUERY_DIR) && $(MAKE) all
-	cd $(TEST_DST_DIR) && $(MAKE) all
-	cd $(TEST_REGRESSION_DIR) && $(MAKE) all
-	cd $(TEST_FUZZ_DIR) && $(MAKE) all
+	cd $(TEST_SUITE_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_CRATE_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_CHAOS_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_QUERY_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_DST_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_FUZZ_DIR) && $(MAKE) all-from-parent
 
 .PHONY: tidy
 tidy:
