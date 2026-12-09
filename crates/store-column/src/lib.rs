@@ -14,6 +14,7 @@ pub mod compress;
 pub mod convert;
 pub mod device;
 pub mod error;
+pub mod native;
 pub mod persist;
 pub mod reader;
 pub mod session;

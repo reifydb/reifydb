@@ -9,16 +9,18 @@ use reifydb::{
 	embedded as db_embedded,
 	testing::db::{TestDb, poll_until},
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::common::CommitVersion;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{
+	Value,
 	datetime::DateTime,
 	duration::Duration,
 	identity::IdentityId,
 	row_number::RowNumber,
-	system_columns::{created_at, row_numbers, updated_at},
+	system_columns::{SystemColumn, created_at, row_numbers, updated_at},
 };
 
 fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<BlockData>> {
@@ -155,28 +157,43 @@ fn series_block_system_columns_match_row_metadata() {
 	)
 	.expect("series block did not materialize within 5 seconds");
 
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(Arc::clone(&data), 100, block_store.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
 
-	let n = batch.num_rows();
+	let n = batch.len();
 	assert!(n > 0, "expected non-empty block batch");
 
-	for i in 0..n {
-		let rn = row_numbers(&batch).expect("#rownum")[i];
+	for (i, row) in batch.iter().enumerate() {
+		let rn = match cell(&layout, row, SystemColumn::RowNumbers) {
+			Value::Uint64(number) => RowNumber(number),
+			other => panic!("row {i}: #rownum holds {other:?}"),
+		};
 		assert!(
 			rn != RowNumber(0) && rn != RowNumber(i as u64),
 			"row {i}: row_number {rn:?} looks synthetic (0 or sequential index); expected a real series sequence",
 		);
-		let created = created_at(&batch).expect("#created_at")[i];
+		let created = datetime(&layout, row, SystemColumn::CreatedAt);
 		assert!(
 			created != DateTime::default(),
 			"row {i}: created_at is DateTime::default() - expected real wall-clock from the row header",
 		);
-		let updated = updated_at(&batch).expect("#updated_at")[i];
+		let updated = datetime(&layout, row, SystemColumn::UpdatedAt);
 		assert_eq!(updated, created, "row {i}: insert-only row should have updated_at == created_at");
 	}
 
 	db.stop();
+}
+
+fn cell(layout: &RowLayout, row: &Row, column: SystemColumn) -> Value {
+	row.overlay()[layout.position(column.name()).unwrap_or_else(|| panic!("{} column", column.name()))].clone()
+}
+
+fn datetime(layout: &RowLayout, row: &Row, column: SystemColumn) -> DateTime {
+	match cell(layout, row, column) {
+		Value::DateTime(at) => at,
+		other => panic!("{} holds {other:?}", column.name()),
+	}
 }
 
 #[test]

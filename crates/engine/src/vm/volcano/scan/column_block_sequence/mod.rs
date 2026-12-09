@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock};
 use reifydb_extension::block_encoding::error::BlockEncodingError;
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader, store::ColumnStore};
@@ -16,7 +16,7 @@ pub(crate) struct BlockSequenceReader {
 	blocks: Vec<ColumnBlock>,
 	batch_size: usize,
 	index: usize,
-	current: Option<BlockReader>,
+	current: Option<(RowLayout, BlockReader)>,
 	decoder: Option<BlockDecoder>,
 }
 
@@ -37,11 +37,11 @@ impl BlockSequenceReader {
 		self
 	}
 
-	pub(crate) fn next(&mut self) -> Result<Option<RecordBatch>, ValueError> {
+	pub(crate) fn next(&mut self) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {
 		loop {
-			if let Some(reader) = self.current.as_mut() {
+			if let Some((layout, reader)) = self.current.as_mut() {
 				match reader.next() {
-					Some(batch) => return batch.map(Some),
+					Some(rows) => return Ok(Some((layout.clone(), rows?))),
 					None => self.current = None,
 				}
 			}
@@ -76,8 +76,9 @@ impl BlockSequenceReader {
 				(Some(decoder), Some(_)) => decoder.decode(data)?,
 			};
 
+			let layout = data.layout()?;
 			self.current =
-				Some(BlockReader::new(Arc::new(data), self.batch_size, self.store.session().clone()));
+				Some((layout, BlockReader::new(Arc::new(data), self.batch_size, self.store.session().clone())));
 		}
 	}
 }

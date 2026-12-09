@@ -22,7 +22,11 @@ use reifydb_core::{
 };
 use reifydb_store_column::store::ColumnStore;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
-use reifydb_value::{error::ValueError, value::partition::Partition};
+use reifydb_value::{
+	error::ValueError,
+	value::{partition::Partition, value_type::ValueType},
+};
+use smallvec::SmallVec;
 
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode},
@@ -32,7 +36,7 @@ use crate::vm::volcano::{
 		column_prune::prune_series_blocks,
 		series::series_entries,
 		source_system_columns,
-		stored::{overlay_layout, split_against},
+		stored::overlay_layout,
 	},
 };
 
@@ -149,10 +153,7 @@ impl ColumnSeriesScanNode {
 
 		Ok(ScanState::Reading(Box::new(
 			BlockSequenceReader::new(Arc::clone(&store), pruned, self.context.batch_size as usize)
-				.with_decoder(Some(BlockDecoder::new(
-					services.block_encodings.clone(),
-					store.session().clone(),
-				))),
+				.with_decoder(Some(BlockDecoder::new(services.block_encodings.clone()))),
 		)))
 	}
 
@@ -184,6 +185,40 @@ fn layout_slot(layout: &RowLayout, column: &str, series: &str) -> Result<RowSlot
 	Ok(layout.columns()[position].slot)
 }
 
+fn project(layout: &RowLayout, block: &RowLayout, rows: Vec<Row>, source: &str) -> Result<Vec<Row>, ValueError> {
+	let mut picks = Vec::with_capacity(layout.columns().len());
+	for column in layout.columns() {
+		let Some(position) = block.position(&column.name) else {
+			return Err(ValueError(Box::new(internal(format!("{} gave no column {}", source, column.name)))));
+		};
+		let expected = column.field_type.value_type.as_ref().map(ValueType::inner_type);
+		let given = block.columns()[position].field_type.value_type.as_ref().map(ValueType::inner_type);
+		let untyped_fits = given.is_none()
+			&& (rows.is_empty() || matches!(column.field_type.value_type, Some(ValueType::Option(_))));
+		if expected != given && !untyped_fits {
+			return Err(ValueError(Box::new(internal(format!(
+				"{} gave column {} as {:?}, expected {:?}",
+				source, column.name, given, expected
+			)))));
+		}
+		picks.push(position);
+	}
+	if block.columns().len() != picks.len() {
+		return Err(ValueError(Box::new(internal(format!(
+			"{} gave {} columns, expected {}",
+			source,
+			block.columns().len(),
+			picks.len()
+		)))));
+	}
+	if picks.iter().enumerate().all(|(index, position)| index == *position) {
+		return Ok(rows);
+	}
+	Ok(rows.into_iter()
+		.map(|row| Row::new(SmallVec::new(), picks.iter().map(|position| row.overlay()[*position].clone()).collect()))
+		.collect())
+}
+
 fn bucket_order(block: &ColumnBlock) -> (u64, Option<Partition>) {
 	let ColumnBlockSource::Series {
 		start,
@@ -210,10 +245,11 @@ impl QueryNode for ColumnSeriesScanNode {
 				return Ok(None);
 			};
 			match reader.next()? {
-				Some(batch) => {
-					let rows = split_against(
+				Some((block, rows)) => {
+					let rows = project(
 						&self.layout,
-						&batch,
+						&block,
+						rows,
 						&format!("a column block of series {}", self.series.def().name),
 					)?;
 					let mut ready = VecDeque::with_capacity(rows.len());

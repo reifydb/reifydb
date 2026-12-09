@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_schema::{DataType, Field, Schema};
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
@@ -12,21 +9,24 @@ use reifydb_core::interface::catalog::{
 };
 use reifydb_engine::vm::volcano::scan::column_encode::{compress_columns, encode_series_block};
 use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
-use reifydb_store_column::{compress::Compressor, session::new_session};
+use reifydb_store_column::{
+	block::BlockData,
+	compress::Compressor,
+	native::{ColumnWriter, NativeColumn, with_nullable},
+	session::new_session,
+};
 use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, constraint::TypeConstraint, datetime::DateTime, sumtype::SumTypeId,
-		system_columns::stamp_system_columns,
+		Value, constraint::TypeConstraint, datetime::DateTime, sumtype::SumTypeId, value_type::field::FieldType,
 	},
 };
-
 use vortex_array::{ArrayRef as VortexArrayRef, IntoArray, arrays::PrimitiveArray};
 
 use super::*;
 
-type Columns = Vec<(String, ValueType, (FieldRef, ArrayRef))>;
+type Columns = Vec<NativeColumn>;
 
 #[derive(Clone, Copy)]
 enum Fault {
@@ -150,29 +150,39 @@ fn schema(series: &Series) -> Vec<(String, ValueType)> {
 	schema
 }
 
-fn batches(series: &Series, keys: Vec<i64>, values: Vec<i64>) -> Vec<RecordBatch> {
+fn cells(name: &str, keys: &[i64], values: &[i64]) -> Vec<Value> {
 	let rows = keys.len();
-	let mut user = vec![factory::int64("ts", keys)];
-	if series.tag.is_some() {
-		user.push(factory::uint8("tag", vec![1u8; rows]));
+	match SystemColumn::from_name(name) {
+		Some(SystemColumn::RowNumbers) => (1..=rows as u64).map(Value::Uint64).collect(),
+		Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => vec![Value::DateTime(DateTime::default()); rows],
+		Some(SystemColumn::CommitVersion) => vec![Value::Uint64(7); rows],
+		Some(other) => panic!("the fixture has no cells for {}", other.name()),
+		None => match name {
+			"ts" => keys.iter().copied().map(Value::Int64).collect(),
+			"tag" => vec![Value::Uint8(1); rows],
+			"value" => values.iter().copied().map(Value::Int64).collect(),
+			other => panic!("the fixture has no cells for {other}"),
+		},
 	}
-	user.push(factory::int64("value", values));
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = user.into_iter().unzip();
-	let batch = RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap();
-	let stamped = stamp_system_columns(
-		batch,
-		vec![
-			(SystemColumn::RowNumbers, factory::uint64("r", (1..=rows as u64).collect::<Vec<_>>()).1),
-			(SystemColumn::CreatedAt, factory::datetime("c", vec![DateTime::default(); rows]).1),
-			(SystemColumn::UpdatedAt, factory::datetime("u", vec![DateTime::default(); rows]).1),
-		],
-	)
-	.unwrap();
-	vec![stamped]
 }
 
 fn columns(series: &Series, keys: Vec<i64>, values: Vec<i64>) -> Columns {
-	arrow_columns_from_batches(&schema(series), &batches(series, keys, values), CommitVersion(7)).unwrap()
+	schema(series)
+		.into_iter()
+		.map(|(name, ty)| {
+			let field_type = FieldType::from(ty.clone());
+			let mut writer = ColumnWriter::new(&field_type);
+			for cell in cells(&name, &keys, &values) {
+				writer.append_value(cell).unwrap();
+			}
+			NativeColumn {
+				name,
+				ty,
+				field_type,
+				array: writer.finish(),
+			}
+		})
+		.collect()
 }
 
 fn compressor() -> Compressor {
@@ -198,12 +208,11 @@ fn an_empty_bucket_scanned_with_nullable_fields_encodes_with_the_catalog_fields(
 	let encoded = series("ts", false, delta_on("value"));
 	let nullable: Columns = columns(&encoded, vec![], vec![])
 		.into_iter()
-		.map(|(name, ty, (field, array))| {
-			let field = match SystemColumn::from_name(&name) {
-				Some(_) => field,
-				None => Arc::new(field.as_ref().clone().with_nullable(true)),
-			};
-			(name, ty, (field, array))
+		.map(|mut column| {
+			if SystemColumn::from_name(&column.name).is_none() {
+				column.field_type = with_nullable(column.field_type, true);
+			}
+			column
 		})
 		.collect();
 	let data = encode(&encoded, nullable).unwrap();
@@ -277,7 +286,7 @@ fn encode_rejects_stored_fields_other_than_declared() {
 fn seal_rejects_user_fields_that_differ_from_the_catalog() {
 	let encoded = series("ts", false, delta_on("value"));
 	let mut drifted = columns(&encoded, vec![1, 2], vec![1, 2]);
-	drifted[1].2.0 = Arc::new(Field::new("value", DataType::Int64, true));
+	drifted[1].field_type = with_nullable(drifted[1].field_type.clone(), true);
 	let (code, message) = error_of(encode(&encoded, drifted));
 	assert_eq!(code, "BENC_010");
 	assert!(message.contains("prices"), "the error must name the series: {message}");

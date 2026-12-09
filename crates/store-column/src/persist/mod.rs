@@ -3,16 +3,12 @@
 
 use std::{path::Path, sync::Arc};
 
-use arrow_array::new_empty_array;
 use postcard::{from_bytes, to_stdvec};
 use reifydb_runtime::io::fs::{FsError, Len, Pread, Pwrite};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::value_type::{
-		ValueType,
-		field::{FieldType, to_field},
-	},
+	value::value_type::{ValueType, field::FieldType},
 };
 use serde::{Deserialize, Serialize};
 use vortex_array::{
@@ -29,8 +25,8 @@ use vortex_session::{
 
 use crate::{
 	block::{BlockData, BlockEncodingHeader, ColumnChunks},
-	convert::to_vortex,
 	error::{StoreColumnError, fs, vortex},
+	native::{dtype_of, nullable},
 };
 
 const MAGIC: &[u8; 4] = b"BORG";
@@ -70,15 +66,16 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 	};
 	let mut align = 1usize;
 	let mut serialized = Vec::with_capacity(data.columns.len());
-	for ((name, _, _), column) in data.schema.iter().zip(&data.columns) {
-		let dtype = expected_dtype(session, name, &column.field_type)?;
+	for column in &data.columns {
+		let dtype = expected_dtype(&column.field_type);
 		let mut chunks = Vec::with_capacity(column.chunks.len());
 		for chunk in &column.chunks {
 			reifydb_assertions! {
 				assert_eq!(
 					chunk.dtype(),
 					&dtype,
-					"persist: column '{name}' holds a chunk whose dtype differs from its field type, so reload would decode it against the wrong shape"
+					"persist: a column of field type {:?} holds a chunk whose dtype differs from its field type, so reload would decode it against the wrong shape",
+					column.field_type
 				);
 			}
 			let parts = chunk.serialize(&array_ctx, session, &options).map_err(vortex("persist"))?;
@@ -225,7 +222,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 			}
 			let stored = DType::from_flatbuffer(FlatBuffer::copy_from(&column.dtype), &self.session)
 				.map_err(vortex("persist"))?;
-			let expected = expected_dtype(&self.session, &column.name, &column.field_type)?;
+			let expected = expected_dtype(&column.field_type);
 			if stored != expected {
 				return Err(StoreColumnError::DTypeMismatch {
 					column: column.name.clone(),
@@ -260,10 +257,8 @@ impl<R: Pread + Len> BlockHandle<R> {
 	}
 }
 
-fn expected_dtype(session: &VortexSession, name: &str, field_type: &FieldType) -> Result<DType, ValueError> {
-	let field = Arc::new(to_field(name, field_type));
-	let empty = new_empty_array(field.data_type());
-	Ok(to_vortex(session, &(field, empty))?.dtype().clone())
+fn expected_dtype(field_type: &FieldType) -> DType {
+	dtype_of(field_type, nullable(field_type))
 }
 
 fn align_up(offset: usize, align: usize) -> usize {

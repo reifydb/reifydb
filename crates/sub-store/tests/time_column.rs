@@ -10,6 +10,7 @@ use reifydb::{
 	embedded as db_embedded,
 	testing::db::{TestDb, poll_until},
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{CommitVersion, TimeSource},
 	value::{batch, column::factory},
@@ -93,10 +94,14 @@ fn schema_names(data: &BlockData) -> Vec<&str> {
 	data.schema.iter().map(|(n, _, _)| n.as_str()).collect()
 }
 
-fn datetime_at(columns: &RecordBatch, name: &str, row: usize) -> DateTime {
-	match column_view(columns, name).expect("column view").expect("column").get_value(row) {
+fn cell(layout: &RowLayout, row: &Row, name: &str) -> Value {
+	row.overlay()[layout.position(name).unwrap_or_else(|| panic!("{name} column"))].clone()
+}
+
+fn datetime_at(layout: &RowLayout, row: &Row, name: &str) -> DateTime {
+	match cell(layout, row, name) {
 		Value::DateTime(v) => v,
-		other => panic!("row {row}: expected DateTime in {name}, got {other:?}"),
+		other => panic!("expected DateTime in {name}, got {other:?}"),
 	}
 }
 
@@ -209,38 +214,36 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 			assert!(!data.is_empty(), "test::{name}: a closed bucket must hold rows");
 
 			let len = data.len();
+			let layout = data.layout().expect("block layout");
 			let mut reader = BlockReader::new(data, 100, store.session().clone());
 			let batch = reader.next().expect("batch present").expect("read batch");
 			assert!(reader.next().is_none(), "reader should yield a single batch per bucket");
-			assert_eq!(batch.num_rows(), len);
+			assert_eq!(batch.len(), len);
 
+			let time_name = SystemColumn::Time.name();
 			if timed {
 				assert_eq!(
-					time(&batch).expect("#time").len(),
+					batch.iter().map(|row| datetime_at(&layout, row, time_name)).count(),
 					len,
 					"test::{name} must read back one #time per row"
 				);
 			} else {
 				assert!(
-					time(&batch).expect("#time").is_empty(),
+					layout.position(time_name).is_none(),
 					"test::{name} must read back with no #time, not a filled one"
 				);
 			}
-			for row in 0..len {
-				let k = match column_view(&batch, "k")
-					.expect("k view")
-					.expect("k column")
-					.get_value(row)
-				{
+			for (index, row) in batch.iter().enumerate() {
+				let k = match cell(&layout, row, "k") {
 					Value::Uint64(v) => v,
-					other => panic!("row {row}: expected Uint64, got {other:?}"),
+					other => panic!("row {index}: expected Uint64, got {other:?}"),
 				};
-				assert_eq!(datetime_at(&batch, "at", row), at(k), "row {row}: populator value");
+				assert_eq!(datetime_at(&layout, row, "at"), at(k), "row {index}: populator value");
 				if timed {
 					assert_eq!(
-						time(&batch).expect("#time")[row],
+						datetime_at(&layout, row, time_name),
 						at(k),
-						"row {row}: #time must be the event time of its row"
+						"row {index}: #time must be the event time of its row"
 					);
 				}
 				assert!(keys.insert(k), "duplicate key {k} across buckets of test::{name}");

@@ -6,14 +6,12 @@ use std::sync::{
 	atomic::{AtomicUsize, Ordering},
 };
 
-use arrow_array::{Array, Int64Array, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
-use reifydb_core::value::column::factory;
+use reifydb_codec::row::view::Row;
 use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn, ColumnChunks},
-	convert::to_vortex,
+	native::ColumnWriter,
 	predicate::Predicate,
 	reader::BlockReader,
 	session::new_session,
@@ -25,7 +23,7 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::from_field},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use vortex_array::ArrayRef as VortexArrayRef;
@@ -111,30 +109,42 @@ fn config() -> Vec<(String, Value)> {
 	vec![("column".to_string(), Value::Utf8("value".to_string()))]
 }
 
-fn chunks(column: &(FieldRef, Arc<dyn Array>)) -> ColumnChunks {
-	let field_type = from_field(&column.0).unwrap();
-	ColumnChunks::single(
-		field_type.value_type.clone().unwrap(),
-		column.0.is_nullable(),
-		field_type,
-		to_vortex(&new_session(), column).unwrap(),
-	)
+fn native(ty: ValueType, values: Vec<Value>) -> VortexArrayRef {
+	let mut writer = ColumnWriter::new(&FieldType::from(ty));
+	for value in values {
+		writer.append_value(value).unwrap();
+	}
+	writer.finish()
+}
+
+fn chunks(ty: ValueType, values: Vec<Value>) -> ColumnChunks {
+	ColumnChunks::single(ty.clone(), false, FieldType::from(ty.clone()), native(ty, values))
 }
 
 pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> BlockData {
 	let rows = keys.len();
-	let user = vec![factory::int64("ts", keys), factory::int64("value", values)];
+	let user = vec![("ts", keys), ("value", values)];
 	let user_columns = user
 		.iter()
-		.map(|(field, _)| BlockUserColumn {
-			name: field.name().clone(),
+		.map(|(name, _)| BlockUserColumn {
+			name: name.to_string(),
 			ty: ValueType::Int64,
-			nullable: field.is_nullable(),
-			field_type: from_field(field).unwrap(),
+			nullable: false,
+			field_type: FieldType::from(ValueType::Int64),
 		})
 		.collect();
-	let user_fields: Vec<_> = user.iter().map(|(field, _)| BlockField::from_field(field).unwrap()).collect();
-	let user_arrays = user.iter().map(|column| to_vortex(&new_session(), column).unwrap()).collect();
+	let user_fields: Vec<_> = user
+		.iter()
+		.map(|(name, _)| BlockField {
+			name: name.to_string(),
+			field_type: FieldType::from(ValueType::Int64),
+			nullable: false,
+		})
+		.collect();
+	let user_arrays = user
+		.into_iter()
+		.map(|(_, values)| native(ValueType::Int64, values.into_iter().map(Value::Int64).collect()))
+		.collect();
 	let bound = DeltaEncoding::new().bind(&user_fields, &config()).unwrap();
 	let stored = bound.encode(user_arrays).unwrap();
 	let mut schema = Vec::new();
@@ -149,15 +159,14 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 		schema.push((field.name.clone(), ValueType::Int64, false));
 	}
 	let system = [
-		factory::uint64(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),
-		factory::datetime(SystemColumn::CreatedAt.name(), vec![DateTime::default(); rows]),
-		factory::datetime(SystemColumn::UpdatedAt.name(), vec![DateTime::default(); rows]),
-		factory::uint64(SystemColumn::CommitVersion.name(), vec![7u64; rows]),
+		(SystemColumn::RowNumbers, (1..=rows as u64).map(Value::Uint64).collect::<Vec<_>>()),
+		(SystemColumn::CreatedAt, vec![Value::DateTime(DateTime::default()); rows]),
+		(SystemColumn::UpdatedAt, vec![Value::DateTime(DateTime::default()); rows]),
+		(SystemColumn::CommitVersion, vec![Value::Uint64(7); rows]),
 	];
-	for column in &system {
-		columns.push(chunks(column));
-		let ty = SystemColumn::from_name(column.0.name()).unwrap().ty();
-		schema.push((column.0.name().clone(), ty, false));
+	for (column, values) in system {
+		columns.push(chunks(column.ty(), values));
+		schema.push((column.name().to_string(), column.ty(), false));
 	}
 	BlockData::new(Arc::new(schema), columns).with_block_encoding(Some(BlockEncodingHeader {
 		name: DELTA.to_string(),
@@ -168,28 +177,31 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 }
 
 fn delta_decoder() -> BlockDecoder {
-	BlockDecoder::new(BlockEncodings::builder().register(DELTA, DeltaEncoding::new).configure(), new_session())
+	BlockDecoder::new(BlockEncodings::builder().register(DELTA, DeltaEncoding::new).configure())
 }
 
 fn decoded(result: Result<BlockData, ValueError>) -> BlockData {
 	result.unwrap()
 }
 
-fn read_all(data: BlockData) -> Vec<RecordBatch> {
+fn read_all(data: BlockData) -> (Vec<String>, Vec<Row>) {
+	let names = data.schema.iter().map(|(name, _, _)| name.clone()).collect();
 	let reader = BlockReader::new(Arc::new(data), 1024, new_session());
-	reader.collect::<Result<Vec<_>, ValueError>>().unwrap()
+	let batches = reader.collect::<Result<Vec<_>, ValueError>>().unwrap();
+	(names, batches.into_iter().flatten().collect())
 }
 
-fn int64_values(batches: &[RecordBatch], name: &str) -> Vec<i64> {
-	batches.iter()
-		.flat_map(|batch| {
-			batch.column_by_name(name)
-				.unwrap()
-				.as_any()
-				.downcast_ref::<Int64Array>()
-				.unwrap()
-				.values()
-				.to_vec()
+fn cells(read: &(Vec<String>, Vec<Row>), name: &str) -> Vec<Value> {
+	let index = read.0.iter().position(|column| column == name).unwrap();
+	read.1.iter().map(|row| row.overlay()[index].clone()).collect()
+}
+
+fn int64_values(read: &(Vec<String>, Vec<Row>), name: &str) -> Vec<i64> {
+	cells(read, name)
+		.into_iter()
+		.map(|value| match value {
+			Value::Int64(value) => value,
+			other => panic!("expected an int64 cell, got {other:?}"),
 		})
 		.collect()
 }
@@ -233,7 +245,7 @@ fn mask_decodes_the_whole_block() {
 
 #[test]
 fn unknown_name_fails() {
-	let decoder = BlockDecoder::new(BlockEncodings::empty(), new_session());
+	let decoder = BlockDecoder::new(BlockEncodings::empty());
 	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2], vec![5, 6], 1)));
 	assert_eq!(code, "BENC_001");
 	assert!(message.contains(DELTA), "the error must name the encoding: {message}");
@@ -248,8 +260,7 @@ fn newer_version_fails() {
 
 #[test]
 fn a_decode_that_drops_a_user_column_fails() {
-	let decoder =
-		BlockDecoder::new(BlockEncodings::builder().register(DELTA, || Truncating).configure(), new_session());
+	let decoder = BlockDecoder::new(BlockEncodings::builder().register(DELTA, || Truncating).configure());
 	let (code, message) = error_of(decoder.decode(encoded_block(vec![1, 2, 3], vec![5, 6, 9], 1)));
 	assert_eq!(code, "BENC_011");
 	assert!(message.contains(DELTA), "the error must name the encoding: {message}");
@@ -296,17 +307,12 @@ fn system_columns_rejoin_in_order() {
 		]
 	);
 	assert!(data.block_encoding.is_none(), "a decoded block must not carry the header into the reader");
-	let batches = read_all(data);
-	let commit: Vec<u64> = batches
-		.iter()
-		.flat_map(|batch| {
-			batch.column_by_name(SystemColumn::CommitVersion.name())
-				.unwrap()
-				.as_any()
-				.downcast_ref::<UInt64Array>()
-				.unwrap()
-				.values()
-				.to_vec()
+	let read = read_all(data);
+	let commit: Vec<u64> = cells(&read, SystemColumn::CommitVersion.name())
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(value) => value,
+			other => panic!("expected a uint64 cell, got {other:?}"),
 		})
 		.collect();
 	assert_eq!(commit, vec![7, 7, 7]);

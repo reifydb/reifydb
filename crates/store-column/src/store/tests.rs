@@ -3,16 +3,21 @@
 
 use std::{path::Path, sync::Arc};
 
-use reifydb_core::value::column::factory;
 use reifydb_runtime::io::fs::{
 	Len, Pwrite,
 	memory::SectorMask,
 	testing::{FileId, ReadOutcome, TestingFs, TestingHooks},
 };
-use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, field::FieldType},
+};
 
 use super::*;
-use crate::{compress::Compressor, convert::to_arrow};
+use crate::{
+	compress::Compressor,
+	native::{ColumnWriter, column_values},
+};
 
 const KEY: BlockFileKey = BlockFileKey {
 	dir: 1,
@@ -20,9 +25,12 @@ const KEY: BlockFileKey = BlockFileKey {
 };
 
 fn data(values: &[i32]) -> BlockData {
-	let column = Compressor::new(new_session())
-		.compress(ValueType::Int32, &factory::int32("a", values.to_vec()))
-		.unwrap();
+	let field_type = FieldType::from(ValueType::Int32);
+	let mut writer = ColumnWriter::new(&field_type);
+	for value in values {
+		writer.append_value(Value::Int32(*value)).unwrap();
+	}
+	let column = Compressor::new(new_session()).compress(ValueType::Int32, field_type, writer.finish()).unwrap();
 	BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column])
 }
 
@@ -31,11 +39,7 @@ fn values(data: &BlockData) -> Vec<Value> {
 	let column = &data.columns[0];
 	let mut out = Vec::new();
 	for chunk in &column.chunks {
-		let exported = to_arrow(&session, "a", &column.field_type, chunk.clone()).unwrap();
-		let view = ColumnView::try_from(&exported).unwrap();
-		for row in 0..exported.1.len() {
-			out.push(view.get_value(row));
-		}
+		out.extend(column_values(chunk, &column.field_type, &session).unwrap());
 	}
 	out
 }

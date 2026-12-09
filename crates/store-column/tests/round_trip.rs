@@ -23,7 +23,7 @@ use reifydb_runtime::io::fs::{Create, Open, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
 	block::BlockData,
 	compress::Compressor,
-	convert::to_arrow,
+	native::{ColumnWriter, column_values},
 	persist::{BlockHandle, serialize_block},
 	reader::BlockReader,
 	session::new_session,
@@ -58,6 +58,8 @@ use vortex_session::VortexSession;
 
 type Column = (FieldRef, ArrayRef);
 
+type Restored = (FieldType, Vec<Value>);
+
 fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> {
 	let fs = MemoryFs::new();
 	let path = Path::new("/block.borg");
@@ -74,18 +76,22 @@ fn system_columns(rows: usize) -> Vec<Column> {
 	]
 }
 
-fn round_trip_all(label: &str, columns: &[Column]) -> Vec<Column> {
+fn round_trip_all(label: &str, columns: &[Column]) -> Vec<Restored> {
 	let rows = columns[0].1.len();
 	let compressor = Compressor::new(new_session());
 	let mut schema = Vec::new();
 	let mut chunks = Vec::new();
 	for column in system_columns(rows).iter().chain(columns) {
-		let ty = ColumnView::try_from(column)
-			.unwrap_or_else(|err| panic!("{label}: view failed: {err}"))
-			.get_type();
+		let view = ColumnView::try_from(column).unwrap_or_else(|err| panic!("{label}: view failed: {err}"));
+		let ty = view.get_type();
+		let field_type = from_field(&column.0).unwrap_or_else(|err| panic!("{label}: field type failed: {err}"));
+		let mut writer = ColumnWriter::new(&field_type);
+		for row in 0..column.1.len() {
+			writer.append_value(view.get_value(row)).unwrap_or_else(|err| panic!("{label}: write failed: {err}"));
+		}
 		schema.push((column.0.name().to_string(), ty.clone(), column.0.is_nullable()));
 		chunks.push(compressor
-			.compress(ty, column)
+			.compress(ty, field_type, writer.finish())
 			.unwrap_or_else(|err| panic!("{label}: compress failed: {err}")));
 	}
 	let data = BlockData::new(Arc::new(schema), chunks);
@@ -94,50 +100,49 @@ fn round_trip_all(label: &str, columns: &[Column]) -> Vec<Column> {
 	let session = new_session();
 	let restored = load(&bytes, &session).unwrap_or_else(|err| panic!("{label}: load failed: {err}"));
 	let restored = Arc::new(restored);
+	let layout = restored.layout().unwrap_or_else(|err| panic!("{label}: layout failed: {err}"));
 	let mut reader = BlockReader::new(Arc::clone(&restored), rows.max(1), session.clone());
 	match reader.next() {
 		Some(batch) => {
 			let batch = batch.unwrap_or_else(|err| panic!("{label}: read failed: {err}"));
 			assert!(reader.next().is_none(), "{label}: a batch as large as the block must hold every row");
-			columns.iter().map(|column| by_name(&batch, column.0.name())).collect()
+			columns.iter()
+				.map(|column| {
+					let name = column.0.name();
+					let index = layout.position(name).unwrap_or_else(|| panic!("{name} missing"));
+					let (_, chunks) = restored.column_by_name(name).unwrap();
+					(chunks.field_type.clone(), batch.iter().map(|row| row.overlay()[index].clone()).collect())
+				})
+				.collect()
 		}
 		None => {
 			assert_eq!(rows, 0, "{label}: the reader yielded no batch for a block with rows");
 			columns.iter()
 				.map(|column| {
 					let (_, chunks) = restored.column_by_name(column.0.name()).unwrap();
-					to_arrow(
-						&session,
-						column.0.name(),
-						&chunks.field_type,
-						chunks.chunks[0].clone(),
-					)
-					.unwrap_or_else(|err| panic!("{label}: export failed: {err}"))
+					let values = column_values(&chunks.chunks[0], &chunks.field_type, &session)
+						.unwrap_or_else(|err| panic!("{label}: export failed: {err}"));
+					(chunks.field_type.clone(), values)
 				})
 				.collect()
 		}
 	}
 }
 
-fn by_name(batch: &RecordBatch, name: &str) -> Column {
-	let (index, _) = batch.schema_ref().column_with_name(name).unwrap_or_else(|| panic!("{name} missing"));
-	(batch.schema_ref().fields()[index].clone(), batch.column(index).clone())
-}
-
-fn mismatches(label: &str, input: &Column, output: &Column) -> Vec<String> {
+fn mismatches(label: &str, input: &Column, output: &Restored) -> Vec<String> {
 	let mut out = Vec::new();
-	let (expected, actual) = (from_field(&input.0).unwrap(), from_field(&output.0).unwrap());
-	if expected != actual {
+	let (expected, actual) = (from_field(&input.0).unwrap(), &output.0);
+	if expected != *actual {
 		out.push(format!("{label}: field type {actual:?}, expected {expected:?}"));
 	}
 	if input.1.len() != output.1.len() {
 		out.push(format!("{label}: {} rows, expected {}", output.1.len(), input.1.len()));
 		return out;
 	}
-	let (expected, actual) = (ColumnView::try_from(input).unwrap(), ColumnView::try_from(output).unwrap());
+	let expected = ColumnView::try_from(input).unwrap();
 	for row in 0..input.1.len() {
-		let (want, got) = (expected.get_value(row), actual.get_value(row));
-		if want != got {
+		let (want, got) = (expected.get_value(row), &output.1[row]);
+		if want != *got {
 			out.push(format!("{label}: row {row} read back {got:?}, expected {want:?}"));
 		}
 	}
@@ -919,8 +924,7 @@ fn bignum_any_and_digest_columns_round_trip() {
 	assert_all_round_trip(bignum_any_and_digest_fixtures());
 	let column = mixed_scale_decimal();
 	let output = round_trip_all("decimal_mixed_input_scales", std::slice::from_ref(&column)).remove(0);
-	let view = ColumnView::try_from(&output).unwrap();
-	let rows: Vec<String> = (0..output.1.len()).map(|i| view.as_string(i)).collect();
+	let rows: Vec<String> = output.1.iter().map(|value| value.to_string()).collect();
 	let expected = [
 		"1.5000000",
 		"1.5000000",

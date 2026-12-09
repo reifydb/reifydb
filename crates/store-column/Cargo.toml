@@ -19,6 +19,7 @@ pco = ["vortex-btrblocks/pco", "dep:vortex-pco"]
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
@@ -30,6 +31,7 @@ postcard = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+uuid = { workspace = true }
 vortex-alp = { workspace = true }
 vortex-array = { workspace = true }
 vortex-arrow = { workspace = true }
@@ -52,7 +54,6 @@ vortex-zigzag = { workspace = true }
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-runtime = { workspace = true, features = ["testing"] }
-uuid = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

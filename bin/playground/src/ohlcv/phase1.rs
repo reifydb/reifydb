@@ -13,13 +13,14 @@ use reifydb::{
 	column::{
 		block::BlockData,
 		compress::{CompressionProfile, Compressor},
-		convert::to_arrow,
+		convert::{to_arrow, to_vortex},
 		device::BlockFileKey,
 		persist::serialize_block,
 		session::new_session,
 		store::ColumnStore,
 	},
 	core::value::column::factory,
+	value::value::value_type::field::from_field,
 };
 
 use crate::{
@@ -172,7 +173,8 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 		let mut chunks = Vec::with_capacity(cols.len());
 		for col in &cols {
 			let ty = value_type(col);
-			let chunk = compressor.compress(ty.clone(), col).map_err(err)?;
+			let field_type = from_field(&col.0).map_err(err)?;
+			let chunk = compressor.compress(ty.clone(), field_type, to_vortex(&session, col).map_err(err)?).map_err(err)?;
 			let single = BlockData::new(
 				Arc::new(vec![(col.0.name().to_string(), ty.clone(), false)]),
 				vec![chunk.clone()],

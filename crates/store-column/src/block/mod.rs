@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_value::{
+	error::ValueError,
 	reifydb_assertions,
 	value::value_type::{ValueType, field::FieldType},
 };
@@ -119,6 +121,15 @@ impl BlockData {
 
 	pub fn is_empty(&self) -> bool {
 		self.columns.first().map(|c| c.is_empty()).unwrap_or(true)
+	}
+
+	pub fn layout(&self) -> Result<RowLayout, ValueError> {
+		RowLayout::overlay(
+			self.schema
+				.iter()
+				.zip(&self.columns)
+				.map(|((name, _, _), column)| (name.clone(), column.field_type.clone())),
+		)
 	}
 
 	pub fn column_by_name(&self, name: &str) -> Option<(usize, &ColumnChunks)> {

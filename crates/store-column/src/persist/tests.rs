@@ -25,41 +25,38 @@ use reifydb_value::value::{
 };
 
 use super::*;
-use crate::{block::BlockUserColumn, convert::to_arrow, session::new_session};
+use crate::{
+	block::BlockUserColumn,
+	native::{ColumnWriter, column_values},
+	session::new_session,
+};
 
 fn chunks(ty: ValueType, nullable: bool, column: &(FieldRef, ArrowArrayRef)) -> ColumnChunks {
-	let array = to_vortex(&new_session(), column).unwrap();
-	ColumnChunks::single(ty, nullable, from_field(&column.0).unwrap(), array)
-}
-
-fn exported(data: &BlockData) -> Vec<Vec<(FieldRef, ArrowArrayRef)>> {
-	let session = new_session();
-	data.schema
-		.iter()
-		.zip(&data.columns)
-		.map(|((name, _, _), column)| {
-			column.chunks
-				.iter()
-				.map(|chunk| to_arrow(&session, name, &column.field_type, chunk.clone()).unwrap())
-				.collect()
-		})
-		.collect()
+	let field_type = from_field(&column.0).unwrap();
+	let view = ColumnView::try_from(column).unwrap();
+	let mut writer = ColumnWriter::new(&field_type);
+	for row in 0..column.1.len() {
+		writer.append_value(view.get_value(row)).unwrap();
+	}
+	ColumnChunks::single(ty, nullable, field_type, writer.finish())
 }
 
 fn block_values(data: &BlockData) -> Vec<Vec<Value>> {
-	exported(data)
+	let session = new_session();
+	data.columns
 		.iter()
 		.map(|column| {
 			let mut out = Vec::new();
-			for chunk in column {
-				let view = ColumnView::try_from(chunk).unwrap();
-				for i in 0..chunk.1.len() {
-					out.push(view.get_value(i));
-				}
+			for chunk in &column.chunks {
+				out.extend(column_values(chunk, &column.field_type, &session).unwrap());
 			}
 			out
 		})
 		.collect()
+}
+
+fn defined(data: &BlockData, column: usize) -> Vec<bool> {
+	block_values(data)[column].iter().map(|value| !matches!(value, Value::None { .. })).collect()
 }
 
 fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> {
@@ -130,8 +127,8 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 
 	assert!(restored.columns[0].nullable, "nullability must survive the round trip");
 	assert_eq!(block_values(&data), block_values(&restored));
-	let reloaded = &exported(&restored)[0][0].1;
-	let is_defined = |row: usize| reloaded.is_valid(row);
+	let reloaded = defined(&restored, 0);
+	let is_defined = |row: usize| reloaded[row];
 	assert!(is_defined(0));
 	assert!(!is_defined(1), "none at index 1 must be preserved");
 	assert!(is_defined(2));
@@ -175,17 +172,10 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	let restored = round_trip(&data);
 
 	assert_eq!(block_values(&data), block_values(&restored), "values must survive the round trip");
-	for (index, (original, reloaded)) in exported(&data).iter().zip(exported(&restored)).enumerate() {
-		let (original_field, _) = &original[0];
-		let (reloaded_field, reloaded_array) = &reloaded[0];
+	for (index, (original, reloaded)) in data.columns.iter().zip(&restored.columns).enumerate() {
+		assert_eq!(reloaded.field_type, original.field_type, "column {index} must keep its field type");
 		assert_eq!(
-			from_field(reloaded_field).unwrap(),
-			from_field(original_field).unwrap(),
-			"column {index} must keep its field type"
-		);
-		let nones = reloaded_array.logical_nulls().expect("a column with nones must reload with a bitmap");
-		assert_eq!(
-			(0..nones.len()).map(|row| nones.is_null(row)).collect::<Vec<_>>(),
+			defined(&restored, index).into_iter().map(|defined| !defined).collect::<Vec<_>>(),
 			vec![false, true, false],
 			"column {index} must keep its none at row 1"
 		);

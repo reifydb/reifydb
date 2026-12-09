@@ -3,17 +3,36 @@
 
 use std::{path::Path, sync::Arc};
 
-use reifydb_core::value::column::factory;
 use reifydb_runtime::io::fs::{Create, Open, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
 	block::BlockData,
 	compress::Compressor,
-	convert::to_arrow,
+	native::{ColumnWriter, column_values},
 	persist::{BlockHandle, serialize_block},
 	session::new_session,
 };
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
+};
+use vortex_array::ArrayRef;
 use vortex_session::VortexSession;
+
+fn native(ty: ValueType, values: impl IntoIterator<Item = Value>) -> (FieldType, ArrayRef) {
+	let field_type = FieldType::from(ty);
+	let mut writer = ColumnWriter::new(&field_type);
+	for value in values {
+		writer.append_value(value).unwrap();
+	}
+	(field_type, writer.finish())
+}
+
+fn int32s(values: [i32; 4]) -> (FieldType, ArrayRef) {
+	native(ValueType::Int32, values.map(Value::Int32))
+}
 
 fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> {
 	let fs = MemoryFs::new();
@@ -25,9 +44,8 @@ fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> 
 
 fn one_chunk_bytes() -> Vec<u8> {
 	let session = new_session();
-	let column = Compressor::new(session.clone())
-		.compress(ValueType::Int32, &factory::int32("a", [1, 5, 2, 9]))
-		.unwrap();
+	let (field_type, array) = int32s([1, 5, 2, 9]);
+	let column = Compressor::new(session.clone()).compress(ValueType::Int32, field_type, array).unwrap();
 	let data = BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column]);
 	serialize_block(&data, &session).unwrap()
 }
@@ -92,9 +110,11 @@ fn a_cut_file_fails_at_open_even_when_the_damaged_column_is_not_read() {
 	let session = new_session();
 	let compressor = Compressor::new(session.clone());
 	let schema = vec![("a".to_string(), ValueType::Int32, false), ("b".to_string(), ValueType::Int32, false)];
+	let (a_type, a) = int32s([1, 5, 2, 9]);
+	let (b_type, b) = int32s([3, 4, 6, 7]);
 	let columns = vec![
-		compressor.compress(ValueType::Int32, &factory::int32("a", [1, 5, 2, 9])).unwrap(),
-		compressor.compress(ValueType::Int32, &factory::int32("b", [3, 4, 6, 7])).unwrap(),
+		compressor.compress(ValueType::Int32, a_type, a).unwrap(),
+		compressor.compress(ValueType::Int32, b_type, b).unwrap(),
 	];
 	let bytes = serialize_block(&BlockData::new(Arc::new(schema), columns), &session).unwrap();
 	let cut = &bytes[..bytes.len() - 1];
@@ -113,7 +133,8 @@ fn a_cut_file_fails_at_open_even_when_the_damaged_column_is_not_read() {
 
 fn utf8_block_with_invalid_bytes(values: Vec<String>) -> Vec<u8> {
 	let session = new_session();
-	let column = Compressor::new(session.clone()).compress(ValueType::Utf8, &factory::utf8("s", values)).unwrap();
+	let (field_type, array) = native(ValueType::Utf8, values.into_iter().map(Value::Utf8));
+	let column = Compressor::new(session.clone()).compress(ValueType::Utf8, field_type, array).unwrap();
 	let data = BlockData::new(Arc::new(vec![("s".to_string(), ValueType::Utf8, false)]), vec![column]);
 	let mut bytes = serialize_block(&data, &session).unwrap();
 	let at = bytes
@@ -140,7 +161,7 @@ fn a_utf8_column_whose_stored_bytes_are_not_utf8_fails_to_read() {
 				let read = column
 					.chunks
 					.iter()
-					.map(|chunk| to_arrow(&session, "s", &column.field_type, chunk.clone()))
+					.map(|chunk| column_values(chunk, &column.field_type, &session))
 					.find_map(Result::err);
 				read.unwrap_or_else(|| panic!("{label}: a utf8 column holding 0xff 0xfe was read back"))
 					.0

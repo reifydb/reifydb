@@ -12,7 +12,7 @@ use reifydb::{
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, system_columns::column_view};
+use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
 
 #[test]
 fn series_materialization_populates_block_store() {
@@ -95,20 +95,21 @@ fn series_materialization_populates_block_store() {
 			vec!["k", "value", "#rownum", "#created_at", "#updated_at", "#commit_version"]
 		);
 
+		let layout = data.layout().expect("block layout");
 		let mut reader = BlockReader::new(Arc::clone(data), 100, block_store.session().clone());
 		let batch = reader.next().expect("batch present").expect("read batch");
 		assert!(reader.next().is_none(), "reader should yield a single batch per bucket");
-		assert_eq!(batch.num_rows(), data.len());
+		assert_eq!(batch.len(), data.len());
 
-		let k_col = column_view(&batch, "k").expect("k view").expect("k column");
-		let v_col = column_view(&batch, "value").expect("value view").expect("value column");
+		let k_col = layout.position("k").expect("k column");
+		let v_col = layout.position("value").expect("value column");
 
-		for i in 0..data.len() {
-			let k = match k_col.get_value(i) {
+		for (i, row) in batch.iter().enumerate() {
+			let k = match row.overlay()[k_col].clone() {
 				Value::Uint64(v) => v,
 				other => panic!("row {i}: expected Uint64, got {other:?}"),
 			};
-			let v = match v_col.get_value(i) {
+			let v = match row.overlay()[v_col].clone() {
 				Value::Float64(v) => f64::from(v),
 				other => panic!("row {i}: expected Float64, got {other:?}"),
 			};

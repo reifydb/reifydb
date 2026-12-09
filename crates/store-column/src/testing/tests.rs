@@ -6,12 +6,14 @@ use std::{
 	path::PathBuf,
 };
 
-use reifydb_core::value::column::factory;
 use reifydb_runtime::io::fs::{Fs, FsError, memory::MemoryFs};
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, field::FieldType},
+};
 
 use super::*;
-use crate::{compress::Compressor, error::StoreColumnError, session::new_session};
+use crate::{compress::Compressor, error::StoreColumnError, native::ColumnWriter, session::new_session};
 
 const KEY: BlockFileKey = BlockFileKey {
 	dir: 1,
@@ -19,9 +21,12 @@ const KEY: BlockFileKey = BlockFileKey {
 };
 
 fn data(values: &[i32]) -> BlockData {
-	let column = Compressor::new(new_session())
-		.compress(ValueType::Int32, &factory::int32("a", values.to_vec()))
-		.unwrap();
+	let field_type = FieldType::from(ValueType::Int32);
+	let mut writer = ColumnWriter::new(&field_type);
+	for value in values {
+		writer.append_value(Value::Int32(*value)).unwrap();
+	}
+	let column = Compressor::new(new_session()).compress(ValueType::Int32, field_type, writer.finish()).unwrap();
 	BlockData::new(StdArc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column])
 }
 

@@ -28,12 +28,18 @@ use reifydb_runtime::context::clock::Clock;
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
 	compress::Compressor,
+	convert::to_vortex,
 	reader::BlockReader,
 	session::new_session,
 };
 use reifydb_value::value::{
-	Value, datetime::DateTime, decimal::Decimal, duration::Duration, system_columns::SystemColumn, uuid::Uuid7,
-	value_type::ValueType,
+	Value,
+	datetime::DateTime,
+	decimal::Decimal,
+	duration::Duration,
+	system_columns::SystemColumn,
+	uuid::Uuid7,
+	value_type::{ValueType, field::from_field},
 };
 use uuid::Uuid;
 
@@ -219,7 +225,9 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 			),
 		];
 		for ((slot, part), (_, ty, _)) in per_column.iter_mut().zip(parts).zip(&schema) {
-			let compressed = compressor.compress(ty.clone(), &part).expect("bench chunk compresses");
+			let field_type = from_field(&part.0).expect("bench field has a field type");
+			let array = to_vortex(compressor.session(), &part).expect("bench chunk imports");
+			let compressed = compressor.compress(ty.clone(), field_type, array).expect("bench chunk compresses");
 			match slot {
 				None => *slot = Some(compressed),
 				Some(column) => column.chunks.extend(compressed.chunks),
@@ -304,7 +312,7 @@ fn bench_columns(report: &mut BenchReport, rows: usize, repeats: usize) {
 		|()| {
 			let mut seen = 0usize;
 			for batch in BlockReader::new(Arc::clone(&data), SCAN_BATCH, session.clone()) {
-				seen += batch.expect("block batch materializes").num_rows();
+				seen += batch.expect("block batch materializes").len();
 			}
 			assert_eq!(seen, rows, "block scan must return every row");
 			seen

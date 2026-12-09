@@ -3,20 +3,18 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::value::batch::{batch, combine::concat_columns};
+use reifydb_codec::row::view::Row;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::system_columns::{require_created_at, require_row_numbers, require_updated_at},
+	value::{Value, system_columns::SystemColumn},
 };
 use vortex_session::VortexSession;
 
 use crate::{
-	block::{BlockData, ColumnChunks, Schema},
-	convert::to_arrow,
-	error::vortex,
+	block::{BlockData, ColumnChunks},
+	error::{StoreColumnError, vortex},
+	native::column_values,
 };
 
 pub struct BlockReader {
@@ -39,9 +37,9 @@ impl BlockReader {
 		}
 	}
 
-	fn read_next_batch(&mut self) -> Result<RecordBatch, ValueError> {
+	fn read_next_batch(&mut self) -> Result<Vec<Row>, ValueError> {
 		let (start, end) = self.advance_batch_window();
-		materialize_full(self.data.as_ref(), start, end, &self.session)
+		materialize(self.data.as_ref(), start, end, &self.session)
 	}
 
 	#[inline]
@@ -62,49 +60,53 @@ impl BlockReader {
 	}
 }
 
-fn materialize(
-	schema: &Schema,
-	mut fetch: impl FnMut(&str, usize) -> Result<(FieldRef, ArrayRef), ValueError>,
-) -> Result<RecordBatch, ValueError> {
-	let mut columns: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(schema.len());
-	for (i, (name, _ty, _nullable)) in schema.iter().enumerate() {
-		columns.push(fetch(name, i)?);
+fn materialize(data: &BlockData, start: usize, end: usize, session: &VortexSession) -> Result<Vec<Row>, ValueError> {
+	for required in [SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt] {
+		if !data.schema.iter().any(|(name, _, _)| name == required.name()) {
+			return Err(StoreColumnError::ColumnNotInSchema {
+				operation: "read",
+				name: required.name().to_string(),
+			}
+			.into());
+		}
 	}
-	let materialized = batch(columns)?;
-	require_row_numbers(&materialized)?;
-	require_created_at(&materialized)?;
-	require_updated_at(&materialized)?;
-	Ok(materialized)
-}
-
-fn materialize_full(
-	data: &BlockData,
-	start: usize,
-	end: usize,
-	session: &VortexSession,
-) -> Result<RecordBatch, ValueError> {
-	materialize(&data.schema, |name, i| read_range(name, &data.columns[i], start, end, session))
+	let mut columns = Vec::with_capacity(data.columns.len());
+	for ((name, _, _), chunks) in data.schema.iter().zip(&data.columns) {
+		let values = read_range(chunks, start, end, session)?;
+		if values.len() != end - start {
+			return Err(StoreColumnError::PersistDeserialize {
+				reason: format!("column '{name}' gave {} rows for a window of {}", values.len(), end - start),
+			}
+			.into());
+		}
+		columns.push(values.into_iter());
+	}
+	Ok((start..end)
+		.map(|_| {
+			let cells = columns.iter_mut().map(|cells| cells.next().expect("every column holds the whole window"));
+			Row::new(Default::default(), cells.collect())
+		})
+		.collect())
 }
 
 fn read_range(
-	name: &str,
 	column_chunks: &ColumnChunks,
 	start: usize,
 	end: usize,
 	session: &VortexSession,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
+) -> Result<Vec<Value>, ValueError> {
 	let ranges = column_chunks.iter_range_chunks(start, end);
 	assert!(!ranges.is_empty(), "read_range called with empty range");
-	let mut out: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(ranges.len());
+	let mut out = Vec::with_capacity(end - start);
 	for (idx, s, e) in ranges {
 		let sliced = column_chunks.chunks[idx].slice(s..e).map_err(vortex("read"))?;
-		out.push(to_arrow(session, name, &column_chunks.field_type, sliced)?);
+		out.extend(column_values(&sliced, &column_chunks.field_type, session)?);
 	}
-	concat_columns(&out)
+	Ok(out)
 }
 
 impl Iterator for BlockReader {
-	type Item = Result<RecordBatch, ValueError>;
+	type Item = Result<Vec<Row>, ValueError>;
 
 	fn next(&mut self) -> Option<Self::Item> {
 		if self.offset >= self.row_count {

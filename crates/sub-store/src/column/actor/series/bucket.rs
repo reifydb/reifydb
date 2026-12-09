@@ -6,11 +6,8 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
-use arrow_schema::{FieldRef, Schema};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
-	common::CommitVersion,
 	interface::{
 		catalog::{series::Series, storage::StorageId},
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
@@ -20,15 +17,19 @@ use reifydb_core::{
 	lifecycle::floor::QueryFloor,
 };
 use reifydb_engine::vm::volcano::{
-	border::next_batch,
-	query::{QueryContext, query_budget},
+	query::{QueryContext, QueryNode, query_budget},
 	scan::{
 		column_encode::{compress_columns, encode_series_block},
 		series::SeriesScanNode,
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_store_column::{block::BlockData, bucket::Bucket, device::BlockFileKey};
+use reifydb_store_column::{
+	block::BlockData,
+	bucket::Bucket,
+	device::BlockFileKey,
+	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
+};
 use reifydb_transaction::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction},
@@ -39,23 +40,19 @@ use reifydb_value::{
 	params::Params,
 	reifydb_assertions,
 	value::{
+		Value,
 		datetime::DateTime,
 		identity::IdentityId,
 		partition::Partition,
-		value_type::{
-			ValueType,
-			field::{from_field, to_field},
-		},
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::column::{
-	actor::{
-		batches::arrow_columns_from_batches,
-		series::{
-			PartitionScope, SeriesMaterializationActor, SeriesMaterializationState, commit_admin,
-			missing_namespace, scan_output_schema,
-		},
+	actor::series::{
+		PartitionScope, SeriesMaterializationActor, SeriesMaterializationState, commit_admin,
+		missing_namespace, scan_output_schema,
 	},
 	error::SubStoreError,
 };
@@ -68,14 +65,19 @@ impl SeriesMaterializationActor {
 		bucket: &Bucket,
 	) -> Result<(), ValueError> {
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		let sealed_at_commit_version = admin.version();
 		let resolved_series = self.resolve_series_target(&mut Transaction::Admin(&mut admin), series)?;
 		let tags = self.bucket_scan_tags(&mut Transaction::Admin(&mut admin), series)?;
-		let batches =
-			self.scan_bucket_batches(&mut admin, resolved_series, scope.partition, series, bucket, &tags)?;
-		if batches.iter().all(|batch| batch.num_rows() == 0) {
+		let Some(columns) = self.scan_bucket_columns(
+			&mut admin,
+			resolved_series,
+			scope.partition,
+			series,
+			bucket,
+			&tags,
+		)?
+		else {
 			return Ok(());
-		}
+		};
 
 		let storage = StorageId::series(series.id);
 		let tagged = series.tag.is_some();
@@ -107,7 +109,7 @@ impl SeriesMaterializationActor {
 			}
 		}
 
-		let data = self.build_column_block(series, batches, sealed_at_commit_version)?;
+		let data = self.encode_columns(series, columns)?;
 
 		reifydb_assertions! {
 			assert_eq!(
@@ -136,7 +138,7 @@ impl SeriesMaterializationActor {
 	}
 
 	#[inline]
-	fn scan_bucket_batches(
+	fn scan_bucket_columns(
 		&self,
 		admin: &mut AdminTransaction,
 		resolved_series: ResolvedSeries,
@@ -144,7 +146,8 @@ impl SeriesMaterializationActor {
 		series: &Series,
 		bucket: &Bucket,
 		tags: &[Option<u8>],
-	) -> Result<Vec<RecordBatch>, ValueError> {
+	) -> Result<Option<Vec<NativeColumn>>, ValueError> {
+		let version = admin.version();
 		let services = self.engine.services();
 		let memory = query_budget(&services);
 		let context = Arc::new(QueryContext {
@@ -165,7 +168,8 @@ impl SeriesMaterializationActor {
 		};
 		let mut tx = Transaction::Admin(admin);
 		let mut ctx = (*context).clone();
-		let mut batches = Vec::new();
+		let mut rows = Vec::new();
+		let mut layout = None;
 		for tag in tags {
 			let mut scan = SeriesScanNode::new(
 				resolved_series.clone(),
@@ -175,11 +179,70 @@ impl SeriesMaterializationActor {
 				scan_partition,
 				Arc::clone(&context),
 			)?;
-			while let Some(batch) = next_batch(&mut scan, &mut tx, &mut ctx)? {
-				batches.push(without_sumtype_marks(batch)?);
+			while let Some(row) = scan.next(&mut tx, &mut ctx)? {
+				rows.push(row);
+			}
+			if layout.is_none() {
+				layout = Some(scan.layout().clone());
 			}
 		}
-		Ok(batches)
+		let Some(layout) = layout.filter(|_| !rows.is_empty()) else {
+			return Ok(None);
+		};
+
+		let schema = scan_output_schema(series);
+		let mut columns = Vec::with_capacity(schema.len());
+		for (name, ty) in schema {
+			let system = SystemColumn::from_name(&name);
+			if system == Some(SystemColumn::CommitVersion) {
+				let field_type = FieldType::from(ty.clone());
+				let mut writer = ColumnWriter::new(&field_type);
+				for _ in &rows {
+					writer.append_value(Value::Uint64(version.0))?;
+				}
+				columns.push(NativeColumn {
+					name,
+					ty,
+					field_type,
+					array: writer.finish(),
+				});
+				continue;
+			}
+			let position = layout.position(&name).ok_or_else(|| SubStoreError::MissingColumnInBatch {
+				column: name.clone(),
+			})?;
+			let column = &layout.columns()[position];
+			let field_type = match system {
+				Some(_) => FieldType::from(ty.clone()),
+				None => {
+					let declared = FieldType {
+						sumtype: None,
+						..column.field_type.clone()
+					};
+					match declared.value_type.as_ref().map(ValueType::inner_type) {
+						None | Some(ValueType::Any) => {
+							resolved_field_type(rows.iter().map(|row| row.value(column.slot)))?
+						}
+						Some(_) => {
+							let optional = nullable(&declared)
+								|| rows.iter().any(|row| !row.is_defined(column.slot));
+							with_nullable(declared, optional)
+						}
+					}
+				}
+			};
+			let mut writer = ColumnWriter::new(&field_type);
+			for row in &rows {
+				writer.append(row, column.slot)?;
+			}
+			columns.push(NativeColumn {
+				name,
+				ty,
+				field_type,
+				array: writer.finish(),
+			});
+		}
+		Ok(Some(columns))
 	}
 
 	#[inline]
@@ -197,22 +260,7 @@ impl SeriesMaterializationActor {
 		Ok(tags.into_iter().map(Some).collect())
 	}
 
-	#[inline]
-	fn build_column_block(
-		&self,
-		series: &Series,
-		batches: Vec<RecordBatch>,
-		version: CommitVersion,
-	) -> Result<BlockData, ValueError> {
-		let schema = scan_output_schema(series);
-		self.encode_columns(series, arrow_columns_from_batches(&schema, &batches, version)?)
-	}
-
-	pub(crate) fn encode_columns(
-		&self,
-		series: &Series,
-		columns: Vec<(String, ValueType, (FieldRef, ArrayRef))>,
-	) -> Result<BlockData, ValueError> {
+	pub(crate) fn encode_columns(&self, series: &Series, columns: Vec<NativeColumn>) -> Result<BlockData, ValueError> {
 		match &series.encoding {
 			None => compress_columns(columns, &self.compressor),
 			Some(encoding) => {
@@ -257,21 +305,27 @@ impl SeriesMaterializationActor {
 	}
 }
 
-fn without_sumtype_marks(batch: RecordBatch) -> Result<RecordBatch, ValueError> {
-	let schema = batch.schema();
-	let mut fields = Vec::with_capacity(schema.fields().len());
-	for field in schema.fields() {
-		let mut field_type = from_field(field)?;
-		match field_type.sumtype.take() {
-			Some(_) => fields
-				.push(Arc::new(to_field(field.name(), &field_type).with_nullable(field.is_nullable()))),
-			None => fields.push(field.clone()),
+fn resolved_field_type(values: impl Iterator<Item = Value>) -> Result<FieldType, ValueError> {
+	let mut found: Option<ValueType> = None;
+	let mut optional = false;
+	for value in values {
+		let value_type = match value {
+			Value::None {
+				..
+			} => {
+				optional = true;
+				continue;
+			}
+			Value::Enum(_) => ValueType::Utf8,
+			value => value.get_type(),
+		};
+		match &found {
+			None => found = Some(value_type),
+			Some(known) if *known == value_type => {}
+			Some(known) => {
+				return Err(internal_error!("a sealed column declared any holds {} and {} values", known, value_type));
+			}
 		}
 	}
-	RecordBatch::try_new_with_options(
-		Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone())),
-		batch.columns().to_vec(),
-		&RecordBatchOptions::new().with_row_count(Some(batch.num_rows())),
-	)
-	.map_err(|error| internal_error!("seal batch: {}", error))
+	Ok(with_nullable(FieldType::from(found.unwrap_or(ValueType::Any)), optional))
 }

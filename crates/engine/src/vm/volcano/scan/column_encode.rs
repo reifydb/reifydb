@@ -3,77 +3,68 @@
 
 use std::{iter::once, sync::Arc};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::{
-	interface::catalog::series::{Series, SeriesEncoding},
-	value::batch::batch,
-};
+use reifydb_core::interface::catalog::series::{Series, SeriesEncoding};
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn},
 	compress::Compressor,
-	convert::{dtype_of, to_arrow, to_vortex},
+	native::{NativeColumn, column_values, dtype_of, nullable, with_nullable},
 };
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	reifydb_assertions,
-	value::{
-		system_columns::SystemColumn,
-		value_type::ValueType,
-	},
-};
-use vortex_array::ArrayRef as VortexArrayRef;
-use vortex_session::VortexSession;
+use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::system_columns::SystemColumn};
+use vortex_array::ArrayRef;
 
-pub fn compress_columns(
-	columns: Vec<(String, ValueType, (FieldRef, ArrayRef))>,
-	compressor: &Compressor,
-) -> Result<BlockData, ValueError> {
+pub fn compress_columns(columns: Vec<NativeColumn>, compressor: &Compressor) -> Result<BlockData, ValueError> {
 	let mut schema = Vec::with_capacity(columns.len());
 	let mut chunked = Vec::with_capacity(columns.len());
-	for (name, ty, column) in columns {
-		let chunks = compressor.compress(ty.clone(), &column)?;
-		schema.push((name, ty, chunks.nullable));
+	for column in columns {
+		let chunks = compressor.compress(column.ty.clone(), column.field_type, column.array)?;
+		schema.push((column.name, column.ty, chunks.nullable));
 		chunked.push(chunks);
 	}
 	Ok(BlockData::new(Arc::new(schema), chunked))
 }
 
 pub fn encode_series_block(
-	columns: Vec<(String, ValueType, (FieldRef, ArrayRef))>,
+	columns: Vec<NativeColumn>,
 	series: &Series,
 	encoding: &SeriesEncoding,
 	encodings: &BlockEncodings,
 	compressor: &Compressor,
 ) -> Result<BlockData, ValueError> {
 	let session = compressor.session();
-	let (system, mut user): (Vec<_>, Vec<_>) =
-		columns.into_iter().partition(|(name, _, _)| SystemColumn::from_name(name).is_some());
+	let (system, user): (Vec<_>, Vec<_>) =
+		columns.into_iter().partition(|column| SystemColumn::from_name(&column.name).is_some());
 	let name = encoding.name.as_str();
-	let expected = series.encoding_user_fields();
-	if user.iter().all(|(_, _, (_, array))| array.is_empty()) {
-		for ((column, _, (field, _)), want) in user.iter_mut().zip(&expected) {
-			if column == want.name() {
-				*field = Arc::clone(want);
+	let expected = series
+		.encoding_user_fields()
+		.iter()
+		.map(BlockField::from_field)
+		.collect::<Result<Vec<_>, _>>()?;
+	let rows = user.first().map(|column| column.array.len()).unwrap_or(0);
+	let mut user_fields: Vec<BlockField> = user
+		.iter()
+		.map(|column| BlockField {
+			name: column.name.clone(),
+			field_type: column.field_type.clone(),
+			nullable: nullable(&column.field_type),
+		})
+		.collect();
+	if rows == 0 {
+		for (field, want) in user_fields.iter_mut().zip(&expected) {
+			if field.name == want.name {
+				*field = want.clone();
 			}
 		}
 	}
-	let user_batch = batch(user.iter().map(|(_, _, column)| column.clone()).collect())?;
-	if user_batch.schema().fields().iter().ne(expected.iter()) {
+	if user_fields != expected {
 		return Err(BlockEncodingError::UserFieldsDiffer {
 			name: name.to_string(),
 			series: series.name.clone(),
 		}
 		.into());
 	}
-	let rows = user_batch.num_rows();
-	let user_fields =
-		user.iter().map(|(_, _, (field, _))| BlockField::from_field(field)).collect::<Result<Vec<_>, _>>()?;
-	let user_arrays =
-		user.iter().map(|(_, _, column)| to_vortex(session, column)).collect::<Result<Vec<_>, _>>()?;
+	let user_arrays: Vec<ArrayRef> = user.iter().map(|column| column.array.clone()).collect();
 	let block_encoding = encodings.get(name).ok_or_else(|| BlockEncodingError::UnknownName {
 		name: name.to_string(),
 		fragment: Fragment::None,
@@ -90,7 +81,7 @@ pub fn encode_series_block(
 		}
 		.into());
 	}
-	if !stored_arrays_match(session, &stored_fields, &stored)? {
+	if !stored_arrays_match(&stored_fields, &stored) {
 		return Err(BlockEncodingError::StoredFieldsDiffer {
 			name: name.to_string(),
 		}
@@ -101,22 +92,25 @@ pub fn encode_series_block(
 			name: name.to_string(),
 			column: column.to_string(),
 		};
-		let user_column = user_batch.column_by_name(column).ok_or_else(changed)?;
+		let Some(user_index) = user_fields.iter().position(|field| field.name == column) else {
+			return Err(changed().into());
+		};
 		let Some(index) = stored_fields.iter().position(|field| field.name == column) else {
 			return Err(changed().into());
 		};
-		let field = &stored_fields[index];
-		let (_, stored_column) = to_arrow(session, &field.name, &field.field_type, stored[index].clone())?;
-		if stored_column.as_ref() != user_column.as_ref() {
+		let given = column_values(&user_arrays[user_index], &user_fields[user_index].field_type, session)?;
+		let kept = column_values(&stored[index], &stored_fields[index].field_type, session)?;
+		if kept != given {
 			return Err(changed().into());
 		}
 	}
 	reifydb_assertions! {
 		let decoded = bound.decode(block_encoding.version(), stored.clone())?;
 		let lossless = decoded.len() == user_fields.len()
-			&& user_fields.iter().zip(decoded).zip(user_batch.columns()).try_fold(true, |same, ((field, array), original)| {
-				let (_, restored) = to_arrow(session, &field.name, &field.field_type, array)?;
-				Ok::<bool, ValueError>(same && restored.as_ref() == original.as_ref())
+			&& user_fields.iter().zip(decoded).zip(&user_arrays).try_fold(true, |same, ((field, array), original)| {
+				let restored = column_values(&array, &field.field_type, session)?;
+				let written = column_values(original, &field.field_type, session)?;
+				Ok::<bool, ValueError>(same && restored == written)
 			})?;
 		assert!(
 			lossless,
@@ -124,10 +118,10 @@ pub fn encode_series_block(
 		);
 	}
 	let mut user_columns = Vec::with_capacity(user.len());
-	for ((column, ty, _), field) in user.iter().zip(&user_fields) {
+	for (column, field) in user.iter().zip(&user_fields) {
 		user_columns.push(BlockUserColumn {
-			name: column.clone(),
-			ty: ty.clone(),
+			name: column.name.clone(),
+			ty: column.ty.clone(),
 			nullable: field.nullable,
 			field_type: field.field_type.clone(),
 		});
@@ -138,9 +132,12 @@ pub fn encode_series_block(
 			name: name.to_string(),
 			field: field.name.clone(),
 		})?;
-		let (arrow_field, arrow_array) = to_arrow(session, &field.name, &field.field_type, array)?;
-		let arrow_field = Arc::new(arrow_field.as_ref().clone().with_nullable(field.nullable));
-		out.push((field.name.clone(), ty, (arrow_field, arrow_array)));
+		out.push(NativeColumn {
+			name: field.name.clone(),
+			ty,
+			field_type: with_nullable(field.field_type.clone(), field.nullable),
+			array,
+		});
 	}
 	out.extend(system);
 	let header = BlockEncodingHeader {
@@ -152,18 +149,7 @@ pub fn encode_series_block(
 	Ok(compress_columns(out, compressor)?.with_block_encoding(Some(header)))
 }
 
-fn stored_arrays_match(
-	session: &VortexSession,
-	fields: &[BlockField],
-	arrays: &[VortexArrayRef],
-) -> Result<bool, ValueError> {
-	if fields.len() != arrays.len() {
-		return Ok(false);
-	}
-	for (field, array) in fields.iter().zip(arrays) {
-		if array.dtype() != &dtype_of(session, &field.name, &field.field_type, field.nullable)? {
-			return Ok(false);
-		}
-	}
-	Ok(true)
+fn stored_arrays_match(fields: &[BlockField], arrays: &[ArrayRef]) -> bool {
+	fields.len() == arrays.len()
+		&& fields.iter().zip(arrays).all(|(field, array)| array.dtype() == &dtype_of(&field.field_type, field.nullable))
 }

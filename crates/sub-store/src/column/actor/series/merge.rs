@@ -1,37 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, ops::Range, sync::Arc};
+use std::{cmp::Ordering, collections::BTreeMap, ops::Range, sync::Arc};
 
-use arrow_array::{ArrayRef, UInt32Array};
-use arrow_ord::sort::{SortColumn, SortOptions, lexsort_to_indices};
-use arrow_schema::FieldRef;
-use arrow_select::take::take;
 use reifydb_catalog::store::column_block::create::ColumnBlockToCreate;
 use reifydb_core::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
 		series::Series,
 	},
+	internal_error,
 	key::any::TaggedKey,
-	value::batch::combine::concat_columns,
 };
 use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
 use reifydb_store_column::{
 	block::BlockData,
 	bucket::{Bucket, is_closed},
-	convert::to_arrow,
 	device::BlockFileKey,
+	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
+	reader::BlockReader,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{datetime::DateTime, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		datetime::DateTime,
+		identity::IdentityId,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::column::{
-	actor::series::{PartitionScope, SeriesMaterializationActor, arrow_error, commit_admin},
+	actor::series::{PartitionScope, SeriesMaterializationActor, commit_admin},
 	error::SubStoreError,
 };
 
@@ -85,8 +87,8 @@ impl SeriesMaterializationActor {
 		window: Range<u64>,
 		inputs: &[ColumnBlock],
 	) -> Result<(), ValueError> {
-		let decoder = BlockDecoder::new(self.block_encodings.clone(), self.block_store.session().clone());
-		let mut per_block = Vec::with_capacity(inputs.len());
+		let decoder = BlockDecoder::new(self.block_encodings.clone());
+		let mut decoded = Vec::with_capacity(inputs.len());
 		for block in inputs {
 			let stored = self
 				.block_store
@@ -95,26 +97,51 @@ impl SeriesMaterializationActor {
 					block: block.id,
 				})?
 				.read(None)?;
-			let data = decoder.decode(stored)?;
-			per_block.push(self.block_columns(&data)?);
+			decoded.push(decoder.decode(stored)?);
 		}
 		let schema: Vec<(String, ValueType)> =
-			per_block[0].iter().map(|(name, ty, _)| (name.clone(), ty.clone())).collect();
-		if per_block.iter().any(|columns| {
-			columns.iter().map(|(name, ty, _)| (name, ty)).ne(schema.iter().map(|(name, ty)| (name, ty)))
+			decoded[0].schema.iter().map(|(name, ty, _)| (name.clone(), ty.clone())).collect();
+		if decoded.iter().any(|data| {
+			data.schema.iter().map(|(name, ty, _)| (name, ty)).ne(schema.iter().map(|(name, ty)| (name, ty)))
 		}) {
 			return Ok(());
 		}
-		let mut merged = Vec::with_capacity(schema.len());
-		for (index, (name, ty)) in schema.iter().enumerate() {
-			let parts: Vec<(FieldRef, ArrayRef)> =
-				per_block.iter().map(|columns| columns[index].2.clone()).collect();
-			merged.push((name.clone(), ty.clone(), concat_columns(&parts)?));
+		let field_types = merged_field_types(&schema, &decoded)?;
+		let layout = decoded[0].layout()?;
+		let session = self.block_store.session();
+		let mut rows = Vec::new();
+		for data in decoded {
+			let batch_size = data.len().max(1);
+			for batch in BlockReader::new(Arc::new(data), batch_size, session.clone()) {
+				rows.extend(batch?);
+			}
 		}
-		let order = merge_order(series, &merged)?;
-		let mut sorted = Vec::with_capacity(merged.len());
-		for (name, ty, (field, array)) in merged {
-			sorted.push((name, ty, (field, take(array.as_ref(), &order, None).map_err(arrow_error)?)));
+		let mut order = Vec::with_capacity(3);
+		let names = series.tag.map(|_| "tag").into_iter().chain([series.key.column(), SystemColumn::RowNumbers.name()]);
+		for name in names {
+			let position = layout.position(name).ok_or_else(|| SubStoreError::MissingColumnInBatch {
+				column: name.to_string(),
+			})?;
+			order.push(position);
+		}
+		rows.sort_by(|left, right| {
+			order.iter()
+				.map(|position| right.overlay()[*position].cmp(&left.overlay()[*position]))
+				.find(|ordering| *ordering != Ordering::Equal)
+				.unwrap_or(Ordering::Equal)
+		});
+		let mut sorted = Vec::with_capacity(schema.len());
+		for ((column, (name, ty)), field_type) in layout.columns().iter().zip(schema).zip(field_types) {
+			let mut writer = ColumnWriter::new(&field_type);
+			for row in &rows {
+				writer.append(row, column.slot)?;
+			}
+			sorted.push(NativeColumn {
+				name,
+				ty,
+				field_type,
+				array: writer.finish(),
+			});
 		}
 		let row_count: u64 = inputs.iter().map(|block| block.row_count).sum();
 		let data = self.encode_columns(series, sorted)?;
@@ -155,22 +182,6 @@ impl SeriesMaterializationActor {
 		commit_admin(admin)
 	}
 
-	fn block_columns(
-		&self,
-		data: &BlockData,
-	) -> Result<Vec<(String, ValueType, (FieldRef, ArrayRef))>, ValueError> {
-		let session = self.block_store.session();
-		let mut columns = Vec::with_capacity(data.columns.len());
-		for ((name, ty, _), chunks) in data.schema.iter().zip(&data.columns) {
-			let mut parts = Vec::with_capacity(chunks.chunks.len());
-			for chunk in &chunks.chunks {
-				parts.push(to_arrow(session, name, &chunks.field_type, chunk.clone())?);
-			}
-			columns.push((name.clone(), ty.clone(), concat_columns(&parts)?));
-		}
-		Ok(columns)
-	}
-
 	#[inline]
 	pub(crate) fn create_block_and_drain_rows(
 		&self,
@@ -205,26 +216,25 @@ impl SeriesMaterializationActor {
 	}
 }
 
-fn merge_order(
-	series: &Series,
-	columns: &[(String, ValueType, (FieldRef, ArrayRef))],
-) -> Result<UInt32Array, ValueError> {
-	let descending = Some(SortOptions {
-		descending: true,
-		nulls_first: false,
-	});
-	let mut keys = Vec::with_capacity(3);
-	let names = series.tag.map(|_| "tag").into_iter().chain([series.key.column(), SystemColumn::RowNumbers.name()]);
-	for name in names {
-		let (_, _, (_, array)) = columns.iter().find(|(column, _, _)| column == name).ok_or_else(|| {
-			SubStoreError::MissingColumnInBatch {
-				column: name.to_string(),
-			}
-		})?;
-		keys.push(SortColumn {
-			values: array.clone(),
-			options: descending,
-		});
+fn merged_field_types(schema: &[(String, ValueType)], blocks: &[BlockData]) -> Result<Vec<FieldType>, ValueError> {
+	let mut merged = Vec::with_capacity(schema.len());
+	for (index, (name, _)) in schema.iter().enumerate() {
+		let first = &blocks[0].columns[index].field_type;
+		let optional = blocks.iter().any(|data| nullable(&data.columns[index].field_type));
+		let bare = with_nullable(first.clone(), false);
+		if let Some(other) = blocks
+			.iter()
+			.map(|data| &data.columns[index].field_type)
+			.find(|field_type| with_nullable((*field_type).clone(), false) != bare)
+		{
+			return Err(internal_error!(
+				"series merge: column {} is {:?} in one block and {:?} in another",
+				name,
+				first,
+				other
+			));
+		}
+		merged.push(with_nullable(bare, optional));
 	}
-	lexsort_to_indices(&keys, None).map_err(arrow_error)
+	Ok(merged)
 }

@@ -4,30 +4,27 @@
 use std::sync::Arc;
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::value::batch::combine::concat_columns;
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
-	convert::{dtype_of, to_arrow, to_vortex},
+	error::StoreColumnError,
+	native::dtype_of,
 };
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{system_columns::SystemColumn, value_type::field::to_field},
 };
-use vortex_array::ArrayRef;
-use vortex_session::VortexSession;
+use vortex_array::{ArrayRef, IntoArray, arrays::ChunkedArray};
 
 pub struct BlockDecoder {
 	encodings: BlockEncodings,
-	session: VortexSession,
 }
 
 impl BlockDecoder {
-	pub fn new(encodings: BlockEncodings, session: VortexSession) -> Self {
+	pub fn new(encodings: BlockEncodings) -> Self {
 		Self {
 			encodings,
-			session,
 		}
 	}
 
@@ -55,11 +52,7 @@ impl BlockDecoder {
 				system.push(((name.clone(), ty.clone(), *nullable), chunks.clone()));
 				continue;
 			}
-			let mut parts = Vec::with_capacity(chunks.chunks.len());
-			for chunk in &chunks.chunks {
-				parts.push(to_arrow(&self.session, name, &chunks.field_type, chunk.clone())?);
-			}
-			stored.push(to_vortex(&self.session, &concat_columns(&parts)?)?);
+			stored.push(whole(name, chunks)?);
 		}
 		let user_fields = header
 			.user
@@ -77,7 +70,7 @@ impl BlockDecoder {
 			}
 			.into());
 		}
-		if !self.decoded_arrays_match(&user_fields, &user)? {
+		if !decoded_arrays_match(&user_fields, &user) {
 			return Err(BlockEncodingError::DecodedFieldsDiffer {
 				name: header.name.clone(),
 			}
@@ -86,14 +79,11 @@ impl BlockDecoder {
 		let mut schema = Vec::with_capacity(header.user.len() + system.len());
 		let mut columns = Vec::with_capacity(header.user.len() + system.len());
 		for (column, array) in header.user.iter().zip(user) {
-			let (field, exported) = to_arrow(&self.session, &column.name, &column.field_type, array)?;
-			let field = Arc::new(field.as_ref().clone().with_nullable(column.nullable));
-			let imported = to_vortex(&self.session, &(field, exported))?;
 			columns.push(ColumnChunks::single(
 				column.ty.clone(),
 				column.nullable,
 				column.field_type.clone(),
-				imported,
+				array,
 			));
 			schema.push((column.name.clone(), column.ty.clone(), column.nullable));
 		}
@@ -103,18 +93,31 @@ impl BlockDecoder {
 		}
 		Ok(BlockData::new(Arc::new(schema), columns))
 	}
+}
 
-	fn decoded_arrays_match(&self, fields: &[BlockField], arrays: &[ArrayRef]) -> Result<bool, ValueError> {
-		if fields.len() != arrays.len() {
-			return Ok(false);
+fn decoded_arrays_match(fields: &[BlockField], arrays: &[ArrayRef]) -> bool {
+	fields.len() == arrays.len()
+		&& fields.iter().zip(arrays).all(|(field, array)| {
+			array.dtype().eq_ignore_nullability(&dtype_of(&field.field_type, field.nullable))
+		})
+}
+
+fn whole(name: &str, chunks: &ColumnChunks) -> Result<ArrayRef, ValueError> {
+	match chunks.chunks.as_slice() {
+		[single] => Ok(single.clone()),
+		parts => {
+			let dtype = parts.first().map(|part| part.dtype().clone()).ok_or_else(|| {
+				StoreColumnError::PersistDeserialize {
+					reason: format!("column '{name}' holds no chunks"),
+				}
+			})?;
+			Ok(ChunkedArray::try_new(parts.iter().cloned(), dtype)
+				.map_err(|error| StoreColumnError::Vortex {
+					operation: "decode",
+					reason: error.to_string(),
+				})?
+				.into_array())
 		}
-		for (field, array) in fields.iter().zip(arrays) {
-			let expected = dtype_of(&self.session, &field.name, &field.field_type, field.nullable)?;
-			if !array.dtype().eq_ignore_nullability(&expected) {
-				return Ok(false);
-			}
-		}
-		Ok(true)
 	}
 }
 

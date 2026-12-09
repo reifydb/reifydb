@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{Array, ArrayRef as ArrowArrayRef};
-use arrow_schema::FieldRef;
 use reifydb_value::{
 	error::ValueError,
-	value::value_type::{ValueType, field::from_field},
+	value::value_type::{ValueType, field::FieldType},
 };
 use vortex_array::{
 	ArrayRef, ExecutionCtx, IntoArray, VortexSessionExecute, aggregate_fn::fns::is_constant::is_constant,
@@ -16,7 +14,7 @@ use vortex_btrblocks::schemes::{float::PcoScheme as FloatPcoScheme, integer::Pco
 use vortex_btrblocks::{BtrBlocksCompressor, BtrBlocksCompressorBuilder};
 use vortex_session::VortexSession;
 
-use crate::{block::ColumnChunks, convert::to_vortex, error::vortex};
+use crate::{block::ColumnChunks, error::vortex, native::nullable};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressionProfile {
@@ -54,15 +52,14 @@ impl Compressor {
 		&self.session
 	}
 
-	pub fn compress(&self, ty: ValueType, column: &(FieldRef, ArrowArrayRef)) -> Result<ColumnChunks, ValueError> {
-		let field_type = from_field(&column.0)?;
-		let imported = to_vortex(&self.session, column)?;
+	pub fn compress(&self, ty: ValueType, field_type: FieldType, array: ArrayRef) -> Result<ColumnChunks, ValueError> {
 		let mut ctx = self.session.create_execution_ctx();
-		let compressed = match constant(&imported, column.1.null_count(), &mut ctx)? {
+		let nones = array.invalid_count(&mut ctx).map_err(vortex("compress"))?;
+		let compressed = match constant(&array, nones, &mut ctx)? {
 			Some(folded) => folded,
-			None => self.compressor.compress(&imported, &mut ctx).map_err(vortex("compress"))?,
+			None => self.compressor.compress(&array, &mut ctx).map_err(vortex("compress"))?,
 		};
-		Ok(ColumnChunks::single(ty, column.0.is_nullable(), field_type, compressed))
+		Ok(ColumnChunks::single(ty, nullable(&field_type), field_type, compressed))
 	}
 }
 

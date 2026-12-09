@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, ops::Range};
 
-use arrow_schema::ArrowError;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
@@ -417,13 +416,6 @@ impl Actor for SeriesMaterializationActor {
 	fn config(&self) -> ActorConfig {
 		ActorConfig::new().mailbox_capacity(64)
 	}
-}
-
-fn arrow_error(e: ArrowError) -> ValueError {
-	SubStoreError::Arrow {
-		reason: e.to_string(),
-	}
-	.into()
 }
 
 #[cfg(test)]
