@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod builder;
-pub mod dictionary;
 pub mod factory;
 pub mod nulls;
 pub mod push;

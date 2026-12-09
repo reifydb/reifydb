@@ -62,18 +62,5 @@ pub fn attach_nulls(array: BooleanArray, nulls: Option<NullBuffer>) -> BooleanAr
 	BooleanArray::new(values, nulls)
 }
 
-pub fn capacity(array: &BooleanArray) -> usize {
-	let buffer = array.values().inner();
-	if buffer.strong_count() == 1 {
-		buffer.capacity() * 8
-	} else {
-		array.len()
-	}
-}
-
-pub fn heap_size(array: &BooleanArray) -> usize {
-	capacity(array).div_ceil(8)
-}
-
 #[cfg(test)]
 mod tests;

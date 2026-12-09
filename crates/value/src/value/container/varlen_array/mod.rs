@@ -129,31 +129,6 @@ where
 	unsafe { GenericByteArray::new_unchecked(offsets, values, nulls) }
 }
 
-pub fn capacity<T>(array: &GenericByteArray<T>) -> usize
-where
-	T: ByteArrayType<Offset = i64>,
-{
-	let offsets = array.offsets().inner().inner();
-	if offsets.strong_count() == 1 {
-		(offsets.capacity() / size_of::<i64>()).saturating_sub(1)
-	} else {
-		array.len()
-	}
-}
-
-pub fn heap_size<T>(array: &GenericByteArray<T>) -> usize
-where
-	T: ByteArrayType<Offset = i64>,
-{
-	let values = array.values();
-	let data = if values.strong_count() == 1 {
-		values.capacity()
-	} else {
-		data_byte_len(array)
-	};
-	data + (capacity(array) + 1) * size_of::<i64>()
-}
-
 pub fn blob_array(values: &[Blob]) -> LargeBinaryArray {
 	LargeBinaryArray::from_iter_values(values.iter().map(|blob| blob.as_bytes()))
 }

@@ -229,13 +229,6 @@ fn tagged<E: ExtensionType>(field: &Field) -> Result<E, ValueError> {
 	field.try_extension_type::<E>().map_err(|error| field_error(format!("field {}: {error}", field.name())))
 }
 
-pub fn enum_name(field: &Field) -> Result<Option<String>, ValueError> {
-	match field.extension_type_name() == Some(EnumTag::NAME) {
-		true => Ok(Some(tagged::<EnumTag>(field)?.0)),
-		false => Ok(None),
-	}
-}
-
 pub fn is_sumtype_tag(field: &Field) -> bool {
 	field.extension_type_name() == Some(SumTypeTag::NAME)
 }

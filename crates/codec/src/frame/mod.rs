@@ -28,11 +28,8 @@ use reifydb_value::{
 	value::{
 		Value,
 		diff_type::DiffType,
-		system_columns::{SystemColumn, system_field},
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field},
-		},
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -71,7 +68,13 @@ impl Frame {
 			let holds_nones = rows.iter().any(|row| is_none(&row.value(column.slot)));
 			columns.push(LayoutColumn {
 				name: column.name.clone(),
-				field_type: from_field(&system_field(system, holds_nones))?,
+				field_type: FieldType {
+					value_type: Some(match holds_nones {
+						true => ValueType::Option(Box::new(system.ty())),
+						false => system.ty(),
+					}),
+					..FieldType::default()
+				},
 				slot: column.slot,
 			});
 		}

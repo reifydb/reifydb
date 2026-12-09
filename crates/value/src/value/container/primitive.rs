@@ -82,21 +82,3 @@ where
 	.with_data_type(array.data_type().clone()))
 }
 
-pub fn capacity<A>(array: &PrimitiveArray<A>) -> usize
-where
-	A: ArrowPrimitiveType,
-{
-	let buffer = array.values().inner();
-	if buffer.strong_count() == 1 {
-		buffer.capacity() / size_of::<A::Native>()
-	} else {
-		array.len()
-	}
-}
-
-pub fn heap_size<A>(array: &PrimitiveArray<A>) -> usize
-where
-	A: ArrowPrimitiveType,
-{
-	capacity(array) * size_of::<A::Native>()
-}

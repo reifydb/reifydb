@@ -2,16 +2,20 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	collections::HashMap,
 	ops::Bound,
 	slice,
 	sync::{Arc, LazyLock},
 };
 
+use ethnum::I256;
+use postcard::{from_bytes, to_allocvec};
 use reifydb_codec::{
 	key::encoded::EncodedKeyRange,
-	row::{pod::EncodedPodRow, queue::EncodedQueueRow},
+	row::{pod::EncodedPodRow, queue::EncodedQueueRow, shape::RowShape},
 };
 use reifydb_core::{
+	error::CoreError,
 	interface::{
 		catalog::{
 			dictionary::Dictionary,
@@ -27,10 +31,7 @@ use reifydb_core::{
 		queue::{QueueDueKey, QueueItemStateKey, QueuePartitionKey},
 		row::RowKey,
 	},
-	value::{
-		batch::encoded::decode_cells,
-		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids},
-	},
+	internal_error,
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
@@ -38,10 +39,22 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{queue::scheduling::partition_counters_page, single::SingleTransaction};
 use reifydb_value::{
+	error::ValueError,
 	fragment::Fragment,
 	value::{
-		Value, column_view::ColumnView, datetime::DateTime, duration::Duration, partition::Partition,
-		queue::claim_count::ClaimCount, row_number::RowNumber, system_columns::SystemColumn,
+		Value,
+		datetime::DateTime,
+		decimal::{
+			Decimal,
+			widen::{integer_digits, widened_decimal},
+		},
+		dictionary::DictionaryEntryId,
+		digest::Digest,
+		duration::Duration,
+		partition::Partition,
+		queue::claim_count::ClaimCount,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -400,7 +413,7 @@ fn claimed_columns(
 			None => None,
 		});
 	}
-	let mut payloads: Vec<ColumnBuilder> = queue
+	let mut payloads: Vec<Payload> = queue
 		.columns
 		.iter()
 		.zip(&dictionaries)
@@ -409,7 +422,7 @@ fn claimed_columns(
 				Some(_) => ValueType::DictionaryId,
 				None => column.constraint.get_type(),
 			};
-			ColumnBuilder::with_capacity(stored, leases.len())
+			Payload::new(stored, leases.len())
 		})
 		.collect();
 
@@ -440,18 +453,14 @@ fn claimed_columns(
 	]);
 	let mut payload_values: Vec<Vec<Value>> = Vec::with_capacity(queue.columns.len());
 
-	for ((column, data), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
-		let (field, array) = data.finish(&column.name);
-		let (field, array) = match dictionary {
-			Some(dictionary) => {
-				decode_dictionary_ids(&field, &array, column.constraint.get_type(), |ids| {
-					ctx.tx.get_from_dictionary(dictionary, ids)
-				})?
-			}
-			None => (field, array),
+	for ((column, payload), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
+		let values = match dictionary {
+			Some(dictionary) => resolve_dictionary(payload, column.constraint.get_type(), |ids| {
+				ctx.tx.get_from_dictionary(dictionary, ids)
+			})?,
+			None => payload.finish().1,
 		};
-		let view = ColumnView::try_from((&array, field.as_ref()))?;
-		payload_values.push((0..view.len()).map(|row| view.get_value(row)).collect());
+		payload_values.push(values);
 		columns.push((column.name.clone(), column.constraint.get_type()));
 	}
 	columns.push((SystemColumn::RowNumbers.name().to_string(), SystemColumn::RowNumbers.ty()));
@@ -487,13 +496,11 @@ fn push_payload(
 	ctx: &mut ProcedureContext<'_, '_>,
 	queue: &Queue,
 	stored: Option<MultiVersionRow<TaggedKey>>,
-	payloads: &mut [ColumnBuilder],
+	payloads: &mut [Payload],
 ) -> Result<(), RoutineError> {
 	let Some(stored) = stored else {
-		for buffer in payloads.iter_mut() {
-			buffer.push_value(Value::None {
-				inner: buffer.get_type(),
-			});
+		for payload in payloads.iter_mut() {
+			payload.push_none();
 		}
 		return Ok(());
 	};
@@ -507,9 +514,270 @@ fn push_payload(
 		});
 	};
 
-	for (index, (column, buffer)) in queue.columns.iter().zip(payloads.iter_mut()).enumerate() {
-		decode_cells(buffer, &column.name, &shape, index, slice::from_ref(&stored.bytes))?;
+	let bytes: &[u8] = stored.bytes.as_ref();
+	for (index, (column, payload)) in queue.columns.iter().zip(payloads.iter_mut()).enumerate() {
+		payload.push_cell(&column.name, &shape, index, bytes)?;
 	}
 
 	Ok(())
+}
+
+fn resolve_dictionary(
+	payload: Payload,
+	target: ValueType,
+	resolve: impl FnOnce(&[DictionaryEntryId]) -> Result<Vec<Option<Value>>, ValueError>,
+) -> Result<Vec<Value>, RoutineError> {
+	let mut distinct: Vec<DictionaryEntryId> = Vec::new();
+	let mut indexes: HashMap<u128, usize> = HashMap::new();
+	let mut rows: Vec<Option<usize>> = Vec::with_capacity(payload.cells.len());
+	for cell in &payload.cells {
+		let Cell::Value(Value::DictionaryId(id)) = cell else {
+			rows.push(None);
+			continue;
+		};
+		let index = *indexes.entry(id.to_u128()).or_insert_with(|| {
+			distinct.push(*id);
+			distinct.len() - 1
+		});
+		rows.push(Some(index));
+	}
+	let values = match distinct.is_empty() {
+		true => Vec::new(),
+		false => resolve(&distinct)?,
+	};
+	if values.len() != distinct.len() {
+		return Err(internal_error!(
+			"a dictionary batch get answered {} values for {} ids",
+			values.len(),
+			distinct.len()
+		)
+		.into());
+	}
+	let mut found = Payload::new(target, values.len());
+	let mut slots: Vec<Option<usize>> = Vec::with_capacity(values.len());
+	for value in values {
+		slots.push(value.map(|value| {
+			found.push_value(value);
+			found.cells.len() - 1
+		}));
+	}
+	let (base, decoded) = found.finish();
+	let none = Value::None {
+		inner: base,
+	};
+	Ok(rows.into_iter()
+		.map(|row| match row.and_then(|index| slots[index]) {
+			Some(slot) => decoded[slot].clone(),
+			None => none.clone(),
+		})
+		.collect())
+}
+
+enum Cell {
+	None,
+	Value(Value),
+	Decimal(I256),
+}
+
+struct Payload {
+	base: ValueType,
+	optional: bool,
+	cells: Vec<Cell>,
+}
+
+impl Payload {
+	fn new(stored: ValueType, capacity: usize) -> Self {
+		let base = match stored.inner_type() {
+			ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
+			ValueType::Any | ValueType::Tuple(_) => ValueType::Any,
+			other => other.clone(),
+		};
+		Self {
+			base,
+			optional: stored.is_option(),
+			cells: Vec::with_capacity(capacity),
+		}
+	}
+
+	fn get_type(&self) -> ValueType {
+		match self.optional {
+			true => ValueType::Option(Box::new(self.base.clone())),
+			false => self.base.clone(),
+		}
+	}
+
+	fn push_none(&mut self) {
+		self.cells.push(Cell::None);
+		self.optional = true;
+	}
+
+	fn push_cell(&mut self, name: &str, shape: &RowShape, index: usize, row: &[u8]) -> Result<(), ValueError> {
+		if !shape.is_defined(row, index) {
+			self.push_none();
+			return Ok(());
+		}
+		let field = shape.fields()[index].constraint.get_type();
+		if !decodes(&self.base, field.inner_type()) {
+			return Err(CoreError::FrameError {
+				message: format!(
+					"type mismatch for column '{}'({}): incompatible with value {}",
+					name,
+					self.get_type(),
+					field
+				),
+			}
+			.into());
+		}
+		self.push_value(shape.get_value(row, index));
+		Ok(())
+	}
+
+	fn push_value(&mut self, value: Value) {
+		match value {
+			Value::None {
+				..
+			} => self.push_none(),
+			Value::Decimal(decimal) => match self.base {
+				ValueType::Decimal {
+					..
+				} => self.push_decimal(decimal),
+				_ => panic!("a Decimal value does not fit the {} column it is pushed into", self.base),
+			},
+			Value::Any(inner) => self.push_any(*inner),
+			any @ (Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) => self.push_any(any),
+			Value::Digest(digest) => {
+				let ValueType::Digest {
+					inner,
+					accuracy,
+				} = &self.base
+				else {
+					panic!("a Digest value does not fit the {} column it is pushed into", self.base);
+				};
+				if digest.inner() != inner.as_ref() || digest.accuracy() != *accuracy {
+					panic!(
+						"cannot push a Digest({}, {}) into a Digest({inner}, {accuracy}) column",
+						digest.inner(),
+						digest.accuracy()
+					);
+				}
+				let row = digest.encode();
+				let reloaded = Digest::decode(&row)
+					.unwrap_or_else(|error| panic!("corrupt Digest row {row:02x?}: {error}"));
+				self.cells.push(Cell::Value(Value::Digest(Box::new(reloaded))));
+			}
+			plain => {
+				if plain.get_type() != self.base {
+					panic!(
+						"a {} value does not fit the {} column it is pushed into",
+						plain.get_type(),
+						self.base
+					);
+				}
+				self.cells.push(Cell::Value(plain));
+			}
+		}
+	}
+
+	fn push_decimal(&mut self, value: Decimal) {
+		let ValueType::Decimal {
+			precision,
+			scale,
+		} = self.base.clone()
+		else {
+			unreachable!("decimal cells only go to a decimal column");
+		};
+		if let Some(fitted) = value.fits(precision.value(), scale.value()) {
+			self.cells.push(Cell::Decimal(fitted.unscaled()));
+			return;
+		}
+		let existing: Vec<Decimal> = self
+			.cells
+			.iter()
+			.map(|cell| {
+				let unscaled = match cell {
+					Cell::Decimal(unscaled) => *unscaled,
+					_ => I256::ZERO,
+				};
+				Decimal::from_parts(unscaled, scale.value())
+					.expect("a decimal builder holds only valid decimals")
+			})
+			.collect();
+		let held = existing.iter().map(integer_digits).max().unwrap_or(0);
+		let (wide_precision, wide_scale) = widened_decimal(precision, scale, held, &value);
+		let round = |decimal: &Decimal| {
+			decimal.round_to_scale(wide_scale.value())
+				.expect("rounding never adds a whole digit past the widest value")
+		};
+		for (cell, decimal) in self.cells.iter_mut().zip(&existing) {
+			if let Cell::Decimal(unscaled) = cell {
+				*unscaled = round(decimal).unscaled();
+			}
+		}
+		self.base = ValueType::decimal(wide_precision, wide_scale);
+		self.cells.push(Cell::Decimal(round(&value).unscaled()));
+	}
+
+	fn push_any(&mut self, inner: Value) {
+		if !matches!(self.base, ValueType::Any | ValueType::List(_) | ValueType::Record(_)) {
+			unreachable!("Cannot push Any value to non-Any column");
+		}
+		if let Value::None {
+			..
+		} = inner
+		{
+			panic!("an Any cell can not hold a none, row {} must be a null row", self.cells.len());
+		}
+		let row = to_allocvec(&inner).expect("postcard serialization of a Value is total");
+		let reloaded = match from_bytes(&row) {
+			Ok(Value::None {
+				..
+			}) => panic!("corrupt Any row {row:02x?}: an encoded none, a none is a null row"),
+			Ok(value) => value,
+			Err(error) => panic!("corrupt Any row {row:02x?}: {error}"),
+		};
+		self.cells.push(Cell::Value(Value::from_any_cell(reloaded, Some(&self.base))));
+	}
+
+	fn finish(self) -> (ValueType, Vec<Value>) {
+		let scale = match &self.base {
+			ValueType::Decimal {
+				scale,
+				..
+			} => scale.value(),
+			_ => 0,
+		};
+		let none = Value::None {
+			inner: self.base.clone(),
+		};
+		let values = self
+			.cells
+			.into_iter()
+			.map(|cell| match cell {
+				Cell::None => none.clone(),
+				Cell::Value(value) => value,
+				Cell::Decimal(unscaled) => Value::Decimal(
+					Decimal::from_parts(unscaled, scale).expect("a decimal array holds only valid decimals"),
+				),
+			})
+			.collect();
+		(self.base, values)
+	}
+}
+
+fn decodes(base: &ValueType, field: &ValueType) -> bool {
+	match (base, field) {
+		(
+			ValueType::Decimal {
+				..
+			},
+			ValueType::Decimal {
+				..
+			},
+		) => true,
+		(
+			ValueType::Any | ValueType::List(_) | ValueType::Record(_),
+			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_),
+		) => true,
+		_ => base == field,
+	}
 }

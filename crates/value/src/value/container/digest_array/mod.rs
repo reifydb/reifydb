@@ -30,10 +30,6 @@ pub fn get(array: &LargeBinaryArray, index: usize) -> Option<Digest> {
 	varlen_array::get(array, index).filter(|_| array.is_valid(index)).map(decode)
 }
 
-pub fn iter(array: &LargeBinaryArray) -> impl Iterator<Item = Option<Digest>> + '_ {
-	(0..array.len()).map(move |index| get(array, index))
-}
-
 pub fn is_defined(array: &LargeBinaryArray, index: usize) -> bool {
 	index < array.len() && array.is_valid(index)
 }

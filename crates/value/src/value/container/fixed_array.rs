@@ -56,15 +56,3 @@ pub fn attach_nulls(array: FixedSizeBinaryArray, nulls: Option<NullBuffer>) -> F
 	FixedSizeBinaryArray::new(width, values, nulls)
 }
 
-pub fn capacity(array: &FixedSizeBinaryArray) -> usize {
-	let buffer = array.values();
-	if buffer.strong_count() == 1 {
-		buffer.capacity() / array.value_length() as usize
-	} else {
-		array.len()
-	}
-}
-
-pub fn heap_size(array: &FixedSizeBinaryArray) -> usize {
-	capacity(array) * array.value_length() as usize
-}

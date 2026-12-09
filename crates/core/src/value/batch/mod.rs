@@ -8,8 +8,6 @@ use arrow_schema::{ArrowError, FieldRef, Schema};
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{error::CoreError, value::column::factory::from_one};
-pub mod encoded;
-pub mod select;
 
 pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
 	let row_count = columns.first().map_or(0, |(_, array)| array.len());
