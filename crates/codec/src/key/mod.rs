@@ -12,7 +12,6 @@
 use ethnum::I256;
 
 pub mod buf;
-pub mod column;
 pub mod deserializer;
 pub mod encoded;
 pub mod serializer;

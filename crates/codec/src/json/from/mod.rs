@@ -3,11 +3,6 @@
 
 mod base;
 
-use std::sync::Arc;
-
-use arrow_array::ArrayRef;
-use arrow_buffer::BooleanBuffer;
-use arrow_schema::FieldRef;
 use reifydb_value::{
 	fragment::Fragment,
 	util::hex::decode,
@@ -15,7 +10,6 @@ use reifydb_value::{
 		Value,
 		blob::Blob,
 		constraint::{precision::Precision, scale::Scale},
-		container::any_array::any_array_optional,
 		date::Date,
 		datetime::DateTime,
 		decimal::{Decimal, parse::parse_decimal},
@@ -34,7 +28,7 @@ use reifydb_value::{
 			Uuid4, Uuid7,
 			parse::{parse_uuid4, parse_uuid7},
 		},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use serde::de::Error as _;
@@ -44,7 +38,7 @@ use crate::{
 	error::DecodeError,
 	frame::{
 		Frame,
-		decode::{decoded_column, frame_rows},
+		decode::{Cells, decoded_column, frame_rows},
 	},
 	json::{excerpt, from::base::base_column, none_marker_depth, types::ResponseFrame},
 	tag::peel_options,
@@ -93,7 +87,7 @@ fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
 		.into_iter()
 		.map(|col| convert_column_to_data(&col.name, col.r#type.value_type, col.payload))
 		.collect::<Result<Vec<_>, DecodeError>>()?;
-	let row_count = columns.first().map_or(0, |(_, array)| array.len());
+	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
 
 	let op =
 		frame.op.map(|raw| {
@@ -296,7 +290,7 @@ pub fn convert_column_to_data(
 	name: &str,
 	target: ValueType,
 	data: Vec<JsonValue>,
-) -> Result<(FieldRef, ArrayRef), DecodeError> {
+) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
 	let (base, depth) = peel_options(&target);
 	if depth > 1 {
 		return Err(DecodeError::ColumnDecodeFailed {
@@ -352,17 +346,17 @@ pub fn convert_column_to_data(
 			}
 		}
 	}
-	let (value_type, array) = base_column(name, base, rows)?;
-	column(name, value_type, array, layers)
+	let (value_type, cells) = base_column(name, base, rows)?;
+	column(name, value_type, cells, layers)
 }
 
 fn column(
 	name: &str,
 	value_type: ValueType,
-	array: ArrayRef,
+	cells: Cells,
 	layers: Vec<Vec<bool>>,
-) -> Result<(FieldRef, ArrayRef), DecodeError> {
-	decoded_column(name, value_type, array, layers.into_iter().next().map(BooleanBuffer::from), None).map_err(
+) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
+	decoded_column(name, value_type, cells, layers.into_iter().next(), None).map_err(
 		|error| DecodeError::ColumnDecodeFailed {
 			column_name: name.to_string(),
 			row_index: None,
@@ -377,7 +371,7 @@ fn convert_list_or_record_column(
 	base: &ValueType,
 	depth: u32,
 	data: Vec<JsonValue>,
-) -> Result<(FieldRef, ArrayRef), DecodeError> {
+) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
 	let mut layers = vec![vec![true; data.len()]; depth as usize];
 	let mut values = Vec::with_capacity(data.len());
 	for (row, payload) in data.into_iter().enumerate() {
@@ -421,5 +415,5 @@ fn convert_list_or_record_column(
 			}
 		}
 	}
-	column(name, base.clone(), Arc::new(any_array_optional(values)), layers)
+	column(name, base.clone(), values, layers)
 }

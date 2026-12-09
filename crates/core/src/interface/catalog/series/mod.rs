@@ -6,8 +6,6 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
-		container::wide_int_array::wide_at,
 		datetime::DateTime,
 		sumtype::SumTypeId,
 		value_type::{ValueType, field::FieldType},
@@ -94,37 +92,6 @@ impl SeriesKey {
 			.ok(),
 			_ => u64::try_from(nanos).ok(),
 		}
-	}
-
-	pub fn keys_to_u64(&self, view: &ColumnView<'_>) -> Vec<Option<u64>> {
-		let nulls = view.logical_nulls();
-		(0..view.len())
-			.map(|row| {
-				if nulls.as_ref().is_some_and(|nulls| nulls.is_null(row)) {
-					return None;
-				}
-				match &view.data {
-					ViewData::Int8(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int16(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int32(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int64(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int128(array) => {
-						wide_at::<i128>(array, row).and_then(|v| u64::try_from(v).ok())
-					}
-					ViewData::Uint8(array) => Some(array.value(row) as u64),
-					ViewData::Uint16(array) => Some(array.value(row) as u64),
-					ViewData::Uint32(array) => Some(array.value(row) as u64),
-					ViewData::Uint64(array) => Some(array.value(row)),
-					ViewData::Uint128(array) => {
-						wide_at::<u128>(array, row).and_then(|v| u64::try_from(v).ok())
-					}
-					ViewData::DateTime(array) => {
-						self.datetime_key(DateTime::from_nanos(array.value(row)))
-					}
-					_ => None,
-				}
-			})
-			.collect()
 	}
 
 	pub fn key_from_u64(&self, v: u64, key_type: Option<ValueType>) -> Value {

@@ -4,26 +4,14 @@
 pub(crate) mod delta;
 pub(crate) mod rle;
 
-use std::sync::Arc;
-
-use arrow_array::{
-	Array, ArrayRef, BooleanArray, Float32Array, Float64Array, Int8Array, Int16Array, Int32Array, Int64Array,
-	UInt8Array, UInt16Array, UInt32Array, UInt64Array,
-};
-use arrow_buffer::{BooleanBuffer, bit_util::get_bit};
 use ethnum::I256;
 use reifydb_value::{
 	encoding::LeBytes,
 	value::{
-		container::{
-			decimal_array::DecimalArray,
-			dictionary_array::dictionary_array,
-			temporal_array::{date_array, datetime_array, duration_array, time_array},
-			uuid_array::{identityid_array, uuid4_array, uuid7_array},
-			wide_int_array::wide_array,
-		},
+		Value,
 		date::Date,
 		datetime::DateTime,
+		decimal::Decimal,
 		dictionary::DictionaryEntryId,
 		duration::Duration,
 		identity::IdentityId,
@@ -35,7 +23,7 @@ use reifydb_value::{
 	},
 };
 
-use super::column_type_from_code;
+use super::{Cells, cells, column_type_from_code};
 use crate::{
 	error::DecodeError,
 	frame::{
@@ -55,7 +43,7 @@ pub(crate) fn decode_fixed_plain(
 	type_code: u8,
 	row_count: usize,
 	data: &[u8],
-) -> Option<Result<ArrayRef, DecodeError>> {
+) -> Option<Result<Cells, DecodeError>> {
 	let ty = match column_type_from_code(type_code) {
 		Ok(ty) => ty,
 		Err(e) => return Some(Err(e)),
@@ -65,8 +53,7 @@ pub(crate) fn decode_fixed_plain(
 		match ty {
 			ValueType::Bool => match packed_bits(data, row_count) {
 				Ok(()) => {
-					let bits = BooleanBuffer::collect_bool(row_count, |i| get_bit(data, i));
-					Ok(array_ref(BooleanArray::from(bits)))
+					Ok((0..row_count).map(|i| Some(Value::Bool(data[i / 8] & (1 << (i % 8)) != 0))).collect())
 				}
 				Err(e) => Err(e),
 			},
@@ -74,49 +61,49 @@ pub(crate) fn decode_fixed_plain(
 				for v in values.iter_mut() {
 					*v = OrderedF32::canonical(*v);
 				}
-				array_ref(Float32Array::from(values))
+				cells(values)
 			}),
 			ValueType::Float64 => decode_le_array::<f64>(data, row_count).map(|mut values| {
 				for v in values.iter_mut() {
 					*v = OrderedF64::canonical(*v);
 				}
-				array_ref(Float64Array::from(values))
+				cells(values)
 			}),
 			ValueType::Int8 => {
-				decode_le_array::<i8>(data, row_count).map(|values| array_ref(Int8Array::from(values)))
+				decode_le_array::<i8>(data, row_count).map(cells)
 			}
 			ValueType::Int16 => decode_le_array::<i16>(data, row_count)
-				.map(|values| array_ref(Int16Array::from(values))),
+				.map(cells),
 			ValueType::Int32 => decode_le_array::<i32>(data, row_count)
-				.map(|values| array_ref(Int32Array::from(values))),
+				.map(cells),
 			ValueType::Int64 => decode_le_array::<i64>(data, row_count)
-				.map(|values| array_ref(Int64Array::from(values))),
+				.map(cells),
 			ValueType::Int128 => {
-				decode_le_array::<i128>(data, row_count).map(|values| array_ref(wide_array(values)))
+				decode_le_array::<i128>(data, row_count).map(cells)
 			}
 			ValueType::Uint8 => {
-				decode_le_array::<u8>(data, row_count).map(|values| array_ref(UInt8Array::from(values)))
+				decode_le_array::<u8>(data, row_count).map(cells)
 			}
 			ValueType::Uint16 => decode_le_array::<u16>(data, row_count)
-				.map(|values| array_ref(UInt16Array::from(values))),
+				.map(cells),
 			ValueType::Uint32 => decode_le_array::<u32>(data, row_count)
-				.map(|values| array_ref(UInt32Array::from(values))),
+				.map(cells),
 			ValueType::Uint64 => decode_le_array::<u64>(data, row_count)
-				.map(|values| array_ref(UInt64Array::from(values))),
+				.map(cells),
 			ValueType::Uint128 => {
-				decode_le_array::<u128>(data, row_count).map(|values| array_ref(wide_array(values)))
+				decode_le_array::<u128>(data, row_count).map(cells)
 			}
 			ValueType::Date => decode_date_plain(data, row_count),
 			ValueType::DateTime => decode_datetime_plain(data, row_count),
 			ValueType::Time => decode_time_plain(data, row_count),
 			ValueType::Duration => decode_duration_plain(data, row_count),
 			ValueType::IdentityId => decode_le_array::<IdentityId>(data, row_count)
-				.map(|values| array_ref(identityid_array(values))),
+				.map(cells),
 			ValueType::Uuid4 => {
-				decode_le_array::<Uuid4>(data, row_count).map(|values| array_ref(uuid4_array(values)))
+				decode_le_array::<Uuid4>(data, row_count).map(cells)
 			}
 			ValueType::Uuid7 => {
-				decode_le_array::<Uuid7>(data, row_count).map(|values| array_ref(uuid7_array(values)))
+				decode_le_array::<Uuid7>(data, row_count).map(cells)
 			}
 			ValueType::DictionaryId => decode_dictionary_ids(data, row_count),
 			_ => return None,
@@ -131,7 +118,7 @@ pub(crate) fn decode_unscaled_column(
 	row_count: usize,
 	data: &[u8],
 	extra: &[u8],
-) -> Result<(ValueType, ArrayRef), DecodeError> {
+) -> Result<(ValueType, Cells), DecodeError> {
 	let &[precision, scale] = extra else {
 		return Err(DecodeError::InvalidData(format!(
 			"{kind:?} column needs precision and scale in 2 extra bytes, found {}",
@@ -164,12 +151,15 @@ pub(crate) fn decode_unscaled_column(
 	for &value in &values {
 		check_unscaled(kind, value, precision)?;
 	}
-	let array = DecimalArray::from_unscaled(precision, scale, values);
-	Ok((value_type, array.into_array()))
-}
-
-fn array_ref<A: Array + 'static>(array: A) -> ArrayRef {
-	Arc::new(array)
+	let cells = values
+		.into_iter()
+		.map(|value| {
+			Some(Value::Decimal(
+				Decimal::from_parts(value, scale.value()).expect("a decimal array holds only valid decimals"),
+			))
+		})
+		.collect();
+	Ok((value_type, cells))
 }
 
 fn decode_le_array<T: LeBytes>(data: &[u8], row_count: usize) -> Result<Vec<T>, DecodeError> {
@@ -200,7 +190,7 @@ fn fixed_slot(data: &[u8], index: usize, width: usize) -> Result<&[u8], DecodeEr
 	})
 }
 
-fn decode_date_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeError> {
+fn decode_date_plain(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
 	let mut values = Vec::with_capacity(row_count);
 	for i in 0..row_count {
 		let days = i32::read_le(fixed_slot(data, i, Date::ENCODED_SIZE)?);
@@ -208,18 +198,18 @@ fn decode_date_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeEr
 			.ok_or_else(|| DecodeError::InvalidData(format!("invalid date days: {}", days)))?;
 		values.push(date);
 	}
-	Ok(array_ref(date_array(values)))
+	Ok(cells(values))
 }
 
-fn decode_datetime_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeError> {
+fn decode_datetime_plain(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
 	let mut values = Vec::with_capacity(row_count);
 	for i in 0..row_count {
 		values.push(DateTime::read_le(fixed_slot(data, i, DateTime::ENCODED_SIZE)?));
 	}
-	Ok(array_ref(datetime_array(values)))
+	Ok(cells(values))
 }
 
-fn decode_time_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeError> {
+fn decode_time_plain(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
 	let mut values = Vec::with_capacity(row_count);
 	for i in 0..row_count {
 		let nanos = u64::read_le(fixed_slot(data, i, Time::ENCODED_SIZE)?);
@@ -227,10 +217,10 @@ fn decode_time_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeEr
 			.ok_or_else(|| DecodeError::InvalidData(format!("invalid time nanos: {}", nanos)))?;
 		values.push(time);
 	}
-	Ok(array_ref(time_array(values)))
+	Ok(cells(values))
 }
 
-fn decode_duration_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeError> {
+fn decode_duration_plain(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
 	let mut values = Vec::with_capacity(row_count);
 	for i in 0..row_count {
 		let slot = fixed_slot(data, i, Duration::ENCODED_SIZE)?;
@@ -241,12 +231,12 @@ fn decode_duration_plain(data: &[u8], row_count: usize) -> Result<ArrayRef, Deco
 			.map_err(|e| DecodeError::InvalidData(format!("invalid duration: {}", e)))?;
 		values.push(dur);
 	}
-	Ok(array_ref(duration_array(values)))
+	Ok(cells(values))
 }
 
-fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<ArrayRef, DecodeError> {
+fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
 	if row_count == 0 {
-		return Ok(array_ref(dictionary_array([])));
+		return Ok(Vec::new());
 	}
 	let disc = *data.first().ok_or(DecodeError::UnexpectedEof {
 		expected: 1,
@@ -270,5 +260,5 @@ fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<ArrayRef, Deco
 			_ => DictionaryEntryId::U16(u128::read_le(slot)),
 		});
 	}
-	Ok(array_ref(dictionary_array(values)))
+	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry))).collect())
 }

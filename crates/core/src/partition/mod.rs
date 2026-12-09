@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, sync::LazyLock};
+use std::sync::LazyLock;
 
 use postcard::{from_bytes, to_stdvec};
 use reifydb_codec::row::{
@@ -13,16 +13,12 @@ use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{
-		Value, blob::Blob, column_view::ColumnView, constraint::Constraint, partition::Partition,
-		value_type::ValueType,
-	},
+	value::{Value, blob::Blob, partition::Partition, value_type::ValueType},
 };
 
 use crate::{
 	interface::catalog::{column::Column, object::ObjectId, queue::Queue},
 	internal_error,
-	value::{batch::encoded::decode_cells, column::builder::ColumnBuilder},
 };
 
 static REGISTRY_SHAPE: LazyLock<RowShape> =
@@ -32,36 +28,6 @@ static REGISTRY_SHAPE: LazyLock<RowShape> =
 pub struct BatchPartitions {
 	pub rows: Vec<Partition>,
 	pub distinct: Vec<(Partition, Vec<Value>)>,
-}
-
-pub fn partitions_of_batch(keys: &[ColumnView<'_>]) -> BatchPartitions {
-	let rows = keys.first().map_or(0, ColumnView::len);
-	let mut seen: HashSet<Partition> = HashSet::new();
-	let mut distinct = Vec::new();
-	let mut partitions = Vec::with_capacity(rows);
-	for row in 0..rows {
-		let values = cell_values(keys, row);
-		let partition = Partition::of(&values);
-		if seen.insert(partition) {
-			distinct.push((partition, values));
-		}
-		partitions.push(partition);
-	}
-	BatchPartitions {
-		rows: partitions,
-		distinct,
-	}
-}
-
-fn cell_values(keys: &[ColumnView<'_>], row: usize) -> Vec<Value> {
-	keys.iter()
-		.map(|key| match key.get_value(row) {
-			Value::None {
-				..
-			} => Value::none(),
-			value => value,
-		})
-		.collect()
 }
 
 fn registry_blob(values: &[Value]) -> Value {
@@ -90,31 +56,20 @@ pub fn partitions_of_rows(
 	indices: &[usize],
 	rows: &[EncodedBytes],
 ) -> Result<Vec<Partition>, ValueError> {
-	let columns = indices
-		.iter()
-		.map(|&index| {
-			let field = &shape.fields()[index];
-			let mut builder = ColumnBuilder::with_capacity(field.constraint.get_type(), rows.len());
-			if let Some(Constraint::Dictionary(dictionary, _)) = field.constraint.constraint() {
-				builder.set_dictionary_id(*dictionary);
-			}
-			decode_cells(&mut builder, &field.name, shape, index, rows)?;
-			Ok(builder.finish(&field.name))
+	Ok(rows.iter()
+		.map(|row| {
+			let values: Vec<Value> = indices
+				.iter()
+				.map(|&index| match shape.get_value(row, index) {
+					Value::None {
+						..
+					} => Value::none(),
+					value => value,
+				})
+				.collect();
+			Partition::of(&values)
 		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	let views = columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-	let partitions = partitions_of_batch(&views).rows;
-	reifydb_assertions! {
-		for (row, partition) in rows.iter().zip(&partitions) {
-			let values: Vec<Value> = indices.iter().map(|&index| shape.get_value(row, index)).collect();
-			assert_eq!(
-				Partition::of(&values),
-				*partition,
-				"a partition decoded from stored rows must hash the cells the row holds"
-			);
-		}
-	}
-	Ok(partitions)
+		.collect())
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]

@@ -5,10 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::column::Column,
-	value::{
-		column::{cast::cast_column_data, factory::from_one},
-		write::check_digest_write_type,
-	},
+	value::{cast::cast_scalar, write::check_digest_write_type},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
@@ -17,7 +14,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView},
+	value::Value,
 };
 
 pub(crate) struct RowCoercer {
@@ -56,10 +53,7 @@ impl RowCoercer {
 		if value.get_type() == cast_target {
 			return Ok(value);
 		}
-		let column = from_one("value", value);
-		let casted =
-			cast_column_data(&self.context(), &ColumnView::try_from(&column)?, cast_target, fragment)?;
-		Ok(ColumnView::try_from(&casted)?.get_value(0))
+		cast_scalar(&self.context(), value, cast_target, &fragment)
 	}
 
 	fn context(&self) -> EvalContext<'_> {

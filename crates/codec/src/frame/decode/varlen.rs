@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str, sync::Arc};
+use std::str;
 
-use arrow_array::{ArrayRef, LargeStringArray, builder::LargeBinaryBuilder};
-use reifydb_value::value::{
-	blob::Blob,
-	container::{digest_array::push_digest, varlen_array::blob_array},
-	digest::Digest,
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, blob::Blob, digest::Digest, value_type::ValueType};
 
-use super::column_type_from_code;
+use super::{Cells, column_type_from_code};
 use crate::{error::DecodeError, reader::Reader, typeinfo::decode_digest_params};
 
 pub(crate) fn decode_varlen_plain(
@@ -19,7 +13,7 @@ pub(crate) fn decode_varlen_plain(
 	row_count: usize,
 	data: &[u8],
 	offsets: &[u8],
-) -> Option<Result<ArrayRef, DecodeError>> {
+) -> Option<Result<Cells, DecodeError>> {
 	let ty = match column_type_from_code(type_code) {
 		Ok(ty) => ty,
 		Err(e) => return Some(Err(e)),
@@ -27,18 +21,12 @@ pub(crate) fn decode_varlen_plain(
 
 	let result = match ty {
 		ValueType::Utf8 => {
-			let strings = decode_varlen_strings(data, offsets, row_count);
-			match strings {
-				Ok(s) => Ok(Arc::new(LargeStringArray::from(s)) as ArrayRef),
-				Err(e) => Err(e),
-			}
+			decode_varlen_strings(data, offsets, row_count)
+				.map(|strings| strings.into_iter().map(|text| Some(Value::Utf8(text))).collect())
 		}
 		ValueType::Blob => {
-			let blobs = decode_varlen_blobs(data, offsets, row_count);
-			match blobs {
-				Ok(b) => Ok(Arc::new(blob_array(&b)) as ArrayRef),
-				Err(e) => Err(e),
-			}
+			decode_varlen_blobs(data, offsets, row_count)
+				.map(|blobs| blobs.into_iter().map(|blob| Some(Value::Blob(blob))).collect())
 		}
 		_ => return None,
 	};
@@ -51,7 +39,7 @@ pub(crate) fn decode_digest_plain(
 	data: &[u8],
 	offsets: &[u8],
 	extra: &[u8],
-) -> Result<(ValueType, ArrayRef), DecodeError> {
+) -> Result<(ValueType, Cells), DecodeError> {
 	let mut params = Reader::new(extra);
 	let (inner, accuracy) = decode_digest_params(&mut params)?;
 	if !params.is_empty() {
@@ -67,12 +55,12 @@ pub(crate) fn decode_digest_plain(
 		)));
 	}
 	let offset_arr = decode_u32_offsets(offsets, row_count)?;
-	let mut builder = LargeBinaryBuilder::with_capacity(row_count, data.len());
+	let mut cells = Vec::with_capacity(row_count);
 	for i in 0..row_count {
 		let start = offset_arr[i];
 		let end = offset_arr[i + 1];
 		if start == end {
-			builder.append_null();
+			cells.push(None);
 			continue;
 		}
 		let digest = Digest::decode(checked_span(data, start, end)?)
@@ -84,14 +72,14 @@ pub(crate) fn decode_digest_plain(
 				digest.accuracy()
 			)));
 		}
-		push_digest(&mut builder, &digest);
+		cells.push(Some(Value::Digest(Box::new(digest))));
 	}
 	Ok((
 		ValueType::Digest {
 			inner: Box::new(inner),
 			accuracy,
 		},
-		Arc::new(builder.finish()),
+		cells,
 	))
 }
 

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 mod allocate;
-pub mod columns;
 pub mod fingerprint;
 pub mod values;
 

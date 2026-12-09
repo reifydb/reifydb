@@ -7,21 +7,16 @@ mod varlen;
 
 use std::{str, sync::Arc};
 
-use arrow_array::{ArrayRef, LargeStringArray, make_array};
-use arrow_buffer::{BooleanBuffer, Buffer, NullBuffer};
-use arrow_schema::FieldRef;
 use reifydb_value::{
 	encoding::LeBytes,
 	error::ValueError,
 	reifydb_assertions,
 	value::{
-		column_view::ColumnView,
-		container::varlen_array::blob_array,
+		Value,
 		diff_type::DiffType,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field, to_field},
-		},
+		enum_variant::EnumVariant,
+		to_value::ToValue,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;
@@ -95,22 +90,35 @@ fn decode_frame(data: &[u8], start: usize) -> Result<(Frame, usize), DecodeError
 	Ok((frame, pos))
 }
 
-pub(crate) fn frame_rows(columns: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<Frame, DecodeError> {
+pub(crate) type Cells = Vec<Option<Value>>;
+
+pub(crate) fn cells<T: ToValue>(values: Vec<T>) -> Cells {
+	values.iter().map(|value| Some(value.to_value())).collect()
+}
+
+pub(crate) fn frame_rows(
+	columns: Vec<(String, FieldType, Vec<Value>)>,
+	row_count: usize,
+) -> Result<Frame, DecodeError> {
 	let mut layout = Vec::with_capacity(columns.len());
-	let mut views = Vec::with_capacity(columns.len());
-	for (field, array) in &columns {
-		if array.len() != row_count {
+	let mut values = Vec::with_capacity(columns.len());
+	for (name, field_type, column) in columns {
+		if column.len() != row_count {
 			return Err(DecodeError::InvalidData(format!(
-				"frame columns do not form a batch: column {} holds {} rows, the frame {row_count}",
-				field.name(),
-				array.len()
+				"frame columns do not form a batch: column {name} holds {} rows, the frame {row_count}",
+				column.len()
 			)));
 		}
-		layout.push((field.name().clone(), from_field(field).map_err(invalid)?));
-		views.push(ColumnView::try_from((array, field.as_ref())).map_err(invalid)?);
+		layout.push((name, field_type));
+		values.push(column.into_iter());
 	}
 	let rows = (0..row_count)
-		.map(|row| Row::new(SmallVec::new(), views.iter().map(|view| view.get_value(row)).collect()))
+		.map(|_| {
+			Row::new(
+				SmallVec::new(),
+				values.iter_mut().map(|column| column.next().expect("every column holds row_count values")).collect(),
+			)
+		})
 		.collect();
 	Ok(Frame {
 		layout: Arc::new(RowLayout::overlay(layout).map_err(invalid)?),
@@ -159,7 +167,7 @@ fn read_frame_columns(
 	data: &[u8],
 	mut pos: usize,
 	column_count: usize,
-) -> Result<(Vec<(FieldRef, ArrayRef)>, usize), DecodeError> {
+) -> Result<(Vec<(String, FieldType, Vec<Value>)>, usize), DecodeError> {
 	let mut columns = Vec::with_capacity(column_count);
 	for _ in 0..column_count {
 		let (col, new_pos) = decode_column(data, pos)?;
@@ -169,7 +177,7 @@ fn read_frame_columns(
 	Ok((columns, pos))
 }
 
-fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usize), DecodeError> {
+fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<Value>), usize), DecodeError> {
 	let mut pos = start;
 	check_len(data, pos, COLUMN_DESCRIPTOR_SIZE)?;
 
@@ -210,7 +218,7 @@ fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usi
 	let name_pad = (4 - (name_len % 4)) % 4;
 	pos += name_pad;
 
-	let result = (|| -> Result<((FieldRef, ArrayRef), usize), DecodeError> {
+	let result = (|| -> Result<((String, FieldType, Vec<Value>), usize), DecodeError> {
 		let mut pos = pos;
 
 		if has_nones != (depth > 0) {
@@ -236,7 +244,7 @@ fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usi
 			)));
 		}
 		check_len(data, pos, nones_len)?;
-		let layers: Vec<BooleanBuffer> = (0..depth)
+		let layers: Vec<Vec<bool>> = (0..depth)
 			.map(|layer| {
 				let start = pos + layer * layer_len;
 				decode_bitvec(&data[start..start + layer_len], row_count)
@@ -263,7 +271,7 @@ fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usi
 			}
 			false => (None, base_code, extra_bytes),
 		};
-		let (value_type, array) = decode_column_dispatch(
+		let (value_type, cells) = decode_column_dispatch(
 			base_code,
 			encoding,
 			flags,
@@ -271,11 +279,11 @@ fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usi
 			data_bytes,
 			offsets_bytes,
 			extra_bytes,
-			layers.last(),
+			layers.last().map(Vec::as_slice),
 		)?;
 
-		let (field, array) = decoded_column(&name, value_type, array, layers.into_iter().next(), enum_name)?;
-		Ok(((field, array), pos))
+		let column = decoded_column(&name, value_type, cells, layers.into_iter().next(), enum_name)?;
+		Ok((column, pos))
 	})()
 	.map_err(|e| DecodeError::ColumnDecodeFailed {
 		column_name: name.clone(),
@@ -289,44 +297,59 @@ fn decode_column(data: &[u8], start: usize) -> Result<((FieldRef, ArrayRef), usi
 pub(crate) fn decoded_column(
 	name: &str,
 	value_type: ValueType,
-	array: ArrayRef,
-	layer: Option<BooleanBuffer>,
+	cells: Cells,
+	layer: Option<Vec<bool>>,
 	enum_name: Option<String>,
-) -> Result<(FieldRef, ArrayRef), DecodeError> {
+) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
 	let value_type = match enum_name {
 		Some(name) => ValueType::Enum(name),
 		None => value_type,
 	};
 	let declared_type = matches!(value_type, ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))
 		.then(|| value_type.clone());
-	let (value_type, array) = match layer {
-		Some(layer) => (ValueType::Option(Box::new(value_type)), attach_layer(array, layer)?),
-		None if array.logical_null_count() == 0 => (value_type, array),
+	let base = declared_type.clone().unwrap_or_else(|| value_type.clone());
+	let any_cells = declared_type.is_some() || value_type == ValueType::Any;
+	let nones = cells.iter().filter(|cell| cell.is_none()).count();
+	let (field_value_type, defined) = match layer {
+		Some(layer) if layer.len() != cells.len() => {
+			return Err(DecodeError::InvalidData(format!(
+				"option layer does not fit the column: the layer holds {} rows, the column {}",
+				layer.len(),
+				cells.len()
+			)));
+		}
+		Some(layer) => (ValueType::Option(Box::new(value_type.clone())), layer),
+		None if nones == 0 => (value_type.clone(), vec![true; cells.len()]),
 		None if matches!(value_type, ValueType::Digest { .. }) => {
-			(ValueType::Option(Box::new(value_type)), array)
+			(ValueType::Option(Box::new(value_type.clone())), vec![true; cells.len()])
 		}
 		None => {
 			return Err(DecodeError::InvalidData(format!(
-				"column of type {value_type:?} holds {} none cells but has no option layer",
-				array.logical_null_count()
+				"column of type {value_type:?} holds {nones} none cells but has no option layer"
 			)));
 		}
 	};
+	let present = |value: Value| match (value, &value_type) {
+		(Value::Utf8(variant), ValueType::Enum(r#enum)) => Value::Enum(EnumVariant::new(r#enum.clone(), variant)),
+		(value, _) if any_cells => Value::from_any_cell(value, declared_type.as_ref()),
+		(value, _) => value,
+	};
+	let values = cells
+		.into_iter()
+		.zip(defined)
+		.map(|(cell, defined)| match cell {
+			Some(value) if defined => present(value),
+			_ => Value::None {
+				inner: base.clone(),
+			},
+		})
+		.collect();
 	let field_type = FieldType {
-		value_type: Some(value_type),
+		value_type: Some(field_value_type),
 		declared_type,
 		..FieldType::default()
 	};
-	Ok((Arc::new(to_field(name, &field_type)), array))
-}
-
-fn attach_layer(array: ArrayRef, layer: BooleanBuffer) -> Result<ArrayRef, DecodeError> {
-	let nulls = NullBuffer::union(Some(&NullBuffer::new(layer)), array.logical_nulls().as_ref());
-	let data =
-		array.to_data().into_builder().nulls(nulls).build().map_err(|error| {
-			DecodeError::InvalidData(format!("option layer does not fit the column: {error}"))
-		})?;
-	Ok(make_array(data))
+	Ok((name.to_string(), field_type, values))
 }
 
 fn decode_enum_name(extra: &[u8]) -> Result<(String, &[u8]), DecodeError> {
@@ -350,8 +373,8 @@ fn decode_column_dispatch(
 	data: &[u8],
 	offsets: &[u8],
 	extra: &[u8],
-	defined: Option<&BooleanBuffer>,
-) -> Result<(ValueType, ArrayRef), DecodeError> {
+	defined: Option<&[bool]>,
+) -> Result<(ValueType, Cells), DecodeError> {
 	if type_code == ValueKind::Digest.byte() {
 		if encoding != Encoding::Plain {
 			return Err(DecodeError::InvalidData(format!(
@@ -365,7 +388,7 @@ fn decode_column_dispatch(
 	}
 	let ty = column_type_from_code(type_code)?;
 
-	let array: ArrayRef = match encoding {
+	let cells: Cells = match encoding {
 		Encoding::Plain | Encoding::BitPack => {
 			if ty == ValueType::Any {
 				any::decode_any_column(row_count, data, defined)?
@@ -381,12 +404,12 @@ fn decode_column_dispatch(
 			ValueType::Utf8 => {
 				let index_width = dict_index_width_from_flags(flags);
 				let strings = decode_dict_utf8(data, extra, row_count, index_width)?;
-				Arc::new(LargeStringArray::from(strings))
+				strings.into_iter().map(|text| Some(Value::Utf8(text))).collect()
 			}
 			ValueType::Blob => {
 				let index_width = dict_index_width_from_flags(flags);
 				let blobs = decode_dict_blob(data, extra, row_count, index_width)?;
-				Arc::new(blob_array(&blobs))
+				blobs.into_iter().map(|blob| Some(Value::Blob(blob))).collect()
 			}
 			_ => {
 				return Err(DecodeError::InvalidData(format!(
@@ -399,11 +422,11 @@ fn decode_column_dispatch(
 		Encoding::Delta => fixed::delta::decode_delta_column(type_code, row_count, data)?,
 		Encoding::DeltaRle => fixed::delta::decode_delta_rle_column(type_code, row_count, data)?,
 	};
-	Ok((ty, array))
+	Ok((ty, cells))
 }
 
-fn decode_bitvec(data: &[u8], len: usize) -> BooleanBuffer {
-	BooleanBuffer::new(Buffer::from_vec(data.to_vec()), 0, len)
+fn decode_bitvec(data: &[u8], len: usize) -> Vec<bool> {
+	(0..len).map(|index| data[index / 8] & (1 << (index % 8)) != 0).collect()
 }
 
 #[inline]
