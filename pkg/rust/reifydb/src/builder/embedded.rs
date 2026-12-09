@@ -9,7 +9,6 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::{auth::AuthenticationProvider, catalog::config::ConfigKey},
 };
-use reifydb_extension::transform::registry::TransformsConfigurator;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
@@ -113,8 +112,6 @@ pub struct EmbeddedBuilder {
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 	procedure_dir: Option<PathBuf>,
 	wasm_procedure_dir: Option<PathBuf>,
-	transforms_configurator:
-		Option<Box<dyn FnOnce(TransformsConfigurator) -> TransformsConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_tracing")]
 	tracing_configurator: Option<Box<dyn FnOnce(TracingConfigurator) -> TracingConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_flow")]
@@ -142,7 +139,6 @@ impl EmbeddedBuilder {
 			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 			procedure_dir: None,
 			wasm_procedure_dir: None,
-			transforms_configurator: None,
 			#[cfg(feature = "sub_tracing")]
 			tracing_configurator: None,
 			#[cfg(feature = "sub_flow")]
@@ -229,14 +225,6 @@ impl EmbeddedBuilder {
 
 	pub fn with_wasm_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.wasm_procedure_dir = Some(dir.into());
-		self
-	}
-
-	pub fn with_transforms<F>(mut self, configurator: F) -> Self
-	where
-		F: FnOnce(TransformsConfigurator) -> TransformsConfigurator + Send + 'static,
-	{
-		self.transforms_configurator = Some(Box::new(configurator));
 		self
 	}
 
@@ -395,10 +383,6 @@ impl EmbeddedBuilder {
 
 		if let Some(dir) = self.wasm_procedure_dir {
 			builder = builder.with_wasm_procedure_dir(dir);
-		}
-
-		if let Some(configurator) = self.transforms_configurator {
-			builder = builder.with_transforms(configurator);
 		}
 
 		#[cfg(feature = "sub_tracing")]

@@ -39,7 +39,7 @@ use runner::RunnableChaos;
 use schema::{ChaosSchema, KeyStrategy};
 use strategy::{ColumnRegistry, ColumnSampler, RowContent, samplers};
 
-use crate::in_process::harness::InProcessOperatorHarness;
+use crate::{builders::row_layout, in_process::harness::InProcessOperatorHarness};
 
 const STEPS_DEFAULT: u32 = 200;
 
@@ -251,7 +251,10 @@ impl<C: MountedOperator + OperatorMetadata + 'static> ChaosHarnessBuilder<C> {
 		let mut context = ChaosContext::new(self.seed);
 		context.dictionaries = self.dictionaries;
 
+		let input_layout =
+			row_layout(&schema.input_shape).map_err(|e| ChaosError::HarnessBuild(format!("{e:?}")))?;
 		let mut builder = InProcessOperatorHarness::<C>::builder()
+			.with_input_layout(input_layout)
 			.with_node_id(self.operator_id)
 			.with_version(self.version)
 			.with_clock(context.clock.clone())

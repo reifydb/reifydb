@@ -45,7 +45,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	builders::{TestChangeBuilder, row_layout},
+	builders::TestChangeBuilder,
 	in_process::{
 		counting::{Call, CountingHost},
 		harness::checked::Checked,
@@ -70,7 +70,7 @@ pub struct ArmedTimer {
 
 pub struct InProcessOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
 	operator: ApplyOperator,
-	input_known: bool,
+	input_layout: Option<RowLayout>,
 	txn: TestFlowTransaction,
 	params: HashMap<String, Value>,
 	with: ApplyWith,
@@ -99,24 +99,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			None => Vec::new(),
 		};
 		let schema = output_schema_of(input.map(RowLayout::user_schema), declared, &sources)?;
-		Ok(ApplyOperator::new(schema, operator_id, Box::new(Checked::<C>::new(mounted)), with)?)
+		Ok(ApplyOperator::new(schema, operator_id, Box::new(Checked::<C>::new(mounted)), with)?
+			.with_input_layout(input.cloned()))
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, SdkError> {
-		let shape = input
-			.diffs
-			.iter()
-			.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
-			.flat_map(|rows| rows.iter())
-			.find_map(|row| row.bases().first().map(|base| base.shape().clone()));
-		let input_layout = shape.as_ref().map(row_layout).transpose()?;
-		if !self.input_known
-			&& let Some(layout) = &input_layout
-		{
-			self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, Some(layout))?;
-			self.input_known = true;
-		}
-		self.operator.set_input_layout(input_layout);
 		let forget = self.operator.forget();
 		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
 		let output = match self.calls.as_mut() {
@@ -333,8 +320,14 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.history.clear();
 		self.clear_calls();
 
-		self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, None)?;
-		self.input_known = false;
+		self.operator =
+			Self::mount_operator(self.operator_id, &self.params, &self.with, self.input_layout.as_ref())?;
+		Ok(())
+	}
+
+	pub fn remount_with_input_layout(&mut self, layout: RowLayout) -> Result<(), SdkError> {
+		self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, Some(&layout))?;
+		self.input_layout = Some(layout);
 		Ok(())
 	}
 
@@ -387,6 +380,7 @@ pub struct InProcessOperatorHarnessBuilder<C: MountedOperator + OperatorMetadata
 	clock: Clock,
 	dictionaries: Vec<(Dictionary, Vec<Value>)>,
 	counting: bool,
+	input_layout: Option<RowLayout>,
 	_phantom: PhantomData<C>,
 }
 
@@ -406,6 +400,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 			clock: Clock::Mock(MockClock::new(0)),
 			dictionaries: Vec::new(),
 			counting: false,
+			input_layout: None,
 			_phantom: PhantomData,
 		}
 	}
@@ -454,6 +449,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 		self
 	}
 
+	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
+		self.input_layout = Some(layout);
+		self
+	}
+
 	pub fn build(self) -> Result<InProcessOperatorHarness<C>, SdkError> {
 		let txn = TestFlowTransaction::new(self.version, self.clock);
 		for (dictionary, values) in &self.dictionaries {
@@ -465,12 +465,12 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 			self.operator_id,
 			&self.params,
 			&self.with,
-			None,
+			self.input_layout.as_ref(),
 		)?;
 
 		Ok(InProcessOperatorHarness {
 			operator,
-			input_known: false,
+			input_layout: self.input_layout,
 			txn,
 			params: self.params,
 			with: self.with,

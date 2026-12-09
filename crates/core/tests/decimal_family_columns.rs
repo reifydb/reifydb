@@ -4,11 +4,16 @@
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	shape::{RowFamily, RowShape, RowShapeField},
+	view::{Row, RowBase, RowSlot},
+};
 use reifydb_core::value::{
-	batch::{batch, encoded::from_encoded_bytes, select::take_rows},
+	batch::{batch, select::take_rows},
 	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
+use reifydb_testing_flow::rows::batch_of;
 use reifydb_value::value::{
 	Value,
 	column_view::{ColumnView, ViewData},
@@ -17,8 +22,9 @@ use reifydb_value::value::{
 	decimal::Decimal,
 	row_number::RowNumber,
 	system_columns::is_system_field,
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType},
 };
+use smallvec::smallvec;
 
 fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
 	ColumnView::try_from(column).unwrap()
@@ -103,7 +109,19 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 	let shape = RowShape::new(RowFamily::Table, fields);
 	let mut encoded = shape.allocate_table();
 	shape.set_values(&mut encoded, &[Value::Decimal(decimal("1.25"))]);
-	let columns = from_encoded_bytes(&shape, &[RowNumber(1)], &[encoded.freeze().into()]).unwrap();
+	let layout = RowLayout::new(vec![LayoutColumn {
+		name: "d".to_string(),
+		field_type: FieldType {
+			value_type: Some(shape.fields()[0].constraint.get_type()),
+			..FieldType::default()
+		},
+		slot: RowSlot::Base {
+			base: 0,
+			index: 0,
+		},
+	}]);
+	let row = Row::new(smallvec![RowBase::new(encoded.freeze().into(), shape, RowNumber(1))], smallvec![]);
+	let columns = batch_of(&layout, &[row]);
 	assert_eq!(user_column_count(&columns), 1);
 	for (index, ty) in types.iter().enumerate() {
 		assert_eq!(&user_column(&columns, index).get_type(), ty);

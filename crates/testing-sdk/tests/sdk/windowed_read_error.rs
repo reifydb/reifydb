@@ -35,7 +35,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -173,13 +173,17 @@ impl Emit for ReadsSizeAsInt {
 	}
 }
 
+fn input_fields() -> Vec<RowShapeField> {
+	vec![
+		RowShapeField::unconstrained("group", ValueType::Utf8),
+		RowShapeField::unconstrained("size", ValueType::Float64),
+	]
+}
+
 fn float_size_row() -> CoreRow {
 	TestOperatorRowBuilder::new(1)
 		.with_values(vec![Value::Utf8("BTC".into()), Value::float64(10.0)])
-		.with_fields(vec![
-			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("size", ValueType::Float64),
-		])
+		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(0))
 		.build()
 }
@@ -189,6 +193,7 @@ fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {
 	// Skipping would drop the row from every window and emit plausible totals built on missing data.
 	if env::var(CHILD_ENV).is_ok() {
 		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<ReadsSizeAsInt>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(ApplyWith {
 				window: Some(WindowKind::Tumbling {
 					size: WindowSize::Duration(millis(60)),

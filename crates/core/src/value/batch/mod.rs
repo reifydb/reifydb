@@ -33,22 +33,6 @@ pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueErr
 	assemble(columns, HashMap::new(), row_count)
 }
 
-pub fn mark_tag_columns(batch: RecordBatch, sumtypes: &HashMap<String, SumTypeId>) -> Result<RecordBatch, ValueError> {
-	if sumtypes.is_empty() {
-		return Ok(batch);
-	}
-	let schema = batch.schema();
-	let mut columns = Vec::with_capacity(batch.num_columns());
-	for (field, array) in schema.fields().iter().zip(batch.columns()) {
-		let field = match sumtypes.get(field.name()) {
-			Some(id) => mark_field(field, *id)?,
-			None => field.clone(),
-		};
-		columns.push((field, array.clone()));
-	}
-	batch_with(&schema, columns, batch.num_rows())
-}
-
 pub fn mark_field(field: &FieldRef, id: SumTypeId) -> Result<FieldRef, ValueError> {
 	let mut field_type = from_field(field)?;
 	if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {

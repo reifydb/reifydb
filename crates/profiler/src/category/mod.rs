@@ -143,10 +143,7 @@ impl ProfilerCategory {
 			Some(ProfilerCategory::Task)
 		} else if name.starts_with("policy::") {
 			Some(ProfilerCategory::Policy)
-		} else if name.starts_with("extern_c::")
-			|| name.starts_with("procedure::")
-			|| name.starts_with("transform::")
-		{
+		} else if name.starts_with("extern_c::") || name.starts_with("procedure::") {
 			Some(ProfilerCategory::ExternC)
 		} else {
 			None

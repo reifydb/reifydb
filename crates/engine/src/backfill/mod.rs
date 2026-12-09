@@ -7,7 +7,11 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	shape::RowFamily,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -16,7 +20,7 @@ use reifydb_core::{
 			object::ObjectId,
 			view::ViewStorageKind,
 		},
-		change::{BatchDiff, Change, Diff},
+		change::Change,
 		resolved::buffer::ResolvedSeries,
 	},
 	internal_err,
@@ -28,14 +32,19 @@ use reifydb_flow::{
 	backfill::{Scan, backfill_partitioned},
 	operator::source::series_layout,
 };
-use reifydb_routine_abi::value_call::{border_layout, from_batch_diff};
+use reifydb_routine_abi::value_call::{border_layout, storage_value};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::partition::ScanPartitions};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	params::Params,
+	value::{Value, partition::ScanPartitions, system_columns::SystemColumn, value_type::ValueType},
+};
+use smallvec::SmallVec;
 
 use crate::vm::{
 	services::Services,
 	volcano::{
-		border::next_batch,
 		query::{QueryContext, QueryNode, query_budget},
 		scan::{ringbuffer::RingBufferScan, series::SeriesScanNode, table::TableScanNode, view::ViewScanNode},
 	},
@@ -221,20 +230,62 @@ impl Scan for TransactionScan<'_> {
 		let Some(opened) = self.opened.as_mut() else {
 			return internal_err!("transaction scan pulled before any source was opened");
 		};
-		let Some(mut chunk) = next_batch(&mut opened.node, &mut self.tx, &mut opened.context)? else {
-			return Ok(None);
-		};
-		if opened.tagged_series {
-			chunk.remove_column(1);
+		let mut scanned = Vec::new();
+		while (scanned.len() as u64) < opened.context.batch_size.max(1) {
+			match opened.node.next(&mut self.tx, &mut opened.context)? {
+				Some(row) => scanned.push(row),
+				None => break,
+			}
 		}
-		let Diff::Insert {
-			post,
-			..
-		} = from_batch_diff(BatchDiff::insert(chunk), &opened.source)?
-		else {
-			return internal_err!("a scanned chunk did not split into inserted rows");
-		};
-		Ok(Some((opened.layout.clone(), post.to_vec())))
+		if scanned.is_empty() {
+			return Ok(None);
+		}
+		let scanned_layout = opened.node.layout();
+		let user: Vec<&LayoutColumn> = scanned_layout
+			.user_columns()
+			.enumerate()
+			.filter(|(index, _)| !(opened.tagged_series && *index == 1))
+			.map(|(_, column)| column)
+			.chain(scanned_layout
+				.columns()
+				.iter()
+				.filter(|column| SystemColumn::from_name(&column.name).is_some()))
+			.collect();
+		let sources: Vec<Option<RowSlot>> = opened
+			.source
+			.columns()
+			.iter()
+			.map(|column| user.iter().find(|found| found.name == column.name).map(|found| found.slot))
+			.collect();
+		let rows = scanned
+			.iter()
+			.map(|row| {
+				Row::new(
+					SmallVec::new(),
+					sources.iter()
+						.zip(opened.source.columns())
+						.map(|(source, column)| {
+							match source.map(|slot| storage_value(row.value(slot))) {
+								Some(Value::None {
+									..
+								})
+								| None => Value::none_of(
+									column.field_type
+										.value_type
+										.as_ref()
+										.map(|value_type| {
+											value_type.inner_type().clone()
+										})
+										.unwrap_or(ValueType::Any),
+								),
+								Some(value) => value,
+							}
+						})
+						.collect(),
+				)
+			})
+			.collect();
+		Ok(Some((opened.layout.clone(), rows)))
 	}
 }
 

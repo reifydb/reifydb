@@ -32,11 +32,11 @@ use reifydb_core::{
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_engine::remote::RemoteRegistry;
 use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
+use reifydb_extension::block_encoding::registry::BlockEncodings;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_extension::procedure::extern_c::loader::register_procedures_from_dir;
 #[cfg(feature = "wasm")]
 use reifydb_extension::procedure::extern_wasm::loader::register_extern_wasm_procedures_from_dir;
-use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::RqlVersion;
@@ -165,12 +165,6 @@ impl DatabaseBuilder {
 		metrics_registry.register_collector(Arc::new(commit_queue.clone()));
 		metrics_registry.register_collector(Arc::new(CommitLogMetrics::new(multi.wal().clone())));
 
-		let transforms = if let Some(configurator) = self.transforms_configurator {
-			configurator(Transforms::builder()).configure()
-		} else {
-			Transforms::empty()
-		};
-
 		#[cfg(feature = "column")]
 		let block_encodings = if let Some(configurator) = self.block_encodings_configurator {
 			configurator(BlockEncodings::builder()).configure()
@@ -235,7 +229,6 @@ impl DatabaseBuilder {
 			EngineConfig {
 				runtime_context: runtime_context.clone(),
 				routines,
-				transforms,
 				block_encodings,
 				ioc: self.ioc.clone(),
 				auth_registry: auth_registry.clone(),

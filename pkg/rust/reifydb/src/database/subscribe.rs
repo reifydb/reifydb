@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(feature = "sub_flow")]
 use std::sync::Arc;
 
 #[cfg(feature = "sub_flow")]

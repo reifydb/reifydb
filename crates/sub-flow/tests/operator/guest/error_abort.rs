@@ -4,7 +4,7 @@
 use std::{env, process::Command};
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_test_harness::operator::change::trigger;
+use reifydb_test_harness::operator::change::{trigger, trigger_layout};
 
 use super::Harness;
 use crate::common::ErroringOperator;
@@ -17,7 +17,10 @@ fn apply_error_aborts() {
 	// An `Err` from a guest operator's apply must abort, never propagate as a Result; forked because abort kills
 	// the process.
 	if env::var(CHILD_ENV).is_ok() {
-		let mut harness = Harness::<NostateMount<ErroringOperator>>::builder().build().expect("harness build");
+		let mut harness = Harness::<NostateMount<ErroringOperator>>::builder()
+			.with_input_layout(trigger_layout().expect("the input layout builds"))
+			.build()
+			.expect("harness build");
 		let _ = harness.apply(trigger());
 		eprintln!("guest apply returned instead of aborting");
 		return;

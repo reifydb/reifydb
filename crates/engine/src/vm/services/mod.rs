@@ -10,7 +10,7 @@ use reifydb_catalog::{
 	vtable::{system::operator_libary::OperatorLibrary, user::registry::UserVTableRegistry},
 };
 use reifydb_core::util::ioc::IocContainer;
-use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
+use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql::compiler::Compiler;
 use reifydb_runtime::context::RuntimeContext;
@@ -25,7 +25,6 @@ use crate::vm::flow_lineage::ViewLineage;
 pub struct EngineConfig {
 	pub runtime_context: RuntimeContext,
 	pub routines: Routines,
-	pub transforms: Transforms,
 	pub block_encodings: BlockEncodings,
 	pub ioc: IocContainer,
 	pub auth_registry: Arc<AuthenticationRegistry>,
@@ -38,7 +37,6 @@ pub struct Services {
 	pub runtime_context: RuntimeContext,
 	pub compiler: Compiler,
 	pub routines: Routines,
-	pub transforms: Transforms,
 	pub block_encodings: BlockEncodings,
 	pub operators: OperatorLibrary,
 	pub virtual_table_registry: UserVTableRegistry,
@@ -62,7 +60,6 @@ impl Services {
 			catalog,
 			runtime_context: config.runtime_context,
 			routines: config.routines,
-			transforms: config.transforms,
 			block_encodings: config.block_encodings,
 			operators: operator_store,
 			virtual_table_registry: UserVTableRegistry::new(),

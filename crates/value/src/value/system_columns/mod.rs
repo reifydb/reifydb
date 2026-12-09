@@ -260,28 +260,6 @@ pub fn stamp_system_columns(
 	stamped(schema.metadata().clone(), fields, batch.columns().to_vec(), batch.num_rows(), stamps)
 }
 
-pub fn restamp_row_numbers(
-	batch: &RecordBatch,
-	keep: &[SystemColumn],
-	row_numbers: ArrayRef,
-) -> Result<RecordBatch, ValueError> {
-	let schema = batch.schema_ref();
-	let (fields, columns): (Vec<FieldRef>, Vec<ArrayRef>) = schema
-		.fields()
-		.iter()
-		.zip(batch.columns())
-		.filter(|(field, _)| SystemColumn::from_name(field.name()).is_none_or(|column| keep.contains(&column)))
-		.map(|(field, array)| (field.clone(), array.clone()))
-		.unzip();
-	stamped(
-		schema.metadata().clone(),
-		fields,
-		columns,
-		batch.num_rows(),
-		vec![(SystemColumn::RowNumbers, row_numbers)],
-	)
-}
-
 fn stamped(
 	metadata: HashMap<String, String>,
 	mut fields: Vec<FieldRef>,

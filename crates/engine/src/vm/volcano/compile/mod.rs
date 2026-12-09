@@ -31,10 +31,7 @@ use reifydb_transaction::transaction::{ScanLayout, Transaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::ScanPartitions};
 use tracing::instrument;
 
-use super::{
-	apply_transform::{ApplyTransformNode, UnknownTransformNode},
-	run_tests::RunTestsQueryNode,
-};
+use super::run_tests::RunTestsQueryNode;
 #[cfg(feature = "column")]
 use crate::vm::volcano::compile::source::row_store_scan;
 #[cfg(feature = "column")]
@@ -47,6 +44,7 @@ use crate::{
 	vm::volcano::{
 		aggregate::AggregateNode,
 		append::UnsupportedAppendNode,
+		apply::UnsupportedApplyNode,
 		assert::{AssertNode, AssertWithoutInputNode},
 		changes::UnsupportedChangesNode,
 		compile::source::extract_source_name_from_query,
@@ -426,14 +424,7 @@ fn compile_in<'a>(
 		},
 		RqlQueryPlan::Variable(node) => Box::new(VariableNode::new(node.variable_expr, &context)?),
 		RqlQueryPlan::Environment(_) => Box::new(EnvironmentNode::new()?),
-		RqlQueryPlan::Apply(node) => {
-			let Some(transform) = context.services.transforms.get_transform(node.operator.text()) else {
-				return Ok(Box::new(UnknownTransformNode::new(node.operator)));
-			};
-			let input = node.input.expect("Apply requires input");
-			let input_node = compile_in(*input, rx, context.clone(), mode)?;
-			Box::new(ApplyTransformNode::new(input_node, transform, context)?)
-		}
+		RqlQueryPlan::Apply(node) => Box::new(UnsupportedApplyNode::new(node.operator)),
 		RqlQueryPlan::RunTests(_) if let Mode::Type(typing) = mode => return Err(typing.refuse("run tests")),
 		RqlQueryPlan::RunTests(node) => Box::new(RunTestsQueryNode::new(node, &context, rx)?),
 		RqlQueryPlan::CallFunction(node) => match mode {

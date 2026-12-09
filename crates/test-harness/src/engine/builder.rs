@@ -14,7 +14,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_engine::{engine::StandardEngine, vm::services::EngineConfig};
-use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
+use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
 use reifydb_runtime::{
@@ -146,7 +146,6 @@ impl TestEngineBuilder {
 					};
 					b.configure()
 				},
-				transforms: Transforms::empty(),
 				block_encodings: BlockEncodings::empty(),
 				ioc,
 				auth_registry: Arc::new(match self.github_client_secret.clone() {

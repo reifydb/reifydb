@@ -41,7 +41,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
@@ -493,6 +493,7 @@ fn sealed_with() -> ApplyWith {
 #[test]
 fn single_insert_emits_insert() {
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -511,6 +512,7 @@ fn single_insert_emits_insert() {
 fn update_applies_post_minus_pre_no_double_count() {
 	// An update routed as remove(pre)+add(post) lands on 25; folding only post would give 35.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -533,6 +535,7 @@ fn two_contributions_then_remove_subtracts_pre() {
 	// The diff's pre value is what gets subtracted, so no per-slot key is needed to find the
 	// contribution being withdrawn.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -556,6 +559,7 @@ fn remove_clears_window_emits_remove() {
 	// The accumulator finalizes to nothing, so the prior value has to come from the engine for
 	// the driver to withdraw the stale row instead of leaking it.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -572,6 +576,7 @@ fn remove_clears_window_emits_remove() {
 fn an_update_carries_the_published_row_as_its_pre() {
 	// A pre equal to the post makes every downstream consumer retract the new value instead of the old one.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -591,6 +596,7 @@ fn an_update_carries_the_published_row_as_its_pre() {
 fn a_second_update_carries_the_row_of_the_first_update_as_its_pre() {
 	// A pre stuck at the insert row would retract a value downstream no longer holds.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -610,6 +616,7 @@ fn a_second_update_carries_the_row_of_the_first_update_as_its_pre() {
 #[test]
 fn boundary_slot_belongs_to_next_window() {
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -632,6 +639,7 @@ fn late_event_for_sealed_window_dropped() {
 	// A window seals once the flow watermark passes start + drop, and a sealed window must
 	// refuse further inserts rather than reopen.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -645,6 +653,7 @@ fn late_event_for_sealed_window_dropped() {
 fn a_late_insert_into_a_sealed_window_is_counted_in_the_sample() {
 	// A dropped row the sample does not count never reaches system metrics, so late input stays invisible.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -671,6 +680,7 @@ fn late_event_within_seal_is_accepted() {
 	// window is still open. The flow watermark must be advanced explicitly, or the gate never
 	// closes and the assertion would hold under any boundary rule.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -689,6 +699,7 @@ fn a_gated_driver_admits_a_late_event_while_the_flow_watermark_has_not_moved() {
 	// flow that has reported no progress has nothing to measure drop against. If this ever
 	// starts dropping, the operator watermark is being derived from the batch again.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -705,6 +716,7 @@ fn a_gated_driver_admits_a_late_event_while_the_flow_watermark_has_not_moved() {
 fn late_event_while_drop_is_open_is_accepted() {
 	// while the drop window has not elapsed, a driver must accept an arbitrarily late mutation
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -719,6 +731,7 @@ fn remove_within_seal_is_applied_and_sealed_remove_is_dropped() {
 	// remove is honored while the window is open and dropped once it seals, because the sealed
 	// value is final by contract.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -746,6 +759,7 @@ fn remove_within_seal_is_applied_and_sealed_remove_is_dropped() {
 #[test]
 fn multiple_groups_isolate_state() {
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -770,6 +784,7 @@ fn minimum_update_replacing_minimum_raises_window_min() {
 	// Raising the minimum away is what a running scalar min cannot do; the multiset has to
 	// surface the next-smallest value instead.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestMin>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -798,6 +813,7 @@ fn sealing_forgets_window_state_in_the_store() {
 	// Sealing has to forget the window's accumulator state, not just gate its mutations;
 	// state left behind is only expired by the wall-clock operator-state TTL backstop.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -811,6 +827,7 @@ fn sealing_forgets_window_state_in_the_store() {
 
 	// Control: reclamation may only come from the seal sweep, never from ordinary apply churn.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -828,6 +845,7 @@ fn sealing_forgets_window_state_in_the_store() {
 fn minimum_remove_duplicate_keeps_value_until_last_removed() {
 	// Removing one of two equal values must not evict the value itself from the multiset.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestMin>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -879,6 +897,7 @@ fn create_with_the_wrong_window_kind_reports_flow_066() {
 fn windows_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
 	// One fire must seal every due window, otherwise each extra round re-reads the backlog it already sealed.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");

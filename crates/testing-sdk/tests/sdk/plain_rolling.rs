@@ -32,7 +32,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -214,7 +214,7 @@ macro_rules! sum_operator {
 sum_operator!(SumAnyKind, AllKinds);
 sum_operator!(SumTumblingOnly, NoRolling);
 
-fn input_fields() -> Vec<RowShapeField> {
+pub(crate) fn input_fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
 		RowShapeField::unconstrained("ts", ValueType::Uint64),
@@ -279,7 +279,10 @@ pub(crate) fn render(layout: &RowLayout, out: &Change) -> Emitted {
 
 macro_rules! harness {
 	($driver:ty, $with:expr) => {
-		InProcessOperatorHarnessBuilder::<PlainDriver<$driver>>::new().with($with).build()
+		InProcessOperatorHarnessBuilder::<PlainDriver<$driver>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
+			.with($with)
+			.build()
 	};
 }
 
@@ -454,6 +457,7 @@ fn a_withdrawn_rolling_group_leaves_only_its_meta_behind() {
 	// mapping adds a third.
 	let state_after = |groups: u64| {
 		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(rolling(3, Some(1), 3_600_000))
 			.build()
 			.expect("harness");
@@ -524,6 +528,7 @@ fn a_group_revived_inside_its_window_keeps_its_old_panes() {
 fn a_quiet_stream_frees_every_dead_group() {
 	// Each dead timer must re-arm for the next group, otherwise a quiet stream strands all but the first.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(rolling(3, Some(1), 10))
 		.build()
 		.expect("harness");
@@ -587,6 +592,7 @@ fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_al
 	// A fired decay timer must arm again while dead groups are left, otherwise a batch cap strands the rest.
 	let freed_by_timers = |groups: u64| {
 		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(rolling(3, Some(1), 10))
 			.build()
 			.expect("harness");
@@ -614,6 +620,7 @@ fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_al
 fn dead_groups_past_the_old_batch_size_are_all_freed_by_one_decay_fire() {
 	// One fire must free every dead group, otherwise each extra round re-reads the backlog it already freed.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(rolling(3, Some(1), 10))
 		.build()
 		.expect("harness");

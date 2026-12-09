@@ -34,7 +34,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
@@ -235,6 +235,7 @@ fn sealed_with() -> ApplyWith {
 #[test]
 fn first_window_has_no_carry() {
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -257,6 +258,7 @@ fn remove_empties_window_emits_remove() {
 	// Emptying a window has to withdraw the previously emitted row; leaking a ghost row is
 	// what breaks reorg retraction.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -273,6 +275,7 @@ fn remove_empties_window_emits_remove() {
 #[test]
 fn second_window_carries_in_prior_window_close() {
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -296,6 +299,7 @@ fn second_window_carries_in_prior_window_close() {
 fn carry_rotates_across_three_windows_in_one_batch() {
 	// Windows opened in one batch must still rotate the carry in window order, not batch order.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -325,6 +329,7 @@ fn update_in_current_window_recomputes_carry() {
 	// The carry is derived from the window value, so an update to the closing observation must
 	// change what the next window carries in.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -345,6 +350,7 @@ fn update_in_current_window_recomputes_carry() {
 fn late_event_accepted_while_drop_is_open() {
 	// while the drop window has not elapsed, a late event must still reopen its earlier window
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -456,6 +462,7 @@ fn a_stopped_feed_still_drains_group_meta_on_the_seal_timer() {
 	// Carry windows prune relative to the newest window a group has seen, so a group that
 	// stops reporting stalls; only the flow watermark can drive its reclamation.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(ApplyWith {
 			forget: Some(millis(60)),
 			..sealed_with()
@@ -493,6 +500,7 @@ fn a_ladder_advancing_on_its_own_event_time_keeps_publishing_every_window() {
 	// `latest_row_time` feeds it in production - so a ladder that keeps receiving must keep
 	// publishing, however many windows it has crossed.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -522,6 +530,7 @@ fn a_flow_watermark_genuinely_past_the_seal_envelope_does_seal_the_window() {
 	// without limit. SealedCarry seals 120ms after a 60ms window, so a flow watermark at 10_000ms is
 	// far outside the envelope of the window starting at 0.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -543,6 +552,7 @@ fn a_flow_watermark_genuinely_past_the_seal_envelope_does_seal_the_window() {
 fn a_late_insert_into_a_sealed_carry_window_is_counted_in_the_sample() {
 	// A dropped row the sample does not count never reaches system metrics, so late input stays invisible.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -568,6 +578,7 @@ fn a_late_insert_into_a_sealed_carry_window_is_counted_in_the_sample() {
 fn a_carry_time_window_arms_a_seal_timer() {
 	// a driver with a required window must always arm a seal timer
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -611,6 +622,7 @@ fn create_with_the_wrong_window_kind_reports_flow_066() {
 fn a_refilled_carry_window_publishes_an_insert() {
 	// Downstream already dropped the removed row, so an update retracting it corrupts every consumer.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -629,6 +641,7 @@ fn a_refilled_carry_window_publishes_an_insert() {
 fn an_emptied_carry_window_publishes_nothing_when_folded() {
 	// A second removal of a row downstream already dropped is a retraction of nothing.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -645,6 +658,7 @@ fn an_emptied_carry_window_publishes_nothing_when_folded() {
 fn an_emptied_carry_window_carries_nothing_into_the_next_window() {
 	// A carry taken from a withdrawn window seeds the next window with a close that no longer exists.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<TestCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -665,6 +679,7 @@ fn an_emptied_carry_window_carries_nothing_into_the_next_window() {
 fn pairs_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
 	// One fire must seal every due pair, otherwise each extra round re-reads the backlog it already sealed.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");

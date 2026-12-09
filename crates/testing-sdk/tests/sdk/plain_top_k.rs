@@ -39,7 +39,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -327,7 +327,10 @@ fn render(layout: &RowLayout, out: &Change) -> Emitted {
 
 macro_rules! harness {
 	($driver:ty, $with:expr) => {
-		InProcessOperatorHarnessBuilder::<TopKDriver<$driver>>::new().with($with).build()
+		InProcessOperatorHarnessBuilder::<TopKDriver<$driver>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
+			.with($with)
+			.build()
 	};
 }
 

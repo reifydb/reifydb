@@ -23,7 +23,7 @@ use reifydb_sdk::{
 	},
 };
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -238,10 +238,14 @@ fn an_unmanaged_operator_accepts_a_drop_and_refuses_a_forget_next_to_it() {
 	assert!(err.to_string().contains("FLOW_080"), "expected FLOW_080, got: {err}");
 }
 
+fn input_fields() -> Vec<RowShapeField> {
+	vec![RowShapeField::unconstrained("k", ValueType::Int32)]
+}
+
 fn timed_row(number: u64) -> Vec<Row> {
 	let row = TestOperatorRowBuilder::new(number)
 		.with_values(vec![Value::Int32(number as i32)])
-		.with_fields(vec![RowShapeField::unconstrained("k", ValueType::Int32)])
+		.with_fields(input_fields())
 		.with_time(at_millis(1_000))
 		.build();
 	TestChangeBuilder::new().insert(row).build().diffs[0].post().expect("post").to_vec()
@@ -251,6 +255,7 @@ fn timed_row(number: u64) -> Vec<Row> {
 fn an_apply_of_many_diffs_reads_the_operator_watermark_once() {
 	// A read per diff costs a host round trip for every diff of every change on the extern-C binding.
 	let mut harness = InProcessOperatorHarnessBuilder::<UnmanagedMount<UnmanagedProbe>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(drop_of(60))
 		.counting()
 		.build()

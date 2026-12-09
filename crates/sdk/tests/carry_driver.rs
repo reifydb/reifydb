@@ -35,7 +35,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::subject::Subject;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
@@ -191,14 +191,18 @@ fn insert(rn: u64, ts: u64, price: f64) -> Change {
 	insert_group(rn, "BTC", ts, price)
 }
 
+fn input_fields() -> Vec<RowShapeField> {
+	vec![
+		RowShapeField::unconstrained("group", ValueType::Utf8),
+		RowShapeField::unconstrained("ts", ValueType::Uint64),
+		RowShapeField::unconstrained("price", ValueType::Float64),
+	]
+}
+
 fn insert_group(rn: u64, group: &str, ts: u64, price: f64) -> Change {
 	let row = TestOperatorRowBuilder::new(rn)
 		.with_values(vec![Value::Utf8(group.into()), Value::Uint64(ts), Value::float64(price)])
-		.with_fields(vec![
-			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("ts", ValueType::Uint64),
-			RowShapeField::unconstrained("price", ValueType::Float64),
-		])
+		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(ts as i64))
 		.build();
 	TestChangeBuilder::new().insert(row).build()
@@ -240,6 +244,7 @@ fn window_order(millis: u64) -> u64 {
 fn a_late_row_inside_drop_lands_in_a_window_older_than_immutable() {
 	// The view admits any row from the first admitted instant on, so folding a window on immutable alone loses it.
 	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(with(WINDOW, 60_000, 59_000))
 		.build()
 		.expect("harness");
@@ -267,6 +272,7 @@ fn a_carry_view_with_immutable_stays_bounded_while_the_flow_watermark_tracks_the
 	// Admitting late rows must not unbound state: windows the first admitted instant has passed must still fold.
 	let feed = |windows: u64| {
 		let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(with(60, 60, 59))
 			.build()
 			.expect("harness");
@@ -289,6 +295,7 @@ fn a_carry_view_with_immutable_stays_bounded_while_the_flow_watermark_tracks_the
 
 fn idle_harness(forget: Option<u64>) -> InProcessOperatorHarness<CarryDriver<LateCarry>> {
 	InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(idle_with(forget))
 		.build()
 		.expect("harness")

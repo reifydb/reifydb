@@ -1,25 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
-
-use arrow_array::{Array, ArrayRef, RecordBatch, UInt64Array};
-use arrow_select::concat::concat as concat_arrays;
-use reifydb_codec::row::{
-	bytes::EncodedBytes,
-	shape::{RowShape, RowShapeField},
-};
+use reifydb_codec::row::shape::RowShape;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		column_view::ColumnView,
-		constraint::Constraint,
 		container::{
 			dictionary_array,
 			digest_array::push_digest,
-			temporal_array::{
-				date_to_native, datetime_array, datetime_to_native, duration_to_native, time_to_native,
-			},
+			temporal_array::{date_to_native, datetime_to_native, duration_to_native, time_to_native},
 		},
 		date::Date,
 		datetime::DateTime,
@@ -27,8 +16,6 @@ use reifydb_value::{
 		identity::IdentityId,
 		ordered_f32::OrderedF32,
 		ordered_f64::OrderedF64,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, is_system_field, stamp_system_columns, system_column, system_field},
 		time::Time,
 		uuid::{Uuid4, Uuid7},
 		value_type::ValueType,
@@ -37,216 +24,8 @@ use reifydb_value::{
 
 use crate::{
 	error::CoreError,
-	internal_err,
-	value::{
-		batch::{assemble, frame_error},
-		column::builder::{ColumnBuilder, TypedBuilder, array::append_fixed},
-	},
+	value::column::builder::{ColumnBuilder, TypedBuilder, array::append_fixed},
 };
-pub fn from_encoded_bytes(
-	shape: &RowShape,
-	ids: &[RowNumber],
-	rows: &[EncodedBytes],
-) -> Result<RecordBatch, ValueError> {
-	from_encoded(shape, ids, rows)
-}
-
-pub fn from_encoded_slices(shape: &RowShape, ids: &[RowNumber], rows: &[&[u8]]) -> Result<RecordBatch, ValueError> {
-	from_encoded(shape, ids, rows)
-}
-
-fn from_encoded<R: AsRef<[u8]>>(shape: &RowShape, ids: &[RowNumber], rows: &[R]) -> Result<RecordBatch, ValueError> {
-	assert_eq!(ids.len(), rows.len(), "ids length must match rows length");
-
-	let mut columns = Vec::with_capacity(shape.field_count());
-	for (index, field) in shape.fields().iter().enumerate() {
-		let mut builder = ColumnBuilder::with_capacity(field.constraint.get_type(), rows.len());
-		if let Some(Constraint::Dictionary(dict_id, _)) = field.constraint.constraint() {
-			builder.set_dictionary_id(*dict_id);
-		}
-		decode_cells(&mut builder, &field.name, shape, index, rows)?;
-		columns.push(builder.finish(&field.name));
-	}
-
-	for (column, array) in stamps(shape, rows, ids)? {
-		columns.push((system_field(column, array.logical_null_count() > 0), array));
-	}
-	assemble(columns, HashMap::new(), rows.len())
-}
-
-pub fn append_rows_fitted(
-	batch: RecordBatch,
-	shape: &RowShape,
-	rows: impl IntoIterator<Item = impl Into<EncodedBytes>>,
-	row_numbers: Vec<RowNumber>,
-) -> Result<RecordBatch, ValueError> {
-	append_shaped_rows(batch, shape, rows, row_numbers)
-}
-
-fn append_shaped_rows(
-	batch: RecordBatch,
-	shape: &RowShape,
-	rows: impl IntoIterator<Item = impl Into<EncodedBytes>>,
-	row_numbers: Vec<RowNumber>,
-) -> Result<RecordBatch, ValueError> {
-	let schema = batch.schema();
-	let user: Vec<usize> = schema
-		.fields()
-		.iter()
-		.enumerate()
-		.filter(|(_, field)| !is_system_field(field))
-		.map(|(index, _)| index)
-		.collect();
-	if user.len() < shape.field_count() {
-		return Err(CoreError::FrameError {
-			message: format!(
-				"mismatched column count: expected {}, got {}",
-				user.len(),
-				shape.field_count()
-			),
-		}
-		.into());
-	}
-
-	let rows: Vec<EncodedBytes> = rows.into_iter().map(Into::into).collect();
-	if !row_numbers.is_empty() && row_numbers.len() != rows.len() {
-		return Err(CoreError::FrameError {
-			message: format!(
-				"row_numbers length {} does not match rows length {}",
-				row_numbers.len(),
-				rows.len()
-			),
-		}
-		.into());
-	}
-
-	let names: Vec<&str> = user.iter().map(|&index| schema.field(index).name().as_str()).collect();
-	let mut builders = Vec::with_capacity(user.len());
-	for (&index, field) in user.iter().zip(shape.fields()) {
-		let view = ColumnView::try_from((batch.column(index), schema.field(index)))?;
-		builders.push(retyped(&view, field, rows.len()));
-	}
-
-	for (index, (builder, name)) in builders.iter_mut().zip(&names).enumerate() {
-		decode_cells(builder, name, shape, index, &rows)?;
-	}
-
-	for &index in &user[shape.field_count()..] {
-		let view = ColumnView::try_from((batch.column(index), schema.field(index)))?;
-		let mut builder = ColumnBuilder::from_view(&view);
-		for _ in 0..rows.len() {
-			builder.push_none();
-		}
-		builders.push(builder);
-	}
-
-	let columns = names.iter().zip(builders).map(|(name, builder)| builder.finish(name)).collect();
-	let out = assemble(columns, schema.metadata().clone(), batch.num_rows() + rows.len())?;
-	merge_system_columns(out, &batch, stamps(shape, &rows, &row_numbers)?, rows.len())
-}
-
-fn stamps<R: AsRef<[u8]>>(
-	shape: &RowShape,
-	rows: &[R],
-	row_numbers: &[RowNumber],
-) -> Result<Vec<(SystemColumn, ArrayRef)>, ValueError> {
-	let mut columns: Vec<(SystemColumn, ArrayRef)> = Vec::new();
-	if !row_numbers.is_empty() {
-		let values = UInt64Array::from_iter_values(row_numbers.iter().map(|row_number| row_number.0));
-		columns.push((SystemColumn::RowNumbers, Arc::new(values)));
-	}
-	if rows.is_empty() {
-		return Ok(columns);
-	}
-	let carried = shape.family().system_columns();
-	if carried.contains(&SystemColumn::CreatedAt) {
-		columns.push((
-			SystemColumn::CreatedAt,
-			Arc::new(datetime_array(rows.iter().map(|row| shape.created_at(row.as_ref())))),
-		));
-	}
-	if carried.contains(&SystemColumn::UpdatedAt) {
-		columns.push((
-			SystemColumn::UpdatedAt,
-			Arc::new(datetime_array(rows.iter().map(|row| shape.updated_at(row.as_ref())))),
-		));
-	}
-	let time: Vec<DateTime> = rows.iter().filter_map(|row| shape.time(row.as_ref())).collect();
-	match time.len() {
-		0 => {}
-		stamped if stamped == rows.len() => columns.push((SystemColumn::Time, Arc::new(datetime_array(time)))),
-		stamped => {
-			return internal_err!(
-				"{} of {} rows carry a {} stamp",
-				stamped,
-				rows.len(),
-				SystemColumn::Time
-			);
-		}
-	}
-	if carried.contains(&SystemColumn::Sequence) {
-		columns.push((
-			SystemColumn::Sequence,
-			Arc::new(UInt64Array::from_iter_values(rows.iter().map(|row| shape.sequence(row.as_ref())))),
-		));
-	}
-	Ok(columns)
-}
-
-fn merge_system_columns(
-	out: RecordBatch,
-	batch: &RecordBatch,
-	fresh: Vec<(SystemColumn, ArrayRef)>,
-	appended: usize,
-) -> Result<RecordBatch, ValueError> {
-	if let Some(field) = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.find(|field| is_system_field(field) && SystemColumn::from_name(field.name()).is_none())
-	{
-		return internal_err!("unknown system column {}", field.name());
-	}
-	let mut merged_columns: Vec<(SystemColumn, ArrayRef)> = Vec::new();
-	for column in SystemColumn::ALL {
-		let new = fresh.iter().find(|(fresh_column, _)| *fresh_column == column).map(|(_, array)| array);
-		let merged = match (system_column(batch, column), new) {
-			(Some(old), Some(new)) => concat_arrays(&[old.as_ref(), new.as_ref()]).map_err(frame_error)?,
-			(Some(old), None) if appended == 0 => old.clone(),
-			(Some(_), None) if batch.num_rows() == 0 => continue,
-			(None, Some(new)) if batch.num_rows() == 0 => new.clone(),
-			(None, None) => continue,
-			_ => {
-				return Err(CoreError::AppendSystemColumnMismatch {
-					column: column.to_string(),
-				}
-				.into());
-			}
-		};
-		merged_columns.push((column, merged));
-	}
-	stamp_system_columns(out, merged_columns)
-}
-
-fn retyped(view: &ColumnView, field: &RowShapeField, appended: usize) -> ColumnBuilder {
-	let target = field.constraint.get_type();
-	let mut builder = match view.is_untyped_none() && !matches!(target, ValueType::Option(_)) {
-		true => {
-			let mut builder = ColumnBuilder::with_capacity(target, view.len() + appended);
-			for _ in 0..view.len() {
-				builder.push_none();
-			}
-			builder
-		}
-		false => ColumnBuilder::from_view(view),
-	};
-	if builder.dictionary_id().is_none()
-		&& let Some(Constraint::Dictionary(dict_id, _)) = field.constraint.constraint()
-	{
-		builder.set_dictionary_id(*dict_id);
-	}
-	builder
-}
 
 pub fn decode_cells<R: AsRef<[u8]>>(
 	builder: &mut ColumnBuilder,

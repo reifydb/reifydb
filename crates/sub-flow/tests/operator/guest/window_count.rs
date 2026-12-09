@@ -5,7 +5,7 @@
 // one. Pinning the exact emitted (window_start, count) per apply is what catches lost state.
 
 use reifydb_sdk::flow::operator::UnmanagedMount;
-use reifydb_test_harness::operator::change::{diff_kind, row_ints, window_change};
+use reifydb_test_harness::operator::change::{diff_kind, row_ints, window_change, window_layout};
 use reifydb_value::value::diff_type::DiffType;
 
 use super::Harness;
@@ -13,7 +13,10 @@ use crate::common::ParityWindow;
 
 #[test]
 fn window_counts_accumulate_across_applies() {
-	let mut harness = Harness::<UnmanagedMount<ParityWindow>>::builder().build().expect("harness build");
+	let mut harness = Harness::<UnmanagedMount<ParityWindow>>::builder()
+		.with_input_layout(window_layout().expect("the input layout builds"))
+		.build()
+		.expect("harness build");
 	let layout = harness.output_layout();
 
 	for (row_number, timestamp) in [(1u64, 10i64), (2, 20), (3, 150), (4, 30)] {

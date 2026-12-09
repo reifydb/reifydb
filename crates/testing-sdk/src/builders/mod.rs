@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice;
+
+use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	layout::{LayoutColumn, RowLayout},
@@ -14,6 +17,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_value::{
 	error::ValueError,
@@ -66,16 +70,9 @@ impl TestRowBuilder {
 	}
 
 	pub fn build(self) -> Row {
-		let shape = if let Some(shape) = self.shape {
-			shape
-		} else {
-			let fields: Vec<RowShapeField> = self
-				.values
-				.iter()
-				.enumerate()
-				.map(|(i, v)| RowShapeField::unconstrained(format!("field{}", i), v.get_type()))
-				.collect();
-			RowShape::new(RowFamily::Table, fields)
+		let shape = match self.shape {
+			Some(shape) => shape,
+			None => table_values_shape(self.values.iter().map(Value::get_type)),
 		};
 
 		let mut encoded = shape.allocate_table();
@@ -130,14 +127,8 @@ impl TestOperatorRowBuilder {
 	}
 
 	pub fn build(self) -> Row {
-		let fields = self.fields.unwrap_or_else(|| {
-			self.values
-				.iter()
-				.enumerate()
-				.map(|(i, v)| RowShapeField::unconstrained(format!("field{}", i), v.get_type()))
-				.collect()
-		});
-		let shape = RowShape::new(RowFamily::Operator, fields);
+		let fields = self.fields.unwrap_or_else(|| value_fields(self.values.iter().map(Value::get_type)));
+		let shape = operator_shape(fields);
 
 		let mut encoded = shape.allocate_operator();
 		shape.set_values(&mut encoded, &self.values);
@@ -151,6 +142,33 @@ impl TestOperatorRowBuilder {
 			shape,
 		}
 	}
+}
+
+pub fn value_fields(types: impl IntoIterator<Item = ValueType>) -> Vec<RowShapeField> {
+	types.into_iter()
+		.enumerate()
+		.map(|(i, value_type)| RowShapeField::unconstrained(format!("field{}", i), value_type))
+		.collect()
+}
+
+fn table_values_shape(types: impl IntoIterator<Item = ValueType>) -> RowShape {
+	RowShape::new(RowFamily::Table, value_fields(types))
+}
+
+fn operator_shape(fields: Vec<RowShapeField>) -> RowShape {
+	RowShape::new(RowFamily::Operator, fields)
+}
+
+pub fn table_values_layout(types: impl IntoIterator<Item = ValueType>) -> Result<RowLayout, ValueError> {
+	row_layout(&table_values_shape(types))
+}
+
+pub fn operator_layout(fields: Vec<RowShapeField>) -> Result<RowLayout, ValueError> {
+	row_layout(&operator_shape(fields))
+}
+
+pub fn operator_values_layout(types: impl IntoIterator<Item = ValueType>) -> Result<RowLayout, ValueError> {
+	operator_layout(value_fields(types))
 }
 
 type RunKey = (Vec<(String, ValueType)>, bool);
@@ -272,6 +290,10 @@ fn flow_row(row: &Row) -> FlowRow {
 		vec![RowBase::new(row.encoded.clone(), row.shape.clone(), row.number)].into(),
 		vec![Value::Uint64(row.number.0)].into(),
 	)
+}
+
+pub fn row_batch(row: &Row) -> Result<RecordBatch, ValueError> {
+	collect_batch(&row_layout(&row.shape)?, slice::from_ref(&flow_row(row)))
 }
 
 pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {

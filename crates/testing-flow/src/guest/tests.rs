@@ -15,8 +15,8 @@ use reifydb_sdk::{
 		view::ChangeView,
 	},
 };
-use reifydb_testing_sdk::builders::TestRowBuilder;
-use reifydb_value::factory::time::secs;
+use reifydb_testing_sdk::builders::{TestRowBuilder, table_values_layout};
+use reifydb_value::{factory::time::secs, value::value_type::ValueType};
 
 use super::*;
 
@@ -51,6 +51,7 @@ fn a_managed_operator_can_write_state_through_the_harness() {
 	};
 	let mut harness = GuestOperatorHarness::<ManagedMount<ManagedWriter>>::builder()
 		.with(with)
+		.with_input_layout(table_values_layout([ValueType::Int64]).expect("the input layout builds"))
 		.build()
 		.expect("harness build");
 

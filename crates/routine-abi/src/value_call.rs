@@ -387,7 +387,7 @@ fn storage_type(field_type: &FieldType) -> ValueType {
 	}
 }
 
-fn storage_value(value: Value) -> Value {
+pub fn storage_value(value: Value) -> Value {
 	match value {
 		Value::Enum(variant) => Value::Utf8(variant.variant),
 		other => other,

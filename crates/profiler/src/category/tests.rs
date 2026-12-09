@@ -32,7 +32,6 @@ fn from_span_name_known_prefixes() {
 	assert_eq!(ProfilerCategory::from_span_name("policy::enforce"), Some(ProfilerCategory::Policy));
 	assert_eq!(ProfilerCategory::from_span_name("extern_c::callback"), Some(ProfilerCategory::ExternC));
 	assert_eq!(ProfilerCategory::from_span_name("procedure::extern_c::execute"), Some(ProfilerCategory::ExternC));
-	assert_eq!(ProfilerCategory::from_span_name("transform::extern_c::apply"), Some(ProfilerCategory::ExternC));
 
 	assert_eq!(ProfilerCategory::from_span_name("flow::extern_c::vtable_call"), Some(ProfilerCategory::ExternC));
 	assert_eq!(ProfilerCategory::from_span_name("flow::engine::apply"), Some(ProfilerCategory::Flow));

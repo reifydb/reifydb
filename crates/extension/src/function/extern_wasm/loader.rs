@@ -4,10 +4,11 @@
 use std::{fs, path::Path, sync::Arc};
 
 use reifydb_routine_abi::registry::RoutinesConfigurator;
-use reifydb_sdk::error::SdkError;
+use reifydb_sdk::{common::extern_wasm::types::WASM_FUNCTION_ABI_TAG, error::SdkError};
 use reifydb_value::error::ValueError;
 
 use super::ExternWasmScalarFunction;
+use crate::loader::extern_wasm::ExternWasmModule;
 
 pub fn register_extern_wasm_scalar_functions_from_dir(
 	dir: &Path,
@@ -33,6 +34,8 @@ pub fn register_extern_wasm_scalar_functions_from_dir(
 		let wasm_bytes = fs::read(&path)
 			.map_err(|e| SdkError::Other(format!("Failed to read WASM file {}: {}", path.display(), e)))?;
 
+		ExternWasmModule::load(&wasm_bytes, format!("WASM scalar function '{}'", name))?
+			.check_abi_tag("function", WASM_FUNCTION_ABI_TAG)?;
 		builder = builder.register_function(Arc::new(ExternWasmScalarFunction::new(name, wasm_bytes)));
 	}
 

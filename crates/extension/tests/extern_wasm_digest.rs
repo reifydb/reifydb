@@ -3,23 +3,13 @@
 
 #![cfg(feature = "wasm")]
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::value::{
-	batch::batch,
-	column::{builder::ColumnBuilder, factory, nulls::split_nulls},
-};
-use reifydb_extension::{
-	function::extern_wasm::ExternWasmScalarFunction,
-	transform::{Transform, context::TransformContext, extern_wasm::ExternWasmTransform},
-};
-use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError, registry::Routines};
+use reifydb_extension::function::extern_wasm::ExternWasmScalarFunction;
+use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::Diagnostic,
 	fragment::Fragment,
-	params::Params,
-	value::{Value, column_view::ColumnView, digest::Digest, identity::IdentityId, value_type::ValueType},
+	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
 };
 
 fn digest_value() -> Value {
@@ -30,17 +20,6 @@ fn digest_value() -> Value {
 	Value::Digest(Box::new(digest))
 }
 
-fn digest_column() -> (FieldRef, ArrayRef) {
-	let (buffer, _) = split_nulls(factory::none_typed("d", digest_value().get_type(), 0)).unwrap();
-	let mut builder = ColumnBuilder::from_view(&ColumnView::try_from(&buffer).unwrap());
-	builder.push_value(digest_value());
-	builder.finish("d")
-}
-
-fn digest_columns() -> RecordBatch {
-	batch(vec![digest_column()]).unwrap()
-}
-
 fn assert_extern_001(diagnostic: &Diagnostic) {
 	assert_eq!(diagnostic.code, "EXTERN_001", "got: {diagnostic:?}");
 	assert!(
@@ -48,27 +27,6 @@ fn assert_extern_001(diagnostic: &Diagnostic) {
 		"the message must name the digest type, got: {}",
 		diagnostic.message
 	);
-}
-
-#[test]
-fn wasm_transform_given_a_digest_column_reports_extern_001_before_loading_the_module() {
-	// The module bytes are empty, so any error other than EXTERN_001 means the digest got past the check.
-	let transform = ExternWasmTransform::new("t", Vec::new());
-	let routines = Routines::empty();
-	let runtime_context = RuntimeContext::testing(0, 0);
-	let params = Params::None;
-	let ctx = TransformContext {
-		routines: &routines,
-		runtime_context: &runtime_context,
-		params: &params,
-		statement: StatementContext {
-			time: runtime_context.clock.now(),
-		},
-	};
-
-	let err = transform.apply(&ctx, digest_columns()).unwrap_err();
-
-	assert_extern_001(&err.diagnostic());
 }
 
 #[test]

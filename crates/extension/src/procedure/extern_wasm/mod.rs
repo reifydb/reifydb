@@ -15,7 +15,7 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-use crate::{error::ExtensionError, loader::extern_wasm::invoke_extern_wasm_module};
+use crate::{error::ExtensionError, loader::extern_wasm::ExternWasmModule};
 
 fn ext_err(err: ExtensionError) -> RoutineError {
 	RoutineError::Wrapped(Box::new(ValueError::from(SdkError::Other(err.to_string()))))
@@ -23,15 +23,15 @@ fn ext_err(err: ExtensionError) -> RoutineError {
 
 pub struct ExternWasmProcedure {
 	info: RoutineInfo,
-	wasm_bytes: Vec<u8>,
+	module: ExternWasmModule,
 }
 
 impl ExternWasmProcedure {
-	pub fn new(name: impl Into<String>, wasm_bytes: Vec<u8>) -> Self {
+	pub fn new(name: impl Into<String>, module: ExternWasmModule) -> Self {
 		let name = name.into();
 		Self {
 			info: RoutineInfo::new(&name),
-			wasm_bytes,
+			module,
 		}
 	}
 
@@ -40,7 +40,7 @@ impl ExternWasmProcedure {
 	}
 }
 
-// SAFETY: holds only a name and module bytes; each call instantiates the module fresh, sharing nothing.
+// SAFETY: holds a name and a compiled module; each call instantiates its own store from it, sharing nothing mutable.
 unsafe impl Send for ExternWasmProcedure {}
 unsafe impl Sync for ExternWasmProcedure {}
 
@@ -71,8 +71,10 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 			)))
 		})?;
 
-		let label = format!("WASM procedure '{}'", self.info.name);
-		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "procedure", &params_bytes, &label)
+		let output_bytes = self
+			.module
+			.instance()
+			.and_then(|mut instance| instance.call("procedure", &params_bytes))
 			.map_err(ext_err)?;
 
 		checked_output(&ctx.fragment, decoded_output(&output_bytes)?)

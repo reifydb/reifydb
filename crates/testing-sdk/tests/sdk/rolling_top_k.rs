@@ -34,7 +34,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -255,6 +255,7 @@ fn dead_with() -> ApplyWith {
 #[test]
 fn same_window_volume_accumulates_per_trader() {
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -284,6 +285,7 @@ fn same_window_volume_accumulates_per_trader() {
 #[test]
 fn update_subtracts_old_volume_no_double_count() {
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -318,6 +320,7 @@ fn update_subtracts_old_volume_no_double_count() {
 #[test]
 fn top_2_across_three_windows() {
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -347,6 +350,7 @@ fn top_2_across_three_windows() {
 #[test]
 fn vanishing_rank_emits_remove_at_high_water() {
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -367,6 +371,7 @@ fn vanishing_rank_emits_remove_at_high_water() {
 #[test]
 fn time_eviction_drops_oldest_window() {
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -402,6 +407,7 @@ fn time_eviction_drops_oldest_window() {
 fn buried_window_insert_accepted_while_drop_is_open() {
 	// while the drop window has not elapsed, an insert into an older coordinate must still merge
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -502,6 +508,7 @@ fn a_stopped_feed_still_drains_group_meta_on_the_seal_timer() {
 	// A group that stops reporting must still be forgotten, or a high-cardinality group key
 	// grows without bound; nothing moves here after the initial batch except the flow watermark.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<SealedTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
 		.expect("harness");
@@ -528,6 +535,7 @@ fn a_stopped_feed_still_drains_group_meta_on_the_seal_timer() {
 fn a_rolling_top_k_time_window_arms_a_seal_timer() {
 	// a driver with a required window must always arm a seal timer
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
 		.expect("harness");
@@ -582,6 +590,7 @@ fn a_top_k_operator_publishes_rolling_only_and_needs_pane() {
 fn a_dead_top_k_group_removes_every_ranked_row_on_its_timer() {
 	// A dead group must remove every ranked row, otherwise the sink keeps a ranking nobody updates.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");
@@ -619,6 +628,7 @@ fn a_dead_top_k_group_removes_every_ranked_row_on_its_timer() {
 fn a_top_k_trade_dropped_behind_the_window_is_counted_in_the_sample() {
 	// A dropped row the sample does not count never reaches system metrics, so late input stays invisible.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");
@@ -644,6 +654,7 @@ fn a_top_k_trade_behind_the_window_is_dropped_and_a_trade_inside_it_revives_the_
 	// A trade behind clock minus size must never resurrect aged-out panes; one inside must restart from its own
 	// pane.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");
@@ -666,6 +677,7 @@ fn a_top_k_trade_behind_the_window_is_dropped_and_a_trade_inside_it_revives_the_
 fn a_withdrawn_ranking_frees_the_row_numbers_of_its_ranked_rows() {
 	// A mapping kept past withdrawal would hand a later ranking the old row number of a row the sink removed.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");
@@ -699,6 +711,7 @@ fn a_withdrawn_ranking_frees_the_row_numbers_of_its_ranked_rows() {
 fn a_group_row_lost_while_its_row_mapping_survives_updates_the_same_ranked_row() {
 	// Inserting again under a surviving mapping would leave the sink with two rows for one ranked trader.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");
@@ -729,6 +742,7 @@ fn dead_top_k_groups_past_one_batch_at_one_instant_are_all_removed_by_the_decay_
 	// A fired decay timer must arm again while dead groups are left, otherwise a batch cap strands their rankings.
 	let removed_by_timers = |groups: u64| {
 		let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(dead_with())
 			.build()
 			.expect("harness");
@@ -761,6 +775,7 @@ fn dead_top_k_groups_past_one_batch_at_one_instant_are_all_removed_by_the_decay_
 fn dead_top_k_groups_past_the_old_batch_size_are_all_removed_by_one_decay_fire() {
 	// One fire must remove every dead ranking, otherwise each extra round re-reads the backlog it already removed.
 	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(dead_with())
 		.build()
 		.expect("harness");

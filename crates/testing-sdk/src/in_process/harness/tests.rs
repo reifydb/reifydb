@@ -15,9 +15,10 @@ use reifydb_sdk::flow::operator::{
 	context::{ClassState, GuestContext, Unmanaged},
 	view::{ChangeView, ColumnsView, DiffView, RowView},
 };
-use reifydb_value::value::row_number::RowNumber;
+use reifydb_value::value::{row_number::RowNumber, value_type::ValueType};
 
 use super::*;
+use crate::builders::operator_values_layout;
 
 struct StatefulTestOperator;
 
@@ -74,6 +75,7 @@ fn stored_value(harness: &InProcessOperatorHarness<UnmanagedMount<StatefulTestOp
 #[test]
 fn test_harness_multiple_operations() {
 	let mut harness = InProcessOperatorHarnessBuilder::<UnmanagedMount<StatefulTestOperator>>::new()
+		.with_input_layout(operator_values_layout([ValueType::Int64]).expect("the input layout builds"))
 		.build()
 		.expect("Failed to build harness");
 
@@ -106,9 +108,11 @@ fn counting_records_every_host_call_of_an_apply_and_leaves_its_result_unchanged(
 			.build()
 	};
 	let mut plain = InProcessOperatorHarnessBuilder::<UnmanagedMount<StatefulTestOperator>>::new()
+		.with_input_layout(operator_values_layout([ValueType::Int64]).expect("the input layout builds"))
 		.build()
 		.expect("a plain harness builds");
 	let mut counted = InProcessOperatorHarnessBuilder::<UnmanagedMount<StatefulTestOperator>>::new()
+		.with_input_layout(operator_values_layout([ValueType::Int64]).expect("the input layout builds"))
 		.counting()
 		.build()
 		.expect("a counting harness builds");

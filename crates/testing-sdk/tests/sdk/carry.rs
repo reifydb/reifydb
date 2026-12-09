@@ -33,7 +33,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
@@ -222,7 +222,11 @@ fn window_with() -> ApplyWith {
 
 macro_rules! feed_windows {
 	($builder:ty, $with:expr, $windows:expr) => {{
-		let mut h = <$builder>::new().with($with).build().expect("harness");
+		let mut h = <$builder>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
+			.with($with)
+			.build()
+			.expect("harness");
 		for i in 0..$windows as u64 {
 			h.apply(TestChangeBuilder::new().insert(input_row(i + 1, "BTC", i * 60, i as f64)).build())
 				.expect("apply");
@@ -247,6 +251,7 @@ fn a_carry_window_folds_past_the_first_admitted_instant_and_drops_its_accumulato
 	// Without a fold past the first admitted instant, the store grows with every window the feed crosses.
 	let feed = |windows: u64| {
 		let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<Probe>>::new()
+			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(sealed_window_with(120))
 			.build()
 			.expect("harness");

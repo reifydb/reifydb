@@ -114,6 +114,7 @@ mod host {
 		store: Store<StoreLimits>,
 		linker: Linker<StoreLimits>,
 		instance: Option<Instance>,
+		module: Option<Module>,
 		config: WasmConfig,
 	}
 
@@ -132,6 +133,10 @@ mod host {
 
 			let wt_engine = WtEngine::new(&wt_config).expect("failed to create wasmtime engine");
 
+			Self::on(wt_engine, config)
+		}
+
+		fn on(wt_engine: WtEngine, config: WasmConfig) -> Self {
 			let limits = StoreLimits {
 				memory_bytes_max: MemoryBytes::new((config.memory_pages_max.pages() as usize) * 65536),
 			};
@@ -146,8 +151,37 @@ mod host {
 				store,
 				linker,
 				instance: None,
+				module: None,
 				config,
 			}
+		}
+
+		pub fn instantiate(&self) -> Result<Engine, EnvironmentError> {
+			let module = self.module.as_ref().ok_or_else(|| Trap::Error("no module loaded".into()))?;
+			let mut engine = Self::on(self.wt_engine.clone(), self.config.clone());
+			engine.load(module.clone())?;
+			Ok(engine)
+		}
+
+		pub fn refuel(&mut self) -> Result<(), Trap> {
+			self.store
+				.set_fuel(self.config.instructions_max.instructions())
+				.map_err(|e| Trap::Error(format!("failed to set fuel: {}", e)))
+		}
+
+		fn load(&mut self, module: Module) -> Result<(), EnvironmentError> {
+			self.store
+				.set_fuel(self.config.instructions_max.instructions())
+				.map_err(|e| LoadError::Unlinkable(format!("failed to set fuel: {}", e)))?;
+
+			let instance = self
+				.linker
+				.instantiate(&mut self.store, &module)
+				.map_err(|e| LoadError::Unlinkable(format!("{}", e)))?;
+
+			self.instance = Some(instance);
+			self.module = Some(module);
+			Ok(())
 		}
 
 		pub fn invoke(
@@ -220,17 +254,7 @@ mod host {
 			let wt_module = Module::new(&self.wt_engine, source.data.as_ref())
 				.map_err(|e| LoadError::CompilationFailed(format!("{}", e)))?;
 
-			self.store
-				.set_fuel(self.config.instructions_max.instructions())
-				.map_err(|e| LoadError::Unlinkable(format!("failed to set fuel: {}", e)))?;
-
-			let instance = self
-				.linker
-				.instantiate(&mut self.store, &wt_module)
-				.map_err(|e| LoadError::Unlinkable(format!("{}", e)))?;
-
-			self.instance = Some(instance);
-			Ok(())
+			self.load(wt_module)
 		}
 	}
 }
@@ -250,6 +274,14 @@ mod stub {
 	impl Engine {
 		pub fn with_config(_: WasmConfig) -> Self {
 			Engine
+		}
+
+		pub fn instantiate(&self) -> Result<Engine, EnvironmentError> {
+			unimplemented!("WASM UDF engine not available on wasm32")
+		}
+
+		pub fn refuel(&mut self) -> Result<(), Trap> {
+			unimplemented!("WASM UDF engine not available on wasm32")
 		}
 
 		pub fn invoke(&mut self, _: impl Into<String>, _: impl AsRef<[Value]>) -> Result<Box<[Value]>, Trap> {

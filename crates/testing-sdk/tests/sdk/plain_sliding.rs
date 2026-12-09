@@ -7,7 +7,10 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
-use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarnessBuilder};
+use reifydb_testing_sdk::{
+	builders::{TestChangeBuilder, operator_layout},
+	in_process::harness::InProcessOperatorHarnessBuilder,
+};
 use reifydb_value::{
 	factory::time::millis,
 	value::{datetime::DateTime, diff_type::DiffType},
@@ -15,7 +18,7 @@ use reifydb_value::{
 
 use crate::{
 	output_layout,
-	plain_rolling::{SumTumblingOnly, harness, input_row, render},
+	plain_rolling::{SumTumblingOnly, harness, input_fields, input_row, render},
 	read,
 };
 

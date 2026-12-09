@@ -10,12 +10,16 @@ use reifydb_core::value::{batch::batch, column::factory};
 use reifydb_sdk::{
 	common::extern_c::wire::{
 		callbacks::builder::{ColumnBufferHandle, EmitDiffKind},
+		columns::ExternCColumns,
 		status::{
 			EXTERN_C_ERROR_INVALID_UTF8, EXTERN_C_ERROR_MARSHAL, EXTERN_C_ERROR_ROW_NUMBER_MISMATCH,
 			EXTERN_C_OK,
 		},
 	},
-	flow::operator::{change::BorrowedColumns, extern_c::binding::arena::Arena},
+	flow::{
+		extern_c::wire::change::{ExternCChange, ExternCDiff},
+		operator::{change::BorrowedChange, extern_c::binding::arena::Arena},
+	},
 };
 use reifydb_value::value::{
 	blob::Blob,
@@ -24,6 +28,7 @@ use reifydb_value::value::{
 	container::wide_int_array::wides,
 	decimal::Decimal,
 	dictionary::DictionaryEntryId,
+	diff_type::DiffType,
 };
 
 use super::{
@@ -103,10 +108,21 @@ fn committed_buffer(registry: &BuilderRegistry, handle: *mut ColumnBufferHandle)
 fn host_to_guest_to_host(input: (FieldRef, ArrayRef)) -> (FieldRef, ArrayRef) {
 	let columns = batch(vec![input]).unwrap();
 	let mut arena = Arena::new();
-	let ffi = arena.marshal_columns(&columns).unwrap();
-	// SAFETY: `ffi` points into `arena` and `columns`, and both outlive every read below.
-	let borrowed = unsafe { BorrowedColumns::from_extern_c(&ffi) };
-	let column = borrowed.columns().next().expect("one column was marshalled");
+	let diff = ExternCDiff {
+		diff_type: DiffType::Insert,
+		pre: ExternCColumns::empty(),
+		post: arena.marshal_columns(&columns).unwrap(),
+	};
+	let change = ExternCChange {
+		diff_count: 1,
+		diffs: &diff,
+		..ExternCChange::empty()
+	};
+	// SAFETY: `change` points at `diff`, whose columns point into `arena` and `columns`; all outlive every read
+	// below.
+	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+	let column =
+		borrowed.diffs().next().expect("one diff").post().columns().next().expect("one column was marshalled");
 	let (data, offsets, rows) = (column.data_bytes(), column.offsets(), column.row_count());
 	let registry = BuilderRegistry::new();
 	let (code, handle) = with_registry(&registry, || {

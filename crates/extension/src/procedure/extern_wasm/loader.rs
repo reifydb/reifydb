@@ -4,10 +4,11 @@
 use std::{fs, path::Path, sync::Arc};
 
 use reifydb_routine_abi::registry::RoutinesConfigurator;
-use reifydb_sdk::error::SdkError;
+use reifydb_sdk::{common::extern_wasm::types::WASM_PROCEDURE_ABI_TAG, error::SdkError};
 use reifydb_value::error::ValueError;
 
 use super::ExternWasmProcedure;
+use crate::loader::extern_wasm::ExternWasmModule;
 
 pub fn register_extern_wasm_procedures_from_dir(
 	dir: &Path,
@@ -33,7 +34,9 @@ pub fn register_extern_wasm_procedures_from_dir(
 		let wasm_bytes = fs::read(&path)
 			.map_err(|e| SdkError::Other(format!("Failed to read WASM file {}: {}", path.display(), e)))?;
 
-		builder = builder.register_procedure(Arc::new(ExternWasmProcedure::new(name, wasm_bytes)));
+		let mut module = ExternWasmModule::load(&wasm_bytes, format!("WASM procedure '{}'", name))?;
+		module.check_abi_tag("procedure", WASM_PROCEDURE_ABI_TAG)?;
+		builder = builder.register_procedure(Arc::new(ExternWasmProcedure::new(name, module)));
 	}
 
 	Ok(builder)

@@ -15,31 +15,60 @@ use reifydb_core::value::{
 	},
 };
 use reifydb_value::value::{
-	blob::Blob, column_view::ColumnView, date::Date, datetime::DateTime, duration::Duration, time::Time,
+	blob::Blob, column_view::ColumnView, date::Date, datetime::DateTime, diff_type::DiffType, duration::Duration,
+	time::Time,
 };
 
-use crate::flow::operator::{
-	change::{BorrowedColumn, BorrowedColumns},
-	extern_c::binding::arena::Arena,
+use crate::{
+	common::extern_c::wire::columns::ExternCColumns,
+	flow::{
+		extern_c::wire::change::{ExternCChange, ExternCDiff},
+		operator::{
+			change::{BorrowedChange, BorrowedColumn},
+			extern_c::binding::arena::Arena,
+		},
+	},
 };
 
 fn read_back<T>(data: (FieldRef, ArrayRef), read: impl Fn(&BorrowedColumn, usize) -> Option<T>) -> Vec<T> {
 	let columns = batch(vec![data]).unwrap();
 	let mut arena = Arena::new();
-	let ffi = arena.marshal_columns(&columns).unwrap();
-	// SAFETY: `ffi` points into `arena` and `columns`, and both outlive every read below.
-	let borrowed = unsafe { BorrowedColumns::from_extern_c(&ffi) };
-	let column = borrowed.columns().next().expect("one column was marshalled");
+	let diff = ExternCDiff {
+		diff_type: DiffType::Insert,
+		pre: ExternCColumns::empty(),
+		post: arena.marshal_columns(&columns).unwrap(),
+	};
+	let change = ExternCChange {
+		diff_count: 1,
+		diffs: &diff,
+		..ExternCChange::empty()
+	};
+	// SAFETY: `change` points at `diff`, whose columns point into `arena` and `columns`; all outlive every read
+	// below.
+	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+	let column =
+		borrowed.diffs().next().expect("one diff").post().columns().next().expect("one column was marshalled");
 	(0..columns.num_rows()).map(|row| read(&column, row).expect("every marshalled row must read back")).collect()
 }
 
 fn marshalled_parts(data: (FieldRef, ArrayRef)) -> (Vec<u8>, Vec<u64>, usize) {
 	let columns = batch(vec![data]).unwrap();
 	let mut arena = Arena::new();
-	let ffi = arena.marshal_columns(&columns).unwrap();
-	// SAFETY: `ffi` points into `arena` and `columns`, and both outlive every read below.
-	let borrowed = unsafe { BorrowedColumns::from_extern_c(&ffi) };
-	let column = borrowed.columns().next().expect("one column was marshalled");
+	let diff = ExternCDiff {
+		diff_type: DiffType::Insert,
+		pre: ExternCColumns::empty(),
+		post: arena.marshal_columns(&columns).unwrap(),
+	};
+	let change = ExternCChange {
+		diff_count: 1,
+		diffs: &diff,
+		..ExternCChange::empty()
+	};
+	// SAFETY: `change` points at `diff`, whose columns point into `arena` and `columns`; all outlive every read
+	// below.
+	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+	let column =
+		borrowed.diffs().next().expect("one diff").post().columns().next().expect("one column was marshalled");
 	(column.data_bytes().to_vec(), column.offsets().to_vec(), column.row_count())
 }
 
@@ -116,10 +145,27 @@ fn uint128_rows_reach_the_guest_16_aligned() {
 			let columns = batch(vec![input]).unwrap();
 			let mut arena = Arena::new();
 			arena.alloc(padding);
-			let ffi = arena.marshal_columns(&columns).unwrap();
-			// SAFETY: `ffi` points into `arena` and `columns`, and both outlive every read below.
-			let borrowed = unsafe { BorrowedColumns::from_extern_c(&ffi) };
-			let column = borrowed.columns().next().expect("one column was marshalled");
+			let diff = ExternCDiff {
+				diff_type: DiffType::Insert,
+				pre: ExternCColumns::empty(),
+				post: arena.marshal_columns(&columns).unwrap(),
+			};
+			let change = ExternCChange {
+				diff_count: 1,
+				diffs: &diff,
+				..ExternCChange::empty()
+			};
+			// SAFETY: `change` points at `diff`, whose columns point into `arena` and `columns`; all
+			// outlive every read below.
+			let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+			let column = borrowed
+				.diffs()
+				.next()
+				.expect("one diff")
+				.post()
+				.columns()
+				.next()
+				.expect("one column was marshalled");
 			let data = column.data_bytes();
 			assert_eq!(data.as_ptr() as usize % 16, 0, "padding {padding}: rows handed over 8-aligned");
 			assert_eq!(

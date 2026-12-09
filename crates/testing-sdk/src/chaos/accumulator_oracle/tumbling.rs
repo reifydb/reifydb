@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{BTreeSet, HashMap},
-	slice,
-};
+use std::collections::{BTreeSet, HashMap};
 
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -12,7 +9,6 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow_async::window::{
 	accumulator::{Contributions as _, CountedAccumulator, WindowAccumulator, one},
@@ -28,10 +24,13 @@ use reifydb_sdk::flow::operator::{
 use reifydb_testing_chaos::operator::{event::Row as CoreRow, view::MaterializedView};
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
-use crate::chaos::{
-	accumulator_oracle::{Counted, Group, TumblingCoord, WindowKey, with_oracle_ctx},
-	context::ChaosContext,
-	materialize::materialize_history,
+use crate::{
+	builders::row_batch,
+	chaos::{
+		accumulator_oracle::{Counted, Group, TumblingCoord, WindowKey, with_oracle_ctx},
+		context::ChaosContext,
+		materialize::materialize_history,
+	},
 };
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -86,8 +85,7 @@ fn extract_one<A>(
 where
 	A: WindowedOperator,
 {
-	let columns = from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded))
-		.unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
+	let columns = row_batch(row).unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
 	let view = InProcessColumnsView::new(&columns);
 	let coord = aggregate
 		.coord(&view, &[0])

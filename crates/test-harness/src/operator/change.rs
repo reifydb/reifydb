@@ -5,12 +5,29 @@ use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
 use reifydb_core::interface::change::Change;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_sdk::builders::{TestChangeBuilder, TestOperatorRowBuilder};
-use reifydb_value::value::{Value, diff_type::DiffType, row_number::RowNumber, value_type::ValueType};
+use reifydb_testing_sdk::builders::{
+	TestChangeBuilder, TestOperatorRowBuilder, operator_layout, operator_values_layout,
+};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, diff_type::DiffType, row_number::RowNumber, value_type::ValueType},
+};
+
+fn ts_fields() -> Vec<RowShapeField> {
+	vec![RowShapeField::unconstrained("timestamp", ValueType::Int64)]
+}
+
+pub fn window_layout() -> Result<RowLayout, ValueError> {
+	operator_layout(ts_fields())
+}
+
+pub fn trigger_layout() -> Result<RowLayout, ValueError> {
+	operator_values_layout([ValueType::Int64])
+}
 
 pub fn ts_row(row_number: u64, timestamp: i64) -> Row {
 	TestOperatorRowBuilder::new(RowNumber(row_number))
-		.with_fields(vec![RowShapeField::unconstrained("timestamp", ValueType::Int64)])
+		.with_fields(ts_fields())
 		.with_values(vec![Value::Int64(timestamp)])
 		.build()
 }

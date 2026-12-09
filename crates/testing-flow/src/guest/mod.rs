@@ -31,7 +31,7 @@ use reifydb_runtime::context::{
 use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata, mount::mount};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_sdk::builders::{TestChangeBuilder, row_layout};
+use reifydb_testing_sdk::builders::TestChangeBuilder;
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	config::ExtensionParams,
@@ -113,13 +113,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarness<C> {
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, ValueError> {
-		let shape = input
-			.diffs
-			.iter()
-			.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
-			.flat_map(|rows| rows.iter())
-			.find_map(|row| row.bases().first().map(|base| base.shape().clone()));
-		self.operator.set_input_layout(shape.as_ref().map(row_layout).transpose()?);
 		let operator = self.operator_id;
 		let mut txn = self.begin_txn();
 		let output = {
@@ -182,6 +175,7 @@ pub struct GuestOperatorHarnessBuilder<C> {
 	operator_id: OperatorId,
 	version: CommitVersion,
 	dictionaries: Vec<(Dictionary, Vec<Value>)>,
+	input_layout: Option<RowLayout>,
 	_phantom: PhantomData<C>,
 }
 
@@ -199,6 +193,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 			operator_id: OperatorId(1),
 			version: CommitVersion(1),
 			dictionaries: Vec::new(),
+			input_layout: None,
 			_phantom: PhantomData,
 		}
 	}
@@ -237,6 +232,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 		self
 	}
 
+	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
+		self.input_layout = Some(layout);
+		self
+	}
+
 	pub fn build(self) -> Result<GuestOperatorHarness<C>, ValueError> {
 		let engine = TestEngine::new();
 		let core = C::create(
@@ -247,7 +247,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 		let capabilities = <C as OperatorMetadata>::CAPABILITIES;
 		let mounted = mount(core, self.operator_id, capabilities);
 		let schema = mounted.output_layout()?.map(|layout| layout.user_schema());
-		let operator = ApplyOperator::new(schema, self.operator_id, mounted, &self.with)?;
+		let operator = ApplyOperator::new(schema, self.operator_id, mounted, &self.with)?
+			.with_input_layout(self.input_layout);
 
 		let allocators = engine.inner().dictionary_allocators();
 		let catalog = Catalog::testing();

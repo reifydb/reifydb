@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice;
-
 use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::value::batch::encoded::from_encoded_bytes;
-use reifydb_sdk::flow::operator::{
-	change::BorrowedColumns,
-	extern_c::binding::arena::Arena,
-	view::{ColumnsView, in_process::InProcessColumnsView},
+use reifydb_sdk::{
+	common::extern_c::wire::columns::ExternCColumns,
+	flow::{
+		extern_c::wire::change::{ExternCChange, ExternCDiff},
+		operator::{
+			change::BorrowedChange,
+			extern_c::binding::arena::Arena,
+			view::{ColumnsView, in_process::InProcessColumnsView},
+		},
+	},
 };
-use reifydb_testing_sdk::builders::TestOperatorRowBuilder;
+use reifydb_testing_sdk::builders::{TestOperatorRowBuilder, row_batch};
 use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
+	diff_type::DiffType,
 	value_type::ValueType,
 };
 
@@ -34,7 +38,7 @@ fn batch() -> RecordBatch {
 			RowShapeField::unconstrained("price", ValueType::Float64),
 		])
 		.build();
-	from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded)).unwrap()
+	row_batch(&row).unwrap()
 }
 
 fn answers(view: &impl ColumnsView) -> [Option<DictionaryId>; 4] {
@@ -60,9 +64,20 @@ fn extern_c_columns_answer_exactly_like_in_process_columns() {
 	// A guest loaded over extern-c must see the same dictionary as the in-process harness, otherwise tests lie.
 	let batch = batch();
 	let mut arena = Arena::new();
-	let wire = arena.marshal_columns(&batch).unwrap();
-	// SAFETY: `wire` and every buffer it points into live in `arena` and `batch`, both alive for this scope.
-	let columns = unsafe { BorrowedColumns::from_extern_c(&wire) };
+	let diff = ExternCDiff {
+		diff_type: DiffType::Insert,
+		pre: ExternCColumns::empty(),
+		post: arena.marshal_columns(&batch).unwrap(),
+	};
+	let change = ExternCChange {
+		diff_count: 1,
+		diffs: &diff,
+		..ExternCChange::empty()
+	};
+	// SAFETY: `change` points at `diff`, whose columns point into `arena` and `batch`; all outlive every read
+	// below.
+	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+	let columns = borrowed.diffs().next().expect("one diff").post();
 	assert_eq!(answers(&columns), [Some(MINTS), None, None, None]);
 	assert_eq!(answers(&columns), answers(&InProcessColumnsView::new(&batch)));
 }

@@ -17,7 +17,7 @@ use reifydb_sdk::flow::operator::{
 	extern_c::binding::exports::{create_descriptor, create_operator_instance},
 };
 use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
-use reifydb_testing_sdk::{builders::row_layout, in_process::transaction::TestFlowTransaction};
+use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::error::ValueError;
 
 const OPERATOR: OperatorId = OperatorId(1);
@@ -29,23 +29,20 @@ pub struct Harness<C> {
 	_operator: PhantomData<C>,
 }
 
-pub struct HarnessBuilder<C>(PhantomData<C>);
+pub struct HarnessBuilder<C> {
+	input_layout: Option<RowLayout>,
+	_operator: PhantomData<C>,
+}
 
 impl<C: MountedOperator + OperatorMetadata + 'static> Harness<C> {
 	pub fn builder() -> HarnessBuilder<C> {
-		HarnessBuilder(PhantomData)
+		HarnessBuilder {
+			input_layout: None,
+			_operator: PhantomData,
+		}
 	}
 
 	pub fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
-		// Production wraps an extern-C operator in an apply operator holding its input layout; without it the
-		// handle refuses rows.
-		let shape = change
-			.diffs
-			.iter()
-			.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
-			.flat_map(|rows| rows.iter())
-			.find_map(|row| row.bases().first().map(|base| base.shape().clone()));
-		self.operator.set_input_layout(shape.as_ref().map(row_layout).transpose()?);
 		let output = self.operator.apply(&mut TxnHostContext::new(&mut self.txn, OPERATOR), change)?;
 		self.history.push(output.clone());
 		Ok(output)
@@ -59,6 +56,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Harness<C> {
 }
 
 impl<C: MountedOperator + OperatorMetadata + 'static> HarnessBuilder<C> {
+	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
+		self.input_layout = Some(layout);
+		self
+	}
+
 	pub fn build(self) -> Result<Harness<C>, ValueError> {
 		// SAFETY: both param pointers are null with zero length, and the handle frees the instance on drop.
 		let instance = unsafe { create_operator_instance::<C>(ptr::null(), 0, ptr::null(), 0, OPERATOR.0) };
@@ -71,7 +73,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HarnessBuilder<C> {
 		);
 		let schema = handle.output_layout()?.map(|layout| layout.user_schema());
 		Ok(Harness {
-			operator: ApplyOperator::new(schema, OPERATOR, Box::new(handle), &ApplyWith::default())?,
+			operator: ApplyOperator::new(schema, OPERATOR, Box::new(handle), &ApplyWith::default())?
+				.with_input_layout(self.input_layout),
 			txn: TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0))),
 			history: Vec::new(),
 			_operator: PhantomData,

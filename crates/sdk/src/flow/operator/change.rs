@@ -104,19 +104,6 @@ pub struct BorrowedColumns<'a> {
 }
 
 impl<'a> BorrowedColumns<'a> {
-	/// # Safety
-	/// - `ptr` must be non-null and point at a `ExternCColumns` whose buffer pointers are valid for at least `'a`.
-	pub unsafe fn from_extern_c(ptr: *const ExternCColumns) -> Self {
-		reifydb_assertions! {
-			assert!(!ptr.is_null(), "BorrowedColumns::from_extern_c: null pointer");
-		}
-		Self {
-			// SAFETY: the `from_extern_c` contract above makes `ptr` non-null and a live, initialized
-			// `ExternCColumns` that outlives `'a`.
-			extern_c: unsafe { &*ptr },
-		}
-	}
-
 	pub fn row_count(&self) -> usize {
 		self.extern_c.row_count
 	}
@@ -156,7 +143,7 @@ impl<'a> BorrowedColumns<'a> {
 			slice::from_raw_parts(self.extern_c.time.cast::<DateTime>(), self.extern_c.row_count)
 		};
 		// SAFETY: `time_defined` is a host-produced descriptor kept live for `'a` by the
-		// `from_extern_c` / `from_raw` contract.
+		// `from_raw` contract.
 		let defined = unsafe { read_buffer(&self.extern_c.time_defined) };
 		RowTimes::new(values, (!defined.is_empty()).then_some((defined, 0)))
 	}
@@ -211,13 +198,13 @@ impl<'a> BorrowedColumn<'a> {
 	}
 
 	pub fn name(&self) -> &'a str {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw` / `BorrowedColumns::from_extern_c`
+		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
 		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
 		unsafe { read_buffer_str(&self.extern_c.name) }
 	}
 
 	pub fn checked_name(&self) -> Result<&'a str, SdkError> {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw` / `BorrowedColumns::from_extern_c`
+		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
 		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
 		let bytes = unsafe { read_buffer(&self.extern_c.name) };
 		str::from_utf8(bytes).map_err(|_| malformed("extern-c column name is not utf8".to_string()))
@@ -240,7 +227,7 @@ impl<'a> BorrowedColumn<'a> {
 	}
 
 	pub fn data_bytes(&self) -> &'a [u8] {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw` / `BorrowedColumns::from_extern_c`
+		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
 		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
 		unsafe { read_buffer(&self.extern_c.data.data) }
 	}
@@ -259,7 +246,7 @@ impl<'a> BorrowedColumn<'a> {
 	}
 
 	pub fn defined_bitvec(&self) -> &'a [u8] {
-		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw` / `BorrowedColumns::from_extern_c`
+		// SAFETY: `self.extern_c` came from a `BorrowedChange::from_raw`
 		// caller, whose contract keeps every buffer this `ExternCColumn` describes live for `'a`.
 		unsafe { read_buffer(&self.extern_c.data.defined_bitvec) }
 	}

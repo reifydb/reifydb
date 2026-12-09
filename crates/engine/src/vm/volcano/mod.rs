@@ -21,7 +21,7 @@ impl QueryNode for NoopNode {
 
 pub mod aggregate;
 pub mod append;
-pub mod apply_transform;
+pub mod apply;
 pub mod assert;
 pub mod border;
 pub mod changes;

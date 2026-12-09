@@ -103,10 +103,6 @@ impl ApplyOperator {
 		self
 	}
 
-	pub fn set_input_layout(&mut self, input_layout: Option<RowLayout>) {
-		self.input_layout = input_layout;
-	}
-
 	fn drop_sealed(&self, host: &mut dyn HostContext, mut change: Change) -> Result<Option<Change>, ValueError> {
 		let Some(seal) = self.input_seal else {
 			return Ok(Some(change));

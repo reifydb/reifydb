@@ -6,14 +6,17 @@
 // a fresh Insert under a new row number.
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_test_harness::operator::change::{row_ints, trigger};
+use reifydb_test_harness::operator::change::{row_ints, trigger, trigger_layout};
 
 use super::Harness;
 use crate::common::RowNumberProbe;
 
 #[test]
 fn row_number_registry_persists_across_applies() {
-	let mut harness = Harness::<NostateMount<RowNumberProbe>>::builder().build().expect("harness build");
+	let mut harness = Harness::<NostateMount<RowNumberProbe>>::builder()
+		.with_input_layout(trigger_layout().expect("the input layout builds"))
+		.build()
+		.expect("harness build");
 	let layout = harness.output_layout();
 
 	harness.apply(trigger()).expect("apply 1");

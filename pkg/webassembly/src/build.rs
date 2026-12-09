@@ -34,7 +34,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
-use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
+use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::RqlVersion;
@@ -180,7 +180,6 @@ impl WasmDB {
 			EngineConfig {
 				runtime_context,
 				routines,
-				transforms: Transforms::empty(),
 				block_encodings: BlockEncodings::empty(),
 				ioc,
 				auth_registry: auth_registry.clone(),

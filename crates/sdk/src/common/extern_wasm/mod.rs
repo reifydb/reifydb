@@ -4,3 +4,4 @@
 pub mod layout;
 #[cfg(feature = "host")]
 pub mod marshal;
+pub mod types;

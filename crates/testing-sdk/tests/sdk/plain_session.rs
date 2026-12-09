@@ -7,7 +7,10 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
-use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarnessBuilder};
+use reifydb_testing_sdk::{
+	builders::{TestChangeBuilder, operator_layout},
+	in_process::harness::InProcessOperatorHarnessBuilder,
+};
 use reifydb_value::{
 	factory::time::millis,
 	value::{datetime::DateTime, diff_type::DiffType},
@@ -15,7 +18,7 @@ use reifydb_value::{
 
 use crate::{
 	output_layout,
-	plain_rolling::{SumTumblingOnly, harness, input_row, render},
+	plain_rolling::{SumTumblingOnly, harness, input_fields, input_row, render},
 };
 
 fn session(gap: u64, drop_span: Option<u64>) -> ApplyWith {
@@ -292,6 +295,7 @@ fn an_update_that_changes_the_group_moves_the_row_between_groups() {
 fn a_refilled_session_publishes_an_insert() {
 	// Downstream already dropped the removed session, so an update retracting it corrupts every consumer.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumTumblingOnly>>::new()
+		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(session(10, None))
 		.build()
 		.expect("harness");

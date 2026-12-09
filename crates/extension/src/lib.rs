@@ -13,4 +13,3 @@ pub mod function;
 pub mod loader;
 pub mod operator;
 pub mod procedure;
-pub mod transform;

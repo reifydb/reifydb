@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem::take;
-
-use postcard::{to_extend, to_stdvec};
 use reifydb_codec::{
 	key::serializer::KeySerializer,
 	tag::{TypeTag, ValueKind},
 };
 use reifydb_value::{
 	error::ValueError,
-	util::hash::{Hash128, xxh3_128},
 	value::{
 		Value,
 		column_view::{ColumnView, ViewData},
@@ -26,10 +22,6 @@ use reifydb_value::{
 		value_type::ValueType,
 	},
 };
-use serde::Serialize;
-
-const UTF8_VARIANT: u8 = 9;
-const BLOB_VARIANT: u8 = 22;
 
 enum Cell<'a> {
 	None,
@@ -122,46 +114,6 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 		}
 	}
 	Ok(())
-}
-
-pub fn extend_value_bytes(view: &ColumnView, rows: &mut [Vec<u8>]) -> Result<(), ValueError> {
-	let none = to_stdvec(&Value::None {
-		inner: view.base_type(),
-	})
-	.expect("value postcard is total");
-	for_each_cell(view, rows.len(), |index, cell| {
-		let row = &mut rows[index];
-		match cell {
-			Cell::None => row.extend_from_slice(&none),
-			Cell::Value(value) => postcard_into(row, &value),
-			Cell::Utf8(text) => {
-				row.push(UTF8_VARIANT);
-				postcard_into(row, text);
-			}
-			Cell::Blob(bytes) => {
-				row.push(BLOB_VARIANT);
-				postcard_into(row, bytes);
-			}
-		}
-		Ok(())
-	})
-}
-
-pub fn value_key_hashes(views: &[ColumnView], rows: usize) -> Result<Vec<Option<Hash128>>, ValueError> {
-	let mut bytes = vec![Vec::new(); rows];
-	let mut none = vec![false; rows];
-	for view in views {
-		extend_value_bytes(view, &mut bytes)?;
-		for_each_cell(view, rows, |index, cell| {
-			none[index] |= matches!(cell, Cell::None | Cell::Value(Value::None { .. }));
-			Ok(())
-		})?;
-	}
-	Ok(bytes.iter().zip(none).map(|(row, none)| (!none).then(|| xxh3_128(row))).collect())
-}
-
-fn postcard_into<T: Serialize + ?Sized>(row: &mut Vec<u8>, value: &T) {
-	*row = to_extend(value, take(row)).expect("value postcard is total");
 }
 
 fn for_each_cell<'a>(

@@ -4,7 +4,7 @@
 use std::{env, process::Command};
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_test_harness::operator::change::trigger;
+use reifydb_test_harness::operator::change::{trigger, trigger_layout};
 
 use super::Harness;
 use crate::common::ErroringOperator;
@@ -16,7 +16,10 @@ const CHILD_TEST: &str = "extern_c::error_abort::apply_error_aborts";
 fn apply_error_aborts() {
 	// The abort lives in the extern_c_apply export, so this must drive the production handle, never a stand-in.
 	if env::var(CHILD_ENV).is_ok() {
-		let mut harness = Harness::<NostateMount<ErroringOperator>>::builder().build().expect("harness build");
+		let mut harness = Harness::<NostateMount<ErroringOperator>>::builder()
+			.with_input_layout(trigger_layout().expect("the input layout builds"))
+			.build()
+			.expect("harness build");
 		let _ = harness.apply(trigger());
 		eprintln!("extern_c_apply returned instead of aborting");
 		return;

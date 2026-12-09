@@ -14,7 +14,6 @@ use reifydb_core::{
 };
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
-use reifydb_extension::transform::registry::TransformsConfigurator;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{Runtime, version_epoch::VersionEpoch};
 #[cfg(feature = "column")]
@@ -55,8 +54,6 @@ pub struct DatabaseBuilder {
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 	procedure_dir: Option<PathBuf>,
 	wasm_procedure_dir: Option<PathBuf>,
-	transforms_configurator:
-		Option<Box<dyn FnOnce(TransformsConfigurator) -> TransformsConfigurator + Send + 'static>>,
 	#[cfg(feature = "column")]
 	block_encodings_configurator:
 		Option<Box<dyn FnOnce(BlockEncodingsConfigurator) -> BlockEncodingsConfigurator + Send + 'static>>,
@@ -111,7 +108,6 @@ impl DatabaseBuilder {
 			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 			procedure_dir: None,
 			wasm_procedure_dir: None,
-			transforms_configurator: None,
 			#[cfg(feature = "column")]
 			block_encodings_configurator: None,
 			multi_store: None,
@@ -239,14 +235,6 @@ impl DatabaseBuilder {
 
 	pub fn with_wasm_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.wasm_procedure_dir = Some(dir.into());
-		self
-	}
-
-	pub fn with_transforms<F>(mut self, configurator: F) -> Self
-	where
-		F: FnOnce(TransformsConfigurator) -> TransformsConfigurator + Send + 'static,
-	{
-		self.transforms_configurator = Some(Box::new(configurator));
 		self
 	}
 

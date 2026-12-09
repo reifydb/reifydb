@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, slice};
+use std::collections::BTreeMap;
 
-use reifydb_core::value::batch::encoded::from_encoded_bytes;
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
@@ -21,6 +20,7 @@ use reifydb_testing_chaos::operator::event::{ChaosBatch, ChaosEvent, Row as Core
 use reifydb_value::value::datetime::DateTime;
 
 use crate::{
+	builders::row_batch,
 	chaos::{
 		accumulator_oracle::{Counted, RollingContribution, RollingCoord, RollingGroup, with_oracle_ctx},
 		context::ChaosContext,
@@ -219,8 +219,7 @@ fn extract_rolling<A>(
 where
 	A: WindowedOperator,
 {
-	let columns = from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded))
-		.unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
+	let columns = row_batch(row).unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
 	let view = InProcessColumnsView::new(&columns);
 	let coord = aggregate
 		.coord(&view, &[0])

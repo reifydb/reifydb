@@ -8,14 +8,12 @@
 //! whatever the source stamped. Every assertion here is about the substrate, not about any
 //! particular operator.
 
-use std::slice;
-
 use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::value::batch::{combine::append, encoded::from_encoded_bytes};
+use reifydb_core::value::batch::combine::append;
 use reifydb_sdk::flow::operator::view::{ColumnsView, RowView, in_process::InProcessColumnsView};
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_sdk::builders::TestOperatorRowBuilder;
+use reifydb_testing_sdk::builders::{TestOperatorRowBuilder, row_batch};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 fn fields() -> Vec<RowShapeField> {
@@ -26,7 +24,7 @@ fn fields() -> Vec<RowShapeField> {
 }
 
 fn decoded(row: &Row) -> RecordBatch {
-	from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded)).unwrap()
+	row_batch(row).unwrap()
 }
 
 fn row(rn: u64, group: &str, price: f64) -> TestOperatorRowBuilder {

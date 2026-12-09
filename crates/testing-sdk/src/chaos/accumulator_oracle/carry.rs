@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, slice};
+use std::collections::BTreeMap;
 
-use reifydb_core::value::batch::encoded::from_encoded_bytes;
 use reifydb_flow_async::window::{settings::WindowSettings, span::WindowSpan};
 use reifydb_sdk::flow::operator::{view::in_process::InProcessColumnsView, windowed::operator::WindowedOperator};
 use reifydb_testing_chaos::operator::event::{ChaosBatch, Row as CoreRow};
 
-use crate::chaos::{
-	accumulator_oracle::{
-		CarryBuckets, CarryContribution, CarryCoord, CarryGroup, Leg, rolling::fan_out, with_oracle_ctx,
+use crate::{
+	builders::row_batch,
+	chaos::{
+		accumulator_oracle::{
+			CarryBuckets, CarryContribution, CarryCoord, CarryGroup, Leg, rolling::fan_out, with_oracle_ctx,
+		},
+		context::ChaosContext,
 	},
-	context::ChaosContext,
 };
 
 pub(crate) fn bucket_carry<A>(
@@ -59,8 +61,7 @@ fn extract_carry<A>(
 where
 	A: WindowedOperator,
 {
-	let columns = from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded))
-		.unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
+	let columns = row_batch(row).unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
 	let view = InProcessColumnsView::new(&columns);
 	let coord = aggregate
 		.coord(&view, &[0])
