@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb::{
@@ -67,8 +73,8 @@ sort {estimated_total_bytes:asc}";
 	let frames = db.query(multiline_query);
 
 	let frame = frames.first().expect("Expected at least one frame");
-	let id_col = frame.column("object_id").expect("the column reads").unwrap();
-	let bytes_col = frame.column("estimated_total_bytes").expect("the column reads").unwrap();
+	let id_col = frame_column(&frame, "object_id").expect("the column reads").unwrap();
+	let bytes_col = frame_column(&frame, "estimated_total_bytes").expect("the column reads").unwrap();
 
 	let mut data: Vec<(u64, u64)> = Vec::new();
 	for i in 0..id_col.len() {
@@ -125,11 +131,11 @@ fn test_asc_is_not_desc() {
 	let frames_desc = db.query(desc);
 
 	let frame_asc = frames_asc.first().unwrap();
-	let bytes_col_asc = frame_asc.column("estimated_total_bytes").expect("the column reads").unwrap();
+	let bytes_col_asc = frame_column(&frame_asc, "estimated_total_bytes").expect("the column reads").unwrap();
 	let first_asc = bytes_col_asc.as_string(0).parse::<u64>().unwrap();
 
 	let frame_desc = frames_desc.first().unwrap();
-	let bytes_col_desc = frame_desc.column("estimated_total_bytes").expect("the column reads").unwrap();
+	let bytes_col_desc = frame_column(&frame_desc, "estimated_total_bytes").expect("the column reads").unwrap();
 	let first_desc = bytes_col_desc.as_string(0).parse::<u64>().unwrap();
 
 	assert_ne!(
@@ -187,7 +193,7 @@ fn test_sort_table_storage_stats_by_estimated_total_bytes() {
 	let frames_asc = db.query(asc);
 
 	let frame_asc = frames_asc.first().expect("Expected at least one frame");
-	let bytes_col_asc = frame_asc.column("estimated_total_bytes").expect("the column reads").unwrap();
+	let bytes_col_asc = frame_column(&frame_asc, "estimated_total_bytes").expect("the column reads").unwrap();
 
 	let mut byte_values_asc: Vec<u64> = Vec::new();
 	for i in 0..bytes_col_asc.len() {
@@ -208,7 +214,7 @@ fn test_sort_table_storage_stats_by_estimated_total_bytes() {
 	);
 
 	let frame_desc = frames_desc.first().expect("Expected at least one frame");
-	let bytes_col_desc = frame_desc.column("estimated_total_bytes").expect("the column reads").unwrap();
+	let bytes_col_desc = frame_column(&frame_desc, "estimated_total_bytes").expect("the column reads").unwrap();
 
 	let mut byte_values_desc: Vec<u64> = Vec::new();
 	for i in 0..bytes_col_desc.len() {
@@ -227,4 +233,9 @@ fn test_sort_table_storage_stats_by_estimated_total_bytes() {
 	let mut asc_reversed = byte_values_asc.clone();
 	asc_reversed.reverse();
 	assert_eq!(byte_values_desc, asc_reversed, "DESC sort should be reverse of ASC sort");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

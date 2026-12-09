@@ -2,8 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::LargeStringArray;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
-use reifydb_value::value::{Value, frame::frame::Frame, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{ColumnData, data, frame_of, optional, view_at};
 

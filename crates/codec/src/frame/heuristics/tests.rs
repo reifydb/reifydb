@@ -29,7 +29,12 @@ fn column(value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 }
 
 fn view(column: &(FieldRef, ArrayRef)) -> Scratch {
-	Scratch::from_view(&ColumnView::try_from(column).unwrap()).unwrap()
+	let view = ColumnView::try_from(column).unwrap();
+	let mut scratch = Scratch::for_type(&view.base_type(), view.len());
+	for index in 0..view.len() {
+		scratch.push(view.get_value(index)).unwrap();
+	}
+	scratch
 }
 
 fn utf8(values: Vec<String>) -> (FieldRef, ArrayRef) {

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
@@ -8,10 +12,11 @@ use reifydb::{
 	value::{
 		params::Params,
 		value::{
-			duration::Duration, frame::frame::Frame, identity::IdentityKind, into::IntoValue, uuid::Uuid7,
+			duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7,
 		},
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const CREATE_MONITOR: &str = "CALL uptime::create_monitor($id, $name, $kind, $target, $interval, $timeout, \
@@ -72,14 +77,14 @@ fn rows(frames: &[Frame]) -> usize {
 fn column(frames: &[Frame], name: &str) -> Value {
 	let frame = frames.first().expect("frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame.column(name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
 }
 
 fn values(frames: &[Frame], name: &str) -> Vec<Value> {
 	let Some(frame) = frames.first() else {
 		return Vec::new();
 	};
-	let Some(col) = frame.column(name).expect("the column reads") else {
+	let Some(col) = frame_column(&frame, name).expect("the column reads") else {
 		return Vec::new();
 	};
 	(0..frame.row_count()).map(|i| col.get_value(i)).collect()
@@ -950,4 +955,9 @@ fn slug_with_a_character_outside_lowercase_letters_digits_and_hyphens_is_rejecte
 		let row = page_row(&db, existing);
 		assert_eq!(column(&row, "slug"), text("status"), "a rejected update must not write ({slug:?})");
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

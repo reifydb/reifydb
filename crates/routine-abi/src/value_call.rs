@@ -161,14 +161,6 @@ fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) 
 }
 
 pub fn collect_batch(layout: &RowLayout, rows: &[Row]) -> Result<RecordBatch, ValueError> {
-	rows_batch_of(layout, rows, false)
-}
-
-pub fn collect_chunk(layout: &RowLayout, rows: &[Row]) -> Result<RecordBatch, ValueError> {
-	rows_batch_of(layout, rows, true)
-}
-
-fn rows_batch_of(layout: &RowLayout, rows: &[Row], keep_time: bool) -> Result<RecordBatch, ValueError> {
 	let user: Vec<&LayoutColumn> = layout.user_columns().collect();
 	let output: Vec<(String, ValueType)> = user
 		.iter()
@@ -207,10 +199,7 @@ fn rows_batch_of(layout: &RowLayout, rows: &[Row], keep_time: bool) -> Result<Re
 		.iter()
 		.filter_map(|column| SystemColumn::from_name(&column.name).map(|system| (system, column)))
 		.filter(|(_, column)| {
-			keep_time
-				|| rows.is_empty() || rows
-				.iter()
-				.any(|row| !matches!(row.value(column.slot), Value::None { .. }))
+			rows.is_empty() || rows.iter().any(|row| !matches!(row.value(column.slot), Value::None { .. }))
 		})
 		.map(|(system, column)| {
 			let value_type = column.field_type.value_type.clone().unwrap_or(system.ty());

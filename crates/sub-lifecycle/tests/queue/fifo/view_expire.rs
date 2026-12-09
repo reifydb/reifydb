@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::sync::{Arc, mpsc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::RowBuilder};
@@ -141,7 +147,7 @@ fn a_finished_view_item_with_no_running_flow_stays_in_the_view() {
 
 	t.mock_clock().set_millis(0);
 	let claimed = t.command(r#"CALL queue::claim("w1", "test::q", 1, duration::seconds(30))"#);
-	let Value::Utf8(token) = claimed[0].column("token").unwrap().unwrap().get_value(0) else {
+	let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
 		panic!("the token must be utf8");
 	};
 	t.command(&format!(r#"CALL queue::ack("{token}")"#));
@@ -169,7 +175,7 @@ fn finished_view_item(t: &TestEngine) -> Queue {
 	enqueue(t, &queue);
 	t.mock_clock().set_millis(0);
 	let claimed = t.command(r#"CALL queue::claim("w1", "test::q", 1, duration::seconds(30))"#);
-	let Value::Utf8(token) = claimed[0].column("token").unwrap().unwrap().get_value(0) else {
+	let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
 		panic!("the token must be utf8");
 	};
 	t.command(&format!(r#"CALL queue::ack("{token}")"#));
@@ -341,7 +347,7 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let token = {
 		let claimed = t.command(r#"CALL queue::claim("w1", "test::jobs", 1, duration::seconds(30))"#);
-		let Value::Utf8(token) = claimed[0].column("token").unwrap().unwrap().get_value(0) else {
+		let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
 			panic!("the token must be utf8");
 		};
 		token
@@ -371,4 +377,9 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 		"the one commit must hold both the attempt keys and the row: {:?}",
 		commits[0]
 	);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

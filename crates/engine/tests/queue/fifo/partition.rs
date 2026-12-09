@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	sync::Arc,
 };
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
@@ -21,7 +27,7 @@ use reifydb_engine::queue::hydrate::hydrate_queues;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{queue::scheduling::queue_partition_counters, transaction::Transaction};
-use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 
 const BY_REGION: &str =
 	"CREATE QUEUE test::jobs { id: int32, region: utf8 } WITH { partition: { by: { region } }, fifo: {} }";
@@ -65,7 +71,7 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let frame = frames.first().expect("claim must always return a frame");
-	let column = frame.column(name).unwrap().unwrap();
+	let column = frame_column(&frame, name).unwrap().unwrap();
 	(0..frame.row_count()).map(|i| column.get_value(i)).collect()
 }
 
@@ -289,4 +295,9 @@ fn test_drop_clears_the_scheduling_state_of_every_partition() {
 
 	assert!(states(&t, queue).is_empty(), "item state must not outlive the queue");
 	assert!(queue_partition_counters(&system_ctx(), t.inner().single(), queue).unwrap().is_empty());
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

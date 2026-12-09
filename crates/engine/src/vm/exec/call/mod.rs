@@ -10,7 +10,10 @@ use std::{collections::HashMap, mem, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	internal_error,
 	value::{
@@ -30,8 +33,8 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		Value, column_view::ColumnView, constraint::TypeConstraint, frame::frame::Frame,
-		system_columns::user_columns, value_type::ValueType,
+		Value, column_view::ColumnView, constraint::TypeConstraint, system_columns::user_columns,
+		value_type::ValueType,
 	},
 };
 
@@ -145,12 +148,17 @@ pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> 
 				vm.call_result_column = emitted_column;
 				return Ok(scalar);
 			}
-			match user_columns(&frame.batch).next().is_some() {
-				true => batch_variable(&frame.batch),
+			let has_user_columns = frame.layout.user_columns().next().is_some();
+			match has_user_columns {
+				true => Ok(frame_variable(frame)),
 				false => Ok(Variable::scalar(Value::none())),
 			}
 		}
 	}
+}
+
+pub(crate) fn frame_variable(frame: Frame) -> Variable {
+	Variable::rows(frame.layout, Arc::new(frame.rows))
 }
 
 pub(crate) fn batch_variable(batch: &RecordBatch) -> Result<Variable, ValueError> {

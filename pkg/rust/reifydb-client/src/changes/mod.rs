@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{diff_type::DiffType, frame::frame::Frame};
+use reifydb_codec::frame::Frame;
+use reifydb_value::value::diff_type::DiffType;
 
 use crate::{ChangeKind, FrameChange};
 

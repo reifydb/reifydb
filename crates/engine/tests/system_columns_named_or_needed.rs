@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
 	value::{
-		frame::frame::Frame,
 		identity::IdentityId,
 		row_number::RowNumber,
 		system_columns::{self, SystemColumn},
@@ -52,23 +54,23 @@ fn assert_rownum_without_other_unnamed_system_columns(t: &TestEngine, rql: &str)
 	let internal = query_internal(t, rql);
 	let full = only_frame(&internal);
 	assert!(
-		!system_columns::created_at(&full.batch).unwrap().is_empty(),
+		!system_columns::created_at(&*Box::leak(Box::new(batch_from_frame(&full)))).unwrap().is_empty(),
 		"`{rql}` must build #created_at inside, or its absence below proves nothing"
 	);
 	assert!(
-		!system_columns::updated_at(&full.batch).unwrap().is_empty(),
+		!system_columns::updated_at(&*Box::leak(Box::new(batch_from_frame(&full)))).unwrap().is_empty(),
 		"`{rql}` must build #updated_at inside, or its absence below proves nothing"
 	);
 	assert!(
-		!system_columns::time(&full.batch).unwrap().is_empty(),
+		!system_columns::time(&*Box::leak(Box::new(batch_from_frame(&full)))).unwrap().is_empty(),
 		"`{rql}` must build #time inside, or its absence below proves nothing"
 	);
 	assert!(
-		!system_columns::partitions(&full.batch).unwrap().is_empty(),
+		!system_columns::partitions(&*Box::leak(Box::new(batch_from_frame(&full)))).unwrap().is_empty(),
 		"`{rql}` must build #partition inside, or its absence below proves nothing"
 	);
 	assert!(
-		!system_columns::commit_versions(&full.batch).unwrap().is_empty(),
+		!system_columns::commit_versions(&*Box::leak(Box::new(batch_from_frame(&full)))).unwrap().is_empty(),
 		"`{rql}` must build #commit_version inside, or its absence below proves nothing"
 	);
 
@@ -76,29 +78,29 @@ fn assert_rownum_without_other_unnamed_system_columns(t: &TestEngine, rql: &str)
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2, 1], "the edge must keep the scan's rows in the scan's order, newest first");
 	assert_eq!(
-		system_columns::row_numbers(&frame.batch).unwrap(),
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap(),
 		&[RowNumber(2), RowNumber(1)],
 		"`{rql}` must carry #rownum, named or not"
 	);
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
-		system_columns::created_at(&frame.batch).unwrap().is_empty(),
+		system_columns::created_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #created_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::updated_at(&frame.batch).unwrap().is_empty(),
+		system_columns::updated_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #updated_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::time(&frame.batch).unwrap().is_empty(),
+		system_columns::time(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
 	);
 	assert!(
-		system_columns::partitions(&frame.batch).unwrap().is_empty(),
+		system_columns::partitions(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #partition, so it must not carry it"
 	);
 	assert!(
-		system_columns::commit_versions(&frame.batch).unwrap().is_empty(),
+		system_columns::commit_versions(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #commit_version, so it must not carry it"
 	);
 }
@@ -126,21 +128,21 @@ fn returning_a_plain_column_carries_the_written_rows_rownum() {
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![3], "returning must still answer with the written row");
 	assert_eq!(
-		system_columns::row_numbers(&frame.batch).unwrap(),
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap(),
 		&[RowNumber(3)],
 		"`{rql}` must carry the written row's #rownum"
 	);
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
-		system_columns::created_at(&frame.batch).unwrap().is_empty(),
+		system_columns::created_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #created_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::updated_at(&frame.batch).unwrap().is_empty(),
+		system_columns::updated_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #updated_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::time(&frame.batch).unwrap().is_empty(),
+		system_columns::time(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
 	);
 }
@@ -154,21 +156,21 @@ fn returning_an_expression_carries_the_updated_rows_rownum() {
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2], "returning must still answer with the updated row");
 	assert_eq!(
-		system_columns::row_numbers(&frame.batch).unwrap(),
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap(),
 		&[RowNumber(2)],
 		"`{rql}` must carry the updated row's #rownum"
 	);
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
-		system_columns::created_at(&frame.batch).unwrap().is_empty(),
+		system_columns::created_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #created_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::updated_at(&frame.batch).unwrap().is_empty(),
+		system_columns::updated_at(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #updated_at, so it must not carry it"
 	);
 	assert!(
-		system_columns::time(&frame.batch).unwrap().is_empty(),
+		system_columns::time(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
 	);
 }
@@ -181,11 +183,11 @@ fn a_query_that_names_rownum_carries_it() {
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2], "the filter must read the real row numbers");
 	assert!(
-		system_columns::system_column(&frame.batch, SystemColumn::RowNumbers).is_some(),
+		system_columns::system_column(&*Box::leak(Box::new(batch_from_frame(&frame))), SystemColumn::RowNumbers).is_some(),
 		"a query that names #rownum must carry it"
 	);
 	assert_eq!(
-		system_columns::row_numbers(&frame.batch).unwrap(),
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap(),
 		&[RowNumber(2)],
 		"the carried row number must be the row's own"
 	);
@@ -199,7 +201,7 @@ fn a_query_that_sorts_by_rownum_carries_it() {
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2, 1], "the sort must order by the real row numbers");
 	assert_eq!(
-		system_columns::row_numbers(&frame.batch).unwrap(),
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap(),
 		&[RowNumber(2), RowNumber(1)],
 		"the sorted rows keep their own numbers"
 	);
@@ -285,11 +287,15 @@ fn queue_claim_keeps_the_row_numbers_of_the_claimed_items() {
 	let frame = only_frame(&frames);
 	assert_eq!(frame.row_count(), 2, "both items must be claimed");
 	assert!(
-		system_columns::system_column(&frame.batch, SystemColumn::RowNumbers).is_some(),
+		system_columns::system_column(&*Box::leak(Box::new(batch_from_frame(&frame))), SystemColumn::RowNumbers).is_some(),
 		"a claim result must carry the items' row numbers"
 	);
 	let mut claimed: Vec<u64> =
-		system_columns::row_numbers(&frame.batch).unwrap().iter().map(|row| row.value()).collect();
+		system_columns::row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap().iter().map(|row| row.value()).collect();
 	claimed.sort();
 	assert_eq!(claimed, vec![1, 2], "the carried row numbers must be the items' own");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

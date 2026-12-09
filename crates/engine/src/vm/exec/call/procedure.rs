@@ -33,7 +33,7 @@ use crate::{
 	policy::PolicyEvaluator,
 	vm::{
 		exec::call::{
-			CallContext, batch_variable, collect_call_result,
+			CallContext, batch_variable, collect_call_result, frame_variable,
 			return_column::{
 				assign_row_numbers_if_absent, cast_to_parameter_type, cast_value_to_parameter_type,
 				check_arity, unknown_procedure_error,
@@ -368,7 +368,7 @@ impl<'a> Vm<'a> {
 			let frames =
 				registry.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)?;
 			if let Some(frame) = frames.into_iter().next() {
-				self.stack.push(batch_variable(&frame.batch)?);
+				self.stack.push(frame_variable(frame));
 			} else {
 				self.stack.push(Variable::scalar(Value::none()));
 			}

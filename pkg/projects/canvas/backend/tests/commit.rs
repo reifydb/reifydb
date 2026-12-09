@@ -9,9 +9,10 @@ use reifydb::{
 	server,
 	value::{
 		params::Params,
-		value::{blob::Blob, frame::frame::Frame},
+		value::blob::Blob,
 	},
 };
+use reifydb::Frame;
 use reifydb_canvas::{TILE_BYTES, decode_tile, encode_edit, encode_tile, migration_path, routines, tile_key};
 
 fn build() -> Database {

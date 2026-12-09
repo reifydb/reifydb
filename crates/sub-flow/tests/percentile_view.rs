@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
@@ -617,7 +619,7 @@ fn assert_percentile_views_match_batch(db: &TestDb, step: &str) {
 		assert_eq!(got, expected, "{step}: {view} must read the same percentiles as {batch}");
 		let frames = db.query(view);
 		assert!(
-			user_columns(&frames[0].batch).all(|(field, _)| !field.name().starts_with("__aggregate")),
+			user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).all(|(field, _)| !field.name().starts_with("__aggregate")),
 			"{step}: {view} must not expose a slot column"
 		);
 	}
@@ -822,11 +824,11 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 		let got =
 			await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));
 		assert_eq!(got, expected, "{step}: the view must equal the batch query");
-		let view_names: Vec<String> = user_columns(&db.query("FROM app::clash")[0].batch)
+		let view_names: Vec<String> = user_columns(&*Box::leak(Box::new(batch_from_frame(&db.query("FROM app::clash")[0]))))
 			.map(|(field, _)| field.name().clone())
 			.collect();
 		let batch_names: Vec<String> =
-			user_columns(&db.query(&batch)[0].batch).map(|(field, _)| field.name().clone()).collect();
+			user_columns(&*Box::leak(Box::new(batch_from_frame(&db.query(&batch)[0])))).map(|(field, _)| field.name().clone()).collect();
 		assert_eq!(view_names, batch_names, "{step}: the view must expose exactly the declared outputs");
 	};
 
@@ -836,4 +838,8 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	assert_matches_batch("delete");
 	db.command("UPDATE app::s { __aggregate1: 5000.0 } FILTER { id >= 200 and id < 230 }");
 	assert_matches_batch("update");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

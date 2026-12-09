@@ -5,10 +5,13 @@
 // already holds for `updated_at`. Reaching for the wrong local is invisible to the resolver's own
 // tests and re-dates every updated row to now, so it is pinned here against a clock that moves.
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
-	value::{datetime::DateTime, frame::frame::Frame, identity::IdentityId, system_columns},
+	value::{datetime::DateTime, identity::IdentityId, system_columns},
 };
 
 const BLOCK_TIME: &str = "@2020-01-01T00:00:00Z";
@@ -33,14 +36,14 @@ fn query_internal(t: &TestEngine, rql: &str) -> Vec<Frame> {
 
 fn only_time(t: &TestEngine, rql: &str) -> DateTime {
 	let frames = query_internal(t, rql);
-	let time = system_columns::time(&frames[0].batch).unwrap();
+	let time = system_columns::time(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).unwrap();
 	assert_eq!(time.len(), 1, "expected exactly one row from `{rql}`");
 	time[0]
 }
 
 fn only_updated_at(t: &TestEngine, rql: &str) -> DateTime {
 	let frames = query_internal(t, rql);
-	let updated_at = system_columns::updated_at(&frames[0].batch).unwrap();
+	let updated_at = system_columns::updated_at(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).unwrap();
 	assert_eq!(updated_at.len(), 1, "expected exactly one row from `{rql}`");
 	updated_at[0]
 }
@@ -116,4 +119,8 @@ fn a_series_update_follows_the_same_life_as_a_table() {
 	t.mock_clock().advance_secs(365 * 24 * 60 * 60);
 	t.command("UPDATE test::readings { v: 2 } FILTER { ts == 1000 }");
 	assert_eq!(only_time(&t, "FROM test::readings"), block_time(), "event-time series");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -3,12 +3,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::decode::decode_frames;
 pub use reifydb_codec::wire::RawChangePayload;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{frame::frame::Frame, queue::claim_count::ClaimCount},
+	value::queue::claim_count::ClaimCount,
 };
 use tokio::{
 	spawn,

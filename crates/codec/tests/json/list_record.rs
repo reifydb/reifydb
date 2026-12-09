@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::sync::Arc;
 
 use arrow_array::{Array, ArrayRef, RecordBatch, make_array};
 use arrow_buffer::NullBuffer;
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::{
 	from::{frames_from_json, parse_json_value},
 	to::convert_frames,
@@ -14,7 +16,6 @@ use reifydb_value::value::{
 	Value,
 	column_view::ColumnView,
 	container::any_array::any_array,
-	frame::frame::Frame,
 	value_type::{
 		ValueType,
 		field::{FieldType, named},
@@ -40,11 +41,11 @@ fn declared(value_type: ValueType, declared_type: ValueType) -> FieldType {
 
 fn frame(name: &str, field_type: FieldType, array: ArrayRef) -> Frame {
 	let (field, array) = named(name, field_type, array);
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
 fn first_value(frame: &Frame) -> Value {
-	ColumnView::try_from((frame.batch.column(0), frame.batch.schema_ref().field(0))).unwrap().get_value(0)
+	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap().get_value(0)
 }
 
 #[test]
@@ -126,4 +127,17 @@ fn a_none_list_column_still_renders_as_the_none_marker() {
 	let json = serde_json::to_string(&response).unwrap();
 	let decoded = frames_from_json(&json).unwrap();
 	assert_eq!(first_value(&decoded[0]), Value::none_of(list_int32()));
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	value::{Value, datetime::DateTime, frame::frame::Frame, system_columns::SystemColumn},
+	value::{Value, datetime::DateTime, system_columns::SystemColumn},
 };
 
 pub trait ResultAssert<T> {
@@ -177,10 +178,13 @@ pub struct TimedRow {
 pub fn timed_rows(frames: &[Frame]) -> Vec<TimedRow> {
 	frames.iter()
 		.flat_map(|frame| {
-			let times: Vec<DateTime> = frame
-				.column("#time")
-				.expect("#time reads")
-				.map_or_else(Vec::new, |view| view.as_slice::<DateTime>().to_vec());
+			let times: Vec<DateTime> = frame.column("#time").map_or_else(Vec::new, |values| {
+				values.map(|value| match value {
+					Value::DateTime(time) => time,
+					other => panic!("#time holds {other:?}, not a datetime"),
+				})
+				.collect()
+			});
 			rows_without_system_columns(frame).into_iter().zip(times)
 		})
 		.map(|(columns, time)| TimedRow {

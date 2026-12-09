@@ -7,32 +7,36 @@ mod varlen;
 
 use std::{str, sync::Arc};
 
-use arrow_array::{ArrayRef, LargeStringArray, RecordBatch, RecordBatchOptions, make_array};
+use arrow_array::{ArrayRef, LargeStringArray, make_array};
 use arrow_buffer::{BooleanBuffer, Buffer, NullBuffer};
-use arrow_schema::{FieldRef, Schema};
+use arrow_schema::FieldRef;
 use reifydb_value::{
 	encoding::LeBytes,
+	error::ValueError,
 	reifydb_assertions,
 	value::{
+		column_view::ColumnView,
 		container::varlen_array::blob_array,
 		diff_type::DiffType,
-		frame::frame::Frame,
 		value_type::{
 			ValueType,
-			field::{FieldType, to_field},
+			field::{FieldType, from_field, to_field},
 		},
 	},
 };
+use smallvec::SmallVec;
 
 use crate::{
 	error::DecodeError,
 	frame::{
+		Frame,
 		encoding::dict::{decode_dict_blob, decode_dict_utf8},
 		format::{
 			COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
 			RBCF_MAGIC, RBCF_VERSION, dict_index_width_from_flags,
 		},
 	},
+	row::{layout::RowLayout, view::Row},
 	tag::{TypeTag, ValueKind},
 };
 
@@ -86,23 +90,37 @@ fn decode_frame(data: &[u8], start: usize) -> Result<(Frame, usize), DecodeError
 	let (header, pos) = read_frame_header(data, start)?;
 	let (columns, pos) = read_frame_columns(data, pos, header.column_count)?;
 
-	Ok((
-		Frame {
-			batch: frame_batch(columns, header.row_count)?,
-			op: header.op,
-		},
-		pos,
-	))
+	let mut frame = frame_rows(columns, header.row_count)?;
+	frame.op = header.op;
+	Ok((frame, pos))
 }
 
-pub(crate) fn frame_batch(columns: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<RecordBatch, DecodeError> {
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = columns.into_iter().unzip();
-	RecordBatch::try_new_with_options(
-		Arc::new(Schema::new(fields)),
-		arrays,
-		&RecordBatchOptions::new().with_row_count(Some(row_count)),
-	)
-	.map_err(|error| DecodeError::InvalidData(format!("frame columns do not form a batch: {error}")))
+pub(crate) fn frame_rows(columns: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<Frame, DecodeError> {
+	let mut layout = Vec::with_capacity(columns.len());
+	let mut views = Vec::with_capacity(columns.len());
+	for (field, array) in &columns {
+		if array.len() != row_count {
+			return Err(DecodeError::InvalidData(format!(
+				"frame columns do not form a batch: column {} holds {} rows, the frame {row_count}",
+				field.name(),
+				array.len()
+			)));
+		}
+		layout.push((field.name().clone(), from_field(field).map_err(invalid)?));
+		views.push(ColumnView::try_from((array, field.as_ref())).map_err(invalid)?);
+	}
+	let rows = (0..row_count)
+		.map(|row| Row::new(SmallVec::new(), views.iter().map(|view| view.get_value(row)).collect()))
+		.collect();
+	Ok(Frame {
+		layout: Arc::new(RowLayout::overlay(layout).map_err(invalid)?),
+		rows,
+		op: None,
+	})
+}
+
+fn invalid(error: ValueError) -> DecodeError {
+	DecodeError::InvalidData(error.to_string())
 }
 
 #[inline]

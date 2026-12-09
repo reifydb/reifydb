@@ -4,14 +4,13 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use reifydb::{
-	FromFrame, IdentityId, Value,
+	Frame, FromFrame, IdentityId, Value,
 	engine::engine::StandardEngine,
 	value::{
 		params,
 		params::Params,
 		value::{
-			date::Date, datetime::DateTime, duration::Duration, frame::frame::Frame, into::IntoValue,
-			uuid::Uuid7,
+			date::Date, datetime::DateTime, duration::Duration, into::IntoValue, uuid::Uuid7,
 		},
 	},
 };
@@ -278,9 +277,7 @@ pub async fn claim_job(backend: &ProbeBackend, monitor_id: Uuid7, region: Uuid7)
 		.await?;
 	match frames.first() {
 		Some(frame)
-			if frame.column("monitor_id")
-				.map_err(|e| ApiError::internal("failed to decode frame", e))?
-				.is_some() && frame.row_count() > 0 =>
+			if frame.column("monitor_id").is_some() && frame.row_count() > 0 =>
 		{
 			Ok(rows::<JobRow>(&frames)?.into_iter().next())
 		}

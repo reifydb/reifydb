@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb::{
 	SqliteConfig, Value, WalMode, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -133,8 +139,8 @@ fn assert_curve_rows(db: &TestDb, want: usize) {
 fn cost_rows(db: &TestDb) -> Vec<(String, Option<i64>)> {
 	let mut rows = Vec::new();
 	for frame in db.query("FROM app::cost") {
-		let pools = frame.column("pool").expect("pool reads").expect("cost must expose a pool column");
-		let usds = frame.column("usd").expect("usd reads").expect("cost must expose a usd column");
+		let pools = frame_column(&frame, "pool").expect("pool reads").expect("cost must expose a pool column");
+		let usds = frame_column(&frame, "usd").expect("usd reads").expect("cost must expose a usd column");
 		for row in 0..pools.len() {
 			let pool = match pools.get_value(row) {
 				Value::Utf8(pool) => pool,
@@ -161,7 +167,7 @@ fn paired(pool: &str, usd: i64) -> (String, Option<i64>) {
 fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 	let frames = db.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = frame.column("id").expect("id reads").expect("system catalog must expose an id column");
+	let ids = frame_column(&frame, "id").expect("id reads").expect("system catalog must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one entry in system::{system}");
 	match ids.get_value(0) {
 		Value::Uint64(id) => id,
@@ -638,4 +644,9 @@ fn two_views_made_from_one_commit_pair_across_fifty_live_rounds() {
 		got.len()
 	);
 	assert_eq!(got, want);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

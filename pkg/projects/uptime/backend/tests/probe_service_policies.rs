@@ -11,15 +11,21 @@
 // widened to `true`, or scoped to the wrong op) these tests fail because a
 // non-service identity would gain access, or a service would lose it.
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
 	Database, IdentityId, Value, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{datetime::DateTime, frame::frame::Frame, into::IntoValue, uuid::Uuid7},
+		value::{datetime::DateTime, into::IntoValue, uuid::Uuid7},
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const REPORT_CALL: &str = "CALL uptime::report_result($result_id, $monitor_id, $owner, $region_id, $probe, \
@@ -68,7 +74,7 @@ fn lookup_identity(db: &Database, name: &str) -> IdentityId {
 	)
 	.expect("identity lookup");
 	let frame = frames.first().expect("identity frame");
-	let col = frame.column("id").expect("the column reads").expect("id column");
+	let col = frame_column(&frame, "id").expect("the column reads").expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
@@ -265,7 +271,7 @@ fn service_reports_result_user_denied() {
 		params(&[("m", f.monitor_id.into_value())]),
 	)
 	.expect("root region read");
-	let cf = region.first().and_then(|fr| fr.column("consecutive_failures").expect("the column reads"));
+	let cf = region.first().and_then(|fr| frame_column(fr, "consecutive_failures").expect("the column reads"));
 	let cf = cf.expect("consecutive_failures column").get_value(0);
 	assert_eq!(cf, Value::Int32(1), "one failure must have been recorded by the service report");
 }
@@ -326,7 +332,7 @@ fn service_finds_monitor_across_owner_user_denied() {
 
 	let found = command_as(&f.db, f.service, "CALL uptime::find_monitor($monitor_id)", mp).expect("service find");
 	assert_eq!(rows(&found), 1, "service must read the monitor it does not own via the procedure");
-	let owner = found.first().and_then(|fr| fr.column("owner").expect("the column reads")).expect("owner column");
+	let owner = found.first().and_then(|fr| frame_column(fr, "owner").expect("the column reads")).expect("owner column");
 	assert_eq!(owner.get_value(0), Value::IdentityId(f.owner), "row must be the alice-owned monitor");
 }
 
@@ -349,7 +355,7 @@ fn values(frames: &[Frame], name: &str) -> Vec<Value> {
 	let Some(frame) = frames.first() else {
 		return Vec::new();
 	};
-	let Some(col) = frame.column(name).expect("the column reads") else {
+	let Some(col) = frame_column(&frame, name).expect("the column reads") else {
 		return Vec::new();
 	};
 	(0..frame.row_count()).map(|i| col.get_value(i)).collect()
@@ -422,4 +428,9 @@ fn report_result_ignores_region_rows_another_owner_planted_on_the_monitor() {
 		vec![Value::Utf8("up".to_string())],
 		"a planted `down` row must not turn the victim's rollup degraded"
 	);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

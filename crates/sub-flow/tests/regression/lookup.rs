@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb::{
@@ -85,8 +91,8 @@ fn set_price(db: &TestDb, table: &str, k: &str, v: i64) {
 fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 	let mut rows = Vec::new();
 	for frame in db.query("FROM app::cost") {
-		let ids = frame.column("id").expect("id reads").expect("cost must expose id");
-		let usds = frame.column("usd").expect("usd reads").expect("cost must expose usd");
+		let ids = frame_column(&frame, "id").expect("id reads").expect("cost must expose id");
+		let usds = frame_column(&frame, "usd").expect("usd reads").expect("cost must expose usd");
 		for row in 0..ids.len() {
 			let id = match ids.get_value(row) {
 				Value::Int32(id) => id,
@@ -109,7 +115,7 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 fn total(db: &TestDb) -> Option<i64> {
 	let frames = db.query("FROM app::total");
 	let frame = frames.first()?;
-	let column = frame.column("total").expect("total reads")?;
+	let column = frame_column(&frame, "total").expect("total reads")?;
 	match column.len() {
 		0 => None,
 		1 => match column.get_value(0) {
@@ -459,4 +465,9 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 		Some(15),
 		"the retraction of row 1 must carry 10, the price it was published with"
 	);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

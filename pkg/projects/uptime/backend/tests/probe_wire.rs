@@ -10,6 +10,12 @@
 //
 // It loads the real migrations via #[path] so the shipped policy DDL is what gets tested.
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
+use reifydb::Frame;
 use std::collections::HashMap;
 
 use reifydb::{
@@ -57,7 +63,7 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 		.query_as_root("from system::identities filter { name == 'alice' } map { id }", Params::None)
 		.unwrap()
 		.first()
-		.and_then(|f| f.column("id").expect("the column reads").map(|c| c.get_value(0)))
+		.and_then(|f| frame_column(&f, "id").expect("the column reads").map(|c| c.get_value(0)))
 	{
 		Some(Value::IdentityId(id)) => id,
 		other => panic!("unexpected alice id: {other:?}"),
@@ -119,9 +125,9 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 		let self_frames =
 			client.query("map { id: $identity.id, name: $identity.name }", None).await.expect("self query");
 		let self_frame = self_frames.first().expect("self frame");
-		let name = self_frame.column("name").expect("the column reads").expect("name column").get_value(0);
+		let name = frame_column(&self_frame, "name").expect("the column reads").expect("name column").get_value(0);
 		assert_eq!(name, Value::Utf8("probe_wire".to_string()), "identity name must come from the token");
-		let probe_id = match self_frame.column("id").expect("the column reads").expect("id column").get_value(0)
+		let probe_id = match frame_column(&self_frame, "id").expect("the column reads").expect("id column").get_value(0)
 		{
 			Value::IdentityId(id) => id,
 			other => panic!("unexpected identity id: {other:?}"),
@@ -216,4 +222,9 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 	);
 
 	let _ = server.stop();
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

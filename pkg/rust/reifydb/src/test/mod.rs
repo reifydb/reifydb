@@ -3,10 +3,11 @@
 
 use std::{fs::read_to_string, path::Path};
 
+use reifydb_codec::frame::{Frame, cell_text};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, frame::frame::Frame},
+	value::Value,
 };
 
 #[cfg(feature = "sub_flow")]
@@ -38,18 +39,18 @@ fn script_outcome(result: Result<Vec<Frame>, ValueError>) -> Result<(), String> 
 	match result {
 		Ok(frames) => {
 			if let Some(frame) = frames.last() {
-				let column = |name: &str| frame.column(name).map_err(|e| format!("{}", e));
-				let outcome_column = column("outcome")?;
-				let name_column = column("name")?;
-				let ns_column = column("namespace")?;
-				let msg_column = column("message")?;
+				let column = |name: &str| frame.column(name).map(|values| values.collect::<Vec<Value>>());
+				let outcome_column = column("outcome");
+				let name_column = column("name");
+				let ns_column = column("namespace");
+				let msg_column = column("message");
 
 				if let Some(outcome_col) = outcome_column {
 					let row_count = outcome_col.len();
 					let mut failures = Vec::new();
 
 					for i in 0..row_count {
-						let outcome = outcome_col.get_value(i);
+						let outcome = outcome_col[i].clone();
 						if matches!(&outcome, Value::Utf8(s) if s == "fail" || s == "error") {
 							let prefix = match &outcome {
 								Value::Utf8(s) if s == "fail" => "FAIL",
@@ -57,15 +58,15 @@ fn script_outcome(result: Result<Vec<Frame>, ValueError>) -> Result<(), String> 
 							};
 							let ns = ns_column
 								.as_ref()
-								.map(|col| col.as_string(i))
+								.map(|col| cell_text(&col[i]))
 								.unwrap_or_default();
 							let name = name_column
 								.as_ref()
-								.map(|col| col.as_string(i))
+								.map(|col| cell_text(&col[i]))
 								.unwrap_or_default();
 							let msg = msg_column
 								.as_ref()
-								.map(|col| col.as_string(i))
+								.map(|col| cell_text(&col[i]))
 								.unwrap_or_default();
 							failures.push(format!("{} {}::{}: {}", prefix, ns, name, msg));
 						}

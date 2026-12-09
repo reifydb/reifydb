@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{iter::repeat_n, slice::from_ref, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, FixedSizeBinaryArray, RecordBatch, make_array};
 use arrow_buffer::NullBuffer;
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{
 	decode::decode_frames,
 	encode::encode_frames,
@@ -21,7 +23,6 @@ use reifydb_value::value::{
 		wide_int_array::{wide_array, wides},
 	},
 	dictionary::DictionaryEntryId,
-	frame::frame::Frame,
 	value_type::{ValueType, field::named},
 };
 
@@ -37,11 +38,12 @@ const PAD: usize = 3;
 
 fn frame(value_type: ValueType, array: ArrayRef) -> Frame {
 	let (field, array) = named("c", value_type.into(), array);
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
 fn view(frame: &Frame) -> ColumnView<'_> {
-	ColumnView::try_from((frame.batch.column(0), frame.batch.schema_ref().field(0))).unwrap()
+	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
+	ColumnView::try_from((batch.column(0), batch.schema_ref().field(0))).unwrap()
 }
 
 fn round_trip(frame: &Frame, encoding: Encoding) -> Frame {
@@ -91,7 +93,8 @@ fn uint128_shapes(encoding: Encoding) -> Vec<Vec<u128>> {
 fn fixed(frame: &Frame, expected: ValueType) -> &FixedSizeBinaryArray {
 	let found = view(frame).get_type();
 	assert_eq!(found, expected, "expected a {expected:?} column, found {found:?}");
-	frame.batch.column(0).as_any().downcast_ref::<FixedSizeBinaryArray>().expect("a fixed size binary array")
+	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
+	batch.column(0).as_any().downcast_ref::<FixedSizeBinaryArray>().expect("a fixed size binary array")
 }
 
 fn int128s(frame: &Frame) -> &FixedSizeBinaryArray {
@@ -225,4 +228,17 @@ fn sliced_columns_round_trip_only_their_window() {
 	let sliced = fixed_array::slice(&all, PAD, PAD + entries.len());
 	let decoded = round_trip(&dictionary_column(sliced), Encoding::Plain);
 	assert_eq!(dictionary_entries(&decoded), entries);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
@@ -12,7 +17,7 @@ use crate::common::{cleanup_server, create_server_instance, start_server_and_get
 
 fn column_value(frames: &[Frame], column: &str) -> Value {
 	let frame = frames.first().expect("one frame");
-	let col = frame.column(column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
+	let col = frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
 	col.get_value(0)
 }
 
@@ -97,4 +102,9 @@ fn call_observes_the_authenticated_caller_identity() {
 	});
 
 	cleanup_server(Some(server));
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

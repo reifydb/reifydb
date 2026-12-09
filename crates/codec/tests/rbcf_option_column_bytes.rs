@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{fmt::Write as _, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, Int32Array, LargeStringArray, RecordBatch, make_array};
 use arrow_buffer::NullBuffer;
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{
 	decode::decode_frames,
 	encode::encode_frames,
@@ -18,7 +20,6 @@ use reifydb_value::value::{
 	container::{any_array::any_array_optional, dictionary_array::dictionary_array, digest_array::digest_array},
 	dictionary::DictionaryEntryId,
 	digest::Digest,
-	frame::frame::Frame,
 	value_type::{ValueType, field::named},
 };
 
@@ -206,15 +207,15 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 
 fn frame((value_type, array): Column) -> Frame {
 	let (field, array) = named("c", value_type.into(), array);
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
 fn view(frame: &Frame) -> ColumnView<'_> {
-	ColumnView::try_from((frame.batch.column(0), frame.batch.schema_ref().field(0))).unwrap()
+	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap()
 }
 
 fn names(frame: &Frame) -> Vec<String> {
-	frame.batch.schema_ref().fields().iter().map(|field| field.name().clone()).collect()
+	Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().fields().iter().map(|field| field.name().clone()).collect()
 }
 
 fn cells(array: &ArrayRef) -> (Vec<bool>, ArrayRef) {
@@ -301,11 +302,11 @@ fn pinned_rbcf_bytes_decode_to_the_fixture() {
 						view(&expected).get_type()
 					))
 				}
-				Ok(decoded) if cells(decoded.batch.column(0)) != cells(expected.batch.column(0)) => {
+				Ok(decoded) if cells(Box::leak(Box::new(batch_from_frame(&decoded))).column(0)) != cells(Box::leak(Box::new(batch_from_frame(&expected))).column(0)) => {
 					Some(format!(
 						"{name}: decoded {:?}, expected {:?}",
-						decoded.batch.column(0),
-						expected.batch.column(0)
+						Box::leak(Box::new(batch_from_frame(&decoded))).column(0),
+						Box::leak(Box::new(batch_from_frame(&expected))).column(0)
 					))
 				}
 				Ok(_) => None,
@@ -338,8 +339,21 @@ fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
 fn nested_option_pins_are_rejected_on_decode() {
 	// A column holds at most one option layer, so depth two or three bytes must never decode.
 	for (name, depth, bytes) in REJECTED_PINS {
-		let error = decode_single(name, &unhex(bytes)).map(|frame| frame.batch.num_rows()).unwrap_err();
+		let error = decode_single(name, &unhex(bytes)).map(|frame| Box::leak(Box::new(batch_from_frame(&frame))).num_rows()).unwrap_err();
 		let expected = format!("has option depth {depth}, but a column holds at most one option layer");
 		assert!(error.contains(&expected), "{error}");
 	}
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

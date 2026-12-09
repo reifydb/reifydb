@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_engine::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, frame::frame::Frame},
+	value::Value,
 };
 
 const TARGETS: [&str; 3] = ["s::t", "s::r", "s::x"];
@@ -79,10 +85,9 @@ fn bulk(t: &TestEngine, target: &str, mode: Mode, values: &[Value]) -> Result<()
 
 fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let column = frames[0]
-		.column(name)
+	let column = frame_column(&frames[0], name)
 		.unwrap()
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].batch.schema()));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", Box::leak(Box::new(batch_from_frame(&frames[0]))).schema()));
 	(0..column.len()).map(|row| column.get_value(row)).collect()
 }
 
@@ -160,4 +165,13 @@ fn bulk_inserting_castable_values_of_mixed_types_stores_them_as_the_column_type(
 			}
 		}
 	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

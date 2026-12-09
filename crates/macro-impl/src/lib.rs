@@ -19,7 +19,7 @@ pub mod typed_key;
 use proc_macro2::TokenStream;
 
 pub fn derive_from_frame(input: TokenStream) -> TokenStream {
-	derive_from_frame_with_crate(input, "reifydb_value")
+	derive_from_frame_with_crate(input, "reifydb_value", "reifydb_codec")
 }
 
 pub fn expand_catalog_shape(input: TokenStream) -> TokenStream {
@@ -42,9 +42,9 @@ pub fn operator_state_with_crate(attr: TokenStream, item: TokenStream, crate_pat
 	operator_state::operator_state_impl(attr, item, crate_path)
 }
 
-pub fn derive_from_frame_with_crate(input: TokenStream, crate_path: &str) -> TokenStream {
+pub fn derive_from_frame_with_crate(input: TokenStream, crate_path: &str, codec_path: &str) -> TokenStream {
 	match parse::parse_struct_with_crate(input, crate_path) {
-		Ok(parsed) => from_frame::expand(parsed),
+		Ok(parsed) => from_frame::expand(parsed, codec_path),
 		Err(err) => err,
 	}
 }

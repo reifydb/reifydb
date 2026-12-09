@@ -3,6 +3,7 @@
 
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{
 	actors::server::Operation,
@@ -23,7 +24,7 @@ use reifydb_sub_server::{
 };
 use reifydb_value::{
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId, uuid::Uuid7},
+	value::{identity::IdentityId, uuid::Uuid7},
 };
 use tokio::{
 	select, spawn,

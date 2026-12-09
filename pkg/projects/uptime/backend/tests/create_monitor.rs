@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
@@ -8,10 +13,11 @@ use reifydb::{
 	value::{
 		params::Params,
 		value::{
-			duration::Duration, frame::frame::Frame, identity::IdentityKind, into::IntoValue, uuid::Uuid7,
+			duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7,
 		},
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const CREATE_CALL: &str = "CALL uptime::create_monitor($id, $name, $kind, $target, $interval, $timeout, \
@@ -85,7 +91,7 @@ fn rows(frames: &[Frame]) -> usize {
 fn column(frames: &[Frame], name: &str) -> Value {
 	let frame = frames.first().expect("frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame.column(name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
 }
 
 fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
@@ -243,4 +249,9 @@ fn user_cannot_forge_the_owner_by_inserting_directly() {
 
 	let bobs = query_as(&db, bob, "from uptime::monitors map { id }", Params::None).expect("bob read");
 	assert_eq!(rows(&bobs), 0, "no monitor must have been planted in bob's account");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

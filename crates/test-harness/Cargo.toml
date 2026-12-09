@@ -23,7 +23,7 @@ reifydb-runtime = { workspace = true, optional = true }
 reifydb-engine = { workspace = true, optional = true }
 reifydb-auth = { workspace = true, optional = true }
 reifydb-sqlite = { workspace = true, optional = true }
-reifydb-codec = { workspace = true, optional = true }
+reifydb-codec = { workspace = true }
 reifydb-sdk = { workspace = true, optional = true }
 reifydb-testing-chaos = { workspace = true, optional = true, features = ["operator"] }
 reifydb-testing-sdk = { workspace = true, optional = true }
@@ -59,7 +59,6 @@ auth = ["engine", "dep:reifydb-runtime"]
 operator = [
     "engine",
     "dep:reifydb-runtime",
-    "dep:reifydb-codec",
     "dep:reifydb-testing-chaos",
     "dep:reifydb-testing-sdk",
     "dep:reifydb-flow-async",

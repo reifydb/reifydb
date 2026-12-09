@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_test_harness::engine::TestEngine;
@@ -67,9 +70,9 @@ fn run(t: &TestEngine, rql: &str) -> Result<(FieldRef, ArrayRef), Box<Diagnostic
 		return Err(err.0);
 	}
 	assert_eq!(result.frames.len(), 1, "expected one frame for {rql}, got {:?}", result.frames);
-	let schema = result.frames[0].batch.schema();
+	let schema = batch_from_frame(&result.frames[0]).schema();
 	let index = schema.index_of("v").unwrap_or_else(|_| panic!("no column v for {rql}"));
-	Ok((schema.fields()[index].clone(), result.frames[0].batch.column(index).clone()))
+	Ok((schema.fields()[index].clone(), Box::leak(Box::new(batch_from_frame(&result.frames[0]))).column(index).clone()))
 }
 
 fn same_text_on_every_row(path: &str, column: &(FieldRef, ArrayRef)) -> String {
@@ -215,4 +218,8 @@ fn an_untyped_parameter_binds_the_argument_unchanged_on_every_path() {
 			path.name
 		);
 	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

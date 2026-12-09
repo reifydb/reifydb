@@ -7,11 +7,9 @@ use std::{
 };
 
 use reifydb_client::{
-	ColumnView, Frame, WireFormat, WsClient,
-	value::value::{
-		frame::cell_width::CellWidth,
-		system_columns::{SystemColumn, row_numbers},
-	},
+	Frame, WireFormat, WsClient,
+	codec::frame::{cell_text, cell_width::CellWidth},
+	value::value::system_columns::SystemColumn,
 };
 use rustyline::{DefaultEditor, error::ReadlineError};
 use terminal_size::{Width, terminal_size};
@@ -226,16 +224,18 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 	use reifydb_client::value::util::unicode::UnicodeWidthStr;
 
 	let row_count = frame.row_count();
-	let row_numbers = row_numbers(&frame.batch).expect("#rownum reads");
+	let row_numbers: Vec<String> = frame
+		.column(SystemColumn::RowNumbers.name())
+		.map_or_else(Vec::new, |values| values.map(|value| cell_text(&value)).collect());
 	let has_row_numbers = !row_numbers.is_empty();
-	let columns: Vec<ColumnView<'_>> = frame
-		.batch
-		.schema_ref()
-		.fields()
+	let columns: Vec<(&str, Vec<String>)> = frame
+		.layout
+		.columns()
 		.iter()
-		.zip(frame.batch.columns())
-		.filter(|(field, _)| field.name() != SystemColumn::RowNumbers.name())
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).expect("a frame column reads"))
+		.filter(|column| column.name != SystemColumn::RowNumbers.name())
+		.map(|column| {
+			(column.name.as_str(), frame.rows.iter().map(|row| cell_text(&row.value(column.slot))).collect())
+		})
 		.collect();
 
 	let mut natural_widths: Vec<usize> = Vec::new();
@@ -244,16 +244,17 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 		let header_width = "rownum".width();
 		let val_width_max = row_numbers
 			.iter()
-			.map(|rn| CellWidth::new(rn.to_string().width()))
+			.map(|rn| CellWidth::new(rn.width()))
 			.max()
 			.unwrap_or(CellWidth::new(0));
 		natural_widths.push(header_width.max(val_width_max.width()));
 	}
 
-	for col in &columns {
-		let header_width = col.field.name().width();
-		let val_width_max = (0..col.len())
-			.map(|i| CellWidth::new(col.as_string(i).width()))
+	for (name, values) in &columns {
+		let header_width = name.width();
+		let val_width_max = values
+			.iter()
+			.map(|value| CellWidth::new(value.width()))
 			.max()
 			.unwrap_or(CellWidth::new(0));
 		natural_widths.push(header_width.max(val_width_max.width()));
@@ -303,11 +304,10 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 		col_idx += 1;
 	}
 
-	for col in &columns {
+	for (name, _) in &columns {
 		if col_idx >= num_cols_to_show {
 			break;
 		}
-		let name = col.field.name();
 		let w = natural_widths[col_idx];
 		let pad = w - name.width();
 		let l = pad / 2;
@@ -326,7 +326,7 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 		if has_row_numbers && col_idx < num_cols_to_show {
 			let w = natural_widths[col_idx];
 			let val = if row_idx < row_numbers.len() {
-				row_numbers[row_idx].to_string()
+				row_numbers[row_idx].clone()
 			} else {
 				"none".to_string()
 			};
@@ -337,12 +337,12 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 			col_idx += 1;
 		}
 
-		for col in &columns {
+		for (_, values) in &columns {
 			if col_idx >= num_cols_to_show {
 				break;
 			}
 			let w = natural_widths[col_idx];
-			let val = col.as_string(row_idx);
+			let val = &values[row_idx];
 			let pad = w - val.width();
 			let l = pad / 2;
 			let r = pad - l;

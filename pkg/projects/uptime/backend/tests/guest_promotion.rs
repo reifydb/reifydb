@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
@@ -9,9 +14,10 @@ use reifydb::{
 	server,
 	value::{
 		params::Params,
-		value::{duration::Duration, frame::frame::Frame, into::IntoValue, uuid::Uuid7},
+		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const PASSWORD: &str = "correct horse battery";
@@ -98,7 +104,7 @@ fn identity_column(db: &Database, identity: IdentityId, column: &str) -> Option<
 	if frame.row_count() == 0 {
 		return None;
 	}
-	match frame.column(column).expect("the column reads")?.get_value(0) {
+	match frame_column(&frame, column).expect("the column reads")?.get_value(0) {
 		Value::Utf8(v) => Some(v.to_string()),
 		other => panic!("unexpected {column} value: {other:?}"),
 	}
@@ -365,4 +371,9 @@ fn a_promoted_account_cannot_be_turned_back_into_a_guest() {
 		} => assert_eq!(signed_in, identity, "the original credential must still resolve to the account"),
 		other => panic!("the account must keep working, got {other:?}"),
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

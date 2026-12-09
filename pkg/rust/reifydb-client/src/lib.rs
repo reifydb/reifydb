@@ -49,6 +49,13 @@ pub use http::HttpClient;
 #[cfg(any(feature = "ws", feature = "grpc"))]
 use reconnect_attempts::ReconnectAttempts;
 pub use reifydb_client_derive::FromFrame;
+pub use reifydb_codec as codec;
+pub use reifydb_codec::frame::{
+	Frame,
+	extract::FrameError,
+	from_frame::FromFrameError,
+	row::{FrameRow, FrameRows},
+};
 #[cfg(any(feature = "http", feature = "ws"))]
 use reifydb_codec::json::{to::value_to_json, wire_type::WireValueType};
 pub use reifydb_value as value;
@@ -61,12 +68,6 @@ pub use reifydb_value::{
 	value::{
 		Value,
 		column_view::{ColumnView, ViewData},
-		frame::{
-			extract::FrameError,
-			frame::Frame,
-			from_frame::FromFrameError,
-			row::{FrameRow, FrameRows},
-		},
 		iso::{IsoDate, IsoDateTime, IsoDuration, IsoTime},
 		ordered_f32::OrderedF32,
 		ordered_f64::OrderedF64,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	json::to::convert_frames,
@@ -18,7 +19,7 @@ use reifydb_sub_server::{
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
 	error::Diagnostic,
-	value::{frame::frame::Frame, uuid::Uuid7},
+	value::uuid::Uuid7,
 };
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc;

@@ -4,6 +4,8 @@
 mod http;
 mod ws;
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_client::{ColumnView, Frame, Params, Value, ValueType};
@@ -40,11 +42,15 @@ pub fn list_of_records(rows: Vec<Vec<(&str, Value)>>) -> Value {
 /// prints the same, so the type is asserted separately from the single row.
 pub fn assert_echoed(frames: &[Frame], expected_type: ValueType, expected: Value) {
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let batch = &frames[0].batch;
+	let batch = &batch_from_frame(&frames[0]);
 	let column =
 		ColumnView::try_from((batch.column(0), batch.schema_ref().field(0))).expect("the first column reads");
 	assert_eq!(column.field.name(), "v");
 	assert_eq!(column.len(), 1);
 	assert_eq!(column.get_type(), expected_type);
 	assert_eq!(column.get_value(0), expected);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

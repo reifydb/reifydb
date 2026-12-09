@@ -2,20 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	frame::{encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, column_type, encode::encode_frames, options::EncodeOptions},
 	json::{none_marker, wire_type::to_json},
+	row::layout::LayoutColumn,
 };
-use reifydb_core::value::batch::views;
 use reifydb_value::{
 	reifydb_assertions,
-	value::{
-		Value,
-		column_view::ColumnView,
-		diff_type::DiffType,
-		frame::frame::Frame,
-		system_columns::{SystemColumn, row_numbers},
-		value_type::ValueType,
-	},
+	value::{Value, diff_type::DiffType, system_columns::SystemColumn, value_type::ValueType},
 };
 use serde_json::{self, Map, Value as JsonValue, to_string as json_to_string};
 
@@ -72,24 +65,35 @@ fn json_response(body: String) -> ResolvedResponse {
 
 #[inline]
 fn has_body_column(frames: &[Frame]) -> bool {
-	frames.first().map(|f| f.batch.schema_ref().column_with_name("body").is_some()).unwrap_or(false)
+	frames.first().map(|f| f.layout.position("body").is_some()).unwrap_or(false)
 }
 
 #[inline]
 fn render_body_column(frame: Frame, unwrap: bool) -> Result<String, String> {
-	let body_col = frame.try_column("body").map_err(|e| e.to_string())?;
+	let body_type = frame
+		.layout
+		.columns()
+		.iter()
+		.find(|column| column.name == "body")
+		.map(|column| column_type(&column.field_type))
+		.ok_or_else(|| "column not found: body".to_string())?;
+	let body_col: Vec<Value> = frame.try_column("body").map_err(|e| e.to_string())?.collect();
 
-	let row_count = body_col.len();
-	if body_col.is_utf8() {
-		let values: Vec<String> = (0..row_count).map(|i| body_col.as_string(i)).collect();
+	if *body_type.inner_type() == ValueType::Utf8 {
+		let values: Vec<String> = body_col
+			.into_iter()
+			.map(|value| match value {
+				Value::Utf8(text) => text,
+				_ => "none".to_string(),
+			})
+			.collect();
 		if unwrap || values.len() == 1 {
 			Ok(values.into_iter().next().unwrap())
 		} else {
 			Ok(format!("[{}]", values.join(", ")))
 		}
 	} else {
-		let json_values: Vec<JsonValue> =
-			(0..row_count).map(|i| body_col.get_value(i).to_json_value()).collect();
+		let json_values: Vec<JsonValue> = body_col.iter().map(Value::to_json_value).collect();
 		reifydb_assertions! {
 			let len = json_values.len();
 			assert!(
@@ -135,16 +139,14 @@ fn row_value(column_type: &ValueType, value: Value) -> JsonValue {
 
 fn frame_types(frame: &Frame) -> Result<JsonValue, String> {
 	let mut types = Map::new();
-	for view in column_views(frame)? {
-		types.insert(view.field.name().clone(), to_json(&view.get_type()));
+	for column in data_columns(frame) {
+		types.insert(column.name.clone(), to_json(&column_type(&column.field_type)));
 	}
 	Ok(JsonValue::Object(types))
 }
 
-fn column_views(frame: &Frame) -> Result<Vec<ColumnView<'_>>, String> {
-	let mut columns = views(&frame.batch).map_err(|e| e.to_string())?;
-	columns.retain(|view| view.field.name() != SystemColumn::RowNumbers.name());
-	Ok(columns)
+fn data_columns(frame: &Frame) -> Vec<&LayoutColumn> {
+	frame.layout.columns().iter().filter(|column| column.name != SystemColumn::RowNumbers.name()).collect()
 }
 
 #[inline]
@@ -173,16 +175,19 @@ fn frames_to_json_rows(frames: &[Frame]) -> Result<Vec<Vec<JsonValue>>, String> 
 }
 
 fn frame_json_rows(frame: &Frame) -> Result<Vec<JsonValue>, String> {
-	let numbers = row_numbers(&frame.batch).map_err(|e| e.to_string())?;
-	let columns = column_views(frame)?;
-	Ok((0..frame.batch.num_rows())
-		.map(|i| {
+	let numbers = frame.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name());
+	let columns: Vec<(&LayoutColumn, ValueType)> =
+		data_columns(frame).into_iter().map(|column| (column, column_type(&column.field_type))).collect();
+	Ok(frame
+		.rows
+		.iter()
+		.map(|row| {
 			let mut obj = Map::new();
-			if let Some(rn) = numbers.get(i) {
-				obj.insert(SystemColumn::RowNumbers.name().to_string(), JsonValue::from(rn.value()));
+			if let Some(Value::Uint64(rn)) = numbers.map(|column| row.value(column.slot)) {
+				obj.insert(SystemColumn::RowNumbers.name().to_string(), JsonValue::from(rn));
 			}
-			for view in &columns {
-				obj.insert(view.field.name().clone(), row_value(&view.get_type(), view.get_value(i)));
+			for (column, column_type) in &columns {
+				obj.insert(column.name.clone(), row_value(column_type, row.value(column.slot)));
 			}
 			JsonValue::Object(obj)
 		})

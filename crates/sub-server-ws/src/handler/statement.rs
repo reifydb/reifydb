@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_core::{actors::server::Operation, metrics::execution::ExecutionMetrics};
 use reifydb_sub_core::envelope::{BinaryKind, encode_rbcf_envelope};
 use reifydb_sub_server::{
@@ -14,7 +15,7 @@ use reifydb_sub_server::{
 };
 use reifydb_value::{
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId},
+	value::identity::IdentityId,
 };
 use serde_json::{Value as JsonValue, to_string as json_to_string};
 use tokio::spawn;

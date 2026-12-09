@@ -20,19 +20,19 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true }
 reifydb-remote-proxy = { workspace = true, optional = true }
-reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-subscription = { workspace = true }
 reifydb-transaction = { workspace = true }
 reifydb-value = { workspace = true }
 
-arrow-array = { workspace = true }
 dashmap = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true }
 
 [dev-dependencies]
+reifydb-routine-abi = { workspace = true }
 reifydb-test-harness = { workspace = true }
+arrow-array = { workspace = true }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

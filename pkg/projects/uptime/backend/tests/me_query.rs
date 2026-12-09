@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb::{
 	Database, IdentityId, Value, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{frame::frame::Frame, identity::IdentityKind, system_columns::user_columns},
+		value::identity::IdentityKind,
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const ME: &str = "map { id: $identity.id, name: $identity.name, kind: $identity.kind }";
@@ -26,11 +32,11 @@ fn params(entries: &[(&str, Value)]) -> Params {
 fn column(frames: &[Frame], name: &str) -> Value {
 	let frame = frames.first().expect("frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame.column(name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
 }
 
 fn column_names(frames: &[Frame]) -> Vec<&str> {
-	user_columns(&frames.first().expect("frame").batch).map(|(field, _)| field.name().as_str()).collect()
+	frames.first().expect("frame").layout.user_columns().map(|column| column.name.as_str()).collect()
 }
 
 fn me(db: &Database, id: IdentityId) -> Vec<Frame> {
@@ -101,4 +107,9 @@ fn me_marks_a_guest_by_its_kind() {
 	assert_eq!(column(&frames, "id"), Value::IdentityId(guest));
 	assert_eq!(column(&frames, "name"), Value::Utf8("guest:visitor".to_string()));
 	assert_eq!(column(&frames, "kind"), Value::Utf8("guest".to_string()));
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

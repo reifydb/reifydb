@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
 use reifydb_core::{
 	interface::{
@@ -28,7 +34,7 @@ use reifydb_transaction::{
 	queue::scheduling::apply_ack_transitions,
 	transaction::Transaction,
 };
-use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
 
@@ -119,14 +125,14 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame.column("token").unwrap().unwrap().get_value(0) {
+	match frame_column(&frame, "token").unwrap().unwrap().get_value(0) {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn status_of(frames: &[Frame]) -> String {
-	match frames[0].column("status").unwrap().unwrap().get_value(0) {
+	match frame_column(&frames[0], "status").unwrap().unwrap().get_value(0) {
 		Value::Utf8(s) => s,
 		other => panic!("status must be Utf8, got {other:?}"),
 	}
@@ -454,4 +460,9 @@ fn test_an_ack_is_rejected_outside_a_command_transaction() {
 	let err = t.query_err(r#"CALL queue::ack("qt1:1:0:1:1:w1")"#);
 
 	assert!(err.contains("must run in a command transaction"), "{err}");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

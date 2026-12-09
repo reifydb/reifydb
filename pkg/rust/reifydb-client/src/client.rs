@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use async_trait::async_trait;
-use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
+use reifydb_codec::frame::Frame;
+use reifydb_value::{error::ValueError, params::Params};
 
 use crate::{
 	AdminResult, ChangePayload, CommandResult, LoginResult, QueryResult, WireFormat, subscription::SubscribeItem,

@@ -6,10 +6,8 @@ pub(crate) mod scratch;
 mod varlen;
 
 use reifydb_value::value::{
-	column_view::{ColumnView, ViewData},
 	diff_type::DiffType,
-	frame::frame::Frame,
-	value_type::field::enum_name,
+	value_type::{ValueType, field::FieldType},
 };
 use scratch::Scratch;
 use tracing::{Span, instrument};
@@ -17,6 +15,7 @@ use tracing::{Span, instrument};
 use crate::{
 	error::EncodeError,
 	frame::{
+		Frame, base_type,
 		encoding::plain::{encode_bitvec, encode_plain},
 		format::{
 			COL_FLAG_HAS_NONES, Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE, RBCF_MAGIC, RBCF_VERSION,
@@ -24,6 +23,7 @@ use crate::{
 		heuristics::choose_encoding,
 		options::EncodeOptions,
 	},
+	row::{layout::LayoutColumn, view::Row},
 	tag::{TypeTag, ValueKind},
 	typeinfo::encode_digest_params,
 	unscaled::params,
@@ -46,7 +46,7 @@ pub(crate) struct EncodedColumn {
 	skip_all,
 	fields(
 		frame_count = frames.len(),
-		total_rows = frames.iter().map(|f| f.batch.num_rows()).sum::<usize>(),
+		total_rows = frames.iter().map(|f| f.rows.len()).sum::<usize>(),
 		bytes,
 	),
 )]
@@ -78,8 +78,8 @@ fn write_message_header(buf: &mut [u8], frame_count: u32) {
 
 fn encode_frame(frame: &Frame, buf: &mut Vec<u8>, options: &EncodeOptions) -> Result<(), EncodeError> {
 	let frame_start = buf.len();
-	let row_count = frame.batch.num_rows() as u32;
-	let column_count = frame.batch.num_columns() as u16;
+	let row_count = frame.rows.len() as u32;
+	let column_count = frame.layout.columns().len() as u16;
 
 	reserve_frame_header(buf);
 	encode_frame_columns(frame, buf, options)?;
@@ -97,11 +97,8 @@ fn reserve_frame_header(buf: &mut Vec<u8>) {
 
 #[inline]
 fn encode_frame_columns(frame: &Frame, buf: &mut Vec<u8>, options: &EncodeOptions) -> Result<(), EncodeError> {
-	let schema = frame.batch.schema_ref();
-	for (field, array) in schema.fields().iter().zip(frame.batch.columns()) {
-		let view = ColumnView::try_from((array, field.as_ref()))
-			.map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
-		encode_column(field.name(), &view, buf, options)?;
+	for column in frame.layout.columns() {
+		encode_column(column, &frame.rows, buf, options)?;
 	}
 	Ok(())
 }
@@ -117,20 +114,29 @@ fn write_frame_header(buf: &mut [u8], frame_start: usize, row_count: u32, column
 }
 
 fn encode_column(
-	name: &str,
-	view: &ColumnView<'_>,
+	column: &LayoutColumn,
+	rows: &[Row],
 	buf: &mut Vec<u8>,
 	options: &EncodeOptions,
 ) -> Result<(), EncodeError> {
-	let scratch = Scratch::from_view(view)?;
+	let base_type = base_type(&column.field_type);
+	let mut scratch = Scratch::for_type(&base_type, rows.len());
+	for row in rows {
+		scratch.push(row.value(column.slot))?;
+	}
 	let desired = options.force_encoding.unwrap_or_else(|| choose_encoding(&scratch, options.compression));
-	let enc = try_encode_with(view, &scratch, desired)?;
-	write_column(name, &enc, buf);
+	let enc = try_encode_with(&column.field_type, &base_type, &scratch, desired)?;
+	write_column(&column.name, &enc, buf);
 	Ok(())
 }
 
-fn try_encode_with(view: &ColumnView<'_>, scratch: &Scratch, desired: Encoding) -> Result<EncodedColumn, EncodeError> {
-	let has_nones = view.is_nullable() || view.is_none();
+fn try_encode_with(
+	field_type: &FieldType,
+	base_type: &ValueType,
+	scratch: &Scratch,
+	desired: Encoding,
+) -> Result<EncodedColumn, EncodeError> {
+	let has_nones = matches!(field_type.value_type, None | Some(ValueType::Option(_)));
 	let row_count = scratch.len() as u32;
 
 	let result = match desired {
@@ -146,11 +152,10 @@ fn try_encode_with(view: &ColumnView<'_>, scratch: &Scratch, desired: Encoding) 
 		None => {
 			let plain = encode_plain(scratch)?;
 			let mut extra = Vec::new();
-			if let ViewData::Digest {
+			if let ValueType::Digest {
 				inner: digest_inner,
 				accuracy,
-				..
-			} = &view.data
+			} = base_type
 			{
 				encode_digest_params(digest_inner, *accuracy, &mut extra)?;
 			}
@@ -167,17 +172,17 @@ fn try_encode_with(view: &ColumnView<'_>, scratch: &Scratch, desired: Encoding) 
 		}
 	};
 
-	if let Some((precision, scale)) = params(&view.base_type()) {
+	if let Some((precision, scale)) = params(base_type) {
 		enc.extra = vec![precision.value(), scale.value()];
 	}
 
 	if has_nones {
-		enc.type_code = TypeTag::of_type(&view.get_type())?.byte();
+		enc.type_code = TypeTag::of_type(&ValueType::Option(Box::new(base_type.clone())))?.byte();
 		enc.nones = encode_bitvec(&scratch.defined);
 		enc.flags |= COL_FLAG_HAS_NONES;
 	}
-	if let Some(name) = enum_name(view.field).map_err(|error| EncodeError::UnsupportedType(error.to_string()))? {
-		mark_enum(&mut enc, &name)?;
+	if let ValueType::Enum(name) = base_type {
+		mark_enum(&mut enc, name)?;
 	}
 	enc.row_count = row_count;
 	Ok(enc)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 
 fn seeded() -> TestEngine {
@@ -11,7 +12,7 @@ fn seeded() -> TestEngine {
 	t
 }
 
-fn ids(frames: &[reifydb_value::value::frame::frame::Frame]) -> Vec<i32> {
+fn ids(frames: &[Frame]) -> Vec<i32> {
 	frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect()
 }
 

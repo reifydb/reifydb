@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
 use reifydb_routine_abi::value_call::split_batch;
@@ -23,7 +24,6 @@ use reifydb_value::value::{
 	diff_type::DiffType,
 	digest::Digest,
 	duration::Duration,
-	frame::frame::Frame,
 	uuid::Uuid7,
 	value_type::{
 		ValueType,
@@ -38,7 +38,7 @@ fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffTy
 }
 
 fn frame(column: (FieldRef, ArrayRef)) -> Frame {
-	Frame::from(batch(vec![column]).unwrap())
+	frame_from_batch(batch(vec![column]).unwrap())
 }
 
 fn unencodable_digest() -> (FieldRef, ArrayRef) {
@@ -60,7 +60,7 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 	// instead.
 	let columns = frame(unencodable_digest()).batch;
 	assert!(
-		encode_frames(&[Frame::from(columns.clone()).with_op(DiffType::Insert)], &EncodeOptions::fast())
+		encode_frames(&[frame_from_batch(columns.clone()).with_op(DiffType::Insert)], &EncodeOptions::fast())
 			.is_err(),
 		"the change must be unencodable for this test to mean anything"
 	);
@@ -69,7 +69,7 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 	assert_eq!(
 		sink.send_change(
 			WireFormat::Rbcf,
-			vec![(SubscriptionId(1), vec![Frame::from(columns.clone()).with_op(DiffType::Insert)])]
+			vec![(SubscriptionId(1), vec![frame_from_batch(columns.clone()).with_op(DiffType::Insert)])]
 		),
 		ChangeDelivery::Delivered {
 			failed: vec![SubscriptionId(1)]
@@ -101,4 +101,13 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 		other => panic!("expected a close event on the stream, got {other:?}"),
 	}
 	assert!(rx.try_recv().is_err(), "nothing may follow the close");
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

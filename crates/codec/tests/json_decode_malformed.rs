@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::{
 	NONE_MARKER,
 	from::{frames_from_envelope, frames_from_json},
 	none_marker,
 };
-use reifydb_value::value::{Value, column_view::ColumnView, frame::frame::Frame};
+use reifydb_value::value::{Value, column_view::ColumnView};
 use serde_json::{Value as JsonValue, json, to_string};
 
 fn one_column(ty: JsonValue, payload: Vec<String>) -> JsonValue {
@@ -95,6 +98,11 @@ fn a_bare_digest_column_still_reads_an_empty_slot_marker_as_none() {
 
 	let frames = decode(one_column(ty, vec![NONE_MARKER.to_string()])).expect("an empty digest slot must decode");
 
-	let column = ColumnView::try_from((frames[0].batch.column(0), frames[0].batch.schema_ref().field(0))).unwrap();
+	let batch = batch_from_frame(&frames[0]);
+	let column = ColumnView::try_from((batch.column(0), batch.schema_ref().field(0))).unwrap();
 	assert!(matches!(column.get_value(0), Value::None { .. }));
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

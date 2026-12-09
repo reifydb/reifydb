@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::value::system_columns::column_view;
+use reifydb_value::error::ValueError;
+use arrow_array::RecordBatch;
 use std::{error::Error, future::Future, sync::Arc};
 
 use reifydb::runtime::context::clock::Clock;
@@ -49,7 +53,7 @@ pub async fn recv_with_timeout(sub: &mut GrpcSubscription, timeout_ms: u64) -> O
 }
 
 pub fn find_column<'a>(frame: &'a Frame, name: &str) -> Option<ColumnView<'a>> {
-	frame.column(name).expect("the column reads")
+	frame_column(&frame, name).expect("the column reads")
 }
 
 pub struct SubscriptionTestHarness;
@@ -137,4 +141,9 @@ impl TestContext {
 	pub async fn recv(sub: &mut GrpcSubscription) -> Option<GrpcChange> {
 		recv_with_timeout(sub, 5000).await
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

@@ -6,7 +6,6 @@ use reifydb_value::{
 	encoding::LeBytes,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
 		dictionary::DictionaryEntryId,
 		value_type::ValueType,
@@ -123,14 +122,6 @@ impl Scratch {
 		}
 	}
 
-	pub(crate) fn from_view(view: &ColumnView<'_>) -> Result<Self, EncodeError> {
-		let mut scratch = Self::for_type(&view.base_type(), view.len());
-		for index in 0..view.len() {
-			scratch.push(view.get_value(index))?;
-		}
-		Ok(scratch)
-	}
-
 	pub(crate) fn len(&self) -> usize {
 		self.defined.len()
 	}
@@ -190,6 +181,7 @@ impl Scratch {
 				Value::Uuid7(value),
 			) => bytes.extend_from_slice(&LeBytes::to_le_bytes(&value)),
 			(Cells::Utf8(cells), Value::Utf8(value)) => cells.push(value),
+			(Cells::Utf8(cells), Value::Enum(value)) => cells.push(value.variant),
 			(Cells::Enum(cells), Value::Enum(value)) => cells.push(value.variant),
 			(Cells::Enum(cells), Value::Utf8(value)) => cells.push(value),
 			(Cells::Blob(cells), Value::Blob(value)) => cells.push(value.as_bytes().to_vec()),

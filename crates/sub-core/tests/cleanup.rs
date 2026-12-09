@@ -3,6 +3,7 @@
 
 use std::{future::Future, sync::Arc};
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_core::interface::catalog::{
 	id::subscription::SubscriptionId,
@@ -20,7 +21,7 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
 	value::{
-		duration::Duration, frame::frame::Frame, identity::IdentityId,
+		duration::Duration, identity::IdentityId,
 		subscription::hydration_rows::HydrationRows, uuid::Uuid7,
 	},
 };

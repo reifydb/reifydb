@@ -3,10 +3,11 @@
 
 use std::fmt::Debug;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::{error::Diagnostic, value::frame::frame::Frame};
+use reifydb_value::error::Diagnostic;
 
 #[derive(Debug, Clone)]
 pub struct SubscribedEntry {

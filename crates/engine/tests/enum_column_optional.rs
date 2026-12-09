@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{Value, column_view::ColumnView, frame::frame::Frame, system_columns::user_columns};
+use reifydb_value::value::{Value, column_view::ColumnView, system_columns::user_columns};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -15,11 +18,11 @@ fn engine() -> TestEngine {
 
 fn status_rows(frames: &[Frame]) -> Vec<Vec<(String, Value)>> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let columns: Vec<_> = user_columns(&frames[0].batch)
+	let columns: Vec<_> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0]))))
 		.filter(|(field, _)| field.name().starts_with("status"))
 		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap())
 		.collect();
-	assert!(!columns.is_empty(), "the status column is missing from {:?}", frames[0].batch.schema());
+	assert!(!columns.is_empty(), "the status column is missing from {:?}", Box::leak(Box::new(batch_from_frame(&frames[0]))).schema());
 	(0..columns[0].len())
 		.map(|row| columns.iter().map(|c| (c.field.name().clone(), c.get_value(row))).collect())
 		.collect()
@@ -56,4 +59,8 @@ fn a_none_in_a_non_optional_enum_column_is_rejected_as_a_none_not_a_missing_colu
 
 	assert!(!error.contains("column not found"), "a none must not be reported as an unknown column, got {error}");
 	assert!(error.contains("non-optional"), "the error must say the column is not optional, got {error}");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

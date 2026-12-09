@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::query::QueryPlan;
@@ -11,7 +14,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, frame::frame::Frame, identity::IdentityId, system_columns::SystemColumn},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn},
 };
 
 use crate::vm::{
@@ -19,7 +22,7 @@ use crate::vm::{
 	vm::Vm,
 	volcano::{
 		compile::compile,
-		query::{QueryContext, QueryNode, charge_query_memory_bytes, collect_result, query_budget},
+		query::{QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
 	},
 };
 
@@ -61,8 +64,8 @@ impl<'a> Vm<'a> {
 			&self.symbols,
 			self.identity,
 		)?;
-		let batch = collect_result(&mut node, &mut std_txn, &mut context)?;
-		self.emit_batch(batch, services, tx, result)
+		let (layout, rows) = collect_rows(&mut node, &mut std_txn, &mut context)?;
+		self.emit_rows(&layout, rows, services, tx, result)
 	}
 }
 

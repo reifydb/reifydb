@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::{
 	collections::{HashMap, HashSet},
 	thread,
@@ -480,7 +484,7 @@ fn two_monitor_db() -> TestDb {
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
 	let frame = frames.first().expect("identity frame");
-	let col = frame.column("id").unwrap().expect("id column");
+	let col = frame_column(&frame, "id").unwrap().expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -713,4 +717,9 @@ fn hydrate_returns_subscription_not_found_for_unknown_id() {
 		HydrateError::SubscriptionNotFound => {}
 		other => panic!("unexpected error: {:?}", other),
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

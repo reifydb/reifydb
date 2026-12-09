@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
+use reifydb_codec::frame::Frame;
+use reifydb_value::{error::ValueError, params::Params};
 use serde_json::Value as JsonValue;
 
 use crate::{

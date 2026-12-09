@@ -5,10 +5,12 @@
 //! wire format changed, which breaks the TypeScript port and every persisted byte sequence, so it
 //! is never a test to regenerate casually. REIFYDB_GOLDEN_WRITE=1 rewrites them deliberately.
 
+use reifydb_routine_abi::value_call::split_batch;
 use std::{fs, path::PathBuf, str::FromStr, sync::Arc};
 
 use arrow_array::{ArrayRef, BooleanArray, Int32Array, LargeStringArray, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
@@ -24,7 +26,6 @@ use reifydb_value::value::{
 	decimal::Decimal,
 	dictionary::DictionaryEntryId,
 	duration::Duration,
-	frame::frame::Frame,
 	identity::IdentityId,
 	ordered_f32::OrderedF32,
 	ordered_f64::OrderedF64,
@@ -168,7 +169,7 @@ fn golden_rbcf_frames() {
 		.into_iter()
 		.map(|(name, value_type, array)| named(name, value_type.into(), array))
 		.unzip();
-	let frame = Frame::from(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap());
+	let frame = frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap());
 	let bytes = encode_frames(&[frame], &EncodeOptions::none()).unwrap();
 	check_case("frames/plain_mixed.bin", &bytes);
 }
@@ -217,5 +218,14 @@ fn golden_key_codec_decodes() {
 
 		assert_eq!(decoded, value, "golden fixture {path} must decode back to the value it was written from");
 		assert!(de.is_empty(), "golden fixture {path} must be consumed exactly, with no trailing bytes");
+	}
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
 	}
 }

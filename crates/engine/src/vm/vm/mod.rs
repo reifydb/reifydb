@@ -5,6 +5,7 @@ pub(crate) mod run;
 
 use std::sync::{Arc, LazyLock};
 
+use reifydb_codec::frame::Frame;
 use reifydb_core::{internal_error, value::batch::empty_batch};
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -17,7 +18,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, frame::frame::Frame, identity::IdentityId},
+	value::{Value, identity::IdentityId},
 };
 
 use super::{

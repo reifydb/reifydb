@@ -55,6 +55,7 @@ fn parse_optional_duration(field: &str, raw: Option<&str>) -> Result<Option<Dura
 pub mod native {
 	use std::{collections::HashMap, sync::Arc};
 
+	use reifydb_codec::frame::Frame;
 	use reifydb_core::{
 		actors::server::Operation, interface::catalog::id::buffer::QueueId,
 		metrics::execution::ExecutionMetrics,
@@ -63,7 +64,7 @@ pub mod native {
 	use reifydb_runtime::sync::waiter::WaiterHandle;
 	use reifydb_value::{
 		params::Params,
-		value::{Value, duration::Duration, frame::frame::Frame, identity::IdentityId},
+		value::{Value, duration::Duration, identity::IdentityId},
 	};
 	use tokio::{
 		sync::oneshot,

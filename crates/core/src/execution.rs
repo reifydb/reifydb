@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Deref;
+use std::{ops::Deref, sync::Arc};
 
-use reifydb_value::{
-	error::ValueError,
-	value::{
-		frame::frame::Frame,
-		system_columns::{SystemColumn, keep_system_columns},
-	},
-};
+use reifydb_codec::{frame::Frame, row::layout::RowLayout};
+use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 
 use crate::{internal_err, metrics::execution::ExecutionMetrics};
 
@@ -42,7 +37,14 @@ impl ExecutionResult {
 		for (frame, named) in self.frames.iter_mut().zip(&self.named_system_columns) {
 			let mut keep = named.clone();
 			keep.push(SystemColumn::RowNumbers);
-			frame.batch = keep_system_columns(&frame.batch, &keep)?;
+			let kept = frame
+				.layout
+				.columns()
+				.iter()
+				.filter(|column| SystemColumn::from_name(&column.name).is_none_or(|system| keep.contains(&system)))
+				.cloned()
+				.collect();
+			frame.layout = Arc::new(RowLayout::new(kept));
 		}
 		Ok(())
 	}

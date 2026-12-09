@@ -7,9 +7,12 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
-	view::{Row, RowOverlayIndex, RowSlot},
+use reifydb_codec::{
+	frame::enum_names::name_enums,
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 };
 use reifydb_core::{
 	interface::{
@@ -30,11 +33,9 @@ use reifydb_value::{
 	value::{
 		Value,
 		diff_type::DiffType,
-		enum_variant::EnumVariant,
 		row_number::RowNumber,
 		sumtype::SumTypeId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -54,74 +55,7 @@ impl EnumNames {
 	}
 
 	fn apply(&self, layout: RowLayout, rows: Vec<Row>) -> Result<(RowLayout, Vec<Row>), ValueError> {
-		let named: Vec<(usize, &String, &HashMap<u8, String>)> = layout
-			.columns()
-			.iter()
-			.enumerate()
-			.filter_map(|(index, column)| {
-				column.field_type.sumtype.and_then(|id| self.0.get(&id)).map(|(r#enum, variants)| (index, r#enum, variants))
-			})
-			.collect();
-		if named.is_empty() {
-			return Ok((layout, rows));
-		}
-		let start = layout
-			.columns()
-			.iter()
-			.filter_map(|column| match column.slot {
-				RowSlot::Overlay(index) => Some(usize::from(index) + 1),
-				_ => None,
-			})
-			.max()
-			.unwrap_or(0);
-		let mut columns = layout.columns().to_vec();
-		for (offset, (index, r#enum, _)) in named.iter().enumerate() {
-			let column = &layout.columns()[*index];
-			let enum_type = ValueType::Enum((*r#enum).clone());
-			columns[*index] = LayoutColumn {
-				name: column.name.strip_suffix("_tag").unwrap_or(&column.name).to_string(),
-				field_type: FieldType::from(match column.field_type.value_type {
-					Some(ValueType::Option(_)) => ValueType::Option(Box::new(enum_type)),
-					_ => enum_type,
-				}),
-				slot: RowSlot::Overlay(RowOverlayIndex::try_from(start + offset)?),
-			};
-		}
-		let rows = rows
-			.into_iter()
-			.map(|row| {
-				let mut cells = Vec::with_capacity(named.len());
-				for (index, r#enum, variants) in &named {
-					let column = &layout.columns()[*index];
-					cells.push(match row.value(column.slot) {
-						Value::Uint8(tag) => {
-							let variant = variants.get(&tag).ok_or_else(|| {
-								internal_error!(
-									"tag {tag} of {} is outside its variants",
-									column.name
-								)
-							})?;
-							Value::Enum(EnumVariant::new(r#enum.as_str(), variant.clone()))
-						}
-						Value::None {
-							..
-						} => Value::none_of(ValueType::Enum((*r#enum).clone())),
-						other => {
-							return Err(internal_error!(
-								"sumtype tag column {} holds {:?}, not a uint8",
-								column.name,
-								other
-							));
-						}
-					});
-				}
-				let (bases, mut overlay) = row.into_parts();
-				overlay.truncate(start);
-				overlay.extend(cells);
-				Ok(Row::new(bases, overlay))
-			})
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok((RowLayout::new(columns), rows))
+		name_enums(&layout, rows, &self.0)
 	}
 }
 

@@ -8,6 +8,7 @@ use std::thread::sleep;
 use std::time::Duration as StdDuration;
 use std::{ops::Deref, sync::Arc, thread};
 
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::{
 	cache::CatalogCache,
 	catalog::{
@@ -56,7 +57,7 @@ use reifydb_value::{
 	byte_size::ByteSize,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, constraint::TypeConstraint, frame::frame::Frame, identity::IdentityId, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, identity::IdentityId, value_type::ValueType},
 };
 use reifydb_wal::lsn::Lsn;
 

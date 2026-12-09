@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::decode::decode_frames,
 	json::{excerpt, types::ResponseFrame},
@@ -10,7 +11,7 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
 	params::Params,
-	value::{duration::Duration, frame::frame::Frame, temporal::parse::duration::parse_duration},
+	value::{duration::Duration, temporal::parse::duration::parse_duration},
 };
 use reqwest::{Client as ReqwestClient, Error as ReqwestError, header::HeaderMap};
 use serde::{Deserialize, Serialize};

@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
-	value::{Value, decimal::Decimal, frame::frame::Frame},
+	value::{Value, decimal::Decimal},
 };
 
 const PER_ROW: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
@@ -20,7 +26,7 @@ fn command(t: &TestEngine, rql: &str, params: Params) -> Vec<Frame> {
 }
 
 fn texts(frames: &[Frame], name: &str) -> Vec<String> {
-	let column = frames.last().unwrap().column(name).unwrap().expect("column");
+	let column = frame_column(&frames.last().unwrap(), name).unwrap().expect("column");
 	(0..column.len()).map(|i| column.get_value(i).to_string()).collect()
 }
 
@@ -92,4 +98,9 @@ fn a_vectorized_udf_whose_branches_return_decimals_of_mixed_scale_keeps_every_va
 			vec![("10".to_string(), format!("{ten:0<4}")), ("5".to_string(), format!("{five:0<4}"))]
 		);
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

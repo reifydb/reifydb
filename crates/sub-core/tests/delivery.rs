@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
 use std::{sync::Arc, time::Duration as StdDuration};
 
 use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	frame::{encode::encode_frames, options::EncodeOptions},
@@ -26,7 +28,7 @@ use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
-		Value, column_view::ColumnView, diff_type::DiffType, duration::Duration, frame::frame::Frame,
+		Value, column_view::ColumnView, diff_type::DiffType, duration::Duration,
 		uuid::Uuid7,
 	},
 };
@@ -94,7 +96,7 @@ impl WireSink for RecordingSink {
 			self.calls.lock().push(Call::Change(
 				sent.into_iter()
 					.map(|(id, frames)| {
-						(id, frames.iter().map(|frame| first_value(&frame.batch)).collect())
+						(id, frames.iter().map(|frame| first_value(&*Box::leak(Box::new(batch_from_frame(&frame))))).collect())
 					})
 					.collect(),
 			));
@@ -132,7 +134,7 @@ fn staged(value: i64) -> (Arc<RowLayout>, Vec<Row>) {
 }
 
 fn frame(value: i64) -> Frame {
-	Frame::from(row(value)).with_op(DiffType::Insert)
+	frame_from_batch(row(value)).with_op(DiffType::Insert)
 }
 
 fn millis(ms: i64) -> Duration {
@@ -402,4 +404,17 @@ fn a_connection_lost_during_flush_keeps_its_ids_for_cleanup() {
 	f.registry.flush();
 
 	assert_eq!(f.registry.cleanup_connection(connection), vec![SubscriptionId(1)]);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_codec::frame::Frame;
 use std::{collections::HashSet, sync::Arc};
 
 use arrow_array::{RecordBatch, UInt64Array};
@@ -50,7 +52,7 @@ fn columns_with_row_number(id: i64, row_number: u64) -> RecordBatch {
 }
 
 fn encode_one(sub_id: SubscriptionId, op: DiffType, columns: RecordBatch, format: WireFormat) -> PushMessage {
-	let (message, failed) = encode_entries(format, vec![(sub_id, vec![Frame::from(columns).with_op(op)])]);
+	let (message, failed) = encode_entries(format, vec![(sub_id, vec![frame_from_batch(columns).with_op(op)])]);
 	assert!(failed.is_empty(), "a well formed change must encode");
 	message.expect("one encoded entry yields one push")
 }
@@ -132,14 +134,14 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 	assert_eq!(row_number_column["payload"], JsonValue::from(vec!["42"]));
 
 	let payload =
-		encode_frames(&[Frame::from(columns_with_row_number(500, 42)).with_op(op)], &EncodeOptions::fast())
+		encode_frames(&[frame_from_batch(columns_with_row_number(500, 42)).with_op(op)], &EncodeOptions::fast())
 			.unwrap();
 	let rbcf = push_rbcf(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Rbcf));
 	assert!(rbcf.ends_with(&payload), "the envelope must carry the rbcf payload verbatim");
 	let decoded = decode_frames(&payload).expect("rbcf payload must decode");
 	assert_eq!(decoded.len(), 1);
 	assert_eq!(decoded[0].op, Some(op));
-	assert_eq!(row_numbers(&decoded[0].batch).unwrap(), &[RowNumber::new(42)]);
+	assert_eq!(row_numbers(&*Box::leak(Box::new(batch_from_frame(&decoded[0])))).unwrap(), &[RowNumber::new(42)]);
 }
 
 #[test]
@@ -512,4 +514,17 @@ async fn an_unsubscribed_subscription_sends_none_of_its_queued_changes() {
 	let entries = entries_of(push_rx.try_recv().expect("the remaining subscription's change must still be sent"));
 	let ids: Vec<String> = entries.iter().map(|entry| entry.subscription_id.clone()).collect();
 	assert_eq!(ids, vec![sub_b.to_string()]);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

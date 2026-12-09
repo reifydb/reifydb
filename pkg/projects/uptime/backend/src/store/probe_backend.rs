@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::value::{params::Params, value::frame::frame::Frame};
+use reifydb::{Frame, value::params::Params};
 
 use crate::{error::ApiError, store::ProbeBackend};
 

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::value::value::system_columns::column_view;
+use reifydb::routine::abi::value_call::collect_batch;
+use reifydb::value::error::ValueError;
+use reifydb::value::value::column_view::ColumnView;
+use reifydb::arrow_array::RecordBatch;
+use reifydb::Frame;
 use std::collections::HashMap;
 
 use axum::extract::{Path, State};
@@ -47,7 +53,7 @@ fn new_user(db: &Database, name: &str) -> IdentityId {
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	match r.frames.first().and_then(|f| f.column("id").expect("the column reads")).map(|c| c.get_value(0)) {
+	match r.frames.first().and_then(|f| frame_column(&f, "id").expect("the column reads")).map(|c| c.get_value(0)) {
 		Some(Value::IdentityId(id)) => id,
 		other => panic!("unexpected identity for {name}: {other:?}"),
 	}
@@ -130,4 +136,9 @@ fn another_owners_monitor_planted_on_a_page_is_not_published() {
 	plant_member(&db, attacker, page, create_monitor(&db, victim, "victim monitor"));
 
 	assert_eq!(published(&st, "mine"), vec!["own monitor".to_string()]);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

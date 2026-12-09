@@ -41,6 +41,12 @@ pub use reifydb_auth::error::AuthError;
 pub use reifydb_catalog as catalog;
 pub use reifydb_catalog::error::CatalogError;
 pub use reifydb_codec as codec;
+pub use reifydb_codec::frame::{
+	Frame,
+	extract::FrameError,
+	from_frame::{FromFrame, FromFrameError},
+	row::{FrameRow, FrameRows},
+};
 pub use reifydb_core as core;
 #[cfg(feature = "sub_server")]
 pub use reifydb_core::actors::server::Operation;
@@ -175,12 +181,6 @@ pub use reifydb_value::{
 	value::{
 		Value,
 		column_view::{ColumnView, ViewData},
-		frame::{
-			extract::FrameError,
-			frame::Frame,
-			from_frame::{FromFrame, FromFrameError},
-			row::{FrameRow, FrameRows},
-		},
 		identity::IdentityId,
 		iso::{IsoDate, IsoDateTime, IsoDuration, IsoTime},
 		ordered_f32::OrderedF32,

@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
-	value::{diff_type::DiffType, duration::Duration, frame::frame::Frame},
+	value::{diff_type::DiffType, duration::Duration},
 };
 use tokio::sync::Notify;
 use tracing::{instrument, warn};
@@ -34,11 +34,11 @@ impl<S: WireSink> SubscriptionDelivery for SubscriptionRegistry<S> {
 			buffer.push((op, layout, rows));
 			return DeliveryResult::Delivered;
 		}
-		let columns = collect_batch(&layout, &rows).unwrap_or_else(|error| {
+		let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
 			panic!("subscription {} staged rows do not collect into a frame: {error}", subscription_id.0)
 		});
 		let now = self.clock.now().to_millis();
-		state.pending.push(Frame::from(columns).with_op(op), now);
+		state.pending.push(frame.with_op(op), now);
 		DeliveryResult::Delivered
 	}
 

@@ -5,6 +5,9 @@
 // the underlying storage. These tests observe the view only through queries, so a broken write or
 // read path surfaces as a wrong count: a non-partitioned scan of a partitioned view returns zero.
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb::{Params, WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_value::value::{duration::Duration, system_columns::row_numbers};
 
@@ -362,7 +365,7 @@ fn series_backed_partitioned_view_rows_keep_distinct_row_numbers() {
 	let mut seen: Vec<u64> = db
 		.query("FROM test::s")
 		.iter()
-		.flat_map(|frame| row_numbers(&frame.batch).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>())
+		.flat_map(|frame| row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>())
 		.collect();
 	seen.sort();
 	let mut distinct = seen.clone();
@@ -806,4 +809,8 @@ fn downstream_view_update_non_partition_column_allowed() {
 
 	db.command("UPDATE test::events { n: 42 } FILTER n == 1");
 	db.await_row_count("FROM test::v FILTER n == 42", 1, Duration::from_seconds_const(5));
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

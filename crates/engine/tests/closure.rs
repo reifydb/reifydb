@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
-	Value, column_view::ColumnView, frame::frame::Frame, identity::IdentityId, system_columns::user_columns,
+	Value, column_view::ColumnView, identity::IdentityId, system_columns::user_columns,
 };
 
 fn run_script(rql: &str) -> Vec<Frame> {
@@ -19,7 +22,7 @@ fn scalar_i64(frames: &[Frame]) -> i64 {
 	// Widens whatever integer width the expression happened to produce, so tests can assert on
 	// the value without pinning the result type.
 	let frame = &frames[0];
-	let (field, array) = user_columns(&frame.batch).next().unwrap();
+	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).next().unwrap();
 	let val = ColumnView::try_from((array, field.as_ref())).unwrap().get_value(0);
 	match val {
 		Value::Int8(v) => v as i64,
@@ -80,4 +83,8 @@ fn test_closure_nested_with_local_variable() {
 		"let $x = 100; let $outer = () { let $local = 42; let $inner = () { $local }; $inner() }; $outer()",
 	);
 	assert_eq!(scalar_i64(&frames), 42);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

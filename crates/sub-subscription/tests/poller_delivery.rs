@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
@@ -22,11 +23,12 @@ use reifydb::{
 	value::{
 		error::Diagnostic,
 		value::{
-			Value, column_view::ColumnView, diff_type::DiffType, duration::Duration, frame::frame::Frame,
+			Value, column_view::ColumnView, diff_type::DiffType, duration::Duration,
 			uuid::Uuid7,
 		},
 	},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_sub_subscription::store::store_capacity::StoreCapacity;
 
 #[derive(Clone)]
@@ -60,7 +62,7 @@ impl WireSink for RecordingSink {
 	fn send_change(&self, _format: Self::Format, entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
 		let mut seen = self.seen.lock();
 		for (_, frames) in entries {
-			seen.extend(frames.iter().map(|frame| first_value(&frame.batch)));
+			seen.extend(frames.iter().map(|frame| first_value(&*Box::leak(Box::new(batch_from_frame(&frame))))));
 		}
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
@@ -164,4 +166,8 @@ fn a_warming_subscription_holds_its_changes_until_it_is_promoted() {
 	assert!(f.sink.values().is_empty(), "promotion queues the buffered changes, the next flush sends them");
 	f.registry.flush();
 	assert_eq!(f.sink.values(), vec![1, 2], "promotion must release the buffered changes, in order");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

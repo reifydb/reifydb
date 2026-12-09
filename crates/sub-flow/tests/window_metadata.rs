@@ -5,10 +5,11 @@
 // aggregated. These tests pin what each one answers and which window kinds may ask.
 
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::assert::{column_values, timed_rows};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration, frame::frame::Frame, identity::IdentityId},
+	value::{Value, duration::Duration, identity::IdentityId},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);

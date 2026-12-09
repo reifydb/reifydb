@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
+use std::sync::Arc;
 use arrow_array::{ArrayRef, BooleanArray, RecordBatch};
 use arrow_schema::FieldRef;
 use arrow_select::filter::filter_record_batch;
+use reifydb_codec::frame::Frame;
 use reifydb_core::value::{
 	batch::{batch, group::group_by, select::take_rows},
 	column::{builder::ColumnBuilder, factory, view::group_by::GroupKeyDict},
@@ -13,7 +17,6 @@ use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
 	digest::Digest,
 	duration::Duration,
-	frame::frame::Frame,
 	value_type::ValueType,
 };
 
@@ -170,8 +173,8 @@ fn frame_conversion_keeps_digests_nones_and_params_in_both_directions() {
 	let rows = rows();
 	let columns = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &rows)]).unwrap();
 
-	let frame = Frame::from(columns.clone());
-	let column = frame.try_column("d").unwrap();
+	let frame = frame_from_batch(columns.clone());
+	let column = frame_try_column(&frame, "d").unwrap();
 	assert!(column.is_nullable(), "a digest column with a none must convert to an option frame column");
 	assert!(matches!(
 		column.data,
@@ -181,7 +184,7 @@ fn frame_conversion_keeps_digests_nones_and_params_in_both_directions() {
 		}
 	));
 
-	let back = frame.batch.clone();
+	let back = batch_from_frame(&frame).clone();
 	assert_eq!(values(&first(&back)), expected(&rows));
 	assert_eq!(view(&first(&back)).get_type(), view(&first(&columns)).get_type());
 }
@@ -195,7 +198,7 @@ fn a_digest_renders_as_its_count_in_display_and_as_string() {
 	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(digest), None]);
 	assert_eq!(view(&column).as_string(0), "digest(n: 3)");
 
-	let rendered = Frame::from(batch(vec![column]).unwrap()).to_string();
+	let rendered = frame_from_batch(batch(vec![column]).unwrap()).to_string();
 	assert!(rendered.contains("digest(n: 3)"), "rendered frame lacks the digest count:\n{rendered}");
 }
 
@@ -216,4 +219,23 @@ fn grouping_by_a_digest_column_is_an_error_not_a_panic() {
 			.unwrap();
 	let err = group_by(&with_none, &["d"], &mut GroupKeyDict::new()).unwrap_err();
 	assert_eq!(err.diagnostic().code, "SERDE_003");
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_try_column(frame: &Frame, name: &str) -> Result<ColumnView<'static>, String> {
+	let batch: &'static RecordBatch =
+		Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows).map_err(|e| e.to_string())?));
+	column_view(batch, name).map_err(|e| e.to_string())?.ok_or_else(|| format!("column not found: {name}"))
 }

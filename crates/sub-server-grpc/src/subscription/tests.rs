@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
@@ -88,7 +89,7 @@ async fn test_push_frames_for_remote_subscription() {
 	let sub_remote = SubscriptionId(42);
 	registry.subscribe_remote(sub_remote, connection_id, sink, WireFormat::Rbcf);
 
-	let frames = vec![Frame::from(single_int_columns("v", 99))];
+	let frames = vec![frame_from_batch(single_int_columns("v", 99))];
 	assert!(registry.push_frames(sub_remote, frames));
 
 	registry.flush();
@@ -106,7 +107,7 @@ async fn closing_a_remote_subscription_sends_its_pending_change_then_the_close()
 	let (registry, connection_id, sink, mut rx) = registry_with_sink();
 	let sub = SubscriptionId(123);
 	registry.subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
-	assert!(registry.push_frames(sub, vec![Frame::from(single_int_columns("v", 1))]));
+	assert!(registry.push_frames(sub, vec![frame_from_batch(single_int_columns("v", 1))]));
 
 	assert!(registry.close(sub));
 
@@ -182,5 +183,14 @@ async fn test_warming_overflow_marks_subscription() {
 	match registry.promote_to_live(sub) {
 		PromoteResult::Overflowed => {}
 		other => panic!("expected Overflowed, got {:?}", other),
+	}
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
 	}
 }

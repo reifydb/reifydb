@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{params, value::frame::frame::Frame};
+use reifydb_value::params;
 
 fn collect_n(frames: &[Frame]) -> Vec<i32> {
 	let mut out: Vec<i32> =

@@ -4,6 +4,7 @@
 use std::{cell::RefCell, collections::HashMap, mem::take, sync::Arc};
 
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
@@ -34,7 +35,6 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		frame::frame::Frame,
 		value_type::{
 			ValueType,
 			field::{FieldType, to_field},

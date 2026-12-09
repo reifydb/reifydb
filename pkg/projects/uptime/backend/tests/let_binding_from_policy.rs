@@ -8,10 +8,11 @@ use reifydb::{
 	value::{
 		params::Params,
 		value::{
-			column_view::ColumnView, duration::Duration, frame::frame::Frame, into::IntoValue, uuid::Uuid7,
+			duration::Duration, into::IntoValue, uuid::Uuid7,
 		},
 	},
 };
+use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 fn build() -> Database {
@@ -48,11 +49,9 @@ fn new_user(db: &Database, name: &str) -> IdentityId {
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	let batch = &r.frames.first().expect("identity frame").batch;
-	match ColumnView::try_from((batch.column(0), batch.schema_ref().field(0)))
-		.expect("the first column reads")
-		.get_value(0)
-	{
+	let frame = r.frames.first().expect("identity frame");
+	let column = frame.layout.user_columns().next().expect("the first column reads");
+	match frame.rows[0].value(column.slot) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}

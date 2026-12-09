@@ -299,18 +299,6 @@ fn stamped(
 	.map_err(arrow_error)
 }
 
-pub fn keep_system_columns(batch: &RecordBatch, keep: &[SystemColumn]) -> Result<RecordBatch, ValueError> {
-	let indices: Vec<usize> = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.enumerate()
-		.filter(|(_, field)| SystemColumn::from_name(field.name()).is_none_or(|column| keep.contains(&column)))
-		.map(|(index, _)| index)
-		.collect();
-	batch.project(&indices).map_err(arrow_error)
-}
-
 pub fn is_system_field(field: &Field) -> bool {
 	field.name().starts_with('#')
 }

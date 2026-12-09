@@ -3,22 +3,21 @@
 
 use std::sync::Arc;
 
-use arrow_array::{Array, ArrayRef, LargeStringArray, RecordBatch, UInt8Array};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
-	view::Row,
+use reifydb_codec::{
+	frame::{
+		Frame,
+		enum_names::{EnumVariants, name_enums},
+	},
+	row::{
+		layout::{LayoutColumn, RowLayout},
+		view::Row,
+	},
 };
-use reifydb_core::{
-	error::CoreError,
-	internal_error,
-	value::batch::{batch_with, single_row},
-};
+use reifydb_core::{error::CoreError, internal_error};
 use reifydb_evaluate::{
 	stack::{Variable, strip_dollar_prefix},
 	tree::row::overlay_row,
 };
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -26,12 +25,8 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		frame::frame::Frame,
 		sumtype::SumTypeId,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field, to_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -103,34 +98,36 @@ impl<'a> Vm<'a> {
 				layout,
 				rows,
 				..
-			} => self.emit_batch(collect_batch(&layout, &rows)?, services, tx, result),
+			} => self.emit_rows(&layout, Arc::unwrap_or_clone(rows), services, tx, result),
 			Variable::Scalar {
 				value,
 				field_type,
 			} => {
 				let layout = RowLayout::overlay([(column.to_string(), field_type.clone())])?;
-				let batch = collect_batch(&layout, &[overlay_row([value.clone()])])?;
-				self.emit_batch(batch, services, tx, result)?;
+				self.emit_rows(&layout, vec![overlay_row([value.clone()])], services, tx, result)?;
 				self.emitted_scalar =
 					Some((Variable::typed_scalar(value, field_type), column.to_string()));
 				Ok(())
 			}
 			Variable::Closure(_) => {
-				result.push(Frame::from(single_row([(column, Value::none())])?));
+				let layout = RowLayout::overlay([(column.to_string(), FieldType::default())])?;
+				result.push(Frame::new(&layout, vec![overlay_row([Value::none()])])?);
 				self.emitted_scalar = Some((Variable::scalar(Value::none()), column.to_string()));
 				Ok(())
 			}
 		}
 	}
 
-	pub(crate) fn emit_batch(
+	pub(crate) fn emit_rows(
 		&mut self,
-		batch: RecordBatch,
+		layout: &RowLayout,
+		rows: Vec<Row>,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
-		result.push(Frame::from(rebuild_enums(batch, services, tx)?));
+		let (layout, rows) = named_enums(layout, rows, services, tx)?;
+		result.push(Frame::new(&layout, rows)?);
 		self.emitted_scalar = None;
 		Ok(())
 	}
@@ -316,63 +313,23 @@ fn format_column_list(names: &[String]) -> String {
 	format!("[{}]", names.join(", "))
 }
 
-fn rebuild_enums(
-	batch: RecordBatch,
+fn named_enums(
+	layout: &RowLayout,
+	rows: Vec<Row>,
 	services: &Arc<Services>,
 	tx: &mut Transaction<'_>,
-) -> Result<RecordBatch, ValueError> {
-	let schema = batch.schema();
-	let mut columns = Vec::with_capacity(batch.num_columns());
-	for (field, array) in schema.fields().iter().zip(batch.columns()) {
-		let column = match from_field(field)? {
-			FieldType {
-				sumtype: Some(id),
-				value_type,
-				..
-			} => enum_names(field, array, id, value_type, services, tx)?,
-			_ => (field.clone(), array.clone()),
-		};
-		columns.push(column);
+) -> Result<(RowLayout, Vec<Row>), ValueError> {
+	let mut names = EnumVariants::new();
+	for id in layout.columns().iter().filter_map(|column| column.field_type.sumtype) {
+		if names.contains_key(&id) {
+			continue;
+		}
+		let sumtype = services.catalog.get_sumtype(tx, id)?;
+		let namespace = services.catalog.get_namespace(tx, sumtype.namespace)?;
+		let variants = sumtype.variants.iter().map(|variant| (variant.tag, variant.name.clone())).collect();
+		names.insert(id, (format!("{}::{}", namespace.name(), sumtype.name), variants));
 	}
-	batch_with(&schema, columns, batch.num_rows())
-}
-
-fn enum_names(
-	field: &FieldRef,
-	array: &ArrayRef,
-	id: SumTypeId,
-	value_type: Option<ValueType>,
-	services: &Arc<Services>,
-	tx: &mut Transaction<'_>,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let sumtype = services.catalog.get_sumtype(tx, id)?;
-	let namespace = services.catalog.get_namespace(tx, sumtype.namespace)?;
-	let tags = array
-		.as_any()
-		.downcast_ref::<UInt8Array>()
-		.ok_or_else(|| internal_error!("sumtype tag column {} is not uint64", field.name()))?;
-	let names = tags
-		.iter()
-		.map(|tag| {
-			tag.map(|tag| {
-				sumtype.variants
-					.iter()
-					.find(|variant| variant.tag == tag)
-					.map(|variant| variant.name.as_str())
-					.ok_or_else(|| {
-						internal_error!("tag {tag} of {} is outside its variants", field.name())
-					})
-			})
-			.transpose()
-		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	let r#enum = ValueType::Enum(format!("{}::{}", namespace.name(), sumtype.name));
-	let field_type = FieldType::from(match value_type {
-		Some(ValueType::Option(_)) => ValueType::Option(Box::new(r#enum)),
-		_ => r#enum,
-	});
-	let name = field.name().strip_suffix("_tag").unwrap_or(field.name());
-	Ok((Arc::new(to_field(name, &field_type)), Arc::new(LargeStringArray::from(names))))
+	name_enums(layout, rows, &names)
 }
 
 fn widened_type(column: &LayoutColumn, other: &RowLayout) -> Option<FieldType> {

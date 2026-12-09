@@ -2,8 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use js_sys::{Array, JSON, Object, Reflect};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::to::convert_frames;
-use reifydb_value::{params::Params, value::frame::frame::Frame};
+use reifydb_value::params::Params;
 use serde_json::{Value as JsonValue, from_str as json_from_str};
 use wasm_bindgen::prelude::*;
 use web_sys::console;

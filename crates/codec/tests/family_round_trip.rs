@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, str::FromStr, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch, make_array};
 use arrow_buffer::NullBuffer;
 use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	constraint::{decode_type_constraint_info, encode_type_constraint_info},
 	extern_c::cells::{decode_decimal_cell, encode_decimal_cell},
@@ -22,7 +24,6 @@ use reifydb_value::value::{
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
 	container::decimal_array::decimal_array,
 	decimal::Decimal,
-	frame::frame::Frame,
 	value_type::{ValueType, field::named},
 };
 
@@ -56,7 +57,7 @@ fn decimal(text: &str) -> Decimal {
 fn frame(columns: Vec<(&str, ValueType, ArrayRef)>) -> Frame {
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) =
 		columns.into_iter().map(|(name, value_type, array)| named(name, value_type.into(), array)).unzip();
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap())
 }
 
 fn masked(array: ArrayRef, defined: &[bool]) -> ArrayRef {
@@ -170,13 +171,13 @@ fn json_frames_keep_precision_scale_and_values() {
 	// The text form alone loses the column type, so the wire type must carry the params back.
 	let decoded = frames_from_json(&frames_to_json(from_ref(&frame)).unwrap()).unwrap();
 	assert_eq!(decoded.len(), 1);
-	assert_eq!(frame.batch.num_columns(), decoded[0].batch.num_columns());
-	for index in 0..frame.batch.num_columns() {
-		let want = ColumnView::try_from((frame.batch.column(index), frame.batch.schema_ref().field(index)))
-			.unwrap();
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&frame))).num_columns(), Box::leak(Box::new(batch_from_frame(&decoded[0]))).num_columns());
+	let (want_batch, got_batch) = (batch_from_frame(&frame), batch_from_frame(&decoded[0]));
+	for index in 0..want_batch.num_columns() {
+		let want = ColumnView::try_from((want_batch.column(index), want_batch.schema_ref().field(index))).unwrap();
 		let got = ColumnView::try_from((
-			decoded[0].batch.column(index),
-			decoded[0].batch.schema_ref().field(index),
+			got_batch.column(index),
+			got_batch.schema_ref().field(index),
 		))
 		.unwrap();
 		let name = want.field.name();
@@ -247,4 +248,17 @@ fn a_frame_family_column_under_dict_encoding_is_rejected() {
 		bytes[at + 1] = 1;
 	});
 	assert!(error.contains("Dict encoding not supported"), "{error}");
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

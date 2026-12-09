@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
@@ -17,7 +23,7 @@ use reifydb_core::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, datetime::DateTime, frame::frame::Frame};
+use reifydb_value::value::{Value, datetime::DateTime};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
 
@@ -53,14 +59,14 @@ fn state_of(t: &TestEngine, queue: QueueId) -> QueueItemState {
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
 	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	match frames[0].column("token").unwrap().unwrap().get_value(0) {
+	match frame_column(&frames[0], "token").unwrap().unwrap().get_value(0) {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn deadline_of(frames: &[Frame]) -> DateTime {
-	match frames[0].column("deadline").unwrap().unwrap().get_value(0) {
+	match frame_column(&frames[0], "deadline").unwrap().unwrap().get_value(0) {
 		Value::DateTime(d) => d,
 		other => panic!("deadline must be DateTime, got {other:?}"),
 	}
@@ -169,4 +175,9 @@ fn test_extend_is_rejected_outside_a_command_transaction() {
 	let err = t.query_err(r#"CALL queue::extend("qt1:1:0:1:1:w1", duration::seconds(60))"#);
 
 	assert!(err.contains("must run in a command transaction"), "{err}");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

@@ -5,6 +5,10 @@
 // filter evaluated with an empty symbol table hands every authenticated subscriber every tenant's changes. Also
 // covers $name references, which must resolve at change time from the params the subscription was created with.
 
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb::{Params, testing::db::TestDb};
@@ -20,7 +24,7 @@ use crate::common::{drain_after_consumer_caught_up, extract_sub_id};
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
 	let frame = frames.first().expect("identity frame");
-	let col = frame.column("id").unwrap().expect("id column");
+	let col = frame_column(&frame, "id").unwrap().expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -190,4 +194,9 @@ fn subscription_params_resolve_in_flow_filters() {
 		vec!["bob-doc".to_string()],
 		"only rows matching the $wanted param must be delivered"
 	);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 	json::{
@@ -24,7 +26,6 @@ use reifydb_value::value::{
 	container::digest_array::digest_array,
 	digest::Digest,
 	duration::Duration,
-	frame::frame::Frame,
 	value_type::{ValueType, field::named},
 };
 use serde_json::json;
@@ -80,11 +81,11 @@ fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (ValueType, Arr
 
 fn frame((value_type, array): (ValueType, ArrayRef)) -> Frame {
 	let (field, array) = named("d", value_type.into(), array);
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
 fn view(frame: &Frame) -> ColumnView<'_> {
-	ColumnView::try_from((frame.batch.column(0), frame.batch.schema_ref().field(0))).unwrap()
+	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap()
 }
 
 fn sample_rows() -> Vec<Option<Digest>> {
@@ -308,4 +309,17 @@ fn key_serializer_returns_an_error_for_a_digest_instead_of_panicking() {
 	let mut serializer = KeySerializer::new();
 	let nested = Value::List(vec![Value::Int32(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
 	assert!(serializer.try_extend_value(&nested).is_err(), "a digest inside a list reached the key");
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

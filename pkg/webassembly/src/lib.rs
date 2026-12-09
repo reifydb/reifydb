@@ -7,6 +7,7 @@
 use std::{collections::HashMap, fmt::Write, thread};
 
 use js_sys::Reflect;
+use reifydb_codec::frame::Frame;
 use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_core::commit::position::FlowCaughtUpPosition;
 use reifydb_engine::engine::StandardEngine;
@@ -17,7 +18,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::Subsystem;
 use reifydb_sub_flow::subsystem::FlowSubsystem;
-use reifydb_value::{params::Params, value::frame::frame::Frame};
+use reifydb_value::params::Params;
 use wasm_bindgen::prelude::*;
 use web_sys::console;
 

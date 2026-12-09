@@ -4,7 +4,7 @@
 use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
 use reifydb_value::{
 	params::Params,
-	value::{identity::IdentityId, system_columns::user_columns},
+	value::identity::IdentityId,
 };
 
 fn guarded_engine() -> (TestEngine, IdentityId) {
@@ -22,7 +22,7 @@ fn columns_seen(t: &TestEngine, who: IdentityId, rql: &str) -> Vec<String> {
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
 	r.frames.iter()
 		.filter(|f| f.rows().count() > 0)
-		.flat_map(|f| user_columns(&f.batch).map(|(field, _)| field.name().clone()))
+		.flat_map(|f| f.layout.user_columns().map(|column| column.name.clone()))
 		.collect()
 }
 

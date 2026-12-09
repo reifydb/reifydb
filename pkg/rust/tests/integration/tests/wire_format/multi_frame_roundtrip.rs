@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
 use reifydb_value::value::{
 	column_view::ColumnView,
-	frame::frame::Frame,
 	system_columns::{created_at, row_numbers, updated_at},
 };
 
@@ -31,8 +33,8 @@ fn assert_col_data_eq(idx: usize, name: &str, a: &ColumnView, b: &ColumnView) {
 }
 
 fn assert_frame_eq(idx: usize, a: &Frame, b: &Frame) {
-	let a_row_numbers = row_numbers(&a.batch).expect("#rownum reads");
-	let b_row_numbers = row_numbers(&b.batch).expect("#rownum reads");
+	let a_row_numbers = row_numbers(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#rownum reads");
+	let b_row_numbers = row_numbers(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#rownum reads");
 	assert_eq!(
 		a_row_numbers.len(),
 		b_row_numbers.len(),
@@ -44,21 +46,21 @@ fn assert_frame_eq(idx: usize, a: &Frame, b: &Frame) {
 		assert_eq!(ra.value(), rb.value(), "frame[{idx}]: row_number[{i}] mismatch");
 	}
 	assert_eq!(
-		created_at(&a.batch).expect("#created_at reads").len(),
-		created_at(&b.batch).expect("#created_at reads").len(),
+		created_at(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#created_at reads").len(),
+		created_at(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#created_at reads").len(),
 		"frame[{idx}]: created_at length mismatch"
 	);
 	assert_eq!(
-		updated_at(&a.batch).expect("#updated_at reads").len(),
-		updated_at(&b.batch).expect("#updated_at reads").len(),
+		updated_at(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#updated_at reads").len(),
+		updated_at(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#updated_at reads").len(),
 		"frame[{idx}]: updated_at length mismatch"
 	);
-	assert_eq!(a.batch.num_columns(), b.batch.num_columns(), "frame[{idx}]: column count mismatch");
-	let (a_schema, b_schema) = (a.batch.schema(), b.batch.schema());
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "frame[{idx}]: column count mismatch");
+	let (a_schema, b_schema) = (Box::leak(Box::new(batch_from_frame(&a))).schema(), Box::leak(Box::new(batch_from_frame(&b))).schema());
 	for (i, (fa, fb)) in a_schema.fields().iter().zip(b_schema.fields()).enumerate() {
 		assert_eq!(fa.name(), fb.name(), "frame[{idx}]: column name mismatch");
-		let ca = ColumnView::try_from((a.batch.column(i), fa.as_ref())).expect("the original column reads");
-		let cb = ColumnView::try_from((b.batch.column(i), fb.as_ref())).expect("the decoded column reads");
+		let ca = ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&a))).column(i), fa.as_ref())).expect("the original column reads");
+		let cb = ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&b))).column(i), fb.as_ref())).expect("the decoded column reads");
 		assert_col_data_eq(idx, fa.name(), &ca, &cb);
 	}
 }
@@ -185,4 +187,8 @@ fn handler_shape_three_frames_round_trips() {
 	);
 	assert_eq!(frames.len(), 3);
 	assert_rbcf_round_trip(&frames);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

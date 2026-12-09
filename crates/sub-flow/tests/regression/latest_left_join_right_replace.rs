@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::Frame;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use reifydb::{Value, WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_value::value::{column_view::ColumnView, duration::Duration, system_columns::user_columns};
 
@@ -38,7 +41,7 @@ fn int64(value: Value) -> Option<i64> {
 
 fn totals(db: &TestDb) -> (Option<i64>, i64, i64) {
 	let frames = db.query("FROM app::total");
-	let batch = &frames.first().expect("the total view must return a frame").batch;
+	let batch = &batch_from_frame(frames.first().expect("the total view must return a frame"));
 	let values: Vec<Value> = user_columns(batch)
 		.map(|(field, array)| {
 			let column = ColumnView::try_from((array, field.as_ref())).expect("a total column reads");
@@ -86,7 +89,7 @@ fn a_right_replace_inside_one_command_ends_on_the_newest_price() {
 	db.await_all_flows(SETTLE);
 
 	let kept = db.query("FROM app::current");
-	let batch = &kept.first().expect("the ring view must return a frame").batch;
+	let batch = &batch_from_frame(kept.first().expect("the ring view must return a frame"));
 	let (field, array) = user_columns(batch).nth(1).expect("the ring view has a price column");
 	let column = ColumnView::try_from((array, field.as_ref())).expect("the price column reads");
 	assert_eq!(column.len(), 1, "a capacity one ring keeps exactly one price per key");
@@ -209,7 +212,7 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	db.await_all_flows(SETTLE);
 
 	let frames = db.query("FROM app::joined");
-	let batch = &frames.first().expect("the joined view must return a frame").batch;
+	let batch = &batch_from_frame(frames.first().expect("the joined view must return a frame"));
 	let mut rows: Vec<(Value, Value, Value)> = (0..batch.num_rows())
 		.map(|row| {
 			let mut cells = user_columns(batch).map(|(field, array)| {
@@ -229,4 +232,8 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 		],
 		"both keys must join their replaced price with left and right keys decoded to text"
 	);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

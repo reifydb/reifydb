@@ -6,14 +6,36 @@ use std::sync::Arc;
 use arrow_array::{ArrayRef, Int64Array, LargeStringArray, RecordBatch, UInt64Array};
 use arrow_schema::{FieldRef, Schema};
 
-use super::*;
-use crate::value::{
+use reifydb_value::value::{
+	column_view::ColumnView,
 	system_columns::{SystemColumn, with_system_column},
 	value_type::{
 		ValueType,
-		field::{FieldType, to_field},
+		field::{FieldType, from_field, to_field},
 	},
 };
+use smallvec::SmallVec;
+
+use super::*;
+use crate::row::{layout::RowLayout, view::Row};
+
+fn frame_of(batch: RecordBatch) -> Frame {
+	let schema = batch.schema_ref();
+	let mut columns = Vec::new();
+	let mut views = Vec::new();
+	for (field, array) in schema.fields().iter().zip(batch.columns()) {
+		columns.push((field.name().clone(), from_field(field).unwrap()));
+		views.push(ColumnView::try_from((array, field.as_ref())).unwrap());
+	}
+	let rows = (0..batch.num_rows())
+		.map(|row| Row::new(SmallVec::new(), views.iter().map(|view| view.get_value(row)).collect()))
+		.collect();
+	Frame {
+		layout: Arc::new(RowLayout::overlay(columns).unwrap()),
+		rows,
+		op: None,
+	}
+}
 
 fn column(name: &str, value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 	let field_type = FieldType {
@@ -41,7 +63,7 @@ fn make_test_frame() -> Frame {
 		Arc::new(UInt64Array::from(vec![100u64, 200, 300])),
 	)
 	.unwrap();
-	Frame::from(batch)
+	frame_of(batch)
 }
 
 #[test]

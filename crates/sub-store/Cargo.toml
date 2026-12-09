@@ -51,6 +51,8 @@ column = [
 pco = ["column", "reifydb-store-column/pco"]
 
 [dev-dependencies]
+reifydb-routine-abi = { workspace = true }
+reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["testing", "column"] }
 reifydb-test-harness = { workspace = true, features = ["column"] }

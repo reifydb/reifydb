@@ -16,7 +16,6 @@ pub mod diff_type;
 pub mod digest;
 pub mod duration;
 pub mod enum_variant;
-pub mod frame;
 pub mod identity;
 pub mod into;
 pub mod is;

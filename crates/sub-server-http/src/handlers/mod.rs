@@ -9,6 +9,7 @@ use axum::{
 	http::{HeaderMap, HeaderValue, Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::{to::convert_frames, types::ResponseFrame};
 use reifydb_core::{
 	actors::server::{
@@ -29,7 +30,7 @@ use reifydb_sub_server::{
 };
 use reifydb_value::{
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId},
+	value::identity::IdentityId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::to_string;

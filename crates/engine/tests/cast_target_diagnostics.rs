@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
@@ -22,7 +28,7 @@ fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 			panic!("{rql}: the cast must succeed, got {:?}", err.diagnostic());
 		}
 		let column =
-			result.frames[0].column("value").unwrap().unwrap_or_else(|| panic!("{rql}: no value column"));
+			frame_column(&result.frames[0], "value").unwrap().unwrap_or_else(|| panic!("{rql}: no value column"));
 		assert_eq!(
 			(column.get_type(), column.get_value(0)),
 			(ValueType::Option(Box::new(ValueType::Int32)), expected),
@@ -65,4 +71,9 @@ fn a_well_formed_cast_still_works() {
 	let frames = t.query("MAP { value: cast(1, int64) }");
 
 	assert_eq!(TestEngine::row_count(&frames), 1);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

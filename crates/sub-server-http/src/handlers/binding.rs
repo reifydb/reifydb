@@ -8,6 +8,7 @@ use axum::{
 	http::{Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::to::convert_frames;
 use reifydb_core::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol, HttpMethod},
@@ -17,7 +18,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_sub_server::response::{CONTENT_TYPE_RBCF, encode_frames_rbcf, resolve_response_json};
 use reifydb_value::{
 	params::Params,
-	value::{Value, frame::frame::Frame, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{error::SubServerHttpError, handlers::QueryResponse, state::HttpServerState};

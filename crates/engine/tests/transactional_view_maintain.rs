@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::view::Row;
 use reifydb_core::interface::{
 	catalog::{column::view_layout, object::ObjectId},
@@ -15,7 +16,7 @@ use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
-	value::{Value, frame::frame::Frame, identity::IdentityId},
+	value::{Value, identity::IdentityId},
 };
 
 fn setup() -> TestEngine {

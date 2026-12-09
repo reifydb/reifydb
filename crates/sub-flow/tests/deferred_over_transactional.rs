@@ -5,9 +5,10 @@ use reifydb::{
 	WithSubsystem, embedded,
 	testing::db::{TestDb, await_value},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_value::{
 	params::Params,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);

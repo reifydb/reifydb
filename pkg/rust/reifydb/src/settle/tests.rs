@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{id::subscription::SubscriptionId, subscription::HydrationConfig},
 };
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
-use reifydb_value::{params::Params, value::frame::frame::Frame};
+use reifydb_value::params::Params;
 
 use super::{SettleBudget, SettleGuard, SettleState};
 use crate::{Database, WithSubsystem, embedded, subscribe::Subscription};

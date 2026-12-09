@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::WireFormat as ClientWireFormat,
@@ -7,7 +8,7 @@ use reifydb_codec::{
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_sub_core::wire_sink::{ChangeDelivery, SubscribedEntry, WireSink};
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::{error::Diagnostic, value::frame::frame::Frame};
+use reifydb_value::error::Diagnostic;
 use tokio::sync::mpsc;
 use tonic::Status;
 use tracing::warn;

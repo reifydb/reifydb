@@ -5,8 +5,9 @@ use reifydb::{
 	Database, IdentityId, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
-	value::{params::Params, value::frame::frame::Frame},
+	value::params::Params,
 };
+use reifydb::Frame;
 use reifydb_canvas::{migration_path, routines};
 
 fn build() -> Database {

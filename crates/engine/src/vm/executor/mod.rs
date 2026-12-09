@@ -9,6 +9,8 @@ pub(crate) mod units;
 
 use std::{ops::Deref, sync::Arc};
 
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::{
 	catalog::Catalog, metrics::storage::metrics::MetricsReader, vtable::system::operator_libary::OperatorLibrary,
 };
@@ -24,8 +26,6 @@ use reifydb_transaction::transaction::{
 };
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
-#[cfg(not(reifydb_single_threaded))]
-use reifydb_value::value::frame::frame::Frame;
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
 use tracing::instrument;
 

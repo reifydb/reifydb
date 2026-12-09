@@ -3,7 +3,7 @@
 
 use std::{iter, sync::Arc};
 
-use arrow_array::Array;
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	execution::ExecutionResult,
 	metrics::execution::{ExecutionMetrics, StatementMetrics},
@@ -16,7 +16,7 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
-		Value, column_view::ColumnView, duration::Duration, frame::frame::Frame, system_columns::SystemColumn,
+		Value, duration::Duration, system_columns::SystemColumn,
 	},
 };
 use tracing::instrument;
@@ -191,13 +191,12 @@ pub(crate) fn error_result(error: ValueError, metrics: ExecutionMetrics) -> Exec
 
 pub(crate) fn extract_rows_affected(result: &[Frame]) -> Result<u64, ValueError> {
 	if result.len() == 1 {
-		let batch = &result[0].batch;
-		for (field, array) in batch.schema_ref().fields().iter().zip(batch.columns()) {
-			match field.name().as_str() {
+		let frame = &result[0];
+		for column in frame.layout.columns() {
+			match column.name.as_str() {
 				"inserted" | "updated" | "deleted" => {
-					if array.len() == 1
-						&& let Value::Uint64(n) =
-							ColumnView::try_from((array, field.as_ref()))?.get_value(0)
+					if let [row] = frame.rows.as_slice()
+						&& let Value::Uint64(n) = row.value(column.slot)
 					{
 						return Ok(n);
 					}

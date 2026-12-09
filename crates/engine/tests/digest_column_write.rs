@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
 use reifydb_core::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_test_harness::engine::TestEngine;
@@ -10,7 +11,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, frame::frame::Frame, value_type::ValueType},
+	value::{Value, digest::Digest, value_type::ValueType},
 };
 
 const COLUMN: &str = "Digest(Float64, 0.01)";

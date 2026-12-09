@@ -23,7 +23,6 @@ use reifydb_value::{
 		digest::Digest,
 		duration::Duration,
 		enum_variant::EnumVariant,
-		frame::frame::Frame,
 		identity::IdentityId,
 		ordered_f32::OrderedF32,
 		ordered_f64::OrderedF64,
@@ -43,7 +42,10 @@ use serde_json::{Error, Value as JsonValue, from_str, from_value};
 
 use crate::{
 	error::DecodeError,
-	frame::decode::{decoded_column, frame_batch},
+	frame::{
+		Frame,
+		decode::{decoded_column, frame_rows},
+	},
 	json::{excerpt, from::base::base_column, none_marker_depth, types::ResponseFrame},
 	tag::peel_options,
 	unscaled::decimal_unscaled,
@@ -100,10 +102,9 @@ fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
 		})
 		.transpose()?;
 
-	Ok(Frame {
-		batch: frame_batch(columns, row_count)?,
-		op,
-	})
+	let mut frame = frame_rows(columns, row_count)?;
+	frame.op = op;
+	Ok(frame)
 }
 
 fn cell_error(column: &str, row: usize, ty: &ValueType, text: &str) -> DecodeError {

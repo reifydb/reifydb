@@ -6,8 +6,9 @@ use std::{
 	fmt::{self, Display, Formatter},
 };
 
-use super::frame::Frame;
-use crate::value::try_from::FromValueError;
+use reifydb_value::value::try_from::FromValueError;
+
+use crate::frame::Frame;
 
 #[derive(Debug, Clone)]
 pub enum FromFrameError {

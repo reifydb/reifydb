@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, duration::Duration, frame::frame::Frame, value_type::ValueType},
+	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
 };
 
 const ACCURACY: u32 = 10_000;
@@ -51,7 +57,7 @@ fn query(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Di
 
 fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let column = frames[0].column(name).unwrap().unwrap_or_else(|| panic!("no column {name}"));
+	let column = frame_column(&frames[0], name).unwrap().unwrap_or_else(|| panic!("no column {name}"));
 	(0..column.len()).map(|row| column.get_value(row)).collect()
 }
 
@@ -199,4 +205,9 @@ fn comparing_two_digests_with_equals_is_an_error_not_a_panic() {
 	let result = query(&t, "FROM test::t | extend { d: $d } | map { same: d == d }", with_digest(&float_digest()));
 
 	assert!(result.is_err(), "d == d on a digest must fail, got frames: {result:?}");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

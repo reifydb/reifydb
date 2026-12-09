@@ -41,6 +41,7 @@ tracing = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
+reifydb-routine-abi = { workspace = true }
 reifydb-test-harness = { workspace = true }
 reifydb-testing-flow = { workspace = true }
 reifydb-engine = { workspace = true, features = ["tokio"] }

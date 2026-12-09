@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{frame::decode::decode_frames, value::encode_value};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{Value, frame::frame::Frame, subscription::hydration_rows::HydrationRows},
+	value::{Value, subscription::hydration_rows::HydrationRows},
 };
 use serde_json::from_str as serde_json_from_str;
 use tonic::{Code, Status};

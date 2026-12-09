@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_value::{
 	params::Params,
-	value::{Value, column_view::ColumnView, frame::frame::Frame},
+	value::{Value, column_view::ColumnView},
 };
 
 use crate::vm::{Admin, executor::Executor};
@@ -383,7 +387,7 @@ fn test_filter_by_variant_name() {
 
 	assert!(!r.is_empty());
 	let frame = &r[0];
-	let id_col = frame.try_column("id").expect("id column");
+	let id_col = frame_try_column(&frame, "id").expect("id column");
 	assert_eq!(id_col.len(), 2);
 	let mut ids: Vec<Value> = (0..2).map(|i| id_col.get_value(i)).collect();
 	ids.sort_by_key(|v| match v {
@@ -394,5 +398,15 @@ fn test_filter_by_variant_name() {
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {
-	ColumnView::try_from((frame.batch.column(column), frame.batch.schema_ref().field(column))).unwrap().get_value(0)
+	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(column), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(column))).unwrap().get_value(0)
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_try_column(frame: &Frame, name: &str) -> Result<ColumnView<'static>, String> {
+	let batch: &'static RecordBatch =
+		Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows).map_err(|e| e.to_string())?));
+	column_view(batch, name).map_err(|e| e.to_string())?.ok_or_else(|| format!("column not found: {name}"))
 }

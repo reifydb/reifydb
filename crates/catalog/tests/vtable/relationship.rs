@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::interface::catalog::{
 	id::{
@@ -13,7 +17,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{column_view::ColumnView, frame::frame::Frame, identity::IdentityId},
+	value::{column_view::ColumnView, identity::IdentityId},
 };
 
 struct Fixture {
@@ -128,7 +132,7 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	];
 	for col_name in expected {
 		assert!(
-			frame.batch.schema_ref().fields().iter().any(|f| f.name() == col_name),
+			Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().fields().iter().any(|f| f.name() == col_name),
 			"missing column {col_name}"
 		);
 	}
@@ -328,7 +332,7 @@ fn ddl_duplicate_relationship_is_rejected() {
 }
 
 fn column<'a>(frame: &'a Frame, name: &str) -> ColumnView<'a> {
-	frame.try_column(name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
+	frame_try_column(&frame, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
 }
 
 fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> RelationshipToCreate {
@@ -342,4 +346,14 @@ fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> R
 		junction: None,
 		cardinality,
 	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_try_column(frame: &Frame, name: &str) -> Result<ColumnView<'static>, String> {
+	let batch: &'static RecordBatch =
+		Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows).map_err(|e| e.to_string())?));
+	column_view(batch, name).map_err(|e| e.to_string())?.ok_or_else(|| format!("column not found: {name}"))
 }

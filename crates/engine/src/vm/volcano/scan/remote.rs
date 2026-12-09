@@ -12,8 +12,6 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_evaluate::stack::Variable;
-#[cfg(not(reifydb_single_threaded))]
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
@@ -64,7 +62,7 @@ impl RemoteFetchNode {
 			let frames = registry.forward_query(&address, &remote_rql, params, token.as_deref())?;
 
 			for (index, frame) in frames.into_iter().enumerate() {
-				let (layout, rows) = split_batch(&frame.batch)?;
+				let layout = Arc::unwrap_or_clone(frame.layout);
 				match index {
 					0 => node.layout = layout,
 					_ if layout != node.layout => {
@@ -76,7 +74,7 @@ impl RemoteFetchNode {
 					}
 					_ => {}
 				}
-				node.rows.extend(rows);
+				node.rows.extend(frame.rows);
 			}
 		}
 		Ok(node)

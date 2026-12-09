@@ -4,10 +4,10 @@
 #[cfg(feature = "sub_flow")]
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 #[cfg(feature = "sub_flow")]
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire_hand_off_lease};
 #[cfg(feature = "sub_flow")]
-use reifydb_routine_abi::value_call::collect_batch;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_core::cleanup::cleanup_subscription_sync;
 #[cfg(feature = "sub_flow")]
@@ -18,7 +18,7 @@ use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId},
+	value::identity::IdentityId,
 };
 #[cfg(feature = "sub_flow")]
 use {
@@ -118,7 +118,7 @@ impl Database {
 		let outcome = service.hydrate(id, identity, lease, rows_max).map_err(hydrate_error_to_error)?;
 		outcome.batches
 			.into_iter()
-			.map(|(op, layout, rows)| Ok(Frame::from(collect_batch(&layout, &rows)?).with_op(op)))
+			.map(|(op, layout, rows)| Ok(Frame::new(&layout, rows)?.with_op(op)))
 			.collect()
 	}
 

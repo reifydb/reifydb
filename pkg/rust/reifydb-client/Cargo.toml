@@ -61,6 +61,7 @@ prost = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-routine-abi = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 bs58 = { workspace = true }
 ed25519-dalek = { workspace = true }

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{Value, column_view::ColumnView, frame::frame::Frame, system_columns::user_columns};
+use reifydb_value::value::{Value, column_view::ColumnView, system_columns::user_columns};
 
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
@@ -22,7 +25,7 @@ fn setup() -> TestEngine {
 
 fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&frame.batch).last().unwrap();
+	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
 	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
@@ -37,7 +40,7 @@ fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 
 fn strings(frames: &[Frame]) -> Vec<String> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&frame.batch).last().unwrap();
+	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
 	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
@@ -49,7 +52,7 @@ fn strings(frames: &[Frame]) -> Vec<String> {
 
 fn ints(frames: &[Frame]) -> Vec<i64> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&frame.batch).last().unwrap();
+	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
 	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
@@ -285,4 +288,8 @@ fn test_batch_udf_if_else_chain_single_line() {
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
 	assert_eq!(ints(&frames), vec![1, 2, 2, 2, 3]);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

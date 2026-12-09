@@ -3,11 +3,12 @@
 
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, frame::frame::Frame},
+	value::Value,
 };
 
 fn engine() -> TestEngine {

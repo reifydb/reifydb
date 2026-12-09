@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
+use std::sync::Arc;
+use arrow_array::RecordBatch;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::RawChangePayload,
@@ -18,11 +22,11 @@ use reifydb_runtime::context::{
 use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_server_ws::subscription::registry::{SubscriptionRegistry, WsWireSink};
 use reifydb_subscription::delivery::SubscriptionDelivery;
-use reifydb_value::value::{diff_type::DiffType, frame::frame::Frame, uuid::Uuid7};
+use reifydb_value::value::{diff_type::DiffType, uuid::Uuid7};
 use tokio::sync::mpsc::unbounded_channel;
 
 fn change(column: (FieldRef, ArrayRef)) -> Vec<Frame> {
-	let frame = Frame::from(batch(vec![column]).unwrap());
+	let frame = frame_from_batch(batch(vec![column]).unwrap());
 	vec![frame.with_op(DiffType::Insert)]
 }
 
@@ -52,5 +56,14 @@ fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 
 		assert!(!pushed, "{format:?}: a corrupt change was accepted");
 		assert!(push_rx.try_recv().is_err(), "{format:?}: a corrupt change reached the socket");
+	}
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
 	}
 }

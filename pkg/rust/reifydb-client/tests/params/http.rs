@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb_client::{HttpClient, Value, ValueType, WireFormat};
@@ -113,8 +119,8 @@ fn a_list_of_records_param_inserts_one_row_per_element() {
 
 		let frames = client.query("FROM test::monitor_regions", None).await.unwrap();
 		assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-		let id_col = frames[0].column("id").expect("the id column reads").unwrap();
-		let label_col = frames[0].column("label").expect("the label column reads").unwrap();
+		let id_col = frame_column(&frames[0], "id").expect("the id column reads").unwrap();
+		let label_col = frame_column(&frames[0], "label").expect("the label column reads").unwrap();
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
@@ -144,8 +150,8 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 
 		let frames = client.query("FROM test::monitor_regions", None).await.unwrap();
 		assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-		let id_col = frames[0].column("id").expect("the id column reads").unwrap();
-		let label_col = frames[0].column("label").expect("the label column reads").unwrap();
+		let id_col = frame_column(&frames[0], "id").expect("the id column reads").unwrap();
+		let label_col = frame_column(&frames[0], "label").expect("the label column reads").unwrap();
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
@@ -159,4 +165,9 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 			]
 		);
 	});
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

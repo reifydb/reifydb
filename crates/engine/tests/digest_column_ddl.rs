@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
 use reifydb_core::interface::catalog::{column::Column, id::object::NamespaceId};
 use reifydb_test_harness::engine::TestEngine;
@@ -11,7 +12,7 @@ use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
 	value::{
-		Value, constraint::TypeConstraint, digest::Digest, duration::Duration, frame::frame::Frame,
+		Value, constraint::TypeConstraint, digest::Digest, duration::Duration,
 		identity::IdentityId, value_type::ValueType,
 	},
 };

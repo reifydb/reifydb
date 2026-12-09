@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::{collections::BTreeSet, sync::Arc};
 
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::{
 	catalog::object::ObjectId,
 	change::{ChangeOrigin, Diff},
@@ -13,7 +16,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId, system_columns::row_numbers},
+	value::{identity::IdentityId, system_columns::row_numbers},
 };
 
 fn chain() -> TestEngine {
@@ -233,7 +236,7 @@ fn a_diamond_holds_each_branch_row_once() {
 	t.command("INSERT ns::src [{ id: 1, v: 10 }, { id: 2, v: 30 }, { id: 3, v: 70 }]");
 	let frames = t.query("FROM ns::both");
 	assert_eq!(ids(&frames), vec![1, 2, 2, 3]);
-	let rownums: BTreeSet<u64> = row_numbers(&frames[0].batch).expect("row numbers").iter().map(|r| r.0).collect();
+	let rownums: BTreeSet<u64> = row_numbers(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).expect("row numbers").iter().map(|r| r.0).collect();
 	assert_eq!(rownums.len(), 4, "the two branch rows of id 2 must not share a row number: {rownums:?}");
 }
 
@@ -274,4 +277,8 @@ fn a_dictionary_view_feeds_its_values_to_a_plain_column_downstream() {
 fn a_dictionary_view_feeds_its_values_to_a_dictionary_column_downstream() {
 	// c re-interns what a hands on; the delete also takes the lookup path, which fails on a stray id.
 	follows_the_dictionary_source("ns::c");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

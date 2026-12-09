@@ -3,11 +3,12 @@
 
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_runtime::actor::{reply::Reply, system::ActorHandle};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId},
 };
 
 use crate::{

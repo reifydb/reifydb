@@ -9,6 +9,12 @@
 //! writes the row through `create_identity_with_id`, which is separate from the
 //! DDL path every other identity takes.
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::collections::HashMap;
 
 use reifydb::testing::db::TestDb;
@@ -18,7 +24,7 @@ use reifydb_value::value::{Value, identity::IdentityId};
 fn id_of(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));
 	let frame = frames.first().expect("identity frame");
-	let col = frame.column("id").expect("the column reads").expect("id column");
+	let col = frame_column(&frame, "id").expect("the column reads").expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected id value: {other:?}"),
@@ -28,7 +34,7 @@ fn id_of(db: &TestDb, name: &str) -> IdentityId {
 fn kind_of(db: &TestDb, name: &str) -> String {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ kind: kind }}"));
 	let frame = frames.first().expect("identity frame");
-	let col = frame.column("kind").expect("the column reads").expect("kind column");
+	let col = frame_column(&frame, "kind").expect("the column reads").expect("kind column");
 	assert_eq!(frame.row_count(), 1, "expected exactly one identity named `{name}`");
 	match col.get_value(0) {
 		Value::Utf8(s) => s,
@@ -129,6 +135,11 @@ fn root_can_still_be_given_credentials() {
 	let frames = db.admin("create authentication for root { method: token; token: 'roottok' }");
 
 	let frame = frames.first().expect("authentication frame");
-	let created = frame.column("created").expect("the column reads").expect("created column");
+	let created = frame_column(&frame, "created").expect("the column reads").expect("created column");
 	assert_eq!(created.get_value(0), Value::Bool(true));
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

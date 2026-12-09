@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::frame::frame::Frame;
 
 fn row_count(frames: &[Frame]) -> usize {
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());

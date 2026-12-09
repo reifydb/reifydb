@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	fragment::{Fragment, StatementColumn, StatementLine},
 	params::Params,
-	value::{Value, frame::frame::Frame, system_columns::user_columns},
+	value::{Value, system_columns::user_columns},
 };
 
 fn engine() -> TestEngine {
@@ -24,7 +30,7 @@ fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
 	let frame = &frames[0];
 	let columns: Vec<_> = names
 		.iter()
-		.map(|name| frame.column(name).unwrap().unwrap_or_else(|| panic!("no column {name} in\n{frame}")))
+		.map(|name| frame_column(&frame, name).unwrap().unwrap_or_else(|| panic!("no column {name} in\n{frame}")))
 		.collect();
 	let row_count = columns.first().map(|c| c.len()).unwrap_or(0);
 	(0..row_count).map(|row| columns.iter().map(|c| c.get_value(row)).collect()).collect()
@@ -67,7 +73,7 @@ fn natural_join_on_a_column_written_in_two_places_matches_the_equivalent_using_j
 	assert_eq!(rows(&using, &names), expected, "using join:\n{}", using[0]);
 	assert_eq!(rows(&natural, &names), expected, "natural join:\n{}", natural[0]);
 	assert!(
-		user_columns(&natural[0].batch).all(|(field, _)| field.name() != "s_k"),
+		user_columns(&*Box::leak(Box::new(batch_from_frame(&natural[0])))).all(|(field, _)| field.name() != "s_k"),
 		"a natural join must emit its common column once:\n{}",
 		natural[0]
 	);
@@ -126,4 +132,13 @@ fn natural_join_with_an_empty_side_that_shares_a_column_is_not_an_error() {
 
 	assert!(rows(&left_empty, &["a", "b", "c", "s_e"]).is_empty(), "{}", left_empty[0]);
 	assert!(rows(&right_empty, &["a", "b"]).is_empty(), "{}", right_empty[0]);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

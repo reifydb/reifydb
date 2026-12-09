@@ -6,6 +6,7 @@
 mod common;
 
 use common::*;
+use reifydb_codec::frame::from_frame::{FromFrame as _, FromFrameError};
 use reifydb_macro::FromFrame;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -14,7 +15,6 @@ use reifydb_runtime::context::{
 use reifydb_value::value::{
 	date::Date,
 	datetime::DateTime,
-	frame::from_frame::{FromFrame as _, FromFrameError},
 	time::Time,
 	uuid::{Uuid4, Uuid7},
 };

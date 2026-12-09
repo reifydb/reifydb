@@ -14,8 +14,9 @@ use reifydb::{
 		fatal::{FatalConfig, disarm},
 	},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_testing::tempdir::temp_dir;
-use reifydb_value::value::{frame::frame::Frame, identity::IdentityId};
+use reifydb_value::value::identity::IdentityId;
 
 fn boot(path: &Path, enabled: bool) -> Database {
 	embedded::sqlite(SqliteConfig::new(path.join("db")))

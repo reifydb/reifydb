@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::slice::from_ref;
 
 use arrow_array::{
@@ -8,8 +10,9 @@ use arrow_array::{
 	cast::AsArray,
 	types::{Float32Type, Float64Type},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions};
-use reifydb_value::value::{frame::frame::Frame, value_type::ValueType};
+use reifydb_value::value::value_type::ValueType;
 
 use crate::common::{ColumnData, data, frame_of};
 
@@ -31,12 +34,14 @@ fn round_trip(column: ColumnData, encoding: Encoding) -> Frame {
 }
 
 fn f64_bits(frame: &Frame) -> Vec<u64> {
-	let column = frame.batch.column_by_name("c").expect("column c");
+	let batch = batch_from_frame(frame);
+	let column = batch.column_by_name("c").expect("column c");
 	column.as_primitive::<Float64Type>().values().iter().map(|v| v.to_bits()).collect()
 }
 
 fn f32_bits(frame: &Frame) -> Vec<u32> {
-	let column = frame.batch.column_by_name("c").expect("column c");
+	let batch = batch_from_frame(frame);
+	let column = batch.column_by_name("c").expect("column c");
 	column.as_primitive::<Float32Type>().values().iter().map(|v| v.to_bits()).collect()
 }
 
@@ -92,4 +97,8 @@ fn decode_canonicalizes_float32_in_every_encoding() {
 		let nan = round_trip(data(ValueType::Float32, Float32Array::from(input)), encoding);
 		assert_eq!(f32_bits(&nan), expected, "{encoding:?}: a negative NaN must decode as the canonical NaN");
 	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

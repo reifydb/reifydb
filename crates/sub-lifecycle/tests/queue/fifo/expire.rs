@@ -8,8 +8,14 @@
 //! swept item keeps suppressing its key until that ttl elapses. Deleting the item is a storage
 //! decision; the deduplication promise made to the caller is a separate one with its own clock.
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
@@ -33,7 +39,7 @@ use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
-use reifydb_value::value::{Value, duration::Duration, frame::frame::Frame};
+use reifydb_value::value::{Value, duration::Duration};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -105,7 +111,7 @@ fn items(t: &TestEngine) -> usize {
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame.column("token").expect("the token column reads").unwrap().get_value(0) {
+	match frame_column(&frame, "token").expect("the token column reads").unwrap().get_value(0) {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
@@ -462,4 +468,9 @@ fn test_expire_sweeps_a_finished_item_in_every_partition() {
 
 	assert_eq!(items(&t), 0, "every partition's item row must be gone");
 	assert_eq!(states(&t, queue).len(), 0, "a state record without an item is a leak");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

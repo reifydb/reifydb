@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
 
 use arrow_array::{
@@ -8,6 +9,7 @@ use arrow_array::{
 	LargeStringArray, RecordBatch, UInt8Array, UInt16Array, UInt32Array, UInt64Array,
 };
 use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::frame::Frame;
 use reifydb_value::value::{
 	container::{
 		temporal_array::{date_array, datetime_array, time_array},
@@ -16,7 +18,6 @@ use reifydb_value::value::{
 	},
 	date::Date,
 	datetime::DateTime,
-	frame::frame::Frame,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
 	value_type::{
@@ -123,5 +124,14 @@ pub fn optional_utf8_column(name: &str, values: Vec<Option<&str>>) -> (FieldRef,
 
 pub fn frame(columns: Vec<(FieldRef, ArrayRef)>) -> Frame {
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = columns.into_iter().unzip();
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).expect("the test columns form a batch"))
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).expect("the test columns form a batch"))
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

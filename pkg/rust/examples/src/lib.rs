@@ -38,13 +38,13 @@ pub fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let Some(frame) = frames.first() else {
 		return Vec::new();
 	};
-	let column = frame.column(name).expect("the column reads").unwrap_or_else(|| {
+	let column = frame.column(name).unwrap_or_else(|| {
 		panic!(
 			"result has no column {name}, got {:?}",
-			frame.batch.schema().fields().iter().map(|f| f.name().clone()).collect::<Vec<_>>()
+			frame.layout.columns().iter().map(|column| column.name.clone()).collect::<Vec<_>>()
 		)
 	});
-	(0..frame.row_count()).map(|i| column.get_value(i)).collect()
+	column.collect()
 }
 
 pub fn utf8_column(frames: &[Frame], name: &str) -> Vec<String> {

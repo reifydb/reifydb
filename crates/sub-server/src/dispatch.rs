@@ -6,6 +6,7 @@ pub use host::{dispatch, dispatch_subscribe};
 
 #[cfg(not(reifydb_single_threaded))]
 mod host {
+use reifydb_codec::frame::Frame;
 	use std::sync::Arc;
 
 	use reifydb_core::{
@@ -16,7 +17,7 @@ mod host {
 	use reifydb_runtime::{actor::reply::reply_channel, context::clock::Instant};
 	use reifydb_value::{
 		error::{IntoDiagnostic, TypeError},
-		value::{duration::Duration, frame::frame::Frame},
+		value::duration::Duration,
 	};
 	use tokio::time::timeout;
 	use tracing::instrument;

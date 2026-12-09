@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::frame::Frame;
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb::{
@@ -15,7 +16,7 @@ use reifydb::{
 		wire_sink::{ChangeDelivery, SubscribedEntry, WireSink},
 	},
 	subscription::delivery::DeliveryResult,
-	value::{error::Diagnostic, value::frame::frame::Frame},
+	value::error::Diagnostic,
 };
 use tracing::warn;
 

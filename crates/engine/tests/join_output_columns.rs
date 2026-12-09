@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_value::error::ValueError;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use arrow_array::Int32Array;
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
 	Value,
 	column_view::{ColumnView, ViewData},
-	frame::frame::Frame,
 	value_type::ValueType,
 };
 
 fn column<'a>(frames: &'a [Frame], name: &str) -> ColumnView<'a> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	frames[0]
-		.column(name)
+	frame_column(&frames[0], name)
 		.unwrap()
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].batch.schema()))
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", Box::leak(Box::new(batch_from_frame(&frames[0]))).schema()))
 }
 
 fn column_type(frames: &[Frame], name: &str) -> ValueType {
@@ -29,7 +32,7 @@ fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
 		let columns: Vec<_> = names
 			.iter()
 			.map(|name| {
-				frame.column(name).unwrap().unwrap_or_else(|| panic!("no column {name} in\n{frame}"))
+				frame_column(&frame, name).unwrap().unwrap_or_else(|| panic!("no column {name} in\n{frame}"))
 			})
 			.collect();
 		let row_count = columns.first().map(|c| c.len()).unwrap_or(0);
@@ -148,4 +151,13 @@ fn a_natural_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right
 	assert_eq!(rows(&frames, &["a"]).len(), 1, "a left join keeps every left row:\n{}", frames[0]);
 	assert_eq!(column_type(&frames, "r_b"), optional_int32());
 	assert_eq!(column_type(&frames, "a"), ValueType::Int32);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

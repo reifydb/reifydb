@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::queue::{Queue, retry_attempts::RetryAttempts};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
@@ -214,7 +217,7 @@ fn test_queue_resolves_as_a_queue_not_another_primitive() {
 	t.admin("CREATE QUEUE test::jobs { id: int32, payload: utf8 } WITH { fifo: {} }");
 
 	let frames = t.query("FROM test::jobs");
-	let names: Vec<&str> = user_columns(&frames[0].batch).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
 
 	assert_eq!(names, vec!["id", "payload"], "FROM must expose the queue's own declared columns");
 	assert_eq!(frames[0].rows().count(), 0, "a queue with no items scans empty, it does not error");
@@ -371,4 +374,8 @@ fn test_system_queues_exposes_the_deduplicate_declaration() {
 	assert_eq!(ttl("bounded"), Some(Duration::from_days(1).unwrap()));
 	assert_eq!(ttl("unbounded"), None, "forever must not render as a max duration");
 	assert_eq!(by("plain"), None, "a queue without the declaration reports none");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

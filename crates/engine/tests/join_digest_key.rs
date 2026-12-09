@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
 	value::{
-		Value, column_view::ColumnView, digest::Digest, frame::frame::Frame, system_columns::user_columns,
+		Value, column_view::ColumnView, digest::Digest, system_columns::user_columns,
 		value_type::ValueType,
 	},
 };
@@ -146,10 +149,14 @@ fn joining_on_a_scalar_key_carries_digest_columns_through() {
 	.unwrap();
 
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let digests: Vec<Value> = user_columns(&frames[0].batch)
+	let digests: Vec<Value> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0]))))
 		.filter(|(field, _)| field.name() == "d" || field.name() == "s_d")
 		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap())
 		.flat_map(|c| (0..c.len()).map(move |row| c.get_value(row)))
 		.collect();
 	assert_eq!(digests, vec![Value::Digest(Box::new(digest())); 4], "frame:\n{}", frames[0]);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

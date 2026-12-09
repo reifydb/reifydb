@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
 use reifydb_routine::procedure::storage::advance::StorageAdvanceProcedure;
@@ -13,7 +17,7 @@ use reifydb_transaction::transaction::{Transaction, command::CommandTransaction}
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, frame::frame::Frame, identity::IdentityId, system_columns::column_view},
+	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::column_view},
 };
 
 fn bootstrapped() -> TestEngine {
@@ -36,8 +40,8 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 	let Some(frame) = frames.first() else {
 		return vec![];
 	};
-	let objects = frame.column("object_id").unwrap().expect("object_id column");
-	let instants = frame.column("complete_through").unwrap().expect("complete_through column");
+	let objects = frame_column(&frame, "object_id").unwrap().expect("object_id column");
+	let instants = frame_column(&frame, "complete_through").unwrap().expect("complete_through column");
 
 	let mut rows: Vec<(u64, String)> = (0..objects.len())
 		.filter_map(|row| match (objects.get_value(row), instants.get_value(row)) {
@@ -52,7 +56,7 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 fn object_id(t: &TestEngine, name: &str) -> u64 {
 	let frames = t.query(&format!("from system::tables filter {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system::tables frame");
-	let ids = frame.column("id").unwrap().expect("id column");
+	let ids = frame_column(&frame, "id").unwrap().expect("id column");
 	match ids.get_value(0) {
 		Value::Uint64(id) => id,
 		other => panic!("table '{name}' has no numeric id: {other:?}"),
@@ -396,4 +400,9 @@ fn concurrent_assertions_on_the_same_object_conflict() {
 	assert!(format!("{err:?}").contains("TXN_001"), "the refusal must be a transaction conflict: {err:?}");
 
 	assert_eq!(asserted(&t), vec![(trades, late.to_string())], "the winning assertion must stand alone");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

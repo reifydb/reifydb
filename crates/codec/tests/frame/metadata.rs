@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
+use arrow_array::RecordBatch;
 use std::{slice::from_ref, sync::Arc};
 
 use arrow_array::{ArrayRef, BooleanArray, Int32Array, Int64Array, LargeStringArray, UInt64Array};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	error::DecodeError,
 	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
@@ -13,7 +16,6 @@ use reifydb_value::value::{
 	container::temporal_array::{date_array, datetime_array},
 	date::Date,
 	datetime::DateTime,
-	frame::frame::Frame,
 	system_columns::{SystemColumn, created_at, keep_system_columns, row_numbers, system_column, time, updated_at},
 	value_type::ValueType,
 };
@@ -31,16 +33,16 @@ fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
 
 fn assert_frame_eq(a: &Frame, b: &Frame) {
 	assert_eq!(a.op, b.op, "the op rides the frame header and must survive a round trip");
-	let (rows_a, rows_b) = (row_numbers(&a.batch).unwrap(), row_numbers(&b.batch).unwrap());
+	let (rows_a, rows_b) = (row_numbers(&*Box::leak(Box::new(batch_from_frame(&a)))).unwrap(), row_numbers(&*Box::leak(Box::new(batch_from_frame(&b)))).unwrap());
 	assert_eq!(rows_a.len(), rows_b.len());
 	for (i, (ra, rb)) in rows_a.iter().zip(rows_b).enumerate() {
 		assert_eq!(ra.value(), rb.value(), "row_number mismatch at {}", i);
 	}
-	assert_eq!(created_at(&a.batch).unwrap().len(), created_at(&b.batch).unwrap().len());
-	assert_eq!(updated_at(&a.batch).unwrap().len(), updated_at(&b.batch).unwrap().len());
-	assert_eq!(time(&a.batch).unwrap().len(), time(&b.batch).unwrap().len());
-	assert_eq!(a.batch.num_columns(), b.batch.num_columns());
-	for (index, (fa, fb)) in a.batch.schema_ref().fields().iter().zip(b.batch.schema_ref().fields()).enumerate() {
+	assert_eq!(created_at(&*Box::leak(Box::new(batch_from_frame(&a)))).unwrap().len(), created_at(&*Box::leak(Box::new(batch_from_frame(&b)))).unwrap().len());
+	assert_eq!(updated_at(&*Box::leak(Box::new(batch_from_frame(&a)))).unwrap().len(), updated_at(&*Box::leak(Box::new(batch_from_frame(&b)))).unwrap().len());
+	assert_eq!(time(&*Box::leak(Box::new(batch_from_frame(&a)))).unwrap().len(), time(&*Box::leak(Box::new(batch_from_frame(&b)))).unwrap().len());
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns());
+	for (index, (fa, fb)) in Box::leak(Box::new(batch_from_frame(&a))).schema_ref().fields().iter().zip(Box::leak(Box::new(batch_from_frame(&b))).schema_ref().fields()).enumerate() {
 		assert_eq!(fa.name(), fb.name());
 		assert_col_data_eq(&view_at(a, index), &view_at(b, index));
 	}
@@ -110,15 +112,15 @@ fn empty_frame_keeps_the_row_numbers_flag() {
 
 	assert_eq!(decoded.len(), 1);
 	assert!(
-		system_column(&decoded[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&decoded[0]))), SystemColumn::RowNumbers).is_some(),
 		"a 0-row frame with row numbers must decode with the flag set"
 	);
-	assert!(row_numbers(&decoded[0].batch).unwrap().is_empty());
-	let user_only = Frame::from(keep_system_columns(&frame.batch, &[]).unwrap());
+	assert!(row_numbers(&*Box::leak(Box::new(batch_from_frame(&decoded[0])))).unwrap().is_empty());
+	let user_only = frame_from_batch(keep_system_columns(&*Box::leak(Box::new(batch_from_frame(&frame))), &[]).unwrap());
 	let without = decode_frames(&encode_frames(&[user_only], &EncodeOptions::default()).expect("encode failed"))
 		.expect("decode failed");
 	assert!(
-		system_column(&without[0].batch, SystemColumn::RowNumbers).is_none(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&without[0]))), SystemColumn::RowNumbers).is_none(),
 		"a frame without row numbers must not gain the flag"
 	);
 }
@@ -269,4 +271,17 @@ fn compression_max_round_trip() {
 	let decoded = decode_frames(&encoded).expect("decode failed");
 	assert_eq!(decoded.len(), 1);
 	assert_frame_eq(&frame, &decoded[0]);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

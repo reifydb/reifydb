@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb_test_harness::engine::TestEngine;
@@ -162,8 +168,8 @@ fn explain(t: &TestEngine, rql: &str) -> Vec<(String, String)> {
 	let result = t.inner().query_as(TestEngine::identity(), &format!("CALL rql::explain(\"{rql}\")"), Params::None);
 	assert!(result.error.is_none(), "{:?}", result.error);
 	let frame = result.frames.last().expect("a frame");
-	let kind = frame.column("kind").unwrap().expect("column kind");
-	let detail = frame.column("detail").unwrap().expect("column detail");
+	let kind = frame_column(&frame, "kind").unwrap().expect("column kind");
+	let detail = frame_column(&frame, "detail").unwrap().expect("column detail");
 	(0..kind.len()).map(|i| (kind.get_value(i).to_string(), detail.get_value(i).to_string())).collect()
 }
 
@@ -187,6 +193,11 @@ fn run(t: &TestEngine, rql: &str, params: Params) -> Answer {
 		let diagnostic = err.diagnostic();
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
-	let column = result.frames.last().expect("a frame").column("out").unwrap().expect("column out");
+	let column = frame_column(&result.frames.last().expect("a frame"), "out").unwrap().expect("column out");
 	Answer::Rows((0..column.len()).map(|i| column.get_value(i).to_string()).collect())
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

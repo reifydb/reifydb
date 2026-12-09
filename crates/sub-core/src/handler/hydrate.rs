@@ -3,17 +3,17 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 };
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire_hand_off_lease};
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		duration::Duration, frame::frame::Frame, identity::IdentityId,
+		duration::Duration, identity::IdentityId,
 		subscription::hydration_rows::HydrationRows,
 	},
 };
@@ -152,7 +152,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 		);
 		let frames: Vec<Frame> = batches
 			.into_iter()
-			.map(|(op, layout, rows)| Ok(Frame::from(collect_batch(&layout, &rows)?).with_op(op)))
+			.map(|(op, layout, rows)| Ok(Frame::new(&layout, rows)?.with_op(op)))
 			.collect::<Result<_, ValueError>>()?;
 		match sink.send_change(format, vec![(subscription_id, frames)]) {
 			ChangeDelivery::Delivered {

@@ -31,9 +31,10 @@ use reifydb_sub_server::wire::{WireParams, WireValue};
 use reifydb_value::{
 	params::Params,
 	value::{
+		Value,
 		duration::Duration,
 		subscription::hydration_rows::HydrationRows,
-		system_columns::{SystemColumn, row_numbers},
+		system_columns::SystemColumn,
 		uuid::Uuid7,
 	},
 };
@@ -111,11 +112,15 @@ fn frames_to_napi(frames: &[CoreFrame]) -> Result<Vec<Frame>, NapiError> {
 		.zip(converted)
 		.map(|(core, frame)| {
 			Ok(Frame {
-				row_numbers: row_numbers(&core.batch)
-					.map_err(|e| NapiError::from_reason(format!("{e:?}")))?
-					.iter()
-					.map(|rn| rn.0.to_string())
-					.collect(),
+				row_numbers: core
+					.column(SystemColumn::RowNumbers.name())
+					.map_or_else(Vec::new, |values| {
+						values.filter_map(|value| match value {
+							Value::Uint64(rn) => Some(rn.to_string()),
+							_ => None,
+						})
+						.collect()
+					}),
 				columns: frame
 					.columns
 					.into_iter()

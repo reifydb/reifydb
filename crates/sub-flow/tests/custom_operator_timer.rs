@@ -5,10 +5,13 @@
 //! operator never reads a clock and is never handed a timestamp on apply: it arms off the row's own
 //! #time, and the due timer fires inside the flow transaction that carried the flow watermark past it.
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use reifydb::{
 	SqliteConfig, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -32,7 +35,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, duration::Duration,
-		frame::frame::Frame, identity::IdentityId, system_columns::time, value_type::ValueType,
+		identity::IdentityId, system_columns::time, value_type::ValueType,
 	},
 };
 
@@ -241,7 +244,7 @@ fn a_row_emitted_from_a_timer_carries_the_firing_instant_as_its_event_time() {
 
 	let frames = query_internal(&db, "FROM app::v filter { g == 7 }");
 	let stamps: Vec<DateTime> =
-		frames.iter().flat_map(|frame| time(&frame.batch).expect("#time").iter().copied()).collect();
+		frames.iter().flat_map(|frame| time(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("#time").iter().copied()).collect();
 
 	assert_eq!(
 		stamps,
@@ -463,4 +466,8 @@ fn a_parent_timer_emission_reaches_its_fused_child() {
 		db.query("FROM app::v")
 	);
 	db.stop();
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

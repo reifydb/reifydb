@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
+use std::sync::Arc;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_core::value::{batch::batch, column::builder::ColumnBuilder};
 use reifydb_sub_server::response::{resolve_change_json, resolve_response_json};
 use reifydb_value::{
 	util::hex::encode,
-	value::{Value, digest::Digest, frame::frame::Frame, value_type::ValueType},
+	value::{Value, digest::Digest, value_type::ValueType},
 };
 use serde_json::{Value as JsonValue, from_str};
 
@@ -35,7 +39,7 @@ fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
 			None => builder.push_none(),
 		}
 	}
-	Frame::from(batch(vec![builder.finish("d")]).unwrap())
+	frame_from_batch(batch(vec![builder.finish("d")]).unwrap())
 }
 
 #[test]
@@ -64,4 +68,13 @@ fn a_json_change_writes_a_digest_cell_as_the_hex_of_its_bytes() {
 	let parsed: JsonValue = from_str(&body).unwrap();
 
 	assert_eq!(parsed[0]["rows"][0]["d"], expected);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_value::value::Value;
 
@@ -16,7 +22,7 @@ fn db() -> TestDb {
 fn single(db: &TestDb, rql: &str, column: &str) -> Value {
 	let frames = db.query(rql);
 	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
-	let col = frame.column(column).expect("the column reads").unwrap_or_else(|| panic!("{rql}: no `{column}`"));
+	let col = frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("{rql}: no `{column}`"));
 	assert_eq!(col.len(), 1, "{rql}: expected exactly one row");
 	col.get_value(0)
 }
@@ -55,4 +61,9 @@ fn an_update_that_leaves_the_populator_alone_leaves_time_alone() {
 	db.command("UPDATE st::e { n: 20 } FILTER { id == 1 }");
 
 	assert_eq!(single(&db, "FROM st::e | MAP { #time }", "time"), before);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

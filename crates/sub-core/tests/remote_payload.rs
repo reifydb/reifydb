@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
+use std::sync::Arc;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
@@ -17,7 +21,7 @@ use reifydb_sub_core::{
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
 	error::Diagnostic,
-	value::{Value, diff_type::DiffType, frame::frame::Frame, uuid::Uuid7},
+	value::{Value, diff_type::DiffType, uuid::Uuid7},
 };
 
 #[derive(Clone)]
@@ -50,7 +54,7 @@ impl WireSink for OpenSink {
 }
 
 fn encoded_change() -> Vec<u8> {
-	let frames = vec![Frame::from(single_row([("v", Value::Int64(99))]).unwrap()).with_op(DiffType::Insert)];
+	let frames = vec![frame_from_batch(single_row([("v", Value::Int64(99))]).unwrap()).with_op(DiffType::Insert)];
 	encode_frames(&frames, &EncodeOptions::fast()).unwrap()
 }
 
@@ -103,4 +107,13 @@ fn a_remote_change_for_an_unsubscribed_subscription_is_refused() {
 		registry.push_payload(kept, RawChangePayload::Rbcf(encoded_change())),
 		"releasing one subscription must not stop the ones that are still subscribed"
 	);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

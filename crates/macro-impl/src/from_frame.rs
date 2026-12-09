@@ -11,7 +11,7 @@ use crate::{
 	parse::{ParsedField, ParsedStruct},
 };
 
-pub fn expand(parsed: ParsedStruct) -> TokenStream {
+pub fn expand(parsed: ParsedStruct, codec_path: &str) -> TokenStream {
 	let struct_name = parsed.name.to_string();
 	let struct_name_lit = literal_str(&struct_name);
 	let crate_path = &parsed.crate_path;
@@ -19,24 +19,29 @@ pub fn expand(parsed: ParsedStruct) -> TokenStream {
 	let mut tokens = Vec::new();
 
 	tokens.push(ident("impl"));
-	tokens.extend(path(&["", crate_path, "value", "frame", "from_frame", "FromFrame"]));
+	tokens.extend(path(&["", codec_path, "frame", "from_frame", "FromFrame"]));
 	tokens.push(ident("for"));
 	tokens.push(TokenTree::Ident(parsed.name.clone()));
 
-	let impl_body = generate_from_frame_impl(&parsed.fields, &struct_name_lit, crate_path);
+	let impl_body = generate_from_frame_impl(&parsed.fields, &struct_name_lit, crate_path, codec_path);
 	tokens.push(braces(impl_body));
 
 	tokens.into_iter().collect()
 }
 
-fn generate_from_frame_impl(fields: &[ParsedField], struct_name_lit: &TokenTree, crate_path: &str) -> Vec<TokenTree> {
+fn generate_from_frame_impl(
+	fields: &[ParsedField],
+	struct_name_lit: &TokenTree,
+	crate_path: &str,
+	codec_path: &str,
+) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 
 	tokens.push(ident("fn"));
 	tokens.push(ident("from_frame"));
 	tokens.push(parens([ident("frame"), punct(':'), punct('&')]
 		.into_iter()
-		.chain(path(&["", crate_path, "value", "frame", "frame", "Frame"]))));
+		.chain(path(&["", codec_path, "frame", "Frame"]))));
 	tokens.extend(arrow());
 	tokens.push(ident("Result"));
 	tokens.push(punct('<'));
@@ -45,7 +50,7 @@ fn generate_from_frame_impl(fields: &[ParsedField], struct_name_lit: &TokenTree,
 	tokens.push(ident("Self"));
 	tokens.push(punct('>'));
 	tokens.push(punct(','));
-	tokens.extend(path(&["", crate_path, "value", "frame", "from_frame", "FromFrameError"]));
+	tokens.extend(path(&["", codec_path, "frame", "from_frame", "FromFrameError"]));
 	tokens.push(punct('>'));
 
 	let mut body = Vec::new();
@@ -54,7 +59,7 @@ fn generate_from_frame_impl(fields: &[ParsedField], struct_name_lit: &TokenTree,
 		if field.attrs.skip {
 			continue;
 		}
-		body.extend(generate_column_lookup(field, struct_name_lit, crate_path));
+		body.extend(generate_column_lookup(field, struct_name_lit, codec_path));
 	}
 
 	body.push(ident("let"));
@@ -70,7 +75,7 @@ fn generate_from_frame_impl(fields: &[ParsedField], struct_name_lit: &TokenTree,
 		if field.attrs.skip {
 			continue;
 		}
-		body.extend(generate_field_extraction(field, crate_path));
+		body.extend(generate_field_extraction(field, crate_path, codec_path));
 	}
 
 	body.push(ident("let"));
@@ -128,7 +133,7 @@ fn generate_from_frame_impl(fields: &[ParsedField], struct_name_lit: &TokenTree,
 	tokens
 }
 
-fn generate_column_lookup(field: &ParsedField, struct_name_lit: &TokenTree, crate_path: &str) -> Vec<TokenTree> {
+fn generate_column_lookup(field: &ParsedField, struct_name_lit: &TokenTree, codec_path: &str) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 	let column_name = field.column_name();
 	let col_var = format!("col_{}", field.safe_name());
@@ -140,9 +145,6 @@ fn generate_column_lookup(field: &ParsedField, struct_name_lit: &TokenTree, crat
 	tokens.push(punct('.'));
 	tokens.push(ident("column"));
 	tokens.push(parens([literal_str(&column_name)]));
-	tokens.push(punct('.'));
-	tokens.push(ident("expect"));
-	tokens.push(parens([literal_str("a frame column does not match its field")]));
 
 	if !field.attrs.optional {
 		tokens.push(punct('.'));
@@ -150,15 +152,7 @@ fn generate_column_lookup(field: &ParsedField, struct_name_lit: &TokenTree, crat
 
 		let mut error_closure = Vec::new();
 		error_closure.extend([punct('|'), punct('|')]);
-		error_closure.extend(path(&[
-			"",
-			crate_path,
-			"value",
-			"frame",
-			"from_frame",
-			"FromFrameError",
-			"MissingColumn",
-		]));
+		error_closure.extend(path(&["", codec_path, "frame", "from_frame", "FromFrameError", "MissingColumn"]));
 		error_closure.push(braces([
 			ident("column"),
 			punct(':'),
@@ -180,7 +174,7 @@ fn generate_column_lookup(field: &ParsedField, struct_name_lit: &TokenTree, crat
 	tokens
 }
 
-fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<TokenTree> {
+fn generate_field_extraction(field: &ParsedField, crate_path: &str, codec_path: &str) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 	let column_name = field.column_name();
 	let col_var = format!("col_{}", field.safe_name());
@@ -222,9 +216,6 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 		let mut some_body = vec![
 			ident("col"),
 			punct('.'),
-			ident("iter"),
-			parens([]),
-			punct('.'),
 			ident("enumerate"),
 			parens([]),
 			punct('.'),
@@ -235,6 +226,7 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 			method_name,
 			&column_name,
 			crate_path,
+			codec_path,
 		)));
 		some_body.push(punct('.'));
 		some_body.push(ident("collect"));
@@ -245,7 +237,7 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 		some_body.push(punct('<'));
 		some_body.push(underscore());
 		some_body.push(punct(','));
-		some_body.extend(path(&["", crate_path, "value", "frame", "from_frame", "FromFrameError"]));
+		some_body.extend(path(&["", codec_path, "frame", "from_frame", "FromFrameError"]));
 		some_body.push(punct('>'));
 		some_body.push(punct('>'));
 		some_body.push(parens([]));
@@ -267,9 +259,6 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 
 		tokens.push(ident(&col_var));
 		tokens.push(punct('.'));
-		tokens.push(ident("iter"));
-		tokens.push(parens([]));
-		tokens.push(punct('.'));
 		tokens.push(ident("enumerate"));
 		tokens.push(parens([]));
 		tokens.push(punct('.'));
@@ -280,6 +269,7 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 			&column_name,
 			&field.ty,
 			crate_path,
+			codec_path,
 		)));
 		tokens.push(punct('.'));
 		tokens.push(ident("collect"));
@@ -290,7 +280,7 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str) -> Vec<Token
 		tokens.push(punct('<'));
 		tokens.push(underscore());
 		tokens.push(punct(','));
-		tokens.extend(path(&["", crate_path, "value", "frame", "from_frame", "FromFrameError"]));
+		tokens.extend(path(&["", codec_path, "frame", "from_frame", "FromFrameError"]));
 		tokens.push(punct('>'));
 		tokens.push(punct('>'));
 		tokens.push(parens([]));
@@ -306,6 +296,7 @@ fn generate_optional_map_closure(
 	method_name: &str,
 	column_name: &str,
 	crate_path: &str,
+	codec_path: &str,
 ) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 
@@ -341,7 +332,7 @@ fn generate_optional_map_closure(
 	else_body.push(parens([ident("Some")]));
 	else_body.push(punct('.'));
 	else_body.push(ident("map_err"));
-	else_body.push(parens(generate_error_closure(column_name, crate_path)));
+	else_body.push(parens(generate_error_closure(column_name, codec_path)));
 
 	body.push(braces(else_body));
 
@@ -355,6 +346,7 @@ fn generate_required_map_closure(
 	column_name: &str,
 	field_ty: &[TokenTree],
 	crate_path: &str,
+	codec_path: &str,
 ) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 
@@ -373,19 +365,19 @@ fn generate_required_map_closure(
 	body.push(parens([punct('&'), ident("v")]));
 	body.push(punct('.'));
 	body.push(ident("map_err"));
-	body.push(parens(generate_error_closure(column_name, crate_path)));
+	body.push(parens(generate_error_closure(column_name, codec_path)));
 
 	tokens.push(braces(body));
 	tokens
 }
 
-fn generate_error_closure(column_name: &str, crate_path: &str) -> Vec<TokenTree> {
+fn generate_error_closure(column_name: &str, codec_path: &str) -> Vec<TokenTree> {
 	let mut tokens = Vec::new();
 
 	tokens.push(punct('|'));
 	tokens.push(ident("e"));
 	tokens.push(punct('|'));
-	tokens.extend(path(&["", crate_path, "value", "frame", "from_frame", "FromFrameError", "ValueError"]));
+	tokens.extend(path(&["", codec_path, "frame", "from_frame", "FromFrameError", "ValueError"]));
 	tokens.push(braces([
 		ident("column"),
 		punct(':'),

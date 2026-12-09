@@ -26,6 +26,7 @@ use reifydb::{
 		interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 		value::batch::batch,
 	},
+	routine::abi::value_call::collect_batch,
 	embedded,
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
@@ -172,9 +173,9 @@ fn column_read(db: &Database, run: &Run, expected: &[Column]) -> Result<Option<V
 	};
 	let mut read: Vec<Vec<i128>> = vec![Vec::new(); expected.len()];
 	for frame in &frames {
+		let read_batch = collect_batch(&frame.layout, &frame.rows).map_err(err)?;
 		for (c, (field, _)) in expected.iter().enumerate() {
-			let array = frame
-				.batch
+			let array = read_batch
 				.column_by_name(field.name())
 				.ok_or_else(|| format!("column read has no {}", field.name()))?;
 			read[c].extend(as_i128(array)?);

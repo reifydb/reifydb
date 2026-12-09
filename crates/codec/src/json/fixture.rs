@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{frame::frame::Frame, value_type::ValueType};
+use reifydb_value::value::value_type::ValueType;
 use serde_json::{Error, Value as JsonValue, from_str, from_value, to_string};
 
-use crate::json::{from::frames_from_json, wire_type::to_json};
+use crate::{
+	frame::Frame,
+	json::{from::frames_from_json, wire_type::to_json},
+};
 
 pub fn frames_from_fixture_json(json: &str) -> Result<Vec<Frame>, Error> {
 	let mut frames: JsonValue = from_str(json)?;

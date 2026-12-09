@@ -6,8 +6,14 @@
 //! for it, that loss must count against the retry budget, and a lease that is still alive - or was
 //! extended, or was already acked - must survive the sweep untouched.
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
 use reifydb_core::{
 	interface::{
@@ -33,7 +39,7 @@ use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::lease_timeout::QueueLeaseTimeoutTask};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
-use reifydb_value::value::{Value, frame::frame::Frame, identity::IdentityId, row_number::RowNumber};
+use reifydb_value::value::{Value, identity::IdentityId, row_number::RowNumber};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }";
 
@@ -112,7 +118,7 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame.column("token").expect("the token column reads").unwrap().get_value(0) {
+	match frame_column(&frame, "token").expect("the token column reads").unwrap().get_value(0) {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
@@ -433,4 +439,9 @@ fn test_the_lease_timeout_reaches_an_expired_lease_in_every_partition() {
 	let states = states(&t, queue);
 	assert_eq!(states.len(), 3);
 	assert!(states.iter().all(|state| state.status == QueueItemStatus::Ready), "every partition must be timed out");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::error::ValueError;
 use std::{collections::BTreeMap, sync::Arc, thread};
 
 use arrow_array::RecordBatch;
@@ -230,7 +231,7 @@ fn render(batch: &RecordBatch) -> Vec<String> {
 }
 
 fn query_rows(frames: &[Frame]) -> Vec<String> {
-	let mut rows: Vec<String> = frames.iter().flat_map(|frame| render(&frame.batch)).collect();
+	let mut rows: Vec<String> = frames.iter().flat_map(|frame| render(&*Box::leak(Box::new(batch_from_frame(&frame))))).collect();
 	rows.sort();
 	rows
 }
@@ -729,7 +730,7 @@ fn collect_embedded(sub: &Subscription) -> Vec<StagedBatch> {
 		} else {
 			quiet = 0;
 			out.extend(frames.into_iter().map(|frame| {
-				let (layout, rows) = split_batch(&frame.batch).unwrap();
+				let (layout, rows) = split_batch(&*Box::leak(Box::new(batch_from_frame(&frame)))).unwrap();
 				(frame.op.unwrap_or(DiffType::Insert), Arc::new(layout), rows)
 			}));
 		}
@@ -1204,7 +1205,7 @@ fn a_write_inside_the_embedded_hand_off_window_arrives_once_from_the_prelude() {
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
-	let column = frames.first().expect("identity frame").column("id").unwrap().expect("id column");
+	let column = frame_column(&frames.first().expect("identity frame"), "id").unwrap().expect("id column");
 	match column.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -1354,4 +1355,13 @@ fn a_source_larger_than_the_batch_size_is_backfilled_completely_and_exactly_once
 		"20 rows at batch size 4 need at least five pulls, so the batch size was not honoured: {:?}",
 		hook.seen.lock()
 	);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

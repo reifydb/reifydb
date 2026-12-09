@@ -5,6 +5,12 @@
 // column. The source table carries no dictionary, so the sink is the only thing that can intern:
 // resolving existing ids instead would materialize nothing, and no decode would return integers.
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::thread;
 
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
@@ -29,10 +35,10 @@ fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
 	let Some(frame) = frames.first() else {
 		return vec![];
 	};
-	let Some(id_col) = frame.column("id").expect("id reads") else {
+	let Some(id_col) = frame_column(&frame, "id").expect("id reads") else {
 		return vec![];
 	};
-	let Some(sym_col) = frame.column("sym").expect("sym reads") else {
+	let Some(sym_col) = frame_column(&frame, "sym").expect("sym reads") else {
 		return vec![];
 	};
 
@@ -105,11 +111,16 @@ fn view_interned_value_shares_id_with_table_on_same_dictionary() {
 
 	let frames = db.query("FROM app::t");
 	let frame = frames.first().expect("table frame");
-	let sym_col = frame.column("sym").expect("sym reads").expect("sym column");
+	let sym_col = frame_column(&frame, "sym").expect("sym reads").expect("sym column");
 	assert_eq!(
 		sym_col.get_value(0),
 		Value::Utf8("usdc".into()),
 		"a table dictionary column must decode to the same string the view stored, proving the view and \
 		 table share one interned id space"
 	);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

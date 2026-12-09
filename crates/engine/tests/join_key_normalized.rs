@@ -3,10 +3,11 @@
 
 use std::{collections::HashMap, str::FromStr};
 
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
-	value::{Value, decimal::Decimal, frame::frame::Frame},
+	value::{Value, decimal::Decimal},
 };
 
 fn query(t: &TestEngine, rql: &str, params: Params) -> Vec<Frame> {

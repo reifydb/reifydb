@@ -9,7 +9,8 @@ use futures_util::{
 	StreamExt,
 	stream::{SplitSink, SplitStream},
 };
-use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
+use reifydb_codec::frame::Frame;
+use reifydb_value::{error::ValueError, params::Params};
 use tokio::{
 	net::TcpStream,
 	spawn,

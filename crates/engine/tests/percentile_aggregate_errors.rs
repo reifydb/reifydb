@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{frame::frame::Frame, identity::IdentityId, system_columns::user_columns};
+use reifydb_value::value::{identity::IdentityId, system_columns::user_columns};
 
 fn create_table(t: &TestEngine) {
 	t.admin("CREATE NAMESPACE test");
@@ -251,7 +254,7 @@ fn a_type_error_on_an_empty_table_without_by_passes_like_any_aggregate_until_the
 
 	assert_eq!(row_count(&frames), row_count(&counted), "the percentile must follow the aggregate row rule");
 	assert!(
-		user_columns(&frames[0].batch).any(|(field, _)| field.name() == "p"),
+		user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).any(|(field, _)| field.name() == "p"),
 		"the read column must still come back"
 	);
 }
@@ -300,4 +303,8 @@ fn accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	for (rql, code, help) in cases {
 		assert_eq!(help_of(&t, &rql, code).as_deref(), Some(help), "{rql}");
 	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -9,10 +9,11 @@ use reifydb::{
 	WithSubsystem, embedded,
 	testing::db::{TestDb, await_value},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_test_harness::assert::{column_values, timed_rows};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration, frame::frame::Frame, identity::IdentityId},
+	value::{Value, duration::Duration, identity::IdentityId},
 };
 
 use crate::state_keys::{keyspace_keys, setup_with_metrics};

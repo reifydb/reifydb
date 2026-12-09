@@ -3,6 +3,11 @@
 
 #![cfg(feature = "column")]
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::collections::BTreeMap;
 
 use reifydb::{
@@ -58,11 +63,11 @@ fn await_column_rows(db: &TestDb, rql: &str, want: usize) -> ExecutionResult {
 }
 
 fn column_names(frame: &Frame) -> Vec<String> {
-	user_columns(&frame.batch).map(|(field, _)| field.name().clone()).collect()
+	user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).map(|(field, _)| field.name().clone()).collect()
 }
 
 fn cells(frame: &Frame, name: &str) -> Vec<Value> {
-	let column = frame.column(name).expect("column view").unwrap_or_else(|| panic!("column {name} missing"));
+	let column = frame_column(&frame, name).expect("column view").unwrap_or_else(|| panic!("column {name} missing"));
 	(0..column.len()).map(|i| column.get_value(i)).collect()
 }
 
@@ -173,11 +178,11 @@ fn an_empty_column_table_scan_keeps_rownum() {
 	let row = db.query("from test::t");
 
 	assert!(
-		system_column(&row[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&row[0]))), SystemColumn::RowNumbers).is_some(),
 		"the row path shows #rownum on an empty table"
 	);
 	assert!(
-		system_column(&column.frames[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&column.frames[0]))), SystemColumn::RowNumbers).is_some(),
 		"the column path must match the row path on an empty table"
 	);
 }
@@ -229,7 +234,7 @@ fn a_never_written_series_reads_as_empty_on_the_column_path() {
 	assert_eq!(result.frames[0].row_count(), 0);
 	assert_eq!(column_names(&result.frames[0]), vec!["k", "value"]);
 	assert!(
-		system_column(&result.frames[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&result.frames[0]))), SystemColumn::RowNumbers).is_some(),
 		"the empty answer must show #rownum like the row path"
 	);
 }
@@ -401,11 +406,11 @@ fn an_empty_column_series_scan_keeps_rownum() {
 
 	let empty = await_column_rows(&db, "from test::s", 0);
 	assert!(
-		system_column(&empty.frames[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&empty.frames[0]))), SystemColumn::RowNumbers).is_some(),
 		"an emptied series must keep #rownum on the column path"
 	);
 	assert!(
-		system_column(&db.query("from test::s")[0].batch, SystemColumn::RowNumbers).is_some(),
+		system_column(&*Box::leak(Box::new(batch_from_frame(&db.query("from test::s")[0]))), SystemColumn::RowNumbers).is_some(),
 		"the row path shows #rownum on an emptied series"
 	);
 }
@@ -581,4 +586,13 @@ fn a_fast_partition_does_not_seal_a_slow_one() {
 	let regions = utf8_cells(&result.frames, "region");
 
 	assert!(regions.iter().all(|r| r == "us"), "the quiet partition's open bucket was published: {regions:?}");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

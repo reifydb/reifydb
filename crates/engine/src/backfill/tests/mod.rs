@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_codec::frame::Frame;
 use std::{collections::BTreeSet, num::NonZeroU64, ops::Deref, sync::Arc};
 
 use arrow_array::RecordBatch;
@@ -174,7 +176,7 @@ impl Db {
 		if let Some(e) = r.error {
 			panic!("{rql}: {e:?}");
 		}
-		r.frames.into_iter().map(|frame| frame.batch).collect()
+		r.frames.into_iter().map(|frame| batch_from_frame(&frame)).collect()
 	}
 
 	fn id(&self, tx: &mut Transaction<'_>, kind: Kind, name: &str) -> ObjectId {
@@ -1470,4 +1472,8 @@ fn a_write_committed_while_the_source_opens_is_invisible() {
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[t], 4);
 	assert!(hook.landed() > v, "the hook commit must land after V");
 	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 20), (3, 30), (4, 40), (5, 50), (6, 60)]));
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

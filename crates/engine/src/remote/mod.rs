@@ -7,12 +7,14 @@ use std::{collections::HashMap, sync::mpsc};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_client::{GrpcClient, WireFormat};
 #[cfg(not(reifydb_single_threaded))]
+use reifydb_codec::frame::Frame;
+#[cfg(not(reifydb_single_threaded))]
 use reifydb_runtime::sync::mutex::Mutex;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
 use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_value::{params::Params, value::frame::frame::Frame};
+use reifydb_value::params::Params;
 #[cfg(not(reifydb_single_threaded))]
 use tokio::runtime::Handle;
 

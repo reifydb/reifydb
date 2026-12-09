@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
+use std::sync::Arc;
+use arrow_array::RecordBatch;
 use futures_util::{SinkExt, StreamExt};
+use reifydb_codec::frame::Frame;
 use reifydb_client::{HttpClient, SubscribeItem, SubscriptionConfig, WireFormat, ws::WsClient};
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_value::value::{duration::Duration, frame::frame::Frame};
+use reifydb_value::value::duration::Duration;
 use rustls::crypto::ring::default_provider;
 use serde_json::{Value, from_str, json};
 use tokio::{net::TcpListener, spawn, time::timeout};
@@ -39,7 +43,7 @@ async fn ws_server_replying(reply: impl FnOnce(&str) -> Message + Send + 'static
 }
 
 fn one_row_rbcf() -> Vec<u8> {
-	let frame = Frame::from(batch(vec![factory::int32("a", [7])]).expect("an int32 column forms a batch"));
+	let frame = frame_from_batch(batch(vec![factory::int32("a", [7])]).expect("an int32 column forms a batch"));
 	encode_frames(&[frame], &EncodeOptions::default()).unwrap()
 }
 
@@ -215,4 +219,13 @@ async fn an_http_request_to_a_closed_port_is_an_error_not_a_panic() {
 	let result = spawn(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
 
 	assert!(matches!(result, Ok(Err(_))), "expected the request to fail, got {result:?}");
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

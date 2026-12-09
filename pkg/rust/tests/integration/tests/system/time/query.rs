@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_value::value::Value;
 
@@ -28,8 +34,8 @@ fn a_projected_time_column_carries_the_declared_populator() {
 	let frames = db.query("FROM st::t | MAP { id, #time, at }");
 	let frame = frames.first().expect("no frame");
 
-	let time = frame.column("time").expect("the column reads").expect("#time did not project as a column");
-	let at = frame.column("at").expect("the column reads").expect("no `at` column");
+	let time = frame_column(&frame, "time").expect("the column reads").expect("#time did not project as a column");
+	let at = frame_column(&frame, "at").expect("the column reads").expect("no `at` column");
 
 	assert_eq!(time.len(), 5);
 	for i in 0..5 {
@@ -42,7 +48,7 @@ fn time_is_sortable() {
 	let db = seeded_db();
 	let frames = db.query("FROM st::t | SORT { #time: DESC } | MAP { id }");
 	let frame = frames.first().expect("no frame");
-	let id = frame.column("id").expect("the column reads").expect("no `id` column");
+	let id = frame_column(&frame, "id").expect("the column reads").expect("no `id` column");
 
 	let ids: Vec<Value> = (0..id.len()).map(|i| id.get_value(i)).collect();
 	assert_eq!(
@@ -59,7 +65,12 @@ fn the_other_system_columns_remain_reachable() {
 	let frame = frames.first().expect("no frame");
 
 	for name in ["rownum", "created_at", "updated_at", "time"] {
-		let col = frame.column(name).expect("the column reads").unwrap_or_else(|| panic!("{name} missing"));
+		let col = frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("{name} missing"));
 		assert_eq!(col.len(), 5, "{name} must carry one entry per row");
 	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

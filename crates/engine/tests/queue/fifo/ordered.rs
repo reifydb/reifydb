@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
@@ -24,7 +30,7 @@ use reifydb_transaction::{
 	queue::scheduling::{ExpiredLease, apply_timeout_transitions},
 	transaction::Transaction,
 };
-use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 
 const KEYED: &str = "CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }";
 
@@ -113,8 +119,8 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<(u64, String)> {
 	));
 	let frame: &Frame = frames.first().expect("claim must always return a frame");
 
-	let items = frame.column("item").unwrap().expect("claim must return an item column");
-	let tokens = frame.column("token").unwrap().expect("claim must return a token column");
+	let items = frame_column(&frame, "item").unwrap().expect("claim must return an item column");
+	let tokens = frame_column(&frame, "token").unwrap().expect("claim must return a token column");
 
 	(0..frame.row_count())
 		.map(|i| {
@@ -154,7 +160,7 @@ fn fail(t: &TestEngine, token: &str) {
 
 fn replay(t: &TestEngine, row: u64) -> String {
 	let frames = t.command(&format!(r#"CALL queue::replay("test::jobs", {row})"#));
-	match frames[0].column("state").unwrap().unwrap().get_value(0) {
+	match frame_column(&frames[0], "state").unwrap().unwrap().get_value(0) {
 		Value::Utf8(state) => state,
 		other => panic!("state must be Utf8, got {other:?}"),
 	}
@@ -427,4 +433,9 @@ fn test_blocked_keys_counts_keys_that_hold_a_waiting_sibling() {
 		"draining both keys must return the counter to zero"
 	);
 	assert_eq!(counters(&t, queue, Queue::UNPARTITIONED).depth, 0);
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

@@ -3,12 +3,12 @@
 
 use reifydb_value::{
 	util::hex::encode,
-	value::{Value, column_view::ColumnView, diff_type::DiffType, frame::frame::Frame, value_type::ValueType},
+	value::{Value, diff_type::DiffType, value_type::ValueType},
 };
-use serde::ser::Error as _;
 use serde_json::{Error, Value as JsonValue, to_string};
 
 use crate::{
+	frame::{Frame, column_type},
 	json::{
 		none_marker,
 		types::{ResponseColumn, ResponseFrame},
@@ -60,15 +60,13 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 	for frame in frames {
 		let mut columns = Vec::new();
 
-		let schema = frame.batch.schema_ref();
-		for (field, array) in schema.fields().iter().zip(frame.batch.columns()) {
-			let view = ColumnView::try_from((array, field.as_ref())).map_err(Error::custom)?;
-			let column_type = view.get_type();
+		for column in frame.layout.columns() {
+			let column_type = column_type(&column.field_type);
 			let column_data: Vec<JsonValue> =
-				view.iter().map(|value| value_to_json(&value, &column_type)).collect();
+				frame.rows.iter().map(|row| value_to_json(&row.value(column.slot), &column_type)).collect();
 
 			columns.push(ResponseColumn {
-				name: field.name().clone(),
+				name: column.name.clone(),
 				r#type: WireColumnType {
 					value_type: column_type,
 				},

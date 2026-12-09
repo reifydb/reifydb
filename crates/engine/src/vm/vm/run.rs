@@ -3,9 +3,10 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::frame::Frame;
 use reifydb_rql::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::frame::frame::Frame};
+use reifydb_value::error::ValueError;
 
 use crate::vm::{
 	instruction::{

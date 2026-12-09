@@ -162,7 +162,7 @@ async fn server_subscriptions(client: &GrpcClient) -> usize {
 		.await
 		.unwrap()
 		.first()
-		.map_or(0, |frame| frame.batch.num_rows())
+		.map_or(0, |frame| frame.row_count())
 }
 
 async fn settles_at(client: &GrpcClient, expected: usize) -> bool {

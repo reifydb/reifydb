@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::{sync::Arc, thread};
 
 use reifydb::{HydrationConfig, Params, Subscription, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::change::StagedBatch;
 use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::clock::Clock;
-use reifydb_value::value::{diff_type::DiffType, duration::Duration, frame::frame::Frame};
+use reifydb_value::value::{diff_type::DiffType, duration::Duration};
 
 use crate::common::{Row, insert_all_at_once, make_db, normalize};
 
@@ -56,7 +59,7 @@ fn drain_collect(sub: &Subscription) -> Vec<StagedBatch> {
 	// remove from an insert.
 	acc.into_iter()
 		.map(|f| {
-			let (layout, rows) = split_batch(&f.batch).unwrap();
+			let (layout, rows) = split_batch(&*Box::leak(Box::new(batch_from_frame(&f)))).unwrap();
 			(f.op.unwrap_or(DiffType::Insert), Arc::new(layout), rows)
 		})
 		.collect()
@@ -120,4 +123,8 @@ fn embedded_subscribe_without_hydration_skips_existing_rows() {
 		vec![(forward.id, forward.qty, forward.ts_ms)],
 		"hydration-disabled subscription must deliver only forward changes, not the existing snapshot"
 	);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

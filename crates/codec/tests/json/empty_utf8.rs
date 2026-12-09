@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
 
 use arrow_array::{LargeStringArray, RecordBatch};
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::json::{
 	from::{parse_json_value, parse_value},
 	none_marker,
@@ -12,7 +14,6 @@ use reifydb_codec::json::{
 };
 use reifydb_value::value::{
 	Value,
-	frame::frame::Frame,
 	value_type::{ValueType, field::named},
 };
 
@@ -31,7 +32,7 @@ fn frame_with(values: Vec<&str>, defined: &[bool]) -> Frame {
 			.collect::<Vec<Option<String>>>(),
 	);
 	let (field, array) = named("value", option_utf8().into(), Arc::new(array));
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
 #[test]
@@ -64,4 +65,13 @@ fn an_empty_string_and_a_none_survive_the_render_and_parse_round_trip() {
 		parse_json_value(&column.r#type.value_type, &column.payload[1]),
 		Ok(Value::none_of(ValueType::Utf8))
 	);
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }

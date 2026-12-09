@@ -6,11 +6,12 @@ use std::{
 	fmt::{self, Display, Formatter},
 };
 
-use super::frame::Frame;
-use crate::value::{
-	column_view::ColumnView,
+use reifydb_value::value::{
+	Value,
 	try_from::{FromValueError, TryFromValue},
 };
+
+use crate::frame::Frame;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FrameError {
@@ -27,11 +28,6 @@ pub enum FrameError {
 		column: String,
 		row: usize,
 		error: FromValueError,
-	},
-
-	InvalidColumn {
-		name: String,
-		message: String,
 	},
 }
 
@@ -56,12 +52,6 @@ impl Display for FrameError {
 			} => {
 				write!(f, "error extracting column '{}' row {}: {}", column, row, error)
 			}
-			FrameError::InvalidColumn {
-				name,
-				message,
-			} => {
-				write!(f, "column '{}' does not match its field: {}", name, message)
-			}
 		}
 	}
 }
@@ -69,50 +59,50 @@ impl Display for FrameError {
 impl error::Error for FrameError {}
 
 impl Frame {
-	pub fn column(&self, name: &str) -> Result<Option<ColumnView<'_>>, FrameError> {
-		let schema = self.batch.schema_ref();
-		let Some(index) = schema.fields().iter().position(|field| field.name() == name) else {
-			return Ok(None);
-		};
-		ColumnView::try_from((self.batch.column(index), schema.field(index))).map(Some).map_err(|error| {
-			FrameError::InvalidColumn {
-				name: name.to_string(),
-				message: error.to_string(),
-			}
-		})
+	pub fn column(&self, name: &str) -> Option<impl Iterator<Item = Value> + '_> {
+		let column = self.layout.columns().iter().find(|column| column.name == name)?;
+		let slot = column.slot;
+		Some(self.rows.iter().map(move |row| row.value(slot)))
 	}
 
-	pub fn try_column(&self, name: &str) -> Result<ColumnView<'_>, FrameError> {
-		self.column(name)?.ok_or_else(|| FrameError::ColumnNotFound {
+	pub fn try_column(&self, name: &str) -> Result<impl Iterator<Item = Value> + '_, FrameError> {
+		self.column(name).ok_or_else(|| FrameError::ColumnNotFound {
 			name: name.to_string(),
 		})
 	}
 
 	pub fn row_count(&self) -> usize {
-		self.batch.num_rows()
+		self.rows.len()
 	}
 
 	pub fn get<T: TryFromValue>(&self, column: &str, row: usize) -> Result<Option<T>, FrameError> {
-		let col = self.try_column(column)?;
-		let len = col.len();
-
-		if row >= len {
+		let slot = self
+			.layout
+			.columns()
+			.iter()
+			.find(|layout_column| layout_column.name == column)
+			.ok_or_else(|| FrameError::ColumnNotFound {
+				name: column.to_string(),
+			})?
+			.slot;
+		let len = self.rows.len();
+		let Some(found) = self.rows.get(row) else {
 			return Err(FrameError::RowOutOfBounds {
 				row,
 				len,
 			});
-		}
+		};
 
-		if !col.is_defined(row) {
-			return Ok(None);
+		match found.value(slot) {
+			Value::None {
+				..
+			} => Ok(None),
+			value => T::try_from_value(&value).map(Some).map_err(|e| FrameError::ValueError {
+				column: column.to_string(),
+				row,
+				error: e,
+			}),
 		}
-
-		let value = col.get_value(row);
-		T::try_from_value(&value).map(Some).map_err(|e| FrameError::ValueError {
-			column: column.to_string(),
-			row,
-			error: e,
-		})
 	}
 }
 

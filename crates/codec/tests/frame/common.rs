@@ -3,16 +3,17 @@
 
 #![allow(dead_code)]
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, make_array};
 use arrow_buffer::NullBuffer;
 use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions};
 use reifydb_value::value::{
 	Value,
 	column_view::ColumnView,
-	frame::frame::Frame,
 	system_columns::{SystemColumn, with_system_column},
 	value_type::{
 		ValueType,
@@ -47,23 +48,26 @@ pub fn column_of(name: &str, (field_type, array): ColumnData) -> (FieldRef, Arra
 pub fn frame_of(columns: Vec<(&str, ColumnData)>) -> Frame {
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) =
 		columns.into_iter().map(|(name, data)| column_of(name, data)).unzip();
-	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).expect("valid batch"))
+	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).expect("valid batch"))
 }
 
 pub fn frame_without_columns() -> Frame {
-	Frame::from(RecordBatch::new_empty(Arc::new(Schema::empty())))
+	frame_from_batch(RecordBatch::new_empty(Arc::new(Schema::empty())))
 }
 
 pub fn with_system(frame: Frame, column: SystemColumn, array: ArrayRef) -> Frame {
 	let op = frame.op;
 	Frame {
-		batch: with_system_column(frame.batch, column, array).expect("system column fits the batch"),
 		op,
+		..frame_from_batch(
+			with_system_column(batch_from_frame(&frame), column, array).expect("system column fits the batch"),
+		)
 	}
 }
 
-pub fn view_at(frame: &Frame, index: usize) -> ColumnView<'_> {
-	ColumnView::try_from((frame.batch.column(index), frame.batch.schema_ref().field(index))).expect("valid column")
+pub fn view_at(frame: &Frame, index: usize) -> ColumnView<'static> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
+	ColumnView::try_from((batch.column(index), batch.schema_ref().field(index))).expect("valid column")
 }
 
 pub fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
@@ -77,9 +81,9 @@ pub fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
 }
 
 pub fn assert_frame_eq(a: &Frame, b: &Frame) {
-	assert_eq!(a.batch.num_rows(), b.batch.num_rows());
-	assert_eq!(a.batch.num_columns(), b.batch.num_columns());
-	for (index, (fa, fb)) in a.batch.schema_ref().fields().iter().zip(b.batch.schema_ref().fields()).enumerate() {
+	assert_eq!(Box::leak(Box::new(batch_from_frame(a))).num_rows(), Box::leak(Box::new(batch_from_frame(b))).num_rows());
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns());
+	for (index, (fa, fb)) in Box::leak(Box::new(batch_from_frame(&a))).schema_ref().fields().iter().zip(Box::leak(Box::new(batch_from_frame(&b))).schema_ref().fields()).enumerate() {
 		assert_eq!(fa.name(), fb.name());
 		assert_col_data_eq(&view_at(a, index), &view_at(b, index));
 	}
@@ -477,4 +481,17 @@ macro_rules! delta_rle_tests {
 			$crate::common::round_trip_column("test", $crate::common::optional(make(values), &defined));
 		}
 	};
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

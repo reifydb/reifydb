@@ -10,10 +10,13 @@
 // and every bucket was discarded. A declaration check could not see that; only reading the value
 // back at the end of the chain can.
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
 use reifydb_value::{
 	params::Params,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId, system_columns::time},
+	value::{duration::Duration, identity::IdentityId, system_columns::time},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
@@ -33,7 +36,7 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 
 fn only_time(db: &TestDb, rql: &str) -> reifydb_value::value::datetime::DateTime {
 	let frames = query_internal(db, rql);
-	let stamps = time(&frames[0].batch).expect("#time");
+	let stamps = time(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).expect("#time");
 	assert_eq!(stamps.len(), 1, "expected exactly one row from `{rql}`");
 	stamps[0]
 }
@@ -83,4 +86,8 @@ fn a_processing_time_source_propagates_its_arrival_stamp_unchanged() {
 	);
 	assert_eq!(only_time(&db, "FROM cv::upstream"), arrival, "one view deep keeps the arrival stamp");
 	assert_eq!(only_time(&db, "FROM cv::downstream"), arrival, "two views deep keeps the same stamp");
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

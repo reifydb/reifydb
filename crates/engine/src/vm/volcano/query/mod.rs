@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::{Array, RecordBatch};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::query,
@@ -13,10 +12,9 @@ use reifydb_core::{
 	},
 	internal_error,
 	util::budget::MemoryBudget,
-	value::batch::{combine::concat, empty_batch},
+	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
-use reifydb_routine_abi::value_call::collect_chunk;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_assertions)]
@@ -27,16 +25,10 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	reifydb_assertions,
-	value::{
-		Value,
-		identity::IdentityId,
-		system_columns::{SystemColumn, system_column, with_system_column},
-	},
+	value::identity::IdentityId,
 };
 
 use crate::vm::services::Services;
-
-const RESULT_CHUNK_ROWS: u64 = 256;
 
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
 	let limit = services.catalog.get_config_uint64(ConfigKey::QueryBytes);
@@ -121,77 +113,6 @@ fn assert_canonical_row(row: &Row, layout: &RowLayout, boundary: &str) {
 			_ => {}
 		}
 	}
-}
-
-pub(crate) fn collect_result<'a>(
-	node: &mut Box<dyn QueryNode>,
-	rx: &mut Transaction<'a>,
-	ctx: &mut QueryContext,
-) -> Result<RecordBatch, ValueError> {
-	let chunk_size = ctx.batch_size.clamp(1, RESULT_CHUNK_ROWS) as usize;
-	let time_slot = node
-		.layout()
-		.columns()
-		.iter()
-		.find(|column| SystemColumn::from_name(&column.name) == Some(SystemColumn::Time))
-		.map(|column| column.slot);
-	let mut timed = false;
-	let mut parts: Vec<RecordBatch> = Vec::new();
-	let mut built = 0usize;
-	let mut rows = Vec::with_capacity(chunk_size);
-	let mut held = 0usize;
-	let mut charged = 0usize;
-	while let Some(row) = node.next(rx, ctx)? {
-		if let Some(slot) = time_slot {
-			timed |= !matches!(row.value(slot), Value::None { .. });
-		}
-		held += row.charge_size();
-		rows.push(row);
-		charge_query_memory_bytes(&ctx.memory, &mut charged, built + held)?;
-		if rows.len() == chunk_size {
-			let part = collect_chunk(node.layout(), &rows)?;
-			rows.clear();
-			held = 0;
-			built += held_bytes(&part)?;
-			parts.push(part);
-			charge_query_memory_bytes(&ctx.memory, &mut charged, built)?;
-		}
-	}
-	if !rows.is_empty() || parts.is_empty() {
-		let part = collect_chunk(node.layout(), &rows)?;
-		built += held_bytes(&part)?;
-		parts.push(part);
-		charge_query_memory_bytes(&ctx.memory, &mut charged, built)?;
-	}
-	let result = concat(&parts)?;
-	let Some(times) = system_column(&result, SystemColumn::Time).cloned() else {
-		return Ok(result);
-	};
-	match timed || result.num_rows() == 0 {
-		true => with_system_column(result, SystemColumn::Time, times),
-		false => {
-			let kept: Vec<usize> = result
-				.schema_ref()
-				.fields()
-				.iter()
-				.enumerate()
-				.filter(|(_, field)| field.name() != SystemColumn::Time.name())
-				.map(|(index, _)| index)
-				.collect();
-			result.project(&kept).map_err(|error| internal_error!("result without time: {}", error))
-		}
-	}
-}
-
-fn held_bytes(batch: &RecordBatch) -> Result<usize, ValueError> {
-	let mut bytes = 0usize;
-	for column in batch.columns() {
-		bytes += column
-			.to_data()
-			.get_slice_memory_size()
-			.map_err(|error| internal_error!("result size: {}", error))?;
-	}
-	Ok(bytes)
 }
 
 pub fn eval_context_from_query<'a>(ctx: &'a QueryContext) -> EvalContext<'a> {

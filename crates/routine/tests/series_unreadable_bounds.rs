@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::system_columns::column_view;
+use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_value::error::ValueError;
+use reifydb_value::value::column_view::ColumnView;
+use arrow_array::RecordBatch;
+use reifydb_codec::frame::Frame;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_test_harness::engine::TestEngine;
@@ -18,8 +24,7 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
 			None => {
-				let column = result.frames[0]
-					.column("v")
+				let column = frame_column(&result.frames[0], "v")
 					.unwrap()
 					.unwrap_or_else(|| panic!("no column v in {rql}"));
 				let values: Vec<String> =
@@ -59,4 +64,9 @@ fn series_bounds_that_are_not_numbers_are_an_error() {
 	let result = outcome(&t, "from series::generate { start: 'a', end: 'b' } map { v: value }");
 
 	assert!(result.starts_with("error "), "text bounds must be an error, got {result}");
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
+	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
+	column_view(batch, name)
 }

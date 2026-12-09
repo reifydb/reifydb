@@ -5,15 +5,17 @@
 //! whose metadata arrays are present shifts the byte offsets of everything after it, so a decoder
 //! that mistakes their length reads the next column descriptor misaligned.
 
+use reifydb_routine_abi::value_call::collect_batch;
+use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use arrow_array::{ArrayRef, Int32Array, LargeStringArray, UInt64Array};
+use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
 use reifydb_value::value::{
 	column_view::ColumnView,
 	container::temporal_array::datetime_array,
 	datetime::DateTime,
-	frame::frame::Frame,
 	system_columns::{SystemColumn, created_at, row_numbers, time, updated_at},
 	value_type::ValueType,
 };
@@ -30,31 +32,33 @@ fn assert_col_data_eq(a: &ColumnView<'_>, b: &ColumnView<'_>) {
 }
 
 fn names(frame: &Frame) -> Vec<&str> {
-	frame.batch.schema_ref().fields().iter().map(|field| field.name().as_str()).collect()
+	let batch: &'static RecordBatch = Box::leak(Box::new(batch_from_frame(frame)));
+	batch.schema_ref().fields().iter().map(|field| field.name().as_str()).collect()
 }
 
 fn assert_frame_eq(a: &Frame, b: &Frame) {
-	let (rows_a, rows_b) = (row_numbers(&a.batch).unwrap(), row_numbers(&b.batch).unwrap());
+	let (batch_a, batch_b) = (batch_from_frame(a), batch_from_frame(b));
+	let (rows_a, rows_b) = (row_numbers(&batch_a).unwrap(), row_numbers(&batch_b).unwrap());
 	assert_eq!(rows_a.len(), rows_b.len(), "row_numbers length mismatch");
 	for (i, (ra, rb)) in rows_a.iter().zip(rows_b).enumerate() {
 		assert_eq!(ra.value(), rb.value(), "row_number mismatch at {}", i);
 	}
-	let (created_a, created_b) = (created_at(&a.batch).unwrap(), created_at(&b.batch).unwrap());
+	let (created_a, created_b) = (created_at(&batch_a).unwrap(), created_at(&batch_b).unwrap());
 	assert_eq!(created_a.len(), created_b.len(), "created_at length mismatch");
 	for (i, (ca, cb)) in created_a.iter().zip(created_b).enumerate() {
 		assert_eq!(ca.to_nanos(), cb.to_nanos(), "created_at mismatch at {}", i);
 	}
-	let (updated_a, updated_b) = (updated_at(&a.batch).unwrap(), updated_at(&b.batch).unwrap());
+	let (updated_a, updated_b) = (updated_at(&batch_a).unwrap(), updated_at(&batch_b).unwrap());
 	assert_eq!(updated_a.len(), updated_b.len(), "updated_at length mismatch");
 	for (i, (ua, ub)) in updated_a.iter().zip(updated_b).enumerate() {
 		assert_eq!(ua.to_nanos(), ub.to_nanos(), "updated_at mismatch at {}", i);
 	}
-	let (time_a, time_b) = (time(&a.batch).unwrap(), time(&b.batch).unwrap());
+	let (time_a, time_b) = (time(&batch_a).unwrap(), time(&batch_b).unwrap());
 	assert_eq!(time_a.len(), time_b.len(), "time length mismatch");
 	for (i, (ta, tb)) in time_a.iter().zip(time_b).enumerate() {
 		assert_eq!(ta.to_nanos(), tb.to_nanos(), "time mismatch at {}", i);
 	}
-	assert_eq!(a.batch.num_columns(), b.batch.num_columns(), "column count mismatch");
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "column count mismatch");
 	for (index, (na, nb)) in names(a).into_iter().zip(names(b)).enumerate() {
 		assert_eq!(na, nb);
 		assert_col_data_eq(&view_at(a, index), &view_at(b, index));
@@ -71,7 +75,7 @@ fn round_trip_multi(frames: Vec<Frame>) {
 }
 
 fn assert_frame_eq_with_idx(idx: usize, a: &Frame, b: &Frame) {
-	assert_eq!(a.batch.num_columns(), b.batch.num_columns(), "frame[{idx}] column count mismatch");
+	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "frame[{idx}] column count mismatch");
 	for (na, nb) in names(a).into_iter().zip(names(b)) {
 		assert_eq!(na, nb, "frame[{idx}] column name mismatch");
 	}
@@ -181,4 +185,8 @@ fn frame_with_only_metadata_take_one_then_aggregate() {
 		("c", int32(vec![19, 21])),
 	]);
 	round_trip_multi(vec![sort_take_frame, aggregate_frame]);
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

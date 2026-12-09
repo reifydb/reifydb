@@ -5,10 +5,12 @@
 //! RBCF Any column, a row Any field, and a keycode key must present the same leading kind byte and
 //! round-trip to the same value.
 
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::sync::Arc;
 
 use arrow_array::{LargeBinaryArray, RecordBatch};
 use arrow_schema::Schema;
+use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
@@ -21,7 +23,6 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	container::any_array::{self, any_array},
 	date::Date,
-	frame::frame::Frame,
 	ordered_f64::OrderedF64,
 	value_type::{
 		ValueType,
@@ -66,10 +67,10 @@ fn kind_byte_is_identical_across_codecs() {
 fn value_codec_and_rbcf_any_column_round_trip_identically() {
 	let values: Vec<Value> = cross_codec_values().into_iter().map(|value| Value::List(vec![value])).collect();
 	let (field, array) = named("c", ValueType::Any.into(), Arc::new(any_array(values.clone())));
-	let frame = Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap());
+	let frame = frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap());
 	let bytes = encode_frames(&[frame], &EncodeOptions::fast()).unwrap();
 	let decoded = decode_frames(&bytes).unwrap();
-	let batch = &decoded[0].batch;
+	let batch = &batch_from_frame(&decoded[0]);
 	let field = batch.schema_ref().field(0);
 	assert_eq!(from_field(field).unwrap().value_type, Some(ValueType::Any), "expected any column, got {field:?}");
 	let container = batch.column(0).as_any().downcast_ref::<LargeBinaryArray>().expect("expected any column");
@@ -149,4 +150,17 @@ fn constraint_extern_c_round_trips_base_types() {
 		let back = decode_type_constraint_info(&mut Reader::new(&extern_c)).unwrap();
 		assert_eq!(back.get_type(), ty, "constraint base type must round-trip");
 	}
+}
+
+fn frame_from_batch(batch: RecordBatch) -> Frame {
+	let (layout, rows) = split_batch(&batch).unwrap();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+}
+
+fn batch_from_frame(frame: &Frame) -> RecordBatch {
+	collect_batch(&frame.layout, &frame.rows).unwrap()
 }
