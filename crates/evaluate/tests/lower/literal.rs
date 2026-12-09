@@ -8,13 +8,13 @@ use reifydb_core::{
 	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
 	value::column::{factory, nulls::with_nulls},
 };
-use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
+use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, bool, call, closure, column, compare, duration, field_access, frag, frame,
-	none, number, registry, rows, strings, symbols, temporal, text, values_of, variable,
+	Env, Recorded, and, batch, between, bind, bool, call, closure, column, compare, duration, field_access, frag,
+	frame, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
 };
 
 #[test]
@@ -286,20 +286,20 @@ fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 
 #[test]
 fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
-	// The value must stay the one read at the first batch, exactly as the old path caches it.
+	// The value must stay the one read at bind, or a later batch reads a symbol changed after bind.
 	let mut recorded = Recorded::inline(&[
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 	]);
 	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
-	let lowered = ResolvedExpr::new(variable("$x"));
+	let lowered = bind(&variable("$x"), &env.ctx(rows(2))).unwrap();
 
-	assert_eq!(strings(&lowered.evaluate(&env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&lowered, &env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
 
 	env.symbols.set("x".to_string(), Variable::scalar(Value::Int32(2)), false).unwrap();
 
-	assert_eq!(strings(&lowered.evaluate(&env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&lowered, &env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
 }
 

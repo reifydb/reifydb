@@ -7,7 +7,7 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{expression::Expression, internal_error, value::column::write::check_digest_write};
 use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::cast_for_write},
-	tree::row::{RowExpr, overlay_row},
+	tree::row::{eval_constant, overlay_row},
 };
 use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::{
@@ -15,16 +15,8 @@ use reifydb_value::{
 	value::{Value, column_view::ColumnView, value_type::field::FieldType},
 };
 
-use crate::vm::volcano::layout::NO_COLUMNS;
-
-pub(crate) fn evaluate_constant(expression: &Expression, ctx: &EvalContext) -> Result<(Value, FieldType), ValueError> {
-	let bound = RowExpr::bind(expression, &NO_COLUMNS, ctx)?;
-	let value = bound.eval(&overlay_row([]), ctx.statement)?;
-	Ok((value, bound.field_type()?))
-}
-
 pub(crate) fn evaluate_for_write(expression: &Expression, ctx: &EvalContext) -> Result<Value, ValueError> {
-	let (value, field_type) = evaluate_constant(expression, ctx)?;
+	let (field_type, value) = eval_constant(expression, ctx)?;
 	let Some(target) = ctx.target.as_ref().map(|column| column.column_type()) else {
 		return Ok(value);
 	};

@@ -8,11 +8,10 @@ use reifydb_core::{
 	},
 	value::column::factory,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::value::value_type::{ValueType, field::from_field};
 
 use crate::{
-	common::{ARITH_OPS, Env, Recorded, arith, batch, bool, column, none, number, rows, strings, text},
+	common::{ARITH_OPS, Env, Recorded, arith, batch, bool, column, evaluate, none, number, rows, strings, text},
 	compare::{nullable_column, samples},
 };
 
@@ -99,8 +98,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	let mut ctx = env.ctx(input);
 	ctx.target = Some(target);
 
-	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
-	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx)).unwrap();
+	let lowered = evaluate(&ctx, &expression).unwrap();
+	let old = recorded.answer(evaluate(&ctx, &expression)).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["none"]);
 	assert_eq!(lowered, old);

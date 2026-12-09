@@ -34,6 +34,11 @@ pub fn overlay_row(values: impl IntoIterator<Item = Value>) -> Row {
 	Row::new(SmallVec::new(), values.into_iter().collect())
 }
 
+pub fn eval_constant(expression: &Expression, ctx: &EvalContext) -> Result<(FieldType, Value), ValueError> {
+	let expr = RowExpr::bind(expression, &RowLayout::empty(), ctx)?;
+	Ok((expr.field_type()?, expr.eval(&overlay_row([]), ctx.statement)?))
+}
+
 pub struct RowExpr {
 	tree: Tree,
 	reads: Vec<RowSlot>,

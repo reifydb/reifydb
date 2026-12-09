@@ -10,7 +10,6 @@ use arrow_array::ArrayRef;
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{factory, nulls::with_nulls};
-use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	registry::Routines,
@@ -23,8 +22,8 @@ use reifydb_value::value::{
 
 use crate::{
 	common::{
-		Env, Recorded, and, batch, between, call, cast, code_of, column, none, number, registry, rows, strings,
-		text, values_of,
+		Env, Recorded, and, batch, between, bind, call, cast, code_of, column, none, number, registry, rows,
+		run, strings, text, values_of,
 	},
 	compare::{nullable_column, samples},
 };
@@ -335,11 +334,11 @@ fn prepare_runs_once_per_statement_across_batches() {
 	// Preparing on every batch would redo the constant setup per batch, the waste this hook exists to remove.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let lowered = ResolvedExpr::new(call("test::counted", vec![number("5")]));
 	let input = rows(4);
+	let lowered = bind(&call("test::counted", vec![number("5")]), &env.ctx(input.clone())).unwrap();
 
 	let answers: Vec<Vec<String>> =
-		(0..3).map(|_| strings(&lowered.evaluate(&env.ctx(input.clone())).unwrap())).collect();
+		(0..3).map(|_| strings(&run(&lowered, &env.ctx(input.clone())).unwrap())).collect();
 
 	assert_eq!(prepares.load(Ordering::SeqCst), 1);
 	assert!(answers.iter().all(|answer| answer == &vec!["5".to_string(); 4]), "{answers:?}");
@@ -350,11 +349,11 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 	// A setup kept past its statement would answer the previous statement's constant.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let first = ResolvedExpr::new(call("test::counted", vec![number("5")]));
-	let second = ResolvedExpr::new(call("test::counted", vec![number("9")]));
+	let first = bind(&call("test::counted", vec![number("5")]), &env.ctx(rows(2))).unwrap();
+	let second = bind(&call("test::counted", vec![number("9")]), &env.ctx(rows(2))).unwrap();
 
-	let first_answer = strings(&first.evaluate(&env.ctx(rows(2))).unwrap());
-	let second_answer = strings(&second.evaluate(&env.ctx(rows(2))).unwrap());
+	let first_answer = strings(&run(&first, &env.ctx(rows(2))).unwrap());
+	let second_answer = strings(&run(&second, &env.ctx(rows(2))).unwrap());
 
 	assert_eq!(prepares.load(Ordering::SeqCst), 2);
 	assert_eq!(first_answer, vec!["5", "5"]);

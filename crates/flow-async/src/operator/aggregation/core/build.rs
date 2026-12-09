@@ -8,7 +8,6 @@ use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{
 	aggregate::{AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates},
 	compiler::operator::aggregate_validation::aggregate_call_diagnostic,
@@ -46,9 +45,6 @@ impl Aggregation {
 		context: AggregateContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_group_by: Vec<ResolvedExpr> =
-			group_by.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
-
 		let aggregate_output_names: Vec<String> =
 			aggregations.iter().map(|e| display_label(e).text().to_string()).collect();
 
@@ -73,36 +69,33 @@ impl Aggregation {
 			}
 		}
 		let slot_count = slots.len();
-		let (slot_kinds, slot_inputs, lowered_slot_args, slot_args, outputs, bare_outputs) =
-			if all_representable {
-				let mut kinds = Vec::with_capacity(slots.len());
-				let mut inputs = Vec::with_capacity(slots.len());
-				let mut lowered_args = Vec::new();
-				let mut arg_expressions = Vec::new();
-				for (kind, arg) in slots {
-					kinds.push(kind);
-					inputs.push(match arg {
-						SlotArg::Star => SlotInput::Star,
-						SlotArg::Column(name) => SlotInput::Column(name),
-						SlotArg::Expr(expr) => {
-							let idx = lowered_args.len();
-							lowered_args.push(ResolvedExpr::new(expr.clone()));
-							arg_expressions.push(expr);
-							SlotInput::Expr(idx)
-						}
-						SlotArg::EventTime => SlotInput::EventTime,
-					});
-				}
-				if context == AggregateContext::Grouped {
-					kinds.push(SlotKind::WindowLast);
-					inputs.push(SlotInput::EventTime);
-				}
-				let bare: Option<Vec<usize>> =
-					rewritten_outputs.iter().map(|output| bare_slot(output, slot_count)).collect();
-				(Some(kinds), inputs, lowered_args, arg_expressions, rewritten_outputs, bare)
-			} else {
-				(None, Vec::new(), Vec::new(), Vec::new(), Vec::new(), None)
-			};
+		let (slot_kinds, slot_inputs, slot_args, outputs, bare_outputs) = if all_representable {
+			let mut kinds = Vec::with_capacity(slots.len());
+			let mut inputs = Vec::with_capacity(slots.len());
+			let mut arg_expressions = Vec::new();
+			for (kind, arg) in slots {
+				kinds.push(kind);
+				inputs.push(match arg {
+					SlotArg::Star => SlotInput::Star,
+					SlotArg::Column(name) => SlotInput::Column(name),
+					SlotArg::Expr(expr) => {
+						let idx = arg_expressions.len();
+						arg_expressions.push(expr);
+						SlotInput::Expr(idx)
+					}
+					SlotArg::EventTime => SlotInput::EventTime,
+				});
+			}
+			if context == AggregateContext::Grouped {
+				kinds.push(SlotKind::WindowLast);
+				inputs.push(SlotInput::EventTime);
+			}
+			let bare: Option<Vec<usize>> =
+				rewritten_outputs.iter().map(|output| bare_slot(output, slot_count)).collect();
+			(Some(kinds), inputs, arg_expressions, rewritten_outputs, bare)
+		} else {
+			(None, Vec::new(), Vec::new(), Vec::new(), None)
+		};
 		let statement = StatementContext {
 			time: runtime_context.clock.now(),
 		};
@@ -116,7 +109,7 @@ impl Aggregation {
 						*kind,
 						input,
 						parent_schema.as_ref(),
-						&lowered_slot_args,
+						&slot_args,
 						&schema_ctx,
 					)
 				})
@@ -134,8 +127,7 @@ impl Aggregation {
 		});
 		let output_schema = Arc::new(Schema::new(
 			group_by.iter()
-				.zip(&lowered_group_by)
-				.map(|(e, lowered)| schema_column(parent_schema.as_ref(), e, lowered, &schema_ctx))
+				.map(|e| schema_column(parent_schema.as_ref(), e, &schema_ctx))
 				.chain(aggregate_fields)
 				.collect::<Vec<FieldRef>>(),
 		));

@@ -6,6 +6,7 @@ use std::str::FromStr;
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -19,7 +20,9 @@ use reifydb_core::{
 		column::{factory, nulls::with_nulls},
 	},
 };
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use reifydb_value::{
+	error::ValueError,
 	fragment::Fragment,
 	value::{
 		Value,
@@ -31,7 +34,21 @@ use reifydb_value::{
 };
 
 use super::combine_bool_columns;
-use crate::expression::{context::EvalContext, eval::evaluate};
+use crate::{
+	expression::context::EvalContext,
+	tree::row::{RowExpr, overlay_row},
+};
+
+fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
+	let (layout, rows) = split_batch(&ctx.batch)?;
+	let bound = RowExpr::bind(expr, &layout, ctx)?;
+	let rows = rows
+		.iter()
+		.map(|row| Ok(overlay_row([bound.eval(row, ctx.statement)?])))
+		.collect::<Result<Vec<Row>, ValueError>>()?;
+	let output = collect_batch(&RowLayout::overlay([(bound.name().to_string(), bound.field_type()?)])?, &rows)?;
+	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
+}
 
 fn column(name: &str) -> Expression {
 	Expression::Column(ColumnExpression(ColumnIdentifier::with_alias(

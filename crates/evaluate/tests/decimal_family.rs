@@ -6,6 +6,7 @@ use std::str::FromStr;
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use factory::{float64, uint64};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -16,14 +17,19 @@ use reifydb_core::{
 	value::column::{
 		arith::{add::add_columns, div::div_columns, mul::mul_columns, rem::rem_columns, sub::sub_columns},
 		factory,
+		write::check_digest_write,
 	},
 };
-use reifydb_evaluate::expression::{
-	compare::{CompareOp, Equal, GreaterThan, LessThan, compare_columns},
-	context::EvalContext,
-	eval::evaluate,
-	prefix::prefix_apply,
+use reifydb_evaluate::{
+	expression::{
+		compare::{CompareOp, Equal, GreaterThan, LessThan, compare_columns},
+		context::EvalContext,
+		eval::cast_for_write,
+		prefix::prefix_apply,
+	},
+	tree::row::{eval_constant, overlay_row},
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
@@ -77,7 +83,13 @@ fn literal(text: &str) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let expr = Expression::Constant(ConstantExpression::Number {
 		fragment: Fragment::internal(text),
 	});
-	evaluate(&ctx, &expr)
+	constant(&ctx, &expr)
+}
+
+fn constant(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
+	let (field_type, value) = eval_constant(expr, ctx)?;
+	let output = collect_batch(&RowLayout::overlay([(String::new(), field_type)])?, &[overlay_row([value])])?;
+	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
 }
 
 fn decimal_strings(column: &(FieldRef, ArrayRef)) -> Vec<String> {
@@ -265,10 +277,13 @@ fn written(expr: Expression, column_type: ValueType) -> Result<(FieldRef, ArrayR
 	ctx.target = Some(TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type,
+		column_type: column_type.clone(),
 		properties: vec![],
 	});
-	evaluate(&ctx, &expr)
+	let column = constant(&ctx, &expr)?;
+	let view = ColumnView::try_from(&column)?;
+	check_digest_write(&view, &column_type, expr.lazy_fragment())?;
+	cast_for_write(&ctx, &view, column_type, &expr.lazy_fragment())
 }
 
 fn number(text: &str) -> Expression {

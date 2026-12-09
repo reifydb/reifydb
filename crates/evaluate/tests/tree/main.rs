@@ -13,8 +13,8 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use common::{
-	Env, alias, and, arith, batch, between, cast, column, compare, conditional, in_list, list, none, not, number,
-	or, strings, symbols, text, tuple, variable,
+	Env, alias, and, arith, batch, between, bind, cast, column, compare, conditional, evaluate, in_list, list,
+	none, not, number, or, run, strings, symbols, text, tuple, variable,
 };
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
@@ -35,7 +35,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	stack::Variable,
-	tree::{Layout, ResolvedExpr, Tree},
+	tree::{Layout, Tree},
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_value::{
@@ -265,21 +265,6 @@ fn decimal_arithmetic_takes_scale_and_precision_from_its_node() {
 }
 
 #[test]
-fn take_one_evaluates_the_first_row_only() {
-	// With take the later rows must stay unread, otherwise a join probe fails on a row it never asked for.
-	let env = Env::new();
-	let input = batch(vec![factory::int32("a", [1, 0, 0])]);
-	let expression = arith("/", number("10"), column("a"));
-	let mut ctx = env.ctx(input.clone());
-	ctx.take = Some(1);
-
-	let taken = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
-
-	assert_eq!(strings(&taken), vec!["10"]);
-	assert_eq!(env.lowered(&expression, input).unwrap_err().code, "NUMBER_007");
-}
-
-#[test]
 fn enums_dictionaries_and_negative_zero_compare_by_their_bound_target() {
 	// Each compare must use the target bound for its types, otherwise equal rows read as different.
 	let env = Env::new();
@@ -307,36 +292,21 @@ fn enums_dictionaries_and_negative_zero_compare_by_their_bound_target() {
 }
 
 #[test]
-fn the_first_error_follows_row_order_across_expressions() {
-	// Rows run outermost, so the error of an earlier row wins over an earlier expression's error in a later row.
-	let env = Env::new();
-	let input = batch(vec![factory::int32("a", [1, 0]), factory::utf8("s", ["x".to_string(), "2".to_string()])]);
-	let late = ResolvedExpr::new(arith("/", number("10"), column("a")));
-	let early = ResolvedExpr::new(cast(column("s"), ValueType::Int32));
-	let ctx = env.ctx(input);
-
-	let together = ResolvedExpr::evaluate_each(&ctx, &[&late, &early]).unwrap_err();
-
-	assert_eq!(late.evaluate(&ctx).unwrap_err().code, "NUMBER_007");
-	assert!(together.code.starts_with("CAST_"), "{}", together.code);
-}
-
-#[test]
 fn a_tree_keeps_the_variable_read_at_bind_and_a_failed_bind_is_tried_again() {
 	// The value must stay the one captured at bind, and a failed bind must not stick once the column appears.
 	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
-	let captured = ResolvedExpr::new(variable("$x"));
-	let missing = ResolvedExpr::new(column("late"));
+	let captured = bind(&variable("$x"), &env.ctx(common::rows(2))).unwrap();
+	let missing = column("late");
 
-	assert_eq!(strings(&captured.evaluate(&env.ctx(common::rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&captured, &env.ctx(common::rows(2))).unwrap()), vec!["1", "1"]);
 	env.symbols.set("x".to_string(), Variable::scalar(Value::Int32(2)), false).unwrap();
-	assert_eq!(strings(&captured.evaluate(&env.ctx(common::rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&captured, &env.ctx(common::rows(2))).unwrap()), vec!["1", "1"]);
 
-	assert_eq!(missing.evaluate(&env.ctx(common::rows(1))).unwrap_err().code, "QUERY_001");
-	assert_eq!(missing.evaluate(&env.ctx(common::rows(1))).unwrap_err().code, "QUERY_001");
-	assert!(missing.output_field(&env.ctx(common::rows(1))).is_none());
+	assert_eq!(evaluate(&env.ctx(common::rows(1)), &missing).unwrap_err().code, "QUERY_001");
+	assert_eq!(evaluate(&env.ctx(common::rows(1)), &missing).unwrap_err().code, "QUERY_001");
+	assert!(bind(&missing, &env.ctx(common::rows(1))).is_err());
 	let present = batch(vec![factory::int32("late", [4])]);
-	assert_eq!(strings(&missing.evaluate(&env.ctx(present)).unwrap()), vec!["4"]);
+	assert_eq!(strings(&evaluate(&env.ctx(present), &missing).unwrap()), vec!["4"]);
 }
 
 #[test]
@@ -350,16 +320,16 @@ fn a_cast_under_saturation_none_is_declared_optional_before_any_row() {
 		column_type: ValueType::Int8,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
-	let resolved = ResolvedExpr::new(expression.clone());
 	let mut in_range = env.ctx(batch(vec![factory::int32("a", [1, 2])]));
 	in_range.target = Some(target.clone());
 	let mut out_of_range = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	out_of_range.target = Some(target);
 	let plain = env.lowered(&expression, batch(vec![factory::int32("a", [1, 2])])).unwrap();
 
-	let declared = resolved.output_field(&in_range).unwrap();
-	let fits = resolved.evaluate(&in_range).unwrap();
-	let drops = resolved.evaluate(&out_of_range).unwrap();
+	let declared = bind(&expression, &in_range).unwrap();
+	let declared = Arc::new(to_field(declared.name(), &declared.field_type().unwrap()));
+	let fits = evaluate(&in_range, &expression).unwrap();
+	let drops = evaluate(&out_of_range, &expression).unwrap();
 
 	assert!(declared.is_nullable());
 	assert_eq!(fits.0, declared);
@@ -374,17 +344,15 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 	// Sharing one bound tree between like expressions would report the other expression's error position.
 	let env = Env::new();
 	let ctx = env.ctx(batch(vec![factory::int32("a", [0])]));
-	let near = ResolvedExpr::new(parse_expression("10 / a").unwrap().remove(0));
-	let far = ResolvedExpr::new(parse_expression("        10 / a").unwrap().remove(0));
+	let near = parse_expression("10 / a").unwrap().remove(0);
+	let far = parse_expression("        10 / a").unwrap().remove(0);
 
-	let near_error = near.evaluate(&ctx).unwrap_err();
-	let far_error = far.evaluate(&ctx).unwrap_err();
-	let together = ResolvedExpr::evaluate_each(&ctx, &[&far, &near]).unwrap_err();
+	let near_error = evaluate(&ctx, &near).unwrap_err();
+	let far_error = evaluate(&ctx, &far).unwrap_err();
 
 	assert_eq!(near_error.code, "NUMBER_007");
 	assert_eq!(far_error.code, "NUMBER_007");
 	assert_eq!(far_error.fragment.column().0, near_error.fragment.column().0 + 8);
-	assert_eq!(together.fragment, far_error.fragment);
 }
 
 fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {

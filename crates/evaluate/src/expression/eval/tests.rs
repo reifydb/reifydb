@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -9,7 +12,9 @@ use reifydb_core::{
 	},
 	value::column::factory::{bool, float32, float64, int8, int32},
 };
+use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use reifydb_value::{
+	error::ValueError,
 	fragment::Fragment,
 	value::{
 		column_view::{ColumnView, ViewData},
@@ -18,7 +23,25 @@ use reifydb_value::{
 	},
 };
 
-use crate::expression::{context::EvalContext, eval::evaluate};
+use crate::{
+	expression::context::EvalContext,
+	tree::row::{RowExpr, overlay_row},
+};
+
+fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
+	let (layout, rows) = split_batch(&ctx.batch)?;
+	let rows = match ctx.batch.num_columns() {
+		0 => (0..ctx.row_count).map(|_| overlay_row([])).collect(),
+		_ => rows,
+	};
+	let bound = RowExpr::bind(expr, &layout, ctx)?;
+	let rows = rows
+		.iter()
+		.map(|row| Ok(overlay_row([bound.eval(row, ctx.statement)?])))
+		.collect::<Result<Vec<Row>, ValueError>>()?;
+	let output = collect_batch(&RowLayout::overlay([(bound.name().to_string(), bound.field_type()?)])?, &rows)?;
+	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
+}
 
 #[test]
 fn test_cast_integer() {

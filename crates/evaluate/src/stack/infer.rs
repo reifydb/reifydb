@@ -42,7 +42,7 @@ use crate::{
 	error::{EvaluateError, typing_cycle_of},
 	expression::{branch::BranchLayout, context::EvalContext},
 	stack::{BodyTyper, Callable, Variable, strip_dollar_prefix, widen_integers},
-	tree::{Layout, ResolvedExpr},
+	tree::{Layout, Tree},
 };
 
 const OPERATOR: &str = "udf_infer";
@@ -782,7 +782,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 	fn bound(&self, expression: Expression, operands: Vec<(&str, FieldRef)>) -> Result<FieldRef, ValueError> {
 		let fields: Vec<FieldRef> = operands.iter().map(|(name, field)| renamed(field, name)).collect();
 		let layout = Layout::of(Arc::new(Schema::new(fields)));
-		ResolvedExpr::new(expression).bind_field(&layout, self.ctx)
+		Ok(Tree::resolve(&expression, &layout, self.ctx)?.field().clone())
 	}
 }
 

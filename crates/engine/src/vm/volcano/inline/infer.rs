@@ -19,7 +19,7 @@ use reifydb_core::{
 		},
 	},
 };
-use reifydb_evaluate::expression::{context::EvalContext, eval::evaluate};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -29,6 +29,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::{
+	exec::constant::evaluate_for_write,
 	instruction::dml::series_insert::variant_tag::resolve_variant_tag,
 	volcano::{
 		inline::InlineRows,
@@ -109,23 +110,13 @@ impl InlineRows {
 			if let Some(alias_expr) = row_data.get(column_name) {
 				let eval_ctx = session.with_eval_empty();
 
-				let evaluated = evaluate(&eval_ctx, &alias_expr.expression)?;
-				let evaluated = ColumnView::try_from(&evaluated)?;
-
-				let evaluated_type = evaluated.get_type().inner_type().clone();
-				let mut iter = evaluated.iter();
-				if let Some(value) = iter.next() {
-					if first_value_type.is_none() && !matches!(value, Value::None { .. }) {
-						first_value_type = Some(evaluated_type.clone());
-					}
-					all_values.push((
-						value,
-						evaluated_type,
-						alias_expr.expression.full_fragment_owned(),
-					));
-				} else {
-					all_values.push((Value::none(), ValueType::Any, Fragment::none()));
+				let (field_type, value) = eval_constant(&alias_expr.expression, &eval_ctx)?;
+				let evaluated_type =
+					field_type.value_type.unwrap_or(ValueType::Any).inner_type().clone();
+				if first_value_type.is_none() && !matches!(value, Value::None { .. }) {
+					first_value_type = Some(evaluated_type.clone());
 				}
+				all_values.push((value, evaluated_type, alias_expr.expression.full_fragment_owned()));
 			} else {
 				all_values.push((Value::none(), ValueType::Any, Fragment::none()));
 			}
@@ -384,25 +375,10 @@ impl InlineRows {
 					TargetColumn::of_column(Some(source.identifier().text().to_string()), tc)
 				});
 
-				let evaluated = evaluate(&eval_ctx, &alias_expr.expression)?;
-				let evaluated = ColumnView::try_from(&evaluated)?;
-
-				let eval_len = evaluated.len();
 				if table_column.is_some() {
-					if eval_len == 1 {
-						column_data.extend(&evaluated)?;
-					} else if eval_len == 0 {
-						column_data.push_value(Value::none());
-					} else {
-						let first_value = evaluated.iter().next().unwrap_or(Value::none());
-						column_data.push_value(first_value);
-					}
+					column_data.push_value(evaluate_for_write(&alias_expr.expression, &eval_ctx)?);
 				} else {
-					let value = if eval_len > 0 {
-						evaluated.iter().next().unwrap_or(Value::none())
-					} else {
-						Value::none()
-					};
+					let (_, value) = eval_constant(&alias_expr.expression, &eval_ctx)?;
 					if matches!(value, Value::None { .. }) {
 						column_data.push_none();
 					} else {

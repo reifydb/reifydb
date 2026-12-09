@@ -9,7 +9,7 @@ use reifydb_core::{
 	testing::CapturedInvocation,
 	value::batch::{batch, empty_batch},
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::Variable};
+use reifydb_evaluate::{expression::context::EvalContext, stack::Variable, tree::row::eval_constant};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{compiler::CompilationResult, nodes::DispatchNode};
 use reifydb_transaction::transaction::Transaction;
@@ -22,7 +22,7 @@ use reifydb_value::{
 
 use crate::vm::{
 	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
-	exec::constant::{evaluate_constant, value_column},
+	exec::constant::value_column,
 	instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 	services::Services,
 	vm::Vm,
@@ -103,7 +103,7 @@ fn fire_handlers(
 	let mut event_columns = Vec::with_capacity(plan.fields.len());
 	for (field_name, expr) in &plan.fields {
 		let eval_ctx = base.with_eval_empty();
-		let (value, field_type) = evaluate_constant(expr, &eval_ctx)?;
+		let (field_type, value) = eval_constant(expr, &eval_ctx)?;
 		event_columns.push(value_column(field_name, value.clone(), field_type.clone())?);
 		event_fields.push((format!("event_{}", field_name), Variable::typed_scalar(value, field_type)));
 	}

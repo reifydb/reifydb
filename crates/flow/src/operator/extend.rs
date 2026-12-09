@@ -14,7 +14,7 @@ use reifydb_core::{
 	internal_err,
 	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
@@ -94,7 +94,7 @@ impl ExtendOperator {
 			.expressions
 			.expressions()
 			.iter()
-			.map(|expr| schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone()), &ctx)));
+			.map(|expr| schema_column(Some(parent), expr, &ctx)));
 		Ok(Some(RowLayout::from_schema(&Schema::new(fields))?
 			.with_system_columns(forwarded(&self.input_system))?))
 	}

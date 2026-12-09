@@ -14,7 +14,10 @@ use reifydb_core::{
 	internal_err,
 	value::{batch::empty_batch, column::factory::tag_label},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	tree::{Layout, Tree},
+};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
@@ -98,7 +101,7 @@ impl MapOperator {
 			self.expressions
 				.expressions()
 				.iter()
-				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone()), &ctx))
+				.map(|expr| schema_column(parent, expr, &ctx))
 				.collect::<Vec<FieldRef>>(),
 		);
 		Ok(Some(RowLayout::from_schema(&schema)?.with_system_columns(forwarded(&self.input_system))?))
@@ -147,12 +150,7 @@ impl MapOperator {
 	}
 }
 
-pub fn schema_column(
-	parent: Option<&SchemaRef>,
-	expression: &Expression,
-	lowered: &ResolvedExpr,
-	ctx: &EvalContext,
-) -> FieldRef {
+pub fn schema_column(parent: Option<&SchemaRef>, expression: &Expression, ctx: &EvalContext) -> FieldRef {
 	let source = match expression {
 		Expression::Alias(alias) => alias.expression.as_ref(),
 		other => other,
@@ -173,7 +171,12 @@ pub fn schema_column(
 		}
 		_ => (None, false),
 	};
-	match parent_field.cloned().or_else(|| lowered.output_field(ctx).map(|field| field.as_ref().clone())) {
+	let resolved_field = || {
+		Tree::resolve(expression, &Layout::of(ctx.batch.schema()), ctx)
+			.ok()
+			.map(|tree| tree.field().as_ref().clone())
+	};
+	match parent_field.cloned().or_else(resolved_field) {
 		Some(field) => {
 			let name = match resolved {
 				true => tag_label(&field, label.text()),

@@ -3,14 +3,11 @@
 
 use std::{sync::Arc, vec::IntoIter};
 
-use arrow_array::{ArrayRef, new_empty_array};
-use arrow_schema::{FieldRef, Schema};
+use arrow_array::new_empty_array;
+use arrow_schema::Schema;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{expression::Expression, value::column::nulls::split_nulls};
-use reifydb_evaluate::{
-	expression::eval::evaluate,
-	tree::{Layout, Tree},
-};
+use reifydb_evaluate::tree::{Layout, Tree, row::eval_constant};
 use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext, value_call::split_batch};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -52,12 +49,12 @@ impl GeneratorNode {
 		let name = function_name.text();
 		if let Some(generator) = context.services.routines.get_generator(name) {
 			generator.arity().check(&function_name, expressions.len())?;
-			let columns = eval_params(&expressions, context)?;
-			return run_generator(generator, &function_name, columns, context);
+			let params = eval_params(&expressions, context)?;
+			return run_generator(generator, &function_name, params, context);
 		}
 		if let Some(procedure) = context.services.routines.get_procedure(name) {
-			let columns = eval_params(&expressions, context)?;
-			return invoke_procedure(procedure, &function_name, columns, context, txn);
+			let params = eval_params(&expressions, context)?;
+			return invoke_procedure(procedure, &function_name, params, context, txn);
 		}
 		Err(EngineError::GeneratorNotFound {
 			name: name.to_string(),
@@ -121,28 +118,26 @@ impl GeneratorNode {
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::eval_params")]
-fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
+fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec<(ValueType, Value)>, ValueError> {
 	let session = eval_context_from_query(context);
 	let evaluation_ctx = session.with_eval_empty();
-	expressions.iter().map(|expression| evaluate(&evaluation_ctx, expression)).collect()
-}
-
-fn param_values(columns: &[(FieldRef, ArrayRef)]) -> Result<Vec<Value>, ValueError> {
-	columns.iter().map(|column| Ok(ColumnView::try_from(column)?.get_value(0))).collect()
+	expressions
+		.iter()
+		.map(|expression| {
+			let (field_type, value) = eval_constant(expression, &evaluation_ctx)?;
+			Ok((field_type.value_type.unwrap_or(ValueType::Any), value))
+		})
+		.collect()
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::invoke")]
 fn run_generator(
 	generator: Arc<dyn Generator>,
 	function_name: &Fragment,
-	columns: Vec<(FieldRef, ArrayRef)>,
+	params: Vec<(ValueType, Value)>,
 	context: &QueryContext,
 ) -> Result<GeneratorNode, ValueError> {
-	let values = param_values(&columns)?;
-	let input_types: Vec<ValueType> = columns
-		.iter()
-		.map(|column| Ok(ColumnView::try_from(column)?.get_type()))
-		.collect::<Result<_, ValueError>>()?;
+	let (input_types, values): (Vec<ValueType>, Vec<Value>) = params.into_iter().unzip();
 	let mut generator_ctx = GeneratorContext {
 		fragment: function_name.clone(),
 		identity: context.identity,
@@ -168,11 +163,11 @@ fn run_generator(
 fn invoke_procedure(
 	procedure: Arc<dyn Procedure>,
 	function_name: &Fragment,
-	columns: Vec<(FieldRef, ArrayRef)>,
+	params: Vec<(ValueType, Value)>,
 	context: &QueryContext,
 	txn: &mut Transaction<'_>,
 ) -> Result<GeneratorNode, ValueError> {
-	let params = Params::Ordinal(Arc::new(param_values(&columns)?));
+	let params = Params::Ordinal(Arc::new(params.into_iter().map(|(_, value)| value).collect()));
 	let batch = invoke_procedure_routine(
 		&context.services,
 		&context.symbols,

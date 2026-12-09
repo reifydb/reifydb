@@ -13,7 +13,10 @@ use reifydb_core::{
 	internal_err,
 	metrics::heap::HeapSize,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	tree::{Layout, Tree},
+};
 use reifydb_flow::{
 	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
 	context::FlowContext,
@@ -223,7 +226,7 @@ fn declared_slot_type(
 	kind: SlotKind,
 	input: &SlotInput,
 	parent_schema: Option<&SchemaRef>,
-	lowered_args: &[ResolvedExpr],
+	args: &[Expression],
 	schema_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match kind {
@@ -233,10 +236,10 @@ fn declared_slot_type(
 		SlotKind::WindowStart | SlotKind::WindowEnd | SlotKind::WindowLast => Some(ValueType::DateTime),
 		SlotKind::WindowDuration => Some(ValueType::Duration),
 		SlotKind::Min | SlotKind::Max | SlotKind::First | SlotKind::Last => {
-			slot_input_type(input, parent_schema, lowered_args, schema_ctx)
+			slot_input_type(input, parent_schema, args, schema_ctx)
 		}
-		SlotKind::Sum => sum_type(&slot_input_type(input, parent_schema, lowered_args, schema_ctx)?),
-		SlotKind::Avg => avg_type(&slot_input_type(input, parent_schema, lowered_args, schema_ctx)?),
+		SlotKind::Sum => sum_type(&slot_input_type(input, parent_schema, args, schema_ctx)?),
+		SlotKind::Avg => avg_type(&slot_input_type(input, parent_schema, args, schema_ctx)?),
 		SlotKind::Digest {
 			..
 		} => None,
@@ -246,13 +249,15 @@ fn declared_slot_type(
 fn slot_input_type(
 	input: &SlotInput,
 	parent_schema: Option<&SchemaRef>,
-	lowered_args: &[ResolvedExpr],
+	args: &[Expression],
 	schema_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match input {
 		SlotInput::Column(name) => known_inner_type(parent_schema?.field_with_name(name).ok()?),
 		SlotInput::Expr(index) => {
-			known_inner_type(lowered_args.get(*index)?.output_field(schema_ctx)?.as_ref())
+			let tree = Tree::resolve(args.get(*index)?, &Layout::of(schema_ctx.batch.schema()), schema_ctx)
+				.ok()?;
+			known_inner_type(tree.field().as_ref())
 		}
 		_ => None,
 	}

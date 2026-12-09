@@ -3,10 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::Expression,
-	value::column::{cast::cast_column_data, write::check_digest_write},
-};
+use reifydb_core::value::column::cast::cast_column_data;
 use reifydb_value::{
 	error::ValueError,
 	fragment::LazyFragment,
@@ -18,19 +15,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::{expression::context::EvalContext, tree::ResolvedExpr};
-
-pub fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let column = ResolvedExpr::new(expr.clone()).evaluate(ctx)?;
-
-	if let Some(ty) = ctx.target.as_ref().map(|c| c.column_type()) {
-		let view = ColumnView::try_from(&column)?;
-		check_digest_write(&view, &ty, expr.lazy_fragment())?;
-		cast_for_write(ctx, &view, ty, &expr.lazy_fragment())
-	} else {
-		Ok(column)
-	}
-}
+use crate::expression::context::EvalContext;
 
 pub fn cast_for_write(
 	ctx: &EvalContext,

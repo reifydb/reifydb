@@ -30,10 +30,13 @@ use reifydb_core::{
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, SymbolTable, Variable},
-	tree::ResolvedExpr,
+	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_routine::function::in_process_functions_default;
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{
+	registry::Routines,
+	value_call::{collect_batch, split_batch},
+};
 use reifydb_rql::instruction::CompiledClosure;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
 use reifydb_value::{
@@ -106,8 +109,26 @@ impl Env {
 	}
 
 	pub fn lowered(&self, expression: &Expression, batch: RecordBatch) -> Result<(FieldRef, ArrayRef), ValueError> {
-		ResolvedExpr::new(expression.clone()).evaluate(&self.ctx(batch))
+		evaluate(&self.ctx(batch), expression)
 	}
+}
+
+pub fn bind(expression: &Expression, ctx: &EvalContext) -> Result<RowExpr, ValueError> {
+	RowExpr::bind(expression, &split_batch(&ctx.batch)?.0, ctx)
+}
+
+pub fn evaluate(ctx: &EvalContext, expression: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
+	run(&bind(expression, ctx)?, ctx)
+}
+
+pub fn run(expr: &RowExpr, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
+	let rows = split_batch(&ctx.batch)?
+		.1
+		.iter()
+		.map(|row| Ok(overlay_row([expr.eval(row, ctx.statement)?])))
+		.collect::<Result<Vec<Row>, ValueError>>()?;
+	let output = collect_batch(&RowLayout::overlay([(expr.name().to_string(), expr.field_type()?)])?, &rows)?;
+	Ok((output.schema_ref().fields()[0].clone(), output.column(0).clone()))
 }
 
 pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-mod batch;
 mod bind;
 mod cell;
 mod eval;
@@ -19,9 +18,9 @@ use reifydb_core::{
 	value::column::arith::{ArithOp, context::ArithContext},
 };
 use reifydb_routine_abi::{Function, Prepared};
-use reifydb_runtime::{context::RuntimeContext, sync::mutex::Mutex};
+use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
-	error::{BinaryOp, Diagnostic, ValueError},
+	error::{BinaryOp, ValueError},
 	fragment::Fragment,
 	value::{Value, constraint::Constraint, identity::IdentityId, value_type::ValueType},
 };
@@ -203,72 +202,4 @@ pub(crate) enum Construct {
 	Tuple,
 	List,
 	Record(Vec<String>),
-}
-
-pub struct ResolvedExpr {
-	expression: Expression,
-	state: Mutex<Option<Arc<Ready>>>,
-}
-
-pub(crate) struct Ready {
-	schema: SchemaRef,
-	pub(crate) plan: Plan,
-}
-
-pub(crate) enum Plan {
-	Tree(Tree),
-	Failed(Box<Diagnostic>),
-}
-
-impl ResolvedExpr {
-	pub fn new(expression: Expression) -> Self {
-		Self {
-			expression,
-			state: Mutex::new(None),
-		}
-	}
-
-	pub fn access_column_name(&self) -> Option<&str> {
-		match &self.expression {
-			Expression::AccessSource(access) => Some(access.column.name.text()),
-			_ => None,
-		}
-	}
-
-	pub fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let mut columns = Self::evaluate_each(ctx, &[self])?;
-		Ok(columns.remove(0))
-	}
-
-	pub fn output_field(&self, ctx: &EvalContext) -> Option<FieldRef> {
-		match &self.ready(ctx).plan {
-			Plan::Tree(tree) => Some(tree.field().clone()),
-			Plan::Failed(_) => None,
-		}
-	}
-
-	pub(crate) fn ready(&self, ctx: &EvalContext) -> Arc<Ready> {
-		let schema = ctx.batch.schema();
-		let mut state = self.state.lock();
-		if let Some(ready) = state.as_ref()
-			&& (Arc::ptr_eq(&ready.schema, &schema) || ready.schema == schema)
-		{
-			return ready.clone();
-		}
-		let ready = Arc::new(Ready {
-			plan: self.plan(ctx, &schema),
-			schema,
-		});
-		if !matches!(ready.plan, Plan::Failed(_)) {
-			*state = Some(ready.clone());
-		}
-		ready
-	}
-
-	fn plan(&self, ctx: &EvalContext, schema: &SchemaRef) -> Plan {
-		match bind(&self.expression, &Layout::of(schema.clone()), ctx) {
-			Ok(tree) => Plan::Tree(tree),
-			Err(error) => Plan::Failed(error.0),
-		}
-	}
 }

@@ -8,7 +8,6 @@ use reifydb_core::{
 	},
 	value::column::factory,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::value::{
 	column_view::ColumnView,
 	constraint::{Constraint, bytes::FieldBytes},
@@ -16,7 +15,7 @@ use reifydb_value::value::{
 };
 
 use crate::{
-	common::{Env, Recorded, batch, bool, cast, cast_constrained, column, none, rows, strings, text},
+	common::{Env, Recorded, batch, bool, cast, cast_constrained, column, evaluate, none, rows, strings, text},
 	compare::{nullable_column, samples},
 };
 
@@ -91,8 +90,8 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	ctx.target = Some(target);
 
-	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx);
-	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx));
+	let lowered = evaluate(&ctx, &expression);
+	let old = recorded.answer(evaluate(&ctx, &expression));
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered.unwrap()), vec!["1", "none"]);
