@@ -177,7 +177,10 @@ impl StoredRows {
 		let mut columns = self.layout.columns().to_vec();
 		for read in self.dictionaries.drain(..) {
 			columns[read.position].field_type = FieldType {
-				value_type: Some(ValueType::DictionaryId),
+				value_type: Some(match read.target {
+					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
+					_ => ValueType::DictionaryId,
+				}),
 				dictionary_id: Some(read.id),
 				..FieldType::default()
 			};
