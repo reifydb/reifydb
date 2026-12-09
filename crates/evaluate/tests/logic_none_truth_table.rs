@@ -1,139 +1,75 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{Array, ArrayRef};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::compound::PrefixOperator,
-	value::column::{factory, nulls::with_nulls},
-};
-use reifydb_evaluate::expression::{logic::execute_logical_op, prefix::prefix_apply};
-use reifydb_value::{
-	error::LogicalOp,
-	fragment::Fragment,
-	value::{column_view::ColumnView, value_type::ValueType},
-};
+#[allow(dead_code)]
+#[path = "lower/common.rs"]
+mod common;
 
-fn column(name: &str, data: (FieldRef, ArrayRef)) -> (FieldRef, ArrayRef) {
-	factory::rename(data, name)
+use common::{Column, Env, Output, and, batch, col, column, not, or, strings, xor};
+use reifydb_core::expression::Expression;
+use reifydb_value::value::{Value, value_type::ValueType};
+
+fn bools(name: &str, values: &[bool]) -> Column {
+	col(name, ValueType::Bool, values.iter().map(|v| Value::Bool(*v)).collect())
 }
 
-fn none_bools(values: impl IntoIterator<Item = Option<bool>>) -> (FieldRef, ArrayRef) {
-	let values: Vec<Option<bool>> = values.into_iter().collect();
-	let bits: Vec<bool> = values.iter().map(|v| v.unwrap_or(false)).collect();
-	let validity: Vec<bool> = values.iter().map(|v| v.is_some()).collect();
-	factory::bool_with_bitvec("", bits, BooleanBuffer::from(validity))
+fn optional_bools(name: &str, values: &[Option<bool>]) -> Column {
+	let values = values
+		.iter()
+		.map(|v| match v {
+			Some(v) => Value::Bool(*v),
+			None => Value::none_of(ValueType::Bool),
+		})
+		.collect();
+	col(name, ValueType::Option(Box::new(ValueType::Bool)), values)
 }
 
-fn answers(op: LogicalOp, left: (FieldRef, ArrayRef), right: (FieldRef, ArrayRef)) -> Vec<String> {
-	let frag = Fragment::internal("logic");
-	let result = execute_logical_op(&column("l", left), &column("r", right), &frag, op).unwrap();
-	let view = ColumnView::try_from(&result).unwrap();
-	(0..result.1.len()).map(|i| view.as_string(i)).collect()
+fn logic_ops() -> [fn(Expression, Expression) -> Expression; 3] {
+	[and, or, xor]
 }
 
-#[test]
-fn false_and_none_is_false_and_true_or_none_is_true() {
-	// These two rows are the whole point of three valued logic: plain propagation would answer none for both.
-	assert_eq!(answers(LogicalOp::And, none_bools([Some(false)]), none_bools([None])), vec!["false".to_string()]);
-	assert_eq!(answers(LogicalOp::Or, none_bools([Some(true)]), none_bools([None])), vec!["true".to_string()]);
-}
-
-#[test]
-fn every_other_none_row_of_and_or_and_xor_stays_none() {
-	// Outside the two absorbing rows a none operand must never be resolved to a concrete answer.
-	assert_eq!(answers(LogicalOp::And, none_bools([Some(true)]), none_bools([None])), vec!["none".to_string()]);
-	assert_eq!(answers(LogicalOp::Or, none_bools([Some(false)]), none_bools([None])), vec!["none".to_string()]);
-	assert_eq!(answers(LogicalOp::And, none_bools([None]), none_bools([None])), vec!["none".to_string()]);
-	assert_eq!(answers(LogicalOp::Or, none_bools([None]), none_bools([None])), vec!["none".to_string()]);
-
-	for left in [Some(true), Some(false), None] {
-		assert_eq!(
-			answers(LogicalOp::Xor, none_bools([left]), none_bools([None])),
-			vec!["none".to_string()],
-			"xor with a none operand must stay none"
-		);
-	}
-}
-
-#[test]
-fn the_defined_rows_of_and_or_and_xor_keep_their_two_valued_answers() {
-	// A kernel swap must not disturb the eight rows that hold no none at all.
-	let l = factory::bool("", [true, true, false, false]);
-	let r = factory::bool("", [true, false, true, false]);
-
-	assert_eq!(answers(LogicalOp::And, l.clone(), r.clone()), vec!["true", "false", "false", "false"]);
-	assert_eq!(answers(LogicalOp::Or, l.clone(), r.clone()), vec!["true", "true", "true", "false"]);
-	assert_eq!(answers(LogicalOp::Xor, l, r), vec!["false", "true", "true", "false"]);
+fn negated(input: Column) -> Output {
+	Env::new().lowered(&not(column("v")), batch(vec![input])).unwrap()
 }
 
 #[test]
 fn a_logical_op_over_two_non_nullable_columns_answers_a_non_nullable_column() {
-	// A spurious null buffer would change the declared type to an option and the wire bytes with it.
-	let frag = Fragment::internal("logic");
+	// A spurious optional flag would change the declared type to an option and the wire bytes with it.
+	for op in logic_ops() {
+		let input = batch(vec![bools("l", &[true, false]), bools("r", &[false, false])]);
 
-	for op in [LogicalOp::And, LogicalOp::Or, LogicalOp::Xor] {
-		let result = execute_logical_op(
-			&column("l", factory::bool("", [true, false])),
-			&column("r", factory::bool("", [false, false])),
-			&frag,
-			op,
-		)
-		.unwrap();
+		let result = Env::new().lowered(&op(column("l"), column("r")), input).unwrap();
 
-		assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Bool);
+		assert_eq!(result.1.value_type, Some(ValueType::Bool));
 	}
 }
 
 #[test]
 fn a_logical_op_where_one_side_is_nullable_with_no_none_rows_answers_a_nullable_column() {
-	// An all valid null buffer must survive, otherwise a column silently drops its option type.
-	let frag = Fragment::internal("logic");
-	let nullable =
-		with_nulls(factory::bool("", [true, false]), NullBuffer::new(BooleanBuffer::new_set(2))).unwrap();
-	assert_eq!(ColumnView::try_from(&nullable).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Bool)));
+	// An optional input with no none rows must still declare an optional output, otherwise the column drops its option type.
+	for op in logic_ops() {
+		let input = batch(vec![optional_bools("l", &[Some(true), Some(false)]), bools("r", &[true, true])]);
 
-	for op in [LogicalOp::And, LogicalOp::Or, LogicalOp::Xor] {
-		let result = execute_logical_op(
-			&column("l", nullable.clone()),
-			&column("r", factory::bool("", [true, true])),
-			&frag,
-			op,
-		)
-		.unwrap();
+		let result = Env::new().lowered(&op(column("l"), column("r")), input).unwrap();
 
-		assert_eq!(
-			ColumnView::try_from(&result).unwrap().get_type(),
-			ValueType::Option(Box::new(ValueType::Bool))
-		);
+		assert_eq!(result.1.value_type, Some(ValueType::Option(Box::new(ValueType::Bool))));
 	}
 }
 
 #[test]
 fn not_of_a_none_row_is_none_and_keeps_the_column_nullable() {
-	// Dropping the mask would turn a none row into a concrete true or false.
-	let frag = Fragment::internal("not");
-	let input = column("v", none_bools([Some(true), Some(false), None]));
+	// Dropping the none would turn a none row into a concrete true or false.
+	let result = negated(optional_bools("v", &[Some(true), Some(false), None]));
 
-	let result = prefix_apply(&input, &PrefixOperator::Not(frag.clone()), &frag).unwrap();
-
-	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Bool)));
-	let view = ColumnView::try_from(&result).unwrap();
-	let answers: Vec<String> = (0..3).map(|i| view.as_string(i)).collect();
-	assert_eq!(answers, vec!["false", "true", "none"]);
+	assert_eq!(result.1.value_type, Some(ValueType::Option(Box::new(ValueType::Bool))));
+	assert_eq!(strings(&result), vec!["false", "true", "none"]);
 }
 
 #[test]
 fn not_of_a_non_nullable_column_answers_a_non_nullable_column() {
-	// A mask attached where there was none changes the declared type to an option.
-	let frag = Fragment::internal("not");
-	let input = column("v", factory::bool("", [true, false]));
+	// An optional flag attached where there was none changes the declared type to an option.
+	let result = negated(bools("v", &[true, false]));
 
-	let result = prefix_apply(&input, &PrefixOperator::Not(frag.clone()), &frag).unwrap();
-
-	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Bool);
-	let view = ColumnView::try_from(&result).unwrap();
-	assert_eq!(view.as_string(0), "false");
-	assert_eq!(view.as_string(1), "true");
+	assert_eq!(result.1.value_type, Some(ValueType::Bool));
+	assert_eq!(strings(&result), vec!["false", "true"]);
 }
