@@ -289,7 +289,7 @@ use crate::{
 			index::{IndexEntryKey, PrimaryKeyKey},
 			object::{SinkKey, SourceKey, ViewKey, ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey},
 		},
-		column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
+		column::{ColumnBlockKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
@@ -643,11 +643,6 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		KeyTag::SeriesColumnBlock => SeriesColumnBlockKey {
 			series: SeriesId(1),
 			partition: Partition(1),
-			block: ColumnBlockId(1),
-		}
-		.encode(),
-		KeyTag::TableColumnBlock => TableColumnBlockKey {
-			table: TableId(1),
 			block: ColumnBlockId(1),
 		}
 		.encode(),

@@ -5,7 +5,7 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
-		id::{buffer::SeriesId, object::TableId},
+		id::buffer::SeriesId,
 	},
 	key::column::ColumnBlockKey,
 };
@@ -15,8 +15,7 @@ use reifydb_value::{error::ValueError, value::partition::Partition};
 use crate::{
 	CatalogStore,
 	store::column_block::find::{
-		collect_series_block_ids, collect_series_partition_block_ids, collect_table_block_ids,
-		decode_column_block,
+		collect_series_block_ids, collect_series_partition_block_ids, decode_column_block,
 	},
 };
 
@@ -44,12 +43,12 @@ impl CatalogStore {
 			}
 		}
 
-		out.sort_by_key(|s| match s.source {
-			ColumnBlockSource::Series {
+		out.sort_by_key(|s| {
+			let ColumnBlockSource::Series {
 				start,
 				..
-			} => start,
-			_ => 0,
+			} = s.source;
+			start
 		});
 		Ok(out)
 	}
@@ -67,29 +66,13 @@ impl CatalogStore {
 			}
 		}
 
-		out.sort_by_key(|s| match s.source {
-			ColumnBlockSource::Series {
+		out.sort_by_key(|s| {
+			let ColumnBlockSource::Series {
 				start,
 				..
-			} => start,
-			_ => 0,
+			} = s.source;
+			start
 		});
-		Ok(out)
-	}
-
-	pub(crate) fn list_column_blocks_for_table(
-		rx: &mut Transaction<'_>,
-		table_id: TableId,
-	) -> Result<Vec<ColumnBlock>, ValueError> {
-		let ids = collect_table_block_ids(rx, table_id)?;
-		let mut out = Vec::with_capacity(ids.len());
-		for id in ids {
-			if let Some(block) = Self::find_column_block(rx, id)? {
-				out.push(block);
-			}
-		}
-
-		out.sort_by_key(|s| s.read_version());
 		Ok(out)
 	}
 }

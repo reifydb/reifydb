@@ -7,7 +7,7 @@ use crate::key::{
 		handler::BindingKey,
 		object::{RelationshipKey, SinkKey, SourceKey, WindowedViewGroupKey},
 	},
-	column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
+	column::{ColumnBlockKey, SeriesColumnBlockKey},
 	config::ConfigStorageKey,
 	identity::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
@@ -185,12 +185,6 @@ impl From<ColumnBlockKey> for TaggedKey {
 impl From<SeriesColumnBlockKey> for TaggedKey {
 	fn from(key: SeriesColumnBlockKey) -> Self {
 		TaggedKey::SeriesColumnBlock(key)
-	}
-}
-
-impl From<TableColumnBlockKey> for TaggedKey {
-	fn from(key: TableColumnBlockKey) -> Self {
-		TaggedKey::TableColumnBlock(key)
 	}
 }
 

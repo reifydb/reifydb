@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackColumnBlockChangeOperations,
 	column_block::ColumnBlock,
-	id::{buffer::SeriesId, column::ColumnBlockId, object::TableId},
+	id::{buffer::SeriesId, column::ColumnBlockId},
 };
 use reifydb_transaction::{
 	change::TransactionalColumnBlockChanges,
@@ -77,26 +77,6 @@ impl Catalog {
 		}
 	}
 
-	#[instrument(name = "catalog::column_block::find_latest_for_table", level = "trace", skip(self, txn))]
-	pub fn find_latest_column_block_for_table(
-		&self,
-		txn: &mut Transaction<'_>,
-		table_id: TableId,
-	) -> Result<Option<ColumnBlock>, ValueError> {
-		let version = match txn.reborrow() {
-			Transaction::Command(cmd) => cmd.version(),
-			Transaction::Admin(admin) => admin.version(),
-			Transaction::Query(qry) => qry.version(),
-			Transaction::Test(_) => {
-				return CatalogStore::find_latest_column_block_for_table(txn, table_id);
-			}
-		};
-		if let Some(block) = self.cache.find_latest_column_block_for_table_at(table_id, version) {
-			return Ok(Some(block));
-		}
-		CatalogStore::find_latest_column_block_for_table(txn, table_id)
-	}
-
 	#[instrument(name = "catalog::column_block::list", level = "trace", skip(self, txn))]
 	pub fn list_column_blocks(&self, txn: &mut Transaction<'_>) -> Result<Vec<ColumnBlock>, ValueError> {
 		CatalogStore::list_column_blocks(txn)
@@ -144,27 +124,6 @@ impl Catalog {
 			}
 		}
 		CatalogStore::list_column_blocks_for_series_partition(txn, series_id, partition)
-	}
-
-	#[instrument(name = "catalog::column_block::list_for_table", level = "trace", skip(self, txn))]
-	pub fn list_column_blocks_for_table(
-		&self,
-		txn: &mut Transaction<'_>,
-		table_id: TableId,
-	) -> Result<Vec<ColumnBlock>, ValueError> {
-		let version_opt = match txn.reborrow() {
-			Transaction::Command(cmd) => Some(cmd.version()),
-			Transaction::Admin(admin) => Some(admin.version()),
-			Transaction::Query(qry) => Some(qry.version()),
-			Transaction::Test(_) => None,
-		};
-		if let Some(version) = version_opt {
-			let cached = self.cache.list_column_blocks_for_table_at(table_id, version);
-			if !cached.is_empty() {
-				return Ok(cached);
-			}
-		}
-		CatalogStore::list_column_blocks_for_table(txn, table_id)
 	}
 
 	#[instrument(name = "catalog::column_block::create", level = "info", skip(self, txn, to_create))]

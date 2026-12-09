@@ -43,10 +43,7 @@ use crate::{
 				WindowedViewGroupKey,
 			},
 		},
-		column::{
-			ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey,
-			TableColumnBlockKey,
-		},
+		column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
@@ -863,10 +860,6 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			series: SeriesId(89),
 			partition: Partition(0xDEAD_BEEF_0000_0001_0000_0000_0000_0002),
 			block: ColumnBlockId(90),
-		}),
-		probe(TableColumnBlockKey {
-			table: TableId(91),
-			block: ColumnBlockId(92),
 		}),
 		probe(VersionEpochKey {
 			bucket: EpochSeconds::new(93),

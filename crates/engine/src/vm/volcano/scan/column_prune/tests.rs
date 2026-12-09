@@ -40,7 +40,6 @@ fn starts(blocks: &[ColumnBlock]) -> Vec<u64> {
 				start,
 				..
 			} => start,
-			_ => panic!("fixture builds series buckets only"),
 		})
 		.collect()
 }

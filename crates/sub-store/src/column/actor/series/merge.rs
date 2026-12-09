@@ -54,13 +54,11 @@ impl SeriesMaterializationActor {
 		)?;
 		let mut windows: BTreeMap<u64, Vec<ColumnBlock>> = BTreeMap::new();
 		for block in blocks {
-			if let ColumnBlockSource::Series {
+			let ColumnBlockSource::Series {
 				start,
 				..
-			} = block.source
-			{
-				windows.entry(start - start % window_width).or_default().push(block);
-			}
+			} = block.source;
+			windows.entry(start - start % window_width).or_default().push(block);
 		}
 		for (window_start, inputs) in windows {
 			if inputs.len() < 2 {

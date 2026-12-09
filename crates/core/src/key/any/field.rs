@@ -200,7 +200,6 @@ impl KeyFields for TaggedKey {
 			TaggedKey::NamespaceBinding(key) => key.fields(),
 			TaggedKey::ColumnBlock(key) => key.fields(),
 			TaggedKey::SeriesColumnBlock(key) => key.fields(),
-			TaggedKey::TableColumnBlock(key) => key.fields(),
 			TaggedKey::VersionEpoch(key) => key.fields(),
 			TaggedKey::IdentityAttribute(key) => key.fields(),
 			TaggedKey::IdentityAttributeValue(key) => key.fields(),

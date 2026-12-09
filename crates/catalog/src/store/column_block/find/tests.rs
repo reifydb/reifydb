@@ -120,7 +120,6 @@ fn test_partition_and_partition_values_and_stats_survive_a_round_trip() {
 			partition,
 			..
 		} => assert_eq!(partition, Some(us)),
-		other => panic!("expected Series source, got {other:?}"),
 	}
 }
 
@@ -138,7 +137,6 @@ fn test_unpartitioned_block_decodes_partition_as_none() {
 			partition,
 			..
 		} => assert_eq!(partition, None),
-		other => panic!("expected Series source, got {other:?}"),
 	}
 }
 

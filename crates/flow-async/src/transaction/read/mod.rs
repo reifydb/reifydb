@@ -133,7 +133,6 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::NamespaceBinding => ReadFrom::Query,
 			KeyTag::ColumnBlock => ReadFrom::Query,
 			KeyTag::SeriesColumnBlock => ReadFrom::Query,
-			KeyTag::TableColumnBlock => ReadFrom::Query,
 			KeyTag::VersionEpoch => ReadFrom::Query,
 			KeyTag::Relationship => ReadFrom::Query,
 		},

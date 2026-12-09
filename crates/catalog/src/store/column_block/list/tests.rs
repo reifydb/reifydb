@@ -67,7 +67,6 @@ fn series_bucket_starts(snaps: &[ColumnBlock]) -> Vec<u64> {
 				start,
 				..
 			} => start,
-			_ => panic!("expected series-bucket source"),
 		})
 		.collect()
 }

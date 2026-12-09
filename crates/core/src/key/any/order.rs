@@ -165,9 +165,6 @@ impl Ord for TaggedKey {
 			(TaggedKey::SeriesColumnBlock(left), TaggedKey::SeriesColumnBlock(right)) => {
 				left.cmp_fields(right)
 			}
-			(TaggedKey::TableColumnBlock(left), TaggedKey::TableColumnBlock(right)) => {
-				left.cmp_fields(right)
-			}
 			(TaggedKey::VersionEpoch(left), TaggedKey::VersionEpoch(right)) => left.cmp_fields(right),
 			(TaggedKey::IdentityAttribute(left), TaggedKey::IdentityAttribute(right)) => {
 				left.cmp_fields(right)

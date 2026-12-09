@@ -24,10 +24,7 @@ fn overlaps_key_range(block: &ColumnBlock, start: Option<u64>, end: Option<u64>)
 		start: block_start,
 		end: block_end,
 		..
-	} = block.source
-	else {
-		return true;
-	};
+	} = block.source;
 	if start.is_some_and(|start| block_end <= start) {
 		return false;
 	}

@@ -155,16 +155,12 @@ impl ColumnSeriesScanNode {
 }
 
 fn bucket_order(block: &ColumnBlock) -> (u64, Option<Partition>) {
-	match block.source {
-		ColumnBlockSource::Series {
-			start,
-			partition,
-			..
-		} => (start, partition),
-		ColumnBlockSource::Table {
-			..
-		} => (0, None),
-	}
+	let ColumnBlockSource::Series {
+		start,
+		partition,
+		..
+	} = block.source;
+	(start, partition)
 }
 
 impl QueryNode for ColumnSeriesScanNode {

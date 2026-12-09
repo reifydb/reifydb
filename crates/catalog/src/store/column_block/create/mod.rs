@@ -4,10 +4,10 @@
 use reifydb_codec::row::{catalog::EncodedCatalogRowBuilder, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockKind, ColumnBlockSource, ColumnStats},
+		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
 		id::{column::ColumnBlockId, object::NamespaceId},
 	},
-	key::column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
+	key::column::{ColumnBlockKey, SeriesColumnBlockKey},
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
@@ -62,17 +62,6 @@ impl CatalogStore {
 		column_block::set_kind(&mut row, to_create.source.kind() as u8);
 
 		match &to_create.source {
-			ColumnBlockSource::Table {
-				table_id,
-				commit_version,
-			} => {
-				column_block::set_source_id(&mut row, u64::from(*table_id));
-				column_block::set_start(&mut row, 0u64);
-				column_block::set_end(&mut row, 0u64);
-				column_block::set_partition_hi_none(&mut row);
-				column_block::set_partition_lo_none(&mut row);
-				column_block::set_read_version(&mut row, commit_version.0);
-			}
 			ColumnBlockSource::Series {
 				series_id,
 				partition,
@@ -83,7 +72,6 @@ impl CatalogStore {
 				column_block::set_start(&mut row, *start);
 				column_block::set_end(&mut row, *end);
 				set_partition(&mut row, *partition);
-				column_block::set_read_version(&mut row, 0u64);
 			}
 		}
 
@@ -103,12 +91,6 @@ impl CatalogStore {
 		let row = EncodedPodRow::new(&u64::from(id).to_be_bytes());
 
 		match source {
-			ColumnBlockSource::Table {
-				table_id,
-				..
-			} => {
-				txn.set(vec![(TableColumnBlockKey::new(*table_id, id).into(), row.into_bytes())])?;
-			}
 			ColumnBlockSource::Series {
 				series_id,
 				partition,
@@ -120,8 +102,6 @@ impl CatalogStore {
 				)])?;
 			}
 		}
-
-		let _ = ColumnBlockKind::Table;
 
 		Ok(())
 	}

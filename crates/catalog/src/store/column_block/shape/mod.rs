@@ -18,7 +18,6 @@ catalog_shape! {
 		end: u64,
 		partition_hi: u64?,
 		partition_lo: u64?,
-		read_version: u64,
 		row_count: u64,
 		partition_values: blob,
 		stats: blob,

@@ -83,7 +83,6 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::NamespaceBinding => {}
 		KeyTag::ColumnBlock => {}
 		KeyTag::SeriesColumnBlock => {}
-		KeyTag::TableColumnBlock => {}
 		KeyTag::IdentityAttribute => {}
 		KeyTag::IdentityAttributeValue => {}
 		KeyTag::PartitionedRow => {}

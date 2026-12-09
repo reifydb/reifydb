@@ -34,21 +34,13 @@ pub struct BlockFileKey {
 
 impl BlockFileKey {
 	pub fn of(block: &ColumnBlock) -> Self {
-		match block.source {
-			ColumnBlockSource::Table {
-				table_id,
-				..
-			} => Self {
-				dir: table_id.0,
-				name: block.id.0,
-			},
-			ColumnBlockSource::Series {
-				series_id,
-				..
-			} => Self {
-				dir: series_id.0,
-				name: block.id.0,
-			},
+		let ColumnBlockSource::Series {
+			series_id,
+			..
+		} = block.source;
+		Self {
+			dir: series_id.0,
+			name: block.id.0,
 		}
 	}
 }

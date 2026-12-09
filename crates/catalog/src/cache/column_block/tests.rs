@@ -67,7 +67,6 @@ fn series_blocks_listed_in_bucket_order() {
 				start,
 				..
 			} => start,
-			_ => unreachable!(),
 		})
 		.collect();
 	assert_eq!(starts, vec![0, 100, 200]);

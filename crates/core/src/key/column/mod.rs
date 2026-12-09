@@ -11,7 +11,6 @@ use crate::{
 		id::{
 			buffer::SeriesId,
 			column::{ColumnBlockId, ColumnId},
-			object::TableId,
 		},
 		object::ObjectId,
 	},
@@ -122,30 +121,6 @@ impl SeriesColumnBlockKey {
 			Self::TAG,
 			[Field::UDesc(Width::U64, series.0 as u128), Field::UDesc(Width::U128, partition.0)],
 		)
-	}
-}
-
-#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
-#[key(tag = TableColumnBlock)]
-pub struct TableColumnBlockKey {
-	pub table: TableId,
-	pub block: ColumnBlockId,
-}
-
-impl TableColumnBlockKey {
-	pub fn new(table: TableId, block: ColumnBlockId) -> Self {
-		Self {
-			table,
-			block,
-		}
-	}
-
-	pub fn encoded(table: impl Into<TableId>, block: impl Into<ColumnBlockId>) -> EncodedKey {
-		Self::new(table.into(), block.into()).encode()
-	}
-
-	pub fn full_scan(table: TableId) -> TaggedKeyBoundRange {
-		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U64, table.0 as u128)])
 	}
 }
 

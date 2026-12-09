@@ -16,10 +16,7 @@ use crate::{
 				ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey,
 			},
 		},
-		column::{
-			ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey,
-			TableColumnBlockKey,
-		},
+		column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
@@ -138,7 +135,6 @@ impl TaggedKey {
 			TaggedKey::NamespaceBinding(_) => KeyTag::NamespaceBinding,
 			TaggedKey::ColumnBlock(_) => KeyTag::ColumnBlock,
 			TaggedKey::SeriesColumnBlock(_) => KeyTag::SeriesColumnBlock,
-			TaggedKey::TableColumnBlock(_) => KeyTag::TableColumnBlock,
 			TaggedKey::VersionEpoch(_) => KeyTag::VersionEpoch,
 			TaggedKey::IdentityAttribute(_) => KeyTag::IdentityAttribute,
 			TaggedKey::IdentityAttributeValue(_) => KeyTag::IdentityAttributeValue,
@@ -252,7 +248,6 @@ impl TaggedKey {
 			TaggedKey::NamespaceBinding(key) => key.encode(),
 			TaggedKey::ColumnBlock(key) => key.encode(),
 			TaggedKey::SeriesColumnBlock(key) => key.encode(),
-			TaggedKey::TableColumnBlock(key) => key.encode(),
 			TaggedKey::VersionEpoch(key) => key.encode(),
 			TaggedKey::IdentityAttribute(key) => key.encode(),
 			TaggedKey::IdentityAttributeValue(key) => key.encode(),
@@ -373,7 +368,6 @@ impl TaggedKey {
 			KeyTag::SeriesColumnBlock => {
 				SeriesColumnBlockKey::decode(key).map(TaggedKey::SeriesColumnBlock)
 			}
-			KeyTag::TableColumnBlock => TableColumnBlockKey::decode(key).map(TaggedKey::TableColumnBlock),
 			KeyTag::VersionEpoch => VersionEpochKey::decode(key).map(TaggedKey::VersionEpoch),
 			KeyTag::IdentityAttribute => {
 				IdentityAttributeKey::decode(key).map(TaggedKey::IdentityAttribute)

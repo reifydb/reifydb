@@ -35,11 +35,7 @@ pub mod view;
 mod vtable_user;
 pub mod windowed_view_group;
 
-use std::{
-	collections::{BTreeMap, BTreeSet},
-	ops,
-	sync::Arc,
-};
+use std::{collections::BTreeSet, ops, sync::Arc};
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_codec::row::shape::{RowShape, fingerprint::RowShapeFingerprint};
@@ -280,7 +276,6 @@ pub struct CatalogCacheInner {
 	pub(crate) row_shapes: SkipMap<RowShapeFingerprint, RowShape>,
 	pub(crate) column_blocks: SkipMap<ColumnBlockId, MultiVersionColumnBlock>,
 	pub(crate) column_blocks_for_series: SkipMap<SeriesId, BTreeSet<(u64, Option<Partition>, ColumnBlockId)>>,
-	pub(crate) column_blocks_for_table: SkipMap<TableId, BTreeMap<CommitVersion, ColumnBlockId>>,
 
 	pub(crate) write_lock: Mutex<()>,
 }
@@ -376,7 +371,6 @@ impl CatalogCache {
 			row_shapes: SkipMap::new(),
 			column_blocks: SkipMap::new(),
 			column_blocks_for_series: SkipMap::new(),
-			column_blocks_for_table: SkipMap::new(),
 			write_lock: Mutex::new(()),
 		};
 

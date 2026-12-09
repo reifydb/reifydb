@@ -220,14 +220,14 @@ impl SeriesMaterializationActor {
 		let stale: Vec<ColumnBlock> = catalog
 			.list_column_blocks_for_series(&mut Transaction::Admin(&mut admin), series.id)?
 			.into_iter()
-			.filter(|block| match block.source {
-				ColumnBlockSource::Series {
+			.filter(|block| {
+				let ColumnBlockSource::Series {
 					partition,
 					start,
 					end,
 					..
-				} => partition == stored_partition && (end <= live.start || start >= live.end),
-				_ => false,
+				} = block.source;
+				partition == stored_partition && (end <= live.start || start >= live.end)
 			})
 			.collect();
 		if stale.is_empty() {

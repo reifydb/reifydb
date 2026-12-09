@@ -108,14 +108,12 @@ fn series_blocks(db: &Database, run: &Run) -> Result<Vec<ColumnBlock>, String> {
 fn settled(blocks: &[ColumnBlock], window: u64) -> bool {
 	let mut per_window: BTreeMap<(Option<u128>, u64), usize> = BTreeMap::new();
 	for block in blocks {
-		if let ColumnBlockSource::Series {
+		let ColumnBlockSource::Series {
 			partition,
 			start,
 			..
-		} = block.source
-		{
-			*per_window.entry((partition.map(|p| p.0), start - start % window)).or_default() += 1;
-		}
+		} = block.source;
+		*per_window.entry((partition.map(|p| p.0), start - start % window)).or_default() += 1;
 	}
 	per_window.values().all(|count| *count == 1)
 }

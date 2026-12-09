@@ -7,20 +7,12 @@ use reifydb_value::{
 };
 use serde::{Deserialize, Serialize, de};
 
-use crate::{
-	common::CommitVersion,
-	interface::catalog::id::{
-		buffer::SeriesId,
-		column::ColumnBlockId,
-		object::{NamespaceId, TableId},
-	},
-};
+use crate::interface::catalog::id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId};
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub enum ColumnBlockKind {
-	Table = 0,
 	Series = 1,
 }
 
@@ -35,7 +27,6 @@ impl TryFrom<u8> for ColumnBlockKind {
 
 	fn try_from(value: u8) -> Result<Self, Self::Error> {
 		match value {
-			0 => Ok(ColumnBlockKind::Table),
 			1 => Ok(ColumnBlockKind::Series),
 			_ => Err(de::Error::custom(format!("invalid ColumnBlockKind value: {value}"))),
 		}
@@ -44,10 +35,6 @@ impl TryFrom<u8> for ColumnBlockKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ColumnBlockSource {
-	Table {
-		table_id: TableId,
-		commit_version: CommitVersion,
-	},
 	Series {
 		series_id: SeriesId,
 		partition: Option<Partition>,
@@ -59,37 +46,9 @@ pub enum ColumnBlockSource {
 impl ColumnBlockSource {
 	pub fn kind(&self) -> ColumnBlockKind {
 		match self {
-			ColumnBlockSource::Table {
-				..
-			} => ColumnBlockKind::Table,
 			ColumnBlockSource::Series {
 				..
 			} => ColumnBlockKind::Series,
-		}
-	}
-
-	pub fn read_version(&self) -> CommitVersion {
-		match self {
-			ColumnBlockSource::Table {
-				commit_version,
-				..
-			} => *commit_version,
-			ColumnBlockSource::Series {
-				..
-			} => panic!("a series block has no read version, only table blocks are versioned copies"),
-		}
-	}
-
-	pub fn series_range(&self) -> Option<(u64, u64)> {
-		match self {
-			ColumnBlockSource::Series {
-				start,
-				end,
-				..
-			} => Some((*start, *end)),
-			ColumnBlockSource::Table {
-				..
-			} => None,
 		}
 	}
 }
@@ -115,9 +74,5 @@ pub struct ColumnBlock {
 impl ColumnBlock {
 	pub fn kind(&self) -> ColumnBlockKind {
 		self.source.kind()
-	}
-
-	pub fn read_version(&self) -> CommitVersion {
-		self.source.read_version()
 	}
 }

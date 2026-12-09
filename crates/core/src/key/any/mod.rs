@@ -11,7 +11,7 @@ use crate::key::{
 			ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey,
 		},
 	},
-	column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey, TableColumnBlockKey},
+	column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 	config::ConfigStorageKey,
 	flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 	identity::{
@@ -137,7 +137,6 @@ pub enum TaggedKey {
 	NamespaceBinding(NamespaceBindingKey),
 	ColumnBlock(ColumnBlockKey),
 	SeriesColumnBlock(SeriesColumnBlockKey),
-	TableColumnBlock(TableColumnBlockKey),
 	VersionEpoch(VersionEpochKey),
 	IdentityAttribute(IdentityAttributeKey),
 	IdentityAttributeValue(IdentityAttributeValueKey),
