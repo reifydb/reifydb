@@ -59,7 +59,6 @@ fn stay_alive_then_stop(mut db: TestDb) {
 
 #[test]
 fn a_failed_series_materialization_stops_the_process_and_names_the_series() {
-	// Without its own pin the series path can swallow the failure while the table case stays green.
 	if is_child() {
 		let db = db_whose_column_store_cannot_persist(Duration::from_milliseconds(50).unwrap());
 		db.admin("CREATE NAMESPACE test");
