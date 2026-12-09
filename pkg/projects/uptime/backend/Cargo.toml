@@ -37,7 +37,6 @@ rustls = { workspace = true }
 surge-ping = { workspace = true }
 
 [dev-dependencies]
-arrow-array = { workspace = true }
 reifydb = { workspace = true, features = ["testing"] }
 
 [build-dependencies]

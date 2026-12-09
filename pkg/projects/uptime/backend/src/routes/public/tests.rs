@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::value::value::system_columns::column_view;
-use reifydb::routine::abi::value_call::collect_batch;
 use reifydb::value::error::ValueError;
-use reifydb::value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb::Frame;
 use std::collections::HashMap;
 
@@ -138,7 +134,14 @@ fn another_owners_monitor_planted_on_a_page_is_not_published() {
 	assert_eq!(published(&st, "mine"), vec!["own monitor".to_string()]);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+struct FrameColumn(Vec<Value>);
+
+impl FrameColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
+	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
 }

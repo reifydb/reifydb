@@ -10,11 +10,7 @@
 //
 // It loads the real migrations via #[path] so the shipped policy DDL is what gets tested.
 
-use reifydb::value::value::system_columns::column_view;
-use reifydb::routine::abi::value_call::collect_batch;
 use reifydb::value::error::ValueError;
-use reifydb::value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb::Frame;
 use std::collections::HashMap;
 
@@ -224,7 +220,14 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 	let _ = server.stop();
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+struct FrameColumn(Vec<Value>);
+
+impl FrameColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
+	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
 }
