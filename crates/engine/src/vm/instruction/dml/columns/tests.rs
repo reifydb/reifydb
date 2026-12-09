@@ -8,13 +8,23 @@ use reifydb_catalog::catalog::{
 	namespace::NamespaceToCreate,
 	table::{TableColumnToCreate, TableToCreate},
 };
-use reifydb_codec::row::{bytes::RowBuilder, layout::RowLayout, shape::RowShape, view::Row};
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	layout::RowLayout,
+	shape::{RowFamily, RowShape, RowShapeField},
+	view::Row,
+};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
-		catalog::{id::object::NamespaceId, table::Table},
+		catalog::{
+			column::{Column, ColumnIndex},
+			id::{column::ColumnId, object::NamespaceId},
+			table::Table,
+		},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
+	partition::partitions_of_rows,
 	value::rows::typed_rows,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -31,15 +41,17 @@ use reifydb_value::{
 		date::Date,
 		datetime::DateTime,
 		decimal::Decimal,
+		dictionary::{DictionaryEntryId, DictionaryId},
 		duration::Duration,
 		identity::IdentityId,
+		partition::Partition,
 		time::Time,
 		uuid::Uuid4,
 		value_type::{ValueType, field::FieldType},
 	},
 };
 
-use super::{CastRows, ColumnPipeline, input_slots, intern_dictionary_columns};
+use super::{CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions};
 use crate::{
 	transaction::operation::dictionary::DictionaryOperations,
 	vm::{
@@ -498,4 +510,132 @@ fn insert_and_update_store_the_same_rows_for_every_type() {
 	for (row, (actual, expected)) in actual.iter().zip(&expected).enumerate() {
 		assert_eq!(actual, expected, "row {row} differs from the per-cell write");
 	}
+}
+
+type PartitionColumn = (&'static str, TypeConstraint, Vec<Value>);
+
+fn partition_columns(columns: &[PartitionColumn]) -> Vec<Column> {
+	columns.iter()
+		.enumerate()
+		.map(|(index, (name, constraint, _))| Column {
+			id: ColumnId(index as u64 + 1),
+			name: name.to_string(),
+			constraint: constraint.clone(),
+			properties: vec![],
+			index: ColumnIndex(index as u8),
+			auto_increment: false,
+			dictionary_id: None,
+		})
+		.collect()
+}
+
+fn partition_rows(columns: &[PartitionColumn]) -> Vec<Vec<Value>> {
+	(0..columns[0].2.len()).map(|row| columns.iter().map(|(_, _, values)| values[row].clone()).collect()).collect()
+}
+
+fn write_path_partitions(columns: &[PartitionColumn]) -> (Vec<Partition>, Vec<(Partition, Vec<Value>)>) {
+	let partition_by: Vec<String> = columns.iter().map(|(name, _, _)| name.to_string()).collect();
+	let rows = partition_rows(columns);
+	let partitions = row_partitions(&partition_columns(columns), &partition_by, rows.iter().map(Vec::as_slice));
+	(partitions.rows, partitions.distinct)
+}
+
+fn stored_partitions(columns: &[PartitionColumn]) -> Vec<Partition> {
+	let shape = RowShape::new(
+		RowFamily::Table,
+		columns.iter().map(|(name, constraint, _)| RowShapeField::new(*name, constraint.clone())).collect(),
+	);
+	let rows: Vec<_> = partition_rows(columns)
+		.iter()
+		.map(|values| {
+			let mut row = shape.allocate_table();
+			for (index, value) in values.iter().enumerate() {
+				shape.set_value(&mut row, index, value);
+			}
+			row.freeze().into_bytes()
+		})
+		.collect();
+	let indices: Vec<usize> = (0..columns.len()).collect();
+	partitions_of_rows(&shape, &indices, &rows).unwrap()
+}
+
+fn partition_cases() -> Vec<Vec<PartitionColumn>> {
+	let plain = TypeConstraint::unconstrained;
+	let utf8 = || -> PartitionColumn {
+		("s", plain(ValueType::Utf8), ["a", "b", "a", "c", "b"].into_iter().map(Value::utf8).collect())
+	};
+	let optional_int = || -> PartitionColumn {
+		(
+			"o",
+			plain(option(ValueType::Int32)),
+			vec![Value::Int32(1), Value::none(), Value::Int32(1), Value::none(), Value::Int32(2)],
+		)
+	};
+	vec![
+		vec![utf8()],
+		vec![("i", plain(ValueType::Int32), [1, 2, 1, 3, 2].into_iter().map(Value::Int32).collect())],
+		vec![optional_int()],
+		vec![(
+			"u",
+			plain(option(ValueType::Utf8)),
+			vec![Value::none(), Value::utf8("x"), Value::none(), Value::utf8("y"), Value::utf8("x")],
+		)],
+		vec![(
+			"d",
+			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32),
+			[7, 8, 7, 9, 8].into_iter().map(|id| DictionaryEntryId::U4(id).to_value()).collect(),
+		)],
+		vec![("f", plain(ValueType::Float64), [-0.0, 0.0, 1.5].into_iter().map(Value::float64).collect())],
+		vec![
+			("b", plain(ValueType::Bool), [true, false, true, true, false].map(Value::Bool).to_vec()),
+			(
+				"t",
+				plain(ValueType::Date),
+				[1, 2, 1, 1, 2].map(|day| Value::Date(Date::new(2020, 1, day).unwrap())).to_vec(),
+			),
+			("w", plain(ValueType::Uint128), [u128::MAX, 0, u128::MAX, 1, 0].map(Value::Uint128).to_vec()),
+			(
+				"l",
+				plain(ValueType::Blob),
+				[[1u8].as_slice(), &[], &[1], &[2, 3], &[]]
+					.map(|bytes| Value::Blob(Blob::from(bytes.to_vec())))
+					.to_vec(),
+			),
+		],
+		vec![utf8(), optional_int()],
+	]
+}
+
+#[test]
+fn batch_partitions_equal_the_partitions_of_the_stored_rows() {
+	// a write-path hash unlike the stored-row hash files a row where update and delete never find it.
+	for columns in partition_cases() {
+		let (rows, _) = write_path_partitions(&columns);
+
+		let names: Vec<&str> = columns.iter().map(|(name, _, _)| *name).collect();
+		assert_eq!(rows, stored_partitions(&columns), "{names:?}");
+	}
+}
+
+#[test]
+fn each_distinct_partition_is_listed_once_in_first_seen_order() {
+	// a repeated or reordered distinct partition costs a registry read per row and misreports collisions.
+	let columns: [PartitionColumn; 1] = [(
+		"s",
+		TypeConstraint::unconstrained(ValueType::Utf8),
+		["b", "a", "b", "c", "a"].into_iter().map(Value::utf8).collect(),
+	)];
+	let of = |s: &str| Partition::of(&[Value::utf8(s)]);
+
+	let (rows, distinct) = write_path_partitions(&columns);
+
+	assert_eq!(rows, vec![of("b"), of("a"), of("b"), of("c"), of("a")]);
+	assert_eq!(
+		distinct,
+		vec![
+			(of("b"), vec![Value::utf8("b")]),
+			(of("a"), vec![Value::utf8("a")]),
+			(of("c"), vec![Value::utf8("c")])
+		]
+	);
 }
