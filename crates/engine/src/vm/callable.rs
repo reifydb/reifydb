@@ -92,10 +92,14 @@ pub(crate) fn procedure_rows(
 	for (index, (name, value_type)) in output.columns.into_iter().enumerate() {
 		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
 		let values: Vec<Value> = output.rows.iter().map(|row| row.value(slot)).collect();
-		let column = procedure_column(&procedure.info().name, name, value_type, values)?;
-		match column.0 == row_numbers {
-			true => system.push(column),
-			false => user.push(column),
+		match name == row_numbers {
+			true => system.push(procedure_column(
+				&procedure.info().name,
+				name,
+				SystemColumn::RowNumbers.ty(),
+				values,
+			)?),
+			false => user.push(procedure_column(&procedure.info().name, name, value_type, values)?),
 		}
 	}
 	user.extend(system);
