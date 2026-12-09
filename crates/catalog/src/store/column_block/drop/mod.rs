@@ -18,7 +18,10 @@ impl CatalogStore {
 				partition,
 				..
 			} = block.source;
-			txn.remove(vec![(SeriesColumnBlockKey::new(series_id, partition.unwrap_or_default(), id).into(), None)])?;
+			txn.remove(vec![(
+				SeriesColumnBlockKey::new(series_id, partition.unwrap_or_default(), id).into(),
+				None,
+			)])?;
 		}
 
 		txn.remove(vec![(ColumnBlockKey::new(id).into(), None)])?;

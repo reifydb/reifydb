@@ -27,9 +27,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::{
-	exec::call::return_column::declared_return_value, services::Services, stack::ControlFlow, vm::Vm,
-};
+use crate::vm::{exec::call::return_column::declared_return_value, services::Services, stack::ControlFlow, vm::Vm};
 
 pub(crate) struct CallContext<'a, 'b> {
 	pub services: &'a Arc<Services>,
@@ -66,10 +64,9 @@ impl<'a> Vm<'a> {
 				rows,
 			} => {
 				let columns: Vec<_> = layout.user_columns().collect();
-				let coerced_layout = RowLayout::overlay(
-					columns.iter()
-						.map(|column| (column.name.clone(), coerced_field(&column.field_type, &target))),
-				)?;
+				let coerced_layout = RowLayout::overlay(columns.iter().map(|column| {
+					(column.name.clone(), coerced_field(&column.field_type, &target))
+				}))?;
 				let mut coerced = Vec::with_capacity(rows.len());
 				for row in rows.iter() {
 					let values = columns

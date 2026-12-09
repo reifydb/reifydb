@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{
-	Value,
-	value_type::ValueType,
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 fn column_type(frames: &[Frame], name: &str) -> ValueType {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
@@ -76,14 +73,25 @@ fn a_left_join_types_the_missing_right_cell_as_an_int32_none() {
 
 	let frames = t.query("FROM test::l LEFT JOIN { FROM test::r } AS r USING (k, r.k)");
 
-	assert_eq!(column_type(&frames, "r_w"), optional_int32(), "an unmatched left row makes the right column optional");
+	assert_eq!(
+		column_type(&frames, "r_w"),
+		optional_int32(),
+		"an unmatched left row makes the right column optional"
+	);
 	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "r_w")
 		.expect("r_w is in the join output");
 	let nones = values
 		.iter()
-		.filter(|value| matches!(value, Value::None { inner: ValueType::Int32 }))
+		.filter(|value| {
+			matches!(
+				value,
+				Value::None {
+					inner: ValueType::Int32
+				}
+			)
+		})
 		.count();
 	assert_eq!(nones, 1, "exactly one left row has no match:\n{}", frames[0]);
 }

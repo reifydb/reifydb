@@ -236,8 +236,10 @@ pub(crate) fn run_tests(
 				};
 
 				for row_idx in 0..row_count {
-					let row_values: Vec<Value> =
-						case_columns.iter().map(|c| cases_frame.rows[row_idx].value(c.slot)).collect();
+					let row_values: Vec<Value> = case_columns
+						.iter()
+						.map(|c| cases_frame.rows[row_idx].value(c.slot))
+						.collect();
 					let row_label = format_row_label(&col_names, &row_values);
 
 					let mut named_vars = HashMap::new();

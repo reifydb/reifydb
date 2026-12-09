@@ -178,8 +178,7 @@ fn frame_json_rows(frame: &Frame) -> Result<Vec<JsonValue>, String> {
 	let numbers = frame.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name());
 	let columns: Vec<(&LayoutColumn, ValueType)> =
 		data_columns(frame).into_iter().map(|column| (column, column_type(&column.field_type))).collect();
-	Ok(frame
-		.rows
+	Ok(frame.rows
 		.iter()
 		.map(|row| {
 			let mut obj = Map::new();

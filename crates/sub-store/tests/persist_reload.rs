@@ -9,11 +9,11 @@ use reifydb::{
 	embedded as db_embedded,
 	testing::db::{TestDb, poll_until},
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration, identity::IdentityId},
@@ -129,7 +129,9 @@ impl BlockColumn {
 }
 
 fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
-	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
-		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
+	Ok(layout
+		.columns()
+		.iter()
+		.find(|column| column.name == name)
+		.map(|column| BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())))
 }

@@ -26,10 +26,7 @@ use reifydb_value::{
 			Uuid7,
 			parse::{parse_uuid4, parse_uuid7},
 		},
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 

@@ -98,7 +98,10 @@ fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 		"Field { name: \"-none\", data_type: Null, nullable: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(-3)]), vec![true, false, true])]);
+	let input = batch(vec![masked(
+		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(-3)]),
+		vec![true, false, true],
+	)]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone()).unwrap();
 	let old = recorded.old(&env, &minus(column("a")), input).unwrap();

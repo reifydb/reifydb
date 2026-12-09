@@ -40,7 +40,6 @@ mod any_cell;
 mod display;
 mod ordering;
 
-use ethnum::I256;
 use blob::Blob;
 use constraint::{precision::Precision, scale::Scale};
 use date::Date;
@@ -50,6 +49,7 @@ use dictionary::DictionaryEntryId;
 use digest::Digest;
 use duration::Duration;
 use enum_variant::EnumVariant;
+use ethnum::I256;
 use identity::IdentityId;
 use ordered_f32::OrderedF32;
 use ordered_f64::OrderedF64;

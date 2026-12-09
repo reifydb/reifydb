@@ -15,11 +15,7 @@ use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::Block
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	duration::Duration,
-	identity::IdentityId,
-	row_number::RowNumber,
+	Value, datetime::DateTime, duration::Duration, identity::IdentityId, row_number::RowNumber,
 	system_columns::SystemColumn,
 };
 

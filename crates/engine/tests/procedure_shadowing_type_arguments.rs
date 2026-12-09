@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 
 const SCRIPT: &str = "let $duration = 'slow'; let $r = is::type('a', duration); from $r";
 

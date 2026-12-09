@@ -16,8 +16,12 @@ fn xor_follows_the_old_truth_table_with_none() {
 	for left in &values {
 		for right in &values {
 			let expression = xor(left.clone(), right.clone());
-			let lowered = env.lowered(&expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])])).unwrap();
-			let old = recorded.old(&env, &expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])])).unwrap();
+			let lowered = env
+				.lowered(&expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])]))
+				.unwrap();
+			let old = recorded
+				.old(&env, &expression, batch(vec![col("r", ValueType::Int32, vec![Value::Int32(1)])]))
+				.unwrap();
 			assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {expression:?}");
 			assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 		}
@@ -32,8 +36,16 @@ fn xor_over_columns_matches_the_old_path() {
 	]);
 	let env = Env::new();
 	let input = batch(vec![
-		col("l", ValueType::Bool, vec![Value::Bool(true), Value::Bool(true), Value::Bool(false), Value::Bool(false)]),
-		col("r", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)]),
+		col(
+			"l",
+			ValueType::Bool,
+			vec![Value::Bool(true), Value::Bool(true), Value::Bool(false), Value::Bool(false)],
+		),
+		col(
+			"r",
+			ValueType::Bool,
+			vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)],
+		),
 	]);
 	let expression = xor(column("l"), column("r"));
 
@@ -96,8 +108,13 @@ fn is_variant_reads_the_tag_column_like_the_old_path() {
 		"Field { name: \"is circle\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let tagged = batch(vec![col("shape_tag", ValueType::Uint8, vec![Value::Uint8(0), Value::Uint8(1), Value::Uint8(0)])]);
-	let untagged = batch(vec![col("other", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)])]);
+	let tagged = batch(vec![col(
+		"shape_tag",
+		ValueType::Uint8,
+		vec![Value::Uint8(0), Value::Uint8(1), Value::Uint8(0)],
+	)]);
+	let untagged =
+		batch(vec![col("other", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)])]);
 	let expression = is_variant("shape", 0);
 	for input in [tagged, untagged] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap();

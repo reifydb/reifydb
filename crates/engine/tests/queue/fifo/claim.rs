@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -21,10 +19,9 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_transaction::{single::write::SingleWriteTransaction, transaction::Transaction};
-use reifydb_value::value::{
-	Value, datetime::DateTime, partition::Partition, row_number::RowNumber,
-};
+use reifydb_value::value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -134,12 +131,15 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32, ttl_seconds: u32) -> Vec<
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let frame = frames.first().expect("claim must always return a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).unwrap_or_else(|| {
-		panic!(
-			"claim result has no column {name}; got {:?}",
-			frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
-		)
-	});
+	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| {
+			panic!(
+				"claim result has no column {name}; got {:?}",
+				frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
+			)
+		});
 	(0..frame.row_count()).map(|i| values[i].clone()).collect()
 }
 

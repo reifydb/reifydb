@@ -60,13 +60,7 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 	let mut inserted_keys: HashMap<Partition, Vec<u64>> = HashMap::new();
 	let shape = catalog.get_or_create_series_shape(&mut Transaction::Command(txn), &series)?;
 	let sumtype = series.tag.map(|id| catalog.get_sumtype(&mut Transaction::Command(txn), id)).transpose()?;
-	let coerced = coerce_rows(
-		&pending.rows,
-		&series.columns,
-		sumtype.is_some(),
-		&series.name,
-		&writer.coercer,
-	)?;
+	let coerced = coerce_rows(&pending.rows, &series.columns, sumtype.is_some(), &series.name, &writer.coercer)?;
 	let rows = pending.row_count();
 	let inserted = if rows == 0 {
 		0

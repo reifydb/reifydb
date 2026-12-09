@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
 use std::{collections::BTreeSet, num::NonZeroU64, ops::Deref, sync::Arc};
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
-use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, shape::RowFamily},
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	event::EventBus,
@@ -213,9 +215,13 @@ impl Db {
 		let stale = self.from(&mut Transaction::Admin(&mut txn), &format!("ns::{view}"));
 		let mut kept = BTreeSet::new();
 		for batch in &current {
-			let sink =
-				sink_rows(&batch.layout, &batch.rows, def.columns(), &self.executor.services().runtime_context)
-					.unwrap();
+			let sink = sink_rows(
+				&batch.layout,
+				&batch.rows,
+				def.columns(),
+				&self.executor.services().runtime_context,
+			)
+			.unwrap();
 			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink, None).unwrap();
 			for (number, bytes) in row_numbers(batch).into_iter().zip(encoded) {
 				txn.set(vec![(RowKey::new(storage, number).into(), bytes)]).unwrap();
@@ -299,7 +305,13 @@ fn names(batch: &Frame) -> Vec<String> {
 }
 
 fn without(batch: &Frame, dropped: &[&str]) -> Frame {
-	let kept = batch.layout.columns().iter().filter(|column| !dropped.contains(&column.name.as_str())).cloned().collect();
+	let kept = batch
+		.layout
+		.columns()
+		.iter()
+		.filter(|column| !dropped.contains(&column.name.as_str()))
+		.cloned()
+		.collect();
 	Frame {
 		layout: Arc::new(RowLayout::new(kept)),
 		rows: batch.rows.clone(),

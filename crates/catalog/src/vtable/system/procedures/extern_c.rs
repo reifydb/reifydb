@@ -64,7 +64,11 @@ impl BaseVTable for SystemProcedureExternC {
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "handler_name", "library_path", "entry_symbol"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["id", "namespace_id", "name", "handler_name", "library_path", "entry_symbol"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

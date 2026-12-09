@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{params::Params, value::Value};
 
 const SOURCES: [&str; 2] = ["test::t", "test::r"];

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn refused(t: &TestEngine, rql: &str) -> (String, String) {
@@ -23,10 +23,20 @@ fn create_transactional_view_stores_the_view_and_its_flow() {
 
 	let frames = t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }");
 
-	let created = typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "created").unwrap().2[0].clone();
+	let created = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "created")
+		.unwrap()
+		.2[0]
+	.clone();
 	assert_eq!(created.to_string(), "true");
 	let views = t.query("from system::views filter {name == 'v'}");
-	let kind = typed_columns(&views[0].layout, &views[0].rows).into_iter().find(|(column, _, _)| column == "kind").unwrap().2[0].clone();
+	let kind = typed_columns(&views[0].layout, &views[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "kind")
+		.unwrap()
+		.2[0]
+	.clone();
 	assert_eq!(kind.to_string(), "transactional");
 	assert_eq!(TestEngine::row_count(&t.query("from system::flows filter {name == 'v'}")), 1);
 }

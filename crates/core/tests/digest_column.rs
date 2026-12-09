@@ -75,11 +75,9 @@ fn push_keeps_every_digest_and_none_with_the_column_type() {
 
 	assert_eq!(values, expected(&rows));
 	assert_eq!(field_type.value_type, Some(ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY)))));
-	assert!(
-		!matches!(values[0], Value::None { .. })
-			&& matches!(values[1], Value::None { .. })
-			&& !matches!(values[2], Value::None { .. })
-	);
+	assert!(!matches!(values[0], Value::None { .. })
+		&& matches!(values[1], Value::None { .. })
+		&& !matches!(values[2], Value::None { .. }));
 }
 
 #[test]
@@ -87,11 +85,14 @@ fn extend_refuses_a_digest_column_with_another_accuracy_or_inner_type() {
 	// Mixing params in one column would make a later merge combine incompatible buckets.
 	let mut coarse = Digest::new(ValueType::Float64, 50_000).unwrap();
 	coarse.add_value(&Value::float64(1.0)).unwrap();
-	let other_accuracy = column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0])), Some(coarse)]);
+	let other_accuracy =
+		column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0])), Some(coarse)]);
 	assert!(other_accuracy.is_err());
 
-	let other_inner =
-		column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0])), Some(duration_digest([1]))]);
+	let other_inner = column_of(
+		digest_type(ValueType::Float64, ACCURACY),
+		&[Some(float_digest([1.0])), Some(duration_digest([1]))],
+	);
 	assert!(other_inner.is_err());
 }
 

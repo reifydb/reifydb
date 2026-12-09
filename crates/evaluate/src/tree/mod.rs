@@ -47,7 +47,10 @@ pub struct Layout {
 impl Layout {
 	pub fn of(layout: &RowLayout) -> Self {
 		Self::of_columns(
-			layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect(),
+			layout.columns()
+				.iter()
+				.map(|column| (column.name.clone(), column.field_type.clone()))
+				.collect(),
 		)
 	}
 
@@ -90,7 +93,8 @@ impl Layout {
 			.iter()
 			.position(|(name, _)| {
 				!name.starts_with('#')
-					&& (*name == qualified_name || (qualified && name == column && !name.contains('.')))
+					&& (*name == qualified_name
+						|| (qualified && name == column && !name.contains('.')))
 			})
 			.ok_or_else(|| {
 				error!(column_not_found(Fragment::Statement {

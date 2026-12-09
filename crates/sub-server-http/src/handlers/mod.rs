@@ -9,8 +9,10 @@ use axum::{
 	http::{HeaderMap, HeaderValue, Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::{to::convert_frames, types::ResponseFrame};
+use reifydb_codec::{
+	frame::Frame,
+	json::{to::convert_frames, types::ResponseFrame},
+};
 use reifydb_core::{
 	actors::server::{
 		Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
@@ -28,10 +30,7 @@ use reifydb_sub_server::{
 	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_RBCF, encode_frames_rbcf, resolve_response_json},
 	wire::WireParams,
 };
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 use serde::{Deserialize, Serialize};
 use serde_json::to_string;
 use tracing::{debug_span, instrument};

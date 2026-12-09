@@ -27,9 +27,7 @@ impl MetricsFlushActor {
 		}
 		for chunk in pending.chunks(REQUEST_HISTORY_CAPACITY as usize) {
 			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-			builder.ringbuffer("system::metric::request_history")
-				.rows(request_history_rows(chunk))
-				.done();
+			builder.ringbuffer("system::metric::request_history").rows(request_history_rows(chunk)).done();
 			builder.execute()?;
 		}
 		Ok(())

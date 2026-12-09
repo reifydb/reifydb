@@ -6,9 +6,9 @@ pub use host::{dispatch, dispatch_subscribe};
 
 #[cfg(not(reifydb_single_threaded))]
 mod host {
-use reifydb_codec::frame::Frame;
 	use std::sync::Arc;
 
+	use reifydb_codec::frame::Frame;
 	use reifydb_core::{
 		actors::server::{ServerMessage, ServerResponse, ServerSubscribeResponse, build_server_message},
 		interface::catalog::subscription::{SubscribeOptions, SubscribeOutcome},

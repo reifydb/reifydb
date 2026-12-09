@@ -240,9 +240,9 @@ impl Parsed {
 		if digits.len() > Precision::MAX.value() as usize {
 			return Err(ParseError::OutOfRange);
 		}
-		let magnitude = digits.iter().fold(I256::ZERO, |acc, &digit| {
-			acc.wrapping_mul(TEN).wrapping_add(I256::new(digit as i128))
-		});
+		let magnitude = digits
+			.iter()
+			.fold(I256::ZERO, |acc, &digit| acc.wrapping_mul(TEN).wrapping_add(I256::new(digit as i128)));
 		Ok(if self.negative {
 			magnitude.wrapping_neg()
 		} else {

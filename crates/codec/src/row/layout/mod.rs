@@ -3,11 +3,7 @@
 
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		system_columns::SystemColumn,
-		value_type::field::FieldType,
-	},
+	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
 };
 use smallvec::SmallVec;
 

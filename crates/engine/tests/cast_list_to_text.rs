@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::{
 	env::{current_exe, var_os},
 	process::Command,
 };
 
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{params::Params, value::value_type::ValueType};
 
 const CHILD: &str = "REIFYDB_CAST_LIST_TO_TEXT_CHILD";

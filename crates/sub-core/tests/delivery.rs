@@ -3,10 +3,9 @@
 
 use std::{sync::Arc, time::Duration as StdDuration};
 
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
+	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	row::{layout::RowLayout, view::Row},
-	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;

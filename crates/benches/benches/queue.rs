@@ -16,10 +16,10 @@ use std::{
 
 use hdrhistogram::Histogram;
 use reifydb::{Database, embedded, engine::engine::StandardEngine, server};
-use reifydb_codec::frame::Frame;
 use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_list_usize, env_opt, env_u64, latency_histogram, median_by_throughput, merge};
 use reifydb_client::WireFormat;
+use reifydb_codec::frame::Frame;
 use reifydb_runtime::context::clock::{Clock, Instant};
 use reifydb_testing_scenario::query::OperationKind;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration};

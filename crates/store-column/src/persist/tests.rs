@@ -125,7 +125,8 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 		"buffer with push_none must build a column carrying nones"
 	);
 
-	let column = chunks(ValueType::Int32, true, FieldType::from(ValueType::Option(Box::new(ValueType::Int32))), built);
+	let column =
+		chunks(ValueType::Int32, true, FieldType::from(ValueType::Option(Box::new(ValueType::Int32))), built);
 	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, true)]);
 	let data = BlockData::new(schema, vec![column]);
 
@@ -147,11 +148,19 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	let optional = |ty: ValueType| FieldType::from(ValueType::Option(Box::new(ty)));
 	let decimal = ValueType::decimal(Precision::new(10), Scale::new(2));
 	let columns = vec![
-		("i", optional(ValueType::Int32), vec![Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)]),
+		(
+			"i",
+			optional(ValueType::Int32),
+			vec![Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)],
+		),
 		(
 			"u",
 			optional(ValueType::Utf8),
-			vec![Value::Utf8("x".to_string()), Value::none_of(ValueType::Utf8), Value::Utf8("z".to_string())],
+			vec![
+				Value::Utf8("x".to_string()),
+				Value::none_of(ValueType::Utf8),
+				Value::Utf8("z".to_string()),
+			],
 		),
 		(
 			"d",

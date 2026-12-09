@@ -3,7 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::value::{constraint::bytes::FieldBytes, dictionary::DictionaryId, sumtype::SumTypeId, value_type::ValueType};
+use crate::value::{
+	constraint::bytes::FieldBytes, dictionary::DictionaryId, sumtype::SumTypeId, value_type::ValueType,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldType {

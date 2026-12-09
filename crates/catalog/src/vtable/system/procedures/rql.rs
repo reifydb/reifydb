@@ -3,9 +3,15 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{procedure::{Procedure, RqlTrigger}, vtable::VTable};
+use reifydb_core::interface::catalog::{
+	procedure::{Procedure, RqlTrigger},
+	vtable::VTable,
+};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 use serde_json::to_string;
 
 use crate::{
@@ -75,7 +81,11 @@ impl BaseVTable for SystemProcedureRql {
 				}
 				RqlTrigger::Event {
 					variant,
-				} => ("event", Value::Uint64(variant.sumtype_id.0), Value::Uint16(variant.variant_tag as u16)),
+				} => (
+					"event",
+					Value::Uint64(variant.sumtype_id.0),
+					Value::Uint16(variant.variant_tag as u16),
+				),
 			};
 			rows.push(vec![
 				Value::uint64(*id),
@@ -91,7 +101,21 @@ impl BaseVTable for SystemProcedureRql {
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "return_type", "body", "trigger_kind", "event_sumtype_id", "event_variant_index", "run_as"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"namespace_id",
+				"name",
+				"return_type",
+				"body",
+				"trigger_kind",
+				"event_sumtype_id",
+				"event_variant_index",
+				"run_as",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

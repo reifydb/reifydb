@@ -5,10 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
-use reifydb_core::{
-	expression::reference::VariableExpression,
-	value::cast::error::CastError,
-};
+use reifydb_core::{expression::reference::VariableExpression, value::cast::error::CastError};
 use reifydb_value::{
 	error::{BinaryOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,

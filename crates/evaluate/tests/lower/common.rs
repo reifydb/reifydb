@@ -153,8 +153,11 @@ pub fn evaluate(ctx: &EvalContext, input: &Input, expression: &Expression) -> Re
 }
 
 pub fn run(expr: &RowExpr, ctx: &EvalContext, input: &Input) -> Result<Output, ValueError> {
-	let values =
-		input.rows.iter().map(|row| expr.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
+	let values = input
+		.rows
+		.iter()
+		.map(|row| expr.eval(row, ctx.statement))
+		.collect::<Result<Vec<Value>, ValueError>>()?;
 	Ok((expr.name().to_string(), expr.field_type()?, values))
 }
 
@@ -163,7 +166,9 @@ pub fn batch(columns: Vec<Column>) -> Input {
 		.unwrap();
 	let count = columns.first().map_or(0, |(_, _, values)| values.len());
 	let rows = (0..count)
-		.map(|row| Row::new(Default::default(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(Default::default(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Input {
 		layout,
@@ -546,12 +551,7 @@ impl Recorded {
 		}
 	}
 
-	pub fn old(
-		&mut self,
-		env: &Env,
-		expression: &Expression,
-		input: Input,
-	) -> Result<Output, ValueError> {
+	pub fn old(&mut self, env: &Env, expression: &Expression, input: Input) -> Result<Output, ValueError> {
 		self.answer(env.lowered(expression, input))
 	}
 

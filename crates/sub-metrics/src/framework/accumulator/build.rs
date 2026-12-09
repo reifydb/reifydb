@@ -25,7 +25,10 @@ pub(crate) fn build_surface(
 		DomainShape::Long => build_long(state, now, surface)?,
 		DomainShape::Wide => build_wide(state, now, surface)?,
 	};
-	Ok((layout, rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect()))
+	Ok((
+		layout,
+		rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect(),
+	))
 }
 
 fn build_long(state: &DomainState, now: DateTime, surface: Surface) -> Result<Vec<Vec<Value>>, ValueError> {
@@ -130,10 +133,8 @@ fn build_wide(state: &DomainState, now: DateTime, surface: Surface) -> Result<Ve
 		}
 		for measure in &measures {
 			let value = wide_value(row.measures.get(measure.name), measure, surface)?;
-			values.push(
-				typed_value(value, &measure.buffer_type())
-					.map_err(|cause| column_error(spec.domain, surface, "measure", measure.name, cause))?,
-			);
+			values.push(typed_value(value, &measure.buffer_type())
+				.map_err(|cause| column_error(spec.domain, surface, "measure", measure.name, cause))?);
 		}
 		rows.push(values);
 	}

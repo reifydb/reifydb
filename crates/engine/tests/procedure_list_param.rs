@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{
-	error::Diagnostic,
-	params::Params,
-	value::Value,
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 fn named(entries: Vec<(&str, Value)>) -> Params {
 	let map: HashMap<String, Value> = entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect();

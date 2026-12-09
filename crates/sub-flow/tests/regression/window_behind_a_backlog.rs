@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -26,6 +25,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, datetime::DateTime, duration::Duration, value_type::ValueType},
@@ -275,7 +275,11 @@ fn window_rows(db: &TestDb, window: Window) -> Vec<Vec<String>> {
 		let columns: Vec<_> = window_columns(window)
 			.iter()
 			.map(|name| {
-				typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == *name).map(|(_, _, values)| values).expect("the window must expose its column")
+				typed_columns(&frame.layout, &frame.rows)
+					.into_iter()
+					.find(|(column, _, _)| column == *name)
+					.map(|(_, _, values)| values)
+					.expect("the window must expose its column")
 			})
 			.collect();
 		for row in 0..columns[0].len() {

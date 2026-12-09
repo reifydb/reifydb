@@ -5,11 +5,11 @@
 // column. The source table carries no dictionary, so the sink is the only thing that can intern:
 // resolving existing ids instead would materialize nothing, and no decode would return integers.
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::thread;
 
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{Value, duration::Duration};
 
 fn make_db() -> TestDb {
@@ -30,10 +30,18 @@ fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
 	let Some(frame) = frames.first() else {
 		return vec![];
 	};
-	let Some(id_col) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values) else {
+	let Some(id_col) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+	else {
 		return vec![];
 	};
-	let Some(sym_col) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "sym").map(|(_, _, values)| values) else {
+	let Some(sym_col) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "sym")
+		.map(|(_, _, values)| values)
+	else {
 		return vec![];
 	};
 
@@ -106,7 +114,11 @@ fn view_interned_value_shares_id_with_table_on_same_dictionary() {
 
 	let frames = db.query("FROM app::t");
 	let frame = frames.first().expect("table frame");
-	let sym_col = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "sym").map(|(_, _, values)| values).expect("sym column");
+	let sym_col = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "sym")
+		.map(|(_, _, values)| values)
+		.expect("sym column");
 	assert_eq!(
 		sym_col[0].clone(),
 		Value::Utf8("usdc".into()),

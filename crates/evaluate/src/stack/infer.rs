@@ -693,27 +693,28 @@ impl<'c, 'a> Infer<'c, 'a> {
 		let mut variables = Vec::new();
 		for scope in &state.scopes {
 			for (name, typed) in scope {
-				let variable = match typed {
-					Typed::Column(field) => {
-						let field_type = field.field_type.clone();
-						let inner = field_type
-							.value_type
-							.as_ref()
-							.map(|value_type| value_type.inner_type().clone())
-							.unwrap_or(ValueType::Any);
-						Variable::typed_scalar(Value::none_of(inner), field_type)
-					}
-					Typed::Frame(schema) => Variable::rows(
-						Arc::new(RowLayout::overlay(
-							schema.iter().map(|field| (field.name.clone(), field.field_type.clone())),
-						)?),
-						Arc::new(Vec::new()),
-					),
-					Typed::Closure {
-						..
-					}
-					| Typed::Iterator(_) => continue,
-				};
+				let variable =
+					match typed {
+						Typed::Column(field) => {
+							let field_type = field.field_type.clone();
+							let inner = field_type
+								.value_type
+								.as_ref()
+								.map(|value_type| value_type.inner_type().clone())
+								.unwrap_or(ValueType::Any);
+							Variable::typed_scalar(Value::none_of(inner), field_type)
+						}
+						Typed::Frame(schema) => Variable::rows(
+							Arc::new(RowLayout::overlay(schema.iter().map(|field| {
+								(field.name.clone(), field.field_type.clone())
+							}))?),
+							Arc::new(Vec::new()),
+						),
+						Typed::Closure {
+							..
+						}
+						| Typed::Iterator(_) => continue,
+					};
 				variables.retain(|(key, _): &(String, Variable)| key != name);
 				variables.push((name.clone(), variable));
 			}
@@ -936,7 +937,9 @@ fn constant(value: &Value) -> Result<Typed, ValueError> {
 			inner,
 		} => ValueType::Option(Box::new(bare_type(inner))),
 		Value::Decimal(decimal) => ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())),
-		Value::Any(inner) if matches!(**inner, Value::None { .. }) => ValueType::Option(Box::new(ValueType::Any)),
+		Value::Any(inner) if matches!(**inner, Value::None { .. }) => {
+			ValueType::Option(Box::new(ValueType::Any))
+		}
 		Value::Type(_) | Value::Any(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => ValueType::Any,
 		other => other.get_type(),
 	};
@@ -996,9 +999,7 @@ fn value_type_of(typed: &Typed) -> Result<ValueType, ValueError> {
 
 fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, ValueError> {
 	let found = match typed {
-		Typed::Frame(schema) => {
-			schema.iter().find(|field| !is_system(field) && field.name == name).cloned()
-		}
+		Typed::Frame(schema) => schema.iter().find(|field| !is_system(field) && field.name == name).cloned(),
 		Typed::Column(field) if field.name == name => Some(field.clone()),
 		Typed::Column(field) => {
 			match field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()) {
@@ -1016,10 +1017,12 @@ fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, Valu
 
 fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	match typed {
-		Typed::Column(field) => match field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()) {
-			Some(ValueType::List(element)) => Ok(Typed::Column(typed_field(&field.name, *element))),
-			_ => Ok(Typed::Column(field.clone())),
-		},
+		Typed::Column(field) => {
+			match field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()) {
+				Some(ValueType::List(element)) => Ok(Typed::Column(typed_field(&field.name, *element))),
+				_ => Ok(Typed::Column(field.clone())),
+			}
+		}
 		Typed::Frame(schema) => {
 			let user: Vec<&NamedType> = schema.iter().filter(|field| !is_system(field)).collect();
 			match user.as_slice() {
@@ -1056,10 +1059,9 @@ fn across_loop_passes(ends: Vec<(usize, usize, NamedType)>) -> Result<Vec<NamedT
 		passes.sort_unstable();
 		passes.dedup();
 		let arms_agree = passes.iter().all(|count| {
-			let mut types = group
-				.iter()
-				.filter(|(_, passes, _)| passes == count)
-				.map(|(_, _, field)| field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()));
+			let mut types = group.iter().filter(|(_, passes, _)| passes == count).map(|(_, _, field)| {
+				field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone())
+			});
 			types.next().is_none_or(|first| types.all(|other| other == first))
 		});
 		match passes.len() > 1 && arms_agree {

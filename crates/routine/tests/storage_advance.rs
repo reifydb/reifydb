@@ -3,11 +3,11 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_codec::{
 	frame::Frame,
 	row::view::{RowOverlayIndex, RowSlot},
 };
-use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
 use reifydb_routine::procedure::storage::advance::StorageAdvanceProcedure;
 use reifydb_routine_abi::{
@@ -408,7 +408,10 @@ fn concurrent_assertions_on_the_same_object_conflict() {
 }
 
 fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
+	normalized_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _)| column == name)
+		.map(|(_, values)| values)
 }
 
 fn output_column(output: &ProcedureOutput, name: &str) -> Option<Vec<Value>> {

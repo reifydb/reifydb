@@ -11,7 +11,6 @@ use reifydb_value::{
 	},
 };
 
-
 pub(crate) fn is_none(value: &Value) -> bool {
 	matches!(value, Value::None { .. })
 }

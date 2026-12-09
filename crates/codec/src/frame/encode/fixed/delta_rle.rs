@@ -10,8 +10,8 @@ use crate::{
 		},
 		encoding::delta::{
 			narrow::{
-				try_delta_rle_f32, try_delta_rle_f64, try_delta_rle_i8, try_delta_rle_i16, try_delta_rle_u8, try_delta_rle_u16,
-				try_delta_rle_u32,
+				try_delta_rle_f32, try_delta_rle_f64, try_delta_rle_i8, try_delta_rle_i16,
+				try_delta_rle_u8, try_delta_rle_u16, try_delta_rle_u32,
 			},
 			try_delta_rle_i32, try_delta_rle_i64, try_delta_rle_u64,
 			wide::{try_delta_rle_i128, try_delta_rle_i256, try_delta_rle_u128},

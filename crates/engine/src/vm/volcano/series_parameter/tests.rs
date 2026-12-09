@@ -95,22 +95,10 @@ fn the_tightest_of_several_bounds_wins() {
 fn a_bound_that_is_not_a_key_value_is_dropped() {
 	let starts = [bound("$1")];
 	for value in [Value::Int32(-1), Value::Utf8("3".to_string()), Value::none(), Value::float64(3.0)] {
-		let chosen = ranged(
-			&starts,
-			&[],
-			None,
-			&integer_key(),
-			&symbols(vec![("1", value.clone())]),
-		);
+		let chosen = ranged(&starts, &[], None, &integer_key(), &symbols(vec![("1", value.clone())]));
 		assert_eq!(chosen, range(None, None), "{value:?}");
 	}
-	let end_max = ranged(
-		&[],
-		&[bound("$1")],
-		None,
-		&integer_key(),
-		&symbols(vec![("1", Value::Uint64(u64::MAX))]),
-	);
+	let end_max = ranged(&[], &[bound("$1")], None, &integer_key(), &symbols(vec![("1", Value::Uint64(u64::MAX))]));
 	assert_eq!(end_max, range(None, None));
 }
 

@@ -9,9 +9,7 @@ use reifydb::{
 	value::{
 		params,
 		params::Params,
-		value::{
-			date::Date, datetime::DateTime, duration::Duration, into::IntoValue, uuid::Uuid7,
-		},
+		value::{date::Date, datetime::DateTime, duration::Duration, into::IntoValue, uuid::Uuid7},
 	},
 };
 use reifydb_client::WsClient;
@@ -276,9 +274,7 @@ pub async fn claim_job(backend: &ProbeBackend, monitor_id: Uuid7, region: Uuid7)
 		)
 		.await?;
 	match frames.first() {
-		Some(frame)
-			if frame.column("monitor_id").is_some() && frame.row_count() > 0 =>
-		{
+		Some(frame) if frame.column("monitor_id").is_some() && frame.row_count() > 0 => {
 			Ok(rows::<JobRow>(&frames)?.into_iter().next())
 		}
 		_ => Ok(None),

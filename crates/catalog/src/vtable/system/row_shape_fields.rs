@@ -60,7 +60,11 @@ impl BaseVTable for SystemRowShapeFields {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["fingerprint", "field_index", "name", "type", "offset", "size"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["fingerprint", "field_index", "name", "type", "offset", "size"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -69,7 +69,23 @@ impl BaseVTable for SystemRelationships {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "source_table_id", "source_column_id", "target_table_id", "target_column_id", "junction_table_id", "junction_source_column_id", "junction_target_column_id", "cardinality"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"namespace_id",
+				"name",
+				"source_table_id",
+				"source_column_id",
+				"target_table_id",
+				"target_column_id",
+				"junction_table_id",
+				"junction_source_column_id",
+				"junction_target_column_id",
+				"cardinality",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

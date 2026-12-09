@@ -8,7 +8,13 @@ use crate::common::{
 };
 
 fn int_columns() -> Vec<Column> {
-	vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]), masked(col("n", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(3)]), vec![true, false, true])]
+	vec![
+		col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
+		masked(
+			col("n", ValueType::Int32, vec![Value::Int32(1), Value::Int32(0), Value::Int32(3)]),
+			vec![true, false, true],
+		),
+	]
 }
 
 #[test]
@@ -44,7 +50,11 @@ fn in_over_text_matches_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["Field { name: \"in\", data_type: Boolean } [\"true\", \"false\", \"false\"]"]);
 	let env = Env::new();
-	let input = batch(vec![col("s", ValueType::Utf8, vec![Value::Utf8("a".to_string()), Value::Utf8("b".to_string()), Value::Utf8("A".to_string())])]);
+	let input = batch(vec![col(
+		"s",
+		ValueType::Utf8,
+		vec![Value::Utf8("a".to_string()), Value::Utf8("b".to_string()), Value::Utf8("A".to_string())],
+	)]);
 	let expression = in_list(column("s"), vec![text("a"), text("c")], false);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap();

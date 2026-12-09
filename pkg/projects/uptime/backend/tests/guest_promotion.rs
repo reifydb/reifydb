@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::value::error::ValueError;
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, IdentityId, Value, WithSubsystem,
+	Database, Frame, IdentityId, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
 	value::{
+		error::ValueError,
 		params::Params,
 		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
 	},
 };
-use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const PASSWORD: &str = "correct horse battery";

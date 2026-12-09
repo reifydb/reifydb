@@ -72,7 +72,11 @@ fn empty_frame() {
 #[test]
 fn frame_with_metadata() {
 	let frame = frame_of(vec![("x", data(ValueType::Int32, vec![10, 20, 30].into_iter().map(Value::Int32)))]);
-	let frame = with_system(frame, SystemColumn::RowNumbers, vec![Value::Uint64(1), Value::Uint64(2), Value::Uint64(3)]);
+	let frame = with_system(
+		frame,
+		SystemColumn::RowNumbers,
+		vec![Value::Uint64(1), Value::Uint64(2), Value::Uint64(3)],
+	);
 	let frame =
 		with_system(frame, SystemColumn::CreatedAt, datetimes(&[1_000_000_000, 2_000_000_000, 3_000_000_000]));
 	let frame =
@@ -218,11 +222,9 @@ fn mixed_types_frame() {
 			"name",
 			data(
 				ValueType::Utf8,
-				vec![
-					"alice".to_string(),
-					"bob".to_string(),
-					"charlie".to_string(),
-				].into_iter().map(Value::Utf8),
+				vec!["alice".to_string(), "bob".to_string(), "charlie".to_string()]
+					.into_iter()
+					.map(Value::Utf8),
 			),
 		),
 		("active", data(ValueType::Bool, vec![true, false, true].into_iter().map(Value::Bool))),
@@ -231,11 +233,9 @@ fn mixed_types_frame() {
 			optional(
 				data(
 					ValueType::Utf8,
-					vec![
-						"a@b.com".to_string(),
-						"".to_string(),
-						"c@d.com".to_string(),
-					].into_iter().map(Value::Utf8),
+					vec!["a@b.com".to_string(), "".to_string(), "c@d.com".to_string()]
+						.into_iter()
+						.map(Value::Utf8),
 				),
 				&[true, false, true],
 			),

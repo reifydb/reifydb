@@ -6,11 +6,7 @@ use reifydb_value::value::Value;
 use super::Cells;
 use crate::{error::DecodeError, reader::Reader, value::decode_value_from};
 
-pub(crate) fn decode_any_column(
-	row_count: usize,
-	data: &[u8],
-	defined: Option<&[bool]>,
-) -> Result<Cells, DecodeError> {
+pub(crate) fn decode_any_column(row_count: usize, data: &[u8], defined: Option<&[bool]>) -> Result<Cells, DecodeError> {
 	let mut r = Reader::new(data);
 	let mut values = Vec::with_capacity(row_count);
 	for row in 0..row_count {

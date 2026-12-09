@@ -75,7 +75,9 @@ pub fn frame_of(columns: Vec<(&str, ColumnData)>) -> Frame {
 	)
 	.expect("valid layout");
 	let rows = (0..len)
-		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, (_, values))| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(SmallVec::new(), columns.iter().map(|(_, (_, values))| values[row].clone()).collect())
+		})
 		.collect();
 	Frame {
 		layout: Arc::new(layout),
@@ -100,7 +102,8 @@ pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Fr
 	let rank = |system: SystemColumn| SystemColumn::ALL.iter().position(|other| *other == system);
 	let mut fields: Vec<(String, FieldType)> =
 		frame.layout.columns().iter().map(|other| (other.name.clone(), other.field_type.clone())).collect();
-	let mut rows: Vec<Vec<Value>> = frame.rows.iter().map(|row| frame.layout.values(row).into_iter().collect()).collect();
+	let mut rows: Vec<Vec<Value>> =
+		frame.rows.iter().map(|row| frame.layout.values(row).into_iter().collect()).collect();
 	if fields.is_empty() && rows.is_empty() {
 		rows = values.iter().map(|_| Vec::new()).collect();
 	}
@@ -135,7 +138,15 @@ pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Fr
 pub fn columns(frame: &Frame) -> Vec<(String, ColumnRead)> {
 	let mut columns: Vec<(String, ColumnRead)> = typed_columns(&frame.layout, &frame.rows)
 		.into_iter()
-		.map(|(name, value_type, values)| (name, ColumnRead { value_type, values }))
+		.map(|(name, value_type, values)| {
+			(
+				name,
+				ColumnRead {
+					value_type,
+					values,
+				},
+			)
+		})
 		.collect();
 	for system in SystemColumn::ALL {
 		if frame.layout.position(system.name()).is_none() {
@@ -150,7 +161,13 @@ pub fn columns(frame: &Frame) -> Vec<(String, ColumnRead)> {
 			true => ValueType::Option(Box::new(system.ty())),
 			false => system.ty(),
 		};
-		columns.push((system.name().to_string(), ColumnRead { value_type, values }));
+		columns.push((
+			system.name().to_string(),
+			ColumnRead {
+				value_type,
+				values,
+			},
+		));
 	}
 	columns
 }

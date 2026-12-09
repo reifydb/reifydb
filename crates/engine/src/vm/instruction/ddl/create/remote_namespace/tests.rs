@@ -10,9 +10,7 @@ use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::query::QueryTransaction;
 use reifydb_value::{
 	params::Params,
-	value::{
-		Value, identity::IdentityId,
-	},
+	value::{Value, identity::IdentityId},
 };
 
 use crate::vm::{Admin, Query, executor::Executor};

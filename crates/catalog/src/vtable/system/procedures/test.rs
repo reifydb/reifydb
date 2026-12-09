@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::{procedure::Procedure, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 use serde_json::to_string;
 
 use crate::{
@@ -79,7 +82,11 @@ impl BaseVTable for SystemProcedureTest {
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "return_type", "body", "run_as"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["id", "namespace_id", "name", "return_type", "body", "run_as"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

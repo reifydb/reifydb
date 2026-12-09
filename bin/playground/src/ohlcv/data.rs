@@ -187,21 +187,45 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 		|f: &dyn Fn(&Series, usize) -> u64| rows.iter().map(|&(s, i)| f(&ds.series[s], i)).collect::<Vec<_>>();
 	let key = i64s(&|s, i| s.key[i]);
 	let mut out = vec![match (variant, ds.key_type) {
-		(Variant::Datetime, _) => {
-			column(ds.key_name, ValueType::DateTime, key.into_iter().map(|k| Value::DateTime(DateTime::from_nanos(k))))
-		}
+		(Variant::Datetime, _) => column(
+			ds.key_name,
+			ValueType::DateTime,
+			key.into_iter().map(|k| Value::DateTime(DateTime::from_nanos(k))),
+		),
 		(_, KeyType::Int64) => column(ds.key_name, ValueType::Int64, key.into_iter().map(Value::Int64)),
-		(_, KeyType::Uint64) => column(ds.key_name, ValueType::Uint64, key.into_iter().map(|k| Value::Uint64(k as u64))),
+		(_, KeyType::Uint64) => {
+			column(ds.key_name, ValueType::Uint64, key.into_iter().map(|k| Value::Uint64(k as u64)))
+		}
 	}];
 	if with_pool {
-		out.push(column("pool", ValueType::Uint32, rows.iter().map(|&(s, _)| Value::Uint32(ds.series[s].pool))));
+		out.push(column(
+			"pool",
+			ValueType::Uint32,
+			rows.iter().map(|&(s, _)| Value::Uint32(ds.series[s].pool)),
+		));
 	}
 	match variant {
 		Variant::Derived => {
-			out.push(column("close", ValueType::Int64, i64s(&|s, i| s.derived.close[i]).into_iter().map(Value::Int64)));
-			out.push(column("gap", ValueType::Int64, i64s(&|s, i| s.derived.gap[i]).into_iter().map(Value::Int64)));
-			out.push(column("upper", ValueType::Uint64, u64s(&|s, i| s.derived.upper[i]).into_iter().map(Value::Uint64)));
-			out.push(column("lower", ValueType::Uint64, u64s(&|s, i| s.derived.lower[i]).into_iter().map(Value::Uint64)));
+			out.push(column(
+				"close",
+				ValueType::Int64,
+				i64s(&|s, i| s.derived.close[i]).into_iter().map(Value::Int64),
+			));
+			out.push(column(
+				"gap",
+				ValueType::Int64,
+				i64s(&|s, i| s.derived.gap[i]).into_iter().map(Value::Int64),
+			));
+			out.push(column(
+				"upper",
+				ValueType::Uint64,
+				u64s(&|s, i| s.derived.upper[i]).into_iter().map(Value::Uint64),
+			));
+			out.push(column(
+				"lower",
+				ValueType::Uint64,
+				u64s(&|s, i| s.derived.lower[i]).into_iter().map(Value::Uint64),
+			));
 		}
 		_ => {
 			out.push(price("open", variant, i64s(&|s, i| s.ohlc.open[i])));

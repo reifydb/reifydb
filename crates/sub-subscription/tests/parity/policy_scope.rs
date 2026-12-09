@@ -5,16 +5,18 @@
 // filter evaluated with an empty symbol table hands every authenticated subscriber every tenant's changes. Also
 // covers $name references, which must resolve at change time from the params the subscription was created with.
 
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb::{Params, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::{
 	catalog::subscription::{HydrationConfig, SubscribeOptions},
 	change::StagedBatch,
 };
-use reifydb_value::value::{Value, identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, identity::IdentityId},
+};
 
 use crate::common::{ColumnValues, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id};
 

@@ -3,9 +3,15 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{series::{SeriesKey, TimestampPrecision}, vtable::VTable};
+use reifydb_core::interface::catalog::{
+	series::{SeriesKey, TimestampPrecision},
+	vtable::VTable,
+};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::{
 	CatalogStore,
@@ -77,7 +83,20 @@ impl BaseVTable for SystemSeries {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "tag_id", "key_column", "key_kind", "time_domain", "time_column"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"namespace_id",
+				"name",
+				"tag_id",
+				"key_column",
+				"key_kind",
+				"time_domain",
+				"time_column",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,10 +3,7 @@
 
 use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn owned_engine() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
@@ -27,11 +24,14 @@ fn owned_engine() -> (TestEngine, IdentityId) {
 fn data_seen(t: &TestEngine, who: IdentityId, rql: &str) -> Vec<String> {
 	let r = t.inner().command_as(who, rql, Params::None);
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
-	let mut seen: Vec<String> =
-		r.frames.iter()
-			.flat_map(|f| typed_columns(&f.layout, &f.rows).into_iter().filter(|(name, _, _)| name.ends_with("data")))
-			.flat_map(|(_, _, values)| values.into_iter().map(|value| value.to_string()))
-			.collect();
+	let mut seen: Vec<String> = r
+		.frames
+		.iter()
+		.flat_map(|f| {
+			typed_columns(&f.layout, &f.rows).into_iter().filter(|(name, _, _)| name.ends_with("data"))
+		})
+		.flat_map(|(_, _, values)| values.into_iter().map(|value| value.to_string()))
+		.collect();
 	seen.sort();
 	seen
 }

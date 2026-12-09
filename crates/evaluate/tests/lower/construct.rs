@@ -5,8 +5,8 @@ use reifydb_core::expression::{Expression, compound::ExtendExpression};
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Input, Recorded, and, batch, between, col, column, compare, frag, list, map, masked, number, strings, text,
-	tuple,
+	Env, Input, Recorded, and, batch, between, col, column, compare, frag, list, map, masked, number, strings,
+	text, tuple,
 };
 
 fn input() -> Input {

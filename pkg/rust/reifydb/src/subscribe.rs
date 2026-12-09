@@ -49,16 +49,17 @@ impl Subscription {
 		}
 		if out.len() < max {
 			let remaining = max - out.len();
-			out.extend(self
-				.store
-				.drain(&self.id, Batches::new(remaining))
-				.into_iter()
-				.map(|(op, layout, rows)| {
+			out.extend(self.store.drain(&self.id, Batches::new(remaining)).into_iter().map(
+				|(op, layout, rows)| {
 					let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
-						panic!("subscription {} staged rows do not collect into a frame: {error}", self.id.0)
+						panic!(
+							"subscription {} staged rows do not collect into a frame: {error}",
+							self.id.0
+						)
 					});
 					frame.with_op(op)
-				}));
+				},
+			));
 		}
 		out
 	}

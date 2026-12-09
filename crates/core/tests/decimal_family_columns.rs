@@ -59,7 +59,9 @@ fn a_none_survives_when_a_later_value_widens_the_builder() {
 		let (_, column) = typed_column(
 			Some(ValueType::decimal(Precision::new(2), Scale::new(1))),
 			vec![Value::Decimal(decimal("1.5")), Value::none(), Value::Decimal(decimal(wide))],
-			|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
+			|row, declared, found| {
+				internal_error!("row {} is a {}, the column is {}", row, found, declared)
+			},
 		)
 		.unwrap();
 

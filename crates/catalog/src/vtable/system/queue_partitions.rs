@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::{
 	CatalogStore,
@@ -55,13 +58,20 @@ impl BaseVTable for SystemQueuePartitions {
 					Value::uint64(partition.counters.depth),
 					Value::uint64(partition.counters.in_flight),
 					Value::uint64(partition.counters.blocked_keys),
-					partition.oldest_due_at.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)),
+					partition
+						.oldest_due_at
+						.map(Value::DateTime)
+						.unwrap_or(Value::none_of(ValueType::DateTime)),
 				]);
 			}
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["queue_id", "partition", "depth", "in_flight", "blocked_keys", "oldest_due_at"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["queue_id", "partition", "depth", "in_flight", "blocked_keys", "oldest_due_at"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

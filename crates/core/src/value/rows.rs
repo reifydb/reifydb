@@ -24,7 +24,10 @@ pub fn typed_rows(columns: Vec<(String, FieldType, Vec<Value>)>) -> Result<(RowL
 		}
 		fields.push((name, field_type));
 	}
-	Ok((RowLayout::overlay(fields)?, rows.into_iter().map(|values| Row::new(SmallVec::new(), values.into())).collect()))
+	Ok((
+		RowLayout::overlay(fields)?,
+		rows.into_iter().map(|values| Row::new(SmallVec::new(), values.into())).collect(),
+	))
 }
 
 pub fn typed_column(

@@ -8,7 +8,9 @@ use serde_json::json;
 #[test]
 fn json_column_parse_canonicalizes_floats() {
 	// JSON text can spell -0.0 or -NaN; -0.0 must fold to 0.0 and a NaN must become none, never a stored NaN.
-	let (_, _, values) = convert_column_to_data("c", ValueType::Float64, vec![json!("-0.0"), json!("-NaN"), json!("1.5")]).unwrap();
+	let (_, _, values) =
+		convert_column_to_data("c", ValueType::Float64, vec![json!("-0.0"), json!("-NaN"), json!("1.5")])
+			.unwrap();
 	let bits: Vec<Option<u64>> = values
 		.into_iter()
 		.map(|value| match value {
@@ -21,7 +23,9 @@ fn json_column_parse_canonicalizes_floats() {
 		.collect();
 	assert_eq!(bits, vec![Some(0.0f64.to_bits()), None, Some(1.5f64.to_bits())]);
 
-	let (_, _, values) = convert_column_to_data("c", ValueType::Float32, vec![json!("-0.0"), json!("-NaN"), json!("1.5")]).unwrap();
+	let (_, _, values) =
+		convert_column_to_data("c", ValueType::Float32, vec![json!("-0.0"), json!("-NaN"), json!("1.5")])
+			.unwrap();
 	let bits: Vec<Option<u32>> = values
 		.into_iter()
 		.map(|value| match value {

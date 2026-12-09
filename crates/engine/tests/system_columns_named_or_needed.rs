@@ -72,11 +72,7 @@ fn assert_rownum_without_other_unnamed_system_columns(t: &TestEngine, rql: &str)
 	let frames = t.query(rql);
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2, 1], "the edge must keep the scan's rows in the scan's order, newest first");
-	assert_eq!(
-		row_numbers(&frame),
-		&[RowNumber(2), RowNumber(1)],
-		"`{rql}` must carry #rownum, named or not"
-	);
+	assert_eq!(row_numbers(&frame), &[RowNumber(2), RowNumber(1)], "`{rql}` must carry #rownum, named or not");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
 		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
@@ -122,11 +118,7 @@ fn returning_a_plain_column_carries_the_written_rows_rownum() {
 	let frames = t.command(rql);
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![3], "returning must still answer with the written row");
-	assert_eq!(
-		row_numbers(&frame),
-		&[RowNumber(3)],
-		"`{rql}` must carry the written row's #rownum"
-	);
+	assert_eq!(row_numbers(&frame), &[RowNumber(3)], "`{rql}` must carry the written row's #rownum");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
 		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
@@ -150,11 +142,7 @@ fn returning_an_expression_carries_the_updated_rows_rownum() {
 	let frames = t.command(rql);
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2], "returning must still answer with the updated row");
-	assert_eq!(
-		row_numbers(&frame),
-		&[RowNumber(2)],
-		"`{rql}` must carry the updated row's #rownum"
-	);
+	assert_eq!(row_numbers(&frame), &[RowNumber(2)], "`{rql}` must carry the updated row's #rownum");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
 		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
@@ -181,11 +169,7 @@ fn a_query_that_names_rownum_carries_it() {
 		frame.layout.position(SystemColumn::RowNumbers.name()).is_some(),
 		"a query that names #rownum must carry it"
 	);
-	assert_eq!(
-		row_numbers(&frame),
-		&[RowNumber(2)],
-		"the carried row number must be the row's own"
-	);
+	assert_eq!(row_numbers(&frame), &[RowNumber(2)], "the carried row number must be the row's own");
 }
 
 #[test]
@@ -195,11 +179,7 @@ fn a_query_that_sorts_by_rownum_carries_it() {
 	let frames = t.query("FROM test::t | sort { #rownum:DESC }");
 	let frame = only_frame(&frames);
 	assert_eq!(ids(frame), vec![2, 1], "the sort must order by the real row numbers");
-	assert_eq!(
-		row_numbers(&frame),
-		&[RowNumber(2), RowNumber(1)],
-		"the sorted rows keep their own numbers"
-	);
+	assert_eq!(row_numbers(&frame), &[RowNumber(2), RowNumber(1)], "the sorted rows keep their own numbers");
 }
 
 #[test]
@@ -285,8 +265,7 @@ fn queue_claim_keeps_the_row_numbers_of_the_claimed_items() {
 		frame.layout.position(SystemColumn::RowNumbers.name()).is_some(),
 		"a claim result must carry the items' row numbers"
 	);
-	let mut claimed: Vec<u64> =
-		row_numbers(&frame).iter().map(|row| row.value()).collect();
+	let mut claimed: Vec<u64> = row_numbers(&frame).iter().map(|row| row.value()).collect();
 	claimed.sort();
 	assert_eq!(claimed, vec![1, 2], "the carried row numbers must be the items' own");
 }

@@ -251,7 +251,9 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 				series_merge_file_delay: Duration::from_seconds(1).unwrap(),
 				..ticking()
 			})
-			.with_column_store(memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"))
+			.with_column_store(
+				memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"),
+			)
 			.build()
 			.expect("build"),
 	);
@@ -261,7 +263,7 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 	insert_rows(&db, 1..2);
 	let merged = await_block(&db, 2);
 	let folder = Path::new(MEMORY_ROOT).join(series_id(&db).to_string());
-	// The sweep must remove files in ascending name order, otherwise the older merged input still sits beside the paused one.
+	// The sweep must remove files in name order, otherwise the older merged input sits beside the paused one.
 	let first = file_names(&memory, &folder)
 		.into_iter()
 		.find(|name| *name != oldest.id.0 && *name != merged.id.0)
@@ -281,7 +283,8 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 		BTreeSet::from([first, latest.name]),
 		"a crash here must leave the old file as an orphan next to the latest"
 	);
-	let restarted = memory_store(memory.clone(), Arc::new(FsNoFaults), Arc::new(NoFaults)).expect("reopen column dir");
+	let restarted =
+		memory_store(memory.clone(), Arc::new(FsNoFaults), Arc::new(NoFaults)).expect("reopen column dir");
 	let data = restarted
 		.open(&latest)
 		.expect("open latest block")

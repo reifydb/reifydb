@@ -25,8 +25,6 @@ pub use api::{
 	migration::{Migration, MigrationSource, MigrationStatement},
 	*,
 };
-#[cfg(feature = "column")]
-pub use vortex_array;
 pub use builder::{
 	DatabaseBuilder, EmbeddedBuilder, InterceptBuilder, ServerBuilder, WithInterceptorBuilder, WithSubsystem,
 };
@@ -84,6 +82,8 @@ pub use reifydb_remote_proxy as remote_proxy;
 pub use reifydb_store_column as column;
 #[cfg(feature = "column")]
 pub use reifydb_store_column::error::StoreColumnError;
+#[cfg(feature = "column")]
+pub use vortex_array;
 pub mod routine {
 	pub use reifydb_routine::{function, procedure};
 	pub use reifydb_routine_abi as abi;

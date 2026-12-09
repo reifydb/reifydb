@@ -254,14 +254,17 @@ impl RowSink for InProcessRowSink {
 	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError> {
 		let (precision, scale) = decimal_params()?;
 		Ok(Fitted {
-			cell: self.cell::<Decimal>(col, ValueKind::Decimal, "decimal", |v| Value::Decimal(v.clone()))?,
+			cell: self
+				.cell::<Decimal>(col, ValueKind::Decimal, "decimal", |v| Value::Decimal(v.clone()))?,
 			col,
 			precision,
 			scale,
 		})
 	}
 	fn dictionary_id_column(&mut self, col: usize) -> Result<impl ColumnWriter<DictionaryEntryId> + '_, SdkError> {
-		self.cell::<DictionaryEntryId>(col, ValueKind::DictionaryId, "dictionary id", |v| Value::DictionaryId(*v))
+		self.cell::<DictionaryEntryId>(col, ValueKind::DictionaryId, "dictionary id", |v| {
+			Value::DictionaryId(*v)
+		})
 	}
 
 	#[inline]
@@ -313,9 +316,9 @@ impl RowSink for InProcessRowSink {
 			ValueKind::Utf8 => {
 				self.copy::<&str>(col, input, name, mask, |text| Value::Utf8(text.to_string()))?
 			}
-			ValueKind::Blob => {
-				self.copy::<&[u8]>(col, input, name, mask, |bytes| Value::Blob(Blob::new(bytes.to_vec())))?
-			}
+			ValueKind::Blob => self.copy::<&[u8]>(col, input, name, mask, |bytes| {
+				Value::Blob(Blob::new(bytes.to_vec()))
+			})?,
 			ValueKind::Decimal => self.copy::<Decimal>(col, input, name, mask, Value::Decimal)?,
 			kind => return Err(column_mismatch(col, kind, "a passed-through cell")),
 		}

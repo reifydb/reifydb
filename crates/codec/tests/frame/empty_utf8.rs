@@ -10,10 +10,7 @@ use crate::common::{ColumnData, data, frame_of, optional, view_at};
 // so a Some("") and a None must come back apart however the column was encoded.
 
 fn column(values: Vec<&str>, defined: &[bool]) -> ColumnData {
-	optional(
-		data(ValueType::Utf8, values.into_iter().map(|v| Value::Utf8(v.to_string()))),
-		defined,
-	)
+	optional(data(ValueType::Utf8, values.into_iter().map(|v| Value::Utf8(v.to_string()))), defined)
 }
 
 fn round_trip(input: ColumnData, options: &EncodeOptions) -> Frame {

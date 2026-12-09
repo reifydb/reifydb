@@ -67,14 +67,8 @@ impl SeriesMaterializationActor {
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
 		let resolved_series = self.resolve_series_target(&mut Transaction::Admin(&mut admin), series)?;
 		let tags = self.bucket_scan_tags(&mut Transaction::Admin(&mut admin), series)?;
-		let Some((columns, newest_updated_at)) = self.scan_bucket_columns(
-			&mut admin,
-			resolved_series,
-			scope.partition,
-			series,
-			bucket,
-			&tags,
-		)?
+		let Some((columns, newest_updated_at)) =
+			self.scan_bucket_columns(&mut admin, resolved_series, scope.partition, series, bucket, &tags)?
 		else {
 			return Ok(());
 		};
@@ -242,9 +236,9 @@ impl SeriesMaterializationActor {
 						..column.field_type.clone()
 					};
 					match declared.value_type.as_ref().map(ValueType::inner_type) {
-						None | Some(ValueType::Any) => {
-							resolved_field_type(rows.iter().map(|row| row.value(column.slot)))?
-						}
+						None | Some(ValueType::Any) => resolved_field_type(
+							rows.iter().map(|row| row.value(column.slot)),
+						)?,
 						Some(_) => {
 							let optional = nullable(&declared)
 								|| rows.iter().any(|row| !row.is_defined(column.slot));
@@ -282,7 +276,11 @@ impl SeriesMaterializationActor {
 		Ok(tags.into_iter().map(Some).collect())
 	}
 
-	pub(crate) fn encode_columns(&self, series: &Series, columns: Vec<NativeColumn>) -> Result<BlockData, ValueError> {
+	pub(crate) fn encode_columns(
+		&self,
+		series: &Series,
+		columns: Vec<NativeColumn>,
+	) -> Result<BlockData, ValueError> {
 		match &series.encoding {
 			None => compress_columns(columns, &self.compressor),
 			Some(encoding) => {
@@ -345,7 +343,11 @@ fn resolved_field_type(values: impl Iterator<Item = Value>) -> Result<FieldType,
 			None => found = Some(value_type),
 			Some(known) if *known == value_type => {}
 			Some(known) => {
-				return Err(internal_error!("a sealed column declared any holds {} and {} values", known, value_type));
+				return Err(internal_error!(
+					"a sealed column declared any holds {} and {} values",
+					known,
+					value_type
+				));
 			}
 		}
 	}

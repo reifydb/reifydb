@@ -54,10 +54,14 @@ fn decimal(text: &str) -> Decimal {
 
 fn frame(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 	let len = columns.first().map_or(0, |(_, _, values)| values.len());
-	let layout = RowLayout::overlay(columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())))
-		.unwrap();
+	let layout = RowLayout::overlay(
+		columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
+	)
+	.unwrap();
 	let rows = (0..len)
-		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Frame {
 		layout: Arc::new(layout),
@@ -147,11 +151,7 @@ fn row_values_round_trip_at_both_slot_widths() {
 #[test]
 fn json_frames_keep_precision_scale_and_values() {
 	let frame = frame(vec![
-		(
-			"d",
-			ValueType::decimal(p(10), s(2)),
-			decimals(s(2), [decimal("1.5"), decimal("-99999999.99")]),
-		),
+		("d", ValueType::decimal(p(10), s(2)), decimals(s(2), [decimal("1.5"), decimal("-99999999.99")])),
 		(
 			"od",
 			option(ValueType::decimal(p(50), s(3))),
@@ -182,11 +182,7 @@ fn json_frames_keep_precision_scale_and_values() {
 }
 
 fn decimal5_2_frame_bytes() -> Vec<u8> {
-	let frame = frame(vec![(
-		"n",
-		ValueType::decimal(p(5), s(2)),
-		decimals(s(2), [decimal("123.45")]),
-	)]);
+	let frame = frame(vec![("n", ValueType::decimal(p(5), s(2)), decimals(s(2), [decimal("123.45")]))]);
 	encode_frames(&[frame], &EncodeOptions::none()).unwrap()
 }
 

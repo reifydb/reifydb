@@ -39,7 +39,10 @@ impl SubscriptionInspector for SubscriptionInspectorImpl {
 			if !self.store.contains(&id) {
 				return Ok(None);
 			}
-			return Ok(Some((RowLayout::overlay([(OP_COLUMN.to_string(), FieldType::default())])?, Vec::new())));
+			return Ok(Some((
+				RowLayout::overlay([(OP_COLUMN.to_string(), FieldType::default())])?,
+				Vec::new(),
+			)));
 		};
 		let user: Vec<&LayoutColumn> = first.user_columns().collect();
 		let system: Vec<&LayoutColumn> = first
@@ -49,13 +52,17 @@ impl SubscriptionInspector for SubscriptionInspectorImpl {
 			.filter(|column| {
 				staged.iter().all(|(_, _, rows)| rows.is_empty())
 					|| staged.iter().any(|(_, layout, rows)| {
-						layout.columns().iter().find(|found| found.name == column.name).is_some_and(
-							|found| {
+						layout.columns()
+							.iter()
+							.find(|found| found.name == column.name)
+							.is_some_and(|found| {
 								rows.iter().any(|row| {
-									!matches!(row.value(found.slot), Value::None { .. })
+									!matches!(
+										row.value(found.slot),
+										Value::None { .. }
+									)
 								})
-							},
-						)
+							})
 					})
 			})
 			.collect();

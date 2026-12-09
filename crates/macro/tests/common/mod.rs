@@ -126,7 +126,10 @@ pub fn frame(columns: Vec<TestColumn>) -> Frame {
 	}))
 	.expect("the test columns form a layout");
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
-	assert!(columns.iter().all(|(_, _, values)| values.len() == row_count), "the test columns must have one length");
+	assert!(
+		columns.iter().all(|(_, _, values)| values.len() == row_count),
+		"the test columns must have one length"
+	);
 	let rows = (0..row_count)
 		.map(|index| {
 			let values: Vec<Value> = columns.iter().map(|(_, _, values)| values[index].clone()).collect();

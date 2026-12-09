@@ -3,8 +3,7 @@
 
 use std::{future::Future, sync::Arc};
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::wire::WireFormat as ClientWireFormat;
+use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
 use reifydb_core::interface::catalog::{
 	id::subscription::SubscriptionId,
 	subscription::{SubscribeOptions, SubscribeOutcome},
@@ -20,10 +19,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{
-		duration::Duration, identity::IdentityId,
-		subscription::hydration_rows::HydrationRows, uuid::Uuid7,
-	},
+	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows, uuid::Uuid7},
 };
 use tokio::{runtime::Builder, sync::watch};
 

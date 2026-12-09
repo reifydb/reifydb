@@ -451,8 +451,7 @@ pub(crate) fn split_against(
 		let expected = column.field_type.value_type.as_ref().map(ValueType::inner_type);
 		let given = found.columns()[position].field_type.value_type.as_ref().map(ValueType::inner_type);
 		let untyped_fits = given.is_none()
-			&& (rows.is_empty()
-				|| matches!(column.field_type.value_type, Some(ValueType::Option(_))));
+			&& (rows.is_empty() || matches!(column.field_type.value_type, Some(ValueType::Option(_))));
 		if expected != given && !untyped_fits {
 			return Err(internal_error!(
 				"{} gave column {} as {:?}, expected {:?}",

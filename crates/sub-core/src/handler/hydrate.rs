@@ -12,10 +12,7 @@ use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		duration::Duration, identity::IdentityId,
-		subscription::hydration_rows::HydrationRows,
-	},
+	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
 };
 use tracing::debug;
 

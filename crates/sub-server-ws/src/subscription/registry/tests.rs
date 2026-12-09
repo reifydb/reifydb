@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{
-	frame::Frame,
-	row::{layout::RowLayout, view::Row},
-};
 use std::{collections::HashSet, sync::Arc};
 
-use reifydb_codec::frame::decode::decode_frames;
+use reifydb_codec::{
+	frame::{Frame, decode::decode_frames},
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -27,7 +26,12 @@ use reifydb_value::value::{
 
 use super::*;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+fn deliver(
+	registry: &impl SubscriptionDelivery,
+	id: &SubscriptionId,
+	op: DiffType,
+	columns: (RowLayout, Vec<Row>),
+) -> DeliveryResult {
 	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }

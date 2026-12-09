@@ -49,5 +49,6 @@ fn an_answered_column_type_that_differs_from_the_declared_one_trips_the_check() 
 		columns: vec![("n".to_string(), ValueType::Utf8)],
 		rows: vec![Row::new(Default::default(), [Value::Utf8("one".to_string())].into_iter().collect())],
 	};
-	assert_declared_columns(&procedure, &answer).expect("the declared-type check must trip before any batch is built");
+	assert_declared_columns(&procedure, &answer)
+		.expect("the declared-type check must trip before any batch is built");
 }

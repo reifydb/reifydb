@@ -3,8 +3,7 @@
 
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{
 	actors::server::Operation,
 	interface::catalog::{binding::Binding, namespace::Namespace, procedure::Procedure},

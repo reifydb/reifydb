@@ -9,10 +9,7 @@ use reifydb_core::{expression::Expression, internal_error};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		value_type::field::FieldType,
-	},
+	value::{Value, value_type::field::FieldType},
 };
 use smallvec::SmallVec;
 

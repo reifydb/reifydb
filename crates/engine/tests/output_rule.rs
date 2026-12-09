@@ -3,10 +3,7 @@
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn columns(frames: &[Frame]) -> Vec<Vec<String>> {
 	frames.iter().map(|f| f.layout.user_columns().map(|column| column.name.clone()).collect()).collect()

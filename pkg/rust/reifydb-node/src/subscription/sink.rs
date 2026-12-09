@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb::{
@@ -18,6 +17,7 @@ use reifydb::{
 	subscription::delivery::DeliveryResult,
 	value::error::Diagnostic,
 };
+use reifydb_codec::frame::Frame;
 use tracing::warn;
 
 /// The only format this transport speaks.

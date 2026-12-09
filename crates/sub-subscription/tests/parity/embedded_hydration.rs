@@ -54,9 +54,7 @@ fn drain_collect(sub: &Subscription) -> Vec<StagedBatch> {
 	}
 	// The op rides the frame now, so it must be carried alongside the columns or normalize cannot tell a
 	// remove from an insert.
-	acc.into_iter()
-		.map(|f| (f.op.unwrap_or(DiffType::Insert), f.layout, f.rows))
-		.collect()
+	acc.into_iter().map(|f| (f.op.unwrap_or(DiffType::Insert), f.layout, f.rows)).collect()
 }
 
 fn wait_caught_up(db: &TestDb) {

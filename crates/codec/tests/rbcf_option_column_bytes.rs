@@ -277,7 +277,8 @@ fn pinned_rbcf_bytes_decode_to_the_fixture() {
 				Err(err) => Some(err),
 				Ok(decoded) => {
 					let (decoded, expected) = (columns(&decoded), columns(&expected));
-					let names: Vec<&str> = decoded.iter().map(|(name, _, _)| name.as_str()).collect();
+					let names: Vec<&str> =
+						decoded.iter().map(|(name, _, _)| name.as_str()).collect();
 					match (names == ["c"], decoded.first(), expected.first()) {
 						(false, _, _) => Some(format!("{name}: decoded columns {names:?}")),
 						(true, Some((_, decoded_type, _)), Some((_, expected_type, _)))
@@ -290,7 +291,9 @@ fn pinned_rbcf_bytes_decode_to_the_fixture() {
 						(true, Some((_, _, decoded_values)), Some((_, _, expected_values)))
 							if decoded_values != expected_values =>
 						{
-							Some(format!("{name}: decoded {decoded_values:?}, expected {expected_values:?}"))
+							Some(format!(
+								"{name}: decoded {decoded_values:?}, expected {expected_values:?}"
+							))
 						}
 						_ => None,
 					}

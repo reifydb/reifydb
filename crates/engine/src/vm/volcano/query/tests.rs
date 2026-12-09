@@ -27,10 +27,7 @@ use reifydb_value::{
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		identity::IdentityId,
-		row_number::RowNumber,
-	},
+	value::{identity::IdentityId, row_number::RowNumber},
 };
 #[cfg(reifydb_assertions)]
 use smallvec::{SmallVec, smallvec};

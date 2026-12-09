@@ -5,19 +5,11 @@ pub mod in_process;
 
 use reifydb_codec::tag::{TypeTag, ValueKind};
 use reifydb_value::value::{
-	date::Date,
-	datetime::DateTime,
-	decimal::Decimal,
-	dictionary::DictionaryEntryId,
-	duration::Duration,
-	time::Time,
-	value_type::ValueType,
+	date::Date, datetime::DateTime, decimal::Decimal, dictionary::DictionaryEntryId, duration::Duration,
+	time::Time, value_type::ValueType,
 };
 
-use crate::{
-	error::SdkError,
-	flow::operator::view::ColumnsView,
-};
+use crate::{error::SdkError, flow::operator::view::ColumnsView};
 
 pub trait ColumnWriter<T: ?Sized> {
 	fn push(&mut self, value: &T) -> Result<(), SdkError>;

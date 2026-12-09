@@ -30,10 +30,7 @@ use reifydb_runtime::fatal::{
 	describe_payload, fatal, is_armed,
 	report::{FatalKind, FatalReport},
 };
-use reifydb_value::{
-	error::ValueError,
-	value::value_type::ValueType,
-};
+use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{
 	error::SdkError,

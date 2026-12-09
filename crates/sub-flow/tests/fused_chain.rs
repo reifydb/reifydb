@@ -5,8 +5,7 @@ use reifydb::{
 	SqliteConfig, WalMode, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb, await_value, poll_until},
 };
-use reifydb_codec::frame::Frame;
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -33,10 +32,7 @@ use reifydb_sdk::{
 };
 use reifydb_value::{
 	config::ExtensionParams,
-	value::{
-		constraint::TypeConstraint, diff_type::DiffType, duration::Duration,
-		value_type::ValueType,
-	},
+	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);

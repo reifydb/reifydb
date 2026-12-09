@@ -2,11 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
-	Value,
-	ordered_f32::OrderedF32,
-	ordered_f64::OrderedF64,
-	to_value::ToValue,
-	value_type::ValueType,
+	Value, ordered_f32::OrderedF32, ordered_f64::OrderedF64, to_value::ToValue, value_type::ValueType,
 };
 
 use crate::{

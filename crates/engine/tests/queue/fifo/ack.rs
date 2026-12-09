@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
+use reifydb_codec::{
+	frame::Frame,
+	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
+};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -25,6 +26,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_transaction::{
 	change::{QueueAckTransition, QueueRowAck},
 	queue::scheduling::apply_ack_transitions,
@@ -121,14 +123,23 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[0].clone() {
+	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2
+		[0]
+	.clone()
+	{
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn status_of(frames: &[Frame]) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "status").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "status")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Utf8(s) => s,
 		other => panic!("status must be Utf8, got {other:?}"),
 	}

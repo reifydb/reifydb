@@ -45,13 +45,7 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let catalog = writer.catalog;
 	let (namespace, ringbuffer) = resolve_ringbuffer(catalog, txn, pending)?;
 	let shape = catalog.get_or_create_ringbuffer_shape(&mut Transaction::Command(txn), &ringbuffer)?;
-	let coerced = coerce_rows(
-		&pending.rows,
-		&ringbuffer.columns,
-		false,
-		&ringbuffer.name,
-		&writer.coercer,
-	)?;
+	let coerced = coerce_rows(&pending.rows, &ringbuffer.columns, false, &ringbuffer.name, &writer.coercer)?;
 	let rows = pending.row_count();
 	let inserted = if rows == 0 {
 		0

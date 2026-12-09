@@ -27,23 +27,20 @@ use reifydb_value::{
 	},
 };
 
+#[cfg(not(reifydb_single_threaded))]
+use crate::vm::exec::call::frame_variable;
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
 		callable::{number_rows, procedure_rows},
 		exec::call::{
 			CallContext, collect_call_result,
-			return_column::{
-				cast_value_to_parameter_type, check_arity, unknown_procedure_error,
-			},
+			return_column::{cast_value_to_parameter_type, check_arity, unknown_procedure_error},
 		},
 		services::Services,
 		vm::Vm,
 	},
 };
-
-#[cfg(not(reifydb_single_threaded))]
-use crate::vm::exec::call::frame_variable;
 
 impl<'a> Vm<'a> {
 	pub(crate) fn call_callable(

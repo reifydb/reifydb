@@ -8,8 +8,7 @@ use axum::{
 	http::{Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::to::convert_frames;
+use reifydb_codec::{frame::Frame, json::to::convert_frames};
 use reifydb_core::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol, HttpMethod},
 	namespace::Namespace,

@@ -41,9 +41,25 @@ use reifydb_value::{
 
 fn numbers() -> Input {
 	batch(vec![
-		masked(col("a", ValueType::Int32, vec![Value::Int32(0), Value::Int32(5), Value::Int32(0), Value::Int32(-3)]), vec![true, true, false, true]),
+		masked(
+			col(
+				"a",
+				ValueType::Int32,
+				vec![Value::Int32(0), Value::Int32(5), Value::Int32(0), Value::Int32(-3)],
+			),
+			vec![true, true, false, true],
+		),
 		col("b", ValueType::Int32, vec![Value::Int32(2), Value::Int32(0), Value::Int32(7), Value::Int32(-3)]),
-		col("s", ValueType::Utf8, vec![Value::Utf8("x".to_string()), Value::Utf8("12".to_string()), Value::Utf8("".to_string()), Value::Utf8("y".to_string())]),
+		col(
+			"s",
+			ValueType::Utf8,
+			vec![
+				Value::Utf8("x".to_string()),
+				Value::Utf8("12".to_string()),
+				Value::Utf8("".to_string()),
+				Value::Utf8("y".to_string()),
+			],
+		),
 	])
 }
 
@@ -100,7 +116,11 @@ fn each_row_alone_answers_what_the_batch_answers() {
 		let ctx = env.ctx();
 		let tree = Tree::resolve(&expression, &Layout::of(&input.layout), &ctx).unwrap();
 
-		assert_eq!((tree.name(), tree.field_type().unwrap()), (whole.0.as_str(), whole.1.clone()), "{expression:?}");
+		assert_eq!(
+			(tree.name(), tree.field_type().unwrap()),
+			(whole.0.as_str(), whole.1.clone()),
+			"{expression:?}"
+		);
 		for index in 0..input.rows.len() {
 			let alone = tree.eval(&row_of(&tree, &input, index), ctx.statement).unwrap();
 			assert_eq!(alone, whole.2[index], "{expression:?} row {index}");
@@ -170,7 +190,10 @@ fn and_or_skip_the_right_side_on_a_row_the_left_side_decides() {
 fn only_the_taken_branch_of_an_if_runs() {
 	// An untaken branch must not run, otherwise the row it was guarded against fails the query.
 	let env = Env::new();
-	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(0), Value::Int32(5)]), col("one", ValueType::Int32, vec![Value::Int32(1), Value::Int32(1)])]);
+	let input = batch(vec![
+		col("a", ValueType::Int32, vec![Value::Int32(0), Value::Int32(5)]),
+		col("one", ValueType::Int32, vec![Value::Int32(1), Value::Int32(1)]),
+	]);
 	let guarded = conditional(
 		compare("==", column("a"), number("0")),
 		arith("/", number("10"), column("one")),
@@ -195,7 +218,10 @@ fn in_with_a_none_item_and_no_match_answers_none() {
 		"items",
 		Variable::scalar(Value::List(vec![Value::Int32(1), Value::none()])),
 	)]));
-	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]), vec![true, true, false])]);
+	let input = batch(vec![masked(
+		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]),
+		vec![true, true, false],
+	)]);
 
 	let literal = in_list(column("a"), vec![number("1"), none()], false);
 	let negated = in_list(column("a"), vec![number("1"), none()], true);
@@ -250,7 +276,10 @@ fn enums_dictionaries_and_negative_zero_compare_by_their_bound_target() {
 	let floats = batch(vec![col(
 		"f",
 		ValueType::Float64,
-		vec![Value::Float64(OrderedF64::try_from(-0.0f64).unwrap()), Value::Float64(OrderedF64::try_from(0.0f64).unwrap())],
+		vec![
+			Value::Float64(OrderedF64::try_from(-0.0f64).unwrap()),
+			Value::Float64(OrderedF64::try_from(0.0f64).unwrap()),
+		],
 	)]);
 
 	let enum_equal = env.lowered(&compare("==", column("status"), text("active")), enums.clone()).unwrap();
@@ -341,7 +370,7 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 
 #[test]
 fn a_bare_name_resolves_to_the_system_column_first() {
-	// A bare system name must pick the system column over a same-named user column, otherwise rownum reads user data.
+	// A bare system name must pick the system column over a user column, otherwise rownum reads user data.
 	let layout = RowLayout::overlay([
 		("rownum".to_string(), FieldType::from(ValueType::Int32)),
 		("x".to_string(), FieldType::from(ValueType::Int32)),

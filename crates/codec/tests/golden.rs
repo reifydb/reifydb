@@ -154,7 +154,11 @@ fn golden_rbcf_frames() {
 		(
 			"texts",
 			ValueType::Utf8,
-			vec![Value::Utf8("a".to_string()), Value::Utf8("bb".to_string()), Value::Utf8("ccc".to_string())],
+			vec![
+				Value::Utf8("a".to_string()),
+				Value::Utf8("bb".to_string()),
+				Value::Utf8("ccc".to_string()),
+			],
 		),
 		(
 			"anys",
@@ -171,7 +175,12 @@ fn golden_rbcf_frames() {
 	)
 	.unwrap();
 	let rows = (0..3)
-		.map(|row| Row::new(SmallVec::new(), concrete_columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(
+				SmallVec::new(),
+				concrete_columns.iter().map(|(_, _, values)| values[row].clone()).collect(),
+			)
+		})
 		.collect();
 	let frame = Frame {
 		layout: Arc::new(layout),

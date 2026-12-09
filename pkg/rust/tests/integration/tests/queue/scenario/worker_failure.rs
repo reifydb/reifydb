@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
 use std::{mem::take, sync::Barrier, thread, thread::sleep};
 
 use reifydb::{
@@ -11,7 +9,9 @@ use reifydb::{
 	testing::db::{TestDb, poll_until},
 	value::value::duration::Duration,
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_test_harness::engine::AsEngine;
+use reifydb_value::error::ValueError;
 
 const ORDERED: &str = r#"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH {
 	fifo: { ordered_by: tenant },
@@ -50,8 +50,7 @@ fn seeded_ordered_db() -> TestDb {
 }
 
 fn column(frames: &[Frame], name: &str) -> Value {
-	frame_column(&frames.first()
-		.expect("no frame"), name)
+	frame_column(&frames.first().expect("no frame"), name)
 		.expect("the column reads")
 		.unwrap_or_else(|| panic!("no `{name}` column"))[0]
 		.clone()

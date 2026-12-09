@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::{row_values, typed_columns};
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
+use reifydb_codec::{
+	frame::Frame,
+	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
+};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -24,6 +25,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn};
 
@@ -113,14 +115,23 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[0].clone() {
+	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2
+		[0]
+	.clone()
+	{
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn status_of(frames: &[Frame]) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "status").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "status")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Utf8(s) => s,
 		other => panic!("status must be Utf8, got {other:?}"),
 	}
@@ -143,7 +154,13 @@ fn replay(t: &TestEngine, item: u64) -> Vec<Frame> {
 }
 
 fn utf8_of(frames: &[Frame], column: &str) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(name, _, _)| name == column).unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(name, _, _)| name == column)
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Utf8(s) => s,
 		other => panic!("{column} must be Utf8, got {other:?}"),
 	}
@@ -190,7 +207,13 @@ fn test_replay_reports_what_it_did() {
 
 	assert_eq!(utf8_of(&frames, "queue"), "test::jobs");
 	assert_eq!(utf8_of(&frames, "state"), "ready");
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "item").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "item")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Uint64(v) => assert_eq!(v, item.0),
 		other => panic!("item must be Uint64, got {other:?}"),
 	}
@@ -375,7 +398,13 @@ fn test_replay_finds_an_item_in_any_partition() {
 				})
 				.position(|row| row == item)
 				.expect("every inserted item must be claimable");
-			match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[index].clone() {
+			match typed_columns(&frame.layout, &frame.rows)
+				.into_iter()
+				.find(|(column, _, _)| column == "token")
+				.unwrap()
+				.2[index]
+				.clone()
+			{
 				Value::Utf8(t) => t,
 				other => panic!("token must be Utf8, got {other:?}"),
 			}

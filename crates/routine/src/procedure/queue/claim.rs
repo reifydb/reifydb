@@ -26,12 +26,12 @@ use reifydb_core::{
 		},
 		store::{MultiVersionRow, SingleVersionRangeRev},
 	},
+	internal_error,
 	key::{
 		any::TaggedKey,
 		queue::{QueueDueKey, QueueItemStateKey, QueuePartitionKey},
 		row::RowKey,
 	},
-	internal_error,
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
@@ -644,14 +644,19 @@ impl Payload {
 				_ => panic!("a Decimal value does not fit the {} column it is pushed into", self.base),
 			},
 			Value::Any(inner) => self.push_any(*inner),
-			any @ (Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) => self.push_any(any),
+			any @ (Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) => {
+				self.push_any(any)
+			}
 			Value::Digest(digest) => {
 				let ValueType::Digest {
 					inner,
 					accuracy,
 				} = &self.base
 				else {
-					panic!("a Digest value does not fit the {} column it is pushed into", self.base);
+					panic!(
+						"a Digest value does not fit the {} column it is pushed into",
+						self.base
+					);
 				};
 				if digest.inner() != inner.as_ref() || digest.accuracy() != *accuracy {
 					panic!(
@@ -756,7 +761,8 @@ impl Payload {
 				Cell::None => none.clone(),
 				Cell::Value(value) => value,
 				Cell::Decimal(unscaled) => Value::Decimal(
-					Decimal::from_parts(unscaled, scale).expect("a decimal array holds only valid decimals"),
+					Decimal::from_parts(unscaled, scale)
+						.expect("a decimal array holds only valid decimals"),
 				),
 			})
 			.collect();

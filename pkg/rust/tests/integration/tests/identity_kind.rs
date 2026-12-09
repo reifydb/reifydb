@@ -9,14 +9,16 @@
 //! writes the row through `create_identity_with_id`, which is separate from the
 //! DDL path every other identity takes.
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use std::collections::HashMap;
 
 use reifydb::testing::db::TestDb;
+use reifydb_codec::frame::Frame;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_test_harness::auth::AuthResponseAssert;
-use reifydb_value::value::{Value, identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, identity::IdentityId},
+};
 
 fn id_of(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));

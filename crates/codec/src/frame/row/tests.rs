@@ -26,7 +26,9 @@ fn frame_of(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 	}))
 	.unwrap();
 	let rows = (0..len)
-		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Frame {
 		layout: Arc::new(layout),
@@ -41,7 +43,11 @@ fn make_test_frame() -> Frame {
 		(
 			"name",
 			ValueType::Utf8,
-			vec![Value::Utf8("Alice".to_string()), Value::Utf8("Bob".to_string()), Value::Utf8(String::new())],
+			vec![
+				Value::Utf8("Alice".to_string()),
+				Value::Utf8("Bob".to_string()),
+				Value::Utf8(String::new()),
+			],
 		),
 		(
 			SystemColumn::RowNumbers.name(),

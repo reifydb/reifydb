@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::{
 	id::{
 		column::ColumnId,
@@ -203,7 +203,8 @@ fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
 	let frames = t.query(&rql);
 	let frame = frames.first().expect("expected at least one frame");
 
-	let names: Vec<String> = (0..column(frame, "name").len()).map(|i| column(frame, "name")[i].to_string()).collect();
+	let names: Vec<String> =
+		(0..column(frame, "name").len()).map(|i| column(frame, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["from_parent"]);
 }
 

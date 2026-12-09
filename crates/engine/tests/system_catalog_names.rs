@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{params::Params, value::Value};
 
 const RENAMES: [(&str, &str); 15] = [
@@ -87,8 +87,7 @@ fn function_rows(t: &TestEngine, name: &str) -> Vec<BTreeMap<String, Value>> {
 	let typed = typed_columns(&frame.layout, &frame.rows);
 	let len = typed.iter().find(|(column, _, _)| column == "name").unwrap().2.len();
 	(0..len).map(|i| {
-		columns
-			.iter()
+		columns.iter()
 			.map(|c| (c.to_string(), typed.iter().find(|(column, _, _)| column == c).unwrap().2[i].clone()))
 			.collect()
 	})

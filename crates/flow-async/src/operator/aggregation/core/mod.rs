@@ -250,9 +250,9 @@ fn slot_input_type(
 	layout_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match input {
-		SlotInput::Column(name) => {
-			known_inner_type(&parent_layout?.columns().iter().find(|column| column.name == *name)?.field_type)
-		}
+		SlotInput::Column(name) => known_inner_type(
+			&parent_layout?.columns().iter().find(|column| column.name == *name)?.field_type,
+		),
 		SlotInput::Expr(index) => {
 			let typing = parent_layout.cloned().unwrap_or_default();
 			let expr = RowExpr::bind(args.get(*index)?, &typing, layout_ctx).ok()?;

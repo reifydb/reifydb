@@ -56,14 +56,13 @@ pub(crate) fn format_bytes_value(
 		Value::Uint64(v) => *v as i64,
 		Value::Float32(v) => v.value() as i64,
 		Value::Float64(v) => v.value() as i64,
-		Value::Decimal(v) => {
-			i128::try_from(v.trunc()).ok().and_then(|bytes| i64::try_from(bytes).ok()).ok_or_else(|| {
-				RoutineError::FunctionExecutionFailed {
-					function: ctx.fragment.clone(),
-					reason: format!("{v} is out of range for {}", ValueType::Int64),
-				}
-			})?
-		}
+		Value::Decimal(v) => i128::try_from(v.trunc())
+			.ok()
+			.and_then(|bytes| i64::try_from(bytes).ok())
+			.ok_or_else(|| RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason: format!("{v} is out of range for {}", ValueType::Int64),
+			})?,
 		other => {
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

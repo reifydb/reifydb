@@ -10,13 +10,48 @@ use crate::common::{
 
 fn input() -> Input {
 	batch(vec![
-		col("c", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)]),
-		masked(col("o", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(false), Value::Bool(true)]), vec![true, false, true, true]),
+		col(
+			"c",
+			ValueType::Bool,
+			vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)],
+		),
+		masked(
+			col(
+				"o",
+				ValueType::Bool,
+				vec![Value::Bool(true), Value::Bool(false), Value::Bool(false), Value::Bool(true)],
+			),
+			vec![true, false, true, true],
+		),
 		col("v", ValueType::Int32, vec![Value::Int32(0), Value::Int32(1), Value::Int32(2), Value::Int32(0)]),
-		col("s", ValueType::Utf8, vec![Value::Utf8("".to_string()), Value::Utf8("x".to_string()), Value::Utf8("y".to_string()), Value::Utf8("".to_string())]),
-		col("a", ValueType::Int32, vec![Value::Int32(10), Value::Int32(20), Value::Int32(30), Value::Int32(40)]),
-		col("b", ValueType::Int64, vec![Value::Int64(100), Value::Int64(200), Value::Int64(300), Value::Int64(400)]),
-		masked(col("n", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20), Value::Int32(5)]), vec![true, false, true, true]),
+		col(
+			"s",
+			ValueType::Utf8,
+			vec![
+				Value::Utf8("".to_string()),
+				Value::Utf8("x".to_string()),
+				Value::Utf8("y".to_string()),
+				Value::Utf8("".to_string()),
+			],
+		),
+		col(
+			"a",
+			ValueType::Int32,
+			vec![Value::Int32(10), Value::Int32(20), Value::Int32(30), Value::Int32(40)],
+		),
+		col(
+			"b",
+			ValueType::Int64,
+			vec![Value::Int64(100), Value::Int64(200), Value::Int64(300), Value::Int64(400)],
+		),
+		masked(
+			col(
+				"n",
+				ValueType::Int32,
+				vec![Value::Int32(5), Value::Int32(0), Value::Int32(20), Value::Int32(5)],
+			),
+			vec![true, false, true, true],
+		),
 	])
 }
 

@@ -22,10 +22,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;

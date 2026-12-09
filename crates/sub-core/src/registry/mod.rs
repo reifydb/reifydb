@@ -4,8 +4,7 @@
 use std::{collections::HashSet, mem, sync::Arc};
 
 use dashmap::DashMap;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::wire::RawChangePayload;
+use reifydb_codec::{frame::Frame, wire::RawChangePayload};
 use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::{

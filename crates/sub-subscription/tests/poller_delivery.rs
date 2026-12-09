@@ -6,9 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
-	core::{
-		interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
-	},
+	core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::SubscriptionRegistry,
@@ -19,7 +17,9 @@ use reifydb::{
 	value::{
 		error::Diagnostic,
 		value::{
-			Value, diff_type::DiffType, duration::Duration,
+			Value,
+			diff_type::DiffType,
+			duration::Duration,
 			uuid::Uuid7,
 			value_type::{ValueType, field::FieldType},
 		},
@@ -101,7 +101,11 @@ fn stage(id: SubscriptionId, values: &[i64]) -> HashMap<SubscriptionId, Vec<Stag
 					},
 				)])
 				.unwrap();
-				(DiffType::Insert, Arc::new(layout), vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
+				(
+					DiffType::Insert,
+					Arc::new(layout),
+					vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
+				)
 			})
 			.collect(),
 	);

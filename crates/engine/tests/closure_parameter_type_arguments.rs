@@ -31,10 +31,6 @@ fn a_closure_parameter_typed_with_a_parameterised_type_parses_and_binds() {
 		}
 		let (_, _, values) =
 			typed_columns(&result.frames[0].layout, &result.frames[0].rows).into_iter().next().unwrap();
-		assert_eq!(
-			values[0].clone(),
-			expected,
-			"{param_type}"
-		);
+		assert_eq!(values[0].clone(), expected, "{param_type}");
 	}
 }

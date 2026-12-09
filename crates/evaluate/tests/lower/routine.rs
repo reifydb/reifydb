@@ -122,7 +122,11 @@ fn a_routine_over_a_nullable_column_without_nones_declares_the_old_field() {
 		"Field { name: \"math::abs(a)\", data_type: Int32, nullable: true } [\"1\", \"2\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![col("a", ValueType::Option(Box::new(ValueType::Int32)), vec![Value::Int32(1), Value::Int32(-2)])]);
+	let input = batch(vec![col(
+		"a",
+		ValueType::Option(Box::new(ValueType::Int32)),
+		vec![Value::Int32(1), Value::Int32(-2)],
+	)]);
 	let expression = call("math::abs", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone());
@@ -377,7 +381,10 @@ fn a_fixed_type_routine_lowers_with_the_rest_of_its_expression() {
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![
 		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
-		masked(col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]), vec![true, true, false]),
+		masked(
+			col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]),
+			vec![true, true, false],
+		),
 	]);
 	let expression = and(
 		call("is::type", vec![column("a"), column("int32")]),
@@ -522,7 +529,10 @@ fn a_none_argument_reaches_meta_type_through_every_other_override() {
 	// none.
 	let mut recorded = Recorded::load("a_none_argument_reaches_meta_type_through_every_other_override");
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(2024), Value::Int32(0)]), vec![true, false])]);
+	let input = batch(vec![masked(
+		col("a", ValueType::Int32, vec![Value::Int32(2024), Value::Int32(0)]),
+		vec![true, false],
+	)]);
 	let calls = [
 		call("math::power", vec![column("a"), number("2")]),
 		call("math::clamp", vec![column("a"), number("0"), number("10")]),

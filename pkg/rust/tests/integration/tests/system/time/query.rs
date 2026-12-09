@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
-use reifydb_value::value::Value;
+use reifydb_codec::frame::Frame;
+use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_value::{error::ValueError, value::Value};
 
 fn seeded_db() -> TestDb {
 	let db = TestDb::from(
@@ -62,7 +61,9 @@ fn the_other_system_columns_remain_reachable() {
 	let frame = frames.first().expect("no frame");
 
 	for name in ["rownum", "created_at", "updated_at", "time"] {
-		let col = frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("{name} missing"));
+		let col = frame_column(&frame, name)
+			.expect("the column reads")
+			.unwrap_or_else(|| panic!("{name} missing"));
 		assert_eq!(col.len(), 5, "{name} must carry one entry per row");
 	}
 }

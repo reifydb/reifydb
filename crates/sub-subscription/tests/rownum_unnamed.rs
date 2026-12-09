@@ -15,13 +15,8 @@ use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value,
-		duration::Duration,
-		identity::IdentityId,
-		row_number::RowNumber,
-		subscription::hydration_rows::HydrationRows,
-		system_columns::SystemColumn,
-		value_type::ValueType,
+		Value, duration::Duration, identity::IdentityId, row_number::RowNumber,
+		subscription::hydration_rows::HydrationRows, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 
@@ -149,7 +144,10 @@ fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError
 }
 
 fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+	Ok(batch.columns
+		.iter()
+		.find(|(column, _, _)| column == name)
+		.map(|(_, _, values)| ColumnValues(values.clone())))
 }
 
 fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {

@@ -41,7 +41,9 @@ pub(crate) fn records_rows(param: &str, records: &[Value]) -> Result<(RowLayout,
 				record_shape_error(
 					param,
 					row,
-					&format!("has field `{name}` of type {found}, but earlier rows typed it {expected}"),
+					&format!(
+						"has field `{name}` of type {found}, but earlier rows typed it {expected}"
+					),
 				)
 			})?;
 			Ok((name, field_type, values))

@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn guarded_engine() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();

@@ -19,12 +19,7 @@ use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::{ordered_f32::OrderedF32, ordered_f64::OrderedF64, value_type::ValueType};
 use reifydb_value::{
-	byte_size::ByteSize,
-	error,
-	error::ValueError,
-	params::Params,
-	reifydb_assertions,
-	value::identity::IdentityId,
+	byte_size::ByteSize, error, error::ValueError, params::Params, reifydb_assertions, value::identity::IdentityId,
 };
 
 use crate::vm::services::Services;

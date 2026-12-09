@@ -10,13 +10,14 @@
 //
 // It loads the real migrations via #[path] so the shipped policy DDL is what gets tested.
 
-use reifydb::value::error::ValueError;
-use reifydb::Frame;
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Value, WithSubsystem, server,
-	value::value::{duration::Duration, into::IntoValue, uuid::Uuid7},
+	Database, Frame, Value, WithSubsystem, server,
+	value::{
+		error::ValueError,
+		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
+	},
 };
 use reifydb_client::{Params, WireFormat, WsClient};
 use reifydb_uptime::migration_path;
@@ -121,9 +122,13 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 		let self_frames =
 			client.query("map { id: $identity.id, name: $identity.name }", None).await.expect("self query");
 		let self_frame = self_frames.first().expect("self frame");
-		let name = frame_column(&self_frame, "name").expect("the column reads").expect("name column").get_value(0);
+		let name =
+			frame_column(&self_frame, "name").expect("the column reads").expect("name column").get_value(0);
 		assert_eq!(name, Value::Utf8("probe_wire".to_string()), "identity name must come from the token");
-		let probe_id = match frame_column(&self_frame, "id").expect("the column reads").expect("id column").get_value(0)
+		let probe_id = match frame_column(&self_frame, "id")
+			.expect("the column reads")
+			.expect("id column")
+			.get_value(0)
 		{
 			Value::IdentityId(id) => id,
 			other => panic!("unexpected identity id: {other:?}"),

@@ -148,8 +148,12 @@ impl Node {
 			} => {
 				let value = inner.eval(row, statement)?;
 				conforms(&inner.shape, &value)?;
-				prefix_value(operator, &value, &inner.shape, fragment)?
-					.ok_or_else(|| internal_error!("a prefix operator has no runtime form for {}", value.get_type()))
+				prefix_value(operator, &value, &inner.shape, fragment)?.ok_or_else(|| {
+					internal_error!(
+						"a prefix operator has no runtime form for {}",
+						value.get_type()
+					)
+				})
 			}
 			Kind::Not(inner) => Ok(match truth(&inner.eval(row, statement)?)? {
 				Some(value) => Value::Bool(!value),
@@ -249,7 +253,8 @@ impl Node {
 				fragment,
 			} => {
 				let value = inner.eval(row, statement)?;
-				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to.inner_type()) {
+				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to.inner_type())
+				{
 					true => value,
 					false => {
 						let convert = TargetConvert {
@@ -349,7 +354,10 @@ impl Node {
 						match is_none(&evaluated) {
 							true => None,
 							false => {
-								let key = widen_value(refit(evaluated, &value.shape), target)?;
+								let key = widen_value(
+									refit(evaluated, &value.shape),
+									target,
+								)?;
 								match (is_none(&key), items.contains(&key)) {
 									(true, _) => None,
 									(false, true) => Some(true),

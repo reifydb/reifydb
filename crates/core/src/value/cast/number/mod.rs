@@ -33,8 +33,12 @@ pub(crate) fn value_to_number(
 		}
 		if let Value::Utf8(text) = value {
 			let parsed = match &target {
-				ValueType::Float32 => float_of_text::<f32>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Float64 => float_of_text::<f64>(text, target.clone(), lazy_fragment)?.into_value(),
+				ValueType::Float32 => {
+					float_of_text::<f32>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Float64 => {
+					float_of_text::<f64>(text, target.clone(), lazy_fragment)?.into_value()
+				}
 				ValueType::Decimal {
 					..
 				} => match decimal_of_text(ctx, text, &target, lazy_fragment)? {
@@ -42,14 +46,30 @@ pub(crate) fn value_to_number(
 					None => Value::none_of(target.clone()),
 				},
 				ValueType::Int8 => int_of_text::<i8>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Int16 => int_of_text::<i16>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Int32 => int_of_text::<i32>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Int64 => int_of_text::<i64>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Int128 => int_of_text::<i128>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Uint8 => uint_of_text::<u8>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Uint16 => uint_of_text::<u16>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Uint32 => uint_of_text::<u32>(text, target.clone(), lazy_fragment)?.into_value(),
-				ValueType::Uint64 => uint_of_text::<u64>(text, target.clone(), lazy_fragment)?.into_value(),
+				ValueType::Int16 => {
+					int_of_text::<i16>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Int32 => {
+					int_of_text::<i32>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Int64 => {
+					int_of_text::<i64>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Int128 => {
+					int_of_text::<i128>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Uint8 => {
+					uint_of_text::<u8>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Uint16 => {
+					uint_of_text::<u16>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Uint32 => {
+					uint_of_text::<u32>(text, target.clone(), lazy_fragment)?.into_value()
+				}
+				ValueType::Uint64 => {
+					uint_of_text::<u64>(text, target.clone(), lazy_fragment)?.into_value()
+				}
 				ValueType::Uint128 => {
 					uint_of_text::<u128>(text, target.clone(), lazy_fragment)?.into_value()
 				}

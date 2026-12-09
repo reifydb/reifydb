@@ -70,7 +70,11 @@ impl BaseVTable for SystemConfigs {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["key", "value", "default_value", "description", "requires_restart"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["key", "value", "default_value", "description", "requires_restart"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

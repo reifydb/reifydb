@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{cmp::Reverse, collections::BinaryHeap};
 #[cfg(feature = "column")]
 use std::{collections::VecDeque, sync::Arc};
-use std::{cmp::Reverse, collections::BinaryHeap};
 
+#[cfg(feature = "column")]
+use reifydb_codec::row::shape::RowShape;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
 #[cfg(feature = "column")]
-use reifydb_codec::row::shape::RowShape;
-use reifydb_core::{internal_err, key::any::TaggedKey};
-#[cfg(feature = "column")]
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
+use reifydb_core::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
 use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, reifydb_assertions};
-use reifydb_value::value::partition::Partition;
+use reifydb_value::{error::ValueError, reifydb_assertions, value::partition::Partition};
 use tracing::instrument;
 
+use super::series::SeriesScanNode;
 #[cfg(feature = "column")]
 use super::{
 	column_block_sequence::load_block,
@@ -29,7 +29,6 @@ use super::{
 	column_sealed::{SealedSeriesRows, column_store},
 	stored::Fetched,
 };
-use super::series::SeriesScanNode;
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -158,7 +157,11 @@ impl BlockHead {
 		let data = load_block(store, decoder, block)?;
 		let sealed = SealedSeriesRows::new(rows.series.def(), block, &data.layout()?, shape)?;
 		Ok(Self {
-			reader: BlockReader::new(Arc::new(data), rows.context.batch_size as usize, store.session().clone()),
+			reader: BlockReader::new(
+				Arc::new(data),
+				rows.context.batch_size as usize,
+				store.session().clone(),
+			),
 			sealed,
 			ready: VecDeque::new(),
 			done: false,
@@ -220,7 +223,8 @@ impl BlockHead {
 			return Ok(None);
 		}
 		let sealed = self.sealed.row(def, row)?;
-		let fetched = rows.fetched(sealed.bytes, sealed.key_value, sealed.sequence, sealed.tag, sealed.partition)?;
+		let fetched =
+			rows.fetched(sealed.bytes, sealed.key_value, sealed.sequence, sealed.tag, sealed.partition)?;
 		Ok(Some((sealed.key, fetched)))
 	}
 }

@@ -10,8 +10,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::{
 		catalog::{

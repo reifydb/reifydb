@@ -3,8 +3,10 @@
 
 use core::ffi::c_void;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::{frame::decode::decode_frames, value::encode_params};
+use reifydb_codec::{
+	frame::{Frame, decode::decode_frames},
+	value::encode_params,
+};
 use reifydb_value::params::Params;
 
 use crate::{

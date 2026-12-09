@@ -17,8 +17,8 @@ use reifydb_value::value::{
 };
 
 use crate::common::{
-	COMPARE_OPS, Column, Env, Recorded, batch, between, code_of, col, column, compare, masked, none, number, strings,
-	text, values_of,
+	COMPARE_OPS, Column, Env, Recorded, batch, between, code_of, col, column, compare, masked, none, number,
+	strings, text, values_of,
 };
 
 pub fn samples() -> Vec<(Value, Value)> {
@@ -130,7 +130,11 @@ fn between_matches_the_old_path_on_columns_without_none() {
 		"Field { name: \"between\", data_type: Boolean } [\"false\", \"false\", \"false\", \"false\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(10), Value::Int32(11)])]);
+	let input = batch(vec![col(
+		"v",
+		ValueType::Int32,
+		vec![Value::Int32(1), Value::Int32(5), Value::Int32(10), Value::Int32(11)],
+	)]);
 
 	for expression in [
 		between(column("v"), number("5"), number("10")),
@@ -165,7 +169,10 @@ fn between_over_a_nullable_column_keeps_its_defined_rows() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![masked(col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]), vec![true, true, false])]);
+	let input = batch(vec![masked(
+		col("v", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]),
+		vec![true, true, false],
+	)]);
 	let expression = between(column("v"), number("2"), number("10"));
 
 	let lowered = env.lowered(&expression, input).unwrap();

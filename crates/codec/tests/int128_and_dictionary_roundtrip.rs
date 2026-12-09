@@ -148,8 +148,7 @@ fn int128_extremes_round_trip_through_every_encoding() {
 	// A narrowing or wrapping encoder would change a value only a 128 bit column can hold.
 	for encoding in NUMERIC_ENCODINGS {
 		for values in int128_shapes(encoding) {
-			let decoded =
-				round_trip(&frame(ValueType::Int128, int128_values(values.clone())), encoding);
+			let decoded = round_trip(&frame(ValueType::Int128, int128_values(values.clone())), encoding);
 			assert_eq!(int128s(&decoded), values, "{encoding:?}");
 		}
 	}
@@ -160,8 +159,7 @@ fn uint128_width_boundaries_round_trip_through_every_encoding() {
 	// Rows at 2^64, 2^127 or u128::MAX would be clipped or pick up a sign through the signed 256 bit native.
 	for encoding in NUMERIC_ENCODINGS {
 		for values in uint128_shapes(encoding) {
-			let decoded =
-				round_trip(&frame(ValueType::Uint128, uint128_values(values.clone())), encoding);
+			let decoded = round_trip(&frame(ValueType::Uint128, uint128_values(values.clone())), encoding);
 			assert_eq!(uint128s(&decoded), values, "{encoding:?}");
 		}
 	}

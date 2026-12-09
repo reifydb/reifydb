@@ -31,11 +31,7 @@ where
 	parse_primitive_int::<T>(Fragment::internal(text)).map_err(|e| invalid_number(e, target, lazy_fragment))
 }
 
-pub(crate) fn uint_of_text<T>(
-	text: &str,
-	target: ValueType,
-	lazy_fragment: &impl LazyFragment,
-) -> Result<T, ValueError>
+pub(crate) fn uint_of_text<T>(text: &str, target: ValueType, lazy_fragment: &impl LazyFragment) -> Result<T, ValueError>
 where
 	T: IsUint + 'static,
 {

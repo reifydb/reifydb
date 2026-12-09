@@ -5,11 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{
-	error::Diagnostic,
-	params::Params,
-	value::Value,
-};
+use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();

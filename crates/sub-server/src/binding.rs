@@ -4,14 +4,12 @@
 #[cfg(not(reifydb_single_threaded))]
 use std::fmt::Write;
 
+#[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::frame::Frame;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::{actors::server::Operation, metrics::execution::ExecutionMetrics};
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::{

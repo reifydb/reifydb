@@ -122,8 +122,10 @@ impl FlowEngineInner {
 		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let input_layout = parent.clone();
 		let parent_layout = parent.map(|layout| layout.user_layout()).transpose()?;
-		let decoded_layout =
-			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_layout()).transpose()?;
+		let decoded_layout = self
+			.decoded_parent_layout(txn, flow_id, input)?
+			.map(|layout| layout.user_layout())
+			.transpose()?;
 		let expressions = expand_enum_groups(parent_layout.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -161,8 +163,10 @@ impl FlowEngineInner {
 		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let input_layout = parent.clone();
 		let parent_layout = parent.map(|layout| layout.user_layout()).transpose()?;
-		let decoded_layout =
-			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_layout()).transpose()?;
+		let decoded_layout = self
+			.decoded_parent_layout(txn, flow_id, input)?
+			.map(|layout| layout.user_layout())
+			.transpose()?;
 		let expressions = expand_enum_groups(parent_layout.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -330,8 +334,10 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
 		let input_layout = self.parent_layout(flow_id, input)?;
-		let parent_layout =
-			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_layout()).transpose()?;
+		let parent_layout = self
+			.decoded_parent_layout(txn, flow_id, input)?
+			.map(|layout| layout.user_layout())
+			.transpose()?;
 		let group_by = expand_enum_groups(parent_layout.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -365,8 +371,10 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
 		let input_layout = self.parent_layout(flow_id, input)?;
-		let parent_layout =
-			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_layout()).transpose()?;
+		let parent_layout = self
+			.decoded_parent_layout(txn, flow_id, input)?
+			.map(|layout| layout.user_layout())
+			.transpose()?;
 		let by = expand_enum_groups(parent_layout.as_ref(), by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;

@@ -26,7 +26,10 @@ fn an_alias_over_arithmetic_keeps_the_arith_type_and_takes_the_alias_name() {
 	// The rename must touch only the name, never the promoted type or nullability of the node below it.
 	let mut recorded = Recorded::inline(&["Field { name: \"total\", data_type: Int64 } [\"3\"]"]);
 	let env = Env::new();
-	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1)]), col("r", ValueType::Int32, vec![Value::Int32(2)])]);
+	let input = batch(vec![
+		col("l", ValueType::Int32, vec![Value::Int32(1)]),
+		col("r", ValueType::Int32, vec![Value::Int32(2)]),
+	]);
 	let expression = alias("total", arith("+", column("l"), column("r")));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap();

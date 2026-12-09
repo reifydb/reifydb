@@ -76,5 +76,8 @@ fn row_numbers(frame: &Frame) -> Vec<u64> {
 }
 
 fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
+	normalized_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _)| column == name)
+		.map(|(_, values)| values)
 }

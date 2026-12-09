@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::params::Params;
 
 const OPERATORS: [&str; 3] = ["and", "or", "xor"];
@@ -57,8 +57,10 @@ fn run(t: &TestEngine, rql: &str) -> Answer {
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
 	let frame = result.frames.last().expect("a frame");
-	let (_, value_type, values) =
-		typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "v").expect("column v");
+	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
 	let values = values.iter().map(|value| value.to_string()).collect();
 	Answer::Column(value_type.to_string(), values)
 }

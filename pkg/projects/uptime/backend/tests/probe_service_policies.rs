@@ -11,17 +11,16 @@
 // widened to `true`, or scoped to the wrong op) these tests fail because a
 // non-service identity would gain access, or a service would lose it.
 
-use reifydb::value::error::ValueError;
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, IdentityId, Value, WithSubsystem, server,
+	Database, Frame, IdentityId, Value, WithSubsystem, server,
 	value::{
+		error::ValueError,
 		params::Params,
 		value::{datetime::DateTime, into::IntoValue, uuid::Uuid7},
 	},
 };
-use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const REPORT_CALL: &str = "CALL uptime::report_result($result_id, $monitor_id, $owner, $region_id, $probe, \
@@ -328,7 +327,10 @@ fn service_finds_monitor_across_owner_user_denied() {
 
 	let found = command_as(&f.db, f.service, "CALL uptime::find_monitor($monitor_id)", mp).expect("service find");
 	assert_eq!(rows(&found), 1, "service must read the monitor it does not own via the procedure");
-	let owner = found.first().and_then(|fr| frame_column(fr, "owner").expect("the column reads")).expect("owner column");
+	let owner = found
+		.first()
+		.and_then(|fr| frame_column(fr, "owner").expect("the column reads"))
+		.expect("owner column");
 	assert_eq!(owner.get_value(0), Value::IdentityId(f.owner), "row must be the alice-owned monitor");
 }
 

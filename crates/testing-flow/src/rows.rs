@@ -122,7 +122,12 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 		panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
 	})
 	.unwrap();
-	if let (ValueType::Decimal { .. }, Some(built)) = (declared.inner_type(), field_type.value_type.as_ref())
+	if let (
+		ValueType::Decimal {
+			..
+		},
+		Some(built),
+	) = (declared.inner_type(), field_type.value_type.as_ref())
 		&& built.inner_type() != declared.inner_type()
 	{
 		panic!(
@@ -173,7 +178,9 @@ fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<ValueType>
 		match &found {
 			None => found = Some(value_type),
 			Some(known) if *known == value_type => {}
-			Some(known) => panic!("column {} declared any holds {} and {} values", column.name, known, value_type),
+			Some(known) => {
+				panic!("column {} declared any holds {} and {} values", column.name, known, value_type)
+			}
 		}
 	}
 	found.map(|value_type| match optional {

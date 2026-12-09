@@ -230,7 +230,10 @@ impl QueryNode for SeriesScanNode {
 }
 
 impl SeriesScanNode {
-	pub(crate) fn next_keyed<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<Option<(TaggedKey, Row)>, ValueError> {
+	pub(crate) fn next_keyed<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
 		loop {
 			if let Some(keyed) = self.ready.pop_front() {
 				return Ok(Some(keyed));

@@ -20,10 +20,7 @@ use reifydb_rql::{
 	nodes::{RowKey as RqlRowKey, RowKeyPredicate},
 	plan::logical::row_predicate::RowPredicate,
 };
-use reifydb_transaction::{
-	multi::RangeScope,
-	transaction::Transaction,
-};
+use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

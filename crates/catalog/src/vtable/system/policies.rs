@@ -61,7 +61,11 @@ impl BaseVTable for SystemPolicies {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "name", "target_type", "target_namespace", "target_object", "enabled"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["id", "name", "target_type", "target_namespace", "target_object", "enabled"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

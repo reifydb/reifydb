@@ -29,12 +29,7 @@ use reifydb_flow::{
 	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error,
-	error::ValueError,
-	fragment::Fragment,
-	value::value_type::ValueType,
-};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
 use crate::{
 	engine::FlowEngineInner,
@@ -257,7 +252,8 @@ impl FlowEngineInner {
 			kept_dictionary_columns(&left_user_layout, &right_stored, &left, &right_keys, None)?;
 		let left_user_layout = entry_layout(&left_user_layout, &left_decoded, &left_kept)?;
 		let right_decoded = decoded_layout(&right_stored, |id| self.catalog.find_dictionary(txn, id))?;
-		let right_user_layout = mark_layout(&entry_layout(&right_stored, &right_decoded, &right_kept)?, &right_tags)?;
+		let right_user_layout =
+			mark_layout(&entry_layout(&right_stored, &right_decoded, &right_kept)?, &right_tags)?;
 		let right_kept = right_kept.into_iter().collect();
 		let left_drop = with.effective_drop();
 		let left_forget = with.forget;

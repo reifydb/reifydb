@@ -324,5 +324,8 @@ fn test_a_claim_never_hands_out_an_item_whose_payload_it_cannot_read() {
 }
 
 fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
+	normalized_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _)| column == name)
+		.map(|(_, values)| values)
 }

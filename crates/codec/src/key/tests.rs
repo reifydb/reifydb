@@ -6,12 +6,12 @@ use std::fmt::Debug;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::key::{
-	decode_bool, decode_f32, decode_f64, decode_fixed, decode_i8, decode_i16,
-	decode_i32, decode_i64, decode_i128, decode_u8, decode_u16, decode_u32, decode_u64, decode_u64_asc,
-	decode_u128, decode_u128_asc, decode_u128_varint, encode_bool, encode_bytes, encode_f32, encode_f64,
-	encode_fixed, encode_i8, encode_i16, encode_i32, encode_i64, encode_i128, encode_u8, encode_u16, encode_u32,
-	encode_u64, encode_u64_asc, encode_u128, encode_u128_asc, encode_u128_varint, serializer::KeySerializer,
-	sort::SortOrder, value::extend_value_with_direction,
+	decode_bool, decode_f32, decode_f64, decode_fixed, decode_i8, decode_i16, decode_i32, decode_i64, decode_i128,
+	decode_u8, decode_u16, decode_u32, decode_u64, decode_u64_asc, decode_u128, decode_u128_asc,
+	decode_u128_varint, encode_bool, encode_bytes, encode_f32, encode_f64, encode_fixed, encode_i8, encode_i16,
+	encode_i32, encode_i64, encode_i128, encode_u8, encode_u16, encode_u32, encode_u64, encode_u64_asc,
+	encode_u128, encode_u128_asc, encode_u128_varint, serializer::KeySerializer, sort::SortOrder,
+	value::extend_value_with_direction,
 };
 
 fn assert_descending<T, F>(label: &str, ascending: &[T], encode: F)

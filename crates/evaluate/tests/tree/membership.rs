@@ -41,7 +41,7 @@ fn float(value: f64) -> Value {
 }
 
 fn one_equal_per_item(input: &Column, items: &[Value], negated: bool) -> Vec<String> {
-	// Kleene OR over one value == item per row and item: a hit must win, else a none item must turn a miss into none.
+	// Kleene OR per row and item: a hit must win, else a none item must turn a miss into none.
 	let mut found = vec![Some(false); input.2.len()];
 	for item in items {
 		let env = Env::with_symbols(symbols(vec![("item", Variable::scalar(item.clone()))]));
@@ -165,7 +165,13 @@ fn membership_answers_what_one_equal_per_item_answers() {
 		col(
 			"v",
 			ValueType::Int128,
-			vec![Value::Int128(huge), Value::Int128(1), Value::Int128(-huge), Value::Int128(0), Value::none()],
+			vec![
+				Value::Int128(huge),
+				Value::Int128(1),
+				Value::Int128(-huge),
+				Value::Int128(0),
+				Value::none(),
+			],
 		),
 		vec![true, true, true, true, false],
 	);

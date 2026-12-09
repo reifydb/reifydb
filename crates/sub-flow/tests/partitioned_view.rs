@@ -5,9 +5,9 @@
 // the underlying storage. These tests observe the view only through queries, so a broken write or
 // read path surfaces as a wrong count: a non-partitioned scan of a partitioned view returns zero.
 
+use reifydb::{Params, WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_testing_flow::rows::row_values;
-use reifydb::{Params, WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration, row_number::RowNumber, system_columns::SystemColumn},

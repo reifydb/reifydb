@@ -4,10 +4,7 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn extract_rows(frames: &[Frame]) -> Vec<(i64, String)> {
 	let frame = match frames.first() {

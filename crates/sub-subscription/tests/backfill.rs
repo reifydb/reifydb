@@ -39,14 +39,8 @@ use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transact
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value,
-		datetime::DateTime,
-		diff_type::DiffType,
-		duration::Duration,
-		identity::IdentityId,
-		row_number::RowNumber,
-		subscription::hydration_rows::HydrationRows,
-		system_columns::SystemColumn,
+		Value, datetime::DateTime, diff_type::DiffType, duration::Duration, identity::IdentityId,
+		row_number::RowNumber, subscription::hydration_rows::HydrationRows, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -231,7 +225,8 @@ fn render(batch: &RowBatch) -> Vec<String> {
 }
 
 fn query_rows(frames: &[Frame]) -> Vec<String> {
-	let mut rows: Vec<String> = frames.iter().flat_map(|frame| render(&collect_rows(&frame.layout, &frame.rows).unwrap())).collect();
+	let mut rows: Vec<String> =
+		frames.iter().flat_map(|frame| render(&collect_rows(&frame.layout, &frame.rows).unwrap())).collect();
 	rows.sort();
 	rows
 }
@@ -729,7 +724,9 @@ fn collect_embedded(sub: &Subscription) -> Vec<StagedBatch> {
 			quiet += 1;
 		} else {
 			quiet = 0;
-			out.extend(frames.into_iter().map(|frame| (frame.op.unwrap_or(DiffType::Insert), frame.layout, frame.rows)));
+			out.extend(frames
+				.into_iter()
+				.map(|frame| (frame.op.unwrap_or(DiffType::Insert), frame.layout, frame.rows)));
 		}
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
 	}
@@ -1392,7 +1389,10 @@ fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError
 }
 
 fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+	Ok(batch.columns
+		.iter()
+		.find(|(column, _, _)| column == name)
+		.map(|(_, _, values)| ColumnValues(values.clone())))
 }
 
 fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {

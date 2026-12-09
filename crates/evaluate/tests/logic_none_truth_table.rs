@@ -46,7 +46,7 @@ fn a_logical_op_over_two_non_nullable_columns_answers_a_non_nullable_column() {
 
 #[test]
 fn a_logical_op_where_one_side_is_nullable_with_no_none_rows_answers_a_nullable_column() {
-	// An optional input with no none rows must still declare an optional output, otherwise the column drops its option type.
+	// An optional input with no none rows must still declare an optional output, or it loses its option.
 	for op in logic_ops() {
 		let input = batch(vec![optional_bools("l", &[Some(true), Some(false)]), bools("r", &[true, true])]);
 

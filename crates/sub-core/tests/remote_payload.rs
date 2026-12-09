@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::sync::Arc;
-use reifydb_codec::frame::Frame;
+
 use reifydb_codec::{
-	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	row::{layout::RowLayout, view::Row},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };

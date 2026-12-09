@@ -10,7 +10,12 @@ pub fn integer_digits(value: &Decimal) -> u8 {
 	value.digits().saturating_sub(value.scale())
 }
 
-pub fn widened_decimal(precision: Precision, scale: Scale, held_integer_digits: u8, value: &Decimal) -> (Precision, Scale) {
+pub fn widened_decimal(
+	precision: Precision,
+	scale: Scale,
+	held_integer_digits: u8,
+	value: &Decimal,
+) -> (Precision, Scale) {
 	let (precision, scale) = (precision.value(), scale.value());
 	let needed = held_integer_digits.max(integer_digits(value));
 	let wide_scale = scale.max(value.scale()).min(Precision::MAX.value() - needed);

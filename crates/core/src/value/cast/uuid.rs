@@ -27,7 +27,9 @@ pub(crate) fn value_to_uuid(
 		Value::Utf8(text) => match target {
 			ValueType::Uuid4 => return text_to_uuid4(text, lazy_fragment).map(Value::Uuid4),
 			ValueType::Uuid7 => return text_to_uuid7(text, lazy_fragment).map(Value::Uuid7),
-			ValueType::IdentityId => return text_to_identity_id(text, lazy_fragment).map(Value::IdentityId),
+			ValueType::IdentityId => {
+				return text_to_identity_id(text, lazy_fragment).map(Value::IdentityId);
+			}
 			_ => {}
 		},
 		Value::Uuid4(_) | Value::Uuid7(_) | Value::IdentityId(_) if retags(&from, &target) => {

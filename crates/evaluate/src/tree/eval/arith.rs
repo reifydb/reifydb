@@ -294,13 +294,12 @@ fn is_numeric(value_type: &ValueType) -> bool {
 	matches!(
 		value_type,
 		ValueType::Float32
-			| ValueType::Float64
-			| ValueType::Int8 | ValueType::Int16
-			| ValueType::Int32 | ValueType::Int64
-			| ValueType::Int128 | ValueType::Uint8
-			| ValueType::Uint16 | ValueType::Uint32
-			| ValueType::Uint64 | ValueType::Uint128
-			| ValueType::Decimal { .. }
+			| ValueType::Float64 | ValueType::Int8
+			| ValueType::Int16 | ValueType::Int32
+			| ValueType::Int64 | ValueType::Int128
+			| ValueType::Uint8 | ValueType::Uint16
+			| ValueType::Uint32 | ValueType::Uint64
+			| ValueType::Uint128 | ValueType::Decimal { .. }
 	)
 }
 
@@ -308,8 +307,7 @@ fn promotes_to_text(value_type: &ValueType) -> bool {
 	matches!(
 		value_type,
 		ValueType::Bool
-			| ValueType::Float32
-			| ValueType::Float64
+			| ValueType::Float32 | ValueType::Float64
 			| ValueType::Int8 | ValueType::Int16
 			| ValueType::Int32 | ValueType::Int64
 			| ValueType::Int128 | ValueType::Uint8
@@ -318,8 +316,7 @@ fn promotes_to_text(value_type: &ValueType) -> bool {
 			| ValueType::Date | ValueType::DateTime
 			| ValueType::Time | ValueType::Duration
 			| ValueType::Uuid4 | ValueType::Uuid7
-			| ValueType::Blob
-			| ValueType::Decimal { .. }
+			| ValueType::Blob | ValueType::Decimal { .. }
 	)
 }
 

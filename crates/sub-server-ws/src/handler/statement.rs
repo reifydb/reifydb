@@ -13,10 +13,7 @@ use reifydb_sub_server::{
 	response::encode_frames_rbcf,
 	wire::WireParams,
 };
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 use serde_json::{Value as JsonValue, to_string as json_to_string};
 use tokio::spawn;
 

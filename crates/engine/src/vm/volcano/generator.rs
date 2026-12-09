@@ -84,7 +84,8 @@ impl GeneratorNode {
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let value_type = Tree::resolve(expression, &empty, &eval_ctx)?.field_type()?.value_type;
+					let value_type =
+						Tree::resolve(expression, &empty, &eval_ctx)?.field_type()?.value_type;
 					Ok(match value_type {
 						Some(ValueType::Option(inner)) => (*inner, true),
 						Some(other) => (other, false),

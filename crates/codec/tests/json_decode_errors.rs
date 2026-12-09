@@ -61,9 +61,8 @@ fn a_scalar_cell_that_does_not_parse_is_a_decode_error_not_a_default_value() {
 	// Replacing an unparsable int32 with 0 hands the caller a value the server never sent.
 	let json = with_first_cell(int32_frame(), "not a number");
 
-	let result = frames_from_json(&json).map(|frames| {
-		normalized_columns(&frames[0].layout, &frames[0].rows).remove(0).1.remove(0)
-	});
+	let result = frames_from_json(&json)
+		.map(|frames| normalized_columns(&frames[0].layout, &frames[0].rows).remove(0).1.remove(0));
 
 	assert!(result.is_err(), "expected a decode error, got {result:?}");
 }
@@ -78,7 +77,10 @@ fn a_system_timestamp_that_does_not_parse_is_a_decode_error_not_a_dropped_entry(
 	.unwrap();
 	let frame = Frame {
 		layout: Arc::new(layout),
-		rows: vec![Row::new(SmallVec::new(), smallvec![Value::Int32(7), Value::DateTime(DateTime::from_nanos(1_000))])],
+		rows: vec![Row::new(
+			SmallVec::new(),
+			smallvec![Value::Int32(7), Value::DateTime(DateTime::from_nanos(1_000))],
+		)],
 		op: None,
 	};
 	let mut json: JsonValue = from_str(&frames_to_json(&[frame]).unwrap()).unwrap();

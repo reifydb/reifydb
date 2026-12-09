@@ -208,10 +208,7 @@ pub unsafe extern "C" fn host_builder_emit_diff(
 	};
 	// SAFETY: the caller guarantees each pointer covers its side's length or is null with length zero.
 	let sides = unsafe {
-		(
-			read_side(pre_row_numbers, pre_times, pre_len),
-			read_side(post_row_numbers, post_times, post_len),
-		)
+		(read_side(pre_row_numbers, pre_times, pre_len), read_side(post_row_numbers, post_times, post_len))
 	};
 	let ((pre_row_numbers, pre_times), (post_row_numbers, post_times)) = match sides {
 		(Ok(pre), Ok(post)) => (pre, post),

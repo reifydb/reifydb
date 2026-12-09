@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::sync::Arc;
+
 use futures_util::{SinkExt, StreamExt};
-use reifydb_codec::frame::Frame;
 use reifydb_client::{HttpClient, SubscribeItem, SubscriptionConfig, WireFormat, ws::WsClient};
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{Value as RowValue, duration::Duration, value_type::ValueType};
 use rustls::crypto::ring::default_provider;

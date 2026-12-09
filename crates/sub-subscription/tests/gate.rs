@@ -181,5 +181,8 @@ fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError
 }
 
 fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+	Ok(batch.columns
+		.iter()
+		.find(|(column, _, _)| column == name)
+		.map(|(_, _, values)| ColumnValues(values.clone())))
 }

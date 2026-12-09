@@ -3,8 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::{frame::Frame, row::view::Row};
 use reifydb_core::interface::{
 	catalog::{column::view_layout, object::ObjectId},
 	change::{ChangeOrigin, Diff},

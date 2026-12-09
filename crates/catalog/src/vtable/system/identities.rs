@@ -50,7 +50,12 @@ impl BaseVTable for SystemIdentities {
 			.into_iter()
 			.map(|u| {
 				let kind = u.resolved_kind().as_str().to_string();
-				vec![Value::IdentityId(u.id), Value::utf8(u.name), Value::bool(u.enabled), Value::utf8(kind)]
+				vec![
+					Value::IdentityId(u.id),
+					Value::utf8(u.name),
+					Value::bool(u.enabled),
+					Value::utf8(kind),
+				]
 			})
 			.collect();
 

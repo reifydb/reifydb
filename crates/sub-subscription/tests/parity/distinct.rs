@@ -9,8 +9,8 @@ use reifydb_core::interface::{
 use reifydb_value::value::{Value, diff_type::DiffType, identity::IdentityId};
 
 use crate::common::{
-	Row, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id, make_db, normalize, random_rows, run_path_incremental,
-	run_path_snapshot,
+	Row, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id, make_db, normalize,
+	random_rows, run_path_incremental, run_path_snapshot,
 };
 
 #[test]

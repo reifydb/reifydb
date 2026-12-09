@@ -117,7 +117,9 @@ pub(crate) fn frame_rows(
 		.map(|_| {
 			Row::new(
 				SmallVec::new(),
-				values.iter_mut().map(|column| column.next().expect("every column holds row_count values")).collect(),
+				values.iter_mut()
+					.map(|column| column.next().expect("every column holds row_count values"))
+					.collect(),
 			)
 		})
 		.collect();
@@ -331,7 +333,9 @@ pub(crate) fn decoded_column(
 		}
 	};
 	let present = |value: Value| match (value, &value_type) {
-		(Value::Utf8(variant), ValueType::Enum(r#enum)) => Value::Enum(EnumVariant::new(r#enum.clone(), variant)),
+		(Value::Utf8(variant), ValueType::Enum(r#enum)) => {
+			Value::Enum(EnumVariant::new(r#enum.clone(), variant))
+		}
 		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),
 		(value, _) => value,
 	};

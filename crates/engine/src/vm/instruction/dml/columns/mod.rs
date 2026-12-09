@@ -20,10 +20,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value, constraint::Constraint, dictionary::DictionaryId, partition::Partition,
-		sumtype::SumTypeId,
-	},
+	value::{Value, constraint::Constraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId},
 };
 
 use super::coerce::InputFragments;

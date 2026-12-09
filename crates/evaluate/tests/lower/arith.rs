@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{
-		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
-		evaluate::TargetColumn,
-	},
+use reifydb_core::interface::{
+	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
+	evaluate::TargetColumn,
 };
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::{
 	common::{
-		ARITH_OPS, Env, Recorded, arith, batch, bool, col, column, evaluate, masked, none, number, rows, strings, text,
+		ARITH_OPS, Env, Recorded, arith, batch, bool, col, column, evaluate, masked, none, number, rows,
+		strings, text,
 	},
 	compare::{nullable_column, samples},
 };
@@ -40,7 +39,10 @@ fn every_type_pair_computes_like_the_old_path() {
 fn int32_plus_int32_declares_an_int64_field() {
 	// The declared field is what every node above reads, so it must be the promoted type, not the left type.
 	let env = Env::new();
-	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1)]), col("r", ValueType::Int32, vec![Value::Int32(2)])]);
+	let input = batch(vec![
+		col("l", ValueType::Int32, vec![Value::Int32(1)]),
+		col("r", ValueType::Int32, vec![Value::Int32(2)]),
+	]);
 
 	let lowered = env.lowered(&arith("+", column("l"), column("r")), input).unwrap();
 
@@ -54,7 +56,10 @@ fn an_overflow_errors_with_the_same_span_as_the_old_path() {
 		"NUMBER_002 \"l+r\" number out of range [\"valid range: -170_141_183_460_469_231_731_687_303_715_884_105_728 to 170_141_183_460_469_231_731_687_303_715_884_105_727\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]), col("r", ValueType::Int128, vec![Value::Int128(1)])]);
+	let input = batch(vec![
+		col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]),
+		col("r", ValueType::Int128, vec![Value::Int128(1)]),
+	]);
 	let expression = arith("+", column("l"), column("r"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -70,7 +75,10 @@ fn a_division_by_zero_errors_like_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["NUMBER_007 \"l/r\" division by zero []", "NUMBER_007 \"l%r\" division by zero []"]);
 	let env = Env::new();
-	let input = batch(vec![col("l", ValueType::Int32, vec![Value::Int32(1)]), col("r", ValueType::Int32, vec![Value::Int32(0)])]);
+	let input = batch(vec![
+		col("l", ValueType::Int32, vec![Value::Int32(1)]),
+		col("r", ValueType::Int32, vec![Value::Int32(0)]),
+	]);
 
 	for op in ["/", "%"] {
 		let expression = arith(op, column("l"), column("r"));
@@ -88,7 +96,10 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 		"Field { name: \"l + r\", data_type: FixedSizeBinary(16), nullable: true, metadata: {\"ARROW:extension:name\": \"reifydb.int128\"} } [\"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]), col("r", ValueType::Int128, vec![Value::Int128(1)])]);
+	let input = batch(vec![
+		col("l", ValueType::Int128, vec![Value::Int128(i128::MAX)]),
+		col("r", ValueType::Int128, vec![Value::Int128(1)]),
+	]);
 	let expression = arith("+", column("l"), column("r"));
 	let target = TargetColumn::Partial {
 		source_name: None,
@@ -126,7 +137,10 @@ fn an_all_none_operand_keeps_the_declared_field() {
 	// The kernel types an all none batch from empty input, which must agree with the declared field.
 	let mut recorded = Recorded::load("an_all_none_operand_keeps_the_declared_field");
 	let env = Env::new();
-	let input = batch(vec![masked(col("l", ValueType::Int32, vec![Value::Int32(0); 2]), vec![false; 2]), col("r", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
+	let input = batch(vec![
+		masked(col("l", ValueType::Int32, vec![Value::Int32(0); 2]), vec![false; 2]),
+		col("r", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]),
+	]);
 
 	for op in ARITH_OPS {
 		let expression = arith(op, column("l"), column("r"));

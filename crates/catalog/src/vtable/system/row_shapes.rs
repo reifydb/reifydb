@@ -44,7 +44,9 @@ impl BaseVTable for SystemRowShapes {
 
 		let rows = shapes
 			.into_iter()
-			.map(|shape| vec![Value::uint64(*shape.fingerprint()), Value::uint16(shape.field_count() as u16)])
+			.map(|shape| {
+				vec![Value::uint64(*shape.fingerprint()), Value::uint16(shape.field_count() as u16)]
+			})
 			.collect();
 
 		self.exhausted = true;

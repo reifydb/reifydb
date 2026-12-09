@@ -22,9 +22,5 @@ fn a_decimal_cast_to_utf8_gives_its_text() {
 	}
 	let (_, value_type, values) =
 		typed_columns(&result.frames[0].layout, &result.frames[0].rows).into_iter().next().unwrap();
-	assert_eq!(
-		(value_type, values[0].clone()),
-		(ValueType::Utf8, Value::Utf8(expected.to_string())),
-		"{source}"
-	);
+	assert_eq!((value_type, values[0].clone()), (ValueType::Utf8, Value::Utf8(expected.to_string())), "{source}");
 }

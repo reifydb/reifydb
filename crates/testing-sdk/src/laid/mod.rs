@@ -163,10 +163,7 @@ pub fn sink_layout(columns: &[(&str, ValueKind)]) -> Result<RowLayout, ValueErro
 	let user = columns
 		.iter()
 		.map(|(name, kind)| {
-			let value_type = TypeTag::new(*kind, 0)
-				.map_err(tag_error)?
-				.to_type()
-				.map_err(tag_error)?;
+			let value_type = TypeTag::new(*kind, 0).map_err(tag_error)?.to_type().map_err(tag_error)?;
 			Ok((
 				name.to_string(),
 				FieldType {

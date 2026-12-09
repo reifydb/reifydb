@@ -6,10 +6,7 @@ pub mod registry;
 
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		value_type::field::FieldType,
-	},
+	value::{Value, value_type::field::FieldType},
 };
 use vortex_array::ArrayRef;
 

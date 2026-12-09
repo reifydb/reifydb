@@ -79,7 +79,19 @@ impl BaseVTable for SystemEventVariants {
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "variant_tag", "variant_name", "field_count", "field_index", "field_name", "field_type"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"variant_tag",
+				"variant_name",
+				"field_count",
+				"field_index",
+				"field_name",
+				"field_type",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

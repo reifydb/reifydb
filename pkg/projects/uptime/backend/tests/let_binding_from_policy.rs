@@ -4,15 +4,12 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, IdentityId, Value, WithSubsystem, server,
+	Database, Frame, IdentityId, Value, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{
-			duration::Duration, into::IntoValue, uuid::Uuid7,
-		},
+		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
 	},
 };
-use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 fn build() -> Database {

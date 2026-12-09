@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -21,6 +19,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_transaction::{
 	change::QueueAckTransition,
 	queue::scheduling::{ExpiredLease, apply_timeout_transitions},
@@ -162,7 +161,13 @@ fn fail(t: &TestEngine, token: &str) {
 
 fn replay(t: &TestEngine, row: u64) -> String {
 	let frames = t.command(&format!(r#"CALL queue::replay("test::jobs", {row})"#));
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "state").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "state")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Utf8(state) => state,
 		other => panic!("state must be Utf8, got {other:?}"),
 	}

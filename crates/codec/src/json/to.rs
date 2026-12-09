@@ -62,8 +62,11 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 
 		for column in frame.layout.columns() {
 			let column_type = column_type(&column.field_type);
-			let column_data: Vec<JsonValue> =
-				frame.rows.iter().map(|row| value_to_json(&row.value(column.slot), &column_type)).collect();
+			let column_data: Vec<JsonValue> = frame
+				.rows
+				.iter()
+				.map(|row| value_to_json(&row.value(column.slot), &column_type))
+				.collect();
 
 			columns.push(ResponseColumn {
 				name: column.name.clone(),

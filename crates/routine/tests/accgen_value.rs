@@ -101,12 +101,7 @@ fn column_answer() -> &'static str {
 		.expect("a column answer for every compared call")
 }
 
-fn per_row(
-	function: &dyn Function,
-	literals: &[LiteralArgument],
-	column: &[Value],
-	groups: &[u32],
-) -> Finalized {
+fn per_row(function: &dyn Function, literals: &[LiteralArgument], column: &[Value], groups: &[u32]) -> Finalized {
 	// The per-value form sees the same rows one at a time, in row order.
 	let mut accumulator = function.accumulator(&mut ctx(), literals).unwrap().expect("an aggregate");
 	for (row, group) in groups.iter().enumerate() {

@@ -67,7 +67,11 @@ impl BaseVTable for SystemBindingGrpc {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "procedure_id", "name", "rpc_name", "format"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["id", "namespace_id", "procedure_id", "name", "rpc_name", "format"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

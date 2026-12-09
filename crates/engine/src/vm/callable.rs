@@ -13,9 +13,8 @@ use reifydb_core::{
 	internal_error,
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::{stack::SymbolTable, tree::row::overlay_row};
 use reifydb_policy::error::PolicyError;
-use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_routine_abi::{
 	Procedure as RoutineProcedure, context::ProcedureContext, output::ProcedureOutput,
 	value_call::assert_declared_columns,
@@ -33,10 +32,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::{
-	policy::PolicyEvaluator,
-	vm::services::Services,
-};
+use crate::{policy::PolicyEvaluator, vm::services::Services};
 
 pub(crate) enum CallSite<'a> {
 	Named,
@@ -110,12 +106,20 @@ fn procedure_column(
 	value_type: ValueType,
 	values: Vec<Value>,
 ) -> Result<(String, FieldType, Vec<Value>), ValueError> {
-	if *value_type.inner_type() == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. })) {
+	if *value_type.inner_type() == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. }))
+	{
 		let values = values.into_iter().map(|_| Value::none()).collect();
 		return Ok((name, FieldType::default(), values));
 	}
 	let (field_type, values) = typed_column(Some(value_type), values, |row, declared, found| {
-		internal_error!("procedure {} answered a {} in column {} row {}, it declared {}", procedure, found, name, row, declared)
+		internal_error!(
+			"procedure {} answered a {} in column {} row {}, it declared {}",
+			procedure,
+			found,
+			name,
+			row,
+			declared
+		)
 	})?;
 	Ok((name, field_type, values))
 }

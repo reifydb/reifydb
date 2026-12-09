@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use std::sync::Arc;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{Value, diff_type::DiffType, value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, diff_type::DiffType, value_type::ValueType},
+};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::{RawChangePayload, Route, change_from_rbcf};
@@ -22,8 +22,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	int32_frame("id", id)
-		.with_op(DiffType::Update)
+	int32_frame("id", id).with_op(DiffType::Update)
 }
 
 fn rbcf(frames: &[Frame]) -> Vec<u8> {
@@ -50,7 +49,9 @@ fn valid_rbcf_decodes_to_its_changes_with_no_error() {
 	assert_eq!(change.decode_error, None);
 	assert_eq!(change.changes.len(), 1);
 	assert_eq!(change.changes[0].kind, ChangeKind::Update);
-	let id = frame_column(&change.changes[0].frame, "id").expect("the id column reads").expect("the id column decodes");
+	let id = frame_column(&change.changes[0].frame, "id")
+		.expect("the id column reads")
+		.expect("the id column decodes");
 	assert_eq!(id[0].clone(), Value::Int32(7));
 }
 

@@ -16,10 +16,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -225,9 +222,11 @@ impl Binder<'_, '_> {
 			}
 			Compare::EnumText
 		} else {
-			let Some(target) =
-				field_compare_target((&left.field.1, &left_type), (&right.field.1, &right_type), equality)
-			else {
+			let Some(target) = field_compare_target(
+				(&left.field.1, &left_type),
+				(&right.field.1, &right_type),
+				equality,
+			) else {
 				return Err(not_applicable(op, left_type, right_type, fragment).into());
 			};
 			match left_type == target && right_type == target {

@@ -4,7 +4,9 @@
 use reifydb_core::interface::change::StagedBatch;
 use reifydb_value::value::Value;
 
-use crate::common::{Row, collect_rows, column_values, normalize_aggregated, random_rows, run_path_incremental, run_path_snapshot};
+use crate::common::{
+	Row, collect_rows, column_values, normalize_aggregated, random_rows, run_path_incremental, run_path_snapshot,
+};
 
 #[test]
 fn extend_parity() {
@@ -39,7 +41,8 @@ fn qty_and_doubled(batches: Vec<StagedBatch>) -> Vec<(i64, i64)> {
 	for (_, layout, rows) in batches {
 		let cols = collect_rows(&layout, &rows).unwrap();
 		let qty_col = column_values(&cols, "qty").unwrap().expect("output must carry the source qty column");
-		let x2_col = column_values(&cols, "qty_x2").unwrap().expect("EXTEND must add the computed qty_x2 column");
+		let x2_col =
+			column_values(&cols, "qty_x2").unwrap().expect("EXTEND must add the computed qty_x2 column");
 		for i in 0..cols.num_rows() {
 			out.push((as_i64(qty_col.get_value(i)), as_i64(x2_col.get_value(i))));
 		}

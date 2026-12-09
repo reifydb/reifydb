@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, constraint::arg_count::ArgCount, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, constraint::arg_count::ArgCount, value_type::ValueType},
+};
 
 use crate::{
 	system::SystemCatalog,

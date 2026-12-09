@@ -2,11 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
-	date::Date,
-	datetime::DateTime,
-	ordered_f32::OrderedF32,
-	ordered_f64::OrderedF64,
-	time::Time,
+	date::Date, datetime::DateTime, ordered_f32::OrderedF32, ordered_f64::OrderedF64, time::Time,
 	value_type::ValueType,
 };
 

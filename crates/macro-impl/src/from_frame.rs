@@ -213,14 +213,8 @@ fn generate_field_extraction(field: &ParsedField, crate_path: &str, codec_path: 
 		match_body.push(parens([ident("col")]));
 		match_body.extend(fat_arrow());
 
-		let mut some_body = vec![
-			ident("col"),
-			punct('.'),
-			ident("enumerate"),
-			parens([]),
-			punct('.'),
-			ident("map"),
-		];
+		let mut some_body =
+			vec![ident("col"), punct('.'), ident("enumerate"), parens([]), punct('.'), ident("map")];
 		some_body.push(parens(generate_optional_map_closure(
 			trait_name,
 			method_name,

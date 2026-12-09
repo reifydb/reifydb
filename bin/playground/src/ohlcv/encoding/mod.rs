@@ -53,7 +53,9 @@ impl BlockEncoding for OhlcvEncoding {
 				.find(|field| field.name == column)
 				.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
 			if field.field_type.value_type != Some(ValueType::Int64) || field.nullable {
-				return Err(invalid(format!("`{column}` must be int64, found {}", type_name(field))).into());
+				return Err(
+					invalid(format!("`{column}` must be int64, found {}", type_name(field))).into()
+				);
 			}
 			columns.push(column);
 		}
@@ -227,7 +229,8 @@ fn primitive(
 	if !matches!(array.dtype(), DType::Primitive(found, _) if *found == ptype) {
 		return Err(invalid(format!("`{name}` is not {label}")).into());
 	}
-	array.execute::<PrimitiveArray>(&mut legacy_session().create_execution_ctx()).map_err(|err| invalid(err.to_string()).into())
+	array.execute::<PrimitiveArray>(&mut legacy_session().create_execution_ctx())
+		.map_err(|err| invalid(err.to_string()).into())
 }
 
 fn int64(fields: &[BlockField], arrays: &[ArrayRef], name: &str) -> Result<Vec<i64>, ValueError> {

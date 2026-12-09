@@ -6,7 +6,9 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		temporal::parse::{date::parse_date, datetime::parse_datetime, duration::parse_duration, time::parse_time},
+		temporal::parse::{
+			date::parse_date, datetime::parse_datetime, duration::parse_duration, time::parse_time,
+		},
 	},
 };
 

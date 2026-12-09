@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::{excerpt, from::frames_from_envelope};
+use reifydb_codec::{
+	frame::Frame,
+	json::{excerpt, from::frames_from_envelope},
+};
 use reifydb_value::{err, error::ValueError};
 use serde_json::Value as JsonValue;
 

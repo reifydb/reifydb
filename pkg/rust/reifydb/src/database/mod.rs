@@ -12,9 +12,9 @@ use std::{
 };
 
 use libc::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, c_int, sighandler_t, signal};
-use reifydb_codec::frame::Frame;
 use reifydb_auth::service::AuthService;
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::frame::Frame;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	Runtime, RuntimeHandle,

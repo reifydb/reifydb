@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{
-	frame::Frame,
-	row::{layout::RowLayout, view::Row},
-};
 use std::{
 	collections::{HashMap, HashSet},
 	thread,
 };
 
 use reifydb::{Params, testing::db::TestDb};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::interface::{
 	catalog::{
 		id::subscription::SubscriptionId,
@@ -25,14 +25,8 @@ use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value,
-		datetime::DateTime,
-		diff_type::DiffType,
-		duration::Duration,
-		identity::IdentityId,
-		row_number::RowNumber,
-		subscription::hydration_rows::HydrationRows,
-		system_columns::SystemColumn,
+		Value, datetime::DateTime, diff_type::DiffType, duration::Duration, identity::IdentityId,
+		row_number::RowNumber, subscription::hydration_rows::HydrationRows, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -762,7 +756,10 @@ fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError
 }
 
 fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+	Ok(batch.columns
+		.iter()
+		.find(|(column, _, _)| column == name)
+		.map(|(_, _, values)| ColumnValues(values.clone())))
 }
 
 fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {

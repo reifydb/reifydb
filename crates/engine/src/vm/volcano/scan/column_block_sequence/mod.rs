@@ -15,9 +15,11 @@ pub(crate) fn load_block(
 	let data = store
 		.open(&BlockFileKey::of(block))?
 		.ok_or_else(|| {
-			ValueError(Box::new(internal(format!("column block {} is missing from the column store", block.id))))
+			ValueError(Box::new(internal(format!(
+				"column block {} is missing from the column store",
+				block.id
+			))))
 		})?
 		.read(None)?;
 	decoder.decode(data)
 }
-

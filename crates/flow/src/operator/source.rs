@@ -36,10 +36,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		sumtype::SumTypeId,
 		system_columns::SystemColumn,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;
@@ -371,7 +368,8 @@ pub fn mark_layout(layout: &RowLayout, sumtypes: &HashMap<String, SumTypeId>) ->
 		.map(|column| {
 			let mut field_type = column.field_type.clone();
 			if let Some(id) = sumtypes.get(&column.name) {
-				if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {
+				if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8)
+				{
 					return Err(internal_error!("sumtype tag column {} is not uint8", column.name));
 				}
 				field_type.sumtype = Some(*id);

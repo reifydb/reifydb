@@ -161,16 +161,11 @@ fn choose_encoding_falls_back_to_plain_for_types_with_no_dedicated_heuristic() {
 
 #[test]
 fn choose_encoding_dispatches_temporal_columns_through_their_raw_representation() {
-	let dates = column(
-		ValueType::Date,
-		(0..100).map(|i| Value::Date(Date::from_days_since_epoch(i * 2).unwrap())),
-	);
+	let dates = column(ValueType::Date, (0..100).map(|i| Value::Date(Date::from_days_since_epoch(i * 2).unwrap())));
 	assert_eq!(choose_encoding(&view(&dates), CompressionLevel::Fast), Encoding::DeltaRle);
 
-	let datetimes = column(
-		ValueType::DateTime,
-		(0..100).map(|i| Value::DateTime(DateTime::from_nanos(i as i64 * 1_000))),
-	);
+	let datetimes =
+		column(ValueType::DateTime, (0..100).map(|i| Value::DateTime(DateTime::from_nanos(i as i64 * 1_000))));
 	assert_eq!(choose_encoding(&view(&datetimes), CompressionLevel::Fast), Encoding::DeltaRle);
 
 	let times = column(
@@ -186,14 +181,8 @@ fn choose_encoding_dispatches_fixed_width_family_columns_by_storage_width() {
 	let wide = Precision::new(76);
 
 	let runny: Vec<Decimal> = (0..100i64).map(|i| Decimal::from_i64(i / 10)).collect();
-	let narrow_column = column(
-		ValueType::decimal(narrow, Scale::new(2)),
-		decimals(Scale::new(2), &runny),
-	);
+	let narrow_column = column(ValueType::decimal(narrow, Scale::new(2)), decimals(Scale::new(2), &runny));
 	assert_eq!(choose_encoding(&view(&narrow_column), CompressionLevel::Fast), Encoding::Rle);
-	let wide_column = column(
-		ValueType::decimal(wide, Scale::new(2)),
-		decimals(Scale::new(2), &runny),
-	);
+	let wide_column = column(ValueType::decimal(wide, Scale::new(2)), decimals(Scale::new(2), &runny));
 	assert_eq!(choose_encoding(&view(&wide_column), CompressionLevel::Fast), Encoding::Rle);
 }

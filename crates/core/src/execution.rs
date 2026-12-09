@@ -41,7 +41,10 @@ impl ExecutionResult {
 				.layout
 				.columns()
 				.iter()
-				.filter(|column| SystemColumn::from_name(&column.name).is_none_or(|system| keep.contains(&system)))
+				.filter(|column| {
+					SystemColumn::from_name(&column.name)
+						.is_none_or(|system| keep.contains(&system))
+				})
 				.cloned()
 				.collect();
 			frame.layout = Arc::new(RowLayout::new(kept));

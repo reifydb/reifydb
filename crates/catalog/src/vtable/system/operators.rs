@@ -49,7 +49,11 @@ impl BaseVTable for SystemOperators {
 		let rows = operators
 			.into_iter()
 			.map(|(flow, operator)| {
-				vec![Value::uint64(operator.id.0), Value::uint64(flow.0), Value::utf8(operator.ty.label())]
+				vec![
+					Value::uint64(operator.id.0),
+					Value::uint64(flow.0),
+					Value::utf8(operator.ty.label()),
+				]
 			})
 			.collect();
 

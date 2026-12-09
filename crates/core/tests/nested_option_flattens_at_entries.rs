@@ -17,6 +17,10 @@ fn a_builder_for_a_nested_option_type_builds_one_nullable_layer() {
 		|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
 	)
 	.unwrap();
-	assert_eq!(field_type.value_type, Some(optional_int32()), "the built column must carry exactly one option layer");
+	assert_eq!(
+		field_type.value_type,
+		Some(optional_int32()),
+		"the built column must carry exactly one option layer"
+	);
 	assert_eq!(rows, vec![Value::none_of(ValueType::Int32), Value::Int32(2), Value::none_of(ValueType::Int32)]);
 }

@@ -9,11 +9,11 @@ use reifydb::{
 	embedded as db_embedded,
 	testing::db::{TestDb, poll_until},
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration, identity::IdentityId},
@@ -91,7 +91,9 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		);
 
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE SERIES test::s { k: uint64, id: int32, tag: utf8, note: Option(utf8) } WITH { key: k }");
+		db.admin(
+			"CREATE SERIES test::s { k: uint64, id: int32, tag: utf8, note: Option(utf8) } WITH { key: k }",
+		);
 		db.command(INSERT);
 
 		let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
@@ -159,7 +161,9 @@ impl BlockColumn {
 }
 
 fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
-	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
-		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
+	Ok(layout
+		.columns()
+		.iter()
+		.find(|column| column.name == name)
+		.map(|column| BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())))
 }

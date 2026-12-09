@@ -4,15 +4,11 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Clock, Database, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem,
+	Clock, Database, Frame, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
-	value::{
-		params::Params,
-		value::blob::Blob,
-	},
+	value::{params::Params, value::blob::Blob},
 };
-use reifydb::Frame;
 use reifydb_canvas::{TILE_BYTES, decode_tile, encode_tile, migration_path, routines, tile_key};
 
 fn build() -> (Database, MockClock) {

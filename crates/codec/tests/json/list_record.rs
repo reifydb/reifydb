@@ -90,11 +90,7 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 		]),
 	];
 	let declared_type = ValueType::list_of(record_region());
-	let frame = frame(
-		"regions",
-		declared(declared_type.clone(), declared_type),
-		Value::List(regions.clone()),
-	);
+	let frame = frame("regions", declared(declared_type.clone(), declared_type), Value::List(regions.clone()));
 
 	let response = convert_frames(&[frame]).unwrap();
 	let payload = &response[0].columns[0].payload[0];

@@ -3,9 +3,11 @@
 
 use std::{cell::RefCell, collections::HashMap, mem::take, sync::Arc};
 
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression},
 	interface::catalog::procedure::Procedure,
@@ -34,10 +36,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
@@ -615,7 +614,8 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		match self.context.services.routines.get_procedure(name) {
 			Some(procedure) => match procedure.output() {
 				Some(output) => RowLayout::overlay(
-					output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))),
+					output.into_iter()
+						.map(|(name, value_type)| (name, FieldType::from(value_type))),
 				),
 				None => Err(self
 					.typing

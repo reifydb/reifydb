@@ -10,12 +10,7 @@ use reifydb_core::{
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	params::Params,
-	value::Value,
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
 pub(crate) struct RowCoercer {
 	ctx: Arc<TransactionContext>,

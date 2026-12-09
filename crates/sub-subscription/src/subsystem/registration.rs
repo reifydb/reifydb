@@ -43,7 +43,8 @@ pub(crate) fn register_ephemeral_flow(
 					.operator(flow.id, operator.inputs[0])
 					.expect("Parent operator not found")
 					.output_layout()?;
-				let parent_user_layout = parent_layout.as_ref().map(RowLayout::user_layout).transpose()?;
+				let parent_user_layout =
+					parent_layout.as_ref().map(RowLayout::user_layout).transpose()?;
 				let names = enum_names(catalog, txn, parent_user_layout.as_ref())?;
 				let op = EphemeralSinkSubscriptionOperator::new(
 					*operator_id,

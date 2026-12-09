@@ -20,11 +20,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
-	tree::{
-		Layout, Tree,
-		row::overlay_row,
-		typed::TypedTree,
-	},
+	tree::{Layout, Tree, row::overlay_row, typed::TypedTree},
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{

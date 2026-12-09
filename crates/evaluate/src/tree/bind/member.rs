@@ -175,7 +175,11 @@ impl Binder<'_, '_> {
 						Value::None {
 							..
 						} => None,
-						item => Some(decimal_unscaled(&refit(item, &node.shape), precision, scale)?),
+						item => Some(decimal_unscaled(
+							&refit(item, &node.shape),
+							precision,
+							scale,
+						)?),
 					});
 				}
 				Members::Target {

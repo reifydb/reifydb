@@ -208,7 +208,11 @@ pub(crate) fn decimal_unscaled(value: &Value, precision: Precision, scale: Scale
 fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
 	let widened = decimal_unscaled(value, precision, scale)?;
 	Decimal::from_parts(widened, scale.value()).map(Value::Decimal).ok_or_else(|| {
-		internal_error!("widening {} to {} leaves the decimal family", value, ValueType::decimal(precision, scale))
+		internal_error!(
+			"widening {} to {} leaves the decimal family",
+			value,
+			ValueType::decimal(precision, scale)
+		)
 	})
 }
 
@@ -224,7 +228,12 @@ pub(crate) fn ordered(op: &BinaryOp, order: Ordering) -> Result<bool, ValueError
 	})
 }
 
-pub(crate) fn compare_widened(op: &BinaryOp, left: Value, right: Value, target: &ValueType) -> Result<bool, ValueError> {
+pub(crate) fn compare_widened(
+	op: &BinaryOp,
+	left: Value,
+	right: Value,
+	target: &ValueType,
+) -> Result<bool, ValueError> {
 	match target {
 		ValueType::Decimal {
 			precision,

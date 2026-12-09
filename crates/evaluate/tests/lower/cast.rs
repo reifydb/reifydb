@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{
-		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
-		evaluate::TargetColumn,
-	},
+use reifydb_core::interface::{
+	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
+	evaluate::TargetColumn,
 };
 use reifydb_value::value::{
 	Value,
@@ -15,7 +13,8 @@ use reifydb_value::value::{
 
 use crate::{
 	common::{
-		Env, Recorded, batch, bool, cast, cast_constrained, col, column, evaluate, masked, none, rows, strings, text,
+		Env, Recorded, batch, bool, cast, cast_constrained, col, column, evaluate, masked, none, rows, strings,
+		text,
 	},
 	compare::{nullable_column, samples},
 };
@@ -127,7 +126,11 @@ fn a_cast_over_its_byte_limit_fails_like_the_old_path() {
 	]);
 	let env = Env::new();
 	let expression = cast_constrained(column("a"), ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(4)));
-	let input = batch(vec![col("a", ValueType::Utf8, vec![Value::Utf8("ab".to_string()), Value::Utf8("abcdef".to_string())])]);
+	let input = batch(vec![col(
+		"a",
+		ValueType::Utf8,
+		vec![Value::Utf8("ab".to_string()), Value::Utf8("abcdef".to_string())],
+	)]);
 
 	let lowered = env.lowered(&expression, input.clone());
 	let old = recorded.old(&env, &expression, input);

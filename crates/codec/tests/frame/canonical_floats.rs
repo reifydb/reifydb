@@ -64,23 +64,13 @@ fn stored_copies(encoding: Encoding, rows: usize) -> usize {
 fn f64_rbcf(encoding: Encoding, rows: Vec<f64>, sentinels: usize, bits: u64) -> Frame {
 	let column = data(ValueType::Float64, rows.into_iter().map(Value::float64));
 	let bytes = encoded(column, encoding);
-	decoded(&patched(
-		bytes,
-		&SENTINEL_F64.to_le_bytes(),
-		&bits.to_le_bytes(),
-		stored_copies(encoding, sentinels),
-	))
+	decoded(&patched(bytes, &SENTINEL_F64.to_le_bytes(), &bits.to_le_bytes(), stored_copies(encoding, sentinels)))
 }
 
 fn f32_rbcf(encoding: Encoding, rows: Vec<f32>, sentinels: usize, bits: u32) -> Frame {
 	let column = data(ValueType::Float32, rows.into_iter().map(Value::float32));
 	let bytes = encoded(column, encoding);
-	decoded(&patched(
-		bytes,
-		&SENTINEL_F32.to_le_bytes(),
-		&bits.to_le_bytes(),
-		stored_copies(encoding, sentinels),
-	))
+	decoded(&patched(bytes, &SENTINEL_F32.to_le_bytes(), &bits.to_le_bytes(), stored_copies(encoding, sentinels)))
 }
 
 fn f64_rows(encoding: Encoding) -> (Vec<f64>, usize) {

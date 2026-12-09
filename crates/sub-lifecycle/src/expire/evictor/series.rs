@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::shape::RowFamily;
+#[cfg(not(feature = "column"))]
+use reifydb_core::internal_err;
 use reifydb_core::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
@@ -18,8 +20,6 @@ use reifydb_core::{
 	},
 	lifecycle::class::InstantFloor,
 };
-#[cfg(not(feature = "column"))]
-use reifydb_core::internal_err;
 #[cfg(feature = "column")]
 use reifydb_engine::vm::volcano::scan::column_sealed::sealed_series_block;
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};

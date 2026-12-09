@@ -187,10 +187,7 @@ impl Series {
 	}
 
 	pub fn key_field(&self) -> (String, FieldType) {
-		(
-			self.key.column().to_string(),
-			declared_field(self.key_column_type().unwrap_or(ValueType::Uint64)),
-		)
+		(self.key.column().to_string(), declared_field(self.key_column_type().unwrap_or(ValueType::Uint64)))
 	}
 
 	pub fn data_columns(&self) -> impl Iterator<Item = &Column> {
@@ -216,7 +213,9 @@ impl Series {
 				match column.dictionary_id {
 					Some(id) => FieldType {
 						value_type: Some(match declared {
-							ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
+							ValueType::Option(_) => {
+								ValueType::Option(Box::new(ValueType::DictionaryId))
+							}
 							_ => ValueType::DictionaryId,
 						}),
 						dictionary_id: Some(id),

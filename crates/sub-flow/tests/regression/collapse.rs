@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	Value, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -12,6 +11,7 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
 use crate::{
@@ -101,7 +101,11 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 fn view_object(db: &TestDb, name: &str) -> ObjectId {
 	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one view");
 	match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
@@ -116,13 +120,17 @@ fn rows(db: &TestDb, view: &str, columns: &[&str]) -> Vec<String> {
 	};
 	let read: Vec<_> = columns
 		.iter()
-		.map(|name| typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == *name).map(|(_, _, values)| values).unwrap_or_else(|| panic!("{view} has no {name}")))
+		.map(|name| {
+			typed_columns(&frame.layout, &frame.rows)
+				.into_iter()
+				.find(|(column, _, _)| column == *name)
+				.map(|(_, _, values)| values)
+				.unwrap_or_else(|| panic!("{view} has no {name}"))
+		})
 		.collect();
 	let count = read.first().map_or(0, |column| column.len());
 	let mut out: Vec<String> = (0..count)
-		.map(|row| {
-			read.iter().map(|column| format!("{:?}", column[row].clone())).collect::<Vec<_>>().join("|")
-		})
+		.map(|row| read.iter().map(|column| format!("{:?}", column[row].clone())).collect::<Vec<_>>().join("|"))
 		.collect();
 	out.sort();
 	out

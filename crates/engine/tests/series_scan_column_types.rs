@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::Value;
 
 const COLUMNS: &str = "d: decimal, dt: date, u: uuid4, b: blob, i: int128, o: Option(int32), f4: float32";

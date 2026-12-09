@@ -102,7 +102,10 @@ impl SeriesMaterializationActor {
 		let schema: Vec<(String, ValueType)> =
 			decoded[0].schema.iter().map(|(name, ty, _)| (name.clone(), ty.clone())).collect();
 		if decoded.iter().any(|data| {
-			data.schema.iter().map(|(name, ty, _)| (name, ty)).ne(schema.iter().map(|(name, ty)| (name, ty)))
+			data.schema
+				.iter()
+				.map(|(name, ty, _)| (name, ty))
+				.ne(schema.iter().map(|(name, ty)| (name, ty)))
 		}) {
 			return Ok(());
 		}
@@ -117,7 +120,11 @@ impl SeriesMaterializationActor {
 			}
 		}
 		let mut order = Vec::with_capacity(3);
-		let names = series.tag.map(|_| "tag").into_iter().chain([series.key.column(), SystemColumn::RowNumbers.name()]);
+		let names = series
+			.tag
+			.map(|_| "tag")
+			.into_iter()
+			.chain([series.key.column(), SystemColumn::RowNumbers.name()]);
 		for name in names {
 			let position = layout.position(name).ok_or_else(|| SubStoreError::MissingColumnInBatch {
 				column: name.to_string(),

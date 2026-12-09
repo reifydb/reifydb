@@ -6,8 +6,8 @@
 //! missing emit, an unregistered listener and an unwired gauge all leave the column reading zero.
 
 use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
-use reifydb_value::value::duration::Duration;
 use reifydb_testing_flow::rows::row_values;
+use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 

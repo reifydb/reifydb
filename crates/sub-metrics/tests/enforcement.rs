@@ -4,11 +4,11 @@
 //! The gauge rule is enforced where tables are born: registration of a `current` table carrying a Counter
 //! column must fail at boot, not surface wrong numbers at query time.
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_catalog::{
 	bootstrap::bootstrap_system_objects,
 	vtable::user::{UserVTable, UserVTableColumn},
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;

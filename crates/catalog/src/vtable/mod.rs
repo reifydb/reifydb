@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	internal_error,
 	interface::catalog::vtable::{VTable, VTableId},
+	internal_error,
 	sort::SortKey,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -29,9 +29,10 @@ impl Batch {
 		let columns = names
 			.iter()
 			.map(|name| {
-				let column = vtable.columns.iter().find(|column| column.name == *name).ok_or_else(|| {
-					internal_error!("virtual table {} has no column {}", vtable.name, name)
-				})?;
+				let column =
+					vtable.columns.iter().find(|column| column.name == *name).ok_or_else(|| {
+						internal_error!("virtual table {} has no column {}", vtable.name, name)
+					})?;
 				let sumtype = match column.constraint.constraint() {
 					Some(Constraint::SumType(id)) => Some(*id),
 					_ => None,
@@ -48,7 +49,10 @@ impl Batch {
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Self {
 			layout: Arc::new(RowLayout::overlay(columns)?),
-			rows: rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect(),
+			rows: rows
+				.into_iter()
+				.map(|values| Row::new(Default::default(), values.into_iter().collect()))
+				.collect(),
 		})
 	}
 

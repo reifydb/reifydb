@@ -9,9 +9,7 @@ use reifydb::{
 	SqliteConfig, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb},
 };
-use reifydb_codec::frame::Frame;
-use reifydb_testing_flow::rows::row_values;
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{group::GroupId, range::unmanaged_key_in},
@@ -29,6 +27,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_testing_flow::rows::row_values;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
@@ -243,8 +242,7 @@ fn a_row_emitted_from_a_timer_carries_the_firing_instant_as_its_event_time() {
 	db.await_row_count("FROM app::v", 1, TIMEOUT);
 
 	let frames = query_internal(&db, "FROM app::v filter { g == 7 }");
-	let stamps: Vec<DateTime> =
-		frames.iter().flat_map(|frame| time(frame).expect("#time")).collect();
+	let stamps: Vec<DateTime> = frames.iter().flat_map(|frame| time(frame).expect("#time")).collect();
 
 	assert_eq!(
 		stamps,

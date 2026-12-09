@@ -218,7 +218,9 @@ fn statement_key_bytes(layout: &RowLayout, input: &[Row]) -> Result<Vec<Vec<u8>>
 			let mut key = KeySerializer::new();
 			match postcard {
 				true => {
-					key.extend_bytes(to_stdvec(&value).expect("postcard serialization of a Value is total"));
+					key.extend_bytes(
+						to_stdvec(&value).expect("postcard serialization of a Value is total"),
+					);
 				}
 				false => extend_stored_key(&mut key, &value, &base_type)?,
 			}

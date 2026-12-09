@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	params::Params,
 	value::{Value, datetime::DateTime},
@@ -190,7 +190,9 @@ fn run(t: &TestEngine, rql: &str, params: Params) -> Answer {
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
 	let frame = result.frames.last().expect("a frame");
-	let (_, _, values) =
-		typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "out").expect("column out");
+	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "out")
+		.expect("column out");
 	Answer::Rows(values.iter().map(|value| value.to_string()).collect())
 }

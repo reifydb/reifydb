@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::collections::BTreeSet;
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{
-	Value, datetime::DateTime, value_type::ValueType,
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 fn engine_with_queue(declaration: &str) -> TestEngine {
 	let t = TestEngine::new();
@@ -19,12 +17,15 @@ fn engine_with_queue(declaration: &str) -> TestEngine {
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let frame = frames.first().expect("a query must always return a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).unwrap_or_else(|| {
-		panic!(
-			"result has no column {name}; got {:?}",
-			frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
-		)
-	});
+	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| {
+			panic!(
+				"result has no column {name}; got {:?}",
+				frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
+			)
+		});
 	(0..frame.row_count()).map(|i| values[i].clone()).collect()
 }
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
+use std::sync::Arc;
+
 use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use std::sync::Arc;
-
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -22,7 +22,12 @@ use reifydb_value::value::{
 
 use super::*;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+fn deliver(
+	registry: &impl SubscriptionDelivery,
+	id: &SubscriptionId,
+	op: DiffType,
+	columns: (RowLayout, Vec<Row>),
+) -> DeliveryResult {
 	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }

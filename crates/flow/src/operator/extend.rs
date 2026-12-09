@@ -85,8 +85,11 @@ impl ExtendOperator {
 		let Some(parent) = self.parent_layout.as_ref() else {
 			return Ok(None);
 		};
-		let mut columns: Vec<(String, FieldType)> =
-			parent.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect();
+		let mut columns: Vec<(String, FieldType)> = parent
+			.columns()
+			.iter()
+			.map(|column| (column.name.clone(), column.field_type.clone()))
+			.collect();
 		let typing = self.decoded_layout.as_ref().unwrap_or(parent);
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),

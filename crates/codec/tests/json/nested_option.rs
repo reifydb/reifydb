@@ -14,7 +14,8 @@ use serde_json::{json, to_string, to_value};
 use smallvec::{SmallVec, smallvec};
 
 fn option_int32(values: Vec<Option<i32>>) -> Frame {
-	let layout = RowLayout::overlay([("c".to_string(), ValueType::Option(Box::new(ValueType::Int32)).into())]).unwrap();
+	let layout =
+		RowLayout::overlay([("c".to_string(), ValueType::Option(Box::new(ValueType::Int32)).into())]).unwrap();
 	let rows = values
 		.into_iter()
 		.map(|value| value.map_or(Value::none_of(ValueType::Int32), Value::Int32))

@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
+use reifydb_codec::frame::Frame;
 use reifydb_core::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;

@@ -356,13 +356,13 @@ fn column(
 	cells: Cells,
 	layers: Vec<Vec<bool>>,
 ) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
-	decoded_column(name, value_type, cells, layers.into_iter().next(), None).map_err(
-		|error| DecodeError::ColumnDecodeFailed {
+	decoded_column(name, value_type, cells, layers.into_iter().next(), None).map_err(|error| {
+		DecodeError::ColumnDecodeFailed {
 			column_name: name.to_string(),
 			row_index: None,
 			source: Box::new(error),
-		},
-	)
+		}
+	})
 }
 
 fn convert_list_or_record_column(

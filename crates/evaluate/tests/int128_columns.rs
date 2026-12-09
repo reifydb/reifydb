@@ -33,9 +33,9 @@ fn int64(values: impl IntoIterator<Item = i64>) -> Vec<Value> {
 fn compared(op: &str, left: Column, right: Column) -> Vec<bool> {
 	let left = col("left", left.1.value_type.unwrap(), left.2);
 	let right = col("right", right.1.value_type.unwrap(), right.2);
-	let output = Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
-	output.2
-		.iter()
+	let output =
+		Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
+	output.2.iter()
 		.map(|value| match value {
 			Value::Bool(value) => *value,
 			other => panic!("expected a Bool row, got {other:?}"),
@@ -56,8 +56,7 @@ fn plus(input: Column) -> Output {
 
 fn uint128_rows(output: &Output) -> Vec<u128> {
 	assert_eq!(output.1.value_type, Some(ValueType::Uint128));
-	output.2
-		.iter()
+	output.2.iter()
 		.map(|value| match value {
 			Value::Uint128(value) => *value,
 			other => panic!("expected a Uint128 row, got {other:?}"),
@@ -67,8 +66,7 @@ fn uint128_rows(output: &Output) -> Vec<u128> {
 
 fn int128_rows(output: &Output) -> Vec<i128> {
 	assert_eq!(output.1.value_type, Some(ValueType::Int128));
-	output.2
-		.iter()
+	output.2.iter()
 		.map(|value| match value {
 			Value::Int128(value) => *value,
 			other => panic!("expected an Int128 row, got {other:?}"),

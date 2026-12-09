@@ -52,7 +52,12 @@ impl Compressor {
 		&self.session
 	}
 
-	pub fn compress(&self, ty: ValueType, field_type: FieldType, array: ArrayRef) -> Result<ColumnChunks, ValueError> {
+	pub fn compress(
+		&self,
+		ty: ValueType,
+		field_type: FieldType,
+		array: ArrayRef,
+	) -> Result<ColumnChunks, ValueError> {
 		let mut ctx = self.session.create_execution_ctx();
 		let nones = array.invalid_count(&mut ctx).map_err(vortex("compress"))?;
 		let compressed = match constant(&array, nones, &mut ctx)? {

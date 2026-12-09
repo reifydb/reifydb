@@ -39,75 +39,51 @@ use crate::{
 	unscaled::{NARROW, WIDE, check_unscaled, decode_params, family_type, read_le, width},
 };
 
-pub(crate) fn decode_fixed_plain(
-	type_code: u8,
-	row_count: usize,
-	data: &[u8],
-) -> Option<Result<Cells, DecodeError>> {
+pub(crate) fn decode_fixed_plain(type_code: u8, row_count: usize, data: &[u8]) -> Option<Result<Cells, DecodeError>> {
 	let ty = match column_type_from_code(type_code) {
 		Ok(ty) => ty,
 		Err(e) => return Some(Err(e)),
 	};
 
-	let result =
-		match ty {
-			ValueType::Bool => match packed_bits(data, row_count) {
-				Ok(()) => {
-					Ok((0..row_count).map(|i| Some(Value::Bool(data[i / 8] & (1 << (i % 8)) != 0))).collect())
-				}
-				Err(e) => Err(e),
-			},
-			ValueType::Float32 => decode_le_array::<f32>(data, row_count).map(|mut values| {
-				for v in values.iter_mut() {
-					*v = OrderedF32::canonical(*v);
-				}
-				cells(values)
-			}),
-			ValueType::Float64 => decode_le_array::<f64>(data, row_count).map(|mut values| {
-				for v in values.iter_mut() {
-					*v = OrderedF64::canonical(*v);
-				}
-				cells(values)
-			}),
-			ValueType::Int8 => {
-				decode_le_array::<i8>(data, row_count).map(cells)
+	let result = match ty {
+		ValueType::Bool => match packed_bits(data, row_count) {
+			Ok(()) => Ok((0..row_count)
+				.map(|i| Some(Value::Bool(data[i / 8] & (1 << (i % 8)) != 0)))
+				.collect()),
+			Err(e) => Err(e),
+		},
+		ValueType::Float32 => decode_le_array::<f32>(data, row_count).map(|mut values| {
+			for v in values.iter_mut() {
+				*v = OrderedF32::canonical(*v);
 			}
-			ValueType::Int16 => decode_le_array::<i16>(data, row_count)
-				.map(cells),
-			ValueType::Int32 => decode_le_array::<i32>(data, row_count)
-				.map(cells),
-			ValueType::Int64 => decode_le_array::<i64>(data, row_count)
-				.map(cells),
-			ValueType::Int128 => {
-				decode_le_array::<i128>(data, row_count).map(cells)
+			cells(values)
+		}),
+		ValueType::Float64 => decode_le_array::<f64>(data, row_count).map(|mut values| {
+			for v in values.iter_mut() {
+				*v = OrderedF64::canonical(*v);
 			}
-			ValueType::Uint8 => {
-				decode_le_array::<u8>(data, row_count).map(cells)
-			}
-			ValueType::Uint16 => decode_le_array::<u16>(data, row_count)
-				.map(cells),
-			ValueType::Uint32 => decode_le_array::<u32>(data, row_count)
-				.map(cells),
-			ValueType::Uint64 => decode_le_array::<u64>(data, row_count)
-				.map(cells),
-			ValueType::Uint128 => {
-				decode_le_array::<u128>(data, row_count).map(cells)
-			}
-			ValueType::Date => decode_date_plain(data, row_count),
-			ValueType::DateTime => decode_datetime_plain(data, row_count),
-			ValueType::Time => decode_time_plain(data, row_count),
-			ValueType::Duration => decode_duration_plain(data, row_count),
-			ValueType::IdentityId => decode_le_array::<IdentityId>(data, row_count)
-				.map(cells),
-			ValueType::Uuid4 => {
-				decode_le_array::<Uuid4>(data, row_count).map(cells)
-			}
-			ValueType::Uuid7 => {
-				decode_le_array::<Uuid7>(data, row_count).map(cells)
-			}
-			ValueType::DictionaryId => decode_dictionary_ids(data, row_count),
-			_ => return None,
-		};
+			cells(values)
+		}),
+		ValueType::Int8 => decode_le_array::<i8>(data, row_count).map(cells),
+		ValueType::Int16 => decode_le_array::<i16>(data, row_count).map(cells),
+		ValueType::Int32 => decode_le_array::<i32>(data, row_count).map(cells),
+		ValueType::Int64 => decode_le_array::<i64>(data, row_count).map(cells),
+		ValueType::Int128 => decode_le_array::<i128>(data, row_count).map(cells),
+		ValueType::Uint8 => decode_le_array::<u8>(data, row_count).map(cells),
+		ValueType::Uint16 => decode_le_array::<u16>(data, row_count).map(cells),
+		ValueType::Uint32 => decode_le_array::<u32>(data, row_count).map(cells),
+		ValueType::Uint64 => decode_le_array::<u64>(data, row_count).map(cells),
+		ValueType::Uint128 => decode_le_array::<u128>(data, row_count).map(cells),
+		ValueType::Date => decode_date_plain(data, row_count),
+		ValueType::DateTime => decode_datetime_plain(data, row_count),
+		ValueType::Time => decode_time_plain(data, row_count),
+		ValueType::Duration => decode_duration_plain(data, row_count),
+		ValueType::IdentityId => decode_le_array::<IdentityId>(data, row_count).map(cells),
+		ValueType::Uuid4 => decode_le_array::<Uuid4>(data, row_count).map(cells),
+		ValueType::Uuid7 => decode_le_array::<Uuid7>(data, row_count).map(cells),
+		ValueType::DictionaryId => decode_dictionary_ids(data, row_count),
+		_ => return None,
+	};
 
 	Some(result)
 }
@@ -134,9 +110,7 @@ pub(crate) fn decode_unscaled_column(
 			.collect::<Result<_, _>>()?,
 		Encoding::Rle if narrow => decode_rle(data, row_count, NARROW, |b| read_le(&b[..NARROW]))?,
 		Encoding::Rle => decode_rle(data, row_count, WIDE, |b| read_le(&b[..WIDE]))?,
-		Encoding::Delta if narrow => {
-			decode_delta_i128(data, row_count)?.into_iter().map(I256::new).collect()
-		}
+		Encoding::Delta if narrow => decode_delta_i128(data, row_count)?.into_iter().map(I256::new).collect(),
 		Encoding::Delta => decode_delta_i256(data, row_count)?,
 		Encoding::DeltaRle if narrow => {
 			decode_delta_rle_i128(data, row_count)?.into_iter().map(I256::new).collect()
@@ -155,7 +129,8 @@ pub(crate) fn decode_unscaled_column(
 		.into_iter()
 		.map(|value| {
 			Some(Value::Decimal(
-				Decimal::from_parts(value, scale.value()).expect("a decimal array holds only valid decimals"),
+				Decimal::from_parts(value, scale.value())
+					.expect("a decimal array holds only valid decimals"),
 			))
 		})
 		.collect();

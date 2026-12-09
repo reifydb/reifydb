@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::cell_text;
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb::{
 	ConfigKey, RuntimeConfig, Value, embedded as db_embedded, testing::db::TestDb, value::value::duration::Duration,
 };
+use reifydb_codec::frame::{Frame, cell_text};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_sub_metrics::accumulator::StatementMetricsAccumulator;
+use reifydb_value::error::ValueError;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 

@@ -47,7 +47,12 @@ impl BaseVTable for SystemTypes {
 		}
 
 		let rows = (1..=TYPE_COUNT as u8)
-			.map(|i| vec![Value::uint8(i), Value::utf8(value_type_from_tag_byte(i).to_string().to_lowercase())])
+			.map(|i| {
+				vec![
+					Value::uint8(i),
+					Value::utf8(value_type_from_tag_byte(i).to_string().to_lowercase()),
+				]
+			})
 			.collect();
 
 		self.exhausted = true;

@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::{internal_error, testing::CapturedInvocation};
 use reifydb_codec::row::layout::RowLayout;
+use reifydb_core::{internal_error, testing::CapturedInvocation};
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::Variable,

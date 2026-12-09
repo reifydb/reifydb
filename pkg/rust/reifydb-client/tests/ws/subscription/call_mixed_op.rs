@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_client::{ChangeKind, SubscribeItem, SubscriptionConfig, Value};
+use reifydb_codec::frame::Frame;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
-use reifydb_client::{ChangeKind, SubscribeItem, SubscriptionConfig, Value};
 
 use super::{SubscriptionTestHarness, recv_with_timeout};
 
@@ -34,7 +34,9 @@ fn a_subscription_entry_reports_per_frame_changes() {
 			.find(|c| c.kind == ChangeKind::Insert)
 			.expect("the insert should be reported with an Insert kind");
 
-		let id = frame_column(&insert.frame, "id").expect("the id column reads").expect("id column should exist");
+		let id = frame_column(&insert.frame, "id")
+			.expect("the id column reads")
+			.expect("id column should exist");
 		assert_eq!(id[0].clone(), Value::Int32(1));
 		assert!(
 			frame_column(&insert.frame, "_op").expect("the _op lookup reads").is_none(),

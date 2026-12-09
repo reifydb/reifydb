@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::params::Params;
 
 const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
@@ -30,12 +30,12 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 				format!("error {} at {:?}", diagnostic.code, diagnostic.fragment.text())
 			}
 			None => {
-				let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
-					.into_iter()
-					.find(|(column, _, _)| column == "v")
-					.expect("column v");
-				let values: Vec<String> =
-					values.iter().map(|value| value.to_string()).collect();
+				let (_, value_type, values) =
+					typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+						.into_iter()
+						.find(|(column, _, _)| column == "v")
+						.expect("column v");
+				let values: Vec<String> = values.iter().map(|value| value.to_string()).collect();
 				format!("ok {} {:?}", value_type, values)
 			}
 		},

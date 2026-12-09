@@ -25,12 +25,12 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use crate::{
 	builders::row_batch,
-	laid::sink_layout,
 	chaos::{
 		accumulator_oracle::{Counted, Group, TumblingCoord, WindowKey, with_oracle_ctx},
 		context::ChaosContext,
 		materialize::materialize_history,
 	},
+	laid::sink_layout,
 };
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]

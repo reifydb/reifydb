@@ -5,11 +5,11 @@
 //! rows must move it in lockstep, and nothing in the type system enforces that. It breaks two ways:
 //! a length that no longer matches the row count (loud), and a right length with shuffled entries.
 
-use reifydb_value::error::ValueError;
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
+	error::ValueError,
 	params::Params,
 	value::{Value, identity::IdentityId, system_columns::SystemColumn},
 };
@@ -47,7 +47,9 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 fn assert_time_tracks_its_row(db: &TestDb, rql: &str, expected_rows: usize) {
 	let frames = query_internal(db, rql);
 	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
-	let at = frame_column(&frame, "at").expect("the column reads").unwrap_or_else(|| panic!("{rql}: no `at` column"));
+	let at = frame_column(&frame, "at")
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("{rql}: no `at` column"));
 	let stamps = frame_column(&frame, SystemColumn::Time.name()).expect("#time reads").unwrap_or_default();
 
 	assert_eq!(at.len(), expected_rows, "{rql}: unexpected row count");

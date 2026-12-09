@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::catalog::windowed_view_group::WindowedViewGroupToCreate;
+use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::normalized_columns;

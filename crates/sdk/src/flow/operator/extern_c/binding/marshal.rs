@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ptr;
+use std::{fmt::Display, ptr};
 
 use reifydb_codec::row::{
 	layout::RowLayout,
@@ -69,14 +69,18 @@ impl InputShapes {
 		});
 		let row_numbers = layout.position(SystemColumn::RowNumbers.name());
 		let time = layout.position(SystemColumn::Time.name());
-		let border =
-			RowLayout::overlay(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())))?;
+		let border = RowLayout::overlay(
+			layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())),
+		)?;
 		let slotted = layout.columns().iter().any(|column| !matches!(column.slot, RowSlot::Overlay(_)));
 		let mut fields = Vec::with_capacity(user.len());
 		let mut dictionaries = Vec::with_capacity(user.len());
 		for &position in &user {
 			let column = &layout.columns()[position];
-			fields.push(RowShapeField::new(column.name.clone(), field_constraint(&column.name, &column.field_type)?));
+			fields.push(RowShapeField::new(
+				column.name.clone(),
+				field_constraint(&column.name, &column.field_type)?,
+			));
 			dictionaries.push(column.field_type.dictionary_id.map_or(0, |id| id.0));
 		}
 		let shape = RowShape::new(RowFamily::Operator, fields);
@@ -118,7 +122,8 @@ impl InputShapes {
 			&& stored.field_count() == self.user.len()
 			&& stored.fields().iter().zip(self.shape.fields()).all(|(stored, layout)| {
 				stored.name == layout.name
-					&& stored.constraint.get_type().inner_type() == layout.constraint.get_type().inner_type()
+					&& stored.constraint.get_type().inner_type()
+						== layout.constraint.get_type().inner_type()
 			})
 	}
 }
@@ -127,9 +132,10 @@ fn field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint
 	let value_type = field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any);
 	Ok(match value_type {
 		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8),
-		ValueType::DictionaryId => {
-			TypeConstraint::dictionary(field_type.dictionary_id.unwrap_or(DictionaryId(0)), ValueType::Uint128)
-		}
+		ValueType::DictionaryId => TypeConstraint::dictionary(
+			field_type.dictionary_id.unwrap_or(DictionaryId(0)),
+			ValueType::Uint128,
+		),
 		ValueType::Digest {
 			..
 		}
@@ -148,13 +154,17 @@ pub fn output_field_constraint(name: &str, field_type: &FieldType) -> Result<Typ
 	}
 }
 
-fn encode_error(err: impl std::fmt::Display) -> ValueError {
+fn encode_error(err: impl Display) -> ValueError {
 	SdkError::Other(err.to_string()).into()
 }
 
 impl Arena {
 	#[instrument(name = "flow::marshal::change", level = "trace", skip_all, fields(diff_count = change.diffs.len()))]
-	pub fn marshal_change(&mut self, change: &Change, shapes: &mut InputShapes) -> Result<ExternCChange, ValueError> {
+	pub fn marshal_change(
+		&mut self,
+		change: &Change,
+		shapes: &mut InputShapes,
+	) -> Result<ExternCChange, ValueError> {
 		let rows = change.diffs.iter().flat_map(diff_sides).flatten().flat_map(|rows| rows.iter());
 		let stored = stored_shape(rows, shapes)?;
 		let shape_bytes = match stored {
@@ -171,7 +181,11 @@ impl Arena {
 		// the copy writes exactly that many from the separate `shapes` vector.
 		unsafe {
 			if !dictionaries.is_null() {
-				ptr::copy_nonoverlapping(shapes.dictionaries.as_ptr(), dictionaries, shapes.dictionaries.len());
+				ptr::copy_nonoverlapping(
+					shapes.dictionaries.as_ptr(),
+					dictionaries,
+					shapes.dictionaries.len(),
+				);
 			}
 		}
 		let diffs_count = change.diffs.len();
@@ -214,7 +228,12 @@ impl Arena {
 		})
 	}
 
-	fn marshal_rows(&mut self, rows: Option<&[Row]>, shapes: &InputShapes, stored: bool) -> Result<ExternCRows, ValueError> {
+	fn marshal_rows(
+		&mut self,
+		rows: Option<&[Row]>,
+		shapes: &InputShapes,
+		stored: bool,
+	) -> Result<ExternCRows, ValueError> {
 		let Some(rows) = rows.filter(|rows| !rows.is_empty()) else {
 			return Ok(ExternCRows::empty());
 		};
@@ -235,7 +254,9 @@ impl Arena {
 					}
 				}
 				false => {
-					let encoded = encode_values_row(&shapes.shape, &user_values(row, shapes, layout)).map_err(encode_error)?;
+					let encoded =
+						encode_values_row(&shapes.shape, &user_values(row, shapes, layout))
+							.map_err(encode_error)?;
 					ExternCBuffer {
 						ptr: self.copy_bytes(&encoded),
 						len: encoded.len(),
@@ -251,7 +272,8 @@ impl Arena {
 			Some(slot) => {
 				let out = self.alloc(count * size_of::<u64>()) as *mut u64;
 				for (index, row) in rows.iter().enumerate() {
-					// SAFETY: `alloc` reserved `count` u64 slots at alignment 8 and `index < count`.
+					// SAFETY: `alloc` reserved `count` u64 slots at alignment 8 and `index <
+					// count`.
 					unsafe { out.add(index).write(row.u64(slot).unwrap_or(0)) };
 				}
 				out as *const u64
@@ -269,8 +291,8 @@ impl Arena {
 					if time.is_some() {
 						defined[index / 8] |= 1 << (index % 8);
 					}
-					// SAFETY: `alloc` reserved `count` DateTime slots at alignment 8 and `index < count`;
-					// DateTime is Copy, so the store drops nothing.
+					// SAFETY: `alloc` reserved `count` DateTime slots at alignment 8 and `index <
+					// count`; DateTime is Copy, so the store drops nothing.
 					unsafe { out.add(index).write(time.unwrap_or(DateTime::from_nanos(0))) };
 				}
 				let defined = match all_defined {

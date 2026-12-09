@@ -55,7 +55,8 @@ pub(crate) fn declared_return_value(
 	fragment: &Fragment,
 ) -> Result<Value, ValueError> {
 	let target = declared.get_type();
-	cast_scalar(ctx, value, target.clone(), fragment).map_err(|err| return_type_mismatch(err, target, name, fragment))
+	cast_scalar(ctx, value, target.clone(), fragment)
+		.map_err(|err| return_type_mismatch(err, target, name, fragment))
 }
 
 pub(crate) fn check_arity(

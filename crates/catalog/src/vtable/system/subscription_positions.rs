@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{interface::{catalog::vtable::VTable, subscription::SubscriptionPositionSampler}, util::ioc::IocContainer};
+use reifydb_core::{
+	interface::{catalog::vtable::VTable, subscription::SubscriptionPositionSampler},
+	util::ioc::IocContainer,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 

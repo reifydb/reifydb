@@ -4,11 +4,7 @@
 use std::{fs::read_to_string, path::Path};
 
 use reifydb_codec::frame::{Frame, cell_text};
-use reifydb_value::{
-	error::ValueError,
-	params::Params,
-	value::Value,
-};
+use reifydb_value::{error::ValueError, params::Params, value::Value};
 
 #[cfg(feature = "sub_flow")]
 use crate::WithSubsystem;
@@ -39,7 +35,8 @@ fn script_outcome(result: Result<Vec<Frame>, ValueError>) -> Result<(), String> 
 	match result {
 		Ok(frames) => {
 			if let Some(frame) = frames.last() {
-				let column = |name: &str| frame.column(name).map(|values| values.collect::<Vec<Value>>());
+				let column =
+					|name: &str| frame.column(name).map(|values| values.collect::<Vec<Value>>());
 				let outcome_column = column("outcome");
 				let name_column = column("name");
 				let ns_column = column("namespace");

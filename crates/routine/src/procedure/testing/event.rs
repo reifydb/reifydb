@@ -115,7 +115,10 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 	for event in &events {
 		let values = event.layout.values(&event.row);
 		for (i, field_name) in field_names.iter().enumerate() {
-			let val = event.layout.position(field_name).map_or(Value::none(), |position| values[position].clone());
+			let val = event
+				.layout
+				.position(field_name)
+				.map_or(Value::none(), |position| values[position].clone());
 			field_columns[i].push(val);
 		}
 	}

@@ -58,7 +58,11 @@ impl BaseVTable for SystemBindings {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "procedure_id", "name", "format", "kind"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["id", "namespace_id", "procedure_id", "name", "format", "kind"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::Value;
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
+use reifydb_codec::frame::Frame;
+use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_value::{error::ValueError, value::Value};
 
 fn db() -> TestDb {
 	let db = TestDb::from(

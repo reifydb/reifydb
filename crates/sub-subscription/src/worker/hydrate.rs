@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, mem, num::NonZeroU64, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -208,7 +208,9 @@ impl Snapshot {
 			match op {
 				DiffType::Insert | DiffType::Update => {
 					let at = self.batches.len();
-					for (index, row_number) in staged_row_numbers(&layout, &rows)?.iter().enumerate() {
+					for (index, row_number) in
+						staged_row_numbers(&layout, &rows)?.iter().enumerate()
+					{
 						self.rows.insert(*row_number, (at, index));
 					}
 					self.stored += rows.len();
@@ -253,7 +255,11 @@ impl Snapshot {
 	fn into_batches(mut self, newest_first: bool) -> Result<Vec<StagedBatch>, ValueError> {
 		self.compact()?;
 		if !newest_first {
-			return Ok(self.batches.into_iter().map(|(layout, rows)| (DiffType::Insert, layout, rows)).collect());
+			return Ok(self
+				.batches
+				.into_iter()
+				.map(|(layout, rows)| (DiffType::Insert, layout, rows))
+				.collect());
 		}
 		Ok(self.batches
 			.into_iter()

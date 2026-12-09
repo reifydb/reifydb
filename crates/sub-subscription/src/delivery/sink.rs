@@ -30,13 +30,7 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{
-		Value,
-		diff_type::DiffType,
-		row_number::RowNumber,
-		sumtype::SumTypeId,
-		system_columns::SystemColumn,
-	},
+	value::{Value, diff_type::DiffType, row_number::RowNumber, sumtype::SumTypeId, system_columns::SystemColumn},
 };
 
 use crate::delivery::DeliveryBuffer;

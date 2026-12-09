@@ -154,7 +154,9 @@ fn cells(name: &str, keys: &[i64], values: &[i64]) -> Vec<Value> {
 	let rows = keys.len();
 	match SystemColumn::from_name(name) {
 		Some(SystemColumn::RowNumbers) => (1..=rows as u64).map(Value::Uint64).collect(),
-		Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => vec![Value::DateTime(DateTime::default()); rows],
+		Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => {
+			vec![Value::DateTime(DateTime::default()); rows]
+		}
 		Some(SystemColumn::CommitVersion) => vec![Value::Uint64(7); rows],
 		Some(other) => panic!("the fixture has no cells for {}", other.name()),
 		None => match name {

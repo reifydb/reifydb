@@ -77,7 +77,8 @@ fn any(value: Value) -> Value {
 }
 
 fn any_optional(name: &str, values: Vec<Option<Value>>) -> Column {
-	let (_, field_type, values) = optional(ValueType::Any, values.into_iter().map(|value| value.map(any)).collect());
+	let (_, field_type, values) =
+		optional(ValueType::Any, values.into_iter().map(|value| value.map(any)).collect());
 	(name.to_string(), field_type, values)
 }
 
@@ -87,7 +88,11 @@ fn values<T>(data: impl IntoIterator<Item = T>, to_value: impl Fn(T) -> Value) -
 
 fn system_columns(rows: usize) -> Vec<Column> {
 	vec![
-		named_column(SystemColumn::RowNumbers.name(), ValueType::Uint64, values(1..=rows as u64, Value::Uint64)),
+		named_column(
+			SystemColumn::RowNumbers.name(),
+			ValueType::Uint64,
+			values(1..=rows as u64, Value::Uint64),
+		),
 		named_column(
 			SystemColumn::CreatedAt.name(),
 			ValueType::DateTime,
@@ -134,7 +139,10 @@ fn round_trip_all(label: &str, columns: &[Column]) -> Vec<Restored> {
 				.map(|(name, _, _)| {
 					let index = layout.position(name).unwrap_or_else(|| panic!("{name} missing"));
 					let (_, chunks) = restored.column_by_name(name).unwrap();
-					(chunks.field_type.clone(), batch.iter().map(|row| row.overlay()[index].clone()).collect())
+					(
+						chunks.field_type.clone(),
+						batch.iter().map(|row| row.overlay()[index].clone()).collect(),
+					)
 				})
 				.collect()
 		}
@@ -532,7 +540,11 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 			masked(
 				ValueType::DictionaryId,
 				values(
-					[DictionaryEntryId::U4(7), DictionaryEntryId::default(), DictionaryEntryId::U8(9)],
+					[
+						DictionaryEntryId::U4(7),
+						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(9),
+					],
 					Value::DictionaryId,
 				),
 				vec![true, false, true],
@@ -576,7 +588,11 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"option_int128_with_none_row",
-			masked(ValueType::Int128, values([i128::MIN, 0, i128::MAX], Value::Int128), vec![true, false, true]),
+			masked(
+				ValueType::Int128,
+				values([i128::MIN, 0, i128::MAX], Value::Int128),
+				vec![true, false, true],
+			),
 		),
 		(
 			"option_uint128_with_none_row",
@@ -587,7 +603,11 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 			masked(
 				ValueType::DictionaryId,
 				values(
-					[DictionaryEntryId::U4(7), DictionaryEntryId::default(), DictionaryEntryId::U8(9)],
+					[
+						DictionaryEntryId::U4(7),
+						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(9),
+					],
 					Value::DictionaryId,
 				),
 				vec![true, false, true],
@@ -694,8 +714,12 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 						Value::IdentityId(IdentityId(Uuid7(Uuid::from_u128(
 							0x0000_0000_0001_7000_8000_0000_0000_0000,
 						)))),
-						Value::Uuid4(Uuid4(Uuid::from_u128(0x0123_4567_89ab_4cde_8f01_2345_6789_abcd))),
-						Value::Uuid7(Uuid7(Uuid::from_u128(0x0000_0000_0002_7000_8000_0000_0000_0000))),
+						Value::Uuid4(Uuid4(Uuid::from_u128(
+							0x0123_4567_89ab_4cde_8f01_2345_6789_abcd,
+						))),
+						Value::Uuid7(Uuid7(Uuid::from_u128(
+							0x0000_0000_0002_7000_8000_0000_0000_0000,
+						))),
 						Value::Blob(Blob::new(vec![0, 255, 7])),
 						decimal_value("-123.4500"),
 						Value::Any(Box::new(Value::Int32(5))),
@@ -774,12 +798,18 @@ fn bignum_any_and_digest_columns_round_trip() {
 fn nullable_blocks_round_trip() {
 	// A nullable column must stay nullable with or without a none bitmap, and keep its bytes_max.
 	assert_all_round_trip(vec![
-		("nullable_int32_all_set_bitmap", nullable_column(ValueType::Int32, None, values([1, 2, 3], Value::Int32))),
+		(
+			"nullable_int32_all_set_bitmap",
+			nullable_column(ValueType::Int32, None, values([1, 2, 3], Value::Int32)),
+		),
 		(
 			"nullable_utf8_all_set_bitmap",
 			nullable_column(ValueType::Utf8, Some(FieldBytes::MAX), utf8s(["a", "bc"])),
 		),
-		("nullable_int32_without_bitmap", nullable_column(ValueType::Int32, None, values([1, 2, 3], Value::Int32))),
+		(
+			"nullable_int32_without_bitmap",
+			nullable_column(ValueType::Int32, None, values([1, 2, 3], Value::Int32)),
+		),
 	]);
 }
 

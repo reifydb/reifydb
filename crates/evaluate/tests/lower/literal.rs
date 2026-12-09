@@ -7,8 +7,8 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, bind, bool, call, closure, col, column, compare, duration, field_access, frag,
-	frame, masked, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
+	Env, Recorded, and, batch, between, bind, bool, call, closure, col, column, compare, duration, field_access,
+	frag, frame, masked, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
 };
 
 #[test]
@@ -301,7 +301,10 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 	// A parameter must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_symbols(symbols(vec![("1", Variable::scalar(Value::Int32(99)))]));
 	let input = batch(vec![
-		masked(col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]), vec![true, false, true]),
+		masked(
+			col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]),
+			vec![true, false, true],
+		),
 		col("id", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
 	]);
 	let parameter = Expression::Parameter(ParameterExpression::Ordinal {
@@ -318,7 +321,10 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	// A type literal must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]), vec![true, false, true])]);
+	let input = batch(vec![masked(
+		col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]),
+		vec![true, false, true],
+	)]);
 	let int32 = || {
 		Expression::Type(TypeExpression {
 			fragment: frag("int32"),

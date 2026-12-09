@@ -4,10 +4,7 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_testing_flow::rows::row_values;
-use reifydb_value::{
-	params::Params,
-	value::Value,
-};
+use reifydb_value::{params::Params, value::Value};
 
 use crate::vm::{Admin, executor::Executor};
 

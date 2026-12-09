@@ -15,11 +15,7 @@ use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::Subscription
 #[cfg(feature = "sub_flow")]
 use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 #[cfg(feature = "sub_flow")]
-use reifydb_value::{
-	error::ValueError,
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 #[cfg(feature = "sub_flow")]
 use {
 	reifydb_core::error::diagnostic::subscription::hydration_row_cap_exceeded,

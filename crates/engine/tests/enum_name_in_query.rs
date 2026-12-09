@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{error::Diagnostic, params::Params};
 
 fn engine() -> TestEngine {
@@ -213,10 +213,8 @@ fn true_ids(frames: &[Frame]) -> Vec<String> {
 	let columns = typed_columns(&frames[0].layout, &frames[0].rows);
 	let (_, _, x) = columns.iter().find(|(column, _, _)| column == "x").expect("column x");
 	let (_, _, id) = columns.iter().find(|(column, _, _)| column == "id").expect("column id");
-	let mut ids: Vec<String> = (0..x.len())
-		.filter(|row| x[*row].to_string() == "true")
-		.map(|row| id[row].to_string())
-		.collect();
+	let mut ids: Vec<String> =
+		(0..x.len()).filter(|row| x[*row].to_string() == "true").map(|row| id[row].to_string()).collect();
 	ids.sort();
 	ids
 }

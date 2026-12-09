@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions};
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 

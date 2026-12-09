@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
 use reifydb::{
@@ -15,6 +14,7 @@ use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
 	plane::{LifecyclePlane, resolver::EngineFloors},
 };
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
 use crate::gate::{GatedPassThrough, gate, set_gate};
@@ -86,8 +86,16 @@ fn set_price(db: &TestDb, table: &str, k: &str, v: i64) {
 fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 	let mut rows = Vec::new();
 	for frame in db.query("FROM app::cost") {
-		let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost must expose id");
-		let usds = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost must expose usd");
+		let ids = typed_columns(&frame.layout, &frame.rows)
+			.into_iter()
+			.find(|(column, _, _)| column == "id")
+			.map(|(_, _, values)| values)
+			.expect("cost must expose id");
+		let usds = typed_columns(&frame.layout, &frame.rows)
+			.into_iter()
+			.find(|(column, _, _)| column == "usd")
+			.map(|(_, _, values)| values)
+			.expect("cost must expose usd");
 		for row in 0..ids.len() {
 			let id = match ids[row].clone() {
 				Value::Int32(id) => id,
@@ -110,7 +118,10 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 fn total(db: &TestDb) -> Option<i64> {
 	let frames = db.query("FROM app::total");
 	let frame = frames.first()?;
-	let column = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "total").map(|(_, _, values)| values)?;
+	let column = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "total")
+		.map(|(_, _, values)| values)?;
 	match column.len() {
 		0 => None,
 		1 => match column[0].clone() {

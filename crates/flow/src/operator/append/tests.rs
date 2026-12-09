@@ -17,7 +17,11 @@ use reifydb_core::{
 };
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, dictionary::DictionaryId, row_number::RowNumber, system_columns::SystemColumn,
+	Value,
+	datetime::DateTime,
+	dictionary::DictionaryId,
+	row_number::RowNumber,
+	system_columns::SystemColumn,
 	value_type::{ValueType, field::FieldType},
 };
 

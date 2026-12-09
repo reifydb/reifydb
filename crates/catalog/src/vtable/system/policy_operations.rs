@@ -48,7 +48,13 @@ impl BaseVTable for SystemPolicyOperations {
 
 		let rows = ops
 			.into_iter()
-			.map(|op| vec![Value::uint64(op.policy_id), Value::utf8(op.operation), Value::utf8(op.body_source)])
+			.map(|op| {
+				vec![
+					Value::uint64(op.policy_id),
+					Value::utf8(op.operation),
+					Value::utf8(op.body_source),
+				]
+			})
 			.collect();
 
 		self.exhausted = true;

@@ -41,10 +41,8 @@ pub fn list_of_records(rows: Vec<Vec<(&str, Value)>>) -> Value {
 /// prints the same, so the type is asserted separately from the single row.
 pub fn assert_echoed(frames: &[Frame], expected_type: ValueType, expected: Value) {
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let (name, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
-		.into_iter()
-		.next()
-		.expect("the first column reads");
+	let (name, value_type, values) =
+		typed_columns(&frames[0].layout, &frames[0].rows).into_iter().next().expect("the first column reads");
 	assert_eq!(name, "v");
 	assert_eq!(values.len(), 1);
 	assert_eq!(value_type, expected_type);

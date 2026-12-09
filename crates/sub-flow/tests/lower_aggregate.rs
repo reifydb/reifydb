@@ -19,10 +19,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	decimal::Decimal,
 	duration::Duration,
-	value_type::{
-		ValueType,
-		field::FieldType,
-	},
+	value_type::{ValueType, field::FieldType},
 };
 
 fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {

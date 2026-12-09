@@ -3,7 +3,9 @@
 
 use std::f64::consts::PI;
 
-use reifydb_value::value::{Value, blob::Blob, date::Date, ordered_f64::OrderedF64, uuid::Uuid4, value_type::ValueType};
+use reifydb_value::value::{
+	Value, blob::Blob, date::Date, ordered_f64::OrderedF64, uuid::Uuid4, value_type::ValueType,
+};
 
 use crate::common::{ColumnData, data, optional};
 

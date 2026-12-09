@@ -12,10 +12,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		dictionary::DictionaryId,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 

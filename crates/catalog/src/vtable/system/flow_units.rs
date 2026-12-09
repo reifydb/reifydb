@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{interface::{catalog::vtable::VTable, flow::FlowUnitSampler}, util::ioc::IocContainer};
+use reifydb_core::{
+	interface::{catalog::vtable::VTable, flow::FlowUnitSampler},
+	util::ioc::IocContainer,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 
@@ -44,7 +47,10 @@ impl BaseVTable for SystemFlowUnits {
 			None => vec![],
 		};
 
-		let rows = rows.into_iter().map(|row| vec![Value::uint64(row.flow_id.0), Value::uint64(row.unit.0)]).collect();
+		let rows = rows
+			.into_iter()
+			.map(|row| vec![Value::uint64(row.flow_id.0), Value::uint64(row.unit.0)])
+			.collect();
 
 		self.exhausted = true;
 		Ok(Some(Batch::new(&self.vtable, &["flow_id", "unit"], rows)?))

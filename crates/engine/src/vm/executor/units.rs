@@ -15,9 +15,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		Value, duration::Duration, system_columns::SystemColumn,
-	},
+	value::{Value, duration::Duration, system_columns::SystemColumn},
 };
 use tracing::instrument;
 

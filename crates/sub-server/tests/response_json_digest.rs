@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::sync::Arc;
+
 use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},

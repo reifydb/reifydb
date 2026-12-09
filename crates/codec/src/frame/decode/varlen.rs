@@ -20,14 +20,10 @@ pub(crate) fn decode_varlen_plain(
 	};
 
 	let result = match ty {
-		ValueType::Utf8 => {
-			decode_varlen_strings(data, offsets, row_count)
-				.map(|strings| strings.into_iter().map(|text| Some(Value::Utf8(text))).collect())
-		}
-		ValueType::Blob => {
-			decode_varlen_blobs(data, offsets, row_count)
-				.map(|blobs| blobs.into_iter().map(|blob| Some(Value::Blob(blob))).collect())
-		}
+		ValueType::Utf8 => decode_varlen_strings(data, offsets, row_count)
+			.map(|strings| strings.into_iter().map(|text| Some(Value::Utf8(text))).collect()),
+		ValueType::Blob => decode_varlen_blobs(data, offsets, row_count)
+			.map(|blobs| blobs.into_iter().map(|blob| Some(Value::Blob(blob))).collect()),
 		_ => return None,
 	};
 

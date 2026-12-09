@@ -36,10 +36,13 @@ struct Input {
 
 fn input(columns: Vec<Column>) -> Input {
 	let layout =
-		RowLayout::overlay(columns.iter().map(|(name, ty, _)| (name.clone(), FieldType::from(ty.clone())))).unwrap();
+		RowLayout::overlay(columns.iter().map(|(name, ty, _)| (name.clone(), FieldType::from(ty.clone()))))
+			.unwrap();
 	let count = columns.first().map_or(0, |(_, _, values)| values.len());
 	let rows = (0..count)
-		.map(|row| Row::new(Default::default(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(Default::default(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Input {
 		layout,
@@ -49,8 +52,11 @@ fn input(columns: Vec<Column>) -> Input {
 
 fn evaluate(ctx: &EvalContext, input: &Input, expr: &Expression) -> Result<(FieldType, Vec<Value>), ValueError> {
 	let bound = RowExpr::bind(expr, &input.layout, ctx)?;
-	let values =
-		input.rows.iter().map(|row| bound.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
+	let values = input
+		.rows
+		.iter()
+		.map(|row| bound.eval(row, ctx.statement))
+		.collect::<Result<Vec<Value>, ValueError>>()?;
 	Ok((bound.field_type()?, values))
 }
 
@@ -117,12 +123,13 @@ fn ints(name: &str, data: [i32; 4]) -> Column {
 fn every_row_reads_its_own_index_from_the_branch_it_selected() {
 	let base = EvalContext::testing();
 	let ctx = input(vec![
-			bools("flag", [true, false, false, true]),
-			ints("hi", [100, 200, 300, 400]),
-			ints("lo", [1, 2, 3, 4]),
-		]);
+		bools("flag", [true, false, false, true]),
+		ints("hi", [100, 200, 300, 400]),
+		ints("lo", [1, 2, 3, 4]),
+	]);
 
-	let result = evaluate(&base, &ctx, &conditional(column("flag"), column("hi"), vec![], Some(column("lo")))).unwrap();
+	let result =
+		evaluate(&base, &ctx, &conditional(column("flag"), column("hi"), vec![], Some(column("lo")))).unwrap();
 
 	assert_eq!(result.1, [100, 2, 3, 400].map(Value::Int32).to_vec());
 }
@@ -131,12 +138,12 @@ fn every_row_reads_its_own_index_from_the_branch_it_selected() {
 fn an_else_if_chain_gives_each_row_its_first_matching_branch() {
 	let base = EvalContext::testing();
 	let ctx = input(vec![
-			bools("first", [true, false, false, false]),
-			bools("second", [true, true, true, false]),
-			ints("a", [10, 20, 30, 40]),
-			ints("b", [1, 2, 3, 4]),
-			ints("c", [-1, -2, -3, -4]),
-		]);
+		bools("first", [true, false, false, false]),
+		bools("second", [true, true, true, false]),
+		ints("a", [10, 20, 30, 40]),
+		ints("b", [1, 2, 3, 4]),
+		ints("c", [-1, -2, -3, -4]),
+	]);
 
 	let result = evaluate(
 		&base,
@@ -168,7 +175,8 @@ fn a_branch_that_no_row_selects_is_never_evaluated() {
 	let base = EvalContext::testing();
 	let all_true = input(vec![bools("flag", [true, true, true, true]), ints("hi", [1, 2, 3, 4])]);
 
-	let skipped = evaluate(&base, &all_true, &conditional(column("flag"), column("hi"), vec![], Some(uncastable())));
+	let skipped =
+		evaluate(&base, &all_true, &conditional(column("flag"), column("hi"), vec![], Some(uncastable())));
 
 	assert!(skipped.is_ok(), "an else branch no row selects must not be evaluated");
 
@@ -216,9 +224,9 @@ fn branches_of_different_types_are_rejected_instead_of_aborting() {
 fn an_optional_branch_still_pairs_with_its_bare_type() {
 	let base = EvalContext::testing();
 	let ctx = four_row_ctx(vec![
-			ints("bare", [1, 2, 3, 4]),
-			masked(ints("opt", [9, 8, 7, 6]), vec![true, false, true, true]),
-		]);
+		ints("bare", [1, 2, 3, 4]),
+		masked(ints("opt", [9, 8, 7, 6]), vec![true, false, true, true]),
+	]);
 
 	let result = evaluate(&base, &ctx, &conditional(column("flag"), column("bare"), vec![], Some(column("opt"))))
 		.expect("a bare and an optional branch of one base type must agree");
@@ -259,12 +267,14 @@ fn branches_of_different_widths_are_rejected() {
 	let base = EvalContext::testing();
 	let ctx = four_row_ctx(vec![ints("a", [1, 2, 3, 4]), ints("b", [10, 20, 30, 40])]);
 
-	let wide_then = evaluate(&base, &ctx, &conditional(column("flag"), multi(["a", "b"]), vec![], Some(column("a"))))
-		.expect_err("a two column branch must not pair with a one column branch");
+	let wide_then =
+		evaluate(&base, &ctx, &conditional(column("flag"), multi(["a", "b"]), vec![], Some(column("a"))))
+			.expect_err("a two column branch must not pair with a one column branch");
 	assert_eq!(wide_then.0.code, "RUNTIME_012");
 
-	let wide_else = evaluate(&base, &ctx, &conditional(column("flag"), column("a"), vec![], Some(multi(["a", "b"]))))
-		.expect_err("a one column branch must not pair with a two column branch");
+	let wide_else =
+		evaluate(&base, &ctx, &conditional(column("flag"), column("a"), vec![], Some(multi(["a", "b"]))))
+			.expect_err("a one column branch must not pair with a two column branch");
 	assert_eq!(wide_else.0.code, "RUNTIME_012");
 }
 
@@ -272,10 +282,10 @@ fn branches_of_different_widths_are_rejected() {
 fn a_mismatched_branch_no_row_selects_is_rejected() {
 	let base = EvalContext::testing();
 	let ctx = input(vec![
-			bools("flag", [true, true, true, true]),
-			ints("small", [1, 2, 3, 4]),
-			("wide".to_string(), ValueType::Int64, [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
-		]);
+		bools("flag", [true, true, true, true]),
+		ints("small", [1, 2, 3, 4]),
+		("wide".to_string(), ValueType::Int64, [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
+	]);
 
 	let err = evaluate(&base, &ctx, &conditional(column("flag"), column("small"), vec![], Some(column("wide"))))
 		.expect_err("an unselected branch of another type must be rejected");
@@ -288,9 +298,13 @@ fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let base = EvalContext::testing();
 	let decimals = ["10.5", "20.5", "30.5", "40.5"].map(|text| Decimal::from_str(text).unwrap());
 	let ctx = four_row_ctx(vec![
-			("f".to_string(), ValueType::Float64, [1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec()),
-			("d".to_string(), ValueType::decimal(Precision::new(3), Scale::new(1)), decimals.map(Value::Decimal).to_vec()),
-		]);
+		("f".to_string(), ValueType::Float64, [1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec()),
+		(
+			"d".to_string(),
+			ValueType::decimal(Precision::new(3), Scale::new(1)),
+			decimals.map(Value::Decimal).to_vec(),
+		),
+	]);
 
 	let float_then = evaluate(&base, &ctx, &conditional(column("flag"), column("f"), vec![], Some(column("d"))))
 		.expect("a float then branch must unify with a decimal else branch");

@@ -104,7 +104,10 @@ impl OutputShape {
 		let fields = layout
 			.user_columns()
 			.map(|column| {
-				Ok(RowShapeField::new(column.name.clone(), output_field_constraint(&column.name, &column.field_type)?))
+				Ok(RowShapeField::new(
+					column.name.clone(),
+					output_field_constraint(&column.name, &column.field_type)?,
+				))
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let shape = RowShape::new(RowFamily::Operator, fields);
@@ -141,7 +144,9 @@ impl OutputShape {
 				Some(SystemColumn::Time) => Value::DateTime(DateTime::from_nanos(rows.times[index])),
 				Some(_) => Value::none_of(column_type(&column.field_type.value_type)),
 				None => match self.shape.find_field_index(&column.name) {
-					Some(field) if self.shape.is_defined(bytes, field) => self.shape.get_value(bytes, field),
+					Some(field) if self.shape.is_defined(bytes, field) => {
+						self.shape.get_value(bytes, field)
+					}
 					_ => Value::none_of(column_type(&column.field_type.value_type)),
 				},
 			})
@@ -164,7 +169,10 @@ fn check_row(shape: &RowShape, row: &[u8]) -> Result<(), ValueError> {
 	}
 	for (index, field) in shape.fields().iter().enumerate() {
 		let field_type = field.constraint.get_type().inner_type().clone();
-		let dynamic = matches!(&field_type, ValueType::Utf8 | ValueType::Blob | ValueType::Any | ValueType::Digest { .. });
+		let dynamic = matches!(
+			&field_type,
+			ValueType::Utf8 | ValueType::Blob | ValueType::Any | ValueType::Digest { .. }
+		);
 		if !dynamic || !shape.is_defined(row, index) {
 			continue;
 		}
@@ -300,8 +308,8 @@ impl HostOperator for ExternCOperatorHandle {
 		// SAFETY: the arena is thread-local and the previous apply's guest call has returned, so
 		// no pointer into it is still live when it is cleared and re-borrowed.
 		EXTERN_C_MARSHAL_ARENA.with(|cell| unsafe { (*cell.get()).clear() });
-		let extern_c_input =
-			EXTERN_C_MARSHAL_ARENA.with(|cell| marshal_input(unsafe { &mut *cell.get() }, &change, shapes))?;
+		let extern_c_input = EXTERN_C_MARSHAL_ARENA
+			.with(|cell| marshal_input(unsafe { &mut *cell.get() }, &change, shapes))?;
 
 		let at = host.batch_time();
 		let output_shape = self.output_buffer();
@@ -442,7 +450,10 @@ impl ExternCOperatorHandle {
 			return Ok(Diffs::new());
 		}
 		let Some(output) = self.output.as_ref() else {
-			return internal_err!("extern-C operator {} emitted rows without an output layout", self.operator_id.0);
+			return internal_err!(
+				"extern-C operator {} emitted rows without an output layout",
+				self.operator_id.0
+			);
 		};
 		emitted.into_iter().map(|diff| emitted_diff(output, diff, at)).collect()
 	}

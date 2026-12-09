@@ -132,8 +132,9 @@ fn the_default_profile_compresses_exactly_like_plain_btrblocks() {
 	let session = new_session();
 	for (ty, column) in columns(20_000) {
 		let (field_type, imported) = native(&ty, &column.1);
-		let actual =
-			Compressor::new(session.clone()).compress(ty.clone(), field_type.clone(), imported.clone()).unwrap();
+		let actual = Compressor::new(session.clone())
+			.compress(ty.clone(), field_type.clone(), imported.clone())
+			.unwrap();
 		let mut ctx = session.create_execution_ctx();
 		let plain = BtrBlocksCompressorBuilder::default().build().compress(&imported, &mut ctx).unwrap();
 		let expected = ColumnChunks::single(ty.clone(), false, field_type, plain);

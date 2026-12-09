@@ -2,9 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::decode::decode_frames,
+	frame::{Frame, decode::decode_frames},
 	json::{excerpt, types::ResponseFrame},
 };
 use reifydb_value::{

@@ -62,7 +62,20 @@ impl BaseVTable for SystemColumnsTable {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "object_id", "object_kind", "name", "type", "ordinal", "auto_increment", "dictionary_id"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"object_id",
+				"object_kind",
+				"name",
+				"type",
+				"ordinal",
+				"auto_increment",
+				"dictionary_id",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -125,13 +125,19 @@ impl<'a> RowColumns<'a> {
 }
 
 #[cfg(all(feature = "mount", reifydb_target = "host", not(reifydb_dst)))]
-pub(crate) fn entry_ids(rows: &[Row], column: &LayoutColumn, position: usize) -> Result<Vec<DictionaryEntryId>, SdkError> {
+pub(crate) fn entry_ids(
+	rows: &[Row],
+	column: &LayoutColumn,
+	position: usize,
+) -> Result<Vec<DictionaryEntryId>, SdkError> {
 	let mut ids = Vec::with_capacity(rows.len());
 	for row in rows {
 		match cell(row, column, position)?.value() {
 			Ok(Some(Value::DictionaryId(id))) => ids.push(*id),
 			Ok(None) => {}
-			Ok(Some(_)) => return Err(column_read::<DictionaryEntryId>(column, ColumnReadReason::WrongType)),
+			Ok(Some(_)) => {
+				return Err(column_read::<DictionaryEntryId>(column, ColumnReadReason::WrongType));
+			}
 			Err(reason) => return Err(column_read::<DictionaryEntryId>(column, reason)),
 		}
 	}

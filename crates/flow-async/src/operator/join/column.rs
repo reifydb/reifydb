@@ -16,10 +16,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;

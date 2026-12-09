@@ -15,10 +15,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -66,8 +63,10 @@ impl BodyTyper for Catalog {
 }
 
 fn frame(columns: &[(&str, ValueType)]) -> RowLayout {
-	RowLayout::overlay(columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))))
-		.unwrap()
+	RowLayout::overlay(
+		columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))),
+	)
+	.unwrap()
 }
 
 fn call(name: &str, arity: u8) -> Instruction {

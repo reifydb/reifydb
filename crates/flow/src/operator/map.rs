@@ -19,10 +19,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		system_columns::SystemColumn,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;

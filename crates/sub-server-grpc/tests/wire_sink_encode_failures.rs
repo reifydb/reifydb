@@ -28,7 +28,12 @@ use reifydb_value::value::{
 };
 use tokio::sync::mpsc::unbounded_channel;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+fn deliver(
+	registry: &impl SubscriptionDelivery,
+	id: &SubscriptionId,
+	op: DiffType,
+	columns: (RowLayout, Vec<Row>),
+) -> DeliveryResult {
 	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }

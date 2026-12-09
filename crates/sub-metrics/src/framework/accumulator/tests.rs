@@ -221,10 +221,7 @@ fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 
 	let total = surface(&published, MetricsDomain::StoreMultiRange, Surface::Total);
 	assert_eq!(column_values(total, "materializes"), vec![Value::Uint64(3), Value::Uint64(9)]);
-	assert!(
-		total.layout.position("used").is_none(),
-		"levels must not appear in a wide ::total surface"
-	);
+	assert!(total.layout.position("used").is_none(), "levels must not appear in a wide ::total surface");
 }
 
 #[test]

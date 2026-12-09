@@ -219,7 +219,10 @@ impl<'a> BorrowedColumns<'a> {
 
 	fn check_rows(&self) -> Result<(), SdkError> {
 		if self.extern_c.row_count > 0 && self.extern_c.rows.is_null() {
-			return Err(malformed(format!("extern-c rows hold {} rows and no row array", self.row_count())));
+			return Err(malformed(format!(
+				"extern-c rows hold {} rows and no row array",
+				self.row_count()
+			)));
 		}
 		let static_size = self.shape.total_static_size();
 		let dynamic_start = self.shape.dynamic_section_start();
@@ -356,14 +359,7 @@ impl<'a> BorrowedColumn<'a> {
 }
 
 fn is_dynamic(field_type: &ValueType) -> bool {
-	matches!(
-		field_type,
-		ValueType::Utf8
-			| ValueType::Blob
-			| ValueType::Any | ValueType::Digest {
-			..
-		}
-	)
+	matches!(field_type, ValueType::Utf8 | ValueType::Blob | ValueType::Any | ValueType::Digest { .. })
 }
 
 fn dynamic_ref(row: &[u8], at: usize) -> (usize, usize) {

@@ -9,10 +9,7 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{
-		Value, digest::Digest,
-		value_type::ValueType,
-	},
+	value::{Value, digest::Digest, value_type::ValueType},
 };
 
 fn engine() -> TestEngine {

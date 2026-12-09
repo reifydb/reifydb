@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Database, IdentityId, WithSubsystem,
-	auth::service::AuthResponse,
-	server,
-	value::params::Params,
-};
-use reifydb::Frame;
+use reifydb::{Database, Frame, IdentityId, WithSubsystem, auth::service::AuthResponse, server, value::params::Params};
 use reifydb_canvas::{migration_path, routines};
 
 fn build() -> Database {

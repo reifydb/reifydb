@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::json::to::convert_frames;
+use reifydb_codec::{frame::Frame, json::to::convert_frames};
 use reifydb_core::interface::catalog::{
 	binding::{Binding, BindingFormat},
 	namespace::Namespace,
@@ -16,10 +15,7 @@ use reifydb_sub_server::{
 	state::AppState,
 	wire::WireParams,
 };
-use reifydb_value::{
-	params::Params,
-	value::identity::IdentityId,
-};
+use reifydb_value::{params::Params, value::identity::IdentityId};
 use serde_json::{Value as JsonValue, from_str, json, to_string as json_to_string};
 
 use crate::{

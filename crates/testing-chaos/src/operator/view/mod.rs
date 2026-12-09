@@ -166,8 +166,11 @@ impl MaterializedView {
 		let layout = layout.unwrap_or_else(|| panic!("a folded change needs the output layout of its subject"));
 		let layout = rows_layout(layout, rows)
 			.unwrap_or_else(|error| panic!("the rows of a change have no layout: {error}"));
-		let user: Vec<&LayoutColumn> =
-			layout.columns().iter().filter(|column| SystemColumn::from_name(&column.name).is_none()).collect();
+		let user: Vec<&LayoutColumn> = layout
+			.columns()
+			.iter()
+			.filter(|column| SystemColumn::from_name(&column.name).is_none())
+			.collect();
 		let names: Vec<String> = user.iter().map(|column| column.name.clone()).collect();
 		if self.columns.is_empty() {
 			self.columns = names.clone();

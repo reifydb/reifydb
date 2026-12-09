@@ -24,10 +24,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		datetime::DateTime,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -135,7 +132,10 @@ fn parent() -> RowLayout {
 }
 
 fn field_with_name<'a>(layout: &'a RowLayout, name: &str) -> Option<(&'a str, &'a FieldType)> {
-	layout.columns().iter().find(|column| column.name == name).map(|column| (column.name.as_str(), &column.field_type))
+	layout.columns()
+		.iter()
+		.find(|column| column.name == name)
+		.map(|column| (column.name.as_str(), &column.field_type))
 }
 
 fn typed_extend(engine: &TestEngine, expressions: &[&str]) -> ExtendOperator {

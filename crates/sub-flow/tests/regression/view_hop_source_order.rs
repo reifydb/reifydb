@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	SqliteConfig, Value, WalMode, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -15,6 +14,7 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
 use crate::layers::layer_sources;
@@ -134,8 +134,16 @@ fn assert_curve_rows(db: &TestDb, want: usize) {
 fn cost_rows(db: &TestDb) -> Vec<(String, Option<i64>)> {
 	let mut rows = Vec::new();
 	for frame in db.query("FROM app::cost") {
-		let pools = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "pool").map(|(_, _, values)| values).expect("cost must expose a pool column");
-		let usds = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost must expose a usd column");
+		let pools = typed_columns(&frame.layout, &frame.rows)
+			.into_iter()
+			.find(|(column, _, _)| column == "pool")
+			.map(|(_, _, values)| values)
+			.expect("cost must expose a pool column");
+		let usds = typed_columns(&frame.layout, &frame.rows)
+			.into_iter()
+			.find(|(column, _, _)| column == "usd")
+			.map(|(_, _, values)| values)
+			.expect("cost must expose a usd column");
 		for row in 0..pools.len() {
 			let pool = match pools[row].clone() {
 				Value::Utf8(pool) => pool,
@@ -162,7 +170,11 @@ fn paired(pool: &str, usd: i64) -> (String, Option<i64>) {
 fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 	let frames = db.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system catalog must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("system catalog must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one entry in system::{system}");
 	match ids[0].clone() {
 		Value::Uint64(id) => id,

@@ -4,15 +4,12 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, IdentityId, Value, ValueError, WithSubsystem, server,
+	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{
-			duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7,
-		},
+		value::{duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7},
 	},
 };
-use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const CREATE_MONITOR: &str = "CALL uptime::create_monitor($id, $name, $kind, $target, $interval, $timeout, \

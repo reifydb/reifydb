@@ -10,20 +10,11 @@ use reifydb::{
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_store_column::{
-	block::BlockData, device::BlockFileKey, reader::BlockReader,
-	store::ColumnStore,
-};
-use reifydb_sub_store::{
-	subsystem::{StorageConfig, StorageSubsystem},
-};
+use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
+use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	duration::Duration,
-	identity::IdentityId,
-	system_columns::SystemColumn,
+	Value, datetime::DateTime, duration::Duration, identity::IdentityId, system_columns::SystemColumn,
 };
 
 enum Object {

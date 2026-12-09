@@ -3,8 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::{

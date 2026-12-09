@@ -57,7 +57,11 @@ impl BaseVTable for SystemOperatorLibraries {
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["operator_name", "library_path", "abi", "can_insert", "can_update", "can_delete"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&["operator_name", "library_path", "abi", "can_insert", "can_update", "can_delete"],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

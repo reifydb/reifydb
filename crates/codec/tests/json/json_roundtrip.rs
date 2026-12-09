@@ -14,10 +14,14 @@ use smallvec::SmallVec;
 
 fn frame(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 	let len = columns.first().map_or(0, |(_, _, values)| values.len());
-	let layout = RowLayout::overlay(columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())))
-		.unwrap();
+	let layout = RowLayout::overlay(
+		columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
+	)
+	.unwrap();
 	let rows = (0..len)
-		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Frame {
 		layout: Arc::new(layout),
@@ -31,7 +35,8 @@ fn round_trip(frame: Frame) {
 	let decoded = frames_from_json(&json).expect("from_json failed");
 	assert_eq!(decoded.len(), 1);
 	let got = &decoded[0];
-	let (columns_a, columns_b) = (normalized_columns(&frame.layout, &frame.rows), normalized_columns(&got.layout, &got.rows));
+	let (columns_a, columns_b) =
+		(normalized_columns(&frame.layout, &frame.rows), normalized_columns(&got.layout, &got.rows));
 	assert_eq!(columns_a.len(), columns_b.len());
 	for ((name_a, a), (name_b, b)) in columns_a.iter().zip(&columns_b) {
 		assert_eq!(name_a, name_b, "column name mismatch");
@@ -56,7 +61,10 @@ fn primitives() {
 		(
 			"s",
 			ValueType::Utf8,
-			vec!["".to_string(), "hello".to_string(), "日本語".to_string()].into_iter().map(Value::Utf8).collect(),
+			vec!["".to_string(), "hello".to_string(), "日本語".to_string()]
+				.into_iter()
+				.map(Value::Utf8)
+				.collect(),
 		),
 		(
 			"blob",

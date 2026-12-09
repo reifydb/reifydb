@@ -11,12 +11,7 @@ use reifydb_codec::{
 	tag::ValueKind,
 };
 use reifydb_value::value::{
-	date::Date,
-	datetime::DateTime,
-	decimal::Decimal,
-	dictionary::DictionaryEntryId,
-	duration::Duration,
-	time::Time,
+	date::Date, datetime::DateTime, decimal::Decimal, dictionary::DictionaryEntryId, duration::Duration, time::Time,
 };
 
 use crate::{
@@ -227,11 +222,7 @@ impl<T: FieldCell + ?Sized> ColumnWriter<T> for FieldWriter<'_, T> {
 	}
 }
 
-fn push_cell<T: FieldCell + ?Sized>(
-	sink: &mut ExternCRowSink,
-	col: usize,
-	value: Option<&T>,
-) -> Result<(), SdkError> {
+fn push_cell<T: FieldCell + ?Sized>(sink: &mut ExternCRowSink, col: usize, value: Option<&T>) -> Result<(), SdkError> {
 	if let Some(value) = value {
 		T::check(&sink.shape, col, value)?;
 	}
@@ -375,7 +366,9 @@ impl RowSink for ExternCRowSink {
 			)));
 		}
 		match self.columns[col].1 {
-			ValueKind::Uint8 => self.copy::<u8>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?,
+			ValueKind::Uint8 => {
+				self.copy::<u8>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
+			}
 			ValueKind::Uint16 => {
 				self.copy::<u16>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
 			}
@@ -388,7 +381,9 @@ impl RowSink for ExternCRowSink {
 			ValueKind::Uint128 => {
 				self.copy::<u128>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
 			}
-			ValueKind::Int8 => self.copy::<i8>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?,
+			ValueKind::Int8 => {
+				self.copy::<i8>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
+			}
 			ValueKind::Int16 => {
 				self.copy::<i16>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
 			}
@@ -425,10 +420,14 @@ impl RowSink for ExternCRowSink {
 			ValueKind::Decimal => {
 				self.copy::<Decimal>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?
 			}
-			ValueKind::DictionaryId => self.copy::<DictionaryEntryId>(col, input, name, mask, |s, c, v| {
-				push_cell(s, c, v.as_ref())
-			})?,
-			ValueKind::Utf8 => self.copy::<&str>(col, input, name, mask, |s, c, v| push_cell::<str>(s, c, v))?,
+			ValueKind::DictionaryId => {
+				self.copy::<DictionaryEntryId>(col, input, name, mask, |s, c, v| {
+					push_cell(s, c, v.as_ref())
+				})?
+			}
+			ValueKind::Utf8 => {
+				self.copy::<&str>(col, input, name, mask, |s, c, v| push_cell::<str>(s, c, v))?
+			}
 			ValueKind::Blob => {
 				self.copy::<&[u8]>(col, input, name, mask, |s, c, v| push_cell::<[u8]>(s, c, v))?
 			}

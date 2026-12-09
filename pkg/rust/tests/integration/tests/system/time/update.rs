@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
-use reifydb_value::value::Value;
+use reifydb_codec::frame::Frame;
+use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_value::{error::ValueError, value::Value};
 
 fn db() -> TestDb {
 	let db = TestDb::from(
@@ -19,7 +18,9 @@ fn db() -> TestDb {
 fn single(db: &TestDb, rql: &str, column: &str) -> Value {
 	let frames = db.query(rql);
 	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
-	let col = frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("{rql}: no `{column}`"));
+	let col = frame_column(&frame, column)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("{rql}: no `{column}`"));
 	assert_eq!(col.len(), 1, "{rql}: expected exactly one row");
 	col[0].clone()
 }

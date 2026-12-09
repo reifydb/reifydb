@@ -16,9 +16,7 @@ use reifydb_testing_flow::rows::row_values;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		Value, datetime::DateTime, duration::Duration, identity::IdentityId, system_columns::SystemColumn,
-	},
+	value::{Value, datetime::DateTime, duration::Duration, identity::IdentityId, system_columns::SystemColumn},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);

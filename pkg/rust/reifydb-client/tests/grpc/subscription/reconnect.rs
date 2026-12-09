@@ -158,11 +158,7 @@ fn reconnect_resubscribes_every_item_of_one_call() {
 }
 
 async fn server_subscriptions(client: &GrpcClient) -> usize {
-	client.query("FROM system::subscriptions", None)
-		.await
-		.unwrap()
-		.first()
-		.map_or(0, |frame| frame.row_count())
+	client.query("FROM system::subscriptions", None).await.unwrap().first().map_or(0, |frame| frame.row_count())
 }
 
 async fn settles_at(client: &GrpcClient, expected: usize) -> bool {

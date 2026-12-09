@@ -234,7 +234,10 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 		.iter()
 		.filter(|column| column.name != SystemColumn::RowNumbers.name())
 		.map(|column| {
-			(column.name.as_str(), frame.rows.iter().map(|row| cell_text(&row.value(column.slot))).collect())
+			(
+				column.name.as_str(),
+				frame.rows.iter().map(|row| cell_text(&row.value(column.slot))).collect(),
+			)
 		})
 		.collect();
 
@@ -242,21 +245,15 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 
 	if has_row_numbers {
 		let header_width = "rownum".width();
-		let val_width_max = row_numbers
-			.iter()
-			.map(|rn| CellWidth::new(rn.width()))
-			.max()
-			.unwrap_or(CellWidth::new(0));
+		let val_width_max =
+			row_numbers.iter().map(|rn| CellWidth::new(rn.width())).max().unwrap_or(CellWidth::new(0));
 		natural_widths.push(header_width.max(val_width_max.width()));
 	}
 
 	for (name, values) in &columns {
 		let header_width = name.width();
-		let val_width_max = values
-			.iter()
-			.map(|value| CellWidth::new(value.width()))
-			.max()
-			.unwrap_or(CellWidth::new(0));
+		let val_width_max =
+			values.iter().map(|value| CellWidth::new(value.width())).max().unwrap_or(CellWidth::new(0));
 		natural_widths.push(header_width.max(val_width_max.width()));
 	}
 

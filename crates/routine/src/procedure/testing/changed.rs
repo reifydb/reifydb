@@ -26,10 +26,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 

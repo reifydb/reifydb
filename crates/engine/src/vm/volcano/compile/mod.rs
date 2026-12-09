@@ -55,8 +55,8 @@ use crate::{
 		scan::{
 			dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan,
 			remote::RemoteFetchNode, ringbuffer::RingBufferScan,
-			series::SeriesScanNode as VolcanoSeriesScanNode, series_tiered::TieredSeriesScanNode, table::TableScanNode,
-			view::ViewScanNode,
+			series::SeriesScanNode as VolcanoSeriesScanNode, series_tiered::TieredSeriesScanNode,
+			table::TableScanNode, view::ViewScanNode,
 		},
 		series_parameter::choose_series_range,
 		sort::SortNode,

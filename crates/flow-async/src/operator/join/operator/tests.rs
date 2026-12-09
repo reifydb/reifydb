@@ -73,12 +73,7 @@ use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
-	value::{
-		Value,
-		dictionary::DictionaryEntryId,
-		system_columns::SystemColumn,
-		value_type::ValueType,
-	},
+	value::{Value, dictionary::DictionaryEntryId, system_columns::SystemColumn, value_type::ValueType},
 };
 
 use crate::{
@@ -1052,12 +1047,10 @@ fn batch_column_names(layout: &RowLayout, rows: &[Row]) -> Vec<String> {
 	};
 	layout.user_columns()
 		.map(|column| column.name.clone())
-		.chain(
-			SystemColumn::ALL
-				.into_iter()
-				.filter(|system| holds_value(system.name()))
-				.map(|system| system.name().to_string()),
-		)
+		.chain(SystemColumn::ALL
+			.into_iter()
+			.filter(|system| holds_value(system.name()))
+			.map(|system| system.name().to_string()))
 		.collect()
 }
 

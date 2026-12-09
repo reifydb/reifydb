@@ -25,7 +25,8 @@ fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldType, Vec<Valu
 	let layout = RowLayout::default();
 	let rows = [overlay_row([])];
 	let bound = RowExpr::bind(expr, &layout, ctx)?;
-	let values = rows.iter().map(|row| bound.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
+	let values =
+		rows.iter().map(|row| bound.eval(row, ctx.statement)).collect::<Result<Vec<Value>, ValueError>>()?;
 	Ok((bound.field_type()?, values))
 }
 

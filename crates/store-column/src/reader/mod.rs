@@ -75,7 +75,11 @@ fn materialize(data: &BlockData, start: usize, end: usize, session: &VortexSessi
 		let values = read_range(chunks, start, end, session)?;
 		if values.len() != end - start {
 			return Err(StoreColumnError::PersistDeserialize {
-				reason: format!("column '{name}' gave {} rows for a window of {}", values.len(), end - start),
+				reason: format!(
+					"column '{name}' gave {} rows for a window of {}",
+					values.len(),
+					end - start
+				),
 			}
 			.into());
 		}
@@ -83,7 +87,9 @@ fn materialize(data: &BlockData, start: usize, end: usize, session: &VortexSessi
 	}
 	Ok((start..end)
 		.map(|_| {
-			let cells = columns.iter_mut().map(|cells| cells.next().expect("every column holds the whole window"));
+			let cells = columns
+				.iter_mut()
+				.map(|cells| cells.next().expect("every column holds the whole window"));
 			Row::new(Default::default(), cells.collect())
 		})
 		.collect())

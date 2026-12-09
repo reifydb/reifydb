@@ -4,13 +4,11 @@
 use std::str::FromStr;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
-	expression::{
-		Expression,
-		compound::IsVariantExpression,
-		name::display_label,
-		reference::{CallExpression, FieldAccessExpression},
-	},
+use reifydb_core::expression::{
+	Expression,
+	compound::IsVariantExpression,
+	name::display_label,
+	reference::{CallExpression, FieldAccessExpression},
 };
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_value::{
@@ -18,10 +16,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -41,14 +36,7 @@ fn variant_column(e: &IsVariantExpression) -> String {
 }
 
 fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
-	args.iter()
-		.map(|node| {
-			Ok((
-				base_type(&node.field.1),
-				node.is_nullable(),
-			))
-		})
-		.collect()
+	args.iter().map(|node| Ok((base_type(&node.field.1), node.is_nullable()))).collect()
 }
 
 fn routine_field(name: &str, function: &dyn Function, value_type: &ValueType) -> (String, FieldType) {
@@ -142,9 +130,12 @@ impl Binder<'_, '_> {
 				);
 			}
 		}
-		constant_of(name, Value::None {
-			inner: ValueType::Bool,
-		})
+		constant_of(
+			name,
+			Value::None {
+				inner: ValueType::Bool,
+			},
+		)
 	}
 
 	pub(super) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {

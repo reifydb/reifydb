@@ -20,8 +20,8 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
 			None => {
-				let column =
-					frame_column(&result.frames[0], "v").unwrap_or_else(|| panic!("no column v in {rql}"));
+				let column = frame_column(&result.frames[0], "v")
+					.unwrap_or_else(|| panic!("no column v in {rql}"));
 				let values: Vec<String> = (0..column.len()).map(|i| column[i].to_string()).collect();
 				format!("ok {values:?}")
 			}
@@ -61,5 +61,8 @@ fn series_bounds_that_are_not_numbers_are_an_error() {
 }
 
 fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _)| column == name).map(|(_, values)| values)
+	normalized_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _)| column == name)
+		.map(|(_, values)| values)
 }

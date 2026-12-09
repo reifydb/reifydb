@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::{encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	wire::WireFormat as ClientWireFormat,
 };
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;

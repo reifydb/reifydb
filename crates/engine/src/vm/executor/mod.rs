@@ -9,11 +9,11 @@ pub(crate) mod units;
 
 use std::{ops::Deref, sync::Arc};
 
-#[cfg(not(reifydb_single_threaded))]
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::{
 	catalog::Catalog, metrics::storage::metrics::MetricsReader, vtable::system::operator_libary::OperatorLibrary,
 };
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	execution::ExecutionResult, interface::catalog::policy::SessionOp, metrics::execution::ExecutionMetrics,
 };

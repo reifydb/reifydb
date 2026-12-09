@@ -42,13 +42,15 @@ fn host_sample_decode_keeps_the_row_number_cache_off_the_state_total() {
 	assert_eq!(rows.bytes.as_bytes(), 64);
 }
 
-
 fn emitted_text(text: &str) -> (RowShape, Vec<u8>) {
 	let shape = RowShape::new(RowFamily::Operator, vec![RowShapeField::unconstrained("name", ValueType::Utf8)]);
 	let mut row = shape.allocate_operator();
 	shape.set_values(&mut row, &[Value::Utf8(text.to_string())]);
 	let bytes = row.body().to_vec();
-	assert!(check_row(&shape, &bytes).is_ok(), "an untouched emitted row must pass, otherwise the refusals below prove nothing");
+	assert!(
+		check_row(&shape, &bytes).is_ok(),
+		"an untouched emitted row must pass, otherwise the refusals below prove nothing"
+	);
 	(shape, bytes)
 }
 

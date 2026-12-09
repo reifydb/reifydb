@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	Value, WalMode, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -13,6 +12,7 @@ use reifydb_core::{
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sub_flow::progress::pull_limit::PullLimit;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
 use crate::gate::{GatedPassThrough, gate, set_gate};
@@ -121,7 +121,11 @@ fn backlog(db: &TestDb, gate_name: &str, rounds: usize) -> Vec<CommitVersion> {
 fn price_view(db: &TestDb) -> ObjectId {
 	let frames = db.query("FROM system::views FILTER { name == 'price' }");
 	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'price' must name exactly one view");
 	match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
@@ -234,8 +238,16 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	assert!(price_commits_after(&db, first) < 2, "a producer with a new exact reader must still fold its backlog");
 	let frames = db.query("FROM app::cost SORT { id: asc }");
 	let frame = frames.first().expect("cost frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost has id");
-	let usd = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost has usd");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("cost has id");
+	let usd = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "usd")
+		.map(|(_, _, values)| values)
+		.expect("cost has usd");
 	let rows: Vec<(Value, Value)> = (0..ids.len()).map(|row| (ids[row].clone(), usd[row].clone())).collect();
 	assert_eq!(
 		rows,
@@ -255,8 +267,16 @@ fn create_cost(db: &TestDb, view: &str) {
 fn cost_rows(db: &TestDb) -> Vec<(Value, Option<Value>)> {
 	let frames = db.query("FROM app::cost SORT { id: asc }");
 	let frame = frames.first().expect("cost frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost has id");
-	let usd = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost has usd");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("cost has id");
+	let usd = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "usd")
+		.map(|(_, _, values)| values)
+		.expect("cost has usd");
 	(0..ids.len())
 		.map(|row| match usd[row].clone() {
 			Value::None {
@@ -405,7 +425,11 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 fn left_commits_after(db: &TestDb, from: CommitVersion) -> usize {
 	let frames = db.query("FROM system::views FILTER { name == 'left' }");
 	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("system::views must expose an id column");
 	let left = match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'left' has no numeric id in system::views, got {other:?}"),
@@ -637,7 +661,11 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 fn view_commits_after(db: &TestDb, name: &str, from: CommitVersion) -> usize {
 	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.map(|(_, _, values)| values)
+		.expect("system::views must expose an id column");
 	let view = match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'{name}' has no numeric id in system::views, got {other:?}"),

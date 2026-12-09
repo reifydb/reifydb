@@ -27,7 +27,9 @@ fn rows(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 	}))
 	.unwrap();
 	let rows = (0..len)
-		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.map(|row| {
+			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
+		})
 		.collect();
 	Frame {
 		layout: Arc::new(layout),
@@ -46,7 +48,11 @@ fn a_frame_emptied_by_take_still_renders_the_rownum_column() {
 	// Without the column, dropping the last row drops #rownum and the empty answer disagrees with the full one.
 	let numbered = rows(vec![
 		("x", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]),
-		(SystemColumn::RowNumbers.name(), SystemColumn::RowNumbers.ty(), vec![Value::Uint64(1), Value::Uint64(2)]),
+		(
+			SystemColumn::RowNumbers.name(),
+			SystemColumn::RowNumbers.ty(),
+			vec![Value::Uint64(1), Value::Uint64(2)],
+		),
 	]);
 	let frame = take(numbered, 0);
 

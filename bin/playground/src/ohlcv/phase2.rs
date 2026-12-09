@@ -11,17 +11,19 @@ use std::{
 };
 
 use reifydb::{
-	Clock,
-	Database,
-	IdentityId,
-	SqliteConfig,
-	ValueError,
-	column::{block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values, persist::serialize_block, store::ColumnStore,},
+	Clock, Database, IdentityId, SqliteConfig, ValueError,
+	column::{
+		block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values,
+		persist::serialize_block, store::ColumnStore,
+	},
 	core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	embedded,
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
-	value::{params::Params, value::{Value, duration::Duration}},
+	value::{
+		params::Params,
+		value::{Value, duration::Duration},
+	},
 };
 
 use crate::{
@@ -81,13 +83,12 @@ fn values_as_i128(values: &[Value]) -> Result<Vec<i128>, String> {
 
 fn named_rows(columns: &[Column]) -> Vec<Params> {
 	let len = columns.first().map_or(0, |column| column.values.len());
-	(0..len)
-		.map(|row| {
-			let cells: HashMap<String, Value> =
-				columns.iter().map(|column| (column.name.clone(), column.values[row].clone())).collect();
-			Params::Named(Arc::new(cells))
-		})
-		.collect()
+	(0..len).map(|row| {
+		let cells: HashMap<String, Value> =
+			columns.iter().map(|column| (column.name.clone(), column.values[row].clone())).collect();
+		Params::Named(Arc::new(cells))
+	})
+	.collect()
 }
 
 fn to_rows(columns: &[Vec<i128>]) -> Vec<Box<[i128]>> {

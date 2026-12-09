@@ -56,7 +56,12 @@ impl QueryNode for VirtualScanNode {
 			}
 			match self.virtual_table.next(rx)? {
 				Some(vtable_batch) => {
-					self.ready = split_against(&self.layout, &vtable_batch.layout, vtable_batch.rows, &self.source)?
+					self.ready = split_against(
+						&self.layout,
+						&vtable_batch.layout,
+						vtable_batch.rows,
+						&self.source,
+					)?
 				}
 				None => return Ok(None),
 			}

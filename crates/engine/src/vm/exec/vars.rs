@@ -12,10 +12,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{
-			ValueType,
-			field::is_sumtype_tag_type,
-		},
+		value_type::{ValueType, field::is_sumtype_tag_type},
 	},
 };
 
@@ -176,9 +173,11 @@ impl<'a> Vm<'a> {
 		field_name: &str,
 	) -> Result<Option<Value>, ValueError> {
 		let tag_name = format!("{field_name}_tag");
-		let Some(column) = layout.columns().iter().find(|column| {
-			column.name == tag_name && is_sumtype_tag_type(&column.field_type)
-		}) else {
+		let Some(column) = layout
+			.columns()
+			.iter()
+			.find(|column| column.name == tag_name && is_sumtype_tag_type(&column.field_type))
+		else {
 			return Ok(None);
 		};
 		let Some(id) = column.field_type.sumtype else {

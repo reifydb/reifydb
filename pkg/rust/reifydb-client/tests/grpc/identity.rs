@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
 use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{Frame, GrpcClient, Value, WireFormat};
-use reifydb_value::params::Params;
+use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_value::{error::ValueError, params::Params};
 use tokio::runtime::Runtime;
 
 use crate::common::{cleanup_server, create_server_instance, start_server_and_get_grpc_port};
 
 fn column_value(frames: &[Frame], column: &str) -> Value {
 	let frame = frames.first().expect("one frame");
-	let col = frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
+	let col =
+		frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
 	col[0].clone()
 }
 

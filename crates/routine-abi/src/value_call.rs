@@ -3,6 +3,7 @@
 
 #[cfg(reifydb_assertions)]
 use std::mem::discriminant;
+
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowOverlayIndex, RowSlot},

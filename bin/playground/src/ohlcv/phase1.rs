@@ -4,8 +4,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb::{
-	Clock,
-	ValueError,
+	Clock, ValueError,
 	column::{
 		block::BlockData,
 		compress::{CompressionProfile, Compressor},
@@ -179,7 +178,11 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 	for (b, rows) in layout.blocks.iter().enumerate() {
 		let mut cols = columns(ds, rows, variant, layout.with_pool);
 		if layout.with_rownum {
-			cols.push(column("#rownum", ValueType::Uint64, rows.iter().map(|&(_, i)| Value::Uint64(i as u64 + 1))));
+			cols.push(column(
+				"#rownum",
+				ValueType::Uint64,
+				rows.iter().map(|&(_, i)| Value::Uint64(i as u64 + 1)),
+			));
 		}
 		names = cols.iter().map(|c| c.name.clone()).collect();
 		let mut schema = Vec::with_capacity(cols.len());

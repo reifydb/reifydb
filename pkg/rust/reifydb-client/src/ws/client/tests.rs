@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
 use std::sync::Arc;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
+
+use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{Value, diff_type::DiffType, value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, diff_type::DiffType, value_type::ValueType},
+};
 
 use super::ClientResponse;
 use crate::{
@@ -17,8 +19,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	int32_frame("id", id)
-		.with_op(DiffType::Update)
+	int32_frame("id", id).with_op(DiffType::Update)
 }
 
 fn rbcf(frames: &[Frame]) -> Vec<u8> {
@@ -88,8 +89,7 @@ fn malformed_body() -> JsonValue {
 }
 
 fn valid_body() -> JsonValue {
-	let frame = int32_frame("id", 7)
-		.with_op(DiffType::Update);
+	let frame = int32_frame("id", 7).with_op(DiffType::Update);
 	json!({ "frames": convert_frames(&[frame]).expect("the frame converts") })
 }
 

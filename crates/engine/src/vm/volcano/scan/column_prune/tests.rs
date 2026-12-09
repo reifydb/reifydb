@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
-};
-
+use reifydb_core::interface::catalog::id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId};
 use reifydb_value::value::datetime::DateTime;
 
 use super::*;

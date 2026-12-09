@@ -61,7 +61,9 @@ impl Frame {
 			.columns()
 			.iter()
 			.filter_map(|column| SystemColumn::from_name(&column.name).map(|system| (system, column)))
-			.filter(|(_, column)| rows.is_empty() || rows.iter().any(|row| !is_none(&row.value(column.slot))))
+			.filter(|(_, column)| {
+				rows.is_empty() || rows.iter().any(|row| !is_none(&row.value(column.slot)))
+			})
 			.collect();
 		system.sort_by_key(|(system, _)| SystemColumn::ALL.iter().position(|other| other == system));
 		for (system, column) in system {
@@ -216,7 +218,9 @@ impl Display for Frame {
 			.rows
 			.iter()
 			.map(|row| {
-				columns.iter().map(|column| escape_control_chars(&cell_text(&row.value(column.slot)))).collect()
+				columns.iter()
+					.map(|column| escape_control_chars(&cell_text(&row.value(column.slot))))
+					.collect()
 			})
 			.collect();
 

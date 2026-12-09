@@ -3,9 +3,7 @@
 
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{
-	system_columns::SystemColumn,
-};
+use reifydb_value::value::system_columns::SystemColumn;
 
 const INSERT_T: &str = "INSERT test::t [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}]";
 

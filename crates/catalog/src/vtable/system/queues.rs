@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::{
 	CatalogStore,
@@ -65,7 +68,9 @@ impl BaseVTable for SystemQueueQueues {
 				Some(deduplicate) if deduplicate.is_forever() => {
 					(Value::Utf8(deduplicate.by.join(",")), Value::none())
 				}
-				Some(deduplicate) => (Value::Utf8(deduplicate.by.join(",")), Value::Duration(deduplicate.ttl)),
+				Some(deduplicate) => {
+					(Value::Utf8(deduplicate.by.join(",")), Value::Duration(deduplicate.ttl))
+				}
 				None => (Value::none_of(ValueType::Utf8), Value::none()),
 			};
 			rows.push(vec![
@@ -92,7 +97,25 @@ impl BaseVTable for SystemQueueQueues {
 		}
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "partition_by", "ordered_by", "deduplicate_by", "deduplicate_ttl", "time_domain", "time_column", "depth", "in_flight", "blocked_keys", "oldest_due_at"], rows)?))
+		Ok(Some(Batch::new(
+			&self.vtable,
+			&[
+				"id",
+				"namespace_id",
+				"name",
+				"partition_by",
+				"ordered_by",
+				"deduplicate_by",
+				"deduplicate_ttl",
+				"time_domain",
+				"time_column",
+				"depth",
+				"in_flight",
+				"blocked_keys",
+				"oldest_due_at",
+			],
+			rows,
+		)?))
 	}
 
 	fn vtable(&self) -> &VTable {

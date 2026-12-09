@@ -549,7 +549,11 @@ fn declared() -> Option<RowLayout> {
 }
 
 fn shape(schema: Option<RowLayout>) -> Vec<(String, FieldType)> {
-	schema.expect("a schema").columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect()
+	schema.expect("a schema")
+		.columns()
+		.iter()
+		.map(|column| (column.name.clone(), column.field_type.clone()))
+		.collect()
 }
 
 fn dictionaries(schema: Option<RowLayout>) -> Vec<(String, Option<DictionaryId>)> {

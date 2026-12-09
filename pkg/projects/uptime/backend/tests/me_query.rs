@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::value::error::ValueError;
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, IdentityId, Value, WithSubsystem, server,
-	value::{
-		params::Params,
-		value::identity::IdentityKind,
-	},
+	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	value::{error::ValueError, params::Params, value::identity::IdentityKind},
 };
-use reifydb::Frame;
 use reifydb_uptime::migration_path;
 
 const ME: &str = "map { id: $identity.id, name: $identity.name, kind: $identity.kind }";

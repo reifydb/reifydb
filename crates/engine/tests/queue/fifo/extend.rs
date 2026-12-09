@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -18,6 +16,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, datetime::DateTime};
 
@@ -55,14 +54,26 @@ fn state_of(t: &TestEngine, queue: QueueId) -> QueueItemState {
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
 	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "token")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn deadline_of(frames: &[Frame]) -> DateTime {
-	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "deadline").unwrap().2[0].clone() {
+	match typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "deadline")
+		.unwrap()
+		.2[0]
+	.clone()
+	{
 		Value::DateTime(d) => d,
 		other => panic!("deadline must be DateTime, got {other:?}"),
 	}

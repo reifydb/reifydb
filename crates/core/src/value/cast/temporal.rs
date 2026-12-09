@@ -58,9 +58,12 @@ macro_rules! impl_to_temporal {
 						..
 					} = &proper_fragment
 					{
-						if &**source_text == val || source_text.contains(&format!("\"{}\"", val)) {
+						if &**source_text == val
+							|| source_text.contains(&format!("\"{}\"", val))
+						{
 							let offset = val.find(&**error_text).unwrap_or(0);
-							e.0.fragment = proper_fragment.sub_fragment(offset, error_text.len());
+							e.0.fragment =
+								proper_fragment.sub_fragment(offset, error_text.len());
 						} else {
 							e.0.fragment = proper_fragment.clone();
 						}

@@ -199,7 +199,13 @@ impl InlineRows {
 			})
 			.collect();
 		typed_column(Some(wide), values, |row, expected, found| {
-			internal_error!("inline column {} row {} is {}, but the column is {}", name, row, found, expected)
+			internal_error!(
+				"inline column {} row {} is {}, but the column is {}",
+				name,
+				row,
+				found,
+				expected
+			)
 		})
 	}
 
@@ -231,8 +237,12 @@ impl InlineRows {
 			let (all_values, first_value_type) =
 				Self::eval_column_values(&session, &rows_data, &column_name)?;
 
-			let (field_type, values) =
-				Self::materialize_inferred_column(&session, &all_values, first_value_type, &column_name)?;
+			let (field_type, values) = Self::materialize_inferred_column(
+				&session,
+				&all_values,
+				first_value_type,
+				&column_name,
+			)?;
 			columns.push((column_name, field_type, values));
 		}
 

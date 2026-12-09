@@ -124,7 +124,9 @@ fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> (String, Fi
 
 fn value_field(value: &Value) -> FieldType {
 	match value {
-		Value::Decimal(decimal) => FieldType::from(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale()))),
+		Value::Decimal(decimal) => {
+			FieldType::from(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())))
+		}
 		Value::None {
 			inner: ValueType::Any,
 		} => FieldType::default(),
@@ -177,7 +179,10 @@ impl Binder<'_, '_> {
 			Expression::AccessSource(access) => Ok(self.access(access)?),
 			Expression::Constant(constant) => {
 				let (value, field_type) = constant_value(constant)?;
-				Ok(Node::new(Kind::Constant(value), (display_label(expression).text().to_string(), field_type))?)
+				Ok(Node::new(
+					Kind::Constant(value),
+					(display_label(expression).text().to_string(), field_type),
+				)?)
 			}
 			Expression::Prefix(prefix) => match prefix.operator {
 				PrefixOperator::Not(_) => self.not(expression, prefix),

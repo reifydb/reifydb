@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{
-	error::Diagnostic,
-	params::Params,
-	value::Value,
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 const TARGETS: [&str; 4] = ["s::t", "s::r", "s::q", "s::x"];
 

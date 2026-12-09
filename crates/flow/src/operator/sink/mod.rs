@@ -29,8 +29,8 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	value::{
-		Value, datetime::DateTime, identity::IdentityId, partition::Partition,
-		row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+		Value, datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
+		system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 use smallvec::SmallVec;

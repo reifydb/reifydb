@@ -409,8 +409,7 @@ fn every_runtime_digest_input_error_names_the_function_written_for_the_slot_that
 	];
 	for (calls, x, code, function) in cases {
 		for (operator, core) in cores(&calls) {
-			let (row_layout, rows) =
-				one_row([("x", x.clone()), ("y", digest())]);
+			let (row_layout, rows) = one_row([("x", x.clone()), ("y", digest())]);
 			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 			let error = core.slot_views(&input, &rows).err().expect("the x slot must refuse its input");
 			let other = if function == DIGEST_FUNCTION {
@@ -446,8 +445,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	];
 	for (call, help) in runtime {
 		for (operator, core) in cores(&[("p", call)]) {
-			let (row_layout, rows) =
-				one_row([("latency", Value::float64(1.5))]);
+			let (row_layout, rows) = one_row([("latency", Value::float64(1.5))]);
 			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 			let error = core
 				.slot_views(&input, &rows)
@@ -824,8 +822,11 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 		let got =
 			await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));
 		assert_eq!(got, expected, "{step}: the view must equal the batch query");
-		let view_names: Vec<String> =
-			db.query("FROM app::clash")[0].layout.user_columns().map(|column| column.name.clone()).collect();
+		let view_names: Vec<String> = db.query("FROM app::clash")[0]
+			.layout
+			.user_columns()
+			.map(|column| column.name.clone())
+			.collect();
 		let batch_names: Vec<String> =
 			db.query(&batch)[0].layout.user_columns().map(|column| column.name.clone()).collect();
 		assert_eq!(view_names, batch_names, "{step}: the view must expose exactly the declared outputs");

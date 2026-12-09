@@ -113,9 +113,11 @@ pub fn dtype_of(field_type: &FieldType, nullable: bool) -> DType {
 			),
 			nullability,
 		),
-		ValueType::Int128 | ValueType::Uint128 | ValueType::Uuid4 | ValueType::Uuid7 | ValueType::IdentityId => {
-			fixed_dtype(WIDE_WIDTH, nullability)
-		}
+		ValueType::Int128
+		| ValueType::Uint128
+		| ValueType::Uuid4
+		| ValueType::Uuid7
+		| ValueType::IdentityId => fixed_dtype(WIDE_WIDTH, nullability),
 		ValueType::DictionaryId => fixed_dtype(DICTIONARY_ENTRY_WIDTH, nullability),
 		ValueType::Utf8
 		| ValueType::Enum(_)
@@ -279,7 +281,9 @@ impl ColumnWriter {
 			Cells::Float64(values) => put(values, row.f64(slot)),
 			Cells::Date(values) => put(values, row.date(slot).map(|date| date.to_days_since_epoch())),
 			Cells::DateTime(values) => put(values, row.datetime(slot).map(|instant| instant.to_nanos())),
-			Cells::Time(values) => put(values, row.time(slot).map(|time| time.to_nanos_since_midnight() as i64)),
+			Cells::Time(values) => {
+				put(values, row.time(slot).map(|time| time.to_nanos_since_midnight() as i64))
+			}
 			Cells::Duration {
 				months,
 				days,
@@ -297,8 +301,12 @@ impl ColumnWriter {
 				let cell = match &self.bare {
 					Some(ValueType::Int128) => row.i128(slot).map(|value| ordered(value).to_vec()),
 					Some(ValueType::Uint128) => row.u128(slot).map(|value| ordered(value).to_vec()),
-					Some(ValueType::Uuid4) => row.uuid4(slot).map(|value| value.as_bytes().to_vec()),
-					Some(ValueType::Uuid7) => row.uuid7(slot).map(|value| value.as_bytes().to_vec()),
+					Some(ValueType::Uuid4) => {
+						row.uuid4(slot).map(|value| value.as_bytes().to_vec())
+					}
+					Some(ValueType::Uuid7) => {
+						row.uuid7(slot).map(|value| value.as_bytes().to_vec())
+					}
 					Some(ValueType::IdentityId) => {
 						row.identity_id(slot).map(|value| value.as_bytes().to_vec())
 					}
@@ -385,7 +393,10 @@ impl ColumnWriter {
 			}
 		};
 		if !defined && !self.nullable {
-			return Err(internal_error!("a column of type {:?} holds a none but is not optional", self.declared));
+			return Err(internal_error!(
+				"a column of type {:?} holds a none but is not optional",
+				self.declared
+			));
 		}
 		self.valid.push(defined);
 		Ok(())
@@ -415,10 +426,11 @@ impl ColumnWriter {
 			Cells::Uint64(values) => PrimitiveArray::new(values, validity).into_array(),
 			Cells::Float32(values) => PrimitiveArray::new(values, validity).into_array(),
 			Cells::Float64(values) => PrimitiveArray::new(values, validity).into_array(),
-			Cells::Date(values) => {
-				TemporalArray::new_date(PrimitiveArray::new(values, validity).into_array(), TimeUnit::Days)
-					.into_array()
-			}
+			Cells::Date(values) => TemporalArray::new_date(
+				PrimitiveArray::new(values, validity).into_array(),
+				TimeUnit::Days,
+			)
+			.into_array(),
 			Cells::DateTime(values) => PrimitiveArray::new(values, validity).into_array(),
 			Cells::Time(values) => TemporalArray::new_time(
 				PrimitiveArray::new(values, validity).into_array(),
@@ -461,7 +473,8 @@ impl ColumnWriter {
 				..
 			} => DecimalArray::new(Buffer::from(values), decimal, validity).into_array(),
 			Cells::Binary(values) => {
-				VarBinViewArray::from_iter(values, DType::Binary(nullability(self.nullable))).into_array()
+				VarBinViewArray::from_iter(values, DType::Binary(nullability(self.nullable)))
+					.into_array()
 			}
 		}
 	}
@@ -488,7 +501,8 @@ pub fn column_values(
 	};
 	match &bare {
 		ValueType::Bool => {
-			let bits = array.clone().execute::<BoolArray>(&mut ctx).map_err(vortex("read"))?.into_bit_buffer();
+			let bits =
+				array.clone().execute::<BoolArray>(&mut ctx).map_err(vortex("read"))?.into_bit_buffer();
 			cells.collect(|index| Ok(Value::Bool(bits.value(index))))
 		}
 		ValueType::Int8 => primitive_values::<i8>(array, &mut ctx, &cells),
@@ -519,9 +533,9 @@ pub fn column_values(
 			let storage = extension_storage(array, &mut ctx)?;
 			let nanos = storage.as_slice::<i64>();
 			cells.collect(|index| {
-				Time::from_nanos_since_midnight(nanos[index] as u64)
-					.map(Value::Time)
-					.ok_or_else(|| corrupt(format!("{} nanoseconds is not a time of day", nanos[index])))
+				Time::from_nanos_since_midnight(nanos[index] as u64).map(Value::Time).ok_or_else(|| {
+					corrupt(format!("{} nanoseconds is not a time of day", nanos[index]))
+				})
 			})
 		}
 		ValueType::Duration => {
@@ -531,7 +545,9 @@ pub fn column_values(
 			let nanos = primitive(parts.unmasked_field(2), &mut ctx)?;
 			let (months, days, nanos) =
 				(months.as_slice::<i32>(), days.as_slice::<i32>(), nanos.as_slice::<i64>());
-			cells.collect(|index| Ok(Value::Duration(Duration::new(months[index], days[index], nanos[index])?)))
+			cells.collect(|index| {
+				Ok(Value::Duration(Duration::new(months[index], days[index], nanos[index])?))
+			})
 		}
 		ValueType::Int128 => {
 			let storage = fixed_bytes(array, WIDE_WIDTH, &mut ctx)?;
@@ -541,7 +557,9 @@ pub fn column_values(
 		ValueType::Uint128 => {
 			let storage = fixed_bytes(array, WIDE_WIDTH, &mut ctx)?;
 			let bytes = storage.as_slice::<u8>();
-			cells.collect(|index| Ok(Value::Uint128(u128::from_ordered(fixed_at(bytes, WIDE_WIDTH, index)))))
+			cells.collect(|index| {
+				Ok(Value::Uint128(u128::from_ordered(fixed_at(bytes, WIDE_WIDTH, index))))
+			})
 		}
 		ValueType::Uuid4 => {
 			let storage = fixed_bytes(array, WIDE_WIDTH, &mut ctx)?;
@@ -562,9 +580,10 @@ pub fn column_values(
 			let storage = fixed_bytes(array, DICTIONARY_ENTRY_WIDTH, &mut ctx)?;
 			let bytes = storage.as_slice::<u8>();
 			cells.collect(|index| {
-				let mut entry: [u8; DICTIONARY_ENTRY_WIDTH] = fixed_at(bytes, DICTIONARY_ENTRY_WIDTH, index)
-					.try_into()
-					.map_err(|_| corrupt("a dictionary entry is not 17 bytes".to_string()))?;
+				let mut entry: [u8; DICTIONARY_ENTRY_WIDTH] =
+					fixed_at(bytes, DICTIONARY_ENTRY_WIDTH, index).try_into().map_err(|_| {
+						corrupt("a dictionary entry is not 17 bytes".to_string())
+					})?;
 				entry.reverse();
 				Ok(Value::DictionaryId(decode(&entry)))
 			})
@@ -575,13 +594,22 @@ pub fn column_values(
 		} => {
 			let decimals = array.clone().execute::<DecimalArray>(&mut ctx).map_err(vortex("read"))?;
 			let unscaled = match_each_decimal_value_type!(decimals.values_type(), |T| {
-				decimals.buffer::<T>().iter().map(|value| value.to_i256()).collect::<Option<Vec<i256>>>()
+				decimals.buffer::<T>()
+					.iter()
+					.map(|value| value.to_i256())
+					.collect::<Option<Vec<i256>>>()
 			})
 			.ok_or_else(|| corrupt("a decimal does not widen to 256 bits".to_string()))?;
 			cells.collect(|index| {
 				Decimal::from_parts(I256::from_le_bytes(unscaled[index].to_le_bytes()), scale.value())
 					.map(Value::Decimal)
-					.ok_or_else(|| corrupt(format!("{} is not a decimal of scale {}", unscaled[index], scale.value())))
+					.ok_or_else(|| {
+						corrupt(format!(
+							"{} is not a decimal of scale {}",
+							unscaled[index],
+							scale.value()
+						))
+					})
 			})
 		}
 		ValueType::Utf8 => {

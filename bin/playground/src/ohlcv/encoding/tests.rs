@@ -44,7 +44,10 @@ fn primitive(array: &ArrayRef) -> PrimitiveArray {
 
 fn contents(block: &[ArrayRef]) -> (Vec<Vec<i64>>, Vec<u64>) {
 	let (volume, prices) = block.split_last().unwrap();
-	(prices.iter().map(|array| primitive(array).as_slice::<i64>().to_vec()).collect(), primitive(volume).as_slice::<u64>().to_vec())
+	(
+		prices.iter().map(|array| primitive(array).as_slice::<i64>().to_vec()).collect(),
+		primitive(volume).as_slice::<u64>().to_vec(),
+	)
 }
 
 fn bars_desc() -> Vec<ArrayRef> {
@@ -52,7 +55,8 @@ fn bars_desc() -> Vec<ArrayRef> {
 		days: 1,
 		..EquityConfig::default()
 	});
-	let desc = |values: &[i64]| -> ArrayRef { PrimitiveArray::from_iter(values.iter().rev().copied()).into_array() };
+	let desc =
+		|values: &[i64]| -> ArrayRef { PrimitiveArray::from_iter(values.iter().rev().copied()).into_array() };
 	vec![
 		desc(&bars.ts),
 		desc(&bars.open),

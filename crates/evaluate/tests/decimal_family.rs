@@ -9,10 +9,7 @@ use std::str::FromStr;
 
 use common::{Column, Env, Output, arith, batch, cast, col, column, compare, frag, number, prefix, rows, strings};
 use reifydb_core::expression::{Expression, compound::PrefixOperator, constant::ConstantExpression};
-use reifydb_evaluate::{
-	expression::context::EvalContext,
-	tree::row::eval_constant,
-};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -27,9 +24,9 @@ use reifydb_value::{
 fn compared(op: &str, left: Column, right: Column) -> Vec<Option<bool>> {
 	let left = col("left", left.1.value_type.unwrap(), left.2);
 	let right = col("right", right.1.value_type.unwrap(), right.2);
-	let output = Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
-	output.2
-		.iter()
+	let output =
+		Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
+	output.2.iter()
 		.map(|value| match value {
 			Value::Bool(value) => Some(*value),
 			Value::None {

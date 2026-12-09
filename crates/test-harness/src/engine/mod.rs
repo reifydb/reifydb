@@ -8,7 +8,6 @@ use std::thread::sleep;
 use std::time::Duration as StdDuration;
 use std::{ops::Deref, sync::Arc, thread};
 
-use reifydb_codec::frame::Frame;
 use reifydb_catalog::{
 	cache::CatalogCache,
 	catalog::{
@@ -17,6 +16,7 @@ use reifydb_catalog::{
 		table::{TableColumnToCreate, TableToCreate},
 	},
 };
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
 	common::{CommitVersion, TimeSource},

@@ -208,7 +208,7 @@ fn series_headers_are_the_key_and_the_data_columns() {
 
 #[test]
 fn a_tagged_series_puts_the_tag_column_after_the_key() {
-	// The "tag" column must sit between the key and the data columns, otherwise every data column gets the wrong name.
+	// The "tag" column must sit between key and data columns, otherwise every data column gets the wrong name.
 	let db = series_db();
 	db.admin("CREATE ENUM test::status { Active, Inactive }");
 	db.admin("CREATE SERIES test::tg { k: uint64, value: float64 } WITH { key: k, tag: test::status }");
@@ -278,7 +278,7 @@ fn a_key_range_trims_rows_inside_the_edge_bucket() {
 
 #[test]
 fn a_key_range_prunes_the_buckets_outside_it() {
-	// A window inside one bucket must exclude every neighbouring key, which a count alone misses with swapped bounds.
+	// A window inside one bucket must exclude every neighbouring key; a count alone misses swapped bounds.
 	let db = series_db();
 	plain_series(&db);
 	insert_keys(&db, "test::s", 1..=25);
@@ -293,7 +293,7 @@ fn a_key_range_prunes_the_buckets_outside_it() {
 
 #[test]
 fn a_partition_filter_returns_only_that_partition() {
-	// Every partition's blocks share one series, so a scan that ignores the partition must not leak the other one's rows.
+	// Partitions share one series, so a scan that ignores the partition must not leak the other one's rows.
 	let db = series_db();
 	db.admin(
 		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
@@ -312,7 +312,7 @@ fn a_partition_filter_returns_only_that_partition() {
 
 #[test]
 fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
-	// An integer key has no key based seal for a partition that stops mid bucket, so without the seal delay it never seals.
+	// An integer key partition that stops mid bucket never seals without the seal delay.
 	let db = series_db();
 	db.admin(
 		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
@@ -331,7 +331,7 @@ fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
 
 #[test]
 fn a_fast_partition_does_not_seal_a_slow_one() {
-	// The key rule must read the writing partition's own newest key, otherwise a busy partition seals a quiet one's live bucket.
+	// The key rule must read the writing partition's newest key, or a busy partition seals a quiet live bucket.
 	let db = series_db();
 	db.admin(
 		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",

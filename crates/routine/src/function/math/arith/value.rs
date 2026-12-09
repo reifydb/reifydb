@@ -324,7 +324,9 @@ fn run_of(left: &ValueType, right: &ValueType) -> Option<Run> {
 fn preamble(ctx: &FunctionContext, left: &Value, right: &Value, op: ArithOp) -> Result<Option<Value>, RoutineError> {
 	for (argument_index, operand) in [left, right].into_iter().enumerate() {
 		if matches!(operand, Value::Any(inner) if is_none(inner)) {
-			return Err(internal_error!("an Any value can not hold a none, argument {}", argument_index).into());
+			return Err(
+				internal_error!("an Any value can not hold a none, argument {}", argument_index).into()
+			);
 		}
 	}
 	ensure_numeric_value(ctx, left, 0)?;
@@ -466,7 +468,10 @@ pub(crate) fn dispatch_two_value(
 			}
 			match Value::zero_of(&computed.target) {
 				Some(zero) => Ok(Answer::of(zero)),
-				None => Err(internal_error!("arith answered {} which has no zero", computed.target).into()),
+				None => {
+					Err(internal_error!("arith answered {} which has no zero", computed.target)
+						.into())
+				}
 			}
 		}
 	}

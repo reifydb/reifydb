@@ -170,7 +170,8 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 				writer.append_value(value).expect("bench cell writes");
 			}
 			let array = writer.finish();
-			let compressed = compressor.compress(ty.clone(), field_type, array).expect("bench chunk compresses");
+			let compressed =
+				compressor.compress(ty.clone(), field_type, array).expect("bench chunk compresses");
 			match slot {
 				None => *slot = Some(compressed),
 				Some(column) => column.chunks.extend(compressed.chunks),

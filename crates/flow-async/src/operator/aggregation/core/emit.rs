@@ -15,10 +15,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		datetime::DateTime,
-		value_type::{
-			ValueType,
-			field::FieldType,
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 

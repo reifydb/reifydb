@@ -48,7 +48,9 @@ impl BaseVTable for SystemWindowedViewGroupMembers {
 			.into_iter()
 			.flat_map(|group| {
 				let group_id = group.id.0;
-				group.members.into_iter().map(move |member| vec![Value::uint64(group_id), Value::uint64(member.0)])
+				group.members
+					.into_iter()
+					.map(move |member| vec![Value::uint64(group_id), Value::uint64(member.0)])
 			})
 			.collect();
 
