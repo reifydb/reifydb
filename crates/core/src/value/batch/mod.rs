@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use arrow_array::{Array, ArrayRef, RecordBatch, RecordBatchOptions};
 use arrow_schema::{ArrowError, FieldRef, Schema};
 use reifydb_value::{
-	error::{Diagnostic, ValueError},
+	error::ValueError,
 	value::{
 		Value,
 		column_view::ColumnView,
@@ -21,7 +21,7 @@ use reifydb_value::{
 use crate::{
 	error::CoreError,
 	internal_error,
-	value::column::{builder::ColumnBuilder, factory::from_one},
+	value::column::factory::from_one,
 };
 pub mod combine;
 pub mod encoded;
@@ -48,55 +48,6 @@ pub fn empty_batch() -> RecordBatch {
 
 pub fn single_row<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> Result<RecordBatch, ValueError> {
 	batch(values.into_iter().map(|(name, value)| from_one(name, value)).collect())
-}
-
-pub fn from_rows(names: &[&str], rows: &[Vec<Value>]) -> Result<RecordBatch, ValueError> {
-	let mut builders: Vec<ColumnBuilder> = (0..names.len())
-		.map(|i| match rows.iter().map(|row| &row[i]).find(|value| !matches!(value, Value::None { .. })) {
-			Some(value) => ColumnBuilder::with_capacity(value.get_type(), rows.len()),
-			None => ColumnBuilder::untyped_none(),
-		})
-		.collect();
-
-	for row in rows {
-		assert_eq!(row.len(), names.len(), "row length does not match column count");
-		for (builder, value) in builders.iter_mut().zip(row) {
-			builder.push_value(value.clone());
-		}
-	}
-
-	batch(names.iter().zip(builders).map(|(name, builder)| builder.finish(name)).collect())
-}
-
-pub fn try_from_records(param: &str, records: &[Value]) -> Result<RecordBatch, ValueError> {
-	let Some(Value::Record(first_fields)) = records.first() else {
-		return Ok(empty_batch());
-	};
-	let names: Vec<String> = first_fields.iter().map(|(name, _)| name.clone()).collect();
-
-	let mut rows = Vec::with_capacity(records.len());
-	for (row, record) in records.iter().enumerate() {
-		let Value::Record(fields) = record else {
-			return Err(record_shape_error(param, row, "is not a record"));
-		};
-		if let Some((extra, _)) = fields.iter().find(|(name, _)| !names.contains(name)) {
-			return Err(record_shape_error(param, row, &format!("has unexpected field `{extra}`")));
-		}
-		let mut ordered = Vec::with_capacity(names.len());
-		for name in &names {
-			let value = fields
-				.iter()
-				.find(|(field_name, _)| field_name == name)
-				.ok_or_else(|| record_shape_error(param, row, &format!("is missing field `{name}`")))?
-				.1
-				.clone();
-			ordered.push(value);
-		}
-		rows.push(ordered);
-	}
-
-	let name_refs: Vec<&str> = names.iter().map(String::as_str).collect();
-	from_rows(&name_refs, &rows)
 }
 
 pub fn views(batch: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
@@ -127,16 +78,6 @@ fn assemble(
 		&RecordBatchOptions::new().with_row_count(Some(row_count)),
 	)
 	.map_err(frame_error)
-}
-
-fn record_shape_error(param: &str, row: usize, detail: &str) -> ValueError {
-	ValueError(Box::new(Diagnostic {
-		code: "PARAM_001".to_string(),
-		message: format!("parameter `{param}` row {row} {detail}"),
-		label: Some("row shape mismatch".to_string()),
-		help: Some("every row in a list-of-records parameter must share the same fields as row 0".to_string()),
-		..Default::default()
-	}))
 }
 
 #[cfg(test)]

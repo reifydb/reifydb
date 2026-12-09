@@ -71,10 +71,9 @@ pub fn values(array: &LargeBinaryArray) -> Vec<Value> {
 }
 
 pub fn get_value(array: &LargeBinaryArray, declared_type: Option<&ValueType>, index: usize) -> Value {
-	match (get(array, index), declared_type) {
-		(Some(value), Some(ValueType::List(_)) | Some(ValueType::Record(_))) => value,
-		(Some(value), _) => Value::Any(Box::new(value)),
-		(None, _) => Value::none(),
+	match get(array, index) {
+		Some(value) => Value::from_any_cell(value, declared_type),
+		None => Value::none(),
 	}
 }
 

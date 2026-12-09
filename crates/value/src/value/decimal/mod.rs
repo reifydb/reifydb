@@ -19,6 +19,7 @@ use crate::{
 
 pub mod parse;
 pub mod unscaled;
+pub mod widen;
 
 mod from_primitive;
 mod serialize;

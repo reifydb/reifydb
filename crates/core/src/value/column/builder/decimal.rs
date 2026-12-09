@@ -11,7 +11,10 @@ use arrow_buffer::{NullBuffer, i256};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	container::decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalArray, DecimalView, decimal_at},
-	decimal::Decimal,
+	decimal::{
+		Decimal,
+		widen::{integer_digits, widened_decimal},
+	},
 };
 
 use crate::value::column::builder::array::primitive_builder;
@@ -197,21 +200,16 @@ impl DecimalBuilder {
 					.expect("a decimal builder holds only valid decimals")
 			})
 			.collect();
-		let integer_digits = |decimal: &Decimal| decimal.digits().saturating_sub(decimal.scale());
-		let needed = existing.iter().chain([value]).map(integer_digits).max().unwrap_or(0);
-		let wide_scale = scale.max(value.scale()).min(Precision::MAX.value() - needed);
+		let held = existing.iter().map(integer_digits).max().unwrap_or(0);
+		let (wide_precision, wide_scale) =
+			widened_decimal(Precision::new(precision), Scale::new(scale), held, value);
 		let round = |decimal: &Decimal| {
-			decimal.round_to_scale(wide_scale)
+			decimal.round_to_scale(wide_scale.value())
 				.expect("rounding never adds a whole digit past the widest value")
 		};
 		let rounded: Vec<Decimal> = existing.iter().map(round).collect();
 		let fitted = round(value);
-		let wide_precision = ((precision - scale).max(needed) + wide_scale).min(Precision::MAX.value());
-		let mut widened = DecimalBuilder::with_capacity(
-			Precision::new(wide_precision),
-			Scale::new(wide_scale),
-			rounded.len() + 1,
-		);
+		let mut widened = DecimalBuilder::with_capacity(wide_precision, wide_scale, rounded.len() + 1);
 		for (index, decimal) in rounded.into_iter().enumerate() {
 			match nulls.as_ref().is_some_and(|nulls| nulls.is_null(index)) {
 				true => widened.append_null(),

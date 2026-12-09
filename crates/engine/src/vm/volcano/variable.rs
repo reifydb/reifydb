@@ -4,9 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{expression::reference::VariableExpression, value::batch::try_from_records};
+use reifydb_core::expression::reference::VariableExpression;
 use reifydb_evaluate::{error::EvaluateError, stack::Variable, tree::row::overlay_row};
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
@@ -14,7 +13,10 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::{
+	query::{QueryContext, QueryNode},
+	rows::records_rows,
+};
 
 pub(crate) struct VariableNode {
 	layout: Arc<RowLayout>,
@@ -79,7 +81,7 @@ fn scalar_rows(
 	if let Value::List(items) = unwrapped
 		&& items.iter().all(|item| matches!(item, Value::Record(_)))
 	{
-		let (layout, rows) = split_batch(&try_from_records(name, items)?)?;
+		let (layout, rows) = records_rows(name, items)?;
 		return Ok((Arc::new(layout), Arc::new(rows)));
 	}
 	let layout = RowLayout::overlay([(name.to_string(), field_type.clone())])?;

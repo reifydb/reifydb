@@ -38,6 +38,7 @@ pub mod try_from;
 pub mod uuid;
 pub mod value_type;
 
+mod any_cell;
 mod display;
 mod ordering;
 

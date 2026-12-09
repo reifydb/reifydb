@@ -7,14 +7,12 @@ pub(crate) mod sumtype;
 
 use std::{collections::HashMap, mem, sync::Arc, vec::IntoIter};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
-	value::{batch::empty_batch, column::headers::ColumnHeaders},
+	value::column::headers::ColumnHeaders,
 };
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 use tracing::instrument;
@@ -28,6 +26,7 @@ use crate::vm::volcano::{
 		},
 	},
 	query::{QueryContext, QueryNode},
+	rows::typed_rows,
 };
 
 pub(crate) struct InlineDataNode {
@@ -52,7 +51,7 @@ impl InlineDataNode {
 		let mut inline = InlineRows::new(rows, context);
 		inline.load_series_tag(rx)?;
 		inline.expand_sumtype_constructors(rx)?;
-		let (layout, rows) = split_batch(&inline.batch()?)?;
+		let (layout, rows) = inline.rows()?;
 		Ok(Self {
 			layout,
 			rows: rows.into_iter(),
@@ -82,16 +81,16 @@ impl InlineRows {
 		}
 	}
 
-	fn batch(&self) -> Result<RecordBatch, ValueError> {
+	fn rows(&self) -> Result<(RowLayout, Vec<Row>), ValueError> {
 		let Some(ctx) = self.context.as_ref() else {
-			return Ok(empty_batch());
+			return typed_rows(Vec::new());
 		};
 		if self.rows.is_empty() {
-			return Ok(empty_batch());
+			return typed_rows(Vec::new());
 		}
 		match self.headers.is_some() {
-			true => self.source_batch(ctx),
-			false => self.infer_namespace_batch(ctx),
+			true => self.source_rows(ctx),
+			false => self.infer_namespace_rows(ctx),
 		}
 	}
 
