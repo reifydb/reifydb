@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockSource},
-		id::{
-			buffer::SeriesId,
-			object::{NamespaceId, TableId},
-		},
-	},
+use reifydb_core::interface::catalog::{
+	column_block::{ColumnBlock, ColumnBlockSource},
+	id::{buffer::SeriesId, object::NamespaceId},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -40,19 +34,6 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 			partition: None,
 			start: bucket_start,
 			end: bucket_start + 100,
-		},
-		row_count: 0,
-		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
-	}
-}
-
-fn table_to_create(table: u64, commit_version: u64) -> ColumnBlockToCreate {
-	ColumnBlockToCreate {
-		namespace: NamespaceId(1),
-		source: ColumnBlockSource::Table {
-			table_id: TableId(table),
-			commit_version: CommitVersion(commit_version),
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
@@ -143,27 +124,4 @@ fn test_partition_scoped_listing_orders_by_bucket_start() {
 	)
 	.unwrap();
 	assert_eq!(series_bucket_starts(&scoped), vec![0u64, 100, 200]);
-}
-
-#[test]
-fn test_list_column_blocks_for_table_orders_by_read_version() {
-	let mut txn = create_test_admin_transaction();
-	CatalogStore::create_column_block(&mut txn, table_to_create(50, 12)).unwrap();
-	CatalogStore::create_column_block(&mut txn, table_to_create(50, 5)).unwrap();
-	CatalogStore::create_column_block(&mut txn, table_to_create(50, 8)).unwrap();
-
-	let result =
-		CatalogStore::list_column_blocks_for_table(&mut Transaction::Admin(&mut txn), TableId(50)).unwrap();
-
-	assert_eq!(result.len(), 3);
-	let versions: Vec<CommitVersion> = result.iter().map(|s| s.read_version()).collect();
-	assert_eq!(versions, vec![CommitVersion(5), CommitVersion(8), CommitVersion(12)]);
-}
-
-#[test]
-fn test_list_column_blocks_for_table_empty() {
-	let mut txn = create_test_admin_transaction();
-	let result =
-		CatalogStore::list_column_blocks_for_table(&mut Transaction::Admin(&mut txn), TableId(99)).unwrap();
-	assert!(result.is_empty());
 }

@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::catalog::{
-		column_block::ColumnBlockSource,
-		id::{
-			buffer::SeriesId,
-			column::ColumnBlockId,
-			object::{NamespaceId, TableId},
-		},
-	},
+use reifydb_core::interface::catalog::{
+	column_block::ColumnBlockSource,
+	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -53,23 +46,10 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 	}
 }
 
-fn table_to_create(table: u64, commit_version: u64) -> ColumnBlockToCreate {
-	ColumnBlockToCreate {
-		namespace: NamespaceId(1),
-		source: ColumnBlockSource::Table {
-			table_id: TableId(table),
-			commit_version: CommitVersion(commit_version),
-		},
-		row_count: 0,
-		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
-	}
-}
-
 #[test]
 fn test_find_column_block_exists() {
 	let mut txn = create_test_admin_transaction();
-	let created = CatalogStore::create_column_block(&mut txn, table_to_create(101, 7)).unwrap();
+	let created = CatalogStore::create_column_block(&mut txn, series_to_create(101, 7)).unwrap();
 
 	let found = CatalogStore::find_column_block(&mut Transaction::Admin(&mut txn), created.id)
 		.unwrap()
@@ -77,7 +57,15 @@ fn test_find_column_block_exists() {
 
 	assert_eq!(found.id, created.id);
 	assert_eq!(found.namespace, NamespaceId(1));
-	assert_eq!(found.read_version(), CommitVersion(7));
+	assert_eq!(
+		found.source,
+		ColumnBlockSource::Series {
+			series_id: SeriesId(101),
+			partition: None,
+			start: 7,
+			end: 107,
+		}
+	);
 }
 
 #[test]
@@ -138,27 +126,4 @@ fn test_unpartitioned_block_decodes_partition_as_none() {
 			..
 		} => assert_eq!(partition, None),
 	}
-}
-
-#[test]
-fn test_find_latest_column_block_for_table_picks_max_read_version() {
-	let mut txn = create_test_admin_transaction();
-	let _older = CatalogStore::create_column_block(&mut txn, table_to_create(50, 5)).unwrap();
-	let newer = CatalogStore::create_column_block(&mut txn, table_to_create(50, 12)).unwrap();
-	let _middle = CatalogStore::create_column_block(&mut txn, table_to_create(50, 8)).unwrap();
-
-	let latest = CatalogStore::find_latest_column_block_for_table(&mut Transaction::Admin(&mut txn), TableId(50))
-		.unwrap()
-		.expect("should find latest");
-
-	assert_eq!(latest.id, newer.id);
-	assert_eq!(latest.read_version(), CommitVersion(12));
-}
-
-#[test]
-fn test_find_latest_column_block_for_table_not_exists() {
-	let mut txn = create_test_admin_transaction();
-	let result = CatalogStore::find_latest_column_block_for_table(&mut Transaction::Admin(&mut txn), TableId(123))
-		.unwrap();
-	assert!(result.is_none());
 }

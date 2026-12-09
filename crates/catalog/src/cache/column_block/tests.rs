@@ -38,20 +38,6 @@ fn partitioned_series_block(id: u64, series_id: u64, bucket_start: u64, partitio
 	}
 }
 
-fn table_block(id: u64, table_id: u64, commit_version: u64) -> ColumnBlock {
-	ColumnBlock {
-		id: ColumnBlockId(id),
-		namespace: NamespaceId(1),
-		source: ColumnBlockSource::Table {
-			table_id: TableId(table_id),
-			commit_version: CommitVersion(commit_version),
-		},
-		row_count: 0,
-		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
-	}
-}
-
 #[test]
 fn series_blocks_listed_in_bucket_order() {
 	let cat = CatalogCache::new();
@@ -113,15 +99,6 @@ fn two_partitions_of_one_bucket_do_not_evict_each_other() {
 }
 
 #[test]
-fn latest_table_block_returns_max_version() {
-	let cat = CatalogCache::new();
-	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(table_block(1, 9, 5)));
-	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(table_block(2, 9, 10)));
-	let latest = cat.find_latest_column_block_for_table_at(TableId(9), CommitVersion(1)).expect("should find");
-	assert_eq!(latest.read_version(), CommitVersion(10));
-}
-
-#[test]
 fn delete_removes_secondary_indexes() {
 	let cat = CatalogCache::new();
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(series_block(1, 7, 100)));
@@ -161,18 +138,6 @@ fn list_for_series_isolates_per_series() {
 	let s8 = cat.list_column_blocks_for_series_at(SeriesId(8), CommitVersion(1));
 	assert_eq!(s7.len(), 2);
 	assert_eq!(s8.len(), 1);
-}
-
-#[test]
-fn list_for_table_orders_by_commit_version_ascending() {
-	let cat = CatalogCache::new();
-	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(table_block(1, 9, 12)));
-	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(table_block(2, 9, 5)));
-	cat.set_column_block(ColumnBlockId(3), CommitVersion(1), Some(table_block(3, 9, 8)));
-
-	let all = cat.list_column_blocks_for_table_at(TableId(9), CommitVersion(1));
-	let versions: Vec<CommitVersion> = all.iter().map(|s| s.read_version()).collect();
-	assert_eq!(versions, vec![CommitVersion(5), CommitVersion(8), CommitVersion(12)]);
 }
 
 #[test]

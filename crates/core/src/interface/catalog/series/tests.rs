@@ -78,7 +78,7 @@ use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::{Series, SeriesKey};
@@ -88,7 +88,6 @@ use crate::{
 		column::{Column, ColumnIndex},
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	},
-	value::column::builder::ColumnBuilder,
 };
 
 fn column(index: u8, name: &str, constraint: TypeConstraint, dictionary_id: Option<DictionaryId>) -> Column {
@@ -133,17 +132,50 @@ fn test_encoding_user_fields_keep_extension_tags() {
 
 	let fields = series.encoding_user_fields();
 
-	let names: Vec<&str> = fields.iter().map(|f| f.name().as_str()).collect();
+	let names: Vec<&str> = fields.iter().map(|(name, _)| name.as_str()).collect();
 	assert_eq!(
 		names,
 		vec!["ts", "tag", "label", "region", "id", "maybe"],
 		"key, tag, then data; no system columns"
 	);
-	for (name, constraint) in data.iter() {
-		let scanned = ColumnBuilder::with_capacity(constraint.get_type(), 0).finish(name).0;
-		let field = fields.iter().find(|f| f.name() == name).unwrap();
-		assert_eq!(field, &scanned, "field {name} must equal the seal scan field");
+	let expected = [
+		(
+			"label",
+			FieldType {
+				value_type: Some(ValueType::Utf8),
+				..FieldType::default()
+			},
+		),
+		(
+			"region",
+			FieldType {
+				value_type: Some(ValueType::DictionaryId),
+				dictionary_id: Some(DictionaryId(3)),
+				..FieldType::default()
+			},
+		),
+		(
+			"id",
+			FieldType {
+				value_type: Some(ValueType::Uuid7),
+				..FieldType::default()
+			},
+		),
+		(
+			"maybe",
+			FieldType {
+				value_type: Some(ValueType::Option(Box::new(ValueType::Int32))),
+				..FieldType::default()
+			},
+		),
+	];
+	for (name, expected) in expected.iter() {
+		let (_, field) = fields.iter().find(|(n, _)| n == name).unwrap();
+		assert_eq!(field, expected, "field {name} must equal the seal scan field");
 	}
-	assert!(fields.iter().find(|f| f.name() == "maybe").unwrap().is_nullable());
-	assert!(!fields.iter().find(|f| f.name() == "ts").unwrap().is_nullable());
+	let is_optional = |name: &str| {
+		matches!(fields.iter().find(|(n, _)| n == name).unwrap().1.value_type, Some(ValueType::Option(_)))
+	};
+	assert!(is_optional("maybe"));
+	assert!(!is_optional("ts"));
 }

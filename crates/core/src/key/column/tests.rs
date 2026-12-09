@@ -120,10 +120,6 @@ fn a_block_key_reports_its_own_kind_from_its_first_byte() {
 		KeyTag::of(SeriesColumnBlockKey::encoded(SeriesId(1), Partition(3), ColumnBlockId(2))),
 		Some(KeyTag::SeriesColumnBlock)
 	);
-	assert_eq!(
-		KeyTag::of(TableColumnBlockKey::encoded(TableId(1), ColumnBlockId(2))),
-		Some(KeyTag::TableColumnBlock)
-	);
 }
 
 #[test]
@@ -178,18 +174,6 @@ fn test_series_column_block_full_scan_spans_every_partition() {
 	}
 	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition(7), ColumnBlockId(1));
 	assert!(!contains(&range, &other_series), "a different series must fall outside");
-}
-
-#[test]
-fn test_table_column_block_key_encode_decode() {
-	let key = TableColumnBlockKey {
-		table: TableId(42),
-		block: ColumnBlockId(99),
-	};
-	let encoded = key.encode();
-	let decoded = TableColumnBlockKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.table, key.table);
-	assert_eq!(decoded.block, key.block);
 }
 
 use super::ColumnsKey;

@@ -72,10 +72,6 @@ name = "columns"
 harness = false
 
 [[bench]]
-name = "compare"
-harness = false
-
-[[bench]]
 name = "keyspace_bucket"
 harness = false
 

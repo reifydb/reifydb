@@ -25,8 +25,6 @@ const INT128_EXTREMES: [i128; 4] = [i128::MIN, -1, 0, i128::MAX];
 
 const UINT128_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
 
-const PAD: usize = 3;
-
 fn frame(value_type: ValueType, values: Vec<Value>) -> Frame {
 	Frame {
 		layout: Arc::new(RowLayout::overlay([("c".to_string(), value_type.into())]).unwrap()),
@@ -63,13 +61,6 @@ fn round_trip(frame: &Frame, encoding: Encoding) -> Frame {
 
 fn repeat_each<T: Copy>(values: &[T], times: usize) -> Vec<T> {
 	values.iter().flat_map(|&value| repeat_n(value, times)).collect()
-}
-
-fn padded<T: Copy>(pad: T, values: &[T]) -> Vec<T> {
-	let mut rows = vec![pad; PAD];
-	rows.extend_from_slice(values);
-	rows.extend(repeat_n(pad, PAD));
-	rows
 }
 
 fn int128_shapes(encoding: Encoding) -> Vec<Vec<i128>> {
@@ -234,26 +225,4 @@ fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 	let column = with_none_at_row_one(ValueType::DictionaryId, dictionary_values(entries));
 	let decoded = round_trip(&column, Encoding::Plain);
 	assert_eq!(row_values(&decoded), row_values(&column));
-}
-
-#[test]
-fn sliced_columns_round_trip_only_their_window() {
-	// An encoder reading from the start of the shared buffer instead of the slice offset would emit the padding.
-	for encoding in NUMERIC_ENCODINGS {
-		for values in int128_shapes(encoding) {
-			let sliced = fixed_array::slice(&wide_array(padded(42, &values)), PAD, PAD + values.len());
-			let decoded = round_trip(&frame(ValueType::Int128, Arc::new(sliced)), encoding);
-			assert_eq!(wides::<i128>(int128s(&decoded)), values, "{encoding:?}");
-		}
-		for values in uint128_shapes(encoding) {
-			let sliced = fixed_array::slice(&wide_array(padded(42, &values)), PAD, PAD + values.len());
-			let decoded = round_trip(&frame(ValueType::Uint128, Arc::new(sliced)), encoding);
-			assert_eq!(wides::<u128>(uint128s(&decoded)), values, "{encoding:?}");
-		}
-	}
-	let entries = [DictionaryEntryId::U1(0), DictionaryEntryId::U1(u8::MAX), DictionaryEntryId::U1(7)];
-	let all = dictionary_array(padded(DictionaryEntryId::U16(u128::MAX), &entries));
-	let sliced = fixed_array::slice(&all, PAD, PAD + entries.len());
-	let decoded = round_trip(&dictionary_column(sliced), Encoding::Plain);
-	assert_eq!(dictionary_entries(&decoded), entries);
 }

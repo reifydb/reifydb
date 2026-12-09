@@ -3,14 +3,25 @@
 
 #![cfg(feature = "wasm")]
 
-use reifydb_extension::function::extern_wasm::ExternWasmScalarFunction;
+use reifydb_extension::{function::extern_wasm::ExternWasmScalarFunction, loader::extern_wasm::ExternWasmModule};
 use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
-	error::Diagnostic,
 	fragment::Fragment,
 	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
 };
+
+const NO_BIND_WAT: &str = r#"
+(module
+  (memory (export "memory") 1)
+  (func (export "alloc") (param i32) (result i32) (i32.const 1024))
+  (func (export "dealloc") (param i32) (param i32)))
+"#;
+
+fn no_bind_module() -> ExternWasmModule {
+	let bytes = wat::parse_str(NO_BIND_WAT).expect("no-bind module must parse");
+	ExternWasmModule::load(&bytes, "WASM test 'f'").expect("no-bind module must load")
+}
 
 fn digest_value() -> Value {
 	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
@@ -20,37 +31,37 @@ fn digest_value() -> Value {
 	Value::Digest(Box::new(digest))
 }
 
-fn assert_extern_001(diagnostic: &Diagnostic) {
-	assert_eq!(diagnostic.code, "EXTERN_001", "got: {diagnostic:?}");
-	assert!(
-		diagnostic.message.contains(&digest_value().get_type().to_string()),
-		"the message must name the digest type, got: {}",
-		diagnostic.message
-	);
-}
-
 #[test]
 fn wasm_scalar_function_given_a_digest_argument_reports_extern_001_before_loading_the_module() {
-	// A function error that is not wrapped would lose the code and read as a module load failure.
-	let function = ExternWasmScalarFunction::new("f", Vec::new());
+	// The module has no bind export, so an argument check that ran after instancing would fail on bind instead.
+	let function = ExternWasmScalarFunction::new("f", no_bind_module());
 	let runtime_context = RuntimeContext::testing(0, 0);
 	let statement = StatementContext {
 		time: runtime_context.clock.now(),
 	};
+	let input_types = [digest_value().get_type()];
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("f"),
 		identity: IdentityId::default(),
 		runtime_context: &runtime_context,
 		statement: &statement,
-		input_types: &[],
+		input_types: &input_types,
 	};
 
 	let Err(err) = function.execute(&mut ctx, &[digest_value()]) else {
 		panic!("a digest argument to a wasm function must fail");
 	};
 
-	let RoutineError::Wrapped(inner) = err else {
-		panic!("expected the marshal error to be wrapped, got: {err:?}");
+	let RoutineError::FunctionExecutionFailed {
+		reason,
+		..
+	} = err
+	else {
+		panic!("expected the argument check to fail the function, got: {err:?}");
 	};
-	assert_extern_001(&inner.diagnostic());
+	assert!(
+		reason.contains(&format!("{:?}", digest_value().get_type())),
+		"the message must name the digest type, got: {reason}"
+	);
+	assert!(reason.contains("cannot be passed to a WASM function"), "got: {reason}");
 }

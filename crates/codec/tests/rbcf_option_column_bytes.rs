@@ -1,27 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{fmt::Write as _, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, Int32Array, LargeStringArray, RecordBatch, make_array};
-use arrow_buffer::NullBuffer;
-use arrow_schema::Schema;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{
-	decode::decode_frames,
-	encode::encode_frames,
-	format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
-	options::EncodeOptions,
+use reifydb_codec::{
+	frame::{
+		Frame,
+		decode::decode_frames,
+		encode::encode_frames,
+		format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
+		options::EncodeOptions,
+	},
+	row::{layout::RowLayout, view::Row},
 };
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	container::{any_array::any_array_optional, dictionary_array::dictionary_array, digest_array::digest_array},
-	dictionary::DictionaryEntryId,
-	digest::Digest,
-	value_type::{ValueType, field::named},
-};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, dictionary::DictionaryEntryId, digest::Digest, value_type::ValueType};
+use smallvec::{SmallVec, smallvec};
 
 const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
 
@@ -35,11 +29,6 @@ const PINS: &[Pin] = &[
 		name: "plain_option_int32_zero_nones",
 		encoding: Encoding::Plain,
 		bytes: "52424346010000000100000049000000030000000100000039000000460001000100000003000000010000000c00000000000000000000006300000007010000000200000003000000",
-	},
-	Pin {
-		name: "plain_option_int32_bitmap_at_a_bit_offset",
-		encoding: Encoding::Plain,
-		bytes: "524243460100000001000000620000000900000001000000520000004600010001000000090000000200000024000000000000000000000063000000b601030000000400000005000000060000000700000008000000090000000a0000000b000000",
 	},
 	Pin {
 		name: "dict_option_utf8",
@@ -91,15 +80,27 @@ struct Pin {
 	bytes: &'static str,
 }
 
-type Column = (ValueType, ArrayRef);
+type Column = (ValueType, Vec<Value>);
 
-fn option((value_type, array): Column, defined: &[bool]) -> Column {
-	let data = array.to_data().into_builder().nulls(Some(NullBuffer::from(defined))).build().unwrap();
-	(ValueType::Option(Box::new(value_type)), make_array(data))
+fn option((value_type, values): Column, defined: &[bool]) -> Column {
+	assert_eq!(values.len(), defined.len(), "the defined mask fits the column");
+	let values = values
+		.into_iter()
+		.zip(defined)
+		.map(|(value, defined)| match defined {
+			true => value,
+			false => Value::none_of(value_type.clone()),
+		})
+		.collect();
+	(ValueType::Option(Box::new(value_type)), values)
 }
 
 fn int32(values: &[i32]) -> Column {
-	(ValueType::Int32, Arc::new(Int32Array::from(values.to_vec())))
+	(ValueType::Int32, values.iter().map(|value| Value::Int32(*value)).collect())
+}
+
+fn utf8(values: &[&str]) -> Column {
+	(ValueType::Utf8, values.iter().map(|value| Value::Utf8(value.to_string())).collect())
 }
 
 fn float_digest(values: &[f64]) -> Digest {
@@ -108,13 +109,6 @@ fn float_digest(values: &[f64]) -> Digest {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
-}
-
-fn option_int32_bitmap_at_a_bit_offset() -> Column {
-	let values: Vec<i32> = (0..16).collect();
-	let defined: Vec<bool> = (0..16).map(|i| !(3..12).contains(&i) || i % 3 != 0).collect();
-	let (value_type, array) = option((ValueType::Int32, Arc::new(Int32Array::from(values))), &defined);
-	(value_type, array.slice(3, 9))
 }
 
 fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
@@ -126,18 +120,10 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 			option(int32(&[1, 2, 3]), &[true, true, true]),
 		),
 		(
-			"plain_option_int32_bitmap_at_a_bit_offset",
-			EncodeOptions::none(),
-			option_int32_bitmap_at_a_bit_offset(),
-		),
-		(
 			"dict_option_utf8",
 			EncodeOptions::forced(Encoding::Dict),
 			option(
-				(
-					ValueType::Utf8,
-					Arc::new(LargeStringArray::from(vec!["x", "y", "x", "", "y", "x", "", "x"])),
-				),
+				utf8(&["x", "y", "x", "", "y", "x", "", "x"]),
 				&[true, true, true, false, true, true, false, true],
 			),
 		),
@@ -160,11 +146,11 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 			option(
 				(
 					ValueType::Any,
-					Arc::new(any_array_optional([
-						Some(Value::Int32(9)),
-						None,
-						Some(Value::Utf8("x".to_string())),
-					])),
+					vec![
+						Value::Any(Box::new(Value::Int32(9))),
+						Value::none_of(ValueType::Any),
+						Value::Any(Box::new(Value::Utf8("x".to_string()))),
+					],
 				),
 				&[true, false, true],
 			),
@@ -178,11 +164,14 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 						inner: Box::new(ValueType::Float64),
 						accuracy: 10_000,
 					},
-					Arc::new(digest_array(vec![
-						Some(float_digest(&[1.0, 2.5])),
-						None,
-						Some(float_digest(&[-4.0])),
-					])),
+					vec![
+						Value::Digest(Box::new(float_digest(&[1.0, 2.5]))),
+						Value::none_of(ValueType::Digest {
+							inner: Box::new(ValueType::Float64),
+							accuracy: 10_000,
+						}),
+						Value::Digest(Box::new(float_digest(&[-4.0]))),
+					],
 				),
 				&[true, false, true],
 			),
@@ -193,11 +182,11 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 			option(
 				(
 					ValueType::DictionaryId,
-					Arc::new(dictionary_array(vec![
-						DictionaryEntryId::U1(3),
-						DictionaryEntryId::U1(0),
-						DictionaryEntryId::U1(9),
-					])),
+					vec![
+						Value::DictionaryId(DictionaryEntryId::U1(3)),
+						Value::DictionaryId(DictionaryEntryId::U1(0)),
+						Value::DictionaryId(DictionaryEntryId::U1(9)),
+					],
 				),
 				&[true, false, true],
 			),
@@ -205,22 +194,16 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 	]
 }
 
-fn frame((value_type, array): Column) -> Frame {
-	let (field, array) = named("c", value_type.into(), array);
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
+fn frame((value_type, values): Column) -> Frame {
+	Frame {
+		layout: Arc::new(RowLayout::overlay([("c".to_string(), value_type.into())]).unwrap()),
+		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		op: None,
+	}
 }
 
-fn view(frame: &Frame) -> ColumnView<'_> {
-	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0))).unwrap()
-}
-
-fn names(frame: &Frame) -> Vec<String> {
-	Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().fields().iter().map(|field| field.name().clone()).collect()
-}
-
-fn cells(array: &ArrayRef) -> (Vec<bool>, ArrayRef) {
-	let defined = (0..array.len()).map(|row| array.is_valid(row)).collect();
-	(defined, make_array(array.to_data().into_builder().nulls(None).build().unwrap()))
+fn columns(frame: &Frame) -> Vec<(String, ValueType, Vec<Value>)> {
+	typed_columns(&frame.layout, &frame.rows)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -285,31 +268,33 @@ fn option_columns_encode_to_the_pinned_rbcf_bytes() {
 
 #[test]
 fn pinned_rbcf_bytes_decode_to_the_fixture() {
-	// Bytes a previous build wrote must read back with the same layers, bits and placeholders under none rows.
+	// Bytes a previous build wrote must read back with the same type and the same value or typed none per row.
 	let mismatches = fixtures()
 		.into_iter()
 		.filter_map(|(name, _, expected)| {
 			let expected = frame(expected);
 			match decode_single(name, &unhex(pin(name).bytes)) {
 				Err(err) => Some(err),
-				Ok(decoded) if names(&decoded) != ["c"] => {
-					Some(format!("{name}: decoded columns {:?}", names(&decoded)))
+				Ok(decoded) => {
+					let (decoded, expected) = (columns(&decoded), columns(&expected));
+					let names: Vec<&str> = decoded.iter().map(|(name, _, _)| name.as_str()).collect();
+					match (names == ["c"], decoded.first(), expected.first()) {
+						(false, _, _) => Some(format!("{name}: decoded columns {names:?}")),
+						(true, Some((_, decoded_type, _)), Some((_, expected_type, _)))
+							if decoded_type != expected_type =>
+						{
+							Some(format!(
+								"{name}: decoded type {decoded_type:?}, expected {expected_type:?}"
+							))
+						}
+						(true, Some((_, _, decoded_values)), Some((_, _, expected_values)))
+							if decoded_values != expected_values =>
+						{
+							Some(format!("{name}: decoded {decoded_values:?}, expected {expected_values:?}"))
+						}
+						_ => None,
+					}
 				}
-				Ok(decoded) if view(&decoded).get_type() != view(&expected).get_type() => {
-					Some(format!(
-						"{name}: decoded type {:?}, expected {:?}",
-						view(&decoded).get_type(),
-						view(&expected).get_type()
-					))
-				}
-				Ok(decoded) if cells(Box::leak(Box::new(batch_from_frame(&decoded))).column(0)) != cells(Box::leak(Box::new(batch_from_frame(&expected))).column(0)) => {
-					Some(format!(
-						"{name}: decoded {:?}, expected {:?}",
-						Box::leak(Box::new(batch_from_frame(&decoded))).column(0),
-						Box::leak(Box::new(batch_from_frame(&expected))).column(0)
-					))
-				}
-				Ok(_) => None,
 			}
 		})
 		.collect();
@@ -339,21 +324,8 @@ fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
 fn nested_option_pins_are_rejected_on_decode() {
 	// A column holds at most one option layer, so depth two or three bytes must never decode.
 	for (name, depth, bytes) in REJECTED_PINS {
-		let error = decode_single(name, &unhex(bytes)).map(|frame| Box::leak(Box::new(batch_from_frame(&frame))).num_rows()).unwrap_err();
+		let error = decode_single(name, &unhex(bytes)).map(|frame| frame.rows.len()).unwrap_err();
 		let expected = format!("has option depth {depth}, but a column holds at most one option layer");
 		assert!(error.contains(&expected), "{error}");
 	}
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

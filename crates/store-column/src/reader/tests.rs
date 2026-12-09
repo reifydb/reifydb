@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::NullBuffer;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory, nulls::with_nulls};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	row_number::RowNumber,
-	system_columns::{SystemColumn, column_view},
-	value_type::{
-		ValueType,
-		field::{FieldType, from_field},
-	},
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 use vortex_array::ArrayRef as VortexArrayRef;
 
@@ -188,158 +183,19 @@ fn reader_batch_starts_mid_chunk() {
 	assert_eq!(cell(&layout, &b1[2], "a").to_string(), "6");
 }
 
-use crate::predicate::{ColRef, Predicate};
-
 #[test]
-fn pushdown_eq_predicate_keeps_only_matching_rows() {
-	let data = mk_block(5);
-	let p = Predicate::Eq(ColRef::from("a"), Value::Int32(3));
-	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
-
-	let batch = reader.next().expect("batch").unwrap();
-	assert_eq!(batch.num_rows(), 1);
-	assert_eq!(row_numbers(&batch).unwrap()[0], RowNumber(3));
-	assert_eq!(column_view(&batch, "a").unwrap().unwrap().get_value(0).to_string(), "3");
-	assert_eq!(column_view(&batch, "b").unwrap().unwrap().get_value(0).to_string(), "row-3");
-	assert!(reader.next().is_none());
-}
-
-#[test]
-fn pushdown_filters_across_chunk_boundary() {
-	let data = mk_chunked_block(&[&[10, 20, 30], &[40, 50], &[60, 70, 80, 90]]);
-	let p = Predicate::In(ColRef::from("a"), vec![Value::Int32(30), Value::Int32(80)]);
-	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
-
-	let batch = reader.next().expect("batch").unwrap();
-	assert_eq!(batch.num_rows(), 2);
-	let a = column_view(&batch, "a").unwrap().unwrap();
-	assert_eq!(a.get_value(0).to_string(), "30");
-	assert_eq!(a.get_value(1).to_string(), "80");
-	assert_eq!(row_numbers(&batch).unwrap()[0], RowNumber(2));
-	assert_eq!(row_numbers(&batch).unwrap()[1], RowNumber(7));
-	assert!(reader.next().is_none());
-}
-
-#[test]
-fn pushdown_skips_empty_batches() {
-	let data = mk_block(6);
-	let p = Predicate::Eq(ColRef::from("a"), Value::Int32(4));
-	let mut reader = BlockReader::new(data, 2, new_session()).with_predicate(p);
-
-	let batch = reader.next().expect("only matching batch").unwrap();
-	assert_eq!(batch.num_rows(), 1);
-	assert_eq!(row_numbers(&batch).unwrap()[0], RowNumber(4));
-	assert_eq!(column_view(&batch, "a").unwrap().unwrap().get_value(0).to_string(), "4");
-	assert!(reader.next().is_none());
-}
-
-#[test]
-fn pushdown_selection_all_passes_batch_through() {
-	let data = mk_block(5);
-	let p = Predicate::GtEq(ColRef::from("a"), Value::Int32(0));
-	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
-
-	let batch = reader.next().expect("batch").unwrap();
-	assert_eq!(batch.num_rows(), 5);
-	let a = column_view(&batch, "a").unwrap().unwrap();
-	let vals: Vec<String> = (0..5).map(|i| a.get_value(i).to_string()).collect();
-	assert_eq!(vals, vec!["0", "1", "2", "3", "4"]);
-	assert_eq!(row_numbers(&batch).unwrap()[0], RowNumber(0));
-	assert_eq!(row_numbers(&batch).unwrap()[4], RowNumber(4));
-}
-
-#[test]
-fn pushdown_is_none_over_multi_chunk_nullable() {
-	let mut a = ColumnBuilder::with_capacity(ValueType::Int32, 3);
-	a.push::<i32>(10);
-	a.push_none();
-	a.push::<i32>(30);
-	let a = a.finish("a");
-	let mut b = ColumnBuilder::with_capacity(ValueType::Int32, 3);
-	b.push::<i32>(40);
-	b.push_none();
-	b.push::<i32>(60);
-	let b = b.finish("a");
-	let id_col = multi(ValueType::Int32, true, &[a, b]);
-	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, true)];
-	let mut block_chunks: Vec<ColumnChunks> = vec![id_col];
-	for (entry, chunk) in system_chunked(6) {
-		schema_entries.push(entry);
-		block_chunks.push(chunk);
+fn a_read_dictionary_column_keeps_its_dictionary_id() {
+	// A layout that drops the dictionary id would leave readers unable to resolve the entries back to values.
+	let d_field_type = FieldType {
+		dictionary_id: Some(DictionaryId(42)),
+		..field_type(ValueType::DictionaryId, false)
+	};
+	let mut writer = ColumnWriter::new(&d_field_type);
+	for entry in [DictionaryEntryId::U4(1), DictionaryEntryId::U4(2), DictionaryEntryId::U4(3)] {
+		writer.append_value(Value::DictionaryId(entry)).unwrap();
 	}
-	let data = Arc::new(BlockData::new(Arc::new(schema_entries), block_chunks));
-
-	let p = Predicate::IsNone(ColRef::from("a"));
-	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
-
-	let batch = reader.next().expect("batch").unwrap();
-	assert_eq!(batch.num_rows(), 2);
-	assert_eq!(row_numbers(&batch).unwrap()[0], RowNumber(1));
-	assert_eq!(row_numbers(&batch).unwrap()[1], RowNumber(4));
-}
-
-#[test]
-fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
-	let first = masked(
-		factory::int32("a", [0, 0, 20, 30, 0, 50, 60, 70, 0, 90, 100]),
-		vec![true, false, true, true, false, true, true, true, false, true, true],
-	);
-	let second =
-		masked(factory::int32("a", [110, 0, 130, 140, 0, 160]), vec![true, false, true, true, false, true]);
-	let a_col = multi(ValueType::Int32, true, &[first, second]);
-	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, true)];
-	let mut block_chunks: Vec<ColumnChunks> = vec![a_col];
-	for (entry, chunk) in system_chunked(17) {
-		schema_entries.push(entry);
-		block_chunks.push(chunk);
-	}
-	let data = Arc::new(BlockData::new(Arc::new(schema_entries), block_chunks));
-
-	let p = Predicate::Or(vec![
-		Predicate::IsNone(ColRef::from("a")),
-		Predicate::Gt(ColRef::from("a"), Value::Int32(125)),
-	]);
-	let reader = BlockReader::new(data, 8, new_session()).with_predicate(p);
-
-	let mut rows = Vec::new();
-	for batch in reader {
-		let batch = batch.unwrap();
-		let a = column_view(&batch, "a").unwrap().unwrap();
-		for i in 0..batch.num_rows() {
-			rows.push((row_numbers(&batch).unwrap()[i], a.get_value(i)));
-		}
-	}
-	let none = || Value::none_of(ValueType::Int32);
-	assert_eq!(
-		rows,
-		vec![
-			(RowNumber(1), none()),
-			(RowNumber(4), none()),
-			(RowNumber(8), none()),
-			(RowNumber(12), none()),
-			(RowNumber(13), Value::Int32(130)),
-			(RowNumber(14), Value::Int32(140)),
-			(RowNumber(15), none()),
-			(RowNumber(16), Value::Int32(160)),
-		]
-	);
-}
-
-#[test]
-fn a_filtered_dictionary_column_keeps_its_dictionary_id() {
-	let (field, array) = factory::dictionary_id(
-		"d",
-		[DictionaryEntryId::U4(1), DictionaryEntryId::U4(2), DictionaryEntryId::U4(3)],
-	);
-	let mut field_type = from_field(&field).unwrap();
-	field_type.dictionary_id = Some(DictionaryId(42));
-	let d_col = ColumnChunks::single(
-		ValueType::DictionaryId,
-		false,
-		field_type,
-		array_from_column_data(&(field, array)),
-	);
-	let a_col = single(ValueType::Int32, &factory::int32("a", vec![0, 1, 2]));
+	let d_col = ColumnChunks::single(ValueType::DictionaryId, false, d_field_type, writer.finish());
+	let a_col = single(ValueType::Int32, int32s(&[0, 1, 2]));
 	let mut schema_entries: Vec<(String, ValueType, bool)> =
 		vec![("a".to_string(), ValueType::Int32, false), ("d".to_string(), ValueType::DictionaryId, false)];
 	let mut block_chunks: Vec<ColumnChunks> = vec![a_col, d_col];
@@ -348,25 +204,14 @@ fn a_filtered_dictionary_column_keeps_its_dictionary_id() {
 		block_chunks.push(chunk);
 	}
 	let data = Arc::new(BlockData::new(Arc::new(schema_entries), block_chunks));
-
-	let p = Predicate::In(ColRef::from("a"), vec![Value::Int32(0), Value::Int32(2)]);
-	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
+	let layout = data.layout().unwrap();
+	let mut reader = BlockReader::new(data, 100, new_session());
 
 	let batch = reader.next().expect("batch").unwrap();
-	assert_eq!(batch.num_rows(), 2);
-	let schema = batch.schema();
-	let d_field = schema.field_with_name("d").unwrap();
-	assert_eq!(from_field(d_field).unwrap().dictionary_id, Some(DictionaryId(42)));
-	let d = column_view(&batch, "d").unwrap().unwrap();
-	assert_eq!(d.get_value(0), Value::DictionaryId(DictionaryEntryId::U4(1)));
-	assert_eq!(d.get_value(1), Value::DictionaryId(DictionaryEntryId::U4(3)));
+	assert_eq!(batch.len(), 3);
+	let d_column = layout.columns().iter().find(|column| column.name == "d").unwrap();
+	assert_eq!(d_column.field_type.dictionary_id, Some(DictionaryId(42)));
+	assert_eq!(cell(&layout, &batch[0], "d"), Value::DictionaryId(DictionaryEntryId::U4(1)));
+	assert_eq!(cell(&layout, &batch[2], "d"), Value::DictionaryId(DictionaryEntryId::U4(3)));
 	assert!(reader.next().is_none());
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

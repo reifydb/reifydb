@@ -2,16 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_sdk::{
-	common::extern_c::wire::columns::ExternCColumns,
-	flow::{
-		extern_c::wire::change::{ExternCChange, ExternCDiff},
-		operator::{
-			change::BorrowedChange,
-			extern_c::binding::arena::Arena,
-			view::{ColumnsView, in_process::InProcessColumnsView},
-		},
+use reifydb_core::{
+	common::{ChangeVersion, CommitVersion},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{Change, Diff},
 	},
+};
+use reifydb_sdk::flow::operator::{
+	change::BorrowedChange,
+	extern_c::binding::{arena::Arena, marshal::InputShapes},
+	view::{ColumnsView, in_process::InProcessColumnsView},
 };
 use reifydb_testing_sdk::{
 	builders::{TestOperatorRowBuilder, row_batch},
@@ -20,8 +21,8 @@ use reifydb_testing_sdk::{
 use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
+	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	diff_type::DiffType,
 	value_type::ValueType,
 };
 
@@ -65,20 +66,17 @@ fn a_plain_or_unbound_or_missing_column_has_no_dictionary_in_process() {
 fn extern_c_columns_answer_exactly_like_in_process_columns() {
 	// A guest loaded over extern-c must see the same dictionary as the in-process harness, otherwise tests lie.
 	let batch = batch();
+	let change = Change::from_flow(
+		OperatorId(1),
+		ChangeVersion::from(CommitVersion(1)),
+		vec![Diff::insert(batch.rows().to_vec())],
+		DateTime::default(),
+	);
+	let mut shapes = InputShapes::new(batch.layout().clone()).unwrap();
 	let mut arena = Arena::new();
-	let diff = ExternCDiff {
-		diff_type: DiffType::Insert,
-		pre: ExternCColumns::empty(),
-		post: arena.marshal_columns(&batch).unwrap(),
-	};
-	let change = ExternCChange {
-		diff_count: 1,
-		diffs: &diff,
-		..ExternCChange::empty()
-	};
-	// SAFETY: `change` points at `diff`, whose columns point into `arena` and `batch`; all outlive every read
-	// below.
-	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
+	let extern_c = arena.marshal_change(&change, &mut shapes).unwrap();
+	// SAFETY: `extern_c` points into `arena`, which outlives every read below.
+	let borrowed = unsafe { BorrowedChange::from_raw(&extern_c) }.unwrap();
 	let columns = borrowed.diffs().next().expect("one diff").post();
 	assert_eq!(answers(&columns), [Some(MINTS), None, None, None]);
 	assert_eq!(answers(&columns), answers(&InProcessColumnsView::from(&batch)));
