@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::{admin::AdminTransaction, query::QueryTransaction};
+use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{fragment::Fragment, util::hash::xxh3_128};
 
 use super::*;
@@ -111,29 +111,6 @@ fn same_type_keys_and_constants_hash_together_in_column_order() {
 	assert_eq!(
 		chosen(&keys, vec![("tier", Value::Utf8("gold".to_string()))]),
 		ScanPartitions::One(Partition::of(&[Value::Utf8("eu".to_string()), Value::Utf8("gold".to_string())]))
-	);
-}
-
-#[test]
-fn a_column_layout_never_prunes() {
-	let keys = [key("$1", ValueType::Int32)];
-	let admin = create_test_admin_transaction();
-	let mut query = QueryTransaction::new(
-		admin.multi.begin_query(admin.multi.generate_transaction_id()).unwrap(),
-		admin.single.clone(),
-		Arc::new(TransactionContext::system(admin.context().runtime.clone())),
-	);
-	query.layout = ScanLayout::Column;
-
-	assert_eq!(
-		choose_partition(
-			&keys,
-			&Catalog::testing(),
-			&mut Transaction::Query(&mut query),
-			&symbols(vec![("1", Value::Int32(3))])
-		)
-		.unwrap(),
-		ScanPartitions::All
 	);
 }
 

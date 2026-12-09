@@ -21,5 +21,3 @@ pub(crate) fn load_block(
 	decoder.decode(data)
 }
 
-#[cfg(test)]
-mod tests;

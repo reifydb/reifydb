@@ -67,12 +67,3 @@ fn a_value_that_is_not_a_row_number_falls_back() {
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![])), None);
 	assert_eq!(resolve_row_keys(&range, &symbols(vec![("1", Value::Uint64(5))])), None);
 }
-
-#[test]
-fn a_row_layout_takes_the_lookup_and_a_column_layout_never_does() {
-	let point = RowKeyPredicate::Point(key("$1"));
-	let values = symbols(vec![("1", Value::Int32(2))]);
-
-	assert_eq!(choose_row_lookup(&point, ScanLayout::Row, &values), Some(RowPredicate::Point(2)));
-	assert_eq!(choose_row_lookup(&point, ScanLayout::Column, &values), None);
-}

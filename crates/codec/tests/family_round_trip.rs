@@ -1,31 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::{collect_batch, split_batch};
 use std::{slice::from_ref, str::FromStr, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch, make_array};
-use arrow_buffer::NullBuffer;
-use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	constraint::{decode_type_constraint_info, encode_type_constraint_info},
-	extern_c::cells::{decode_decimal_cell, encode_decimal_cell},
-	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	json::{from::frames_from_json, to::frames_to_json},
 	reader::Reader,
-	row::shape::{RowFamily, RowShape},
+	row::{
+		layout::RowLayout,
+		shape::{RowFamily, RowShape},
+		view::Row,
+	},
 	tag::ValueKind,
 	typeinfo::{decode_value_type, encode_value_type},
 };
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
-	container::decimal_array::decimal_array,
 	decimal::Decimal,
-	value_type::{ValueType, field::named},
+	value_type::ValueType,
 };
+use smallvec::SmallVec;
 
 fn p(value: u8) -> Precision {
 	Precision::new(value)
@@ -54,14 +52,32 @@ fn decimal(text: &str) -> Decimal {
 	Decimal::from_str(text).unwrap()
 }
 
-fn frame(columns: Vec<(&str, ValueType, ArrayRef)>) -> Frame {
-	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) =
-		columns.into_iter().map(|(name, value_type, array)| named(name, value_type.into(), array)).unzip();
-	frame_from_batch(RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap())
+fn frame(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
+	let len = columns.first().map_or(0, |(_, _, values)| values.len());
+	let layout = RowLayout::overlay(columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())))
+		.unwrap();
+	let rows = (0..len)
+		.map(|row| Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect()))
+		.collect();
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
 }
 
-fn masked(array: ArrayRef, defined: &[bool]) -> ArrayRef {
-	make_array(array.to_data().into_builder().nulls(Some(NullBuffer::from(defined))).build().unwrap())
+fn decimals(scale: Scale, values: impl IntoIterator<Item = Decimal>) -> Vec<Value> {
+	values.into_iter().map(|value| Value::Decimal(value.rescale(scale.value()).unwrap())).collect()
+}
+
+fn masked(values: Vec<Value>, inner: ValueType, defined: &[bool]) -> Vec<Value> {
+	values.into_iter()
+		.zip(defined)
+		.map(|(value, defined)| match defined {
+			true => value,
+			false => Value::none_of(inner.clone()),
+		})
+		.collect()
 }
 
 #[test]
@@ -104,29 +120,6 @@ fn a_family_type_constraint_round_trips_including_options() {
 }
 
 #[test]
-fn extern_c_cells_are_fixed_width_and_round_trip_at_both_widths() {
-	for (precision, width) in [(38u8, 16usize), (76, 32)] {
-		for text in ["0", "-1.5", "12345.67"] {
-			let mut buf = Vec::new();
-			encode_decimal_cell(&decimal(text), p(precision), s(2), &mut buf).unwrap();
-			assert_eq!(buf.len(), width);
-			let read = decode_decimal_cell(&buf, s(2)).unwrap();
-			assert_eq!(read, decimal(text));
-			assert_eq!(read.scale(), 2);
-		}
-	}
-}
-
-#[test]
-fn extern_c_cells_refuse_values_and_buffers_that_do_not_fit() {
-	// Truncating on encode or reading a short buffer would hand the guest a different number.
-	let mut buf = Vec::new();
-	assert!(encode_decimal_cell(&decimal("1.25"), p(10), s(1), &mut buf).is_err());
-	assert!(buf.is_empty(), "a refused cell must not leave partial bytes");
-	assert!(decode_decimal_cell(&[0u8; 33], s(0)).is_err());
-}
-
-#[test]
 fn row_values_round_trip_at_both_slot_widths() {
 	let types = vec![ValueType::decimal(p(38), s(4)), ValueType::decimal(p(76), s(4))];
 	let shape = RowShape::testing(RowFamily::Pod, &types);
@@ -157,13 +150,14 @@ fn json_frames_keep_precision_scale_and_values() {
 		(
 			"d",
 			ValueType::decimal(p(10), s(2)),
-			decimal_array(p(10), s(2), [decimal("1.5"), decimal("-99999999.99")]).into_array(),
+			decimals(s(2), [decimal("1.5"), decimal("-99999999.99")]),
 		),
 		(
 			"od",
 			option(ValueType::decimal(p(50), s(3))),
 			masked(
-				decimal_array(p(50), s(3), [decimal("0.001"), decimal("0")]).into_array(),
+				decimals(s(3), [decimal("0.001"), decimal("0")]),
+				ValueType::decimal(p(50), s(3)),
 				&[true, false],
 			),
 		),
@@ -171,20 +165,14 @@ fn json_frames_keep_precision_scale_and_values() {
 	// The text form alone loses the column type, so the wire type must carry the params back.
 	let decoded = frames_from_json(&frames_to_json(from_ref(&frame)).unwrap()).unwrap();
 	assert_eq!(decoded.len(), 1);
-	assert_eq!(Box::leak(Box::new(batch_from_frame(&frame))).num_columns(), Box::leak(Box::new(batch_from_frame(&decoded[0]))).num_columns());
-	let (want_batch, got_batch) = (batch_from_frame(&frame), batch_from_frame(&decoded[0]));
-	for index in 0..want_batch.num_columns() {
-		let want = ColumnView::try_from((want_batch.column(index), want_batch.schema_ref().field(index))).unwrap();
-		let got = ColumnView::try_from((
-			got_batch.column(index),
-			got_batch.schema_ref().field(index),
-		))
-		.unwrap();
-		let name = want.field.name();
-		assert_eq!(name, got.field.name());
-		assert_eq!(want.get_type(), got.get_type(), "{}", name);
+	let (want_columns, got_columns) =
+		(typed_columns(&frame.layout, &frame.rows), typed_columns(&decoded[0].layout, &decoded[0].rows));
+	assert_eq!(want_columns.len(), got_columns.len());
+	for ((name, want_type, want), (got_name, got_type, got)) in want_columns.iter().zip(&got_columns) {
+		assert_eq!(name, got_name);
+		assert_eq!(want_type, got_type, "{}", name);
 		for row in 0..want.len() {
-			let (a, b) = (want.get_value(row), got.get_value(row));
+			let (a, b) = (want[row].clone(), got[row].clone());
 			assert_eq!(a, b, "{} row {row}", name);
 			if let (Value::Decimal(a), Value::Decimal(b)) = (&a, &b) {
 				assert_eq!(a.scale(), b.scale(), "{} row {row}", name);
@@ -197,7 +185,7 @@ fn decimal5_2_frame_bytes() -> Vec<u8> {
 	let frame = frame(vec![(
 		"n",
 		ValueType::decimal(p(5), s(2)),
-		decimal_array(p(5), s(2), [decimal("123.45")]).into_array(),
+		decimals(s(2), [decimal("123.45")]),
 	)]);
 	encode_frames(&[frame], &EncodeOptions::none()).unwrap()
 }
@@ -248,17 +236,4 @@ fn a_frame_family_column_under_dict_encoding_is_rejected() {
 		bytes[at + 1] = 1;
 	});
 	assert!(error.contains("Dict encoding not supported"), "{error}");
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -136,3 +136,6 @@ fn collect_rows(
 	};
 	Ok((Arc::new(layout), rows))
 }
+
+#[cfg(test)]
+mod tests;

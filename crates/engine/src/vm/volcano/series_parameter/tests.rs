@@ -131,7 +131,7 @@ fn a_datetime_bound_floors_to_the_key_precision() {
 }
 
 #[test]
-fn an_unresolved_partition_and_a_column_layout_keep_the_planned_scan() {
+fn an_unresolved_partition_keeps_the_planned_scan() {
 	let keys = [PartitionKey::Variable {
 		variable: VariableExpression {
 			fragment: Fragment::internal("$9"),
@@ -141,5 +141,4 @@ fn an_unresolved_partition_and_a_column_layout_keep_the_planned_scan() {
 	let values = symbols(vec![("1", Value::Int32(3))]);
 
 	assert_eq!(ranged(&[bound("$1")], &[], Some(&keys), &integer_key(), &values), None);
-	assert_eq!(ranged(&[bound("$1")], &[], None, &integer_key(), ScanLayout::Column, &values), None);
 }

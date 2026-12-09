@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc, vec::IntoIter};
+use std::{str::FromStr, vec::IntoIter};
 
-use arrow_array::{Array, ArrayRef, Float32Array, Float64Array};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	sort::{SortDirection, SortKey},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -24,7 +18,6 @@ use reifydb_value::{
 	value::{
 		Value,
 		blob::Blob,
-		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
 		date::Date,
 		datetime::DateTime,
@@ -34,7 +27,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		time::Time,
 		uuid::parse::{parse_identity_id, parse_uuid4, parse_uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -62,15 +55,18 @@ impl QueryNode for RowsNode {
 	}
 }
 
-fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
-	ColumnView::try_from(column).expect("a factory column must form a view")
-}
-
-fn source(data: (FieldRef, ArrayRef)) -> Box<dyn QueryNode> {
+fn source(data: (ValueType, Vec<Value>)) -> Box<dyn QueryNode> {
 	// Each row carries its input position in i, so the node output reads back as input indices.
 	let row_count = data.1.len() as i32;
-	let input = batch(vec![data, factory::int32("i", 0..row_count)]).expect("a key and an index column");
-	let (layout, rows) = split_batch(&input).expect("the batch splits into rows");
+	let (field_type, values) = typed_column(Some(data.0), data.1, |row, expected, found| {
+		panic!("key row {row} holds a {found} value, the column is {expected}")
+	})
+	.expect("a key column");
+	let (layout, rows) = typed_rows(vec![
+		("k".to_string(), field_type, values),
+		("i".to_string(), FieldType::from(ValueType::Int32), (0..row_count).map(Value::Int32).collect()),
+	])
+	.expect("a key and an index column");
 	Box::new(RowsNode {
 		layout,
 		rows: rows.into_iter(),
@@ -109,19 +105,21 @@ fn drain(mut node: impl QueryNode) -> Vec<usize> {
 	order
 }
 
-fn ranked(data: (FieldRef, ArrayRef), direction: SortDirection) -> Vec<usize> {
+fn ranked(data: (ValueType, Vec<Value>), direction: SortDirection) -> Vec<usize> {
 	drain(SortNode::new(source(data), by(direction)).expect("the sort node builds"))
 }
 
-fn top(data: (FieldRef, ArrayRef), direction: SortDirection, limit: usize) -> Vec<usize> {
+fn top(data: (ValueType, Vec<Value>), direction: SortDirection, limit: usize) -> Vec<usize> {
 	drain(TopKNode::new(source(data), by(direction), limit).expect("the top-k node builds"))
 }
 
 #[test]
 fn a_dictionary_id_key_ranks_widest_first_then_by_its_number() {
-	let data = factory::dictionary_id(
-		"k",
-		[DictionaryEntryId::U2(256), DictionaryEntryId::U1(5), DictionaryEntryId::U8(1)],
+	let data = (
+		ValueType::DictionaryId,
+		[DictionaryEntryId::U2(256), DictionaryEntryId::U1(5), DictionaryEntryId::U8(1)]
+			.map(Value::DictionaryId)
+			.to_vec(),
 	);
 
 	assert_eq!(ranked(data, SortDirection::Asc), vec![2, 0, 1]);
@@ -130,11 +128,9 @@ fn a_dictionary_id_key_ranks_widest_first_then_by_its_number() {
 #[test]
 fn a_decimal_key_ranks_numerically_so_equal_values_of_different_scale_tie() {
 	let decimal = |text: &str| Decimal::from_str(text).expect("a decimal literal");
-	let data = factory::decimal(
-		"k",
-		Precision::new(10),
-		Scale::new(2),
-		[decimal("1.00"), decimal("0.5"), decimal("1.0")],
+	let data = (
+		ValueType::decimal(Precision::new(10), Scale::new(2)),
+		[decimal("1.00"), decimal("0.5"), decimal("1.0")].map(Value::Decimal).to_vec(),
 	);
 
 	assert_eq!(ranked(data, SortDirection::Asc), vec![1, 0, 2]);
@@ -142,7 +138,7 @@ fn a_decimal_key_ranks_numerically_so_equal_values_of_different_scale_tie() {
 
 #[test]
 fn rows_tied_on_every_key_keep_their_input_order() {
-	let data = factory::int32("k", [7, 7, 7, 7]);
+	let data = (ValueType::Int32, [7, 7, 7, 7].map(Value::Int32).to_vec());
 
 	assert_eq!(ranked(data.clone(), SortDirection::Asc), vec![0, 1, 2, 3]);
 	assert_eq!(ranked(data, SortDirection::Desc), vec![0, 1, 2, 3]);
@@ -150,35 +146,38 @@ fn rows_tied_on_every_key_keep_their_input_order() {
 
 #[test]
 fn a_limit_keeps_the_earliest_rows_among_ties() {
-	let data = factory::int32("k", [5, 5, 5, 5, 5]);
+	let data = (ValueType::Int32, [5, 5, 5, 5, 5].map(Value::Int32).to_vec());
 
 	let indices = top(data, SortDirection::Asc, 3);
 
 	assert_eq!(indices, vec![0, 1, 2]);
 }
 
-fn column_of(ty: ValueType, values: Vec<Value>) -> (FieldRef, ArrayRef) {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ty)), values.len());
-	for value in values {
-		builder.push_value(value);
-	}
-	builder.finish("k")
+fn column_of(ty: ValueType, values: Vec<Value>) -> (ValueType, Vec<Value>) {
+	let declared = ValueType::Option(Box::new(ty));
+	let (_, values) = typed_column(Some(declared.clone()), values, |row, expected, found| {
+		panic!("key row {row} holds a {found} value, the column is {expected}")
+	})
+	.expect("a key column");
+	(declared, values)
 }
 
-fn raw_floats(ty: ValueType) -> (FieldRef, ArrayRef) {
+fn float_keys(ty: ValueType) -> (ValueType, Vec<Value>) {
 	let cells = [Some(1.5), Some(f64::NAN), Some(-0.0), None, Some(0.0), Some(-2.0), Some(f64::NAN)];
-	let (field, _) = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ty.clone())), 0).finish("k");
-	let array: ArrayRef = match ty {
-		ValueType::Float32 => Arc::new(Float32Array::from_iter(cells.map(|cell| cell.map(|v| v as f32)))),
-		_ => Arc::new(Float64Array::from_iter(cells)),
-	};
-	(field, array)
+	let values = cells
+		.map(|cell| match (cell, &ty) {
+			(None, _) => Value::none_of(ty.clone()),
+			(Some(v), ValueType::Float32) => Value::float32(v as f32),
+			(Some(v), _) => Value::float64(v),
+		})
+		.to_vec();
+	column_of(ty, values)
 }
 
 #[test]
-fn raw_float_keys_sort_nan_with_the_nones_and_negative_zero_tied_with_zero() {
+fn float_keys_sort_nan_with_the_nones_and_negative_zero_tied_with_zero() {
 	for ty in [ValueType::Float32, ValueType::Float64] {
-		let data = raw_floats(ty.clone());
+		let data = float_keys(ty.clone());
 		assert_eq!(ranked(data.clone(), SortDirection::Asc), vec![5, 2, 4, 0, 1, 3, 6], "{ty:?} asc");
 		assert_eq!(ranked(data, SortDirection::Desc), vec![1, 3, 6, 0, 2, 4, 5], "{ty:?} desc");
 	}
@@ -186,7 +185,7 @@ fn raw_float_keys_sort_nan_with_the_nones_and_negative_zero_tied_with_zero() {
 
 #[test]
 fn a_limit_keeps_the_best_rows_of_the_whole_input_in_key_order() {
-	let data = factory::int32("k", [5, 1, 4, 2, 3, 1]);
+	let data = (ValueType::Int32, [5, 1, 4, 2, 3, 1].map(Value::Int32).to_vec());
 
 	let asc = top(data.clone(), SortDirection::Asc, 3);
 	let desc = top(data.clone(), SortDirection::Desc, 2);
@@ -216,11 +215,11 @@ fn a_dictionary_id_column_sorts_in_stored_key_order_widest_first_with_nones_last
 	assert_eq!(ranked(data, SortDirection::Desc), vec![2, 1, 4, 0, 5, 3]);
 }
 
-fn value_order(data: &(FieldRef, ArrayRef), direction: &SortDirection) -> Vec<usize> {
-	let view = view(data);
-	let mut indices: Vec<usize> = (0..view.len()).collect();
+fn value_order(data: &(ValueType, Vec<Value>), direction: &SortDirection) -> Vec<usize> {
+	let values = &data.1;
+	let mut indices: Vec<usize> = (0..values.len()).collect();
 	indices.sort_by(|&left, &right| {
-		let ordering = view.get_value(left).cmp(&view.get_value(right));
+		let ordering = values[left].cmp(&values[right]);
 		match direction {
 			SortDirection::Asc => ordering,
 			SortDirection::Desc => ordering.reverse(),
@@ -429,7 +428,7 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 	for data in columns {
 		for direction in [SortDirection::Asc, SortDirection::Desc] {
 			let expected = value_order(&data, &direction);
-			let label = format!("{} {direction:?}", data.1.data_type());
+			let label = format!("{} {direction:?}", data.0);
 			assert_eq!(ranked(data.clone(), direction), expected, "{label}");
 		}
 	}

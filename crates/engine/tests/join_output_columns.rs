@@ -1,42 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use arrow_array::Int32Array;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
 	Value,
-	column_view::{ColumnView, ViewData},
 	value_type::ValueType,
 };
 
-fn column<'a>(frames: &'a [Frame], name: &str) -> ColumnView<'a> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	frame_column(&frames[0], name)
-		.unwrap()
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", Box::leak(Box::new(batch_from_frame(&frames[0]))).schema()))
-}
-
 fn column_type(frames: &[Frame], name: &str) -> ValueType {
-	column(frames, name).get_type()
+	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
+	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+	value_type
 }
 
 fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
 	let mut out = Vec::new();
 	for frame in frames {
-		let columns: Vec<_> = names
+		let typed = typed_columns(&frame.layout, &frame.rows);
+		let columns: Vec<&Vec<Value>> = names
 			.iter()
 			.map(|name| {
-				frame_column(&frame, name).unwrap().unwrap_or_else(|| panic!("no column {name} in\n{frame}"))
+				let (_, _, values) = typed
+					.iter()
+					.find(|(column, _, _)| column == name)
+					.unwrap_or_else(|| panic!("no column {name} in\n{frame}"));
+				values
 			})
 			.collect();
 		let row_count = columns.first().map(|c| c.len()).unwrap_or(0);
-		out.extend((0..row_count).map(|row| columns.iter().map(|c| c.get_value(row)).collect()));
+		out.extend((0..row_count).map(|row| columns.iter().map(|c| c[row].clone()).collect()));
 	}
 	out
 }
@@ -70,28 +68,24 @@ fn a_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right_columns
 }
 
 #[test]
-fn a_left_join_leaves_the_placeholder_under_a_none_row_zeroed() {
-	// Serde and equality read the whole values buffer, so a stale payload under a none row changes bytes.
+fn a_left_join_types_the_missing_right_cell_as_an_int32_none() {
+	// A left join that loses the right column type would hand back an untyped none for the unmatched row.
 	let t = engine();
 	t.command("INSERT test::l [{ k: 1, v: 10 }, { k: 2, v: 20 }]");
 	t.command("INSERT test::r [{ k: 2, w: 80 }]");
 
 	let frames = t.query("FROM test::l LEFT JOIN { FROM test::r } AS r USING (k, r.k)");
 
-	let r_w = column(&frames, "r_w");
-	assert!(r_w.is_nullable(), "an unmatched left row makes the right column optional, got {:?}", r_w.get_type());
-	let ViewData::Int32(values) = &r_w.data else {
-		panic!("the right column is declared int32, got {:?}", r_w.get_type());
-	};
-	let none_rows: Vec<usize> = (0..r_w.len()).filter(|&row| r_w.none_at(row)).collect();
-	assert_eq!(none_rows.len(), 1, "exactly one left row has no match:\n{}", frames[0]);
-	for row in none_rows {
-		assert_eq!(placeholder(values, row), 0, "the placeholder under a none row must stay zeroed");
-	}
-}
-
-fn placeholder(values: &Int32Array, row: usize) -> i32 {
-	values.values()[row]
+	assert_eq!(column_type(&frames, "r_w"), optional_int32(), "an unmatched left row makes the right column optional");
+	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "r_w")
+		.expect("r_w is in the join output");
+	let nones = values
+		.iter()
+		.filter(|value| matches!(value, Value::None { inner: ValueType::Int32 }))
+		.count();
+	assert_eq!(nones, 1, "exactly one left row has no match:\n{}", frames[0]);
 }
 
 #[test]
@@ -151,13 +145,4 @@ fn a_natural_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right
 	assert_eq!(rows(&frames, &["a"]).len(), 1, "a left join keeps every left row:\n{}", frames[0]);
 	assert_eq!(column_type(&frames, "r_b"), optional_int32());
 	assert_eq!(column_type(&frames, "a"), ValueType::Int32);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }
