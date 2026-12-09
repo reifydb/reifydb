@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::builder::ColumnBuilder;
+use reifydb_core::value::column::cast::{cast_scalar, convert::TargetConvert};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, date::Date, value_type::ValueType},
+	value::{Value, date::Date, value_type::ValueType},
 };
 
-use crate::function::support::coerce::{CoerceMode, coerce_column, option_if_any_nullable};
+use crate::function::support::coerce::option_if_any_nullable;
 
 const INTEGER_TYPES: [ValueType; 10] = [
 	ValueType::Int8,
@@ -114,11 +114,10 @@ impl Function for DateNew {
 }
 
 fn any_part(ctx: &FunctionContext<'_>, value: &Value) -> Result<Option<i32>, RoutineError> {
-	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
-	builder.push_value(value.clone());
-	let column = builder.finish(ctx.fragment.text());
-	let cast = coerce_column(ctx, &ColumnView::try_from(&column)?, ValueType::Int32, CoerceMode::Error)?;
-	match ColumnView::try_from(&cast)?.get_value(0) {
+	let convert = TargetConvert {
+		target: None,
+	};
+	match cast_scalar(convert, value.clone(), ValueType::Int32, &ctx.fragment)? {
 		Value::Int32(part) => Ok(Some(part)),
 		Value::None {
 			..

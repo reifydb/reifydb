@@ -86,22 +86,6 @@ macro_rules! native_factory {
 	};
 }
 
-macro_rules! native_factory_with_bitvec {
-	($name:ident, $name_bv:ident, $arrow:ty, $t:ty, $value_type:expr, $canonical:expr) => {
-		native_factory!($name, $arrow, $t, $value_type, $canonical);
-
-		pub fn $name_bv(
-			name: &str,
-			data: impl IntoIterator<Item = $t>,
-			bitvec: impl Into<BooleanBuffer>,
-		) -> (FieldRef, ArrayRef) {
-			let values = data.into_iter().map($canonical).collect::<Vec<_>>();
-			let nulls = validity(values.len(), bitvec);
-			column(name, $value_type, native::<$arrow>(values, nulls))
-		}
-	};
-}
-
 macro_rules! built_factory {
 	($name:ident, $t:ty, $value_type:expr, $build:expr) => {
 		pub fn $name(name: &str, data: impl IntoIterator<Item = $t>) -> (FieldRef, ArrayRef) {
@@ -126,8 +110,8 @@ pub fn bool_with_bitvec(
 	column(name, ValueType::Bool, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
 }
 
-native_factory_with_bitvec!(float32, float32_with_bitvec, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
-native_factory_with_bitvec!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
+native_factory!(float32, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
+native_factory!(float64, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
 native_factory!(int8, Int8Type, i8, ValueType::Int8);
 native_factory!(int16, Int16Type, i16, ValueType::Int16);
 native_factory!(int32, Int32Type, i32, ValueType::Int32);

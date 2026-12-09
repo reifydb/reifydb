@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::factory::from_one;
+use reifydb_core::value::column::cast::{cast_scalar, convert::TargetConvert};
 use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		value_type::{ValueType, input_types::InputTypes},
 	},
 };
 
-use crate::function::support::coerce::{CoerceMode, coerce_column};
 
 pub(crate) fn is_none(value: &Value) -> bool {
 	matches!(value, Value::None { .. })
@@ -140,7 +138,12 @@ pub(crate) fn coerce_value(ctx: &FunctionContext, value: &Value, target: &ValueT
 	if value.get_type() == *target {
 		return Ok(value.clone());
 	}
-	let column = from_one("", value.clone());
-	let cast = coerce_column(ctx, &ColumnView::try_from(&column)?, target.clone(), CoerceMode::Error)?;
-	Ok(ColumnView::try_from(&cast)?.get_value(0))
+	Ok(cast_scalar(
+		TargetConvert {
+			target: None,
+		},
+		value.clone(),
+		target.clone(),
+		&ctx.fragment,
+	)?)
 }

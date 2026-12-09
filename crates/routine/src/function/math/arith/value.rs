@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::arith::{
-	ArithOp, arith_target,
-	context::{ArithContext, Overflow},
+use reifydb_core::{
+	internal_error,
+	value::column::arith::{
+		ArithOp, arith_target,
+		context::{ArithContext, Overflow},
+	},
 };
 use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
-	error::ValueError,
+	error::{BinaryOp, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
@@ -21,16 +24,13 @@ use reifydb_value::{
 			},
 		},
 		to_value::ToValue,
-		value_type::ValueType,
+		value_type::{ValueType, input_types::InputTypes},
 	},
 };
 
 use crate::function::{
 	math::{
-		arith::dispatch::{
-			BasicStrategy, arith_target as fallback_target, dispatch_fallback, dispatch_strict,
-			dispatch_two,
-		},
+		arith::dispatch::{BasicStrategy, arith_target as fallback_target},
 		value::{bare_value_type, coerce_value, declared_value_type, ensure_numeric_value, is_none},
 	},
 	support::numeric::{finite, finite_f32},
@@ -321,17 +321,42 @@ fn run_of(left: &ValueType, right: &ValueType) -> Option<Run> {
 	])
 }
 
-fn stays_on_the_bridge(args: &[Value]) -> bool {
-	args.iter().any(|value| matches!(value, Value::Any(_)))
-}
-
-fn preamble(ctx: &FunctionContext, left: &Value, right: &Value) -> Result<Option<Value>, RoutineError> {
+fn preamble(ctx: &FunctionContext, left: &Value, right: &Value, op: ArithOp) -> Result<Option<Value>, RoutineError> {
 	ensure_numeric_value(ctx, left, 0)?;
 	ensure_numeric_value(ctx, right, 1)?;
-	if bare_value_type(left) == ValueType::Any && bare_value_type(right) == ValueType::Any {
+	let (left_type, right_type) = (bare_value_type(left), bare_value_type(right));
+	let both_any = left_type == ValueType::Any && right_type == ValueType::Any;
+	if matches!(left, Value::Any(_)) || matches!(right, Value::Any(_)) {
+		if both_any {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: InputTypes::numeric().expected_at(0).to_vec(),
+				actual: ValueType::Any,
+			});
+		}
+		return Err(ValueError::from(TypeError::BinaryOperatorNotApplicable {
+			operator: binary_op(op),
+			left: left_type,
+			right: right_type,
+			fragment: ctx.fragment.clone(),
+		})
+		.into());
+	}
+	if both_any {
 		return Ok(Some(Value::none()));
 	}
 	Ok(None)
+}
+
+fn binary_op(op: ArithOp) -> BinaryOp {
+	match op {
+		ArithOp::Add => BinaryOp::Add,
+		ArithOp::Sub => BinaryOp::Sub,
+		ArithOp::Mul => BinaryOp::Mul,
+		ArithOp::Div => BinaryOp::Div,
+		ArithOp::Rem => BinaryOp::Rem,
+	}
 }
 
 fn kernel(
@@ -340,39 +365,38 @@ fn kernel(
 	right: &Value,
 	op: ArithOp,
 	overflow: Overflow,
-) -> Result<Option<Kernel>, RoutineError> {
+) -> Result<Kernel, RoutineError> {
 	let (left_type, right_type) = (declared_value_type(ctx, 0, left), declared_value_type(ctx, 1, right));
 	if left_type == ValueType::Any {
-		return Ok(Some(Kernel {
+		return Ok(Kernel {
 			target: right_type,
 			cell: Cell::Undefined,
-		}));
+		});
 	}
 	if right_type == ValueType::Any {
-		return Ok(Some(Kernel {
+		return Ok(Kernel {
 			target: left_type,
 			cell: Cell::Undefined,
-		}));
+		});
 	}
 	let target = arith_target(op, left_type.clone(), right_type.clone());
 	if is_none(left) || is_none(right) {
-		return Ok(Some(Kernel {
+		return Ok(Kernel {
 			target,
 			cell: Cell::Undefined,
-		}));
+		});
 	}
-	let Some(run) = run_of(&left_type, &right_type) else {
-		return Ok(None);
-	};
+	let no_kernel = || internal_error!("no arith kernel answers {} and {} as {}", left_type, right_type, target);
+	let run = run_of(&left_type, &right_type).ok_or_else(no_kernel)?;
 	let arith = ArithContext {
 		target: None,
 		overflow,
 	};
-	let cell = run(&arith, op, left, right, &target, &ctx.fragment)?;
-	Ok(cell.map(|cell| Kernel {
+	let cell = run(&arith, op, left, right, &target, &ctx.fragment)?.ok_or_else(no_kernel)?;
+	Ok(Kernel {
 		target,
 		cell,
-	}))
+	})
 }
 
 fn widened_by_fallback(
@@ -417,10 +441,7 @@ pub(crate) fn dispatch_two_value(
 	op: ArithOp,
 	strategy: BasicStrategy,
 ) -> Result<Answer, RoutineError> {
-	if stays_on_the_bridge(args) {
-		return dispatch_two(ctx, args, op, strategy).map(Answer::of);
-	}
-	if let Some(early) = preamble(ctx, &args[0], &args[1])? {
+	if let Some(early) = preamble(ctx, &args[0], &args[1], op)? {
 		return Ok(Answer::of(early));
 	}
 	let overflow = match strategy {
@@ -429,9 +450,7 @@ pub(crate) fn dispatch_two_value(
 		BasicStrategy::Wrap => Overflow::Wrap,
 		BasicStrategy::None | BasicStrategy::Zero => Overflow::None,
 	};
-	let Some(computed) = kernel(ctx, &args[0], &args[1], op, overflow)? else {
-		return dispatch_two(ctx, args, op, strategy).map(Answer::of);
-	};
+	let computed = kernel(ctx, &args[0], &args[1], op, overflow)?;
 	match strategy {
 		BasicStrategy::Default | BasicStrategy::Saturate | BasicStrategy::Wrap => Ok(computed.answer()),
 		BasicStrategy::None => Ok(computed.undefined_quotient_as_none(op).answer()),
@@ -442,7 +461,7 @@ pub(crate) fn dispatch_two_value(
 			}
 			match Value::zero_of(&computed.target) {
 				Some(zero) => Ok(Answer::of(zero)),
-				None => dispatch_two(ctx, args, op, strategy).map(Answer::of),
+				None => Err(internal_error!("arith answered {} which has no zero", computed.target).into()),
 			}
 		}
 	}
@@ -453,16 +472,11 @@ pub(crate) fn dispatch_fallback_value(
 	args: &[Value],
 	op: ArithOp,
 ) -> Result<Answer, RoutineError> {
-	if stays_on_the_bridge(args) {
-		return dispatch_fallback(ctx, args, op).map(Answer::of);
-	}
 	ensure_numeric_value(ctx, &args[2], 2)?;
-	if let Some(early) = preamble(ctx, &args[0], &args[1])? {
+	if let Some(early) = preamble(ctx, &args[0], &args[1], op)? {
 		return Ok(Answer::of(early));
 	}
-	let Some(computed) = kernel(ctx, &args[0], &args[1], op, Overflow::None)? else {
-		return dispatch_fallback(ctx, args, op).map(Answer::of);
-	};
+	let computed = kernel(ctx, &args[0], &args[1], op, Overflow::None)?;
 	let computed = widened_by_fallback(ctx, computed, args, op)?;
 	let fallback = match &args[2] {
 		Value::None {
@@ -481,9 +495,6 @@ pub(crate) fn dispatch_strict_value(
 	args: &[Value],
 	op: ArithOp,
 ) -> Result<Answer, RoutineError> {
-	if stays_on_the_bridge(args) {
-		return dispatch_strict(ctx, args, op).map(Answer::of);
-	}
 	let actual = bare_value_type(&args[2]);
 	if actual != ValueType::Utf8 {
 		return Err(RoutineError::FunctionInvalidArgumentType {
@@ -493,12 +504,10 @@ pub(crate) fn dispatch_strict_value(
 			actual,
 		});
 	}
-	if let Some(early) = preamble(ctx, &args[0], &args[1])? {
+	if let Some(early) = preamble(ctx, &args[0], &args[1], op)? {
 		return Ok(Answer::of(early));
 	}
-	let Some(computed) = kernel(ctx, &args[0], &args[1], op, Overflow::None)? else {
-		return dispatch_strict(ctx, args, op).map(Answer::of);
-	};
+	let computed = kernel(ctx, &args[0], &args[1], op, Overflow::None)?;
 	if is_overflow(&computed, &args[0], &args[1]) {
 		let reason = match &args[2] {
 			Value::Utf8(text) => text.clone(),
