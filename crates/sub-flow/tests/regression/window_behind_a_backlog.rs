@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -280,11 +275,11 @@ fn window_rows(db: &TestDb, window: Window) -> Vec<Vec<String>> {
 		let columns: Vec<_> = window_columns(window)
 			.iter()
 			.map(|name| {
-				frame_column(&frame, name).expect("column reads").expect("the window must expose its column")
+				typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == *name).map(|(_, _, values)| values).expect("the window must expose its column")
 			})
 			.collect();
 		for row in 0..columns[0].len() {
-			rows.push(columns.iter().map(|column| format!("{:?}", column.get_value(row))).collect());
+			rows.push(columns.iter().map(|column| format!("{:?}", column[row].clone())).collect());
 		}
 	}
 	rows.sort();
@@ -366,9 +361,4 @@ fn an_sdk_tumbling_window_behind_a_backlogged_producer_matches_the_run_without_o
 fn an_sdk_rolling_window_behind_a_backlogged_producer_matches_the_run_without_one() {
 	// A folded backlog must not drop S1 from an SDK rolling window, otherwise its count and sum drift.
 	assert_backlog_changes_nothing(Window::SdkRolling);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

@@ -5,10 +5,9 @@
 //! keyspace belongs to the lifecycle subsystem, so the figure crosses on the event bus. Driven end to end because a
 //! missing emit, an unregistered listener and an unwired gauge all leave the column reading zero.
 
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
+use reifydb_testing_flow::rows::row_values;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
@@ -51,25 +50,11 @@ fn epoch_current_reports_coverage_the_epoch_can_actually_resolve() {
 
 	let frames = db.query("from system::metric::epoch::current");
 	let frame = frames.first().expect("one frame");
-	let guaranteed = frame_column(&frame, "guaranteed_coverage").expect("column view").expect("column");
+	let guaranteed = row_values(&frame.layout, &frame.rows, "guaranteed_coverage");
 
 	assert_ne!(
-		guaranteed.as_string(0),
+		guaranteed[0].as_string(),
 		"PT0S",
 		"guaranteed coverage must be a real span, or every declared ttl reads as unenforceable"
 	);
-}
-
-struct FrameColumn(Vec<Value>);
-
-impl FrameColumn {
-	fn as_string(&self, index: usize) -> String {
-		self.0[index].as_string()
-	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
-		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
 }

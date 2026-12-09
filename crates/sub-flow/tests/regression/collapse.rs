@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	Value, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -106,9 +101,9 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 fn view_object(db: &TestDb, name: &str) -> ObjectId {
 	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one view");
-	match ids.get_value(0) {
+	match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'{name}' has no numeric id in system::views, got {other:?}"),
 	}
@@ -121,12 +116,12 @@ fn rows(db: &TestDb, view: &str, columns: &[&str]) -> Vec<String> {
 	};
 	let read: Vec<_> = columns
 		.iter()
-		.map(|name| frame_column(&frame, name).expect("column reads").unwrap_or_else(|| panic!("{view} has no {name}")))
+		.map(|name| typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == *name).map(|(_, _, values)| values).unwrap_or_else(|| panic!("{view} has no {name}")))
 		.collect();
 	let count = read.first().map_or(0, |column| column.len());
 	let mut out: Vec<String> = (0..count)
 		.map(|row| {
-			read.iter().map(|column| format!("{:?}", column.get_value(row))).collect::<Vec<_>>().join("|")
+			read.iter().map(|column| format!("{:?}", column[row].clone())).collect::<Vec<_>>().join("|")
 		})
 		.collect();
 	out.sort();
@@ -416,9 +411,4 @@ fn a_collapsed_backlog_holding_a_completeness_assertion_still_ends_exact() {
 		columns: &["id", "pv"],
 		extra: Some("call storage::advance(app::level, cast('2026-01-01T00:00:30Z', datetime))"),
 	});
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

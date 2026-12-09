@@ -17,25 +17,17 @@ use reifydb_core::{
 		catalog::dictionary::Dictionary,
 		change::{Change, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
 	dictionary::DictionaryEntryId,
 	row_number::RowNumber,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
 };
 
-pub const SYMBOL_COLUMN: &str = "sym";
 pub const VALUE_COLUMN: &str = "v";
 
 const BASE_MS: u64 = 1_000_000;
@@ -81,30 +73,20 @@ impl SourceWorkload {
 	}
 
 	fn columns(&self, rows: &[SourceRow]) -> Vec<Row> {
-		let mut symbols = ColumnBuilder::with_capacity(ValueType::DictionaryId, rows.len());
-		let mut values = ColumnBuilder::with_capacity(ValueType::Int64, rows.len());
-		for row in rows {
-			symbols.push_value(self.entry_id(row.symbol).to_value());
-			values.push_value(Value::Int64(row.value));
-		}
-		symbols.set_dictionary_id(self.dictionary.id);
-		let symbols = symbols.finish(SYMBOL_COLUMN);
-		let values = values.finish(VALUE_COLUMN);
-
-		let stamps: Vec<DateTime> = rows.iter().map(|row| row.at()).collect();
-		let system = [
-			(SystemColumn::RowNumbers, factory::uint64("#rownum", rows.iter().map(|row| row.number.0)).1),
-			(SystemColumn::CreatedAt, factory::datetime("#created_at", stamps.clone()).1),
-			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", stamps.clone()).1),
-			(SystemColumn::Time, factory::datetime("#time", stamps).1),
-		];
-		read_rows(&system.into_iter().fold(
-			batch(vec![symbols, values]).expect("the source columns form a batch"),
-			|columns, (column, array)| {
-				with_system_column(columns, column, array).expect("a system column attaches")
-			},
-		))
-		.1
+		rows.iter()
+			.map(|row| {
+				let at = Value::DateTime(row.at());
+				let values = vec![
+					self.entry_id(row.symbol).to_value(),
+					Value::Int64(row.value),
+					Value::Uint64(row.number.0),
+					at.clone(),
+					at.clone(),
+					at,
+				];
+				Row::new(Default::default(), values.into())
+			})
+			.collect()
 	}
 
 	fn change(&self, diff: Diff) -> Change {

@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
-	value::{identity::IdentityId, system_columns::user_columns},
+	value::identity::IdentityId,
 };
 
 fn columns(frames: &[Frame]) -> Vec<Vec<String>> {
-	frames.iter().map(|f| user_columns(&*Box::leak(Box::new(batch_from_frame(&f)))).map(|(field, _)| field.name().clone()).collect()).collect()
+	frames.iter().map(|f| f.layout.user_columns().map(|column| column.name.clone()).collect()).collect()
 }
 
 fn in_transaction(t: &TestEngine, rql: &str) -> Vec<Frame> {
@@ -80,8 +78,4 @@ fn a_failing_later_statement_rolls_back_and_returns_no_frames() {
 		assert!(r.frames.is_empty(), "path {path}: a failed batch must return no frames");
 	}
 	assert_eq!(TestEngine::row_count(&t.query("FROM test::t")), 0, "the insert before the failure must roll back");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -8,7 +8,6 @@
 //! swept item keeps suppressing its key until that ttl elapses. Deleting the item is a storage
 //! decision; the deduplication promise made to the caller is a separate one with its own clock.
 
-use reifydb_value::error::ValueError;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -34,6 +33,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{Value, duration::Duration};
 
@@ -107,7 +107,7 @@ fn items(t: &TestEngine) -> usize {
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame_column(&frame, "token").expect("the token column reads").unwrap().get_value(0) {
+	match row_values(&frame.layout, &frame.rows, "token")[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
@@ -464,18 +464,4 @@ fn test_expire_sweeps_a_finished_item_in_every_partition() {
 
 	assert_eq!(items(&t), 0, "every partition's item row must be gone");
 	assert_eq!(states(&t, queue).len(), 0, "a state record without an item is a leak");
-}
-
-struct FrameColumn(Vec<Value>);
-
-impl FrameColumn {
-	fn get_value(&self, index: usize) -> Value {
-		self.0[index].clone()
-	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
-		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
 }

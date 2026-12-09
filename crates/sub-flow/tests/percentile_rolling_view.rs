@@ -72,7 +72,7 @@ fn rolling_window(
 ) -> Harness<WindowOperator> {
 	Harness::new(move |runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(input().user_schema()),
+			parent_layout: Some(input().user_layout().unwrap()),
 			operator: OperatorId(1),
 			kind: WindowKind::Rolling {
 				size: WindowSize::Duration(Duration::from_milliseconds(SIZE_MS).unwrap()),

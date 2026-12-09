@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
 
-use arrow_schema::Schema;
 use reifydb_core::{
 	common::{CommitVersion, TimeDomain},
 	flow::{
@@ -15,12 +14,11 @@ use reifydb_core::{
 		id::object::TableId,
 	},
 	operator_with::DistinctWith,
-	value::column::builder::ColumnBuilder,
 };
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
 	Value, datetime::DateTime, dictionary::DictionaryId, row_number::RowNumber, system_columns::SystemColumn,
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::{lane::*, lanes::Lanes, *};
@@ -432,18 +430,18 @@ fn a_chain_wider_than_the_lane_ceiling_is_rejected() {
 	assert!(assign_lanes(&dag, left).is_err());
 }
 
-fn lane(columns: &[(&str, ValueType, Option<DictionaryId>)]) -> SchemaRef {
-	Arc::new(Schema::new(
-		columns.iter()
-			.map(|(name, value_type, dictionary)| {
-				let mut builder = ColumnBuilder::with_capacity(value_type.clone(), 0);
-				if let Some(dictionary) = dictionary {
-					builder.set_dictionary_id(*dictionary);
-				}
-				builder.finish(name).0
-			})
-			.collect::<Vec<_>>(),
-	))
+fn lane(columns: &[(&str, ValueType, Option<DictionaryId>)]) -> RowLayout {
+	RowLayout::overlay(columns.iter().map(|(name, value_type, dictionary)| {
+		(
+			name.to_string(),
+			FieldType {
+				value_type: Some(value_type.clone()),
+				dictionary_id: *dictionary,
+				..FieldType::default()
+			},
+		)
+	}))
+	.unwrap()
 }
 
 #[test]

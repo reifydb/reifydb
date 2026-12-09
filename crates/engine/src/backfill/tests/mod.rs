@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_codec::frame::Frame;
 use std::{collections::BTreeSet, num::NonZeroU64, ops::Deref, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
@@ -17,7 +15,7 @@ use reifydb_core::{
 	},
 	key::row::RowKey,
 	row::row_shape_from_columns,
-	value::{batch::batch, column::dictionary::decode_dictionary_ids},
+	value::rows::typed_rows,
 };
 #[cfg(feature = "testing")]
 use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
@@ -25,11 +23,12 @@ use reifydb_flow::{
 	backfill::Scan,
 	operator::sink::{encode_rows, sink_rows},
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_testing_flow::rows::{column_values, read_rows, rows_batch};
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -42,11 +41,11 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		datetime::DateTime,
-		dictionary::DictionaryId,
+		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
-		system_columns::{SystemColumn, require_row_numbers, require_time, system_column},
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -170,13 +169,13 @@ impl Db {
 		txn.commit().unwrap()
 	}
 
-	fn from(&self, tx: &mut Transaction<'_>, source: &str) -> Vec<RecordBatch> {
+	fn from(&self, tx: &mut Transaction<'_>, source: &str) -> Vec<Frame> {
 		let rql = format!("FROM {source}");
 		let r = self.executor.rql(tx, &rql, Params::default());
 		if let Some(e) = r.error {
 			panic!("{rql}: {e:?}");
 		}
-		r.frames.into_iter().map(|frame| batch_from_frame(&frame)).collect()
+		r.frames.into_iter().map(normalized).collect()
 	}
 
 	fn id(&self, tx: &mut Transaction<'_>, kind: Kind, name: &str) -> ObjectId {
@@ -214,17 +213,17 @@ impl Db {
 		let stale = self.from(&mut Transaction::Admin(&mut txn), &format!("ns::{view}"));
 		let mut kept = BTreeSet::new();
 		for batch in &current {
-			let (layout, rows) = read_rows(batch);
-			let sink = sink_rows(&layout, &rows, def.columns(), &self.executor.services().runtime_context)
-				.unwrap();
+			let sink =
+				sink_rows(&batch.layout, &batch.rows, def.columns(), &self.executor.services().runtime_context)
+					.unwrap();
 			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink, None).unwrap();
-			for (&number, bytes) in require_row_numbers(batch).unwrap().iter().zip(encoded) {
+			for (number, bytes) in row_numbers(batch).into_iter().zip(encoded) {
 				txn.set(vec![(RowKey::new(storage, number).into(), bytes)]).unwrap();
 				kept.insert(number);
 			}
 		}
 		for batch in &stale {
-			for &number in require_row_numbers(batch).unwrap() {
+			for number in row_numbers(batch) {
 				if !kept.contains(&number) {
 					txn.remove(vec![(RowKey::new(storage, number).into(), None)]).unwrap();
 				}
@@ -288,28 +287,42 @@ fn pairs(rows: &[(i32, i32)]) -> Vec<Vec<Value>> {
 	rows.iter().map(|&(a, b)| vec![Value::Int32(a), Value::Int32(b)]).collect()
 }
 
-fn names(batch: &RecordBatch) -> Vec<String> {
-	batch.schema_ref().fields().iter().map(|field| field.name().clone()).collect()
+fn normalized(frame: Frame) -> Frame {
+	Frame {
+		layout: Arc::new(rows_layout(&frame.layout, &frame.rows).unwrap()),
+		..frame
+	}
 }
 
-fn without(batch: &RecordBatch, dropped: &[&str]) -> RecordBatch {
-	let kept: Vec<usize> = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.enumerate()
-		.filter(|(_, field)| !dropped.contains(&field.name().as_str()))
-		.map(|(index, _)| index)
-		.collect();
-	batch.project(&kept).unwrap()
+fn names(batch: &Frame) -> Vec<String> {
+	batch.layout.columns().iter().map(|column| column.name.clone()).collect()
 }
 
-fn rows_of(batch: &RecordBatch) -> Vec<Row> {
-	if batch.num_rows() == 0 {
+fn without(batch: &Frame, dropped: &[&str]) -> Frame {
+	let kept = batch.layout.columns().iter().filter(|column| !dropped.contains(&column.name.as_str())).cloned().collect();
+	Frame {
+		layout: Arc::new(RowLayout::new(kept)),
+		rows: batch.rows.clone(),
+		op: batch.op,
+	}
+}
+
+fn rows_of(batch: &Frame) -> Vec<Row> {
+	if batch.rows.is_empty() {
 		return Vec::new();
 	}
-	let times = system_column(batch, SystemColumn::Time).map(|_| require_time(batch).unwrap());
-	let (layout, rows) = read_rows(batch);
+	let (layout, rows) = (&batch.layout, &batch.rows);
+	let times = layout.position(SystemColumn::Time.name()).map(|_| {
+		row_values(layout, rows, SystemColumn::Time.name())
+			.into_iter()
+			.map(|value| match value {
+				Value::None {
+					..
+				} => None,
+				value => Some(datetime(value)),
+			})
+			.collect::<Vec<_>>()
+	});
 	let slot = |system: SystemColumn| {
 		layout.columns()
 			.iter()
@@ -326,7 +339,7 @@ fn rows_of(batch: &RecordBatch) -> Vec<Row> {
 			values: layout.user_columns().map(|column| row.value(column.slot)).collect(),
 			created: datetime(row.value(created)),
 			updated: datetime(row.value(updated)),
-			time: times.map(|times| times[index]),
+			time: times.as_ref().and_then(|times| times[index]),
 		})
 		.collect()
 }
@@ -345,18 +358,18 @@ fn datetime(value: Value) -> DateTime {
 	}
 }
 
-fn updated_stamps(batch: &RecordBatch) -> Vec<DateTime> {
-	column_values(batch, SystemColumn::UpdatedAt.name()).into_iter().map(datetime).collect()
+fn updated_stamps(batch: &Frame) -> Vec<DateTime> {
+	row_values(&batch.layout, &batch.rows, SystemColumn::UpdatedAt.name()).into_iter().map(datetime).collect()
 }
 
-fn row_numbers(batch: &RecordBatch) -> Vec<RowNumber> {
-	column_values(batch, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
+fn row_numbers(batch: &Frame) -> Vec<RowNumber> {
+	row_values(&batch.layout, &batch.rows, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
 }
 
 #[derive(Debug, Clone)]
 struct Chunk {
 	change: Change,
-	post: RecordBatch,
+	post: Frame,
 }
 
 impl Deref for Chunk {
@@ -372,16 +385,21 @@ fn chunk(change: Change, layout: &RowLayout) -> Chunk {
 		Some(Diff::Insert {
 			post,
 			..
-		}) => rows_batch(layout, post),
-		_ => rows_batch(layout, &[]),
+		}) => post.to_vec(),
+		_ => Vec::new(),
 	};
+	let post = normalized(Frame {
+		layout: Arc::new(layout.clone()),
+		rows: post,
+		op: None,
+	});
 	Chunk {
 		change,
 		post,
 	}
 }
 
-fn post(change: &Chunk) -> &RecordBatch {
+fn post(change: &Chunk) -> &Frame {
 	assert_eq!(change.diffs.len(), 1, "a snapshot chunk must be exactly one diff");
 	match &change.diffs[0] {
 		Diff::Insert {
@@ -392,7 +410,7 @@ fn post(change: &Chunk) -> &RecordBatch {
 }
 
 fn chunk_sizes(changes: &[Chunk]) -> Vec<usize> {
-	changes.iter().map(|change| post(change).num_rows()).collect()
+	changes.iter().map(|change| post(change).rows.len()).collect()
 }
 
 fn snapshot_rows(changes: &[Chunk]) -> Vec<Row> {
@@ -407,15 +425,15 @@ fn user_values(changes: &[Chunk]) -> Vec<Vec<Value>> {
 	values
 }
 
-fn from_rows(from: &[RecordBatch], dropped: &[&str]) -> (Vec<String>, Vec<Row>) {
-	let projected: Vec<RecordBatch> = from.iter().map(|batch| without(batch, dropped)).collect();
+fn from_rows(from: &[Frame], dropped: &[&str]) -> (Vec<String>, Vec<Row>) {
+	let projected: Vec<Frame> = from.iter().map(|batch| without(batch, dropped)).collect();
 	let names = names(&projected[0]);
 	let mut rows: Vec<Row> = projected.iter().flat_map(rows_of).collect();
 	rows.sort();
 	(names, rows)
 }
 
-fn from_user_values(from: &[RecordBatch]) -> Vec<Vec<Value>> {
+fn from_user_values(from: &[Frame]) -> Vec<Vec<Value>> {
 	let (_, rows) = from_rows(from, &DROPPED);
 	let mut values: Vec<Vec<Value>> = rows.into_iter().map(|row| row.values).collect();
 	values.sort();
@@ -426,7 +444,7 @@ fn assert_matches_from(
 	changes: &[Chunk],
 	source: ObjectId,
 	version: CommitVersion,
-	from: &[RecordBatch],
+	from: &[Frame],
 	dropped: &[&str],
 ) -> Vec<Row> {
 	let (expected_names, expected_rows) = from_rows(from, dropped);
@@ -438,7 +456,7 @@ fn assert_matches_from(
 		);
 		assert_eq!(change.version, ChangeVersion::from(version), "every snapshot change must carry V");
 		let post = post(change);
-		assert!(post.num_rows() > 0, "a 0-row chunk must never reach consume");
+		assert!(!post.rows.is_empty(), "a 0-row chunk must never reach consume");
 		let columns = names(post);
 		assert!(
 			!columns.iter().any(|name| name == "#commit_version" || name == "#partition"),
@@ -1022,27 +1040,51 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Chunk]) -> Vec<Chunk> {
 	changes.iter()
 		.map(|change| {
 			let post = post(change);
-			let mut columns = Vec::with_capacity(post.num_columns());
-			for (field, array) in post.schema_ref().fields().iter().zip(post.columns()) {
-				let view = ColumnView::try_from((array, field.as_ref())).unwrap();
-				let ViewData::DictionaryId {
-					dictionary_id: Some(id),
-					..
-				} = view.data
-				else {
-					columns.push((field.clone(), array.clone()));
+			let mut columns = Vec::with_capacity(post.layout.columns().len());
+			for column in post.layout.columns() {
+				let values = row_values(&post.layout, &post.rows, &column.name);
+				let Some(id) = dictionary_bound(&column.field_type) else {
+					columns.push((column.name.clone(), column.field_type.clone(), values));
 					continue;
 				};
 				let dictionary = db.executor.catalog.find_dictionary(tx, id).unwrap().unwrap();
 				let target = dictionary.value_type.clone();
-				columns.push(decode_dictionary_ids(field, array, target, |ids| {
-					tx.get_from_dictionary(&dictionary, ids)
-				})
-				.unwrap());
+				let ids: Vec<DictionaryEntryId> = values
+					.iter()
+					.filter_map(|value| match value {
+						Value::DictionaryId(entry) => Some(*entry),
+						_ => None,
+					})
+					.collect();
+				let mut found = match ids.is_empty() {
+					true => Vec::new(),
+					false => tx.get_from_dictionary(&dictionary, &ids).unwrap(),
+				}
+				.into_iter();
+				assert_eq!(found.len(), ids.len(), "a dictionary get must answer one value per id");
+				let decoded = values
+					.into_iter()
+					.map(|value| match value {
+						Value::DictionaryId(_) => found
+							.next()
+							.unwrap()
+							.unwrap_or_else(|| Value::none_of(target.clone())),
+						Value::None {
+							..
+						} => Value::none_of(target.clone()),
+						other => panic!("dictionary column {} holds {other:?}", column.name),
+					})
+					.collect();
+				columns.push((column.name.clone(), FieldType::from(target), decoded));
 			}
+			let (layout, rows) = typed_rows(columns).unwrap();
 			Chunk {
 				change: change.change.clone(),
-				post: batch(columns).unwrap(),
+				post: Frame {
+					layout: Arc::new(layout),
+					rows,
+					op: None,
+				},
 			}
 		})
 		.collect()
@@ -1052,17 +1094,17 @@ fn dictionary_of(changes: &[Chunk], column: &str) -> Vec<Option<DictionaryId>> {
 	changes.iter()
 		.map(|change| {
 			let post = post(change);
-			let index = post.schema_ref().index_of(column).unwrap();
-			let view = ColumnView::try_from((post.column(index), post.schema_ref().field(index))).unwrap();
-			match view.data {
-				ViewData::DictionaryId {
-					dictionary_id,
-					..
-				} => dictionary_id,
-				_ => None,
-			}
+			let index = post.layout.position(column).unwrap();
+			dictionary_bound(&post.layout.columns()[index].field_type)
 		})
 		.collect()
+}
+
+fn dictionary_bound(field_type: &FieldType) -> Option<DictionaryId> {
+	match field_type.value_type.as_ref().map(ValueType::inner_type) {
+		Some(ValueType::DictionaryId) => field_type.dictionary_id,
+		_ => None,
+	}
 }
 
 #[test]
@@ -1308,17 +1350,25 @@ fn a_refused_open_keeps_pulling_the_source_already_open() {
 	let expected: BTreeSet<RowNumber> = {
 		let mut own = db.query();
 		let from = db.from(&mut Transaction::Query(&mut own), "ns::t");
-		from.iter().flat_map(|batch| require_row_numbers(batch).unwrap().to_vec()).collect()
+		from.iter().flat_map(row_numbers).collect()
 	};
 	let mut scan = db.raw_scan(Transaction::Query(&mut q));
 	scan.open(t, size(1)).unwrap();
 	let mut seen = Vec::new();
 	let first = scan.next().unwrap().expect("a table with rows must give a first chunk");
-	seen.extend(row_numbers(&rows_batch(&first.0, &first.1)));
+	seen.extend(row_numbers(&normalized(Frame {
+		layout: Arc::new(first.0),
+		rows: first.1,
+		op: None,
+	})));
 	assert!(scan.open(queue, size(1)).is_err());
 	while let Some(chunk) = scan.next().unwrap() {
 		if !chunk.1.is_empty() {
-			seen.extend(row_numbers(&rows_batch(&chunk.0, &chunk.1)));
+			seen.extend(row_numbers(&normalized(Frame {
+				layout: Arc::new(chunk.0),
+				rows: chunk.1,
+				op: None,
+			})));
 		}
 	}
 	assert_eq!(seen.len(), 3, "every row of the open table must still arrive exactly once, got {seen:?}");
@@ -1472,8 +1522,4 @@ fn a_write_committed_while_the_source_opens_is_invisible() {
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[t], 4);
 	assert!(hook.landed() > v, "the hook commit must land after V");
 	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 20), (3, 30), (4, 40), (5, 50), (6, 60)]));
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

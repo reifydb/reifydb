@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
@@ -15,8 +10,11 @@ fn first_value(t: &TestEngine, rql: &str) -> String {
 	if let Some(err) = result.error {
 		return format!("error {}", err.diagnostic().code);
 	}
-	let column = frame_column(&result.frames[0], "v").unwrap().unwrap_or_else(|| panic!("no v in {rql}"));
-	column.get_value(0).to_string()
+	let (_, _, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.unwrap_or_else(|| panic!("no v in {rql}"));
+	values[0].to_string()
 }
 
 #[test]
@@ -44,9 +42,4 @@ fn in_with_a_none_item_gives_the_same_kleene_answer_on_the_compiled_and_the_vm_p
 	}
 
 	assert_eq!(observed, expected);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

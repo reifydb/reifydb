@@ -1,56 +1,43 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{batch::batch, column::factory},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
-	system_columns::{SystemColumn, with_system_column},
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(61);
 const AGGREGATE_OPERATOR: OperatorId = OperatorId(62);
 
-fn keyed_by(key: (FieldRef, ArrayRef)) -> (RowLayout, Change) {
+fn keyed_by(key: (String, FieldType, Vec<Value>)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
-		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),
-	];
-	let input = system.into_iter().fold(
-		batch(vec![factory::int32("k", [1, 2]), key]).expect("user columns form a batch"),
-		|columns, (column, array)| {
-			with_system_column(columns, column, array).expect("a system column attaches")
-		},
-	);
-	let (layout, rows) = read_rows(&input);
+	let (layout, rows) =
+		stamped(vec![column("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]), key], &[1, 2], at);
 	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
 }
 
-fn unkeyable_keys() -> Vec<(&'static str, (FieldRef, ArrayRef))> {
+fn unkeyable_keys() -> Vec<(&'static str, (String, FieldType, Vec<Value>))> {
 	vec![
-		("an any", factory::any("l", vec![Value::Int32(1), Value::Utf8("one".to_string())])),
+		("an any", any("l", vec![Value::Int32(1), Value::Utf8("one".to_string())])),
 		(
 			"a list",
-			factory::any(
+			any(
 				"l",
 				vec![
 					Value::List(vec![Value::Int32(1), Value::Int32(2)]),
@@ -60,7 +47,7 @@ fn unkeyable_keys() -> Vec<(&'static str, (FieldRef, ArrayRef))> {
 		),
 		(
 			"a record",
-			factory::any(
+			any(
 				"l",
 				vec![
 					Value::Record(vec![("x".to_string(), Value::Int32(1))]),
@@ -70,7 +57,7 @@ fn unkeyable_keys() -> Vec<(&'static str, (FieldRef, ArrayRef))> {
 		),
 		(
 			"a tuple",
-			factory::any(
+			any(
 				"l",
 				vec![
 					Value::Tuple(vec![Value::Int32(1), Value::Int32(2)]),
@@ -118,4 +105,30 @@ fn flow_aggregate_by_an_any_list_record_or_tuple_column_is_an_error_like_the_bat
 	}
 
 	assert!(failures.is_empty(), "{failures:#?}");
+}
+
+fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+		panic!("{name} row {row} holds a {found} value, the column is {expected}")
+	})
+	.unwrap();
+	(name.to_string(), field_type, values)
+}
+
+fn any(name: &str, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+	column(name, ValueType::Any, values.into_iter().map(|value| Value::Any(Box::new(value))).collect())
+}
+
+fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: DateTime) -> (RowLayout, Vec<Row>) {
+	let stamps = vec![Value::DateTime(at); numbers.len()];
+	let mut columns = user;
+	columns.push(column(
+		SystemColumn::RowNumbers.name(),
+		ValueType::Uint64,
+		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
+	));
+	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
+	typed_rows(columns).expect("user and system columns form rows")
 }

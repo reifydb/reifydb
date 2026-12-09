@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -59,14 +55,14 @@ fn state_of(t: &TestEngine, queue: QueueId) -> QueueItemState {
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
 	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	match frame_column(&frames[0], "token").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn deadline_of(frames: &[Frame]) -> DateTime {
-	match frame_column(&frames[0], "deadline").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "deadline").unwrap().2[0].clone() {
 		Value::DateTime(d) => d,
 		other => panic!("deadline must be DateTime, got {other:?}"),
 	}
@@ -175,9 +171,4 @@ fn test_extend_is_rejected_outside_a_command_transaction() {
 	let err = t.query_err(r#"CALL queue::extend("qt1:1:0:1:1:w1", duration::seconds(60))"#);
 
 	assert!(err.contains("must run in a command transaction"), "{err}");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

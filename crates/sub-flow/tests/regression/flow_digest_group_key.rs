@@ -3,19 +3,14 @@
 
 use std::sync::Arc;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, OnEmpty, WindowKind, WindowSize},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -26,7 +21,6 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -34,8 +28,8 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::Digest,
 		duration::Duration,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -49,37 +43,26 @@ fn digest_type() -> ValueType {
 	}
 }
 
-fn filled_key() -> (FieldRef, ArrayRef) {
-	let mut buffer = ColumnBuilder::with_capacity(digest_type(), 2);
+fn filled_key() -> (String, FieldType, Vec<Value>) {
+	let mut digests = Vec::new();
 	for values in [[1.0, 2.0], [3.0, 4.0]] {
 		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 		for value in values {
 			digest.add_value(&Value::float64(value)).unwrap();
 		}
-		buffer.push_value(Value::Digest(Box::new(digest)));
+		digests.push(Value::Digest(Box::new(digest)));
 	}
-	buffer.finish("d")
+	column("d", digest_type(), digests)
 }
 
-fn all_none_key() -> (FieldRef, ArrayRef) {
-	factory::none_typed("d", ValueType::Option(Box::new(digest_type())), 2)
+fn all_none_key() -> (String, FieldType, Vec<Value>) {
+	column("d", ValueType::Option(Box::new(digest_type())), vec![Value::none(), Value::none()])
 }
 
-fn keyed_by(key: (FieldRef, ArrayRef)) -> (RowLayout, Change) {
+fn keyed_by(key: (String, FieldType, Vec<Value>)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
-		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),
-	];
-	let input = system.into_iter().fold(
-		batch(vec![factory::int32("k", [1, 2]), key]).expect("user columns form a batch"),
-		|columns, (column, array)| {
-			with_system_column(columns, column, array).expect("a system column attaches")
-		},
-	);
-	let (layout, rows) = read_rows(&input);
+	let (layout, rows) =
+		stamped(vec![column("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]), key], &[1, 2], at);
 	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
@@ -106,7 +89,7 @@ fn refusal(result: Result<Change, ValueError>) -> Option<String> {
 
 fn window(engine: &TestEngine, kind: WindowKind) -> WindowOperator {
 	WindowOperator::new(WindowConfig {
-		parent_schema: None,
+		parent_layout: None,
 		operator: SUBJECT,
 		kind,
 		group_by: parse_expression("d").expect("group key parses"),
@@ -191,4 +174,26 @@ fn a_flow_window_by_a_digest_column_is_an_error_like_the_batch_group_by_in_every
 	}
 
 	assert!(failures.is_empty(), "{failures:#?}");
+}
+
+fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+		panic!("{name} row {row} holds a {found} value, the column is {expected}")
+	})
+	.unwrap();
+	(name.to_string(), field_type, values)
+}
+
+fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: DateTime) -> (RowLayout, Vec<Row>) {
+	let stamps = vec![Value::DateTime(at); numbers.len()];
+	let mut columns = user;
+	columns.push(column(
+		SystemColumn::RowNumbers.name(),
+		ValueType::Uint64,
+		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
+	));
+	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
+	typed_rows(columns).expect("user and system columns form rows")
 }

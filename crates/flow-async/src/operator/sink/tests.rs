@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, UInt64Array};
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
@@ -22,7 +21,6 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 	},
-	value::{batch::batch, column::builder::ColumnBuilder},
 };
 use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
 use reifydb_runtime::context::{
@@ -32,7 +30,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{read_rows, row_values};
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
@@ -40,12 +38,11 @@ use reifydb_transaction::{
 use reifydb_value::value::{
 	Value,
 	constraint::{Constraint, TypeConstraint},
-	container::temporal_array::datetime_array,
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	identity::IdentityId,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::DurableSink;
@@ -88,27 +85,34 @@ fn dictionary_column_with_id(dictionary: DictionaryId, entry_id: DictionaryEntry
 }
 
 fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (RowLayout, Vec<Row>) {
-	let user = batch(columns
+	let typed = |value_type: ValueType| FieldType {
+		value_type: Some(value_type),
+		..FieldType::default()
+	};
+	let stamp = Value::DateTime(DateTime::from_nanos(1));
+	let mut fields: Vec<(String, FieldType)> = columns
 		.iter()
-		.map(|&(name, dictionary, entry_id)| {
-			let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, 1);
-			builder.push_value(entry_id.to_value());
-			builder.set_dictionary_id(dictionary);
-			builder.finish(name)
+		.map(|&(name, dictionary, _)| {
+			(
+				name.to_string(),
+				FieldType {
+					dictionary_id: Some(dictionary),
+					..typed(ValueType::DictionaryId)
+				},
+			)
 		})
-		.collect())
-	.unwrap();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(1)])) };
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	read_rows(
-		&system.into_iter()
-			.fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap()),
-	)
+		.collect();
+	let mut values: Vec<Value> = columns.iter().map(|&(_, _, entry_id)| entry_id.to_value()).collect();
+	for (system, value_type, value) in [
+		(SystemColumn::RowNumbers, ValueType::Uint64, Value::Uint64(1)),
+		(SystemColumn::CreatedAt, ValueType::DateTime, stamp.clone()),
+		(SystemColumn::UpdatedAt, ValueType::DateTime, stamp.clone()),
+		(SystemColumn::Time, ValueType::DateTime, stamp.clone()),
+	] {
+		fields.push((system.name().to_string(), typed(value_type)));
+		values.push(value);
+	}
+	(RowLayout::overlay(fields).unwrap(), vec![Row::new(Default::default(), values.into())])
 }
 
 fn first_value(layout: &RowLayout, change: &Change) -> Value {

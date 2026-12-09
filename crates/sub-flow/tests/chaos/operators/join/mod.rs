@@ -133,12 +133,12 @@ pub fn build(
 		JoinSideConfig {
 			operator: LEFT_OPERATOR,
 			exprs: parse_expression("k").expect("left key parses"),
-			schema: schema(&LEFT_COLUMNS),
+			layout: schema(&LEFT_COLUMNS),
 		},
 		JoinSideConfig {
 			operator: RIGHT_OPERATOR,
 			exprs: parse_expression("k").expect("right key parses"),
-			schema: schema(&RIGHT_COLUMNS),
+			layout: schema(&RIGHT_COLUMNS),
 		},
 		JOIN_OPERATOR,
 		variant.join_type(),

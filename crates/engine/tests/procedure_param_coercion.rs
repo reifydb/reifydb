@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
@@ -12,7 +9,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 const ADD: &str = "CALL test::add($id, $note, $count)";
@@ -39,10 +36,15 @@ fn call(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Dia
 	}
 }
 
-fn column<'a>(frames: &'a [Frame], name: &str) -> ColumnView<'a> {
+fn column(frames: &[Frame], name: &str) -> Value {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	assert_eq!(frames[0].row_count(), 1, "expected exactly one row in {:?}", frames[0]);
-	frame_column(&frames[0], name).unwrap().unwrap_or_else(|| panic!("column {name} missing"))
+	typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| panic!("column {name} missing"))
+		.2[0]
+		.clone()
 }
 
 #[test]
@@ -63,9 +65,9 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 	.expect("typed none into Option(utf8)");
 
 	let note = column(&frames, "note");
-	assert_eq!(note.get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "note").unwrap_or_else(|| panic!("column note missing")).1, ValueType::Option(Box::new(ValueType::Utf8)));
 	assert_eq!(
-		note.get_value(0),
+		note,
 		Value::None {
 			inner: ValueType::Utf8
 		}
@@ -73,13 +75,13 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(
-		column(&stored, "note").get_value(0),
+		column(&stored, "note"),
 		Value::None {
 			inner: ValueType::Utf8
 		}
 	);
 	assert_eq!(
-		column(&stored, "count").get_value(0),
+		column(&stored, "count"),
 		Value::None {
 			inner: ValueType::Int16
 		}
@@ -97,15 +99,15 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 			.expect("untyped none into Option(utf8)");
 
 	let note = column(&frames, "note");
-	assert_eq!(note.get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "note").unwrap_or_else(|| panic!("column note missing")).1, ValueType::Option(Box::new(ValueType::Utf8)));
 	assert_eq!(
-		note.get_value(0),
+		note,
 		Value::None {
 			inner: ValueType::Utf8
 		}
 	);
 	assert_eq!(
-		column(&frames, "count").get_value(0),
+		column(&frames, "count"),
 		Value::None {
 			inner: ValueType::Int16
 		}
@@ -127,12 +129,12 @@ fn a_value_binds_as_the_parameter_type_and_is_stored() {
 	)
 	.expect("value into Option(utf8)");
 
-	assert_eq!(column(&frames, "note").get_value(0), Value::Utf8("hello".to_string()));
-	assert_eq!(column(&frames, "count").get_value(0), Value::Int16(3));
+	assert_eq!(column(&frames, "note"), Value::Utf8("hello".to_string()));
+	assert_eq!(column(&frames, "count"), Value::Int16(3));
 
 	let stored = t.query("FROM test::rows");
-	assert_eq!(column(&stored, "note").get_value(0), Value::Utf8("hello".to_string()));
-	assert_eq!(column(&stored, "count").get_value(0), Value::Int16(3));
+	assert_eq!(column(&stored, "note"), Value::Utf8("hello".to_string()));
+	assert_eq!(column(&stored, "count"), Value::Int16(3));
 }
 
 #[test]
@@ -198,23 +200,23 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 	.expect("named params bound by name");
 
 	let note = column(&frames, "note");
-	assert_eq!(note.get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "note").unwrap_or_else(|| panic!("column note missing")).1, ValueType::Option(Box::new(ValueType::Utf8)));
 	assert_eq!(
-		note.get_value(0),
+		note,
 		Value::None {
 			inner: ValueType::Utf8
 		}
 	);
-	assert_eq!(column(&frames, "count").get_value(0), Value::Int16(7));
+	assert_eq!(column(&frames, "count"), Value::Int16(7));
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(
-		column(&stored, "note").get_value(0),
+		column(&stored, "note"),
 		Value::None {
 			inner: ValueType::Utf8
 		}
 	);
-	assert_eq!(column(&stored, "count").get_value(0), Value::Int16(7));
+	assert_eq!(column(&stored, "count"), Value::Int16(7));
 }
 
 #[test]
@@ -260,17 +262,17 @@ fn int32_into_utf8_and_into_option_utf8_both_bind_the_text() {
 	let opt = call(&t, "CALL test::text_opt($v)", named(vec![("v", Value::Int32(42))]))
 		.expect("int32 into Option(utf8)");
 
-	assert_eq!(column(&plain, "v").get_value(0), Value::Utf8("42".to_string()));
-	assert_eq!(column(&opt, "v").get_value(0), column(&plain, "v").get_value(0));
+	assert_eq!(column(&plain, "v"), Value::Utf8("42".to_string()));
+	assert_eq!(column(&opt, "v"), column(&plain, "v"));
 
 	let stored_plain_frames = t.query("FROM test::text_plain_rows");
 	let stored_opt_frames = t.query("FROM test::text_opt_rows");
 	let stored_plain = column(&stored_plain_frames, "v");
 	let stored_opt = column(&stored_opt_frames, "v");
-	assert_eq!(stored_plain.get_value(0), Value::Utf8("42".to_string()));
-	assert_eq!(stored_opt.get_value(0), stored_plain.get_value(0));
-	assert_eq!(stored_plain.get_type(), ValueType::Utf8);
-	assert_eq!(stored_opt.get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(stored_plain, Value::Utf8("42".to_string()));
+	assert_eq!(stored_opt, stored_plain);
+	assert_eq!(typed_columns(&stored_plain_frames[0].layout, &stored_plain_frames[0].rows).into_iter().find(|(column, _, _)| column == "v").unwrap_or_else(|| panic!("column v missing")).1, ValueType::Utf8);
+	assert_eq!(typed_columns(&stored_opt_frames[0].layout, &stored_opt_frames[0].rows).into_iter().find(|(column, _, _)| column == "v").unwrap_or_else(|| panic!("column v missing")).1, ValueType::Option(Box::new(ValueType::Utf8)));
 }
 
 #[test]
@@ -303,17 +305,12 @@ fn none_into_int32_and_into_option_int32_both_bind_a_none_of_int32() {
 		.expect("none into Option(int32)");
 
 	assert_eq!(
-		column(&plain, "v").get_value(0),
+		column(&plain, "v"),
 		Value::None {
 			inner: ValueType::Int32
 		}
 	);
-	assert_eq!(column(&opt, "v").get_value(0), column(&plain, "v").get_value(0));
-	assert_eq!(column(&plain, "v").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
-	assert_eq!(column(&opt, "v").get_type(), column(&plain, "v").get_type());
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+	assert_eq!(column(&opt, "v"), column(&plain, "v"));
+	assert_eq!(typed_columns(&plain[0].layout, &plain[0].rows).into_iter().find(|(column, _, _)| column == "v").unwrap_or_else(|| panic!("column v missing")).1, ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(typed_columns(&opt[0].layout, &opt[0].rows).into_iter().find(|(column, _, _)| column == "v").unwrap_or_else(|| panic!("column v missing")).1, typed_columns(&plain[0].layout, &plain[0].rows).into_iter().find(|(column, _, _)| column == "v").unwrap_or_else(|| panic!("column v missing")).1);
 }

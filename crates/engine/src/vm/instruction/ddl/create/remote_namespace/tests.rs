@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::query::QueryTransaction;
 use reifydb_value::{
 	params::Params,
 	value::{
-		Value, column_view::ColumnView, identity::IdentityId, system_columns::user_columns,
+		Value, identity::IdentityId,
 	},
 };
 
@@ -104,7 +103,7 @@ fn test_query_remote_namespace_without_registry_returns_empty() {
 		panic!("{e:?}");
 	}
 
-	assert!(r.is_empty() || r.iter().all(|f| user_columns(&*Box::leak(Box::new(batch_from_frame(&f)))).next().is_none()));
+	assert!(r.is_empty() || r.iter().all(|f| f.layout.user_columns().next().is_none()));
 }
 
 #[test]
@@ -129,9 +128,5 @@ fn test_create_remote_namespace_nested() {
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {
-	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(column), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(column))).unwrap().get_value(0)
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
 }

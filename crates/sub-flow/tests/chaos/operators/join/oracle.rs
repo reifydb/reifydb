@@ -7,14 +7,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_testing_chaos::operator::{
 	compare::Tolerances,
 	expectation::ViewClaim,
 	model::Model,
 	view::{MaterializedRow, MaterializedView, OutputKey},
 };
-use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::operators::join::workload::{JoinRow, LEFT_COLUMNS, RIGHT_COLUMNS, Side};
 
@@ -22,10 +21,7 @@ use crate::operators::join::workload::{JoinRow, LEFT_COLUMNS, RIGHT_COLUMNS, Sid
 /// how a buffer of the column's type represents absence, so this builds it the way the operator does
 /// rather than naming a variant - naming the wrong one makes every unmatched row read as divergent.
 fn absent(ty: ValueType) -> Value {
-	let mut buffer = ColumnBuilder::with_capacity(ty, 1);
-	buffer.push_value(Value::none());
-	let column = buffer.finish("absent");
-	ColumnView::try_from(&column).expect("a finished column reads").get_value(0)
+	Value::none_of(ty)
 }
 
 fn key_value(key: Option<i32>) -> Value {

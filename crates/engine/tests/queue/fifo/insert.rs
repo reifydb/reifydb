@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
 use reifydb_core::interface::catalog::queue::Queue;
@@ -13,7 +10,7 @@ use reifydb_transaction::{
 	change::RowChange,
 	interceptor::{interceptors::Interceptors, transaction::post_commit},
 };
-use reifydb_value::value::{Value, datetime::DateTime, partition::Partition, system_columns::user_columns};
+use reifydb_value::value::{Value, datetime::DateTime, partition::Partition};
 
 /// Every `RowChange` the committed transactions produced, in commit order.
 #[derive(Clone, Default)]
@@ -57,7 +54,7 @@ fn test_insert_then_scan_roundtrip() {
 	t.command(r#"INSERT test::jobs [{ id: 1, payload: "a" }, { id: 2, payload: "b" }, { id: 3, payload: "c" }]"#);
 
 	let frames = t.query("FROM test::jobs");
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id", "payload"], "the trailing not_before field must not surface");
 
 	let rows: Vec<_> = frames[0].rows().collect();
@@ -228,7 +225,7 @@ fn test_returning_projects_the_declared_columns_only() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 7, payload: "x" }] RETURNING { id, payload }"#);
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id", "payload"]);
 
 	let row = frames[0].rows().next().unwrap();
@@ -379,7 +376,7 @@ fn test_the_insert_result_column_set_is_pinned() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.command("INSERT test::jobs [{ id: 1 }]");
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["namespace", "queue", "inserted", "duplicates"]);
 
 	let row = frames[0].rows().next().unwrap();
@@ -533,7 +530,7 @@ fn test_a_delayed_item_is_still_visible_to_a_scan() {
 
 	let frames = t.query("FROM test::jobs");
 	assert_eq!(frames[0].rows().count(), 1);
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id"], "the hidden not_before field must still not surface");
 }
 
@@ -677,8 +674,4 @@ fn test_delete_on_a_queue_is_rejected_as_immutable() {
 	assert!(err.contains("QUEUE_001"), "expected the immutability diagnostic, got: {err}");
 
 	assert_eq!(t.query("FROM test::jobs")[0].rows().count(), 1, "the item must survive the rejected DELETE");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

@@ -5,11 +5,13 @@
 // the underlying storage. These tests observe the view only through queries, so a broken write or
 // read path surfaces as a wrong count: a non-partitioned scan of a partitioned view returns zero.
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::row_values;
 use reifydb::{Params, WithSubsystem, embedded, testing::db::TestDb};
-use reifydb_value::value::{duration::Duration, system_columns::row_numbers};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, row_number::RowNumber, system_columns::SystemColumn},
+};
 
 fn setup() -> TestDb {
 	TestDb::from(embedded::memory().with_flow(|c| c).build().expect("build memory db with flow"))
@@ -365,7 +367,7 @@ fn series_backed_partitioned_view_rows_keep_distinct_row_numbers() {
 	let mut seen: Vec<u64> = db
 		.query("FROM test::s")
 		.iter()
-		.flat_map(|frame| row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>())
+		.flat_map(|frame| row_numbers(frame).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>())
 		.collect();
 	seen.sort();
 	let mut distinct = seen.clone();
@@ -811,6 +813,23 @@ fn downstream_view_update_non_partition_column_allowed() {
 	db.await_row_count("FROM test::v FILTER n == 42", 1, Duration::from_seconds_const(5));
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn row_numbers(frame: &Frame) -> Result<Vec<RowNumber>, ValueError> {
+	let name = SystemColumn::RowNumbers.name();
+	if frame.layout.position(name).is_none() {
+		return Ok(Vec::new());
+	}
+	let values = row_values(&frame.layout, &frame.rows, name);
+	if values.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(values
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(number) => RowNumber(number),
+			Value::None {
+				..
+			} => RowNumber(0),
+			other => panic!("#rownum holds {other:?}"),
+		})
+		.collect())
 }

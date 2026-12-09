@@ -49,7 +49,7 @@ fn harness(kind: WindowKind, clock_ms: u64) -> Harness<WindowOperator> {
 	Harness::with_engine(move |engine, runtime| {
 		engine.mock_clock().set_millis(clock_ms);
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(input().user_schema()),
+			parent_layout: Some(input().user_layout().unwrap()),
 			operator: SUBJECT,
 			kind,
 			group_by: parse_expression("g").expect("group_by parses"),

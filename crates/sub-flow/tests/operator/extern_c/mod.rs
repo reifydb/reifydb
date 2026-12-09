@@ -71,7 +71,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HarnessBuilder<C> {
 			instance,
 			OPERATOR,
 		);
-		let schema = handle.output_layout()?.map(|layout| layout.user_schema());
+		let schema = handle.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		Ok(Harness {
 			operator: ApplyOperator::new(schema, OPERATOR, Box::new(handle), &ApplyWith::default())?
 				.with_input_layout(self.input_layout),

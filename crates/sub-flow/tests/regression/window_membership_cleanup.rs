@@ -51,7 +51,7 @@ fn routines() -> Routines {
 fn harness(kind: WindowKind) -> Harness<WindowOperator> {
 	Harness::new(move |runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(input().user_schema()),
+			parent_layout: Some(input().user_layout().unwrap()),
 			operator: SUBJECT,
 			kind: kind.clone(),
 			group_by: parse_expression("g").expect("group_by parses"),

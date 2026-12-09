@@ -5,7 +5,6 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
@@ -27,7 +26,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -36,7 +35,7 @@ use crate::common::NoDictionaries;
 
 fn extend(layout: &RowLayout, expressions: &[&str]) -> Result<ExtendOperator, ValueError> {
 	ExtendOperator::new(
-		Some(layout.user_schema()),
+		Some(layout.user_layout().unwrap()),
 		OperatorId(1),
 		expressions.iter().flat_map(|expression| parse_expression(expression).unwrap()).collect(),
 		Routines::empty(),
@@ -126,12 +125,17 @@ fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	assert_eq!(inserted(&output(&moved_operator), &out, "c"), vec!["6"]);
 }
 
-fn parent() -> SchemaRef {
-	Arc::new(Schema::new(vec![
-		to_field("a", &FieldType::from(ValueType::Utf8)),
-		to_field("b", &FieldType::from(ValueType::Utf8)),
-		to_field("flag", &FieldType::from(ValueType::Bool)),
-	]))
+fn parent() -> RowLayout {
+	RowLayout::overlay([
+		("a".to_string(), FieldType::from(ValueType::Utf8)),
+		("b".to_string(), FieldType::from(ValueType::Utf8)),
+		("flag".to_string(), FieldType::from(ValueType::Bool)),
+	])
+	.unwrap()
+}
+
+fn field_with_name<'a>(layout: &'a RowLayout, name: &str) -> Option<(&'a str, &'a FieldType)> {
+	layout.columns().iter().find(|column| column.name == name).map(|column| (column.name.as_str(), &column.field_type))
 }
 
 fn typed_extend(engine: &TestEngine, expressions: &[&str]) -> ExtendOperator {
@@ -154,14 +158,15 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 	let schema = operator
 		.output_layout()
 		.unwrap()
-		.map(|layout| layout.user_schema())
+		.map(|layout| layout.user_layout().unwrap())
 		.expect("an extend always has an output schema");
-	let value_type = |name: &str| from_field(schema.field_with_name(name).unwrap()).unwrap().value_type;
+	let value_type = |name: &str| field_with_name(&schema, name).unwrap().1.value_type.clone();
+	let parent = parent();
 
 	for name in ["a", "b", "flag"] {
 		assert_eq!(
-			schema.field_with_name(name).unwrap(),
-			parent().field_with_name(name).unwrap(),
+			field_with_name(&schema, name).unwrap(),
+			field_with_name(&parent, name).unwrap(),
 			"{name} changed"
 		);
 	}

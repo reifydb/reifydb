@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	sync::Arc,
@@ -71,8 +67,9 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let frame = frames.first().expect("claim must always return a frame");
-	let column = frame_column(&frame, name).unwrap().unwrap();
-	(0..frame.row_count()).map(|i| column.get_value(i)).collect()
+	let (_, _, values) =
+		typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).unwrap();
+	(0..frame.row_count()).map(|i| values[i].clone()).collect()
 }
 
 fn items(frames: &[Frame]) -> Vec<u64> {
@@ -295,9 +292,4 @@ fn test_drop_clears_the_scheduling_state_of_every_partition() {
 
 	assert!(states(&t, queue).is_empty(), "item state must not outlive the queue");
 	assert!(queue_partition_counters(&system_ctx(), t.inner().single(), queue).unwrap().is_empty());
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

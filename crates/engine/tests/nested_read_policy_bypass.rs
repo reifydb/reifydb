@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
 use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	params::Params,
-	value::{column_view::ColumnView, identity::IdentityId, system_columns::user_columns},
+	value::identity::IdentityId,
 };
 
 fn owned_engine() -> (TestEngine, IdentityId) {
@@ -31,9 +29,8 @@ fn data_seen(t: &TestEngine, who: IdentityId, rql: &str) -> Vec<String> {
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
 	let mut seen: Vec<String> =
 		r.frames.iter()
-			.flat_map(|f| user_columns(&*Box::leak(Box::new(batch_from_frame(&f)))).filter(|(field, _)| field.name().ends_with("data")))
-			.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap())
-			.flat_map(|c| (0..c.len()).map(move |i| c.as_string(i)))
+			.flat_map(|f| typed_columns(&f.layout, &f.rows).into_iter().filter(|(name, _, _)| name.ends_with("data")))
+			.flat_map(|(_, _, values)| values.into_iter().map(|value| value.to_string()))
 			.collect();
 	seen.sort();
 	seen
@@ -93,8 +90,8 @@ fn rows_counted(rql: &str) -> String {
 	let (t, alice) = owned_engine();
 	let r = t.inner().command_as(alice, rql, Params::None);
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
-	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&r.frames[0])))).next().unwrap();
-	ColumnView::try_from((array, field.as_ref())).unwrap().as_string(0)
+	let (_, _, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows).into_iter().next().unwrap();
+	values[0].to_string()
 }
 
 #[test]
@@ -245,8 +242,4 @@ fn a_privileged_reader_is_not_scoped_through_a_let_binding() {
 	let (t, _) = owned_engine();
 	let seen = data_seen(&t, IdentityId::root(), "let $r = from test::secret; from $r");
 	assert_eq!(seen, vec!["alice-note", "bob-secret"], "root lost rows through a let binding");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

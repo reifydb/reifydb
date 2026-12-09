@@ -4,10 +4,8 @@
 pub mod oracle;
 pub mod workload;
 
-use std::sync::Arc;
-
-use arrow_schema::Schema;
 use rand::{RngExt, rngs::StdRng};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow_async::operator::aggregation::operator::AggregateOperator;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
@@ -101,7 +99,7 @@ impl Agg {
 
 pub fn build(agg: Agg, runtime: RuntimeContext) -> AggregateOperator {
 	AggregateOperator::new(
-		Some(Arc::new(Schema::empty())),
+		Some(RowLayout::empty()),
 		AGGREGATE_OPERATOR,
 		parse_expression(GROUP_COLUMN).expect("group_by parses"),
 		parse_expression(agg.expression()).expect("aggregation parses"),

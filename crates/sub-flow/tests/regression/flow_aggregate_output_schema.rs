@@ -3,13 +3,12 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	expression::Expression,
 	interface::catalog::flow::OperatorId,
-	value::{batch::views, column::builder::ColumnBuilder},
+	value::rows::typed_column,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -19,6 +18,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{duration::Duration, value_type::ValueType};
 
 const OUTPUTS: [&str; 3] = [
@@ -27,24 +27,27 @@ const OUTPUTS: [&str; 3] = [
 	"sum99: stats::approx_percentile(latency, 0.99, 0.01) + stats::approx_percentile(latency, 0.5, 0.01)",
 ];
 
-fn parent() -> SchemaRef {
-	Arc::new(Schema::new(vec![
-		ColumnBuilder::with_capacity(ValueType::Int32, 0).finish("a").0,
-		ColumnBuilder::with_capacity(ValueType::Int32, 0).finish("b").0,
-		ColumnBuilder::with_capacity(ValueType::Float64, 0).finish("latency").0,
-	]))
+fn parent() -> RowLayout {
+	RowLayout::overlay([("a", ValueType::Int32), ("b", ValueType::Int32), ("latency", ValueType::Float64)].map(
+		|(name, value_type)| {
+			let (field_type, _) = typed_column(Some(value_type), Vec::new(), |row, expected, found| {
+				panic!("{name} row {row} holds a {found} value, the column is {expected}")
+			})
+			.unwrap();
+			(name.to_string(), field_type)
+		},
+	))
+	.unwrap()
 }
 
 fn expressions(sources: &[&str]) -> Vec<Expression> {
 	sources.iter().flat_map(|source| parse_expression(source).expect("expression parses")).collect()
 }
 
-fn described(schema: Option<SchemaRef>) -> Vec<(String, ValueType)> {
-	let columns = RecordBatch::new_empty(schema.expect("the operator must report its output schema"));
-	views(&columns)
-		.expect("the output schema reads")
-		.iter()
-		.map(|view| (view.field.name().to_string(), view.get_type()))
+fn described(layout: Option<RowLayout>) -> Vec<(String, ValueType)> {
+	typed_columns(&layout.expect("the operator must report its output schema"), &[])
+		.into_iter()
+		.map(|(name, value_type, _)| (name, value_type))
 		.collect()
 }
 
@@ -63,7 +66,7 @@ fn a_flow_aggregate_output_schema_is_its_group_keys_then_its_outputs_never_its_i
 	.expect("the aggregate operator must build");
 
 	assert_eq!(
-		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_schema())),
+		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
 			("a".to_string(), ValueType::Int32),
 			("n".to_string(), ValueType::Any),
@@ -78,7 +81,7 @@ fn a_flow_window_output_schema_is_its_group_keys_then_its_outputs_including_the_
 	// window::start is an output like any aggregate, so leaving it out would hide a column a join can share.
 	let engine = TestEngine::new();
 	let operator = WindowOperator::new(WindowConfig {
-		parent_schema: Some(parent()),
+		parent_layout: Some(parent()),
 		operator: OperatorId(72),
 		kind: WindowKind::Tumbling {
 			size: WindowSize::Duration(Duration::from_seconds(60).expect("60 seconds is a duration")),
@@ -100,7 +103,7 @@ fn a_flow_window_output_schema_is_its_group_keys_then_its_outputs_including_the_
 	.expect("the window operator must build");
 
 	assert_eq!(
-		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_schema())),
+		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
 			("a".to_string(), ValueType::Int32),
 			("n".to_string(), ValueType::Any),

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
@@ -145,11 +141,9 @@ fn a_for_loop_over_a_list_of_plain_values_runs_once_per_item() {
 	.expect("a loop over a list param must run");
 
 	assert_eq!(frames.len(), 1, "{frames:?}");
-	let n = frame_column(&frames[0], "n").unwrap().expect("column n");
-	assert_eq!(n.get_value(0).to_string(), "3", "{frames:?}");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+	let (_, _, n) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "n")
+		.expect("column n");
+	assert_eq!(n[0].to_string(), "3", "{frames:?}");
 }

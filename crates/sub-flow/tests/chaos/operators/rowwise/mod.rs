@@ -6,7 +6,6 @@ pub mod workload;
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
 use rand::RngExt;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
@@ -181,7 +180,7 @@ impl HostOperator for Rowwise {
 }
 
 pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
-	let parent_schema = Some(Arc::new(Schema::empty()));
+	let parent_schema = Some(RowLayout::empty());
 	let expressions: Vec<_> = shape
 		.rql()
 		.iter()

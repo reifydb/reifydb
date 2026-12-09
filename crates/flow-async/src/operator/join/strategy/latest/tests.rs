@@ -1,34 +1,42 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, UInt64Array};
-use reifydb_core::value::{batch::batch, column::factory::int64};
-use reifydb_testing_flow::rows::read_rows;
-use reifydb_value::value::{
-	container::temporal_array::datetime_array, datetime::DateTime, system_columns::with_system_column,
-};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 use super::*;
 
 fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> SideRows {
 	let changed_at = DateTime::from_nanos(1_000);
-	let user = batch(vec![int64("v", [10, 20])]).unwrap();
-	let mut system: Vec<(SystemColumn, ArrayRef)> = vec![
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(row_numbers.to_vec()))),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array([changed_at, changed_at]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array([changed_at, changed_at]))),
-		(SystemColumn::Time, Arc::new(datetime_array([changed_at, changed_at]))),
+	let mut columns = vec![
+		("v", ValueType::Int64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
 	];
-	if let Some(sequences) = sequences {
-		system.push((SystemColumn::Sequence, Arc::new(UInt64Array::from(sequences.to_vec()))));
+	if sequences.is_some() {
+		columns.push((SystemColumn::Sequence.name(), ValueType::Uint64));
 	}
-	let (layout, rows) = read_rows(
-		&system.into_iter()
-			.fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap()),
-	);
-	SideRows::new(&layout, rows.into()).unwrap()
+	let layout = layout_of(&columns);
+	let rows = [10, 20]
+		.into_iter()
+		.enumerate()
+		.map(|(index, v)| {
+			let mut row = vec![
+				("v", Value::Int64(v)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(row_numbers[index])),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
+				(SystemColumn::Time.name(), Value::DateTime(changed_at)),
+			];
+			if let Some(sequences) = sequences {
+				row.push((SystemColumn::Sequence.name(), Value::Uint64(sequences[index])));
+			}
+			row
+		})
+		.collect();
+	SideRows::new(&layout, rows_of(&layout, rows).into()).unwrap()
 }
 
 #[test]

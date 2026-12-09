@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;
@@ -25,8 +21,11 @@ fn engine() -> TestEngine {
 fn column(t: &TestEngine, udfs: &str, call: &str) -> (ValueType, Vec<String>) {
 	let frames: Vec<Frame> = t.query(&format!("{udfs}FROM test::t | sort {{ id: ASC }} | map {{ v: {call} }}"));
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let column = frame_column(&frames[0], "v").unwrap().expect("column v");
-	(column.get_type(), (0..column.len()).map(|i| column.get_value(i).to_string()).collect())
+	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
+	(value_type, values.iter().map(|value| value.to_string()).collect())
 }
 
 fn inlined_and_on_the_vm(t: &TestEngine, name: &str, body: &str, before: &str) -> [(ValueType, Vec<String>); 2] {
@@ -79,9 +78,4 @@ fn a_udf_with_a_reassigned_variable_runs_per_row_and_gives_its_column() {
 	let (_, values) = column(&t, reassigned, "reassigned(a)");
 
 	assert_eq!(values, texts(&["31", "71", "121"]), "the reassignment must be seen by the return");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 
 fn engine() -> TestEngine {
@@ -35,15 +30,13 @@ fn a_post_aggregate_projection_keeps_its_type_value_and_error() {
 	let t = engine();
 
 	let frames = t.query("FROM test::t aggregate { v: math::sum(a) + 1 }");
-	let column = frame_column(&frames[0], "v").unwrap().expect("column v");
-	assert_eq!(column.get_type().to_string(), "Option(Int128)");
-	assert_eq!(column.get_value(0).to_string(), "26");
+	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
+	assert_eq!(value_type.to_string(), "Option(Int128)");
+	assert_eq!(values[0].to_string(), "26");
 
 	let err = t.query_err("FROM test::t aggregate { v: math::sum(a) / 0 }");
 	assert!(err.contains("NUMBER_007"), "{err}");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

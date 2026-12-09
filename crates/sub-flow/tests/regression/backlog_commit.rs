@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb::{
 	Value, WalMode, WithSubsystem, embedded,
 	testing::db::{TestDb, poll_until},
@@ -126,9 +121,9 @@ fn backlog(db: &TestDb, gate_name: &str, rounds: usize) -> Vec<CommitVersion> {
 fn price_view(db: &TestDb) -> ObjectId {
 	let frames = db.query("FROM system::views FILTER { name == 'price' }");
 	let frame = frames.first().expect("system catalog frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("system::views must expose an id column");
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'price' must name exactly one view");
-	match ids.get_value(0) {
+	match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'price' has no numeric id in system::views, got {other:?}"),
 	}
@@ -239,9 +234,9 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	assert!(price_commits_after(&db, first) < 2, "a producer with a new exact reader must still fold its backlog");
 	let frames = db.query("FROM app::cost SORT { id: asc }");
 	let frame = frames.first().expect("cost frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("cost has id");
-	let usd = frame_column(&frame, "usd").expect("usd reads").expect("cost has usd");
-	let rows: Vec<(Value, Value)> = (0..ids.len()).map(|row| (ids.get_value(row), usd.get_value(row))).collect();
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost has id");
+	let usd = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost has usd");
+	let rows: Vec<(Value, Value)> = (0..ids.len()).map(|row| (ids[row].clone(), usd[row].clone())).collect();
 	assert_eq!(
 		rows,
 		vec![(Value::Int32(1), Value::Int64(10)), (Value::Int32(2), Value::Int64(20))],
@@ -260,14 +255,14 @@ fn create_cost(db: &TestDb, view: &str) {
 fn cost_rows(db: &TestDb) -> Vec<(Value, Option<Value>)> {
 	let frames = db.query("FROM app::cost SORT { id: asc }");
 	let frame = frames.first().expect("cost frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("cost has id");
-	let usd = frame_column(&frame, "usd").expect("usd reads").expect("cost has usd");
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost has id");
+	let usd = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost has usd");
 	(0..ids.len())
-		.map(|row| match usd.get_value(row) {
+		.map(|row| match usd[row].clone() {
 			Value::None {
 				..
-			} => (ids.get_value(row), None),
-			value => (ids.get_value(row), Some(value)),
+			} => (ids[row].clone(), None),
+			value => (ids[row].clone(), Some(value)),
 		})
 		.collect()
 }
@@ -410,8 +405,8 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 fn left_commits_after(db: &TestDb, from: CommitVersion) -> usize {
 	let frames = db.query("FROM system::views FILTER { name == 'left' }");
 	let frame = frames.first().expect("system catalog frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("system::views must expose an id column");
-	let left = match ids.get_value(0) {
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let left = match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'left' has no numeric id in system::views, got {other:?}"),
 	};
@@ -642,8 +637,8 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 fn view_commits_after(db: &TestDb, name: &str, from: CommitVersion) -> usize {
 	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
 	let frame = frames.first().expect("system catalog frame");
-	let ids = frame_column(&frame, "id").expect("id reads").expect("system::views must expose an id column");
-	let view = match ids.get_value(0) {
+	let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("system::views must expose an id column");
+	let view = match ids[0].clone() {
 		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'{name}' has no numeric id in system::views, got {other:?}"),
 	};
@@ -791,9 +786,4 @@ fn a_lookup_reads_a_folded_commit_whose_only_output_came_before_the_left_row() {
 		vec![(Value::Int32(1), Some(Value::Int64(10)))],
 		"the left row must read the price written just before it, even when the fold ends on a source with no output"
 	);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

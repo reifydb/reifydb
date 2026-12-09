@@ -86,7 +86,7 @@ use crate::{
 
 fn forget_pass_window(operator: u64) -> WindowOperator {
 	WindowOperator::new(WindowConfig {
-		parent_schema: None,
+		parent_layout: None,
 		operator: OperatorId(operator),
 		kind: WindowKind::Tumbling {
 			size: WindowSize::Duration(Duration::from_seconds(10).unwrap()),
@@ -197,7 +197,7 @@ use crate::{
 
 fn seal_arm_window() -> WindowOperator {
 	WindowOperator::new(WindowConfig {
-		parent_schema: None,
+		parent_layout: None,
 		operator: OperatorId(1),
 		kind: WindowKind::Tumbling {
 			size: WindowSize::Duration(Duration::from_milliseconds(SIZE_MS as i64).unwrap()),
@@ -263,7 +263,7 @@ fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, star
 
 fn session_window() -> WindowOperator {
 	WindowOperator::new(WindowConfig {
-		parent_schema: None,
+		parent_layout: None,
 		operator: OperatorId(1),
 		kind: WindowKind::Session {
 			gap: Duration::from_milliseconds(1_000).unwrap(),

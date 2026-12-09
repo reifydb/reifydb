@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::{collections::BTreeSet, sync::Arc};
 
 use reifydb_codec::frame::Frame;
@@ -28,7 +24,6 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{single::write::SingleWriteTransaction, transaction::Transaction};
 use reifydb_value::value::{
 	Value, datetime::DateTime, partition::Partition, row_number::RowNumber,
-	system_columns::user_columns,
 };
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -139,13 +134,13 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32, ttl_seconds: u32) -> Vec<
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	let frame = frames.first().expect("claim must always return a frame");
-	let column = frame_column(&frame, name).unwrap().unwrap_or_else(|| {
+	let (_, _, values) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).unwrap_or_else(|| {
 		panic!(
 			"claim result has no column {name}; got {:?}",
-			user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).map(|(field, _)| field.name()).collect::<Vec<_>>()
+			frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
 		)
 	});
-	(0..frame.row_count()).map(|i| column.get_value(i)).collect()
+	(0..frame.row_count()).map(|i| values[i].clone()).collect()
 }
 
 fn claimed_items(frames: &[Frame]) -> BTreeSet<u64> {
@@ -303,7 +298,7 @@ fn test_a_claim_returns_the_declared_payload_alongside_the_lease() {
 	t.command(r#"INSERT test::jobs [{ id: 7, payload: "work" }]"#);
 
 	let frames = claim(&t, "w1", 1, 30);
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 
 	assert_eq!(names, vec!["token", "item", "attempt", "deadline", "id", "payload"]);
 	assert_eq!(column(&frames, "id")[0], Value::Int32(7));
@@ -337,7 +332,7 @@ fn test_an_empty_claim_still_reports_the_full_schema() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = claim(&t, "w1", 10, 30);
-	let names: Vec<&str> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).map(|(field, _)| field.name().as_str()).collect();
+	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
 	assert_eq!(names, vec!["token", "item", "attempt", "deadline", "id"]);
@@ -386,13 +381,4 @@ fn test_a_claim_rejects_an_empty_worker_id() {
 	let err = t.command_err(r#"CALL queue::claim("", "test::jobs", 1, duration::seconds(30))"#);
 
 	assert!(err.contains("worker id"), "{err}");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

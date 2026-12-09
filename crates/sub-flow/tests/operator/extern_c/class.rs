@@ -10,7 +10,6 @@ use reifydb_core::{
 	operator_with::ApplyWith,
 };
 use reifydb_flow_async::operator::{HostOperator, host::TxnHostContext};
-use reifydb_routine_abi::value_call::to_batch_change;
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -83,8 +82,9 @@ fn the_handle_hands_its_own_class_to_the_host_state_checks() {
 		let change = trigger();
 		let shape = change.diffs[0].post().expect("the trigger inserts")[0].bases()[0].shape().clone();
 		let layout = row_layout(&shape).expect("the trigger shape has a layout");
-		let batches = to_batch_change(&change, &|_| Some(&layout)).expect("the trigger reads as batches");
-		handle.apply_batches(&mut TxnHostContext::new(&mut txn, id), batches).expect("the probe never fails");
+		let output = handle.output_layout().expect("the probe reports its output layout");
+		handle.bind_layouts(Some(layout), output).expect("the trigger layout binds");
+		handle.apply(&mut TxnHostContext::new(&mut txn, id), change).expect("the probe never fails");
 
 		assert_eq!(
 			WRITE_ACCEPTED.with(Cell::take),

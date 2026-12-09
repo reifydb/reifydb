@@ -10,7 +10,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
@@ -20,7 +19,7 @@ use reifydb_core::{
 	},
 	operator_with::Emit,
 	row::JoinPick,
-	value::column::builder::ColumnBuilder,
+	value::rows::typed_column,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -53,12 +52,15 @@ fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
 	layout_of(&columns)
 }
 
-fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
-	Arc::new(Schema::new(
-		spec.iter()
-			.map(|(name, ty)| ColumnBuilder::with_capacity(ty.clone(), 0).finish(name).0)
-			.collect::<Vec<_>>(),
-	))
+fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+	RowLayout::overlay(spec.iter().map(|(name, ty)| {
+		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+			panic!("{name} row {row} holds a {found} value, the column is {expected}")
+		})
+		.unwrap();
+		(name.to_string(), field_type)
+	}))
+	.unwrap()
 }
 
 fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
@@ -92,12 +94,12 @@ fn join(engine: &TestEngine) -> JoinOperator {
 		JoinSideConfig {
 			operator: LEFT_OPERATOR,
 			exprs: parse_expression("k").expect("left key parses"),
-			schema: schema(&LEFT_COLUMNS),
+			layout: schema(&LEFT_COLUMNS),
 		},
 		JoinSideConfig {
 			operator: RIGHT_OPERATOR,
 			exprs: parse_expression("k").expect("right key parses"),
-			schema: schema(&RIGHT_COLUMNS),
+			layout: schema(&RIGHT_COLUMNS),
 		},
 		JOIN_OPERATOR,
 		JoinType::Inner,

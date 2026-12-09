@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::{collections::HashMap, str::FromStr};
 
 use reifydb_test_harness::engine::TestEngine;
@@ -23,8 +18,11 @@ fn ids(rql: &str, params: Params) -> Vec<String> {
 		panic!("query failed: {e:?}\nrql: {rql}")
 	}
 	assert_eq!(r.frames.len(), 1, "expected one frame, got {}", r.frames.len());
-	let column = frame_column(&r.frames[0], "id").unwrap().expect("column id");
-	(0..column.len()).map(|row| column.get_value(row).to_string()).collect()
+	let (_, _, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.expect("column id");
+	values.iter().map(|value| value.to_string()).collect()
 }
 
 fn sorted_ids(values: Vec<Value>, tail: &str) -> Vec<String> {
@@ -122,9 +120,4 @@ fn top_k_ties_keep_the_earliest_rows() {
 	let kept = ids(&format!("{rows} | sort {{ v: ASC }} | take 2"), Params::None);
 
 	assert_eq!(kept, vec!["0", "1"]);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

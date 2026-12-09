@@ -3,8 +3,6 @@
 
 use std::{fmt::Debug, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
@@ -14,10 +12,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	operator_with::Emit,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -28,15 +23,15 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
 		datetime::DateTime,
 		digest::Digest,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -45,23 +40,10 @@ const LEFT_OPERATOR: OperatorId = OperatorId(31);
 const RIGHT_OPERATOR: OperatorId = OperatorId(32);
 const JOIN_OPERATOR: OperatorId = OperatorId(33);
 
-fn columns_numbered(named: Vec<(FieldRef, ArrayRef)>, numbers: &[u64]) -> RecordBatch {
-	let at = DateTime::from_millis(1_000_000);
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", numbers.iter().copied()).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", vec![at; numbers.len()]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", vec![at; numbers.len()]).1),
-		(SystemColumn::Time, factory::datetime("#time", vec![at; numbers.len()]).1),
-	];
-	system.into_iter().fold(batch(named).expect("user columns form a batch"), |columns, (column, array)| {
-		with_system_column(columns, column, array).expect("a system column attaches")
-	})
-}
-
-fn columns(named: Vec<(FieldRef, ArrayRef)>) -> (RowLayout, Vec<Row>) {
-	let row_count = named.first().map(|(_, array)| array.len()).unwrap_or(0) as u64;
+fn columns(named: Vec<(String, FieldType, Vec<Value>)>) -> (RowLayout, Vec<Row>) {
+	let row_count = named.first().map(|(_, _, values)| values.len()).unwrap_or(0) as u64;
 	let numbers: Vec<u64> = (1..=row_count).collect();
-	read_rows(&columns_numbered(named, &numbers))
+	stamped(named, &numbers, DateTime::from_millis(1_000_000))
 }
 
 fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers: &[u64]) -> (RowLayout, Vec<Row>) {
@@ -112,12 +94,16 @@ fn digest_value(values: &[f64]) -> Value {
 	Value::Digest(Box::new(digest))
 }
 
-fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
-	let mut buffer = ColumnBuilder::with_capacity(digest_type(), rows.len());
-	for values in rows {
-		buffer.push_value(digest_value(values));
-	}
-	buffer.finish(name)
+fn digest_buffer(name: &str, rows: &[&[f64]]) -> (String, FieldType, Vec<Value>) {
+	column(name, digest_type(), rows.iter().map(|values| digest_value(values)).collect())
+}
+
+fn none_typed(name: &str, value_type: ValueType, len: usize) -> (String, FieldType, Vec<Value>) {
+	column(name, value_type, vec![Value::none(); len])
+}
+
+fn schema(column: (String, FieldType, Vec<Value>)) -> RowLayout {
+	RowLayout::overlay([(column.0, column.1)]).unwrap()
 }
 
 fn utf8(value: &str) -> Value {
@@ -151,17 +137,17 @@ fn distinct(engine: &TestEngine, layout: &RowLayout, expressions: Vec<Expression
 	.expect("the distinct operator must build")
 }
 
-fn join(engine: &TestEngine, schema: SchemaRef) -> JoinOperator {
+fn join(engine: &TestEngine, schema: RowLayout) -> JoinOperator {
 	JoinOperator::new(
 		JoinSideConfig {
 			operator: LEFT_OPERATOR,
 			exprs: parse_expression("k").expect("left key parses"),
-			schema: schema.clone(),
+			layout: schema.clone(),
 		},
 		JoinSideConfig {
 			operator: RIGHT_OPERATOR,
 			exprs: parse_expression("k").expect("right key parses"),
-			schema,
+			layout: schema,
 		},
 		JOIN_OPERATOR,
 		JoinType::Inner,
@@ -284,7 +270,7 @@ fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_
 fn flow_distinct_merges_two_nones_into_one_row_like_group_by() {
 	// Two missing values are the same key, as they are one group in `by`; splitting them duplicates the row.
 	let engine = TestEngine::new();
-	let (layout, input) = columns(vec![factory::none_typed("x", ValueType::Utf8, 2)]);
+	let (layout, input) = columns(vec![none_typed("x", ValueType::Utf8, 2)]);
 
 	let outputs = apply_distinct(&engine, &layout, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
 
@@ -295,7 +281,7 @@ fn flow_distinct_merges_two_nones_into_one_row_like_group_by() {
 fn flow_distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 	// The typed key encoding has no form for an any value, so reaching it would panic the flow.
 	let engine = TestEngine::new();
-	let tuples = factory::any(
+	let tuples = any(
 		"t",
 		vec![
 			Value::Tuple(vec![Value::Utf8("ab".to_string()), Value::Utf8("c".to_string())]),
@@ -330,7 +316,7 @@ fn flow_distinct_on_a_digest_column_reports_the_batch_code() {
 fn flow_join_on_a_digest_key_reports_the_batch_code_on_either_side() {
 	// A right-side arrival hashes its key through the same path, so it must refuse a digest too.
 	let engine = TestEngine::new();
-	let schema = batch(vec![digest_buffer("k", &[&[1.0]])]).expect("the key column forms a batch").schema();
+	let schema = schema(digest_buffer("k", &[&[1.0]]));
 
 	for origin in [LEFT_OPERATOR, RIGHT_OPERATOR] {
 		let mut operator = join(&engine, schema.clone());
@@ -354,15 +340,40 @@ fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
-	let schema =
-		batch(vec![factory::none_typed("k", ty.clone(), 1)]).expect("the key column forms a batch").schema();
+	let schema = schema(none_typed("k", ty.clone(), 1));
 	let mut operator = join(&engine, schema.clone());
 	let mut txn = engine.flow_txn().deferred();
 
 	let result = operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-		change(LEFT_OPERATOR, vec![Diff::insert(columns(vec![factory::none_typed("k", ty, 1)]).1)]),
+		change(LEFT_OPERATOR, vec![Diff::insert(columns(vec![none_typed("k", ty, 1)]).1)]),
 	);
 
 	assert_eq!(error_code(result.map(|c| c.diffs)), "JOIN_001");
+}
+
+fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+		panic!("{name} row {row} holds a {found} value, the column is {expected}")
+	})
+	.unwrap();
+	(name.to_string(), field_type, values)
+}
+
+fn any(name: &str, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+	column(name, ValueType::Any, values.into_iter().map(|value| Value::Any(Box::new(value))).collect())
+}
+
+fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: DateTime) -> (RowLayout, Vec<Row>) {
+	let stamps = vec![Value::DateTime(at); numbers.len()];
+	let mut columns = user;
+	columns.push(column(
+		SystemColumn::RowNumbers.name(),
+		ValueType::Uint64,
+		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
+	));
+	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
+	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
+	typed_rows(columns).expect("user and system columns form rows")
 }

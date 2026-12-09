@@ -243,7 +243,7 @@ fn a_source_filter_map_chain_drops_the_rows_the_filter_refuses_and_keeps_row_num
 			.collect::<Vec<_>>(),
 		&[RowNumber(2), RowNumber(3)]
 	);
-	assert_eq!(output.user_schema().field(1).name(), "doubled");
+	assert_eq!(output.user_layout().unwrap().columns()[1].name, "doubled");
 	assert_eq!(
 		row_values(&output, post, "doubled").iter().map(Value::to_string).collect::<Vec<_>>(),
 		vec!["120", "140"]
@@ -268,8 +268,8 @@ fn a_sort_reports_its_parents_schema_so_operators_below_it_keep_the_column_types
 
 	let nodes = build(&mut memory_txn(), &flow, &Routines::empty(), &runtime_context()).unwrap();
 
-	let source = nodes[0].1.output_layout().unwrap().map(|layout| layout.user_schema());
-	let sort = nodes[1].1.output_layout().unwrap().map(|layout| layout.user_schema());
+	let source = nodes[0].1.output_layout().unwrap().map(|layout| layout.user_layout().unwrap());
+	let sort = nodes[1].1.output_layout().unwrap().map(|layout| layout.user_layout().unwrap());
 	assert!(source.is_some());
 	assert_eq!(format!("{:?}", sort), format!("{:?}", source));
 }

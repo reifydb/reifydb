@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{params::Params, value::value_type::ValueType};
 
@@ -25,13 +20,11 @@ fn clamp_of_an_int_by_a_float_bound_keeps_the_fraction() {
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}")
 	}
-	let column = frame_column(&r.frames[0], "v").unwrap().expect("column v");
-	let values: Vec<String> = (0..column.len()).map(|i| column.get_value(i).to_string()).collect();
-	assert_eq!(column.get_type(), ValueType::Float64);
+	let (_, value_type, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
+	let values: Vec<String> = values.iter().map(|value| value.to_string()).collect();
+	assert_eq!(value_type, ValueType::Float64);
 	assert_eq!(values, vec!["0.5", "10"]);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

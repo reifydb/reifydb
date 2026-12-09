@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::{row_values, typed_columns};
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -29,7 +25,7 @@ use reifydb_core::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, partition::Partition, system_columns::row_numbers};
+use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
 const TWO_ATTEMPTS: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }";
@@ -117,14 +113,14 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame_column(&frame, "token").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
 }
 
 fn status_of(frames: &[Frame]) -> String {
-	match frame_column(&frames[0], "status").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "status").unwrap().2[0].clone() {
 		Value::Utf8(s) => s,
 		other => panic!("status must be Utf8, got {other:?}"),
 	}
@@ -147,7 +143,7 @@ fn replay(t: &TestEngine, item: u64) -> Vec<Frame> {
 }
 
 fn utf8_of(frames: &[Frame], column: &str) -> String {
-	match frame_column(&frames[0], column).unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(name, _, _)| name == column).unwrap().2[0].clone() {
 		Value::Utf8(s) => s,
 		other => panic!("{column} must be Utf8, got {other:?}"),
 	}
@@ -194,7 +190,7 @@ fn test_replay_reports_what_it_did() {
 
 	assert_eq!(utf8_of(&frames, "queue"), "test::jobs");
 	assert_eq!(utf8_of(&frames, "state"), "ready");
-	match frame_column(&frames[0], "item").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "item").unwrap().2[0].clone() {
 		Value::Uint64(v) => assert_eq!(v, item.0),
 		other => panic!("item must be Uint64, got {other:?}"),
 	}
@@ -371,12 +367,15 @@ fn test_replay_finds_an_item_in_any_partition() {
 		.command(r#"CALL queue::claim("w1", "test::jobs", 16, duration::seconds(30))"#)
 		.first()
 		.map(|frame| {
-			let index = row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame))))
-				.unwrap()
-				.iter()
-				.position(|row| *row == item)
+			let index = row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+				.into_iter()
+				.map(|value| match value {
+					Value::Uint64(rownum) => RowNumber(rownum),
+					other => panic!("a row number must be a uint64, got {other:?}"),
+				})
+				.position(|row| row == item)
 				.expect("every inserted item must be claimable");
-			match frame_column(&frame, "token").unwrap().unwrap().get_value(index) {
+			match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2[index].clone() {
 				Value::Utf8(t) => t,
 				other => panic!("token must be Utf8, got {other:?}"),
 			}
@@ -503,13 +502,4 @@ fn test_replay_rejects_an_item_number_that_cannot_name_a_row() {
 	let err = t.command_err(r#"CALL queue::replay("test::jobs", 0)"#);
 
 	assert!(err.contains("positive row number"), "{err}");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

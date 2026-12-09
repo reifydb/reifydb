@@ -5,7 +5,6 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
@@ -25,7 +24,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	value_type::{
 		ValueType,
-		field::{FieldType, from_field, to_field},
+		field::FieldType,
 	},
 };
 
@@ -33,7 +32,7 @@ use crate::common::NoDictionaries;
 
 fn map(layout: &RowLayout, expressions: &[&str]) -> MapOperator {
 	MapOperator::new(
-		Some(layout.user_schema()),
+		Some(layout.user_layout().unwrap()),
 		OperatorId(1),
 		expressions.iter().flat_map(|expression| parse_expression(expression).unwrap()).collect(),
 		Routines::empty(),
@@ -124,14 +123,19 @@ fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	assert_eq!(inserted(&output(&moved_operator), &out, "b"), vec!["6"]);
 }
 
-fn parent() -> SchemaRef {
-	Arc::new(Schema::new(vec![
-		to_field("a", &FieldType::from(ValueType::Utf8)),
-		to_field("b", &FieldType::from(ValueType::Utf8)),
-		to_field("flag", &FieldType::from(ValueType::Bool)),
-		to_field("oflag", &FieldType::from(ValueType::Option(Box::new(ValueType::Bool)))),
-		to_field("n", &FieldType::from(ValueType::Int32)),
-	]))
+fn parent() -> RowLayout {
+	RowLayout::overlay([
+		("a".to_string(), FieldType::from(ValueType::Utf8)),
+		("b".to_string(), FieldType::from(ValueType::Utf8)),
+		("flag".to_string(), FieldType::from(ValueType::Bool)),
+		("oflag".to_string(), FieldType::from(ValueType::Option(Box::new(ValueType::Bool)))),
+		("n".to_string(), FieldType::from(ValueType::Int32)),
+	])
+	.unwrap()
+}
+
+fn field_with_name<'a>(layout: &'a RowLayout, name: &str) -> Option<(&'a str, &'a FieldType)> {
+	layout.columns().iter().find(|column| column.name == name).map(|column| (column.name.as_str(), &column.field_type))
 }
 
 fn typed_map(engine: &TestEngine, expressions: &[&str]) -> MapOperator {
@@ -150,9 +154,9 @@ fn output_type(operator: &MapOperator, name: &str) -> Option<ValueType> {
 	let schema = operator
 		.output_layout()
 		.unwrap()
-		.map(|layout| layout.user_schema())
+		.map(|layout| layout.user_layout().unwrap())
 		.expect("a map always has an output schema");
-	from_field(schema.field_with_name(name).expect("the output names the column")).unwrap().value_type
+	field_with_name(&schema, name).expect("the output names the column").1.value_type.clone()
 }
 
 fn optional(value_type: ValueType) -> ValueType {
@@ -164,10 +168,11 @@ fn a_plain_column_keeps_its_exact_parent_field() {
 	// Existing views and sinks read a bare column's field as is, so its name, type and metadata must never change.
 	let engine = TestEngine::new();
 	let operator = typed_map(&engine, &["a", "oflag"]);
-	let schema = operator.output_layout().unwrap().map(|layout| layout.user_schema()).unwrap();
+	let schema = operator.output_layout().unwrap().map(|layout| layout.user_layout().unwrap()).unwrap();
+	let parent = parent();
 
-	assert_eq!(schema.field_with_name("a").unwrap(), parent().field_with_name("a").unwrap());
-	assert_eq!(schema.field_with_name("oflag").unwrap(), parent().field_with_name("oflag").unwrap());
+	assert_eq!(field_with_name(&schema, "a").unwrap(), field_with_name(&parent, "a").unwrap());
+	assert_eq!(field_with_name(&schema, "oflag").unwrap(), field_with_name(&parent, "oflag").unwrap());
 }
 
 #[test]

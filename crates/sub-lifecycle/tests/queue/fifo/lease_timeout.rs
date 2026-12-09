@@ -6,7 +6,6 @@
 //! for it, that loss must count against the retry budget, and a lease that is still alive - or was
 //! extended, or was already acked - must survive the sweep untouched.
 
-use reifydb_value::error::ValueError;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -34,6 +33,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::lease_timeout::QueueLeaseTimeoutTask};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{Value, identity::IdentityId, row_number::RowNumber};
 
@@ -114,7 +114,7 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 fn token_of(frames: &[Frame]) -> String {
 	let frame = frames.first().expect("claim must return a frame");
 	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match frame_column(&frame, "token").expect("the token column reads").unwrap().get_value(0) {
+	match row_values(&frame.layout, &frame.rows, "token")[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}
@@ -435,18 +435,4 @@ fn test_the_lease_timeout_reaches_an_expired_lease_in_every_partition() {
 	let states = states(&t, queue);
 	assert_eq!(states.len(), 3);
 	assert!(states.iter().all(|state| state.status == QueueItemStatus::Ready), "every partition must be timed out");
-}
-
-struct FrameColumn(Vec<Value>);
-
-impl FrameColumn {
-	fn get_value(&self, index: usize) -> Value {
-		self.0[index].clone()
-	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
-		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
 }

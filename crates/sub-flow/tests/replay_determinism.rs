@@ -19,7 +19,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowBase},
@@ -33,7 +32,7 @@ use reifydb_core::{
 	},
 	key::operator::state::KeyspaceId,
 	operator_with::Emit,
-	value::column::builder::ColumnBuilder,
+	value::rows::typed_column,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -409,12 +408,15 @@ mod join {
 		layout_of(&columns)
 	}
 
-	fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
-		Arc::new(Schema::new(
-			spec.iter()
-				.map(|(name, ty)| ColumnBuilder::with_capacity(ty.clone(), 0).finish(name).0)
-				.collect::<Vec<_>>(),
-		))
+	fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+		RowLayout::overlay(spec.iter().map(|(name, ty)| {
+			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+				panic!("{name} row {row} holds a {found} value, the column is {expected}")
+			})
+			.unwrap();
+			(name.to_string(), field_type)
+		}))
+		.unwrap()
 	}
 
 	fn columns_of(spec: Spec) -> Vec<Row> {
@@ -487,12 +489,12 @@ mod join {
 				JoinSideConfig {
 					operator: LEFT,
 					exprs: parse_expression("k").expect("left key parses"),
-					schema: schema(&LEFT_COLUMNS),
+					layout: schema(&LEFT_COLUMNS),
 				},
 				JoinSideConfig {
 					operator: RIGHT,
 					exprs: parse_expression("k").expect("right key parses"),
-					schema: schema(&RIGHT_COLUMNS),
+					layout: schema(&RIGHT_COLUMNS),
 				},
 				JOIN,
 				JoinType::Inner,
@@ -554,7 +556,7 @@ fn window_harness(kind: WindowKind, drop_span: Option<Duration>, clock_ms: u64) 
 	Harness::with_engine(move |engine, runtime| {
 		engine.mock_clock().set_millis(clock_ms);
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(input().user_schema()),
+			parent_layout: Some(input().user_layout().unwrap()),
 			operator: SUBJECT,
 			kind,
 			group_by: parse_expression("g").expect("group_by parses"),

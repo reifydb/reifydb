@@ -3,18 +3,20 @@
 
 use std::collections::HashMap;
 
-use arrow_schema::Schema;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{Expression, constant::AccessObjectExpression},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	row::JoinPick,
 	sort::{SortDirection, SortKey},
-	value::column::builder::ColumnBuilder,
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{dictionary::DictionaryId, value_type::ValueType},
+	value::{
+		dictionary::DictionaryId,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use super::kept_dictionary_columns;
@@ -22,22 +24,22 @@ use super::kept_dictionary_columns;
 const SYMS: DictionaryId = DictionaryId(1);
 const OTHER: DictionaryId = DictionaryId(2);
 
-fn side(columns: &[(&str, Option<DictionaryId>)]) -> Schema {
-	Schema::new(
-		columns.iter()
-			.map(|(name, dictionary)| {
-				let value_type = match dictionary {
-					Some(_) => ValueType::DictionaryId,
-					None => ValueType::Utf8,
-				};
-				let mut builder = ColumnBuilder::with_capacity(value_type, 0);
-				if let Some(dictionary) = dictionary {
-					builder.set_dictionary_id(*dictionary);
-				}
-				builder.finish(name).0
-			})
-			.collect::<Vec<_>>(),
-	)
+fn side(columns: &[(&str, Option<DictionaryId>)]) -> RowLayout {
+	RowLayout::overlay(columns.iter().map(|(name, dictionary)| {
+		let value_type = match dictionary {
+			Some(_) => ValueType::DictionaryId,
+			None => ValueType::Utf8,
+		};
+		(
+			name.to_string(),
+			FieldType {
+				value_type: Some(value_type),
+				dictionary_id: *dictionary,
+				..FieldType::default()
+			},
+		)
+	}))
+	.unwrap()
 }
 
 fn kept(

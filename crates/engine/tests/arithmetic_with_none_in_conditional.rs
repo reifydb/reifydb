@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
@@ -28,8 +23,11 @@ fn a_number_plus_none_joins_a_number_branch_of_a_conditional() {
 	if let Some(err) = result.error {
 		panic!("the conditional must accept the none branch, got {:?}", err.diagnostic());
 	}
-	let column = frame_column(&result.frames[0], "v").unwrap().expect("column v");
-	let values: Vec<String> = (0..column.len()).map(|i| column.get_value(i).to_string()).collect();
+	let (_, _, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
+	let values: Vec<String> = values.iter().map(|value| value.to_string()).collect();
 	assert_eq!(values, ["3", "none"]);
 }
 
@@ -93,12 +91,10 @@ fn column_v(t: &TestEngine, rql: &str) -> (String, Vec<String>) {
 	if let Some(err) = result.error {
 		panic!("{rql} must run, got {:?}", err.diagnostic());
 	}
-	let column = frame_column(&result.frames[0], "v").unwrap().expect("column v");
-	let values = (0..column.len()).map(|i| column.get_value(i).to_string()).collect();
-	(column.get_type().to_string(), values)
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+	let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "v")
+		.expect("column v");
+	let values = values.iter().map(|value| value.to_string()).collect();
+	(value_type.to_string(), values)
 }

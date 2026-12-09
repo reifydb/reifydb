@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::{
 	env::{current_exe, var_os},
 	process::Command,
@@ -24,8 +19,11 @@ fn casting_a_list_to_utf8_returns_instead_of_overflowing_the_stack() {
 		let t = TestEngine::new();
 		let result = t.inner().query_as(TestEngine::identity(), "map { x: cast([1, 2], utf8) }", Params::None);
 		if result.error.is_none() {
-			let column = frame_column(&result.frames[0], "x").unwrap().expect("x column");
-			assert_eq!(column.get_type(), ValueType::Utf8);
+			let (_, value_type, _) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+				.into_iter()
+				.find(|(column, _, _)| column == "x")
+				.expect("x column");
+			assert_eq!(value_type, ValueType::Utf8);
 		}
 		return;
 	}
@@ -42,9 +40,4 @@ fn casting_a_list_to_utf8_returns_instead_of_overflowing_the_stack() {
 	let stderr = String::from_utf8_lossy(&output.stderr);
 	assert!(output.status.success(), "the cast must return, the child ended with {}:\n{stderr}", output.status);
 	assert!(stdout.contains("1 passed"), "the child must have run this test:\n{stdout}");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

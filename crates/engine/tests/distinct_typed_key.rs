@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
@@ -29,8 +25,11 @@ fn row_count(frames: &[Frame]) -> usize {
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let column = frame_column(&frames[0], name).unwrap().unwrap_or_else(|| panic!("no column {name}"));
-	(0..column.len()).map(|row| column.get_value(row)).collect()
+	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| panic!("no column {name}"));
+	values
 }
 
 fn query_error(t: &TestEngine, rql: &str) -> Diagnostic {
@@ -109,9 +108,4 @@ fn distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 
 	assert_eq!(named.code, "DISTINCT_001", "got: {named:?}");
 	assert_eq!(all.code, "DISTINCT_001", "got: {all:?}");
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

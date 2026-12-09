@@ -33,7 +33,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::from_field},
+		value_type::ValueType,
 	},
 };
 
@@ -179,9 +179,9 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	let schema = source
 		.output_layout()
 		.unwrap()
-		.map(|layout| layout.user_schema())
+		.map(|layout| layout.user_layout().unwrap())
 		.expect("a source declares its schema");
-	assert_eq!(from_field(schema.field(1)).unwrap().dictionary_id, Some(SYMBOLS));
+	assert_eq!(schema.columns()[1].field_type.dictionary_id, Some(SYMBOLS));
 }
 
 #[test]

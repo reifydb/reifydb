@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{bytes::EncodedBytes, envelope::Envelope};
-use reifydb_core::{
-	interface::catalog::flow::OperatorId,
-	value::{batch::batch, column::factory::int32},
-};
+use reifydb_codec::row::{bytes::EncodedBytes, envelope::Envelope, layout::RowLayout, view::Row};
+use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
-	container::temporal_array::datetime_array,
 	datetime::DateTime,
-	system_columns::{SystemColumn, with_system_column},
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::*;
@@ -37,8 +29,8 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 	TxnHostContext::new(txn, operator)
 }
 
-fn side(batch: &RecordBatch) -> SideRows {
-	let (layout, rows) = read_rows(batch);
+fn side(batch: (RowLayout, Vec<Row>)) -> SideRows {
+	let (layout, rows) = batch;
 	SideRows::new(&layout, rows.into()).unwrap()
 }
 
@@ -52,28 +44,29 @@ fn stamps(at: &[DateTime]) -> Option<Vec<Value>> {
 	Some(at.iter().map(|at| Value::DateTime(*at)).collect())
 }
 
-fn batch_with_fields(fields: &[(&str, i32)], row_number: u64) -> RecordBatch {
-	let cols: Vec<(FieldRef, ArrayRef)> = fields.iter().map(|(name, value)| int32(name, [*value])).collect();
-	with_system_column(
-		batch(cols).unwrap(),
-		SystemColumn::RowNumbers,
-		Arc::new(UInt64Array::from(vec![row_number])),
-	)
-	.unwrap()
+fn batch_with_fields(fields: &[(&str, i32)], row_number: u64, time: Option<DateTime>) -> (RowLayout, Vec<Row>) {
+	let typed = |value_type: ValueType| FieldType {
+		value_type: Some(value_type),
+		..FieldType::default()
+	};
+	let mut columns: Vec<(String, FieldType)> =
+		fields.iter().map(|(name, _)| (name.to_string(), typed(ValueType::Int32))).collect();
+	let mut values: Vec<Value> = fields.iter().map(|(_, value)| Value::Int32(*value)).collect();
+	columns.push((SystemColumn::RowNumbers.name().to_string(), typed(ValueType::Uint64)));
+	values.push(Value::Uint64(row_number));
+	if let Some(time) = time {
+		columns.push((SystemColumn::Time.name().to_string(), typed(ValueType::DateTime)));
+		values.push(Value::DateTime(time));
+	}
+	(RowLayout::overlay(columns).unwrap(), vec![Row::new(Default::default(), values.into())])
 }
 
 fn columns_with_fields(fields: &[(&str, i32)], row_number: u64) -> SideRows {
-	side(&batch_with_fields(fields, row_number))
+	side(batch_with_fields(fields, row_number, None))
 }
 
 fn columns_with_time(fields: &[(&str, i32)], row_number: u64, time: Option<DateTime>) -> SideRows {
-	let columns = batch_with_fields(fields, row_number);
-	side(&match time {
-		Some(time) => {
-			with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array([time]))).unwrap()
-		}
-		None => columns,
-	})
+	side(batch_with_fields(fields, row_number, time))
 }
 
 #[test]

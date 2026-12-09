@@ -30,7 +30,7 @@ fn routines() -> Routines {
 fn session_harness(drop_span: Option<Duration>) -> Harness<WindowOperator> {
 	Harness::new(move |runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(input().user_schema()),
+			parent_layout: Some(input().user_layout().unwrap()),
 			operator: SUBJECT,
 			kind: WindowKind::Session {
 				gap: Duration::from_milliseconds(GAP_MS).expect("representable"),

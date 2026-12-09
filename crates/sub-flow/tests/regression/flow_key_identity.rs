@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::ArrayRef;
-use arrow_schema::{FieldRef, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
@@ -13,7 +11,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	operator_with::Emit,
-	value::{batch::batch, column::builder::ColumnBuilder},
+	value::rows::typed_column,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -26,7 +24,11 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
+	Value,
+	datetime::DateTime,
+	digest::Digest,
+	system_columns::SystemColumn,
+	value_type::{ValueType, field::FieldType},
 };
 
 const DISTINCT_OPERATOR: OperatorId = OperatorId(10);
@@ -77,12 +79,14 @@ fn digest_value(values: &[f64]) -> Value {
 	Value::Digest(Box::new(digest))
 }
 
-fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
-	let mut buffer = ColumnBuilder::with_capacity(digest_type(), rows.len());
-	for values in rows {
-		buffer.push_value(digest_value(values));
-	}
-	buffer.finish(name)
+fn digest_buffer(name: &str, rows: &[&[f64]]) -> (String, FieldType) {
+	let (field_type, _) = typed_column(
+		Some(digest_type()),
+		rows.iter().map(|values| digest_value(values)).collect(),
+		|row, expected, found| panic!("{name} row {row} holds a {found} value, the column is {expected}"),
+	)
+	.unwrap();
+	(name.to_string(), field_type)
 }
 
 fn change(origin: OperatorId, diffs: Vec<Diff>) -> Change {
@@ -121,17 +125,17 @@ fn inserted_rows(output: &Change) -> usize {
 		.sum()
 }
 
-fn join(engine: &TestEngine, left_schema: SchemaRef, right_schema: SchemaRef) -> JoinOperator {
+fn join(engine: &TestEngine, left_schema: RowLayout, right_schema: RowLayout) -> JoinOperator {
 	JoinOperator::new(
 		JoinSideConfig {
 			operator: LEFT_OPERATOR,
 			exprs: parse_expression("k").expect("left key parses"),
-			schema: left_schema,
+			layout: left_schema,
 		},
 		JoinSideConfig {
 			operator: RIGHT_OPERATOR,
 			exprs: parse_expression("k").expect("right key parses"),
-			schema: right_schema,
+			layout: right_schema,
 		},
 		JOIN_OPERATOR,
 		JoinType::Inner,
@@ -221,7 +225,7 @@ fn flow_distinct_on_a_digest_column_is_an_error() {
 fn flow_join_on_a_digest_key_is_an_error() {
 	// A digest has no key identity, so a flow join must refuse it like the batch join does.
 	let engine = TestEngine::new();
-	let schema = batch(vec![digest_buffer("k", &[&[1.0]])]).expect("the key column forms a batch").schema();
+	let schema = RowLayout::overlay([digest_buffer("k", &[&[1.0]])]).unwrap();
 	let mut operator = join(&engine, schema.clone(), schema);
 	let mut txn = engine.flow_txn().deferred();
 	let (_, left) = columns(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);

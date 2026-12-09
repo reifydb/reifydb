@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{Value, column_view::ColumnView, system_columns::user_columns};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::Value;
 
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
@@ -25,10 +24,9 @@ fn setup() -> TestEngine {
 
 fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
-	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
+	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
 	(0..out_col.len())
-		.map(|i| match out_col.get_value(i) {
+		.map(|i| match out_col[i].clone() {
 			Value::Bool(b) => Some(b),
 			Value::None {
 				..
@@ -40,10 +38,9 @@ fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 
 fn strings(frames: &[Frame]) -> Vec<String> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
-	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
+	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
 	(0..out_col.len())
-		.map(|i| match out_col.get_value(i) {
+		.map(|i| match out_col[i].clone() {
 			Value::Utf8(s) => s,
 			other => panic!("expected Utf8, got {:?}", other),
 		})
@@ -52,10 +49,9 @@ fn strings(frames: &[Frame]) -> Vec<String> {
 
 fn ints(frames: &[Frame]) -> Vec<i64> {
 	let frame = &frames[0];
-	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&frame)))).last().unwrap();
-	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
+	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
 	(0..out_col.len())
-		.map(|i| match out_col.get_value(i) {
+		.map(|i| match out_col[i].clone() {
 			Value::Int8(v) => v as i64,
 			Value::Int16(v) => v as i64,
 			Value::Int32(v) => v as i64,
@@ -288,8 +284,4 @@ fn test_batch_udf_if_else_chain_single_line() {
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
 	assert_eq!(ints(&frames), vec![1, 2, 2, 2, 3]);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

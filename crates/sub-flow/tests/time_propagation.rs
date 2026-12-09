@@ -10,13 +10,15 @@
 // and every bucket was discarded. A declaration check could not see that; only reading the value
 // back at the end of the chain can.
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_value::{
+	error::ValueError,
 	params::Params,
-	value::{duration::Duration, identity::IdentityId, system_columns::time},
+	value::{
+		Value, datetime::DateTime, duration::Duration, identity::IdentityId, system_columns::SystemColumn,
+	},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
@@ -36,7 +38,7 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 
 fn only_time(db: &TestDb, rql: &str) -> reifydb_value::value::datetime::DateTime {
 	let frames = query_internal(db, rql);
-	let stamps = time(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).expect("#time");
+	let stamps = time(&frames[0]).expect("#time");
 	assert_eq!(stamps.len(), 1, "expected exactly one row from `{rql}`");
 	stamps[0]
 }
@@ -88,6 +90,23 @@ fn a_processing_time_source_propagates_its_arrival_stamp_unchanged() {
 	assert_eq!(only_time(&db, "FROM cv::downstream"), arrival, "two views deep keeps the same stamp");
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn time(frame: &Frame) -> Result<Vec<DateTime>, ValueError> {
+	let name = SystemColumn::Time.name();
+	if frame.layout.position(name).is_none() {
+		return Ok(Vec::new());
+	}
+	let values = row_values(&frame.layout, &frame.rows, name);
+	if values.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(values
+		.into_iter()
+		.map(|value| match value {
+			Value::DateTime(at) => at,
+			Value::None {
+				..
+			} => DateTime::default(),
+			other => panic!("#time holds {other:?}"),
+		})
+		.collect())
 }

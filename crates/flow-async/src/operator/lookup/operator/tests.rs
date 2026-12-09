@@ -10,7 +10,6 @@ use std::{
 	},
 };
 
-use arrow_array::{RecordBatch, UInt64Array};
 use reifydb_codec::row::{bytes::read_fingerprint, layout::RowLayout, shape::RowFamily, view::Row};
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -33,28 +32,23 @@ use reifydb_core::{
 	partition::partition_of,
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory::utf8},
-	},
 };
-use reifydb_flow::operator::{sink::table::TableSink, source::catalog_schema};
+use reifydb_flow::operator::{sink::table::TableSink, source::catalog_layout};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	factory::time::{at_millis, secs},
 	value::{
 		Value,
 		constraint::{Constraint, TypeConstraint},
-		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
 		partition::Partition,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -119,8 +113,8 @@ fn put_right(engine: &TestEngine, key: &str, value: i32) -> CommitVersion {
 	engine.inner().current_version().expect("current version")
 }
 
-fn left_schema() -> SchemaRef {
-	batch(vec![utf8("lk", Vec::<String>::new())]).unwrap().schema()
+fn left_schema() -> RowLayout {
+	layout_of(&[("lk", ValueType::Utf8)])
 }
 
 fn left_layout() -> RowLayout {
@@ -170,8 +164,8 @@ fn lookup_with(
 		partition_by: table.partition_by.clone(),
 		shape: row_shape_from_columns(RowFamily::Table, &table.columns),
 		left: parse_expression("lk").expect("the left key parses"),
-		left_schema: left_schema(),
-		right_schema: catalog_schema(&table.columns),
+		left_user_layout: left_schema(),
+		right_user_layout: catalog_layout(&table.columns).unwrap(),
 		alias: Some("r".to_string()),
 		left_drop: drop_span,
 		left_forget: forget,
@@ -201,8 +195,8 @@ fn ringbuffer_lookup(ringbuffer: &RingBuffer) -> LookupOperator {
 		partition_by: ringbuffer.partition_by.clone(),
 		shape: row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns),
 		left: parse_expression("lk").expect("the left key parses"),
-		left_schema: left_schema(),
-		right_schema: catalog_schema(&ringbuffer.columns),
+		left_user_layout: left_schema(),
+		right_user_layout: catalog_layout(&ringbuffer.columns).unwrap(),
 		alias: Some("r".to_string()),
 		left_drop: None,
 		left_forget: None,
@@ -673,14 +667,25 @@ fn a_dictionary_miss_is_no_match_and_the_dictionary_does_not_grow() {
 	);
 }
 
-fn id_rows(dictionary: DictionaryId, id: DictionaryEntryId, number: u64, at: DateTime) -> RecordBatch {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, 1);
-	builder.set_dictionary_id(dictionary);
-	builder.push(id);
-	let columns = batch(vec![builder.finish("lk")]).unwrap();
-	let columns = with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![number])))
-		.unwrap();
-	with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array(vec![at]))).unwrap()
+fn id_rows(dictionary: DictionaryId, id: DictionaryEntryId, number: u64, at: DateTime) -> (RowLayout, Vec<Row>) {
+	let typed = |value_type: ValueType| FieldType {
+		value_type: Some(value_type),
+		..FieldType::default()
+	};
+	let layout = RowLayout::overlay([
+		(
+			"lk".to_string(),
+			FieldType {
+				dictionary_id: Some(dictionary),
+				..typed(ValueType::DictionaryId)
+			},
+		),
+		(SystemColumn::RowNumbers.name().to_string(), typed(ValueType::Uint64)),
+		(SystemColumn::Time.name().to_string(), typed(ValueType::DateTime)),
+	])
+	.unwrap();
+	let values = vec![id.to_value(), Value::Uint64(number), Value::DateTime(at)];
+	(layout, vec![Row::new(Default::default(), values.into())])
 }
 
 #[test]
@@ -699,8 +704,8 @@ fn a_left_key_in_the_right_dictionary_stays_an_id_and_still_finds_its_row() {
 	let left = id_rows(dictionary.id, id, 6, at_millis(5));
 	let mut op = lookup(&table, JoinType::Inner, None);
 	op.left_kept = vec![("lk".to_string(), dictionary.id)];
-	op.config.left_schema = left.schema();
-	let (layout, left) = read_rows(&left);
+	op.config.left_user_layout = left.0.clone();
+	let (layout, left) = left;
 	let mut op = with_left(op, layout);
 
 	let out = only_insert(&run(&mut op, &mut txn, version, Diff::insert(left)));
@@ -737,7 +742,7 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 	let left = id_rows(other.id, id, 6, at_millis(5));
 	let partitions = PartitionLookup::new(&table.columns, &table.partition_by, false);
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(OP));
-	let (layout, left) = read_rows(&left);
+	let (layout, left) = left;
 	let column = (Some(layout.columns()[0].field_type.clone()), vec![left[0].value(layout.columns()[0].slot)]);
 	let mut memo = DictionaryMemo::default();
 

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{error::Diagnostic, params::Params, value::column_view::ColumnView};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::{
+	error::Diagnostic,
+	params::Params,
+	value::{Value, value_type::ValueType},
+};
 
 const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
 
@@ -64,20 +64,21 @@ fn paths(param_type: &str, arg: &str) -> Vec<Path> {
 	]
 }
 
-fn run(t: &TestEngine, rql: &str) -> Result<(FieldRef, ArrayRef), Box<Diagnostic>> {
+fn run(t: &TestEngine, rql: &str) -> Result<(ValueType, Vec<Value>), Box<Diagnostic>> {
 	let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	if let Some(err) = result.error {
 		return Err(err.0);
 	}
 	assert_eq!(result.frames.len(), 1, "expected one frame for {rql}, got {:?}", result.frames);
-	let schema = batch_from_frame(&result.frames[0]).schema();
-	let index = schema.index_of("v").unwrap_or_else(|_| panic!("no column v for {rql}"));
-	Ok((schema.fields()[index].clone(), Box::leak(Box::new(batch_from_frame(&result.frames[0]))).column(index).clone()))
+	let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+		.into_iter()
+		.find(|(name, _, _)| name == "v")
+		.unwrap_or_else(|| panic!("no column v for {rql}"));
+	Ok((value_type, values))
 }
 
-fn same_text_on_every_row(path: &str, column: &(FieldRef, ArrayRef)) -> String {
-	let column = ColumnView::try_from(column).unwrap();
-	let texts: Vec<String> = (0..column.len()).map(|i| column.get_value(i).to_string()).collect();
+fn same_text_on_every_row(path: &str, column: &(ValueType, Vec<Value>)) -> String {
+	let texts: Vec<String> = column.1.iter().map(|value| value.to_string()).collect();
 	assert!(
 		!texts.is_empty() && texts.iter().all(|v| *v == texts[0]),
 		"{path}: every row binds the same argument, got {texts:?}"
@@ -92,7 +93,7 @@ fn bound(t: &TestEngine, path: &Path) -> (String, String) {
 	let value = same_text_on_every_row(path.name, &succeed(&path.value));
 	let type_column = succeed(&path.bound_type);
 	let ty = if path.type_from_result_column {
-		ColumnView::try_from(&type_column).unwrap().get_type().to_string()
+		type_column.0.to_string()
 	} else {
 		same_text_on_every_row(path.name, &type_column)
 	};
@@ -218,8 +219,4 @@ fn an_untyped_parameter_binds_the_argument_unchanged_on_every_path() {
 			path.name
 		);
 	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

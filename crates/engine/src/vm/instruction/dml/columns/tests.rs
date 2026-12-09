@@ -3,23 +3,21 @@
 
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::{
 	dictionary::DictionaryToCreate,
 	namespace::NamespaceToCreate,
 	table::{TableColumnToCreate, TableToCreate},
 };
-use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape};
+use reifydb_codec::row::{bytes::RowBuilder, layout::RowLayout, shape::RowShape, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
 		catalog::{id::object::NamespaceId, table::Table},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
-	value::{batch::batch, column::builder::ColumnBuilder},
+	value::rows::typed_rows,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_rql::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -35,10 +33,9 @@ use reifydb_value::{
 		decimal::Decimal,
 		duration::Duration,
 		identity::IdentityId,
-		system_columns::column_view,
 		time::Time,
 		uuid::Uuid4,
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -303,18 +300,15 @@ fn specs() -> Vec<Spec> {
 	]
 }
 
-fn input(specs: &[Spec]) -> RecordBatch {
-	batch(specs
-		.iter()
-		.filter_map(|spec| {
-			let ty = spec.input.clone()?;
-			let mut builder = ColumnBuilder::with_capacity(ty, spec.values.len());
-			for value in &spec.values {
-				builder.push_value(value.clone());
-			}
-			Some(builder.finish(spec.name))
-		})
-		.collect())
+fn input(specs: &[Spec]) -> (RowLayout, Vec<Row>) {
+	typed_rows(
+		specs.iter()
+			.filter_map(|spec| {
+				let ty = spec.input.clone()?;
+				Some((spec.name.to_string(), FieldType::from(ty), spec.values.clone()))
+			})
+			.collect(),
+	)
 	.unwrap()
 }
 
@@ -397,15 +391,18 @@ fn fixture(specs: &[Spec]) -> Fixture {
 	}
 }
 
-fn per_cell_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
+fn per_cell_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Vec<u8>> {
+	let (layout, input_rows) = input;
 	let mut txn = Transaction::Admin(&mut fixture.txn);
 	let mut rows = Vec::new();
-	for row in 0..input.num_rows() {
+	for row in input_rows {
 		let mut encoded = fixture.shape.allocate_table();
 		for (index, column) in fixture.table.columns.iter().enumerate() {
-			let mut value = column_view(input, &column.name)
-				.unwrap()
-				.map(|view| view.get_value(row))
+			let mut value = layout
+				.columns()
+				.iter()
+				.find(|field| field.name == column.name)
+				.map(|field| row.value(field.slot))
 				.unwrap_or_else(Value::none);
 			if column.auto_increment && matches!(value, Value::None { .. }) {
 				let drawn = fixture
@@ -453,7 +450,7 @@ fn per_cell_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
 	rows
 }
 
-fn pipeline_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
+fn pipeline_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Vec<u8>> {
 	let fragments = InputFragments::of(&QueryPlan::InlineData(InlineDataNode {
 		rows: vec![],
 	}));
@@ -466,10 +463,10 @@ fn pipeline_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
 		variant_tags: &HashMap::new(),
 	};
 	let mut txn = Transaction::Admin(&mut fixture.txn);
-	let (layout, input_rows) = split_batch(input).unwrap();
-	let slots = input_slots(&layout, &fixture.table.columns);
+	let (layout, input_rows) = input;
+	let slots = input_slots(layout, &fixture.table.columns);
 	let mut cast = CastRows::default();
-	for row in &input_rows {
+	for row in input_rows {
 		pipeline.cast_row(row, &slots, &mut cast).unwrap();
 	}
 	pipeline.fill_sequences(&fixture.services, &mut txn, &mut cast).unwrap();

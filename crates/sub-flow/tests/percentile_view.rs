@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
@@ -10,12 +8,11 @@ use reifydb::{
 	Frame, SqliteConfig, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	expression::Expression,
 	interface::catalog::flow::OperatorId,
-	value::batch::single_row,
 };
 use reifydb_flow::{
 	aggregate::{AggregateContext, DIGEST_FUNCTION, PERCENTILE_FUNCTION, SlotKind},
@@ -29,10 +26,13 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::{RuntimeConfig, context::clock::Clock, fatal::FatalConfig};
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::{assert::rows, engine::TestEngine};
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber,
-	system_columns::user_columns, value_type::ValueType,
+	Value,
+	datetime::DateTime,
+	digest::Digest,
+	duration::Duration,
+	row_number::RowNumber,
+	value_type::{ValueType, field::FieldType},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(60);
@@ -119,7 +119,7 @@ fn grouped_core(engine: &TestEngine, calls: &[(&str, &str)]) -> Aggregation {
 
 fn windowed_core(engine: &TestEngine, calls: &[(&str, &str)]) -> Aggregation {
 	WindowOperator::new(WindowConfig {
-		parent_schema: None,
+		parent_layout: None,
 		operator: OperatorId(2),
 		kind: WindowKind::Tumbling {
 			size: WindowSize::Duration(Duration::from_seconds(60).unwrap()),
@@ -188,7 +188,7 @@ fn outputs(core: &mut Aggregation, slot_values: Vec<Value>) -> Vec<Value> {
 	let diffs = core.emit_diffs(vec![row], Vec::new(), Vec::new(), DateTime::default()).unwrap();
 	assert_eq!(diffs.len(), 1, "one emitted row must publish exactly one insert");
 	let post = diffs[0].post().expect("an insert carries a post batch");
-	let output = RowLayout::from_schema(&core.output_schema).expect("the output schema forms a layout");
+	let output = core.output_layout.clone();
 	output.columns().iter().map(|column| post[0].value(column.slot)).collect()
 }
 
@@ -346,7 +346,7 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 fn a_digest_input_error_at_runtime_names_the_percentile_function_the_user_wrote() {
 	// An error naming stats::digest sends a user who wrote stats::approx_percentile after a call that is not there.
 	for (operator, core) in cores(&[("p", "stats::approx_percentile(latency, 0.5)")]) {
-		let (row_layout, rows) = read_rows(&single_row([("latency", Value::float64(1.5))]).expect("one row"));
+		let (row_layout, rows) = one_row([("latency", Value::float64(1.5))]);
 		let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 		let error =
 			core.slot_views(&input, &rows).err().expect("a raw input without an accuracy must be refused");
@@ -410,7 +410,7 @@ fn every_runtime_digest_input_error_names_the_function_written_for_the_slot_that
 	for (calls, x, code, function) in cases {
 		for (operator, core) in cores(&calls) {
 			let (row_layout, rows) =
-				read_rows(&single_row([("x", x.clone()), ("y", digest())]).expect("one row"));
+				one_row([("x", x.clone()), ("y", digest())]);
 			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 			let error = core.slot_views(&input, &rows).err().expect("the x slot must refuse its input");
 			let other = if function == DIGEST_FUNCTION {
@@ -447,7 +447,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	for (call, help) in runtime {
 		for (operator, core) in cores(&[("p", call)]) {
 			let (row_layout, rows) =
-				read_rows(&single_row([("latency", Value::float64(1.5))]).expect("one row"));
+				one_row([("latency", Value::float64(1.5))]);
 			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 			let error = core
 				.slot_views(&input, &rows)
@@ -619,7 +619,7 @@ fn assert_percentile_views_match_batch(db: &TestDb, step: &str) {
 		assert_eq!(got, expected, "{step}: {view} must read the same percentiles as {batch}");
 		let frames = db.query(view);
 		assert!(
-			user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0])))).all(|(field, _)| !field.name().starts_with("__aggregate")),
+			frames[0].layout.user_columns().all(|column| !column.name.starts_with("__aggregate")),
 			"{step}: {view} must not expose a slot column"
 		);
 	}
@@ -824,11 +824,10 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 		let got =
 			await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));
 		assert_eq!(got, expected, "{step}: the view must equal the batch query");
-		let view_names: Vec<String> = user_columns(&*Box::leak(Box::new(batch_from_frame(&db.query("FROM app::clash")[0]))))
-			.map(|(field, _)| field.name().clone())
-			.collect();
+		let view_names: Vec<String> =
+			db.query("FROM app::clash")[0].layout.user_columns().map(|column| column.name.clone()).collect();
 		let batch_names: Vec<String> =
-			user_columns(&*Box::leak(Box::new(batch_from_frame(&db.query(&batch)[0])))).map(|(field, _)| field.name().clone()).collect();
+			db.query(&batch)[0].layout.user_columns().map(|column| column.name.clone()).collect();
 		assert_eq!(view_names, batch_names, "{step}: the view must expose exactly the declared outputs");
 	};
 
@@ -840,6 +839,16 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	assert_matches_batch("update");
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn one_row<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> (RowLayout, Vec<Row>) {
+	let (columns, values): (Vec<(String, FieldType)>, Vec<Value>) = values
+		.into_iter()
+		.map(|(name, value)| {
+			let field_type = FieldType {
+				value_type: Some(value.get_type()),
+				..FieldType::default()
+			};
+			((name.to_string(), field_type), value)
+		})
+		.unzip();
+	(RowLayout::overlay(columns).unwrap(), vec![Row::new(Default::default(), values.into())])
 }

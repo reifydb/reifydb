@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_test_harness::engine::TestEngine;
@@ -28,7 +23,13 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		Err(_) => "panic".to_string(),
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
-			None => format!("ok {:?}", frame_column(&result.frames[0], "v").unwrap().map(|c| c.get_type())),
+			None => format!(
+				"ok {:?}",
+				typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+					.into_iter()
+					.find(|(column, _, _)| column == "v")
+					.map(|(_, value_type, _)| value_type)
+			),
 		},
 	}
 }
@@ -107,9 +108,4 @@ fn an_untyped_udf_returning_an_int32_on_every_row_gives_an_int32_column_whatever
 		outcomes.iter().all(|(_, o)| o == "ok Some(Int32)"),
 		"every path must keep the int32 the body returns, got {outcomes:#?}"
 	);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

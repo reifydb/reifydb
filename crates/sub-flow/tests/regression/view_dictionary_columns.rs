@@ -5,12 +5,7 @@
 // column. The source table carries no dictionary, so the sink is the only thing that can intern:
 // resolving existing ids instead would materialize nothing, and no decode would return integers.
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::thread;
 
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
@@ -35,20 +30,20 @@ fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
 	let Some(frame) = frames.first() else {
 		return vec![];
 	};
-	let Some(id_col) = frame_column(&frame, "id").expect("id reads") else {
+	let Some(id_col) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values) else {
 		return vec![];
 	};
-	let Some(sym_col) = frame_column(&frame, "sym").expect("sym reads") else {
+	let Some(sym_col) = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "sym").map(|(_, _, values)| values) else {
 		return vec![];
 	};
 
 	let mut out = Vec::new();
 	for i in 0..id_col.len() {
-		let id = match id_col.get_value(i) {
+		let id = match id_col[i].clone() {
 			Value::Int32(v) => v,
 			other => panic!("expected Int32 id, got {:?}", other),
 		};
-		let sym = match sym_col.get_value(i) {
+		let sym = match sym_col[i].clone() {
 			Value::Utf8(s) => s.to_string(),
 			other => panic!(
 				"view dictionary column must decode the stored id back to its Utf8 value; got {:?}",
@@ -111,16 +106,11 @@ fn view_interned_value_shares_id_with_table_on_same_dictionary() {
 
 	let frames = db.query("FROM app::t");
 	let frame = frames.first().expect("table frame");
-	let sym_col = frame_column(&frame, "sym").expect("sym reads").expect("sym column");
+	let sym_col = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "sym").map(|(_, _, values)| values).expect("sym column");
 	assert_eq!(
-		sym_col.get_value(0),
+		sym_col[0].clone(),
 		Value::Utf8("usdc".into()),
 		"a table dictionary column must decode to the same string the view stored, proving the view and \
 		 table share one interned id space"
 	);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::Frame;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb::{Value, WithSubsystem, embedded, testing::db::TestDb};
-use reifydb_value::value::{column_view::ColumnView, duration::Duration, system_columns::user_columns};
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
@@ -28,11 +26,12 @@ fn make_db() -> TestDb {
 
 fn total(db: &TestDb) -> i64 {
 	let frames = db.query("FROM app::total");
-	let (field, array) =
-		frames.first().and_then(|f| user_columns(&*Box::leak(Box::new(batch_from_frame(f)))).next()).expect("the total view must have a column");
-	let column = ColumnView::try_from((array, field.as_ref())).expect("the total column reads");
+	let (_, _, column) = frames
+		.first()
+		.and_then(|f| typed_columns(&f.layout, &f.rows).into_iter().next())
+		.expect("the total view must have a column");
 	assert_eq!(column.len(), 1, "the ungrouped aggregate must hold exactly one row");
-	match column.get_value(0) {
+	match column[0].clone() {
 		Value::Int64(v) => v,
 		other => panic!("total must be an int64, got {other:?}"),
 	}
@@ -89,8 +88,4 @@ fn a_left_update_after_the_slot_moved_still_retracts_against_the_version_it_publ
 		"the left update must withdraw 10 (the version it published against) and publish 20; \
 		 retracting against 20 would leave the total at 10"
 	);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

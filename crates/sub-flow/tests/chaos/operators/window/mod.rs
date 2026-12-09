@@ -9,7 +9,7 @@ pub mod tumbling;
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{common::WindowKind, interface::catalog::flow::OperatorId};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
@@ -34,7 +34,7 @@ pub fn build_immutable(spec: &WindowSpec, immutable: Option<Duration>, runtime: 
 	let operator = OperatorId(1);
 
 	WindowOperator::new(WindowConfig {
-		parent_schema: Some(Arc::new(Schema::empty())),
+		parent_layout: Some(RowLayout::empty()),
 		operator,
 		kind: spec.kind.clone(),
 		group_by: parse_expression(spec.group_by).expect("group_by parses"),

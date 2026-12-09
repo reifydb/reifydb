@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
-use reifydb_codec::frame::Frame;
 use std::sync::{Arc, mpsc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::RowBuilder};
@@ -41,6 +39,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, identity::IdentityId, partition::Partition,
@@ -143,7 +142,7 @@ fn a_finished_view_item_with_no_running_flow_stays_in_the_view() {
 
 	t.mock_clock().set_millis(0);
 	let claimed = t.command(r#"CALL queue::claim("w1", "test::q", 1, duration::seconds(30))"#);
-	let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
+	let Value::Utf8(token) = row_values(&claimed[0].layout, &claimed[0].rows, "token")[0].clone() else {
 		panic!("the token must be utf8");
 	};
 	t.command(&format!(r#"CALL queue::ack("{token}")"#));
@@ -171,7 +170,7 @@ fn finished_view_item(t: &TestEngine) -> Queue {
 	enqueue(t, &queue);
 	t.mock_clock().set_millis(0);
 	let claimed = t.command(r#"CALL queue::claim("w1", "test::q", 1, duration::seconds(30))"#);
-	let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
+	let Value::Utf8(token) = row_values(&claimed[0].layout, &claimed[0].rows, "token")[0].clone() else {
 		panic!("the token must be utf8");
 	};
 	t.command(&format!(r#"CALL queue::ack("{token}")"#));
@@ -343,7 +342,7 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let token = {
 		let claimed = t.command(r#"CALL queue::claim("w1", "test::jobs", 1, duration::seconds(30))"#);
-		let Value::Utf8(token) = frame_column(&claimed[0], "token").unwrap().unwrap().get_value(0) else {
+		let Value::Utf8(token) = row_values(&claimed[0].layout, &claimed[0].rows, "token")[0].clone() else {
 			panic!("the token must be utf8");
 		};
 		token
@@ -373,18 +372,4 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 		"the one commit must hold both the attempt keys and the row: {:?}",
 		commits[0]
 	);
-}
-
-struct FrameColumn(Vec<Value>);
-
-impl FrameColumn {
-	fn get_value(&self, index: usize) -> Value {
-		self.0[index].clone()
-	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
-		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
-	}))
 }

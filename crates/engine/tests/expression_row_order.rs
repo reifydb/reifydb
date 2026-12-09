@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
@@ -79,14 +74,10 @@ fn a_scripted_compare_answers_through_the_resolved_tree() {
 		panic!("the compares must answer, got {:?}", err.diagnostic());
 	}
 	let frame = &result.frames[0];
+	let columns = typed_columns(&frame.layout, &frame.rows);
 	let values: Vec<String> = ["lt", "ge", "eq", "ne", "un"]
 		.iter()
-		.map(|name| frame_column(&frame, name).unwrap().expect("column").get_value(0).to_string())
+		.map(|name| columns.iter().find(|(column, _, _)| column == name).expect("column").2[0].to_string())
 		.collect();
 	assert_eq!(values, ["true", "false", "true", "false", "none"]);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

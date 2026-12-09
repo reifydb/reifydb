@@ -517,48 +517,54 @@ use std::iter::empty;
 
 use reifydb_value::value::{dictionary::DictionaryId, value_type::field::FieldType};
 
-fn parent(dictionaries: &[DictionaryId]) -> Option<SchemaRef> {
-	let fields: Vec<FieldRef> = dictionaries
-		.iter()
-		.enumerate()
-		.map(|(index, dictionary)| {
-			let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, 0);
-			builder.set_dictionary_id(*dictionary);
-			builder.finish(&format!("in{index}")).0
-		})
-		.chain([ColumnBuilder::with_capacity(ValueType::Uint64, 0).finish("amount").0])
-		.collect();
-	Some(Arc::new(Schema::new(fields)))
+fn dictionary_field(dictionary: DictionaryId) -> FieldType {
+	FieldType {
+		value_type: Some(ValueType::DictionaryId),
+		dictionary_id: Some(dictionary),
+		..FieldType::default()
+	}
 }
 
-fn declared() -> Option<SchemaRef> {
+fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
+	let fields: Vec<(String, FieldType)> = dictionaries
+		.iter()
+		.enumerate()
+		.map(|(index, dictionary)| (format!("in{index}"), dictionary_field(*dictionary)))
+		.chain([(
+			"amount".to_string(),
+			FieldType {
+				value_type: Some(ValueType::Uint64),
+				..FieldType::default()
+			},
+		)])
+		.collect();
+	Some(RowLayout::overlay(fields).unwrap())
+}
+
+fn declared() -> Option<RowLayout> {
 	let id = TypeConstraint::unconstrained(ValueType::DictionaryId);
 	let maybe = TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::DictionaryId)));
 	let n = TypeConstraint::unconstrained(ValueType::Uint64);
-	declared_schema([("base", &id), ("quote", &maybe), ("n", &n)])
+	declared_layout([("base", &id), ("quote", &maybe), ("n", &n)]).unwrap()
 }
 
-fn shape(schema: Option<SchemaRef>) -> Vec<(String, FieldType)> {
-	schema.expect("a schema")
-		.fields()
-		.iter()
-		.map(|field| (field.name().clone(), from_field(field).expect("the field reads back")))
-		.collect()
+fn shape(schema: Option<RowLayout>) -> Vec<(String, FieldType)> {
+	schema.expect("a schema").columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect()
 }
 
-fn dictionaries(schema: Option<SchemaRef>) -> Vec<(String, Option<DictionaryId>)> {
+fn dictionaries(schema: Option<RowLayout>) -> Vec<(String, Option<DictionaryId>)> {
 	shape(schema).into_iter().map(|(name, field)| (name, field.dictionary_id)).collect()
 }
 
 #[test]
 fn an_apply_that_declares_nothing_keeps_its_parent_schema() {
-	assert_eq!(output_schema_of(parent(&[MINTS]), None, &[]).unwrap(), parent(&[MINTS]));
-	assert_eq!(declared_schema(empty()), None);
+	assert_eq!(output_layout_of(parent(&[MINTS]), None, &[]).unwrap(), parent(&[MINTS]));
+	assert_eq!(declared_layout(empty()).unwrap(), None);
 }
 
 #[test]
 fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
-	let out = output_schema_of(parent(&[MINTS, MINTS]), declared(), &[]).unwrap();
+	let out = output_layout_of(parent(&[MINTS, MINTS]), declared(), &[]).unwrap();
 	assert_eq!(
 		dictionaries(out.clone()),
 		vec![("base".into(), Some(MINTS)), ("quote".into(), Some(MINTS)), ("n".into(), None)]
@@ -578,18 +584,16 @@ fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
 #[test]
 fn a_declared_id_stays_untagged_when_its_input_has_no_single_dictionary() {
 	let untagged = vec![("base".into(), None), ("quote".into(), None), ("n".into(), None)];
-	assert_eq!(dictionaries(output_schema_of(parent(&[MINTS, OTHER]), declared(), &[]).unwrap()), untagged);
-	assert_eq!(dictionaries(output_schema_of(parent(&[]), declared(), &[]).unwrap()), untagged);
-	assert_eq!(dictionaries(output_schema_of(None, declared(), &[]).unwrap()), untagged);
+	assert_eq!(dictionaries(output_layout_of(parent(&[MINTS, OTHER]), declared(), &[]).unwrap()), untagged);
+	assert_eq!(dictionaries(output_layout_of(parent(&[]), declared(), &[]).unwrap()), untagged);
+	assert_eq!(dictionaries(output_layout_of(None, declared(), &[]).unwrap()), untagged);
 }
 
 #[test]
 fn a_declared_id_that_already_names_a_dictionary_keeps_it() {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, 0);
-	builder.set_dictionary_id(OTHER);
-	let declared = Some(Arc::new(Schema::new(vec![builder.finish("base").0])));
+	let declared = Some(RowLayout::overlay([("base".to_string(), dictionary_field(OTHER))]).unwrap());
 	assert_eq!(
-		dictionaries(output_schema_of(parent(&[MINTS]), declared, &[]).unwrap()),
+		dictionaries(output_layout_of(parent(&[MINTS]), declared, &[]).unwrap()),
 		vec![("base".into(), Some(OTHER))]
 	);
 }
@@ -599,7 +603,7 @@ fn a_declared_id_that_names_its_input_takes_that_inputs_dictionary_among_several
 	// Without the named input, a parent with two dictionaries leaves the mint columns untagged.
 	let sources = [("base".to_string(), "in1".to_string()), ("quote".to_string(), "in0".to_string())];
 	assert_eq!(
-		dictionaries(output_schema_of(parent(&[MINTS, OTHER]), declared(), &sources).unwrap()),
+		dictionaries(output_layout_of(parent(&[MINTS, OTHER]), declared(), &sources).unwrap()),
 		vec![("base".into(), Some(OTHER)), ("quote".into(), Some(MINTS)), ("n".into(), None)]
 	);
 }
@@ -608,10 +612,10 @@ fn a_declared_id_that_names_its_input_takes_that_inputs_dictionary_among_several
 fn a_declared_id_that_names_a_missing_or_untagged_input_is_an_error() {
 	// A misnamed input must fail registration, never fall back to an untagged or guessed dictionary.
 	let missing = [("base".to_string(), "nope".to_string())];
-	assert!(output_schema_of(parent(&[MINTS]), declared(), &missing).is_err());
+	assert!(output_layout_of(parent(&[MINTS]), declared(), &missing).is_err());
 	let untagged = [("base".to_string(), "amount".to_string())];
-	assert!(output_schema_of(parent(&[MINTS]), declared(), &untagged).is_err());
-	assert!(output_schema_of(None, declared(), &missing).is_err());
+	assert!(output_layout_of(parent(&[MINTS]), declared(), &untagged).is_err());
+	assert!(output_layout_of(None, declared(), &missing).is_err());
 }
 
 use std::sync::Mutex;

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_codec::frame::Frame;
@@ -49,8 +45,11 @@ fn error_text(result: Result<Vec<Frame>, Box<Diagnostic>>) -> String {
 }
 
 fn ids(frames: &[Frame]) -> Vec<String> {
-	let column = frame_column(&frames[0], "id").unwrap().expect("column id");
-	let mut ids: Vec<String> = (0..column.len()).map(|row| column.get_value(row).to_string()).collect();
+	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.expect("column id");
+	let mut ids: Vec<String> = values.iter().map(|value| value.to_string()).collect();
 	ids.sort();
 	ids
 }
@@ -211,11 +210,12 @@ fn a_name_in_a_patch_or_update_assignment_selects_by_the_stored_tag() {
 }
 
 fn true_ids(frames: &[Frame]) -> Vec<String> {
-	let x = frame_column(&frames[0], "x").unwrap().expect("column x");
-	let id = frame_column(&frames[0], "id").unwrap().expect("column id");
+	let columns = typed_columns(&frames[0].layout, &frames[0].rows);
+	let (_, _, x) = columns.iter().find(|(column, _, _)| column == "x").expect("column x");
+	let (_, _, id) = columns.iter().find(|(column, _, _)| column == "id").expect("column id");
 	let mut ids: Vec<String> = (0..x.len())
-		.filter(|row| x.get_value(*row).to_string() == "true")
-		.map(|row| id.get_value(row).to_string())
+		.filter(|row| x[*row].to_string() == "true")
+		.map(|row| id[row].to_string())
 		.collect();
 	ids.sort();
 	ids
@@ -248,9 +248,4 @@ fn a_filter_after_a_map_that_overwrites_the_enum_tag_is_an_error_at_the_column()
 		let err = query(&t, rql).expect_err(rql);
 		assert_eq!(err.fragment.text(), "status", "{rql}: {err:?}");
 	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

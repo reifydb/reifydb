@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
-	system_columns::{SystemColumn, system_column},
+	system_columns::SystemColumn,
 };
 
 const INSERT_T: &str = "INSERT test::t [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}]";
 
 fn has_rownum(frames: &[Frame]) -> bool {
 	assert_eq!(frames.len(), 1, "a query answers with exactly one frame");
-	system_column(&*Box::leak(Box::new(batch_from_frame(&frames[0]))), SystemColumn::RowNumbers).is_some()
+	frames[0].layout.position(SystemColumn::RowNumbers.name()).is_some()
 }
 
 fn assert_rownum_both_ways(t: &TestEngine, rql: &str, insert: &str, expected: bool) {
@@ -113,8 +111,4 @@ fn an_empty_aggregate_has_no_rownum() {
 	// Aggregate rows are new rows with no row number, so the empty answer must not show one either.
 	let t = table();
 	assert_rownum_both_ways(&t, "FROM test::t | aggregate { n: math::count(id) } by { kind }", INSERT_T, false);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

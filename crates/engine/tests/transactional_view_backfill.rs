@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	sync::Arc,
@@ -19,10 +17,11 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	params::Params,
-	value::{Value, identity::IdentityId, system_columns::row_numbers},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn},
 };
 
 const COLUMNS: &str = "id: int32, sym: utf8, v: int32, at: datetime";
@@ -176,7 +175,13 @@ fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
 fn distinct_rownums(frames: &[Frame]) -> usize {
 	frames.iter()
 		.flat_map(|frame| {
-			row_numbers(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("row numbers").iter().map(|r| r.0).collect::<Vec<_>>()
+			row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+				.into_iter()
+				.map(|value| match value {
+					Value::Uint64(rownum) => rownum,
+					other => panic!("a row number must be a uint64, got {other:?}"),
+				})
+				.collect::<Vec<_>>()
 		})
 		.collect::<BTreeSet<u64>>()
 		.len()
@@ -920,8 +925,4 @@ mod scan_hooks {
 		}
 		refused_create(&t, Refuse::PullFrom(2));
 	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

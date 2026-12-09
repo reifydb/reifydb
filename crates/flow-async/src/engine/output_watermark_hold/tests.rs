@@ -236,7 +236,7 @@ impl Harness {
 
 	fn tumbling_window(mut self, id: u64, size: Duration, drop_span: Duration) -> Self {
 		let window = WindowOperator::new(WindowConfig {
-			parent_schema: None,
+			parent_layout: None,
 			operator: OperatorId(id),
 			kind: WindowKind::Tumbling {
 				size: WindowSize::Duration(size),

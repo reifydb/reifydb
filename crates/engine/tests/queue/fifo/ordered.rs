@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -119,16 +115,22 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<(u64, String)> {
 	));
 	let frame: &Frame = frames.first().expect("claim must always return a frame");
 
-	let items = frame_column(&frame, "item").unwrap().expect("claim must return an item column");
-	let tokens = frame_column(&frame, "token").unwrap().expect("claim must return a token column");
+	let (_, _, items) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "item")
+		.expect("claim must return an item column");
+	let (_, _, tokens) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "token")
+		.expect("claim must return a token column");
 
 	(0..frame.row_count())
 		.map(|i| {
-			let item = match items.get_value(i) {
+			let item = match items[i].clone() {
 				Value::Uint64(n) => n,
 				other => panic!("item column must be Uint64, got {other:?}"),
 			};
-			let token = match tokens.get_value(i) {
+			let token = match tokens[i].clone() {
 				Value::Utf8(t) => t,
 				other => panic!("token column must be Utf8, got {other:?}"),
 			};
@@ -160,7 +162,7 @@ fn fail(t: &TestEngine, token: &str) {
 
 fn replay(t: &TestEngine, row: u64) -> String {
 	let frames = t.command(&format!(r#"CALL queue::replay("test::jobs", {row})"#));
-	match frame_column(&frames[0], "state").unwrap().unwrap().get_value(0) {
+	match typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "state").unwrap().2[0].clone() {
 		Value::Utf8(state) => state,
 		other => panic!("state must be Utf8, got {other:?}"),
 	}
@@ -433,9 +435,4 @@ fn test_blocked_keys_counts_keys_that_hold_a_waiting_sibling() {
 		"draining both keys must return the counter to zero"
 	);
 	assert_eq!(counters(&t, queue, Queue::UNPARTITIONED).depth, 0);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

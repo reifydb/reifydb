@@ -50,6 +50,7 @@ reifydb-test-harness = { workspace = true }
 reifydb-store-single = { workspace = true, features = ["sqlite"] }
 reifydb-store-multi = { workspace = true, features = ["sqlite"] }
 reifydb-testing = { workspace = true }
+reifydb-testing-flow = { workspace = true }
 test_each_file = { workspace = true }
 
 [[test]]

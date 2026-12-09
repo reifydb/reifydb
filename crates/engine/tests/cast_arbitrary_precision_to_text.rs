@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	params::Params,
-	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 #[test]
@@ -22,15 +20,11 @@ fn a_decimal_cast_to_utf8_gives_its_text() {
 	if let Some(err) = result.error {
 		panic!("{source}: the cast to utf8 must succeed, got {:?}", err.diagnostic());
 	}
-	let (field, array) = user_columns(&*Box::leak(Box::new(batch_from_frame(&result.frames[0])))).next().unwrap();
-	let column = ColumnView::try_from((array, field.as_ref())).unwrap();
+	let (_, value_type, values) =
+		typed_columns(&result.frames[0].layout, &result.frames[0].rows).into_iter().next().unwrap();
 	assert_eq!(
-		(column.get_type(), column.get_value(0)),
+		(value_type, values[0].clone()),
 		(ValueType::Utf8, Value::Utf8(expected.to_string())),
 		"{source}"
 	);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

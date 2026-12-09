@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::sync::Arc;
 
 use reifydb::{
@@ -91,14 +86,14 @@ fn set_price(db: &TestDb, table: &str, k: &str, v: i64) {
 fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 	let mut rows = Vec::new();
 	for frame in db.query("FROM app::cost") {
-		let ids = frame_column(&frame, "id").expect("id reads").expect("cost must expose id");
-		let usds = frame_column(&frame, "usd").expect("usd reads").expect("cost must expose usd");
+		let ids = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "id").map(|(_, _, values)| values).expect("cost must expose id");
+		let usds = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "usd").map(|(_, _, values)| values).expect("cost must expose usd");
 		for row in 0..ids.len() {
-			let id = match ids.get_value(row) {
+			let id = match ids[row].clone() {
 				Value::Int32(id) => id,
 				other => panic!("id must be int32, got {other:?}"),
 			};
-			let usd = match usds.get_value(row) {
+			let usd = match usds[row].clone() {
 				Value::Int64(usd) => Some(usd),
 				Value::None {
 					..
@@ -115,10 +110,10 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 fn total(db: &TestDb) -> Option<i64> {
 	let frames = db.query("FROM app::total");
 	let frame = frames.first()?;
-	let column = frame_column(&frame, "total").expect("total reads")?;
+	let column = typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "total").map(|(_, _, values)| values)?;
 	match column.len() {
 		0 => None,
-		1 => match column.get_value(0) {
+		1 => match column[0].clone() {
 			Value::Int64(v) => Some(v),
 			other => panic!("total must be int64, got {other:?}"),
 		},
@@ -465,9 +460,4 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 		Some(15),
 		"the retraction of row 1 must carry 10, the price it was published with"
 	);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

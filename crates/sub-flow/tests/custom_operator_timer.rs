@@ -5,13 +5,12 @@
 //! operator never reads a clock and is never handed a timestamp on apply: it arms off the row's own
 //! #time, and the due timer fires inside the flow transaction that carried the flow watermark past it.
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb::{
 	SqliteConfig, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -32,10 +31,11 @@ use reifydb_sdk::{
 };
 use reifydb_value::{
 	config::ExtensionParams,
+	error::ValueError,
 	params::Params,
 	value::{
-		constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, duration::Duration,
-		identity::IdentityId, system_columns::time, value_type::ValueType,
+		Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, duration::Duration,
+		identity::IdentityId, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 
@@ -244,7 +244,7 @@ fn a_row_emitted_from_a_timer_carries_the_firing_instant_as_its_event_time() {
 
 	let frames = query_internal(&db, "FROM app::v filter { g == 7 }");
 	let stamps: Vec<DateTime> =
-		frames.iter().flat_map(|frame| time(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("#time").iter().copied()).collect();
+		frames.iter().flat_map(|frame| time(frame).expect("#time")).collect();
 
 	assert_eq!(
 		stamps,
@@ -468,6 +468,23 @@ fn a_parent_timer_emission_reaches_its_fused_child() {
 	db.stop();
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn time(frame: &Frame) -> Result<Vec<DateTime>, ValueError> {
+	let name = SystemColumn::Time.name();
+	if frame.layout.position(name).is_none() {
+		return Ok(Vec::new());
+	}
+	let values = row_values(&frame.layout, &frame.rows, name);
+	if values.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(values
+		.into_iter()
+		.map(|value| match value {
+			Value::DateTime(at) => at,
+			Value::None {
+				..
+			} => DateTime::default(),
+			other => panic!("#time holds {other:?}"),
+		})
+		.collect())
 }

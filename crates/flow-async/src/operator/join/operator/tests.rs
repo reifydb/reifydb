@@ -42,7 +42,6 @@ fn empty_input_yields_empty_partitions() {
 
 use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use arrow_array::UInt64Array;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, shape::RowShape, view::Row};
 use reifydb_core::{
@@ -64,22 +63,20 @@ use reifydb_core::{
 	},
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
-	value::{batch::batch, column::factory::int32},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_batch, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
 		Value,
-		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
-		system_columns::{SystemColumn, with_system_column},
+		system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -120,12 +117,12 @@ fn join_with(
 		JoinSideConfig {
 			operator: OperatorId(operator + 1_000),
 			exprs: parse_expression("k").expect("the left key parses"),
-			schema: key_layout().user_schema(),
+			layout: key_layout().user_layout().unwrap(),
 		},
 		JoinSideConfig {
 			operator: OperatorId(operator + 2_000),
 			exprs: parse_expression("k").expect("the right key parses"),
-			schema: key_layout().user_schema(),
+			layout: key_layout().user_layout().unwrap(),
 		},
 		OperatorId(operator),
 		JoinType::Left,
@@ -1041,9 +1038,26 @@ fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> 
 fn column_names(layout: &RowLayout, diffs: &[Diff]) -> Vec<Vec<String>> {
 	diffs.iter()
 		.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
-		.map(|rows| {
-			rows_batch(layout, rows).schema().fields().iter().map(|field| field.name().clone()).collect()
+		.map(|rows| batch_column_names(layout, rows))
+		.collect()
+}
+
+fn batch_column_names(layout: &RowLayout, rows: &[Row]) -> Vec<String> {
+	let layout = rows_layout(layout, rows).unwrap();
+	let holds_value = |name: &str| {
+		let column = layout.columns().iter().find(|column| column.name == name);
+		column.is_some_and(|column| {
+			rows.is_empty() || rows.iter().any(|row| !matches!(row.value(column.slot), Value::None { .. }))
 		})
+	};
+	layout.user_columns()
+		.map(|column| column.name.clone())
+		.chain(
+			SystemColumn::ALL
+				.into_iter()
+				.filter(|system| holds_value(system.name()))
+				.map(|system| system.name().to_string()),
+		)
 		.collect()
 }
 
@@ -1134,22 +1148,26 @@ fn left_and_right_driven_updates_emit_one_column_set() {
 #[test]
 fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 	let priced = |keys: &[i32], values: &[i32], numbers: &[u64], at: DateTime| {
-		let columns = batch(vec![int32("k", keys.to_vec()), int32("v", values.to_vec())]).unwrap();
-		let columns = with_system_column(
-			columns,
-			SystemColumn::RowNumbers,
-			Arc::new(UInt64Array::from(numbers.to_vec())),
-		)
-		.unwrap();
-		let (layout, rows) = read_rows(
-			&with_system_column(
-				columns,
-				SystemColumn::Time,
-				Arc::new(datetime_array(vec![at; keys.len()])),
-			)
-			.unwrap(),
-		);
-		side_rows_of(&layout, rows)
+		let layout = layout_of(&[
+			("k", ValueType::Int32),
+			("v", ValueType::Int32),
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+			(SystemColumn::Time.name(), ValueType::DateTime),
+		]);
+		let rows = keys
+			.iter()
+			.zip(values)
+			.zip(numbers)
+			.map(|((k, v), number)| {
+				vec![
+					("k", Value::Int32(*k)),
+					("v", Value::Int32(*v)),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
+					(SystemColumn::Time.name(), Value::DateTime(at)),
+				]
+			})
+			.collect();
+		side_rows_of(&layout, rows_of(&layout, rows))
 	};
 	let cells = |layout: &RowLayout, emitted: &[Row], rows: &[usize]| -> Vec<(String, Vec<Value>)> {
 		let layout = rows_layout(layout, emitted).unwrap();
@@ -1170,12 +1188,12 @@ fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 			JoinSideConfig {
 				operator: OperatorId(1_019),
 				exprs: parse_expression("k").expect("the left key parses"),
-				schema: key_layout().user_schema(),
+				layout: key_layout().user_layout().unwrap(),
 			},
 			JoinSideConfig {
 				operator: OperatorId(2_019),
 				exprs: parse_expression("k").expect("the right key parses"),
-				schema: slot.layout().user_schema(),
+				layout: slot.layout().user_layout().unwrap(),
 			},
 			OperatorId(19),
 			JoinType::Left,

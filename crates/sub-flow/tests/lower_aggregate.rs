@@ -3,18 +3,16 @@
 
 use std::{borrow::Cow, str::FromStr, sync::Arc};
 
-use arrow_array::RecordBatch;
-use arrow_schema::{Schema, SchemaRef};
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	value::{batch::batch, column::builder::ColumnBuilder},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
-use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
@@ -23,7 +21,7 @@ use reifydb_value::value::{
 	duration::Duration,
 	value_type::{
 		ValueType,
-		field::{FieldType, from_field, to_field},
+		field::FieldType,
 	},
 };
 
@@ -41,7 +39,7 @@ fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
 	.expect("the aggregation core must build")
 }
 
-fn rows() -> RecordBatch {
+fn rows() -> (RowLayout, Vec<Row>) {
 	let spec: Vec<(&str, ValueType, Vec<Value>)> = vec![
 		(
 			"a",
@@ -62,19 +60,19 @@ fn rows() -> RecordBatch {
 	let columns = spec
 		.into_iter()
 		.map(|(name, ty, values)| {
-			let mut buffer = ColumnBuilder::with_capacity(ty, values.len());
-			for value in values {
-				buffer.push_value(value);
-			}
-			buffer.finish(name)
+			let (field_type, values) = typed_column(Some(ty), values, |row, expected, found| {
+				panic!("{name} row {row} holds a {found} value, the column is {expected}")
+			})
+			.unwrap();
+			(name.to_string(), field_type, values)
 		})
 		.collect();
-	batch(columns).expect("the rows form a batch")
+	typed_rows(columns).expect("the rows form a batch")
 }
 
 fn hashes(by: &str) -> Vec<u128> {
 	let core = grouped(&TestEngine::new(), by, "n: math::count(a)");
-	let (layout, rows) = read_rows(&rows());
+	let (layout, rows) = rows();
 	let input = core.bind_input(&layout).expect("the by binds to the rows");
 	let groups = core.compute_groups(&input, &rows).expect("the by keys every row");
 	groups.hashes.into_iter().map(u128::from).collect()
@@ -84,7 +82,7 @@ fn hashes(by: &str) -> Vec<u128> {
 fn a_computed_by_takes_the_lowered_path() {
 	// A computed by must group between over a nullable column per row, or a none row fails the view.
 	let core = grouped(&TestEngine::new(), "a between 2 and 10", "n: math::count(a)");
-	let (layout, rows) = read_rows(&rows());
+	let (layout, rows) = rows();
 	let input = core.bind_input(&layout).expect("the by binds to the rows");
 	let groups = core.compute_groups(&input, &rows).expect("the by keys every row");
 
@@ -133,7 +131,7 @@ fn a_computed_flow_slot_arg_takes_the_lowered_path() {
 	// A computed slot input must answer between per row over a nullable column, or a none row fails the view.
 	let core = grouped(&TestEngine::new(), "a", "n: math::count(a between 2 and 10)");
 
-	let (layout, rows) = read_rows(&rows());
+	let (layout, rows) = rows();
 	let input = core.bind_input(&layout).expect("the slot input binds to the rows");
 	let views = core.slot_views(&input, &rows).expect("the slot input evaluates every row");
 	let cell = |row: usize| views.contribution(row, DateTime::default()).cell(0).map(Cow::into_owned);
@@ -161,11 +159,12 @@ fn a_flow_output_keeps_its_type_and_value() {
 	assert_eq!(values, ["26"]);
 }
 
-fn typed_parent() -> SchemaRef {
-	Arc::new(Schema::new(vec![
-		to_field("a", &FieldType::from(ValueType::Utf8)),
-		to_field("n", &FieldType::from(ValueType::Int32)),
-	]))
+fn typed_parent() -> RowLayout {
+	RowLayout::overlay([
+		("a".to_string(), FieldType::from(ValueType::Utf8)),
+		("n".to_string(), FieldType::from(ValueType::Int32)),
+	])
+	.unwrap()
 }
 
 fn typed_grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
@@ -187,7 +186,7 @@ fn a_computed_group_key_and_a_min_over_a_computed_value_report_their_types() {
 	// A computed group key or min reported as Any fails a lookup on it; RQL cannot name an inline by key.
 	let engine = TestEngine::new();
 	let aggregation = typed_grouped(&engine, "cast(a, utf8)", "m: math::min(cast(a, utf8))");
-	let value_type = |index: usize| from_field(aggregation.output_schema.field(index)).unwrap().value_type;
+	let value_type = |index: usize| aggregation.output_layout.columns()[index].field_type.value_type.clone();
 
 	assert_eq!(value_type(0), Some(ValueType::Utf8), "the computed group key");
 	assert_eq!(value_type(1), Some(ValueType::Option(Box::new(ValueType::Utf8))), "the min over a computed value");
@@ -199,7 +198,7 @@ fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
 	let engine = TestEngine::new();
 	let output_type = |aggregation: &str| {
 		let aggregation = typed_grouped(&engine, "a", aggregation);
-		from_field(aggregation.output_schema.field(1)).unwrap().value_type
+		aggregation.output_layout.columns()[1].field_type.value_type.clone()
 	};
 	let optional = |value_type: ValueType| Some(ValueType::Option(Box::new(value_type)));
 

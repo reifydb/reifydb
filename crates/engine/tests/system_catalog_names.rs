@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
@@ -68,8 +63,11 @@ fn error_code(t: &TestEngine, rql: &str) -> Option<String> {
 
 fn strings(t: &TestEngine, rql: &str, column: &str) -> Vec<String> {
 	let frames = t.query(rql);
-	let col = frame_column(&frames[0], column).unwrap().expect("column present");
-	(0..col.len()).map(|i| col.get_value(i).to_string()).collect()
+	let (_, _, col) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(name, _, _)| name == column)
+		.expect("column present");
+	col.iter().map(|value| value.to_string()).collect()
 }
 
 fn ids_by_kind(t: &TestEngine, rql: &str) -> BTreeMap<String, BTreeSet<String>> {
@@ -86,9 +84,13 @@ fn function_rows(t: &TestEngine, name: &str) -> Vec<BTreeMap<String, Value>> {
 	let frames = t.query(&format!("from system::functions filter {{name == '{name}'}}"));
 	let frame = &frames[0];
 	let columns = ["name", "namespace", "kind", "min_args", "max_args", "alias_of"];
-	let len = frame_column(&frame, "name").unwrap().unwrap().len();
+	let typed = typed_columns(&frame.layout, &frame.rows);
+	let len = typed.iter().find(|(column, _, _)| column == "name").unwrap().2.len();
 	(0..len).map(|i| {
-		columns.iter().map(|c| (c.to_string(), frame_column(&frame, c).unwrap().unwrap().get_value(i))).collect()
+		columns
+			.iter()
+			.map(|c| (c.to_string(), typed.iter().find(|(column, _, _)| column == c).unwrap().2[i].clone()))
+			.collect()
 	})
 	.collect()
 }
@@ -267,9 +269,4 @@ fn no_two_system_objects_share_a_name_in_a_namespace() {
 			}
 		}
 	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

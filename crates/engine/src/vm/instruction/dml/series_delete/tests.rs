@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -9,12 +9,15 @@ use reifydb_core::{
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		series::{Series, SeriesKey},
 	},
-	value::{batch::batch, column::builder::ColumnBuilder},
+	value::rows::typed_rows,
 };
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, constraint::TypeConstraint, value_type::ValueType},
+	value::{
+		Value,
+		constraint::TypeConstraint,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use super::series_delete_keys;
@@ -45,19 +48,15 @@ fn series() -> Series {
 	}
 }
 
-fn input(name: &str, ty: ValueType, values: Vec<Value>) -> RecordBatch {
-	let mut builder = ColumnBuilder::with_capacity(ty, values.len());
-	for value in values {
-		builder.push_value(value);
-	}
-	batch(vec![builder.finish(name)]).unwrap()
+fn input(name: &str, ty: ValueType, values: Vec<Value>) -> (RowLayout, Vec<Row>) {
+	typed_rows(vec![(name.to_string(), FieldType::from(ty), values)]).unwrap()
 }
 
-fn delete_keys(series: &Series, columns: &RecordBatch) -> Result<Vec<u64>, ValueError> {
+fn delete_keys(series: &Series, columns: &(RowLayout, Vec<Row>)) -> Result<Vec<u64>, ValueError> {
 	// Keys must be read from rows split off the batch, as the delete input hands them over, or the row path goes
 	// untested.
-	let (layout, rows) = split_batch(columns)?;
-	series_delete_keys(series, &layout, &rows)
+	let (layout, rows) = columns;
+	series_delete_keys(series, layout, rows)
 }
 
 #[test]

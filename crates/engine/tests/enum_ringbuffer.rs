@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{Value, column_view::ColumnView, system_columns::user_columns};
+use reifydb_value::value::Value;
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -21,19 +18,22 @@ fn engine() -> TestEngine {
 
 fn column_rows(frames: &[Frame], prefix: &str) -> Vec<Vec<(String, Value)>> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let columns: Vec<_> = user_columns(&*Box::leak(Box::new(batch_from_frame(&frames[0]))))
-		.filter(|(field, _)| field.name().starts_with(prefix))
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap())
+	let columns: Vec<_> = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.filter(|(name, _, _)| name.starts_with(prefix))
 		.collect();
-	assert!(!columns.is_empty(), "no {prefix} column in {:?}", Box::leak(Box::new(batch_from_frame(&frames[0]))).schema());
-	(0..columns[0].len())
-		.map(|row| columns.iter().map(|c| (c.field.name().clone(), c.get_value(row))).collect())
+	assert!(!columns.is_empty(), "no {prefix} column in {:?}", frames[0].layout);
+	(0..columns[0].2.len())
+		.map(|row| columns.iter().map(|(name, _, values)| (name.clone(), values[row].clone())).collect())
 		.collect()
 }
 
 fn ids(frames: &[Frame]) -> Vec<String> {
-	let column = frame_column(&frames[0], "id").unwrap().expect("column id");
-	let mut ids: Vec<String> = (0..column.len()).map(|row| column.get_value(row).to_string()).collect();
+	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "id")
+		.expect("column id");
+	let mut ids: Vec<String> = values.iter().map(|value| value.to_string()).collect();
 	ids.sort();
 	ids
 }
@@ -111,13 +111,4 @@ fn creating_a_ringbuffer_with_an_unknown_enum_is_refused() {
 	let error = t.admin_err("CREATE RINGBUFFER s::u { id: int32, status: s::missing } WITH { capacity: 2 }");
 
 	assert!(error.contains("missing"), "the error must name the missing enum, got {error}");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

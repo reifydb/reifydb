@@ -3,18 +3,14 @@
 
 //! The join family's corpus: a row belongs to one of two inputs, and a change carries both.
 
-use std::sync::Arc;
-
-use arrow_schema::{Schema, SchemaRef};
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing_chaos::operator::workload::{Lanes, Op, Workload};
@@ -82,12 +78,8 @@ impl JoinRow {
 /// A zero-row schema naming one side's shape. The join needs the right one at construction time
 /// to know which columns an unmatched left row fills with none, and their types decide which
 /// `Value::None` variant it fills them with.
-pub fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
-	Arc::new(Schema::new(
-		spec.iter()
-			.map(|(name, ty)| ColumnBuilder::with_capacity(ty.clone(), 0).finish(name).0)
-			.collect::<Vec<_>>(),
-	))
+pub fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+	layout_of(spec)
 }
 
 fn columns_of(rows: &[&JoinRow]) -> Vec<Row> {

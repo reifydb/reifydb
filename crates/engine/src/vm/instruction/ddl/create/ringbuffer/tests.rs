@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_value::{
 	params::Params,
-	value::{Value, column_view::ColumnView},
+	value::Value,
 };
 
 use crate::vm::{Admin, executor::Executor};
@@ -115,9 +114,5 @@ fn test_create_same_ringbuffer_in_different_shape() {
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {
-	ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(column), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(column))).unwrap().get_value(0)
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
 }

@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_testing_flow::rows::typed_columns;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
@@ -28,10 +23,10 @@ fn create_transactional_view_stores_the_view_and_its_flow() {
 
 	let frames = t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }");
 
-	let created = frame_column(&frames[0], "created").unwrap().unwrap().get_value(0);
+	let created = typed_columns(&frames[0].layout, &frames[0].rows).into_iter().find(|(column, _, _)| column == "created").unwrap().2[0].clone();
 	assert_eq!(created.to_string(), "true");
 	let views = t.query("from system::views filter {name == 'v'}");
-	let kind = frame_column(&views[0], "kind").unwrap().unwrap().get_value(0);
+	let kind = typed_columns(&views[0].layout, &views[0].rows).into_iter().find(|(column, _, _)| column == "kind").unwrap().2[0].clone();
 	assert_eq!(kind.to_string(), "transactional");
 	assert_eq!(TestEngine::row_count(&t.query("from system::flows filter {name == 'v'}")), 1);
 }
@@ -145,9 +140,4 @@ fn create_transactional_view_with_non_query_body_is_rejected_with_query_005() {
 	);
 	let diagnostic = r.error.expect("a transactional view whose AS body is DDL must be rejected").diagnostic();
 	assert_eq!(diagnostic.code, "QUERY_005", "got: {}", diagnostic.message);
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

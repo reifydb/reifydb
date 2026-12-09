@@ -15,7 +15,6 @@
 
 use std::sync::Arc;
 
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
@@ -61,8 +60,8 @@ fn input() -> RowLayout {
 	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }
 
-fn source() -> Option<SchemaRef> {
-	Some(input().user_schema())
+fn source() -> Option<RowLayout> {
+	Some(input().user_layout().unwrap())
 }
 
 fn row(number: u64, group: i32, value: i64) -> reifydb_testing_chaos::operator::event::Row {
@@ -308,7 +307,7 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 	// Both rows sit in one 60s window, so the update moves the total instead of opening a second.
 	let mut harness = Harness::new(|runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: source(),
+			parent_layout: source(),
 			operator: SUBJECT,
 			kind: WindowKind::Tumbling {
 				size: WindowSize::Duration(Duration::from_seconds(SECS).expect("representable")),
@@ -342,7 +341,6 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 mod join {
 	use std::sync::Arc;
 
-	use arrow_schema::{Schema, SchemaRef};
 	use reifydb_codec::row::{layout::RowLayout, view::Row};
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, JoinType},
@@ -352,7 +350,7 @@ mod join {
 		},
 		operator_with::Emit,
 		row::JoinPick,
-		value::column::builder::ColumnBuilder,
+		value::rows::typed_column,
 	};
 	use reifydb_flow::context::FlowContext;
 	use reifydb_flow_async::operator::join::operator::{JoinOperator, JoinSideConfig};
@@ -402,12 +400,15 @@ mod join {
 		layout_of(&columns)
 	}
 
-	fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
-		Arc::new(Schema::new(
-			spec.iter()
-				.map(|(name, ty)| ColumnBuilder::with_capacity(ty.clone(), 0).finish(name).0)
-				.collect::<Vec<_>>(),
-		))
+	fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+		RowLayout::overlay(spec.iter().map(|(name, ty)| {
+			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+				panic!("{name} row {row} holds a {found} value, the column is {expected}")
+			})
+			.unwrap();
+			(name.to_string(), field_type)
+		}))
+		.unwrap()
 	}
 
 	fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
@@ -455,12 +456,12 @@ mod join {
 			JoinSideConfig {
 				operator: LEFT,
 				exprs: parse_expression("k").expect("left key parses"),
-				schema: schema(&LEFT_COLUMNS),
+				layout: schema(&LEFT_COLUMNS),
 			},
 			JoinSideConfig {
 				operator: RIGHT,
 				exprs: parse_expression("k").expect("right key parses"),
-				schema: schema(&RIGHT_COLUMNS),
+				layout: schema(&RIGHT_COLUMNS),
 			},
 			JOIN,
 			match outer {
@@ -615,23 +616,20 @@ mod source {
 			},
 			change::{Change, Diff},
 		},
-		value::{
-			batch::batch,
-			column::{builder::ColumnBuilder, factory},
-		},
+		value::rows::{typed_column, typed_rows},
 	};
 	use reifydb_flow::operator::source::SourceOperator;
 	use reifydb_flow_async::operator::{HostOperator, host::HostContext};
 	use reifydb_test_harness::engine::TestEngine;
-	use reifydb_testing_flow::{harness::Harness, rows::read_rows};
+	use reifydb_testing_flow::harness::Harness;
 	use reifydb_value::{
 		error::ValueError,
 		value::{
 			Value,
 			datetime::DateTime,
 			dictionary::{DictionaryEntryId, DictionaryId},
-			system_columns::{SystemColumn, with_system_column},
-			value_type::ValueType,
+			system_columns::SystemColumn,
+			value_type::{ValueType, field::FieldType},
 		},
 	};
 
@@ -692,23 +690,28 @@ mod source {
 	}
 
 	fn encoded(dictionary_id: DictionaryId, entry: &DictionaryEntryId) -> (RowLayout, Vec<Row>) {
-		let mut symbols = ColumnBuilder::with_capacity(ValueType::DictionaryId, 1);
-		symbols.push_value(entry.to_value());
-		symbols.set_dictionary_id(dictionary_id);
-		let symbols = symbols.finish("sym");
-		let at = DateTime::from_millis(1_000_000);
-		let system = [
-			(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64]).1),
-			(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
-			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
-			(SystemColumn::Time, factory::datetime("#time", [at]).1),
-		];
-		read_rows(&system.into_iter().fold(
-			batch(vec![symbols]).expect("the row forms a batch"),
-			|columns, (column, array)| {
-				with_system_column(columns, column, array).expect("a system column attaches")
-			},
-		))
+		let at = Value::DateTime(DateTime::from_millis(1_000_000));
+		let columns = [
+			("sym", ValueType::DictionaryId, entry.to_value()),
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64, Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), ValueType::DateTime, at.clone()),
+			(SystemColumn::UpdatedAt.name(), ValueType::DateTime, at.clone()),
+			(SystemColumn::Time.name(), ValueType::DateTime, at),
+		]
+		.into_iter()
+		.map(|(name, value_type, value)| {
+			let (mut field_type, values): (FieldType, Vec<Value>) =
+				typed_column(Some(value_type), vec![value], |row, expected, found| {
+					panic!("{name} row {row} holds a {found} value, the column is {expected}")
+				})
+				.unwrap();
+			if name == "sym" {
+				field_type.dictionary_id = Some(dictionary_id);
+			}
+			(name.to_string(), field_type, values)
+		})
+		.collect();
+		typed_rows(columns).expect("the row forms rows")
 	}
 
 	#[test]
