@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockSource},
-		id::{
-			column::ColumnBlockId,
-			object::{NamespaceId, TableId},
-			routine::MigrationId,
-		},
-		migration::Migration,
-	},
+use reifydb_core::interface::catalog::{
+	column_block::{ColumnBlock, ColumnBlockSource},
+	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId, routine::MigrationId},
+	migration::Migration,
 };
 use reifydb_value::{util::hash::Hash128, value::datetime::DateTime};
 
@@ -27,9 +20,11 @@ fn column_block_changes_alone_are_not_a_catalog_change() {
 		post: Some(ColumnBlock {
 			id: ColumnBlockId(1),
 			namespace: NamespaceId(1),
-			source: ColumnBlockSource::Table {
-				table_id: TableId(1),
-				commit_version: CommitVersion(1),
+			source: ColumnBlockSource::Series {
+				series_id: SeriesId(1),
+				partition: None,
+				start: 0,
+				end: 1,
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
