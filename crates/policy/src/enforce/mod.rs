@@ -6,7 +6,6 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType},
-	value::batch::empty_batch,
 };
 use reifydb_rql::expression::ExpressionCompiler;
 use reifydb_rql_frontend::{
@@ -183,9 +182,8 @@ fn evaluate_session_policies(
 		);
 	}
 	let bump = Bump::new();
-	let empty_columns = empty_batch();
 	for_each_policy_condition(policies, &bump, |_policy, condition_expr| {
-		let passed = evaluator.evaluate_condition(condition_expr, &empty_columns, 1, identity)?;
+		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
 		if passed {
 			return Ok(());
 		}
@@ -231,9 +229,8 @@ fn evaluate_identity_policies(
 	}
 	let bump = Bump::new();
 	let target_name = format!("{}::{}", target.namespace, target.object);
-	let empty_columns = empty_batch();
 	for_each_policy_condition(policies, &bump, |policy, condition_expr| {
-		let passed = evaluator.evaluate_condition(condition_expr, &empty_columns, 1, identity)?;
+		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
 		if passed {
 			return Ok(());
 		}

@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
@@ -22,7 +21,6 @@ use reifydb_policy::{
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
@@ -126,13 +124,7 @@ impl<'a> PolicyEvaluator<'a> {
 }
 
 impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
-	fn evaluate_condition(
-		&self,
-		expr: &Expression,
-		batch: &RecordBatch,
-		row_count: usize,
-		identity: IdentityId,
-	) -> Result<bool, ValueError> {
+	fn evaluate_condition(&self, expr: &Expression, identity: IdentityId) -> Result<bool, ValueError> {
 		let statement = StatementContext {
 			time: self.services.runtime_context.clock.now(),
 		};
@@ -148,20 +140,13 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 			target: None,
 			take: None,
 		};
-		let (layout, rows) = match batch.num_columns() {
-			0 => (RowLayout::empty(), (0..row_count).map(|_| overlay_row([])).collect()),
-			_ => split_batch(batch)?,
-		};
-		let condition = RowExpr::bind(expr, &layout, &ctx)?;
-		let answers = rows
-			.iter()
-			.map(|row| condition.eval(row, &statement))
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let condition = RowExpr::bind(expr, &RowLayout::empty(), &ctx)?;
+		let answer = condition.eval(&overlay_row([]), &statement)?;
 		let is_bool = condition
 			.field_type()?
 			.value_type
 			.is_some_and(|value_type| value_type.inner_type() == &ValueType::Bool);
-		Ok(is_bool && answers.iter().all(|answer| matches!(answer, Value::Bool(true))))
+		Ok(is_bool && matches!(answer, Value::Bool(true)))
 	}
 }
 
