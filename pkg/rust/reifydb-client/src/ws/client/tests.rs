@@ -89,9 +89,9 @@ fn valid_body() -> JsonValue {
 	json!({ "frames": convert_frames(&[frame]).expect("the frame converts") })
 }
 
-fn entry(subscription_id: &str, body: JsonValue) -> WireChangeEntry {
+fn entry(ephemeral_subscription_id: &str, body: JsonValue) -> WireChangeEntry {
 	WireChangeEntry {
-		subscription_id: subscription_id.to_string(),
+		ephemeral_subscription_id: ephemeral_subscription_id.to_string(),
 		content_type: "application/vnd.reifydb.frames".to_string(),
 		body,
 	}

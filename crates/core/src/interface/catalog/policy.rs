@@ -63,19 +63,19 @@ pub enum SessionOp {
 	Admin,
 	Command,
 	Query,
-	Subscription,
+	EphemeralSubscription,
 }
 
 impl SessionOp {
 	pub const ALL: &'static [SessionOp] =
-		&[SessionOp::Admin, SessionOp::Command, SessionOp::Query, SessionOp::Subscription];
+		&[SessionOp::Admin, SessionOp::Command, SessionOp::Query, SessionOp::EphemeralSubscription];
 
 	pub fn as_str(&self) -> &'static str {
 		match self {
 			SessionOp::Admin => "admin",
 			SessionOp::Command => "command",
 			SessionOp::Query => "query",
-			SessionOp::Subscription => "subscription",
+			SessionOp::EphemeralSubscription => "ephemeral_subscription",
 		}
 	}
 
@@ -84,7 +84,7 @@ impl SessionOp {
 			"admin" => Some(SessionOp::Admin),
 			"command" => Some(SessionOp::Command),
 			"query" => Some(SessionOp::Query),
-			"subscription" => Some(SessionOp::Subscription),
+			"ephemeral_subscription" => Some(SessionOp::EphemeralSubscription),
 			_ => None,
 		}
 	}
@@ -97,7 +97,7 @@ pub enum PolicyTargetType {
 	Namespace,
 	Procedure,
 	Function,
-	Subscription,
+	EphemeralSubscription,
 	Series,
 	Dictionary,
 	Session,
@@ -115,7 +115,7 @@ impl PolicyTargetType {
 			PolicyTargetType::Namespace => "namespace",
 			PolicyTargetType::Procedure => "procedure",
 			PolicyTargetType::Function => "function",
-			PolicyTargetType::Subscription => "subscription",
+			PolicyTargetType::EphemeralSubscription => "ephemeral subscription",
 			PolicyTargetType::Series => "series",
 			PolicyTargetType::Dictionary => "dictionary",
 			PolicyTargetType::Session => "session",
@@ -137,7 +137,9 @@ impl PolicyTargetType {
 			| PolicyTargetType::Namespace => DataOp::parse(op).is_some(),
 			PolicyTargetType::Procedure | PolicyTargetType::Function => CallableOp::parse(op).is_some(),
 			PolicyTargetType::Session => SessionOp::parse(op).is_some(),
-			PolicyTargetType::Subscription | PolicyTargetType::Feature | PolicyTargetType::Queue => false,
+			PolicyTargetType::EphemeralSubscription
+			| PolicyTargetType::Feature
+			| PolicyTargetType::Queue => false,
 		}
 	}
 
@@ -151,8 +153,10 @@ impl PolicyTargetType {
 			| PolicyTargetType::Column
 			| PolicyTargetType::Namespace => &["from", "insert", "update", "delete"],
 			PolicyTargetType::Procedure | PolicyTargetType::Function => &["call"],
-			PolicyTargetType::Session => &["admin", "command", "query", "subscription"],
-			PolicyTargetType::Subscription | PolicyTargetType::Feature | PolicyTargetType::Queue => &[],
+			PolicyTargetType::Session => &["admin", "command", "query", "ephemeral_subscription"],
+			PolicyTargetType::EphemeralSubscription
+			| PolicyTargetType::Feature
+			| PolicyTargetType::Queue => &[],
 		}
 	}
 }

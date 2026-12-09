@@ -29,7 +29,7 @@ use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
-	error::diagnostic::subscription,
+	error::diagnostic::ephemeral_subscription,
 	fingerprint::{CompilationFingerprint, StatementFingerprint},
 	interface::catalog::namespace::Namespace,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
@@ -325,7 +325,7 @@ impl Compiler {
 		optimize_physical(&mut physical);
 		check_flow_system_columns(&physical)?;
 		let named_system_columns = named_system_columns(&physical)?;
-		let plan = materialize_query_plan_with(physical, |_| subscription::single_query_required())?;
+		let plan = materialize_query_plan_with(physical, |_| ephemeral_subscription::single_query_required())?;
 		Ok(Some((plan, named_system_columns)))
 	}
 

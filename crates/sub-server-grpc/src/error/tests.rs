@@ -24,12 +24,12 @@ fn storage_failure_answers_internal_while_a_bad_token_answers_unauthenticated() 
 
 #[test]
 fn a_bad_option_names_its_item_in_a_header() {
-	let status = Status::from(SubServerGrpcError::InvalidSubscribeOptions {
+	let status = Status::from(SubServerGrpcError::InvalidEphemeralSubscribeOptions {
 		index: 1,
 		message: "subscription 1: bad linger".to_string(),
 	});
 
 	assert_eq!(status.code(), Code::InvalidArgument);
-	assert_eq!(status.metadata().get(SUBSCRIBE_INDEX_HEADER).map(|v| v.to_str().unwrap()), Some("1"));
+	assert_eq!(status.metadata().get(EPHEMERAL_SUBSCRIBE_INDEX_HEADER).map(|v| v.to_str().unwrap()), Some("1"));
 	assert!(status.message().contains("subscription 1: bad linger"), "{}", status.message());
 }

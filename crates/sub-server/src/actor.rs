@@ -6,10 +6,11 @@ use std::collections::HashMap;
 use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_core::{
 	actors::server::{
-		ServerAuthResponse, ServerLogoutResponse, ServerMessage, ServerResponse, ServerSubscribeResponse,
+		ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
+		ServerResponse,
 	},
 	execution::ExecutionResult,
-	interface::catalog::{procedure::Procedure, subscription::SubscribeOptions},
+	interface::catalog::{ephemeral_subscription::EphemeralSubscribeOptions, procedure::Procedure},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
@@ -111,21 +112,21 @@ impl ServerActor {
 	}
 
 	#[inline]
-	fn handle_subscribe(
+	fn handle_ephemeral_subscribe(
 		&self,
 		identity: IdentityId,
 		rql: String,
 		params: Params,
-		options: SubscribeOptions,
-		reply: Reply<ServerSubscribeResponse>,
+		options: EphemeralSubscribeOptions,
+		reply: Reply<ServerEphemeralSubscribeResponse>,
 	) {
 		let t = self.clock.instant();
-		match self.engine.subscribe_as(identity, &rql, params, options) {
-			Err(err) => reply.send(ServerSubscribeResponse::EngineError {
+		match self.engine.ephemeral_subscribe_as(identity, &rql, params, options) {
+			Err(err) => reply.send(ServerEphemeralSubscribeResponse::EngineError {
 				diagnostic: Box::new(err.diagnostic()),
 				rql,
 			}),
-			Ok(outcome) => reply.send(ServerSubscribeResponse::Subscribed {
+			Ok(outcome) => reply.send(ServerEphemeralSubscribeResponse::EphemeralSubscribed {
 				outcome,
 				duration: Duration::from_std(t.elapsed()),
 			}),
@@ -224,14 +225,14 @@ impl Actor for ServerActor {
 			} => {
 				self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| e.admin_as(id, s, p));
 			}
-			ServerMessage::Subscribe {
+			ServerMessage::EphemeralSubscribe {
 				identity,
 				rql,
 				params,
 				options,
 				reply,
 			} => {
-				self.handle_subscribe(identity, rql, params, options, reply);
+				self.handle_ephemeral_subscribe(identity, rql, params, options, reply);
 			}
 			ServerMessage::Authenticate {
 				caller,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import type {FrameResults, InferShape, ShapeNode} from '@reifydb/core';
-import type {SubscriptionConfig} from '@reifydb/client';
+import type {EphemeralSubscriptionConfig} from '@reifydb/client';
 
 declare const paramsType: unique symbol;
 
@@ -9,10 +9,10 @@ export interface ReadSpec<S extends ShapeNode | readonly ShapeNode[], P extends 
     readonly kind: 'read';
     readonly rql: string;
     readonly shape: S;
-    readonly config: SubscriptionConfig | undefined;
+    readonly config: EphemeralSubscriptionConfig | undefined;
     readonly [paramsType]?: P;
 
-    options(options: {config: SubscriptionConfig}): ReadSpec<S, P>;
+    options(options: {config: EphemeralSubscriptionConfig}): ReadSpec<S, P>;
 }
 
 export interface WriteSpec<S extends readonly ShapeNode[], P extends object | null> {
@@ -39,7 +39,7 @@ function templateText(strings: TemplateStringsArray): string {
 function readSpec<S extends ShapeNode | readonly ShapeNode[], P extends object | null>(
     rql: string,
     shape: S,
-    config: SubscriptionConfig | undefined
+    config: EphemeralSubscriptionConfig | undefined
 ): ReadSpec<S, P> {
     return {
         kind: 'read',

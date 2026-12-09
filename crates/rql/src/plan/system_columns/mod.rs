@@ -29,7 +29,7 @@ pub fn check_system_columns(plan: &PhysicalPlan<'_>) -> Result<(), ValueError> {
 }
 
 pub fn check_flow_system_columns(plan: &PhysicalPlan<'_>) -> Result<(), ValueError> {
-	statement(plan, Scope::new(Mode::Subscription)).map(drop)
+	statement(plan, Scope::new(Mode::EphemeralSubscription)).map(drop)
 }
 
 #[derive(Debug, Clone)]
@@ -74,7 +74,7 @@ impl Found {
 #[derive(Clone, Copy)]
 enum Mode {
 	Query,
-	Subscription,
+	EphemeralSubscription,
 	View,
 }
 

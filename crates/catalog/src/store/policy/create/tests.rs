@@ -74,7 +74,7 @@ fn test_create_policy_rejects_op_on_operationless_target_type() {
 		&mut txn,
 		PolicyToCreate {
 			name: Some("bad_sub".to_string()),
-			target_type: PolicyTargetType::Subscription,
+			target_type: PolicyTargetType::EphemeralSubscription,
 			target_namespace: None,
 			target_object: None,
 			operations: vec![PolicyOpToCreate {

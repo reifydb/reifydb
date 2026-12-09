@@ -6,17 +6,17 @@ use std::sync::Arc;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
+use reifydb_core::{interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, value::batch::batch};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
 use reifydb_sub_core::wire_sink::{ChangeDelivery, WireSink};
 use reifydb_sub_server_grpc::{
-	generated::subscription_event::Event,
-	subscription::{GrpcWireSink, SubscriptionRegistry, WireFormat},
+	ephemeral_subscription::{EphemeralSubscriptionRegistry, GrpcWireSink, WireFormat},
+	generated::ephemeral_subscription_event::Event,
 };
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_value::value::{
 	container::digest_array::digest_array,
 	diff_type::DiffType,
@@ -63,19 +63,22 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 	assert_eq!(
 		sink.send_change(
 			WireFormat::Rbcf,
-			vec![(SubscriptionId(1), vec![Frame::from(columns.clone()).with_op(DiffType::Insert)])]
+			vec![(
+				EphemeralSubscriptionId(1),
+				vec![Frame::from(columns.clone()).with_op(DiffType::Insert)]
+			)]
 		),
 		ChangeDelivery::Delivered {
-			failed: vec![SubscriptionId(1)]
+			failed: vec![EphemeralSubscriptionId(1)]
 		},
 		"the sink must name the entry it could not encode"
 	);
 	assert!(rx.try_recv().is_err(), "the unencodable entry must not reach the stream as a change");
 
 	let clock = Clock::Mock(MockClock::from_millis(1000));
-	let registry = SubscriptionRegistry::new(clock.clone());
-	registry.subscribe(
-		SubscriptionId(1),
+	let registry = EphemeralSubscriptionRegistry::new(clock.clone());
+	registry.ephemeral_subscribe(
+		EphemeralSubscriptionId(1),
 		Uuid7::generate(&clock, &Rng::seeded(1)),
 		sink,
 		WireFormat::Rbcf,
@@ -83,13 +86,15 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 		Duration::zero(),
 		Duration::zero(),
 	);
-	registry.try_deliver(&SubscriptionId(1), DiffType::Insert, columns);
+	registry.try_deliver(&EphemeralSubscriptionId(1), DiffType::Insert, columns);
 	registry.flush();
 
 	let pushed = rx.try_recv();
 	match pushed {
 		Ok(Ok(event)) => match event.event {
-			Some(Event::SubscriptionClosed(closed)) => assert_eq!(closed.subscription_id, "1"),
+			Some(Event::EphemeralSubscriptionClosed(closed)) => {
+				assert_eq!(closed.ephemeral_subscription_id, "1")
+			}
 			other => panic!("expected the subscription to close, got {other:?}"),
 		},
 		other => panic!("expected a close event on the stream, got {other:?}"),

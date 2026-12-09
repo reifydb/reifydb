@@ -9,7 +9,7 @@ use reifydb::{
 	WithSubsystem, embedded,
 	testing::db::{TestDb, await_value},
 };
-use reifydb_core::interface::catalog::subscription::HydrationConfig;
+use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_test_harness::assert::rows;
 use reifydb_value::{
 	params::Params,
@@ -507,7 +507,7 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 					by { g }
 		}"#);
 	let sub = db
-		.subscribe_as_root("FROM app::r MAP { g, total }", Params::None, HydrationConfig::default())
+		.ephemeral_subscribe_as_root("FROM app::r MAP { g, total }", Params::None, HydrationConfig::default())
 		.expect("subscribe to the rolling view");
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10.0, ts: "2026-01-01T12:00:00Z" }]"#);

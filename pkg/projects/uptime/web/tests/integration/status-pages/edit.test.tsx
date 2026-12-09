@@ -194,7 +194,7 @@ describe('edit status page flow', () => {
         if (subscriptions.some((subscription) => subscription.rql === monitors.rql)) {
           throw new Error('monitors subscription refused')
         }
-        return client.subscribe(subscriptions)
+        return client.ephemeralSubscribe(subscriptions)
       },
     }
     route.pageId = id

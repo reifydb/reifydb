@@ -96,7 +96,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
 	assert!(all.contains(&ConfigKey::FlowFullWakeInterval));
-	assert!(all.contains(&ConfigKey::SubscriptionLoadBatchBytes));
+	assert!(all.contains(&ConfigKey::EphemeralSubscriptionLoadBatchBytes));
 	assert!(all.contains(&ConfigKey::QueryBytes));
 	assert!(all.contains(&ConfigKey::ExpireInterval));
 	assert!(all.contains(&ConfigKey::ExpireBatchSize));
@@ -107,7 +107,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::OperatorDirtyBytes));
 	assert!(all.contains(&ConfigKey::OperatorResidentFlushEvery));
 	assert!(all.contains(&ConfigKey::OperatorWalAutocheckpoint));
-	assert!(all.contains(&ConfigKey::SubscriptionWaitTimeout));
+	assert!(all.contains(&ConfigKey::EphemeralSubscriptionWaitTimeout));
 	assert!(all.contains(&ConfigKey::FlowJoinProbeBlockSize));
 	assert!(all.contains(&ConfigKey::MinHistoryHorizon));
 	assert!(all.contains(&ConfigKey::FlowLoadBatchBytes));
@@ -126,7 +126,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::ThreadsCompute));
 	assert!(all.contains(&ConfigKey::ThreadsMaintenance));
 	assert!(all.contains(&ConfigKey::MetricsFlushInterval));
-	assert!(all.contains(&ConfigKey::SubscriptionWorkerThreads));
+	assert!(all.contains(&ConfigKey::EphemeralSubscriptionWorkerThreads));
 	assert!(all.contains(&ConfigKey::FlowSampleInterval));
 	assert!(all.contains(&ConfigKey::MetricsSampleInterval));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotInterval));

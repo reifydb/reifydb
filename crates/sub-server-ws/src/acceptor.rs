@@ -15,7 +15,7 @@ use tokio::{
 };
 use tracing::warn;
 
-use crate::{subscription::registry::SubscriptionRegistry, subsystem::spawn_connection};
+use crate::{ephemeral_subscription::registry::EphemeralSubscriptionRegistry, subsystem::spawn_connection};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Access {
@@ -27,7 +27,7 @@ pub enum Access {
 #[derive(Clone)]
 pub struct WsStreamAcceptor {
 	state: AppState,
-	registry: Arc<SubscriptionRegistry>,
+	registry: Arc<EphemeralSubscriptionRegistry>,
 	semaphore: Arc<Semaphore>,
 	active_connections: Arc<AtomicUsize>,
 	shutdown_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
@@ -37,7 +37,7 @@ pub struct WsStreamAcceptor {
 impl WsStreamAcceptor {
 	pub(crate) fn new(
 		state: AppState,
-		registry: Arc<SubscriptionRegistry>,
+		registry: Arc<EphemeralSubscriptionRegistry>,
 		semaphore: Arc<Semaphore>,
 		active_connections: Arc<AtomicUsize>,
 		shutdown_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,

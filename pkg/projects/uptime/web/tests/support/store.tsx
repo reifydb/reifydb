@@ -59,18 +59,18 @@ export function refusingStore<P extends object | null>(
             subscription.shape !== undefined &&
             entryKey(subscription.rql, subscription.params, subscription.shape) === refused,
         )
-        if (index === -1) return client.subscribe(subscriptions)
+        if (index === -1) return client.ephemeralSubscribe(subscriptions)
         const others = subscriptions.filter((_, otherIndex) => otherIndex !== index)
-        const subscriptionIds = others.length > 0 ? await client.subscribe(others) : []
+        const ephemeralSubscriptionIds = others.length > 0 ? await client.ephemeralSubscribe(others) : []
         setTimeout(() => {
           subscriptions[index].callbacks.onError?.(error)
           deliver()
         }, 0)
-        return [...subscriptionIds.slice(0, index), placeholder, ...subscriptionIds.slice(index)]
+        return [...ephemeralSubscriptionIds.slice(0, index), placeholder, ...ephemeralSubscriptionIds.slice(index)]
       },
-      unsubscribe: (subscriptionIds) => {
-        const held = subscriptionIds.filter((subscriptionId) => subscriptionId !== placeholder)
-        return held.length > 0 ? client.unsubscribe(held) : Promise.resolve()
+      unsubscribe: (ephemeralSubscriptionIds) => {
+        const held = ephemeralSubscriptionIds.filter((ephemeralSubscriptionId) => ephemeralSubscriptionId !== placeholder)
+        return held.length > 0 ? client.ephemeralUnsubscribe(held) : Promise.resolve()
       },
     },
     STORE_OPTIONS,

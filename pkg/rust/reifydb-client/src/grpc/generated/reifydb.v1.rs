@@ -79,7 +79,7 @@ pub struct HydrationOptions {
     pub max_rows: ::core::option::Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct SubscribeOptions {
+pub struct EphemeralSubscribeOptions {
     #[prost(message, optional, tag = "1")]
     pub hydration: ::core::option::Option<HydrationOptions>,
     #[prost(message, optional, tag = "2")]
@@ -88,34 +88,38 @@ pub struct SubscribeOptions {
     pub linger: ::core::option::Option<TypedValue>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct SubscribeItem {
+pub struct EphemeralSubscribeItem {
     #[prost(string, tag = "1")]
     pub rql: ::prost::alloc::string::String,
     #[prost(message, optional, tag = "2")]
-    pub options: ::core::option::Option<SubscribeOptions>,
+    pub options: ::core::option::Option<EphemeralSubscribeOptions>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
-pub struct SubscribeRequest {
+pub struct EphemeralSubscriptionSubscribeRequest {
     #[prost(message, repeated, tag = "1")]
-    pub subscriptions: ::prost::alloc::vec::Vec<SubscribeItem>,
+    pub ephemeral_subscriptions: ::prost::alloc::vec::Vec<EphemeralSubscribeItem>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct UnsubscribeRequest {
+pub struct EphemeralSubscriptionUnsubscribeRequest {
     #[prost(string, repeated, tag = "1")]
-    pub subscription_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    pub ephemeral_subscription_ids: ::prost::alloc::vec::Vec<
+        ::prost::alloc::string::String,
+    >,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct UnsubscribeResponse {
+pub struct EphemeralSubscriptionUnsubscribeResponse {
     #[prost(string, repeated, tag = "1")]
-    pub subscription_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    pub ephemeral_subscription_ids: ::prost::alloc::vec::Vec<
+        ::prost::alloc::string::String,
+    >,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
-pub struct SubscriptionEvent {
-    #[prost(oneof = "subscription_event::Event", tags = "1, 2, 3")]
-    pub event: ::core::option::Option<subscription_event::Event>,
+pub struct EphemeralSubscriptionEvent {
+    #[prost(oneof = "ephemeral_subscription_event::Event", tags = "1, 2, 3")]
+    pub event: ::core::option::Option<ephemeral_subscription_event::Event>,
 }
 
-pub mod subscription_event {
+pub mod ephemeral_subscription_event {
     #[derive(Clone, PartialEq, ::prost::Oneof)]
     pub enum Event {
         #[prost(message, tag = "1")]
@@ -123,20 +127,20 @@ pub mod subscription_event {
         #[prost(message, tag = "2")]
         Change(super::ChangeEvent),
         #[prost(message, tag = "3")]
-        SubscriptionClosed(super::SubscriptionClosedEvent),
+        EphemeralSubscriptionClosed(super::EphemeralSubscriptionClosedEvent),
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubscribedEvent {
     #[prost(message, repeated, tag = "1")]
-    pub subscriptions: ::prost::alloc::vec::Vec<SubscribedItem>,
+    pub ephemeral_subscriptions: ::prost::alloc::vec::Vec<SubscribedItem>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubscribedItem {
     #[prost(uint32, tag = "1")]
     pub index: u32,
     #[prost(string, tag = "2")]
-    pub subscription_id: ::prost::alloc::string::String,
+    pub ephemeral_subscription_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ChangeEvent {
@@ -146,14 +150,14 @@ pub struct ChangeEvent {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ChangeEntry {
     #[prost(string, tag = "1")]
-    pub subscription_id: ::prost::alloc::string::String,
+    pub ephemeral_subscription_id: ::prost::alloc::string::String,
     #[prost(bytes = "vec", tag = "2")]
     pub rbcf: ::prost::alloc::vec::Vec<u8>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct SubscriptionClosedEvent {
+pub struct EphemeralSubscriptionClosedEvent {
     #[prost(string, tag = "1")]
-    pub subscription_id: ::prost::alloc::string::String,
+    pub ephemeral_subscription_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AuthenticateRequest {
@@ -364,11 +368,13 @@ pub mod reify_db_client {
             req.extensions_mut().insert(GrpcMethod::new("reifydb.v1.ReifyDB", "Query"));
             self.inner.unary(req, path, codec).await
         }
-        pub async fn subscribe(
+        pub async fn ephemeral_subscription_subscribe(
             &mut self,
-            request: impl tonic::IntoRequest<super::SubscribeRequest>,
+            request: impl tonic::IntoRequest<
+                super::EphemeralSubscriptionSubscribeRequest,
+            >,
         ) -> std::result::Result<
-            tonic::Response<tonic::codec::Streaming<super::SubscriptionEvent>>,
+            tonic::Response<tonic::codec::Streaming<super::EphemeralSubscriptionEvent>>,
             tonic::Status,
         > {
             self.inner
@@ -381,18 +387,25 @@ pub mod reify_db_client {
                 })?;
             let codec = tonic_prost::ProstCodec::default();
             let path = http::uri::PathAndQuery::from_static(
-                "/reifydb.v1.ReifyDB/Subscribe",
+                "/reifydb.v1.ReifyDB/EphemeralSubscriptionSubscribe",
             );
             let mut req = request.into_request();
             req.extensions_mut()
-                .insert(GrpcMethod::new("reifydb.v1.ReifyDB", "Subscribe"));
+                .insert(
+                    GrpcMethod::new(
+                        "reifydb.v1.ReifyDB",
+                        "EphemeralSubscriptionSubscribe",
+                    ),
+                );
             self.inner.server_streaming(req, path, codec).await
         }
-        pub async fn unsubscribe(
+        pub async fn ephemeral_subscription_unsubscribe(
             &mut self,
-            request: impl tonic::IntoRequest<super::UnsubscribeRequest>,
+            request: impl tonic::IntoRequest<
+                super::EphemeralSubscriptionUnsubscribeRequest,
+            >,
         ) -> std::result::Result<
-            tonic::Response<super::UnsubscribeResponse>,
+            tonic::Response<super::EphemeralSubscriptionUnsubscribeResponse>,
             tonic::Status,
         > {
             self.inner
@@ -405,11 +418,16 @@ pub mod reify_db_client {
                 })?;
             let codec = tonic_prost::ProstCodec::default();
             let path = http::uri::PathAndQuery::from_static(
-                "/reifydb.v1.ReifyDB/Unsubscribe",
+                "/reifydb.v1.ReifyDB/EphemeralSubscriptionUnsubscribe",
             );
             let mut req = request.into_request();
             req.extensions_mut()
-                .insert(GrpcMethod::new("reifydb.v1.ReifyDB", "Unsubscribe"));
+                .insert(
+                    GrpcMethod::new(
+                        "reifydb.v1.ReifyDB",
+                        "EphemeralSubscriptionUnsubscribe",
+                    ),
+                );
             self.inner.unary(req, path, codec).await
         }
         pub async fn authenticate(
@@ -529,20 +547,26 @@ pub mod reify_db_server {
             request: tonic::Request<super::QueryRequest>,
         ) -> std::result::Result<tonic::Response<super::QueryResponse>, tonic::Status>;
 
-        type SubscribeStream: tonic::codegen::tokio_stream::Stream<
-                Item = std::result::Result<super::SubscriptionEvent, tonic::Status>,
+        type EphemeralSubscriptionSubscribeStream: tonic::codegen::tokio_stream::Stream<
+                Item = std::result::Result<
+                    super::EphemeralSubscriptionEvent,
+                    tonic::Status,
+                >,
             >
             + std::marker::Send
             + 'static;
-        async fn subscribe(
+        async fn ephemeral_subscription_subscribe(
             &self,
-            request: tonic::Request<super::SubscribeRequest>,
-        ) -> std::result::Result<tonic::Response<Self::SubscribeStream>, tonic::Status>;
-        async fn unsubscribe(
-            &self,
-            request: tonic::Request<super::UnsubscribeRequest>,
+            request: tonic::Request<super::EphemeralSubscriptionSubscribeRequest>,
         ) -> std::result::Result<
-            tonic::Response<super::UnsubscribeResponse>,
+            tonic::Response<Self::EphemeralSubscriptionSubscribeStream>,
+            tonic::Status,
+        >;
+        async fn ephemeral_subscription_unsubscribe(
+            &self,
+            request: tonic::Request<super::EphemeralSubscriptionUnsubscribeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::EphemeralSubscriptionUnsubscribeResponse>,
             tonic::Status,
         >;
         async fn authenticate(
@@ -776,26 +800,33 @@ pub mod reify_db_server {
                     };
                     Box::pin(fut)
                 }
-                "/reifydb.v1.ReifyDB/Subscribe" => {
+                "/reifydb.v1.ReifyDB/EphemeralSubscriptionSubscribe" => {
                     #[allow(non_camel_case_types)]
-                    struct SubscribeSvc<T: ReifyDb>(pub Arc<T>);
+                    struct EphemeralSubscriptionSubscribeSvc<T: ReifyDb>(pub Arc<T>);
                     impl<
                         T: ReifyDb,
-                    > tonic::server::ServerStreamingService<super::SubscribeRequest>
-                    for SubscribeSvc<T> {
-                        type Response = super::SubscriptionEvent;
-                        type ResponseStream = T::SubscribeStream;
+                    > tonic::server::ServerStreamingService<
+                        super::EphemeralSubscriptionSubscribeRequest,
+                    > for EphemeralSubscriptionSubscribeSvc<T> {
+                        type Response = super::EphemeralSubscriptionEvent;
+                        type ResponseStream = T::EphemeralSubscriptionSubscribeStream;
                         type Future = BoxFuture<
                             tonic::Response<Self::ResponseStream>,
                             tonic::Status,
                         >;
                         fn call(
                             &mut self,
-                            request: tonic::Request<super::SubscribeRequest>,
+                            request: tonic::Request<
+                                super::EphemeralSubscriptionSubscribeRequest,
+                            >,
                         ) -> Self::Future {
                             let inner = Arc::clone(&self.0);
                             let fut = async move {
-                                <T as ReifyDb>::subscribe(&inner, request).await
+                                <T as ReifyDb>::ephemeral_subscription_subscribe(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
                             };
                             Box::pin(fut)
                         }
@@ -806,7 +837,7 @@ pub mod reify_db_server {
                     let max_encoding_message_size = self.max_encoding_message_size;
                     let inner = self.inner.clone();
                     let fut = async move {
-                        let method = SubscribeSvc(inner);
+                        let method = EphemeralSubscriptionSubscribeSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -822,25 +853,32 @@ pub mod reify_db_server {
                     };
                     Box::pin(fut)
                 }
-                "/reifydb.v1.ReifyDB/Unsubscribe" => {
+                "/reifydb.v1.ReifyDB/EphemeralSubscriptionUnsubscribe" => {
                     #[allow(non_camel_case_types)]
-                    struct UnsubscribeSvc<T: ReifyDb>(pub Arc<T>);
+                    struct EphemeralSubscriptionUnsubscribeSvc<T: ReifyDb>(pub Arc<T>);
                     impl<
                         T: ReifyDb,
-                    > tonic::server::UnaryService<super::UnsubscribeRequest>
-                    for UnsubscribeSvc<T> {
-                        type Response = super::UnsubscribeResponse;
+                    > tonic::server::UnaryService<
+                        super::EphemeralSubscriptionUnsubscribeRequest,
+                    > for EphemeralSubscriptionUnsubscribeSvc<T> {
+                        type Response = super::EphemeralSubscriptionUnsubscribeResponse;
                         type Future = BoxFuture<
                             tonic::Response<Self::Response>,
                             tonic::Status,
                         >;
                         fn call(
                             &mut self,
-                            request: tonic::Request<super::UnsubscribeRequest>,
+                            request: tonic::Request<
+                                super::EphemeralSubscriptionUnsubscribeRequest,
+                            >,
                         ) -> Self::Future {
                             let inner = Arc::clone(&self.0);
                             let fut = async move {
-                                <T as ReifyDb>::unsubscribe(&inner, request).await
+                                <T as ReifyDb>::ephemeral_subscription_unsubscribe(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
                             };
                             Box::pin(fut)
                         }
@@ -851,7 +889,7 @@ pub mod reify_db_server {
                     let max_encoding_message_size = self.max_encoding_message_size;
                     let inner = self.inner.clone();
                     let fut = async move {
-                        let method = UnsubscribeSvc(inner);
+                        let method = EphemeralSubscriptionUnsubscribeSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

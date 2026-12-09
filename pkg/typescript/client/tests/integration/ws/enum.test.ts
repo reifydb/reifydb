@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Client, WsClient } from '../../../src';
 import { Shape, EnumVariant } from '@reifydb/core';
 import { waitForDatabase } from '../setup';
-import { createTestTableName, createCallbackTracker } from './subscription-helpers';
+import { createTestTableName, createCallbackTracker } from './ephemeral-subscription-helpers';
 
 describe('WebSocket enums', () => {
     let wsClient: WsClient;
@@ -59,13 +59,13 @@ describe('WebSocket enums', () => {
         expect(frames[frames.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
     }, 10000);
 
-    it('a_subscription_delivers_enum_names_for_inserts_and_updates', async () => {
+    it('a_ephemeral_subscription_delivers_enum_names_for_inserts_and_updates', async () => {
         // A live client reads the same status column a query gives; a tag column would leave it empty.
         const ns = await enumTable('enum_sub');
         const shape = Shape.object({ id: Shape.float64(), status: Shape.utf8() });
         const inserts = createCallbackTracker(shape);
         const updates = createCallbackTracker(shape);
-        const [subscriptionId] = await wsClient.subscribe([{
+        const [ephemeralSubscriptionId] = await wsClient.ephemeralSubscribe([{
             rql: `from ${ns}::t`,
             params: null,
             shape,
@@ -82,6 +82,6 @@ describe('WebSocket enums', () => {
         expect(updated).toHaveLength(1);
         expect(updated[0]).toMatchObject({ id: 1, status: 'done' });
 
-        await wsClient.unsubscribe([subscriptionId]);
+        await wsClient.ephemeralUnsubscribe([ephemeralSubscriptionId]);
     }, 10000);
 });

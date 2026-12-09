@@ -2,5 +2,5 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod call;
+pub mod ephemeral_subscription;
 pub mod identity;
-pub mod subscription;

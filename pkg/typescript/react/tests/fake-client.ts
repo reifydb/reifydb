@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {asFrameResults} from '@reifydb/core';
 import type {FrameResults, ShapeNode} from '@reifydb/core';
-import type {SubscribeItem} from '@reifydb/client';
+import type {EphemeralSubscribeItem} from '@reifydb/client';
 import type {StoreClient} from '@reifydb/store';
 
 export interface Deferred<T> {
@@ -10,12 +10,12 @@ export interface Deferred<T> {
     reject: (error: Error) => void;
 }
 
-export interface SubscribeCall extends Deferred<string[]> {
-    subscriptions: SubscribeItem[];
+export interface EphemeralSubscribeCall extends Deferred<string[]> {
+    subscriptions: EphemeralSubscribeItem[];
 }
 
-export interface UnsubscribeCall extends Deferred<void> {
-    subscriptionIds: string[];
+export interface EphemeralUnsubscribeCall extends Deferred<void> {
+    ephemeralSubscriptionIds: string[];
 }
 
 export interface RequestCall extends Deferred<unknown[][]> {
@@ -39,8 +39,8 @@ export function flush(): Promise<void> {
 }
 
 export class FakeClient implements StoreClient {
-    readonly subscribes: SubscribeCall[] = [];
-    readonly unsubscribes: UnsubscribeCall[] = [];
+    readonly subscribes: EphemeralSubscribeCall[] = [];
+    readonly unsubscribes: EphemeralUnsubscribeCall[] = [];
     readonly queries: RequestCall[] = [];
     readonly commands: RequestCall[] = [];
     readonly admins: RequestCall[] = [];
@@ -63,15 +63,15 @@ export class FakeClient implements StoreClient {
         return promise.then(frames => asFrameResults<S>(frames));
     }
 
-    subscribe(subscriptions: SubscribeItem[]): Promise<string[]> {
+    subscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {
         const {promise, ...call} = deferred<string[]>();
         this.subscribes.push({subscriptions, ...call});
         return promise;
     }
 
-    unsubscribe(subscriptionIds: string[]): Promise<void> {
+    unsubscribe(ephemeralSubscriptionIds: string[]): Promise<void> {
         const {promise, ...call} = deferred<void>();
-        this.unsubscribes.push({subscriptionIds, ...call});
+        this.unsubscribes.push({ephemeralSubscriptionIds, ...call});
         return promise;
     }
 }

@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 import type { FrameResults, ShapeNode } from '@reifydb/core'
-import type { SubscriptionConfig } from '@reifydb/client'
-import type { SubscriptionTick } from '../native'
+import type { EphemeralSubscriptionConfig } from '@reifydb/client'
+import type { EphemeralSubscriptionTick } from '../native'
 
-export interface SubscriptionInput {
+export interface EphemeralSubscriptionInput {
   query: string
   params?: any
-  options?: SubscriptionConfig
+  options?: EphemeralSubscriptionConfig
 }
 
 export interface Db {
@@ -24,15 +24,15 @@ export interface Db {
    * `query` is the bare query and `options` carries hydration, throttle and linger, the same as a
    * client puts on a socket. Changes are not pushed: they come back from {@link Db.tick}.
    */
-  subscribeAs(identity: string, subscriptions: SubscriptionInput[]): Promise<string[]>
-  unsubscribe(subscriptionIds: string[]): Promise<void>
+  ephemeralSubscribeAs(identity: string, subscriptions: EphemeralSubscriptionInput[]): Promise<string[]>
+  ephemeralUnsubscribe(ephemeralSubscriptionIds: string[]): Promise<void>
   rootIdentity(): string
 
   /** Advances the subscription pipeline by one pass and returns what it produced. */
-  tick(): SubscriptionTick
+  tick(): EphemeralSubscriptionTick
 
   /** Resolves once every write that committed before the call has been staged and drained. */
-  caughtUp(): Promise<SubscriptionTick>
+  caughtUp(): Promise<EphemeralSubscriptionTick>
 }
 
 export interface TestDb extends Db {}

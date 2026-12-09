@@ -23,8 +23,8 @@ pub enum ResponsePayload {
 	Command(CommandResponse),
 	Query(QueryResponse),
 	Call(CallResponse),
-	Subscribed(SubscribedResponse),
-	Unsubscribed(UnsubscribedResponse),
+	EphemeralSubscriptionSubscribed(EphemeralSubscriptionSubscribedResponse),
+	EphemeralSubscriptionUnsubscribed(EphemeralSubscriptionUnsubscribedResponse),
 	Logout(LogoutResponse),
 }
 
@@ -89,19 +89,19 @@ pub struct CallResponse {
 }
 
 #[derive(Debug, Serialize)]
-pub struct SubscribedResponse {
-	pub subscriptions: Vec<SubscriptionInfo>,
+pub struct EphemeralSubscriptionSubscribedResponse {
+	pub ephemeral_subscriptions: Vec<EphemeralSubscriptionInfo>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct SubscriptionInfo {
+pub struct EphemeralSubscriptionInfo {
 	pub index: usize,
-	pub subscription_id: String,
+	pub ephemeral_subscription_id: String,
 }
 
 #[derive(Debug, Serialize)]
-pub struct UnsubscribedResponse {
-	pub subscription_ids: Vec<String>,
+pub struct EphemeralSubscriptionUnsubscribedResponse {
+	pub ephemeral_subscription_ids: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,8 +112,8 @@ pub struct LogoutResponse {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum ServerPush {
-	Change(ChangePayload),
-	SubscriptionClosed(SubscriptionClosedPayload),
+	EphemeralSubscriptionChange(ChangePayload),
+	EphemeralSubscriptionClosed(EphemeralSubscriptionClosedPayload),
 }
 
 #[derive(Debug, Serialize)]
@@ -123,14 +123,14 @@ pub struct ChangePayload {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ChangeEntry {
-	pub subscription_id: String,
+	pub ephemeral_subscription_id: String,
 	pub content_type: String,
 	pub body: JsonValue,
 }
 
 #[derive(Debug, Serialize)]
-pub struct SubscriptionClosedPayload {
-	pub subscription_id: String,
+pub struct EphemeralSubscriptionClosedPayload {
+	pub ephemeral_subscription_id: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub reason: Option<Diagnostic>,
 }
@@ -239,21 +239,28 @@ impl Response {
 		}
 	}
 
-	pub fn subscribed(id: impl Into<String>, subscriptions: Vec<SubscriptionInfo>) -> Self {
+	pub fn ephemeral_subscribed(
+		id: impl Into<String>,
+		ephemeral_subscriptions: Vec<EphemeralSubscriptionInfo>,
+	) -> Self {
 		Self {
 			id: id.into(),
-			payload: ResponsePayload::Subscribed(SubscribedResponse {
-				subscriptions,
-			}),
+			payload: ResponsePayload::EphemeralSubscriptionSubscribed(
+				EphemeralSubscriptionSubscribedResponse {
+					ephemeral_subscriptions,
+				},
+			),
 		}
 	}
 
-	pub fn unsubscribed(id: impl Into<String>, subscription_ids: Vec<String>) -> Self {
+	pub fn ephemeral_unsubscribed(id: impl Into<String>, ephemeral_subscription_ids: Vec<String>) -> Self {
 		Self {
 			id: id.into(),
-			payload: ResponsePayload::Unsubscribed(UnsubscribedResponse {
-				subscription_ids,
-			}),
+			payload: ResponsePayload::EphemeralSubscriptionUnsubscribed(
+				EphemeralSubscriptionUnsubscribedResponse {
+					ephemeral_subscription_ids,
+				},
+			),
 		}
 	}
 
@@ -315,14 +322,17 @@ impl Response {
 
 impl ServerPush {
 	pub fn change(entries: Vec<ChangeEntry>) -> Self {
-		ServerPush::Change(ChangePayload {
+		ServerPush::EphemeralSubscriptionChange(ChangePayload {
 			entries,
 		})
 	}
 
-	pub fn subscription_closed(subscription_id: impl Into<String>, reason: Option<Diagnostic>) -> Self {
-		ServerPush::SubscriptionClosed(SubscriptionClosedPayload {
-			subscription_id: subscription_id.into(),
+	pub fn ephemeral_subscription_closed(
+		ephemeral_subscription_id: impl Into<String>,
+		reason: Option<Diagnostic>,
+	) -> Self {
+		ServerPush::EphemeralSubscriptionClosed(EphemeralSubscriptionClosedPayload {
+			ephemeral_subscription_id: ephemeral_subscription_id.into(),
 			reason,
 		})
 	}

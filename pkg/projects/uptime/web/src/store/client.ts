@@ -7,7 +7,7 @@ import {
   Store,
   type StoreClient,
   type StoreOptions,
-  type SubscriptionCallbacks,
+  type EphemeralSubscriptionCallbacks,
   type WsClient,
 } from '@reifydb/react'
 import { UPTIME_CONFIG } from '@/config'
@@ -39,7 +39,7 @@ function watchAuth(c: WsClient, onAuthError: () => void): StoreClient {
       if (isAuthError(err)) onAuthError()
       throw err
     })
-  const watchErrors = <T>(callbacks: SubscriptionCallbacks<T>): SubscriptionCallbacks<T> => ({
+  const watchErrors = <T>(callbacks: EphemeralSubscriptionCallbacks<T>): EphemeralSubscriptionCallbacks<T> => ({
     ...callbacks,
     onError: (err) => {
       if (isAuthError(err)) onAuthError()
@@ -50,9 +50,9 @@ function watchAuth(c: WsClient, onAuthError: () => void): StoreClient {
     query: (rql, params, shapes) => watch(c.query(rql, params, shapes)),
     command: (rql, params, shapes) => watch(c.command(rql, params, shapes)),
     admin: (rql, params, shapes) => watch(c.admin(rql, params, shapes)),
-    subscribe: (subscriptions) =>
-      watch(c.subscribe(subscriptions.map((subscription) => ({ ...subscription, callbacks: watchErrors(subscription.callbacks) })))),
-    unsubscribe: (subscriptionIds) => watch(c.unsubscribe(subscriptionIds)),
+    ephemeralSubscribe: (subscriptions) =>
+      watch(c.ephemeralSubscribe(subscriptions.map((subscription) => ({ ...subscription, callbacks: watchErrors(subscription.callbacks) })))),
+    ephemeralUnsubscribe: (ephemeralSubscriptionIds) => watch(c.ephemeralUnsubscribe(ephemeralSubscriptionIds)),
   }
 }
 

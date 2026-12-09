@@ -62,30 +62,30 @@ export type {JsonHttpClientOptions} from "./json-http";
 export {JsonWsClient} from "./json-ws";
 export type {JsonWsClientOptions} from "./json-ws";
 export type {
-    SubscribeRequest,
-    SubscribedResponse,
-    UnsubscribeRequest,
-    UnsubscribedResponse,
+    EphemeralSubscriptionSubscribeRequest,
+    EphemeralSubscriptionSubscribedResponse,
+    EphemeralSubscriptionUnsubscribeRequest,
+    EphemeralSubscriptionUnsubscribedResponse,
     ChangeMessage,
-    SubscriptionCallbacks,
-    SubscriptionOperation,
-    SubscriptionRow,
+    EphemeralSubscriptionCallbacks,
+    EphemeralSubscriptionOperation,
+    EphemeralSubscriptionRow,
     HydrationConfig,
-    SubscriptionConfig,
-    SubscribeOptions,
-    SubscribeItem,
-    SubscriptionInfo,
+    EphemeralSubscriptionConfig,
+    EphemeralSubscribeOptions,
+    EphemeralSubscribeItem,
+    EphemeralSubscriptionInfo,
     ChangeEntry,
-    SubscriptionClosedMessage,
+    EphemeralSubscriptionClosedMessage,
     LoginChallengeResult,
     LoginResult,
     LogoutRequest,
     LogoutResponse,
 } from './types';
-export {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, reportSubscriptionError} from './subscription-decode';
-export type {BinaryEnvelope, ChangeListEnvelope, SubscriptionTarget} from './subscription-decode';
+export {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, reportEphemeralSubscriptionError} from './ephemeral-subscription-decode';
+export type {BinaryEnvelope, ChangeListEnvelope, EphemeralSubscriptionTarget} from './ephemeral-subscription-decode';
 export {
     defaultHydrationConfig,
-    defaultSubscriptionConfig,
-    encodeSubscribeOptions,
+    defaultEphemeralSubscriptionConfig,
+    encodeEphemeralSubscribeOptions,
 } from './types';

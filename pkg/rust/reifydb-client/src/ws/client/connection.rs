@@ -17,11 +17,11 @@ use tokio_tungstenite::{
 };
 
 use crate::{
-	AuthRequest, ChangePayload, ErrResponse, ReconnectOptions, Request, RequestPayload, Response, ResponseMeta,
-	ResponsePayload, ServerPush, SubscribeRequest, WireSubscribeItem,
+	AuthRequest, ChangePayload, EphemeralSubscriptionSubscribeRequest, ErrResponse, ReconnectOptions, Request,
+	RequestPayload, Response, ResponseMeta, ResponsePayload, ServerPush, WireEphemeralSubscribeItem,
+	ephemeral_subscription_options_to_wire,
 	error::ClientError,
 	reconnect::{backoff_millis, fire, millis_to_std},
-	subscription_options_to_wire,
 	utils::generate_request_id,
 	ws::client::{
 		ClientResponse, Flow, PumpOutcome, Shared, WsClient, WsRead, WsWrite,
@@ -169,17 +169,17 @@ impl WsClient {
 
 	async fn handle_response(response: Response, shared: &Shared) {
 		match &response.payload {
-			ResponsePayload::Subscribed(ack) => {
+			ResponsePayload::EphemeralSubscriptionSubscribed(ack) => {
 				if let Some(cids) = shared.pending_sub_acks.lock().await.remove(&response.id) {
 					let mut server_to_client = shared.server_to_client_sub.lock().await;
 					let mut active = shared.active_subs.lock().await;
-					for info in &ack.subscriptions {
+					for info in &ack.ephemeral_subscriptions {
 						let Some(cid) = cids.get(info.index) else {
 							continue;
 						};
-						server_to_client.insert(info.subscription_id.clone(), *cid);
+						server_to_client.insert(info.ephemeral_subscription_id.clone(), *cid);
 						if let Some(entry) = active.get_mut(cid) {
-							entry.server_id = Some(info.subscription_id.clone());
+							entry.server_id = Some(info.ephemeral_subscription_id.clone());
 						}
 					}
 				}
@@ -196,14 +196,14 @@ impl WsClient {
 
 	async fn handle_push(push: ServerPush, shared: &Shared) {
 		match push {
-			ServerPush::Change(wire) => {
+			ServerPush::EphemeralSubscriptionChange(wire) => {
 				for payload in change_entries_from_json(wire) {
-					let server_id = payload.subscription_id.clone();
+					let server_id = payload.ephemeral_subscription_id.clone();
 					Self::route_change(shared, &server_id, payload).await;
 				}
 			}
-			ServerPush::SubscriptionClosed(closed) => {
-				Self::close_subscription(shared, &closed.subscription_id).await
+			ServerPush::EphemeralSubscriptionClosed(closed) => {
+				Self::close_ephemeral_subscription(shared, &closed.ephemeral_subscription_id).await
 			}
 		}
 	}
@@ -215,7 +215,7 @@ impl WsClient {
 		if data[0] == 0x01 {
 			if let Some(payloads) = parse_rbcf_change_envelope(data) {
 				for payload in payloads {
-					let server_id = payload.subscription_id.clone();
+					let server_id = payload.ephemeral_subscription_id.clone();
 					Self::route_change(shared, &server_id, payload).await;
 				}
 			}
@@ -272,14 +272,14 @@ impl WsClient {
 		let Some(cid) = shared.server_to_client_sub.lock().await.get(server_id).copied() else {
 			return;
 		};
-		payload.subscription_id = cid.to_string();
+		payload.ephemeral_subscription_id = cid.to_string();
 		let sender = shared.active_subs.lock().await.get(&cid).map(|entry| entry.sender.clone());
 		if let Some(sender) = sender {
 			let _ = sender.send(payload).await;
 		}
 	}
 
-	async fn close_subscription(shared: &Shared, server_id: &str) {
+	async fn close_ephemeral_subscription(shared: &Shared, server_id: &str) {
 		let Some(cid) = shared.server_to_client_sub.lock().await.remove(server_id) else {
 			return;
 		};
@@ -334,7 +334,7 @@ impl WsClient {
 			return None;
 		}
 
-		Self::resubscribe_all(&mut write, shared).await;
+		Self::ephemeral_resubscribe_all(&mut write, shared).await;
 		Some((write, read))
 	}
 
@@ -401,34 +401,37 @@ impl WsClient {
 		}
 	}
 
-	async fn resubscribe_all(write: &mut WsWrite, shared: &Shared) {
+	async fn ephemeral_resubscribe_all(write: &mut WsWrite, shared: &Shared) {
 		shared.server_to_client_sub.lock().await.clear();
 
-		let mut calls: BTreeMap<u64, Vec<(u64, WireSubscribeItem)>> = BTreeMap::new();
+		let mut calls: BTreeMap<u64, Vec<(u64, WireEphemeralSubscribeItem)>> = BTreeMap::new();
 		{
 			let mut guard = shared.active_subs.lock().await;
 			for (cid, entry) in guard.iter_mut() {
 				entry.server_id = None;
 				calls.entry(entry.call_id).or_default().push((
 					*cid,
-					WireSubscribeItem {
+					WireEphemeralSubscribeItem {
 						rql: entry.rql.clone(),
-						options: subscription_options_to_wire(&entry.config),
+						options: ephemeral_subscription_options_to_wire(&entry.config),
 					},
 				));
 			}
 		}
 		for (_, mut items) in calls {
 			items.sort_by_key(|(cid, _)| *cid);
-			let (cids, subscriptions): (Vec<u64>, Vec<WireSubscribeItem>) = items.into_iter().unzip();
+			let (cids, ephemeral_subscriptions): (Vec<u64>, Vec<WireEphemeralSubscribeItem>) =
+				items.into_iter().unzip();
 			let req_id = generate_request_id();
 			shared.pending_sub_acks.lock().await.insert(req_id.clone(), cids);
 			let request = Request {
 				id: req_id,
-				payload: RequestPayload::Subscribe(SubscribeRequest {
-					subscriptions,
-					format: Some(shared.format),
-				}),
+				payload: RequestPayload::EphemeralSubscriptionSubscribe(
+					EphemeralSubscriptionSubscribeRequest {
+						ephemeral_subscriptions,
+						format: Some(shared.format),
+					},
+				),
 			};
 			if let Ok(json) = to_string(&request) {
 				let _ = write.send(Message::Text(json.into())).await;

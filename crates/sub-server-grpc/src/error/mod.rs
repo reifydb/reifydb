@@ -9,10 +9,10 @@ use reifydb_value::error::Diagnostic;
 use serde_json::to_string as to_json;
 use tonic::{Code, Status, metadata::MetadataValue};
 
-pub(crate) const SUBSCRIBE_INDEX_HEADER: &str = "x-subscribe-index";
+pub(crate) const EPHEMERAL_SUBSCRIBE_INDEX_HEADER: &str = "x-ephemeral-subscribe-index";
 
-pub(crate) fn with_subscribe_index(mut status: Status, index: usize) -> Status {
-	status.metadata_mut().insert(SUBSCRIBE_INDEX_HEADER, MetadataValue::from(index as u64));
+pub(crate) fn with_ephemeral_subscribe_index(mut status: Status, index: usize) -> Status {
+	status.metadata_mut().insert(EPHEMERAL_SUBSCRIBE_INDEX_HEADER, MetadataValue::from(index as u64));
 	status
 }
 
@@ -29,7 +29,7 @@ pub(crate) fn diagnostic_status(code: Code, diagnostic_code: &str, message: Stri
 pub enum SubServerGrpcError {
 	InvalidParamEncoding(DecodeError),
 
-	InvalidSubscribeOptions {
+	InvalidEphemeralSubscribeOptions {
 		index: usize,
 		message: String,
 	},
@@ -45,7 +45,7 @@ impl fmt::Display for SubServerGrpcError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			SubServerGrpcError::InvalidParamEncoding(e) => write!(f, "Invalid param encoding: {}", e),
-			SubServerGrpcError::InvalidSubscribeOptions {
+			SubServerGrpcError::InvalidEphemeralSubscribeOptions {
 				message,
 				..
 			} => write!(f, "Invalid subscribe options: {}", message),
@@ -62,10 +62,10 @@ impl fmt::Debug for SubServerGrpcError {
 			SubServerGrpcError::InvalidParamEncoding(e) => {
 				f.debug_tuple("InvalidParamEncoding").field(e).finish()
 			}
-			SubServerGrpcError::InvalidSubscribeOptions {
+			SubServerGrpcError::InvalidEphemeralSubscribeOptions {
 				index,
 				message,
-			} => f.debug_struct("InvalidSubscribeOptions")
+			} => f.debug_struct("InvalidEphemeralSubscribeOptions")
 				.field("index", index)
 				.field("message", message)
 				.finish(),
@@ -103,10 +103,10 @@ impl From<SubServerGrpcError> for Status {
 	fn from(err: SubServerGrpcError) -> Self {
 		match err {
 			SubServerGrpcError::InvalidParamEncoding(_) => Status::invalid_argument(err.to_string()),
-			SubServerGrpcError::InvalidSubscribeOptions {
+			SubServerGrpcError::InvalidEphemeralSubscribeOptions {
 				index,
 				..
-			} => with_subscribe_index(Status::invalid_argument(err.to_string()), index),
+			} => with_ephemeral_subscribe_index(Status::invalid_argument(err.to_string()), index),
 			SubServerGrpcError::Unauthenticated(_) => Status::unauthenticated(err.to_string()),
 			SubServerGrpcError::AuthUnavailable(_) => Status::internal(err.to_string()),
 			SubServerGrpcError::Execute(ref inner) => match inner {

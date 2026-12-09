@@ -5,12 +5,13 @@ use async_trait::async_trait;
 use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
 
 use crate::{
-	AdminResult, ChangePayload, CommandResult, LoginResult, QueryResult, WireFormat, subscription::SubscribeItem,
+	AdminResult, ChangePayload, CommandResult, LoginResult, QueryResult, WireFormat,
+	ephemeral_subscription::EphemeralSubscribeItem,
 };
 
 #[async_trait]
-pub trait Subscription: Send {
-	fn subscription_id(&self) -> &str;
+pub trait EphemeralSubscription: Send {
+	fn ephemeral_subscription_id(&self) -> &str;
 	async fn recv(&mut self) -> Option<ChangePayload>;
 }
 
@@ -33,6 +34,9 @@ pub trait ReifyClient: Send {
 	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError>;
 	async fn call_with_meta(&self, name: &str, params: Option<Params>) -> Result<CommandResult, ValueError>;
 
-	async fn subscribe<'a>(&self, items: &[SubscribeItem<'a>]) -> Result<Vec<Box<dyn Subscription>>, ValueError>;
-	async fn unsubscribe(&self, subscription_ids: &[&str]) -> Result<(), ValueError>;
+	async fn ephemeral_subscribe<'a>(
+		&self,
+		items: &[EphemeralSubscribeItem<'a>],
+	) -> Result<Vec<Box<dyn EphemeralSubscription>>, ValueError>;
+	async fn ephemeral_unsubscribe(&self, ephemeral_subscription_ids: &[&str]) -> Result<(), ValueError>;
 }

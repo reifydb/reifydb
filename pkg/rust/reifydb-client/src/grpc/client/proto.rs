@@ -7,18 +7,18 @@ use reifydb_codec::{frame::decode::decode_frames, value::encode_value};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{Value, frame::frame::Frame, subscription::hydration_rows::HydrationRows},
+	value::{Value, ephemeral_subscription::hydration_rows::HydrationRows, frame::frame::Frame},
 };
 use serde_json::from_str as serde_json_from_str;
 use tonic::{Code, Status};
 
 use crate::{
+	ephemeral_subscription::EphemeralSubscriptionConfig,
 	error::ClientError,
 	grpc::generated::{
-		HydrationOptions as ProtoHydrationOptions, NamedParams, OrdinalParams, Params as ProtoParams,
-		SubscribeOptions as ProtoSubscribeOptions, TypedValue, params::Params as ProtoParamsOneof,
+		EphemeralSubscribeOptions as ProtoEphemeralSubscribeOptions, HydrationOptions as ProtoHydrationOptions,
+		NamedParams, OrdinalParams, Params as ProtoParams, TypedValue, params::Params as ProtoParamsOneof,
 	},
-	subscription::SubscriptionConfig,
 };
 
 pub(crate) fn decode_rbcf(bytes: &[u8]) -> Result<Vec<Frame>, ValueError> {
@@ -47,8 +47,10 @@ pub(crate) fn params_to_proto(params: Params) -> Result<Option<ProtoParams>, Val
 	})
 }
 
-pub(crate) fn subscription_options_to_proto(config: &SubscriptionConfig) -> Result<ProtoSubscribeOptions, ValueError> {
-	Ok(ProtoSubscribeOptions {
+pub(crate) fn ephemeral_subscription_options_to_proto(
+	config: &EphemeralSubscriptionConfig,
+) -> Result<ProtoEphemeralSubscribeOptions, ValueError> {
+	Ok(ProtoEphemeralSubscribeOptions {
 		hydration: Some(ProtoHydrationOptions {
 			enabled: Some(config.hydration.enabled),
 			max_rows: config.hydration.rows_max.map(HydrationRows::rows),

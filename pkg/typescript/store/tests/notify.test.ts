@@ -12,7 +12,7 @@ describe('notifications', () => {
     it('one listener notification per delivered batch, however many rows it holds', async () => {
         const client = new FakeClient();
         const store = new Store(client);
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         await flush();
         let notified = 0;
         store.subscribeState(() => {
@@ -27,7 +27,7 @@ describe('notifications', () => {
     it('remove of an unknown rownum does not notify listeners', async () => {
         const client = new FakeClient();
         const store = new Store(client);
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         await flush();
         client.subscribes[0].subscriptions[0].callbacks.onInsert?.([{'#rownum': 1, id: 1, name: 'a'}]);
         let notified = 0;

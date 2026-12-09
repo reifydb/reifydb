@@ -51,7 +51,7 @@ fn valid_rbcf_decodes_to_its_changes_with_no_error() {
 }
 
 #[test]
-fn a_change_event_splits_into_one_payload_per_listed_subscription() {
+fn a_change_event_splits_into_one_payload_per_listed_ephemeral_subscription() {
 	// Sending every entry to every handle, or dropping the empty one, hands a subscription another's rows.
 	let (first_tx, mut first_rx) = unbounded_channel();
 	let (second_tx, mut second_rx) = unbounded_channel();
@@ -77,15 +77,15 @@ fn a_change_event_splits_into_one_payload_per_listed_subscription() {
 		ChangeEvent {
 			entries: vec![
 				ChangeEntry {
-					subscription_id: "1".to_string(),
+					ephemeral_subscription_id: "1".to_string(),
 					rbcf: bytes.clone(),
 				},
 				ChangeEntry {
-					subscription_id: "2".to_string(),
+					ephemeral_subscription_id: "2".to_string(),
 					rbcf: Vec::new(),
 				},
 				ChangeEntry {
-					subscription_id: "3".to_string(),
+					ephemeral_subscription_id: "3".to_string(),
 					rbcf: bytes.clone(),
 				},
 			],

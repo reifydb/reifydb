@@ -12,7 +12,7 @@ use reifydb_runtime::{
 	context::{clock::Clock, rng::Rng},
 };
 use reifydb_value::value::{
-	duration::Duration, server::connections::Connections, subscription::hydration_rows::HydrationRows,
+	duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, server::connections::Connections,
 };
 use tracing::instrument;
 
@@ -28,11 +28,11 @@ pub struct StateConfig {
 
 	pub admin_enabled: bool,
 
-	pub subscribe_hydration_rows_max: HydrationRows,
+	pub ephemeral_subscribe_hydration_rows_max: HydrationRows,
 
-	pub subscribe_min_throttle: Duration,
+	pub ephemeral_subscribe_min_throttle: Duration,
 
-	pub subscribe_min_linger: Duration,
+	pub ephemeral_subscribe_min_linger: Duration,
 
 	pub claim_wait_max: Duration,
 
@@ -48,9 +48,9 @@ impl Default for StateConfig {
 			request_timeout: Duration::from_seconds(60).unwrap(),
 			connections_max: Connections::new(10_000),
 			admin_enabled: false,
-			subscribe_hydration_rows_max: HydrationRows::new(10_000),
-			subscribe_min_throttle: Duration::from_milliseconds(50).unwrap(),
-			subscribe_min_linger: Duration::zero(),
+			ephemeral_subscribe_hydration_rows_max: HydrationRows::new(10_000),
+			ephemeral_subscribe_min_throttle: Duration::from_milliseconds(50).unwrap(),
+			ephemeral_subscribe_min_linger: Duration::zero(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
 			claim_lease_ttl: Duration::from_seconds(30).unwrap(),
 			claim_max_parked: 10_000,
@@ -83,18 +83,18 @@ impl StateConfig {
 		self
 	}
 
-	pub fn subscribe_hydration_rows_max(mut self, n: HydrationRows) -> Self {
-		self.subscribe_hydration_rows_max = n;
+	pub fn ephemeral_subscribe_hydration_rows_max(mut self, n: HydrationRows) -> Self {
+		self.ephemeral_subscribe_hydration_rows_max = n;
 		self
 	}
 
-	pub fn subscribe_min_throttle(mut self, interval: Duration) -> Self {
-		self.subscribe_min_throttle = interval;
+	pub fn ephemeral_subscribe_min_throttle(mut self, interval: Duration) -> Self {
+		self.ephemeral_subscribe_min_throttle = interval;
 		self
 	}
 
-	pub fn subscribe_min_linger(mut self, interval: Duration) -> Self {
-		self.subscribe_min_linger = interval;
+	pub fn ephemeral_subscribe_min_linger(mut self, interval: Duration) -> Self {
+		self.ephemeral_subscribe_min_linger = interval;
 		self
 	}
 
@@ -199,13 +199,13 @@ impl AppState {
 	}
 
 	#[inline]
-	pub fn subscribe_hydration_rows_max(&self) -> HydrationRows {
-		self.config.subscribe_hydration_rows_max
+	pub fn ephemeral_subscribe_hydration_rows_max(&self) -> HydrationRows {
+		self.config.ephemeral_subscribe_hydration_rows_max
 	}
 
 	#[inline]
-	pub fn subscribe_min_throttle(&self) -> Duration {
-		self.config.subscribe_min_throttle
+	pub fn ephemeral_subscribe_min_throttle(&self) -> Duration {
+		self.config.ephemeral_subscribe_min_throttle
 	}
 
 	#[inline]
@@ -225,19 +225,19 @@ impl AppState {
 
 	pub fn clamp_throttle(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.config.subscribe_min_throttle),
+			Some(d) if !d.is_zero() => d.max(self.config.ephemeral_subscribe_min_throttle),
 			_ => Duration::zero(),
 		}
 	}
 
 	#[inline]
-	pub fn subscribe_min_linger(&self) -> Duration {
-		self.config.subscribe_min_linger
+	pub fn ephemeral_subscribe_min_linger(&self) -> Duration {
+		self.config.ephemeral_subscribe_min_linger
 	}
 
 	pub fn clamp_linger(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.config.subscribe_min_linger),
+			Some(d) if !d.is_zero() => d.max(self.config.ephemeral_subscribe_min_linger),
 			_ => Duration::zero(),
 		}
 	}

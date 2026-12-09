@@ -23,22 +23,24 @@ use tonic::{
 
 use super::generated::{
 	AdminRequest as ProtoAdminRequest, AuthenticateRequest as ProtoAuthenticateRequest,
-	CommandRequest as ProtoCommandRequest, LogoutRequest as ProtoLogoutRequest,
-	OperationRequest as ProtoOperationRequest, QueryRequest as ProtoQueryRequest,
-	QueueClaimRequest as ProtoQueueClaimRequest, SubscribeItem as ProtoSubscribeItem,
-	SubscribeRequest as ProtoSubscribeRequest, SubscriptionEvent, UnsubscribeRequest as ProtoUnsubscribeRequest,
-	reify_db_client::ReifyDbClient, subscription_event,
+	CommandRequest as ProtoCommandRequest, EphemeralSubscribeItem as ProtoEphemeralSubscribeItem,
+	EphemeralSubscriptionEvent,
+	EphemeralSubscriptionSubscribeRequest as ProtoEphemeralSubscriptionSubscribeRequest,
+	EphemeralSubscriptionUnsubscribeRequest as ProtoEphemeralSubscriptionUnsubscribeRequest,
+	LogoutRequest as ProtoLogoutRequest, OperationRequest as ProtoOperationRequest,
+	QueryRequest as ProtoQueryRequest, QueueClaimRequest as ProtoQueueClaimRequest, ephemeral_subscription_event,
+	reify_db_client::ReifyDbClient,
 };
 use crate::{
 	AdminResult, CommandResult, FrameChange, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions,
 	ResponseMeta, WireFormat,
 	changes::frames_to_changes,
+	ephemeral_subscription::EphemeralSubscribeItem,
 	error::ClientError,
 	grpc::client::{
-		proto::{decode_rbcf, params_to_proto, status_to_error, subscription_options_to_proto},
+		proto::{decode_rbcf, ephemeral_subscription_options_to_proto, params_to_proto, status_to_error},
 		stream::{StreamReader, StreamTask},
 	},
-	subscription::SubscribeItem,
 };
 
 mod client_trait;
@@ -304,26 +306,29 @@ impl GrpcClient {
 		decode_rbcf(&response.into_inner().rbcf)
 	}
 
-	pub async fn subscribe(&self, items: &[SubscribeItem<'_>]) -> Result<Vec<GrpcSubscription>, ValueError> {
-		let items: Vec<ProtoSubscribeItem> = items
+	pub async fn ephemeral_subscribe(
+		&self,
+		items: &[EphemeralSubscribeItem<'_>],
+	) -> Result<Vec<GrpcEphemeralSubscription>, ValueError> {
+		let items: Vec<ProtoEphemeralSubscribeItem> = items
 			.iter()
 			.map(|item| {
-				Ok(ProtoSubscribeItem {
+				Ok(ProtoEphemeralSubscribeItem {
 					rql: item.rql.to_string(),
-					options: Some(subscription_options_to_proto(&item.config)?),
+					options: Some(ephemeral_subscription_options_to_proto(&item.config)?),
 				})
 			})
 			.collect::<Result<_, ValueError>>()?;
 
 		let mut client = self.inner.clone();
-		let mut req = Request::new(ProtoSubscribeRequest {
-			subscriptions: items.clone(),
+		let mut req = Request::new(ProtoEphemeralSubscriptionSubscribeRequest {
+			ephemeral_subscriptions: items.clone(),
 		});
 		self.attach_auth(&mut req);
 
-		let response = client.subscribe(req).await.map_err(status_to_error)?;
+		let response = client.ephemeral_subscription_subscribe(req).await.map_err(status_to_error)?;
 		let mut stream = response.into_inner();
-		let server_ids = consume_subscribed(&mut stream, items.len()).await?;
+		let server_ids = consume_ephemeral_subscribed(&mut stream, items.len()).await?;
 
 		let mut receivers = Vec::with_capacity(server_ids.len());
 		{
@@ -354,18 +359,18 @@ impl GrpcClient {
 		Ok(server_ids
 			.into_iter()
 			.zip(receivers)
-			.map(|(subscription_id, rx)| GrpcSubscription {
-				subscription_id,
+			.map(|(ephemeral_subscription_id, rx)| GrpcEphemeralSubscription {
+				ephemeral_subscription_id,
 				rx,
 				_task: task.clone(),
 			})
 			.collect())
 	}
 
-	pub async fn unsubscribe(&self, subscription_ids: &[&str]) -> Result<(), ValueError> {
+	pub async fn ephemeral_unsubscribe(&self, ephemeral_subscription_ids: &[&str]) -> Result<(), ValueError> {
 		let targets: Vec<String> = {
 			let mut routes = self.routes.lock().await;
-			subscription_ids
+			ephemeral_subscription_ids
 				.iter()
 				.map(|handle_id| {
 					let server_id = routes
@@ -382,13 +387,13 @@ impl GrpcClient {
 				})
 				.collect()
 		};
-		let request = ProtoUnsubscribeRequest {
-			subscription_ids: targets,
+		let request = ProtoEphemeralSubscriptionUnsubscribeRequest {
+			ephemeral_subscription_ids: targets,
 		};
 		let mut client = self.inner.clone();
 		let mut req = Request::new(request);
 		self.attach_auth(&mut req);
-		client.unsubscribe(req).await.map_err(status_to_error)?;
+		client.ephemeral_subscription_unsubscribe(req).await.map_err(status_to_error)?;
 		Ok(())
 	}
 
@@ -415,19 +420,19 @@ fn attach_token<T>(request: &mut Request<T>, token: &Option<String>) {
 	}
 }
 
-pub(crate) async fn consume_subscribed(
-	stream: &mut Streaming<SubscriptionEvent>,
+pub(crate) async fn consume_ephemeral_subscribed(
+	stream: &mut Streaming<EphemeralSubscriptionEvent>,
 	expected: usize,
 ) -> Result<Vec<String>, ValueError> {
 	let first = stream.message().await.map_err(status_to_error)?.ok_or_else(|| {
 		ClientError::UnexpectedResponse("Stream closed before receiving subscription IDs".to_string())
 	})?;
-	let Some(subscription_event::Event::Subscribed(subscribed)) = first.event else {
+	let Some(ephemeral_subscription_event::Event::Subscribed(subscribed)) = first.event else {
 		return Err(
 			ClientError::UnexpectedResponse("Expected SubscribedEvent as first message".to_string()).into()
 		);
 	};
-	let mut acked = subscribed.subscriptions;
+	let mut acked = subscribed.ephemeral_subscriptions;
 	if acked.len() != expected {
 		return Err(ClientError::UnexpectedResponse(format!(
 			"Subscribed acknowledged {} of {} subscriptions",
@@ -437,18 +442,18 @@ pub(crate) async fn consume_subscribed(
 		.into());
 	}
 	acked.sort_by_key(|item| item.index);
-	Ok(acked.into_iter().map(|item| item.subscription_id).collect())
+	Ok(acked.into_iter().map(|item| item.ephemeral_subscription_id).collect())
 }
 
-pub struct GrpcSubscription {
-	subscription_id: String,
+pub struct GrpcEphemeralSubscription {
+	ephemeral_subscription_id: String,
 	rx: mpsc::UnboundedReceiver<Result<RawChangePayload, ValueError>>,
 	_task: Arc<StreamTask>,
 }
 
-impl GrpcSubscription {
-	pub fn subscription_id(&self) -> &str {
-		&self.subscription_id
+impl GrpcEphemeralSubscription {
+	pub fn ephemeral_subscription_id(&self) -> &str {
+		&self.ephemeral_subscription_id
 	}
 
 	pub async fn recv(&mut self) -> Option<GrpcChange> {
@@ -464,8 +469,8 @@ impl GrpcSubscription {
 	}
 }
 
-pub struct GrpcSubscriptionAdapter {
-	inner: GrpcSubscription,
+pub struct GrpcEphemeralSubscriptionAdapter {
+	inner: GrpcEphemeralSubscription,
 }
 
 #[cfg(test)]

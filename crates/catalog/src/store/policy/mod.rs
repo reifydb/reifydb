@@ -33,7 +33,7 @@ pub(crate) fn convert_policy<K>(multi: MultiVersionRow<K>) -> Result<Policy, Val
 		"namespace" => PolicyTargetType::Namespace,
 		"procedure" => PolicyTargetType::Procedure,
 		"function" => PolicyTargetType::Function,
-		"subscription" => PolicyTargetType::Subscription,
+		"ephemeral subscription" => PolicyTargetType::EphemeralSubscription,
 		"series" => PolicyTargetType::Series,
 		"dictionary" => PolicyTargetType::Dictionary,
 		"session" => PolicyTargetType::Session,

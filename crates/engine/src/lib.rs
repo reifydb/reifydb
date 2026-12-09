@@ -12,6 +12,7 @@ pub mod backfill;
 pub mod bulk_insert;
 pub mod engine;
 pub mod environment;
+pub mod ephemeral_subscription;
 pub mod error;
 pub mod flow_check;
 pub mod flow_sync;
@@ -24,7 +25,6 @@ pub mod queue;
 pub mod remote;
 pub mod run_tests;
 pub mod session;
-pub mod subscription;
 pub mod transaction;
 pub mod vm;
 

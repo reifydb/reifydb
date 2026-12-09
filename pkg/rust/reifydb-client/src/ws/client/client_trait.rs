@@ -5,19 +5,19 @@ use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Fram
 
 use crate::{
 	AdminResult, ChangePayload, CommandResult, LoginResult, QueryResult, WireFormat,
-	client::{ReifyClient, Subscription as ClientSubscription},
-	subscription::SubscribeItem,
-	ws::client::{WsClient, WsSubscription},
+	client::{EphemeralSubscription as ClientEphemeralSubscription, ReifyClient},
+	ephemeral_subscription::EphemeralSubscribeItem,
+	ws::client::{WsClient, WsEphemeralSubscription},
 };
 
 #[async_trait::async_trait]
-impl ClientSubscription for WsSubscription {
-	fn subscription_id(&self) -> &str {
-		WsSubscription::subscription_id(self)
+impl ClientEphemeralSubscription for WsEphemeralSubscription {
+	fn ephemeral_subscription_id(&self) -> &str {
+		WsEphemeralSubscription::ephemeral_subscription_id(self)
 	}
 
 	async fn recv(&mut self) -> Option<ChangePayload> {
-		WsSubscription::recv(self).await
+		WsEphemeralSubscription::recv(self).await
 	}
 }
 
@@ -79,18 +79,18 @@ impl ReifyClient for WsClient {
 		WsClient::call_with_meta(self, name, params).await
 	}
 
-	async fn subscribe<'a>(
+	async fn ephemeral_subscribe<'a>(
 		&self,
-		items: &[SubscribeItem<'a>],
-	) -> Result<Vec<Box<dyn ClientSubscription>>, ValueError> {
-		Ok(WsClient::subscribe(self, items)
+		items: &[EphemeralSubscribeItem<'a>],
+	) -> Result<Vec<Box<dyn ClientEphemeralSubscription>>, ValueError> {
+		Ok(WsClient::ephemeral_subscribe(self, items)
 			.await?
 			.into_iter()
-			.map(|subscription| Box::new(subscription) as Box<dyn ClientSubscription>)
+			.map(|subscription| Box::new(subscription) as Box<dyn ClientEphemeralSubscription>)
 			.collect())
 	}
 
-	async fn unsubscribe(&self, subscription_ids: &[&str]) -> Result<(), ValueError> {
-		WsClient::unsubscribe(self, subscription_ids).await
+	async fn ephemeral_unsubscribe(&self, ephemeral_subscription_ids: &[&str]) -> Result<(), ValueError> {
+		WsClient::ephemeral_unsubscribe(self, ephemeral_subscription_ids).await
 	}
 }

@@ -9,14 +9,14 @@ mod boot;
 mod builder;
 mod context;
 mod database;
+#[cfg(feature = "sub_flow")]
+mod ephemeral_subscribe;
 pub mod event;
 mod health;
 pub mod progress;
 mod session;
 #[cfg(feature = "sub_flow")]
 mod settle;
-#[cfg(feature = "sub_flow")]
-mod subscribe;
 pub mod subsystem;
 pub mod system;
 pub mod vendor;
@@ -47,7 +47,7 @@ pub use reifydb_core::{
 	event::EventBus,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
-		subscription::HydrationConfig,
+		ephemeral_subscription::HydrationConfig,
 	},
 };
 pub use reifydb_derive as derive;
@@ -141,7 +141,7 @@ pub use reifydb_sub_store as sub_store;
 #[cfg(feature = "column")]
 pub use reifydb_sub_store::column::error::SubStoreError;
 #[cfg(feature = "sub_flow")]
-pub use reifydb_sub_subscription as sub_subscription;
+pub use reifydb_sub_subscription_ephemeral as sub_subscription_ephemeral;
 #[cfg(not(reifydb_single_threaded))]
 pub use reifydb_sub_task as sub_task;
 #[cfg(feature = "sub_tracing")]
@@ -162,6 +162,8 @@ pub mod testing {
 	pub use reifydb_testing_flow as flow;
 	pub use reifydb_testing_sdk as sdk;
 }
+#[cfg(feature = "sub_flow")]
+pub use ephemeral_subscribe::EphemeralSubscription;
 pub use reifydb_transaction as transaction;
 pub use reifydb_transaction::{
 	error::TransactionError, multi::transaction::MultiTransaction, single::SingleTransaction,
@@ -191,7 +193,5 @@ pub use reifydb_value::{
 pub use settle::CaughtUp;
 #[cfg(all(feature = "sub_flow", reifydb_dst))]
 pub use settle::{SettleBudget, Settled};
-#[cfg(feature = "sub_flow")]
-pub use subscribe::Subscription;
 pub mod test;
 pub use session::Session;

@@ -8,44 +8,47 @@
 use std::fmt;
 
 use reifydb_client::{
-	GrpcClient, GrpcClientOptions, GrpcSubscription, RawChangePayload, ReconnectOptions, SubscribeItem,
-	SubscriptionConfig, WireFormat, reconnect_attempts::ReconnectAttempts, value::error::ValueError,
+	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, GrpcClientOptions, GrpcEphemeralSubscription,
+	RawChangePayload, ReconnectOptions, WireFormat, reconnect_attempts::ReconnectAttempts,
+	value::error::ValueError,
 };
 use tokio::{select, sync::watch};
 
 #[derive(Debug)]
-pub enum RemoteSubscriptionError {
+pub enum RemoteEphemeralSubscriptionError {
 	Connect(String),
-	Subscribe(String),
+	EphemeralSubscribe(String),
 }
 
-impl fmt::Display for RemoteSubscriptionError {
+impl fmt::Display for RemoteEphemeralSubscriptionError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			RemoteSubscriptionError::Connect(e) => write!(f, "Failed to connect to remote: {}", e),
-			RemoteSubscriptionError::Subscribe(e) => write!(f, "Remote subscribe failed: {}", e),
+			RemoteEphemeralSubscriptionError::Connect(e) => write!(f, "Failed to connect to remote: {}", e),
+			RemoteEphemeralSubscriptionError::EphemeralSubscribe(e) => {
+				write!(f, "Remote subscribe failed: {}", e)
+			}
 		}
 	}
 }
 
-pub struct RemoteSubscription {
-	inner: GrpcSubscription,
-	subscription_id: String,
+pub struct RemoteEphemeralSubscription {
+	inner: GrpcEphemeralSubscription,
+	ephemeral_subscription_id: String,
 }
 
-impl RemoteSubscription {
-	pub fn subscription_id(&self) -> &str {
-		&self.subscription_id
+impl RemoteEphemeralSubscription {
+	pub fn ephemeral_subscription_id(&self) -> &str {
+		&self.ephemeral_subscription_id
 	}
 }
 
 pub async fn connect_remote(
 	address: &str,
 	body: &str,
-	config: SubscriptionConfig,
+	config: EphemeralSubscriptionConfig,
 	token: Option<&str>,
 	wire_format: WireFormat,
-) -> Result<RemoteSubscription, RemoteSubscriptionError> {
+) -> Result<RemoteEphemeralSubscription, RemoteEphemeralSubscriptionError> {
 	let options = GrpcClientOptions {
 		format: wire_format,
 		reconnect: ReconnectOptions {
@@ -55,26 +58,30 @@ pub async fn connect_remote(
 	};
 	let mut client = GrpcClient::connect_with_options(address, options)
 		.await
-		.map_err(|e| RemoteSubscriptionError::Connect(e.to_string()))?;
+		.map_err(|e| RemoteEphemeralSubscriptionError::Connect(e.to_string()))?;
 	if let Some(t) = token {
 		client.authenticate(t);
 	}
 	let sub = client
-		.subscribe(&[SubscribeItem::new(body, config)])
+		.ephemeral_subscribe(&[EphemeralSubscribeItem::new(body, config)])
 		.await
-		.map_err(|e| RemoteSubscriptionError::Subscribe(e.to_string()))?
+		.map_err(|e| RemoteEphemeralSubscriptionError::EphemeralSubscribe(e.to_string()))?
 		.into_iter()
 		.next()
-		.ok_or_else(|| RemoteSubscriptionError::Subscribe("remote acknowledged no subscription".to_string()))?;
-	let subscription_id = sub.subscription_id().to_string();
-	Ok(RemoteSubscription {
+		.ok_or_else(|| {
+			RemoteEphemeralSubscriptionError::EphemeralSubscribe(
+				"remote acknowledged no subscription".to_string(),
+			)
+		})?;
+	let ephemeral_subscription_id = sub.ephemeral_subscription_id().to_string();
+	Ok(RemoteEphemeralSubscription {
 		inner: sub,
-		subscription_id,
+		ephemeral_subscription_id,
 	})
 }
 
 pub async fn proxy_remote_to_sink<F>(
-	mut remote_sub: RemoteSubscription,
+	mut remote_sub: RemoteEphemeralSubscription,
 	mut shutdown: watch::Receiver<bool>,
 	mut sink: F,
 ) -> Result<(), ValueError>

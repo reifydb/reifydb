@@ -4,10 +4,10 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::value::decode_value;
-use reifydb_core::interface::catalog::subscription::{HydrationConfig, SubscribeOptions};
+use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration, subscription::hydration_rows::HydrationRows},
+	value::{Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
 };
 
 use crate::{
@@ -38,11 +38,13 @@ fn typed_value_to_value(tv: TypedValue) -> Result<Value, SubServerGrpcError> {
 	Ok(decode_value(&tv.encoded)?)
 }
 
-pub fn proto_subscribe_options(proto: Option<generated::SubscribeOptions>) -> Result<SubscribeOptions, String> {
+pub fn proto_ephemeral_subscribe_options(
+	proto: Option<generated::EphemeralSubscribeOptions>,
+) -> Result<EphemeralSubscribeOptions, String> {
 	let Some(proto) = proto else {
-		return Ok(SubscribeOptions::default());
+		return Ok(EphemeralSubscribeOptions::default());
 	};
-	Ok(SubscribeOptions {
+	Ok(EphemeralSubscribeOptions {
 		hydration: proto.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
 			enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
 			rows_max: hydration.max_rows.map(HydrationRows::new),

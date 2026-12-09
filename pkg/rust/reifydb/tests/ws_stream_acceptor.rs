@@ -23,7 +23,7 @@ use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
 
 const AUTH: &str = r#"{"id":"1","type":"Auth","payload":{"token":"t"}}"#;
 const QUERY: &str = r#"{"id":"2","type":"Query","payload":{"rql":"FROM demo::note MAP { id, body }"}}"#;
-const SUBSCRIBE: &str = r#"{"id":"3","type":"Subscribe","payload":{"subscriptions":[{"rql":"FROM demo::note"}]}}"#;
+const SUBSCRIBE: &str = r#"{"id":"3","type":"EphemeralSubscriptionSubscribe","payload":{"ephemeral_subscriptions":[{"rql":"FROM demo::note"}]}}"#;
 const PROJECT_URL: &str = "ws://localhost/v1/project/p-1";
 
 fn database(connections_max: usize) -> Database {
@@ -122,19 +122,20 @@ fn a_duplex_stream_answers_like_a_tcp_client() {
 }
 
 #[test]
-fn a_duplex_stream_receives_subscription_changes() {
+fn a_duplex_stream_receives_ephemeral_subscription_changes() {
 	// A subscription opened over a handed-in stream must push a row inserted afterwards.
 	let db = database(10);
 	let acceptor = db.sub_server_ws().expect("ws subsystem").acceptor();
 	let runtime = Runtime::new().expect("test runtime");
-	let (mut via_duplex, subscription_id) = runtime.block_on(async {
+	let (mut via_duplex, ephemeral_subscription_id) = runtime.block_on(async {
 		let mut via_duplex = over_duplex(&acceptor).await;
 		let auth = request(&mut via_duplex, AUTH).await;
 		assert_eq!(auth["type"], "Auth", "{auth}");
 		let subscribed = request(&mut via_duplex, SUBSCRIBE).await;
-		assert_eq!(subscribed["type"], "Subscribed", "{subscribed}");
-		let subscription_id = subscribed["payload"]["subscriptions"][0]["subscription_id"].clone();
-		(via_duplex, subscription_id)
+		assert_eq!(subscribed["type"], "EphemeralSubscriptionSubscribed", "{subscribed}");
+		let ephemeral_subscription_id =
+			subscribed["payload"]["ephemeral_subscriptions"][0]["ephemeral_subscription_id"].clone();
+		(via_duplex, ephemeral_subscription_id)
 	});
 
 	db.command_as_root("INSERT demo::note [{ id: 2, body: 'second' }]", Params::None).expect("insert second row");
@@ -142,12 +143,12 @@ fn a_duplex_stream_receives_subscription_changes() {
 	runtime.block_on(async {
 		loop {
 			let push = next_json(&mut via_duplex).await;
-			if push["type"] != "Change" {
+			if push["type"] != "EphemeralSubscriptionChange" {
 				continue;
 			}
 			let entries = push["payload"]["entries"].as_array().expect("a change carries entries");
 			if let Some(entry) = entries.iter().find(|entry| entry["body"].to_string().contains("second")) {
-				assert_eq!(entry["subscription_id"], subscription_id, "{push}");
+				assert_eq!(entry["ephemeral_subscription_id"], ephemeral_subscription_id, "{push}");
 				break;
 			}
 		}

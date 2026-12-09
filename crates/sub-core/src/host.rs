@@ -6,16 +6,16 @@ use std::{
 	future::Future,
 };
 
-use reifydb_core::interface::catalog::subscription::{SubscribeOptions, SubscribeOutcome};
+use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use reifydb_value::{
 	params::Params,
-	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
+	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
 };
 
 #[derive(Clone)]
-pub struct SubscribeContext {
+pub struct EphemeralSubscribeContext {
 	engine: StandardEngine,
 	clock: Clock,
 	rng: Rng,
@@ -24,7 +24,7 @@ pub struct SubscribeContext {
 	linger_min: Duration,
 }
 
-impl SubscribeContext {
+impl EphemeralSubscribeContext {
 	pub fn new(
 		engine: StandardEngine,
 		clock: Clock,
@@ -83,16 +83,16 @@ impl SubscribeContext {
 	}
 }
 
-pub trait SubscribeHost: Send + Sync {
+pub trait EphemeralSubscribeHost: Send + Sync {
 	type Error: Debug + Display + Send + Sync + 'static;
 
-	fn context(&self) -> &SubscribeContext;
+	fn context(&self) -> &EphemeralSubscribeContext;
 
-	fn execute_subscribe(
+	fn execute_ephemeral_subscribe(
 		&self,
 		identity: IdentityId,
 		query: String,
 		params: Params,
-		options: SubscribeOptions,
-	) -> impl Future<Output = Result<SubscribeOutcome, Self::Error>> + Send;
+		options: EphemeralSubscribeOptions,
+	) -> impl Future<Output = Result<EphemeralSubscribeOutcome, Self::Error>> + Send;
 }

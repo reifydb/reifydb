@@ -2,15 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(not(reifydb_single_threaded))]
-pub use host::{dispatch, dispatch_subscribe};
+pub use host::{dispatch, dispatch_ephemeral_subscribe};
 
 #[cfg(not(reifydb_single_threaded))]
 mod host {
 	use std::sync::Arc;
 
 	use reifydb_core::{
-		actors::server::{ServerMessage, ServerResponse, ServerSubscribeResponse, build_server_message},
-		interface::catalog::subscription::{SubscribeOptions, SubscribeOutcome},
+		actors::server::{
+			ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, build_server_message,
+		},
+		interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		metrics::execution::ExecutionMetrics,
 	};
 	use reifydb_runtime::{actor::reply::reply_channel, context::clock::Instant};
@@ -40,16 +42,16 @@ mod host {
 		Ok((frames, metrics))
 	}
 
-	#[instrument(name = "dispatch::subscribe", level = "debug", skip_all, fields(op = ?ctx.operation))]
-	pub async fn dispatch_subscribe(
+	#[instrument(name = "dispatch::ephemeral_subscribe", level = "debug", skip_all, fields(op = ?ctx.operation))]
+	pub async fn dispatch_ephemeral_subscribe(
 		state: &AppState,
 		mut ctx: RequestContext,
-		options: SubscribeOptions,
-	) -> Result<SubscribeOutcome, ExecuteError> {
+		options: EphemeralSubscribeOptions,
+	) -> Result<EphemeralSubscribeOutcome, ExecuteError> {
 		run_pre_execute(state, &mut ctx).await?;
 		let start = state.clock().instant();
-		let response = send_subscribe_message(state, &ctx, options).await?;
-		let (outcome, metrics) = finalize_subscribe_metrics(response, start)?;
+		let response = send_ephemeral_subscribe_message(state, &ctx, options).await?;
+		let (outcome, metrics) = finalize_ephemeral_subscribe_metrics(response, start)?;
 		run_post_execute(state, &ctx, &metrics, 0).await;
 		Ok(outcome)
 	}
@@ -96,14 +98,14 @@ mod host {
 			.map_err(|_| ExecuteError::Disconnected)
 	}
 
-	#[instrument(name = "dispatch::send_subscribe_message", level = "debug", skip_all)]
-	async fn send_subscribe_message(
+	#[instrument(name = "dispatch::send_ephemeral_subscribe_message", level = "debug", skip_all)]
+	async fn send_ephemeral_subscribe_message(
 		state: &AppState,
 		ctx: &RequestContext,
-		options: SubscribeOptions,
-	) -> Result<ServerSubscribeResponse, ExecuteError> {
+		options: EphemeralSubscribeOptions,
+	) -> Result<ServerEphemeralSubscribeResponse, ExecuteError> {
 		let (reply, receiver) = reply_channel();
-		let msg = ServerMessage::Subscribe {
+		let msg = ServerMessage::EphemeralSubscribe {
 			identity: ctx.identity,
 			rql: ctx.rql.clone(),
 			params: ctx.params.clone(),
@@ -148,17 +150,17 @@ mod host {
 	}
 
 	#[inline]
-	fn finalize_subscribe_metrics(
-		response: ServerSubscribeResponse,
+	fn finalize_ephemeral_subscribe_metrics(
+		response: ServerEphemeralSubscribeResponse,
 		start: Instant,
-	) -> Result<(SubscribeOutcome, ExecutionMetrics), ExecuteError> {
+	) -> Result<(EphemeralSubscribeOutcome, ExecutionMetrics), ExecuteError> {
 		let wall_duration = start.elapsed();
 		let (outcome, compute_duration) = match response {
-			ServerSubscribeResponse::Subscribed {
+			ServerEphemeralSubscribeResponse::EphemeralSubscribed {
 				outcome,
 				duration,
 			} => (outcome, duration),
-			ServerSubscribeResponse::EngineError {
+			ServerEphemeralSubscribeResponse::EngineError {
 				diagnostic,
 				rql,
 			} => {

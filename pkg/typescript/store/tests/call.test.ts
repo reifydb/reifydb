@@ -22,9 +22,9 @@ describe('per-tick subscription opening', () => {
         // React runs a page's mount effects in one synchronous pass, so this is the whole point:
         // six hooks on a dashboard become one round trip rather than six.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(results, null);
-        store.subscribe(regions, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
+        store.ephemeralSubscribe(regions, null);
         await flush();
 
         expect(client.subscribes).toHaveLength(1);
@@ -35,8 +35,8 @@ describe('per-tick subscription opening', () => {
         // The ack reports ids by index against the subscriptions that were sent. Reading them in the
         // wrong order would leave every entry ready and every later unsubscribe aimed elsewhere.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
 
         client.subscribes[0].resolve(['sub-monitors', 'sub-results']);
@@ -48,7 +48,7 @@ describe('per-tick subscription opening', () => {
         store.reset();
         await flush();
         expect(client.unsubscribes).toHaveLength(1);
-        expect([...client.unsubscribes[0].subscriptionIds].sort()).toEqual([
+        expect([...client.unsubscribes[0].ephemeralSubscriptionIds].sort()).toEqual([
             'sub-monitors',
             'sub-results'
         ]);
@@ -58,8 +58,8 @@ describe('per-tick subscription opening', () => {
         // One ack covers all of them, so a refusal is not one subscription's problem. An entry left
         // loading would render as a spinner that never resolves.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
 
         const error = new Error('denied');
@@ -75,8 +75,8 @@ describe('per-tick subscription opening', () => {
         // A short ack is the one failure that looks like success. Without this the entry would stay
         // loading for the life of the page with nothing recorded anywhere.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
 
         client.subscribes[0].resolve(['sub-monitors']);
@@ -91,15 +91,15 @@ describe('per-tick subscription opening', () => {
         // already in the batch by the time the release lands. Its id has to be given back or the
         // subscription outlives everything holding it.
         const {client, store} = perTick();
-        const release = store.subscribe(monitors, null);
-        store.subscribe(results, null);
+        const release = store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
         release();
         await flush();
 
         client.subscribes[0].resolve(['sub-monitors', 'sub-results']);
         await flush();
 
-        expect(client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-monitors']]);
+        expect(client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-monitors']]);
         expect(store.getEntry(results, null).status).toBe('ready');
     });
 
@@ -107,7 +107,7 @@ describe('per-tick subscription opening', () => {
         // reset closes synchronously, so the queue can hold entries with nothing left behind them.
         // Sending those opens subscriptions on the server that no release will ever reach.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
+        store.ephemeralSubscribe(monitors, null);
         store.reset();
         await flush();
 
@@ -118,9 +118,9 @@ describe('per-tick subscription opening', () => {
         // A subscription that starts after the page has settled cannot wait for a batch that will
         // never be filled, so each tick has to close its own.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
+        store.ephemeralSubscribe(monitors, null);
         await flush();
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
 
         expect(client.subscribes).toHaveLength(2);
@@ -132,8 +132,8 @@ describe('per-tick subscription opening', () => {
         // Deduplication happens before anything is queued, so batching must not turn one shared
         // subscription into two subscriptions that both deliver into the same entry.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(monitors, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(monitors, null);
         await flush();
 
         expect(client.subscribes).toHaveLength(1);
@@ -144,8 +144,8 @@ describe('per-tick subscription opening', () => {
         // Every subscription carries its own callbacks into the batch. If they were shared or mixed up the
         // rows would land on another entry, which no id check would catch.
         const {client, store} = perTick();
-        store.subscribe(monitors, null);
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(monitors, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
         client.subscribes[0].resolve(['sub-monitors', 'sub-results']);
         await flush();
@@ -159,8 +159,8 @@ describe('per-tick subscription opening', () => {
     it('gives back every subscription released in one tick in a single unsubscribe', async () => {
         // An unsubscribe per release would turn a page unmount into one round trip per hook.
         const {client, store} = perTick();
-        const releaseMonitors = store.subscribe(monitors, null);
-        const releaseResults = store.subscribe(results, null);
+        const releaseMonitors = store.ephemeralSubscribe(monitors, null);
+        const releaseResults = store.ephemeralSubscribe(results, null);
         await flush();
         client.subscribes[0].resolve(['sub-monitors', 'sub-results']);
         await flush();
@@ -169,14 +169,14 @@ describe('per-tick subscription opening', () => {
         releaseResults();
         await flush();
 
-        expect(client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-monitors', 'sub-results']]);
+        expect(client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-monitors', 'sub-results']]);
     });
 
     it('gives back every subscription released before the ack in a single unsubscribe', async () => {
         // Each late id given back on its own would cost one unsubscribe per hook of an unmounted page.
         const {client, store} = perTick();
-        const releaseMonitors = store.subscribe(monitors, null);
-        const releaseResults = store.subscribe(results, null);
+        const releaseMonitors = store.ephemeralSubscribe(monitors, null);
+        const releaseResults = store.ephemeralSubscribe(results, null);
         await flush();
         releaseMonitors();
         releaseResults();
@@ -186,7 +186,7 @@ describe('per-tick subscription opening', () => {
         client.subscribes[0].resolve(['sub-monitors', 'sub-results']);
         await flush();
 
-        expect(client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-monitors', 'sub-results']]);
+        expect(client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-monitors', 'sub-results']]);
     });
 
     it('sends the unsubscribe of a tick before its subscribe', async () => {
@@ -199,22 +199,22 @@ describe('per-tick subscription opening', () => {
             order.push('subscribe');
             return subscribe(subscriptions);
         };
-        client.unsubscribe = subscriptionIds => {
+        client.unsubscribe = ephemeralSubscriptionIds => {
             order.push('unsubscribe');
-            return unsubscribe(subscriptionIds);
+            return unsubscribe(ephemeralSubscriptionIds);
         };
-        const release = store.subscribe(monitors, null);
+        const release = store.ephemeralSubscribe(monitors, null);
         await flush();
         client.subscribes[0].resolve(['sub-monitors']);
         await flush();
         order.length = 0;
 
         release();
-        store.subscribe(results, null);
+        store.ephemeralSubscribe(results, null);
         await flush();
 
         expect(order).toEqual(['unsubscribe', 'subscribe']);
-        expect(client.unsubscribes.map(call => call.subscriptionIds)).toEqual([['sub-monitors']]);
+        expect(client.unsubscribes.map(call => call.ephemeralSubscriptionIds)).toEqual([['sub-monitors']]);
         expect(client.subscribes[1].subscriptions.map(subscription => subscription.rql)).toEqual([results.rql]);
     });
 });

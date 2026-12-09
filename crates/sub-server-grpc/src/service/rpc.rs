@@ -3,10 +3,14 @@
 
 use reifydb_core::{
 	actors::server::{ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason},
-	interface::catalog::{id::subscription::SubscriptionId, subscription::SubscribeOptions},
+	interface::catalog::{
+		ephemeral_subscription::EphemeralSubscribeOptions, id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
 };
 use reifydb_runtime::actor::reply::reply_channel;
-use reifydb_sub_core::{cleanup::cleanup_subscription_sync, handler::handle_subscribe as shared_subscribe};
+use reifydb_sub_core::{
+	cleanup::cleanup_ephemeral_subscription_sync, handler::handle_ephemeral_subscribe as shared_ephemeral_subscribe,
+};
 use reifydb_sub_server::{
 	binding::dispatch_binding,
 	claim::{WireClaimRequest, native::dispatch_claim},
@@ -19,16 +23,17 @@ use tonic::{Request, Response, Status};
 use tracing::debug;
 
 use crate::{
-	convert::proto_subscribe_options,
+	convert::proto_ephemeral_subscribe_options,
+	ephemeral_subscription::WireFormat,
 	error::SubServerGrpcError,
 	generated::{
 		AdminRequest, AdminResponse, AuthenticateRequest, AuthenticateResponse, CommandRequest,
-		CommandResponse, LogoutRequest, LogoutResponse, OperationRequest, OperationResponse, QueryRequest,
-		QueryResponse, QueueClaimRequest, QueueClaimResponse, SubscribeRequest, SubscriptionEvent,
-		UnsubscribeRequest, UnsubscribeResponse, reify_db_server::ReifyDb,
+		CommandResponse, EphemeralSubscriptionEvent, EphemeralSubscriptionSubscribeRequest,
+		EphemeralSubscriptionUnsubscribeRequest, EphemeralSubscriptionUnsubscribeResponse, LogoutRequest,
+		LogoutResponse, OperationRequest, OperationResponse, QueryRequest, QueryResponse, QueueClaimRequest,
+		QueueClaimResponse, reify_db_server::ReifyDb,
 	},
-	service::{ReifyDbService, encode_rbcf, insert_meta_headers, subscribe_error_to_status},
-	subscription::WireFormat,
+	service::{ReifyDbService, encode_rbcf, ephemeral_subscribe_error_to_status, insert_meta_headers},
 };
 
 #[tonic::async_trait]
@@ -54,12 +59,12 @@ impl ReifyDb for ReifyDbService {
 		Ok(Self::build_query_response(encode_rbcf(frames)?, &metrics))
 	}
 
-	type SubscribeStream = UnboundedReceiverStream<Result<SubscriptionEvent, Status>>;
+	type EphemeralSubscriptionSubscribeStream = UnboundedReceiverStream<Result<EphemeralSubscriptionEvent, Status>>;
 
-	async fn subscribe(
+	async fn ephemeral_subscription_subscribe(
 		&self,
-		request: Request<SubscribeRequest>,
-	) -> Result<Response<Self::SubscribeStream>, Status> {
+		request: Request<EphemeralSubscriptionSubscribeRequest>,
+	) -> Result<Response<Self::EphemeralSubscriptionSubscribeStream>, Status> {
 		let identity = self.extract_identity(&request)?;
 		let metadata = Self::build_metadata(&request);
 		let owner = Self::stream_owner(&request, identity);
@@ -68,13 +73,13 @@ impl ReifyDb for ReifyDbService {
 
 		let (tx, rx, connection_id, sink) = self.build_stream_sink();
 
-		let queries: Vec<(String, Params, SubscribeOptions)> = inner
-			.subscriptions
+		let queries: Vec<(String, Params, EphemeralSubscribeOptions)> = inner
+			.ephemeral_subscriptions
 			.into_iter()
 			.enumerate()
 			.map(|(index, subscription)| {
-				let options = proto_subscribe_options(subscription.options).map_err(|e| {
-					SubServerGrpcError::InvalidSubscribeOptions {
+				let options = proto_ephemeral_subscribe_options(subscription.options).map_err(|e| {
+					SubServerGrpcError::InvalidEphemeralSubscribeOptions {
 						index,
 						message: format!("subscription {index}: {e}"),
 					}
@@ -82,8 +87,8 @@ impl ReifyDb for ReifyDbService {
 				Ok((subscription.rql, Params::None, options))
 			})
 			.collect::<Result<_, SubServerGrpcError>>()?;
-		let host = self.state.subscribe_host(metadata);
-		match shared_subscribe(
+		let host = self.state.ephemeral_subscribe_host(metadata);
+		match shared_ephemeral_subscribe(
 			&host,
 			connection_id,
 			identity,
@@ -97,50 +102,58 @@ impl ReifyDb for ReifyDbService {
 		.unwrap_or_else(|e| panic!("gRPC subscribe failed: {e}"))
 		{
 			Ok(ack) => Ok(self.spawn_stream_cleanup(ack, tx, rx, connection_id, owner)),
-			Err(err) => Err(subscribe_error_to_status(err)),
+			Err(err) => Err(ephemeral_subscribe_error_to_status(err)),
 		}
 	}
 
-	async fn unsubscribe(
+	async fn ephemeral_subscription_unsubscribe(
 		&self,
-		request: Request<UnsubscribeRequest>,
-	) -> Result<Response<UnsubscribeResponse>, Status> {
+		request: Request<EphemeralSubscriptionUnsubscribeRequest>,
+	) -> Result<Response<EphemeralSubscriptionUnsubscribeResponse>, Status> {
 		let identity = self.extract_identity(&request)?;
 		let caller = Self::stream_owner(&request, identity);
 		let inner = request.into_inner();
-		let subscription_ids = inner
-			.subscription_ids
+		let ephemeral_subscription_ids = inner
+			.ephemeral_subscription_ids
 			.iter()
-			.map(|raw| raw.parse::<u64>().map(SubscriptionId))
+			.map(|raw| raw.parse::<u64>().map(EphemeralSubscriptionId))
 			.collect::<Result<Vec<_>, _>>()
 			.map_err(|_| Status::invalid_argument("Invalid subscription ID"))?;
 
-		for subscription_id in subscription_ids {
+		for ephemeral_subscription_id in ephemeral_subscription_ids {
 			let removed = self
 				.registry
-				.connection_of(&subscription_id)
+				.connection_of(&ephemeral_subscription_id)
 				.filter(|connection_id| self.owns(caller, connection_id))
-				.map(|connection_id| self.registry.unsubscribe_owned(connection_id, &[subscription_id]))
+				.map(|connection_id| {
+					self.registry.ephemeral_unsubscribe_owned(
+						connection_id,
+						&[ephemeral_subscription_id],
+					)
+				})
 				.unwrap_or_default();
-			for subscription_id in removed {
+			for ephemeral_subscription_id in removed {
 				let engine = self.state.engine_clone();
-				let result =
-					spawn_blocking(move || cleanup_subscription_sync(&engine, subscription_id))
-						.await;
+				let result = spawn_blocking(move || {
+					cleanup_ephemeral_subscription_sync(&engine, ephemeral_subscription_id)
+				})
+				.await;
 				match result {
-					Ok(Ok(())) => debug!("gRPC subscription {} unsubscribed", subscription_id),
+					Ok(Ok(())) => {
+						debug!("gRPC subscription {} unsubscribed", ephemeral_subscription_id)
+					}
 					Ok(Err(e)) => panic!("gRPC unsubscribe failed: {e}"),
 					Err(e) => {
 						panic!(
-							"gRPC unsubscribe task for subscription {subscription_id} failed: {e}"
+							"gRPC unsubscribe task for subscription {ephemeral_subscription_id} failed: {e}"
 						)
 					}
 				}
 			}
 		}
 
-		Ok(Response::new(UnsubscribeResponse {
-			subscription_ids: inner.subscription_ids,
+		Ok(Response::new(EphemeralSubscriptionUnsubscribeResponse {
+			ephemeral_subscription_ids: inner.ephemeral_subscription_ids,
 		}))
 	}
 

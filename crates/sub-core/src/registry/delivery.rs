@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
-use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
+use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{diff_type::DiffType, duration::Duration, frame::frame::Frame},
@@ -14,13 +14,18 @@ use tokio::sync::Notify;
 use tracing::{instrument, warn};
 
 use crate::{
-	registry::{CloseCause, SubscriptionRegistry},
+	registry::{CloseCause, EphemeralSubscriptionRegistry},
 	wire_sink::WireSink,
 };
 
-impl<S: WireSink> SubscriptionDelivery for SubscriptionRegistry<S> {
-	fn try_deliver(&self, subscription_id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
-		let Some(mut state) = self.subscriptions.get_mut(subscription_id) else {
+impl<S: WireSink> EphemeralSubscriptionDelivery for EphemeralSubscriptionRegistry<S> {
+	fn try_deliver(
+		&self,
+		ephemeral_subscription_id: &EphemeralSubscriptionId,
+		op: DiffType,
+		columns: RecordBatch,
+	) -> DeliveryResult {
+		let Some(mut state) = self.ephemeral_subscriptions.get_mut(ephemeral_subscription_id) else {
 			return DeliveryResult::Disconnected;
 		};
 		if let Some(buffer) = state.warming.as_mut() {
@@ -32,14 +37,14 @@ impl<S: WireSink> SubscriptionDelivery for SubscriptionRegistry<S> {
 		DeliveryResult::Delivered
 	}
 
-	fn active_subscriptions(&self) -> Vec<SubscriptionId> {
+	fn active_ephemeral_subscriptions(&self) -> Vec<EphemeralSubscriptionId> {
 		let mut out = Vec::new();
-		self.active_subscriptions_into(&mut out);
+		self.active_ephemeral_subscriptions_into(&mut out);
 		out
 	}
 
-	fn active_subscriptions_into(&self, out: &mut Vec<SubscriptionId>) {
-		out.extend(self.subscriptions.iter().filter(|entry| !entry.remote).map(|entry| *entry.key()));
+	fn active_ephemeral_subscriptions_into(&self, out: &mut Vec<EphemeralSubscriptionId>) {
+		out.extend(self.ephemeral_subscriptions.iter().filter(|entry| !entry.remote).map(|entry| *entry.key()));
 	}
 
 	fn register_waker(&self, waker: Arc<Notify>) {
@@ -58,7 +63,7 @@ impl<S: WireSink> SubscriptionDelivery for SubscriptionRegistry<S> {
 		next_deadline.map(|ms| Duration::from_milliseconds(ms).unwrap())
 	}
 
-	fn terminate(&self, subscription_id: &SubscriptionId, diagnostic: Diagnostic) {
-		self.end(*subscription_id, CloseCause::Terminated(diagnostic));
+	fn terminate(&self, ephemeral_subscription_id: &EphemeralSubscriptionId, diagnostic: Diagnostic) {
+		self.end(*ephemeral_subscription_id, CloseCause::Terminated(diagnostic));
 	}
 }

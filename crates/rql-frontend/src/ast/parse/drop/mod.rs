@@ -79,9 +79,10 @@ impl<'bump> Parser<'bump> {
 		if (self.consume_if(TokenKind::Keyword(Keyword::Enum))?).is_some() {
 			return self.parse_drop_enum(token);
 		}
-		if (self.consume_if(TokenKind::Keyword(Keyword::Subscription))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Ephemeral))?).is_some() {
+			self.consume_keyword(Keyword::Subscription)?;
 			self.consume_keyword(Keyword::Policy)?;
-			return self.parse_drop_policy(token, AstPolicyTargetType::Subscription);
+			return self.parse_drop_policy(token, AstPolicyTargetType::EphemeralSubscription);
 		}
 		if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {

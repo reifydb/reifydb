@@ -1,0 +1,49 @@
+[package]
+name = "reifydb-sub-subscription-ephemeral"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Ephemeral subscription subsystem for ReifyDB"
+
+[lib]
+doctest = false
+
+[features]
+default = []
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true }
+reifydb-catalog = { workspace = true }
+reifydb-engine = { workspace = true }
+reifydb-flow = { workspace = true, features = ["runtime"] }
+reifydb-flow-async = { workspace = true, features = ["runtime"] }
+reifydb-macro = { workspace = true }
+reifydb-runtime = { workspace = true }
+reifydb-sub-api = { workspace = true }
+reifydb-subscription = { workspace = true }
+reifydb-transaction = { workspace = true }
+reifydb-value = { workspace = true }
+reifydb-wal = { workspace = true }
+
+arrow-array = { workspace = true }
+arrow-schema = { workspace = true }
+dashmap = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-engine = { workspace = true, features = ["testing"] }
+reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
+rand = { workspace = true }
+reifydb = { workspace = true, features = ["sub_flow", "testing"] }
+reifydb-test-harness = { workspace = true, features = ["operator"] }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

@@ -292,14 +292,14 @@ pub mod flow_positions {
 	pub const ALL: [ColumnId; 4] = [FLOW_ID, OBJECT_ID, LAG, OUTSTANDING];
 }
 
-pub mod subscription_positions {
+pub mod ephemeral_subscription_positions {
 	use reifydb_core::interface::catalog::id::column::ColumnId;
 
-	pub const SUBSCRIPTION_ID: ColumnId = ColumnId(1);
+	pub const EPHEMERAL_SUBSCRIPTION_ID: ColumnId = ColumnId(1);
 	pub const OBJECT_ID: ColumnId = ColumnId(2);
 	pub const LAG: ColumnId = ColumnId(3);
 
-	pub const ALL: [ColumnId; 3] = [SUBSCRIPTION_ID, OBJECT_ID, LAG];
+	pub const ALL: [ColumnId; 3] = [EPHEMERAL_SUBSCRIPTION_ID, OBJECT_ID, LAG];
 }
 
 pub mod subscriptions {

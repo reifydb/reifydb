@@ -15,7 +15,7 @@ use reifydb_sub_server::{
 	interceptor::RequestInterceptorChain,
 	state::{AppState, StateConfig},
 };
-use reifydb_sub_subscription::store::SubscriptionStore;
+use reifydb_sub_subscription_ephemeral::store::EphemeralSubscriptionStore;
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, server::connections::Connections},
@@ -132,13 +132,13 @@ type ResolvedDeps = (
 	Rng,
 	Handle,
 	RequestInterceptorChain,
-	Option<Arc<SubscriptionStore>>,
+	Option<Arc<EphemeralSubscriptionStore>>,
 	AuthService,
 );
 
 impl SubsystemFactory for GrpcSubsystemFactory {
 	fn create(self: Box<Self>, ioc: &IocContainer) -> Result<Box<dyn Subsystem>, ValueError> {
-		let (engine, spawner, clock, rng, handle, interceptors, subscription_store, auth_service) =
+		let (engine, spawner, clock, rng, handle, interceptors, ephemeral_subscription_store, auth_service) =
 			Self::resolve_dependencies(ioc)?;
 
 		let config = (self.config_fn)();
@@ -151,7 +151,7 @@ impl SubsystemFactory for GrpcSubsystemFactory {
 			state,
 			handle,
 			config.poll_batch_size,
-			subscription_store,
+			ephemeral_subscription_store,
 		)?;
 
 		Ok(Box::new(subsystem))
@@ -167,10 +167,10 @@ impl GrpcSubsystemFactory {
 		let rng = ioc.resolve::<Rng>()?;
 		let handle = ioc.resolve::<Handle>()?;
 		let interceptors = ioc.resolve::<RequestInterceptorChain>().unwrap_or_default();
-		let subscription_store = ioc.resolve::<Arc<SubscriptionStore>>().ok();
+		let ephemeral_subscription_store = ioc.resolve::<Arc<EphemeralSubscriptionStore>>().ok();
 		let auth_service = ioc.resolve::<AuthService>()?;
 
-		Ok((engine, spawner, clock, rng, handle, interceptors, subscription_store, auth_service))
+		Ok((engine, spawner, clock, rng, handle, interceptors, ephemeral_subscription_store, auth_service))
 	}
 
 	#[inline]

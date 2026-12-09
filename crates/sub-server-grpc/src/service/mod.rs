@@ -9,12 +9,12 @@ use reifydb_core::{
 	interface::catalog::{binding::Binding, namespace::Namespace, procedure::Procedure},
 	metrics::execution::ExecutionMetrics,
 };
-use reifydb_engine::subscription::HydrateError;
+use reifydb_engine::ephemeral_subscription::HydrateError;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_core::{
-	cleanup::cleanup_subscription_sync,
-	errors::CreateSubscriptionError,
-	handler::{SubscribeAck, SubscribeError},
+	cleanup::cleanup_ephemeral_subscription_sync,
+	errors::CreateEphemeralSubscriptionError,
+	handler::{EphemeralSubscribeAck, EphemeralSubscribeError},
 };
 use reifydb_sub_server::{
 	auth::{AuthError, extract_identity_from_auth_header},
@@ -39,20 +39,20 @@ use tracing::debug;
 
 use crate::{
 	convert::proto_params_to_params,
-	error::{SubServerGrpcError, diagnostic_status, with_subscribe_index},
+	ephemeral_subscription::{EphemeralSubscriptionRegistry, GrpcWireSink},
+	error::{SubServerGrpcError, diagnostic_status, with_ephemeral_subscribe_index},
 	generated::{
-		AdminRequest, AdminResponse, CommandRequest, CommandResponse, OperationResponse, Params as ProtoParams,
-		QueryRequest, QueryResponse, SubscriptionEvent,
+		AdminRequest, AdminResponse, CommandRequest, CommandResponse, EphemeralSubscriptionEvent,
+		OperationResponse, Params as ProtoParams, QueryRequest, QueryResponse,
 	},
 	server_state::GrpcServerState,
-	subscription::{GrpcWireSink, SubscriptionRegistry},
 };
 
 mod rpc;
 
 type StreamSink = (
-	mpsc::UnboundedSender<Result<SubscriptionEvent, Status>>,
-	mpsc::UnboundedReceiver<Result<SubscriptionEvent, Status>>,
+	mpsc::UnboundedSender<Result<EphemeralSubscriptionEvent, Status>>,
+	mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>,
 	Uuid7,
 	GrpcWireSink,
 );
@@ -66,7 +66,7 @@ struct StreamOwner {
 pub struct ReifyDbService {
 	state: GrpcServerState,
 	admin_enabled: bool,
-	registry: Arc<SubscriptionRegistry>,
+	registry: Arc<EphemeralSubscriptionRegistry>,
 	owners: Arc<Mutex<HashMap<Uuid7, StreamOwner>>>,
 	shutdown_rx: watch::Receiver<bool>,
 }
@@ -75,7 +75,7 @@ impl ReifyDbService {
 	pub fn new(
 		state: GrpcServerState,
 		admin_enabled: bool,
-		registry: Arc<SubscriptionRegistry>,
+		registry: Arc<EphemeralSubscriptionRegistry>,
 		shutdown_rx: watch::Receiver<bool>,
 	) -> Self {
 		Self {
@@ -216,12 +216,12 @@ impl ReifyDbService {
 	#[inline]
 	fn spawn_stream_cleanup(
 		&self,
-		ack: SubscribeAck,
-		tx: mpsc::UnboundedSender<Result<SubscriptionEvent, Status>>,
-		rx: mpsc::UnboundedReceiver<Result<SubscriptionEvent, Status>>,
+		ack: EphemeralSubscribeAck,
+		tx: mpsc::UnboundedSender<Result<EphemeralSubscriptionEvent, Status>>,
+		rx: mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>,
 		connection_id: Uuid7,
 		owner: Option<StreamOwner>,
-	) -> Response<UnboundedReceiverStream<Result<SubscriptionEvent, Status>>> {
+	) -> Response<UnboundedReceiverStream<Result<EphemeralSubscriptionEvent, Status>>> {
 		let registry = self.registry.clone();
 		let engine = self.state.engine_clone();
 		let mut shutdown_rx = self.shutdown_rx.clone();
@@ -248,17 +248,17 @@ impl ReifyDbService {
 			owners.lock().remove(&connection_id);
 
 			if client_disconnected {
-				for subscription_id in removed {
+				for ephemeral_subscription_id in removed {
 					let engine = engine.clone();
 					match spawn_blocking(move || {
-						cleanup_subscription_sync(&engine, subscription_id)
+						cleanup_ephemeral_subscription_sync(&engine, ephemeral_subscription_id)
 					})
 					.await
 					{
 						Ok(Ok(())) => {}
 						Ok(Err(e)) => panic!("gRPC subscription stream cleanup failed: {e}"),
 						Err(e) => panic!(
-							"gRPC cleanup task for subscription {subscription_id} failed: {e}"
+							"gRPC cleanup task for subscription {ephemeral_subscription_id} failed: {e}"
 						),
 					}
 				}
@@ -268,7 +268,7 @@ impl ReifyDbService {
 		debug!(
 			"gRPC subscription stream {} created ({} subscriptions)",
 			connection_id,
-			ack.subscriptions.len()
+			ack.ephemeral_subscriptions.len()
 		);
 		Response::new(UnboundedReceiverStream::new(rx))
 	}
@@ -365,44 +365,44 @@ fn insert_meta_headers(metadata: &mut MetadataMap, metrics: &ExecutionMetrics) {
 	metadata.insert("x-duration", metrics.total.to_string().parse().unwrap());
 }
 
-fn subscribe_error_to_status(err: SubscribeError<ExecuteError>) -> Status {
+fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError>) -> Status {
 	let index = err.index();
 	let status = match err {
-		SubscribeError::Empty => Status::invalid_argument("Subscribe requires at least one query"),
-		SubscribeError::Create {
-			error: CreateSubscriptionError::Execute(e),
+		EphemeralSubscribeError::Empty => Status::invalid_argument("Subscribe requires at least one query"),
+		EphemeralSubscribeError::Create {
+			error: CreateEphemeralSubscriptionError::Execute(e),
 			..
 		} => Status::from(SubServerGrpcError::from(e)),
-		SubscribeError::RemoteConnect {
+		EphemeralSubscribeError::RemoteConnect {
 			message,
 			..
 		} => Status::unavailable(message),
-		SubscribeError::InvalidRemoteId {
+		EphemeralSubscribeError::InvalidRemoteId {
 			..
 		} => Status::internal("Invalid remote subscription ID format"),
-		SubscribeError::LeaseFailed {
+		EphemeralSubscribeError::LeaseFailed {
 			code,
 			message,
 		} if code == "TXN_012" || code == "HYDRATION_VERSION_EVICTED" => Status::out_of_range(message),
-		SubscribeError::LeaseFailed {
+		EphemeralSubscribeError::LeaseFailed {
 			message,
 			..
 		} => Status::internal(message),
-		SubscribeError::HydrationBackpressure => Status::resource_exhausted(
+		EphemeralSubscribeError::HydrationBackpressure => Status::resource_exhausted(
 			"Live diffs overflowed warming buffer during hydration; retry with smaller TAKE or lower hydration.max_rows",
 		),
-		SubscribeError::HydrationFailed {
+		EphemeralSubscribeError::HydrationFailed {
 			error,
 			rql,
 			rows_max,
 			..
 		} => hydrate_error_to_status(error, &rql, rows_max.rows()),
-		SubscribeError::HydrationServiceUnavailable(msg) => {
+		EphemeralSubscribeError::HydrationServiceUnavailable(msg) => {
 			Status::internal(format!("subscription service unavailable: {}", msg))
 		}
 	};
 	match index {
-		Some(index) => with_subscribe_index(status, index),
+		Some(index) => with_ephemeral_subscribe_index(status, index),
 		None => status,
 	}
 }
@@ -411,7 +411,7 @@ fn hydrate_error_to_status(err: HydrateError, rql: &str, cap: u64) -> Status {
 	let msg = err.wire_message(rql, cap);
 	let evicted = err.is_version_evicted();
 	match err {
-		HydrateError::SubscriptionNotFound => Status::not_found(msg),
+		HydrateError::EphemeralSubscriptionNotFound => Status::not_found(msg),
 		HydrateError::UnsupportedSourceType => Status::unimplemented(msg),
 		HydrateError::RowCapExceeded {
 			..

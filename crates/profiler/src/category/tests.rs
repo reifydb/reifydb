@@ -15,7 +15,10 @@ fn from_span_name_known_prefixes() {
 	assert_eq!(ProfilerCategory::from_span_name("volcano::project"), Some(ProfilerCategory::Query));
 	assert_eq!(ProfilerCategory::from_span_name("vm::executor"), Some(ProfilerCategory::Query));
 	assert_eq!(ProfilerCategory::from_span_name("rql::parse"), Some(ProfilerCategory::Plan));
-	assert_eq!(ProfilerCategory::from_span_name("subscription::consume"), Some(ProfilerCategory::Subscription));
+	assert_eq!(
+		ProfilerCategory::from_span_name("ephemeral_subscription::consume"),
+		Some(ProfilerCategory::EphemeralSubscription)
+	);
 	assert_eq!(ProfilerCategory::from_span_name("server::deliver"), Some(ProfilerCategory::Server));
 	assert_eq!(ProfilerCategory::from_span_name("wire::encode_frames"), Some(ProfilerCategory::Wire));
 	assert_eq!(ProfilerCategory::from_span_name("auth::authenticate"), Some(ProfilerCategory::Auth));

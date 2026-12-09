@@ -179,7 +179,7 @@ fn closed_builtins_are_denied_on_a_fresh_database() {
 		"CALL system::config::set('threads.task', 4)",
 		"CALL identity::set_attribute('alice', 'org', 'acme')",
 		"CALL identity::remove_attribute('alice', 'org')",
-		"CALL subscription::inspect(1)",
+		"CALL subscription::ephemeral::inspect(1)",
 		"CALL testing::events::dispatched()",
 		"CALL testing::handlers::invoked()",
 		"CALL testing::tables::changed()",

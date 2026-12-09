@@ -6,21 +6,21 @@ use serde_json::Value as JsonValue;
 
 use crate::{
 	AdminResult, ChangePayload, CommandResult, LoginResult, QueryResult, WireFormat,
-	client::{ReifyClient, Subscription as ClientSubscription},
-	grpc::client::{GrpcClient, GrpcSubscriptionAdapter},
-	subscription::SubscribeItem,
+	client::{EphemeralSubscription as ClientEphemeralSubscription, ReifyClient},
+	ephemeral_subscription::EphemeralSubscribeItem,
+	grpc::client::{GrpcClient, GrpcEphemeralSubscriptionAdapter},
 };
 
 #[async_trait::async_trait]
-impl ClientSubscription for GrpcSubscriptionAdapter {
-	fn subscription_id(&self) -> &str {
-		self.inner.subscription_id()
+impl ClientEphemeralSubscription for GrpcEphemeralSubscriptionAdapter {
+	fn ephemeral_subscription_id(&self) -> &str {
+		self.inner.ephemeral_subscription_id()
 	}
 
 	async fn recv(&mut self) -> Option<ChangePayload> {
 		let change = self.inner.recv().await?;
 		Some(ChangePayload {
-			subscription_id: self.inner.subscription_id().to_string(),
+			ephemeral_subscription_id: self.inner.ephemeral_subscription_id().to_string(),
 			content_type: "application/vnd.reifydb.grpc".to_string(),
 			body: JsonValue::Null,
 			changes: change.changes,
@@ -88,22 +88,22 @@ impl ReifyClient for GrpcClient {
 		GrpcClient::call_with_meta(self, name, params).await
 	}
 
-	async fn subscribe<'a>(
+	async fn ephemeral_subscribe<'a>(
 		&self,
-		items: &[SubscribeItem<'a>],
-	) -> Result<Vec<Box<dyn ClientSubscription>>, ValueError> {
-		Ok(GrpcClient::subscribe(self, items)
+		items: &[EphemeralSubscribeItem<'a>],
+	) -> Result<Vec<Box<dyn ClientEphemeralSubscription>>, ValueError> {
+		Ok(GrpcClient::ephemeral_subscribe(self, items)
 			.await?
 			.into_iter()
 			.map(|inner| {
-				Box::new(GrpcSubscriptionAdapter {
+				Box::new(GrpcEphemeralSubscriptionAdapter {
 					inner,
-				}) as Box<dyn ClientSubscription>
+				}) as Box<dyn ClientEphemeralSubscription>
 			})
 			.collect())
 	}
 
-	async fn unsubscribe(&self, subscription_ids: &[&str]) -> Result<(), ValueError> {
-		GrpcClient::unsubscribe(self, subscription_ids).await
+	async fn ephemeral_unsubscribe(&self, ephemeral_subscription_ids: &[&str]) -> Result<(), ValueError> {
+		GrpcClient::ephemeral_unsubscribe(self, ephemeral_subscription_ids).await
 	}
 }

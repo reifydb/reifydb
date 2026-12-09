@@ -98,7 +98,7 @@ describe('WS caller identity', () => {
             // The server refuses the subscription outright rather than opening one that starves, so the
             // rogue never holds a stream at all. Pinning the refusal is the stronger contract: an empty
             // callback list would also be satisfied by a subscription that simply had not delivered yet.
-            await expect(rogue.subscribe([{
+            await expect(rogue.ephemeralSubscribe([{
                 rql: `from ${ns}::${denied}`,
                 params: null,
                 shape: Shape.object({id: Shape.float64()}),

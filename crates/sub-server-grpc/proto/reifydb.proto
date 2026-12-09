@@ -5,8 +5,8 @@ service ReifyDB {
   rpc Admin(AdminRequest) returns (AdminResponse);
   rpc Command(CommandRequest) returns (CommandResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
-  rpc Subscribe(SubscribeRequest) returns (stream SubscriptionEvent);
-  rpc Unsubscribe(UnsubscribeRequest) returns (UnsubscribeResponse);
+  rpc EphemeralSubscriptionSubscribe(EphemeralSubscriptionSubscribeRequest) returns (stream EphemeralSubscriptionEvent);
+  rpc EphemeralSubscriptionUnsubscribe(EphemeralSubscriptionUnsubscribeRequest) returns (EphemeralSubscriptionUnsubscribeResponse);
   rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc Call(OperationRequest) returns (OperationResponse);
@@ -40,27 +40,27 @@ message QueueClaimRequest {
 message QueueClaimResponse { bytes rbcf = 1; }
 
 message HydrationOptions { optional bool enabled = 1; optional uint64 max_rows = 2; }
-message SubscribeOptions {
+message EphemeralSubscribeOptions {
   optional HydrationOptions hydration = 1;
   optional TypedValue throttle = 2;
   optional TypedValue linger = 3;
 }
-message SubscribeItem { string rql = 1; optional SubscribeOptions options = 2; }
-message SubscribeRequest { repeated SubscribeItem subscriptions = 1; }
-message UnsubscribeRequest { repeated string subscription_ids = 1; }
-message UnsubscribeResponse { repeated string subscription_ids = 1; }
-message SubscriptionEvent {
+message EphemeralSubscribeItem { string rql = 1; optional EphemeralSubscribeOptions options = 2; }
+message EphemeralSubscriptionSubscribeRequest { repeated EphemeralSubscribeItem ephemeral_subscriptions = 1; }
+message EphemeralSubscriptionUnsubscribeRequest { repeated string ephemeral_subscription_ids = 1; }
+message EphemeralSubscriptionUnsubscribeResponse { repeated string ephemeral_subscription_ids = 1; }
+message EphemeralSubscriptionEvent {
   oneof event {
     SubscribedEvent subscribed = 1;
     ChangeEvent change = 2;
-    SubscriptionClosedEvent subscription_closed = 3;
+    EphemeralSubscriptionClosedEvent ephemeral_subscription_closed = 3;
   }
 }
-message SubscribedEvent { repeated SubscribedItem subscriptions = 1; }
-message SubscribedItem { uint32 index = 1; string subscription_id = 2; }
+message SubscribedEvent { repeated SubscribedItem ephemeral_subscriptions = 1; }
+message SubscribedItem { uint32 index = 1; string ephemeral_subscription_id = 2; }
 message ChangeEvent { repeated ChangeEntry entries = 1; }
-message ChangeEntry { string subscription_id = 1; bytes rbcf = 2; }
-message SubscriptionClosedEvent { string subscription_id = 1; }
+message ChangeEntry { string ephemeral_subscription_id = 1; bytes rbcf = 2; }
+message EphemeralSubscriptionClosedEvent { string ephemeral_subscription_id = 1; }
 
 message AuthenticateRequest {
   string method = 1;

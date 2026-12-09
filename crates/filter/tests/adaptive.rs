@@ -207,7 +207,7 @@ fn rebuild_frees_space_taken_by_deleted_keys() {
 	filter.commit_rebuild(oversubscribed);
 
 	let saturated = filter.metrics();
-	assert!(saturated.fill_ratio > 0.9, "setup failed to oversubscribe: {}", saturated.fill_ratio);
+	assert!(saturated.fill_ratio > 0.9, "setup failed to overEphemeralSubscribe: {}", saturated.fill_ratio);
 
 	let live: Vec<u64> = (0..400u64).map(|i| i.wrapping_mul(0x517C_C1B7_2722_0A95)).collect();
 	let compacted = filter.begin_rebuild(500);

@@ -5,14 +5,14 @@ use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
+use reifydb_core::{interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, value::batch::single_row};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
 use reifydb_sub_core::{
-	registry::SubscriptionRegistry,
-	wire_sink::{ChangeDelivery, SubscribedEntry, WireSink},
+	registry::EphemeralSubscriptionRegistry,
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
@@ -30,19 +30,19 @@ impl WireSink for OpenSink {
 		ClientWireFormat::Rbcf
 	}
 
-	fn send_subscribed(&self, _subscriptions: &[SubscribedEntry]) -> DeliveryResult {
+	fn send_ephemeral_subscribed(&self, _ephemeral_subscriptions: &[EphemeralSubscribedEntry]) -> DeliveryResult {
 		DeliveryResult::Delivered
 	}
 
-	fn send_change(&self, _format: (), _entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(&self, _format: (), _entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
 		}
 	}
 
-	fn send_subscription_closed(
+	fn send_ephemeral_subscription_closed(
 		&self,
-		_subscription_id: SubscriptionId,
+		_ephemeral_subscription_id: EphemeralSubscriptionId,
 		_reason: Option<Diagnostic>,
 	) -> DeliveryResult {
 		DeliveryResult::Delivered
@@ -59,9 +59,9 @@ fn a_remote_change_that_fails_to_decode_stops_the_proxy() {
 	// Queued as an empty change, undecodable bytes would keep the proxy alive and the subscriber never told.
 	let clock = Clock::Mock(MockClock::from_millis(1000));
 	let rng = Rng::seeded(42);
-	let registry = SubscriptionRegistry::new(clock.clone());
-	let subscription_id = SubscriptionId(42);
-	registry.subscribe_remote(subscription_id, Uuid7::generate(&clock, &rng), OpenSink, ());
+	let registry = EphemeralSubscriptionRegistry::new(clock.clone());
+	let ephemeral_subscription_id = EphemeralSubscriptionId(42);
+	registry.ephemeral_subscribe_remote(ephemeral_subscription_id, Uuid7::generate(&clock, &rng), OpenSink, ());
 	let bytes = encoded_change();
 	let mut corrupt = bytes.clone();
 	corrupt.truncate(corrupt.len() / 2);
@@ -70,31 +70,34 @@ fn a_remote_change_that_fails_to_decode_stops_the_proxy() {
 		"the truncated payload must be undecodable for this test to mean anything"
 	);
 	assert!(
-		registry.push_payload(subscription_id, RawChangePayload::Rbcf(bytes)),
+		registry.push_payload(ephemeral_subscription_id, RawChangePayload::Rbcf(bytes)),
 		"a decodable change must reach the subscription for this test to mean anything"
 	);
 
-	let pushed = registry.push_payload(subscription_id, RawChangePayload::Rbcf(corrupt));
+	let pushed = registry.push_payload(ephemeral_subscription_id, RawChangePayload::Rbcf(corrupt));
 
 	assert!(!pushed, "an undecodable remote change was accepted as a delivery");
 }
 
 #[test]
-fn a_remote_change_for_an_unsubscribed_subscription_is_refused() {
+fn a_remote_change_for_an_ephemeral_unsubscribed_subscription_is_refused() {
 	// Without the unknown-id check a released subscription keeps delivering and its proxy never stops.
 	let clock = Clock::Mock(MockClock::from_millis(1000));
 	let rng = Rng::seeded(42);
-	let registry = SubscriptionRegistry::new(clock.clone());
+	let registry = EphemeralSubscriptionRegistry::new(clock.clone());
 	let connection_id = Uuid7::generate(&clock, &rng);
-	let kept = SubscriptionId(1);
-	let released = SubscriptionId(2);
-	registry.subscribe_remote(kept, connection_id, OpenSink, ());
-	registry.subscribe_remote(released, connection_id, OpenSink, ());
+	let kept = EphemeralSubscriptionId(1);
+	let released = EphemeralSubscriptionId(2);
+	registry.ephemeral_subscribe_remote(kept, connection_id, OpenSink, ());
+	registry.ephemeral_subscribe_remote(released, connection_id, OpenSink, ());
 	assert!(
 		registry.push_payload(released, RawChangePayload::Rbcf(encoded_change())),
 		"a change must reach the subscription while it is still registered for this test to mean anything"
 	);
-	assert!(registry.unsubscribe(released), "the subscription must be registered before it can be released");
+	assert!(
+		registry.ephemeral_unsubscribe(released),
+		"the subscription must be registered before it can be released"
+	);
 
 	let pushed = registry.push_payload(released, RawChangePayload::Rbcf(encoded_change()));
 

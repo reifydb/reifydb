@@ -4,13 +4,13 @@
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	error::diagnostic::{
+		ephemeral_subscription::ephemeral_subscription_operation_unsupported,
 		flow::{
 			flow_dictionary_source_unsupported, flow_queue_source_unsupported,
 			flow_remote_source_unsupported, flow_sort_must_be_terminal, flow_source_required,
 			flow_window_requires_a_timed_source,
 		},
 		operation::lookup_outside_deferred_view,
-		subscription::subscription_operation_unsupported,
 	},
 	flow::{
 		dag::{FlowBuilder, FlowDag},
@@ -18,7 +18,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowEdge, FlowEdgeId, FlowId, OperatorId},
-		id::subscription::SubscriptionId,
+		id::ephemeral_subscription::EphemeralSubscriptionId,
 		view::View,
 	},
 	internal_err,
@@ -74,11 +74,11 @@ pub fn compile_subscription_flow_ephemeral(
 	routines: &Routines,
 	txn: &mut Transaction<'_>,
 	plan: QueryPlan,
-	subscription_id: SubscriptionId,
+	ephemeral_subscription_id: EphemeralSubscriptionId,
 	flow_id: FlowId,
 ) -> Result<FlowDag, ValueError> {
 	let compiler = FlowCompiler::new_ephemeral(catalog.clone(), routines.clone(), flow_id);
-	compiler.compile_with_subscription_id(txn, plan, subscription_id)
+	compiler.compile_with_ephemeral_subscription_id(txn, plan, ephemeral_subscription_id)
 }
 
 pub(crate) struct FlowCompiler {
@@ -244,19 +244,19 @@ impl FlowCompiler {
 		Ok(flow)
 	}
 
-	pub(crate) fn compile_with_subscription_id(
+	pub(crate) fn compile_with_ephemeral_subscription_id(
 		mut self,
 		txn: &mut Transaction<'_>,
 		plan: QueryPlan,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 	) -> Result<FlowDag, ValueError> {
-		validate_subscription_plan(&plan)?;
+		validate_ephemeral_subscription_plan(&plan)?;
 		let root_node_id = self.compile_plan(txn, plan)?;
 
 		let result_node = self.add_node(
 			txn,
-			OperatorDef::SinkSubscription {
-				subscription: subscription_id,
+			OperatorDef::SinkEphemeralSubscription {
+				subscription: ephemeral_subscription_id,
 			},
 		)?;
 
@@ -355,21 +355,21 @@ impl FlowCompiler {
 	}
 }
 
-fn validate_subscription_plan(plan: &QueryPlan) -> Result<(), ValueError> {
+fn validate_ephemeral_subscription_plan(plan: &QueryPlan) -> Result<(), ValueError> {
 	match plan {
-		QueryPlan::Filter(n) => validate_subscription_plan(&n.input),
-		QueryPlan::RowParameterLookup(n) => validate_subscription_plan(&n.fallback),
-		QueryPlan::PartitionParameterScan(n) => validate_subscription_plan(&n.scan),
-		QueryPlan::SeriesParameterScan(n) => validate_subscription_plan(&n.scan),
-		QueryPlan::Gate(n) => validate_subscription_plan(&n.input),
-		QueryPlan::Take(n) => validate_subscription_plan(&n.input),
-		QueryPlan::Distinct(n) => validate_subscription_plan(&n.input),
+		QueryPlan::Filter(n) => validate_ephemeral_subscription_plan(&n.input),
+		QueryPlan::RowParameterLookup(n) => validate_ephemeral_subscription_plan(&n.fallback),
+		QueryPlan::PartitionParameterScan(n) => validate_ephemeral_subscription_plan(&n.scan),
+		QueryPlan::SeriesParameterScan(n) => validate_ephemeral_subscription_plan(&n.scan),
+		QueryPlan::Gate(n) => validate_ephemeral_subscription_plan(&n.input),
+		QueryPlan::Take(n) => validate_ephemeral_subscription_plan(&n.input),
+		QueryPlan::Distinct(n) => validate_ephemeral_subscription_plan(&n.input),
 		QueryPlan::Map(n) => match &n.input {
-			Some(input) => validate_subscription_plan(input),
+			Some(input) => validate_ephemeral_subscription_plan(input),
 			None => Ok(()),
 		},
 		QueryPlan::Extend(n) => match &n.input {
-			Some(input) => validate_subscription_plan(input),
+			Some(input) => validate_ephemeral_subscription_plan(input),
 			None => Ok(()),
 		},
 		QueryPlan::TableScan(_)
@@ -380,7 +380,7 @@ fn validate_subscription_plan(plan: &QueryPlan) -> Result<(), ValueError> {
 		QueryPlan::Lookup(n) => Err(ValueError(Box::new(lookup_outside_deferred_view(
 			n.alias.clone().unwrap_or(Fragment::None),
 		)))),
-		other => Err(ValueError(Box::new(subscription_operation_unsupported(other.name())))),
+		other => Err(ValueError(Box::new(ephemeral_subscription_operation_unsupported(other.name())))),
 	}
 }
 

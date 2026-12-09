@@ -20,8 +20,8 @@ use reifydb::{
 	core::{
 		actors::server::method_not_enabled_reason,
 		interface::catalog::{
-			id::subscription::SubscriptionId,
-			subscription::{HydrationConfig, SubscribeOptions},
+			ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+			id::ephemeral_subscription::EphemeralSubscriptionId,
 		},
 	},
 	embedded,
@@ -32,7 +32,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		duration::Duration,
-		subscription::hydration_rows::HydrationRows,
+		ephemeral_subscription::hydration_rows::HydrationRows,
 		system_columns::{SystemColumn, row_numbers},
 		uuid::Uuid7,
 	},
@@ -41,17 +41,17 @@ use serde_json::{Value as JsonValue, json, to_string as json_to_string, to_value
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
-pub mod subscription;
+pub mod ephemeral_subscription;
 
 use reifydb::ValueError;
 
-use crate::subscription::{Subscriptions, sink::NodePush};
+use crate::ephemeral_subscription::{Subscriptions, sink::NodePush};
 
 #[napi]
 #[derive(Clone)]
 pub struct ReifydbNode {
 	db: Arc<Database>,
-	subscriptions: Arc<Subscriptions>,
+	ephemeral_subscriptions: Arc<Subscriptions>,
 }
 
 #[napi(object)]
@@ -68,17 +68,17 @@ pub struct HydrationInput {
 }
 
 #[napi(object)]
-pub struct SubscribeOptionsInput {
+pub struct EphemeralSubscribeOptionsInput {
 	pub hydration: Option<HydrationInput>,
 	pub throttle: Option<ParamValue>,
 	pub linger: Option<ParamValue>,
 }
 
 #[napi(object)]
-pub struct SubscriptionInput {
+pub struct EphemeralSubscriptionInput {
 	pub query: String,
 	pub params: Option<ParamsInput>,
-	pub options: Option<SubscribeOptionsInput>,
+	pub options: Option<EphemeralSubscribeOptionsInput>,
 }
 
 #[napi(object)]
@@ -100,7 +100,7 @@ pub struct Frame {
 /// client decoder reads them. A close is a value rather than an encoded frame: it carries one id
 /// and no offsets, so there is nothing a second encoder could get subtly wrong.
 #[napi(object)]
-pub struct SubscriptionTick {
+pub struct EphemeralSubscriptionTick {
 	pub envelopes: Vec<Buffer>,
 	pub closed: Vec<String>,
 }
@@ -160,9 +160,9 @@ fn to_wire_value(parameter: &str, param: ParamValue) -> Result<WireValue, NapiEr
 		.map_err(|e| NapiError::from_reason(format!("parameter {parameter}: unknown type: {e}")))
 }
 
-fn parse_options(options: Option<SubscribeOptionsInput>) -> Result<SubscribeOptions, NapiError> {
+fn parse_options(options: Option<EphemeralSubscribeOptionsInput>) -> Result<EphemeralSubscribeOptions, NapiError> {
 	let Some(options) = options else {
-		return Ok(SubscribeOptions::default());
+		return Ok(EphemeralSubscribeOptions::default());
 	};
 	let hydration = match options.hydration {
 		None => HydrationConfig::default(),
@@ -180,7 +180,7 @@ fn parse_options(options: Option<SubscribeOptionsInput>) -> Result<SubscribeOpti
 				.transpose()?,
 		},
 	};
-	Ok(SubscribeOptions {
+	Ok(EphemeralSubscribeOptions {
 		hydration,
 		throttle: options.throttle.map(|value| parse_duration("throttle", value)).transpose()?,
 		linger: options.linger.map(|value| parse_duration("linger", value)).transpose()?,
@@ -200,10 +200,10 @@ impl ReifydbNode {
 	/// Binds a built database to a subscription transport. Every entry point goes through here so
 	/// none of them can hand back a node whose subscriptions were never wired up.
 	pub fn from_database(db: Database) -> Result<Self, ValueError> {
-		let subscriptions = Subscriptions::new(&db)?;
+		let ephemeral_subscriptions = Subscriptions::new(&db)?;
 		Ok(Self {
 			db: Arc::new(db),
-			subscriptions: Arc::new(subscriptions),
+			ephemeral_subscriptions: Arc::new(ephemeral_subscriptions),
 		})
 	}
 }
@@ -295,14 +295,14 @@ impl ReifydbNode {
 		offload(move || node.query_as_now(identity, rql, params)).await
 	}
 
-	#[napi(js_name = "subscribeAs")]
-	pub async fn subscribe_as(
+	#[napi(js_name = "ephemeralSubscribeAs")]
+	pub async fn ephemeral_subscribe_as(
 		&self,
 		identity: String,
-		subscriptions: Vec<SubscriptionInput>,
+		ephemeral_subscriptions: Vec<EphemeralSubscriptionInput>,
 	) -> Result<Vec<String>, NapiError> {
 		let identity = parse_identity(&identity)?;
-		let queries = subscriptions
+		let queries = ephemeral_subscriptions
 			.into_iter()
 			.map(|subscription| {
 				Ok((
@@ -312,29 +312,29 @@ impl ReifydbNode {
 				))
 			})
 			.collect::<Result<Vec<_>, NapiError>>()?;
-		let subscription_ids = self
-			.subscriptions
-			.subscribe(identity, &queries)
+		let ephemeral_subscription_ids = self
+			.ephemeral_subscriptions
+			.ephemeral_subscribe(identity, &queries)
 			.await
 			.map_err(|e| NapiError::from_reason(format!("{e:?}")))?
 			.map_err(|e| NapiError::from_reason(format!("{e:?}")))?;
-		Ok(subscription_ids.into_iter().map(|id| id.to_string()).collect())
+		Ok(ephemeral_subscription_ids.into_iter().map(|id| id.to_string()).collect())
 	}
 
 	#[napi]
-	pub async fn unsubscribe(&self, subscription_ids: Vec<String>) -> Result<(), NapiError> {
-		let subscription_ids = subscription_ids
+	pub async fn ephemeral_unsubscribe(&self, ephemeral_subscription_ids: Vec<String>) -> Result<(), NapiError> {
+		let ephemeral_subscription_ids = ephemeral_subscription_ids
 			.iter()
-			.map(|raw| parse_subscription_id(raw))
+			.map(|raw| parse_ephemeral_subscription_id(raw))
 			.collect::<Result<Vec<_>, NapiError>>()?;
-		self.subscriptions
-			.unsubscribe(&subscription_ids)
+		self.ephemeral_subscriptions
+			.ephemeral_unsubscribe(&ephemeral_subscription_ids)
 			.await
 			.map_err(|e| NapiError::from_reason(format!("{e:?}")))
 	}
 
 	#[napi(js_name = "caughtUp")]
-	pub async fn caught_up(&self) -> Result<SubscriptionTick, NapiError> {
+	pub async fn caught_up(&self) -> Result<EphemeralSubscriptionTick, NapiError> {
 		let node = self.clone();
 		// A tick holds `Buffer`s, so only the pushes may cross the thread boundary.
 		Ok(to_tick(offload(move || node.caught_up_pushes()).await?))
@@ -359,8 +359,8 @@ impl ReifydbNode {
 	}
 
 	#[napi]
-	pub fn tick(&self) -> Result<SubscriptionTick, NapiError> {
-		Ok(to_tick(self.subscriptions.poll()))
+	pub fn tick(&self) -> Result<EphemeralSubscriptionTick, NapiError> {
+		Ok(to_tick(self.ephemeral_subscriptions.poll()))
 	}
 }
 
@@ -414,7 +414,7 @@ impl ReifydbNode {
 	}
 
 	fn caught_up_pushes(&self) -> Result<Vec<NodePush>, NapiError> {
-		self.subscriptions.caught_up(&self.db).map_err(|e| NapiError::from_reason(format!("{e:?}")))
+		self.ephemeral_subscriptions.caught_up(&self.db).map_err(|e| NapiError::from_reason(format!("{e:?}")))
 	}
 
 	fn authenticate_now(&self, method: String, credentials: HashMap<String, String>) -> Result<String, NapiError> {
@@ -433,8 +433,8 @@ where
 	spawn_blocking(work).await.expect("blocking task panicked")
 }
 
-fn to_tick(pushes: Vec<NodePush>) -> SubscriptionTick {
-	let mut tick = SubscriptionTick {
+fn to_tick(pushes: Vec<NodePush>) -> EphemeralSubscriptionTick {
+	let mut tick = EphemeralSubscriptionTick {
 		envelopes: Vec::new(),
 		closed: Vec::new(),
 	};
@@ -444,8 +444,8 @@ fn to_tick(pushes: Vec<NodePush>) -> SubscriptionTick {
 				envelope,
 			} => tick.envelopes.push(envelope.into()),
 			NodePush::Closed {
-				subscription_id,
-			} => tick.closed.push(subscription_id.to_string()),
+				ephemeral_subscription_id,
+			} => tick.closed.push(ephemeral_subscription_id.to_string()),
 		}
 	}
 	tick
@@ -456,9 +456,9 @@ fn render(result: Result<Vec<CoreFrame>, ValueError>) -> Result<Vec<Frame>, Napi
 	frames_to_napi(&frames)
 }
 
-fn parse_subscription_id(raw: &str) -> Result<SubscriptionId, NapiError> {
+fn parse_ephemeral_subscription_id(raw: &str) -> Result<EphemeralSubscriptionId, NapiError> {
 	raw.parse::<u64>()
-		.map(SubscriptionId)
+		.map(EphemeralSubscriptionId)
 		.map_err(|_| NapiError::from_reason(format!("invalid subscription id: {raw}")))
 }
 

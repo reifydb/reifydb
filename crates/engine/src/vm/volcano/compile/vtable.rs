@@ -17,6 +17,7 @@ use reifydb_catalog::vtable::{
 		dictionaries::SystemDictionaries,
 		enum_variants::SystemEnumVariants,
 		enums::SystemEnums,
+		ephemeral_subscription_positions::SystemEphemeralSubscriptionPositions,
 		event_variants::SystemEventVariants,
 		events::SystemEvents,
 		flow_edges::SystemFlowEdges,
@@ -54,7 +55,6 @@ use reifydb_catalog::vtable::{
 		row_shapes::SystemRowShapes,
 		sequences::SystemSequences,
 		series::SystemSeries,
-		subscription_positions::SystemSubscriptionPositions,
 		subscriptions::SystemSubscriptions,
 		tables::SystemTables,
 		tables_virtual::SystemTablesVirtual,
@@ -116,7 +116,7 @@ pub(crate) fn compile_virtual_scan(node: TableVirtualScanNode, context: Arc<Quer
 	} else if namespace.id() == NamespaceId::SYSTEM_POLICY {
 		compile_policy_vtable(&table.name)
 	} else if namespace.id() == NamespaceId::SYSTEM_SUBSCRIPTION {
-		compile_subscription_vtable(&table.name, &context)
+		compile_ephemeral_subscription_vtable(&table.name, &context)
 	} else if namespace.id() == NamespaceId::SYSTEM_PRIMARY_KEY {
 		compile_primary_key_vtable(&table.name)
 	} else if namespace.id() == NamespaceId::SYSTEM_COLUMN {
@@ -180,7 +180,9 @@ fn compile_system_vtable(name: &str, context: &QueryContext) -> Option<VTables> 
 		"policies" => VTables::Policies(SystemPolicies::new()),
 		"migrations" => VTables::Migrations(SystemMigrations::new()),
 		"configs" => VTables::Configs(SystemConfigs::new(context.services.ioc.clone())),
-		"subscriptions" => VTables::Subscriptions(SystemSubscriptions::new(context.services.ioc.clone())),
+		"subscriptions" => {
+			VTables::Subscriptions(SystemSubscriptions::new(context.services.ioc.clone()))
+		}
 		_ => return None,
 	})
 }
@@ -289,11 +291,11 @@ fn compile_policy_vtable(name: &str) -> Option<VTables> {
 	})
 }
 
-fn compile_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
+fn compile_ephemeral_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
 	Some(match name {
-		"positions" => {
-			VTables::SubscriptionPositions(SystemSubscriptionPositions::new(context.services.ioc.clone()))
-		}
+		"ephemeral_positions" => VTables::EphemeralSubscriptionPositions(SystemEphemeralSubscriptionPositions::new(
+			context.services.ioc.clone(),
+		)),
 		_ => return None,
 	})
 }

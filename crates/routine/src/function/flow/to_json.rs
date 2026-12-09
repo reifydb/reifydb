@@ -89,7 +89,7 @@ pub enum JsonOperatorDef {
 	SinkView {
 		view: u64,
 	},
-	SinkSubscription {
+	SinkEphemeralSubscription {
 		subscription: String,
 	},
 	Window {
@@ -225,9 +225,9 @@ impl From<&OperatorDef> for JsonOperatorDef {
 			} => JsonOperatorDef::SinkView {
 				view: view.0,
 			},
-			OperatorDef::SinkSubscription {
+			OperatorDef::SinkEphemeralSubscription {
 				subscription,
-			} => JsonOperatorDef::SinkSubscription {
+			} => JsonOperatorDef::SinkEphemeralSubscription {
 				subscription: subscription.0.to_string(),
 			},
 			OperatorDef::Window {

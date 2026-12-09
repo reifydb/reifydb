@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import type { SubscribeItem } from '@reifydb/client'
+import type { EphemeralSubscribeItem } from '@reifydb/client'
 
 export interface CanvasClient {
   query(rql: string, params: any, shapes: []): Promise<any>
   command(rql: string, params: any, shapes: []): Promise<any>
-  subscribe(subscriptions: SubscribeItem[]): Promise<string[]>
-  unsubscribe(subscriptionIds: string[]): Promise<void>
+  ephemeralSubscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]>
+  ephemeralUnsubscribe(ephemeralSubscriptionIds: string[]): Promise<void>
 }
 
 export function numeric(value: unknown): number {

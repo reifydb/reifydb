@@ -6,7 +6,7 @@
 //! On a host build the commit log poll consumer, the flow actors and the subscription workers all run on
 //! their own threads, so a caller only has to wait. Under dst there are no other threads: the
 //! caller is the executor, and nothing moves until it steps the actor system and advances the mock
-//! clock. [`Database::settle_subscriptions`] is that driver.
+//! clock. [`Database::settle_ephemeral_subscriptions`] is that driver.
 
 #[cfg(reifydb_dst)]
 pub mod passes;
@@ -20,15 +20,17 @@ use passes::Passes;
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_core::{
 	commit::position::FlowCaughtUpPosition, common::CommitVersion,
-	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::subscription::SubscriptionId,
-	internal,
+	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
+	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, internal,
 };
-use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::SubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{
+	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
+};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::Database;
 
-/// How many poll-and-drain passes [`Database::settle_subscriptions_within`] may spend before it
+/// How many poll-and-drain passes [`Database::settle_ephemeral_subscriptions_within`] may spend before it
 /// gives up. A budget rather than a wall-clock deadline: under dst the only clock that moves is the
 /// mock one the loop itself advances, so a time-based bound could never expire.
 
@@ -67,7 +69,7 @@ impl SettleBudget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settled {
 	pub passes: u32,
-	pub lagged: Vec<SubscriptionId>,
+	pub lagged: Vec<EphemeralSubscriptionId>,
 }
 
 #[cfg(reifydb_dst)]
@@ -146,7 +148,7 @@ thread_local! {
 /// Refuses a settle that is nested inside another one.
 ///
 /// Stepping the actor system runs actor handlers inline on this thread. If a handler reaches back
-/// into `settle_subscriptions`, the inner `run_until_idle` can re-enter the very cell that is
+/// into `settle_ephemeral_subscriptions`, the inner `run_until_idle` can re-enter the very cell that is
 /// mid-`process_one`, whose state is already mutably borrowed; that panics, and the panic is caught
 /// by the executor and turned into a silently dead actor. Failing the nested call loudly is the
 /// only way to make that visible from here.
@@ -158,7 +160,7 @@ impl SettleGuard {
 	fn enter() -> Result<Self, ValueError> {
 		if SETTLING.with(|flag| flag.replace(true)) {
 			return Err(ValueError(Box::new(internal!(
-				"settle_subscriptions was re-entered on a thread that is already settling; \
+				"settle_ephemeral_subscriptions was re-entered on a thread that is already settling; \
 				 it must be called from the thread that drives the actor system, never from \
 				 inside an actor handler"
 			))));
@@ -183,16 +185,16 @@ impl Database {
 	/// and only then be staged on a subscriber's queue; some of those hops are woken eagerly and
 	/// some only when a timer fires, so how many passes a write costs depends on the pipeline.
 	/// The loop therefore repeats until all four progress signals agree rather than counting hops.
-	pub fn settle_subscriptions(&self) -> Result<Settled, ValueError> {
-		self.settle_subscriptions_within(SettleBudget::Default)
+	pub fn settle_ephemeral_subscriptions(&self) -> Result<Settled, ValueError> {
+		self.settle_ephemeral_subscriptions_within(SettleBudget::Default)
 	}
 
-	/// [`Self::settle_subscriptions`] with an explicit pass budget. Exceeding the budget is an
+	/// [`Self::settle_ephemeral_subscriptions`] with an explicit pass budget. Exceeding the budget is an
 	/// error naming every signal that was still outstanding, never a hang.
-	pub fn settle_subscriptions_within(&self, budget: SettleBudget) -> Result<Settled, ValueError> {
+	pub fn settle_ephemeral_subscriptions_within(&self, budget: SettleBudget) -> Result<Settled, ValueError> {
 		let _guard = SettleGuard::enter()?;
 
-		let Some(subsystem) = self.subsystem::<SubscriptionSubsystem>() else {
+		let Some(subsystem) = self.subsystem::<EphemeralSubscriptionSubsystem>() else {
 			return Ok(Settled {
 				passes: 0,
 				lagged: Vec::new(),
@@ -212,12 +214,12 @@ impl Database {
 			if state.is_quiescent(previous_pending) {
 				return Ok(Settled {
 					passes,
-					lagged: lagged_subscriptions(&store),
+					lagged: lagged_ephemeral_subscriptions(&store),
 				});
 			}
 			if passes >= passes_max {
 				return Err(ValueError(Box::new(internal!(
-					"settle_subscriptions did not reach quiescence within {} passes: {}, \
+					"settle_ephemeral_subscriptions did not reach quiescence within {} passes: {}, \
 					 staged_batches_before_last_pass={}",
 					passes_max,
 					state,
@@ -247,7 +249,7 @@ impl Database {
 		}
 	}
 
-	fn sample_settle_state(&self, store: &SubscriptionStore) -> SettleState {
+	fn sample_settle_state(&self, store: &EphemeralSubscriptionStore) -> SettleState {
 		let engine = self.engine();
 		SettleState {
 			actors_pending: self.spawner().system().has_pending(),
@@ -277,7 +279,7 @@ impl Database {
 	/// from a caller trying to reach it. A subscription that overran its queue is refused, because
 	/// the overflow threw the work away.
 	pub fn caught_up(&self) -> Result<CaughtUp, ValueError> {
-		let Some(subsystem) = self.subsystem::<SubscriptionSubsystem>() else {
+		let Some(subsystem) = self.subsystem::<EphemeralSubscriptionSubsystem>() else {
 			return Ok(CaughtUp {
 				target: CommitVersion(0),
 				passes: 0,
@@ -306,7 +308,7 @@ impl Database {
 		let mut passes = 0u32;
 		loop {
 			let state = self.sample_settle_state(
-				&self.subsystem::<SubscriptionSubsystem>()
+				&self.subsystem::<EphemeralSubscriptionSubsystem>()
 					.expect("caught_up checked for the subsystem before calling reach")
 					.store()
 					.clone(),
@@ -344,26 +346,26 @@ impl Database {
 				target.0,
 				reader.flow_caught_up().0,
 				reader.released().0,
-				reader.subscription().0
+				reader.ephemeral_subscription().0
 			))));
 		}
-		if !reader.wait_for_subscription(target, WAIT_DEFAULT) {
+		if !reader.wait_for_ephemeral_subscription(target, WAIT_DEFAULT) {
 			return Err(ValueError(Box::new(internal!(
 				"caught_up timed out waiting for the subscription reader to reach version {}: \
 				 released={}, subscription={}",
 				target.0,
 				reader.released().0,
-				reader.subscription().0
+				reader.ephemeral_subscription().0
 			))));
 		}
 		Ok(0)
 	}
 }
 
-fn refuse_lagged(store: &SubscriptionStore) -> Result<(), ValueError> {
-	match lagged_subscriptions(store).first() {
+fn refuse_lagged(store: &EphemeralSubscriptionStore) -> Result<(), ValueError> {
+	match lagged_ephemeral_subscriptions(store).first() {
 		None => Ok(()),
-		Some(id) => Err(ValueError(Box::new(subscription_lagged(
+		Some(id) => Err(ValueError(Box::new(ephemeral_subscription_lagged(
 			id.0,
 			store.capacity(id),
 			store.overrun(id).unwrap_or(0),
@@ -373,9 +375,9 @@ fn refuse_lagged(store: &SubscriptionStore) -> Result<(), ValueError> {
 
 /// Subscriptions whose queue overflowed. Their discarded work is gone for good, so they are quiet
 /// but incomplete.
-fn lagged_subscriptions(store: &SubscriptionStore) -> Vec<SubscriptionId> {
-	let mut lagged: Vec<SubscriptionId> =
-		store.active_subscriptions().into_iter().filter(|id| store.overrun(id).is_some()).collect();
+fn lagged_ephemeral_subscriptions(store: &EphemeralSubscriptionStore) -> Vec<EphemeralSubscriptionId> {
+	let mut lagged: Vec<EphemeralSubscriptionId> =
+		store.active_ephemeral_subscriptions().into_iter().filter(|id| store.overrun(id).is_some()).collect();
 	lagged.sort_unstable();
 	lagged
 }

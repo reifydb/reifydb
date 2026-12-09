@@ -8,8 +8,8 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::FlowId,
+		ephemeral_subscription::{EphemeralSubscriptionPositionRow, EphemeralSubscriptionPositionSampler},
 		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler},
-		subscription::{SubscriptionPositionRow, SubscriptionPositionSampler},
 	},
 };
 use reifydb_runtime::context::clock::Clock;
@@ -51,9 +51,9 @@ impl<'a> Progress<'a> {
 		})
 	}
 
-	pub fn subscription(&self) -> Option<SubscriptionPositions<'a>> {
-		let source = self.db.engine().ioc().resolve::<SubscriptionPositionSampler>().ok()?;
-		Some(SubscriptionPositions {
+	pub fn ephemeral_subscription(&self) -> Option<EphemeralSubscriptionPositions<'a>> {
+		let source = self.db.engine().ioc().resolve::<EphemeralSubscriptionPositionSampler>().ok()?;
+		Some(EphemeralSubscriptionPositions {
 			source,
 			_marker: PhantomData,
 		})
@@ -70,7 +70,7 @@ impl<'a> Progress<'a> {
 			},
 			reader: ReaderSnapshot {
 				released: reader.released(),
-				subscription: reader.subscription(),
+				subscription: reader.ephemeral_subscription(),
 				flow_caught_up: reader.flow_caught_up(),
 			},
 			flow: self.flow().map(|f| f.all()),
@@ -109,7 +109,7 @@ impl ReaderProgress<'_> {
 	}
 
 	/// How far the subscription reader has read the commit queue.
-	pub fn subscription(&self) -> CommitVersion {
+	pub fn ephemeral_subscription(&self) -> CommitVersion {
 		self.db.engine().reader_position()
 	}
 
@@ -130,24 +130,25 @@ impl ReaderProgress<'_> {
 	/// `RuntimeConfig::seeded(..)` gets a stopped `MockClock`, and a deadline derived from it can
 	/// never be reached, turning a position that never arrives into a permanent hang instead of
 	/// a bounded `false`.
-	pub fn wait_for_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
-		if self.subscription() >= version {
+	pub fn wait_for_ephemeral_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
+		if self.ephemeral_subscription() >= version {
 			return true;
 		}
 		let deadline = self.clock.instant() + timeout.to_std();
 		loop {
-			if self.subscription() >= version {
+			if self.ephemeral_subscription() >= version {
 				return true;
 			}
 			if self.clock.instant() >= deadline {
-				return self.subscription() >= version;
+				return self.ephemeral_subscription() >= version;
 			}
 			thread::sleep(Duration::from_milliseconds(2).unwrap().to_std());
 		}
 	}
 
 	/// Waits for every deferred flow to have materialized output covering `version`, returning
-	/// whether they got there. Wall-clock `timeout`, for the reason given on [`Self::wait_for_subscription`].
+	/// whether they got there. Wall-clock `timeout`, for the reason given on
+	/// [`Self::wait_for_ephemeral_subscription`].
 	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
 		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
 		let deadline = self.clock.instant() + timeout.to_std();
@@ -182,13 +183,13 @@ impl FlowPositions<'_> {
 	}
 }
 
-pub struct SubscriptionPositions<'a> {
-	source: SubscriptionPositionSampler,
+pub struct EphemeralSubscriptionPositions<'a> {
+	source: EphemeralSubscriptionPositionSampler,
 	_marker: PhantomData<&'a Database>,
 }
 
-impl SubscriptionPositions<'_> {
-	pub fn all(&self) -> Vec<SubscriptionPositionRow> {
+impl EphemeralSubscriptionPositions<'_> {
+	pub fn all(&self) -> Vec<EphemeralSubscriptionPositionRow> {
 		self.source.all()
 	}
 }

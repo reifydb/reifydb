@@ -45,7 +45,7 @@ pub mod lifecycle {
 	pub const HISTORICAL_GC_INTERVAL_TESTING: Duration = Duration::from_seconds_const(30);
 }
 
-pub mod subscription {
+pub mod ephemeral_subscription {
 	use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
 	pub const LOAD_BATCH: ByteSize = ByteSize::from_mib(8);
@@ -179,8 +179,8 @@ pub mod threads {
 	pub const MAINTENANCE: u16 = 1;
 	pub const MAINTENANCE_TESTING: u16 = 1;
 
-	pub const SUBSCRIPTION_WORKER: u16 = 0;
-	pub const SUBSCRIPTION_WORKER_TESTING: u16 = 0;
+	pub const EPHEMERAL_SUBSCRIPTION_WORKER: u16 = 0;
+	pub const EPHEMERAL_SUBSCRIPTION_WORKER_TESTING: u16 = 0;
 }
 
 pub mod metrics {

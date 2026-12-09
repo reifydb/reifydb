@@ -5,23 +5,23 @@ use std::{future::Future, sync::Arc};
 
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_core::interface::catalog::{
-	id::subscription::SubscriptionId,
-	subscription::{SubscribeOptions, SubscribeOutcome},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_core::{
-	handler::{SubscribeError, handle_subscribe, handle_unsubscribe},
-	host::{SubscribeContext, SubscribeHost},
-	registry::SubscriptionRegistry,
-	wire_sink::{ChangeDelivery, SubscribedEntry, WireSink},
+	handler::{EphemeralSubscribeError, handle_ephemeral_subscribe, handle_ephemeral_unsubscribe},
+	host::{EphemeralSubscribeContext, EphemeralSubscribeHost},
+	registry::EphemeralSubscriptionRegistry,
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
-use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
+use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
 	value::{
-		duration::Duration, frame::frame::Frame, identity::IdentityId,
-		subscription::hydration_rows::HydrationRows, uuid::Uuid7,
+		duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, frame::frame::Frame,
+		identity::IdentityId, uuid::Uuid7,
 	},
 };
 use tokio::{runtime::Builder, sync::watch};
@@ -48,11 +48,11 @@ impl WireSink for TestSink {
 		ClientWireFormat::Rbcf
 	}
 
-	fn send_subscribed(&self, _subscriptions: &[SubscribedEntry]) -> DeliveryResult {
+	fn send_ephemeral_subscribed(&self, _ephemeral_subscriptions: &[EphemeralSubscribedEntry]) -> DeliveryResult {
 		self.result()
 	}
 
-	fn send_change(&self, _format: (), _entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(&self, _format: (), _entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
 		match self.result() {
 			DeliveryResult::Delivered => ChangeDelivery::Delivered {
 				failed: Vec::new(),
@@ -61,9 +61,9 @@ impl WireSink for TestSink {
 		}
 	}
 
-	fn send_subscription_closed(
+	fn send_ephemeral_subscription_closed(
 		&self,
-		_subscription_id: SubscriptionId,
+		_ephemeral_subscription_id: EphemeralSubscriptionId,
 		_reason: Option<Diagnostic>,
 	) -> DeliveryResult {
 		self.result()
@@ -71,14 +71,14 @@ impl WireSink for TestSink {
 }
 
 struct TestHost {
-	context: SubscribeContext,
+	context: EphemeralSubscribeContext,
 }
 
 impl TestHost {
 	fn new(engine: &TestEngine) -> Self {
 		let engine = engine.inner();
 		Self {
-			context: SubscribeContext::new(
+			context: EphemeralSubscribeContext::new(
 				engine.clone(),
 				engine.clock().clone(),
 				engine.rng().clone(),
@@ -90,23 +90,23 @@ impl TestHost {
 	}
 }
 
-impl SubscribeHost for TestHost {
+impl EphemeralSubscribeHost for TestHost {
 	type Error = String;
 
-	fn context(&self) -> &SubscribeContext {
+	fn context(&self) -> &EphemeralSubscribeContext {
 		&self.context
 	}
 
-	async fn execute_subscribe(
+	async fn execute_ephemeral_subscribe(
 		&self,
 		_identity: IdentityId,
 		query: String,
 		_params: Params,
-		_options: SubscribeOptions,
-	) -> Result<SubscribeOutcome, String> {
+		_options: EphemeralSubscribeOptions,
+	) -> Result<EphemeralSubscribeOutcome, String> {
 		match query.parse::<u64>() {
-			Ok(id) => Ok(SubscribeOutcome::Local {
-				id: SubscriptionId(id),
+			Ok(id) => Ok(EphemeralSubscribeOutcome::Local {
+				id: EphemeralSubscriptionId(id),
 			}),
 			Err(_) => Err(format!("rejected query {query}")),
 		}
@@ -117,20 +117,20 @@ fn block_on<F: Future>(future: F) -> F::Output {
 	Builder::new_current_thread().enable_all().build().expect("test runtime").block_on(future)
 }
 
-fn assert_names_subscription(error: &ValueError, subscription_id: u64) {
-	let expected = format!("could not unregister subscription {subscription_id}");
+fn assert_names_ephemeral_subscription(error: &ValueError, ephemeral_subscription_id: u64) {
+	let expected = format!("could not unregister subscription {ephemeral_subscription_id}");
 	assert!(error.0.message.contains(&expected), "expected `{expected}` in: {}", error.0.message);
 }
 
 #[test]
-fn an_unsubscribe_that_cannot_unregister_its_subscriptions_fails() {
+fn an_ephemeral_unsubscribe_that_cannot_unregister_its_subscriptions_fails() {
 	// The engine keeps staging changes for a subscription it failed to drop, so this must never succeed.
 	let engine = TestEngine::new();
 	let (clock, rng) = (engine.inner().clock().clone(), engine.inner().rng().clone());
-	let registry = Arc::new(SubscriptionRegistry::new(clock.clone()));
+	let registry = Arc::new(EphemeralSubscriptionRegistry::new(clock.clone()));
 	let connection_id = Uuid7::generate(&clock, &rng);
-	registry.subscribe(
-		SubscriptionId(7),
+	registry.ephemeral_subscribe(
+		EphemeralSubscriptionId(7),
 		connection_id,
 		TestSink {
 			open: true,
@@ -141,26 +141,31 @@ fn an_unsubscribe_that_cannot_unregister_its_subscriptions_fails() {
 		Duration::zero(),
 	);
 
-	let error = block_on(handle_unsubscribe(engine.inner(), &registry, connection_id, &[SubscriptionId(7)]))
-		.expect_err("the engine has no subscription service, so unregistering must fail");
+	let error = block_on(handle_ephemeral_unsubscribe(
+		engine.inner(),
+		&registry,
+		connection_id,
+		&[EphemeralSubscriptionId(7)],
+	))
+	.expect_err("the engine has no subscription service, so unregistering must fail");
 
-	assert_names_subscription(&error, 7);
+	assert_names_ephemeral_subscription(&error, 7);
 }
 
 #[test]
-fn a_subscribe_whose_stream_closed_fails_when_it_cannot_unregister() {
+fn a_ephemeral_subscribe_whose_stream_closed_fails_when_it_cannot_unregister() {
 	// A rollback the engine could not apply must never hide behind the stream-closed client error.
 	let engine = TestEngine::new();
 	let host = TestHost::new(&engine);
-	let registry = Arc::new(SubscriptionRegistry::new(engine.inner().clock().clone()));
+	let registry = Arc::new(EphemeralSubscriptionRegistry::new(engine.inner().clock().clone()));
 	let connection_id = Uuid7::generate(engine.inner().clock(), engine.inner().rng());
 	let (_shutdown_tx, shutdown) = watch::channel(false);
 
-	let outcome = block_on(handle_subscribe(
+	let outcome = block_on(handle_ephemeral_subscribe(
 		&host,
 		connection_id,
 		IdentityId::root(),
-		&[("8".to_string(), Params::None, SubscribeOptions::default())],
+		&[("8".to_string(), Params::None, EphemeralSubscribeOptions::default())],
 		TestSink {
 			open: false,
 		},
@@ -172,21 +177,21 @@ fn a_subscribe_whose_stream_closed_fails_when_it_cannot_unregister() {
 	let Err(error) = outcome else {
 		panic!("a failed rollback must surface as an unexpected error, not as a client error");
 	};
-	assert_names_subscription(&error, 8);
+	assert_names_ephemeral_subscription(&error, 8);
 }
 
 #[test]
-fn a_failed_hydration_fails_when_it_cannot_unregister_the_subscription() {
+fn a_failed_hydration_fails_when_it_cannot_unregister_the_ephemeral_subscription() {
 	// An abort the engine could not apply must never hide behind the hydration client error.
 	let engine = TestEngine::new();
 	let host = TestHost::new(&engine);
-	let registry = Arc::new(SubscriptionRegistry::new(engine.inner().clock().clone()));
+	let registry = Arc::new(EphemeralSubscriptionRegistry::new(engine.inner().clock().clone()));
 	let connection_id = Uuid7::generate(engine.inner().clock(), engine.inner().rng());
 	let (_shutdown_tx, shutdown) = watch::channel(false);
-	let options = SubscribeOptions::default();
+	let options = EphemeralSubscribeOptions::default();
 	assert!(options.hydration.enabled, "precondition: the subscription must hydrate to reach the abort");
 
-	let outcome = block_on(handle_subscribe(
+	let outcome = block_on(handle_ephemeral_subscribe(
 		&host,
 		connection_id,
 		IdentityId::root(),
@@ -202,23 +207,23 @@ fn a_failed_hydration_fails_when_it_cannot_unregister_the_subscription() {
 	let Err(error) = outcome else {
 		panic!("a failed abort must surface as an unexpected error, not as a hydration error");
 	};
-	assert_names_subscription(&error, 9);
+	assert_names_ephemeral_subscription(&error, 9);
 }
 
 #[test]
-fn a_rollback_that_cannot_unregister_an_earlier_subscription_fails() {
+fn a_rollback_that_cannot_unregister_an_earlier_ephemeral_subscription_fails() {
 	// A partial rollback the engine could not apply must never hide behind the rejected query.
 	let engine = TestEngine::new();
 	let host = TestHost::new(&engine);
-	let registry = Arc::new(SubscriptionRegistry::new(engine.inner().clock().clone()));
+	let registry = Arc::new(EphemeralSubscriptionRegistry::new(engine.inner().clock().clone()));
 	let connection_id = Uuid7::generate(engine.inner().clock(), engine.inner().rng());
 	let (_shutdown_tx, shutdown) = watch::channel(false);
 	let queries = vec![
-		("10".to_string(), Params::None, SubscribeOptions::default()),
-		("not a subscription".to_string(), Params::None, SubscribeOptions::default()),
+		("10".to_string(), Params::None, EphemeralSubscribeOptions::default()),
+		("not a subscription".to_string(), Params::None, EphemeralSubscribeOptions::default()),
 	];
 
-	let outcome = block_on(handle_subscribe(
+	let outcome = block_on(handle_ephemeral_subscribe(
 		&host,
 		connection_id,
 		IdentityId::root(),
@@ -234,19 +239,19 @@ fn a_rollback_that_cannot_unregister_an_earlier_subscription_fails() {
 	let Err(error) = outcome else {
 		panic!("a failed rollback must surface as an unexpected error, not as the rejected query");
 	};
-	assert_names_subscription(&error, 10);
+	assert_names_ephemeral_subscription(&error, 10);
 }
 
 #[test]
-fn an_empty_subscribe_is_refused_without_touching_the_registry() {
+fn an_empty_ephemeral_subscribe_is_refused_without_touching_the_registry() {
 	// An empty call that reaches registration acks nothing yet may leave a connection entry behind.
 	let engine = TestEngine::new();
 	let host = TestHost::new(&engine);
-	let registry = Arc::new(SubscriptionRegistry::new(engine.inner().clock().clone()));
+	let registry = Arc::new(EphemeralSubscriptionRegistry::new(engine.inner().clock().clone()));
 	let connection_id = Uuid7::generate(engine.inner().clock(), engine.inner().rng());
 	let (_shutdown_tx, shutdown) = watch::channel(false);
 
-	let outcome = block_on(handle_subscribe(
+	let outcome = block_on(handle_ephemeral_subscribe(
 		&host,
 		connection_id,
 		IdentityId::root(),
@@ -260,7 +265,7 @@ fn an_empty_subscribe_is_refused_without_touching_the_registry() {
 	))
 	.expect("an empty call fails as a client error, not an unexpected one");
 
-	assert!(matches!(outcome, Err(SubscribeError::Empty)), "an empty call must be refused as empty");
-	assert!(registry.active_subscriptions().is_empty());
+	assert!(matches!(outcome, Err(EphemeralSubscribeError::Empty)), "an empty call must be refused as empty");
+	assert!(registry.active_ephemeral_subscriptions().is_empty());
 	assert!(registry.cleanup_connection(connection_id).is_empty(), "no connection entry may be left behind");
 }

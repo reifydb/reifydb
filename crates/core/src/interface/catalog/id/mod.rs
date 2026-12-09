@@ -9,10 +9,10 @@ use crate::interface::catalog::id::{
 pub mod buffer;
 pub mod column;
 pub mod connector;
+pub mod ephemeral_subscription;
 pub mod index;
 pub mod object;
 pub mod routine;
-pub mod subscription;
 
 pub(crate) const RESERVED_USER_ID_START: u64 = 16385;
 

@@ -16,7 +16,7 @@ use reifydb_catalog::{
 	system::SystemCatalog,
 };
 #[cfg(feature = "sub_flow")]
-use reifydb_core::commit::queue::{FlowQueuePosition, SubscriptionQueuePosition};
+use reifydb_core::commit::queue::{EphemeralSubscriptionQueuePosition, FlowQueuePosition};
 use reifydb_core::{
 	CoreVersion,
 	commit::queue::CommitQueue,
@@ -51,7 +51,7 @@ use reifydb_sub_metrics::factory::MetricsSubsystemFactory;
 #[cfg(feature = "column")]
 use reifydb_sub_store::factory::StorageSubsystemFactory;
 #[cfg(feature = "sub_flow")]
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystemFactory;
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystemFactory;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_sub_task::factory::{TaskConfig, TaskSubsystemFactory};
 use reifydb_transaction::{
@@ -146,7 +146,9 @@ impl DatabaseBuilder {
 		}
 		#[cfg(feature = "sub_flow")]
 		{
-			self.ioc = self.ioc.register(SubscriptionQueuePosition(commit_queue.position("subscription")));
+			self.ioc = self.ioc.register(EphemeralSubscriptionQueuePosition(
+				commit_queue.position("ephemeral_subscription"),
+			));
 		}
 
 		let multi_store = self.multi_store.clone().expect("MultiStore must be set via with_stores()");
@@ -329,7 +331,7 @@ impl DatabaseBuilder {
 
 		#[cfg(feature = "sub_flow")]
 		{
-			let factory = Box::new(SubscriptionSubsystemFactory);
+			let factory = Box::new(EphemeralSubscriptionSubsystemFactory);
 			let subsystem = factory.create(&self.ioc)?;
 			all_versions.push(subsystem.version());
 			subsystems.add_subsystem(subsystem);

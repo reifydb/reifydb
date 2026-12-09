@@ -6,15 +6,15 @@ use std::sync::Arc;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
+use reifydb_core::{interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, value::batch::batch};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
 use reifydb_sub_core::wire_sink::{ChangeDelivery, WireSink};
 use reifydb_sub_server::format::WireFormat;
-use reifydb_sub_server_ws::subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink};
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_sub_server_ws::ephemeral_subscription::registry::{EphemeralSubscriptionRegistry, PushMessage, WsWireSink};
+use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_value::value::{
 	container::digest_array::digest_array,
 	diff_type::DiffType,
@@ -61,19 +61,22 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	assert_eq!(
 		sink.send_change(
 			WireFormat::Rbcf,
-			vec![(SubscriptionId(1), vec![Frame::from(columns.clone()).with_op(DiffType::Insert)])]
+			vec![(
+				EphemeralSubscriptionId(1),
+				vec![Frame::from(columns.clone()).with_op(DiffType::Insert)]
+			)]
 		),
 		ChangeDelivery::Delivered {
-			failed: vec![SubscriptionId(1)]
+			failed: vec![EphemeralSubscriptionId(1)]
 		},
 		"the sink must name the entry it could not encode"
 	);
 	assert!(push_rx.try_recv().is_err(), "the unencodable entry must not reach the socket");
 
 	let clock = Clock::Mock(MockClock::from_millis(1000));
-	let registry = SubscriptionRegistry::new(clock.clone());
-	registry.subscribe(
-		SubscriptionId(1),
+	let registry = EphemeralSubscriptionRegistry::new(clock.clone());
+	registry.ephemeral_subscribe(
+		EphemeralSubscriptionId(1),
 		Uuid7::generate(&clock, &Rng::seeded(1)),
 		sink,
 		WireFormat::Rbcf,
@@ -81,16 +84,16 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 		Duration::zero(),
 		Duration::zero(),
 	);
-	registry.try_deliver(&SubscriptionId(1), DiffType::Insert, columns);
+	registry.try_deliver(&EphemeralSubscriptionId(1), DiffType::Insert, columns);
 	registry.flush();
 
 	match push_rx.try_recv() {
-		Ok(PushMessage::SubscriptionClosed {
-			subscription_id,
+		Ok(PushMessage::EphemeralSubscriptionClosed {
+			ephemeral_subscription_id,
 			..
-		}) => assert_eq!(subscription_id, SubscriptionId(1)),
+		}) => assert_eq!(ephemeral_subscription_id, EphemeralSubscriptionId(1)),
 		other => panic!("the subscriber must be told its subscription closed, got {other:?}"),
 	}
 	assert!(push_rx.try_recv().is_err(), "nothing may follow the close notice");
-	assert!(registry.active_subscriptions().is_empty(), "the closed subscription must be forgotten");
+	assert!(registry.active_ephemeral_subscriptions().is_empty(), "the closed subscription must be forgotten");
 }

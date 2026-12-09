@@ -57,7 +57,7 @@ impl Source<'_> {
 	fn lacks(&self, column: SystemColumn, mode: Mode) -> Option<String> {
 		let flow_lacks = match mode {
 			Mode::Query => false,
-			Mode::Subscription => column == SystemColumn::Partitions,
+			Mode::EphemeralSubscription => column == SystemColumn::Partitions,
 			Mode::View => matches!(column, SystemColumn::Partitions | SystemColumn::CommitVersion),
 		};
 		if flow_lacks {

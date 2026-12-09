@@ -4,7 +4,7 @@
 // The realtime path, end to end and in-process.
 //
 // Every other test in this directory seeds the store by hand, so nothing has ever exercised what
-// the dashboard actually runs on: a `useSubscription` that hydrates from the real schema and then
+// the dashboard actually runs on: a `useEphemeralSubscription` that hydrates from the real schema and then
 // keeps receiving changes. Here the rows arrive the way they do in production, over the same
 // encoded envelopes the WebSocket transport sends, with only the transport swapped for the native
 // bridge.

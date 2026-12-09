@@ -56,7 +56,7 @@ fn a_json_response_writes_a_digest_cell_as_the_hex_of_its_bytes() {
 
 #[test]
 fn a_json_change_writes_a_digest_cell_as_the_hex_of_its_bytes() {
-	// Subscription changes over json share the row conversion, so a live digest must arrive as bytes too.
+	// Ephemeral subscription changes over json share the row conversion, so a live digest must arrive as bytes too.
 	let digest = float_digest(&[3.0, 30.0]);
 	let expected = hex_of(&digest);
 

@@ -10,8 +10,8 @@ use crate::{
 		flow::OperatorId,
 		id::{
 			buffer::{RingBufferId, SeriesId},
+			ephemeral_subscription::EphemeralSubscriptionId,
 			object::{TableId, ViewId},
-			subscription::SubscriptionId,
 		},
 		object::ObjectId,
 		series::SeriesKey,
@@ -94,8 +94,8 @@ pub enum OperatorDef {
 		view: ViewId,
 		key: SeriesKey,
 	},
-	SinkSubscription {
-		subscription: SubscriptionId,
+	SinkEphemeralSubscription {
+		subscription: EphemeralSubscriptionId,
 	},
 	Window {
 		group_by: Vec<Expression>,
@@ -240,9 +240,9 @@ impl OperatorDef {
 			OperatorDef::SinkQueueView {
 				..
 			} => "SinkQueueView".into(),
-			OperatorDef::SinkSubscription {
+			OperatorDef::SinkEphemeralSubscription {
 				..
-			} => "SinkSubscription".into(),
+			} => "SinkEphemeralSubscription".into(),
 			OperatorDef::Window {
 				..
 			} => "Window".into(),
@@ -293,7 +293,7 @@ impl OperatorDef {
 			OperatorDef::Apply {
 				..
 			} => 13,
-			OperatorDef::SinkSubscription {
+			OperatorDef::SinkEphemeralSubscription {
 				..
 			} => 14,
 			OperatorDef::Window {
@@ -397,7 +397,7 @@ impl OperatorDef {
 			| OperatorDef::SinkQueueView {
 				..
 			}
-			| OperatorDef::SinkSubscription {
+			| OperatorDef::SinkEphemeralSubscription {
 				..
 			}
 			| OperatorDef::Window {

@@ -3,9 +3,9 @@
 
 import { encodeParams, columnsToRows, transformFrames, checkFrames, framesFromWire } from '@reifydb/core'
 import type { FrameResults, ShapeNode } from '@reifydb/core'
-import { encodeSubscribeOptions } from '@reifydb/client'
-import type { Frame, ReifydbNode, SubscriptionTick } from '../native'
-import type { Db, SubscriptionInput } from './db'
+import { encodeEphemeralSubscribeOptions } from '@reifydb/client'
+import type { Frame, ReifydbNode, EphemeralSubscriptionTick } from '../native'
+import type { Db, EphemeralSubscriptionInput } from './db'
 
 export class NativeDb implements Db {
   constructor(private readonly node: ReifydbNode) {}
@@ -38,23 +38,23 @@ export class NativeDb implements Db {
     return this.node.authenticate(method, credentials)
   }
 
-  subscribeAs(identity: string, subscriptions: SubscriptionInput[]): Promise<string[]> {
-    return this.node.subscribeAs(identity, subscriptions.map(toNativeSubscription))
+  ephemeralSubscribeAs(identity: string, subscriptions: EphemeralSubscriptionInput[]): Promise<string[]> {
+    return this.node.ephemeralSubscribeAs(identity, subscriptions.map(toNativeEphemeralSubscription))
   }
 
-  unsubscribe(subscriptionIds: string[]): Promise<void> {
-    return this.node.unsubscribe(subscriptionIds)
+  ephemeralUnsubscribe(ephemeralSubscriptionIds: string[]): Promise<void> {
+    return this.node.ephemeralUnsubscribe(ephemeralSubscriptionIds)
   }
 
   rootIdentity(): string {
     return this.node.rootIdentity()
   }
 
-  tick(): SubscriptionTick {
+  tick(): EphemeralSubscriptionTick {
     return this.node.tick()
   }
 
-  async caughtUp(): Promise<SubscriptionTick> {
+  async caughtUp(): Promise<EphemeralSubscriptionTick> {
     return this.node.caughtUp()
   }
 
@@ -72,10 +72,10 @@ function toWireParams(params: any) {
   return params !== undefined && params !== null ? encodeParams(params) : undefined
 }
 
-function toNativeSubscription(subscription: SubscriptionInput) {
+function toNativeEphemeralSubscription(subscription: EphemeralSubscriptionInput) {
   return {
     query: subscription.query,
     params: toWireParams(subscription.params),
-    options: encodeSubscribeOptions(subscription.options),
+    options: encodeEphemeralSubscribeOptions(subscription.options),
   }
 }

@@ -23,7 +23,7 @@ function unknownParamKeysFailOnEveryMethod() {
     // An extra key the RQL never reads is dropped silently, so a typo in a filter param would go unnoticed.
 
     // @ts-expect-error
-    store.subscribe(byId, {id, name: id});
+    store.ephemeralSubscribe(byId, {id, name: id});
     // @ts-expect-error
     store.query(byId, {id, name: id});
     // @ts-expect-error
@@ -47,11 +47,11 @@ function paramsMustMatchTheSpecExactly() {
     store.query(all, {id});
 }
 
-function tupleSpecsCannotBeSubscribed() {
+function tupleSpecsCannotBeEphemeralSubscribed() {
     // The engine allows one statement per subscription, so a tuple spec there could never hydrate.
 
     // @ts-expect-error
-    store.subscribe(pair, null);
+    store.ephemeralSubscribe(pair, null);
 }
 
 function specKindsStayOnTheirOwnMethods() {
@@ -62,7 +62,7 @@ function specKindsStayOnTheirOwnMethods() {
     // @ts-expect-error
     store.getEntry(create, {id});
     // @ts-expect-error
-    store.subscribe(create, {id});
+    store.ephemeralSubscribe(create, {id});
     // @ts-expect-error
     store.command(rql([monitor])`from uptime::monitors`, null);
     // @ts-expect-error

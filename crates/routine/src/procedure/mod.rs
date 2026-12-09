@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod ephemeral_subscription;
 pub mod identity;
-pub mod subscription;
 pub mod testing;
 
 pub mod clock;
@@ -25,7 +25,9 @@ pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesC
 		.register_builtin_procedure(Arc::new(identity::inject::IdentityInject::new()))
 		.register_builtin_procedure(Arc::new(identity::set_attribute::SetIdentityAttribute::new()))
 		.register_builtin_procedure(Arc::new(identity::remove_attribute::RemoveIdentityAttribute::new()))
-		.register_builtin_procedure(Arc::new(subscription::inspect::InspectSubscription::new()))
+		.register_builtin_procedure(Arc::new(
+			ephemeral_subscription::inspect::InspectEphemeralSubscription::new(),
+		))
 		.register_builtin_procedure(Arc::new(queue::claim::QueueClaim::new()))
 		.register_builtin_procedure(Arc::new(queue::ack::QueueAck::new()))
 		.register_builtin_procedure(Arc::new(queue::fail::QueueFail::new()))

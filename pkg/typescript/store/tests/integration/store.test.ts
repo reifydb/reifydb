@@ -5,14 +5,14 @@ import {Shape} from '@reifydb/core';
 import type {WsClient} from '@reifydb/client';
 import {Store, rql} from '../../src';
 import {connect, namespace, poll, waitFor} from './setup';
-import {readSpec, writeSpec} from './subscription-helpers';
+import {readSpec, writeSpec} from './ephemeral-subscription-helpers';
 
 const ns = namespace('store_it');
 const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
-const subscriptionRow = Shape.object({id: Shape.uint64()});
+const ephemeralSubscriptionRow = Shape.object({id: Shape.uint64()});
 
-async function subscriptionCount(client: WsClient): Promise<number> {
-    const [rows] = await client.query('from system::subscriptions', null, [subscriptionRow]);
+async function ephemeralSubscriptionCount(client: WsClient): Promise<number> {
+    const [rows] = await client.query('from system::subscriptions', null, [ephemeralSubscriptionRow]);
     return rows.length;
 }
 
@@ -35,7 +35,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
 
     it('insert through command arrives with a rownum, update replaces it and delete removes it', async () => {
         const rql = `from ${table}`;
-        const release = store.subscribe(readSpec(items, rql), null);
+        const release = store.ephemeralSubscribe(readSpec(items, rql), null);
         await waitFor(store, () => store.getEntry(readSpec(items, rql), null).status === 'ready');
 
         await store.command(writeSpec([], `insert ${table} [{ id: 1, name: 'a' }]`), null);
@@ -67,31 +67,31 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
     });
 
     it('admin reads a system table and types it by the given shape', async () => {
-        const [rows] = await store.admin(rql.write([subscriptionRow])`from system::subscriptions`, null);
+        const [rows] = await store.admin(rql.write([ephemeralSubscriptionRow])`from system::subscriptions`, null);
         expect(Array.isArray(rows)).toBe(true);
     });
 
     it('two subscribers on the same rql share one server subscription', async () => {
         const rql = `from ${table} filter id > 100`;
-        const before = await subscriptionCount(client);
-        const first = store.subscribe(readSpec(items, rql), null);
-        const second = store.subscribe(readSpec(items, rql), null);
+        const before = await ephemeralSubscriptionCount(client);
+        const first = store.ephemeralSubscribe(readSpec(items, rql), null);
+        const second = store.ephemeralSubscribe(readSpec(items, rql), null);
         await waitFor(store, () => store.getEntry(readSpec(items, rql), null).status === 'ready');
-        expect(await subscriptionCount(client)).toBe(before + 1);
+        expect(await ephemeralSubscriptionCount(client)).toBe(before + 1);
 
         first();
         second();
-        await poll(async () => (await subscriptionCount(client)) === before);
+        await poll(async () => (await ephemeralSubscriptionCount(client)) === before);
     });
 
     it('releasing the last subscriber removes it from system::subscriptions', async () => {
         const rql = `from ${table} filter id > 200`;
-        const before = await subscriptionCount(client);
-        const release = store.subscribe(readSpec(items, rql), null);
+        const before = await ephemeralSubscriptionCount(client);
+        const release = store.ephemeralSubscribe(readSpec(items, rql), null);
         await waitFor(store, () => store.getEntry(readSpec(items, rql), null).status === 'ready');
-        expect(await subscriptionCount(client)).toBe(before + 1);
+        expect(await ephemeralSubscriptionCount(client)).toBe(before + 1);
         release();
-        await poll(async () => (await subscriptionCount(client)) === before);
+        await poll(async () => (await ephemeralSubscriptionCount(client)) === before);
         expect(store.getSnapshot().entries).toEqual({});
     });
 

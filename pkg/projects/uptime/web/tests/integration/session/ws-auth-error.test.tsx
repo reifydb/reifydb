@@ -4,7 +4,7 @@
 import { Component, type ReactNode } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Client, ReifyError, useSubscription, Uuid7Value, type WsClient } from '@reifydb/react'
+import { Client, ReifyError, useEphemeralSubscription, Uuid7Value, type WsClient } from '@reifydb/react'
 import { SessionGate } from '@/components/auth/session-gate'
 import { AppLayout } from '@/components/layout/app-layout'
 import { clearSignedOut, isSignedOut, markExpiredUserSignedOut, markSignedOut } from '@/lib/session-flags'
@@ -31,12 +31,12 @@ vi.mock('@tanstack/react-router', async () => ({
 }))
 
 function MonitorsProbe() {
-  const entry = useSubscription(monitors, null)
+  const entry = useEphemeralSubscription(monitors, null)
   return <p>monitors {entry.status}</p>
 }
 
 function RegionsProbe() {
-  const entry = useSubscription(regions, null)
+  const entry = useEphemeralSubscription(regions, null)
   return (
     <>
       <p>regions {entry.status}</p>
@@ -474,16 +474,16 @@ class ScriptedSocket {
   }
 
   batches(): any[] {
-    return this.sent.filter((message) => message.type === 'Subscribe')
+    return this.sent.filter((message) => message.type === 'EphemeralSubscriptionSubscribe')
   }
 
   ackBatch() {
     const [request] = this.batches()
-    const subscriptions = request.payload.subscriptions.map((_: unknown, index: number) => ({
+    const subscriptions = request.payload.ephemeral_subscriptions.map((_: unknown, index: number) => ({
       index,
-      subscription_id: `server-${index}`,
+      ephemeral_subscription_id: `server-${index}`,
     }))
-    this.receive({ id: request.id, type: 'Subscribed', payload: { subscriptions } })
+    this.receive({ id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: { ephemeral_subscriptions } })
   }
 
   refuseBatch(code: string) {
@@ -491,12 +491,12 @@ class ScriptedSocket {
     this.receive({ id: request.id, type: 'Err', payload: { diagnostic: { code, message: code, notes: [] } } })
   }
 
-  subscriptionId(table: string): string {
+  ephemeralSubscriptionId(table: string): string {
     const [request] = this.batches()
-    return `server-${request.payload.subscriptions.findIndex((subscription: { rql: string }) => subscription.rql.includes(table))}`
+    return `server-${request.payload.ephemeral_subscriptions.findIndex((subscription: { rql: string }) => subscription.rql.includes(table))}`
   }
 
-  insertRegion(subscriptionId: string, rownum: number, label: string) {
+  insertRegion(ephemeralSubscriptionId: string, rownum: number, label: string) {
     const frame = {
       op: 1,
       columns: [
@@ -506,7 +506,7 @@ class ScriptedSocket {
       ],
     }
     const body = { frames: [frame] }
-    this.receive({ type: 'Change', payload: { entries: [{ subscription_id: subscriptionId, content_type: FRAMES, body }] } })
+    this.receive({ type: 'EphemeralSubscriptionChange', payload: { entries: [{ ephemeral_subscription_id: ephemeralSubscriptionId, content_type: FRAMES, body }] } })
   }
 
   private receive(message: unknown) {
@@ -571,7 +571,7 @@ describe('a websocket auth error on a batch subscribe', () => {
     vi.stubGlobal('fetch', fetch)
     const first = await firstBatch(renderGatedLayout)
     act(() => first.ackBatch())
-    act(() => first.insertRegion(first.subscriptionId('uptime::regions'), 1, 'US East'))
+    act(() => first.insertRegion(first.ephemeralSubscriptionId('uptime::regions'), 1, 'US East'))
     expect(await screen.findByText('region labels US East')).toBeInTheDocument()
     act(() => first.close())
     await waitFor(() => expect(sockets[1]?.batches()).toHaveLength(1))
@@ -580,9 +580,9 @@ describe('a websocket auth error on a batch subscribe', () => {
 
     await waitFor(() => expect(sockets[2]?.batches()).toHaveLength(1))
     const next = sockets[2]
-    expect(next.batches()[0].payload.subscriptions).toEqual(first.batches()[0].payload.subscriptions)
+    expect(next.batches()[0].payload.ephemeral_subscriptions).toEqual(first.batches()[0].payload.ephemeral_subscriptions)
     act(() => next.ackBatch())
-    act(() => next.insertRegion(next.subscriptionId('uptime::regions'), 2, 'EU West'))
+    act(() => next.insertRegion(next.ephemeralSubscriptionId('uptime::regions'), 2, 'EU West'))
     expect(await screen.findByText('region labels EU West')).toBeInTheDocument()
     expect(screen.getByText('monitors ready')).toBeInTheDocument()
     expect(screen.getByText('regions ready')).toBeInTheDocument()
@@ -595,7 +595,7 @@ describe('a websocket auth error on a batch subscribe', () => {
   it('signs out exactly once when a first batch of several subscriptions is refused for auth', async () => {
     // One refusal fails every subscription of the batch; a sign-out per subscription would run the sign-out and its redirect twice.
     const socket = await firstBatch()
-    expect(socket.batches()[0].payload.subscriptions).toHaveLength(2)
+    expect(socket.batches()[0].payload.ephemeral_subscriptions).toHaveLength(2)
 
     act(() => socket.refuseBatch('AUTH_REQUIRED'))
 
@@ -607,7 +607,7 @@ describe('a websocket auth error on a batch subscribe', () => {
   it('signs out exactly once when a resubscribed batch of several subscriptions is refused for auth', async () => {
     // The client reports a refused resubscribe to each subscription; a sign-out per subscription would run the sign-out twice.
     const socket = await reconnectedLayout()
-    expect(socket.batches()[0].payload.subscriptions).toHaveLength(2)
+    expect(socket.batches()[0].payload.ephemeral_subscriptions).toHaveLength(2)
 
     act(() => socket.refuseBatch('AUTH_REQUIRED'))
 

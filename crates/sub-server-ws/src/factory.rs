@@ -15,7 +15,7 @@ use reifydb_sub_server::{
 	interceptor::RequestInterceptorChain,
 	state::{AppState, StateConfig},
 };
-use reifydb_sub_subscription::store::SubscriptionStore;
+use reifydb_sub_subscription_ephemeral::store::EphemeralSubscriptionStore;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -185,14 +185,14 @@ impl SubsystemFactory for WsSubsystemFactory {
 			clock.clone(),
 			rng.clone(),
 		);
-		let subscription_store = ioc.resolve::<Arc<SubscriptionStore>>().ok();
+		let ephemeral_subscription_store = ioc.resolve::<Arc<EphemeralSubscriptionStore>>().ok();
 		let subsystem = WsSubsystem::new(
 			config.bind_addr.clone(),
 			config.admin_bind_addr.clone(),
 			state,
 			handle,
 			config.poll_batch_size,
-			subscription_store,
+			ephemeral_subscription_store,
 		)?;
 		ioc.register_service(subsystem.acceptor());
 

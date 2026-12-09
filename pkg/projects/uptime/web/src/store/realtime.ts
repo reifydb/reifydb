@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import { useMemo } from 'react'
-import { useSubscription, type DurationValue, type Option } from '@reifydb/react'
+import { useEphemeralSubscription, type DurationValue, type Option } from '@reifydb/react'
 import type {
   DailyUptime,
   Monitor,
@@ -93,7 +93,7 @@ function byRegionId(a: MonitorRegion, b: MonitorRegion): number {
 }
 
 export function useLiveMonitors(): { data: Monitor[] | null; error: Error | undefined } {
-  const entry = useSubscription(monitors, null)
+  const entry = useEphemeralSubscription(monitors, null)
   return useMemo(() => {
     if (entry.status !== 'ready') return { data: null, error: entry.error }
     return {
@@ -104,7 +104,7 @@ export function useLiveMonitors(): { data: Monitor[] | null; error: Error | unde
 }
 
 export function useLiveMonitor(id: string): { monitor: Monitor | undefined; ready: boolean; error: Error | undefined } {
-  const entry = useSubscription(monitors, null)
+  const entry = useEphemeralSubscription(monitors, null)
   return useMemo(() => {
     const row = entry.data.find((r) => r.id === id)
     return { monitor: row == null ? undefined : toMonitor(row), ready: entry.status === 'ready', error: entry.error }
@@ -112,7 +112,7 @@ export function useLiveMonitor(id: string): { monitor: Monitor | undefined; read
 }
 
 export function useLiveResults(id: string): { data: Result[]; error: Error | undefined } {
-  const entry = useSubscription(results, { monitor_id: id })
+  const entry = useEphemeralSubscription(results, { monitor_id: id })
   const data = useMemo(
     () =>
       entry.data
@@ -125,8 +125,8 @@ export function useLiveResults(id: string): { data: Result[]; error: Error | und
 }
 
 export function useLiveDaily(): Map<string, DailyUptime[]> {
-  const totals = useSubscription(dailyTotals, null)
-  const ups = useSubscription(dailyUps, null)
+  const totals = useEphemeralSubscription(dailyTotals, null)
+  const ups = useEphemeralSubscription(dailyUps, null)
   return useMemo(() => {
     const byMonitor = new Map<string, Map<string, DailyUptime>>()
     const bucket = (row: DailyRow): DailyUptime => {
@@ -157,7 +157,7 @@ export function useLiveDaily(): Map<string, DailyUptime[]> {
 }
 
 export function useRegions(): Region[] {
-  const entry = useSubscription(regions, null)
+  const entry = useEphemeralSubscription(regions, null)
   return useMemo(
     () => entry.data.map(toRegion).sort((a, b) => a.label.localeCompare(b.label)),
     [entry.data],
@@ -165,7 +165,7 @@ export function useRegions(): Region[] {
 }
 
 export function useRegionLabels(): Record<string, string> {
-  const entry = useSubscription(regions, null)
+  const entry = useEphemeralSubscription(regions, null)
   return useMemo(() => {
     const labels: Record<string, string> = {}
     for (const region of entry.data) labels[region.id] = region.label
@@ -174,7 +174,7 @@ export function useRegionLabels(): Record<string, string> {
 }
 
 export function useMonitorRegions(monitorId: string): { data: MonitorRegion[]; ready: boolean; error: Error | undefined } {
-  const entry = useSubscription(monitorRegions, null)
+  const entry = useEphemeralSubscription(monitorRegions, null)
   const data = useMemo(
     () =>
       entry.data
@@ -187,7 +187,7 @@ export function useMonitorRegions(monitorId: string): { data: MonitorRegion[]; r
 }
 
 export function useAllMonitorRegions(): Map<string, MonitorRegion[]> {
-  const entry = useSubscription(monitorRegions, null)
+  const entry = useEphemeralSubscription(monitorRegions, null)
   return useMemo(() => {
     const byMonitor = new Map<string, MonitorRegion[]>()
     for (const row of entry.data) {

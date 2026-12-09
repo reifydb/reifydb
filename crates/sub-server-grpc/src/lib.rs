@@ -9,6 +9,8 @@
 #[cfg(not(reifydb_single_threaded))]
 pub mod convert;
 #[cfg(not(reifydb_single_threaded))]
+pub mod ephemeral_subscription;
+#[cfg(not(reifydb_single_threaded))]
 pub mod error;
 #[cfg(not(reifydb_single_threaded))]
 pub mod factory;
@@ -18,7 +20,5 @@ pub mod generated;
 pub mod server_state;
 #[cfg(not(reifydb_single_threaded))]
 pub mod service;
-#[cfg(not(reifydb_single_threaded))]
-pub mod subscription;
 #[cfg(not(reifydb_single_threaded))]
 pub mod subsystem;

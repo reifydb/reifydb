@@ -5,7 +5,7 @@ use std::{collections::HashSet, mem, sync::Arc};
 
 use dashmap::DashMap;
 use reifydb_codec::wire::RawChangePayload;
-use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
+use reifydb_core::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::{
 	error::Diagnostic,
@@ -20,7 +20,7 @@ mod delivery;
 
 pub type ConnectionId = Uuid7;
 
-type ChangeGroup<S> = (ConnectionId, <S as WireSink>::Format, Vec<(SubscriptionId, Vec<Frame>)>);
+type ChangeGroup<S> = (ConnectionId, <S as WireSink>::Format, Vec<(EphemeralSubscriptionId, Vec<Frame>)>);
 
 enum CloseCause {
 	Requested,
@@ -36,18 +36,18 @@ pub enum PromoteResult {
 	NotFound,
 }
 
-struct SubscriptionState<S: WireSink> {
+struct EphemeralSubscriptionState<S: WireSink> {
 	connection_id: ConnectionId,
 	format: S::Format,
 	remote: bool,
 	warming: Option<WarmingBuffer>,
-	pending: SubscriptionPending,
+	pending: EphemeralSubscriptionPending,
 }
 
 struct ConnectionState<S: WireSink> {
 	sink: S,
 	dead: bool,
-	subscription_ids: Vec<SubscriptionId>,
+	ephemeral_subscription_ids: Vec<EphemeralSubscriptionId>,
 }
 
 struct FlushGate {
@@ -137,12 +137,12 @@ impl WarmingBuffer {
 	}
 }
 
-struct SubscriptionPending {
+struct EphemeralSubscriptionPending {
 	frames: Vec<Frame>,
 	gate: FlushGate,
 }
 
-impl SubscriptionPending {
+impl EphemeralSubscriptionPending {
 	fn new(linger: Duration, throttle: Duration) -> Self {
 		Self {
 			frames: Vec::new(),
@@ -164,17 +164,17 @@ impl SubscriptionPending {
 	}
 }
 
-pub struct SubscriptionRegistry<S: WireSink> {
-	subscriptions: DashMap<SubscriptionId, SubscriptionState<S>>,
+pub struct EphemeralSubscriptionRegistry<S: WireSink> {
+	ephemeral_subscriptions: DashMap<EphemeralSubscriptionId, EphemeralSubscriptionState<S>>,
 	connections: DashMap<ConnectionId, ConnectionState<S>>,
 	clock: Clock,
 	wakers: Mutex<Vec<Arc<Notify>>>,
 }
 
-impl<S: WireSink> SubscriptionRegistry<S> {
+impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 	pub fn new(clock: Clock) -> Self {
 		Self {
-			subscriptions: DashMap::new(),
+			ephemeral_subscriptions: DashMap::new(),
 			connections: DashMap::new(),
 			clock,
 			wakers: Mutex::new(Vec::new()),
@@ -182,9 +182,9 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 	}
 
 	#[allow(clippy::too_many_arguments)]
-	pub fn subscribe(
+	pub fn ephemeral_subscribe(
 		&self,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 		connection_id: ConnectionId,
 		sink: S,
 		format: S::Format,
@@ -193,68 +193,68 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 		linger: Duration,
 	) {
 		self.insert(
-			subscription_id,
+			ephemeral_subscription_id,
 			connection_id,
 			sink,
-			SubscriptionState {
+			EphemeralSubscriptionState {
 				connection_id,
 				format,
 				remote: false,
 				warming: warming_cap.map(WarmingBuffer::new),
-				pending: SubscriptionPending::new(linger, throttle),
+				pending: EphemeralSubscriptionPending::new(linger, throttle),
 			},
 		);
 		debug!(
 			"Registered subscription {} for connection {} (warming_cap={:?})",
-			subscription_id, connection_id, warming_cap
+			ephemeral_subscription_id, connection_id, warming_cap
 		);
 	}
 
-	pub fn subscribe_remote(
+	pub fn ephemeral_subscribe_remote(
 		&self,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 		connection_id: ConnectionId,
 		sink: S,
 		format: S::Format,
 	) {
 		self.insert(
-			subscription_id,
+			ephemeral_subscription_id,
 			connection_id,
 			sink,
-			SubscriptionState {
+			EphemeralSubscriptionState {
 				connection_id,
 				format,
 				remote: true,
 				warming: None,
-				pending: SubscriptionPending::new(Duration::zero(), Duration::zero()),
+				pending: EphemeralSubscriptionPending::new(Duration::zero(), Duration::zero()),
 			},
 		);
-		debug!("Registered remote subscription {} for connection {}", subscription_id, connection_id);
+		debug!("Registered remote subscription {} for connection {}", ephemeral_subscription_id, connection_id);
 	}
 
 	#[inline]
 	fn insert(
 		&self,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 		connection_id: ConnectionId,
 		sink: S,
-		state: SubscriptionState<S>,
+		state: EphemeralSubscriptionState<S>,
 	) {
-		self.subscriptions.insert(subscription_id, state);
+		self.ephemeral_subscriptions.insert(ephemeral_subscription_id, state);
 		self.connections
 			.entry(connection_id)
 			.or_insert_with(|| ConnectionState {
 				sink,
 				dead: false,
-				subscription_ids: Vec::new(),
+				ephemeral_subscription_ids: Vec::new(),
 			})
-			.subscription_ids
-			.push(subscription_id);
+			.ephemeral_subscription_ids
+			.push(ephemeral_subscription_id);
 	}
 
-	pub fn promote_to_live(&self, subscription_id: SubscriptionId) -> PromoteResult {
+	pub fn promote_to_live(&self, ephemeral_subscription_id: EphemeralSubscriptionId) -> PromoteResult {
 		let count = {
-			let Some(mut state) = self.subscriptions.get_mut(&subscription_id) else {
+			let Some(mut state) = self.ephemeral_subscriptions.get_mut(&ephemeral_subscription_id) else {
 				return PromoteResult::NotFound;
 			};
 			let Some(warming) = state.warming.take() else {
@@ -274,9 +274,9 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 		PromoteResult::Promoted(count)
 	}
 
-	pub fn push_frames(&self, subscription_id: SubscriptionId, frames: Vec<Frame>) -> bool {
+	pub fn push_frames(&self, ephemeral_subscription_id: EphemeralSubscriptionId, frames: Vec<Frame>) -> bool {
 		{
-			let Some(mut state) = self.subscriptions.get_mut(&subscription_id) else {
+			let Some(mut state) = self.ephemeral_subscriptions.get_mut(&ephemeral_subscription_id) else {
 				return false;
 			};
 			let now = self.clock.now().to_millis();
@@ -288,51 +288,59 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 		true
 	}
 
-	pub fn push_payload(&self, subscription_id: SubscriptionId, payload: RawChangePayload) -> bool {
+	pub fn push_payload(
+		&self,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
+		payload: RawChangePayload,
+	) -> bool {
 		match payload.into_frames() {
-			Ok(frames) => self.push_frames(subscription_id, frames),
+			Ok(frames) => self.push_frames(ephemeral_subscription_id, frames),
 			Err(e) => {
-				warn!("Failed to decode remote change for {}, closing it: {}", subscription_id, e);
+				warn!(
+					"Failed to decode remote change for {}, closing it: {}",
+					ephemeral_subscription_id, e
+				);
 				false
 			}
 		}
 	}
 
-	pub fn close(&self, subscription_id: SubscriptionId) -> bool {
-		self.end(subscription_id, CloseCause::Requested)
+	pub fn close(&self, ephemeral_subscription_id: EphemeralSubscriptionId) -> bool {
+		self.end(ephemeral_subscription_id, CloseCause::Requested)
 	}
 
 	#[inline]
-	fn end(&self, subscription_id: SubscriptionId, cause: CloseCause) -> bool {
-		let Some((_, state)) = self.subscriptions.remove(&subscription_id) else {
+	fn end(&self, ephemeral_subscription_id: EphemeralSubscriptionId, cause: CloseCause) -> bool {
+		let Some((_, state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id) else {
 			return false;
 		};
-		let Some(sink) = self.detach(state.connection_id, subscription_id) else {
+		let Some(sink) = self.detach(state.connection_id, ephemeral_subscription_id) else {
 			return true;
 		};
 		let reason = match cause {
 			CloseCause::Requested => {
 				let frames = state.pending.frames;
 				if !frames.is_empty() {
-					let _ = sink.send_change(state.format, vec![(subscription_id, frames)]);
+					let _ = sink
+						.send_change(state.format, vec![(ephemeral_subscription_id, frames)]);
 				}
 				None
 			}
 			CloseCause::EncodingFailed => None,
 			CloseCause::Terminated(diagnostic) => Some(diagnostic),
 		};
-		let _ = sink.send_subscription_closed(subscription_id, reason);
-		debug!("Closed subscription {}", subscription_id);
+		let _ = sink.send_ephemeral_subscription_closed(ephemeral_subscription_id, reason);
+		debug!("Closed subscription {}", ephemeral_subscription_id);
 		true
 	}
 
 	#[inline]
-	fn detach(&self, connection_id: ConnectionId, subscription_id: SubscriptionId) -> Option<S> {
+	fn detach(&self, connection_id: ConnectionId, ephemeral_subscription_id: EphemeralSubscriptionId) -> Option<S> {
 		let (sink, emptied) = {
 			let mut connection = self.connections.get_mut(&connection_id)?;
-			connection.subscription_ids.retain(|id| *id != subscription_id);
+			connection.ephemeral_subscription_ids.retain(|id| *id != ephemeral_subscription_id);
 			let sink = (!connection.dead).then(|| connection.sink.clone());
-			(sink, connection.subscription_ids.is_empty())
+			(sink, connection.ephemeral_subscription_ids.is_empty())
 		};
 		if emptied {
 			self.connections.remove(&connection_id);
@@ -340,47 +348,47 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 		sink
 	}
 
-	pub fn unsubscribe(&self, subscription_id: SubscriptionId) -> bool {
-		let Some((_, state)) = self.subscriptions.remove(&subscription_id) else {
+	pub fn ephemeral_unsubscribe(&self, ephemeral_subscription_id: EphemeralSubscriptionId) -> bool {
+		let Some((_, state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id) else {
 			return false;
 		};
-		let _ = self.detach(state.connection_id, subscription_id);
-		debug!("Unsubscribed subscription {}", subscription_id);
+		let _ = self.detach(state.connection_id, ephemeral_subscription_id);
+		debug!("Unsubscribed subscription {}", ephemeral_subscription_id);
 		true
 	}
 
-	pub fn unsubscribe_owned(
+	pub fn ephemeral_unsubscribe_owned(
 		&self,
 		connection_id: ConnectionId,
-		subscription_ids: &[SubscriptionId],
-	) -> Vec<SubscriptionId> {
+		ephemeral_subscription_ids: &[EphemeralSubscriptionId],
+	) -> Vec<EphemeralSubscriptionId> {
 		let mut removed = Vec::new();
-		for subscription_id in subscription_ids {
-			let remote = match self.subscriptions.get(subscription_id) {
+		for ephemeral_subscription_id in ephemeral_subscription_ids {
+			let remote = match self.ephemeral_subscriptions.get(ephemeral_subscription_id) {
 				Some(state) if state.connection_id == connection_id => state.remote,
 				_ => continue,
 			};
-			if self.unsubscribe(*subscription_id) && !remote {
-				removed.push(*subscription_id);
+			if self.ephemeral_unsubscribe(*ephemeral_subscription_id) && !remote {
+				removed.push(*ephemeral_subscription_id);
 			}
 		}
 		removed
 	}
 
-	pub fn connection_of(&self, subscription_id: &SubscriptionId) -> Option<ConnectionId> {
-		self.subscriptions.get(subscription_id).map(|state| state.connection_id)
+	pub fn connection_of(&self, ephemeral_subscription_id: &EphemeralSubscriptionId) -> Option<ConnectionId> {
+		self.ephemeral_subscriptions.get(ephemeral_subscription_id).map(|state| state.connection_id)
 	}
 
-	pub fn cleanup_connection(&self, connection_id: ConnectionId) -> Vec<SubscriptionId> {
+	pub fn cleanup_connection(&self, connection_id: ConnectionId) -> Vec<EphemeralSubscriptionId> {
 		let Some((_, connection)) = self.connections.remove(&connection_id) else {
 			return Vec::new();
 		};
-		let mut local = Vec::with_capacity(connection.subscription_ids.len());
-		for subscription_id in connection.subscription_ids {
-			if let Some((_, state)) = self.subscriptions.remove(&subscription_id)
+		let mut local = Vec::with_capacity(connection.ephemeral_subscription_ids.len());
+		for ephemeral_subscription_id in connection.ephemeral_subscription_ids {
+			if let Some((_, state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id)
 				&& !state.remote
 			{
-				local.push(subscription_id);
+				local.push(ephemeral_subscription_id);
 			}
 		}
 		debug!("Cleaned up subscriptions for disconnected connection {}", connection_id);
@@ -388,7 +396,7 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 	}
 
 	pub fn close_all(&self) {
-		self.subscriptions.clear();
+		self.ephemeral_subscriptions.clear();
 		self.connections.clear();
 	}
 
@@ -412,8 +420,8 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 	fn flush_due(&self, now: i64, next_deadline: &mut Option<i64>) {
 		let dead = self.dead_connections();
 		let mut groups: Vec<ChangeGroup<S>> = Vec::new();
-		for mut entry in self.subscriptions.iter_mut() {
-			let subscription_id = *entry.key();
+		for mut entry in self.ephemeral_subscriptions.iter_mut() {
+			let ephemeral_subscription_id = *entry.key();
 			let state = entry.value_mut();
 			if state.warming.is_some() || state.pending.frames.is_empty() {
 				continue;
@@ -432,11 +440,11 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 			match groups.iter_mut().find(|(connection_id, format, _)| {
 				*connection_id == state.connection_id && *format == state.format
 			}) {
-				Some((_, _, entries)) => entries.push((subscription_id, frames)),
+				Some((_, _, entries)) => entries.push((ephemeral_subscription_id, frames)),
 				None => groups.push((
 					state.connection_id,
 					state.format,
-					vec![(subscription_id, frames)],
+					vec![(ephemeral_subscription_id, frames)],
 				)),
 			}
 		}
@@ -450,8 +458,8 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 				ChangeDelivery::Delivered {
 					failed,
 				} => {
-					for subscription_id in failed {
-						self.end(subscription_id, CloseCause::EncodingFailed);
+					for ephemeral_subscription_id in failed {
+						self.end(ephemeral_subscription_id, CloseCause::EncodingFailed);
 					}
 				}
 				ChangeDelivery::Disconnected => self.mark_dead(connection_id),
@@ -461,15 +469,15 @@ impl<S: WireSink> SubscriptionRegistry<S> {
 
 	#[inline]
 	fn mark_dead(&self, connection_id: ConnectionId) {
-		let subscription_ids = {
+		let ephemeral_subscription_ids = {
 			let Some(mut connection) = self.connections.get_mut(&connection_id) else {
 				return;
 			};
 			connection.dead = true;
-			connection.subscription_ids.clone()
+			connection.ephemeral_subscription_ids.clone()
 		};
-		for subscription_id in subscription_ids {
-			if let Some(mut state) = self.subscriptions.get_mut(&subscription_id) {
+		for ephemeral_subscription_id in ephemeral_subscription_ids {
+			if let Some(mut state) = self.ephemeral_subscriptions.get_mut(&ephemeral_subscription_id) {
 				state.pending.frames.clear();
 			}
 		}

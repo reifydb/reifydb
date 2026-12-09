@@ -165,7 +165,7 @@ fn span_name_for(category: ProfilerCategory) -> &'static str {
 		ProfilerCategory::Storage => "storage",
 		ProfilerCategory::Plan => "plan",
 		ProfilerCategory::Flow => "flow",
-		ProfilerCategory::Subscription => "subscription",
+		ProfilerCategory::EphemeralSubscription => "ephemeral_subscription",
 		ProfilerCategory::Server => "server",
 		ProfilerCategory::Wire => "wire",
 		ProfilerCategory::Auth => "auth",

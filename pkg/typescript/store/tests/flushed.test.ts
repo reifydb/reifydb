@@ -35,7 +35,7 @@ describe('flushed', () => {
     it('waits for a subscribe whose flush has not run yet, and the entry is ready when it resolves', async () => {
         // Called in the same tick as subscribe, before the batch is sent; resolving here is the race that made the probes test read an empty page.
         const {client, store} = setup();
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         const done = store.flushed();
         const wait = track(done);
         await flush();
@@ -50,7 +50,7 @@ describe('flushed', () => {
     it('stays pending while the ack is held open', async () => {
         // Sending the batch is not enough; until the ack is handled the entry is still loading.
         const {client, store} = setup();
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         await flush();
         const wait = track(store.flushed());
         await flush();
@@ -66,7 +66,7 @@ describe('flushed', () => {
     it('resolves on a rejected subscribe, with the entry already in error', async () => {
         // A refusal belongs on the entry; rejecting here would fail every wait on a page with one refused query.
         const {client, store} = setup();
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         const done = store.flushed();
         const wait = track(done);
         await flush();
@@ -82,10 +82,10 @@ describe('flushed', () => {
     it('waits for a batch started while the first ack is in flight', async () => {
         // A second component mounting mid-wait queues a new batch; covering only the first would let its entry be read while loading.
         const {client, store} = setup();
-        store.subscribe(items, null);
+        store.ephemeralSubscribe(items, null);
         const done = store.flushed();
         await flush();
-        store.subscribe(others, null);
+        store.ephemeralSubscribe(others, null);
         await flush();
         expect(client.subscribes).toHaveLength(2);
 
@@ -103,7 +103,7 @@ describe('flushed', () => {
     it('does not wait for an unsubscribe to be acked', async () => {
         // Only subscribe acks are tracked; waiting on releases would hang a test whose unsubscribe never settles.
         const {client, store} = setup();
-        const release = store.subscribe(items, null);
+        const release = store.ephemeralSubscribe(items, null);
         await flush();
         client.subscribes[0].resolve(['sub-1']);
         await flush();

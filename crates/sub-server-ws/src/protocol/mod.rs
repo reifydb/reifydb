@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::subscription::{HydrationConfig, SubscribeOptions};
+use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
 use reifydb_sub_server::{
 	format::WireFormat,
 	wire::{WireParams, WireValue},
 };
 use reifydb_value::{
 	params::Params,
-	value::{queue::claim_count::ClaimCount, subscription::hydration_rows::HydrationRows},
+	value::{ephemeral_subscription::hydration_rows::HydrationRows, queue::claim_count::ClaimCount},
 };
 use serde::{Deserialize, Serialize};
 
@@ -28,8 +28,8 @@ pub enum RequestPayload {
 	Admin(AdminRequest),
 	Command(CommandRequest),
 	Query(QueryRequest),
-	Subscribe(SubscribeRequest),
-	Unsubscribe(UnsubscribeRequest),
+	EphemeralSubscriptionSubscribe(EphemeralSubscriptionSubscribeRequest),
+	EphemeralSubscriptionUnsubscribe(EphemeralSubscriptionUnsubscribeRequest),
 	Call(CallRequest),
 	QueueClaim(QueueClaimRequest),
 	Logout,
@@ -106,7 +106,7 @@ pub struct WireHydrationOptions {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireSubscribeOptions {
+pub struct WireEphemeralSubscribeOptions {
 	pub hydration: Option<WireHydrationOptions>,
 
 	pub throttle: Option<WireValue>,
@@ -114,9 +114,9 @@ pub struct WireSubscribeOptions {
 	pub linger: Option<WireValue>,
 }
 
-impl WireSubscribeOptions {
-	pub fn into_options(self) -> Result<SubscribeOptions, String> {
-		Ok(SubscribeOptions {
+impl WireEphemeralSubscribeOptions {
+	pub fn into_options(self) -> Result<EphemeralSubscribeOptions, String> {
+		Ok(EphemeralSubscribeOptions {
 			hydration: self.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
 				enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
 				rows_max: hydration.rows_max,
@@ -128,29 +128,29 @@ impl WireSubscribeOptions {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct SubscribeRequest {
-	pub subscriptions: Vec<WireSubscribeItem>,
+pub struct EphemeralSubscriptionSubscribeRequest {
+	pub ephemeral_subscriptions: Vec<WireEphemeralSubscribeItem>,
 
 	#[serde(default)]
 	pub format: WireFormat,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct UnsubscribeRequest {
-	pub subscription_ids: Vec<String>,
+pub struct EphemeralSubscriptionUnsubscribeRequest {
+	pub ephemeral_subscription_ids: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireSubscribeItem {
+pub struct WireEphemeralSubscribeItem {
 	pub rql: String,
 
 	pub params: Option<WireParams>,
 
-	pub options: Option<WireSubscribeOptions>,
+	pub options: Option<WireEphemeralSubscribeOptions>,
 }
 
 #[derive(Debug, PartialEq)]
-pub enum SubscribeDecodeError {
+pub enum EphemeralSubscribeDecodeError {
 	InvalidParams {
 		index: usize,
 		message: String,
@@ -161,25 +161,27 @@ pub enum SubscribeDecodeError {
 	},
 }
 
-impl SubscribeRequest {
-	pub fn into_queries(self) -> Result<Vec<(String, Params, SubscribeOptions)>, SubscribeDecodeError> {
-		self.subscriptions
+impl EphemeralSubscriptionSubscribeRequest {
+	pub fn into_queries(
+		self,
+	) -> Result<Vec<(String, Params, EphemeralSubscribeOptions)>, EphemeralSubscribeDecodeError> {
+		self.ephemeral_subscriptions
 			.into_iter()
 			.enumerate()
 			.map(|(index, subscription)| {
 				let params = match subscription.params {
 					None => Params::None,
-					Some(wire) => {
-						wire.into_params().map_err(|e| SubscribeDecodeError::InvalidParams {
+					Some(wire) => wire.into_params().map_err(|e| {
+						EphemeralSubscribeDecodeError::InvalidParams {
 							index,
 							message: format!("subscription {index}: {e}"),
-						})?
-					}
+						}
+					})?,
 				};
 				let options = match subscription.options {
-					None => SubscribeOptions::default(),
+					None => EphemeralSubscribeOptions::default(),
 					Some(wire) => wire.into_options().map_err(|e| {
-						SubscribeDecodeError::InvalidOptions {
+						EphemeralSubscribeDecodeError::InvalidOptions {
 							index,
 							message: format!("subscription {index}: {e}"),
 						}

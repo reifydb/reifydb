@@ -5,47 +5,47 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
+	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
 };
-use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire_hand_off_lease};
+use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		duration::Duration, frame::frame::Frame, identity::IdentityId,
-		subscription::hydration_rows::HydrationRows,
+		duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, frame::frame::Frame,
+		identity::IdentityId,
 	},
 };
 use tracing::debug;
 
 #[cfg(not(reifydb_single_threaded))]
-use crate::{cleanup::cleanup_subscription, hydrate::run_hydrate};
+use crate::{cleanup::cleanup_ephemeral_subscription, hydrate::run_hydrate};
 #[cfg(reifydb_single_threaded)]
-use crate::{cleanup::cleanup_subscription_sync, hydrate::run_hydrate_sync};
+use crate::{cleanup::cleanup_ephemeral_subscription_sync, hydrate::run_hydrate_sync};
 use crate::{
 	handler::{
-		LocalHydration, SubscribeError,
-		register::{abort_warming, rollback_local_subscriptions, unregister_all},
+		EphemeralSubscribeError, LocalHydration,
+		register::{abort_warming, rollback_local_ephemeral_subscriptions, unregister_all},
 	},
-	host::SubscribeContext,
-	registry::{PromoteResult, SubscriptionRegistry},
+	host::EphemeralSubscribeContext,
+	registry::{EphemeralSubscriptionRegistry, PromoteResult},
 	wire_sink::{ChangeDelivery, WireSink},
 };
 
 #[inline]
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn hydrate_locals<S: WireSink, E>(
-	ctx: &SubscribeContext,
+	ctx: &EphemeralSubscribeContext,
 	identity: IdentityId,
 	sink: &S,
-	registry: &Arc<SubscriptionRegistry<S>>,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	format: S::Format,
-	subscription_ids: &[SubscriptionId],
+	ephemeral_subscription_ids: &[EphemeralSubscriptionId],
 	local_hydrations: &[LocalHydration],
-	effective_rows_max: &HashMap<SubscriptionId, HydrationRows>,
+	effective_rows_max: &HashMap<EphemeralSubscriptionId, HydrationRows>,
 	server_cap: HydrationRows,
-) -> Result<Result<(), SubscribeError<E>>, ValueError> {
-	let hydrating: Vec<SubscriptionId> =
+) -> Result<Result<(), EphemeralSubscribeError<E>>, ValueError> {
+	let hydrating: Vec<EphemeralSubscriptionId> =
 		local_hydrations.iter().filter(|(_, _, h, _)| h.enabled).map(|(sub_id, _, _, _)| *sub_id).collect();
 	if !hydrating.is_empty() {
 		let lease = match acquire_hand_off_lease(ctx.engine(), &hydrating) {
@@ -56,9 +56,9 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 				} else {
 					"PIN_VERSION_FAILED"
 				};
-				unregister_all(registry, subscription_ids);
-				rollback_local_subscriptions(ctx.engine(), local_hydrations).await?;
-				return Ok(Err(SubscribeError::LeaseFailed {
+				unregister_all(registry, ephemeral_subscription_ids);
+				rollback_local_ephemeral_subscriptions(ctx.engine(), local_hydrations).await?;
+				return Ok(Err(EphemeralSubscribeError::LeaseFailed {
 					code,
 					message: e.to_string(),
 				}));
@@ -69,7 +69,7 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 				continue;
 			}
 			let rows_max = *effective_rows_max.get(sub_id).unwrap_or(&server_cap);
-			if let Err(err) = run_subscription_hydrate(
+			if let Err(err) = run_ephemeral_subscription_hydrate(
 				ctx,
 				registry,
 				sink,
@@ -82,13 +82,13 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 			)
 			.await?
 			{
-				unregister_all(registry, subscription_ids);
-				rollback_local_subscriptions(ctx.engine(), local_hydrations).await?;
-				let index = subscription_ids
+				unregister_all(registry, ephemeral_subscription_ids);
+				rollback_local_ephemeral_subscriptions(ctx.engine(), local_hydrations).await?;
+				let index = ephemeral_subscription_ids
 					.iter()
 					.position(|id| id == sub_id)
 					.expect("every local hydration belongs to a subscription of this call");
-				return Ok(Err(err.into_subscribe_error(index)));
+				return Ok(Err(err.into_ephemeral_subscribe_error(index)));
 			}
 		}
 	} else {
@@ -100,42 +100,42 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_subscription_hydrate<S: WireSink>(
-	ctx: &SubscribeContext,
-	registry: &Arc<SubscriptionRegistry<S>>,
+async fn run_ephemeral_subscription_hydrate<S: WireSink>(
+	ctx: &EphemeralSubscribeContext,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	sink: &S,
-	subscription_id: SubscriptionId,
+	ephemeral_subscription_id: EphemeralSubscriptionId,
 	rql: &str,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
 	rows_max: HydrationRows,
 	format: S::Format,
-) -> Result<Result<(), SubscriptionHydrateError>, ValueError> {
-	let service: SubscriptionServiceRef = match ctx.engine().services().ioc.resolve() {
+) -> Result<Result<(), EphemeralSubscriptionHydrateError>, ValueError> {
+	let service: EphemeralSubscriptionServiceRef = match ctx.engine().services().ioc.resolve() {
 		Ok(s) => s,
 		Err(e) => {
-			abort_warming(ctx.engine(), registry, subscription_id).await?;
-			return Ok(Err(SubscriptionHydrateError {
+			abort_warming(ctx.engine(), registry, ephemeral_subscription_id).await?;
+			return Ok(Err(EphemeralSubscriptionHydrateError {
 				rql: rql.to_string(),
 				rows_max,
-				kind: SubscriptionHydrateErrorKind::ServiceUnavailable(e.to_string()),
+				kind: EphemeralSubscriptionHydrateErrorKind::ServiceUnavailable(e.to_string()),
 			}));
 		}
 	};
 
 	#[cfg(not(reifydb_single_threaded))]
-	let hydrated = run_hydrate(service, subscription_id, identity, lease, rows_max).await;
+	let hydrated = run_hydrate(service, ephemeral_subscription_id, identity, lease, rows_max).await;
 	#[cfg(reifydb_single_threaded)]
-	let hydrated = run_hydrate_sync(service, subscription_id, identity, lease, rows_max);
+	let hydrated = run_hydrate_sync(service, ephemeral_subscription_id, identity, lease, rows_max);
 
 	let (version, batches, total): (CommitVersion, Vec<StagedBatch>, Duration) = match hydrated {
 		Ok(t) => t,
 		Err(err) => {
-			abort_warming(ctx.engine(), registry, subscription_id).await?;
-			return Ok(Err(SubscriptionHydrateError {
+			abort_warming(ctx.engine(), registry, ephemeral_subscription_id).await?;
+			return Ok(Err(EphemeralSubscriptionHydrateError {
 				rql: rql.to_string(),
 				rows_max,
-				kind: SubscriptionHydrateErrorKind::Failed(err),
+				kind: EphemeralSubscriptionHydrateErrorKind::Failed(err),
 			}));
 		}
 	};
@@ -143,22 +143,22 @@ async fn run_subscription_hydrate<S: WireSink>(
 	if !batches.is_empty() {
 		let row_count: usize = batches.iter().map(|(_, cols)| cols.num_rows()).sum();
 		debug!(
-			subscription_id = subscription_id.0,
+			ephemeral_subscription_id = ephemeral_subscription_id.0,
 			version = version.0,
 			total_us = total.microseconds().unwrap_or(0),
 			row_count = row_count,
 			"hydrate completed"
 		);
 		let frames: Vec<Frame> = batches.into_iter().map(|(op, cols)| Frame::from(cols).with_op(op)).collect();
-		match sink.send_change(format, vec![(subscription_id, frames)]) {
+		match sink.send_change(format, vec![(ephemeral_subscription_id, frames)]) {
 			ChangeDelivery::Delivered {
 				failed,
-			} if failed.contains(&subscription_id) => {
-				registry.close(subscription_id);
+			} if failed.contains(&ephemeral_subscription_id) => {
+				registry.close(ephemeral_subscription_id);
 				#[cfg(not(reifydb_single_threaded))]
-				cleanup_subscription(ctx.engine(), subscription_id).await?;
+				cleanup_ephemeral_subscription(ctx.engine(), ephemeral_subscription_id).await?;
 				#[cfg(reifydb_single_threaded)]
-				cleanup_subscription_sync(ctx.engine(), subscription_id)?;
+				cleanup_ephemeral_subscription_sync(ctx.engine(), ephemeral_subscription_id)?;
 				return Ok(Ok(()));
 			}
 			ChangeDelivery::Delivered {
@@ -168,41 +168,45 @@ async fn run_subscription_hydrate<S: WireSink>(
 		}
 	}
 
-	Ok(match registry.promote_to_live(subscription_id) {
+	Ok(match registry.promote_to_live(ephemeral_subscription_id) {
 		PromoteResult::Promoted(_) | PromoteResult::NotWarming | PromoteResult::NotFound => Ok(()),
-		PromoteResult::Overflowed => Err(SubscriptionHydrateError {
+		PromoteResult::Overflowed => Err(EphemeralSubscriptionHydrateError {
 			rql: rql.to_string(),
 			rows_max,
-			kind: SubscriptionHydrateErrorKind::Backpressure,
+			kind: EphemeralSubscriptionHydrateErrorKind::Backpressure,
 		}),
 	})
 }
 
-struct SubscriptionHydrateError {
+struct EphemeralSubscriptionHydrateError {
 	rql: String,
 	rows_max: HydrationRows,
-	kind: SubscriptionHydrateErrorKind,
+	kind: EphemeralSubscriptionHydrateErrorKind,
 }
 
-enum SubscriptionHydrateErrorKind {
+enum EphemeralSubscriptionHydrateErrorKind {
 	ServiceUnavailable(String),
 	Failed(HydrateError),
 	Backpressure,
 }
 
-impl SubscriptionHydrateError {
-	fn into_subscribe_error<E>(self, index: usize) -> SubscribeError<E> {
+impl EphemeralSubscriptionHydrateError {
+	fn into_ephemeral_subscribe_error<E>(self, index: usize) -> EphemeralSubscribeError<E> {
 		match self.kind {
-			SubscriptionHydrateErrorKind::ServiceUnavailable(msg) => {
-				SubscribeError::HydrationServiceUnavailable(msg)
+			EphemeralSubscriptionHydrateErrorKind::ServiceUnavailable(msg) => {
+				EphemeralSubscribeError::HydrationServiceUnavailable(msg)
 			}
-			SubscriptionHydrateErrorKind::Failed(err) => SubscribeError::HydrationFailed {
-				index,
-				error: err,
-				rql: self.rql,
-				rows_max: self.rows_max,
-			},
-			SubscriptionHydrateErrorKind::Backpressure => SubscribeError::HydrationBackpressure,
+			EphemeralSubscriptionHydrateErrorKind::Failed(err) => {
+				EphemeralSubscribeError::HydrationFailed {
+					index,
+					error: err,
+					rql: self.rql,
+					rows_max: self.rows_max,
+				}
+			}
+			EphemeralSubscriptionHydrateErrorKind::Backpressure => {
+				EphemeralSubscribeError::HydrationBackpressure
+			}
 		}
 	}
 }

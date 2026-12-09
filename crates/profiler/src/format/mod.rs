@@ -377,7 +377,7 @@ fn category_label(c: ProfilerCategory) -> &'static str {
 		ProfilerCategory::Storage => "Storage",
 		ProfilerCategory::Plan => "Plan",
 		ProfilerCategory::Flow => "Flow",
-		ProfilerCategory::Subscription => "Subscription",
+		ProfilerCategory::EphemeralSubscription => "Subscription",
 		ProfilerCategory::Server => "Server",
 		ProfilerCategory::Wire => "Wire",
 		ProfilerCategory::Auth => "Auth",

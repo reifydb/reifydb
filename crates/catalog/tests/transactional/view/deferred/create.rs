@@ -138,7 +138,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 
 #[test]
 fn create_with_non_query_body_is_rejected_with_query_005() {
-	// Views must keep QUERY_005 for a non-query body, otherwise the subscription-only SUBS_010 leaked into views.
+	// Views must keep QUERY_005 for a non-query body, otherwise the subscription-only ESUBS_010 leaked into views.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE vns_create_e");
 	t.admin("CREATE TABLE vns_create_e::src { id: int32 }");

@@ -4,63 +4,63 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::interface::catalog::{
-	id::subscription::SubscriptionId,
-	subscription::{HydrationConfig, SubscribeOptions},
+	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_engine::{engine::StandardEngine, subscription::HydrateError};
+use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::HydrateError};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	reifydb_assertions,
-	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
+	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
 };
 use tokio::{sync::watch::Receiver as WatchReceiver, task::JoinHandle};
 use tracing::debug;
 
 #[cfg(not(reifydb_single_threaded))]
-use crate::cleanup::cleanup_subscription;
+use crate::cleanup::cleanup_ephemeral_subscription;
 #[cfg(reifydb_single_threaded)]
-use crate::cleanup::cleanup_subscription_sync;
+use crate::cleanup::cleanup_ephemeral_subscription_sync;
 use crate::{
-	create::{CreateSubscriptionResult, create_subscription},
-	errors::CreateSubscriptionError,
+	create::{CreateEphemeralSubscriptionResult, create_ephemeral_subscription},
+	errors::CreateEphemeralSubscriptionError,
 	handler::{
 		hydrate::hydrate_locals,
 		register::{
-			compute_effective_rows_max, register_local_subscriptions, register_remotes_and_ack,
-			rollback_local_subscriptions, rollback_resolved,
+			compute_effective_rows_max, register_local_ephemeral_subscriptions, register_remotes_and_ack,
+			rollback_local_ephemeral_subscriptions, rollback_resolved,
 		},
-		remote::{connect_remote_subscription, spawn_remote_proxies},
+		remote::{connect_remote_ephemeral_subscription, spawn_remote_proxies},
 	},
-	host::{SubscribeContext, SubscribeHost},
-	registry::{ConnectionId, SubscriptionRegistry},
-	remote::RemoteSubscription,
-	wire_sink::{SubscribedEntry, WireSink},
+	host::{EphemeralSubscribeContext, EphemeralSubscribeHost},
+	registry::{ConnectionId, EphemeralSubscriptionRegistry},
+	remote::RemoteEphemeralSubscription,
+	wire_sink::{EphemeralSubscribedEntry, WireSink},
 };
 
 mod hydrate;
 mod register;
 mod remote;
 
-pub struct SubscribeAck {
-	pub subscriptions: Vec<SubscribedEntry>,
-	pub remote_handles: Vec<(SubscriptionId, JoinHandle<()>)>,
+pub struct EphemeralSubscribeAck {
+	pub ephemeral_subscriptions: Vec<EphemeralSubscribedEntry>,
+	pub remote_handles: Vec<(EphemeralSubscriptionId, JoinHandle<()>)>,
 }
 
-pub struct SubscribeHydration {
+pub struct EphemeralSubscribeHydration {
 	identity: IdentityId,
-	subscription_ids: Vec<SubscriptionId>,
+	ephemeral_subscription_ids: Vec<EphemeralSubscriptionId>,
 	local_hydrations: Vec<LocalHydration>,
-	effective_rows_max: HashMap<SubscriptionId, HydrationRows>,
+	effective_rows_max: HashMap<EphemeralSubscriptionId, HydrationRows>,
 	server_cap: HydrationRows,
 }
 
 #[derive(Debug)]
-pub enum SubscribeError<E> {
+pub enum EphemeralSubscribeError<E> {
 	Empty,
 	Create {
 		index: usize,
-		error: CreateSubscriptionError<E>,
+		error: CreateEphemeralSubscriptionError<E>,
 	},
 	RemoteConnect {
 		index: usize,
@@ -83,86 +83,86 @@ pub enum SubscribeError<E> {
 	HydrationServiceUnavailable(String),
 }
 
-impl<E> SubscribeError<E> {
+impl<E> EphemeralSubscribeError<E> {
 	pub fn index(&self) -> Option<usize> {
 		match self {
-			SubscribeError::Create {
+			EphemeralSubscribeError::Create {
 				index,
 				..
 			}
-			| SubscribeError::RemoteConnect {
+			| EphemeralSubscribeError::RemoteConnect {
 				index,
 				..
 			}
-			| SubscribeError::InvalidRemoteId {
+			| EphemeralSubscribeError::InvalidRemoteId {
 				index,
 			}
-			| SubscribeError::HydrationFailed {
+			| EphemeralSubscribeError::HydrationFailed {
 				index,
 				..
 			} => Some(*index),
-			SubscribeError::Empty
-			| SubscribeError::LeaseFailed {
+			EphemeralSubscribeError::Empty
+			| EphemeralSubscribeError::LeaseFailed {
 				..
 			}
-			| SubscribeError::HydrationBackpressure
-			| SubscribeError::HydrationServiceUnavailable(_) => None,
+			| EphemeralSubscribeError::HydrationBackpressure
+			| EphemeralSubscribeError::HydrationServiceUnavailable(_) => None,
 		}
 	}
 }
 
-enum ResolvedSubscription {
+enum ResolvedEphemeralSubscription {
 	Local {
 		index: usize,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 	},
 	Remote {
 		index: usize,
-		subscription_id: SubscriptionId,
-		remote_sub: Box<RemoteSubscription>,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
+		remote_sub: Box<RemoteEphemeralSubscription>,
 	},
 }
 
-impl ResolvedSubscription {
+impl ResolvedEphemeralSubscription {
 	fn index(&self) -> usize {
 		match self {
-			ResolvedSubscription::Local {
+			ResolvedEphemeralSubscription::Local {
 				index,
 				..
 			}
-			| ResolvedSubscription::Remote {
+			| ResolvedEphemeralSubscription::Remote {
 				index,
 				..
 			} => *index,
 		}
 	}
 
-	fn subscription_id(&self) -> SubscriptionId {
+	fn ephemeral_subscription_id(&self) -> EphemeralSubscriptionId {
 		match self {
-			ResolvedSubscription::Local {
-				subscription_id,
+			ResolvedEphemeralSubscription::Local {
+				ephemeral_subscription_id,
 				..
 			}
-			| ResolvedSubscription::Remote {
-				subscription_id,
+			| ResolvedEphemeralSubscription::Remote {
+				ephemeral_subscription_id,
 				..
-			} => *subscription_id,
+			} => *ephemeral_subscription_id,
 		}
 	}
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn handle_subscribe<S: WireSink, H: SubscribeHost>(
+pub async fn handle_ephemeral_subscribe<S: WireSink, H: EphemeralSubscribeHost>(
 	host: &H,
 	connection_id: ConnectionId,
 	identity: IdentityId,
-	queries: &[(String, Params, SubscribeOptions)],
+	queries: &[(String, Params, EphemeralSubscribeOptions)],
 	sink: S,
-	registry: &Arc<SubscriptionRegistry<S>>,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	format: S::Format,
 	shutdown: WatchReceiver<bool>,
-) -> Result<Result<SubscribeAck, SubscribeError<H::Error>>, ValueError> {
-	let (ack, hydration) = match register_subscribe(
+) -> Result<Result<EphemeralSubscribeAck, EphemeralSubscribeError<H::Error>>, ValueError> {
+	let (ack, hydration) = match register_ephemeral_subscribe(
 		host,
 		connection_id,
 		identity,
@@ -177,7 +177,7 @@ pub async fn handle_subscribe<S: WireSink, H: SubscribeHost>(
 		Ok(parts) => parts,
 		Err(e) => return Ok(Err(e)),
 	};
-	if let Err(e) = hydrate_subscribe(host.context(), &sink, registry, format, hydration).await? {
+	if let Err(e) = hydrate_ephemeral_subscribe(host.context(), &sink, registry, format, hydration).await? {
 		for (_, handle) in ack.remote_handles {
 			handle.abort();
 		}
@@ -187,64 +187,65 @@ pub async fn handle_subscribe<S: WireSink, H: SubscribeHost>(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn register_subscribe<S: WireSink, H: SubscribeHost>(
+pub async fn register_ephemeral_subscribe<S: WireSink, H: EphemeralSubscribeHost>(
 	host: &H,
 	connection_id: ConnectionId,
 	identity: IdentityId,
-	queries: &[(String, Params, SubscribeOptions)],
+	queries: &[(String, Params, EphemeralSubscribeOptions)],
 	sink: S,
-	registry: &Arc<SubscriptionRegistry<S>>,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	format: S::Format,
 	shutdown: WatchReceiver<bool>,
-) -> Result<Result<(SubscribeAck, SubscribeHydration), SubscribeError<H::Error>>, ValueError> {
+) -> Result<Result<(EphemeralSubscribeAck, EphemeralSubscribeHydration), EphemeralSubscribeError<H::Error>>, ValueError>
+{
 	if queries.is_empty() {
-		return Ok(Err(SubscribeError::Empty));
+		return Ok(Err(EphemeralSubscribeError::Empty));
 	}
 
 	let ctx = host.context();
-	let (resolved, local_hydrations, subscription_lingers) =
-		match resolve_subscriptions::<S, H>(host, identity, queries, format).await? {
+	let (resolved, local_hydrations, ephemeral_subscription_lingers) =
+		match resolve_ephemeral_subscriptions::<S, H>(host, identity, queries, format).await? {
 			Ok(resolved) => resolved,
 			Err(e) => return Ok(Err(e)),
 		};
-	let subscription_ids: Vec<SubscriptionId> =
-		resolved.iter().map(ResolvedSubscription::subscription_id).collect();
+	let ephemeral_subscription_ids: Vec<EphemeralSubscriptionId> =
+		resolved.iter().map(ResolvedEphemeralSubscription::ephemeral_subscription_id).collect();
 
 	let server_cap = ctx.hydration_rows_max();
 	let effective_rows_max = compute_effective_rows_max(&local_hydrations, server_cap);
-	register_local_subscriptions(
+	register_local_ephemeral_subscriptions(
 		ctx,
 		connection_id,
 		&sink,
 		registry,
 		format,
 		&local_hydrations,
-		&subscription_lingers,
+		&ephemeral_subscription_lingers,
 		&effective_rows_max,
 		server_cap,
 	);
 
-	let (subscriptions, remote_subscriptions) =
+	let (ephemeral_subscriptions, remote_ephemeral_subscriptions) =
 		match register_remotes_and_ack(connection_id, &sink, registry, format, resolved) {
 			Ok(parts) => parts,
 			Err(e) => {
-				rollback_local_subscriptions(ctx.engine(), &local_hydrations).await?;
+				rollback_local_ephemeral_subscriptions(ctx.engine(), &local_hydrations).await?;
 				return Ok(Err(e));
 			}
 		};
 
-	let remote_handles = spawn_remote_proxies(registry, remote_subscriptions, &shutdown);
+	let remote_handles = spawn_remote_proxies(registry, remote_ephemeral_subscriptions, &shutdown);
 
-	debug!("Connection {} subscribed {} queries in one call", connection_id, subscriptions.len());
+	debug!("Connection {} subscribed {} queries in one call", connection_id, ephemeral_subscriptions.len());
 
 	Ok(Ok((
-		SubscribeAck {
-			subscriptions,
+		EphemeralSubscribeAck {
+			ephemeral_subscriptions,
 			remote_handles,
 		},
-		SubscribeHydration {
+		EphemeralSubscribeHydration {
 			identity,
-			subscription_ids,
+			ephemeral_subscription_ids,
 			local_hydrations,
 			effective_rows_max,
 			server_cap,
@@ -252,20 +253,20 @@ pub async fn register_subscribe<S: WireSink, H: SubscribeHost>(
 	)))
 }
 
-pub async fn hydrate_subscribe<S: WireSink, E>(
-	ctx: &SubscribeContext,
+pub async fn hydrate_ephemeral_subscribe<S: WireSink, E>(
+	ctx: &EphemeralSubscribeContext,
 	sink: &S,
-	registry: &Arc<SubscriptionRegistry<S>>,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	format: S::Format,
-	hydration: SubscribeHydration,
-) -> Result<Result<(), SubscribeError<E>>, ValueError> {
+	hydration: EphemeralSubscribeHydration,
+) -> Result<Result<(), EphemeralSubscribeError<E>>, ValueError> {
 	hydrate_locals(
 		ctx,
 		hydration.identity,
 		sink,
 		registry,
 		format,
-		&hydration.subscription_ids,
+		&hydration.ephemeral_subscription_ids,
 		&hydration.local_hydrations,
 		&hydration.effective_rows_max,
 		hydration.server_cap,
@@ -273,38 +274,39 @@ pub async fn hydrate_subscribe<S: WireSink, E>(
 	.await
 }
 
-type LocalHydration = (SubscriptionId, String, HydrationConfig, Option<Duration>);
-type Resolved = (Vec<ResolvedSubscription>, Vec<LocalHydration>, HashMap<SubscriptionId, Duration>);
-type AckParts = (Vec<SubscribedEntry>, Vec<(SubscriptionId, RemoteSubscription)>);
+type LocalHydration = (EphemeralSubscriptionId, String, HydrationConfig, Option<Duration>);
+type Resolved = (Vec<ResolvedEphemeralSubscription>, Vec<LocalHydration>, HashMap<EphemeralSubscriptionId, Duration>);
+type AckParts = (Vec<EphemeralSubscribedEntry>, Vec<(EphemeralSubscriptionId, RemoteEphemeralSubscription)>);
 
 #[inline]
-async fn resolve_subscriptions<S: WireSink, H: SubscribeHost>(
+async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>(
 	host: &H,
 	identity: IdentityId,
-	queries: &[(String, Params, SubscribeOptions)],
+	queries: &[(String, Params, EphemeralSubscribeOptions)],
 	format: S::Format,
-) -> Result<Result<Resolved, SubscribeError<H::Error>>, ValueError> {
+) -> Result<Result<Resolved, EphemeralSubscribeError<H::Error>>, ValueError> {
 	let ctx = host.context();
-	let mut resolved: Vec<ResolvedSubscription> = Vec::with_capacity(queries.len());
+	let mut resolved: Vec<ResolvedEphemeralSubscription> = Vec::with_capacity(queries.len());
 	let mut local_hydrations: Vec<LocalHydration> = Vec::new();
-	let mut subscription_lingers: HashMap<SubscriptionId, Duration> = HashMap::new();
+	let mut ephemeral_subscription_lingers: HashMap<EphemeralSubscriptionId, Duration> = HashMap::new();
 
 	for (index, (query, params, options)) in queries.iter().enumerate() {
-		match create_subscription(host, identity, query, params.clone(), options.clone()).await {
-			Ok(CreateSubscriptionResult::Local {
-				id: subscription_id,
+		match create_ephemeral_subscription(host, identity, query, params.clone(), options.clone()).await {
+			Ok(CreateEphemeralSubscriptionResult::Local {
+				id: ephemeral_subscription_id,
 				hydration,
 				throttle,
 				linger,
 			}) => {
-				subscription_lingers.insert(subscription_id, ctx.clamp_linger(linger));
-				local_hydrations.push((subscription_id, query.clone(), hydration, throttle));
-				resolved.push(ResolvedSubscription::Local {
+				ephemeral_subscription_lingers
+					.insert(ephemeral_subscription_id, ctx.clamp_linger(linger));
+				local_hydrations.push((ephemeral_subscription_id, query.clone(), hydration, throttle));
+				resolved.push(ResolvedEphemeralSubscription::Local {
 					index,
-					subscription_id,
+					ephemeral_subscription_id,
 				});
 			}
-			Ok(CreateSubscriptionResult::Remote {
+			Ok(CreateEphemeralSubscriptionResult::Remote {
 				address,
 				body,
 				token: ns_token,
@@ -312,26 +314,27 @@ async fn resolve_subscriptions<S: WireSink, H: SubscribeHost>(
 				throttle,
 				linger,
 			}) => {
-				let (subscription_id, remote_sub) = match connect_remote_subscription::<S, H::Error>(
-					index, address, body, ns_token, hydration, throttle, linger, format,
-				)
-				.await
-				{
-					Ok(connected) => connected,
-					Err(e) => {
-						rollback_resolved(ctx.engine(), &resolved).await?;
-						return Ok(Err(e));
-					}
-				};
-				resolved.push(ResolvedSubscription::Remote {
+				let (ephemeral_subscription_id, remote_sub) =
+					match connect_remote_ephemeral_subscription::<S, H::Error>(
+						index, address, body, ns_token, hydration, throttle, linger, format,
+					)
+					.await
+					{
+						Ok(connected) => connected,
+						Err(e) => {
+							rollback_resolved(ctx.engine(), &resolved).await?;
+							return Ok(Err(e));
+						}
+					};
+				resolved.push(ResolvedEphemeralSubscription::Remote {
 					index,
-					subscription_id,
+					ephemeral_subscription_id,
 					remote_sub: Box::new(remote_sub),
 				});
 			}
 			Err(e) => {
 				rollback_resolved(ctx.engine(), &resolved).await?;
-				return Ok(Err(SubscribeError::Create {
+				return Ok(Err(EphemeralSubscribeError::Create {
 					index,
 					error: e,
 				}));
@@ -350,21 +353,21 @@ async fn resolve_subscriptions<S: WireSink, H: SubscribeHost>(
 		);
 	}
 
-	Ok(Ok((resolved, local_hydrations, subscription_lingers)))
+	Ok(Ok((resolved, local_hydrations, ephemeral_subscription_lingers)))
 }
 
-pub async fn handle_unsubscribe<S: WireSink>(
+pub async fn handle_ephemeral_unsubscribe<S: WireSink>(
 	engine: &StandardEngine,
-	registry: &Arc<SubscriptionRegistry<S>>,
+	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
 	connection_id: ConnectionId,
-	subscription_ids: &[SubscriptionId],
-) -> Result<Vec<SubscriptionId>, ValueError> {
-	let removed = registry.unsubscribe_owned(connection_id, subscription_ids);
-	for subscription_id in &removed {
+	ephemeral_subscription_ids: &[EphemeralSubscriptionId],
+) -> Result<Vec<EphemeralSubscriptionId>, ValueError> {
+	let removed = registry.ephemeral_unsubscribe_owned(connection_id, ephemeral_subscription_ids);
+	for ephemeral_subscription_id in &removed {
 		#[cfg(not(reifydb_single_threaded))]
-		cleanup_subscription(engine, *subscription_id).await?;
+		cleanup_ephemeral_subscription(engine, *ephemeral_subscription_id).await?;
 		#[cfg(reifydb_single_threaded)]
-		cleanup_subscription_sync(engine, *subscription_id)?;
+		cleanup_ephemeral_subscription_sync(engine, *ephemeral_subscription_id)?;
 	}
 	Ok(removed)
 }

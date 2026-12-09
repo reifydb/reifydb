@@ -4,15 +4,15 @@
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 use serde_json::{Value as JsonValue, from_str, json};
 
-use super::{ChangeEntry, Response, ServerPush, SubscriptionInfo};
+use super::{ChangeEntry, EphemeralSubscriptionInfo, Response, ServerPush};
 
 fn parsed(text: &str) -> JsonValue {
 	from_str(text).expect("the push must be valid json")
 }
 
-fn entry(subscription_id: &str, body: JsonValue) -> ChangeEntry {
+fn entry(ephemeral_subscription_id: &str, body: JsonValue) -> ChangeEntry {
 	ChangeEntry {
-		subscription_id: subscription_id.to_string(),
+		ephemeral_subscription_id: ephemeral_subscription_id.to_string(),
 		content_type: "application/vnd.reifydb.frames+json".to_string(),
 		body,
 	}
@@ -24,50 +24,50 @@ fn a_change_push_carries_every_entry_and_no_batch_id() {
 
 	assert_eq!(
 		parsed(&push.to_json()),
-		json!({"type": "Change", "payload": {"entries": [
-			{"subscription_id": "7", "content_type": "application/vnd.reifydb.frames+json", "body": {"a": 1}},
-			{"subscription_id": "9", "content_type": "application/vnd.reifydb.frames+json", "body": {"b": 2}}
+		json!({"type": "EphemeralSubscriptionChange", "payload": {"entries": [
+			{"ephemeral_subscription_id": "7", "content_type": "application/vnd.reifydb.frames+json", "body": {"a": 1}},
+			{"ephemeral_subscription_id": "9", "content_type": "application/vnd.reifydb.frames+json", "body": {"b": 2}}
 		]}})
 	);
 }
 
 #[test]
-fn subscribed_lists_each_index_with_its_own_id() {
-	let response = Response::subscribed(
+fn ephemeral_subscribed_lists_each_index_with_its_own_id() {
+	let response = Response::ephemeral_subscribed(
 		"r",
 		vec![
-			SubscriptionInfo {
+			EphemeralSubscriptionInfo {
 				index: 0,
-				subscription_id: "7".to_string(),
+				ephemeral_subscription_id: "7".to_string(),
 			},
-			SubscriptionInfo {
+			EphemeralSubscriptionInfo {
 				index: 1,
-				subscription_id: "9".to_string(),
+				ephemeral_subscription_id: "9".to_string(),
 			},
 		],
 	);
 
 	assert_eq!(
 		parsed(&response.to_json()),
-		json!({"id": "r", "type": "Subscribed", "payload": {"subscriptions": [
-			{"index": 0, "subscription_id": "7"},
-			{"index": 1, "subscription_id": "9"}
+		json!({"id": "r", "type": "EphemeralSubscriptionSubscribed", "payload": {"ephemeral_subscriptions": [
+			{"index": 0, "ephemeral_subscription_id": "7"},
+			{"index": 1, "ephemeral_subscription_id": "9"}
 		]}})
 	);
 }
 
 #[test]
-fn a_subscription_closed_push_names_only_its_subscription() {
+fn a_ephemeral_subscription_closed_push_names_only_its_subscription() {
 	assert_eq!(
-		parsed(&ServerPush::subscription_closed("7", None).to_json()),
-		json!({"type": "SubscriptionClosed", "payload": {"subscription_id": "7"}})
+		parsed(&ServerPush::ephemeral_subscription_closed("7", None).to_json()),
+		json!({"type": "EphemeralSubscriptionClosed", "payload": {"ephemeral_subscription_id": "7"}})
 	);
 }
 
 #[test]
-fn a_subscription_closed_push_carries_its_reason() {
+fn a_ephemeral_subscription_closed_push_carries_its_reason() {
 	let reason = Diagnostic {
-		code: "SUBS_005".to_string(),
+		code: "ESUBS_005".to_string(),
 		rql: None,
 		message: "subscription 7 overran".to_string(),
 		column: None,
@@ -79,11 +79,11 @@ fn a_subscription_closed_push_carries_its_reason() {
 		operator_chain: None,
 	};
 
-	let sent = parsed(&ServerPush::subscription_closed("7", Some(reason)).to_json());
+	let sent = parsed(&ServerPush::ephemeral_subscription_closed("7", Some(reason)).to_json());
 
-	assert_eq!(sent["type"], json!("SubscriptionClosed"));
-	assert_eq!(sent["payload"]["subscription_id"], json!("7"));
-	assert_eq!(sent["payload"]["reason"]["code"], json!("SUBS_005"));
+	assert_eq!(sent["type"], json!("EphemeralSubscriptionClosed"));
+	assert_eq!(sent["payload"]["ephemeral_subscription_id"], json!("7"));
+	assert_eq!(sent["payload"]["reason"]["code"], json!("ESUBS_005"));
 	assert_eq!(sent["payload"]["reason"]["message"], json!("subscription 7 overran"));
 	assert_eq!(sent["payload"]["reason"]["label"], json!("too slow"));
 	assert_eq!(sent["payload"]["reason"]["help"], json!("resubscribe"));

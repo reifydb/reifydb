@@ -8,7 +8,7 @@ use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
+use reifydb_core::{interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, value::batch::single_row};
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},
@@ -17,10 +17,10 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_sub_core::{
-	registry::{ConnectionId, SubscriptionRegistry},
-	wire_sink::{ChangeDelivery, SubscribedEntry, WireSink},
+	registry::{ConnectionId, EphemeralSubscriptionRegistry},
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
-use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
+use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
@@ -32,14 +32,14 @@ use tokio::{runtime::Builder, sync::Notify, time::timeout};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {
-	Change(Vec<(SubscriptionId, Vec<i64>)>),
-	Closed(SubscriptionId),
+	Change(Vec<(EphemeralSubscriptionId, Vec<i64>)>),
+	Closed(EphemeralSubscriptionId),
 }
 
 #[derive(Clone)]
 struct RecordingSink {
 	calls: Arc<Mutex<Vec<Call>>>,
-	refused: Vec<SubscriptionId>,
+	refused: Vec<EphemeralSubscriptionId>,
 	open: bool,
 }
 
@@ -52,7 +52,7 @@ impl RecordingSink {
 		}
 	}
 
-	fn refusing(refused: Vec<SubscriptionId>) -> Self {
+	fn refusing(refused: Vec<EphemeralSubscriptionId>) -> Self {
 		Self {
 			refused,
 			..Self::new()
@@ -78,11 +78,11 @@ impl WireSink for RecordingSink {
 		ClientWireFormat::Rbcf
 	}
 
-	fn send_subscribed(&self, _subscriptions: &[SubscribedEntry]) -> DeliveryResult {
+	fn send_ephemeral_subscribed(&self, _ephemeral_subscriptions: &[EphemeralSubscribedEntry]) -> DeliveryResult {
 		DeliveryResult::Delivered
 	}
 
-	fn send_change(&self, _format: (), entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(&self, _format: (), entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
 		if !self.open {
 			return ChangeDelivery::Disconnected;
 		}
@@ -102,12 +102,12 @@ impl WireSink for RecordingSink {
 		}
 	}
 
-	fn send_subscription_closed(
+	fn send_ephemeral_subscription_closed(
 		&self,
-		subscription_id: SubscriptionId,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 		_reason: Option<Diagnostic>,
 	) -> DeliveryResult {
-		self.calls.lock().push(Call::Closed(subscription_id));
+		self.calls.lock().push(Call::Closed(ephemeral_subscription_id));
 		DeliveryResult::Delivered
 	}
 }
@@ -136,7 +136,7 @@ struct Fixture {
 	mock: MockClock,
 	clock: Clock,
 	rng: Rng,
-	registry: SubscriptionRegistry<RecordingSink>,
+	registry: EphemeralSubscriptionRegistry<RecordingSink>,
 }
 
 impl Fixture {
@@ -145,7 +145,7 @@ impl Fixture {
 		let clock = Clock::Mock(mock.clone());
 		Self {
 			mock,
-			registry: SubscriptionRegistry::new(clock.clone()),
+			registry: EphemeralSubscriptionRegistry::new(clock.clone()),
 			clock,
 			rng: Rng::seeded(42),
 		}
@@ -156,8 +156,8 @@ impl Fixture {
 	}
 
 	fn local(&self, id: u64, connection: ConnectionId, sink: &RecordingSink, linger: i64) {
-		self.registry.subscribe(
-			SubscriptionId(id),
+		self.registry.ephemeral_subscribe(
+			EphemeralSubscriptionId(id),
 			connection,
 			sink.clone(),
 			(),
@@ -169,7 +169,7 @@ impl Fixture {
 
 	fn deliver(&self, id: u64, value: i64) {
 		assert!(matches!(
-			self.registry.try_deliver(&SubscriptionId(id), DiffType::Insert, row(value)),
+			self.registry.try_deliver(&EphemeralSubscriptionId(id), DiffType::Insert, row(value)),
 			DeliveryResult::Delivered
 		));
 	}
@@ -208,7 +208,7 @@ fn one_flush_sends_one_envelope_per_connection() {
 }
 
 #[test]
-fn a_lingering_subscription_does_not_hold_back_its_neighbour() {
+fn a_lingering_ephemeral_subscription_does_not_hold_back_its_neighbour() {
 	// Taking the linger as a maximum over the connection delays every subscription to the slowest one.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
@@ -219,15 +219,15 @@ fn a_lingering_subscription_does_not_hold_back_its_neighbour() {
 	f.deliver(2, 2);
 
 	f.registry.flush();
-	assert_eq!(sink.calls(), vec![Call::Change(vec![(SubscriptionId(1), vec![1])])]);
+	assert_eq!(sink.calls(), vec![Call::Change(vec![(EphemeralSubscriptionId(1), vec![1])])]);
 
 	f.mock.advance_millis(50);
 	f.registry.flush();
 	assert_eq!(
 		sink.calls(),
 		vec![
-			Call::Change(vec![(SubscriptionId(1), vec![1])]),
-			Call::Change(vec![(SubscriptionId(2), vec![2])])
+			Call::Change(vec![(EphemeralSubscriptionId(1), vec![1])]),
+			Call::Change(vec![(EphemeralSubscriptionId(2), vec![2])])
 		]
 	);
 }
@@ -239,8 +239,8 @@ fn promoting_queues_the_warming_changes_and_wakes_the_poller() {
 	let sink = RecordingSink::new();
 	let waker = Arc::new(Notify::new());
 	f.registry.register_waker(waker.clone());
-	f.registry.subscribe(
-		SubscriptionId(1),
+	f.registry.ephemeral_subscribe(
+		EphemeralSubscriptionId(1),
 		f.connection(),
 		sink.clone(),
 		(),
@@ -251,7 +251,7 @@ fn promoting_queues_the_warming_changes_and_wakes_the_poller() {
 	f.deliver(1, 1);
 	f.deliver(1, 2);
 
-	f.registry.promote_to_live(SubscriptionId(1));
+	f.registry.promote_to_live(EphemeralSubscriptionId(1));
 
 	let woken = Builder::new_current_thread()
 		.enable_all()
@@ -261,7 +261,7 @@ fn promoting_queues_the_warming_changes_and_wakes_the_poller() {
 	assert!(woken, "promote must wake the poller");
 	assert!(sink.calls().is_empty(), "promote must queue, not send");
 	f.registry.flush();
-	assert_eq!(sink.calls(), vec![Call::Change(vec![(SubscriptionId(1), vec![1, 2])])]);
+	assert_eq!(sink.calls(), vec![Call::Change(vec![(EphemeralSubscriptionId(1), vec![1, 2])])]);
 }
 
 #[test]
@@ -269,35 +269,35 @@ fn a_remote_change_waits_for_the_flush() {
 	// A remote change sent at push bypasses the per-connection envelope and lands out of order with local changes.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
-	f.registry.subscribe_remote(SubscriptionId(9), f.connection(), sink.clone(), ());
+	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(9), f.connection(), sink.clone(), ());
 	let payload = RawChangePayload::Rbcf(encode_frames(&[frame(5)], &EncodeOptions::fast()).unwrap());
 
-	assert!(f.registry.push_payload(SubscriptionId(9), payload));
+	assert!(f.registry.push_payload(EphemeralSubscriptionId(9), payload));
 	assert!(sink.calls().is_empty(), "push must queue, not send");
 
 	f.registry.flush();
-	assert_eq!(sink.calls(), vec![Call::Change(vec![(SubscriptionId(9), vec![5])])]);
+	assert_eq!(sink.calls(), vec![Call::Change(vec![(EphemeralSubscriptionId(9), vec![5])])]);
 }
 
 #[test]
-fn a_lagged_subscription_is_closed_and_forgotten() {
+fn a_lagged_ephemeral_subscription_is_closed_and_forgotten() {
 	// A silent terminate leaves the client waiting forever on a subscription that no longer delivers.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
 	f.local(1, f.connection(), &sink, 0);
 
-	f.registry.terminate(&SubscriptionId(1), Diagnostic::default());
+	f.registry.terminate(&EphemeralSubscriptionId(1), Diagnostic::default());
 
-	assert_eq!(sink.calls(), vec![Call::Closed(SubscriptionId(1))]);
-	assert!(!f.registry.active_subscriptions().contains(&SubscriptionId(1)));
+	assert_eq!(sink.calls(), vec![Call::Closed(EphemeralSubscriptionId(1))]);
+	assert!(!f.registry.active_ephemeral_subscriptions().contains(&EphemeralSubscriptionId(1)));
 	assert!(matches!(
-		f.registry.try_deliver(&SubscriptionId(1), DiffType::Insert, row(1)),
+		f.registry.try_deliver(&EphemeralSubscriptionId(1), DiffType::Insert, row(1)),
 		DeliveryResult::Disconnected
 	));
 }
 
 #[test]
-fn unsubscribe_skips_ids_another_connection_owns() {
+fn ephemeral_unsubscribe_skips_ids_another_connection_owns() {
 	// Without the owner check one connection can end another's subscriptions by guessing ids.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
@@ -305,29 +305,35 @@ fn unsubscribe_skips_ids_another_connection_owns() {
 	f.local(1, a, &sink, 0);
 	f.local(2, b, &sink, 0);
 
-	let removed = f.registry.unsubscribe_owned(a, &[SubscriptionId(1), SubscriptionId(2)]);
+	let removed =
+		f.registry.ephemeral_unsubscribe_owned(a, &[EphemeralSubscriptionId(1), EphemeralSubscriptionId(2)]);
 
-	assert_eq!(removed, vec![SubscriptionId(1)]);
-	assert!(f.registry.active_subscriptions().contains(&SubscriptionId(2)), "B's subscription must stay");
+	assert_eq!(removed, vec![EphemeralSubscriptionId(1)]);
+	assert!(
+		f.registry.active_ephemeral_subscriptions().contains(&EphemeralSubscriptionId(2)),
+		"B's subscription must stay"
+	);
 }
 
 #[test]
-fn cleanup_and_unsubscribe_never_hand_back_a_remote_id() {
+fn cleanup_and_ephemeral_unsubscribe_never_hand_back_a_remote_id() {
 	// A remote id is the remote server's number; handing it to engine cleanup drops a local subscription sharing
 	// it.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
 	let connection = f.connection();
 	f.local(1, connection, &sink, 0);
-	f.registry.subscribe_remote(SubscriptionId(2), connection, sink.clone(), ());
+	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(2), connection, sink.clone(), ());
 	f.local(3, connection, &sink, 0);
-	f.registry.subscribe_remote(SubscriptionId(4), connection, sink.clone(), ());
+	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(4), connection, sink.clone(), ());
 
-	let unsubscribed = f.registry.unsubscribe_owned(connection, &[SubscriptionId(3), SubscriptionId(4)]);
+	let unsubscribed = f
+		.registry
+		.ephemeral_unsubscribe_owned(connection, &[EphemeralSubscriptionId(3), EphemeralSubscriptionId(4)]);
 	let cleaned = f.registry.cleanup_connection(connection);
 
-	assert_eq!(unsubscribed, vec![SubscriptionId(3)]);
-	assert_eq!(cleaned, vec![SubscriptionId(1)]);
+	assert_eq!(unsubscribed, vec![EphemeralSubscriptionId(3)]);
+	assert_eq!(cleaned, vec![EphemeralSubscriptionId(1)]);
 }
 
 #[test]
@@ -337,33 +343,39 @@ fn the_poller_never_sees_a_remote_id() {
 	let sink = RecordingSink::new();
 	let connection = f.connection();
 	f.local(1, connection, &sink, 0);
-	f.registry.subscribe_remote(SubscriptionId(2), connection, sink.clone(), ());
+	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(2), connection, sink.clone(), ());
 
-	assert_eq!(f.registry.active_subscriptions(), vec![SubscriptionId(1)]);
+	assert_eq!(f.registry.active_ephemeral_subscriptions(), vec![EphemeralSubscriptionId(1)]);
 }
 
 #[test]
-fn a_closed_remote_subscription_sends_its_pending_changes_first() {
+fn a_closed_remote_ephemeral_subscription_sends_its_pending_changes_first() {
 	// Closing before draining loses the last changes, or sends them after the close notice.
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
-	f.registry.subscribe_remote(SubscriptionId(9), f.connection(), sink.clone(), ());
-	assert!(f.registry.push_frames(SubscriptionId(9), vec![frame(1), frame(2)]));
+	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(9), f.connection(), sink.clone(), ());
+	assert!(f.registry.push_frames(EphemeralSubscriptionId(9), vec![frame(1), frame(2)]));
 
-	assert!(f.registry.close(SubscriptionId(9)));
+	assert!(f.registry.close(EphemeralSubscriptionId(9)));
 
 	assert_eq!(
 		sink.calls(),
-		vec![Call::Change(vec![(SubscriptionId(9), vec![1, 2])]), Call::Closed(SubscriptionId(9))]
+		vec![
+			Call::Change(vec![(EphemeralSubscriptionId(9), vec![1, 2])]),
+			Call::Closed(EphemeralSubscriptionId(9))
+		]
 	);
-	assert!(!f.registry.push_frames(SubscriptionId(9), vec![frame(3)]), "a closed subscription must refuse more");
+	assert!(
+		!f.registry.push_frames(EphemeralSubscriptionId(9), vec![frame(3)]),
+		"a closed subscription must refuse more"
+	);
 }
 
 #[test]
-fn a_failed_entry_closes_only_its_own_subscription() {
+fn a_failed_entry_closes_only_its_own_ephemeral_subscription() {
 	// Dropping the whole connection on one bad entry kills every neighbour that encoded fine.
 	let f = Fixture::new();
-	let sink = RecordingSink::refusing(vec![SubscriptionId(2)]);
+	let sink = RecordingSink::refusing(vec![EphemeralSubscriptionId(2)]);
 	let connection = f.connection();
 	f.local(1, connection, &sink, 0);
 	f.local(2, connection, &sink, 0);
@@ -374,9 +386,12 @@ fn a_failed_entry_closes_only_its_own_subscription() {
 
 	assert_eq!(
 		sink.calls(),
-		vec![Call::Change(vec![(SubscriptionId(1), vec![1])]), Call::Closed(SubscriptionId(2))]
+		vec![
+			Call::Change(vec![(EphemeralSubscriptionId(1), vec![1])]),
+			Call::Closed(EphemeralSubscriptionId(2))
+		]
 	);
-	assert_eq!(f.registry.active_subscriptions(), vec![SubscriptionId(1)]);
+	assert_eq!(f.registry.active_ephemeral_subscriptions(), vec![EphemeralSubscriptionId(1)]);
 }
 
 #[test]
@@ -392,5 +407,5 @@ fn a_connection_lost_during_flush_keeps_its_ids_for_cleanup() {
 	f.deliver(1, 2);
 	f.registry.flush();
 
-	assert_eq!(f.registry.cleanup_connection(connection), vec![SubscriptionId(1)]);
+	assert_eq!(f.registry.cleanup_connection(connection), vec![EphemeralSubscriptionId(1)]);
 }

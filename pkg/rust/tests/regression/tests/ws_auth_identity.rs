@@ -4,12 +4,14 @@
 use std::sync::Arc;
 
 use reifydb::{RuntimeConfig, server};
-use reifydb_client::{SubscribeItem, WireFormat, WsClient, subscription::SubscriptionConfig};
+use reifydb_client::{
+	EphemeralSubscribeItem, WireFormat, WsClient, ephemeral_subscription::EphemeralSubscriptionConfig,
+};
 use reifydb_value::{params::Params, value::duration::Duration};
 use tokio::{runtime::Runtime, time::timeout};
 
 #[test]
-fn failed_auth_must_not_subscribe_as_root() {
+fn failed_auth_must_not_ephemeral_subscribe_as_root() {
 	// A failed auth clears conn.identity to None; subscribe then resolves None to root and bypasses policy.
 	let runtime = Arc::new(Runtime::new().unwrap());
 	let _guard = runtime.enter();
@@ -42,7 +44,12 @@ fn failed_auth_must_not_subscribe_as_root() {
 		let auth = client.authenticate("badtoken").await;
 		assert!(auth.is_err(), "a bad token must fail authentication, got: {:?}", auth);
 
-		let subs = client.subscribe(&[SubscribeItem::new("FROM test::t", SubscriptionConfig::default())]).await;
+		let subs = client
+			.ephemeral_subscribe(&[EphemeralSubscribeItem::new(
+				"FROM test::t",
+				EphemeralSubscriptionConfig::default(),
+			)])
+			.await;
 		let Ok(mut subs) = subs else {
 			return 0;
 		};

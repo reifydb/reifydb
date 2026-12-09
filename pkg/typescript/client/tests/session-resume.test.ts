@@ -82,8 +82,8 @@ describe('ws session resume', () => {
         await flush();
         last().ackAuth();
         const client = await connecting;
-        const subscribing = client.subscribe([{rql: 'from test::t', shape: Shape.object({id: Shape.float64()}), callbacks: {}}]);
-        last().ackSubscribe(['s1']);
+        const subscribing = client.ephemeralSubscribe([{rql: 'from test::t', shape: Shape.object({id: Shape.float64()}), callbacks: {}}]);
+        last().ackEphemeralSubscribe(['s1']);
         await subscribing;
 
         sockets[0].close();
@@ -97,7 +97,7 @@ describe('ws session resume', () => {
         expect(onAuthFailed.mock.calls[0][0]).toBeInstanceOf(ReifyError);
         expect(onAuthFailed.mock.calls[0][0].code).toBe('AUTH_FAILED');
         expect(onReconnect).not.toHaveBeenCalled();
-        expect(last().requests('Subscribe')).toEqual([]);
+        expect(last().requests('EphemeralSubscriptionSubscribe')).toEqual([]);
         expect(last().readyState).toBe(3);
         await flush();
         expect(sockets).toHaveLength(2);

@@ -9,8 +9,8 @@ import {
     decodeChangeListEnvelope,
     decodeEnvelope,
     dispatchChange,
-    type SubscriptionTarget,
-} from '../src/subscription-decode';
+    type EphemeralSubscriptionTarget,
+} from '../src/ephemeral-subscription-decode';
 import {CONTENT_TYPE_FRAMES} from '../src/content-types';
 import {
     createMockSocket,
@@ -25,7 +25,7 @@ const UINT64 = {id: 'Uint64'};
 
 function deliver(body: any) {
     const seen = {errors: [] as unknown[], inserts: [] as any[][], updates: [] as any[][], removes: [] as any[][]};
-    const target: SubscriptionTarget = {
+    const target: EphemeralSubscriptionTarget = {
         callbacks: {
             onInsert: rows => seen.inserts.push(rows),
             onUpdate: rows => seen.updates.push(rows),

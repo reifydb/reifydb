@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_client::{HttpClient, SubscribeItem, SubscriptionConfig, WireFormat, ws::WsClient};
+use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, HttpClient, WireFormat, ws::WsClient};
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::value::{batch::batch, column::factory};
 use reifydb_value::value::{duration::Duration, frame::frame::Frame};
@@ -57,11 +57,11 @@ fn binary_query_reply(id: &str, meta: &str) -> Message {
 	Message::binary(query_envelope(id, meta))
 }
 
-fn change_envelope(subscription_id: &str, rbcf: &[u8]) -> Vec<u8> {
+fn change_envelope(ephemeral_subscription_id: &str, rbcf: &[u8]) -> Vec<u8> {
 	let mut envelope = vec![1u8];
 	envelope.extend_from_slice(&1u32.to_le_bytes());
-	envelope.extend_from_slice(&(subscription_id.len() as u32).to_le_bytes());
-	envelope.extend_from_slice(subscription_id.as_bytes());
+	envelope.extend_from_slice(&(ephemeral_subscription_id.len() as u32).to_le_bytes());
+	envelope.extend_from_slice(ephemeral_subscription_id.as_bytes());
 	envelope.extend_from_slice(&(rbcf.len() as u32).to_le_bytes());
 	envelope.extend_from_slice(rbcf);
 	envelope
@@ -126,21 +126,21 @@ async fn a_ws_binary_reply_cut_short_inside_its_meta_fails_the_request_instead_o
 	assert!(matches!(result, Ok(Err(_))), "expected the request to fail, got {result:?}");
 }
 
-fn subscribed(id: &str, server_ids: &[&str]) -> Message {
-	let subscriptions: Vec<Value> = server_ids
+fn ephemeral_subscribed(id: &str, server_ids: &[&str]) -> Message {
+	let ephemeral_subscriptions: Vec<Value> = server_ids
 		.iter()
 		.enumerate()
-		.map(|(index, server_id)| json!({ "index": index, "subscription_id": server_id }))
+		.map(|(index, server_id)| json!({ "index": index, "ephemeral_subscription_id": server_id }))
 		.collect();
 	Message::text(
-		json!({ "id": id, "type": "Subscribed", "payload": { "subscriptions": subscriptions } }).to_string(),
+		json!({ "id": id, "type": "EphemeralSubscriptionSubscribed", "payload": { "ephemeral_subscriptions": ephemeral_subscriptions } }).to_string(),
 	)
 }
 
-fn items() -> Vec<SubscribeItem<'static>> {
+fn items() -> Vec<EphemeralSubscribeItem<'static>> {
 	vec![
-		SubscribeItem::new("from test::a", SubscriptionConfig::default()),
-		SubscribeItem::new("from test::b", SubscriptionConfig::default()),
+		EphemeralSubscribeItem::new("from test::a", EphemeralSubscriptionConfig::default()),
+		EphemeralSubscribeItem::new("from test::b", EphemeralSubscriptionConfig::default()),
 	]
 }
 
@@ -150,12 +150,12 @@ async fn a_ws_change_cut_short_inside_an_entry_reaches_the_subscriber_as_a_decod
 	let url = ws_server_sending(|id| {
 		let mut envelope = change_envelope("s1", &one_row_rbcf());
 		envelope.truncate(envelope.len() - 8);
-		vec![subscribed(id, &["s1"]), Message::binary(envelope)]
+		vec![ephemeral_subscribed(id, &["s1"]), Message::binary(envelope)]
 	})
 	.await;
 	let client = WsClient::connect(&url, WireFormat::Rbcf).await.unwrap();
-	let item = SubscribeItem::new("from test::t", SubscriptionConfig::default());
-	let mut handles = client.subscribe(&[item]).await.unwrap();
+	let item = EphemeralSubscribeItem::new("from test::t", EphemeralSubscriptionConfig::default());
+	let mut handles = client.ephemeral_subscribe(&[item]).await.unwrap();
 
 	let event = timeout(WAIT.to_std(), handles[0].recv()).await;
 
@@ -166,16 +166,16 @@ async fn a_ws_change_cut_short_inside_an_entry_reaches_the_subscriber_as_a_decod
 }
 
 #[tokio::test]
-async fn a_closed_subscription_ends_only_its_own_handle() {
+async fn a_closed_ephemeral_subscription_ends_only_its_own_handle() {
 	// Closing every handle on one close, or ignoring the close, leaves a caller waiting forever or blind.
 	let url = ws_server_sending(|id| {
-		let change = json!({ "type": "Change", "payload": { "entries": [
-			{ "subscription_id": "s2", "content_type": "application/vnd.reifydb.frames", "body": { "frames": [] } }
+		let change = json!({ "type": "EphemeralSubscriptionChange", "payload": { "entries": [
+			{ "ephemeral_subscription_id": "s2", "content_type": "application/vnd.reifydb.frames", "body": { "frames": [] } }
 		] } });
 		vec![
-			subscribed(id, &["s1", "s2"]),
+			ephemeral_subscribed(id, &["s1", "s2"]),
 			Message::text(
-				json!({ "type": "SubscriptionClosed", "payload": { "subscription_id": "s1" } })
+				json!({ "type": "EphemeralSubscriptionClosed", "payload": { "ephemeral_subscription_id": "s1" } })
 					.to_string(),
 			),
 			Message::text(change.to_string()),
@@ -183,7 +183,7 @@ async fn a_closed_subscription_ends_only_its_own_handle() {
 	})
 	.await;
 	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
-	let mut handles = client.subscribe(&items()).await.unwrap();
+	let mut handles = client.ephemeral_subscribe(&items()).await.unwrap();
 
 	let first = timeout(WAIT.to_std(), handles[0].recv()).await;
 	let second = timeout(WAIT.to_std(), handles[1].recv()).await;
@@ -193,12 +193,12 @@ async fn a_closed_subscription_ends_only_its_own_handle() {
 }
 
 #[tokio::test]
-async fn a_subscribed_ack_missing_an_item_fails_the_call() {
+async fn a_ephemeral_subscribed_ack_missing_an_item_fails_the_call() {
 	// Accepting a short ack hands the caller a handle no server subscription stands behind.
-	let url = ws_server_sending(|id| vec![subscribed(id, &["s1"])]).await;
+	let url = ws_server_sending(|id| vec![ephemeral_subscribed(id, &["s1"])]).await;
 	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 
-	let result = timeout(WAIT.to_std(), client.subscribe(&items())).await;
+	let result = timeout(WAIT.to_std(), client.ephemeral_subscribe(&items())).await;
 
 	assert!(matches!(result, Ok(Err(_))), "a short ack must fail the call");
 }

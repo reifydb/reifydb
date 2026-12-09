@@ -127,7 +127,7 @@ fn reading_a_deferred_view_is_refused_with_flow_085() {
 
 #[test]
 fn create_transactional_view_with_non_query_body_is_rejected_with_query_005() {
-	// A non-query AS body must fail with QUERY_005 before the activation seam, never with SUBS_010.
+	// A non-query AS body must fail with QUERY_005 before the activation seam, never with ESUBS_010.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::src { id: int32 }");

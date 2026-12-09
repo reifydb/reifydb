@@ -42,7 +42,7 @@ pub const VIRTUAL_TABLE_COLUMNS: VTableId = VTableId(46);
 pub const ENUM_VARIANTS: VTableId = VTableId(47);
 pub const EVENT_VARIANTS: VTableId = VTableId(48);
 pub const SUBSCRIPTIONS: VTableId = VTableId(50);
-pub const SUBSCRIPTION_POSITIONS: VTableId = VTableId(59);
+pub const EPHEMERAL_SUBSCRIPTION_POSITIONS: VTableId = VTableId(59);
 pub const IDENTITY_ATTRIBUTES: VTableId = VTableId(60);
 pub const IDENTITY_ATTRIBUTE_VALUES: VTableId = VTableId(61);
 pub const QUEUES: VTableId = VTableId(62);
@@ -79,7 +79,7 @@ pub const METRICS_STORAGE_SYSTEM: VTableId = VTableId(1032);
 
 pub const ALL: [VTableId; 66] = [
 	SEQUENCES,
-	SUBSCRIPTION_POSITIONS,
+	EPHEMERAL_SUBSCRIPTION_POSITIONS,
 	NAMESPACES,
 	TABLES,
 	VIEWS,

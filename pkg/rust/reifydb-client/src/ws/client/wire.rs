@@ -6,16 +6,16 @@ use reifydb_value::error::ValueError;
 use serde_json::{Value, from_str};
 
 use crate::{
-	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireChangePayload,
-	WireSubscribeItem, changes::frames_to_changes, error::ClientError, subscription::SubscribeItem,
-	subscription_options_to_wire, ws::client::ClientResponse,
+	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireEphemeralSubscribeItem,
+	WireChangePayload, changes::frames_to_changes, ephemeral_subscription::EphemeralSubscribeItem,
+	ephemeral_subscription_options_to_wire, error::ClientError, ws::client::ClientResponse,
 };
 
-pub(crate) fn subscriptions_to_wire(items: &[SubscribeItem<'_>]) -> Vec<WireSubscribeItem> {
+pub(crate) fn ephemeral_subscriptions_to_wire(items: &[EphemeralSubscribeItem<'_>]) -> Vec<WireEphemeralSubscribeItem> {
 	items.iter()
-		.map(|item| WireSubscribeItem {
+		.map(|item| WireEphemeralSubscribeItem {
 			rql: item.rql.to_string(),
-			options: subscription_options_to_wire(&item.config),
+			options: ephemeral_subscription_options_to_wire(&item.config),
 		})
 		.collect()
 }
@@ -46,7 +46,7 @@ pub(crate) fn parse_rbcf_change_envelope(data: &[u8]) -> Option<Vec<ChangePayloa
 		pos += 4;
 		if data.len() < pos + rbcf_len {
 			entries.push(ChangePayload {
-				subscription_id: sub_id,
+				ephemeral_subscription_id: sub_id,
 				content_type: "application/vnd.reifydb.rbcf".to_string(),
 				body: Value::Null,
 				changes: Vec::new(),
@@ -61,7 +61,7 @@ pub(crate) fn parse_rbcf_change_envelope(data: &[u8]) -> Option<Vec<ChangePayloa
 		let (changes, decode_error) = changes_from_rbcf(&data[pos..pos + rbcf_len]);
 		pos += rbcf_len;
 		entries.push(ChangePayload {
-			subscription_id: sub_id,
+			ephemeral_subscription_id: sub_id,
 			content_type: "application/vnd.reifydb.rbcf".to_string(),
 			body: Value::Null,
 			changes,
@@ -107,7 +107,7 @@ pub(crate) fn change_entries_from_json(wire: WireChangePayload) -> Vec<ChangePay
 		.map(|entry| {
 			let (changes, decode_error) = changes_from_envelope(entry.body.clone());
 			ChangePayload {
-				subscription_id: entry.subscription_id,
+				ephemeral_subscription_id: entry.ephemeral_subscription_id,
 				content_type: entry.content_type,
 				body: entry.body,
 				changes,

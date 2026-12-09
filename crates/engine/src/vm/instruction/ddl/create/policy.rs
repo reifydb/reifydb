@@ -23,7 +23,7 @@ pub(crate) fn create_policy(
 		"namespace" => PolicyTargetType::Namespace,
 		"procedure" => PolicyTargetType::Procedure,
 		"function" => PolicyTargetType::Function,
-		"subscription" => PolicyTargetType::Subscription,
+		"ephemeral subscription" => PolicyTargetType::EphemeralSubscription,
 		"series" => PolicyTargetType::Series,
 		"dictionary" => PolicyTargetType::Dictionary,
 		"session" => PolicyTargetType::Session,

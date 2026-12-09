@@ -12,7 +12,7 @@ pub const ALL_CATEGORIES: [ProfilerCategory; CATEGORY_COUNT] = [
 	ProfilerCategory::Storage,
 	ProfilerCategory::Plan,
 	ProfilerCategory::Flow,
-	ProfilerCategory::Subscription,
+	ProfilerCategory::EphemeralSubscription,
 	ProfilerCategory::Server,
 	ProfilerCategory::Wire,
 	ProfilerCategory::Auth,
@@ -39,7 +39,7 @@ pub enum ProfilerCategory {
 	Storage = 2,
 	Plan = 3,
 	Flow = 4,
-	Subscription = 5,
+	EphemeralSubscription = 5,
 	Server = 6,
 	Wire = 7,
 	Auth = 8,
@@ -70,7 +70,7 @@ impl ProfilerCategory {
 			2 => Some(ProfilerCategory::Storage),
 			3 => Some(ProfilerCategory::Plan),
 			4 => Some(ProfilerCategory::Flow),
-			5 => Some(ProfilerCategory::Subscription),
+			5 => Some(ProfilerCategory::EphemeralSubscription),
 			6 => Some(ProfilerCategory::Server),
 			7 => Some(ProfilerCategory::Wire),
 			8 => Some(ProfilerCategory::Auth),
@@ -120,8 +120,8 @@ impl ProfilerCategory {
 			Some(ProfilerCategory::Actor)
 		} else if name.starts_with("queue::") {
 			Some(ProfilerCategory::Queue)
-		} else if name.starts_with("subscription::") {
-			Some(ProfilerCategory::Subscription)
+		} else if name.starts_with("ephemeral_subscription::") {
+			Some(ProfilerCategory::EphemeralSubscription)
 		} else if name.starts_with("server::") {
 			Some(ProfilerCategory::Server)
 		} else if name.starts_with("wire::") {
@@ -160,7 +160,7 @@ impl ProfilerCategory {
 			ProfilerCategory::Storage => "storage",
 			ProfilerCategory::Plan => "plan",
 			ProfilerCategory::Flow => "flow",
-			ProfilerCategory::Subscription => "subscription",
+			ProfilerCategory::EphemeralSubscription => "ephemeral_subscription",
 			ProfilerCategory::Server => "server",
 			ProfilerCategory::Wire => "wire",
 			ProfilerCategory::Auth => "auth",

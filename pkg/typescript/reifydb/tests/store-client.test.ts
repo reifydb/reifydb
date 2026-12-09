@@ -29,7 +29,7 @@ function fakeDb(calls: Call[], overrides: Partial<Db> = {}): Db {
     commandAs: unused,
     adminAs: unused,
     authenticate: unused,
-    subscribeAs: unused,
+    ephemeralSubscribeAs: unused,
     unsubscribe: () => Promise.resolve(),
     rootIdentity: () => 'root',
     tick: () => ({ envelopes: [], closed: [] }),
@@ -63,12 +63,12 @@ describe('storeClient', () => {
     // Without calling onClosed on tick.closed the store never learns the server dropped the subscription.
     let closedTicks = 0
     const db = fakeDb([], {
-      subscribeAs: () => Promise.resolve(['7', '8']),
+      ephemeralSubscribeAs: () => Promise.resolve(['7', '8']),
       caughtUp: () => Promise.resolve({ envelopes: [], closed: closedTicks++ === 0 ? ['7'] : [] }),
     })
     const client = storeClient(db)
     const closed: string[] = []
-    await client.subscribe([
+    await client.ephemeralSubscribe([
       { rql: 'from t', shape, callbacks: { onClosed: () => closed.push('7') } },
       { rql: 'from u', shape, callbacks: { onClosed: () => closed.push('8') } },
     ])
@@ -80,12 +80,12 @@ describe('storeClient', () => {
     // A per-id loop would cost one native round trip per subscription instead of one per release.
     const unsubscribed: string[][] = []
     const db = fakeDb([], {
-      unsubscribe: (subscriptionIds) => {
-        unsubscribed.push(subscriptionIds)
+      unsubscribe: (ephemeralSubscriptionIds) => {
+        unsubscribed.push(ephemeralSubscriptionIds)
         return Promise.resolve()
       },
     })
-    await storeClient(db).unsubscribe(['7', '8'])
+    await storeClient(db).ephemeralUnsubscribe(['7', '8'])
     expect(unsubscribed).toEqual([['7', '8']])
   })
 
@@ -94,14 +94,14 @@ describe('storeClient', () => {
     let subscribes = 0
     let drains = 0
     const db = fakeDb([], {
-      subscribeAs: () => Promise.resolve([String(7 + subscribes++)]),
+      ephemeralSubscribeAs: () => Promise.resolve([String(7 + subscribes++)]),
       caughtUp: () => Promise.resolve({ envelopes: [], closed: drains++ === 2 ? ['7', '8'] : [] }),
     })
     const alice = storeClient(db)
     const bob = storeClient(db)
     const closed: string[] = []
-    await alice.subscribe([{ rql: 'from t', shape, callbacks: { onClosed: () => closed.push('alice') } }])
-    await bob.subscribe([{ rql: 'from u', shape, callbacks: { onClosed: () => closed.push('bob') } }])
+    await alice.ephemeralSubscribe([{ rql: 'from t', shape, callbacks: { onClosed: () => closed.push('alice') } }])
+    await bob.ephemeralSubscribe([{ rql: 'from u', shape, callbacks: { onClosed: () => closed.push('bob') } }])
     await alice.caughtUp()
     expect(closed.sort()).toEqual(['alice', 'bob'])
   })

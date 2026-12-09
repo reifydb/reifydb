@@ -318,9 +318,10 @@ impl<'bump> Parser<'bump> {
 			return self.parse_series(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Keyword::Subscription))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Ephemeral))?).is_some() {
+			self.consume_keyword(Keyword::Subscription)?;
 			self.consume_keyword(Keyword::Policy)?;
-			return self.parse_create_policy(token, AstPolicyTargetType::Subscription);
+			return self.parse_create_policy(token, AstPolicyTargetType::EphemeralSubscription);
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Primary))?).is_some() {

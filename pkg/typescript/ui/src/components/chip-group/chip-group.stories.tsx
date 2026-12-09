@@ -32,7 +32,7 @@ export const Filters: Story = {
       { value: "all", label: "All tables" },
       { value: "active", label: "Active" },
       { value: "pending", label: "Pending" },
-      { value: "subscribed", label: "Subscribed" },
+      { value: "subscribed", label: "EphemeralSubscriptionSubscribed" },
     ],
     value: "all",
   },

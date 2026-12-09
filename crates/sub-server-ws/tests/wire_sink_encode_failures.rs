@@ -8,7 +8,7 @@ use reifydb_codec::{
 	wire::RawChangePayload,
 };
 use reifydb_core::{
-	interface::catalog::id::subscription::SubscriptionId,
+	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 	value::{batch::batch, column::factory},
 };
 use reifydb_runtime::context::{
@@ -16,8 +16,8 @@ use reifydb_runtime::context::{
 	rng::Rng,
 };
 use reifydb_sub_server::format::WireFormat;
-use reifydb_sub_server_ws::subscription::registry::{SubscriptionRegistry, WsWireSink};
-use reifydb_subscription::delivery::SubscriptionDelivery;
+use reifydb_sub_server_ws::ephemeral_subscription::registry::{EphemeralSubscriptionRegistry, WsWireSink};
+use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_value::value::{diff_type::DiffType, frame::frame::Frame, uuid::Uuid7};
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -38,16 +38,16 @@ fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 
 	for format in [WireFormat::Json, WireFormat::Frames, WireFormat::Rbcf] {
 		let clock = Clock::Mock(MockClock::from_millis(1000));
-		let registry = SubscriptionRegistry::new(clock.clone());
+		let registry = EphemeralSubscriptionRegistry::new(clock.clone());
 		let (push_tx, mut push_rx) = unbounded_channel();
-		registry.subscribe_remote(
-			SubscriptionId(1),
+		registry.ephemeral_subscribe_remote(
+			EphemeralSubscriptionId(1),
 			Uuid7::generate(&clock, &Rng::seeded(1)),
 			WsWireSink::new(push_tx),
 			format,
 		);
 
-		let pushed = registry.push_payload(SubscriptionId(1), RawChangePayload::Rbcf(corrupt.clone()));
+		let pushed = registry.push_payload(EphemeralSubscriptionId(1), RawChangePayload::Rbcf(corrupt.clone()));
 		registry.flush();
 
 		assert!(!pushed, "{format:?}: a corrupt change was accepted");

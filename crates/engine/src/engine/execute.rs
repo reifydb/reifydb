@@ -15,8 +15,8 @@ use reifydb_core::{
 	execution::ExecutionResult,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
+		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		id::{column::ColumnId, object::NamespaceId},
-		subscription::{SubscribeOptions, SubscribeOutcome},
 		vtable::{VTable, VTableId},
 	},
 	internal,
@@ -192,16 +192,16 @@ impl StandardEngine {
 		outcome
 	}
 
-	#[instrument(name = "engine::subscribe_as", level = "debug", skip(self, params, options), fields(query = %query))]
-	pub fn subscribe_as(
+	#[instrument(name = "engine::ephemeral_subscribe_as", level = "debug", skip(self, params, options), fields(query = %query))]
+	pub fn ephemeral_subscribe_as(
 		&self,
 		identity: IdentityId,
 		query: &str,
 		params: Params,
-		options: SubscribeOptions,
-	) -> Result<SubscribeOutcome, ValueError> {
+		options: EphemeralSubscribeOptions,
+	) -> Result<EphemeralSubscribeOutcome, ValueError> {
 		self.begin_query(identity)
-			.and_then(|mut txn| self.executor.subscribe(&mut txn, query, params, options))
+			.and_then(|mut txn| self.executor.ephemeral_subscribe(&mut txn, query, params, options))
 			.map_err(|mut e| {
 				e.with_rql(query.to_string());
 				e

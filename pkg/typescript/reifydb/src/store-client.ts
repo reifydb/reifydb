@@ -7,11 +7,11 @@ import {
   decodeChangeListEnvelope,
   dispatchChange,
   rbcf,
-  reportSubscriptionError,
+  reportEphemeralSubscriptionError,
 } from '@reifydb/client'
-import type { SubscriptionTarget } from '@reifydb/client'
+import type { EphemeralSubscriptionTarget } from '@reifydb/client'
 import type { StoreClient } from '@reifydb/store'
-import type { SubscriptionTick } from '../native'
+import type { EphemeralSubscriptionTick } from '../native'
 import type { Db } from './db'
 
 export interface BridgeClient extends StoreClient {
@@ -29,7 +29,7 @@ export interface StoreClientOptions {
 }
 
 interface Hub {
-  targets: Map<string, SubscriptionTarget>
+  targets: Map<string, EphemeralSubscriptionTarget>
   queue: Promise<unknown>
 }
 
@@ -49,8 +49,8 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
   const hub = hubOf(db)
   const targets = hub.targets
 
-  const deliver = (subscriptionId: string, bytes: Uint8Array) => {
-    const target = targets.get(subscriptionId)
+  const deliver = (ephemeralSubscriptionId: string, bytes: Uint8Array) => {
+    const target = targets.get(ephemeralSubscriptionId)
     // A change for an unknown id is normal: unsubscribe drops the target while the pass that was
     // already staged is still in flight.
     if (!target) return
@@ -58,7 +58,7 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
     try {
       frames = rbcf.decode(bytes)
     } catch (error) {
-      reportSubscriptionError(target, error)
+      reportEphemeralSubscriptionError(target, error)
       return
     }
     dispatchChange(target, CONTENT_TYPE_RBCF, { frames })
@@ -66,17 +66,17 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
 
   const dispatchEnvelope = (bytes: Uint8Array) => {
     if (bytes.length > 0 && bytes[0] === BinaryKind.Change) {
-      for (const entry of decodeChangeListEnvelope(bytes).entries) deliver(entry.subscriptionId, entry.rbcf)
+      for (const entry of decodeChangeListEnvelope(bytes).entries) deliver(entry.ephemeralSubscriptionId, entry.rbcf)
       return
     }
   }
 
   // Synchronous so caughtUp resolves only after the callbacks have actually run.
-  const dispatch = (tick: SubscriptionTick) => {
+  const dispatch = (tick: EphemeralSubscriptionTick) => {
     for (const envelope of tick.envelopes) dispatchEnvelope(envelope)
-    for (const subscriptionId of tick.closed) {
-      const target = targets.get(subscriptionId)
-      targets.delete(subscriptionId)
+    for (const ephemeralSubscriptionId of tick.closed) {
+      const target = targets.get(ephemeralSubscriptionId)
+      targets.delete(ephemeralSubscriptionId)
       target?.callbacks.onClosed?.()
     }
   }
@@ -106,7 +106,7 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
     subscribe: (subscriptions) =>
       alone(async () => {
         if (subscriptions.length === 0) throw new Error('subscribe requires at least one subscription')
-        const subscriptionIds = await db.subscribeAs(
+        const ephemeralSubscriptionIds = await db.ephemeralSubscribeAs(
           identity ?? db.rootIdentity(),
           subscriptions.map((subscription) => ({
             query: subscription.rql,
@@ -115,17 +115,17 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
           })),
         )
         subscriptions.forEach((subscription, index) => {
-          const subscriptionId = subscriptionIds[index]
-          if (subscriptionId !== undefined) {
-            targets.set(subscriptionId, { callbacks: subscription.callbacks, shape: subscription.shape })
+          const ephemeralSubscriptionId = ephemeralSubscriptionIds[index]
+          if (ephemeralSubscriptionId !== undefined) {
+            targets.set(ephemeralSubscriptionId, { callbacks: subscription.callbacks, shape: subscription.shape })
           }
         })
         await reachCaughtUp()
-        return subscriptionIds
+        return ephemeralSubscriptionIds
       }),
-    unsubscribe: async (subscriptionIds) => {
-      for (const subscriptionId of subscriptionIds) targets.delete(subscriptionId)
-      await db.unsubscribe(subscriptionIds)
+    unsubscribe: async (ephemeralSubscriptionIds) => {
+      for (const ephemeralSubscriptionId of ephemeralSubscriptionIds) targets.delete(ephemeralSubscriptionId)
+      await db.ephemeralUnsubscribe(ephemeralSubscriptionIds)
     },
     caughtUp: () => alone(reachCaughtUp),
   }

@@ -39,17 +39,17 @@ export class ScriptedSocket {
         return this.sent.filter(message => message.type === type);
     }
 
-    ackSubscribe(subscriptionIds: (string | null)[]): void {
-        const request = this.requests('Subscribe').pop();
-        const subscriptions = subscriptionIds
-            .map((subscription_id, index) => ({index, subscription_id}))
-            .filter(subscription => subscription.subscription_id !== null);
-        this.receive({id: request.id, type: 'Subscribed', payload: {subscriptions}});
+    ackEphemeralSubscribe(ephemeralSubscriptionIds: (string | null)[]): void {
+        const request = this.requests('EphemeralSubscriptionSubscribe').pop();
+        const subscriptions = ephemeralSubscriptionIds
+            .map((ephemeral_subscription_id, index) => ({index, ephemeral_subscription_id}))
+            .filter(subscription => subscription.ephemeral_subscription_id !== null);
+        this.receive({id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: {ephemeral_subscriptions}});
     }
 
-    ackUnsubscribe(subscriptionIds: string[]): void {
-        const request = this.requests('Unsubscribe').find(sent => sent.payload.subscription_ids.includes(subscriptionIds[0]));
-        this.receive({id: request.id, type: 'Unsubscribed', payload: {subscription_ids: subscriptionIds}});
+    ackEphemeralUnsubscribe(ephemeralSubscriptionIds: string[]): void {
+        const request = this.requests('EphemeralSubscriptionUnsubscribe').find(sent => sent.payload.ephemeral_subscription_ids.includes(ephemeralSubscriptionIds[0]));
+        this.receive({id: request.id, type: 'EphemeralSubscriptionUnsubscribed', payload: {ephemeral_subscription_ids: ephemeralSubscriptionIds}});
     }
 
     refuse(type: string, code: string): void {
@@ -57,7 +57,7 @@ export class ScriptedSocket {
         this.receive({id: request.id, type: 'Err', payload: {diagnostic: {code, message: code, notes: []}}});
     }
 
-    insert(subscriptionId: string, rows: Row[]): void {
+    insert(ephemeralSubscriptionId: string, rows: Row[]): void {
         const frame = {
             op: 1,
             columns: [
@@ -67,17 +67,17 @@ export class ScriptedSocket {
             ],
         };
         this.receive({
-            type: 'Change',
-            payload: {entries: [{subscription_id: subscriptionId, content_type: FRAMES, body: {frames: [frame]}}]}
+            type: 'EphemeralSubscriptionChange',
+            payload: {entries: [{ephemeral_subscription_id: ephemeralSubscriptionId, content_type: FRAMES, body: {frames: [frame]}}]}
         });
     }
 
-    closeSubscription(subscriptionId: string): void {
-        this.receive({type: 'SubscriptionClosed', payload: {subscription_id: subscriptionId}});
+    closeEphemeralSubscription(ephemeralSubscriptionId: string): void {
+        this.receive({type: 'EphemeralSubscriptionClosed', payload: {ephemeral_subscription_id: ephemeralSubscriptionId}});
     }
 
     unsubscribed(): string[] {
-        return this.requests('Unsubscribe').flatMap(request => request.payload.subscription_ids);
+        return this.requests('EphemeralSubscriptionUnsubscribe').flatMap(request => request.payload.ephemeral_subscription_ids);
     }
 
     private receive(message: unknown): void {

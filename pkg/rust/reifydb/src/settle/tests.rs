@@ -3,13 +3,15 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::subscription::SubscriptionId, subscription::HydrationConfig},
+	interface::catalog::{
+		ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
 };
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_value::{params::Params, value::frame::frame::Frame};
 
 use super::{SettleBudget, SettleGuard, SettleState};
-use crate::{Database, WithSubsystem, embedded, subscribe::Subscription};
+use crate::{Database, WithSubsystem, embedded, ephemeral_subscribe::EphemeralSubscription};
 
 fn db() -> Database {
 	embedded::memory()
@@ -25,11 +27,11 @@ fn with_table() -> Database {
 	db
 }
 
-fn subscribe(db: &Database) -> Subscription {
+fn ephemeral_subscribe(db: &Database) -> EphemeralSubscription {
 	let sub = db
-		.subscribe_as_root("FROM app::t MAP { id, val }", Params::None, HydrationConfig::default())
+		.ephemeral_subscribe_as_root("FROM app::t MAP { id, val }", Params::None, HydrationConfig::default())
 		.expect("subscribe");
-	db.settle_subscriptions().expect("settle after subscribe");
+	db.settle_ephemeral_subscriptions().expect("settle after subscribe");
 	sub.drain(usize::MAX);
 	sub
 }
@@ -38,7 +40,7 @@ fn insert(db: &Database, id: i32, val: i32) {
 	db.command_as_root(&format!("INSERT app::t [{{id: {id}, val: {val}}}]"), Params::None).expect("insert");
 }
 
-fn row_count(sub: &Subscription) -> usize {
+fn row_count(sub: &EphemeralSubscription) -> usize {
 	let frames: Vec<Frame> = sub.drain(usize::MAX);
 	frames.iter().map(|f| f.row_count()).sum()
 }
@@ -56,15 +58,15 @@ fn quiescent_state() -> SettleState {
 }
 
 #[test]
-fn settle_delivers_a_write_to_a_table_subscription() {
+fn settle_delivers_a_write_to_a_table_ephemeral_subscription() {
 	// The whole point of the driver: under dst the calling thread is the executor, so
 	// without it nothing steps the actor system and an inserted row never reaches the
 	// subscriber's queue at all.
 	let db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 
 	insert(&db, 1, 10);
-	let settled = db.settle_subscriptions().expect("settle after insert");
+	let settled = db.settle_ephemeral_subscriptions().expect("settle after insert");
 
 	assert_eq!(row_count(&sub), 1, "the inserted row must be staged for the subscriber");
 	assert!(settled.is_complete(), "no subscription may have overrun: {:?}", settled.lagged);
@@ -75,11 +77,11 @@ fn settle_delivers_every_write_in_a_sequence() {
 	// Repeated settling has to keep working, not just the first one: each write must be
 	// picked up on the settle that follows it, and none may be left behind for the next.
 	let db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 
 	for id in 1..=3 {
 		insert(&db, id, id * 10);
-		db.settle_subscriptions().expect("settle after insert");
+		db.settle_ephemeral_subscriptions().expect("settle after insert");
 		assert_eq!(row_count(&sub), 1, "write {id} must be delivered by the settle that follows it");
 	}
 }
@@ -90,11 +92,11 @@ fn a_settled_pipeline_stays_settled_for_one_confirming_pass() {
 	// also the ceiling once the pipeline is quiet. More than that would mean the predicate
 	// keeps seeing work that is not there, and every caller would pay for it on every call.
 	let db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 	insert(&db, 1, 10);
 
-	let first = db.settle_subscriptions().expect("first settle");
-	let second = db.settle_subscriptions().expect("second settle");
+	let first = db.settle_ephemeral_subscriptions().expect("first settle");
+	let second = db.settle_ephemeral_subscriptions().expect("second settle");
 	assert_eq!(first.passes, 1, "delivering one write must not need more than the confirming pass");
 	assert_eq!(second.passes, 1, "settling an already quiescent pipeline must not spin");
 	assert_eq!(row_count(&sub), 1, "the row is still there; settling must not consume it");
@@ -106,11 +108,11 @@ fn exhausting_the_budget_reports_what_was_pending() {
 	// one-pass budget settles must fail under a zero-pass budget, which is what makes this a
 	// test of the bound rather than of an unsettleable pipeline.
 	let db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 	insert(&db, 1, 10);
 
 	let err = db
-		.settle_subscriptions_within(SettleBudget::Passes(0))
+		.settle_ephemeral_subscriptions_within(SettleBudget::Passes(0))
 		.expect_err("a zero-pass budget cannot confirm quiescence");
 	let message = err.to_string();
 	assert!(message.contains("did not reach quiescence within 0 passes"), "unexpected message: {message}");
@@ -126,7 +128,7 @@ fn exhausting_the_budget_reports_what_was_pending() {
 		assert!(message.contains(signal), "message must name {signal}, got: {message}");
 	}
 
-	db.settle_subscriptions_within(SettleBudget::Passes(1)).expect("one pass is enough for this state");
+	db.settle_ephemeral_subscriptions_within(SettleBudget::Passes(1)).expect("one pass is enough for this state");
 	assert_eq!(row_count(&sub), 1, "the write is still delivered once the budget allows a pass");
 }
 
@@ -175,12 +177,12 @@ fn a_nested_settle_is_refused_rather_than_corrupting_an_actor() {
 	// into a silently dead actor. The guard has to turn that into an error the caller sees.
 	let db = with_table();
 	let outer = SettleGuard::enter().expect("first entry");
-	let nested = db.settle_subscriptions();
+	let nested = db.settle_ephemeral_subscriptions();
 	assert!(nested.is_err(), "a nested settle must be refused");
 	assert!(nested.unwrap_err().to_string().contains("re-entered"), "the refusal must say why it was refused");
 	drop(outer);
 
-	db.settle_subscriptions().expect("settling works again once the outer guard is gone");
+	db.settle_ephemeral_subscriptions().expect("settling works again once the outer guard is gone");
 }
 
 #[test]
@@ -189,7 +191,7 @@ fn stopping_settles_before_it_flushes() {
 	// the only thing between a write and shutdown that can step an actor, so if it does not
 	// settle, the write is simply lost at exit. No explicit settle here on purpose.
 	let mut db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 	insert(&db, 1, 10);
 
 	db.stop().expect("stop");
@@ -197,16 +199,16 @@ fn stopping_settles_before_it_flushes() {
 }
 
 #[test]
-fn a_healthy_subscription_is_not_reported_as_lagged() {
+fn a_healthy_ephemeral_subscription_is_not_reported_as_lagged() {
 	// Lag and quiescence are deliberately separate: an overrun subscription surrendered its
 	// queue and therefore settles like any other, so `lagged` is the only thing that can tell
 	// a caller whether delivery was actually complete.
 	let db = with_table();
-	let sub = subscribe(&db);
+	let sub = ephemeral_subscribe(&db);
 	insert(&db, 1, 10);
 
-	let settled = db.settle_subscriptions().expect("settle");
-	assert_eq!(settled.lagged, Vec::<SubscriptionId>::new(), "a subscriber that kept up is not lagged");
+	let settled = db.settle_ephemeral_subscriptions().expect("settle");
+	assert_eq!(settled.lagged, Vec::<EphemeralSubscriptionId>::new(), "a subscriber that kept up is not lagged");
 	assert!(settled.is_complete());
 	assert_eq!(row_count(&sub), 1);
 }

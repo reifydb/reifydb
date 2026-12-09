@@ -4,20 +4,20 @@
 use std::fmt::Debug;
 
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
-use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
+use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{error::Diagnostic, value::frame::frame::Frame};
 
 #[derive(Debug, Clone)]
-pub struct SubscribedEntry {
+pub struct EphemeralSubscribedEntry {
 	pub index: usize,
-	pub subscription_id: SubscriptionId,
+	pub ephemeral_subscription_id: EphemeralSubscriptionId,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ChangeDelivery {
 	Delivered {
-		failed: Vec<SubscriptionId>,
+		failed: Vec<EphemeralSubscriptionId>,
 	},
 	Disconnected,
 }
@@ -27,13 +27,17 @@ pub trait WireSink: Clone + Send + Sync + 'static {
 
 	fn client_wire_format(format: Self::Format) -> ClientWireFormat;
 
-	fn send_subscribed(&self, subscriptions: &[SubscribedEntry]) -> DeliveryResult;
+	fn send_ephemeral_subscribed(&self, ephemeral_subscriptions: &[EphemeralSubscribedEntry]) -> DeliveryResult;
 
-	fn send_change(&self, format: Self::Format, entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery;
-
-	fn send_subscription_closed(
+	fn send_change(
 		&self,
-		subscription_id: SubscriptionId,
+		format: Self::Format,
+		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+	) -> ChangeDelivery;
+
+	fn send_ephemeral_subscription_closed(
+		&self,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
 		reason: Option<Diagnostic>,
 	) -> DeliveryResult;
 }

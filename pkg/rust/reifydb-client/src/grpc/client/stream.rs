@@ -15,10 +15,11 @@ use crate::{
 	ReconnectOptions,
 	error::ClientError,
 	grpc::{
-		client::{Route, Routes, attach_token, consume_subscribed, proto::status_to_error},
+		client::{Route, Routes, attach_token, consume_ephemeral_subscribed, proto::status_to_error},
 		generated::{
-			ChangeEvent, SubscribeItem as ProtoSubscribeItem, SubscribeRequest as ProtoSubscribeRequest,
-			SubscriptionEvent, reify_db_client::ReifyDbClient, subscription_event,
+			ChangeEvent, EphemeralSubscribeItem as ProtoEphemeralSubscribeItem, EphemeralSubscriptionEvent,
+			EphemeralSubscriptionSubscribeRequest as ProtoEphemeralSubscriptionSubscribeRequest,
+			ephemeral_subscription_event, reify_db_client::ReifyDbClient,
 		},
 	},
 	reconnect::{backoff_millis, fire, millis_to_std},
@@ -33,7 +34,7 @@ impl Drop for StreamTask {
 }
 
 pub(crate) struct StreamReader {
-	pub(crate) items: Vec<ProtoSubscribeItem>,
+	pub(crate) items: Vec<ProtoEphemeralSubscribeItem>,
 	pub(crate) server_ids: Vec<String>,
 	pub(crate) routes: Routes,
 	pub(crate) client: ReifyDbClient<Channel>,
@@ -42,18 +43,18 @@ pub(crate) struct StreamReader {
 }
 
 impl StreamReader {
-	pub(crate) async fn run(mut self, mut stream: Streaming<SubscriptionEvent>) {
+	pub(crate) async fn run(mut self, mut stream: Streaming<EphemeralSubscriptionEvent>) {
 		loop {
 			let ended = loop {
 				match stream.message().await {
 					Ok(Some(message)) => match message.event {
-						Some(subscription_event::Event::Change(change)) => {
+						Some(ephemeral_subscription_event::Event::Change(change)) => {
 							route_change_event(change, &mut *self.routes.lock().await)
 						}
-						Some(subscription_event::Event::SubscriptionClosed(closed)) => {
-							self.routes.lock().await.remove(&closed.subscription_id);
+						Some(ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(closed)) => {
+							self.routes.lock().await.remove(&closed.ephemeral_subscription_id);
 						}
-						Some(subscription_event::Event::Subscribed(_)) | None => {}
+						Some(ephemeral_subscription_event::Event::Subscribed(_)) | None => {}
 					},
 					Ok(None) => break None,
 					Err(status) => break Some(status_to_error(status)),
@@ -88,7 +89,7 @@ impl StreamReader {
 			.collect()
 	}
 
-	async fn reopen(&mut self) -> Option<Streaming<SubscriptionEvent>> {
+	async fn reopen(&mut self) -> Option<Streaming<EphemeralSubscriptionEvent>> {
 		let mut attempt = 0u32;
 		while attempt < self.reconnect.reconnect_attempts_max.attempts() {
 			attempt += 1;
@@ -112,14 +113,14 @@ impl StreamReader {
 		None
 	}
 
-	async fn open(&self, live: &[usize]) -> Option<(Streaming<SubscriptionEvent>, Vec<String>)> {
+	async fn open(&self, live: &[usize]) -> Option<(Streaming<EphemeralSubscriptionEvent>, Vec<String>)> {
 		let mut client = self.client.clone();
-		let mut req = Request::new(ProtoSubscribeRequest {
-			subscriptions: live.iter().map(|k| self.items[*k].clone()).collect(),
+		let mut req = Request::new(ProtoEphemeralSubscriptionSubscribeRequest {
+			ephemeral_subscriptions: live.iter().map(|k| self.items[*k].clone()).collect(),
 		});
 		attach_token(&mut req, &self.token);
-		let mut stream = client.subscribe(req).await.ok()?.into_inner();
-		let server_ids = consume_subscribed(&mut stream, live.len()).await.ok()?;
+		let mut stream = client.ephemeral_subscription_subscribe(req).await.ok()?.into_inner();
+		let server_ids = consume_ephemeral_subscribed(&mut stream, live.len()).await.ok()?;
 		Some((stream, server_ids))
 	}
 
@@ -142,9 +143,11 @@ pub(crate) fn route_change_event(change: ChangeEvent, routes: &mut HashMap<Strin
 		} else {
 			RawChangePayload::Rbcf(entry.rbcf)
 		};
-		let delivered = routes.get(&entry.subscription_id).map(|route| route.sender.send(Ok(payload)).is_ok());
+		let delivered = routes
+			.get(&entry.ephemeral_subscription_id)
+			.map(|route| route.sender.send(Ok(payload)).is_ok());
 		if delivered == Some(false) {
-			routes.remove(&entry.subscription_id);
+			routes.remove(&entry.ephemeral_subscription_id);
 		}
 	}
 }

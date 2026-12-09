@@ -152,7 +152,7 @@ pub fn build<T: Lookup>(
 			| OperatorDef::SinkQueueView {
 				..
 			}
-			| OperatorDef::SinkSubscription {
+			| OperatorDef::SinkEphemeralSubscription {
 				..
 			}
 			| OperatorDef::Window {

@@ -30,7 +30,7 @@ const OPERATOR_TYPE_NAMES: [&str; 23] = [
 	"take",
 	"distinct",
 	"apply",
-	"sink_subscription",
+	"sink_ephemeral_subscription",
 	"window",
 	"source_ring_buffer",
 	"source_series",

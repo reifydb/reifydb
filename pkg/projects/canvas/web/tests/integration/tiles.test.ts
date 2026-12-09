@@ -89,13 +89,13 @@ describe('tile stream', () => {
     const subscribe = vi.spyOn(client, 'subscribe')
     const unsubscribe = vi.spyOn(client, 'unsubscribe')
     await stream.start()
-    const subscriptionIds = await subscribe.mock.results[0].value
+    const ephemeralSubscriptionIds = await subscribe.mock.results[0].value
 
     await stream.close()
 
-    expect(subscriptionIds).toHaveLength(16)
+    expect(ephemeralSubscriptionIds).toHaveLength(16)
     expect(unsubscribe).toHaveBeenCalledTimes(1)
-    expect(unsubscribe).toHaveBeenCalledWith(subscriptionIds)
+    expect(unsubscribe).toHaveBeenCalledWith(ephemeralSubscriptionIds)
   })
 
   it('subscribes the canvas in 16 hydrated chunks, top-left first', async () => {
