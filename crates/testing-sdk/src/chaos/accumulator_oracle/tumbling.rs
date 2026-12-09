@@ -15,7 +15,6 @@ use reifydb_flow_async::window::{
 	settings::WindowSettings,
 	span::WindowSpan,
 };
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_sdk::flow::operator::{
 	column::{row::Row, sink::in_process::InProcessRowSink},
 	view::in_process::InProcessColumnsView,
@@ -26,6 +25,7 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use crate::{
 	builders::row_batch,
+	laid::sink_layout,
 	chaos::{
 		accumulator_oracle::{Counted, Group, TumblingCoord, WindowKey, with_oracle_ctx},
 		context::ChaosContext,
@@ -86,7 +86,7 @@ where
 	A: WindowedOperator,
 {
 	let columns = row_batch(row).unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
-	let view = InProcessColumnsView::new(&columns);
+	let view = InProcessColumnsView::from(&columns);
 	let coord = aggregate
 		.coord(&view, &[0])
 		.unwrap_or_else(|err| panic!("oracle coord read failed: {err}"))
@@ -116,8 +116,8 @@ pub(crate) fn materialize_outputs<O: Row>(
 		return MaterializedView::empty();
 	}
 	let times = vec![now; row_numbers.len()];
-	let columns = sink.finish(row_numbers, &times).expect("finish sink");
-	let (layout, rows) = split_batch(&columns).expect("split sink batch");
+	let rows = sink.finish(row_numbers, &times).expect("finish sink");
+	let layout = sink_layout(<O as Row>::COLUMNS).expect("sink layout");
 	let change =
 		Change::from_flow(OperatorId(0), ChangeVersion::from(CommitVersion(0)), vec![Diff::insert(rows)], now);
 	materialize_history(&[change], Some(&layout), output_key_columns)

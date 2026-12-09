@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	any::type_name,
-	collections::HashMap,
-	marker::PhantomData,
-	sync::{Arc, OnceLock},
-};
+use std::{any::type_name, borrow::Cow, collections::HashMap, marker::PhantomData, rc::Rc};
 
-use arrow_array::RecordBatch;
-use reifydb_core::interface::change::{BatchChange, BatchDiff};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowSlot},
+};
+use reifydb_core::interface::change::{Change, Diff};
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
 		Value,
-		column_view::{ColumnView, FromColumnView, ViewData},
 		date::Date,
 		datetime::DateTime,
 		decimal::Decimal,
@@ -22,101 +19,351 @@ use reifydb_value::{
 		diff_type::DiffType,
 		duration::Duration,
 		row_number::RowNumber,
-		system_columns::{RowTimes, is_system_field, row_numbers, row_times},
+		system_columns::{RowTimes, SystemColumn},
 		time::Time,
-		try_from::{FromValueError, TryFromValue},
-		value_type::field::from_field,
+		value_type::ValueType,
 	},
 };
 
-use super::{ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, PassSource, RowView, ViewCell};
+use super::{ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, RowCell, RowView, ViewCell};
 use crate::error::SdkError;
 
 pub type DictionaryValues = HashMap<usize, HashMap<DictionaryEntryId, Value>>;
 
-struct ResolvedColumns<'a> {
-	batch: &'a RecordBatch,
+type Entries<'a> = Option<&'a HashMap<DictionaryEntryId, Value>>;
+
+struct RowColumns<'a> {
+	rows: &'a [Row],
+	layout: &'a RowLayout,
 	dictionary: Option<&'a DictionaryValues>,
-	indexes: HashMap<&'a str, usize>,
-	views: Box<[OnceLock<Option<ColumnView<'a>>>]>,
-	times: OnceLock<RowTimes<'a>>,
+	positions: HashMap<&'a str, usize>,
+	row_numbers: Vec<RowNumber>,
+	times: Vec<DateTime>,
+	times_defined: Option<Vec<u8>>,
 }
 
-impl<'a> ResolvedColumns<'a> {
-	fn new(batch: &'a RecordBatch, dictionary: Option<&'a DictionaryValues>) -> Self {
-		let fields = batch.schema_ref().fields();
-		let mut indexes = HashMap::with_capacity(fields.len());
-		for (index, field) in fields.iter().enumerate() {
-			indexes.entry(field.name().as_str()).or_insert(index);
+impl<'a> RowColumns<'a> {
+	fn new(
+		rows: &'a [Row],
+		layout: &'a RowLayout,
+		dictionary: Option<&'a DictionaryValues>,
+	) -> Result<Self, SdkError> {
+		let mut positions = HashMap::with_capacity(layout.columns().len());
+		for (position, column) in layout.columns().iter().enumerate() {
+			if SystemColumn::from_name(&column.name).is_none() {
+				positions.entry(column.name.as_str()).or_insert(position);
+			}
 		}
-		Self {
-			batch,
-			dictionary,
-			indexes,
-			views: fields.iter().map(|_| OnceLock::new()).collect(),
-			times: OnceLock::new(),
-		}
-	}
-
-	fn view(&self, name: &str) -> Result<Option<&ColumnView<'a>>, SdkError> {
-		let Some(&index) = self.indexes.get(name) else {
-			return Ok(None);
+		let row_numbers = match layout.position(SystemColumn::RowNumbers.name()) {
+			Some(position) => rows
+				.iter()
+				.map(|row| match cell(row, &layout.columns()[position], position)?.value() {
+					Ok(Some(Value::Uint64(number))) => Ok(RowNumber(*number)),
+					Ok(None) => Ok(RowNumber(0)),
+					_ => Err(system_read(SystemColumn::RowNumbers)),
+				})
+				.collect::<Result<Vec<_>, SdkError>>()?,
+			None => Vec::new(),
 		};
-		let slot = &self.views[index];
-		if let Some(view) = slot.get() {
-			return Ok(view.as_ref());
-		}
-		let batch = self.batch;
-		let view = ColumnView::try_from((batch.column(index), batch.schema_ref().field(index)))
-			.map_err(|err| SdkError::InvalidInput(err.0.message))?;
-		Ok(slot.get_or_init(|| Some(view).filter(|view| !is_system_field(view.field))).as_ref())
+		let (times, times_defined) = match layout.position(SystemColumn::Time.name()) {
+			Some(position) => {
+				let mut times = Vec::with_capacity(rows.len());
+				let mut defined = vec![0u8; rows.len().div_ceil(8)];
+				let mut all_defined = true;
+				for (index, row) in rows.iter().enumerate() {
+					match cell(row, &layout.columns()[position], position)?.value() {
+						Ok(Some(Value::DateTime(time))) => {
+							defined[index / 8] |= 1 << (index % 8);
+							times.push(*time);
+						}
+						Ok(None) => {
+							all_defined = false;
+							times.push(DateTime::from_nanos(0));
+						}
+						_ => return Err(system_read(SystemColumn::Time)),
+					}
+				}
+				(times, (!all_defined).then_some(defined))
+			}
+			None => (Vec::new(), None),
+		};
+		Ok(Self {
+			rows,
+			layout,
+			dictionary,
+			positions,
+			row_numbers,
+			times,
+			times_defined,
+		})
 	}
 
-	fn read<'r, T: ViewCell<'r>>(&'r self, name: &str, index: usize) -> Result<Option<T>, SdkError> {
-		match self.view(name)? {
-			Some(view) => read_cell(view, self.entries(name), index),
+	fn column(&self, name: &str) -> Option<(usize, &'a LayoutColumn)> {
+		let position = *self.positions.get(name)?;
+		Some((position, &self.layout.columns()[position]))
+	}
+
+	fn entries(&self, position: usize) -> Entries<'a> {
+		self.dictionary.and_then(|dictionary| dictionary.get(&position))
+	}
+
+	fn read<T: ViewCell<'a>>(&self, name: &str, index: usize) -> Result<Option<T>, SdkError> {
+		match self.column(name) {
+			Some((position, column)) => {
+				read_cell(&self.rows[index], column, position, self.entries(position))
+			}
 			None => Ok(None),
 		}
 	}
 
-	fn entries(&self, name: &str) -> Option<&'a HashMap<DictionaryEntryId, Value>> {
-		self.dictionary.and_then(|dictionary| dictionary.get(self.indexes.get(name)?))
+	fn times(&self) -> RowTimes<'_> {
+		if self.times.is_empty() {
+			return RowTimes::EMPTY;
+		}
+		RowTimes::new(&self.times, self.times_defined.as_deref().map(|defined| (defined, 0)))
 	}
+}
 
-	fn row_numbers(&self) -> &'a [RowNumber] {
-		row_numbers(self.batch).expect("checked at the apply boundary")
+pub(crate) fn entry_ids(rows: &[Row], column: &LayoutColumn, position: usize) -> Result<Vec<DictionaryEntryId>, SdkError> {
+	let mut ids = Vec::with_capacity(rows.len());
+	for row in rows {
+		match cell(row, column, position)?.value() {
+			Ok(Some(Value::DictionaryId(id))) => ids.push(*id),
+			Ok(None) => {}
+			Ok(Some(_)) => return Err(column_read::<DictionaryEntryId>(column, ColumnReadReason::WrongType)),
+			Err(reason) => return Err(column_read::<DictionaryEntryId>(column, reason)),
+		}
 	}
+	ids.sort_unstable();
+	ids.dedup();
+	Ok(ids)
+}
 
-	fn times(&self) -> RowTimes<'a> {
-		*self.times.get_or_init(|| row_times(self.batch).expect("checked at the apply boundary"))
+fn system_read(column: SystemColumn) -> SdkError {
+	SdkError::InvalidInput(format!("system column {} does not hold a {} value", column.name(), column.ty()))
+}
+
+fn cell<'r>(row: &'r Row, column: &LayoutColumn, position: usize) -> Result<RowCell<'r>, SdkError> {
+	if row.bases().is_empty() {
+		return overlay_cell(row, column, position);
+	}
+	match column.slot {
+		RowSlot::Overlay(index) => overlay_cell(row, column, usize::from(index)),
+		RowSlot::Base {
+			base,
+			index,
+		} => {
+			let Some(base) = row.bases().get(usize::from(base)) else {
+				return Err(missing_cell(column));
+			};
+			let shape = base.shape();
+			let bytes: &[u8] = base.bytes().as_ref();
+			let index = usize::from(index);
+			let Some(field) = shape.get_field(index) else {
+				return Err(missing_cell(column));
+			};
+			if !shape.is_defined(bytes, index) {
+				return Ok(RowCell::None);
+			}
+			Ok(match field.constraint.get_type().inner_type() {
+				ValueType::Utf8 => RowCell::Text(shape.get_utf8(bytes, index)),
+				ValueType::Blob => RowCell::Bytes(shape.get_blob_slice(bytes, index)),
+				_ => RowCell::Value(Cow::Owned(shape.get_value(bytes, index))),
+			})
+		}
+		RowSlot::Header {
+			base,
+			..
+		} => match row.bases().get(usize::from(base)) {
+			Some(_) => Ok(RowCell::Value(Cow::Owned(row.value(column.slot)))),
+			None => Err(missing_cell(column)),
+		},
+	}
+}
+
+fn overlay_cell<'r>(row: &'r Row, column: &LayoutColumn, index: usize) -> Result<RowCell<'r>, SdkError> {
+	match row.overlay().get(index) {
+		Some(value) => Ok(RowCell::Value(Cow::Borrowed(value))),
+		None => Err(missing_cell(column)),
+	}
+}
+
+fn missing_cell(column: &LayoutColumn) -> SdkError {
+	SdkError::InvalidInput(format!("a row carries no cell for column {} at {:?}", column.name, column.slot))
+}
+
+fn column_type(column: &LayoutColumn) -> ValueType {
+	column.field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any)
+}
+
+fn column_read<T: ?Sized>(column: &LayoutColumn, reason: ColumnReadReason) -> SdkError {
+	SdkError::ColumnRead {
+		column: column.name.clone(),
+		column_type: column_type(column),
+		target: type_name::<T>(),
+		reason,
+	}
+}
+
+fn read_cell<'r, T: ViewCell<'r>>(
+	row: &'r Row,
+	column: &LayoutColumn,
+	position: usize,
+	entries: Entries<'r>,
+) -> Result<Option<T>, SdkError> {
+	let found = cell(row, column, position)?;
+	let resolved = match entries.filter(|_| !T::READS_ENTRY_ID) {
+		None => found,
+		Some(entries) => match found.value().map_err(|reason| column_read::<T>(column, reason))? {
+			None => RowCell::None,
+			Some(Value::DictionaryId(id)) => match entries.get(id) {
+				Some(value) => RowCell::Value(Cow::Borrowed(value)),
+				None => RowCell::None,
+			},
+			Some(_) => return Err(column_read::<T>(column, ColumnReadReason::WrongType)),
+		},
+	};
+	T::read_cell(resolved).map_err(|reason| column_read::<T>(column, reason))
+}
+
+impl<'a> ViewCell<'a> for &'a str {
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell {
+			RowCell::None => Ok(None),
+			RowCell::Text(text) => Ok(Some(text)),
+			RowCell::Value(Cow::Borrowed(Value::Utf8(text))) => Ok(Some(text.as_str())),
+			RowCell::Value(Cow::Borrowed(Value::Enum(variant))) => Ok(Some(variant.variant.as_str())),
+			cell => match cell.value()? {
+				None => Ok(None),
+				Some(_) => Err(ColumnReadReason::WrongType),
+			},
+		}
+	}
+}
+
+impl<'a> ViewCell<'a> for &'a [u8] {
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell {
+			RowCell::None => Ok(None),
+			RowCell::Bytes(bytes) => Ok(Some(bytes)),
+			RowCell::Value(Cow::Borrowed(Value::Blob(blob))) => Ok(Some(blob.as_bytes())),
+			cell => match cell.value()? {
+				None => Ok(None),
+				Some(_) => Err(ColumnReadReason::WrongType),
+			},
+		}
+	}
+}
+
+impl<'a> ViewCell<'a> for DictionaryEntryId {
+	const READS_ENTRY_ID: bool = true;
+
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell.value()? {
+			None => Ok(None),
+			Some(Value::DictionaryId(id)) => Ok(Some(*id)),
+			Some(_) => Err(ColumnReadReason::WrongType),
+		}
+	}
+}
+
+macro_rules! value_cell {
+	($t:ty => [$($variant:ident),*]) => {
+		impl<'a> ViewCell<'a> for $t {
+			fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+				match cell.value()? {
+					None => Ok(None),
+					$(Some(Value::$variant(value)) => Ok(Some(<$t>::from(*value))),)*
+					Some(_) => Err(ColumnReadReason::WrongType),
+				}
+			}
+		}
+	};
+}
+
+value_cell!(bool => [Bool]);
+value_cell!(u8 => [Uint8]);
+value_cell!(u16 => [Uint8, Uint16]);
+value_cell!(u32 => [Uint8, Uint16, Uint32]);
+value_cell!(u64 => [Uint8, Uint16, Uint32, Uint64]);
+value_cell!(u128 => [Uint8, Uint16, Uint32, Uint64, Uint128]);
+value_cell!(i8 => [Int8]);
+value_cell!(i16 => [Int8, Int16]);
+value_cell!(i32 => [Int8, Int16, Int32]);
+value_cell!(i64 => [Int8, Int16, Int32, Int64]);
+value_cell!(i128 => [Int8, Int16, Int32, Int64, Int128]);
+value_cell!(Date => [Date]);
+value_cell!(DateTime => [DateTime]);
+value_cell!(Time => [Time]);
+value_cell!(Duration => [Duration]);
+
+impl<'a> ViewCell<'a> for f32 {
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell.value()? {
+			None => Ok(None),
+			Some(Value::Float32(value)) => Ok(Some(value.value())),
+			Some(_) => Err(ColumnReadReason::WrongType),
+		}
+	}
+}
+
+impl<'a> ViewCell<'a> for f64 {
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell.value()? {
+			None => Ok(None),
+			Some(Value::Float32(value)) => Ok(Some(f64::from(value.value()))),
+			Some(Value::Float64(value)) => Ok(Some(value.value())),
+			Some(_) => Err(ColumnReadReason::WrongType),
+		}
+	}
+}
+
+impl<'a> ViewCell<'a> for Decimal {
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
+		match cell.value()? {
+			None => Ok(None),
+			Some(Value::Decimal(value)) => Ok(Some(value.clone())),
+			Some(Value::Float64(value)) => {
+				Decimal::from_f64(value.value()).map(Some).ok_or(ColumnReadReason::DoesNotFit)
+			}
+			Some(Value::Float32(value)) => {
+				Decimal::from_f32(value.value()).map(Some).ok_or(ColumnReadReason::DoesNotFit)
+			}
+			Some(_) => Err(ColumnReadReason::WrongType),
+		}
 	}
 }
 
 pub struct InProcessRowView<'a> {
-	columns: Arc<ResolvedColumns<'a>>,
+	columns: Rc<RowColumns<'a>>,
 	index: usize,
 }
 
 impl<'a> InProcessRowView<'a> {
-	fn buffer(&self, name: &str) -> Result<Option<&ColumnView<'a>>, SdkError> {
-		self.columns.view(name)
-	}
-
-	fn read<'r, T: ViewCell<'r>>(&'r self, name: &str) -> Result<Option<T>, SdkError> {
+	fn read<T: ViewCell<'a>>(&self, name: &str) -> Result<Option<T>, SdkError> {
 		self.columns.read(name, self.index)
 	}
 }
 
 impl<'a> RowView for InProcessRowView<'a> {
 	fn is_defined(&self, name: &str) -> Result<bool, SdkError> {
-		let Some(view) = self.buffer(name)? else {
+		let Some((position, column)) = self.columns.column(name) else {
 			return Ok(false);
 		};
-		if !view.is_defined(self.index) {
-			return Ok(false);
-		}
-		Ok(match (self.columns.entries(name), view.get_value(self.index)) {
-			(Some(entries), Value::DictionaryId(id)) => entries.contains_key(&id),
+		let found = cell(&self.columns.rows[self.index], column, position)?;
+		let value = match &found {
+			RowCell::None => return Ok(false),
+			RowCell::Text(_) | RowCell::Bytes(_) => return Ok(true),
+			RowCell::Value(value) => &**value,
+		};
+		Ok(match (self.columns.entries(position), value) {
+			(
+				_,
+				Value::None {
+					..
+				},
+			) => false,
+			(Some(entries), Value::DictionaryId(id)) => entries.contains_key(id),
 			_ => true,
 		})
 	}
@@ -206,7 +453,7 @@ impl<'a> RowView for InProcessRowView<'a> {
 	}
 
 	fn row_number(&self) -> Option<RowNumber> {
-		self.columns.row_numbers().get(self.index).copied()
+		self.columns.row_numbers.get(self.index).copied()
 	}
 
 	fn row_time(&self) -> Option<DateTime> {
@@ -214,180 +461,50 @@ impl<'a> RowView for InProcessRowView<'a> {
 	}
 }
 
-impl<'a> ViewCell<'a> for &'a str {
-	fn read_view(view: &ColumnView<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if !matches!(view.data, ViewData::Utf8 { .. }) {
-			return Err(column_read::<&str>(view.field.name(), view, ColumnReadReason::WrongType));
-		}
-		Ok(view.get_str(index))
-	}
-
-	fn read_value(value: &'a Value, view: &ColumnView<'_>) -> Result<Option<Self>, SdkError> {
-		match value {
-			Value::Utf8(text) => Ok(Some(text.as_str())),
-			Value::None {
-				..
-			} => Ok(None),
-			_ => Err(column_read::<&str>(view.field.name(), view, ColumnReadReason::WrongType)),
-		}
-	}
-}
-
-impl<'a> ViewCell<'a> for &'a [u8] {
-	fn read_view(view: &ColumnView<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if !matches!(view.data, ViewData::Blob { .. }) {
-			return Err(column_read::<&[u8]>(view.field.name(), view, ColumnReadReason::WrongType));
-		}
-		Ok(view.get_bytes(index))
-	}
-
-	fn read_value(value: &'a Value, view: &ColumnView<'_>) -> Result<Option<Self>, SdkError> {
-		match value {
-			Value::Blob(blob) => Ok(Some(blob.as_bytes())),
-			Value::None {
-				..
-			} => Ok(None),
-			_ => Err(column_read::<&[u8]>(view.field.name(), view, ColumnReadReason::WrongType)),
-		}
-	}
-}
-
-impl<'a> ViewCell<'a> for DictionaryEntryId {
-	const READS_ENTRY_ID: bool = true;
-
-	fn read_view(view: &ColumnView<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if !matches!(view.data, ViewData::DictionaryId { .. }) {
-			return Err(column_read::<DictionaryEntryId>(
-				view.field.name(),
-				view,
-				ColumnReadReason::WrongType,
-			));
-		}
-		match view.get_value(index) {
-			Value::DictionaryId(id) => Ok(Some(id)),
-			_ => Ok(None),
-		}
-	}
-
-	fn read_value(value: &'a Value, view: &ColumnView<'_>) -> Result<Option<Self>, SdkError> {
-		match value {
-			Value::DictionaryId(id) => Ok(Some(*id)),
-			Value::None {
-				..
-			} => Ok(None),
-			_ => Err(column_read::<DictionaryEntryId>(
-				view.field.name(),
-				view,
-				ColumnReadReason::WrongType,
-			)),
-		}
-	}
-}
-
-macro_rules! view_cell_from_column_view {
-	($($t:ty),*) => {$(
-		impl<'a> ViewCell<'a> for $t {
-			fn read_view(view: &ColumnView<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-				<$t as FromColumnView>::from_column_view(view, index)
-					.map_err(|reason| column_read::<$t>(view.field.name(), view, reason))
-			}
-
-			fn read_value(value: &'a Value, view: &ColumnView<'_>) -> Result<Option<Self>, SdkError> {
-				match value {
-					Value::None { .. } => Ok(None),
-					value => <$t as TryFromValue>::try_from_value(value).map(Some).map_err(|err| {
-						let reason = match err {
-							FromValueError::TypeMismatch { .. } => ColumnReadReason::WrongType,
-							FromValueError::OutOfRange { .. } => ColumnReadReason::DoesNotFit,
-						};
-						column_read::<$t>(view.field.name(), view, reason)
-					}),
-				}
-			}
-		}
-	)*};
-}
-
-view_cell_from_column_view!(
-	bool, u8, u16, u32, u64, u128, i8, i16, i32, i64, i128, f32, f64, Decimal, Date, DateTime, Time, Duration
-);
-
-fn read_cell<'r, T: ViewCell<'r>>(
-	view: &ColumnView<'r>,
-	entries: Option<&'r HashMap<DictionaryEntryId, Value>>,
-	index: usize,
-) -> Result<Option<T>, SdkError> {
-	if !view.is_defined(index) {
-		return Ok(None);
-	}
-	let Some(entries) = entries.filter(|_| !T::READS_ENTRY_ID) else {
-		return T::read_view(view, index);
-	};
-	match view.get_value(index) {
-		Value::DictionaryId(id) => match entries.get(&id) {
-			Some(value) => T::read_value(value, view),
-			None => Ok(None),
-		},
-		_ => Err(column_read::<T>(view.field.name(), view, ColumnReadReason::WrongType)),
-	}
-}
-
 pub struct InProcessCursor<'c, T> {
-	entries: Option<&'c HashMap<DictionaryEntryId, Value>>,
-	view: &'c ColumnView<'c>,
-	rows: usize,
+	columns: &'c RowColumns<'c>,
+	column: &'c LayoutColumn,
+	position: usize,
+	entries: Entries<'c>,
 	_value: PhantomData<fn() -> T>,
 }
 
 impl<'c, T: ViewCell<'c>> ColumnCursor<T> for InProcessCursor<'c, T> {
 	fn get(&self, index: usize) -> Result<Option<T>, SdkError> {
-		if index >= self.rows {
+		let Some(row) = self.columns.rows.get(index) else {
 			return Err(SdkError::InvalidInput(format!(
 				"row {index} is out of range for column {} with {} rows",
-				self.view.field.name(),
-				self.rows
+				self.column.name,
+				self.columns.rows.len()
 			)));
-		}
-		read_cell(self.view, self.entries, index)
-	}
-}
-
-fn column_read<T: ?Sized>(name: &str, view: &ColumnView<'_>, reason: ColumnReadReason) -> SdkError {
-	SdkError::ColumnRead {
-		column: name.to_string(),
-		column_type: view.base_type(),
-		target: type_name::<T>(),
-		reason,
+		};
+		read_cell(row, self.column, self.position, self.entries)
 	}
 }
 
 pub struct InProcessColumnsView<'a> {
-	columns: Arc<ResolvedColumns<'a>>,
+	columns: Rc<RowColumns<'a>>,
 }
 
 impl<'a> InProcessColumnsView<'a> {
-	pub fn new(batch: &'a RecordBatch) -> Self {
-		Self::with_values(batch, None)
-	}
-
-	pub fn with_values(batch: &'a RecordBatch, dictionary: Option<&'a DictionaryValues>) -> Self {
-		Self {
-			columns: Arc::new(ResolvedColumns::new(batch, dictionary)),
-		}
+	pub fn new(rows: &'a [Row], layout: &'a RowLayout) -> Result<Self, SdkError> {
+		Ok(Self {
+			columns: Rc::new(RowColumns::new(rows, layout, None)?),
+		})
 	}
 }
 
 impl<'a> ColumnsView for InProcessColumnsView<'a> {
 	fn row_count(&self) -> usize {
-		self.columns.batch.num_rows()
+		self.columns.rows.len()
 	}
 
 	fn row(&self, index: usize) -> Option<impl RowView + '_> {
-		if index >= self.columns.batch.num_rows() {
+		if index >= self.columns.rows.len() {
 			return None;
 		}
 		Some(InProcessRowView {
-			columns: Arc::clone(&self.columns),
+			columns: Rc::clone(&self.columns),
 			index,
 		})
 	}
@@ -396,27 +513,22 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 		&'c self,
 		name: &str,
 	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
-		Ok(self.columns.view(name)?.map(|view| InProcessCursor {
-			entries: self.columns.entries(name),
-			view,
-			rows: self.columns.batch.num_rows(),
+		let columns: &'c RowColumns<'c> = &self.columns;
+		Ok(columns.column(name).map(|(position, column)| InProcessCursor {
+			columns,
+			column,
+			position,
+			entries: columns.entries(position),
 			_value: PhantomData,
 		}))
 	}
 
-	fn pass_source(&self, name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
-		Ok(self.columns.view(name)?.map(PassSource::InProcess))
-	}
-
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError> {
-		let Some(view) = self.columns.view(name)? else {
-			return Ok(None);
-		};
-		Ok(from_field(view.field).map_err(|err| SdkError::InvalidInput(err.0.message))?.dictionary_id)
+		Ok(self.columns.column(name).and_then(|(_, column)| column.field_type.dictionary_id))
 	}
 
 	fn row_numbers(&self) -> &[RowNumber] {
-		self.columns.row_numbers()
+		&self.columns.row_numbers
 	}
 
 	fn times(&self) -> RowTimes<'_> {
@@ -424,61 +536,76 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 	}
 }
 
+#[derive(Clone)]
 pub struct InProcessDiffView<'a> {
-	diff: &'a BatchDiff,
-	dictionary: Option<&'a [DictionaryValues; 2]>,
+	kind: DiffType,
+	pre: Option<Rc<RowColumns<'a>>>,
+	post: Option<Rc<RowColumns<'a>>>,
 }
 
 impl<'a> InProcessDiffView<'a> {
-	pub fn new(diff: &'a BatchDiff) -> Self {
-		Self {
-			diff,
-			dictionary: None,
-		}
+	fn new(
+		diff: &'a Diff,
+		layout: &'a RowLayout,
+		dictionary: Option<&'a [DictionaryValues; 2]>,
+	) -> Result<Self, SdkError> {
+		let side = |rows: Option<&'a [Row]>, dictionary: Option<&'a DictionaryValues>| {
+			rows.map(|rows| RowColumns::new(rows, layout, dictionary).map(Rc::new)).transpose()
+		};
+		Ok(Self {
+			kind: diff.kind(),
+			pre: side(diff.pre().map(|rows| &**rows), dictionary.map(|[pre, _]| pre))?,
+			post: side(diff.post().map(|rows| &**rows), dictionary.map(|[_, post]| post))?,
+		})
 	}
 }
 
 impl<'a> DiffView for InProcessDiffView<'a> {
 	fn kind(&self) -> DiffType {
-		self.diff.kind()
+		self.kind
 	}
 
 	fn pre(&self) -> Option<impl ColumnsView + '_> {
-		self.diff
-			.pre()
-			.map(|batch| InProcessColumnsView::with_values(batch, self.dictionary.map(|[pre, _]| pre)))
+		self.pre.as_ref().map(|columns| InProcessColumnsView {
+			columns: Rc::clone(columns),
+		})
 	}
 
 	fn post(&self) -> Option<impl ColumnsView + '_> {
-		self.diff
-			.post()
-			.map(|batch| InProcessColumnsView::with_values(batch, self.dictionary.map(|[_, post]| post)))
+		self.post.as_ref().map(|columns| InProcessColumnsView {
+			columns: Rc::clone(columns),
+		})
 	}
 }
 
 pub struct InProcessChangeView<'a> {
-	change: &'a BatchChange,
-	dictionary: &'a [[DictionaryValues; 2]],
+	diffs: Vec<InProcessDiffView<'a>>,
 }
 
 impl<'a> InProcessChangeView<'a> {
-	pub fn new(change: &'a BatchChange, dictionary: &'a [[DictionaryValues; 2]]) -> Self {
-		Self {
-			change,
-			dictionary,
-		}
+	pub fn new(
+		change: &'a Change,
+		layout: &'a RowLayout,
+		dictionary: &'a [[DictionaryValues; 2]],
+	) -> Result<Self, SdkError> {
+		let diffs = change
+			.diffs
+			.iter()
+			.enumerate()
+			.map(|(index, diff)| InProcessDiffView::new(diff, layout, dictionary.get(index)))
+			.collect::<Result<Vec<_>, SdkError>>()?;
+		Ok(Self {
+			diffs,
+		})
 	}
 }
 
 impl<'a> ChangeView for InProcessChangeView<'a> {
 	fn diff_count(&self) -> usize {
-		self.change.diffs.len()
+		self.diffs.len()
 	}
 
 	fn diff(&self, index: usize) -> Option<impl DiffView + '_> {
-		self.change.diffs.get(index).map(|diff| InProcessDiffView {
-			diff,
-			dictionary: self.dictionary.get(index),
-		})
+		self.diffs.get(index).cloned()
 	}
 }

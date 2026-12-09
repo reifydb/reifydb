@@ -251,12 +251,18 @@ impl Harness<ApplyOperator> {
 				.output_layout()
 				.expect("mounted operator output layout")
 				.map(|layout| layout.user_schema());
-			ApplyOperator::new(schema, operator, mounted, with).expect("apply operator build")
+			ApplyOperator::new(schema, operator, mounted, with)
+				.and_then(ApplyOperator::with_bound_layouts)
+				.expect("apply operator build")
 		})
 	}
 
 	pub fn with_guest_input(mut self, layout: RowLayout) -> Self {
-		self.operator = self.operator.with_input_layout(Some(layout.clone()));
+		self.operator = self
+			.operator
+			.with_input_layout(Some(layout.clone()))
+			.with_bound_layouts()
+			.expect("apply operator binds its layouts");
 		self.input_layout = Some(layout);
 		self
 	}

@@ -6,11 +6,12 @@ use std::{marker::PhantomData, mem};
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
+	tag::ValueKind,
 };
 use reifydb_core::{
 	common::OperatorClass,
 	error::CoreError,
-	interface::{catalog::flow::OperatorId, change::BatchDiff},
+	interface::{catalog::flow::OperatorId, change::Diff},
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -79,7 +80,8 @@ pub struct InProcessContext<'a> {
 	host: *mut (dyn HostContext + 'a),
 	operator: OperatorId,
 	batch_time: DateTime,
-	diffs: Vec<BatchDiff>,
+	diffs: Vec<Diff>,
+	emitted: Vec<&'static [(&'static str, ValueKind)]>,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
 }
 
@@ -91,18 +93,23 @@ impl<'a> InProcessContext<'a> {
 			operator,
 			batch_time,
 			diffs: Vec::new(),
+			emitted: Vec::new(),
 			_marker: PhantomData,
 		}
 	}
 
-	pub fn take_diffs(&mut self) -> Vec<BatchDiff> {
+	pub fn take_diffs(&mut self) -> Vec<Diff> {
 		mem::take(&mut self.diffs)
+	}
+
+	pub(crate) fn take_emitted(&mut self) -> Vec<&'static [(&'static str, ValueKind)]> {
+		mem::take(&mut self.emitted)
 	}
 }
 
 pub struct InProcessInsertEmit<'a> {
 	sink: InProcessRowSink,
-	diffs: &'a mut Vec<BatchDiff>,
+	diffs: &'a mut Vec<Diff>,
 }
 
 impl GuestEmit for InProcessInsertEmit<'_> {
@@ -111,15 +118,15 @@ impl GuestEmit for InProcessInsertEmit<'_> {
 		&mut self.sink
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
-		let columns = self.sink.finish(row_numbers.to_vec(), times)?;
-		self.diffs.push(BatchDiff::insert(columns));
+		let rows = self.sink.finish(row_numbers.to_vec(), times)?;
+		self.diffs.push(Diff::insert(rows));
 		Ok(())
 	}
 }
 
 pub struct InProcessRemoveEmit<'a> {
 	sink: InProcessRowSink,
-	diffs: &'a mut Vec<BatchDiff>,
+	diffs: &'a mut Vec<Diff>,
 }
 
 impl GuestEmit for InProcessRemoveEmit<'_> {
@@ -128,8 +135,8 @@ impl GuestEmit for InProcessRemoveEmit<'_> {
 		&mut self.sink
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
-		let columns = self.sink.finish(row_numbers.to_vec(), times)?;
-		self.diffs.push(BatchDiff::remove(columns));
+		let rows = self.sink.finish(row_numbers.to_vec(), times)?;
+		self.diffs.push(Diff::remove(rows));
 		Ok(())
 	}
 }
@@ -137,7 +144,7 @@ impl GuestEmit for InProcessRemoveEmit<'_> {
 pub struct InProcessUpdateEmit<'a> {
 	pre: InProcessRowSink,
 	post: InProcessRowSink,
-	diffs: &'a mut Vec<BatchDiff>,
+	diffs: &'a mut Vec<Diff>,
 }
 
 impl GuestUpdateEmit for InProcessUpdateEmit<'_> {
@@ -154,9 +161,9 @@ impl GuestUpdateEmit for InProcessUpdateEmit<'_> {
 		pre_times: &[DateTime],
 		post_times: &[DateTime],
 	) -> Result<(), SdkError> {
-		let pre_columns = self.pre.finish(row_numbers.to_vec(), pre_times)?;
-		let post_columns = self.post.finish(row_numbers.to_vec(), post_times)?;
-		self.diffs.push(BatchDiff::update(pre_columns, post_columns));
+		let pre_rows = self.pre.finish(row_numbers.to_vec(), pre_times)?;
+		let post_rows = self.post.finish(row_numbers.to_vec(), post_times)?;
+		self.diffs.push(Diff::update(pre_rows, post_rows));
 		Ok(())
 	}
 }
@@ -427,12 +434,14 @@ impl GuestEmitContext for InProcessContext<'_> {
 		unsafe { (*self.host).set_row_numbers_for_groups(rows) }.map_err(to_sdk_err)
 	}
 	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessInsertEmit<'_>, SdkError> {
+		self.emitted.push(R::COLUMNS);
 		Ok(InProcessInsertEmit {
 			sink: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
 			diffs: &mut self.diffs,
 		})
 	}
 	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessUpdateEmit<'_>, SdkError> {
+		self.emitted.push(R::COLUMNS);
 		Ok(InProcessUpdateEmit {
 			pre: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
 			post: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
@@ -440,6 +449,7 @@ impl GuestEmitContext for InProcessContext<'_> {
 		})
 	}
 	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessRemoveEmit<'_>, SdkError> {
+		self.emitted.push(R::COLUMNS);
 		Ok(InProcessRemoveEmit {
 			sink: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
 			diffs: &mut self.diffs,

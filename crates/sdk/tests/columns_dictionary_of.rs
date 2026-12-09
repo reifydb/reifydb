@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowShapeField;
 use reifydb_sdk::{
 	common::extern_c::wire::columns::ExternCColumns,
@@ -14,7 +13,10 @@ use reifydb_sdk::{
 		},
 	},
 };
-use reifydb_testing_sdk::builders::{TestOperatorRowBuilder, row_batch};
+use reifydb_testing_sdk::{
+	builders::{TestOperatorRowBuilder, row_batch},
+	laid::LaidRows,
+};
 use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
@@ -25,7 +27,7 @@ use reifydb_value::value::{
 
 const MINTS: DictionaryId = DictionaryId(7);
 
-fn batch() -> RecordBatch {
+fn batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
 		.with_values(vec![
 			Value::DictionaryId(DictionaryEntryId::U4(3)),
@@ -49,14 +51,14 @@ fn answers(view: &impl ColumnsView) -> [Option<DictionaryId>; 4] {
 fn a_dictionary_backed_column_names_its_dictionary_in_process() {
 	// Without the dictionary id an operator cannot resolve a text constant to the entry ids it compares against.
 	let batch = batch();
-	assert_eq!(InProcessColumnsView::new(&batch).dictionary_of("quote").unwrap(), Some(MINTS));
+	assert_eq!(InProcessColumnsView::from(&batch).dictionary_of("quote").unwrap(), Some(MINTS));
 }
 
 #[test]
 fn a_plain_or_unbound_or_missing_column_has_no_dictionary_in_process() {
 	// A column with no bound dictionary must answer none, never some made up id the host would reject.
 	let batch = batch();
-	assert_eq!(answers(&InProcessColumnsView::new(&batch))[1..], [None, None, None]);
+	assert_eq!(answers(&InProcessColumnsView::from(&batch))[1..], [None, None, None]);
 }
 
 #[test]
@@ -79,5 +81,5 @@ fn extern_c_columns_answer_exactly_like_in_process_columns() {
 	let borrowed = unsafe { BorrowedChange::from_raw(&change) };
 	let columns = borrowed.diffs().next().expect("one diff").post();
 	assert_eq!(answers(&columns), [Some(MINTS), None, None, None]);
-	assert_eq!(answers(&columns), answers(&InProcessColumnsView::new(&batch)));
+	assert_eq!(answers(&columns), answers(&InProcessColumnsView::from(&batch)));
 }

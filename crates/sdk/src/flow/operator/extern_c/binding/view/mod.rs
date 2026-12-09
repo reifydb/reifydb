@@ -27,8 +27,8 @@ use crate::{
 	flow::operator::{
 		change::{BorrowedChange, BorrowedColumn, BorrowedColumns, BorrowedDiff},
 		view::{
-			BorrowedCell, ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, PassSource,
-			RowView, in_process::DictionaryValues,
+			BorrowedCell, ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, RowView,
+			in_process::DictionaryValues,
 		},
 	},
 };
@@ -294,10 +294,6 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 		})
 	}
 
-	fn pass_source(&self, _name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
-		Ok(None)
-	}
-
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError> {
 		Ok(self.names.column(name).and_then(|(col, _)| col.dictionary()))
 	}
@@ -329,10 +325,6 @@ impl<'a> ColumnsView for BorrowedColumns<'a> {
 
 	fn row(&self, index: usize) -> Option<impl RowView + '_> {
 		self.clone().row(index)
-	}
-
-	fn pass_source(&self, _name: &str) -> Result<Option<PassSource<'_>>, SdkError> {
-		Ok(None)
 	}
 
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError> {

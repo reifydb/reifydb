@@ -62,7 +62,7 @@ where
 	A: WindowedOperator,
 {
 	let columns = row_batch(row).unwrap_or_else(|err| panic!("oracle row batch failed: {err}"));
-	let view = InProcessColumnsView::new(&columns);
+	let view = InProcessColumnsView::from(&columns);
 	let coord = aggregate
 		.coord(&view, &[0])
 		.unwrap_or_else(|err| panic!("oracle coord read failed: {err}"))

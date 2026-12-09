@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice;
-
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	layout::{LayoutColumn, RowLayout},
@@ -17,7 +14,6 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
 };
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_value::{
 	error::ValueError,
@@ -31,6 +27,8 @@ use reifydb_value::{
 		value_type::{ValueType, field::FieldType},
 	},
 };
+
+use crate::laid::LaidRows;
 
 pub struct TestRowBuilder {
 	row_number: RowNumber,
@@ -292,8 +290,8 @@ fn flow_row(row: &Row) -> FlowRow {
 	)
 }
 
-pub fn row_batch(row: &Row) -> Result<RecordBatch, ValueError> {
-	collect_batch(&row_layout(&row.shape)?, slice::from_ref(&flow_row(row)))
+pub fn row_batch(row: &Row) -> Result<LaidRows, ValueError> {
+	Ok(LaidRows::new(vec![flow_row(row)], row_layout(&row.shape)?))
 }
 
 pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {

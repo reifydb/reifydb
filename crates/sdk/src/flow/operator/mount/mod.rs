@@ -9,19 +9,21 @@ use std::{
 	panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
 };
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::{
+	row::{layout::RowLayout, view::Row},
+	tag::ValueKind,
+};
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
-		change::{BatchChange, Change},
+		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
 	internal_err,
 	metrics::heap::OperatorSample,
 };
 use reifydb_flow_async::{
-	operator::{BatchTimedOutput, BoxedHostOperator, HostOperator, apply::declared_schema, host::HostContext},
+	operator::{BoxedHostOperator, HostOperator, TimedOutput, apply::declared_schema, host::HostContext},
 	timer::Timer,
 };
 use reifydb_runtime::fatal::{
@@ -30,22 +32,20 @@ use reifydb_runtime::fatal::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		dictionary::DictionaryEntryId,
-		system_columns::{row_numbers, row_times},
-	},
+	value::value_type::ValueType,
 };
 
 use crate::{
 	error::SdkError,
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
-		column::operator::{OperatorColumn, reads_entry_ids},
+		column::{
+			operator::{OperatorColumn, reads_entry_ids},
+			sink::column_type,
+		},
 		mount::context::InProcessContext,
 		timer::Timer as SdkTimer,
-		view::in_process::{DictionaryValues, InProcessChangeView},
+		view::in_process::{DictionaryValues, InProcessChangeView, entry_ids},
 	},
 };
 
@@ -71,42 +71,78 @@ fn run_or_abort<R>(operator: OperatorId, stage: &'static str, f: impl FnOnce() -
 fn dictionary_values(
 	host: &mut dyn HostContext,
 	input_columns: &[OperatorColumn],
-	batch: Option<&RecordBatch>,
+	layout: &RowLayout,
+	rows: Option<&[Row]>,
 ) -> Result<DictionaryValues, ValueError> {
 	let mut values = DictionaryValues::new();
-	let Some(batch) = batch else {
+	let Some(rows) = rows else {
 		return Ok(values);
 	};
-	for (index, (field, array)) in batch.schema_ref().fields().iter().zip(batch.columns()).enumerate() {
-		let view = ColumnView::try_from((array, field.as_ref()))?;
-		let ViewData::DictionaryId {
-			dictionary_id: Some(dictionary),
-			..
-		} = view.data
-		else {
+	for (position, column) in layout.columns().iter().enumerate() {
+		let is_dictionary = column.field_type.value_type.as_ref().map(ValueType::inner_type)
+			== Some(&ValueType::DictionaryId);
+		let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_dictionary) else {
 			continue;
 		};
-		if reads_entry_ids(input_columns, field.name()) {
+		if reads_entry_ids(input_columns, &column.name) {
 			continue;
 		}
-		let mut ids: Vec<DictionaryEntryId> = (0..view.len())
-			.filter(|&row| view.is_defined(row))
-			.filter_map(|row| match view.get_value(row) {
-				Value::DictionaryId(id) => Some(id),
-				_ => None,
-			})
-			.collect();
-		ids.sort_unstable();
-		ids.dedup();
+		let ids = entry_ids(rows, column, position)?;
 		let found = host.dictionary_get(dictionary, &ids)?;
 		let entries = ids
 			.into_iter()
 			.zip(found)
 			.filter_map(|(id, value)| value.map(|value| (id, value)))
 			.collect::<HashMap<_, _>>();
-		values.insert(index, entries);
+		values.insert(position, entries);
 	}
 	Ok(values)
+}
+
+fn bare(value_type: ValueType) -> ValueType {
+	match value_type {
+		ValueType::Option(inner) => *inner,
+		other => other,
+	}
+}
+
+fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind)]]) -> Result<(), SdkError> {
+	let declared = C::OUTPUT_COLUMNS;
+	if declared.is_empty() {
+		return Ok(());
+	}
+	for columns in emitted {
+		if columns.len() != declared.len() {
+			return Err(SdkError::OperatorError(format!(
+				"{} emits {} columns but declares {} output columns",
+				C::NAME,
+				columns.len(),
+				declared.len()
+			)));
+		}
+		for ((name, kind), column) in columns.iter().zip(declared) {
+			let emitted_type = Some(column_type(*kind)?);
+			let declared_type = bare(column.type_constraint.get_type());
+			if *name != column.name || emitted_type.as_ref() != Some(&declared_type) {
+				return Err(SdkError::OperatorError(format!(
+					"{} emits {} of {:?} but declares {} of {:?}",
+					C::NAME,
+					name,
+					emitted_type,
+					column.name,
+					declared_type
+				)));
+			}
+		}
+	}
+	Ok(())
+}
+
+fn diff_side(diff: &Diff, post: bool) -> Option<&[Row]> {
+	match post {
+		true => diff.post().map(|rows| &**rows),
+		false => diff.pre().map(|rows| &**rows),
+	}
 }
 
 pub fn mount<C: MountedOperator + OperatorMetadata + 'static>(
@@ -120,6 +156,7 @@ pub fn mount<C: MountedOperator + OperatorMetadata + 'static>(
 		capabilities,
 		input_columns: C::INPUT_COLUMNS,
 		output_columns: C::OUTPUT_COLUMNS,
+		input: None,
 	})
 }
 
@@ -129,9 +166,10 @@ struct GuestAdapter<C> {
 	capabilities: &'static [OperatorCapability],
 	input_columns: &'static [OperatorColumn],
 	output_columns: &'static [OperatorColumn],
+	input: Option<RowLayout>,
 }
 
-impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
+impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdapter<C> {
 	fn id(&self) -> OperatorId {
 		self.operator
 	}
@@ -155,50 +193,42 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 			.collect()
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, _change: Change) -> Result<Change, ValueError> {
-		internal_err!("mounted operator {} takes batches through its apply operator", self.operator.0)
+	fn bind_layouts(&mut self, input: Option<RowLayout>, _output: Option<RowLayout>) -> Result<(), ValueError> {
+		self.input = input;
+		Ok(())
 	}
 
-	fn takes_batches(&self) -> bool {
-		true
-	}
-
-	fn apply_batches(
-		&mut self,
-		host: &mut dyn HostContext,
-		change: BatchChange,
-	) -> Result<BatchChange, ValueError> {
-		for batch in change.diffs.iter().flat_map(|diff| [diff.pre(), diff.post()]).flatten() {
-			row_numbers(batch)?;
-			row_times(batch)?;
-		}
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
 		let version = change.version;
 		let changed_at = change.changed_at;
+		let empty = RowLayout::empty();
+		let layout = match self.input.as_ref() {
+			Some(layout) => layout,
+			None if change.diffs.is_empty() => &empty,
+			None => return internal_err!("mounted operator {} has no input layout", self.operator.0),
+		};
 		let values = change
 			.diffs
 			.iter()
 			.map(|diff| {
 				Ok([
-					dictionary_values(host, self.input_columns, diff.pre())?,
-					dictionary_values(host, self.input_columns, diff.post())?,
+					dictionary_values(host, self.input_columns, layout, diff_side(diff, false))?,
+					dictionary_values(host, self.input_columns, layout, diff_side(diff, true))?,
 				])
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
+		let view = InProcessChangeView::new(&change, layout, &values)?;
 		let mut ctx = InProcessContext::new(host, self.operator);
 		{
-			let view = InProcessChangeView::new(&change, &values);
 			let logic = &mut self.logic;
 			run_or_abort(self.operator, "apply", || logic.apply(&mut ctx, view));
 		}
+		check_emitted::<C>(&ctx.take_emitted())?;
 		let diffs = ctx.take_diffs();
-		Ok(BatchChange::from_flow(self.operator, version, diffs, changed_at))
+		Ok(Change::from_flow(self.operator, version, diffs, changed_at))
 	}
 
-	fn on_timer_batches(
-		&mut self,
-		host: &mut dyn HostContext,
-		timer: Timer,
-	) -> Result<Option<BatchTimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
 		let due = timer.due;
 		let mut ctx = InProcessContext::new(host, self.operator);
 		{
@@ -214,11 +244,12 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 				)
 			});
 		}
+		check_emitted::<C>(&ctx.take_emitted())?;
 		let diffs = ctx.take_diffs();
 		if diffs.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(BatchTimedOutput::new(diffs, due)))
+		Ok(Some(TimedOutput::new(diffs, due)))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {

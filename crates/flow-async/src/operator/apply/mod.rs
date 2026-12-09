@@ -25,8 +25,8 @@ use reifydb_core::{
 	state::timer::TimerKind,
 	value::column::builder::ColumnBuilder,
 };
-use reifydb_flow::operator::{rows_change, source::map_sides};
-use reifydb_routine_abi::value_call::{rows_layout, to_batch_change};
+use reifydb_flow::operator::source::map_sides;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -224,14 +224,7 @@ impl HostOperator for ApplyOperator {
 		let Some(change) = self.drop_sealed(host, change)? else {
 			return Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at));
 		};
-		let mut out = match self.inner.takes_batches() {
-			true => {
-				let input = self.input_layout.as_ref();
-				let change = to_batch_change(&change, &|_| input)?;
-				rows_change(self.inner.apply_batches(host, change)?, self.output_layout()?)?
-			}
-			false => self.inner.apply(host, change)?,
-		};
+		let mut out = self.inner.apply(host, change)?;
 		out.diffs = self.stamped(take(&mut out.diffs), changed_at)?;
 		Ok(out)
 	}
@@ -243,16 +236,7 @@ impl HostOperator for ApplyOperator {
 			return Ok(None);
 		}
 		let due = timer.due;
-		let out = match self.inner.takes_batches() {
-			true => {
-				let layout = self.output_layout()?;
-				self.inner
-					.on_timer_batches(host, timer)?
-					.map(|output| output.into_rows(layout.as_ref()))
-					.transpose()?
-			}
-			false => self.inner.on_timer(host, timer)?,
-		};
+		let out = self.inner.on_timer(host, timer)?;
 		out.map(|mut output| {
 			output.diffs = self.stamped(take(&mut output.diffs), due)?;
 			Ok(output)

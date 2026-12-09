@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use reifydb_codec::{
+	row::{layout::RowLayout, view::Row},
+	tag::{TypeTag, ValueKind},
+};
+use reifydb_core::{
+	common::ChangeVersion,
+	interface::change::{Change, ChangeOrigin, Diff},
+};
+use reifydb_sdk::{
+	error::SdkError,
+	flow::operator::{column::sink::in_process::EMIT_SYSTEM_COLUMNS, view::in_process::InProcessColumnsView},
+};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, diff_type::DiffType, value_type::field::FieldType},
+};
+
+#[derive(Debug, Clone)]
+pub struct LaidRows {
+	rows: Arc<[Row]>,
+	layout: RowLayout,
+}
+
+impl LaidRows {
+	pub fn new(rows: impl Into<Arc<[Row]>>, layout: RowLayout) -> Self {
+		Self {
+			rows: rows.into(),
+			layout,
+		}
+	}
+
+	pub fn rows(&self) -> &[Row] {
+		&self.rows
+	}
+
+	pub fn layout(&self) -> &RowLayout {
+		&self.layout
+	}
+
+	pub fn num_rows(&self) -> usize {
+		self.rows.len()
+	}
+}
+
+impl<'a> From<&'a LaidRows> for InProcessColumnsView<'a> {
+	fn from(rows: &'a LaidRows) -> Self {
+		InProcessColumnsView::new(&rows.rows, &rows.layout)
+			.unwrap_or_else(|err| panic!("laid rows read through their layout: {err:?}"))
+	}
+}
+
+#[derive(Debug, Clone)]
+pub enum LaidDiff {
+	Insert {
+		post: LaidRows,
+	},
+	Update {
+		pre: LaidRows,
+		post: LaidRows,
+	},
+	Remove {
+		pre: LaidRows,
+	},
+}
+
+impl LaidDiff {
+	pub fn new(diff: &Diff, layout: &RowLayout) -> Self {
+		let laid = |rows: &Arc<[Row]>| LaidRows::new(Arc::clone(rows), layout.clone());
+		match diff {
+			Diff::Insert {
+				post,
+				..
+			} => LaidDiff::Insert {
+				post: laid(post),
+			},
+			Diff::Update {
+				pre,
+				post,
+				..
+			} => LaidDiff::Update {
+				pre: laid(pre),
+				post: laid(post),
+			},
+			Diff::Remove {
+				pre,
+				..
+			} => LaidDiff::Remove {
+				pre: laid(pre),
+			},
+		}
+	}
+
+	pub fn kind(&self) -> DiffType {
+		match self {
+			LaidDiff::Insert {
+				..
+			} => DiffType::Insert,
+			LaidDiff::Update {
+				..
+			} => DiffType::Update,
+			LaidDiff::Remove {
+				..
+			} => DiffType::Remove,
+		}
+	}
+
+	pub fn pre(&self) -> Option<&LaidRows> {
+		match self {
+			LaidDiff::Insert {
+				..
+			} => None,
+			LaidDiff::Update {
+				pre,
+				..
+			}
+			| LaidDiff::Remove {
+				pre,
+			} => Some(pre),
+		}
+	}
+
+	pub fn post(&self) -> Option<&LaidRows> {
+		match self {
+			LaidDiff::Insert {
+				post,
+			}
+			| LaidDiff::Update {
+				post,
+				..
+			} => Some(post),
+			LaidDiff::Remove {
+				..
+			} => None,
+		}
+	}
+}
+
+#[derive(Debug, Clone)]
+pub struct LaidChange {
+	pub origin: ChangeOrigin,
+	pub diffs: Vec<LaidDiff>,
+	pub version: ChangeVersion,
+	pub changed_at: DateTime,
+}
+
+impl LaidChange {
+	pub fn new(change: &Change, layout: &RowLayout) -> Self {
+		Self {
+			origin: change.origin.clone(),
+			diffs: change.diffs.iter().map(|diff| LaidDiff::new(diff, layout)).collect(),
+			version: change.version,
+			changed_at: change.changed_at,
+		}
+	}
+}
+
+pub fn sink_layout(columns: &[(&str, ValueKind)]) -> Result<RowLayout, ValueError> {
+	let user = columns
+		.iter()
+		.map(|(name, kind)| {
+			let value_type = TypeTag::new(*kind, 0)
+				.map_err(tag_error)?
+				.to_type()
+				.map_err(tag_error)?;
+			Ok((
+				name.to_string(),
+				FieldType {
+					value_type: Some(value_type),
+					..FieldType::default()
+				},
+			))
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	RowLayout::overlay(user)?.with_system_columns(EMIT_SYSTEM_COLUMNS)
+}
+
+fn tag_error(err: impl ToString) -> ValueError {
+	SdkError::Other(err.to_string()).into()
+}

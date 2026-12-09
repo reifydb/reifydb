@@ -48,7 +48,6 @@ use crate::{
 	builders::TestChangeBuilder,
 	in_process::{
 		counting::{Call, CountingHost},
-		harness::checked::Checked,
 		transaction::TestFlowTransaction,
 	},
 };
@@ -99,8 +98,9 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			None => Vec::new(),
 		};
 		let schema = output_schema_of(input.map(RowLayout::user_schema), declared, &sources)?;
-		Ok(ApplyOperator::new(schema, operator_id, Box::new(Checked::<C>::new(mounted)), with)?
-			.with_input_layout(input.cloned()))
+		Ok(ApplyOperator::new(schema, operator_id, mounted, with)?
+			.with_input_layout(input.cloned())
+			.with_bound_layouts()?)
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, SdkError> {
@@ -481,8 +481,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 		})
 	}
 }
-
-mod checked;
 
 #[cfg(test)]
 mod tests;

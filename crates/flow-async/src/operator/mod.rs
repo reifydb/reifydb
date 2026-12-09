@@ -13,11 +13,11 @@ use reifydb_core::{
 };
 #[cfg(feature = "runtime")]
 use reifydb_core::{
-	interface::change::{BatchChange, BatchDiffs, Change, Diffs},
+	interface::change::{Change, Diffs},
 	internal_err,
 };
 #[cfg(feature = "runtime")]
-use reifydb_routine_abi::value_call::{from_batch_diff, rows_layout};
+use reifydb_routine_abi::value_call::rows_layout;
 #[cfg(feature = "runtime")]
 use reifydb_value::value::Value;
 #[cfg(feature = "runtime")]
@@ -113,35 +113,6 @@ impl TimedOutput {
 }
 
 #[cfg(feature = "runtime")]
-pub struct BatchTimedOutput {
-	pub diffs: BatchDiffs,
-	pub changed_at: DateTime,
-}
-
-#[cfg(feature = "runtime")]
-impl BatchTimedOutput {
-	pub fn new(diffs: impl Into<BatchDiffs>, changed_at: DateTime) -> Self {
-		Self {
-			diffs: diffs.into(),
-			changed_at,
-		}
-	}
-
-	pub fn into_rows(self, layout: Option<&RowLayout>) -> Result<TimedOutput, ValueError> {
-		let diffs = match layout {
-			Some(layout) => self
-				.diffs
-				.into_iter()
-				.map(|diff| from_batch_diff(diff, layout))
-				.collect::<Result<Diffs, ValueError>>()?,
-			None if self.diffs.is_empty() => Diffs::new(),
-			None => return internal_err!("timed rows have no output layout"),
-		};
-		Ok(TimedOutput::new(diffs, self.changed_at))
-	}
-}
-
-#[cfg(feature = "runtime")]
 pub trait HostOperator: Send {
 	fn id(&self) -> OperatorId;
 
@@ -152,26 +123,6 @@ pub trait HostOperator: Send {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError>;
-
-	fn takes_batches(&self) -> bool {
-		false
-	}
-
-	fn apply_batches(
-		&mut self,
-		_host: &mut dyn HostContext,
-		_change: BatchChange,
-	) -> Result<BatchChange, ValueError> {
-		internal_err!("operator {} takes rows, not batches", self.id().0)
-	}
-
-	fn on_timer_batches(
-		&mut self,
-		_host: &mut dyn HostContext,
-		_timer: Timer,
-	) -> Result<Option<BatchTimedOutput>, ValueError> {
-		internal_err!("operator {} takes rows, not batches", self.id().0)
-	}
 
 	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
 		Ok(None)

@@ -1,157 +1,168 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use arrow_buffer::BooleanBuffer;
-use reifydb_codec::tag::ValueKind;
-use reifydb_core::value::{
-	batch::batch,
-	column::{builder::ColumnBuilder, push::Push},
+use reifydb_codec::{
+	row::view::{Row, RowBase},
+	tag::ValueKind,
 };
-use reifydb_value::{
-	util::kernel::shared_predicate,
-	value::{
-		blob::Blob,
-		column_view::ColumnView,
-		constraint::{precision::Precision, scale::Scale},
-		container::temporal_array::datetime_array,
-		date::Date,
-		datetime::DateTime,
-		decimal::Decimal,
-		dictionary::DictionaryEntryId,
-		duration::Duration,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, stamp_system_columns},
-		time::Time,
-		value_type::field::from_field,
-	},
+use reifydb_value::value::{
+	Value,
+	blob::Blob,
+	constraint::{precision::Precision, scale::Scale},
+	date::Date,
+	datetime::DateTime,
+	decimal::Decimal,
+	dictionary::DictionaryEntryId,
+	duration::Duration,
+	row_number::RowNumber,
+	system_columns::SystemColumn,
+	time::Time,
+	value_type::ValueType,
 };
 
 use crate::{
-	common::{extern_wasm::marshal::util::column_data_to_type_code, family::family_params_default},
+	common::family::family_params_default,
 	error::SdkError,
 	flow::operator::{
 		column::sink::{
-			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, decodes_on_pass,
-			pass_after_push, pass_decoded, pass_kind, pass_source, passed_column,
+			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push, passed_column,
 		},
 		context::check_emit_count,
-		view::{ColumnsView, PassSource},
+		view::{ColumnCursor, ColumnsView, CursorValue},
 	},
 };
 
+pub const EMIT_SYSTEM_COLUMNS: [SystemColumn; 4] =
+	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
+
 pub struct InProcessRowSink {
 	columns: &'static [(&'static str, ValueKind)],
-	cols: Vec<ColumnBuilder>,
+	types: Vec<ValueType>,
+	cols: Vec<Vec<Value>>,
 	passed: Vec<bool>,
 }
 
 impl InProcessRowSink {
 	pub fn new(columns: &'static [(&'static str, ValueKind)], row_capacity: usize) -> Result<Self, SdkError> {
-		let cols = columns
-			.iter()
-			.map(|(_, kind)| Ok(ColumnBuilder::with_capacity(column_type(*kind)?, row_capacity)))
-			.collect::<Result<_, SdkError>>()?;
+		let types = columns.iter().map(|(_, kind)| column_type(*kind)).collect::<Result<Vec<_>, SdkError>>()?;
 		Ok(Self {
 			columns,
-			cols,
+			types,
+			cols: columns.iter().map(|_| Vec::with_capacity(row_capacity)).collect(),
 			passed: vec![false; columns.len()],
 		})
 	}
 
-	pub fn finish(self, row_numbers: Vec<RowNumber>, times: &[DateTime]) -> Result<RecordBatch, SdkError> {
-		check_emit_count(self.cols.first().map_or(0, ColumnBuilder::len), row_numbers.len())?;
+	pub fn finish(self, row_numbers: Vec<RowNumber>, times: &[DateTime]) -> Result<Vec<Row>, SdkError> {
+		check_emit_count(self.cols.first().map_or(0, Vec::len), row_numbers.len())?;
 		check_emit_count(row_numbers.len(), times.len())?;
-		let out = self.columns.iter().zip(self.cols).map(|((name, _), data)| data.finish(name)).collect();
-		let out = batch(out)?;
-		let mut stamps: Vec<(SystemColumn, ArrayRef)> = Vec::new();
-		if !row_numbers.is_empty() {
-			let row_numbers = UInt64Array::from(row_numbers.into_iter().map(|rn| rn.0).collect::<Vec<_>>());
-			stamps.push((SystemColumn::RowNumbers, Arc::new(row_numbers)));
+		for (col, cells) in self.cols.iter().enumerate() {
+			if cells.len() != row_numbers.len() {
+				return Err(SdkError::InvalidInput(format!(
+					"column {} holds {} cells in an emit of {} rows",
+					self.columns[col].0,
+					cells.len(),
+					row_numbers.len()
+				)));
+			}
 		}
-		stamps.push((SystemColumn::Time, Arc::new(datetime_array(times.iter().copied()))));
-		Ok(stamp_system_columns(out, stamps)?)
+		let mut cols: Vec<_> = self.cols.into_iter().map(Vec::into_iter).collect();
+		Ok(row_numbers
+			.into_iter()
+			.zip(times)
+			.map(|(row_number, time)| {
+				let mut values: Vec<Value> = cols.iter_mut().filter_map(Iterator::next).collect();
+				values.extend(EMIT_SYSTEM_COLUMNS.iter().map(|column| match column {
+					SystemColumn::RowNumbers => Value::Uint64(row_number.0),
+					SystemColumn::Time => Value::DateTime(*time),
+					column => Value::none_of(column.ty()),
+				}));
+				Row::new(Vec::<RowBase>::new().into(), values.into())
+			})
+			.collect())
 	}
 
 	#[inline]
-	fn column(&mut self, col: usize, kind: ValueKind, cell: &str) -> Result<&mut ColumnBuilder, SdkError> {
-		if self.passed[col] {
-			return Err(passed_column(col));
+	fn open(&self, col: usize) -> Result<(), SdkError> {
+		match self.passed.get(col) {
+			Some(true) => Err(passed_column(col)),
+			Some(false) => Ok(()),
+			None => Err(SdkError::InvalidInput(format!(
+				"column {col} is out of range for a row of {} columns",
+				self.columns.len()
+			))),
 		}
+	}
+
+	#[inline]
+	fn cell<T: ?Sized>(
+		&mut self,
+		col: usize,
+		kind: ValueKind,
+		cell: &str,
+		value: fn(&T) -> Value,
+	) -> Result<Cell<'_, T>, SdkError> {
+		self.open(col)?;
 		let declared = self.columns[col].1;
 		if declared != kind {
 			return Err(column_mismatch(col, declared, cell));
 		}
-		Ok(&mut self.cols[col])
-	}
-
-	#[inline]
-	fn scalar<T>(&mut self, col: usize, kind: ValueKind, cell: &str) -> Result<Scalar<'_, T>, SdkError> {
-		Ok(Scalar {
-			builder: self.column(col, kind, cell)?,
+		Ok(Cell {
+			cells: &mut self.cols[col],
+			none: self.types[col].clone(),
+			value,
 			_t: PhantomData,
 		})
 	}
+
+	fn copy<'c, T: CursorValue<'c> + 'c>(
+		&mut self,
+		col: usize,
+		input: &'c impl ColumnsView,
+		name: &str,
+		mask: &[bool],
+		value: impl Fn(T) -> Value,
+	) -> Result<(), SdkError> {
+		let cursor = input.column::<T>(name)?.ok_or_else(|| {
+			SdkError::InvalidInput(format!("pass through of {name}, which the input does not carry"))
+		})?;
+		let none = self.types[col].clone();
+		for row in (0..mask.len()).filter(|&row| mask[row]) {
+			let cell = match cursor.get(row)? {
+				Some(cell) => value(cell),
+				None => Value::none_of(none.clone()),
+			};
+			self.cols[col].push(cell);
+		}
+		Ok(())
+	}
 }
 
-struct Scalar<'s, T> {
-	builder: &'s mut ColumnBuilder,
-	_t: PhantomData<fn(T)>,
+struct Cell<'s, T: ?Sized> {
+	cells: &'s mut Vec<Value>,
+	none: ValueType,
+	value: fn(&T) -> Value,
+	_t: PhantomData<fn(&T)>,
 }
 
-impl<T: Copy> ColumnWriter<T> for Scalar<'_, T>
-where
-	ColumnBuilder: Push<T>,
-{
+impl<T: ?Sized> ColumnWriter<T> for Cell<'_, T> {
 	#[inline]
 	fn push(&mut self, value: &T) -> Result<(), SdkError> {
-		<ColumnBuilder as Push<T>>::push(self.builder, *value);
+		self.cells.push((self.value)(value));
 		Ok(())
 	}
 
 	#[inline]
 	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.builder.push_none();
-		Ok(())
-	}
-}
-
-struct Text<'s>(&'s mut ColumnBuilder);
-
-impl ColumnWriter<str> for Text<'_> {
-	#[inline]
-	fn push(&mut self, value: &str) -> Result<(), SdkError> {
-		self.0.push(value);
-		Ok(())
-	}
-
-	#[inline]
-	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.0.push_none();
-		Ok(())
-	}
-}
-
-struct Bytes<'s>(&'s mut ColumnBuilder);
-
-impl ColumnWriter<[u8]> for Bytes<'_> {
-	#[inline]
-	fn push(&mut self, value: &[u8]) -> Result<(), SdkError> {
-		self.0.push(Blob::new(value.to_vec()));
-		Ok(())
-	}
-
-	#[inline]
-	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.0.push_none();
+		self.cells.push(Value::none_of(self.none.clone()));
 		Ok(())
 	}
 }
 
 struct Fitted<'s> {
-	builder: &'s mut ColumnBuilder,
+	cell: Cell<'s, Decimal>,
 	col: usize,
 	precision: Precision,
 	scale: Scale,
@@ -168,95 +179,95 @@ impl ColumnWriter<Decimal> for Fitted<'_> {
 				self.scale.value()
 			))
 		})?;
-		self.builder.push(fitted);
-		Ok(())
+		self.cell.push(&fitted)
 	}
 
 	#[inline]
 	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.builder.push_none();
-		Ok(())
+		self.cell.push_none()
 	}
+}
+
+fn decimal_params() -> Result<(Precision, Scale), SdkError> {
+	family_params_default(ValueKind::Decimal)
+		.ok_or_else(|| SdkError::Other("decimal has no default precision and scale".to_string()))
 }
 
 impl RowSink for InProcessRowSink {
 	fn u8_column(&mut self, col: usize) -> Result<impl ColumnWriter<u8> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint8, "u8")
+		self.cell::<u8>(col, ValueKind::Uint8, "u8", |v| Value::Uint8(*v))
 	}
 	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint16, "u16")
+		self.cell::<u16>(col, ValueKind::Uint16, "u16", |v| Value::Uint16(*v))
 	}
 	fn u32_column(&mut self, col: usize) -> Result<impl ColumnWriter<u32> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint32, "u32")
+		self.cell::<u32>(col, ValueKind::Uint32, "u32", |v| Value::Uint32(*v))
 	}
 	fn u64_column(&mut self, col: usize) -> Result<impl ColumnWriter<u64> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint64, "u64")
+		self.cell::<u64>(col, ValueKind::Uint64, "u64", |v| Value::Uint64(*v))
 	}
 	fn u128_column(&mut self, col: usize) -> Result<impl ColumnWriter<u128> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint128, "u128")
+		self.cell::<u128>(col, ValueKind::Uint128, "u128", |v| Value::Uint128(*v))
 	}
 	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int8, "i8")
+		self.cell::<i8>(col, ValueKind::Int8, "i8", |v| Value::Int8(*v))
 	}
 	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int16, "i16")
+		self.cell::<i16>(col, ValueKind::Int16, "i16", |v| Value::Int16(*v))
 	}
 	fn i32_column(&mut self, col: usize) -> Result<impl ColumnWriter<i32> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int32, "i32")
+		self.cell::<i32>(col, ValueKind::Int32, "i32", |v| Value::Int32(*v))
 	}
 	fn i64_column(&mut self, col: usize) -> Result<impl ColumnWriter<i64> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int64, "i64")
+		self.cell::<i64>(col, ValueKind::Int64, "i64", |v| Value::Int64(*v))
 	}
 	fn i128_column(&mut self, col: usize) -> Result<impl ColumnWriter<i128> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int128, "i128")
+		self.cell::<i128>(col, ValueKind::Int128, "i128", |v| Value::Int128(*v))
 	}
 	fn f32_column(&mut self, col: usize) -> Result<impl ColumnWriter<f32> + '_, SdkError> {
-		Ok(NoneOnNan(self.scalar::<f32>(col, ValueKind::Float32, "f32")?))
+		Ok(NoneOnNan(self.cell::<f32>(col, ValueKind::Float32, "f32", |v| Value::float32(*v))?))
 	}
 	fn f64_column(&mut self, col: usize) -> Result<impl ColumnWriter<f64> + '_, SdkError> {
-		Ok(NoneOnNan(self.scalar::<f64>(col, ValueKind::Float64, "f64")?))
+		Ok(NoneOnNan(self.cell::<f64>(col, ValueKind::Float64, "f64", |v| Value::float64(*v))?))
 	}
 	fn date_column(&mut self, col: usize) -> Result<impl ColumnWriter<Date> + '_, SdkError> {
-		self.scalar(col, ValueKind::Date, "date")
+		self.cell::<Date>(col, ValueKind::Date, "date", |v| Value::Date(*v))
 	}
 	fn datetime_column(&mut self, col: usize) -> Result<impl ColumnWriter<DateTime> + '_, SdkError> {
-		self.scalar(col, ValueKind::DateTime, "datetime")
+		self.cell::<DateTime>(col, ValueKind::DateTime, "datetime", |v| Value::DateTime(*v))
 	}
 	fn time_column(&mut self, col: usize) -> Result<impl ColumnWriter<Time> + '_, SdkError> {
-		self.scalar(col, ValueKind::Time, "time")
+		self.cell::<Time>(col, ValueKind::Time, "time", |v| Value::Time(*v))
 	}
 	fn duration_column(&mut self, col: usize) -> Result<impl ColumnWriter<Duration> + '_, SdkError> {
-		self.scalar(col, ValueKind::Duration, "duration")
+		self.cell::<Duration>(col, ValueKind::Duration, "duration", |v| Value::Duration(*v))
 	}
 	fn bool_column(&mut self, col: usize) -> Result<impl ColumnWriter<bool> + '_, SdkError> {
-		self.scalar(col, ValueKind::Bool, "bool")
+		self.cell::<bool>(col, ValueKind::Bool, "bool", |v| Value::Bool(*v))
 	}
 	fn utf8_column(&mut self, col: usize) -> Result<impl ColumnWriter<str> + '_, SdkError> {
-		Ok(Text(self.column(col, ValueKind::Utf8, "utf8")?))
+		self.cell::<str>(col, ValueKind::Utf8, "utf8", |v: &str| Value::Utf8(v.to_string()))
 	}
 	fn blob_column(&mut self, col: usize) -> Result<impl ColumnWriter<[u8]> + '_, SdkError> {
-		Ok(Bytes(self.column(col, ValueKind::Blob, "blob")?))
+		self.cell::<[u8]>(col, ValueKind::Blob, "blob", |v: &[u8]| Value::Blob(Blob::new(v.to_vec())))
 	}
 	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError> {
-		let (precision, scale) = family_params_default(ValueKind::Decimal)
-			.ok_or_else(|| SdkError::Other("decimal has no default precision and scale".to_string()))?;
+		let (precision, scale) = decimal_params()?;
 		Ok(Fitted {
-			builder: self.column(col, ValueKind::Decimal, "decimal")?,
+			cell: self.cell::<Decimal>(col, ValueKind::Decimal, "decimal", |v| Value::Decimal(v.clone()))?,
 			col,
 			precision,
 			scale,
 		})
 	}
 	fn dictionary_id_column(&mut self, col: usize) -> Result<impl ColumnWriter<DictionaryEntryId> + '_, SdkError> {
-		self.scalar(col, ValueKind::DictionaryId, "dictionary id")
+		self.cell::<DictionaryEntryId>(col, ValueKind::DictionaryId, "dictionary id", |v| Value::DictionaryId(*v))
 	}
 
 	#[inline]
 	fn push_none(&mut self, col: usize) -> Result<(), SdkError> {
-		if self.passed[col] {
-			return Err(passed_column(col));
-		}
-		self.cols[col].push_none();
+		self.open(col)?;
+		self.cols[col].push(Value::none_of(self.types[col].clone()));
 		Ok(())
 	}
 
@@ -267,26 +278,46 @@ impl RowSink for InProcessRowSink {
 		name: &str,
 		mask: &[bool],
 	) -> Result<(), SdkError> {
-		if self.passed[col] {
-			return Err(passed_column(col));
-		}
+		self.open(col)?;
 		if !self.cols[col].is_empty() {
 			return Err(pass_after_push(col));
 		}
-		let PassSource::InProcess(view) = pass_source(input, name, mask)?;
-		let source = column_data_to_type_code(view);
-		if decodes_on_pass(self.columns[col].1, source) {
-			pass_decoded(self, col, input, name, mask)?;
-			self.passed[col] = true;
-			return Ok(());
+		let rows = input.row_count();
+		if mask.len() != rows {
+			return Err(SdkError::InvalidInput(format!(
+				"pass through of {name} has a mask of {} for {rows} rows",
+				mask.len()
+			)));
 		}
-		pass_kind(col, self.columns[col].1, source)?;
-		let selected = shared_predicate(&BooleanBuffer::from(mask), mask.len())
-			.filter(view.array())
-			.map_err(|err| SdkError::Other(err.to_string()))?;
-		self.cols[col].append_values(&ColumnView::try_from((&selected, view.field))?)?;
-		if let Some(dictionary) = from_field(view.field)?.dictionary_id {
-			self.cols[col].set_dictionary_id(dictionary);
+		match self.columns[col].1 {
+			ValueKind::Uint8 => self.copy::<u8>(col, input, name, mask, Value::Uint8)?,
+			ValueKind::Uint16 => self.copy::<u16>(col, input, name, mask, Value::Uint16)?,
+			ValueKind::Uint32 => self.copy::<u32>(col, input, name, mask, Value::Uint32)?,
+			ValueKind::Uint64 => self.copy::<u64>(col, input, name, mask, Value::Uint64)?,
+			ValueKind::Uint128 => self.copy::<u128>(col, input, name, mask, Value::Uint128)?,
+			ValueKind::Int8 => self.copy::<i8>(col, input, name, mask, Value::Int8)?,
+			ValueKind::Int16 => self.copy::<i16>(col, input, name, mask, Value::Int16)?,
+			ValueKind::Int32 => self.copy::<i32>(col, input, name, mask, Value::Int32)?,
+			ValueKind::Int64 => self.copy::<i64>(col, input, name, mask, Value::Int64)?,
+			ValueKind::Int128 => self.copy::<i128>(col, input, name, mask, Value::Int128)?,
+			ValueKind::Float32 => self.copy::<f32>(col, input, name, mask, |v| Value::float32(v))?,
+			ValueKind::Float64 => self.copy::<f64>(col, input, name, mask, |v| Value::float64(v))?,
+			ValueKind::Bool => self.copy::<bool>(col, input, name, mask, Value::Bool)?,
+			ValueKind::Date => self.copy::<Date>(col, input, name, mask, Value::Date)?,
+			ValueKind::DateTime => self.copy::<DateTime>(col, input, name, mask, Value::DateTime)?,
+			ValueKind::Time => self.copy::<Time>(col, input, name, mask, Value::Time)?,
+			ValueKind::Duration => self.copy::<Duration>(col, input, name, mask, Value::Duration)?,
+			ValueKind::DictionaryId => {
+				self.copy::<DictionaryEntryId>(col, input, name, mask, Value::DictionaryId)?
+			}
+			ValueKind::Utf8 => {
+				self.copy::<&str>(col, input, name, mask, |text| Value::Utf8(text.to_string()))?
+			}
+			ValueKind::Blob => {
+				self.copy::<&[u8]>(col, input, name, mask, |bytes| Value::Blob(Blob::new(bytes.to_vec())))?
+			}
+			ValueKind::Decimal => self.copy::<Decimal>(col, input, name, mask, Value::Decimal)?,
+			kind => return Err(column_mismatch(col, kind, "a passed-through cell")),
 		}
 		self.passed[col] = true;
 		Ok(())

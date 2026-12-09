@@ -3,28 +3,52 @@
 
 pub mod in_process;
 
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	date::Date,
-	datetime::DateTime,
-	decimal::Decimal,
-	dictionary::{DictionaryEntryId, DictionaryId},
-	diff_type::DiffType,
-	duration::Duration,
-	row_number::RowNumber,
-	system_columns::RowTimes,
-	time::Time,
+use std::borrow::Cow;
+
+use reifydb_value::{
+	error::ColumnReadReason,
+	value::{
+		Value,
+		date::Date,
+		datetime::DateTime,
+		decimal::Decimal,
+		dictionary::{DictionaryEntryId, DictionaryId},
+		diff_type::DiffType,
+		duration::Duration,
+		row_number::RowNumber,
+		system_columns::RowTimes,
+		time::Time,
+	},
 };
 
 use crate::{error::SdkError, flow::operator::change::BorrowedColumn};
 
+pub enum RowCell<'a> {
+	None,
+	Text(&'a str),
+	Bytes(&'a [u8]),
+	Value(Cow<'a, Value>),
+}
+
+impl RowCell<'_> {
+	pub fn value(&self) -> Result<Option<&Value>, ColumnReadReason> {
+		match self {
+			RowCell::None => Ok(None),
+			RowCell::Text(_) | RowCell::Bytes(_) => Err(ColumnReadReason::WrongType),
+			RowCell::Value(value) => match &**value {
+				Value::None {
+					..
+				} => Ok(None),
+				value => Ok(Some(value)),
+			},
+		}
+	}
+}
+
 pub trait ViewCell<'a>: Sized {
 	const READS_ENTRY_ID: bool = false;
 
-	fn read_view(view: &ColumnView<'a>, index: usize) -> Result<Option<Self>, SdkError>;
-
-	fn read_value(value: &'a Value, view: &ColumnView<'_>) -> Result<Option<Self>, SdkError>;
+	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason>;
 }
 
 pub trait BorrowedCell<'a>: Sized {
@@ -70,10 +94,6 @@ pub trait RowView {
 	fn row_time(&self) -> Option<DateTime>;
 }
 
-pub enum PassSource<'c> {
-	InProcess(&'c ColumnView<'c>),
-}
-
 pub trait ColumnsView {
 	fn row_count(&self) -> usize;
 	fn row(&self, index: usize) -> Option<impl RowView + '_>;
@@ -81,7 +101,6 @@ pub trait ColumnsView {
 		&'c self,
 		name: &str,
 	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError>;
-	fn pass_source(&self, name: &str) -> Result<Option<PassSource<'_>>, SdkError>;
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError>;
 	fn row_numbers(&self) -> &[RowNumber];
 	fn times(&self) -> RowTimes<'_>;

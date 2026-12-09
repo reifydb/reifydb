@@ -248,7 +248,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 		let mounted = mount(core, self.operator_id, capabilities);
 		let schema = mounted.output_layout()?.map(|layout| layout.user_schema());
 		let operator = ApplyOperator::new(schema, self.operator_id, mounted, &self.with)?
-			.with_input_layout(self.input_layout);
+			.with_input_layout(self.input_layout)
+			.with_bound_layouts()?;
 
 		let allocators = engine.inner().dictionary_allocators();
 		let catalog = Catalog::testing();
