@@ -62,7 +62,6 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 	let sumtype = series.tag.map(|id| catalog.get_sumtype(&mut Transaction::Command(txn), id)).transpose()?;
 	let coerced = coerce_rows(
 		&pending.rows,
-		&pending.batches,
 		&series.columns,
 		sumtype.is_some(),
 		&series.name,

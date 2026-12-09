@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_value::params::Params;
 
 use crate::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
@@ -11,7 +10,6 @@ pub struct PendingRingBufferInsert {
 	pub namespace: String,
 	pub ringbuffer: String,
 	pub rows: Vec<Params>,
-	pub batches: Vec<(usize, RecordBatch)>,
 }
 
 impl PendingRingBufferInsert {
@@ -20,7 +18,6 @@ impl PendingRingBufferInsert {
 			namespace,
 			ringbuffer,
 			rows: Vec::new(),
-			batches: Vec::new(),
 		}
 	}
 
@@ -32,12 +29,8 @@ impl PendingRingBufferInsert {
 		self.rows.extend(iter);
 	}
 
-	pub fn add_batch(&mut self, batch: RecordBatch) {
-		self.batches.push((self.rows.len(), batch));
-	}
-
 	pub(crate) fn row_count(&self) -> usize {
-		self.rows.len() + self.batches.iter().map(|(_, batch)| batch.num_rows()).sum::<usize>()
+		self.rows.len()
 	}
 }
 
@@ -64,11 +57,6 @@ impl<'a, 'e, V: ValidationMode> RingBufferInsertBuilder<'a, 'e, V> {
 		I: IntoIterator<Item = Params>,
 	{
 		self.pending.add_rows(iter);
-		self
-	}
-
-	pub fn batch(mut self, batch: RecordBatch) -> Self {
-		self.pending.add_batch(batch);
 		self
 	}
 

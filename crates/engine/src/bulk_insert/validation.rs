@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column::Column;
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
 use super::coerce::RowCoercer;
-use crate::{error::EngineError, vm::instruction::dml::columns::input_slots};
+use crate::error::EngineError;
 
 const TAG: &str = "tag";
 
@@ -27,7 +24,6 @@ pub(crate) struct CoercedRows {
 
 pub(crate) fn coerce_rows(
 	rows: &[Params],
-	batches: &[(usize, RecordBatch)],
 	columns: &[Column],
 	tagged: bool,
 	source_name: &str,
@@ -40,65 +36,8 @@ pub(crate) fn coerce_rows(
 		coercer,
 	};
 	let mut coerced = CoercedRows::default();
-	let mut taken = 0;
-	for (at, batch) in batches {
-		coerce_params(&segment, &rows[taken..*at], &mut coerced)?;
-		taken = *at;
-		let (layout, batch_rows) = split_batch(batch)?;
-		coerce_batch_rows(&segment, &layout, &batch_rows, &mut coerced)?;
-	}
-	coerce_params(&segment, &rows[taken..], &mut coerced)?;
+	coerce_params(&segment, rows, &mut coerced)?;
 	Ok(coerced)
-}
-
-fn coerce_batch_rows(
-	segment: &Segment<'_>,
-	layout: &RowLayout,
-	rows: &[Row],
-	coerced: &mut CoercedRows,
-) -> Result<(), ValueError> {
-	if rows.is_empty() {
-		return Ok(());
-	}
-	let slots = input_slots(layout, segment.columns);
-	for row in rows {
-		let first_row = coerced.rows.len();
-		let mut values = Vec::with_capacity(segment.columns.len());
-		for (column, slot) in segment.columns.iter().zip(&slots) {
-			values.push(match slot {
-				Some(slot) => segment.coercer.coerce(
-					row.value(*slot),
-					column,
-					segment.source_name,
-					first_row,
-				)?,
-				None => Value::none(),
-			});
-		}
-		coerced.rows.push(values);
-	}
-
-	if let Some(column) = layout.columns().iter().find(|column| {
-		!(segment.columns.iter().any(|c| c.name == column.name) || (segment.tagged && column.name == TAG))
-	}) {
-		return Err(EngineError::BulkInsertColumnNotFound {
-			fragment: Fragment::None,
-			table_name: segment.source_name.to_string(),
-			column: column.name.clone(),
-		}
-		.into());
-	}
-
-	if segment.tagged {
-		let tag = layout.columns().iter().find(|column| column.name == TAG).map(|column| column.slot);
-		for row in rows {
-			coerced.tags.push(match tag {
-				Some(slot) => row.value(slot),
-				None => Value::none(),
-			});
-		}
-	}
-	Ok(())
 }
 
 fn coerce_params(segment: &Segment<'_>, rows: &[Params], coerced: &mut CoercedRows) -> Result<(), ValueError> {

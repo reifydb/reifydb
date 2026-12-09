@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::BTreeMap,
+	collections::{BTreeMap, HashMap},
 	fs,
 	io::ErrorKind,
 	path::{Path, PathBuf},
@@ -17,12 +17,12 @@ use reifydb::{
 	SqliteConfig,
 	ValueError,
 	column::{block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values, persist::serialize_block, store::ColumnStore,},
-	core::{interface::catalog::column_block::{ColumnBlock, ColumnBlockSource}, value::batch::batch,},
+	core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	routine::abi::value_call::collect_batch,
 	embedded,
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
-	value::{params::Params, value::{Value, duration::Duration}},
+	value::{params::Params, value::{Value, column_view::ColumnView, duration::Duration}},
 };
 use arrow_array::{Array, ArrayRef, cast::AsArray, types::{Int64Type, TimestampNanosecondType, UInt32Type, UInt64Type},};
 use arrow_schema::{DataType, TimeUnit};
@@ -90,6 +90,21 @@ fn values_as_i128(values: &[Value]) -> Result<Vec<i128>, String> {
 			Value::Uint32(v) => Ok(*v as i128),
 			Value::DateTime(v) => Ok(v.to_nanos() as i128),
 			other => Err(format!("unexpected column value {other:?}")),
+		})
+		.collect()
+}
+
+fn named_rows(columns: &[Column]) -> Vec<Params> {
+	let views: Vec<(String, ColumnView<'_>)> = columns
+		.iter()
+		.map(|column| (column.0.name().to_string(), ColumnView::try_from(column).expect("factory columns have a view")))
+		.collect();
+	let len = columns.first().map_or(0, |column| column.1.len());
+	(0..len)
+		.map(|row| {
+			let cells: HashMap<String, Value> =
+				views.iter().map(|(name, view)| (name.clone(), view.get_value(row))).collect();
+			Params::Named(Arc::new(cells))
 		})
 		.collect()
 }
@@ -262,13 +277,13 @@ pub fn measure(ds: &Dataset, run: &Run, profile: CompressionProfile) -> Result<R
 	let start = clock.instant();
 	let batches = order
 		.chunks(INSERT_CHUNK)
-		.map(|chunk| batch(columns(ds, chunk, run.variant, run.with_pool)).map_err(err))
-		.collect::<Result<Vec<_>, String>>()?;
+		.map(|chunk| named_rows(&columns(ds, chunk, run.variant, run.with_pool)))
+		.collect::<Vec<_>>();
 	for (n, txn) in batches.chunks(run.txn_rows.div_ceil(INSERT_CHUNK)).enumerate() {
 		let mut bulk = db.engine().bulk_insert(IdentityId::root());
 		let mut series = bulk.series(run.series);
-		for record_batch in txn {
-			series = series.batch(record_batch.clone());
+		for rows in txn {
+			series = series.rows(rows.clone());
 		}
 		series.done();
 		bulk.execute().map_err(|e| format!("bulk insert txn {n}: {e}"))?;

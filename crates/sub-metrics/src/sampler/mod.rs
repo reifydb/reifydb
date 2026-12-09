@@ -37,6 +37,7 @@ use crate::{
 	},
 	framework::{
 		accumulator::{Measure, MetricsAccumulator, MetricsRow, PublishedSurface},
+		snapshot_rows,
 		spec::{MetricsDomain, Surface},
 		surfaces::MetricsSurfaces,
 	},
@@ -148,7 +149,7 @@ impl MetricsSamplerActor {
 			return Ok(());
 		}
 		let mut builder = self.collectors.engine.bulk_insert_unchecked(IdentityId::system());
-		builder.series(path).batch(published.columns.clone()).done();
+		builder.series(path).rows(snapshot_rows(&published.columns)?).done();
 		builder.execute().map_err(|mut e| {
 			e.0.notes.push(format!("appending the {path} snapshot"));
 			e

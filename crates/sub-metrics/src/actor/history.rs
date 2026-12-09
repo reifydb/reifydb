@@ -3,17 +3,16 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::bootstrap::metric::REQUEST_HISTORY_CAPACITY;
 use reifydb_core::{
 	event::metric::{Request, RequestExecutedEvent},
 	fingerprint::{RequestFingerprint, StatementFingerprint},
 	metrics::execution::StatementMetrics,
-	value::{batch::batch, column::factory},
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, identity::IdentityId},
+	params::Params,
+	value::{Value, datetime::DateTime, identity::IdentityId},
 };
 
 use crate::{actor::MetricsFlushActor, statement::StatementMetricsAggregate};
@@ -29,7 +28,7 @@ impl MetricsFlushActor {
 		for chunk in pending.chunks(REQUEST_HISTORY_CAPACITY as usize) {
 			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
 			builder.ringbuffer("system::metric::request_history")
-				.batch(request_history_batch(chunk)?)
+				.rows(request_history_rows(chunk))
 				.done();
 			builder.execute()?;
 		}
@@ -47,7 +46,7 @@ impl MetricsFlushActor {
 		let now = clock.now();
 		let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
 		builder.ringbuffer("system::metric::statement_stats")
-			.batch(statement_metrics_batch(now, &snapshot)?)
+			.rows(statement_metrics_rows(now, &snapshot))
 			.done();
 		builder.execute()?;
 		Ok(())
@@ -71,41 +70,54 @@ fn request_parts(request: &Request) -> (&'static str, &RequestFingerprint, &[Sta
 	}
 }
 
-fn request_history_batch(pending: &[RequestExecutedEvent]) -> Result<RecordBatch, ValueError> {
-	let parts: Vec<_> = pending.iter().map(|event| request_parts(event.request())).collect();
-	batch(vec![
-		factory::datetime("ts", pending.iter().map(|event| *event.timestamp())),
-		factory::utf8("operation", parts.iter().map(|(operation, _, _)| *operation)),
-		factory::utf8("fingerprint", parts.iter().map(|(_, fingerprint, _)| fingerprint.to_hex())),
-		factory::duration("total", pending.iter().map(|event| *event.total())),
-		factory::duration("compute", pending.iter().map(|event| *event.compute())),
-		factory::bool("success", pending.iter().map(|event| *event.success())),
-		factory::uint64("statement_count", parts.iter().map(|(_, _, statements)| statements.len() as u64)),
-		factory::utf8(
-			"normalized_rql",
-			parts.iter().map(|(_, _, statements)| {
-				statements.iter().map(|s| s.normalized_rql.as_str()).collect::<Vec<&str>>().join("; ")
-			}),
-		),
-	])
+fn request_history_rows(pending: &[RequestExecutedEvent]) -> Vec<Params> {
+	pending.iter()
+		.map(|event| {
+			let (operation, fingerprint, statements) = request_parts(event.request());
+			named([
+				("ts", Value::DateTime(*event.timestamp())),
+				("operation", Value::Utf8(operation.to_string())),
+				("fingerprint", Value::Utf8(fingerprint.to_hex())),
+				("total", Value::Duration(*event.total())),
+				("compute", Value::Duration(*event.compute())),
+				("success", Value::Bool(*event.success())),
+				("statement_count", Value::Uint64(statements.len() as u64)),
+				(
+					"normalized_rql",
+					Value::Utf8(
+						statements
+							.iter()
+							.map(|s| s.normalized_rql.as_str())
+							.collect::<Vec<&str>>()
+							.join("; "),
+					),
+				),
+			])
+		})
+		.collect()
 }
 
-fn statement_metrics_batch(
+fn statement_metrics_rows(
 	now: DateTime,
 	snapshot: &[(StatementFingerprint, Arc<StatementMetricsAggregate>)],
-) -> Result<RecordBatch, ValueError> {
-	batch(vec![
-		factory::datetime("ts", snapshot.iter().map(|_| now)),
-		factory::utf8("fingerprint", snapshot.iter().map(|(fingerprint, _)| fingerprint.to_hex())),
-		factory::utf8(
-			"normalized_rql",
-			snapshot.iter().map(|(_, aggregate)| aggregate.normalized_rql().to_string()),
-		),
-		factory::uint64("calls", snapshot.iter().map(|(_, aggregate)| aggregate.calls())),
-		factory::duration("total", snapshot.iter().map(|(_, aggregate)| aggregate.total_duration())),
-		factory::duration("mean", snapshot.iter().map(|(_, aggregate)| aggregate.mean_duration())),
-		factory::duration("max", snapshot.iter().map(|(_, aggregate)| aggregate.duration_max())),
-		factory::uint64("total_rows", snapshot.iter().map(|(_, aggregate)| aggregate.total_rows())),
-		factory::uint64("errors", snapshot.iter().map(|(_, aggregate)| aggregate.errors())),
-	])
+) -> Vec<Params> {
+	snapshot.iter()
+		.map(|(fingerprint, aggregate)| {
+			named([
+				("ts", Value::DateTime(now)),
+				("fingerprint", Value::Utf8(fingerprint.to_hex())),
+				("normalized_rql", Value::Utf8(aggregate.normalized_rql().to_string())),
+				("calls", Value::Uint64(aggregate.calls())),
+				("total", Value::Duration(aggregate.total_duration())),
+				("mean", Value::Duration(aggregate.mean_duration())),
+				("max", Value::Duration(aggregate.duration_max())),
+				("total_rows", Value::Uint64(aggregate.total_rows())),
+				("errors", Value::Uint64(aggregate.errors())),
+			])
+		})
+		.collect()
+}
+
+fn named<const N: usize>(entries: [(&str, Value); N]) -> Params {
+	Params::Named(Arc::new(entries.into_iter().map(|(name, value)| (name.to_string(), value)).collect()))
 }

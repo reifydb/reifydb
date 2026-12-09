@@ -35,8 +35,7 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 	let catalog = writer.catalog;
 	let (namespace, table) = resolve_table(catalog, txn, pending)?;
 	let shape = catalog.get_or_create_table_shape(&mut Transaction::Command(txn), &table)?;
-	let coerced =
-		coerce_rows(&pending.rows, &pending.batches, &table.columns, false, &table.name, &writer.coercer)?;
+	let coerced = coerce_rows(&pending.rows, &table.columns, false, &table.name, &writer.coercer)?;
 	let rows = pending.row_count();
 	if rows == 0 {
 		return Ok(empty_table_result(pending));
