@@ -61,7 +61,8 @@ use crate::{
 		scan::{
 			dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan,
 			remote::RemoteFetchNode, ringbuffer::RingBufferScan,
-			series::SeriesScanNode as VolcanoSeriesScanNode, table::TableScanNode, view::ViewScanNode,
+			series::SeriesScanNode as VolcanoSeriesScanNode, series_tiered::TieredSeriesScanNode, table::TableScanNode,
+			view::ViewScanNode,
 		},
 		series_parameter::choose_series_range,
 		sort::SortNode,
@@ -226,14 +227,14 @@ fn compile_in<'a>(
 		RqlQueryPlan::QueueScan(node) => Box::new(QueueScan::new(node.source.clone(), context, rx)?),
 		RqlQueryPlan::DictionaryScan(node) => Box::new(DictionaryScanNode::new(node.source.clone(), context)?),
 		RqlQueryPlan::SeriesScan(node) => match rx.layout() {
-			ScanLayout::Row => Box::new(VolcanoSeriesScanNode::new(
+			ScanLayout::Row => Box::new(TieredSeriesScanNode::new(VolcanoSeriesScanNode::new(
 				node.source.clone(),
 				node.key_range_start,
 				node.key_range_end,
 				node.variant_tag,
 				node.partition,
 				context,
-			)?),
+			)?)),
 			#[cfg(feature = "column")]
 			ScanLayout::Column => Box::new(ColumnSeriesScanNode::new(
 				node.source.clone(),

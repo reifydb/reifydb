@@ -3,7 +3,10 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -73,7 +76,7 @@ pub struct SeriesScanNode {
 	partition: Option<Partition>,
 	context: Arc<QueryContext>,
 	stored: StoredRows,
-	ready: VecDeque<Row>,
+	ready: VecDeque<(EncodedKey, Row)>,
 	last_key: Option<TaggedKey>,
 	exhausted: bool,
 	system_columns: Vec<SystemColumn>,
@@ -151,9 +154,10 @@ impl SeriesScanNode {
 		batch_size: u64,
 		partitioned: bool,
 		has_tag: bool,
-	) -> Result<(Vec<Fetched>, Option<TaggedKey>), ValueError> {
+	) -> Result<(Vec<Fetched>, Vec<EncodedKey>, Option<TaggedKey>), ValueError> {
 		let series = self.series.def();
 		let mut fetched = Vec::new();
+		let mut keys = Vec::new();
 		let mut last_key = None;
 
 		for entry in stream {
@@ -186,6 +190,7 @@ impl SeriesScanNode {
 					row_number,
 					stamps,
 				});
+				keys.push(entry.key.encode());
 
 				last_key = Some(entry.key.clone());
 				if fetched.len() >= batch_size as usize {
@@ -194,7 +199,7 @@ impl SeriesScanNode {
 			}
 		}
 
-		Ok((fetched, last_key))
+		Ok((fetched, keys, last_key))
 	}
 }
 
@@ -205,9 +210,15 @@ impl QueryNode for SeriesScanNode {
 
 	#[instrument(name = "volcano::scan::series::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		Ok(self.next_keyed(rx)?.map(|(_, row)| row))
+	}
+}
+
+impl SeriesScanNode {
+	pub(crate) fn next_keyed<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<Option<(EncodedKey, Row)>, ValueError> {
 		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
+			if let Some(keyed) = self.ready.pop_front() {
+				return Ok(Some(keyed));
 			}
 			if self.exhausted {
 				return Ok(None);
@@ -215,9 +226,7 @@ impl QueryNode for SeriesScanNode {
 			self.fetch(rx)?;
 		}
 	}
-}
 
-impl SeriesScanNode {
 	#[instrument(name = "volcano::scan::series::fetch", level = "trace", skip_all)]
 	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
 		let batch_size = self.context.batch_size;
@@ -259,7 +268,7 @@ impl SeriesScanNode {
 			range
 		};
 
-		let (fetched, last_key) = if self.oldest_first && partitioned {
+		let (fetched, keys, last_key) = if self.oldest_first && partitioned {
 			let fixed = self.partition.map(|_| range);
 			let merge = self
 				.merge
@@ -277,7 +286,8 @@ impl SeriesScanNode {
 		}
 
 		self.last_key = last_key;
-		self.ready = self.stored.rows(rx, &self.context, fetched)?;
+		let rows = self.stored.rows(rx, &self.context, fetched)?;
+		self.ready = keys.into_iter().zip(rows).collect();
 		Ok(())
 	}
 }

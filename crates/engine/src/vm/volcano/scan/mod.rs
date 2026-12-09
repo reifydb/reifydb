@@ -45,6 +45,7 @@ pub mod queue;
 pub mod remote;
 pub mod ringbuffer;
 pub mod series;
+pub mod series_tiered;
 pub(crate) mod stored;
 pub mod table;
 pub mod view;
