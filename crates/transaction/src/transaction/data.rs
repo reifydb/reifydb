@@ -3,8 +3,7 @@
 
 use std::ops::Bound;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
 	delta::SetPre,
@@ -212,7 +211,8 @@ impl<'a> Transaction<'a> {
 		event: String,
 		variant: String,
 		depth: u8,
-		batch: RecordBatch,
+		layout: RowLayout,
+		row: Row,
 	) {
 		if let Transaction::Test(t) = self {
 			*t.event_seq += 1;
@@ -222,7 +222,8 @@ impl<'a> Transaction<'a> {
 				event,
 				variant,
 				depth,
-				columns: batch,
+				layout,
+				row,
 			});
 		}
 	}

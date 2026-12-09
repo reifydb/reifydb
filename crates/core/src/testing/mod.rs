@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::value::{Value, duration::Duration};
 
 use crate::{
@@ -16,7 +16,8 @@ pub struct CapturedEvent {
 	pub event: String,
 	pub variant: String,
 	pub depth: u8,
-	pub columns: RecordBatch,
+	pub layout: RowLayout,
+	pub row: Row,
 }
 
 #[derive(Clone, Debug)]

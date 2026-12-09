@@ -3,13 +3,17 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::Array;
 use reifydb_core::{
 	internal_error,
 	testing::CapturedInvocation,
-	value::batch::{batch, empty_batch},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::Variable, tree::row::eval_constant};
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	stack::Variable,
+	tree::row::{eval_constant, overlay_row},
+};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{compiler::CompilationResult, nodes::DispatchNode};
 use reifydb_transaction::transaction::Transaction;
@@ -17,12 +21,11 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, duration::Duration, sumtype::VariantRef},
+	value::{Value, duration::Duration, sumtype::VariantRef},
 };
 
 use crate::vm::{
 	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
-	exec::constant::value_column,
 	instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 	services::Services,
 	vm::Vm,
@@ -101,20 +104,24 @@ fn fire_handlers(
 	};
 	let mut event_fields = Vec::with_capacity(plan.fields.len());
 	let mut event_columns = Vec::with_capacity(plan.fields.len());
+	let mut event_values = Vec::with_capacity(plan.fields.len());
 	for (field_name, expr) in &plan.fields {
 		let eval_ctx = base.with_eval_empty();
 		let (field_type, value) = eval_constant(expr, &eval_ctx)?;
-		event_columns.push(value_column(field_name, value.clone(), field_type.clone())?);
+		event_columns.push((field_name.to_string(), field_type.clone()));
+		event_values.push(value.clone());
 		event_fields.push((format!("event_{}", field_name), Variable::typed_scalar(value, field_type)));
 	}
-	let event_payload = batch(event_columns)?;
+	let event_layout = RowLayout::overlay(event_columns)?;
+	let event_row = overlay_row(event_values);
 
 	tx.record_test_event(
 		plan.namespace.name().to_string(),
 		sumtype.name.clone(),
 		plan.variant_name.clone(),
 		dispatch_depth,
-		event_payload.clone(),
+		event_layout.clone(),
+		event_row.clone(),
 	);
 
 	for procedure in &procedures {
@@ -197,13 +204,12 @@ fn fire_handlers(
 	let native_handlers = services.get_handlers(tx, variant_ref);
 	let native_count = native_handlers.len();
 	if !native_handlers.is_empty() {
-		let mut named_map = HashMap::new();
-		for (field, array) in event_payload.schema_ref().fields().iter().zip(event_payload.columns()) {
-			let key = field.name().to_string();
-			if !array.is_empty() {
-				named_map.insert(key, ColumnView::try_from((array, field.as_ref()))?.get_value(0));
-			}
-		}
+		let named_map: HashMap<String, Value> = event_layout
+			.columns()
+			.iter()
+			.map(|column| column.name.clone())
+			.zip(event_layout.values(&event_row))
+			.collect();
 		let call_params = Params::Named(Arc::new(named_map));
 
 		for native_proc in native_handlers {

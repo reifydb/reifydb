@@ -11,11 +11,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		Value,
-		system_columns::{column_view, user_columns},
-		value_type::ValueType,
-	},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
@@ -107,10 +103,9 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 
 	let mut field_names: Vec<String> = Vec::new();
 	for event in &events {
-		for (field, _) in user_columns(&event.columns) {
-			let name = field.name().to_string();
-			if !field_names.contains(&name) {
-				field_names.push(name);
+		for column in event.layout.user_columns() {
+			if !field_names.contains(&column.name) {
+				field_names.push(column.name.clone());
 			}
 		}
 	}
@@ -118,10 +113,9 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 	let mut field_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(events.len()); field_names.len()];
 
 	for event in &events {
+		let values = event.layout.values(&event.row);
 		for (i, field_name) in field_names.iter().enumerate() {
-			let val = column_view(&event.columns, field_name)?
-				.map(|col| col.get_value(0))
-				.unwrap_or(Value::none());
+			let val = event.layout.position(field_name).map_or(Value::none(), |position| values[position].clone());
 			field_columns[i].push(val);
 		}
 	}
