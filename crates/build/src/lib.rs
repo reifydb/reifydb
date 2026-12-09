@@ -6,7 +6,22 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use std::env;
+use std::{env, path::Path};
+
+pub fn emit_rerun_if_changed(dirs: &[&str]) {
+	for dir in dirs {
+		if !Path::new(dir).is_dir() {
+			panic!("build script watches a folder that does not exist: {dir}");
+		}
+		println!("cargo::rerun-if-changed={dir}");
+	}
+}
+
+pub fn emit_rerun_if_scripts_changed() {
+	let dirs: Vec<&str> =
+		["tests/scripts", "tests/scripts_async"].into_iter().filter(|dir| Path::new(dir).is_dir()).collect();
+	emit_rerun_if_changed(&dirs);
+}
 
 pub fn emit_target_cfg() {
 	let target = env::var("TARGET").unwrap_or_default();

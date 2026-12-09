@@ -13,6 +13,9 @@ doctest = false
 [features]
 default = []
 
+[build-dependencies]
+reifydb-build = { workspace = true }
+
 [dependencies]
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
