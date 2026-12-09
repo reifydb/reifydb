@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
-	value::column::{factory, nulls::with_nulls},
-};
+use reifydb_core::expression::{Expression, constant::TypeExpression, reference::ParameterExpression};
 use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, bind, bool, call, closure, column, compare, duration, field_access, frag,
-	frame, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
+	Env, Recorded, and, batch, between, bind, bool, call, closure, col, column, compare, duration, field_access, frag,
+	frame, masked, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
 };
 
 #[test]
@@ -44,8 +38,8 @@ fn every_constant_shape_lowers_to_the_field_and_array_of_the_old_path() {
 	for shape in shapes {
 		let lowered = env.lowered(&shape, rows(3)).unwrap();
 		let old = recorded.old(&env, &shape, rows(3)).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {shape:?}");
-		assert_eq!(&lowered.1, &old.1, "array of {shape:?}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {shape:?}");
+		assert_eq!(&lowered.2, &old.2, "array of {shape:?}");
 	}
 }
 
@@ -56,7 +50,7 @@ fn a_constant_is_expanded_to_the_row_count_of_the_batch() {
 
 	let result = env.lowered(&bool("true"), rows(3)).unwrap();
 
-	assert_eq!(result.1.len(), 3);
+	assert_eq!(result.2.len(), 3);
 }
 
 #[test]
@@ -88,9 +82,9 @@ fn a_variable_lowers_to_the_field_and_array_of_the_old_path() {
 	for (text, name, expected) in [("$x", "x", "7"), ("$t", "t", "abc"), ("$1", "1", "9")] {
 		let lowered = env.lowered(&variable(text), rows(3)).unwrap();
 		let old = recorded.old(&env, &variable(text), rows(3)).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {text}");
-		assert_eq!(&lowered.1, &old.1, "array of {text}");
-		assert_eq!(lowered.0.name(), name, "field name of {text}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {text}");
+		assert_eq!(&lowered.2, &old.2, "array of {text}");
+		assert_eq!(lowered.0, name, "field name of {text}");
 		assert_eq!(strings(&lowered), vec![expected; 3], "values of {text}");
 	}
 }
@@ -103,10 +97,8 @@ fn a_none_variable_lowers_like_a_literal_none_and_not_as_any() {
 	let lowered = env.lowered(&variable("$n"), rows(3)).unwrap();
 	let literal = env.lowered(&none(), rows(3)).unwrap();
 
-	assert_eq!(lowered.0.data_type(), literal.0.data_type());
-	assert_eq!(lowered.0.metadata(), literal.0.metadata());
-	assert_eq!(lowered.0.is_nullable(), literal.0.is_nullable());
-	assert_eq!(lowered.0.name(), "n");
+	assert_eq!(lowered.1, literal.1);
+	assert_eq!(lowered.0, "n");
 	assert_eq!(strings(&lowered), vec!["none"; 3]);
 }
 
@@ -164,9 +156,9 @@ fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 		let expression = field_access(variable("$r"), field);
 		let lowered = env.lowered(&expression, rows(3)).unwrap();
 		let old = recorded.old(&env, &expression, rows(3)).unwrap();
-		assert_eq!(lowered.0, old.0, "field of $r.{field}");
-		assert_eq!(&lowered.1, &old.1, "array of $r.{field}");
-		assert_eq!(lowered.0.name(), field, "field name of $r.{field}");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of $r.{field}");
+		assert_eq!(&lowered.2, &old.2, "array of $r.{field}");
+		assert_eq!(lowered.0, field, "field name of $r.{field}");
 		assert_eq!(strings(&lowered), vec![expected; 3], "values of $r.{field}");
 	}
 }
@@ -208,9 +200,9 @@ fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_ava
 	let read = field_access(variable("$s"), "a");
 	let lowered = env.lowered(&read, rows(3)).unwrap();
 	let old = recorded.old(&env, &read, rows(3)).unwrap();
-	assert_eq!(lowered.0, old.0, "field of $s.a");
-	assert_eq!(&lowered.1, &old.1, "array of $s.a");
-	assert_eq!(lowered.0.name(), "a", "field name of $s.a");
+	assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of $s.a");
+	assert_eq!(&lowered.2, &old.2, "array of $s.a");
+	assert_eq!(lowered.0, "a", "field name of $s.a");
 	assert_eq!(strings(&lowered), vec!["7"; 3], "values of $s.a");
 
 	let expression = field_access(variable("$c"), "a");
@@ -243,8 +235,8 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 		let expression = field_access(variable(text), "a");
 		let lowered = env.lowered(&expression, rows(3)).unwrap();
 		let old = recorded.old(&env, &expression, rows(3)).unwrap();
-		assert_eq!(lowered.0, old.0, "field of {text}.a");
-		assert_eq!(&lowered.1, &old.1, "array of {text}.a");
+		assert_eq!((&lowered.0, &lowered.1), (&old.0, &old.1), "field of {text}.a");
+		assert_eq!(&lowered.2, &old.2, "array of {text}.a");
 		assert_eq!(strings(&lowered), vec!["none"; 3], "values of {text}.a");
 	}
 }
@@ -292,14 +284,15 @@ fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 	]);
 	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
-	let lowered = bind(&variable("$x"), &env.ctx(rows(2))).unwrap();
+	let input = rows(2);
+	let lowered = bind(&variable("$x"), &env.ctx(), &input).unwrap();
 
-	assert_eq!(strings(&run(&lowered, &env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&lowered, &env.ctx(), &input).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
 
 	env.symbols.set("x".to_string(), Variable::scalar(Value::Int32(2)), false).unwrap();
 
-	assert_eq!(strings(&run(&lowered, &env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
+	assert_eq!(strings(&run(&lowered, &env.ctx(), &input).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
 }
 
@@ -308,8 +301,8 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 	// A parameter must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_symbols(symbols(vec![("1", Variable::scalar(Value::Int32(99)))]));
 	let input = batch(vec![
-		masked(factory::int32("a", [5, 0, 20]), vec![true, false, true]),
-		factory::int32("id", [1, 2, 3]),
+		masked(col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]), vec![true, false, true]),
+		col("id", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
 	]);
 	let parameter = Expression::Parameter(ParameterExpression::Ordinal {
 		fragment: frag("$1"),
@@ -325,7 +318,7 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	// A type literal must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![masked(factory::int32("a", [5, 0, 20]), vec![true, false, true])]);
+	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]), vec![true, false, true])]);
 	let int32 = || {
 		Expression::Type(TypeExpression {
 			fragment: frag("int32"),
@@ -339,12 +332,4 @@ fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	let lowered = env.lowered(&expression, input).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["true", "false", "false"]);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }
