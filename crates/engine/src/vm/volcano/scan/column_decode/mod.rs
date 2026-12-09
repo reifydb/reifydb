@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::value::batch::{batch, combine::concat_columns};
-use reifydb_extension::block_encoding::{error::BlockEncodingError, registry::BlockEncodings};
+use reifydb_core::value::batch::combine::concat_columns;
+use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
-	convert::{to_arrow, to_vortex},
+	convert::{dtype_of, to_arrow, to_vortex},
 };
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{system_columns::SystemColumn, value_type::field::to_field},
 };
+use vortex_array::ArrayRef;
 use vortex_session::VortexSession;
 
 pub struct BlockDecoder {
@@ -58,28 +59,25 @@ impl BlockDecoder {
 			for chunk in &chunks.chunks {
 				parts.push(to_arrow(&self.session, name, &chunks.field_type, chunk.clone())?);
 			}
-			stored.push(concat_columns(&parts)?);
+			stored.push(to_vortex(&self.session, &concat_columns(&parts)?)?);
 		}
-		let user_fields: Vec<_> = header
+		let user_fields = header
 			.user
 			.iter()
-			.map(|c| Arc::new(to_field(&c.name, &c.field_type).with_nullable(c.nullable)))
-			.collect();
+			.map(|c| BlockField::from_field(&Arc::new(to_field(&c.name, &c.field_type).with_nullable(c.nullable))))
+			.collect::<Result<Vec<_>, _>>()?;
 		let config = deserialize_encoding_config(&header.name, &header.config)?;
 		let bound = encoding.bind(&user_fields, &config)?;
-		let user = bound.decode(header.version, batch(stored)?)?;
-		if user.num_rows() != rows {
+		let user = bound.decode(header.version, stored)?;
+		if let Some(changed) = user.iter().find(|array| array.len() != rows) {
 			return Err(BlockEncodingError::RowCountChanged {
 				name: header.name.clone(),
 				before: rows,
-				after: user.num_rows(),
+				after: changed.len(),
 			}
 			.into());
 		}
-		let decoded: Vec<_> =
-			user.schema().fields().iter().map(|f| (f.name().clone(), f.data_type().clone())).collect();
-		let expected: Vec<_> = user_fields.iter().map(|f| (f.name().clone(), f.data_type().clone())).collect();
-		if decoded != expected {
+		if !self.decoded_arrays_match(&user_fields, &user)? {
 			return Err(BlockEncodingError::DecodedFieldsDiffer {
 				name: header.name.clone(),
 			}
@@ -87,8 +85,10 @@ impl BlockDecoder {
 		}
 		let mut schema = Vec::with_capacity(header.user.len() + system.len());
 		let mut columns = Vec::with_capacity(header.user.len() + system.len());
-		for ((column, field), array) in header.user.iter().zip(&user_fields).zip(user.columns()) {
-			let imported = to_vortex(&self.session, &(Arc::clone(field), Arc::clone(array)))?;
+		for (column, array) in header.user.iter().zip(user) {
+			let (field, exported) = to_arrow(&self.session, &column.name, &column.field_type, array)?;
+			let field = Arc::new(field.as_ref().clone().with_nullable(column.nullable));
+			let imported = to_vortex(&self.session, &(field, exported))?;
 			columns.push(ColumnChunks::single(
 				column.ty.clone(),
 				column.nullable,
@@ -102,6 +102,19 @@ impl BlockDecoder {
 			columns.push(chunks);
 		}
 		Ok(BlockData::new(Arc::new(schema), columns))
+	}
+
+	fn decoded_arrays_match(&self, fields: &[BlockField], arrays: &[ArrayRef]) -> Result<bool, ValueError> {
+		if fields.len() != arrays.len() {
+			return Ok(false);
+		}
+		for (field, array) in fields.iter().zip(arrays) {
+			let expected = dtype_of(&self.session, &field.name, &field.field_type, field.nullable)?;
+			if !array.dtype().eq_ignore_nullability(&expected) {
+				return Ok(false);
+			}
+		}
+		Ok(true)
 	}
 }
 

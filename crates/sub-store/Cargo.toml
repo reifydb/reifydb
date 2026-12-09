@@ -55,6 +55,7 @@ reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["testing", "column"] }
 reifydb-test-harness = { workspace = true, features = ["column"] }
 tempfile = { workspace = true }
+vortex-array = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

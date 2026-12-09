@@ -14,8 +14,6 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
-arrow-array = { workspace = true, optional = true }
-arrow-schema = { workspace = true, optional = true }
 reifydb-value = { workspace = true }
 reifydb-catalog = { workspace = true, optional = true }
 reifydb-core = { workspace = true, optional = true }
@@ -37,6 +35,7 @@ reifydb-store-multi = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
 reifydb-store-single = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
+vortex-array = { workspace = true, optional = true }
 
 [features]
 default = ["engine", "auth"]
@@ -66,13 +65,12 @@ operator = [
     "dep:reifydb-flow-async",
 ]
 column = [
-    "dep:arrow-array",
-    "dep:arrow-schema",
     "dep:reifydb-extension",
     "dep:reifydb-store-column",
     "reifydb-store-column/testing",
     "dep:reifydb-runtime",
     "reifydb-runtime/testing",
+    "dep:vortex-array",
 ]
 
 [dev-dependencies]

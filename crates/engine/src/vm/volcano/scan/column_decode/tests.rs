@@ -9,8 +9,8 @@ use std::sync::{
 use arrow_array::{Array, Int64Array, RecordBatch, UInt64Array};
 use arrow_schema::FieldRef;
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_extension::block_encoding::{BlockEncoding, BoundBlockEncoding, registry::BlockEncodings};
+use reifydb_core::value::column::factory;
+use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn, ColumnChunks},
 	convert::to_vortex,
@@ -28,6 +28,7 @@ use reifydb_value::{
 		value_type::{ValueType, field::from_field},
 	},
 };
+use vortex_array::ArrayRef as VortexArrayRef;
 
 use super::BlockDecoder;
 
@@ -42,7 +43,7 @@ impl BlockEncoding for Counting {
 
 	fn bind(
 		&self,
-		user: &[FieldRef],
+		user: &[BlockField],
 		config: &[(String, Value)],
 	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
 		Ok(Box::new(BoundCounting {
@@ -58,15 +59,15 @@ struct BoundCounting {
 }
 
 impl BoundBlockEncoding for BoundCounting {
-	fn stored_fields(&self) -> Vec<FieldRef> {
+	fn stored_fields(&self) -> Vec<BlockField> {
 		self.inner.stored_fields()
 	}
 
-	fn encode(&self, user: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn encode(&self, user: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
 		self.inner.encode(user)
 	}
 
-	fn decode(&self, version: u32, stored: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn decode(&self, version: u32, stored: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
 		self.decodes.fetch_add(1, Ordering::SeqCst);
 		self.inner.decode(version, stored)
 	}
@@ -81,7 +82,7 @@ impl BlockEncoding for Truncating {
 
 	fn bind(
 		&self,
-		user: &[FieldRef],
+		user: &[BlockField],
 		config: &[(String, Value)],
 	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
 		Ok(Box::new(BoundTruncating(DeltaEncoding::new().bind(user, config)?)))
@@ -91,17 +92,18 @@ impl BlockEncoding for Truncating {
 struct BoundTruncating(Box<dyn BoundBlockEncoding>);
 
 impl BoundBlockEncoding for BoundTruncating {
-	fn stored_fields(&self) -> Vec<FieldRef> {
+	fn stored_fields(&self) -> Vec<BlockField> {
 		self.0.stored_fields()
 	}
 
-	fn encode(&self, user: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn encode(&self, user: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
 		self.0.encode(user)
 	}
 
-	fn decode(&self, version: u32, stored: RecordBatch) -> Result<RecordBatch, ValueError> {
-		let user = self.0.decode(version, stored)?;
-		Ok(user.project(&[0]).unwrap())
+	fn decode(&self, version: u32, stored: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
+		let mut user = self.0.decode(version, stored)?;
+		user.truncate(1);
+		Ok(user)
 	}
 }
 
@@ -131,14 +133,20 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 			field_type: from_field(field).unwrap(),
 		})
 		.collect();
-	let user_batch = batch(user).unwrap();
-	let bound = DeltaEncoding::new().bind(user_batch.schema().fields(), &config()).unwrap();
-	let stored = bound.encode(user_batch).unwrap();
+	let user_fields: Vec<_> = user.iter().map(|(field, _)| BlockField::from_field(field).unwrap()).collect();
+	let user_arrays = user.iter().map(|column| to_vortex(&new_session(), column).unwrap()).collect();
+	let bound = DeltaEncoding::new().bind(&user_fields, &config()).unwrap();
+	let stored = bound.encode(user_arrays).unwrap();
 	let mut schema = Vec::new();
 	let mut columns = Vec::new();
-	for (field, array) in stored.schema().fields().iter().zip(stored.columns()) {
-		columns.push(chunks(&(field.clone(), array.clone())));
-		schema.push((field.name().clone(), ValueType::Int64, false));
+	for (field, array) in bound.stored_fields().into_iter().zip(stored) {
+		columns.push(ColumnChunks::single(
+			field.field_type.value_type.clone().unwrap(),
+			field.nullable,
+			field.field_type.clone(),
+			array,
+		));
+		schema.push((field.name.clone(), ValueType::Int64, false));
 	}
 	let system = [
 		factory::uint64(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),

@@ -27,6 +27,8 @@ pub use api::{
 };
 pub use arrow_array;
 pub use arrow_schema;
+#[cfg(feature = "column")]
+pub use vortex_array;
 pub use builder::{
 	DatabaseBuilder, EmbeddedBuilder, InterceptBuilder, ServerBuilder, WithInterceptorBuilder, WithSubsystem,
 };

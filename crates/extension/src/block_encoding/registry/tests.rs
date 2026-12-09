@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::FieldRef;
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::BlockEncodings;
-use crate::block_encoding::{BlockEncoding, BoundBlockEncoding};
+use crate::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding};
 
 struct Fixed(u32);
 
@@ -16,7 +15,7 @@ impl BlockEncoding for Fixed {
 
 	fn bind(
 		&self,
-		_user: &[FieldRef],
+		_user: &[BlockField],
 		_config: &[(String, Value)],
 	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
 		unreachable!("registry tests never bind")

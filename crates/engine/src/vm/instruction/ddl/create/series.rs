@@ -9,7 +9,7 @@ use reifydb_catalog::{
 };
 use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_evaluate::stack::Variable;
-use reifydb_extension::block_encoding::error::BlockEncodingError;
+use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_rql::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
@@ -44,7 +44,11 @@ pub(crate) fn create_series(
 			.into());
 		};
 		let config = deserialize_encoding_config(&encoding.name, &encoding.config)?;
-		let user_fields = result.encoding_user_fields();
+		let user_fields = result
+			.encoding_user_fields()
+			.iter()
+			.map(BlockField::from_field)
+			.collect::<Result<Vec<_>, _>>()?;
 		let bound = block_encoding.bind(&user_fields, &config)?;
 		let stored_fields = bound.stored_fields();
 		for column in once(result.key.column()).chain(result.tag.is_some().then_some("tag")) {
@@ -52,7 +56,7 @@ pub(crate) fn create_series(
 				name: encoding.name.clone(),
 				column: column.to_string(),
 			};
-			let user_field = user_fields.iter().find(|field| field.name() == column).ok_or_else(changed)?;
+			let user_field = user_fields.iter().find(|field| field.name == column).ok_or_else(changed)?;
 			if !stored_fields.iter().any(|field| field == user_field) {
 				return Err(changed().into());
 			}

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::Int64Array;
+use std::sync::Arc;
+
 use arrow_schema::{DataType, Field, Schema};
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_core::interface::catalog::{
@@ -10,7 +11,7 @@ use reifydb_core::interface::catalog::{
 	series::{Series, SeriesEncoding, SeriesKey},
 };
 use reifydb_engine::vm::volcano::scan::column_encode::{compress_columns, encode_series_block};
-use reifydb_extension::block_encoding::{BlockEncoding, BoundBlockEncoding, registry::BlockEncodings};
+use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
 use reifydb_store_column::{compress::Compressor, session::new_session};
 use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{
@@ -20,6 +21,8 @@ use reifydb_value::{
 		system_columns::stamp_system_columns,
 	},
 };
+
+use vortex_array::{ArrayRef as VortexArrayRef, IntoArray, arrays::PrimitiveArray};
 
 use super::*;
 
@@ -42,7 +45,7 @@ impl BlockEncoding for Faulty {
 
 	fn bind(
 		&self,
-		user: &[FieldRef],
+		user: &[BlockField],
 		_config: &[(String, Value)],
 	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
 		Ok(Box::new(BoundFaulty {
@@ -54,41 +57,47 @@ impl BlockEncoding for Faulty {
 
 struct BoundFaulty {
 	fault: Fault,
-	user: Vec<FieldRef>,
+	user: Vec<BlockField>,
+}
+
+impl BoundFaulty {
+	fn index_of(&self, name: &str) -> usize {
+		self.user.iter().position(|field| field.name == name).unwrap()
+	}
 }
 
 impl BoundBlockEncoding for BoundFaulty {
-	fn stored_fields(&self) -> Vec<FieldRef> {
+	fn stored_fields(&self) -> Vec<BlockField> {
 		self.user.clone()
 	}
 
-	fn encode(&self, user: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn encode(&self, user: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
+		let rows = user[0].len();
 		match self.fault {
-			Fault::DropRow => Ok(user.slice(0, user.num_rows() - 1)),
+			Fault::DropRow => Ok(user.into_iter().map(|array| array.slice(0..rows - 1).unwrap()).collect()),
 			Fault::ExtraField => {
-				let mut fields = self.user.clone();
-				fields.push(Arc::new(Field::new("extra", DataType::Int64, false)));
-				let mut columns = user.columns().to_vec();
-				columns.push(Arc::new(Int64Array::from(vec![0; user.num_rows()])));
-				Ok(RecordBatch::try_new(Arc::new(Schema::new(fields)), columns).unwrap())
+				let mut columns = user;
+				columns.push(PrimitiveArray::from_iter(vec![0i64; rows]).into_array());
+				Ok(columns)
 			}
 			Fault::RewriteTag => {
-				let index = user.schema().index_of("tag").unwrap();
-				let mut columns = user.columns().to_vec();
-				columns[index] = factory::uint8("tag", vec![9u8; user.num_rows()]).1;
-				Ok(RecordBatch::try_new(user.schema(), columns).unwrap())
+				let index = self.index_of("tag");
+				let mut columns = user;
+				columns[index] = PrimitiveArray::from_iter(vec![9u8; rows]).into_array();
+				Ok(columns)
 			}
 			Fault::Lossy => Ok(user),
 		}
 	}
 
-	fn decode(&self, _version: u32, stored: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn decode(&self, _version: u32, stored: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
 		match self.fault {
 			Fault::Lossy => {
-				let index = stored.schema().index_of("value").unwrap();
-				let mut columns = stored.columns().to_vec();
-				columns[index] = Arc::new(Int64Array::from(vec![0; stored.num_rows()]));
-				Ok(RecordBatch::try_new(stored.schema(), columns).unwrap())
+				let index = self.index_of("value");
+				let rows = stored[0].len();
+				let mut columns = stored;
+				columns[index] = PrimitiveArray::from_iter(vec![0i64; rows]).into_array();
+				Ok(columns)
 			}
 			_ => Ok(stored),
 		}

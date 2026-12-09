@@ -16,7 +16,7 @@ default = ["tokio", "sqlite"]
 tokio = []
 sqlite = ["reifydb-store-multi/sqlite", "reifydb-store-single/sqlite"]
 testing = ["reifydb-flow-sync/testing", "reifydb-flow/testing", "reifydb-transaction/testing"]
-column = ["dep:reifydb-store-column", "dep:vortex-session"]
+column = ["dep:reifydb-store-column", "dep:vortex-array", "dep:vortex-session"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }
@@ -49,6 +49,7 @@ bumpalo = { workspace = true }
 smallvec = { workspace = true }
 tracing = { workspace = true }
 postcard = { workspace = true }
+vortex-array = { workspace = true, optional = true }
 vortex-session = { workspace = true, optional = true }
 
 [dev-dependencies]

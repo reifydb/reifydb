@@ -20,6 +20,7 @@ path = "src/ohlcv/main.rs"
 
 [dependencies]
 reifydb = { workspace = true, features = ["alloc-jemalloc", "column"] }
+vortex-array = { workspace = true }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

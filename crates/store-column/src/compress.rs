@@ -50,6 +50,10 @@ impl Compressor {
 		}
 	}
 
+	pub fn session(&self) -> &VortexSession {
+		&self.session
+	}
+
 	pub fn compress(&self, ty: ValueType, column: &(FieldRef, ArrowArrayRef)) -> Result<ColumnChunks, ValueError> {
 		let field_type = from_field(&column.0)?;
 		let imported = to_vortex(&self.session, column)?;

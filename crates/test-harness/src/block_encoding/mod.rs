@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{Array, ArrayRef, Int64Array, RecordBatch};
-use arrow_schema::{DataType, Field, FieldRef, Schema};
-use reifydb_extension::block_encoding::{BlockEncoding, BoundBlockEncoding, error::BlockEncodingError};
-use reifydb_value::{error::ValueError, value::Value};
+use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
+};
+use vortex_array::{
+	ArrayRef, IntoArray, VortexSessionExecute,
+	arrays::PrimitiveArray,
+	dtype::{DType, PType},
+	legacy_session,
+};
 
 pub const DELTA: &str = "delta";
 
@@ -39,65 +47,70 @@ impl BlockEncoding for DeltaEncoding {
 
 	fn bind(
 		&self,
-		user: &[FieldRef],
+		user: &[BlockField],
 		config: &[(String, Value)],
 	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
 		let column = match config {
 			[(key, Value::Utf8(column))] if key == "column" => column.clone(),
 			_ => return Err(invalid(format!("expects exactly `column`, got {config:?}")).into()),
 		};
-		let field = user
+		let index = user
 			.iter()
-			.find(|field| field.name() == &column)
+			.position(|field| field.name == column)
 			.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
-		if field.data_type() != &DataType::Int64 || field.is_nullable() {
-			return Err(invalid(format!("`{column}` must be int64, found {}", field.data_type())).into());
+		let field = &user[index];
+		if field.field_type.value_type != Some(ValueType::Int64) || field.nullable {
+			return Err(invalid(format!("`{column}` must be int64, found {}", type_name(field))).into());
 		}
 		let stored_name = format!("{column}_delta");
-		if user.iter().any(|field| field.name() == &stored_name) {
+		if user.iter().any(|field| field.name == stored_name) {
 			return Err(invalid(format!("`{stored_name}` is already a column of the series")).into());
 		}
-		let stored = user
-			.iter()
-			.map(|field| match field.name() == &column {
-				true => Arc::new(Field::new(&stored_name, DataType::Int64, false)),
-				false => Arc::clone(field),
-			})
-			.collect();
+		let mut stored = user.to_vec();
+		stored[index] = BlockField {
+			name: stored_name.clone(),
+			field_type: FieldType {
+				value_type: Some(ValueType::Int64),
+				..FieldType::default()
+			},
+			nullable: false,
+		};
 		Ok(Box::new(BoundDelta {
 			version: self.version,
+			index,
 			column,
 			stored_name,
-			user: user.to_vec(),
 			stored,
+			width: user.len(),
 		}))
 	}
 }
 
 struct BoundDelta {
 	version: u32,
+	index: usize,
 	column: String,
 	stored_name: String,
-	user: Vec<FieldRef>,
-	stored: Vec<FieldRef>,
+	stored: Vec<BlockField>,
+	width: usize,
 }
 
 impl BoundBlockEncoding for BoundDelta {
-	fn stored_fields(&self) -> Vec<FieldRef> {
+	fn stored_fields(&self) -> Vec<BlockField> {
 		self.stored.clone()
 	}
 
-	fn encode(&self, user: RecordBatch) -> Result<RecordBatch, ValueError> {
-		reshape(&user, &self.column, &self.stored, encode_deltas)
+	fn encode(&self, user: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError> {
+		reshape(user, self.width, self.index, &self.column, encode_deltas)
 	}
 
-	fn decode(&self, version: u32, stored: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn decode(&self, version: u32, stored: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError> {
 		if version == 0 || version > self.version {
 			return Err(
 				invalid(format!("cannot decode version {version}, knows 1 to {}", self.version)).into()
 			);
 		}
-		reshape(&stored, &self.stored_name, &self.user, decode_deltas)
+		reshape(stored, self.width, self.index, &self.stored_name, decode_deltas)
 	}
 }
 
@@ -108,21 +121,33 @@ fn invalid(reason: String) -> BlockEncodingError {
 	}
 }
 
+fn type_name(field: &BlockField) -> String {
+	match &field.field_type.value_type {
+		Some(value_type) => value_type.to_string(),
+		None => "none".to_string(),
+	}
+}
+
 fn reshape(
-	batch: &RecordBatch,
+	mut arrays: Vec<ArrayRef>,
+	width: usize,
+	index: usize,
 	from: &str,
-	fields: &[FieldRef],
 	step: fn(&[i64]) -> Vec<i64>,
-) -> Result<RecordBatch, ValueError> {
-	let source = batch
-		.column_by_name(from)
-		.and_then(|array| array.as_any().downcast_ref::<Int64Array>())
-		.ok_or_else(|| invalid(format!("block has no int64 column `{from}`")))?;
-	let changed: ArrayRef = Arc::new(Int64Array::from(step(source.values())));
-	let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
-	let index = batch.schema().index_of(from).map_err(|e| invalid(e.to_string()))?;
-	columns[index] = changed;
-	RecordBatch::try_new(Arc::new(Schema::new(fields.to_vec())), columns).map_err(|e| invalid(e.to_string()).into())
+) -> Result<Vec<ArrayRef>, ValueError> {
+	let missing = || invalid(format!("block has no int64 column `{from}`"));
+	if arrays.len() != width {
+		return Err(invalid(format!("block has {} columns, expected {width}", arrays.len())).into());
+	}
+	if !matches!(arrays[index].dtype(), DType::Primitive(PType::I64, _)) {
+		return Err(missing().into());
+	}
+	let source = arrays[index]
+		.clone()
+		.execute::<PrimitiveArray>(&mut legacy_session().create_execution_ctx())
+		.map_err(|err| invalid(err.to_string()))?;
+	arrays[index] = PrimitiveArray::from_iter(step(source.as_slice::<i64>())).into_array();
+	Ok(arrays)
 }
 
 fn encode_deltas(values: &[i64]) -> Vec<i64> {

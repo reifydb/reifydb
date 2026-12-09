@@ -8,6 +8,7 @@ use arrow_array::{
 	IntervalMonthDayNanoArray, LargeBinaryArray, LargeStringArray, StructArray, TimestampNanosecondArray,
 	UInt8Array,
 	cast::AsArray,
+	new_empty_array,
 	types::{
 		Int32Type, Int64Type, IntervalMonthDayNano, IntervalMonthDayNanoType, TimestampNanosecondType,
 		UInt8Type,
@@ -22,7 +23,7 @@ use reifydb_value::{
 		value_type::field::{FieldType, to_field},
 	},
 };
-use vortex_array::{ArrayRef, VortexSessionExecute};
+use vortex_array::{ArrayRef, VortexSessionExecute, dtype::DType};
 use vortex_arrow::ArrowSessionExt;
 use vortex_session::VortexSession;
 
@@ -47,6 +48,17 @@ pub fn to_arrow(
 	let exported = session.arrow().execute_arrow(array, Some(&plain), &mut ctx).map_err(vortex("export"))?;
 	let restored = unshape(name, &exported, target.data_type())?;
 	Ok((Arc::new(target), restored))
+}
+
+pub fn dtype_of(
+	session: &VortexSession,
+	name: &str,
+	field_type: &FieldType,
+	nullable: bool,
+) -> Result<DType, ValueError> {
+	let field = Arc::new(to_field(name, field_type).with_nullable(nullable));
+	let empty = new_empty_array(field.data_type());
+	Ok(to_vortex(session, &(field, empty))?.dtype().clone())
 }
 
 fn reshape(array: &ArrowArrayRef) -> ArrowArrayRef {
