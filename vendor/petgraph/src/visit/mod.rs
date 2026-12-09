@@ -64,7 +64,6 @@
 // so that they can use the trait template macros
 pub use self::filter::*;
 pub use self::reversed::*;
-pub use self::undirected_adaptor::*;
 
 #[macro_use]
 mod macros;
@@ -74,10 +73,9 @@ mod traversal;
 pub use self::dfsvisit::*;
 pub use self::traversal::*;
 
-use core::hash::{BuildHasher, Hash};
-
 use fixedbitset::FixedBitSet;
-use hashbrown::HashSet;
+use std::collections::HashSet;
+use std::hash::{BuildHasher, Hash};
 
 use super::EdgeType;
 use crate::prelude::Direction;
@@ -105,7 +103,7 @@ GraphBase! {delegate_impl [['a, G], G, &'a mut G, deref]}
 /// A copyable reference to a graph.
 pub trait GraphRef: Copy + GraphBase {}
 
-impl<G> GraphRef for &G where G: GraphBase {}
+impl<'a, G> GraphRef for &'a G where G: GraphBase {}
 
 trait_template! {
 /// Access to the neighbors of each node
@@ -234,7 +232,7 @@ pub trait EdgeRef: Copy {
     fn id(&self) -> Self::EdgeId;
 }
 
-impl<N, E> EdgeRef for (N, N, &E)
+impl<'a, N, E> EdgeRef for (N, N, &'a E)
 where
     N: Copy,
 {
@@ -292,7 +290,7 @@ where
     }
 }
 
-impl<Id, W> NodeRef for (Id, &W)
+impl<'a, Id, W> NodeRef for (Id, &'a W)
 where
     Id: Copy,
 {
@@ -345,10 +343,8 @@ trait_template! {
         /// (suitable for the size of a bitmap).
         fn node_bound(self: &Self) -> usize;
         /// Convert `a` to an integer index.
-        #[track_caller]
         fn to_index(self: &Self, a: Self::NodeId) -> usize;
         /// Convert `i` to a node index. `i` must be a valid value in the graph.
-        #[track_caller]
         fn from_index(self: &Self, i: usize) -> Self::NodeId;
     }
 }
@@ -364,10 +360,8 @@ trait_template! {
         /// (suitable for the size of a bitmap).
         fn edge_bound(self: &Self) -> usize;
         /// Convert `a` to an integer index.
-        #[track_caller]
         fn to_index(self: &Self, a: Self::EdgeId) -> usize;
         /// Convert `i` to an edge index. `i` must be a valid value in the graph.
-        #[track_caller]
         fn from_index(self: &Self, i: usize) -> Self::EdgeId;
     }
 }
@@ -404,11 +398,6 @@ pub trait VisitMap<N> {
 
     /// Return whether `a` has been visited before.
     fn is_visited(&self, a: &N) -> bool;
-
-    /// Mark `a` as unvisited.
-    ///
-    /// Return **true** if this vertex was marked as visited at the time of unsetting it, false otherwise.
-    fn unvisit(&mut self, _a: N) -> bool;
 }
 
 impl<Ix> VisitMap<Ix> for FixedBitSet
@@ -420,14 +409,6 @@ where
     }
     fn is_visited(&self, x: &Ix) -> bool {
         self.contains(x.index())
-    }
-
-    fn unvisit(&mut self, x: Ix) -> bool {
-        if self.is_visited(&x) {
-            self.toggle(x.index());
-            return true;
-        }
-        false
     }
 }
 
@@ -441,28 +422,6 @@ where
     }
     fn is_visited(&self, x: &N) -> bool {
         self.contains(x)
-    }
-
-    fn unvisit(&mut self, x: N) -> bool {
-        self.remove(&x)
-    }
-}
-
-#[cfg(feature = "std")]
-impl<N, S> VisitMap<N> for std::collections::HashSet<N, S>
-where
-    N: Hash + Eq,
-    S: BuildHasher,
-{
-    fn visit(&mut self, x: N) -> bool {
-        self.insert(x)
-    }
-    fn is_visited(&self, x: &N) -> bool {
-        self.contains(x)
-    }
-
-    fn unvisit(&mut self, x: N) -> bool {
-        self.remove(&x)
     }
 }
 
@@ -518,4 +477,3 @@ EdgeCount! {delegate_impl []}
 
 mod filter;
 mod reversed;
-mod undirected_adaptor;

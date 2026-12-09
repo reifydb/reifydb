@@ -27,6 +27,7 @@ thiserror = { workspace = true }
 
 uuid = { workspace = true }
 num-traits = { workspace = true }
+ethnum = { workspace = true }
 arrow-buffer = { workspace = true }
 arrow-array = { workspace = true }
 arrow-schema = { workspace = true }

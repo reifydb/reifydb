@@ -1,6 +1,7 @@
 //! Formatting utils
 
-use core::{cell::RefCell, fmt};
+use std::cell::RefCell;
+use std::fmt;
 
 /// Format the iterator like a map
 pub struct DebugMap<F>(pub F);
@@ -44,7 +45,7 @@ pub struct Format<'a, I> {
 }
 
 pub trait IterFormatExt: Iterator {
-    fn format(self, separator: &str) -> Format<'_, Self>
+    fn format(self, separator: &str) -> Format<Self>
     where
         Self: Sized,
     {
@@ -57,7 +58,7 @@ pub trait IterFormatExt: Iterator {
 
 impl<I> IterFormatExt for I where I: Iterator {}
 
-impl<I> Format<'_, I>
+impl<'a, I> Format<'a, I>
 where
     I: Iterator,
 {

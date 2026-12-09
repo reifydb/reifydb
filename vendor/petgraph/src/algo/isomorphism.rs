@@ -1,5 +1,4 @@
-use alloc::{vec, vec::Vec};
-use core::convert::TryFrom;
+use std::convert::TryFrom;
 
 use crate::data::DataMap;
 use crate::visit::EdgeCount;
@@ -51,7 +50,7 @@ mod state {
             let c0 = g.node_count();
             Vf2State {
                 graph: g,
-                mapping: vec![usize::MAX; c0],
+                mapping: vec![std::usize::MAX; c0],
                 out: vec![0; c0],
                 ins: vec![0; c0 * (g.is_directed() as usize)],
                 out_size: 0,
@@ -92,7 +91,7 @@ mod state {
         /// Restore the state to before the last added mapping
         pub fn pop_mapping(&mut self, from: G::NodeId) {
             // undo (n, m) mapping
-            self.mapping[self.graph.to_index(from)] = usize::MAX;
+            self.mapping[self.graph.to_index(from)] = std::usize::MAX;
 
             // unmark in ins and outs
             for ix in self.graph.neighbors_directed(from, Outgoing) {
@@ -119,7 +118,7 @@ mod state {
                 .iter()
                 .enumerate()
                 .find(move |&(index, &elt)| {
-                    elt > 0 && self.mapping[from_index + index] == usize::MAX
+                    elt > 0 && self.mapping[from_index + index] == std::usize::MAX
                 })
                 .map(|(index, _)| index)
         }
@@ -133,7 +132,7 @@ mod state {
                 .iter()
                 .enumerate()
                 .find(move |&(index, &elt)| {
-                    elt > 0 && self.mapping[from_index + index] == usize::MAX
+                    elt > 0 && self.mapping[from_index + index] == std::usize::MAX
                 })
                 .map(|(index, _)| index)
         }
@@ -143,7 +142,7 @@ mod state {
             self.mapping[from_index..]
                 .iter()
                 .enumerate()
-                .find(|&(_, &elt)| elt == usize::MAX)
+                .find(|&(_, &elt)| elt == std::usize::MAX)
                 .map(|(index, _)| index)
         }
     }
@@ -321,7 +320,7 @@ mod matching {
                     } else {
                         field!(st, 1 - $j).graph.to_index(field!(nodes, 1 - $j))
                     };
-                    if m_neigh == usize::MAX {
+                    if m_neigh == std::usize::MAX {
                         continue;
                     }
                     let has_edge = field!(st, 1 - $j).graph.is_adjacent(
@@ -347,7 +346,7 @@ mod matching {
                     pred_count += 1;
                     // the self loop case is handled in outgoing
                     let m_neigh = field!(st, $j).mapping[field!(st, $j).graph.to_index(n_neigh)];
-                    if m_neigh == usize::MAX {
+                    if m_neigh == std::usize::MAX {
                         continue;
                     }
                     let has_edge = field!(st, 1 - $j).graph.is_adjacent(
@@ -405,7 +404,7 @@ mod matching {
                         } else {
                             field!(st, 1 - $j).graph.to_index(field!(nodes, 1 - $j))
                         };
-                        if m_neigh == usize::MAX {
+                        if m_neigh == std::usize::MAX {
                             continue;
                         }
 
@@ -432,7 +431,7 @@ mod matching {
                             // the self loop case is handled in outgoing
                             let m_neigh =
                                 field!(st, $j).mapping[field!(st, $j).graph.to_index(n_neigh)];
-                            if m_neigh == usize::MAX {
+                            if m_neigh == std::usize::MAX {
                                 continue;
                             }
 
@@ -553,7 +552,35 @@ mod matching {
         st.1.push_mapping(nodes.1, st.0.graph.to_index(nodes.0));
     }
 
-    // Note: This function will not find the empty isomorphism (i.e., if g0 is the empty graph).
+    /// Return Some(bool) if isomorphism is decided, else None.
+    pub fn try_match<G0, G1, NM, EM>(
+        st: &mut (Vf2State<'_, G0>, Vf2State<'_, G1>),
+        node_match: &mut NM,
+        edge_match: &mut EM,
+        match_subgraph: bool,
+    ) -> Option<bool>
+    where
+        G0: NodeCompactIndexable
+            + EdgeCount
+            + GetAdjacencyMatrix
+            + GraphProp
+            + IntoNeighborsDirected,
+        G1: NodeCompactIndexable
+            + EdgeCount
+            + GetAdjacencyMatrix
+            + GraphProp
+            + IntoNeighborsDirected,
+        NM: NodeMatcher<G0, G1>,
+        EM: EdgeMatcher<G0, G1>,
+    {
+        let mut stack = vec![Frame::Outer];
+        if isomorphisms(st, node_match, edge_match, match_subgraph, &mut stack).is_some() {
+            Some(true)
+        } else {
+            None
+        }
+    }
+
     fn isomorphisms<G0, G1, NM, EM>(
         st: &mut (Vf2State<'_, G0>, Vf2State<'_, G1>),
         node_match: &mut NM,
@@ -575,6 +602,10 @@ mod matching {
         NM: NodeMatcher<G0, G1>,
         EM: EdgeMatcher<G0, G1>,
     {
+        if st.0.is_complete() {
+            return Some(st.0.mapping.clone());
+        }
+
         // A "depth first" search of a valid mapping from graph 1 to graph 2
         // F(s, n, m) -- evaluate state s and add mapping n <-> m
         // Find least T1out node (in st.out[1] but not in M[1])
@@ -665,8 +696,6 @@ mod matching {
         edge_match: &'c mut EM,
         match_subgraph: bool,
         stack: Vec<Frame<G0, G1>>,
-        // if this is `Some(iter)` we're overriding any calls to `isomorphisms()` with calls to `iter` instead. that is, we return the single known mapping once.
-        iter_override: Option<Option<Vec<usize>>>,
     }
 
     impl<'a, 'b, 'c, G0, G1, NM, EM> GraphMatcher<'a, 'b, 'c, G0, G1, NM, EM>
@@ -692,25 +721,17 @@ mod matching {
             match_subgraph: bool,
         ) -> Self {
             let stack = vec![Frame::Outer];
-            let st = (Vf2State::new(g0), Vf2State::new(g1));
-            let iter_override = if st.0.is_complete() {
-                // the initial state is already complete. if this is the case, need to return the mapping immediately, because `next_candidate` in Frame::Outer will not succeed.
-                Some(Some(st.0.mapping.clone()))
-            } else {
-                None
-            };
             Self {
-                st,
+                st: (Vf2State::new(g0), Vf2State::new(g1)),
                 node_match,
                 edge_match,
                 match_subgraph,
                 stack,
-                iter_override,
             }
         }
     }
 
-    impl<G0, G1, NM, EM> Iterator for GraphMatcher<'_, '_, '_, G0, G1, NM, EM>
+    impl<'a, 'b, 'c, G0, G1, NM, EM> Iterator for GraphMatcher<'a, 'b, 'c, G0, G1, NM, EM>
     where
         G0: NodeCompactIndexable
             + EdgeCount
@@ -728,10 +749,6 @@ mod matching {
         type Item = Vec<usize>;
 
         fn next(&mut self) -> Option<Self::Item> {
-            if let Some(iter) = self.iter_override.as_mut() {
-                // if we are overriding calls to `isomorphisms`, we return the mapping once
-                return iter.take();
-            }
             isomorphisms(
                 &mut self.st,
                 self.node_match,
@@ -785,19 +802,17 @@ mod matching {
     }
 }
 
-/// Return `true` if the graphs `g0` and `g1` are isomorphic.
+/// \[Generic\] Return `true` if the graphs `g0` and `g1` are isomorphic.
 ///
 /// Using the VF2 algorithm, only matching graph syntactically (graph
 /// structure).
 ///
-/// The graphs should not be [multigraphs].
+/// The graphs should not be multigraphs.
 ///
 /// **Reference**
 ///
 /// * Luigi P. Cordella, Pasquale Foggia, Carlo Sansone, Mario Vento;
 ///   *A (Sub)Graph Isomorphism Algorithm for Matching Large Graphs*
-///
-/// [multigraphs]: https://en.wikipedia.org/wiki/Multigraph
 pub fn is_isomorphic<G0, G1>(g0: G0, g1: G1) -> bool
 where
     G0: NodeCompactIndexable + EdgeCount + GetAdjacencyMatrix + GraphProp + IntoNeighborsDirected,
@@ -811,19 +826,17 @@ where
         return false;
     }
 
-    self::matching::GraphMatcher::new(&g0, &g1, &mut NoSemanticMatch, &mut NoSemanticMatch, false)
-        .next()
-        .is_some()
+    let mut st = (Vf2State::new(&g0), Vf2State::new(&g1));
+    self::matching::try_match(&mut st, &mut NoSemanticMatch, &mut NoSemanticMatch, false)
+        .unwrap_or(false)
 }
 
-/// Return `true` if the graphs `g0` and `g1` are isomorphic.
+/// \[Generic\] Return `true` if the graphs `g0` and `g1` are isomorphic.
 ///
 /// Using the VF2 algorithm, examining both syntactic and semantic
 /// graph isomorphism (graph structure and matching node and edge weights).
 ///
-/// The graphs should not be [multigraphs].
-///
-/// [multigraphs]: https://en.wikipedia.org/wiki/Multigraph
+/// The graphs should not be multigraphs.
 pub fn is_isomorphic_matching<G0, G1, NM, EM>(
     g0: G0,
     g1: G1,
@@ -850,21 +863,20 @@ where
         return false;
     }
 
-    self::matching::GraphMatcher::new(&g0, &g1, &mut node_match, &mut edge_match, false)
-        .next()
-        .is_some()
+    let mut st = (Vf2State::new(&g0), Vf2State::new(&g1));
+    self::matching::try_match(&mut st, &mut node_match, &mut edge_match, false).unwrap_or(false)
 }
 
-/// Return `true` if `g0` is isomorphic to a subgraph of `g1`.
+/// \[Generic\] Return `true` if `g0` is isomorphic to a subgraph of `g1`.
 ///
 /// Using the VF2 algorithm, only matching graph syntactically (graph
 /// structure).
 ///
-/// The graphs should not be [multigraphs].
+/// The graphs should not be multigraphs.
 ///
 /// # Subgraph isomorphism
 ///
-/// (adapted from [`networkx` documentation][networkx_vf2])
+/// (adapted from [`networkx` documentation](https://networkx.github.io/documentation/stable/reference/algorithms/isomorphism.vf2.html))
 ///
 /// Graph theory literature can be ambiguous about the meaning of the above statement,
 /// and we seek to clarify it now.
@@ -888,9 +900,6 @@ where
 ///
 /// * Luigi P. Cordella, Pasquale Foggia, Carlo Sansone, Mario Vento;
 ///   *A (Sub)Graph Isomorphism Algorithm for Matching Large Graphs*
-///
-/// [networkx_vf2]: https://networkx.github.io/documentation/stable/reference/algorithms/isomorphism.vf2.html
-/// [multigraphs]: https://en.wikipedia.org/wiki/Multigraph
 pub fn is_isomorphic_subgraph<G0, G1>(g0: G0, g1: G1) -> bool
 where
     G0: NodeCompactIndexable + EdgeCount + GetAdjacencyMatrix + GraphProp + IntoNeighborsDirected,
@@ -904,19 +913,17 @@ where
         return false;
     }
 
-    self::matching::GraphMatcher::new(&g0, &g1, &mut NoSemanticMatch, &mut NoSemanticMatch, true)
-        .next()
-        .is_some()
+    let mut st = (Vf2State::new(&g0), Vf2State::new(&g1));
+    self::matching::try_match(&mut st, &mut NoSemanticMatch, &mut NoSemanticMatch, true)
+        .unwrap_or(false)
 }
 
-/// Return `true` if `g0` is isomorphic to a subgraph of `g1`.
+/// \[Generic\] Return `true` if `g0` is isomorphic to a subgraph of `g1`.
 ///
 /// Using the VF2 algorithm, examining both syntactic and semantic
 /// graph isomorphism (graph structure and matching node and edge weights).
 ///
-/// The graphs should not be [multigraphs].
-///
-/// [multigraphs]: https://en.wikipedia.org/wiki/Multigraph
+/// The graphs should not be multigraphs.
 pub fn is_isomorphic_subgraph_matching<G0, G1, NM, EM>(
     g0: G0,
     g1: G1,
@@ -943,9 +950,8 @@ where
         return false;
     }
 
-    self::matching::GraphMatcher::new(&g0, &g1, &mut node_match, &mut edge_match, true)
-        .next()
-        .is_some()
+    let mut st = (Vf2State::new(&g0), Vf2State::new(&g1));
+    self::matching::try_match(&mut st, &mut node_match, &mut edge_match, true).unwrap_or(false)
 }
 
 /// Using the VF2 algorithm, examine both syntactic and semantic graph
@@ -953,9 +959,7 @@ where
 /// if `g0` is isomorphic to a subgraph of `g1`, return the mappings between
 /// them.
 ///
-/// The graphs should not be [multigraphs].
-///
-/// [multigraphs]: https://en.wikipedia.org/wiki/Multigraph
+/// The graphs should not be multigraphs.
 pub fn subgraph_isomorphisms_iter<'a, G0, G1, NM, EM>(
     g0: &'a G0,
     g1: &'a G1,

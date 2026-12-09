@@ -347,6 +347,7 @@ once_cell = { version = "=1.21.4" }
 uuid = { version = "=1.27.0", default-features = false, features = ["serde", "std"] }
 num-traits = { version = "=0.2.19" }
 arrow-buffer = { version = "=59.3.0" }
+ethnum = { version = "=1.5.3" }
 arrow-array = { version = "=59.3.0" }
 arrow-data = { version = "=59.3.0" }
 arrow-schema = { version = "=59.3.0" }
