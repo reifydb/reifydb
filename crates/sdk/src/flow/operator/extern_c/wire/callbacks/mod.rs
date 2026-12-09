@@ -60,6 +60,4 @@ pub struct OperatorCallbacks {
 		ids_out: *mut u128,
 		id_width_out: *mut u8,
 	) -> i32,
-
-	pub builder_bind_dictionary: unsafe extern "C" fn(handle: *mut ColumnBufferHandle, dictionary: u64) -> i32,
 }

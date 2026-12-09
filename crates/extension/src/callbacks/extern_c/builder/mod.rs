@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::Cell, collections::HashMap, ffi::c_void, mem, ptr, sync::Arc};
+use std::{cell::Cell, collections::HashMap, ffi::c_void, mem, ptr};
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
@@ -20,8 +20,6 @@ use reifydb_value::{
 	value::{
 		constraint::{precision::Precision, scale::Scale},
 		datetime::DateTime,
-		dictionary::DictionaryId,
-		value_type::field::{from_field, to_field},
 	},
 };
 
@@ -294,30 +292,6 @@ pub unsafe extern "C" fn host_builder_grow(handle: *mut ColumnBufferHandle, addi
 		}
 		_ => EXTERN_C_ERROR_INTERNAL,
 	}
-}
-
-/// # Safety
-/// `handle` must be a value returned by `host_builder_acquire`, or null.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn host_builder_bind_dictionary(handle: *mut ColumnBufferHandle, dictionary: u64) -> i32 {
-	let Some(registry) = current_registry() else {
-		return EXTERN_C_ERROR_INTERNAL;
-	};
-	let h = Handle::decode(handle);
-	let mut inner = registry.inner.lock();
-	let Some(BuilderSlot::Committed(committed)) = inner.slots.get_mut(&h.id) else {
-		return EXTERN_C_ERROR_INTERNAL;
-	};
-	if committed.type_code != ValueKind::DictionaryId {
-		return EXTERN_C_ERROR_INTERNAL;
-	}
-	let (field, array) = &committed.buffer;
-	let Ok(mut field_type) = from_field(field) else {
-		return EXTERN_C_ERROR_INTERNAL;
-	};
-	field_type.dictionary_id = Some(DictionaryId(dictionary));
-	committed.buffer = (Arc::new(to_field(field.name(), &field_type)), array.clone());
-	EXTERN_C_OK
 }
 
 /// # Safety

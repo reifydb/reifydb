@@ -20,7 +20,7 @@ use reifydb_value::{
 		date::Date,
 		datetime::DateTime,
 		decimal::Decimal,
-		dictionary::{DictionaryEntryId, DictionaryId},
+		dictionary::DictionaryEntryId,
 		duration::Duration,
 		row_number::RowNumber,
 		system_columns::{SystemColumn, stamp_system_columns},
@@ -35,8 +35,7 @@ use crate::{
 	flow::operator::{
 		column::sink::{
 			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, decodes_on_pass,
-			foreign_source, pass_after_bind, pass_after_push, pass_decoded, pass_kind, pass_source,
-			passed_column, unbindable_column,
+			foreign_source, pass_after_push, pass_decoded, pass_kind, pass_source, passed_column,
 		},
 		context::check_emit_count,
 		view::{ColumnsView, PassSource},
@@ -252,17 +251,6 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::DictionaryId, "dictionary id")
 	}
 
-	fn bind_dictionary(&mut self, col: usize, dictionary: DictionaryId) -> Result<(), SdkError> {
-		if self.passed[col] {
-			return Err(passed_column(col));
-		}
-		let declared = self.columns[col].1;
-		if declared != ValueKind::DictionaryId {
-			return Err(unbindable_column(col, declared));
-		}
-		self.cols[col].set_dictionary_id(dictionary);
-		Ok(())
-	}
 	#[inline]
 	fn push_none(&mut self, col: usize) -> Result<(), SdkError> {
 		if self.passed[col] {
@@ -284,9 +272,6 @@ impl RowSink for InProcessRowSink {
 		}
 		if !self.cols[col].is_empty() {
 			return Err(pass_after_push(col));
-		}
-		if self.cols[col].dictionary_id().is_some() {
-			return Err(pass_after_bind(col));
 		}
 		let PassSource::InProcess(view) = pass_source(input, name, mask)? else {
 			return Err(foreign_source(col));

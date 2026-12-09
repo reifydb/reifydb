@@ -50,7 +50,6 @@ pub fn create_host_callbacks() -> OperatorCallbacks {
 		pass_through: pass_through::host_pass_through,
 		dictionary_find: dictionary::host_dictionary_find,
 		dictionary_intern: dictionary::host_dictionary_intern,
-		builder_bind_dictionary: builder::host_builder_bind_dictionary,
 		builder: BuilderCallbacks {
 			acquire: builder::host_builder_acquire,
 			data_ptr: builder::host_builder_data_ptr,
