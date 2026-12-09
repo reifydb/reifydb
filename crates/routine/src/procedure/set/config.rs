@@ -4,7 +4,7 @@
 use std::{str::FromStr, sync::LazyLock};
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::{interface::catalog::config::ConfigKey, value::column::cast::cast_value};
+use reifydb_core::{interface::catalog::config::ConfigKey, value::cast::cast_value};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };

@@ -3,7 +3,7 @@
 
 use crate::{
 	interface::{catalog::property::ColumnSaturationStrategy, evaluate::TargetColumn},
-	value::column::cast::convert::TargetConvert,
+	value::cast::convert::TargetConvert,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

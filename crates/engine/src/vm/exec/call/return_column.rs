@@ -3,9 +3,9 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::{
-	cast::{cast_column_data, cast_scalar, convert::Convert},
-	factory,
+use reifydb_core::value::{
+	cast::{cast_scalar, convert::Convert},
+	column::{cast::cast_column_data, factory},
 };
 use reifydb_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql::nodes::FunctionParameter;

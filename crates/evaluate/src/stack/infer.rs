@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{
@@ -19,7 +18,6 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	internal_error,
-	value::batch::single_row,
 };
 use reifydb_rql::{
 	instruction::{CompiledClosure, Instruction},
@@ -30,11 +28,8 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		system_columns::is_system_field,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field, to_field},
-		},
+		constraint::{precision::Precision, scale::Scale},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -48,10 +43,16 @@ use crate::{
 const OPERATOR: &str = "udf_infer";
 const VISITS_PER_INSTRUCTION: usize = 64;
 
+#[derive(Clone, Debug, PartialEq)]
+struct NamedType {
+	name: String,
+	field_type: FieldType,
+}
+
 #[derive(Clone)]
 enum Typed {
-	Column(FieldRef),
-	Frame(SchemaRef),
+	Column(NamedType),
+	Frame(Vec<NamedType>),
 	Closure {
 		def: Arc<CompiledClosure>,
 		captured: Vec<(String, Typed)>,
@@ -120,7 +121,7 @@ impl State {
 
 enum Step {
 	Next(Vec<(usize, State)>),
-	Result(FieldRef),
+	Result(NamedType),
 }
 
 struct Body<'b> {
@@ -160,7 +161,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 				callable.parameters.len()
 			));
 		}
-		let arguments: Vec<FieldRef> =
+		let arguments: Vec<NamedType> =
 			arguments.iter().map(|value_type| typed_field("value", value_type.clone())).collect();
 		let captured = callable
 			.captured
@@ -176,7 +177,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			},
 			arguments,
 		)?;
-		match from_field(&field)?.value_type {
+		match field.field_type.value_type {
 			Some(value_type) => Ok(value_type),
 			None => Err(internal_error!(
 				"{}: the body returns none on every path, so it has no type",
@@ -185,7 +186,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		}
 	}
 
-	fn call(&mut self, body: Body<'_>, arguments: Vec<FieldRef>) -> Result<FieldRef, ValueError> {
+	fn call(&mut self, body: Body<'_>, arguments: Vec<NamedType>) -> Result<NamedType, ValueError> {
 		if !body.name.is_empty() && self.active.contains(&body.name) {
 			return Ok(untyped());
 		}
@@ -195,7 +196,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		result
 	}
 
-	fn run(&mut self, body: &Body<'_>, arguments: Vec<FieldRef>) -> Result<FieldRef, ValueError> {
+	fn run(&mut self, body: &Body<'_>, arguments: Vec<NamedType>) -> Result<NamedType, ValueError> {
 		let mut scope = body.captured.clone();
 		for (parameter, argument) in body.parameters.iter().zip(arguments) {
 			let name = strip_dollar_prefix(parameter.name.text()).to_string();
@@ -399,7 +400,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			Instruction::Cast(target) => {
 				let field = column_of(&state.pop()?)?;
-				state.stack.push(Typed::Column(typed_field(field.name(), target.clone())));
+				state.stack.push(Typed::Column(typed_field(&field.name, target.clone())));
 			}
 			Instruction::Jump(addr) => return Ok(Step::Next(vec![(*addr, state)])),
 			Instruction::JumpIfFalsePop(addr) | Instruction::JumpIfTruePop(addr) => {
@@ -506,7 +507,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			Instruction::Query(plan) => {
 				let variables = self.variables(&state)?;
-				let schema = layout_schema(&self.typer.query(plan, &variables)?);
+				let schema = layout_columns(&self.typer.query(plan, &variables)?);
 				state.stack.push(Typed::Frame(schema));
 			}
 			Instruction::EvalScalar(node) => {
@@ -526,14 +527,14 @@ impl<'c, 'a> Infer<'c, 'a> {
 			return Ok(Typed::Column(field));
 		}
 		let variables = self.variables(state)?;
-		let schema = layout_schema(&self.typer.query(&node.clone().into_query_plan(), &variables)?);
+		let schema = layout_columns(&self.typer.query(&node.clone().into_query_plan(), &variables)?);
 		Ok(match node {
 			ScalarNode::Expression(_) => Typed::Column(first_user(&schema)?),
 			ScalarNode::Variable(_) => Typed::Frame(schema),
 		})
 	}
 
-	fn scalar_variable(&self, state: &State, name: &str) -> Result<Option<FieldRef>, ValueError> {
+	fn scalar_variable(&self, state: &State, name: &str) -> Result<Option<NamedType>, ValueError> {
 		let typed = match state.get(name) {
 			Some(typed) => typed.clone(),
 			None => match self.ctx.symbols.get(name) {
@@ -569,11 +570,14 @@ impl<'c, 'a> Infer<'c, 'a> {
 			Variable::Scalar {
 				field_type,
 				..
-			} => Ok(Typed::Column(Arc::new(to_field("value", field_type)))),
+			} => Ok(Typed::Column(NamedType {
+				name: "value".to_string(),
+				field_type: field_type.clone(),
+			})),
 			Variable::Rows {
 				layout,
 				..
-			} => Ok(Typed::Frame(layout_schema(layout))),
+			} => Ok(Typed::Frame(layout_columns(layout))),
 			Variable::ForIterator {
 				..
 			} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
@@ -656,7 +660,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 				.map(Typed::Column);
 		}
 		if let Some(schema) = self.typer.procedure(name)? {
-			return Ok(Typed::Frame(layout_schema(&schema)));
+			return Ok(Typed::Frame(layout_columns(&schema)));
 		}
 		let mut operands = Vec::with_capacity(arguments.len());
 		let mut args = Vec::with_capacity(arguments.len());
@@ -691,7 +695,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			for (name, typed) in scope {
 				let variable = match typed {
 					Typed::Column(field) => {
-						let field_type = from_field(field)?;
+						let field_type = field.field_type.clone();
 						let inner = field_type
 							.value_type
 							.as_ref()
@@ -701,12 +705,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					}
 					Typed::Frame(schema) => Variable::rows(
 						Arc::new(RowLayout::overlay(
-							schema.fields()
-								.iter()
-								.map(|field| {
-									Ok((field.name().clone(), from_field(field)?))
-								})
-								.collect::<Result<Vec<_>, ValueError>>()?,
+							schema.iter().map(|field| (field.name.clone(), field.field_type.clone())),
 						)?),
 						Arc::new(Vec::new()),
 					),
@@ -729,7 +728,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		arguments: &[Typed],
 		state: &State,
 		type_arguments: &[(usize, Fragment)],
-	) -> Result<Vec<FieldRef>, ValueError> {
+	) -> Result<Vec<NamedType>, ValueError> {
 		if parameters.len() != arguments.len() {
 			return Err(TypeError::Function {
 				kind: FunctionErrorKind::ArityMismatch {
@@ -779,10 +778,15 @@ impl<'c, 'a> Infer<'c, 'a> {
 		Ok(())
 	}
 
-	fn bound(&self, expression: Expression, operands: Vec<(&str, FieldRef)>) -> Result<FieldRef, ValueError> {
-		let fields: Vec<FieldRef> = operands.iter().map(|(name, field)| renamed(field, name)).collect();
-		let layout = Layout::of_fields(fields);
-		Ok(Tree::resolve(&expression, &layout, self.ctx)?.field().clone())
+	fn bound(&self, expression: Expression, operands: Vec<(&str, NamedType)>) -> Result<NamedType, ValueError> {
+		let layout = Layout::of_columns(
+			operands.into_iter().map(|(name, field)| (name.to_string(), field.field_type)).collect(),
+		);
+		let tree = Tree::resolve(&expression, &layout, self.ctx)?;
+		Ok(NamedType {
+			name: tree.name().to_string(),
+			field_type: tree.field_type()?,
+		})
 	}
 }
 
@@ -895,16 +899,25 @@ fn operand(name: &str) -> Box<Expression> {
 	})))
 }
 
-fn untyped() -> FieldRef {
-	Arc::new(to_field("value", &FieldType::default()))
+fn untyped() -> NamedType {
+	NamedType {
+		name: "value".to_string(),
+		field_type: FieldType::default(),
+	}
 }
 
-fn typed_field(name: &str, value_type: ValueType) -> FieldRef {
-	Arc::new(to_field(name, &FieldType::from(value_type)))
+fn typed_field(name: &str, value_type: ValueType) -> NamedType {
+	NamedType {
+		name: name.to_string(),
+		field_type: FieldType::from(value_type),
+	}
 }
 
-fn renamed(field: &FieldRef, name: &str) -> FieldRef {
-	Arc::new(field.as_ref().clone().with_name(name))
+fn renamed(field: &NamedType, name: &str) -> NamedType {
+	NamedType {
+		name: name.to_string(),
+		field_type: field.field_type.clone(),
+	}
 }
 
 fn named(typed: Typed, name: &str) -> Typed {
@@ -915,24 +928,50 @@ fn named(typed: Typed, name: &str) -> Typed {
 }
 
 fn constant(value: &Value) -> Result<Typed, ValueError> {
-	Ok(Typed::Column(first_user(&single_row([("value", value.clone())])?.schema())?))
+	let value_type = match value {
+		Value::None {
+			inner: ValueType::Any,
+		} => return Ok(Typed::Column(untyped())),
+		Value::None {
+			inner,
+		} => ValueType::Option(Box::new(bare_type(inner))),
+		Value::Decimal(decimal) => ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())),
+		Value::Any(inner) if matches!(**inner, Value::None { .. }) => ValueType::Option(Box::new(ValueType::Any)),
+		Value::Type(_) | Value::Any(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => ValueType::Any,
+		other => other.get_type(),
+	};
+	Ok(Typed::Column(typed_field("value", value_type)))
 }
 
-fn layout_schema(layout: &RowLayout) -> SchemaRef {
-	Arc::new(Schema::new(
-		layout.columns().iter().map(|column| to_field(&column.name, &column.field_type)).collect::<Vec<_>>(),
-	))
+fn bare_type(value_type: &ValueType) -> ValueType {
+	match value_type {
+		ValueType::Option(inner) => bare_type(inner),
+		other => other.clone(),
+	}
 }
 
-fn first_user(schema: &SchemaRef) -> Result<FieldRef, ValueError> {
-	schema.fields()
+fn layout_columns(layout: &RowLayout) -> Vec<NamedType> {
+	layout.columns()
 		.iter()
-		.find(|field| !is_system_field(field))
+		.map(|column| NamedType {
+			name: column.name.clone(),
+			field_type: column.field_type.clone(),
+		})
+		.collect()
+}
+
+fn is_system(field: &NamedType) -> bool {
+	field.name.starts_with('#')
+}
+
+fn first_user(schema: &[NamedType]) -> Result<NamedType, ValueError> {
+	schema.iter()
+		.find(|field| !is_system(field))
 		.cloned()
 		.ok_or_else(|| internal_error!("{}: a value with no user column", OPERATOR))
 }
 
-fn column_of(typed: &Typed) -> Result<FieldRef, ValueError> {
+fn column_of(typed: &Typed) -> Result<NamedType, ValueError> {
 	match typed {
 		Typed::Column(field) => Ok(field.clone()),
 		Typed::Frame(schema) => first_user(schema),
@@ -943,26 +982,26 @@ fn column_of(typed: &Typed) -> Result<FieldRef, ValueError> {
 	}
 }
 
-fn is_record_list(field: &FieldRef) -> Result<bool, ValueError> {
+fn is_record_list(field: &NamedType) -> Result<bool, ValueError> {
 	Ok(matches!(
-		from_field(field)?.value_type.map(|value_type| value_type.inner_type().clone()),
+		field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()),
 		Some(ValueType::List(element)) if matches!(element.inner_type(), ValueType::Record(_))
 	))
 }
 
 fn value_type_of(typed: &Typed) -> Result<ValueType, ValueError> {
 	let field = column_of(typed)?;
-	Ok(from_field(&field)?.value_type.map(|value_type| value_type.inner_type().clone()).unwrap_or(ValueType::Any))
+	Ok(field.field_type.value_type.map(|value_type| value_type.inner_type().clone()).unwrap_or(ValueType::Any))
 }
 
-fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<FieldRef, ValueError> {
+fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, ValueError> {
 	let found = match typed {
 		Typed::Frame(schema) => {
-			schema.fields().iter().find(|field| !is_system_field(field) && field.name() == name).cloned()
+			schema.iter().find(|field| !is_system(field) && field.name == name).cloned()
 		}
-		Typed::Column(field) if field.name() == name => Some(field.clone()),
+		Typed::Column(field) if field.name == name => Some(field.clone()),
 		Typed::Column(field) => {
-			match from_field(field)?.value_type.map(|value_type| value_type.inner_type().clone()) {
+			match field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()) {
 				Some(ValueType::Record(fields)) => fields
 					.iter()
 					.find(|(key, _)| key == name)
@@ -977,16 +1016,12 @@ fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<FieldRef, Value
 
 fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	match typed {
-		Typed::Column(field) => match from_field(field)?
-			.value_type
-			.map(|value_type| value_type.inner_type().clone())
-		{
-			Some(ValueType::List(element)) => Ok(Typed::Column(typed_field(field.name(), *element))),
+		Typed::Column(field) => match field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()) {
+			Some(ValueType::List(element)) => Ok(Typed::Column(typed_field(&field.name, *element))),
 			_ => Ok(Typed::Column(field.clone())),
 		},
 		Typed::Frame(schema) => {
-			let user: Vec<&FieldRef> =
-				schema.fields().iter().filter(|field| !is_system_field(field)).collect();
+			let user: Vec<&NamedType> = schema.iter().filter(|field| !is_system(field)).collect();
 			match user.as_slice() {
 				[field] => Ok(Typed::Column((*field).clone())),
 				_ => Ok(Typed::Frame(schema.clone())),
@@ -999,14 +1034,14 @@ fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	}
 }
 
-fn end_of(state: &State) -> Result<FieldRef, ValueError> {
+fn end_of(state: &State) -> Result<NamedType, ValueError> {
 	match state.emitted.as_ref().or(state.stack.last()) {
 		Some(typed) => column_of(typed),
 		None => Ok(untyped()),
 	}
 }
 
-fn across_loop_passes(ends: Vec<(usize, usize, FieldRef)>) -> Result<Vec<FieldRef>, ValueError> {
+fn across_loop_passes(ends: Vec<(usize, usize, NamedType)>) -> Result<Vec<NamedType>, ValueError> {
 	let mut exits: Vec<usize> = Vec::new();
 	for (pc, _, _) in &ends {
 		if !exits.contains(pc) {
@@ -1015,8 +1050,8 @@ fn across_loop_passes(ends: Vec<(usize, usize, FieldRef)>) -> Result<Vec<FieldRe
 	}
 	let mut results = Vec::new();
 	for exit in exits {
-		let group: Vec<&(usize, usize, FieldRef)> = ends.iter().filter(|(pc, _, _)| *pc == exit).collect();
-		let fields: Vec<FieldRef> = group.iter().map(|(_, _, field)| field.clone()).collect();
+		let group: Vec<&(usize, usize, NamedType)> = ends.iter().filter(|(pc, _, _)| *pc == exit).collect();
+		let fields: Vec<NamedType> = group.iter().map(|(_, _, field)| field.clone()).collect();
 		let mut passes: Vec<usize> = group.iter().map(|(_, passes, _)| *passes).collect();
 		passes.sort_unstable();
 		passes.dedup();
@@ -1024,7 +1059,7 @@ fn across_loop_passes(ends: Vec<(usize, usize, FieldRef)>) -> Result<Vec<FieldRe
 			let mut types = group
 				.iter()
 				.filter(|(_, passes, _)| passes == count)
-				.map(|(_, _, field)| field.data_type());
+				.map(|(_, _, field)| field.field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()));
 			types.next().is_none_or(|first| types.all(|other| other == first))
 		});
 		match passes.len() > 1 && arms_agree {
@@ -1038,10 +1073,10 @@ fn across_loop_passes(ends: Vec<(usize, usize, FieldRef)>) -> Result<Vec<FieldRe
 	Ok(results)
 }
 
-fn widened(results: &[FieldRef]) -> Result<Option<FieldRef>, ValueError> {
+fn widened(results: &[NamedType]) -> Result<Option<NamedType>, ValueError> {
 	let mut wider: Option<ValueType> = None;
 	for field in results {
-		let Some(value_type) = from_field(field)?.value_type else {
+		let Some(value_type) = field.field_type.value_type.clone() else {
 			continue;
 		};
 		wider = match wider {
@@ -1055,12 +1090,12 @@ fn widened(results: &[FieldRef]) -> Result<Option<FieldRef>, ValueError> {
 	Ok(wider.map(|value_type| typed_field("value", value_type)))
 }
 
-fn join(results: Vec<FieldRef>, fragment: &Fragment) -> Result<FieldRef, ValueError> {
+fn join(results: Vec<NamedType>, fragment: &Fragment) -> Result<NamedType, ValueError> {
 	let mut layout: Option<BranchLayout> = None;
-	let mut typed: Option<FieldRef> = None;
+	let mut typed: Option<NamedType> = None;
 	let mut optional = false;
 	for field in &results {
-		let value_type = from_field(field)?.value_type;
+		let value_type = field.field_type.value_type.clone();
 		let fits_any = value_type.is_none();
 		optional |= value_type.as_ref().is_some_and(ValueType::is_option);
 		let value_type = value_type.unwrap_or(ValueType::Any);

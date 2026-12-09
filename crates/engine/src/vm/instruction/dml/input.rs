@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{internal_error, value::column::builder::ColumnBuilder};
+use reifydb_core::internal_error;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
+	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 
 use crate::vm::volcano::query::{QueryContext, QueryNode};
@@ -74,17 +72,4 @@ impl RowAddress {
 			}),
 		}
 	}
-}
-
-pub(crate) fn row_columns(layout: &RowLayout, rows: &[&Row], skip: impl Fn(&str) -> bool) -> Vec<(FieldRef, ArrayRef)> {
-	let mut columns = Vec::new();
-	for column in layout.user_columns().filter(|column| !skip(&column.name)) {
-		let value_type = column.field_type.value_type.clone().unwrap_or(ValueType::Any);
-		let mut builder = ColumnBuilder::with_capacity(value_type, rows.len());
-		for row in rows {
-			builder.push_value(row.value(column.slot));
-		}
-		columns.push(builder.finish(&column.name));
-	}
-	columns
 }

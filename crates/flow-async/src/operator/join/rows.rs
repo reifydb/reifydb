@@ -12,7 +12,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	expression::Expression, interface::catalog::dictionary::Dictionary, internal_err,
-	value::column::key::extend_key,
+	value::key::extend_key,
 };
 use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::{

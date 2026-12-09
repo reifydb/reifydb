@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::cast::{cast_scalar, convert::TargetConvert};
+use reifydb_core::value::cast::{cast_scalar, convert::TargetConvert};
 use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,

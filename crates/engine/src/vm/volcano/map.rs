@@ -13,10 +13,10 @@ use reifydb_core::{
 		evaluate::TargetColumn,
 		resolved::{column::ResolvedColumn, object::ResolvedObject},
 	},
-	value::column::{factory::from_one, write::check_digest_write},
+	value::write::check_digest_write_type,
 };
 use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::cast_for_write},
+	expression::{context::EvalContext, eval::cast_value_for_write},
 	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_rql::expression::variant::resolve_enum_equality;
@@ -26,7 +26,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -102,16 +101,14 @@ fn cast_written(
 	context: &QueryContext,
 	digest: bool,
 ) -> Result<Value, ValueError> {
-	let column = from_one("", value);
-	let view = ColumnView::try_from(&column)?;
 	let target_type = target.column_type();
-	if digest {
-		check_digest_write(&view, &target_type, fragment)?;
+	let from = value.get_type();
+	if digest && !matches!(value, Value::None { .. }) {
+		check_digest_write_type(&from, &target_type, fragment)?;
 	}
 	let mut session = eval_context_from_query(context);
 	session.target = Some(target.clone());
-	let cast = cast_for_write(&session, &view, target_type, fragment)?;
-	Ok(ColumnView::try_from(&cast)?.get_value(0))
+	cast_value_for_write(&session, value, &from, target_type, fragment)
 }
 
 pub(crate) fn write_target(expression: &Expression, source: Option<&ResolvedObject>) -> Option<TargetColumn> {

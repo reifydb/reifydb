@@ -240,6 +240,11 @@ pub fn is_sumtype_tag(field: &Field) -> bool {
 	field.extension_type_name() == Some(SumTypeTag::NAME)
 }
 
+pub fn is_sumtype_tag_type(field_type: &FieldType) -> bool {
+	field_type.sumtype.is_some()
+		&& matches!(field_type.value_type.as_ref().map(ValueType::inner_type), Some(ValueType::Uint8))
+}
+
 pub(crate) fn field_error(message: String) -> ValueError {
 	ValueError(Box::new(Diagnostic {
 		code: "INTERNAL_ERROR".to_string(),

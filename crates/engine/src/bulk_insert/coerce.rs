@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::column::Column,
-	value::column::{cast::cast_column_data, factory::from_one, write::check_digest_write_type},
+	value::{
+		column::{cast::cast_column_data, factory::from_one},
+		write::check_digest_write_type,
+	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;

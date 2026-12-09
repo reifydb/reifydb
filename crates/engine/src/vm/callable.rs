@@ -11,6 +11,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	interface::catalog::policy::{CallableOp, PolicyTargetType},
 	internal_error,
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::error::PolicyError;
@@ -34,10 +35,7 @@ use reifydb_value::{
 
 use crate::{
 	policy::PolicyEvaluator,
-	vm::{
-		services::Services,
-		volcano::rows::{typed_column, typed_rows},
-	},
+	vm::services::Services,
 };
 
 pub(crate) enum CallSite<'a> {

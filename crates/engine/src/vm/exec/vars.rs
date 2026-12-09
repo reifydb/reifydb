@@ -14,7 +14,7 @@ use reifydb_value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{is_sumtype_tag, to_field},
+			field::is_sumtype_tag_type,
 		},
 	},
 };
@@ -177,7 +177,7 @@ impl<'a> Vm<'a> {
 	) -> Result<Option<Value>, ValueError> {
 		let tag_name = format!("{field_name}_tag");
 		let Some(column) = layout.columns().iter().find(|column| {
-			column.name == tag_name && is_sumtype_tag(&to_field(&column.name, &column.field_type))
+			column.name == tag_name && is_sumtype_tag_type(&column.field_type)
 		}) else {
 			return Ok(None);
 		};
@@ -204,7 +204,7 @@ fn stored(variable: Variable) -> Variable {
 }
 
 fn column_label(column: &LayoutColumn) -> String {
-	field_label(&to_field(&column.name, &column.field_type))
+	field_label(&column.name, &column.field_type)
 }
 
 fn column_value_type(column: &LayoutColumn) -> ValueType {

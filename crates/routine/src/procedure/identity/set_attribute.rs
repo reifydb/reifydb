@@ -9,7 +9,7 @@ use reifydb_catalog::{
 };
 use reifydb_core::{
 	interface::catalog::identity::{Identity, IdentityAttribute},
-	value::column::cast::cast_value,
+	value::cast::cast_value,
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,

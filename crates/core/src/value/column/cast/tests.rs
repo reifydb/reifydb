@@ -8,8 +8,8 @@ use reifydb_value::{
 	value::{Value, column_view::ColumnView, value_type::ValueType},
 };
 
-use super::{cast_column_data, convert::TargetConvert};
-use crate::value::column::builder::ColumnBuilder;
+use super::cast_column_data;
+use crate::value::{cast::convert::TargetConvert, column::builder::ColumnBuilder};
 
 fn optional_int32_with_a_gap() -> (FieldRef, ArrayRef) {
 	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Int32)), 3);

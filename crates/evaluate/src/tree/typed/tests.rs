@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	shape::{RowFamily, RowShape},
@@ -30,7 +28,7 @@ use reifydb_value::{
 		},
 		value_type::{
 			ValueType,
-			field::{FieldType, to_field},
+			field::FieldType,
 		},
 	},
 };
@@ -157,13 +155,13 @@ fn columns(types: &[&str]) -> Vec<(String, ValueType)> {
 }
 
 fn layout(columns: &[(String, ValueType)]) -> Layout {
-	let fields: Vec<_> = columns
-		.iter()
-		.map(|(name, value_type)| {
-			to_field(name, &FieldType::from(ValueType::Option(Box::new(value_type.clone()))))
-		})
-		.collect();
-	Layout::of_fields(fields.into_iter().map(Arc::new).collect())
+	Layout::of_columns(
+		columns.iter()
+			.map(|(name, value_type)| {
+				(name.clone(), FieldType::from(ValueType::Option(Box::new(value_type.clone()))))
+			})
+			.collect(),
+	)
 }
 
 fn stored(columns: &[(String, ValueType)], values: &[Value]) -> Row {

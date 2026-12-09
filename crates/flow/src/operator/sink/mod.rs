@@ -19,7 +19,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
 	internal_error,
-	value::column::{cast::cast_scalar, write::check_digest_write_type},
+	value::{cast::cast_scalar, write::check_digest_write_type},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};

@@ -20,9 +20,9 @@ use reifydb_core::{
 	expression::{Expression, reference::CallExpression},
 	internal_error,
 	metrics::heap::HeapSize,
-	value::column::{
+	value::{
+		column::view::group_by::{GroupId, GroupKeyDict},
 		key::extend_key,
-		view::group_by::{GroupId, GroupKeyDict},
 	},
 };
 use reifydb_evaluate::tree::row::{RowExpr, overlay_row};

@@ -11,10 +11,12 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	expression::reference::VariableExpression,
-	value::column::{
-		arith::{length_mismatch, option::binary_op_unwrap_option},
+	value::{
 		cast::error::CastError,
-		factory,
+		column::{
+			arith::{length_mismatch, option::binary_op_unwrap_option},
+			factory,
+		},
 	},
 };
 use reifydb_value::{
@@ -26,7 +28,7 @@ use reifydb_value::{
 		constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
 		value_type::{
 			ValueType,
-			field::{FieldType, is_sumtype_tag, to_field},
+			field::{FieldType, is_sumtype_tag_type},
 		},
 	},
 };
@@ -113,7 +115,7 @@ pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> R
 }
 
 fn column_label(column: &LayoutColumn) -> String {
-	field_label(&to_field(&column.name, &column.field_type))
+	field_label(&column.name, &column.field_type)
 }
 
 fn enum_field(
@@ -126,7 +128,7 @@ fn enum_field(
 	let Some(column) = layout
 		.columns()
 		.iter()
-		.find(|column| column.name == tag_name && is_sumtype_tag(&to_field(&column.name, &column.field_type)))
+		.find(|column| column.name == tag_name && is_sumtype_tag_type(&column.field_type))
 	else {
 		return Ok(None);
 	};

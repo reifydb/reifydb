@@ -14,7 +14,7 @@ mod convert {
 		},
 	};
 
-	use crate::value::column::cast::{convert::Convert, number::numeric::convert_vec};
+	use crate::value::{cast::convert::Convert, column::cast::number::numeric::convert_vec};
 
 	#[test]
 	fn test_promote_ok() {

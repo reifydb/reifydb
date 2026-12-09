@@ -13,7 +13,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	error::diagnostic::{operation, query},
 	interface::resolved::column::ResolvedColumn,
-	value::column::key::extend_key,
+	value::key::extend_key,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

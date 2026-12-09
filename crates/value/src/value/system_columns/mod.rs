@@ -299,16 +299,6 @@ pub fn column_view<'a>(batch: &'a RecordBatch, name: &str) -> Result<Option<Colu
 	}
 }
 
-pub fn resolve_column(batch: &RecordBatch, name: &str) -> Option<usize> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	SystemColumn::ALL
-		.into_iter()
-		.find(|column| &column.name()[1..] == bare)
-		.and_then(|column| index_of(batch, column.name()))
-		.or_else(|| index_of(batch, name))
-		.or_else(|| sumtype_tag_index(batch, name))
-}
-
 pub fn sumtype_tag_index(batch: &RecordBatch, name: &str) -> Option<usize> {
 	let tag = format!("{name}_tag");
 	batch.schema_ref().fields().iter().position(|field| field.name() == &tag && is_sumtype_tag(field))

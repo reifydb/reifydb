@@ -9,12 +9,12 @@ use arrow_schema::FieldRef;
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	internal_error,
-	value::column::{
-		arith::{
+	value::{
+		cast::{cast_scalar, convert::TargetConvert},
+		column::arith::{
 			ArithOp, add::add_columns, context::ArithContext, div::div_columns, mul::mul_columns,
 			rem::rem_columns, sub::sub_columns,
 		},
-		cast::{cast_scalar, convert::TargetConvert},
 	},
 };
 use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};

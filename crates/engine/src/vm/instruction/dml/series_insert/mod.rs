@@ -24,7 +24,7 @@ use reifydb_core::{
 		resolved::buffer::ResolvedSeries,
 	},
 	key::any::TaggedKey,
-	value::column::write::check_digest_write_type,
+	value::write::check_digest_write_type,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertSeriesNode;

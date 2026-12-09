@@ -25,7 +25,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	partition::QueuePlacement,
-	value::column::key::extend_keys,
+	value::key::{extend_stored_key, stored_key_base_type},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
@@ -34,7 +34,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	reifydb_assertions, return_error,
-	value::{Value, column_view::ColumnView, datetime::DateTime, partition::Partition, value_type::ValueType},
+	value::{Value, datetime::DateTime, partition::Partition, value_type::ValueType},
 };
 
 use crate::{
@@ -48,7 +48,7 @@ use crate::{
 				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, partition_value,
 				row_partitions, sumtype_variant_tags,
 			},
-			input::{drain_rows, row_columns, unknown_column},
+			input::{drain_rows, unknown_column},
 			queue_insert::{
 				QueueTarget,
 				dedup::{PendingItem, declared_key_indices, declared_keys},
@@ -203,26 +203,28 @@ fn check_statement_key(target: &QueueTarget<'_>, value: Value) -> Result<(), Val
 }
 
 fn statement_key_bytes(layout: &RowLayout, input: &[Row]) -> Result<Vec<Vec<u8>>, ValueError> {
-	let rows: Vec<&Row> = input.iter().collect();
-	let columns = row_columns(layout, &rows, |name| name != QUEUE_DEDUPLICATION_KEY_FIELD);
-	let (field, array) = columns
-		.last()
+	let column = layout
+		.user_columns()
+		.find(|column| column.name == QUEUE_DEDUPLICATION_KEY_FIELD)
 		.ok_or_else(|| internal_error!("queue insert reads no {} column", QUEUE_DEDUPLICATION_KEY_FIELD))?;
-	let view = ColumnView::try_from((array, field.as_ref()))?;
-	let mut keys: Vec<KeySerializer> = (0..view.len()).map(|_| KeySerializer::new()).collect();
-	if matches!(
-		view.base_type(),
+	let base_type = stored_key_base_type(&column.field_type.value_type.clone().unwrap_or(ValueType::Any));
+	let postcard = matches!(
+		base_type,
 		ValueType::Digest { .. } | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
-	) {
-		for (row, key) in keys.iter_mut().enumerate() {
-			key.extend_bytes(
-				to_stdvec(&view.get_value(row)).expect("postcard serialization of a Value is total"),
-			);
-		}
-	} else {
-		extend_keys(&view, &mut keys)?;
-	}
-	Ok(keys.into_iter().map(|key| key.finish().to_vec()).collect())
+	);
+	input.iter()
+		.map(|row| {
+			let value = row.value(column.slot);
+			let mut key = KeySerializer::new();
+			match postcard {
+				true => {
+					key.extend_bytes(to_stdvec(&value).expect("postcard serialization of a Value is total"));
+				}
+				false => extend_stored_key(&mut key, &value, &base_type)?,
+			}
+			Ok(key.finish().to_vec())
+		})
+		.collect()
 }
 
 fn read_not_before(target: &QueueTarget<'_>, value: Option<Value>) -> Result<Option<DateTime>, ValueError> {

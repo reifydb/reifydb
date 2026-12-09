@@ -9,7 +9,11 @@ use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, evaluate::TargetColumn, resolved::object::ResolvedObject},
 	internal_error,
-	value::column::{cast::cast_scalar, view::group_by::common_key_type},
+	value::{
+		cast::cast_scalar,
+		column::view::group_by::common_key_type,
+		rows::{typed_column, typed_rows},
+	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
 use reifydb_value::{
@@ -29,7 +33,6 @@ use crate::vm::{
 	volcano::{
 		inline::InlineRows,
 		query::{QueryContext, eval_context_from_query},
-		rows::{typed_column, typed_rows},
 	},
 };
 

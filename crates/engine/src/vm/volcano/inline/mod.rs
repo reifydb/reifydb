@@ -11,7 +11,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
-	value::column::headers::ColumnHeaders,
+	value::{column::headers::ColumnHeaders, rows::typed_rows},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
@@ -26,7 +26,6 @@ use crate::vm::volcano::{
 		},
 	},
 	query::{QueryContext, QueryNode},
-	rows::typed_rows,
 };
 
 pub(crate) struct InlineDataNode {

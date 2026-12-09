@@ -29,7 +29,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::ColumnView,
-		system_columns::{is_system_field, resolve_column},
+		system_columns::is_system_field,
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field, to_field},
@@ -39,7 +39,6 @@ use reifydb_value::{
 
 use crate::{
 	expression::{
-		access::access_index,
 		compile::{type_column, variable_field_scalar, variable_scalar},
 		constant::constant_value,
 		context::EvalContext,
@@ -101,6 +100,22 @@ impl Node {
 
 fn empty_of(field: &FieldRef) -> (FieldRef, ArrayRef) {
 	(field.clone(), new_empty_array(field.data_type()))
+}
+
+fn base_type(field: &FieldRef) -> Result<ValueType, ValueError> {
+	Ok(match from_field(field)?.value_type {
+		Some(ValueType::Option(inner)) => *inner,
+		Some(other) => other,
+		None => ValueType::Any,
+	})
+}
+
+fn view_type(field: &FieldRef) -> Result<ValueType, ValueError> {
+	let base = base_type(field)?;
+	Ok(match field.is_nullable() {
+		true => ValueType::Option(Box::new(base)),
+		false => base,
+	})
 }
 
 fn bool_field(name: &str, nullable: bool) -> FieldRef {
@@ -255,11 +270,11 @@ impl Binder<'_, '_> {
 
 	pub(super) fn column(&mut self, column: &ColumnExpression) -> Result<Node, ValueError> {
 		let name = column.0.name.text();
-		if let Some(index) = resolve_column(self.layout.batch(), name) {
+		if let Some(index) = self.layout.resolve(name) {
 			let field = self.layout.field(index);
-			let field = match is_system_field(field) {
+			let field = match is_system_field(&field) {
 				true => Arc::new(field.as_ref().clone().with_name(name)),
-				false => field.clone(),
+				false => field,
 			};
 			return Node::new(Kind::Slot(self.slot(index)?), field);
 		}
@@ -270,8 +285,8 @@ impl Binder<'_, '_> {
 	}
 
 	pub(super) fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
-		let index = access_index(self.layout.batch(), access)?;
-		let field = self.layout.field(index).clone();
+		let index = self.layout.access(access)?;
+		let field = self.layout.field(index);
 		Node::new(Kind::Slot(self.slot(index)?), field)
 	}
 

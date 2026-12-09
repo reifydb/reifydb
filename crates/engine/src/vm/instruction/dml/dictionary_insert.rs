@@ -10,7 +10,7 @@ use reifydb_core::{
 		config::{ConfigKey, GetConfig},
 		policy::{DataOp, PolicyTargetType},
 	},
-	value::column::{cast::cast_value, write::check_digest_write_type},
+	value::{cast::cast_value, write::check_digest_write_type},
 };
 use reifydb_evaluate::{
 	stack::{SymbolTable, Variable},

@@ -15,10 +15,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, queue::QueueDeduplicationKey, row::RowKey},
 	partition::QueuePlacement,
 	return_internal_error,
-	value::{
-		batch::encoded::decode_cells,
-		column::{builder::ColumnBuilder, key::extend_keys},
-	},
+	value::key::{extend_stored_key, stored_key_base_type},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::QUEUE_CREATED_COLUMN;
@@ -27,7 +24,6 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		column_view::ColumnView,
 		datetime::DateTime,
 		duration::Duration,
 		identity::IdentityId,
@@ -213,10 +209,14 @@ pub(crate) fn declared_keys(
 				);
 			}
 		} else {
-			let mut builder = ColumnBuilder::with_capacity(field_type, rows.len());
-			decode_cells(&mut builder, &field.name, shape, index, rows)?;
-			let column = builder.finish(&field.name);
-			extend_keys(&ColumnView::try_from(&column)?, &mut keys)?;
+			let base_type = stored_key_base_type(&field_type);
+			for (key, row) in keys.iter_mut().zip(rows) {
+				let value = match shape.is_defined(row, index) {
+					true => shape.get_value(row, index),
+					false => Value::none_of(base_type.clone()),
+				};
+				extend_stored_key(key, &value, &base_type)?;
+			}
 		}
 	}
 	Ok(keys.into_iter().map(|key| key.finish().to_vec()).collect())

@@ -9,26 +9,29 @@ pub mod typed;
 
 use std::{collections::HashSet, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, Schema};
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
 use reifydb_core::{
-	expression::{Expression, compound::PrefixOperator},
-	interface::evaluate::TargetColumn,
+	error::diagnostic::query::column_not_found,
+	expression::{Expression, compound::PrefixOperator, constant::AccessObjectExpression},
+	interface::{evaluate::TargetColumn, identifier::ColumnObject},
 	value::column::arith::{ArithOp, context::ArithContext},
 };
 use reifydb_routine_abi::{Function, Prepared};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
+	error,
 	error::{BinaryOp, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
 		constraint::Constraint,
 		identity::IdentityId,
+		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::{FieldType, from_field, is_sumtype_tag_type, to_field},
 		},
 	},
 };
@@ -39,28 +42,74 @@ use crate::{
 };
 
 pub struct Layout {
-	batch: RecordBatch,
+	columns: Vec<(String, FieldType)>,
 }
 
 impl Layout {
 	pub fn of(layout: &RowLayout) -> Self {
-		Self::of_fields(
-			layout.columns().iter().map(|column| Arc::new(to_field(&column.name, &column.field_type))).collect(),
+		Self::of_columns(
+			layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect(),
 		)
 	}
 
-	pub(crate) fn of_fields(fields: Vec<FieldRef>) -> Self {
+	pub(crate) fn of_columns(columns: Vec<(String, FieldType)>) -> Self {
 		Self {
-			batch: RecordBatch::new_empty(Arc::new(Schema::new(fields))),
+			columns,
 		}
 	}
 
-	pub(crate) fn batch(&self) -> &RecordBatch {
-		&self.batch
+	pub(crate) fn field(&self, index: usize) -> FieldRef {
+		let (name, field_type) = &self.columns[index];
+		Arc::new(to_field(name, field_type))
 	}
 
-	pub(crate) fn field(&self, index: usize) -> &FieldRef {
-		&self.batch.schema_ref().fields()[index]
+	pub fn resolve(&self, name: &str) -> Option<usize> {
+		let bare = name.strip_prefix('#').unwrap_or(name);
+		SystemColumn::ALL
+			.into_iter()
+			.find(|column| &column.name()[1..] == bare)
+			.and_then(|column| self.index_of(column.name()))
+			.or_else(|| self.index_of(name))
+			.or_else(|| self.sumtype_tag_index(name))
+	}
+
+	pub(crate) fn is_sumtype_tag(&self, index: usize) -> bool {
+		is_sumtype_tag_type(&self.columns[index].1)
+	}
+
+	pub(crate) fn access(&self, expr: &AccessObjectExpression) -> Result<usize, ValueError> {
+		let source = match &expr.column.object {
+			ColumnObject::Qualified {
+				name,
+				..
+			} => name,
+			ColumnObject::Alias(alias) => alias,
+		};
+		let column = expr.column.name.text();
+		let qualified_name = format!("{}.{}", source.text(), column);
+		let qualified = matches!(&expr.column.object, ColumnObject::Qualified { .. });
+		self.columns
+			.iter()
+			.position(|(name, _)| {
+				!name.starts_with('#')
+					&& (*name == qualified_name || (qualified && name == column && !name.contains('.')))
+			})
+			.ok_or_else(|| {
+				error!(column_not_found(Fragment::Statement {
+					column: expr.column.name.column(),
+					line: expr.column.name.line(),
+					text: Arc::from(qualified_name.as_str()),
+				}))
+			})
+	}
+
+	fn index_of(&self, name: &str) -> Option<usize> {
+		self.columns.iter().position(|(column, _)| column == name)
+	}
+
+	fn sumtype_tag_index(&self, name: &str) -> Option<usize> {
+		let tag = format!("{name}_tag");
+		self.columns.iter().position(|(column, _)| *column == tag).filter(|index| self.is_sumtype_tag(*index))
 	}
 }
 

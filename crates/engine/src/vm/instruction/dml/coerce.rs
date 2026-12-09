@@ -10,7 +10,7 @@ use reifydb_core::{
 		evaluate::TargetColumn,
 		resolved::column::ResolvedColumn,
 	},
-	value::column::{cast::cast_scalar, write::check_digest_write_type},
+	value::{cast::cast_scalar, write::check_digest_write_type},
 };
 use reifydb_evaluate::expression::eval::loses_scale;
 use reifydb_rql::query::QueryPlan;

@@ -14,11 +14,12 @@ use reifydb_core::value::{
 	},
 	column::{
 		builder::ColumnBuilder,
-		cast::{cast_column_data, convert::TargetConvert},
+		cast::cast_column_data,
 		factory,
 		nulls::with_nulls,
 	},
 };
+use reifydb_core::value::cast::convert::TargetConvert;
 use reifydb_runtime::io::fs::{Create, Open, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
 	block::BlockData,

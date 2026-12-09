@@ -3,9 +3,8 @@
 
 use std::{sync::Arc, vec::IntoIter};
 
-use arrow_array::new_empty_array;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{expression::Expression, value::column::nulls::split_nulls};
+use reifydb_core::expression::Expression;
 use reifydb_evaluate::tree::{Layout, Tree, row::eval_constant};
 use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
 use reifydb_transaction::transaction::Transaction;
@@ -15,11 +14,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		column_view::ColumnView,
-		value_type::{
-			ValueType,
-			field::{FieldType, to_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
@@ -89,13 +84,12 @@ impl GeneratorNode {
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let tree = Tree::resolve(expression, &empty, &eval_ctx)?;
-					let field = Arc::new(to_field(tree.name(), &tree.field_type()?));
-					let column = (field.clone(), new_empty_array(field.data_type()));
-					Ok((
-						ColumnView::try_from(&split_nulls(column)?.0)?.get_type(),
-						field.is_nullable(),
-					))
+					let value_type = Tree::resolve(expression, &empty, &eval_ctx)?.field_type()?.value_type;
+					Ok(match value_type {
+						Some(ValueType::Option(inner)) => (*inner, true),
+						Some(other) => (other, false),
+						None => (ValueType::Any, true),
+					})
 				})
 				.collect::<Result<Vec<_>, ValueError>>()?;
 			let output = generator.output(&function_name, &types);

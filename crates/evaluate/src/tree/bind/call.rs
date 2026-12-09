@@ -12,7 +12,7 @@ use reifydb_core::{
 		name::display_label,
 		reference::{CallExpression, FieldAccessExpression},
 	},
-	value::column::{factory, nulls::split_nulls},
+	value::column::factory,
 };
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_value::{
@@ -20,11 +20,9 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
-		system_columns::resolve_column,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, is_sumtype_tag, to_field},
+			field::{FieldType, from_field, to_field},
 		},
 	},
 };
@@ -34,7 +32,7 @@ use crate::{
 	expression::compile::type_column,
 	tree::{
 		Call, Construct, Kind, Node,
-		bind::{Binder, bool_field, constant_of, empty_of, operator::is_enum, typed_field},
+		bind::{Binder, base_type, bool_field, constant_of, operator::is_enum, typed_field},
 	},
 };
 
@@ -49,7 +47,7 @@ fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
 	args.iter()
 		.map(|node| {
 			Ok((
-				ColumnView::try_from(&split_nulls(empty_of(&node.field))?.0)?.get_type(),
+				base_type(&node.field)?,
 				node.is_nullable(),
 			))
 		})
@@ -125,14 +123,14 @@ impl Binder<'_, '_> {
 	pub(super) fn is_variant(&mut self, e: &IsVariantExpression) -> Result<Node, ValueError> {
 		let column = variant_column(e);
 		let name = e.fragment.text();
-		let batch = self.layout.batch();
-		let tag_column = resolve_column(batch, &format!("{column}_tag")).or_else(|| {
-			resolve_column(batch, &column).filter(|index| is_sumtype_tag(self.layout.field(*index)))
-		});
+		let tag_column = self
+			.layout
+			.resolve(&format!("{column}_tag"))
+			.or_else(|| self.layout.resolve(&column).filter(|index| self.layout.is_sumtype_tag(*index)));
 		if let Some(index) = tag_column {
 			let field = self.layout.field(index);
 			let nullable = field.is_nullable();
-			let uint8 = match from_field(field)?.value_type {
+			let uint8 = match from_field(&field)?.value_type {
 				Some(ValueType::Uint8) => true,
 				Some(ValueType::Option(inner)) => *inner == ValueType::Uint8,
 				_ => false,

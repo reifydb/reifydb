@@ -8,13 +8,12 @@ use reifydb_core::{
 	expression::{Expression, compound::IfExpression, constant::CastExpression, name::display_label},
 	interface::catalog::property::ColumnSaturationStrategy,
 	internal_error,
-	value::column::cast::convert::TargetConvert,
+	value::cast::convert::TargetConvert,
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
 	value::{
-		column_view::ColumnView,
 		dictionary::DictionaryId,
 		value_type::{
 			ValueType,
@@ -27,7 +26,7 @@ use crate::{
 	expression::branch::BranchLayout,
 	tree::{
 		Kind, Node,
-		bind::{Binder, empty_of, typed_field},
+		bind::{Binder, typed_field, view_type},
 	},
 };
 
@@ -121,7 +120,7 @@ impl Binder<'_, '_> {
 		let to = cast.to.ty.clone();
 		if cast.to.constraint.is_none()
 			&& matches!(cast.expression.as_ref(), Expression::Constant(_))
-			&& ColumnView::try_from(&empty_of(&inner.field))?.get_type() == to
+			&& view_type(&inner.field)? == to
 		{
 			return Ok(inner.renamed(label.text())?);
 		}

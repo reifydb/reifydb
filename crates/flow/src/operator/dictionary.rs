@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice, sync::Arc};
+use std::{collections::HashMap, slice};
 
-use arrow_array::RecordBatch;
-use arrow_schema::Schema;
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{Row, RowOverlayIndex, RowSlot},
@@ -22,18 +20,17 @@ use reifydb_core::{
 		identifier::{ColumnIdentifier, ColumnObject},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	tree::{Layout, row::RowExpr},
+};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
 		Value,
 		dictionary::{DictionaryEntryId, DictionaryId},
-		system_columns::resolve_column,
-		value_type::{
-			ValueType,
-			field::{FieldType, to_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -133,12 +130,7 @@ impl DictionaryBinding {
 				dictionary_columns.insert(index, dictionary);
 			}
 		}
-		let columns = RecordBatch::new_empty(Arc::new(Schema::new(
-			layout.columns()
-				.iter()
-				.map(|column| to_field(&column.name, &column.field_type))
-				.collect::<Vec<_>>(),
-		)));
+		let columns = Layout::of(layout);
 		let mut binder = Binder {
 			columns: &columns,
 			dictionary_columns: &dictionary_columns,
@@ -301,7 +293,7 @@ impl DictionaryBinding {
 }
 
 struct Binder<'a> {
-	columns: &'a RecordBatch,
+	columns: &'a Layout,
 	dictionary_columns: &'a HashMap<usize, DictionaryId>,
 	ids: Vec<usize>,
 	literals: Vec<(usize, Value)>,
@@ -425,7 +417,7 @@ impl Binder<'_> {
 		let Expression::Column(column) = expression else {
 			return None;
 		};
-		let index = resolve_column(self.columns, column.0.name.text())?;
+		let index = self.columns.resolve(column.0.name.text())?;
 		self.dictionary_columns.get(&index).map(|dictionary| (index, *dictionary))
 	}
 

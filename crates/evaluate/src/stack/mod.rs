@@ -3,8 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array};
-use arrow_schema::Field;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal;
 use reifydb_rql::{
@@ -21,10 +19,9 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		enum_variant::EnumVariant,
 		sumtype::SumTypeId,
-		system_columns::sumtype_tag_index,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, is_sumtype_tag},
+			field::{FieldType, is_sumtype_tag_type},
 		},
 	},
 };
@@ -33,10 +30,10 @@ use crate::{error::EvaluateError, expression::context::EvalContext, stack::infer
 
 mod infer;
 
-pub fn field_label(field: &Field) -> String {
-	match is_sumtype_tag(field) {
-		true => field.name().strip_suffix("_tag").unwrap_or(field.name()).to_string(),
-		false => field.name().clone(),
+pub fn field_label(name: &str, field_type: &FieldType) -> String {
+	match is_sumtype_tag_type(field_type) {
+		true => name.strip_suffix("_tag").unwrap_or(name).to_string(),
+		false => name.to_string(),
 	}
 }
 
@@ -344,31 +341,6 @@ impl SymbolTable {
 				variants,
 			},
 		);
-	}
-
-	pub fn enum_field(&self, batch: &RecordBatch, field: &str) -> Result<Option<Value>, ValueError> {
-		let Some(index) = sumtype_tag_index(batch, field) else {
-			return Ok(None);
-		};
-		self.enum_value(batch.schema_ref().field(index), batch.column(index), 0)
-	}
-
-	pub fn enum_value(&self, field: &Field, array: &ArrayRef, row: usize) -> Result<Option<Value>, ValueError> {
-		let Some(id) = from_field(field)?.sumtype else {
-			return Ok(None);
-		};
-		let Some(names) = self.inner.enums.get(&id) else {
-			return Ok(None);
-		};
-		let tags = array
-			.as_any()
-			.downcast_ref::<UInt8Array>()
-			.ok_or_else(|| error!(internal!("enum tag column {} is not uint64", field.name())))?;
-		let tag = match tags.is_null(row) {
-			true => None,
-			false => Some(tags.value(row)),
-		};
-		names.variant(tag, field.name()).map(Some)
 	}
 
 	pub fn enum_variant(&self, id: SumTypeId, tag: &Value, column: &str) -> Result<Option<Value>, ValueError> {

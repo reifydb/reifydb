@@ -23,7 +23,10 @@ use reifydb_value::{
 
 use crate::{
 	metrics::heap::HeapSize,
-	value::column::{builder::ColumnBuilder, factory::none, key::extend_key},
+	value::{
+		column::{builder::ColumnBuilder, factory::none},
+		key::extend_key,
+	},
 };
 
 #[repr(transparent)]

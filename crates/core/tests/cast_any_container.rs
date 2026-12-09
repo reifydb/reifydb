@@ -3,9 +3,9 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::{
-	cast::{cast_column_data, convert::TargetConvert},
-	factory,
+use reifydb_core::value::{
+	cast::convert::TargetConvert,
+	column::{cast::cast_column_data, factory},
 };
 use reifydb_value::{
 	error::ValueError,

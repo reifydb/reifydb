@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use reifydb_core::{
-	interface::catalog::column::Column, internal_err, partition::partition_of, value::column::cast::cast_value,
+	interface::catalog::column::Column, internal_err, partition::partition_of, value::cast::cast_value,
 };
 use reifydb_flow::operator::source::dictionary_column;
 use reifydb_value::{
