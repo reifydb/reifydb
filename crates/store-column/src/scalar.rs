@@ -6,16 +6,15 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		column_view::ColumnView,
 		value_type::{ValueType, field::to_field},
 	},
 };
-use vortex_array::{IntoArray, VortexSessionExecute, arrays::ConstantArray, scalar::Scalar};
+use vortex_array::{VortexSessionExecute, scalar::Scalar};
 use vortex_session::VortexSession;
 
 use crate::{
 	block::ColumnChunks,
-	convert::{to_arrow, to_vortex},
+	convert::to_vortex,
 	error::{StoreColumnError, vortex},
 };
 
@@ -51,15 +50,4 @@ pub fn to_scalar(
 	}
 	let array = to_vortex(session, &one)?;
 	array.execute_scalar(0, &mut session.create_execution_ctx()).map_err(vortex("predicate"))
-}
-
-pub fn to_value(
-	session: &VortexSession,
-	name: &str,
-	column: &ColumnChunks,
-	scalar: Scalar,
-) -> Result<Value, ValueError> {
-	let one = ConstantArray::new(scalar, 1).into_array();
-	let exported = to_arrow(session, name, &column.field_type, one)?;
-	Ok(ColumnView::try_from(&exported)?.get_value(0))
 }

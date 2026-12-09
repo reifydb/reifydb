@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use postcard::{from_bytes, to_allocvec, to_extend};
-use reifydb_core::interface::catalog::column_block::ColumnStats;
+use postcard::{from_bytes, to_allocvec};
 use reifydb_macro::catalog_shape;
 use reifydb_value::value::{Value, blob::Blob};
-
-const STATS_ENCODING_V1: u8 = 1;
 
 catalog_shape! {
 	pub(crate) column_block {
@@ -20,7 +17,6 @@ catalog_shape! {
 		partition_lo: u64?,
 		row_count: u64,
 		partition_values: blob,
-		stats: blob,
 	}
 }
 
@@ -34,20 +30,6 @@ pub(crate) fn deserialize_partition_values(blob: &Blob) -> Vec<Value> {
 		return Vec::new();
 	}
 	from_bytes(bytes).expect("stored column block partition values must decode")
-}
-
-pub(crate) fn serialize_stats(stats: &[ColumnStats]) -> Blob {
-	let mut bytes = vec![STATS_ENCODING_V1];
-	bytes = to_extend(stats, bytes).expect("postcard serialization of ColumnStats is total");
-	Blob::from(bytes)
-}
-
-pub(crate) fn deserialize_stats(blob: &Blob) -> Vec<ColumnStats> {
-	let Some((version, rest)) = blob.as_bytes().split_first() else {
-		return Vec::new();
-	};
-	assert_eq!(*version, STATS_ENCODING_V1, "unknown column block stats encoding version {version}");
-	from_bytes(rest).expect("stored column block stats must decode")
 }
 
 #[cfg(test)]

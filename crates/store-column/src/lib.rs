@@ -20,7 +20,6 @@ pub mod reader;
 pub mod scalar;
 pub mod selection;
 pub mod session;
-pub mod stats;
 pub mod store;
 #[cfg(feature = "testing")]
 pub mod testing;

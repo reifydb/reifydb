@@ -15,7 +15,7 @@ use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
 	CatalogStore,
-	store::column_block::shape::{column_block, deserialize_partition_values, deserialize_stats},
+	store::column_block::shape::{column_block, deserialize_partition_values},
 };
 
 fn decode_block_link(row: &EncodedPodRow) -> Result<u64, ValueError> {
@@ -97,7 +97,6 @@ pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> ColumnBlock {
 		source,
 		row_count,
 		partition_values: deserialize_partition_values(&column_block::get_partition_values(bytes)),
-		stats: deserialize_stats(&column_block::get_stats(bytes)),
 	}
 }
 

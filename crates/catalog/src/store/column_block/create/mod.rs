@@ -4,7 +4,7 @@
 use reifydb_codec::row::{catalog::EncodedCatalogRowBuilder, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
+		column_block::{ColumnBlock, ColumnBlockSource},
 		id::{column::ColumnBlockId, object::NamespaceId},
 	},
 	key::column::{ColumnBlockKey, SeriesColumnBlockKey},
@@ -18,7 +18,7 @@ use reifydb_value::{
 use crate::{
 	CatalogStore,
 	store::{
-		column_block::shape::{column_block, serialize_partition_values, serialize_stats},
+		column_block::shape::{column_block, serialize_partition_values},
 		sequence::system::SystemSequence,
 	},
 };
@@ -29,7 +29,6 @@ pub struct ColumnBlockToCreate {
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
-	pub stats: Vec<ColumnStats>,
 }
 
 impl CatalogStore {
@@ -47,7 +46,6 @@ impl CatalogStore {
 			source: to_create.source,
 			row_count: to_create.row_count,
 			partition_values: to_create.partition_values,
-			stats: to_create.stats,
 		})
 	}
 
@@ -77,7 +75,6 @@ impl CatalogStore {
 
 		column_block::set_row_count(&mut row, to_create.row_count);
 		column_block::set_partition_values(&mut row, &serialize_partition_values(&to_create.partition_values));
-		column_block::set_stats(&mut row, &serialize_stats(&to_create.stats));
 
 		txn.set(vec![(ColumnBlockKey::new(id).into(), row.freeze().into())])?;
 		Ok(())

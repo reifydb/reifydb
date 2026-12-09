@@ -1,29 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	common::{CommitVersion, TimeSource},
-	interface::catalog::column_block::ColumnStats,
 	value::{batch::combine::concat_columns, column::factory},
-};
-use reifydb_store_column::{
-	block::{BlockData, ColumnChunks},
-	convert::to_vortex,
-	stats::block_stats,
 };
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
 		system_columns::{SystemColumn, created_at, partitions, row_numbers, system_column, time, updated_at},
-		value_type::{ValueType, field::from_field},
+		value_type::ValueType,
 	},
 };
-use vortex_session::VortexSession;
 
 use crate::column::error::SubStoreError;
 
@@ -100,21 +91,6 @@ pub fn arrow_columns_from_batches(
 		columns.push((name.clone(), ty.clone(), combined));
 	}
 	Ok(columns)
-}
-
-pub fn stats_from_arrow(
-	columns: &[(String, ValueType, (FieldRef, ArrayRef))],
-	session: &VortexSession,
-) -> Result<Vec<ColumnStats>, ValueError> {
-	let mut schema = Vec::with_capacity(columns.len());
-	let mut chunks = Vec::with_capacity(columns.len());
-	for (name, ty, column) in columns {
-		let field_type = from_field(&column.0)?;
-		let nullable = column.0.is_nullable();
-		chunks.push(ColumnChunks::single(ty.clone(), nullable, field_type, to_vortex(session, column)?));
-		schema.push((name.clone(), ty.clone(), nullable));
-	}
-	block_stats(&BlockData::new(Arc::new(schema), chunks), session)
 }
 
 fn user_column_buffer(name: &str, batches: &[RecordBatch]) -> Result<(FieldRef, ArrayRef), ValueError> {

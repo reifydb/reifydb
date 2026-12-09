@@ -117,8 +117,7 @@ impl ColumnSeriesScanNode {
 
 		let predicate = series_scan_predicate(def, self.key_range_start, self.key_range_end, self.variant_tag);
 
-		let mut pruned =
-			prune_series_blocks(blocks, self.key_range_start, self.key_range_end, predicate.as_ref());
+		let mut pruned = prune_series_blocks(blocks, self.key_range_start, self.key_range_end);
 		if blocks_were_empty && self.series_reads_as_empty(rx, def)? {
 			return Ok(ScanState::Done);
 		}

@@ -25,7 +25,6 @@ fn encoded_block_without_decoder_fails() {
 		},
 		row_count: 2,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	};
 	let store = ColumnStore::memory().unwrap();
 	store.write(&BlockFileKey::of(&block), &encoded_block(vec![1, 2], vec![5, 6], 1)).unwrap();

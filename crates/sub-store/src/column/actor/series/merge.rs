@@ -10,7 +10,7 @@ use arrow_select::take::take;
 use reifydb_catalog::store::column_block::create::ColumnBlockToCreate;
 use reifydb_core::{
 	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
+		column_block::{ColumnBlock, ColumnBlockSource},
 		series::Series,
 	},
 	key::any::TaggedKey,
@@ -122,7 +122,7 @@ impl SeriesMaterializationActor {
 			sorted.push((name, ty, (field, take(array.as_ref(), &order, None).map_err(arrow_error)?)));
 		}
 		let row_count: u64 = inputs.iter().map(|block| block.row_count).sum();
-		let (data, stats) = self.encode_columns(series, sorted)?;
+		let data = self.encode_columns(series, sorted)?;
 
 		reifydb_assertions! {
 			assert_eq!(
@@ -151,7 +151,6 @@ impl SeriesMaterializationActor {
 				},
 				row_count,
 				partition_values: scope.values.to_vec(),
-				stats,
 			},
 		)?;
 		for input in inputs {
@@ -178,13 +177,11 @@ impl SeriesMaterializationActor {
 	}
 
 	#[inline]
-	#[allow(clippy::too_many_arguments)]
 	pub(crate) fn create_block_and_drain_rows(
 		&self,
 		admin: &mut AdminTransaction,
 		series: &Series,
 		scope: PartitionScope<'_>,
-		stats: &[ColumnStats],
 		bucket: &Bucket,
 		keys: &[TaggedKey],
 		data: Arc<BlockData>,
@@ -206,7 +203,6 @@ impl SeriesMaterializationActor {
 				},
 				row_count: data.len() as u64,
 				partition_values: scope.values.to_vec(),
-				stats: stats.to_vec(),
 			},
 		)?;
 		admin.remove_silent(keys.to_vec())?;

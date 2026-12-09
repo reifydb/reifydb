@@ -29,7 +29,6 @@ fn test_create_table_column_block() {
 			},
 			row_count: 42,
 			partition_values: Vec::new(),
-			stats: Vec::new(),
 		},
 	)
 	.unwrap();
@@ -56,7 +55,6 @@ fn test_create_series_bucket_column_block() {
 			},
 			row_count: 50,
 			partition_values: Vec::new(),
-			stats: Vec::new(),
 		},
 	)
 	.unwrap();

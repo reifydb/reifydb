@@ -18,7 +18,6 @@ fn series_block(id: u64, series_id: u64, bucket_start: u64) -> ColumnBlock {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 
@@ -34,7 +33,6 @@ fn partitioned_series_block(id: u64, series_id: u64, bucket_start: u64, partitio
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 
@@ -48,7 +46,6 @@ fn table_block(id: u64, table_id: u64, commit_version: u64) -> ColumnBlock {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 

@@ -54,21 +54,12 @@ impl ColumnBlockSource {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ColumnStats {
-	pub column: String,
-	pub min: Option<Value>,
-	pub max: Option<Value>,
-	pub none_count: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColumnBlock {
 	pub id: ColumnBlockId,
 	pub namespace: NamespaceId,
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
-	pub stats: Vec<ColumnStats>,
 }
 
 impl ColumnBlock {

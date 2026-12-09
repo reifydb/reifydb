@@ -28,7 +28,6 @@ fn partitioned_series_to_create(series: u64, bucket_start: u64, partition: Parti
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 
@@ -43,7 +42,6 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 
@@ -56,7 +54,6 @@ fn table_to_create(table: u64, commit_version: u64) -> ColumnBlockToCreate {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		stats: Vec::new(),
 	}
 }
 

@@ -12,7 +12,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
-		catalog::{column_block::ColumnStats, series::Series, storage::StorageId},
+		catalog::{series::Series, storage::StorageId},
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
 	},
 	internal_error,
@@ -51,7 +51,7 @@ use reifydb_value::{
 
 use crate::column::{
 	actor::{
-		batches::{arrow_columns_from_batches, stats_from_arrow},
+		batches::arrow_columns_from_batches,
 		series::{
 			PartitionScope, SeriesMaterializationActor, SeriesMaterializationState, commit_admin,
 			missing_namespace, scan_output_schema,
@@ -107,7 +107,7 @@ impl SeriesMaterializationActor {
 			}
 		}
 
-		let (data, stats) = self.build_column_block(series, batches, sealed_at_commit_version)?;
+		let data = self.build_column_block(series, batches, sealed_at_commit_version)?;
 
 		reifydb_assertions! {
 			assert_eq!(
@@ -117,7 +117,7 @@ impl SeriesMaterializationActor {
 			);
 		}
 
-		self.create_block_and_drain_rows(&mut admin, series, scope, &stats, bucket, &keys, Arc::new(data))?;
+		self.create_block_and_drain_rows(&mut admin, series, scope, bucket, &keys, Arc::new(data))?;
 		commit_admin(admin)
 	}
 
@@ -203,7 +203,7 @@ impl SeriesMaterializationActor {
 		series: &Series,
 		batches: Vec<RecordBatch>,
 		version: CommitVersion,
-	) -> Result<(BlockData, Vec<ColumnStats>), ValueError> {
+	) -> Result<BlockData, ValueError> {
 		let schema = scan_output_schema(series);
 		self.encode_columns(series, arrow_columns_from_batches(&schema, &batches, version)?)
 	}
@@ -212,15 +212,13 @@ impl SeriesMaterializationActor {
 		&self,
 		series: &Series,
 		columns: Vec<(String, ValueType, (FieldRef, ArrayRef))>,
-	) -> Result<(BlockData, Vec<ColumnStats>), ValueError> {
-		let stats = stats_from_arrow(&columns, self.block_store.session())?;
-		let data = match &series.encoding {
-			None => compress_columns(columns, &self.compressor)?,
+	) -> Result<BlockData, ValueError> {
+		match &series.encoding {
+			None => compress_columns(columns, &self.compressor),
 			Some(encoding) => {
-				encode_series_block(columns, series, encoding, &self.block_encodings, &self.compressor)?
+				encode_series_block(columns, series, encoding, &self.block_encodings, &self.compressor)
 			}
-		};
-		Ok((data, stats))
+		}
 	}
 
 	pub(crate) fn sweep_unnamed_files(
