@@ -14,7 +14,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
 use reifydb_policy::inject_from_policies;
-use reifydb_routine_abi::{context::ProcedureContext as RoutineProcedureContext, value_call::procedure_batch};
+use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
 use reifydb_rql::compiler::{CompilationResult, Compiled};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -32,11 +32,11 @@ use reifydb_value::{
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
+		callable::{number_rows, procedure_rows},
 		exec::call::{
-			CallContext, batch_variable, collect_call_result, frame_variable,
+			CallContext, collect_call_result, frame_variable,
 			return_column::{
-				assign_row_numbers_if_absent, cast_to_parameter_type, cast_value_to_parameter_type,
-				check_arity, unknown_procedure_error,
+				cast_to_parameter_type, cast_value_to_parameter_type, check_arity, unknown_procedure_error,
 			},
 		},
 		services::Services,
@@ -149,13 +149,13 @@ impl<'a> Vm<'a> {
 					let output = routine
 						.execute(&mut proc_ctx, &[])
 						.map_err(|e| e.with_context(name.clone(), true))?;
-					let columns = procedure_batch(routine.as_ref(), output)?;
-					let columns = if attach_metadata {
-						assign_row_numbers_if_absent(columns)?
+					let (layout, rows) = procedure_rows(routine.as_ref(), output)?;
+					let (layout, rows) = if attach_metadata {
+						number_rows(layout, rows)?
 					} else {
-						columns
+						(layout, rows)
 					};
-					self.stack.push(batch_variable(&columns)?);
+					self.stack.push(Variable::rows(Arc::new(layout), Arc::new(rows)));
 					Ok(())
 				} else {
 					Err(TypeError::Procedure {

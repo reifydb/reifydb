@@ -24,7 +24,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::ColumnView,
-		system_columns::{SystemColumn, stamp_system_columns, with_system_column},
+		system_columns::{SystemColumn, stamp_system_columns},
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field, named},
@@ -45,20 +45,6 @@ pub fn result_type(function: &dyn Function, input_types: &[ValueType]) -> ValueT
 
 pub fn rows_batch(output: &[(String, ValueType)], rows: &[Row]) -> Result<RecordBatch, RoutineError> {
 	overlay_batch(output.iter().enumerate(), rows)
-}
-
-pub fn procedure_batch(procedure: &dyn Procedure, output: ProcedureOutput) -> Result<RecordBatch, RoutineError> {
-	assert_declared_columns(procedure, &output)?;
-	let row_numbers = output.columns.iter().position(|(name, _)| name == SystemColumn::RowNumbers.name());
-	let user = output.columns.iter().enumerate().filter(|(index, _)| Some(*index) != row_numbers);
-	let batch = overlay_batch(user, &output.rows)?;
-	match row_numbers {
-		Some(index) => {
-			let (_, array) = overlay_column(index, &output.columns[index], &output.rows)?;
-			Ok(with_system_column(batch, SystemColumn::RowNumbers, array)?)
-		}
-		None => Ok(batch),
-	}
 }
 
 fn overlay_batch<'c>(
@@ -127,7 +113,7 @@ fn assert_declared(function: &dyn Function, value: &Value, declared: &ValueType)
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) -> Result<(), RoutineError> {
+pub fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) -> Result<(), RoutineError> {
 	reifydb_assertions! {
 		if let Some(declared) = procedure.output() {
 			let name = &procedure.info().name;

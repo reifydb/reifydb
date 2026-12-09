@@ -13,14 +13,14 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{
 	error::EngineError,
 	vm::{
-		callable::{CallSite, ProcedureCall, invoke_procedure_routine},
-		exec::call::{CallContext, batch_variable, return_column::assign_row_numbers_if_absent},
+		callable::{CallSite, ProcedureCall, invoke_procedure_routine, number_rows},
+		exec::call::CallContext,
 		vm::Vm,
 	},
 };
@@ -37,7 +37,7 @@ impl<'a> Vm<'a> {
 	) -> Result<(), ValueError> {
 		let call_params = Params::Ordinal(Arc::new(args));
 		let attach_metadata = routine.attaches_row_metadata();
-		let columns = invoke_procedure_routine(
+		let (layout, rows) = invoke_procedure_routine(
 			ctx.services,
 			&self.symbols,
 			ctx.tx,
@@ -50,21 +50,22 @@ impl<'a> Vm<'a> {
 			},
 			CallSite::Named,
 		)?;
-		let columns = if attach_metadata {
-			assign_row_numbers_if_absent(columns)?
+		let (layout, rows) = if attach_metadata {
+			number_rows(layout, rows)?
 		} else {
-			columns
+			(layout, rows)
 		};
 
 		if func_name == "identity::inject"
-			&& let Some((field, array)) = user_columns(&columns).next()
-			&& let Value::IdentityId(id) = ColumnView::try_from((array, field.as_ref()))?.get_value(0)
+			&& let Some(column) = layout.user_columns().next()
+			&& let Some(row) = rows.first()
+			&& let Value::IdentityId(id) = row.value(column.slot)
 		{
 			let swapped = ctx.tx.context().with_current(id);
 			ctx.tx.set_context(swapped);
 		}
 
-		self.stack.push(batch_variable(&columns)?);
+		self.stack.push(Variable::rows(Arc::new(layout), Arc::new(rows)));
 		Ok(())
 	}
 

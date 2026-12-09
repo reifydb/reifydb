@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	cast::{cast_column_data, cast_scalar, convert::Convert},
@@ -18,7 +16,6 @@ use reifydb_value::{
 		Value,
 		column_view::ColumnView,
 		constraint::TypeConstraint,
-		system_columns::{SystemColumn, system_column, with_system_column},
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -121,14 +118,4 @@ pub(crate) fn unknown_procedure_error(func_name: &str, name: &Fragment) -> Value
 		fragment: name.clone(),
 	}
 	.into()
-}
-
-pub(crate) fn assign_row_numbers_if_absent(columns: RecordBatch) -> Result<RecordBatch, ValueError> {
-	if system_column(&columns, SystemColumn::RowNumbers).is_none() && columns.num_rows() > 0 {
-		let n = columns.num_rows() as u64;
-		let rns: ArrayRef = Arc::new(UInt64Array::from_iter_values(1..=n));
-		with_system_column(columns, SystemColumn::RowNumbers, rns)
-	} else {
-		Ok(columns)
-	}
 }

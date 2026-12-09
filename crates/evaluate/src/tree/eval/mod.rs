@@ -28,7 +28,7 @@ use reifydb_value::{
 
 use crate::{
 	expression::{
-		compare::{GreaterThanEqual, LessThanEqual, cast_to, compare_columns},
+		compare::{GreaterThanEqual, LessThanEqual, cast_to, compare_columns, widen_value},
 		compile::{
 			combine_bool_columns, enforce_value_constraint, is_truthy, list_contains_element,
 			wrap_cast_error,
@@ -339,11 +339,7 @@ impl Node {
 			Kind::Widen {
 				inner,
 				target,
-			} => {
-				let column = inner.column(row, statement)?;
-				let array = cast_to(&column, target)?;
-				value_at(&(self.field.clone(), array))
-			}
+			} => widen_value(inner.eval(row, statement)?, target),
 			Kind::If {
 				arms,
 				otherwise,

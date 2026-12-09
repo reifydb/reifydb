@@ -8,7 +8,7 @@ use arrow_schema::Schema;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{expression::Expression, value::column::nulls::split_nulls};
 use reifydb_evaluate::tree::{Layout, Tree, row::eval_constant};
-use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext, value_call::split_batch};
+use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -168,7 +168,7 @@ fn invoke_procedure(
 	txn: &mut Transaction<'_>,
 ) -> Result<GeneratorNode, ValueError> {
 	let params = Params::Ordinal(Arc::new(params.into_iter().map(|(_, value)| value).collect()));
-	let batch = invoke_procedure_routine(
+	let (layout, rows) = invoke_procedure_routine(
 		&context.services,
 		&context.symbols,
 		txn,
@@ -181,7 +181,6 @@ fn invoke_procedure(
 		},
 		CallSite::Named,
 	)?;
-	let (layout, rows) = split_batch(&batch)?;
 	Ok(GeneratorNode {
 		layout,
 		rows: rows.into_iter(),

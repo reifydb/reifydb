@@ -15,6 +15,7 @@ use arrow_ord::cmp;
 use arrow_schema::{Field, FieldRef};
 use reifydb_core::{
 	error::CoreError,
+	internal_error,
 	value::column::{
 		arith::{family_digits, is_family, length_mismatch, option::is_all_none},
 		factory::none_typed,
@@ -26,6 +27,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	return_error,
 	value::{
+		Value,
 		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
 		container::{
@@ -33,7 +35,8 @@ use reifydb_value::{
 			fixed_array,
 			wide_int_array::{WideInt, wide_array, wides},
 		},
-		decimal::unscaled,
+		decimal::{Decimal, unscaled},
+		into::IntoValue,
 		ordered_f64::OrderedF64,
 		value_type::{ValueType, field::from_field},
 	},
@@ -226,7 +229,7 @@ pub(crate) fn cast_to(column: &(FieldRef, ArrayRef), target: &ValueType) -> Resu
 	}
 	Ok(match (target, &view.data) {
 		(ValueType::Float64, ViewData::Float32(a)) => {
-			widen!(a, Float64Type, |v| OrderedF64::canonical(v as f64))
+			widen!(a, Float64Type, |v| float32_to_f64(v))
 		}
 		(ValueType::Float64, ViewData::Int8(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Int16(a)) => widen!(a, Float64Type, |v| v as f64),
@@ -292,9 +295,110 @@ pub(crate) fn cast_to(column: &(FieldRef, ArrayRef), target: &ValueType) -> Resu
 fn family_to_float(array: &DecimalView) -> ArrayRef {
 	let divisor = 10f64.powi(i32::from(array.scale().value()));
 	match array {
-		DecimalView::Decimal128(a) => widen!(a, Float64Type, |v| v as f64 / divisor),
-		DecimalView::Decimal256(a) => widen!(a, Float64Type, |v| i256_to_f64(v) / divisor),
+		DecimalView::Decimal128(a) => widen!(a, Float64Type, |v| unscaled_to_f64(i256::from_i128(v), divisor)),
+		DecimalView::Decimal256(a) => widen!(a, Float64Type, |v| unscaled_to_f64(v, divisor)),
 	}
+}
+
+pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, ValueError> {
+	if matches!(value, Value::None { .. }) {
+		return Ok(Value::none_of(target.clone()));
+	}
+	if value.get_type().inner_type() == target {
+		return Ok(value);
+	}
+	Ok(match (target, &value) {
+		(ValueType::Float64, Value::Float32(v)) => float32_to_f64(v.value()).into_value(),
+		(ValueType::Float64, Value::Int8(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Int16(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Int32(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Int64(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Int128(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Uint8(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Uint16(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Uint32(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Uint64(v)) => (*v as f64).into_value(),
+		(ValueType::Float64, Value::Uint128(v)) => (*v as f64).into_value(),
+		(ValueType::Int16, Value::Int8(v)) => Value::Int16(*v as i16),
+		(ValueType::Int16, Value::Uint8(v)) => Value::Int16(*v as i16),
+		(ValueType::Int32, Value::Int8(v)) => Value::Int32(*v as i32),
+		(ValueType::Int32, Value::Int16(v)) => Value::Int32(*v as i32),
+		(ValueType::Int32, Value::Uint8(v)) => Value::Int32(*v as i32),
+		(ValueType::Int32, Value::Uint16(v)) => Value::Int32(*v as i32),
+		(ValueType::Int64, Value::Int8(v)) => Value::Int64(*v as i64),
+		(ValueType::Int64, Value::Int16(v)) => Value::Int64(*v as i64),
+		(ValueType::Int64, Value::Int32(v)) => Value::Int64(*v as i64),
+		(ValueType::Int64, Value::Uint8(v)) => Value::Int64(*v as i64),
+		(ValueType::Int64, Value::Uint16(v)) => Value::Int64(*v as i64),
+		(ValueType::Int64, Value::Uint32(v)) => Value::Int64(*v as i64),
+		(ValueType::Uint16, Value::Uint8(v)) => Value::Uint16(*v as u16),
+		(ValueType::Uint32, Value::Uint8(v)) => Value::Uint32(*v as u32),
+		(ValueType::Uint32, Value::Uint16(v)) => Value::Uint32(*v as u32),
+		(ValueType::Uint64, Value::Uint8(v)) => Value::Uint64(*v as u64),
+		(ValueType::Uint64, Value::Uint16(v)) => Value::Uint64(*v as u64),
+		(ValueType::Uint64, Value::Uint32(v)) => Value::Uint64(*v as u64),
+		(ValueType::Int128, Value::Int8(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Int16(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Int32(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Int64(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Uint8(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Uint16(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Uint32(v)) => Value::Int128(*v as i128),
+		(ValueType::Int128, Value::Uint64(v)) => Value::Int128(*v as i128),
+		(ValueType::Uint128, Value::Uint8(v)) => Value::Uint128(*v as u128),
+		(ValueType::Uint128, Value::Uint16(v)) => Value::Uint128(*v as u128),
+		(ValueType::Uint128, Value::Uint32(v)) => Value::Uint128(*v as u128),
+		(ValueType::Uint128, Value::Uint64(v)) => Value::Uint128(*v as u128),
+		(ValueType::Float64, Value::Decimal(v)) => {
+			unscaled_to_f64(v.unscaled(), 10f64.powi(i32::from(v.scale()))).into_value()
+		}
+		(ValueType::Utf8, Value::Enum(v)) => Value::Utf8(v.variant.clone()),
+		(
+			ValueType::Decimal {
+				precision,
+				scale,
+			},
+			_,
+		) => widen_decimal(&value, *precision, *scale)?,
+		_ => return Err(internal_error!("widen has no rule from {} to {}", value.get_type(), target)),
+	})
+}
+
+fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
+	let (unscaled, from_scale) = match value {
+		Value::Int8(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Int16(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Int32(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Int64(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Int128(v) => (i256::from_i128(*v), 0),
+		Value::Uint8(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Uint16(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Uint32(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Uint64(v) => (i256::from_i128(i128::from(*v)), 0),
+		Value::Uint128(v) => (i256::from_parts(*v, 0), 0),
+		Value::Decimal(v) => (v.unscaled(), v.scale()),
+		_ => return Err(internal_error!("widen has no decimal rule from {}", value.get_type())),
+	};
+	let by = scale.value() - from_scale;
+	let widened = match (precision.value() <= DECIMAL128_MAX_PRECISION, unscaled.to_i128()) {
+		(true, Some(narrow)) => i256::from_i128(rescale128(narrow, 10i128.pow(u32::from(by)))),
+		_ => upscale_or_beyond(unscaled, by),
+	};
+	Decimal::from_parts(widened, scale.value()).map(Value::Decimal).ok_or_else(|| {
+		internal_error!("widening {} to {} leaves the decimal family", value, ValueType::decimal(precision, scale))
+	})
+}
+
+fn float32_to_f64(value: f32) -> f64 {
+	OrderedF64::canonical(value as f64)
+}
+
+fn unscaled_to_f64(unscaled: i256, divisor: f64) -> f64 {
+	i256_to_f64(unscaled) / divisor
+}
+
+fn rescale128(unscaled: i128, factor: i128) -> i128 {
+	unscaled.wrapping_mul(factor)
 }
 
 fn i256_to_f64(value: i256) -> f64 {
@@ -324,7 +428,7 @@ fn family_scale(view: &ColumnView) -> u8 {
 
 macro_rules! rescale128 {
 	($array:expr, $factor:expr) => {
-		$array.unary::<_, Decimal128Type>(|v| i128::from(v).wrapping_mul($factor))
+		$array.unary::<_, Decimal128Type>(|v| rescale128(i128::from(v), $factor))
 	};
 }
 

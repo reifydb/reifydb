@@ -3,16 +3,42 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::policy::{CallableOp, PolicyTargetType};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowOverlayIndex, RowSlot},
+};
+use reifydb_core::{
+	interface::catalog::policy::{CallableOp, PolicyTargetType},
+	internal_error,
+};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::error::PolicyError;
-use reifydb_routine_abi::{Procedure as RoutineProcedure, context::ProcedureContext, value_call::procedure_batch};
+use reifydb_evaluate::tree::row::overlay_row;
+use reifydb_routine_abi::{
+	Procedure as RoutineProcedure, context::ProcedureContext, output::ProcedureOutput,
+	value_call::assert_declared_columns,
+};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	params::Params,
+	value::{
+		Value,
+		identity::IdentityId,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
+};
 
-use crate::{policy::PolicyEvaluator, vm::services::Services};
+use crate::{
+	policy::PolicyEvaluator,
+	vm::{
+		services::Services,
+		volcano::rows::{typed_column, typed_rows},
+	},
+};
 
 pub(crate) enum CallSite<'a> {
 	Named,
@@ -36,7 +62,7 @@ pub(crate) fn invoke_procedure_routine(
 	caller: IdentityId,
 	call: ProcedureCall<'_>,
 	site: CallSite<'_>,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	let session = tx.context().identity.session;
 	enforce_call_policy(services, symbols, tx, session, call.target, site)?;
 
@@ -52,7 +78,67 @@ pub(crate) fn invoke_procedure_routine(
 		ioc: &services.ioc,
 	};
 	let output = call.routine.execute(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))?;
-	Ok(procedure_batch(call.routine.as_ref(), output)?)
+	procedure_rows(call.routine.as_ref(), output)
+}
+
+pub(crate) fn procedure_rows(
+	procedure: &dyn RoutineProcedure,
+	output: ProcedureOutput,
+) -> Result<(RowLayout, Vec<Row>), ValueError> {
+	assert_declared_columns(procedure, &output)?;
+	let row_numbers = SystemColumn::RowNumbers.name();
+	let mut user = Vec::with_capacity(output.columns.len());
+	let mut system = Vec::new();
+	for (index, (name, value_type)) in output.columns.into_iter().enumerate() {
+		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
+		let values: Vec<Value> = output.rows.iter().map(|row| row.value(slot)).collect();
+		let column = procedure_column(&procedure.info().name, name, value_type, values)?;
+		match column.0 == row_numbers {
+			true => system.push(column),
+			false => user.push(column),
+		}
+	}
+	user.extend(system);
+	typed_rows(user)
+}
+
+fn procedure_column(
+	procedure: &str,
+	name: String,
+	value_type: ValueType,
+	values: Vec<Value>,
+) -> Result<(String, FieldType, Vec<Value>), ValueError> {
+	if *value_type.inner_type() == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. })) {
+		let values = values.into_iter().map(|_| Value::none()).collect();
+		return Ok((name, FieldType::default(), values));
+	}
+	let (field_type, values) = typed_column(Some(value_type), values, |row, declared, found| {
+		internal_error!("procedure {} answered a {} in column {} row {}, it declared {}", procedure, found, name, row, declared)
+	})?;
+	Ok((name, field_type, values))
+}
+
+pub(crate) fn number_rows(layout: RowLayout, rows: Vec<Row>) -> Result<(RowLayout, Vec<Row>), ValueError> {
+	let row_numbers = SystemColumn::RowNumbers;
+	if rows.is_empty() || layout.position(row_numbers.name()).is_some() {
+		return Ok((layout, rows));
+	}
+	let fields = layout
+		.columns()
+		.iter()
+		.map(|column| (column.name.clone(), column.field_type.clone()))
+		.chain([(row_numbers.name().to_string(), FieldType::from(row_numbers.ty()))]);
+	let numbered = RowLayout::overlay(fields)?;
+	let rows = rows
+		.into_iter()
+		.enumerate()
+		.map(|(index, row)| {
+			let mut values = layout.values(&row).into_iter().collect::<Vec<_>>();
+			values.push(Value::Uint64(index as u64 + 1));
+			overlay_row(values)
+		})
+		.collect();
+	Ok((numbered, rows))
 }
 
 pub(crate) fn enforce_call_policy(
