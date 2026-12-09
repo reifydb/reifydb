@@ -35,7 +35,7 @@ impl HasVersion for ColumnStoreVersion {
 				.unwrap_or(env!("CARGO_PKG_NAME"))
 				.to_string(),
 			version: env!("CARGO_PKG_VERSION").to_string(),
-			description: "Columnar block storage for sealed series and materialized tables".to_string(),
+			description: "Columnar block storage for sealed series".to_string(),
 			r#type: ComponentType::Module,
 		}
 	}

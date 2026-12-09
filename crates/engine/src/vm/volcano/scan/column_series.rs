@@ -128,11 +128,7 @@ impl ColumnSeriesScanNode {
 		}
 
 		if pruned.is_empty() {
-			return Err(ValueError(Box::new(no_column_block(
-				self.series.identifier().clone(),
-				"series",
-				&name,
-			))));
+			return Err(ValueError(Box::new(no_column_block(self.series.identifier().clone(), &name))));
 		}
 		pruned.sort_by_key(|b| Reverse(bucket_order(b)));
 
