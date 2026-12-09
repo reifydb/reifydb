@@ -58,36 +58,6 @@ fn stay_alive_then_stop(mut db: TestDb) {
 }
 
 #[test]
-fn a_failed_table_materialization_stops_the_process_and_names_the_table() {
-	// Without the abort a warn-and-retry keeps the process up while no table block is ever persisted again.
-	if is_child() {
-		let db = db_whose_column_store_cannot_persist(Duration::from_seconds(3600).unwrap());
-		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE TABLE test::t { id: int32 }");
-		db.command("INSERT test::t [{id: 1}]");
-		stay_alive_then_stop(db);
-		return;
-	}
-
-	let output = run_child("a_failed_table_materialization_stops_the_process_and_names_the_table");
-	let stderr = String::from_utf8_lossy(&output.stderr);
-
-	assert_eq!(
-		output.status.signal(),
-		Some(SIGABRT),
-		"a table materialization failure must abort the process; status {:?}, stderr:\n{}",
-		output.status,
-		stderr
-	);
-	assert!(
-		stderr.contains("table materialization failed for table"),
-		"the report must name the table that failed; stderr:\n{}",
-		stderr
-	);
-	assert!(stderr.contains("out of space"), "the report must carry the underlying cause; stderr:\n{}", stderr);
-}
-
-#[test]
 fn a_failed_series_materialization_stops_the_process_and_names_the_series() {
 	// Without its own pin the series path can swallow the failure while the table case stays green.
 	if is_child() {

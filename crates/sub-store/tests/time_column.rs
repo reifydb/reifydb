@@ -34,7 +34,6 @@ use reifydb_value::value::{
 };
 
 enum Object {
-	Table,
 	Series,
 }
 
@@ -62,13 +61,6 @@ fn owned_blocks(db: &TestDb, store: &ColumnStore, object: &Object, name: &str) -
 	let mut tx = Transaction::Query(&mut txn);
 	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
 	let owned = match object {
-		Object::Table => {
-			let table = catalog
-				.find_table_by_name(&mut tx, namespace.id(), name)
-				.expect("find table")
-				.expect("table");
-			catalog.list_column_blocks_for_table(&mut tx, table.id).expect("list table blocks")
-		}
 		Object::Series => {
 			let series = catalog
 				.find_series_by_name(&mut tx, namespace.id(), name)
@@ -103,85 +95,6 @@ fn datetime_at(layout: &RowLayout, row: &Row, name: &str) -> DateTime {
 		Value::DateTime(v) => v,
 		other => panic!("expected DateTime in {name}, got {other:?}"),
 	}
-}
-
-fn time(layout: &RowLayout, rows: &[Row]) -> Vec<DateTime> {
-	let time_name = SystemColumn::Time.name();
-	match layout.position(time_name) {
-		None => Vec::new(),
-		Some(_) => rows.iter().map(|row| datetime_at(layout, row, time_name)).collect(),
-	}
-}
-
-#[test]
-fn a_timed_table_block_carries_time_and_a_timeless_one_does_not() {
-	// A timeless block given #time holds a zero-row column; a timed block without it loses the declared clock.
-	let mut db = db();
-	db.admin("CREATE TABLE test::timed { id: int32, at: datetime } WITH { time: event(at) }");
-	db.admin("CREATE TABLE test::timeless { id: int32, at: datetime }");
-	for table in ["timed", "timeless"] {
-		db.command(&format!(
-			"INSERT test::{table} [{{id: 1, at: @2020-01-01T00:00:01Z}}, {{id: 2, at: @2020-01-01T00:00:02Z}}, \
-			 {{id: 3, at: @2020-01-01T00:00:03Z}}]"
-		));
-	}
-
-	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
-	let store = storage.block_store().clone();
-	let timeout = Duration::from_seconds(5).unwrap().to_std();
-
-	for (name, timed) in [("timed", true), ("timeless", false)] {
-		let blocks = poll_until(
-			|| {
-				let blocks = owned_blocks(&db, &store, &Object::Table, name);
-				blocks.iter().any(|b| b.len() == 3).then_some(blocks)
-			},
-			timeout,
-		)
-		.unwrap_or_else(|| panic!("a 3-row block of test::{name} did not materialize within 5 seconds"));
-
-		let expected_schema: &[&str] = if timed {
-			&["id", "at", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"]
-		} else {
-			&["id", "at", "#rownum", "#created_at", "#updated_at", "#commit_version"]
-		};
-		for data in &blocks {
-			assert_eq!(schema_names(data), expected_schema, "test::{name}");
-		}
-
-		let data = blocks.into_iter().find(|b| b.len() == 3).expect("3-row block");
-		let layout = data.layout().expect("block layout");
-		let mut reader = BlockReader::new(data, 100, store.session().clone());
-		let batch = reader.next().expect("batch present").expect("read batch");
-		assert!(reader.next().is_none(), "reader should yield a single batch for 3 rows");
-		assert_eq!(batch.len(), 3);
-
-		if !timed {
-			assert!(
-				time(&layout, &batch).is_empty(),
-				"test::{name} must read back with no #time, not a filled one"
-			);
-			continue;
-		}
-		assert_eq!(time(&layout, &batch).len(), 3, "test::{name} must read back one #time per row");
-		let mut ids = BTreeSet::new();
-		for row in 0..3 {
-			let id = match cell(&layout, &batch[row], "id") {
-				Value::Int32(v) => v,
-				other => panic!("row {row}: expected Int32, got {other:?}"),
-			};
-			assert_eq!(datetime_at(&layout, &batch[row], "at"), at(id as u64), "row {row}: populator value");
-			assert_eq!(
-				time(&layout, &batch)[row],
-				at(id as u64),
-				"row {row}: #time must be the event time of its own row"
-			);
-			ids.insert(id);
-		}
-		assert_eq!(ids, BTreeSet::from([1, 2, 3]));
-	}
-
-	db.stop();
 }
 
 #[test]

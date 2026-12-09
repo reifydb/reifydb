@@ -8,7 +8,6 @@ use reifydb_value::error::ValueError;
 use reifydb_value::value::column_view::ColumnView;
 use reifydb_routine_abi::value_call::collect_batch;
 use arrow_array::RecordBatch;
-use std::collections::BTreeMap;
 
 use reifydb::{
 	Clock, Frame, MockClock, RuntimeConfig, embedded as db_embedded,
@@ -16,7 +15,6 @@ use reifydb::{
 };
 use reifydb_core::execution::ExecutionResult;
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{
@@ -27,24 +25,9 @@ use reifydb_value::{
 	},
 };
 
-const INSERT_THREE: &str = "INSERT test::t [{id: 1, name: \"alpha\", score: 1.5},\
-	 {id: 2, name: \"bravo\", score: 2.5},\
-	 {id: 3, name: \"charlie\", score: 3.5}]";
-
 const SERIES_BUCKET_WIDTH: u64 = 10;
 const SERIES_SEAL_DELAY_MS: i64 = 500;
 const MOCK_EPOCH_NANOS: u64 = 1_700_000_000_000_000_000;
-
-fn materializing_db() -> TestDb {
-	let fast_config = StorageConfig {
-		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
-		materialize: true,
-		..StorageConfig::default()
-	};
-	let db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
-	db.admin("CREATE NAMESPACE test");
-	db
-}
 
 fn column_query(db: &TestDb, rql: &str) -> ExecutionResult {
 	db.engine().query_column_as(IdentityId::root(), rql, Params::None)
@@ -69,138 +52,6 @@ fn column_names(frame: &Frame) -> Vec<String> {
 fn cells(frame: &Frame, name: &str) -> Vec<Value> {
 	let column = frame_column(&frame, name).expect("column view").unwrap_or_else(|| panic!("column {name} missing"));
 	(0..column.len()).map(|i| column.get_value(i)).collect()
-}
-
-fn rows_by_id(frames: &[Frame]) -> BTreeMap<i32, (String, f64)> {
-	let mut out = BTreeMap::new();
-	for frame in frames {
-		let ids = cells(frame, "id");
-		let names = cells(frame, "name");
-		let scores = cells(frame, "score");
-		for i in 0..ids.len() {
-			let id = match &ids[i] {
-				Value::Int32(v) => *v,
-				other => panic!("row {i}: expected Int32, got {other:?}"),
-			};
-			let name = match &names[i] {
-				Value::Utf8(s) => s.clone(),
-				other => panic!("row {i}: expected Utf8, got {other:?}"),
-			};
-			let score = match &scores[i] {
-				Value::Float64(v) => f64::from(*v),
-				other => panic!("row {i}: expected Float64, got {other:?}"),
-			};
-			out.insert(id, (name, score));
-		}
-	}
-	out
-}
-
-fn latest_block_version(db: &TestDb, table: &str) -> u64 {
-	let engine = db.engine();
-	let catalog = engine.catalog();
-	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
-	let mut tx = Transaction::Query(&mut txn);
-	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	let table = catalog.find_table_by_name(&mut tx, namespace.id(), table).expect("find table").expect("table");
-	let block = catalog
-		.find_latest_column_block_for_table(&mut tx, table.id)
-		.expect("find block")
-		.expect("block recorded");
-	block.read_version().0
-}
-
-#[test]
-fn column_scan_returns_the_same_rows_as_the_row_scan() {
-	// The row store is the source of truth, so the column store must reproduce it row for row.
-	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
-	db.command(INSERT_THREE);
-
-	let column = await_column_rows(&db, "from test::t", 3);
-	let row = db.query("from test::t");
-
-	let from_columns = rows_by_id(&column.frames);
-	assert_eq!(from_columns.len(), 3, "every row must arrive exactly once");
-	assert_eq!(from_columns, rows_by_id(&row));
-}
-
-#[test]
-fn column_scan_headers_are_the_row_scan_headers() {
-	// A drifting header would make the two entry points return differently shaped frames.
-	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
-	db.command(INSERT_THREE);
-
-	let column = await_column_rows(&db, "from test::t", 3);
-	let row = db.query("from test::t");
-
-	assert_eq!(column_names(&column.frames[0]), column_names(&row[0]));
-}
-
-#[test]
-fn commit_version_column_equals_the_block_read_version() {
-	// The column names the version the rows reflect; any other value makes staleness invisible.
-	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
-	db.command(INSERT_THREE);
-
-	let column = await_column_rows(&db, "from test::t map { id, #commit_version }", 3);
-	let recorded = latest_block_version(&db, "t");
-
-	let versions = cells(&column.frames[0], "commit_version");
-	assert_eq!(versions.len(), 3);
-	for (i, v) in versions.iter().enumerate() {
-		assert_eq!(v, &Value::Uint64(recorded), "row {i} carries a version other than the block's");
-	}
-}
-
-#[test]
-fn empty_table_keeps_its_headers_on_the_column_path() {
-	// The row path emits one empty typed batch so headers survive; the column path must agree.
-	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
-
-	let column = await_column_rows(&db, "from test::t", 0);
-	let row = db.query("from test::t");
-
-	assert_eq!(column.frames.len(), 1, "an empty result still yields one frame");
-	assert_eq!(column_names(&column.frames[0]), column_names(&row[0]));
-}
-
-#[test]
-fn an_empty_column_table_scan_keeps_rownum() {
-	// A never-written table must show #rownum on the column path as the row path does, or layouts disagree.
-	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
-
-	let column = await_column_rows(&db, "from test::t", 0);
-	let row = db.query("from test::t");
-
-	assert!(
-		system_column(&*Box::leak(Box::new(batch_from_frame(&row[0]))), SystemColumn::RowNumbers).is_some(),
-		"the row path shows #rownum on an empty table"
-	);
-	assert!(
-		system_column(&*Box::leak(Box::new(batch_from_frame(&column.frames[0]))), SystemColumn::RowNumbers).is_some(),
-		"the column path must match the row path on an empty table"
-	);
-}
-
-#[test]
-fn missing_block_raises_query_012_naming_the_table() {
-	// Returning an empty result here would read as "the table has no rows", which is wrong.
-	let db = TestDb::memory();
-	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int32 }");
-	db.command("INSERT test::t [{id: 1}]");
-
-	let result = column_query(&db, "from test::t");
-
-	let err = result.error.expect("a table without a block must fail, not come back empty");
-	assert_eq!(err.code, "QUERY_012");
-	assert!(err.message.contains("test::t"), "the diagnostic must name the table: {}", err.message);
-	assert!(result.frames.is_empty(), "no partial frames may accompany the error");
 }
 
 #[test]

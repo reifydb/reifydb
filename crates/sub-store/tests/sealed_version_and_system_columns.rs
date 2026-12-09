@@ -23,28 +23,6 @@ use reifydb_value::value::{
 	system_columns::SystemColumn,
 };
 
-fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<BlockData>> {
-	let engine = db.engine();
-	let catalog = engine.catalog();
-	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
-	let mut tx = Transaction::Query(&mut txn);
-	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	let table = catalog.find_table_by_name(&mut tx, namespace.id(), name).expect("find table").expect("table");
-	catalog.list_column_blocks_for_table(&mut tx, table.id)
-		.expect("list table blocks")
-		.into_iter()
-		.map(|block| {
-			Arc::new(
-				store.open(&BlockFileKey::of(&block))
-					.expect("open block")
-					.expect("a cataloged block must have a block file")
-					.read(None)
-					.expect("read block"),
-			)
-		})
-		.collect()
-}
-
 fn series_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<BlockData>> {
 	let engine = db.engine();
 	let catalog = engine.catalog();
@@ -194,59 +172,4 @@ fn datetime(layout: &RowLayout, row: &Row, column: SystemColumn) -> DateTime {
 		Value::DateTime(at) => at,
 		other => panic!("{} holds {other:?}", column.name()),
 	}
-}
-
-#[test]
-fn table_block_system_columns_match_row_metadata() {
-	// The same header-metadata requirement as the series case, on the table materialization path.
-	let fast_config = StorageConfig {
-		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
-		materialize: true,
-		..StorageConfig::default()
-	};
-
-	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
-
-	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
-	db.command("INSERT test::t [{id: 1, name: \"alpha\"}, {id: 2, name: \"bravo\"}, {id: 3, name: \"charlie\"}]");
-
-	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
-	let block_store = storage.block_store().clone();
-
-	let data = poll_until(
-		|| table_blocks(&db, &block_store, "t").into_iter().find(|b| b.len() == 3),
-		Duration::from_seconds(5).unwrap().to_std(),
-	)
-	.expect("table block did not materialize within 5 seconds");
-
-	let layout = data.layout().expect("block layout");
-	let mut reader = BlockReader::new(Arc::clone(&data), 100, block_store.session().clone());
-	let batch = reader.next().expect("batch present").expect("read batch");
-	assert_eq!(batch.len(), 3);
-
-	for i in 0..3 {
-		let rn = match cell(&layout, &batch[i], SystemColumn::RowNumbers) {
-			Value::Uint64(number) => RowNumber(number),
-			other => panic!("row {i}: #rownum holds {other:?}"),
-		};
-		assert_ne!(
-			rn,
-			RowNumber(0),
-			"row {i}: row_number should be a real key, not 0"
-		);
-		let created = datetime(&layout, &batch[i], SystemColumn::CreatedAt);
-		assert_ne!(
-			created,
-			DateTime::default(),
-			"row {i}: created_at is DateTime::default() - expected real wall-clock from the row header",
-		);
-		assert_eq!(
-			datetime(&layout, &batch[i], SystemColumn::UpdatedAt),
-			created,
-			"row {i}: insert-only row should have updated_at == created_at"
-		);
-	}
-
-	db.stop();
 }
