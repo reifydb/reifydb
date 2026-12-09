@@ -13,7 +13,11 @@ use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, system_columns::column_view};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, identity::IdentityId},
+};
 
 const ROWS: usize = 3;
 
@@ -117,13 +121,14 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 	let reloaded_encodings = assert_encodings(&data, "after reload");
 	assert_eq!(reloaded_encodings, compressed, "persist must not re-encode or canonicalize any column");
 
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(data, 100, reloaded.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
-	assert_eq!(batch.num_rows(), ROWS);
+	assert_eq!(batch.len(), ROWS);
 
-	let ids = column_view(&batch, "id").expect("id view").expect("id column");
-	let tags = column_view(&batch, "tag").expect("tag view").expect("tag column");
-	let notes = column_view(&batch, "note").expect("note view").expect("note column");
+	let ids = block_column(&layout, &batch, "id").expect("id view").expect("id column");
+	let tags = block_column(&layout, &batch, "tag").expect("tag view").expect("tag column");
+	let notes = block_column(&layout, &batch, "note").expect("note view").expect("note column");
 
 	let mut seen: Vec<i32> = Vec::new();
 	for i in 0..ROWS {
@@ -142,4 +147,18 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 	}
 	seen.sort();
 	assert_eq!(seen, vec![1, 2, 3], "the varying column must survive the round trip unchanged");
+}
+
+struct BlockColumn(Vec<Value>);
+
+impl BlockColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
+	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
+		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

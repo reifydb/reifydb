@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{Params, testing::db::TestDb};
+use reifydb_codec::row::{layout::RowLayout, view::Row as EncodedRow};
 use reifydb_core::interface::{
 	catalog::{
 		id::subscription::SubscriptionId,
@@ -19,17 +20,20 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	diff_type::DiffType,
-	duration::Duration,
-	identity::IdentityId,
-	row_number::RowNumber,
-	subscription::hydration_rows::HydrationRows,
-	system_columns::{column_view, row_numbers, user_columns},
+use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		diff_type::DiffType,
+		duration::Duration,
+		identity::IdentityId,
+		row_number::RowNumber,
+		subscription::hydration_rows::HydrationRows,
+		system_columns::SystemColumn,
+		value_type::ValueType,
+	},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,12 +117,12 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 	// against a RowNumber-keyed map to reduce the diff sequence to the final sink state.
 	let mut state: BTreeMap<RowNumber, (i32, i32, i64)> = BTreeMap::new();
 	for (op, layout, rows) in batches {
-		let cols = collect_batch(&layout, &rows).unwrap();
-		let id_col = column_view(&cols, "id").unwrap();
-		let qty_col = column_view(&cols, "qty").unwrap();
-		let ts_col = column_view(&cols, "ts_ms").unwrap();
+		let cols = collect_rows(&layout, &rows).unwrap();
+		let id_col = column_values(&cols, "id").unwrap();
+		let qty_col = column_values(&cols, "qty").unwrap();
+		let ts_col = column_values(&cols, "ts_ms").unwrap();
 		let (Some(id_col), Some(qty_col), Some(ts_col)) = (id_col, qty_col, ts_col) else {
-			let names: Vec<&str> = user_columns(&cols).map(|(field, _)| field.name().as_str()).collect();
+			let names: Vec<&str> = cols.columns.iter().map(|(name, _, _)| name.as_str()).collect();
 			panic!("expected columns id, qty, ts_ms but found {:?}", names);
 		};
 		for i in 0..cols.num_rows() {
@@ -159,11 +163,11 @@ pub fn normalize_aggregated(batches: Vec<StagedBatch>) -> Vec<Vec<(String, Strin
 	// comparison works whatever shape the operator emits.
 	let mut out: Vec<Vec<(String, String)>> = Vec::new();
 	for (_, layout, rows) in batches {
-		let cols = collect_batch(&layout, &rows).unwrap();
+		let cols = collect_rows(&layout, &rows).unwrap();
 		let mut row_records: Vec<Vec<(String, String)>> = vec![Vec::new(); cols.num_rows()];
-		for (field, array) in user_columns(&cols) {
-			let col = ColumnView::try_from((array, field.as_ref())).unwrap();
-			let name = field.name().to_string();
+		for (name, _, values) in &cols.columns {
+			let col = ColumnValues(values.clone());
+			let name = name.to_string();
 			for (i, record) in row_records.iter_mut().enumerate() {
 				let v = format!("{:?}", col.get_value(i));
 				record.push((name.clone(), v.clone()));
@@ -249,11 +253,11 @@ pub fn announced_inserts(batches: &[StagedBatch]) -> Vec<i32> {
 fn announced_ids(batches: &[StagedBatch], want_op: DiffType) -> Vec<i32> {
 	let mut out: Vec<i32> = Vec::new();
 	for (op, layout, rows) in batches {
-		let cols = &collect_batch(&layout, &rows).unwrap();
+		let cols = &collect_rows(&layout, &rows).unwrap();
 		if *op != want_op {
 			continue;
 		}
-		let id_col = column_view(cols, "id").unwrap().expect("id column");
+		let id_col = column_values(cols, "id").unwrap().expect("id column");
 		for i in 0..cols.num_rows() {
 			match id_col.get_value(i) {
 				Value::Int32(v) => out.push(v),
@@ -309,4 +313,54 @@ pub fn random_rows(seed: u64, count: usize, id_max: i32) -> Vec<Row> {
 			ts_ms: rng.random_range(0..1_000_000),
 		})
 		.collect()
+}
+
+pub struct RowBatch {
+	columns: Vec<(String, ValueType, Vec<Value>)>,
+	row_numbers: Vec<Value>,
+	len: usize,
+}
+
+impl RowBatch {
+	pub fn num_rows(&self) -> usize {
+		self.len
+	}
+}
+
+pub struct ColumnValues(Vec<Value>);
+
+impl ColumnValues {
+	pub fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+pub fn collect_rows(layout: &RowLayout, rows: &[EncodedRow]) -> Result<RowBatch, ValueError> {
+	let rownum = SystemColumn::RowNumbers.name();
+	let row_numbers = match layout.position(rownum) {
+		Some(_) => row_values(layout, rows, rownum),
+		None => Vec::new(),
+	};
+	Ok(RowBatch {
+		columns: typed_columns(layout, rows),
+		row_numbers,
+		len: rows.len(),
+	})
+}
+
+pub fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+}
+
+pub fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {
+	if batch.row_numbers.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(batch.row_numbers
+		.iter()
+		.map(|value| match value {
+			Value::Uint64(number) => RowNumber(*number),
+			other => panic!("#rownum holds {other:?}"),
+		})
+		.collect())
 }

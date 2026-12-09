@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use std::{
 	collections::{HashMap, HashSet},
 	thread,
@@ -19,17 +19,22 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::{HydrateError, HydrationBound, SubscriptionServiceRef};
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
+use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
-use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	diff_type::DiffType,
-	duration::Duration,
-	identity::IdentityId,
-	subscription::hydration_rows::HydrationRows,
-	system_columns::{column_view, row_numbers},
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		datetime::DateTime,
+		diff_type::DiffType,
+		duration::Duration,
+		identity::IdentityId,
+		row_number::RowNumber,
+		subscription::hydration_rows::HydrationRows,
+		system_columns::SystemColumn,
+		value_type::ValueType,
+	},
 };
 
 const ROWS_BATCHED: usize = 500;
@@ -164,8 +169,8 @@ fn seed_backdated(db: &TestDb, table: &str, rows: &[(i32, u64)]) {
 fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut out = Vec::new();
 	for (_, layout, rows) in batches {
-		let batch = &collect_batch(&layout, &rows).unwrap();
-		let id_col = column_view(batch, "id").unwrap().expect("id column");
+		let batch = &collect_rows(&layout, &rows).unwrap();
+		let id_col = column_values(batch, "id").unwrap().expect("id column");
 		for row_idx in 0..batch.num_rows() {
 			match id_col.get_value(row_idx) {
 				Value::Int32(v) => out.push(v),
@@ -257,7 +262,7 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 	let mut announced: HashSet<u64> = HashSet::new();
 	let mut seen = 0usize;
 	for (op, layout, rows) in &outcome.batches {
-		let batch = &collect_batch(&layout, &rows).unwrap();
+		let batch = &collect_rows(&layout, &rows).unwrap();
 		let row_numbers = row_numbers(batch).unwrap();
 		assert_eq!(
 			row_numbers.len(),
@@ -375,8 +380,8 @@ fn hydrate_applies_the_filter_before_the_take() {
 	assert!(total_rows > 0, "snapshot must deliver at least one filtered row");
 
 	for (_, layout, rows) in &outcome.batches {
-		let cols = &collect_batch(&layout, &rows).unwrap();
-		let kind_col = column_view(cols, "kind").unwrap().expect("kind column present");
+		let cols = &collect_rows(&layout, &rows).unwrap();
+		let kind_col = column_values(cols, "kind").unwrap().expect("kind column present");
 		for i in 0..cols.num_rows() {
 			match kind_col.get_value(i) {
 				Value::Utf8(s) => assert_eq!(s, "b", "filter must restrict to kind == 'b'"),
@@ -719,7 +724,56 @@ fn hydrate_returns_subscription_not_found_for_unknown_id() {
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	column_values(&collect_rows(&frame.layout, &frame.rows)?, name)
+}
+
+struct RowBatch {
+	columns: Vec<(String, ValueType, Vec<Value>)>,
+	row_numbers: Vec<Value>,
+	len: usize,
+}
+
+impl RowBatch {
+	fn num_rows(&self) -> usize {
+		self.len
+	}
+}
+
+struct ColumnValues(Vec<Value>);
+
+impl ColumnValues {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError> {
+	let rownum = SystemColumn::RowNumbers.name();
+	let row_numbers = match layout.position(rownum) {
+		Some(_) => row_values(layout, rows, rownum),
+		None => Vec::new(),
+	};
+	Ok(RowBatch {
+		columns: typed_columns(layout, rows),
+		row_numbers,
+		len: rows.len(),
+	})
+}
+
+fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+}
+
+fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {
+	if batch.row_numbers.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(batch.row_numbers
+		.iter()
+		.map(|value| match value {
+			Value::Uint64(number) => RowNumber(*number),
+			other => panic!("#rownum holds {other:?}"),
+		})
+		.collect())
 }

@@ -14,15 +14,17 @@ use reifydb::{
 	},
 	testing::db::TestDb,
 };
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
 	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
-use reifydb_value::value::{
-	Value, duration::Duration, identity::IdentityId, system_columns::column_view, value_type::ValueType,
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType},
 };
 
 struct Latch {
@@ -86,8 +88,8 @@ fn subscribe(db: &TestDb, rql: &str) -> SubscriptionId {
 fn drained_ids(subsystem: &SubscriptionSubsystem, sub_id: SubscriptionId) -> Vec<i32> {
 	let mut out = Vec::new();
 	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
-		let batch = collect_batch(&layout, &rows).unwrap();
-		let id_col = column_view(&batch, "id").unwrap().expect("id column");
+		let batch = collect_rows(&layout, &rows).unwrap();
+		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
 				Value::Int32(v) => out.push(v),
@@ -158,4 +160,34 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 	);
 	assert_eq!(drained_ids(subsystem, free), vec![1], "the free subscription's row must be published");
 	assert_eq!(drained_ids(subsystem, held), vec![1], "the held subscription's row must be published");
+}
+
+struct RowBatch {
+	columns: Vec<(String, ValueType, Vec<Value>)>,
+	len: usize,
+}
+
+impl RowBatch {
+	fn num_rows(&self) -> usize {
+		self.len
+	}
+}
+
+struct ColumnValues(Vec<Value>);
+
+impl ColumnValues {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError> {
+	Ok(RowBatch {
+		columns: typed_columns(layout, rows),
+		len: rows.len(),
+	})
+}
+
+fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
 }

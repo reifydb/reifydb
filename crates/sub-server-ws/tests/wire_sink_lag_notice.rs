@@ -3,12 +3,10 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::subscription::SubscriptionId,
-	value::batch::single_row,
 };
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -19,13 +17,31 @@ use reifydb_sub_server_ws::{
 	subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink},
 };
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
-use reifydb_value::value::{Value, diff_type::DiffType, duration::Duration, uuid::Uuid7};
+use reifydb_value::value::{
+	Value,
+	diff_type::DiffType,
+	duration::Duration,
+	uuid::Uuid7,
+	value_type::{ValueType, field::FieldType},
+};
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc::unbounded_channel;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
-	let (layout, rows) = split_batch(&columns).unwrap();
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
+}
+
+fn int64_row(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(
+		name.to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int64),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
 }
 
 #[test]
@@ -44,7 +60,7 @@ fn a_lagged_subscription_is_closed_with_its_diagnostic_and_no_pending_rows() {
 		Duration::zero(),
 		Duration::zero(),
 	);
-	deliver(&registry, &id, DiffType::Insert, single_row([("v", Value::Int64(1))]).unwrap());
+	deliver(&registry, &id, DiffType::Insert, int64_row("v", 1));
 	let diagnostic = subscription_lagged(7, 1024, 3);
 
 	registry.terminate(&id, diagnostic.clone());

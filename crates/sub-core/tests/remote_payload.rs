@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	row::{layout::RowLayout, view::Row},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -21,7 +20,12 @@ use reifydb_sub_core::{
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
 	error::Diagnostic,
-	value::{Value, diff_type::DiffType, uuid::Uuid7},
+	value::{
+		Value,
+		diff_type::DiffType,
+		uuid::Uuid7,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 #[derive(Clone)]
@@ -54,7 +58,7 @@ impl WireSink for OpenSink {
 }
 
 fn encoded_change() -> Vec<u8> {
-	let frames = vec![frame_from_batch(single_row([("v", Value::Int64(99))]).unwrap()).with_op(DiffType::Insert)];
+	let frames = vec![int64_frame("v", 99).with_op(DiffType::Insert)];
 	encode_frames(&frames, &EncodeOptions::fast()).unwrap()
 }
 
@@ -109,11 +113,18 @@ fn a_remote_change_for_an_unsubscribed_subscription_is_refused() {
 	);
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn int64_frame(name: &str, value: i64) -> Frame {
+	let layout = RowLayout::overlay([(
+		name.to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int64),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
 	Frame {
 		layout: Arc::new(layout),
-		rows,
+		rows: vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
 		op: None,
 	}
 }

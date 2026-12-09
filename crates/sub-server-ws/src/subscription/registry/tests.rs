@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use std::{collections::HashSet, sync::Arc};
 
-use arrow_array::{RecordBatch, UInt64Array};
 use reifydb_codec::frame::decode::decode_frames;
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
-use reifydb_routine_abi::value_call::split_batch;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -20,14 +20,15 @@ use reifydb_value::value::{
 	diff_type::DiffType,
 	duration::Duration,
 	row_number::RowNumber,
-	system_columns::{SystemColumn, row_numbers, with_system_column},
+	system_columns::SystemColumn,
 	uuid::Uuid7,
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::*;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
-	let (layout, rows) = split_batch(&columns).unwrap();
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }
 
@@ -38,21 +39,29 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 	(mock, clock, rng)
 }
 
-fn single_int_columns(name: &str, value: i64) -> RecordBatch {
-	single_row([(name, Value::Int64(value))]).unwrap()
+fn typed_field(value_type: ValueType) -> FieldType {
+	FieldType {
+		value_type: Some(value_type),
+		..FieldType::default()
+	}
 }
 
-fn columns_with_row_number(id: i64, row_number: u64) -> RecordBatch {
-	with_system_column(
-		single_row([("id", Value::Int64(id))]).unwrap(),
-		SystemColumn::RowNumbers,
-		Arc::new(UInt64Array::from(vec![row_number])),
-	)
-	.unwrap()
+fn single_int_columns(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(name.to_string(), typed_field(ValueType::Int64))]).unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
 }
 
-fn encode_one(sub_id: SubscriptionId, op: DiffType, columns: RecordBatch, format: WireFormat) -> PushMessage {
-	let (message, failed) = encode_entries(format, vec![(sub_id, vec![frame_from_batch(columns).with_op(op)])]);
+fn columns_with_row_number(id: i64, row_number: u64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([
+		("id".to_string(), typed_field(ValueType::Int64)),
+		(SystemColumn::RowNumbers.name().to_string(), typed_field(ValueType::Uint64)),
+	])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(id), Value::Uint64(row_number)].into())])
+}
+
+fn encode_one(sub_id: SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>), format: WireFormat) -> PushMessage {
+	let (message, failed) = encode_entries(format, vec![(sub_id, vec![frame_from_rows(columns).with_op(op)])]);
 	assert!(failed.is_empty(), "a well formed change must encode");
 	message.expect("one encoded entry yields one push")
 }
@@ -134,14 +143,14 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 	assert_eq!(row_number_column["payload"], JsonValue::from(vec!["42"]));
 
 	let payload =
-		encode_frames(&[frame_from_batch(columns_with_row_number(500, 42)).with_op(op)], &EncodeOptions::fast())
+		encode_frames(&[frame_from_rows(columns_with_row_number(500, 42)).with_op(op)], &EncodeOptions::fast())
 			.unwrap();
 	let rbcf = push_rbcf(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Rbcf));
 	assert!(rbcf.ends_with(&payload), "the envelope must carry the rbcf payload verbatim");
 	let decoded = decode_frames(&payload).expect("rbcf payload must decode");
 	assert_eq!(decoded.len(), 1);
 	assert_eq!(decoded[0].op, Some(op));
-	assert_eq!(row_numbers(&*Box::leak(Box::new(batch_from_frame(&decoded[0])))).unwrap(), &[RowNumber::new(42)]);
+	assert_eq!(row_numbers(&decoded[0]), &[RowNumber::new(42)]);
 }
 
 #[test]
@@ -516,8 +525,8 @@ async fn an_unsubscribed_subscription_sends_none_of_its_queued_changes() {
 	assert_eq!(ids, vec![sub_b.to_string()]);
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+	let (layout, rows) = columns;
 	Frame {
 		layout: Arc::new(layout),
 		rows,
@@ -525,6 +534,16 @@ fn frame_from_batch(batch: RecordBatch) -> Frame {
 	}
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
+fn row_numbers(frame: &Frame) -> Vec<RowNumber> {
+	let Some(column) = frame.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name())
+	else {
+		return Vec::new();
+	};
+	frame.rows
+		.iter()
+		.map(|row| match row.value(column.slot) {
+			Value::Uint64(value) => RowNumber::new(value),
+			other => panic!("expected a Uint64 row number, got {other:?}"),
+		})
+		.collect()
 }

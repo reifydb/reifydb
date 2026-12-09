@@ -12,7 +12,11 @@ use reifydb::{
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, system_columns::column_view};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, identity::IdentityId},
+};
 
 fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<BlockData>> {
 	let engine = db.engine();
@@ -69,14 +73,15 @@ fn table_materialization_populates_block_store() {
 		vec!["id", "name", "score", "#rownum", "#created_at", "#updated_at", "#commit_version"]
 	);
 
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(data, 100, block_store.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
 	assert!(reader.next().is_none(), "reader should yield a single batch for 3 rows");
-	assert_eq!(batch.num_rows(), 3);
+	assert_eq!(batch.len(), 3);
 
-	let id_col = column_view(&batch, "id").expect("id view").expect("id column");
-	let name_col = column_view(&batch, "name").expect("name view").expect("name column");
-	let score_col = column_view(&batch, "score").expect("score view").expect("score column");
+	let id_col = block_column(&layout, &batch, "id").expect("id view").expect("id column");
+	let name_col = block_column(&layout, &batch, "name").expect("name view").expect("name column");
+	let score_col = block_column(&layout, &batch, "score").expect("score view").expect("score column");
 
 	let mut actual: BTreeMap<i32, (String, f64)> = BTreeMap::new();
 	for i in 0..3 {
@@ -102,4 +107,18 @@ fn table_materialization_populates_block_store() {
 	assert_eq!(actual, expected);
 
 	db.stop();
+}
+
+struct BlockColumn(Vec<Value>);
+
+impl BlockColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
+	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
+		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

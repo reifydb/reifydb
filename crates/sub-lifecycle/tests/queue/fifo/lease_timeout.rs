@@ -6,11 +6,7 @@
 //! for it, that loss must count against the retry budget, and a lease that is still alive - or was
 //! extended, or was already acked - must survive the sweep untouched.
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
@@ -441,7 +437,16 @@ fn test_the_lease_timeout_reaches_an_expired_lease_in_every_partition() {
 	assert!(states.iter().all(|state| state.status == QueueItemStatus::Ready), "every partition must be timed out");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+struct FrameColumn(Vec<Value>);
+
+impl FrameColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
+	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
+		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

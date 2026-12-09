@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
 	core::{
 		interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
-		value::batch::single_row,
 	},
-	routine::abi::value_call::split_batch,
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::SubscriptionRegistry,
@@ -23,12 +19,16 @@ use reifydb::{
 	value::{
 		error::Diagnostic,
 		value::{
-			Value, column_view::ColumnView, diff_type::DiffType, duration::Duration,
+			Value, diff_type::DiffType, duration::Duration,
 			uuid::Uuid7,
+			value_type::{ValueType, field::FieldType},
 		},
 	},
 };
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_sub_subscription::store::store_capacity::StoreCapacity;
 
 #[derive(Clone)]
@@ -62,7 +62,7 @@ impl WireSink for RecordingSink {
 	fn send_change(&self, _format: Self::Format, entries: Vec<(SubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
 		let mut seen = self.seen.lock();
 		for (_, frames) in entries {
-			seen.extend(frames.iter().map(|frame| first_value(&*Box::leak(Box::new(batch_from_frame(&frame))))));
+			seen.extend(frames.iter().map(|frame| first_value(frame)));
 		}
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
@@ -78,9 +78,9 @@ impl WireSink for RecordingSink {
 	}
 }
 
-fn first_value(columns: &RecordBatch) -> i64 {
-	match ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column").get_value(0)
-	{
+fn first_value(frame: &Frame) -> i64 {
+	let column = frame.layout.user_columns().next().expect("one column");
+	match frame.rows[0].value(column.slot) {
 		Value::Int64(value) => value,
 		other => panic!("expected Int64, got {other:?}"),
 	}
@@ -93,8 +93,15 @@ fn stage(id: SubscriptionId, values: &[i64]) -> HashMap<SubscriptionId, Vec<Stag
 		values.iter()
 			.copied()
 			.map(|value| {
-				let (layout, rows) = split_batch(&single_row([("v", Value::Int64(value))]).unwrap()).unwrap();
-				(DiffType::Insert, Arc::new(layout), rows)
+				let layout = RowLayout::overlay([(
+					"v".to_string(),
+					FieldType {
+						value_type: Some(ValueType::Int64),
+						..FieldType::default()
+					},
+				)])
+				.unwrap();
+				(DiffType::Insert, Arc::new(layout), vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
 			})
 			.collect(),
 	);
@@ -166,8 +173,4 @@ fn a_warming_subscription_holds_its_changes_until_it_is_promoted() {
 	assert!(f.sink.values().is_empty(), "promotion queues the buffered changes, the next flush sends them");
 	f.registry.flush();
 	assert_eq!(f.sink.values(), vec![1, 2], "promotion must release the buffered changes, in order");
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

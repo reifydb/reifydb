@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use std::sync::{Arc, mpsc};
 
@@ -379,7 +375,16 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 	);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+struct FrameColumn(Vec<Value>);
+
+impl FrameColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
+	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
+		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

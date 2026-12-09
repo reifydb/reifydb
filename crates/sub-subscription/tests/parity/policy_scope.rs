@@ -6,8 +6,6 @@
 // covers $name references, which must resolve at change time from the params the subscription was created with.
 
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use std::{collections::HashMap, sync::Arc};
 
@@ -16,10 +14,9 @@ use reifydb_core::interface::{
 	catalog::subscription::{HydrationConfig, SubscribeOptions},
 	change::StagedBatch,
 };
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::value::{Value, identity::IdentityId, system_columns::column_view};
+use reifydb_value::value::{Value, identity::IdentityId};
 
-use crate::common::{drain_after_consumer_caught_up, extract_sub_id};
+use crate::common::{ColumnValues, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id};
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
@@ -53,8 +50,8 @@ fn insert_docs(db: &TestDb, alice: IdentityId, bob: IdentityId) {
 fn contents(batches: &[StagedBatch]) -> Vec<String> {
 	let mut out = Vec::new();
 	for (_, layout, rows) in batches {
-		let cols = &collect_batch(&layout, &rows).unwrap();
-		let Some(content) = column_view(cols, "content").unwrap() else {
+		let cols = &collect_rows(&layout, &rows).unwrap();
+		let Some(content) = column_values(cols, "content").unwrap() else {
 			continue;
 		};
 		for i in 0..cols.num_rows() {
@@ -196,7 +193,6 @@ fn subscription_params_resolve_in_flow_filters() {
 	);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	column_values(&collect_rows(&frame.layout, &frame.rows)?, name)
 }

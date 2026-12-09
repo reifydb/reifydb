@@ -20,7 +20,7 @@ use reifydb_value::value::{
 	duration::Duration,
 	identity::IdentityId,
 	row_number::RowNumber,
-	system_columns::{SystemColumn, created_at, row_numbers, updated_at},
+	system_columns::SystemColumn,
 };
 
 fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<BlockData>> {
@@ -220,24 +220,29 @@ fn table_block_system_columns_match_row_metadata() {
 	)
 	.expect("table block did not materialize within 5 seconds");
 
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(Arc::clone(&data), 100, block_store.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
-	assert_eq!(batch.num_rows(), 3);
+	assert_eq!(batch.len(), 3);
 
 	for i in 0..3 {
+		let rn = match cell(&layout, &batch[i], SystemColumn::RowNumbers) {
+			Value::Uint64(number) => RowNumber(number),
+			other => panic!("row {i}: #rownum holds {other:?}"),
+		};
 		assert_ne!(
-			row_numbers(&batch).expect("#rownum")[i],
+			rn,
 			RowNumber(0),
 			"row {i}: row_number should be a real key, not 0"
 		);
-		let created = created_at(&batch).expect("#created_at")[i];
+		let created = datetime(&layout, &batch[i], SystemColumn::CreatedAt);
 		assert_ne!(
 			created,
 			DateTime::default(),
 			"row {i}: created_at is DateTime::default() - expected real wall-clock from the row header",
 		);
 		assert_eq!(
-			updated_at(&batch).expect("#updated_at")[i],
+			datetime(&layout, &batch[i], SystemColumn::UpdatedAt),
 			created,
 			"row {i}: insert-only row should have updated_at == created_at"
 		);

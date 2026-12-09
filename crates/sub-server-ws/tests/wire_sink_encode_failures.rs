@@ -1,20 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
-use arrow_array::RecordBatch;
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_codec::frame::Frame;
 use reifydb_codec::{
-	frame::{encode::encode_frames, options::EncodeOptions},
+	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	row::{layout::RowLayout, view::Row},
 	wire::RawChangePayload,
 };
-use reifydb_core::{
-	interface::catalog::id::subscription::SubscriptionId,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -22,16 +15,29 @@ use reifydb_runtime::context::{
 use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_server_ws::subscription::registry::{SubscriptionRegistry, WsWireSink};
 use reifydb_subscription::delivery::SubscriptionDelivery;
-use reifydb_value::value::{diff_type::DiffType, uuid::Uuid7};
+use reifydb_value::value::{
+	Value,
+	diff_type::DiffType,
+	uuid::Uuid7,
+	value_type::{ValueType, field::FieldType},
+};
 use tokio::sync::mpsc::unbounded_channel;
 
-fn change(column: (FieldRef, ArrayRef)) -> Vec<Frame> {
-	let frame = frame_from_batch(batch(vec![column]).unwrap());
+fn change(column: (RowLayout, Vec<Row>)) -> Vec<Frame> {
+	let frame = frame_from_rows(column);
 	vec![frame.with_op(DiffType::Insert)]
 }
 
-fn int32() -> (FieldRef, ArrayRef) {
-	factory::int32("a", [7])
+fn int32() -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(
+		"a".to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int32),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int32(7)].into())])
 }
 
 #[test]
@@ -59,8 +65,8 @@ fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 	}
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+	let (layout, rows) = columns;
 	Frame {
 		layout: Arc::new(layout),
 		rows,

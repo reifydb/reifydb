@@ -4,19 +4,25 @@
 use std::thread;
 
 use reifydb::{Params, testing::db::TestDb};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
 	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
-use reifydb_value::value::{
-	Value,
-	duration::Duration,
-	identity::IdentityId,
-	subscription::hydration_rows::HydrationRows,
-	system_columns::{column_view, row_numbers},
+use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		duration::Duration,
+		identity::IdentityId,
+		row_number::RowNumber,
+		subscription::hydration_rows::HydrationRows,
+		system_columns::SystemColumn,
+		value_type::ValueType,
+	},
 };
 
 fn subscribe(db: &TestDb, rql: &str, options: SubscribeOptions) -> SubscriptionId {
@@ -60,13 +66,13 @@ fn a_live_subscription_carries_rownum_it_never_names() {
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut seen: Vec<(i32, u64)> = Vec::new();
 	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
-		let batch = collect_batch(&layout, &rows).unwrap();
+		let batch = collect_rows(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(&batch).unwrap().len(),
 			batch.num_rows(),
 			"every delivered row must carry its #rownum"
 		);
-		let id_col = column_view(&batch, "id").unwrap().expect("id column");
+		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for (i, row_number) in row_numbers(&batch).unwrap().iter().enumerate() {
 			match id_col.get_value(i) {
 				Value::Int32(id) => seen.push((id, row_number.value())),
@@ -97,7 +103,7 @@ fn hydration_carries_rownum_it_never_names() {
 
 	let mut seen: Vec<u64> = Vec::new();
 	for (_, layout, rows) in &outcome.batches {
-		let batch = &collect_batch(&layout, &rows).unwrap();
+		let batch = &collect_rows(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(batch).unwrap().len(),
 			batch.num_rows(),
@@ -107,4 +113,54 @@ fn hydration_carries_rownum_it_never_names() {
 	}
 	seen.sort();
 	assert_eq!(seen, vec![1, 2], "the snapshot must carry the stored row numbers");
+}
+
+struct RowBatch {
+	columns: Vec<(String, ValueType, Vec<Value>)>,
+	row_numbers: Vec<Value>,
+	len: usize,
+}
+
+impl RowBatch {
+	fn num_rows(&self) -> usize {
+		self.len
+	}
+}
+
+struct ColumnValues(Vec<Value>);
+
+impl ColumnValues {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError> {
+	let rownum = SystemColumn::RowNumbers.name();
+	let row_numbers = match layout.position(rownum) {
+		Some(_) => row_values(layout, rows, rownum),
+		None => Vec::new(),
+	};
+	Ok(RowBatch {
+		columns: typed_columns(layout, rows),
+		row_numbers,
+		len: rows.len(),
+	})
+}
+
+fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
+}
+
+fn row_numbers(batch: &RowBatch) -> Result<Vec<RowNumber>, ValueError> {
+	if batch.row_numbers.iter().all(|value| matches!(value, Value::None { .. })) {
+		return Ok(Vec::new());
+	}
+	Ok(batch.row_numbers
+		.iter()
+		.map(|value| match value {
+			Value::Uint64(number) => RowNumber(*number),
+			other => panic!("#rownum holds {other:?}"),
+		})
+		.collect())
 }

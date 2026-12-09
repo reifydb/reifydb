@@ -13,7 +13,11 @@ use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, system_columns::column_view};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, identity::IdentityId},
+};
 
 fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<(ColumnBlock, Arc<BlockData>)> {
 	let engine = db.engine();
@@ -88,12 +92,13 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 			.expect("read block"),
 	);
 
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(data, 100, reloaded.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
-	assert_eq!(batch.num_rows(), 3);
+	assert_eq!(batch.len(), 3);
 
-	let id_col = column_view(&batch, "id").expect("id view").expect("id column");
-	let name_col = column_view(&batch, "name").expect("name view").expect("name column");
+	let id_col = block_column(&layout, &batch, "id").expect("id view").expect("id column");
+	let name_col = block_column(&layout, &batch, "name").expect("name view").expect("name column");
 	let mut rows: Vec<(i32, String)> = Vec::new();
 	for i in 0..3 {
 		let id = match id_col.get_value(i) {
@@ -112,4 +117,18 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 		vec![(1, "alpha".to_string()), (2, "bravo".to_string()), (3, "charlie".to_string())],
 		"values must survive the disk round trip"
 	);
+}
+
+struct BlockColumn(Vec<Value>);
+
+impl BlockColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
+	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
+		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

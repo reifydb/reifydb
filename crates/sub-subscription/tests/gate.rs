@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Params, testing::db::TestDb};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::{
 	catalog::{
 		id::subscription::SubscriptionId,
@@ -10,11 +11,14 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
-use reifydb_value::value::{
-	Value, duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows,
-	system_columns::column_view,
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value, duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows,
+		value_type::ValueType,
+	},
 };
 
 fn extract_sub_id(outcome: SubscribeOutcome) -> SubscriptionId {
@@ -51,8 +55,8 @@ fn drain(db: &TestDb, sub_id: SubscriptionId) -> Vec<i32> {
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut out = Vec::new();
 	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
-		let batch = collect_batch(&layout, &rows).unwrap();
-		let id_col = column_view(&batch, "id").unwrap().expect("id column");
+		let batch = collect_rows(&layout, &rows).unwrap();
+		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
 				Value::Int32(v) => out.push(v),
@@ -66,8 +70,8 @@ fn drain(db: &TestDb, sub_id: SubscriptionId) -> Vec<i32> {
 fn snapshot_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut out = Vec::new();
 	for (_, layout, rows) in batches {
-		let batch = &collect_batch(&layout, &rows).unwrap();
-		let id_col = column_view(batch, "id").unwrap().expect("id column");
+		let batch = &collect_rows(&layout, &rows).unwrap();
+		let id_col = column_values(batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
 				Value::Int32(v) => out.push(v),
@@ -148,4 +152,34 @@ fn the_gate_admits_changes_committed_after_registration_and_refuses_the_ones_bef
 	wait_for_consumer_caught_up(&db);
 
 	assert_eq!(drain(&db, sub_id), vec![2], "only the row committed after registration may be delivered");
+}
+
+struct RowBatch {
+	columns: Vec<(String, ValueType, Vec<Value>)>,
+	len: usize,
+}
+
+impl RowBatch {
+	fn num_rows(&self) -> usize {
+		self.len
+	}
+}
+
+struct ColumnValues(Vec<Value>);
+
+impl ColumnValues {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn collect_rows(layout: &RowLayout, rows: &[Row]) -> Result<RowBatch, ValueError> {
+	Ok(RowBatch {
+		columns: typed_columns(layout, rows),
+		len: rows.len(),
+	})
+}
+
+fn column_values(batch: &RowBatch, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	Ok(batch.columns.iter().find(|(column, _, _)| column == name).map(|(_, _, values)| ColumnValues(values.clone())))
 }

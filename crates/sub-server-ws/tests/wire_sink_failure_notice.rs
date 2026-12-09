@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::frame::Frame;
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
-use reifydb_routine_abi::value_call::split_batch;
+use reifydb_codec::{
+	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	row::{layout::RowLayout, view::Row},
+};
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -18,47 +17,37 @@ use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_server_ws::subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink};
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::value::{
-	container::digest_array::digest_array,
+	Value,
 	diff_type::DiffType,
 	digest::Digest,
 	duration::Duration,
 	uuid::Uuid7,
-	value_type::{
-		ValueType,
-		field::{FieldType, named},
-	},
+	value_type::{ValueType, field::FieldType},
 };
 use tokio::sync::mpsc::unbounded_channel;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
-	let (layout, rows) = split_batch(&columns).unwrap();
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }
 
-fn change(column: (FieldRef, ArrayRef)) -> Vec<Frame> {
-	let frame = frame_from_batch(batch(vec![column]).unwrap());
-	vec![frame.with_op(DiffType::Insert)]
-}
-
-fn unencodable_digest() -> (FieldRef, ArrayRef) {
+fn unencodable_digest() -> (RowLayout, Vec<Row>) {
 	// The Utf8 inner is what rbcf refuses, so the one row must be a real digest, not a none.
 	let digest_type = ValueType::Digest {
 		inner: Box::new(ValueType::Utf8),
 		accuracy: 10_000,
 	};
-	named(
-		"a",
-		FieldType::from(digest_type),
-		Arc::new(digest_array([Some(Digest::new(ValueType::Float64, 10_000).unwrap())])),
-	)
+	let layout = RowLayout::overlay([("a".to_string(), FieldType::from(digest_type))]).unwrap();
+	let digest = Value::Digest(Box::new(Digest::new(ValueType::Float64, 10_000).unwrap()));
+	(layout, vec![Row::new(Default::default(), vec![digest].into())])
 }
 
 #[test]
 fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	// A subscription dropped without a notice leaves its client waiting forever for changes.
-	let columns = change(unencodable_digest()).remove(0).batch;
+	let columns = unencodable_digest();
 	assert!(
-		encode_frames(&[frame_from_batch(columns.clone()).with_op(DiffType::Insert)], &EncodeOptions::fast())
+		encode_frames(&[frame_from_rows(columns.clone()).with_op(DiffType::Insert)], &EncodeOptions::fast())
 			.is_err(),
 		"the change must be unencodable for this test to mean anything"
 	);
@@ -67,7 +56,7 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	assert_eq!(
 		sink.send_change(
 			WireFormat::Rbcf,
-			vec![(SubscriptionId(1), vec![frame_from_batch(columns.clone()).with_op(DiffType::Insert)])]
+			vec![(SubscriptionId(1), vec![frame_from_rows(columns.clone()).with_op(DiffType::Insert)])]
 		),
 		ChangeDelivery::Delivered {
 			failed: vec![SubscriptionId(1)]
@@ -101,8 +90,8 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	assert!(registry.active_subscriptions().is_empty(), "the closed subscription must be forgotten");
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+	let (layout, rows) = columns;
 	Frame {
 		layout: Arc::new(layout),
 		rows,

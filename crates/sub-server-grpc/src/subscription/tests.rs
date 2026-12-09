@@ -1,30 +1,44 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::batch::single_row;
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
 use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
-use reifydb_value::value::{Value, diff_type::DiffType, duration::Duration, uuid::Uuid7};
+use reifydb_value::value::{
+	Value,
+	diff_type::DiffType,
+	duration::Duration,
+	uuid::Uuid7,
+	value_type::{ValueType, field::FieldType},
+};
 
 use super::*;
 
-fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: RecordBatch) -> DeliveryResult {
-	let (layout, rows) = split_batch(&columns).unwrap();
+fn deliver(registry: &impl SubscriptionDelivery, id: &SubscriptionId, op: DiffType, columns: (RowLayout, Vec<Row>)) -> DeliveryResult {
+	let (layout, rows) = columns;
 	registry.try_deliver(id, op, Arc::new(layout), rows)
 }
 
 type Events = mpsc::UnboundedReceiver<Result<SubscriptionEvent, Status>>;
 
-fn single_int_columns(name: &str, value: i64) -> RecordBatch {
-	single_row([(name, Value::Int64(value))]).unwrap()
+fn single_int_columns(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(
+		name.to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int64),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
 }
 
 fn registry_with_sink() -> (SubscriptionRegistry, Uuid7, GrpcWireSink, Events) {
@@ -89,7 +103,7 @@ async fn test_push_frames_for_remote_subscription() {
 	let sub_remote = SubscriptionId(42);
 	registry.subscribe_remote(sub_remote, connection_id, sink, WireFormat::Rbcf);
 
-	let frames = vec![frame_from_batch(single_int_columns("v", 99))];
+	let frames = vec![frame_from_rows(single_int_columns("v", 99))];
 	assert!(registry.push_frames(sub_remote, frames));
 
 	registry.flush();
@@ -107,7 +121,7 @@ async fn closing_a_remote_subscription_sends_its_pending_change_then_the_close()
 	let (registry, connection_id, sink, mut rx) = registry_with_sink();
 	let sub = SubscriptionId(123);
 	registry.subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
-	assert!(registry.push_frames(sub, vec![frame_from_batch(single_int_columns("v", 1))]));
+	assert!(registry.push_frames(sub, vec![frame_from_rows(single_int_columns("v", 1))]));
 
 	assert!(registry.close(sub));
 
@@ -186,8 +200,8 @@ async fn test_warming_overflow_marks_subscription() {
 	}
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+	let (layout, rows) = columns;
 	Frame {
 		layout: Arc::new(layout),
 		rows,

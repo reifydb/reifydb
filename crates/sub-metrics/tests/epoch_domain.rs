@@ -5,11 +5,7 @@
 //! keyspace belongs to the lifecycle subsystem, so the figure crosses on the event bus. Driven end to end because a
 //! missing emit, an unregistered listener and an unwired gauge all leave the column reading zero.
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb::routine::abi::value_call::collect_batch;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
@@ -64,7 +60,16 @@ fn epoch_current_reports_coverage_the_epoch_can_actually_resolve() {
 	);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+struct FrameColumn(Vec<Value>);
+
+impl FrameColumn {
+	fn as_string(&self, index: usize) -> String {
+		self.0[index].as_string()
+	}
+}
+
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
+	Ok(frame.layout.columns().iter().find(|column| column.name == name).map(|column| {
+		FrameColumn(frame.rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

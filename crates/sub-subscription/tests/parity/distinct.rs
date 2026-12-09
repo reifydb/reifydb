@@ -6,11 +6,10 @@ use reifydb_core::interface::{
 	catalog::subscription::{HydrationConfig, SubscribeOptions},
 	change::StagedBatch,
 };
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::value::{Value, diff_type::DiffType, identity::IdentityId, system_columns::column_view};
+use reifydb_value::value::{Value, diff_type::DiffType, identity::IdentityId};
 
 use crate::common::{
-	Row, drain_after_consumer_caught_up, extract_sub_id, make_db, normalize, random_rows, run_path_incremental,
+	Row, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id, make_db, normalize, random_rows, run_path_incremental,
 	run_path_snapshot,
 };
 
@@ -54,8 +53,8 @@ fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
 	// normalize collapses the op sequence into a final state, so an insert and an update read alike there.
 	let mut out = Vec::new();
 	for (op, layout, rows) in batches {
-		let cols = collect_batch(&layout, &rows).unwrap();
-		let qty_col = column_view(&cols, "qty").unwrap().expect("subscription output carries qty");
+		let cols = collect_rows(&layout, &rows).unwrap();
+		let qty_col = column_values(&cols, "qty").unwrap().expect("subscription output carries qty");
 		for i in 0..cols.num_rows() {
 			let qty = match qty_col.get_value(i) {
 				Value::Int32(v) => v,

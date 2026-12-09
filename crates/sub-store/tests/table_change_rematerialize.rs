@@ -12,7 +12,11 @@ use reifydb::{
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, system_columns::column_view};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, duration::Duration, identity::IdentityId},
+};
 
 fn db() -> TestDb {
 	let config = StorageConfig {
@@ -54,14 +58,15 @@ fn latest_rows(db: &TestDb, store: &ColumnStore) -> Option<BTreeMap<i32, i32>> {
 	if data.is_empty() {
 		return Some(rows);
 	}
+	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(data, 100, store.session().clone());
 	let batch = reader.next().expect("batch present").expect("read batch");
-	for row in 0..batch.num_rows() {
-		let id = match column_view(&batch, "id").expect("id view").expect("id column").get_value(row) {
+	for row in 0..batch.len() {
+		let id = match block_column(&layout, &batch, "id").expect("id view").expect("id column").get_value(row) {
 			Value::Int32(v) => v,
 			other => panic!("row {row}: expected Int32 id, got {other:?}"),
 		};
-		let v = match column_view(&batch, "v").expect("v view").expect("v column").get_value(row) {
+		let v = match block_column(&layout, &batch, "v").expect("v view").expect("v column").get_value(row) {
 			Value::Int32(v) => v,
 			other => panic!("row {row}: expected Int32 v, got {other:?}"),
 		};
@@ -125,4 +130,18 @@ fn an_insert_after_the_first_block_is_rematerialized_again() {
 	db.command("INSERT test::t [{id: 3, v: 3}]");
 	await_latest(&db, &store, &[(1, 1), (2, 2), (3, 3)], "after the third insert");
 	db.stop();
+}
+
+struct BlockColumn(Vec<Value>);
+
+impl BlockColumn {
+	fn get_value(&self, index: usize) -> Value {
+		self.0[index].clone()
+	}
+}
+
+fn block_column(layout: &RowLayout, rows: &[Row], name: &str) -> Result<Option<BlockColumn>, ValueError> {
+	Ok(layout.columns().iter().find(|column| column.name == name).map(|column| {
+		BlockColumn(rows.iter().map(|row| row.value(column.slot)).collect())
+	}))
 }

@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
 use std::{sync::Arc, time::Duration as StdDuration};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
-use reifydb_routine_abi::value_call::split_batch;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},
@@ -28,8 +25,11 @@ use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
-		Value, column_view::ColumnView, diff_type::DiffType, duration::Duration,
+		Value,
+		diff_type::DiffType,
+		duration::Duration,
 		uuid::Uuid7,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tokio::{runtime::Builder, sync::Notify, time::timeout};
@@ -96,7 +96,7 @@ impl WireSink for RecordingSink {
 			self.calls.lock().push(Call::Change(
 				sent.into_iter()
 					.map(|(id, frames)| {
-						(id, frames.iter().map(|frame| first_value(&*Box::leak(Box::new(batch_from_frame(&frame))))).collect())
+						(id, frames.iter().map(|frame| first_value(frame)).collect())
 					})
 					.collect(),
 			));
@@ -116,25 +116,39 @@ impl WireSink for RecordingSink {
 	}
 }
 
-fn first_value(columns: &RecordBatch) -> i64 {
-	match ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column").get_value(0)
-	{
+fn first_value(frame: &Frame) -> i64 {
+	let column = frame.layout.user_columns().next().expect("one column");
+	match frame.rows[0].value(column.slot) {
 		Value::Int64(value) => value,
 		other => panic!("expected Int64, got {other:?}"),
 	}
 }
 
-fn row(value: i64) -> RecordBatch {
-	single_row([("v", Value::Int64(value))]).unwrap()
+fn row(value: i64) -> (RowLayout, Vec<Row>) {
+	let layout = RowLayout::overlay([(
+		"v".to_string(),
+		FieldType {
+			value_type: Some(ValueType::Int64),
+			..FieldType::default()
+		},
+	)])
+	.unwrap();
+	(layout, vec![Row::new(Default::default(), vec![Value::Int64(value)].into())])
 }
 
 fn staged(value: i64) -> (Arc<RowLayout>, Vec<Row>) {
-	let (layout, rows) = split_batch(&row(value)).unwrap();
+	let (layout, rows) = row(value);
 	(Arc::new(layout), rows)
 }
 
 fn frame(value: i64) -> Frame {
-	frame_from_batch(row(value)).with_op(DiffType::Insert)
+	let (layout, rows) = row(value);
+	Frame {
+		layout: Arc::new(layout),
+		rows,
+		op: None,
+	}
+	.with_op(DiffType::Insert)
 }
 
 fn millis(ms: i64) -> Duration {
@@ -404,17 +418,4 @@ fn a_connection_lost_during_flush_keeps_its_ids_for_cleanup() {
 	f.registry.flush();
 
 	assert_eq!(f.registry.cleanup_connection(connection), vec![SubscriptionId(1)]);
-}
-
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
-	Frame {
-		layout: Arc::new(layout),
-		rows,
-		op: None,
-	}
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

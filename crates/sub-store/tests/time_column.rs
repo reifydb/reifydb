@@ -29,7 +29,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	duration::Duration,
 	identity::IdentityId,
-	system_columns::{SystemColumn, column_view, time, with_system_column},
+	system_columns::{SystemColumn, with_system_column},
 	value_type::ValueType,
 };
 
@@ -105,6 +105,14 @@ fn datetime_at(layout: &RowLayout, row: &Row, name: &str) -> DateTime {
 	}
 }
 
+fn time(layout: &RowLayout, rows: &[Row]) -> Vec<DateTime> {
+	let time_name = SystemColumn::Time.name();
+	match layout.position(time_name) {
+		None => Vec::new(),
+		Some(_) => rows.iter().map(|row| datetime_at(layout, row, time_name)).collect(),
+	}
+}
+
 #[test]
 fn a_timed_table_block_carries_time_and_a_timeless_one_does_not() {
 	// A timeless block given #time holds a zero-row column; a timed block without it loses the declared clock.
@@ -142,28 +150,29 @@ fn a_timed_table_block_carries_time_and_a_timeless_one_does_not() {
 		}
 
 		let data = blocks.into_iter().find(|b| b.len() == 3).expect("3-row block");
+		let layout = data.layout().expect("block layout");
 		let mut reader = BlockReader::new(data, 100, store.session().clone());
 		let batch = reader.next().expect("batch present").expect("read batch");
 		assert!(reader.next().is_none(), "reader should yield a single batch for 3 rows");
-		assert_eq!(batch.num_rows(), 3);
+		assert_eq!(batch.len(), 3);
 
 		if !timed {
 			assert!(
-				time(&batch).expect("#time").is_empty(),
+				time(&layout, &batch).is_empty(),
 				"test::{name} must read back with no #time, not a filled one"
 			);
 			continue;
 		}
-		assert_eq!(time(&batch).expect("#time").len(), 3, "test::{name} must read back one #time per row");
+		assert_eq!(time(&layout, &batch).len(), 3, "test::{name} must read back one #time per row");
 		let mut ids = BTreeSet::new();
 		for row in 0..3 {
-			let id = match column_view(&batch, "id").expect("id view").expect("id column").get_value(row) {
+			let id = match cell(&layout, &batch[row], "id") {
 				Value::Int32(v) => v,
 				other => panic!("row {row}: expected Int32, got {other:?}"),
 			};
-			assert_eq!(datetime_at(&batch, "at", row), at(id as u64), "row {row}: populator value");
+			assert_eq!(datetime_at(&layout, &batch[row], "at"), at(id as u64), "row {row}: populator value");
 			assert_eq!(
-				time(&batch).expect("#time")[row],
+				time(&layout, &batch)[row],
 				at(id as u64),
 				"row {row}: #time must be the event time of its own row"
 			);

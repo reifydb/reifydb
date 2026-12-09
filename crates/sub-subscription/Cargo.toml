@@ -44,6 +44,7 @@ reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
 rand = { workspace = true }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-test-harness = { workspace = true, features = ["operator"] }
+reifydb-testing-flow = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
