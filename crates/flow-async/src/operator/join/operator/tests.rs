@@ -42,7 +42,7 @@ fn empty_input_yields_empty_partitions() {
 
 use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use arrow_array::{Int32Array, RecordBatch, UInt64Array};
+use arrow_array::{RecordBatch, UInt64Array};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, operator::state::decode, shape::RowShape};
@@ -71,6 +71,7 @@ use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
@@ -79,7 +80,8 @@ use reifydb_value::{
 		column_view::ColumnView,
 		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
-		system_columns::{SystemColumn, require_row_numbers, user_columns, with_system_column},
+		system_columns::{SystemColumn, user_columns, with_system_column},
+		value_type::ValueType,
 	},
 };
 
@@ -90,7 +92,6 @@ use crate::{
 		join::{Identity, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
 		state::tests::{scan_operator, whole_keyspace},
-		time_column,
 	},
 	timer::{Timer, TimerDue, extension::TimerExtension},
 	transaction::{
@@ -153,11 +154,23 @@ fn txn_at(engine: &TestEngine, step: u64) -> DeferredTransaction {
 }
 
 fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> RecordBatch {
-	let columns = batch(vec![int32("k", keys.to_vec())]).unwrap();
-	let columns =
-		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec())))
-			.unwrap();
-	with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array(vec![at; keys.len()]))).unwrap()
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = keys
+		.iter()
+		.zip(numbers)
+		.map(|(k, number)| {
+			vec![
+				("k", Value::Int32(*k)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
+				(SystemColumn::Time.name(), Value::DateTime(at)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn exprs(op: &JoinOperator, side: JoinSide) -> &[ResolvedExpr] {
@@ -905,10 +918,10 @@ fn an_update_to_a_forgotten_snapshot_latest_left_row_never_lands_on_its_immutabl
 	let mut txn = txn_at(&engine, 100);
 	insert(&mut op, &mut txn, JoinSide::Right, &rows(&[7], &[99], at_millis(9_000)));
 	let published = insert(&mut op, &mut txn, JoinSide::Left, &rows(&[7], &[42], at_millis(5_000)));
-	let immutable: Vec<RowNumber> = published
+	let immutable: Vec<Value> = published
 		.iter()
 		.filter_map(|diff| diff.post())
-		.flat_map(|post| require_row_numbers(post).unwrap().to_vec())
+		.flat_map(|post| column_values(post, SystemColumn::RowNumbers.name()))
 		.collect();
 	assert_eq!(immutable.len(), 1, "precondition: the left row published once, got {published:?}");
 
@@ -921,10 +934,10 @@ fn an_update_to_a_forgotten_snapshot_latest_left_row_never_lands_on_its_immutabl
 		&rows(&[7], &[42], at_millis(20_000)),
 	);
 
-	let landed: Vec<RowNumber> = out
+	let landed: Vec<Value> = out
 		.iter()
 		.filter_map(|diff| diff.post())
-		.flat_map(|post| require_row_numbers(post).unwrap().to_vec())
+		.flat_map(|post| column_values(post, SystemColumn::RowNumbers.name()))
 		.collect();
 	assert_eq!(landed.len(), 1, "the post of the forgotten row is published once, got {out:?}");
 	assert_ne!(landed, immutable, "the post must take a fresh id beside the immutable row, never its id");
@@ -998,12 +1011,26 @@ fn forgotten_right_rows_enumerate_their_groups_left_side_once_not_once_each() {
 }
 
 fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> RecordBatch {
-	with_system_column(
-		rows(keys, numbers, at),
-		SystemColumn::Sequence,
-		Arc::new(UInt64Array::from(sequences.to_vec())),
-	)
-	.unwrap()
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::Sequence.name(), ValueType::Uint64),
+	]);
+	let rows = keys
+		.iter()
+		.zip(numbers)
+		.zip(sequences)
+		.map(|((k, number), sequence)| {
+			vec![
+				("k", Value::Int32(*k)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
+				(SystemColumn::Time.name(), Value::DateTime(at)),
+				(SystemColumn::Sequence.name(), Value::Uint64(*sequence)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn column_names(diffs: &[Diff]) -> Vec<Vec<String>> {
@@ -1247,11 +1274,34 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
 	txn.set_flow_watermark(at_millis(30_000));
-	let columns = batch(vec![int32("k", vec![7, 8])]).unwrap();
-	let columns = with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64, 2])))
-		.unwrap();
-	let mixed =
-		with_system_column(columns, SystemColumn::Time, time_column([None, Some(at_millis(5_000))])).unwrap();
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::Option(Box::new(ValueType::DateTime))),
+	]);
+	let mixed = batch_of(
+		&layout,
+		&rows_of(
+			&layout,
+			vec![
+				vec![
+					("k", Value::Int32(7)),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+					(
+						SystemColumn::Time.name(),
+						Value::None {
+							inner: ValueType::DateTime,
+						},
+					),
+				],
+				vec![
+					("k", Value::Int32(8)),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(2)),
+					(SystemColumn::Time.name(), Value::DateTime(at_millis(5_000))),
+				],
+			],
+		),
+	);
 
 	let out = apply_left(&mut op, &mut txn, Diff::insert(mixed));
 
@@ -1264,8 +1314,11 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 	else {
 		panic!("exactly one insert must reach the output, got {out:?}");
 	};
-	let keys = post.column_by_name("k").unwrap().as_any().downcast_ref::<Int32Array>().unwrap();
-	assert_eq!(keys.values().to_vec(), vec![7], "only the untimed row survives beside a sealed one");
+	assert_eq!(
+		column_values(post, "k"),
+		vec![Value::Int32(7)],
+		"only the untimed row survives beside a sealed one"
+	);
 }
 
 #[test]

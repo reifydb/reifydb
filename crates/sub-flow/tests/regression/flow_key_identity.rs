@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::{Array, ArrayRef, RecordBatch};
+use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, SchemaRef};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
@@ -12,10 +12,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	operator_with::Emit,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::{batch::batch, column::builder::ColumnBuilder},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -26,12 +23,9 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	digest::Digest,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
 };
 
 const DISTINCT_OPERATOR: OperatorId = OperatorId(10);
@@ -39,32 +33,52 @@ const LEFT_OPERATOR: OperatorId = OperatorId(21);
 const RIGHT_OPERATOR: OperatorId = OperatorId(22);
 const JOIN_OPERATOR: OperatorId = OperatorId(23);
 
-fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
-	let row_count = named.first().map(|(_, array)| array.len()).unwrap_or(0);
+fn columns(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> RecordBatch {
 	let at = DateTime::from_millis(1_000_000);
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", 1..=row_count as u64).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", vec![at; row_count]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", vec![at; row_count]).1),
-		(SystemColumn::Time, factory::datetime("#time", vec![at; row_count]).1),
-	];
-	system.into_iter().fold(batch(named).expect("user columns form a batch"), |columns, (column, array)| {
-		with_system_column(columns, column, array).expect("a system column attaches")
-	})
+	let mut spec: Vec<(&str, ValueType)> = user.to_vec();
+	spec.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let cells = rows
+		.into_iter()
+		.zip(1u64..)
+		.map(|(values, number)| {
+			let mut cells: Vec<(&str, Value)> = user.iter().map(|(name, _)| *name).zip(values).collect();
+			cells.extend([
+				(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+				(SystemColumn::Time.name(), Value::DateTime(at)),
+			]);
+			cells
+		})
+		.collect();
+	let layout = layout_of(&spec);
+	batch_of(&layout, &rows_of(&layout, cells))
+}
+
+fn digest_type() -> ValueType {
+	ValueType::Digest {
+		inner: Box::new(ValueType::Float64),
+		accuracy: 10_000,
+	}
+}
+
+fn digest_value(values: &[f64]) -> Value {
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	for value in values {
+		digest.add_value(&Value::float64(*value)).unwrap();
+	}
+	Value::Digest(Box::new(digest))
 }
 
 fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
-	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	};
-	let mut buffer = ColumnBuilder::with_capacity(ty, rows.len());
+	let mut buffer = ColumnBuilder::with_capacity(digest_type(), rows.len());
 	for values in rows {
-		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
-		for value in *values {
-			digest.add_value(&Value::float64(*value)).unwrap();
-		}
-		buffer.push_value(Value::Digest(Box::new(digest)));
+		buffer.push_value(digest_value(values));
 	}
 	buffer.finish(name)
 }
@@ -138,10 +152,13 @@ fn flow_distinct_keeps_rows_whose_text_only_matches_when_concatenated() {
 	let engine = TestEngine::new();
 	let mut operator = distinct(&engine);
 	let mut txn = engine.flow_txn().deferred();
-	let input = columns(vec![
-		factory::utf8("x", vec!["ab".to_string(), "a".to_string()]),
-		factory::utf8("y", vec!["c".to_string(), "bc".to_string()]),
-	]);
+	let input = columns(
+		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
+		vec![
+			vec![Value::Utf8("ab".to_string()), Value::Utf8("c".to_string())],
+			vec![Value::Utf8("a".to_string()), Value::Utf8("bc".to_string())],
+		],
+	);
 
 	let output = operator
 		.apply(
@@ -159,15 +176,20 @@ fn flow_distinct_keeps_a_none_apart_from_the_text_none() {
 	let engine = TestEngine::new();
 	let mut operator = distinct(&engine);
 	let mut txn = engine.flow_txn().deferred();
-	let mut x = ColumnBuilder::with_capacity(ValueType::Utf8, 2);
-	x.push_none();
-	x.push_value(Value::Utf8("none".to_string()));
-	let x = x.finish("x");
+	let input = columns(
+		&[("x", ValueType::Option(Box::new(ValueType::Utf8)))],
+		vec![
+			vec![Value::None {
+				inner: ValueType::Utf8,
+			}],
+			vec![Value::Utf8("none".to_string())],
+		],
+	);
 
 	let output = operator
 		.apply(
 			&mut TxnHostContext::new(&mut txn, DISTINCT_OPERATOR),
-			change(LEFT_OPERATOR, vec![Diff::insert(columns(vec![x]))]),
+			change(LEFT_OPERATOR, vec![Diff::insert(input)]),
 		)
 		.expect("distinct applies");
 
@@ -180,7 +202,10 @@ fn flow_distinct_on_a_digest_column_is_an_error() {
 	let engine = TestEngine::new();
 	let mut operator = distinct(&engine);
 	let mut txn = engine.flow_txn().deferred();
-	let input = columns(vec![digest_buffer("d", &[&[1.0, 2.0], &[3.0, 4.0]])]);
+	let input = columns(
+		&[("d", digest_type())],
+		vec![vec![digest_value(&[1.0, 2.0])], vec![digest_value(&[3.0, 4.0])]],
+	);
 
 	let result = operator.apply(
 		&mut TxnHostContext::new(&mut txn, DISTINCT_OPERATOR),
@@ -197,7 +222,7 @@ fn flow_join_on_a_digest_key_is_an_error() {
 	let schema = batch(vec![digest_buffer("k", &[&[1.0]])]).expect("the key column forms a batch").schema();
 	let mut operator = join(&engine, schema.clone(), schema);
 	let mut txn = engine.flow_txn().deferred();
-	let left = columns(vec![digest_buffer("k", &[&[1.0]])]);
+	let left = columns(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);
 
 	let result = operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),

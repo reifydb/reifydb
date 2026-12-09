@@ -596,19 +596,13 @@ fn a_declared_id_that_already_names_a_dictionary_keeps_it() {
 
 use std::sync::Mutex;
 
-use arrow_array::{Int32Array, RecordBatch, UInt64Array};
-use reifydb_core::{
-	common::ChangeVersion,
-	interface::change::Diff,
-	metrics::heap::DropCounts,
-	value::{batch::batch, column::factory::int32},
-};
+use arrow_array::RecordBatch;
+use reifydb_core::{common::ChangeVersion, interface::change::Diff, metrics::heap::DropCounts};
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
-	value::system_columns::{SystemColumn, with_system_column},
+	value::{Value, system_columns::SystemColumn},
 };
-
-use crate::operator::time_column;
 
 #[derive(Default)]
 struct Seen {
@@ -693,12 +687,35 @@ fn seal_txn(engine: &TestEngine, watermark_millis: i64) -> DeferredTransaction {
 }
 
 fn rows(keys: &[i32], times: &[Option<i64>]) -> RecordBatch {
-	let columns = batch(vec![int32("k", keys.to_vec())]).unwrap();
-	let numbers: Vec<u64> = keys.iter().map(|k| *k as u64).collect();
-	let columns =
-		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers))).unwrap();
-	let times = time_column(times.iter().map(|time| time.map(at_millis)));
-	with_system_column(columns, SystemColumn::Time, times).unwrap()
+	let time = match times.iter().any(Option::is_none) {
+		true => ValueType::Option(Box::new(ValueType::DateTime)),
+		false => ValueType::DateTime,
+	};
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), time),
+	]);
+	let rows = keys
+		.iter()
+		.zip(times)
+		.map(|(k, time)| {
+			vec![
+				("k", Value::Int32(*k)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*k as u64)),
+				(
+					SystemColumn::Time.name(),
+					match time {
+						Some(millis) => Value::DateTime(at_millis(*millis)),
+						None => Value::None {
+							inner: ValueType::DateTime,
+						},
+					},
+				),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, diffs: Vec<Diff>) {
@@ -725,8 +742,10 @@ fn keys_seen(seen: &Arc<Mutex<Seen>>) -> Vec<i32> {
 				..
 			} => pre,
 		};
-		let column = batch.column_by_name("k").unwrap().as_any().downcast_ref::<Int32Array>().unwrap();
-		keys.extend(column.values().iter().copied());
+		keys.extend(column_values(batch, "k").into_iter().map(|value| match value {
+			Value::Int32(k) => k,
+			other => panic!("a key must be an int32, got {other:?}"),
+		}));
 	}
 	keys
 }

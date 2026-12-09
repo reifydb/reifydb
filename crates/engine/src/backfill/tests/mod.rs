@@ -27,6 +27,7 @@ use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing_flow::rows::{column_values, read_rows};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -43,10 +44,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		dictionary::DictionaryId,
 		row_number::RowNumber,
-		system_columns::{
-			SystemColumn, require_created_at, require_row_numbers, require_time, require_updated_at,
-			system_column, user_columns,
-		},
+		system_columns::{SystemColumn, require_row_numbers, require_time, system_column},
 	},
 };
 
@@ -306,22 +304,49 @@ fn rows_of(batch: &RecordBatch) -> Vec<Row> {
 	if batch.num_rows() == 0 {
 		return Vec::new();
 	}
-	let numbers = require_row_numbers(batch).unwrap();
-	let created = require_created_at(batch).unwrap();
-	let updated = require_updated_at(batch).unwrap();
 	let times = system_column(batch, SystemColumn::Time).map(|_| require_time(batch).unwrap());
-	let users: Vec<ColumnView<'_>> = user_columns(batch)
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap())
-		.collect();
-	(0..batch.num_rows())
-		.map(|index| Row {
-			number: numbers[index],
-			values: users.iter().map(|view| view.get_value(index)).collect(),
-			created: created[index],
-			updated: updated[index],
+	let (layout, rows) = read_rows(batch);
+	let slot = |system: SystemColumn| {
+		layout.columns()
+			.iter()
+			.find(|column| column.name == system.name())
+			.unwrap_or_else(|| panic!("the batch has no {} column", system.name()))
+			.slot
+	};
+	let (number, created, updated) =
+		(slot(SystemColumn::RowNumbers), slot(SystemColumn::CreatedAt), slot(SystemColumn::UpdatedAt));
+	rows.iter()
+		.enumerate()
+		.map(|(index, row)| Row {
+			number: row_number(row.value(number)),
+			values: layout.user_columns().map(|column| row.value(column.slot)).collect(),
+			created: datetime(row.value(created)),
+			updated: datetime(row.value(updated)),
 			time: times.map(|times| times[index]),
 		})
 		.collect()
+}
+
+fn row_number(value: Value) -> RowNumber {
+	match value {
+		Value::Uint64(n) => RowNumber(n),
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	}
+}
+
+fn datetime(value: Value) -> DateTime {
+	match value {
+		Value::DateTime(at) => at,
+		other => panic!("a stamp must be a datetime, got {other:?}"),
+	}
+}
+
+fn updated_stamps(batch: &RecordBatch) -> Vec<DateTime> {
+	column_values(batch, SystemColumn::UpdatedAt.name()).into_iter().map(datetime).collect()
+}
+
+fn row_numbers(batch: &RecordBatch) -> Vec<RowNumber> {
+	column_values(batch, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
 }
 
 fn post(change: &Change) -> &RecordBatch {
@@ -392,7 +417,7 @@ fn assert_matches_from(
 			columns, expected_names,
 			"a snapshot chunk must carry the same columns as `from`, minus {dropped:?}"
 		);
-		let newest = *require_updated_at(post).unwrap().iter().max().unwrap();
+		let newest = *updated_stamps(post).iter().max().unwrap();
 		assert_eq!(change.changed_at, newest, "changed_at must be the newest #updated_at of its chunk");
 	}
 	let rows = snapshot_rows(changes);
@@ -454,7 +479,7 @@ fn a_table_backfill_at_v_equals_from_at_v_after_inserts_updates_and_deletes() {
 	assert_eq!(chunk_sizes(&changes), vec![2, 2, 1]);
 	assert!(
 		changes.iter().any(|change| {
-			let stamps = require_updated_at(post(change)).unwrap();
+			let stamps = updated_stamps(post(change));
 			stamps.iter().min() != stamps.iter().max()
 		}),
 		"the fixture must give some chunk mixed #updated_at, else the changed_at check proves nothing"
@@ -1260,11 +1285,11 @@ fn a_refused_open_keeps_pulling_the_source_already_open() {
 	scan.open(t, size(1)).unwrap();
 	let mut seen = Vec::new();
 	let first = scan.next().unwrap().expect("a table with rows must give a first chunk");
-	seen.extend(require_row_numbers(&first).unwrap().to_vec());
+	seen.extend(row_numbers(&first));
 	assert!(scan.open(queue, size(1)).is_err());
 	while let Some(chunk) = scan.next().unwrap() {
 		if chunk.num_rows() > 0 {
-			seen.extend(require_row_numbers(&chunk).unwrap().to_vec());
+			seen.extend(row_numbers(&chunk));
 		}
 	}
 	assert_eq!(seen.len(), 3, "every row of the open table must still arrive exactly once, got {seen:?}");

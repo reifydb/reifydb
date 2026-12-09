@@ -30,6 +30,7 @@ use reifydb_flow::{
 	operator::{sort::SortOperator, source::SourceOperator},
 	txn::Intern,
 };
+use reifydb_testing_flow::rows::column_values;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -39,7 +40,7 @@ use reifydb_value::{
 		container::temporal_array::datetime_array,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
-		system_columns::{SystemColumn, row_numbers, with_system_column},
+		system_columns::{SystemColumn, with_system_column},
 		value_type::{ValueType, field::from_field},
 	},
 };
@@ -156,8 +157,17 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 		panic!("the insert must stay an insert: {:?}", out.diffs[0]);
 	};
 	assert_eq!(values(post, 1), vec![Value::DictionaryId(sol), Value::DictionaryId(eth)]);
-	assert_eq!(values(post, 0), vec![Value::Int64(10), Value::Int64(20)]);
-	assert_eq!(row_numbers(post).unwrap(), &[RowNumber(1), RowNumber(2)]);
+	assert_eq!(column_values(post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
+	assert_eq!(
+		column_values(post, SystemColumn::RowNumbers.name())
+			.into_iter()
+			.map(|value| match value {
+				Value::Uint64(n) => RowNumber(n),
+				other => panic!("a row number must be a uint64, got {other:?}"),
+			})
+			.collect::<Vec<_>>(),
+		&[RowNumber(1), RowNumber(2)]
+	);
 	let Diff::Update {
 		pre,
 		post,

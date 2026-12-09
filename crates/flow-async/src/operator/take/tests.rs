@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::UInt64Array;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::change::Change,
-	value::{batch::batch, column::factory::int32},
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::value::{
 	Value,
-	system_columns::{row_numbers, system_column, time, with_system_column},
+	system_columns::{row_numbers, system_column, time},
+	value_type::ValueType,
 };
 
 use super::*;
@@ -20,12 +20,14 @@ use crate::{
 };
 
 fn stamped(n: i32, rn: u64, stamps: Vec<(SystemColumn, DateTime)>) -> RecordBatch {
-	let user = batch(vec![int32("n", [n])]).unwrap();
-	let with_row =
-		with_system_column(user, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![rn]))).unwrap();
-	stamps.into_iter().fold(with_row, |cols, (column, at)| {
-		with_system_column(cols, column, Arc::new(datetime_array([at]))).unwrap()
-	})
+	let mut columns = vec![("n", ValueType::Int32), (SystemColumn::RowNumbers.name(), ValueType::Uint64)];
+	let mut values = vec![("n", Value::Int32(n)), (SystemColumn::RowNumbers.name(), Value::Uint64(rn))];
+	for (column, at) in &stamps {
+		columns.push((column.name(), ValueType::DateTime));
+		values.push((column.name(), Value::DateTime(*at)));
+	}
+	let layout = layout_of(&columns);
+	batch_of(&layout, &rows_of(&layout, vec![values]))
 }
 
 fn row(n: i32, rn: u64, born_nanos: i64) -> RecordBatch {
@@ -53,13 +55,23 @@ fn feed(op: &mut TakeOperator, txn: &mut DeferredTransaction, cols: RecordBatch)
 	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.to_vec()
 }
 
+fn row_number(value: Value) -> u64 {
+	match value {
+		Value::Uint64(n) => n,
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	}
+}
+
 fn removed(diffs: &[Diff]) -> Vec<u64> {
 	diffs.iter()
 		.filter_map(|d| match d {
 			Diff::Remove {
 				pre,
 				..
-			} => Some(row_numbers(pre).unwrap().iter().map(|r| r.0).collect::<Vec<_>>()),
+			} => Some(column_values(pre, SystemColumn::RowNumbers.name())
+				.into_iter()
+				.map(row_number)
+				.collect::<Vec<_>>()),
 			_ => None,
 		})
 		.flatten()
@@ -72,7 +84,10 @@ fn inserted(diffs: &[Diff]) -> Vec<u64> {
 			Diff::Insert {
 				post,
 				..
-			} => Some(row_numbers(post).unwrap().iter().map(|r| r.0).collect::<Vec<_>>()),
+			} => Some(column_values(post, SystemColumn::RowNumbers.name())
+				.into_iter()
+				.map(row_number)
+				.collect::<Vec<_>>()),
 			_ => None,
 		})
 		.flatten()
@@ -171,7 +186,13 @@ fn an_evicted_row_reaches_the_subscriber_with_its_stamps_intact() {
 	else {
 		panic!("admitting a newer row into a full window must evict the oldest one");
 	};
-	assert_eq!(created_at(pre).unwrap(), &[DateTime::from_nanos(1_000)]);
-	assert_eq!(updated_at(pre).unwrap(), &[DateTime::from_nanos(1_000)]);
-	assert_eq!(time(pre).unwrap(), &[DateTime::from_nanos(1_000)]);
+	assert_eq!(
+		column_values(pre, SystemColumn::CreatedAt.name()),
+		vec![Value::DateTime(DateTime::from_nanos(1_000))]
+	);
+	assert_eq!(
+		column_values(pre, SystemColumn::UpdatedAt.name()),
+		vec![Value::DateTime(DateTime::from_nanos(1_000))]
+	);
+	assert_eq!(column_values(pre, SystemColumn::Time.name()), vec![Value::DateTime(DateTime::from_nanos(1_000))]);
 }

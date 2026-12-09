@@ -14,10 +14,7 @@ use reifydb_core::{
 		identifier::{ColumnIdentifier, ColumnObject},
 	},
 	operator_with::Emit,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -27,14 +24,10 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		Value,
-		datetime::DateTime,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
-	},
+	value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
 };
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
@@ -58,25 +51,23 @@ fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 }
 
 fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> RecordBatch {
-	let columns = spec
-		.iter()
-		.zip(values)
-		.map(|((name, ty), value)| {
-			let mut buffer = ColumnBuilder::with_capacity(ty.clone(), 1);
-			buffer.push_value(value);
-			buffer.finish(name)
-		})
-		.collect();
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", [number]).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
-		(SystemColumn::Time, factory::datetime("#time", [at]).1),
-	];
-	system.into_iter().fold(batch(columns).expect("the row forms a batch"), |columns, (column, array)| {
-		with_system_column(columns, column, array).expect("a system column attaches")
-	})
+	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+	columns.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let mut cells: Vec<(&str, Value)> = spec.iter().map(|(name, _)| *name).zip(values).collect();
+	cells.extend([
+		(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+		(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::Time.name(), Value::DateTime(at)),
+	]);
+	let layout = layout_of(&columns);
+	batch_of(&layout, &rows_of(&layout, vec![cells]))
 }
 
 fn insert(columns: RecordBatch, origin: OperatorId) -> Change {

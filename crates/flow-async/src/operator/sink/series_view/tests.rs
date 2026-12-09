@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, UInt64Array};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -18,7 +15,6 @@ use reifydb_core::{
 		},
 		resolved::ResolvedNamespace,
 	},
-	value::{batch::batch, column::factory},
 };
 use reifydb_flow::txn::FlowGet;
 use reifydb_runtime::context::{
@@ -26,12 +22,10 @@ use reifydb_runtime::context::{
 	spawner::Spawner,
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		constraint::TypeConstraint, container::temporal_array::datetime_array, datetime::DateTime,
-		system_columns::with_system_column,
-	},
+	value::{constraint::TypeConstraint, datetime::DateTime},
 };
 
 use super::*;
@@ -82,15 +76,25 @@ fn sink() -> SinkSeriesViewOperator {
 }
 
 fn one_row(key: i32) -> RecordBatch {
-	let user = batch(vec![factory::int32("k", [key])]).unwrap();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(1_000)])) };
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
+	let rows = rows_of(
+		&layout,
+		vec![vec![
+			("k", Value::Int32(key)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
+	);
+	batch_of(&layout, &rows)
 }
 
 fn change(diff: Diff) -> Change {

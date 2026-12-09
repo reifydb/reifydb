@@ -27,13 +27,14 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
 		datetime::DateTime,
 		digest::Digest,
-		system_columns::{SystemColumn, column_view, with_system_column},
+		system_columns::{SystemColumn, with_system_column},
 		value_type::ValueType,
 	},
 };
@@ -62,20 +63,63 @@ fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 	columns_numbered(named, &numbers)
 }
 
-fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
-	let ty = ValueType::Digest {
+fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers: &[u64]) -> RecordBatch {
+	let at = DateTime::from_millis(1_000_000);
+	let mut spec: Vec<(&str, ValueType)> = user.to_vec();
+	spec.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let cells = rows
+		.into_iter()
+		.zip(numbers)
+		.map(|(values, number)| {
+			let mut cells: Vec<(&str, Value)> = user.iter().map(|(name, _)| *name).zip(values).collect();
+			cells.extend([
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+				(SystemColumn::Time.name(), Value::DateTime(at)),
+			]);
+			cells
+		})
+		.collect();
+	let layout = layout_of(&spec);
+	batch_of(&layout, &rows_of(&layout, cells))
+}
+
+fn row_batch(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> RecordBatch {
+	let numbers: Vec<u64> = (1..=rows.len() as u64).collect();
+	row_batch_numbered(user, rows, &numbers)
+}
+
+fn digest_type() -> ValueType {
+	ValueType::Digest {
 		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
-	};
-	let mut buffer = ColumnBuilder::with_capacity(ty, rows.len());
+	}
+}
+
+fn digest_value(values: &[f64]) -> Value {
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	for value in values {
+		digest.add_value(&Value::float64(*value)).unwrap();
+	}
+	Value::Digest(Box::new(digest))
+}
+
+fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
+	let mut buffer = ColumnBuilder::with_capacity(digest_type(), rows.len());
 	for values in rows {
-		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
-		for value in *values {
-			digest.add_value(&Value::float64(*value)).unwrap();
-		}
-		buffer.push_value(Value::Digest(Box::new(digest)));
+		buffer.push_value(digest_value(values));
 	}
 	buffer.finish(name)
+}
+
+fn utf8(value: &str) -> Value {
+	Value::Utf8(value.to_string())
 }
 
 fn change(origin: OperatorId, diffs: Vec<Diff>) -> Change {
@@ -171,10 +215,10 @@ fn error_code<T: Debug>(result: Result<T, ValueError>) -> String {
 fn flow_distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concatenated() {
 	// The named-key path evaluates its own key columns, so it must keep the value boundary too.
 	let engine = TestEngine::new();
-	let input = columns(vec![
-		factory::utf8("x", vec!["ab".to_string(), "a".to_string()]),
-		factory::utf8("y", vec!["c".to_string(), "bc".to_string()]),
-	]);
+	let input = row_batch(
+		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
+		vec![vec![utf8("ab"), utf8("c")], vec![utf8("a"), utf8("bc")]],
+	);
 
 	let outputs = apply_distinct(&engine, keys(&["x", "y"]), vec![vec![Diff::insert(input)]]).expect("applies");
 
@@ -185,7 +229,10 @@ fn flow_distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concat
 fn flow_distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 	// (1, 23) and (12, 3) render to the same digits once joined, but are different rows.
 	let engine = TestEngine::new();
-	let input = columns(vec![factory::int32("a", vec![1, 12]), factory::int32("b", vec![23, 3])]);
+	let input = row_batch(
+		&[("a", ValueType::Int32), ("b", ValueType::Int32)],
+		vec![vec![Value::Int32(1), Value::Int32(23)], vec![Value::Int32(12), Value::Int32(3)]],
+	);
 
 	let outputs = apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
 
@@ -196,12 +243,13 @@ fn flow_distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_row() {
 	// Sharing one entry turns the retraction into an update that swaps in the other row instead of a remove.
 	let engine = TestEngine::new();
-	let both = columns(vec![
-		factory::utf8("x", vec!["ab".to_string(), "a".to_string()]),
-		factory::utf8("y", vec!["c".to_string(), "bc".to_string()]),
-	]);
-	let second = columns_numbered(
-		vec![factory::utf8("x", vec!["a".to_string()]), factory::utf8("y", vec!["bc".to_string()])],
+	let both = row_batch(
+		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
+		vec![vec![utf8("ab"), utf8("c")], vec![utf8("a"), utf8("bc")]],
+	);
+	let second = row_batch_numbered(
+		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
+		vec![vec![utf8("a"), utf8("bc")]],
 		&[2],
 	);
 
@@ -217,11 +265,7 @@ fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_
 	else {
 		panic!("retracting the only row under its key must remove it: {retraction:?}");
 	};
-	assert_eq!(
-		column_view(pre, "x").expect("x reads").unwrap().get_value(0),
-		Value::Utf8("a".to_string()),
-		"wrong row removed"
-	);
+	assert_eq!(column_values(pre, "x")[0].clone(), Value::Utf8("a".to_string()), "wrong row removed");
 }
 
 #[test]
@@ -257,7 +301,10 @@ fn flow_distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 fn flow_distinct_on_a_digest_column_reports_the_batch_code() {
 	// Flow must refuse a digest key with the same code as the batch distinct, on both key paths.
 	let engine = TestEngine::new();
-	let all_columns = columns(vec![digest_buffer("d", &[&[1.0, 2.0], &[3.0, 4.0]])]);
+	let all_columns = row_batch(
+		&[("d", digest_type())],
+		vec![vec![digest_value(&[1.0, 2.0])], vec![digest_value(&[3.0, 4.0])]],
+	);
 	let named = all_columns.clone();
 
 	let all_code = error_code(apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(all_columns)]]));
@@ -276,7 +323,7 @@ fn flow_join_on_a_digest_key_reports_the_batch_code_on_either_side() {
 	for origin in [LEFT_OPERATOR, RIGHT_OPERATOR] {
 		let mut operator = join(&engine, schema.clone());
 		let mut txn = engine.flow_txn().deferred();
-		let rows = columns(vec![digest_buffer("k", &[&[1.0]])]);
+		let rows = row_batch(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);
 
 		let result = operator.apply(
 			&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),

@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, slice::from_ref, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -16,16 +16,12 @@ use reifydb_core::{
 	},
 	metrics::heap::DropCounts,
 	state::timer::StateStore,
-	value::{batch::batch, column::factory::int64},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::{
-	container::temporal_array::datetime_array,
-	datetime::DateTime,
-	system_columns::{SystemColumn, row_numbers, with_system_column},
-};
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 use crate::{
 	operator::{
@@ -51,14 +47,24 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 }
 
 fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> RecordBatch {
-	let user = batch(vec![int64("k", [value])]).unwrap();
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row_num]))),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array([changed_at]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array([changed_at]))),
-		(SystemColumn::Time, Arc::new(datetime_array([changed_at]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("k", ValueType::Int64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = rows_of(
+		&layout,
+		vec![vec![
+			("k", Value::Int64(value)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(row_num)),
+			(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
+			(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
+			(SystemColumn::Time.name(), Value::DateTime(changed_at)),
+		]],
+	);
+	batch_of(&layout, &rows)
 }
 
 fn build_insert(value: i64, row_num: u64) -> Change {
@@ -172,7 +178,7 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 	else {
 		panic!("the first sighting of a value must be an insert");
 	};
-	let published = row_numbers(post).unwrap()[0];
+	let published = column_values(post, SystemColumn::RowNumbers.name())[0].clone();
 	let groups = entry_groups(&op, &mut txn);
 	assert_eq!(groups.len(), 1, "precondition: exactly one distinct entry is persisted");
 	let erased = erase_group_data(&op, &mut txn, groups[0]);
@@ -201,7 +207,7 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 		panic!("republishing over a row the sink still holds must be an update, got {diff:?}");
 	};
 	assert_eq!(
-		row_numbers(post).unwrap()[0],
+		column_values(post, SystemColumn::RowNumbers.name())[0],
 		published,
 		"and it must reuse the row number the sink already knows, or the value now occupies two rows"
 	);

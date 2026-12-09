@@ -5,18 +5,13 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::{FieldRef, Schema, SchemaRef};
+use arrow_array::RecordBatch;
+use arrow_schema::{Schema, SchemaRef};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
-	},
-	value::{
-		batch::batch,
-		column::{factory, nulls::with_nulls},
 	},
 };
 use reifydb_flow::{context::FlowContext, operator::extend::ExtendOperator};
@@ -24,10 +19,11 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		column_view::ColumnView,
+		Value,
 		datetime::DateTime,
 		value_type::{
 			ValueType,
@@ -65,12 +61,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 			Diff::Insert {
 				post,
 				..
-			} => {
-				let index = post.schema_ref().index_of(column).unwrap();
-				let view = ColumnView::try_from((post.column(index), post.schema_ref().field(index)))
-					.unwrap();
-				(0..post.num_rows()).map(|row| view.as_string(row)).collect::<Vec<_>>()
-			}
+			} => column_values(post, column).iter().map(Value::to_string).collect::<Vec<_>>(),
 			_ => panic!("an extend over inserts must emit only inserts"),
 		})
 		.collect()
@@ -79,7 +70,23 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 	// The input must pass through, and between must answer per row over a nullable column.
-	let rows = batch(vec![masked(factory::int32("a", [1, 0, 5]), vec![true, false, true])]).unwrap();
+	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let rows = batch_of(
+		&layout,
+		&rows_of(
+			&layout,
+			vec![
+				vec![("a", Value::Int32(1))],
+				vec![(
+					"a",
+					Value::None {
+						inner: ValueType::Int32,
+					},
+				)],
+				vec![("a", Value::Int32(5))],
+			],
+		),
+	);
 
 	let out = extend(&["b: a between 2 and 10"]).unwrap().apply(&mut NoDictionaries, insert(rows)).unwrap();
 
@@ -91,7 +98,9 @@ fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch extends through a broken expression.
 	let mut operator = extend(&["b: a > 'x'"]).unwrap();
-	let rows = batch(vec![factory::int32("a", [1, 2])]).unwrap();
+	let layout = layout_of(&[("a", ValueType::Int32)]);
+	let rows =
+		batch_of(&layout, &rows_of(&layout, vec![vec![("a", Value::Int32(1))], vec![("a", Value::Int32(2))]]));
 
 	let first = operator.apply(&mut NoDictionaries, insert(rows.clone())).unwrap_err();
 	let second = operator.apply(&mut NoDictionaries, insert(rows)).unwrap_err();
@@ -104,8 +113,16 @@ fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// Without lowering again the moved column is read by its old index and the wrong value comes out.
 	let mut operator = extend(&["c: a + 1"]).unwrap();
-	let first = batch(vec![factory::int32("a", [2]), factory::int32("b", [0])]).unwrap();
-	let moved = batch(vec![factory::int32("b", [0]), factory::int32("a", [5])]).unwrap();
+	let first_layout = layout_of(&[("a", ValueType::Int32), ("b", ValueType::Int32)]);
+	let first = batch_of(
+		&first_layout,
+		&rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]),
+	);
+	let moved_layout = layout_of(&[("b", ValueType::Int32), ("a", ValueType::Int32)]);
+	let moved = batch_of(
+		&moved_layout,
+		&rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]),
+	);
 
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(first)).unwrap(), "c"), vec!["3"]);
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(moved)).unwrap(), "c"), vec!["6"]);
@@ -153,12 +170,4 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 	assert_eq!(value_type("c"), Some(ValueType::Utf8));
 	assert_eq!(value_type("i"), Some(ValueType::Utf8));
 	assert_eq!(value_type("t"), Some(ValueType::Any), "an untypable column must stay Any");
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

@@ -63,7 +63,7 @@ fn a_repeated_key_still_reaches_the_collision_path() {
 		Delta::Set {
 			bytes,
 			..
-		} => assert_eq!(bytes.0.as_ref(), b"second", "the later write must win"),
+		} => assert_eq!(&bytes.0[..], b"second", "the later write must win"),
 		other => panic!("expected a set, got {other:?}"),
 	}
 }

@@ -31,10 +31,7 @@ use reifydb_core::{
 	},
 	key::operator::state::KeyspaceId,
 	operator_with::Emit,
-	value::{
-		batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::{batch, column::builder::ColumnBuilder},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -49,16 +46,13 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_testing_flow::{
 	generator,
 	harness::Harness,
+	rows::{batch_of, layout_of, rows_of},
 	state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
 };
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
-		Value,
-		datetime::DateTime,
-		duration::Duration,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, with_system_column},
+		Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -424,28 +418,23 @@ mod join {
 	fn columns_of(spec: Spec) -> RecordBatch {
 		let shape = spec.side.spec();
 		let values = [Value::Int64(spec.rn as i64), Value::Int32(spec.k), Value::Int64(spec.v)];
-		let columns = shape
-			.iter()
-			.zip(values)
-			.map(|((name, ty), value)| {
-				let mut buffer = ColumnBuilder::with_capacity(ty.clone(), 1);
-				buffer.push_value(value);
-				buffer.finish(name)
-			})
-			.collect();
 		let time = at_millis(spec.ms);
-		let system = [
-			(SystemColumn::RowNumbers, factory::uint64("#rownum", [spec.rn]).1),
-			(SystemColumn::CreatedAt, factory::datetime("#created_at", [time]).1),
-			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [time]).1),
-			(SystemColumn::Time, factory::datetime("#time", [time]).1),
-		];
-		system.into_iter().fold(
-			batch::batch(columns).expect("the join columns form a batch"),
-			|columns, (column, array)| {
-				with_system_column(columns, column, array).expect("a system column attaches")
-			},
-		)
+		let mut columns: Vec<(&str, ValueType)> = shape.to_vec();
+		columns.extend([
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+			(SystemColumn::Time.name(), ValueType::DateTime),
+		]);
+		let mut row: Vec<(&str, Value)> = shape.iter().map(|(name, _)| *name).zip(values).collect();
+		row.extend([
+			(SystemColumn::RowNumbers.name(), Value::Uint64(spec.rn)),
+			(SystemColumn::CreatedAt.name(), Value::DateTime(time)),
+			(SystemColumn::UpdatedAt.name(), Value::DateTime(time)),
+			(SystemColumn::Time.name(), Value::DateTime(time)),
+		]);
+		let layout = layout_of(&columns);
+		batch_of(&layout, &rows_of(&layout, vec![row]))
 	}
 
 	fn change_of(events: &[JoinEvent]) -> Change {

@@ -56,10 +56,11 @@ use reifydb_runtime::{
 };
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,
-	value::{Value, identity::IdentityId, system_columns::row_numbers},
+	value::{Value, identity::IdentityId},
 };
 use reifydb_wal::sync::WalMode;
 
@@ -1402,7 +1403,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 		panic!("the eviction must lift as a remove first, got {lifted:?}");
 	};
 	assert_eq!(
-		row_numbers(pre).expect("#rownum").to_vec(),
+		column_values(pre, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>(),
 		vec![victims[0]],
 		"the lifted remove names the evicted row"
 	);
@@ -1413,10 +1414,18 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	else {
 		panic!("the eviction must lift as an insert second, got {lifted:?}");
 	};
-	let inserted = row_numbers(post).expect("#rownum").to_vec();
+	let inserted =
+		column_values(post, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>();
 	assert_eq!(inserted.len(), 1, "the lifted insert names one row");
 	assert!(inserted[0] > victims[0], "the lifted insert names a fresh row number above the evicted one");
 	drop(actor);
+}
+
+fn row_number(value: Value) -> RowNumber {
+	match value {
+		Value::Uint64(n) => RowNumber(n),
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	}
 }
 
 #[test]
@@ -1639,7 +1648,6 @@ use std::{
 	sync::{Mutex as StdMutex, atomic::AtomicUsize},
 };
 
-use arrow_array::{ArrayRef, UInt64Array};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -1654,7 +1662,6 @@ use reifydb_core::{
 	key::row::RowKey,
 	operator_with::ApplyWith,
 	state::timer::TimerKind,
-	value::{batch::batch, column::factory::int32},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
@@ -1673,11 +1680,7 @@ use reifydb_runtime::{
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,
-	value::{
-		container::temporal_array::datetime_array,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, with_system_column},
-	},
+	value::{row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
 };
 use tracing::{
 	Subscriber,
@@ -1759,16 +1762,24 @@ impl HostOperator for Ring {
 	}
 
 	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		let user = batch(vec![int32("id", [1])]).unwrap();
-		let system: [(SystemColumn, ArrayRef); 4] = [
-			(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
-			(SystemColumn::CreatedAt, Arc::new(datetime_array([timer.due]))),
-			(SystemColumn::UpdatedAt, Arc::new(datetime_array([timer.due]))),
-			(SystemColumn::Time, Arc::new(datetime_array([timer.due]))),
-		];
-		let row = system
-			.into_iter()
-			.fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap());
+		let layout = layout_of(&[
+			("id", ValueType::Int32),
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+			(SystemColumn::Time.name(), ValueType::DateTime),
+		]);
+		let rows = rows_of(
+			&layout,
+			vec![vec![
+				("id", Value::Int32(1)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(timer.due)),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(timer.due)),
+				(SystemColumn::Time.name(), Value::DateTime(timer.due)),
+			]],
+		);
+		let row = batch_of(&layout, &rows);
 		let mut diffs = Diffs::new();
 		diffs.push(Diff::insert(row));
 		Ok(Some(TimedOutput::new(diffs, timer.due)))

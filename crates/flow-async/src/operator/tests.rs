@@ -1,32 +1,43 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::UInt64Array;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Diff, Diffs},
 	},
-	value::{batch::batch, column::factory::int32},
 };
-use reifydb_value::{factory::time::at_millis, value::container::temporal_array::datetime_array};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_value::{
+	factory::time::at_millis,
+	value::{Value, value_type::ValueType},
+};
 
 use super::*;
 
 fn columns(times: &[DateTime]) -> RecordBatch {
-	let timed = untimed_columns(times.len());
-	with_system_column(timed, SystemColumn::Time, Arc::new(datetime_array(times.iter().copied()))).unwrap()
-}
-
-fn untimed_columns(n: usize) -> RecordBatch {
-	let user = batch(vec![int32("v", 0..n as i32)]).unwrap();
-	let system: [(SystemColumn, ArrayRef); 3] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(1..=n as u64))),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(0); n]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array(vec![at_millis(0); n]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("v", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = times
+		.iter()
+		.enumerate()
+		.map(|(i, at)| {
+			vec![
+				("v", Value::Int32(i as i32)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(i as u64 + 1)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(0))),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(0))),
+				(SystemColumn::Time.name(), Value::DateTime(*at)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn change(diffs: Diffs) -> Change {

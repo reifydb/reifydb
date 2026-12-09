@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeDomain, TimeSource},
 	expression::Expression,
@@ -25,7 +23,6 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{batch::batch, column::factory::int64},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
@@ -34,14 +31,11 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
-		column_view::ColumnView,
-		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, row_numbers, with_system_column},
+		Value, constraint::TypeConstraint, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -141,15 +135,33 @@ fn sink() -> OperatorDef {
 }
 
 fn rows(rows: &[(u64, i64)]) -> RecordBatch {
-	let n = rows.len();
-	let user = batch(vec![int64("v", rows.iter().map(|(_, v)| *v))]).unwrap();
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _)| *row)))),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(10); n]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array(vec![at_millis(20); n]))),
-		(SystemColumn::Time, Arc::new(datetime_array(vec![at_millis(30); n]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("v", ValueType::Int64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = rows
+		.iter()
+		.map(|(row, v)| {
+			vec![
+				("v", Value::Int64(*v)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
+				(SystemColumn::Time.name(), Value::DateTime(at_millis(30))),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
+}
+
+fn row_number(value: Value) -> RowNumber {
+	match value {
+		Value::Uint64(n) => RowNumber(n),
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	}
 }
 
 #[test]
@@ -227,13 +239,12 @@ fn a_source_filter_map_chain_drops_the_rows_the_filter_refuses_and_keeps_row_num
 	else {
 		panic!("an insert must reach the end of the chain as an insert: {:?}", change.diffs[0]);
 	};
-	assert_eq!(row_numbers(post).unwrap(), &[RowNumber(2), RowNumber(3)]);
-	assert_eq!(post.schema_ref().field(1).name(), "doubled");
-	let doubled = ColumnView::try_from((post.column(1), post.schema_ref().field(1))).unwrap();
 	assert_eq!(
-		(0..post.num_rows()).map(|row| doubled.get_value(row).to_string()).collect::<Vec<_>>(),
-		vec!["120", "140"]
+		column_values(post, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>(),
+		&[RowNumber(2), RowNumber(3)]
 	);
+	assert_eq!(post.schema_ref().field(1).name(), "doubled");
+	assert_eq!(column_values(post, "doubled").iter().map(Value::to_string).collect::<Vec<_>>(), vec!["120", "140"]);
 }
 
 #[test]

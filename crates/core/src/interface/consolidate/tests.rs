@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::UInt64Array;
-use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	system_columns::{SystemColumn, column_view, with_system_column},
-};
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of as build_rows};
+use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 use super::*;
 use crate::{
@@ -17,21 +11,20 @@ use crate::{
 		catalog::{flow::OperatorId, id::object::TableId, object::ObjectId},
 		change::{Change, ChangeOrigin},
 	},
-	value::{
-		batch::{batch, empty_batch},
-		column::factory::int32,
-	},
 };
 
 fn cols(rows: &[(u64, i32)]) -> RecordBatch {
-	let rns: Vec<u64> = rows.iter().map(|&(rn, _)| rn).collect();
-	let vals: Vec<i32> = rows.iter().map(|&(_, v)| v).collect();
-	with_system_column(
-		batch(vec![int32("v", vals)]).unwrap(),
-		SystemColumn::RowNumbers,
-		Arc::new(UInt64Array::from(rns)),
-	)
-	.unwrap()
+	let layout = layout_of(&[("v", ValueType::Int32), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+	let rows = rows
+		.iter()
+		.map(|&(rn, v)| vec![("v", Value::Int32(v)), (SystemColumn::RowNumbers.name(), Value::Uint64(rn))])
+		.collect();
+	batch_of(&layout, &build_rows(&layout, rows))
+}
+
+fn empty_batch() -> RecordBatch {
+	let layout = layout_of(&[]);
+	batch_of(&layout, &[])
 }
 
 fn insert(rows: &[(u64, i32)]) -> Diff {
@@ -47,16 +40,15 @@ fn remove(rows: &[(u64, i32)]) -> Diff {
 }
 
 fn rows_of(columns: &RecordBatch) -> Vec<(u64, i32)> {
-	(0..columns.num_rows())
-		.map(|i| {
-			let rn = row_numbers(columns).unwrap()[i].value();
-			let val = match column_view(columns, "v").unwrap().unwrap().get_value(i) {
-				Value::Int32(v) => v,
-				other => panic!("expected Int32, got {:?}", other),
-			};
-			(rn, val)
-		})
-		.collect()
+	let rns = column_values(columns, SystemColumn::RowNumbers.name()).into_iter().map(|value| match value {
+		Value::Uint64(rn) => rn,
+		other => panic!("expected Uint64, got {:?}", other),
+	});
+	let vals = column_values(columns, "v").into_iter().map(|value| match value {
+		Value::Int32(v) => v,
+		other => panic!("expected Int32, got {:?}", other),
+	});
+	rns.zip(vals).collect()
 }
 
 #[test]
@@ -270,14 +262,22 @@ fn a_mismatched_update_in_canonical_input_still_trips_the_row_number_check() {
 }
 
 fn wide(rows: &[(u64, i32)]) -> RecordBatch {
-	let rns: Vec<u64> = rows.iter().map(|&(rn, _)| rn).collect();
-	let vals: Vec<i32> = rows.iter().map(|&(_, v)| v).collect();
-	with_system_column(
-		batch(vec![int32("v", vals.clone()), int32("w", vals)]).unwrap(),
-		SystemColumn::RowNumbers,
-		Arc::new(UInt64Array::from(rns)),
-	)
-	.unwrap()
+	let layout = layout_of(&[
+		("v", ValueType::Int32),
+		("w", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+	]);
+	let rows = rows
+		.iter()
+		.map(|&(rn, v)| {
+			vec![
+				("v", Value::Int32(v)),
+				("w", Value::Int32(v)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(rn)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &build_rows(&layout, rows))
 }
 
 #[test]

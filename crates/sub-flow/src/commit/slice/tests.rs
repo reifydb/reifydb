@@ -12,9 +12,9 @@ use reifydb_core::{
 		},
 		change::Diff,
 	},
-	value::batch::{empty_batch, from_rows},
 };
-use reifydb_value::value::{Value, datetime::DateTime};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 use smallvec::smallvec;
 
 use super::*;
@@ -28,7 +28,7 @@ fn change(origin: ChangeOrigin, version: u64) -> Change {
 		origin,
 		version: ChangeVersion::from(CommitVersion(version)),
 		diffs: smallvec![Diff::Insert {
-			post: empty_batch(),
+			post: batch_of(&layout_of(&[]), &[]),
 			origin: None,
 		}],
 		changed_at: DateTime::default(),
@@ -109,19 +109,25 @@ fn changes_gathered_across_multiple_commit_log_entries_in_order() {
 	assert_eq!(out[1].version, ChangeVersion::from(CommitVersion(7)));
 }
 
+fn completeness_batch(objects: &[u64]) -> RecordBatch {
+	let layout = layout_of(&[("object_id", ValueType::Uint64), ("complete_through", ValueType::DateTime)]);
+	let rows = objects
+		.iter()
+		.map(|o| {
+			vec![
+				("object_id", Value::Uint64(*o)),
+				("complete_through", Value::DateTime(DateTime::default())),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
+}
+
 fn completeness_change(objects: &[u64]) -> Change {
 	Change {
 		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
 		version: ChangeVersion::from(CommitVersion(5)),
-		diffs: smallvec![Diff::insert(
-			from_rows(
-				&["object_id", "complete_through"],
-				&objects.iter()
-					.map(|o| vec![Value::Uint64(*o), Value::DateTime(DateTime::default())])
-					.collect::<Vec<_>>(),
-			)
-			.unwrap()
-		)],
+		diffs: smallvec![Diff::insert(completeness_batch(objects))],
 		changed_at: DateTime::default(),
 	}
 }
@@ -169,11 +175,7 @@ fn an_absent_admission_set_keeps_the_unconditional_wake() {
 fn a_retracted_assertion_carries_no_post_image_and_wakes_nothing() {
 	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
 	let admitted: BTreeSet<u64> = [1].into_iter().collect();
-	let pre = from_rows(
-		&["object_id", "complete_through"],
-		&[vec![Value::Uint64(1), Value::DateTime(DateTime::default())]],
-	)
-	.unwrap();
+	let pre = completeness_batch(&[1]);
 	let retraction = Change {
 		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
 		version: ChangeVersion::from(CommitVersion(5)),
@@ -1382,7 +1384,7 @@ fn owed_seal_after_skip() -> (OwedSeal, OutputWatermarkHolds) {
 	let input = Change::from_object(
 		PRODUCER,
 		ChangeVersion::from(CommitVersion(5)),
-		vec![Diff::insert(empty_batch())],
+		vec![Diff::insert(batch_of(&layout_of(&[]), &[]))],
 		at_millis(0),
 	);
 	flow_engine.process(&mut arming, vec![input], flow).unwrap();
@@ -1494,7 +1496,7 @@ fn a_tick_fires_the_timer_a_skip_step_left_due() {
 	let input = Change::from_object(
 		PRODUCER,
 		ChangeVersion::from(CommitVersion(5)),
-		vec![Diff::insert(empty_batch())],
+		vec![Diff::insert(batch_of(&layout_of(&[]), &[]))],
 		at_millis(0),
 	);
 	flow_engine.process(&mut arming, vec![input], flow).unwrap();

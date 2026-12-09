@@ -10,8 +10,7 @@ use std::{
 	},
 };
 
-use arrow_array::{ArrayRef, UInt64Array, builder::NullBufferBuilder};
-use arrow_schema::FieldRef;
+use arrow_array::UInt64Array;
 use reifydb_codec::row::{bytes::read_fingerprint, shape::RowFamily};
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -33,29 +32,25 @@ use reifydb_core::{
 	state::timer::{StateStore, TimerKind},
 	value::{
 		batch::batch,
-		column::{
-			builder::ColumnBuilder,
-			factory::{int32, utf8},
-			nulls::with_nulls,
-		},
+		column::{builder::ColumnBuilder, factory::utf8},
 	},
 };
 use reifydb_flow::operator::{sink::table::TableSink, source::catalog_schema};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	factory::time::{at_millis, secs},
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::{Constraint, TypeConstraint},
 		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
 		partition::Partition,
-		system_columns::{SystemColumn, require_row_numbers, row_numbers, with_system_column},
+		system_columns::{SystemColumn, with_system_column},
 		value_type::ValueType,
 	},
 };
@@ -199,13 +194,35 @@ fn txn_at(engine: &TestEngine, version: CommitVersion) -> DeferredTransaction {
 }
 
 fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> RecordBatch {
-	let values: Vec<String> = keys.iter().map(|key| key.unwrap_or_default().to_string()).collect();
-	let valid: Vec<bool> = keys.iter().map(Option::is_some).collect();
-	let columns = batch(vec![masked_utf8("lk", values, valid)]).unwrap();
-	let columns =
-		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec())))
-			.unwrap();
-	with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array(vec![at; keys.len()]))).unwrap()
+	let lk = match keys.iter().any(Option::is_none) {
+		true => ValueType::Option(Box::new(ValueType::Utf8)),
+		false => ValueType::Utf8,
+	};
+	let layout = layout_of(&[
+		("lk", lk),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = keys
+		.iter()
+		.zip(numbers)
+		.map(|(key, number)| {
+			vec![
+				(
+					"lk",
+					match key {
+						Some(key) => Value::Utf8(key.to_string()),
+						None => Value::None {
+							inner: ValueType::Utf8,
+						},
+					},
+				),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
+				(SystemColumn::Time.name(), Value::DateTime(at)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn run(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
@@ -232,8 +249,7 @@ fn stores_a_right_row(txn: &mut DeferredTransaction, row: u64) -> bool {
 }
 
 fn cell(columns: &RecordBatch, name: &str, row: usize) -> Value {
-	let index = columns.schema().index_of(name).unwrap_or_else(|_| panic!("output has no column {name}"));
-	ColumnView::try_from((columns.column(index), columns.schema().field(index))).unwrap().get_value(row)
+	column_values(columns, name)[row].clone()
 }
 
 fn only_insert(diffs: &[Diff]) -> RecordBatch {
@@ -348,17 +364,29 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	});
 	let storage = view.storage_id();
 	let mut sink = TableSink::new(OperatorId(OP + 1), view, RuntimeContext::testing(0, 1));
-	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(1_000)])) };
-	let input = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64])) as ArrayRef),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	]
-	.into_iter()
-	.fold(batch(vec![utf8("k", ["a"]), int32("v", [5])]).unwrap(), |columns, (column, array)| {
-		with_system_column(columns, column, array).unwrap()
-	});
+	let input_layout = layout_of(&[
+		("k", ValueType::Utf8),
+		("v", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
+	let input = batch_of(
+		&input_layout,
+		&rows_of(
+			&input_layout,
+			vec![vec![
+				("k", Value::Utf8("a".to_string())),
+				("v", Value::Int32(5)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+				(SystemColumn::CreatedAt.name(), stamp.clone()),
+				(SystemColumn::UpdatedAt.name(), stamp.clone()),
+				(SystemColumn::Time.name(), stamp),
+			]],
+		),
+	);
 	let mut sink_txn = txn_at(&engine, version);
 	DurableSink::apply(
 		&mut sink,
@@ -439,8 +467,8 @@ fn an_inner_lookup_returns_the_right_row_of_its_partition() {
 	assert_eq!(cell(&out, "r_k", 0), Value::Utf8("a".to_string()));
 	assert_eq!(cell(&out, "r_v", 0), Value::Int32(10), "the row of partition a, not of b");
 	assert_eq!(
-		require_row_numbers(&out).unwrap(),
-		&[RowNumber(7)],
+		column_values(&out, SystemColumn::RowNumbers.name()),
+		vec![Value::Uint64(7)],
 		"the output id is the left row's own number, so it never depends on the order rows arrive in"
 	);
 	assert!(stores_a_right_row(&mut txn, 7), "MD28: the published right row is stored per published row");
@@ -568,7 +596,7 @@ fn an_in_place_update_keeps_the_left_row_number_as_output_id() {
 	let mut txn = txn_at(&engine, version);
 	let published =
 		only_insert(&run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
-	let minted = require_row_numbers(&published).unwrap()[0];
+	let minted = column_values(&published, SystemColumn::RowNumbers.name())[0].clone();
 
 	let out = run(
 		&mut op,
@@ -585,8 +613,16 @@ fn an_in_place_update_keeps_the_left_row_number_as_output_id() {
 	else {
 		panic!("expected an update, got {out:?}");
 	};
-	assert_eq!(require_row_numbers(pre).unwrap(), &[minted], "the pre is the published row");
-	assert_eq!(require_row_numbers(post).unwrap(), &[minted], "the post reuses the pre's id, no fresh mint");
+	assert_eq!(
+		column_values(pre, SystemColumn::RowNumbers.name()),
+		vec![minted.clone()],
+		"the pre is the published row"
+	);
+	assert_eq!(
+		column_values(post, SystemColumn::RowNumbers.name()),
+		vec![minted],
+		"the post reuses the pre's id, no fresh mint"
+	);
 }
 
 #[test]
@@ -769,7 +805,8 @@ fn re_emitting(table: &Table, join_type: JoinType, forget: Option<Duration>) -> 
 }
 
 fn right_rows(key: &str) -> RecordBatch {
-	batch(vec![utf8("k", vec![key.to_string()])]).unwrap()
+	let layout = layout_of(&[("k", ValueType::Utf8)]);
+	batch_of(&layout, &rows_of(&layout, vec![vec![("k", Value::Utf8(key.to_string()))]]))
 }
 
 fn run_right(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
@@ -826,8 +863,8 @@ fn a_right_change_updates_the_held_row_and_a_later_retract_returns_the_new_value
 	assert_eq!(cell(pre, "r_v", 0), Value::Int32(10));
 	assert_eq!(cell(post, "r_v", 0), Value::Int32(11));
 	assert_eq!(
-		row_numbers(post).unwrap(),
-		row_numbers(&published).unwrap(),
+		column_values(post, SystemColumn::RowNumbers.name()),
+		column_values(&published, SystemColumn::RowNumbers.name()),
 		"the output row number must survive a re-emit"
 	);
 
@@ -1155,8 +1192,16 @@ fn a_merged_left_update_retracts_exactly_the_row_last_published() {
 	));
 
 	assert_eq!(cell(&pre, "r_v", 0), cell(&published, "r_v", 0), "the pre must be the published right");
-	assert_eq!(row_numbers(&pre).unwrap(), row_numbers(&published).unwrap(), "the pre must be the published row");
-	assert_eq!(row_numbers(&post).unwrap(), row_numbers(&published).unwrap(), "a merge keeps the output id");
+	assert_eq!(
+		column_values(&pre, SystemColumn::RowNumbers.name()),
+		column_values(&published, SystemColumn::RowNumbers.name()),
+		"the pre must be the published row"
+	);
+	assert_eq!(
+		column_values(&post, SystemColumn::RowNumbers.name()),
+		column_values(&published, SystemColumn::RowNumbers.name()),
+		"a merge keeps the output id"
+	);
 }
 
 #[test]
@@ -1520,12 +1565,17 @@ fn a_right_change_is_never_dropped_by_the_left_seal() {
 	let second = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, second);
 	txn.set_flow_watermark(at_millis(30_000));
-	let old_right = with_system_column(
-		right_rows("a"),
-		SystemColumn::Time,
-		Arc::new(datetime_array(vec![at_millis(1_000)])),
-	)
-	.unwrap();
+	let old_right_layout = layout_of(&[("k", ValueType::Utf8), (SystemColumn::Time.name(), ValueType::DateTime)]);
+	let old_right = batch_of(
+		&old_right_layout,
+		&rows_of(
+			&old_right_layout,
+			vec![vec![
+				("k", Value::Utf8("a".to_string())),
+				(SystemColumn::Time.name(), Value::DateTime(at_millis(1_000))),
+			]],
+		),
+	);
 	let out = run_right(&mut op, &mut txn, second, Diff::insert(old_right));
 
 	let [
@@ -1624,13 +1674,4 @@ fn the_lookup_sample_reports_its_seal_drops_by_reason() {
 		},
 		"the sample must carry each seal count under its own reason"
 	);
-}
-
-fn masked_utf8(name: &str, data: Vec<String>, valid: Vec<bool>) -> (FieldRef, ArrayRef) {
-	let mut nulls = NullBufferBuilder::new(valid.len());
-	nulls.append_slice(&valid);
-	match nulls.finish() {
-		Some(nulls) => with_nulls(utf8(name, data), nulls).unwrap(),
-		None => utf8(name, data),
-	}
 }

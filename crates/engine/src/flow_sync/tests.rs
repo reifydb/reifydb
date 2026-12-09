@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{
-		catalog::{id::object::ViewId, object::ObjectId},
-		change::Diff,
-	},
-	value::batch::single_row,
+use reifydb_core::interface::{
+	catalog::{id::object::ViewId, object::ObjectId},
+	change::Diff,
 };
 use reifydb_flow::txn::Emit;
 use reifydb_flow_sync::txn::{Changes, Lookup};
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::{params::Params, value::Value};
+use reifydb_value::{
+	params::Params,
+	value::{Value, value_type::ValueType},
+};
 
 use super::FlowTransaction;
 use crate::vm::{Admin, executor::Executor};
@@ -40,7 +41,8 @@ fn an_emitted_view_diff_lands_after_the_cursor_and_moving_the_cursor_skips_it() 
 		runtime_context: &executor.runtime_context,
 	};
 	let at = sync.cursor();
-	let diff = Diff::insert(single_row([("id", Value::Int32(1))]).unwrap());
+	let layout = layout_of(&[("id", ValueType::Int32)]);
+	let diff = Diff::insert(batch_of(&layout, &rows_of(&layout, vec![vec![("id", Value::Int32(1))]])));
 	sync.emit(ViewId(7), diff.clone()).unwrap();
 	assert_eq!(sync.entries_from(at), vec![(ObjectId::view(ViewId(7)), diff)]);
 	sync.set_cursor(at + 1);

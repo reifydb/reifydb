@@ -23,14 +23,10 @@ use reifydb_testing_chaos::{
 		workload::Workload,
 	},
 };
+use reifydb_testing_flow::rows::{column_values, read_rows};
 use reifydb_testing_macro::chaos_test;
 use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	datetime::DateTime,
-	duration::Duration,
-	row_number::RowNumber,
-	system_columns::{column_view, row_numbers, user_columns},
+	Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn,
 };
 
 use crate::{
@@ -464,7 +460,9 @@ fn an_append_operator_can_be_built_and_driven() {
 	let numbers: Vec<RowNumber> = out
 		.diffs
 		.iter()
-		.flat_map(|diff| row_numbers(diff.post().unwrap()).expect("#rownum").to_vec())
+		.flat_map(|diff| {
+			column_values(diff.post().unwrap(), SystemColumn::RowNumbers.name()).into_iter().map(row_number)
+		})
 		.collect();
 	assert_ne!(
 		numbers[0], numbers[1],
@@ -658,15 +656,12 @@ fn the_operator_emits_the_value_widths_the_oracle_renders() {
 			.expect("apply must succeed");
 
 		let post = out.diffs.iter().next().and_then(|diff| diff.post()).expect("one row is one aggregate row");
-		let names: Vec<String> = user_columns(post).map(|(field, _)| field.name().to_string()).collect();
+		let names: Vec<String> = user_names(post);
 		let idx = names.iter().position(|name| name == agg.column()).unwrap_or_else(|| {
 			panic!("{} must publish a {} column, got {names:?}", agg.label(), agg.column())
 		});
 
-		let emitted = column_view(post, &names[idx])
-			.expect("the column reads")
-			.expect("the named column")
-			.get_value(0);
+		let emitted = column_values(post, &names[idx])[0].clone();
 		let rendered = agg.fold(&[7]);
 		assert_eq!(
 			std::mem::discriminant(&emitted),
@@ -1399,23 +1394,40 @@ fn a_distinct_operator_publishes_one_row_per_key_and_promotes_on_retraction() {
 /// The payload column of one row of a batch, looked up by name so a change in column order cannot
 /// make an assertion read a different column and still pass.
 fn payload(columns: &RecordBatch, idx: usize) -> i64 {
-	let names: Vec<String> = user_columns(columns).map(|(field, _)| field.name().to_string()).collect();
+	let names: Vec<String> = user_names(columns);
 	let at = names
 		.iter()
 		.position(|name| name == "v")
 		.unwrap_or_else(|| panic!("the published row must carry the payload column, got {names:?}"));
-	match column_view(columns, &names[at]).expect("the payload reads").expect("the payload column").get_value(idx) {
+	match column_values(columns, &names[at])[idx].clone() {
 		Value::Int64(v) => v,
 		other => panic!("the payload must be an int64, got {other:?}"),
 	}
 }
 
 fn user_values(columns: &RecordBatch, row: usize) -> Vec<Value> {
-	user_columns(columns)
-		.map(|(field, array)| {
-			ColumnView::try_from((array, field.as_ref())).expect("a user column reads").get_value(row)
-		})
+	let (layout, rows) = read_rows(columns);
+	layout.columns()
+		.iter()
+		.filter(|column| !column.name.starts_with('#'))
+		.map(|column| rows[row].value(column.slot))
 		.collect()
+}
+
+fn user_names(columns: &RecordBatch) -> Vec<String> {
+	let (layout, _) = read_rows(columns);
+	layout.columns()
+		.iter()
+		.filter(|column| !column.name.starts_with('#'))
+		.map(|column| column.name.clone())
+		.collect()
+}
+
+fn row_number(value: Value) -> RowNumber {
+	match value {
+		Value::Uint64(n) => RowNumber(n),
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	}
 }
 
 #[test]
@@ -1949,10 +1961,7 @@ fn the_percentile_arm_asks_the_operator_for_the_median_at_the_oracle_accuracy() 
 	let out = harness.apply(workload.insert(&rows)).expect("apply must succeed");
 
 	let post = out.diffs.iter().next_back().and_then(|diff| diff.post()).expect("one group is one aggregate row");
-	let total = column_view(post, "total")
-		.expect("the total column reads")
-		.expect("the percentile arm publishes total")
-		.get_value(0);
+	let total = column_values(post, "total")[0].clone();
 	assert_eq!(total, Agg::Percentile.fold(&values), "the operator must answer the arm's own p and accuracy");
 	assert_eq!(total, percentile::bucketed(50), "p 0.5 over 1 to 100 is rank 50; p 0.49 or 0.51 reads 49 or 51");
 }
@@ -1983,7 +1992,7 @@ fn a_percentile_window_publishes_its_total_where_the_projection_reads_it() {
 		let out = harness.apply(change).expect("apply must succeed");
 
 		let post = out.diffs.iter().next_back().and_then(|diff| diff.post()).expect("one window is one row");
-		let names: Vec<String> = user_columns(post).map(|(field, _)| field.name().to_string()).collect();
+		let names: Vec<String> = user_names(post);
 		assert_eq!(names[..2], ["g", "total"], "{fold:?} must publish g then total, got {names:?}");
 		assert_eq!(user_values(post, 0)[1], fold.apply(&values), "{fold:?} total");
 	}
@@ -1995,12 +2004,7 @@ fn totals_and_mins(change: &Change) -> Vec<(Value, Value)> {
 		.iter()
 		.filter_map(|diff| diff.post())
 		.map(|post| {
-			let cell = |name: &str| {
-				column_view(post, name)
-					.expect("the window row reads")
-					.unwrap_or_else(|| panic!("the window row has no column {name}"))
-					.get_value(0)
-			};
+			let cell = |name: &str| column_values(post, name)[0].clone();
 			(cell("total"), cell("lo"))
 		})
 		.collect();

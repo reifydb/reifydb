@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, OperatorClass, WindowKind, WindowSize},
 	interface::{
@@ -12,7 +10,6 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	operator_with::{ApplyWith, WithSpan},
-	value::{batch::batch, column::factory::int32},
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -25,14 +22,12 @@ use reifydb_sdk::{
 		view::ChangeView,
 	},
 };
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_testing_sdk::in_process::harness::InProcessOperatorHarnessBuilder;
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::{at_millis, secs},
-	value::{
-		container::temporal_array::datetime_array,
-		system_columns::{SystemColumn, with_system_column},
-	},
+	value::{Value, system_columns::SystemColumn, value_type::ValueType},
 };
 
 struct NostateProbe;
@@ -242,11 +237,20 @@ fn an_unmanaged_operator_accepts_a_drop_and_refuses_a_forget_next_to_it() {
 }
 
 fn timed_row(number: u64) -> RecordBatch {
-	let user = batch(vec![int32("k", vec![number as i32])]).unwrap();
-	let numbers: ArrayRef = Arc::new(UInt64Array::from_iter_values([number]));
-	let user = with_system_column(user, SystemColumn::RowNumbers, numbers).unwrap();
-	let times: ArrayRef = Arc::new(datetime_array([at_millis(1_000)]));
-	with_system_column(user, SystemColumn::Time, times).unwrap()
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = rows_of(
+		&layout,
+		vec![vec![
+			("k", Value::Int32(number as i32)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+			(SystemColumn::Time.name(), Value::DateTime(at_millis(1_000))),
+		]],
+	);
+	batch_of(&layout, &rows)
 }
 
 #[test]

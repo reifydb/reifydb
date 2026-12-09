@@ -32,13 +32,13 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
 };
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
 	constraint::{Constraint, TypeConstraint},
 	container::temporal_array::datetime_array,
 	datetime::DateTime,
@@ -109,7 +109,8 @@ fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> Re
 }
 
 fn first_value(columns: &RecordBatch) -> Value {
-	ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).unwrap().get_value(0)
+	let (layout, rows) = read_rows(columns);
+	rows[0].value(layout.columns()[0].slot)
 }
 
 #[test]

@@ -7,6 +7,7 @@ use std::{
 	sync::Arc,
 };
 
+use arrow_array::RecordBatch;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::TimeSource,
@@ -21,13 +22,10 @@ use reifydb_core::{
 		},
 		change::Diff,
 	},
-	value::{
-		batch::{batch, empty_batch},
-		column::factory::int64,
-	},
 };
 use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,
@@ -54,6 +52,11 @@ fn key(id: u8) -> EncodedKey {
 
 fn row(byte: u8) -> EncodedBytes {
 	EncodedBytes(CowVec::new(vec![byte]))
+}
+
+fn empty_batch() -> RecordBatch {
+	let layout = layout_of(&[]);
+	batch_of(&layout, &[])
 }
 
 fn utf8(text: &str) -> Value {
@@ -282,7 +285,8 @@ fn a_crash_at_the_third_call_keeps_the_first_two_writes_and_stops_before_the_thi
 fn no_faults_over_a_memory_transaction_behaves_exactly_like_the_bare_memory_transaction() {
 	let mut bare = catalog();
 	let mut txn = TestingTxn::over(catalog(), Arc::new(NoFaults));
-	let diff = Diff::insert(batch(vec![int64("qty", vec![10])]).unwrap());
+	let layout = layout_of(&[("qty", ValueType::Int64)]);
+	let diff = Diff::insert(batch_of(&layout, &rows_of(&layout, vec![vec![("qty", Value::Int64(10))]])));
 
 	assert_eq!(txn.get(&[key(1)]), bare.get(&[key(1)]));
 	assert_eq!(txn.set(vec![key(1)], vec![row(1)]), bare.set(vec![key(1)], vec![row(1)]));

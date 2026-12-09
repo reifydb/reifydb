@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::UInt64Array;
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -25,22 +22,16 @@ use reifydb_core::{
 	key::{any::TaggedKey, row::RowKey},
 	partition::QueuePlacement,
 	row::row_shape_from_columns,
-	value::{batch::batch, column::factory},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
-	},
+	value::{constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
 };
 
 use super::*;
@@ -120,20 +111,30 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 }
 
 fn rows(cells: &[(i32, &str)]) -> RecordBatch {
-	let user = batch(vec![
-		factory::int32("id", cells.iter().map(|(id, _)| *id)),
-		factory::utf8("tenant", cells.iter().map(|(_, tenant)| tenant.to_string())),
-	])
-	.unwrap();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array(cells.iter().map(|_| DateTime::from_nanos(1_000)))) };
-	let numbers: Vec<u64> = (0..cells.len()).map(|n| 100 + n as u64).collect();
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("id", ValueType::Int32),
+		("tenant", ValueType::Utf8),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
+	let rows = cells
+		.iter()
+		.enumerate()
+		.map(|(n, (id, tenant))| {
+			vec![
+				("id", Value::Int32(*id)),
+				("tenant", Value::Utf8(tenant.to_string())),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(100 + n as u64)),
+				(SystemColumn::CreatedAt.name(), stamp.clone()),
+				(SystemColumn::UpdatedAt.name(), stamp.clone()),
+				(SystemColumn::Time.name(), stamp.clone()),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn change(diffs: Vec<Diff>) -> Change {

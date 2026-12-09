@@ -7,8 +7,8 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff, Diffs},
 	},
-	value::batch::empty_batch,
 };
+use reifydb_testing_flow::rows::{batch_of, layout_of};
 use reifydb_value::value::datetime::DateTime;
 
 use super::*;
@@ -22,15 +22,15 @@ fn change(diffs: Vec<Diff>) -> Change {
 }
 
 fn insert() -> Diff {
-	Diff::insert(empty_batch())
+	Diff::insert(batch_of(&layout_of(&[]), &[]))
 }
 
 fn update() -> Diff {
-	Diff::update(empty_batch(), empty_batch())
+	Diff::update(batch_of(&layout_of(&[]), &[]), batch_of(&layout_of(&[]), &[]))
 }
 
 fn remove() -> Diff {
-	Diff::remove(empty_batch())
+	Diff::remove(batch_of(&layout_of(&[]), &[]))
 }
 
 #[test]

@@ -15,15 +15,11 @@ use reifydb_core::{
 		id::object::TableId,
 	},
 	operator_with::DistinctWith,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory::uint64},
-	},
+	value::column::builder::ColumnBuilder,
 };
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::value::{
-	dictionary::DictionaryId,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, row_numbers, with_system_column},
+	Value, dictionary::DictionaryId, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };
 
 use super::{lane::*, lanes::Lanes, *};
@@ -37,12 +33,22 @@ fn op(bits: u32, stamps: [Option<u64>; 2]) -> AppendOperator {
 }
 
 fn rows(source_rows: &[u64]) -> RecordBatch {
-	let values = batch(vec![uint64("v", source_rows.iter().copied())]).unwrap();
-	with_system_column(values, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(source_rows.to_vec()))).unwrap()
+	let layout = layout_of(&[("v", ValueType::Uint64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+	let rows = source_rows
+		.iter()
+		.map(|&n| vec![("v", Value::Uint64(n)), (SystemColumn::RowNumbers.name(), Value::Uint64(n))])
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn numbers(columns: &RecordBatch) -> Vec<u64> {
-	row_numbers(columns).unwrap().iter().map(|r| r.0).collect()
+	column_values(columns, SystemColumn::RowNumbers.name())
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(n) => n,
+			other => panic!("a row number must be a uint64, got {other:?}"),
+		})
+		.collect()
 }
 
 #[test]

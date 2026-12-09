@@ -42,5 +42,6 @@ reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
 reifydb-test-harness = { workspace = true }
+reifydb-testing-flow = { workspace = true }
 reifydb-engine = { workspace = true, features = ["tokio"] }
 serde_json = { workspace = true }

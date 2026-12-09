@@ -3,18 +3,12 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
+use arrow_array::RecordBatch;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
-	},
-	value::{
-		batch::batch,
-		column::{factory, nulls::with_nulls},
 	},
 };
 use reifydb_flow::context::FlowContext;
@@ -26,10 +20,11 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{column_view::ColumnView, datetime::DateTime, value_type::ValueType},
+	value::{Value, datetime::DateTime, value_type::ValueType},
 };
 
 const GATE: OperatorId = OperatorId(1);
@@ -68,12 +63,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 			Diff::Insert {
 				post,
 				..
-			} => {
-				let index = post.schema_ref().index_of(column).unwrap();
-				let view = ColumnView::try_from((post.column(index), post.schema_ref().field(index)))
-					.unwrap();
-				(0..post.num_rows()).map(|row| view.as_string(row)).collect::<Vec<_>>()
-			}
+			} => column_values(post, column).iter().map(|value| value.to_string()).collect::<Vec<_>>(),
 			_ => panic!("a gate over inserts must emit only inserts"),
 		})
 		.collect()
@@ -82,7 +72,23 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_gate_drops_none_false_and_non_boolean_rows() {
 	// Only true may open the gate, and between must answer per row over a nullable column.
-	let rows = batch(vec![masked(factory::int32("a", [1, 0, 5]), vec![true, false, true])]).unwrap();
+	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let rows = batch_of(
+		&layout,
+		&rows_of(
+			&layout,
+			vec![
+				vec![("a", Value::Int32(1))],
+				vec![(
+					"a",
+					Value::None {
+						inner: ValueType::Int32,
+					},
+				)],
+				vec![("a", Value::Int32(5))],
+			],
+		),
+	);
 
 	let out = apply(&mut gate("a between 2 and 10"), insert(rows.clone())).unwrap();
 	assert_eq!(inserted(&out, "a"), vec!["5"]);
@@ -95,19 +101,20 @@ fn the_gate_drops_none_false_and_non_boolean_rows() {
 fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 	// The error must come back on every apply, otherwise a later batch opens a broken gate.
 	let mut operator = gate("a > 'x'");
-	let rows = batch(vec![factory::none_typed("a", ValueType::Int32, 2)]).unwrap();
+	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let none = || {
+		vec![(
+			"a",
+			Value::None {
+				inner: ValueType::Int32,
+			},
+		)]
+	};
+	let rows = batch_of(&layout, &rows_of(&layout, vec![none(), none()]));
 
 	let first = apply(&mut operator, insert(rows.clone())).unwrap_err();
 	let second = apply(&mut operator, insert(rows)).unwrap_err();
 
 	assert_eq!(first, second);
 	assert!(first.code.starts_with("OPERATOR_02"), "{}", first.code);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

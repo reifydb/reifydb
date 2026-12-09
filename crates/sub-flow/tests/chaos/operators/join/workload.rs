@@ -14,19 +14,13 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing_chaos::operator::workload::{Lanes, Op, Workload};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };
 
 pub const LEFT_OPERATOR: OperatorId = OperatorId(10);
@@ -98,29 +92,36 @@ pub fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 
 fn columns_of(rows: &[&JoinRow]) -> RecordBatch {
 	let spec = rows[0].side.spec();
-	let mut buffers: Vec<ColumnBuilder> =
-		spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), rows.len())).collect();
-	for row in rows {
-		buffers[0].push_value(Value::Int64(row.number.0 as i64));
-		buffers[1].push_value(match row.key {
-			Some(key) => Value::Int32(key),
-			None => Value::none(),
-		});
-		buffers[2].push_value(Value::Int64(row.value));
-	}
-	let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
-
 	// Row numbers alone leave every system time empty, so the times must be written alongside the numbers.
-	let times: Vec<DateTime> = rows.iter().map(|row| row.at()).collect();
-	let stamps = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", rows.iter().map(|row| row.number.0)).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", times.clone()).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", times.clone()).1),
-		(SystemColumn::Time, factory::datetime("#time", times).1),
-	];
-	stamps.into_iter().fold(batch(columns).expect("the join columns form a batch"), |columns, (column, array)| {
-		with_system_column(columns, column, array).expect("a system column attaches")
-	})
+	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+	columns.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let layout = layout_of(&columns);
+	let values = rows
+		.iter()
+		.map(|row| {
+			vec![
+				(spec[0].0, Value::Int64(row.number.0 as i64)),
+				(
+					spec[1].0,
+					match row.key {
+						Some(key) => Value::Int32(key),
+						None => Value::none(),
+					},
+				),
+				(spec[2].0, Value::Int64(row.value)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(row.number.0)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(row.at())),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(row.at())),
+				(SystemColumn::Time.name(), Value::DateTime(row.at())),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, values))
 }
 
 fn tagged(mut diff: Diff, side: Side) -> Diff {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{ops::Bound, sync::Arc};
+use std::ops::Bound;
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_codec::key::encode_u128_asc;
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -29,26 +29,18 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	state::timer::TimerKind,
-	value::{
-		batch::batch,
-		column::factory::{int32, utf8},
-	},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of as row_values};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		column_view::ColumnView,
-		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		identity::IdentityId,
-		system_columns::{SystemColumn, with_system_column},
+		constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -164,25 +156,46 @@ fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
 }
 
 fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, time: i64) -> RecordBatch {
-	let ns: Vec<i32> = rows.iter().map(|(_, n)| *n).collect();
-	let rns: Vec<u64> = (0..rows.len() as u64).map(|i| first_source_rn + i).collect();
-	let ts: Vec<DateTime> = rows.iter().map(|_| DateTime::from_nanos(time)).collect();
-	let mut cols = Vec::new();
+	let at = DateTime::from_nanos(time);
+	let mut columns = Vec::new();
 	if partitioned {
-		let bases: Vec<String> = rows.iter().map(|(b, _)| b.to_string()).collect();
-		cols.push(utf8("base", bases));
+		columns.push(("base", ValueType::Utf8));
 	}
-	cols.push(int32("n", ns));
-	let stamp = || -> ArrayRef { Arc::new(datetime_array(ts.clone())) };
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(rns))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	system.into_iter().fold(batch(cols).unwrap(), |columns, (column, array)| {
-		with_system_column(columns, column, array).unwrap()
-	})
+	columns.extend(stamped_columns());
+	let layout = layout_of(&columns);
+	let values = rows
+		.iter()
+		.enumerate()
+		.map(|(i, (base, n))| {
+			let mut row = Vec::new();
+			if partitioned {
+				row.push(("base", Value::Utf8(base.to_string())));
+			}
+			row.extend(stamped_values(*n, first_source_rn + i as u64, at));
+			row
+		})
+		.collect();
+	batch_of(&layout, &row_values(&layout, values))
+}
+
+fn stamped_columns() -> Vec<(&'static str, ValueType)> {
+	vec![
+		("n", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]
+}
+
+fn stamped_values(n: i32, rn: u64, at: DateTime) -> Vec<(&'static str, Value)> {
+	vec![
+		("n", Value::Int32(n)),
+		(SystemColumn::RowNumbers.name(), Value::Uint64(rn)),
+		(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::Time.name(), Value::DateTime(at)),
+	]
 }
 
 fn insert(
@@ -676,17 +689,10 @@ fn an_apply_that_leaves_the_metadata_unchanged_writes_no_metadata() {
 }
 
 fn single_rows(rows: &[(i32, u64)]) -> RecordBatch {
-	let ts: Vec<DateTime> = rows.iter().map(|_| DateTime::from_nanos(T0)).collect();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array(ts.clone())) };
-	let rns: Vec<u64> = rows.iter().map(|(_, rn)| *rn).collect();
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(rns))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	let columns = batch(vec![int32("n", rows.iter().map(|(n, _)| *n).collect::<Vec<i32>>())]).unwrap();
-	system.into_iter().fold(columns, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&stamped_columns());
+	let at = DateTime::from_nanos(T0);
+	let values = rows.iter().map(|(n, rn)| stamped_values(*n, *rn, at)).collect();
+	batch_of(&layout, &row_values(&layout, values))
 }
 
 #[test]
@@ -885,8 +891,7 @@ fn a_capacity_push_out_announces_a_remove_of_the_oldest_row_and_an_insert() {
 }
 
 fn cell(columns: &RecordBatch, name: &str) -> Value {
-	let index = columns.schema_ref().index_of(name).unwrap();
-	ColumnView::try_from((columns.column(index), columns.schema_ref().field(index))).unwrap().get_value(0)
+	column_values(columns, name).remove(0)
 }
 
 #[test]

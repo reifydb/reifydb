@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::UInt64Array;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::catalog::flow::OperatorId,
-	value::{batch::batch, column::builder::ColumnBuilder},
 };
-use reifydb_value::value::{datetime::DateTime, system_columns::with_system_column, value_type::ValueType};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
 use super::*;
 
 fn columns(numbers: &[u64]) -> RecordBatch {
-	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int64, numbers.len());
-	for number in numbers {
-		buffer.push_value(Value::Int64(*number as i64));
-	}
-	let values = batch(vec![buffer.finish("v")]).unwrap();
-	with_system_column(values, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec()))).unwrap()
+	let layout = layout_of(&[("v", ValueType::Int64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+	let rows = numbers
+		.iter()
+		.map(|&number| {
+			vec![
+				("v", Value::Int64(number as i64)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn change(diffs: Vec<Diff>) -> Change {

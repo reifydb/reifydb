@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, Int32Array, RecordBatch};
 use reifydb_core::{
 	interface::catalog::storage::StorageId,
 	key::row::{RowKey, RowKeyRange},
-	value::batch::empty_batch,
 };
 use reifydb_flow::txn::{Emit, FlowBatch, Range};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_value::{
+	util::cowvec::CowVec,
+	value::{Value, row_number::RowNumber, value_type::ValueType},
+};
 
 use super::*;
 use crate::transaction::tests::FlowTxn;
@@ -59,11 +59,12 @@ fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 
-	txn.emit(ViewId(1), Diff::insert(empty_batch())).unwrap();
+	txn.emit(ViewId(1), Diff::insert(batch_of(&layout_of(&[]), &[]))).unwrap();
 	assert!(!txn.emitted, "an empty diff must not mark the transaction emitted");
 
-	let column: ArrayRef = Arc::new(Int32Array::from(vec![1]));
-	txn.emit(ViewId(1), Diff::insert(RecordBatch::try_from_iter([("c", column)]).unwrap())).unwrap();
+	let layout = layout_of(&[("c", ValueType::Int32)]);
+	txn.emit(ViewId(1), Diff::insert(batch_of(&layout, &rows_of(&layout, vec![vec![("c", Value::Int32(1))]]))))
+		.unwrap();
 	assert!(txn.emitted, "a diff with a row must mark the transaction emitted");
 }
 

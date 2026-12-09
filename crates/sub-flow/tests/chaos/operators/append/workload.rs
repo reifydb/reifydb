@@ -11,21 +11,14 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
 };
 use reifydb_testing_chaos::operator::{
 	view::OutputKey,
 	workload::{Lanes, Op, Workload},
 };
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };
 
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
@@ -49,17 +42,21 @@ pub struct AppendRow {
 }
 
 fn columns_of(rows: &[&AppendRow]) -> RecordBatch {
-	let mut buffers: Vec<ColumnBuilder> =
-		COLUMNS.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), rows.len())).collect();
-	for row in rows {
-		buffers[0].push_value(Value::Int32(row.input as i32));
-		buffers[1].push_value(Value::Int64(row.source.0 as i64));
-		buffers[2].push_value(Value::Int64(row.value));
-	}
-	let columns = COLUMNS.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
-	let columns = batch(columns).expect("the append columns form a batch");
-	let numbers = factory::uint64(SystemColumn::RowNumbers.name(), rows.iter().map(|row| row.source.0)).1;
-	with_system_column(columns, SystemColumn::RowNumbers, numbers).expect("#rownum attaches")
+	let mut columns: Vec<(&str, ValueType)> = COLUMNS.to_vec();
+	columns.push((SystemColumn::RowNumbers.name(), ValueType::Uint64));
+	let layout = layout_of(&columns);
+	let values = rows
+		.iter()
+		.map(|row| {
+			vec![
+				(COLUMNS[0].0, Value::Int32(row.input as i32)),
+				(COLUMNS[1].0, Value::Int64(row.source.0 as i64)),
+				(COLUMNS[2].0, Value::Int64(row.value)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(row.source.0)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, values))
 }
 
 fn tagged(mut diff: Diff, idx: usize) -> Diff {

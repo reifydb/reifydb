@@ -7,20 +7,13 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
 };
 use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	digest::Digest,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(41);
@@ -51,23 +44,32 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
-	let mut digests = ColumnBuilder::with_capacity(ty, 2);
-	digests.push_value(digest(&[1.0, 2.0]));
-	digests.push_value(digest(&[3.0, 4.0]));
-	let digests = digests.finish("d");
 	let at = DateTime::from_millis(1_000_000);
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
-		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),
-	];
-	let input = system.into_iter().fold(
-		batch(vec![factory::int32("k", [1, 2]), digests]).expect("user columns form a batch"),
-		|columns, (column, array)| {
-			with_system_column(columns, column, array).expect("a system column attaches")
-		},
+	let layout = layout_of(&[
+		("k", ValueType::Int32),
+		("d", ty),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let rows = rows_of(
+		&layout,
+		[(1, 1u64, digest(&[1.0, 2.0])), (2, 2u64, digest(&[3.0, 4.0]))]
+			.into_iter()
+			.map(|(k, number, d)| {
+				vec![
+					("k", Value::Int32(k)),
+					("d", d),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+					(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+					(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+					(SystemColumn::Time.name(), Value::DateTime(at)),
+				]
+			})
+			.collect(),
 	);
+	let input = batch_of(&layout, &rows);
 	let mut diff = Diff::insert(input);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	let change = Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at);

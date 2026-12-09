@@ -11,10 +11,11 @@ use reifydb_core::interface::{
 };
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::column_values;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId},
+	value::{Value, frame::frame::Frame, identity::IdentityId},
 };
 
 fn setup() -> TestEngine {
@@ -260,7 +261,13 @@ fn a_sort_value_change_reaches_the_view_as_one_update_of_its_row() {
 		.find(|change| matches!(change.origin, ChangeOrigin::Object(ObjectId::View(_))))
 		.expect("the update must change the view");
 	let v = |batch: &RecordBatch| -> Vec<i32> {
-		Frame::from(batch.clone()).rows().map(|row| row.get::<i32>("v").unwrap().unwrap()).collect()
+		column_values(batch, "v")
+			.into_iter()
+			.map(|value| match value {
+				Value::Int32(v) => v,
+				other => panic!("v must be an int32, got {other:?}"),
+			})
+			.collect()
 	};
 	match view.diffs.as_slice() {
 		[

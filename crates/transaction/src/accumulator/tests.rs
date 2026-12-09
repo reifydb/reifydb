@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::catalog::id::object::{TableId, ViewId},
-	value::batch::empty_batch,
-};
+use arrow_array::RecordBatch;
+use reifydb_core::interface::catalog::id::object::{TableId, ViewId};
+use reifydb_testing_flow::rows::{batch_of, layout_of};
 
 use super::*;
+
+fn empty_batch() -> RecordBatch {
+	let layout = layout_of(&[]);
+	batch_of(&layout, &[])
+}
 
 #[test]
 fn test_pending_objects_dedupes_and_keeps_first_seen_order() {

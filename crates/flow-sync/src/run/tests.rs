@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::collections::BTreeSet;
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	common::{TimeDomain, TimeSource},
@@ -27,7 +27,6 @@ use reifydb_core::{
 		change::Diff,
 	},
 	row::row_shape_from_columns,
-	value::{batch::batch, column::factory::int64},
 };
 use reifydb_flow::operator::sink::view::row_key;
 use reifydb_routine_abi::registry::Routines;
@@ -37,14 +36,11 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
-		Value,
-		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, require_row_numbers, with_system_column},
+		Value, constraint::TypeConstraint, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -161,14 +157,24 @@ fn runtime_context() -> RuntimeContext {
 }
 
 fn rows(rows: &[(u64, i64)]) -> RecordBatch {
-	let n = rows.len();
-	let user = batch(vec![int64("v", rows.iter().map(|(_, v)| *v))]).unwrap();
-	let system: [(SystemColumn, ArrayRef); 3] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _)| *row)))),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(10); n]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array(vec![at_millis(20); n]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("v", ValueType::Int64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+	]);
+	let rows = rows
+		.iter()
+		.map(|(row, v)| {
+			vec![
+				("v", Value::Int64(*v)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn table_entry(diff: Diff) -> (ObjectId, Diff) {
@@ -186,7 +192,13 @@ fn stored(txn: &TestingTx, view: ViewId, row: u64) -> Option<Value> {
 }
 
 fn row_numbers(diff: &Diff) -> Vec<RowNumber> {
-	require_row_numbers(diff.post().or(diff.pre()).expect("every diff carries columns")).unwrap().to_vec()
+	column_values(diff.post().or(diff.pre()).expect("every diff carries columns"), SystemColumn::RowNumbers.name())
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(n) => RowNumber(n),
+			other => panic!("a row number must be a uint64, got {other:?}"),
+		})
+		.collect()
 }
 
 fn emitted_to(txn: &TestingTx, view: ViewId) -> Vec<&Diff> {

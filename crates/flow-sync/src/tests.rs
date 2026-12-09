@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{shape::RowFamily, table::EncodedTableRow},
@@ -28,7 +26,6 @@ use reifydb_core::{
 	partition::partition_of,
 	row::row_shape_from_columns,
 	sort::SortDirection,
-	value::{batch::batch, column::factory},
 };
 use reifydb_flow::{
 	operator::sink::{
@@ -42,17 +39,16 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::{Constraint, TypeConstraint},
-		container::temporal_array::datetime_array,
 		datetime::DateTime,
 		dictionary::DictionaryId,
 		row_number::RowNumber,
-		system_columns::{SystemColumn, row_numbers, with_system_column},
+		system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -117,21 +113,26 @@ fn sink(view: &View) -> TableSink {
 }
 
 fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) -> RecordBatch {
-	let n = rows.len();
-	let user = batch(vec![
-		factory::utf8("sym", rows.iter().map(|(_, sym, _)| sym.to_string())),
-		factory::int64("qty", rows.iter().map(|(_, _, qty)| *qty)),
-	])
-	.unwrap();
-	let system: [(SystemColumn, ArrayRef); 3] = [
-		(
-			SystemColumn::RowNumbers,
-			Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _, _)| *row))),
-		),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![created; n]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array(vec![updated; n]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("sym", ValueType::Utf8),
+		("qty", ValueType::Int64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+	]);
+	let rows = rows
+		.iter()
+		.map(|(row, sym, qty)| {
+			vec![
+				("sym", Value::Utf8(sym.to_string())),
+				("qty", Value::Int64(*qty)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(created)),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(updated)),
+			]
+		})
+		.collect();
+	batch_of(&layout, &rows_of(&layout, rows))
 }
 
 fn inserted(rows: &[(u64, &str, i64)]) -> RecordBatch {
@@ -148,9 +149,14 @@ fn stored(txn: &TestingTx, view: &View, key: &EncodedKey) -> Vec<Value> {
 	(0..view.columns().len()).map(|index| shape.get_value(row, index)).collect()
 }
 
-fn values(columns: &RecordBatch, index: usize) -> Vec<Value> {
-	let column = ColumnView::try_from((columns.column(index), columns.schema_ref().field(index))).unwrap();
-	(0..columns.num_rows()).map(|row| column.get_value(row)).collect()
+fn row_numbers(columns: &RecordBatch) -> Vec<RowNumber> {
+	column_values(columns, SystemColumn::RowNumbers.name())
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(n) => RowNumber(n),
+			other => panic!("a row number must be a uint64, got {other:?}"),
+		})
+		.collect()
 }
 
 fn utf8(text: &str) -> Value {
@@ -180,8 +186,8 @@ fn an_insert_stores_each_source_row_under_its_row_key_and_emits_the_insert_once(
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(row_numbers(post).unwrap(), &[RowNumber(1), RowNumber(2)]);
-	assert_eq!(values(post, 1), vec![Value::Int64(10), Value::Int64(20)]);
+	assert_eq!(row_numbers(post), &[RowNumber(1), RowNumber(2)]);
+	assert_eq!(column_values(post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
 }
 
 #[test]
@@ -221,8 +227,8 @@ fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_u
 		panic!("an update must be emitted as an update: {:?}", txn.emitted[1]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(values(pre, 1), vec![Value::Int64(10)]);
-	assert_eq!(values(post, 1), vec![Value::Int64(30)]);
+	assert_eq!(column_values(pre, "qty"), vec![Value::Int64(10)]);
+	assert_eq!(column_values(post, "qty"), vec![Value::Int64(30)]);
 }
 
 #[test]
@@ -250,7 +256,7 @@ fn a_remove_deletes_only_the_removed_view_row_and_emits_the_remove() {
 		panic!("a remove must be emitted as a remove: {:?}", txn.emitted[1]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(row_numbers(pre).unwrap(), &[RowNumber(1)]);
+	assert_eq!(row_numbers(pre), &[RowNumber(1)]);
 }
 
 #[test]
@@ -352,5 +358,5 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_value() {
 	else {
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
-	assert_eq!(values(post, 0), vec![utf8("sol"), utf8("eth")]);
+	assert_eq!(column_values(post, "sym"), vec![utf8("sol"), utf8("eth")]);
 }

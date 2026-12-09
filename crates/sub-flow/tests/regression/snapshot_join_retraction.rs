@@ -20,10 +20,7 @@ use reifydb_core::{
 	},
 	operator_with::Emit,
 	row::JoinPick,
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -33,12 +30,8 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	system_columns::{SystemColumn, column_view, user_columns, with_system_column},
-	value_type::ValueType,
-};
+use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, read_rows, rows_of};
+use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
 const RIGHT_OPERATOR: OperatorId = OperatorId(2);
@@ -58,22 +51,25 @@ fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 }
 
 fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> RecordBatch {
-	let mut buffers: Vec<ColumnBuilder> =
-		spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), 1)).collect();
-	buffers[0].push_value(Value::Int64(number as i64));
-	buffers[1].push_value(Value::Int32(key));
-	buffers[2].push_value(Value::Int64(value));
-	let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
-	let system = [
-		(SystemColumn::RowNumbers, factory::uint64("#rownum", [number]).1),
-		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
-		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
-		(SystemColumn::Time, factory::datetime("#time", [at]).1),
+	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+	columns.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let cells = vec![
+		(spec[0].0, Value::Int64(number as i64)),
+		(spec[1].0, Value::Int32(key)),
+		(spec[2].0, Value::Int64(value)),
+		(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
+		(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
+		(SystemColumn::Time.name(), Value::DateTime(at)),
 	];
-	system.into_iter().fold(batch(columns).expect("the row forms a batch"), |columns, (column, array)| {
-		with_system_column(columns, column, array).expect("a system column attaches")
-	})
+	let layout = layout_of(&columns);
+	batch_of(&layout, &rows_of(&layout, vec![cells]))
 }
 
 fn tagged(mut diff: Diff, origin: OperatorId) -> Diff {
@@ -117,12 +113,18 @@ fn join(engine: &TestEngine) -> JoinOperator {
 /// The right-side value carried by a single-row batch, looked up by name so a change in column
 /// order cannot make the assertion read a different column and still pass.
 fn right_value(columns: &RecordBatch) -> i64 {
-	let names: Vec<String> = user_columns(columns).map(|(field, _)| field.name().to_string()).collect();
+	let (layout, _) = read_rows(columns);
+	let names: Vec<String> = layout
+		.columns()
+		.iter()
+		.filter(|column| !column.name.starts_with('#'))
+		.map(|column| column.name.clone())
+		.collect();
 	let idx = names
 		.iter()
 		.position(|name| name.ends_with("rv"))
 		.unwrap_or_else(|| panic!("the joined row must carry the right side's rv column; got {names:?}"));
-	match column_view(columns, &names[idx]).expect("rv reads").expect("the rv column").get_value(0) {
+	match column_values(columns, &names[idx])[0].clone() {
 		Value::Int64(v) => v,
 		other => panic!("rv must be an int64, got {other:?}"),
 	}

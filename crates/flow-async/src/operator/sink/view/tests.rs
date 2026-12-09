@@ -3,7 +3,7 @@
 
 use std::{slice, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use arrow_array::RecordBatch;
 use postcard::from_bytes;
 use reifydb_codec::row::table::EncodedTableRow;
 use reifydb_core::{
@@ -23,7 +23,6 @@ use reifydb_core::{
 		store::SingleVersionGet,
 	},
 	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
-	value::{batch::batch, column::factory::float64},
 };
 use reifydb_flow::operator::sink::table::TableSink;
 use reifydb_runtime::context::{
@@ -33,16 +32,11 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
 use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
-	Value,
-	constraint::TypeConstraint,
-	container::temporal_array::datetime_array,
-	datetime::DateTime,
-	identity::IdentityId,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	Value, constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, row_number::RowNumber,
+	system_columns::SystemColumn, value_type::ValueType,
 };
 
 use crate::transaction::{
@@ -85,15 +79,25 @@ fn test_sink() -> TableSink {
 }
 
 fn one_row(v: f64, ts_nanos: i64) -> RecordBatch {
-	let user = batch(vec![float64("v", [v])]).unwrap();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(ts_nanos)])) };
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let layout = layout_of(&[
+		("v", ValueType::Float64),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	let stamp = Value::DateTime(DateTime::from_nanos(ts_nanos));
+	let rows = rows_of(
+		&layout,
+		vec![vec![
+			("v", Value::float64(v)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
+	);
+	batch_of(&layout, &rows)
 }
 
 fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
