@@ -603,6 +603,10 @@ fn mixed_scale_decimal() -> Column {
 	)
 }
 
+fn digest_fixtures() -> Vec<(&'static str, Column)> {
+	vec![("option_digest_none_slot", optional(digest_type(), vec![Some(digest_value(&[1.0, 2.5, -4.0])), None]))]
+}
+
 fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("decimal_mixed_input_scales", mixed_scale_decimal()),
@@ -733,6 +737,7 @@ fn option_column_fixtures_round_trip() {
 		option_kind_fixtures(),
 		dictionary_fixtures(),
 		placeholder_fixtures(),
+		digest_fixtures(),
 	];
 	assert_all_round_trip(fixtures.into_iter().flatten().collect());
 }
