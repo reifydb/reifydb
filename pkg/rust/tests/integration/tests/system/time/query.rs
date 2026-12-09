@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_value::value::Value;
@@ -39,7 +36,7 @@ fn a_projected_time_column_carries_the_declared_populator() {
 
 	assert_eq!(time.len(), 5);
 	for i in 0..5 {
-		assert_eq!(time.get_value(i), at.get_value(i), "#time[{i}] must equal the declared ts column");
+		assert_eq!(time[i].clone(), at[i].clone(), "#time[{i}] must equal the declared ts column");
 	}
 }
 
@@ -50,7 +47,7 @@ fn time_is_sortable() {
 	let frame = frames.first().expect("no frame");
 	let id = frame_column(&frame, "id").expect("the column reads").expect("no `id` column");
 
-	let ids: Vec<Value> = (0..id.len()).map(|i| id.get_value(i)).collect();
+	let ids: Vec<Value> = (0..id.len()).map(|i| id[i].clone()).collect();
 	assert_eq!(
 		ids,
 		vec![Value::Int32(5), Value::Int32(4), Value::Int32(3), Value::Int32(2), Value::Int32(1)],
@@ -70,7 +67,10 @@ fn the_other_system_columns_remain_reachable() {
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&frame.layout, &frame.rows)?;
+	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
+		return Ok(None);
+	};
+	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

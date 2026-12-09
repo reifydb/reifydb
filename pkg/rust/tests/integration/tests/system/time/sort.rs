@@ -5,16 +5,13 @@
 //! rows must move it in lockstep, and nothing in the type system enforces that. It breaks two ways:
 //! a length that no longer matches the row count (loud), and a right length with shuffled entries.
 
-use reifydb_value::value::system_columns::column_view;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_value::{
 	params::Params,
-	value::{Value, identity::IdentityId, system_columns::time},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn},
 };
 
 fn seeded_db() -> TestDb {
@@ -51,7 +48,7 @@ fn assert_time_tracks_its_row(db: &TestDb, rql: &str, expected_rows: usize) {
 	let frames = query_internal(db, rql);
 	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
 	let at = frame_column(&frame, "at").expect("the column reads").unwrap_or_else(|| panic!("{rql}: no `at` column"));
-	let stamps = time(&*Box::leak(Box::new(batch_from_frame(&frame)))).expect("#time reads");
+	let stamps = frame_column(&frame, SystemColumn::Time.name()).expect("#time reads").unwrap_or_default();
 
 	assert_eq!(at.len(), expected_rows, "{rql}: unexpected row count");
 	assert_eq!(
@@ -60,10 +57,10 @@ fn assert_time_tracks_its_row(db: &TestDb, rql: &str, expected_rows: usize) {
 		"{rql}: #time holds {} stamps for {expected_rows} rows - it was not trimmed with the rows",
 		stamps.len()
 	);
-	for (i, &stamp) in stamps.iter().enumerate().take(expected_rows) {
+	for (i, stamp) in stamps.iter().enumerate().take(expected_rows) {
 		assert_eq!(
-			Value::DateTime(stamp),
-			at.get_value(i),
+			stamp.clone(),
+			at[i].clone(),
 			"{rql}: #time[{i}] carries another row's stamp - it was not permuted with the rows",
 		);
 	}
@@ -91,11 +88,10 @@ fn a_sorted_take_trims_and_permutes_time_with_its_rows() {
 	assert_time_tracks_its_row(&db, "FROM st::t | SORT { at: ASC } | TAKE 5", 5);
 }
 
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&frame.layout, &frame.rows)?;
+	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
+		return Ok(None);
+	};
+	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

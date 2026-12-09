@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use std::{mem::take, sync::Barrier, thread, thread::sleep};
 
 use reifydb::{
@@ -56,8 +53,8 @@ fn column(frames: &[Frame], name: &str) -> Value {
 	frame_column(&frames.first()
 		.expect("no frame"), name)
 		.expect("the column reads")
-		.unwrap_or_else(|| panic!("no `{name}` column"))
-		.get_value(0)
+		.unwrap_or_else(|| panic!("no `{name}` column"))[0]
+		.clone()
 }
 
 fn utf8(frames: &[Frame], name: &str) -> String {
@@ -263,7 +260,10 @@ fn a_crashed_worker_holding_the_head_of_a_key_keeps_its_sibling_parked_until_tim
 	assert_eq!(int32(&sibling, "id"), 2, "the promoted item must be the previously parked sibling");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&frame.layout, &frame.rows)?;
+	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
+		return Ok(None);
+	};
+	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

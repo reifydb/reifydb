@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use reifydb_routine_abi::value_call::split_batch;
 use std::sync::Arc;
-use arrow_array::RecordBatch;
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_value::value::{Value, diff_type::DiffType};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_value::value::{Value, diff_type::DiffType, value_type::ValueType};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::{RawChangePayload, Route, change_from_rbcf};
@@ -26,7 +22,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	frame_from_batch(batch(vec![factory::int32("id", [id])]).expect("an int32 column forms a batch"))
+	int32_frame("id", id)
 		.with_op(DiffType::Update)
 }
 
@@ -55,7 +51,7 @@ fn valid_rbcf_decodes_to_its_changes_with_no_error() {
 	assert_eq!(change.changes.len(), 1);
 	assert_eq!(change.changes[0].kind, ChangeKind::Update);
 	let id = frame_column(&change.changes[0].frame, "id").expect("the id column reads").expect("the id column decodes");
-	assert_eq!(id.get_value(0), Value::Int32(7));
+	assert_eq!(id[0].clone(), Value::Int32(7));
 }
 
 #[test]
@@ -108,8 +104,9 @@ fn a_change_event_splits_into_one_payload_per_listed_subscription() {
 	assert_eq!(routes.len(), 2, "an entry for an unknown id must not create or drop a route");
 }
 
-fn frame_from_batch(batch: RecordBatch) -> Frame {
-	let (layout, rows) = split_batch(&batch).unwrap();
+fn int32_frame(name: &str, value: i32) -> Frame {
+	let layout = layout_of(&[(name, ValueType::Int32)]);
+	let rows = rows_of(&layout, vec![vec![(name, Value::Int32(value))]]);
 	Frame {
 		layout: Arc::new(layout),
 		rows,
@@ -117,7 +114,10 @@ fn frame_from_batch(batch: RecordBatch) -> Frame {
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&frame.layout, &frame.rows)?;
+	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
+		return Ok(None);
+	};
+	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

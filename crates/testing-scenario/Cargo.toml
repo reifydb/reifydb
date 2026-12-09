@@ -21,7 +21,6 @@ rand = { workspace = true }
 
 [dev-dependencies]
 reifydb-routine-abi = { workspace = true }
-arrow-array = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb = { workspace = true, features = ["testing"] }
 reifydb-test-harness = { workspace = true }

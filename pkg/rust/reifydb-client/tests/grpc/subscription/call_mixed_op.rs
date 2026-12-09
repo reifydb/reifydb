@@ -30,7 +30,7 @@ fn a_subscription_entry_reports_per_frame_changes() {
 			.expect("the insert should be reported with an Insert kind");
 
 		let id = find_column(&insert.frame, "id").expect("id column should exist");
-		assert_eq!(id.get_value(0), reifydb_client::Value::Int32(1));
+		assert_eq!(id.1[0].clone(), reifydb_client::Value::Int32(1));
 		assert!(
 			find_column(&insert.frame, "_op").is_none(),
 			"the op must ride the frame, so it must never appear as a column"

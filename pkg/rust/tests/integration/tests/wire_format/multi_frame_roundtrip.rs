@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
 use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_codec::frame::{decode::decode_frames, encode::encode_frames, options::EncodeOptions};
-use reifydb_value::value::{
-	column_view::ColumnView,
-	system_columns::{created_at, row_numbers, updated_at},
-};
+use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 fn new_db() -> TestDb {
 	TestDb::from(
@@ -17,7 +13,7 @@ fn new_db() -> TestDb {
 	)
 }
 
-fn assert_col_data_eq(idx: usize, name: &str, a: &ColumnView, b: &ColumnView) {
+fn assert_col_data_eq(idx: usize, name: &str, a: &[Value], b: &[Value]) {
 	assert_eq!(
 		a.len(),
 		b.len(),
@@ -26,15 +22,16 @@ fn assert_col_data_eq(idx: usize, name: &str, a: &ColumnView, b: &ColumnView) {
 		b.len()
 	);
 	for i in 0..a.len() {
-		let va = a.get_value(i);
-		let vb = b.get_value(i);
+		let va = a[i].clone();
+		let vb = b[i].clone();
 		assert_eq!(va, vb, "frame[{idx}] column '{name}' row {i}: {:?} != {:?}", va, vb);
 	}
 }
 
 fn assert_frame_eq(idx: usize, a: &Frame, b: &Frame) {
-	let a_row_numbers = row_numbers(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#rownum reads");
-	let b_row_numbers = row_numbers(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#rownum reads");
+	let (a_columns, b_columns) = (frame_columns(a), frame_columns(b));
+	let a_row_numbers = system_column(&a_columns, SystemColumn::RowNumbers);
+	let b_row_numbers = system_column(&b_columns, SystemColumn::RowNumbers);
 	assert_eq!(
 		a_row_numbers.len(),
 		b_row_numbers.len(),
@@ -43,26 +40,35 @@ fn assert_frame_eq(idx: usize, a: &Frame, b: &Frame) {
 		b_row_numbers.len()
 	);
 	for (i, (ra, rb)) in a_row_numbers.iter().zip(b_row_numbers).enumerate() {
-		assert_eq!(ra.value(), rb.value(), "frame[{idx}]: row_number[{i}] mismatch");
+		assert_eq!(ra, rb, "frame[{idx}]: row_number[{i}] mismatch");
 	}
 	assert_eq!(
-		created_at(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#created_at reads").len(),
-		created_at(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#created_at reads").len(),
+		system_column(&a_columns, SystemColumn::CreatedAt).len(),
+		system_column(&b_columns, SystemColumn::CreatedAt).len(),
 		"frame[{idx}]: created_at length mismatch"
 	);
 	assert_eq!(
-		updated_at(&*Box::leak(Box::new(batch_from_frame(&a)))).expect("#updated_at reads").len(),
-		updated_at(&*Box::leak(Box::new(batch_from_frame(&b)))).expect("#updated_at reads").len(),
+		system_column(&a_columns, SystemColumn::UpdatedAt).len(),
+		system_column(&b_columns, SystemColumn::UpdatedAt).len(),
 		"frame[{idx}]: updated_at length mismatch"
 	);
-	assert_eq!(Box::leak(Box::new(batch_from_frame(&a))).num_columns(), Box::leak(Box::new(batch_from_frame(&b))).num_columns(), "frame[{idx}]: column count mismatch");
-	let (a_schema, b_schema) = (Box::leak(Box::new(batch_from_frame(&a))).schema(), Box::leak(Box::new(batch_from_frame(&b))).schema());
-	for (i, (fa, fb)) in a_schema.fields().iter().zip(b_schema.fields()).enumerate() {
-		assert_eq!(fa.name(), fb.name(), "frame[{idx}]: column name mismatch");
-		let ca = ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&a))).column(i), fa.as_ref())).expect("the original column reads");
-		let cb = ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&b))).column(i), fb.as_ref())).expect("the decoded column reads");
-		assert_col_data_eq(idx, fa.name(), &ca, &cb);
+	assert_eq!(a_columns.len(), b_columns.len(), "frame[{idx}]: column count mismatch");
+	for ((name_a, ca), (name_b, cb)) in a_columns.iter().zip(&b_columns) {
+		assert_eq!(name_a, name_b, "frame[{idx}]: column name mismatch");
+		assert_col_data_eq(idx, name_a, ca, cb);
 	}
+}
+
+fn frame_columns(frame: &Frame) -> Vec<(String, Vec<Value>)> {
+	let layout = rows_layout(&frame.layout, &frame.rows).expect("the frame layout reads");
+	layout.columns()
+		.iter()
+		.map(|column| (column.name.clone(), frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+		.collect()
+}
+
+fn system_column(columns: &[(String, Vec<Value>)], system: SystemColumn) -> &[Value] {
+	columns.iter().find(|(name, _)| name == system.name()).map(|(_, values)| values.as_slice()).unwrap_or(&[])
 }
 
 fn assert_rbcf_round_trip(frames: &[Frame]) {
@@ -187,8 +193,4 @@ fn handler_shape_three_frames_round_trips() {
 	);
 	assert_eq!(frames.len(), 3);
 	assert_rbcf_round_trip(&frames);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

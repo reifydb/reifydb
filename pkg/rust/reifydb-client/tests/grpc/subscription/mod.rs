@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use reifydb_value::value::system_columns::column_view;
-use reifydb_value::error::ValueError;
-use arrow_array::RecordBatch;
 use std::{error::Error, future::Future, sync::Arc};
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{
-	ColumnView, Frame, GrpcChange, GrpcClient, GrpcSubscription, SubscribeItem, SubscriptionConfig, WireFormat,
+	Frame, GrpcChange, GrpcClient, GrpcSubscription, SubscribeItem, SubscriptionConfig, WireFormat,
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 use tokio::{runtime::Runtime, time::timeout};
 
 use crate::common::{cleanup_server, create_server_instance, start_server_and_get_grpc_port};
@@ -52,8 +49,11 @@ pub async fn recv_with_timeout(sub: &mut GrpcSubscription, timeout_ms: u64) -> O
 	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.recv()).await.ok().flatten()
 }
 
-pub fn find_column<'a>(frame: &'a Frame, name: &str) -> Option<ColumnView<'a>> {
-	frame_column(&frame, name).expect("the column reads")
+pub fn find_column(frame: &Frame, name: &str) -> Option<(ValueType, Vec<Value>)> {
+	typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.map(|(_, value_type, values)| (value_type, values))
 }
 
 pub struct SubscriptionTestHarness;
@@ -141,9 +141,4 @@ impl TestContext {
 	pub async fn recv(sub: &mut GrpcSubscription) -> Option<GrpcChange> {
 		recv_with_timeout(sub, 5000).await
 	}
-}
-
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
 }

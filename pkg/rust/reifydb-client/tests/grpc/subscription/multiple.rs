@@ -157,7 +157,7 @@ fn test_changes_routed_to_correct_subscription() {
 
 		let frame = &change1.unwrap().changes[0].frame;
 		let id_col = find_column(frame, "id").unwrap();
-		assert_eq!(id_col.get_value(0), Value::Int32(100));
+		assert_eq!(id_col.1[0].clone(), Value::Int32(100));
 
 		let change2 = recv_with_timeout(&mut sub2, 500).await;
 		assert!(change2.is_none(), "Sub2 should NOT receive change for table1 insert");
@@ -204,11 +204,11 @@ fn one_stream_routes_each_entry_to_its_own_handle() {
 
 		let change_a = recv_with_timeout(&mut handles[0], 5000).await.expect("handle 0 should receive A's row");
 		let id_a = find_column(&change_a.changes[0].frame, "id").unwrap();
-		assert_eq!(id_a.get_value(0), Value::Int32(1), "handle 0 must see only table A's row");
+		assert_eq!(id_a.1[0].clone(), Value::Int32(1), "handle 0 must see only table A's row");
 
 		let change_b = recv_with_timeout(&mut handles[1], 5000).await.expect("handle 1 should receive B's row");
 		let id_b = find_column(&change_b.changes[0].frame, "id").unwrap();
-		assert_eq!(id_b.get_value(0), Value::Int32(2), "handle 1 must see only table B's row");
+		assert_eq!(id_b.1[0].clone(), Value::Int32(2), "handle 1 must see only table B's row");
 
 		assert!(
 			recv_with_timeout(&mut handles[0], 500).await.is_none(),

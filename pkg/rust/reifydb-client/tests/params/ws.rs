@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::system_columns::column_view;
-use reifydb_routine_abi::value_call::collect_batch;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
-use reifydb_value::value::column_view::ColumnView;
-use arrow_array::RecordBatch;
 use reifydb_codec::frame::Frame;
 use std::sync::Arc;
 
@@ -128,7 +125,7 @@ fn a_list_of_records_param_inserts_one_row_per_element() {
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
-			(0..id_col.len()).map(|i| (id_col.get_value(i), label_col.get_value(i))).collect();
+			(0..id_col.len()).map(|i| (id_col[i].clone(), label_col[i].clone())).collect();
 		rows.sort_by_key(|(id, _)| id.to_string());
 		assert_eq!(
 			rows,
@@ -160,7 +157,7 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
-			(0..id_col.len()).map(|i| (id_col.get_value(i), label_col.get_value(i))).collect();
+			(0..id_col.len()).map(|i| (id_col[i].clone(), label_col[i].clone())).collect();
 		rows.sort_by_key(|(id, _)| id.to_string());
 		assert_eq!(
 			rows,
@@ -173,7 +170,10 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 	});
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnView<'static>>, ValueError> {
-	let batch: &'static RecordBatch = Box::leak(Box::new(collect_batch(&frame.layout, &frame.rows)?));
-	column_view(batch, name)
+fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&frame.layout, &frame.rows)?;
+	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
+		return Ok(None);
+	};
+	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::collect_batch;
-use arrow_array::RecordBatch;
-use reifydb_codec::frame::Frame;
 use reifydb::testing::db::TestDb;
-use reifydb_value::value::column_view::ColumnView;
+use reifydb_routine_abi::value_call::rows_layout;
 
 const ROWS: u64 = 1_000;
 const START: u64 = 500;
@@ -45,10 +42,10 @@ fn range_scan_take_returns_only_rows_past_the_filter_bound() {
 
 	let mut ids = Vec::new();
 	for frame in &frames {
-		let first = ColumnView::try_from((Box::leak(Box::new(batch_from_frame(&frame))).column(0), Box::leak(Box::new(batch_from_frame(&frame))).schema_ref().field(0)))
-			.expect("the first column reads");
+		let layout = rows_layout(&frame.layout, &frame.rows).expect("the frame layout reads");
+		let first = layout.columns().first().expect("the first column reads");
 		for row in 0..frame.row_count() {
-			let rendered = format!("{:?}", first.get_value(row));
+			let rendered = format!("{:?}", frame.rows[row].value(first.slot));
 			ids.push(rendered);
 		}
 	}
@@ -61,8 +58,4 @@ fn range_scan_take_returns_only_rows_past_the_filter_bound() {
 		Some("Int64(900)"),
 		"take fills from the newest WINDOW rows, so the scan never reaches the filter bound"
 	);
-}
-
-fn batch_from_frame(frame: &Frame) -> RecordBatch {
-	collect_batch(&frame.layout, &frame.rows).unwrap()
 }

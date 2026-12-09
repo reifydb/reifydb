@@ -42,7 +42,7 @@ fn test_filtered_subscription() {
 
 		let change = change.unwrap();
 		let id_col = find_column(&change.changes[0].frame, "id").unwrap();
-		assert_eq!(id_col.get_value(0), Value::Int32(15));
+		assert_eq!(id_col.1[0].clone(), Value::Int32(15));
 
 		drop(sub);
 	});

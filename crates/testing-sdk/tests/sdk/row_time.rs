@@ -9,7 +9,6 @@
 //! particular operator.
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::value::batch::combine::append;
 use reifydb_sdk::flow::operator::view::{ColumnsView, RowView, in_process::InProcessColumnsView};
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_sdk::{
@@ -88,7 +87,10 @@ fn distinct_stamps_survive_independently_across_rows_in_one_batch() {
 
 	let columns = decoded(&row(1, "BTC", 10.0).with_time(first).build());
 	let later = decoded(&row(2, "BTC", 20.0).with_time(second).build());
-	let columns = append(&columns, &later).expect("append");
+	let columns = LaidRows::new(
+		columns.rows().iter().chain(later.rows()).cloned().collect::<Vec<_>>(),
+		columns.layout().clone(),
+	);
 
 	let view = InProcessColumnsView::from(&columns);
 	assert_eq!(view.row_count(), 2, "precondition: both rows are in one batch");

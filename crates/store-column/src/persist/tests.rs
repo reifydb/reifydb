@@ -3,10 +3,6 @@
 
 use std::mem;
 
-use arrow_array::{Array, ArrayRef as ArrowArrayRef};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory, nulls::with_nulls};
 use reifydb_runtime::{
 	io::fs::{
 		Create, Open,
@@ -17,11 +13,10 @@ use reifydb_runtime::{
 };
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{ValueType, field::from_field},
+	value_type::{ValueType, field::FieldType},
 };
 
 use super::*;
@@ -31,14 +26,25 @@ use crate::{
 	session::new_session,
 };
 
-fn chunks(ty: ValueType, nullable: bool, column: &(FieldRef, ArrowArrayRef)) -> ColumnChunks {
-	let field_type = from_field(&column.0).unwrap();
-	let view = ColumnView::try_from(column).unwrap();
+fn chunks(
+	ty: ValueType,
+	nullable: bool,
+	field_type: FieldType,
+	values: impl IntoIterator<Item = Value>,
+) -> ColumnChunks {
 	let mut writer = ColumnWriter::new(&field_type);
-	for row in 0..column.1.len() {
-		writer.append_value(view.get_value(row)).unwrap();
+	for value in values {
+		writer.append_value(value).unwrap();
 	}
 	ColumnChunks::single(ty, nullable, field_type, writer.finish())
+}
+
+fn plain(ty: ValueType, values: impl IntoIterator<Item = Value>) -> ColumnChunks {
+	chunks(ty.clone(), false, FieldType::from(ty), values)
+}
+
+fn utf8s<const N: usize>(values: [&str; N]) -> [Value; N] {
+	values.map(|value| Value::Utf8(value.to_string()))
 }
 
 fn block_values(data: &BlockData) -> Vec<Vec<Value>> {
@@ -85,14 +91,14 @@ fn assert_round_trips(data: BlockData) {
 #[test]
 fn round_trips_fixed_width_column() {
 	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, false)]);
-	let column = chunks(ValueType::Int32, false, &factory::int32("a", [1i32, 2, 3, 4]));
+	let column = plain(ValueType::Int32, [1i32, 2, 3, 4].map(Value::Int32));
 	assert_round_trips(BlockData::new(schema, vec![column]));
 }
 
 #[test]
 fn round_trips_varlen_column() {
 	let schema = Arc::new(vec![("s".to_string(), ValueType::Utf8, false)]);
-	let column = chunks(ValueType::Utf8, false, &factory::utf8("s", ["alpha", "bravo", "charlie"]));
+	let column = plain(ValueType::Utf8, utf8s(["alpha", "bravo", "charlie"]));
 	assert_round_trips(BlockData::new(schema, vec![column]));
 }
 
@@ -103,23 +109,23 @@ fn round_trips_multi_column_block() {
 		("name".to_string(), ValueType::Utf8, false),
 	]);
 	let columns = vec![
-		chunks(ValueType::Uint64, false, &factory::uint64("id", vec![1u64, 2, 3])),
-		chunks(ValueType::Utf8, false, &factory::utf8("name", ["x", "y", "z"])),
+		plain(ValueType::Uint64, [1u64, 2, 3].map(Value::Uint64)),
+		plain(ValueType::Utf8, utf8s(["x", "y", "z"])),
 	];
 	assert_round_trips(BlockData::new(schema, columns));
 }
 
 #[test]
 fn round_trips_nullable_column_preserving_none_indexes() {
-	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int32, 4);
-	buffer.push::<i32>(10);
-	buffer.push_none();
-	buffer.push::<i32>(30);
-	buffer.push_none();
-	let built = buffer.finish("a");
-	assert_eq!(built.1.null_count(), 2, "buffer with push_none must build a column carrying nones");
+	let none = Value::none_of(ValueType::Int32);
+	let built = vec![Value::Int32(10), none.clone(), Value::Int32(30), none];
+	assert_eq!(
+		built.iter().filter(|value| matches!(value, Value::None { .. })).count(),
+		2,
+		"buffer with push_none must build a column carrying nones"
+	);
 
-	let column = chunks(ValueType::Int32, true, &built);
+	let column = chunks(ValueType::Int32, true, FieldType::from(ValueType::Option(Box::new(ValueType::Int32))), built);
 	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, true)]);
 	let data = BlockData::new(schema, vec![column]);
 
@@ -138,34 +144,50 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 #[test]
 fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	let d = |text: &str| Decimal::parse(text).unwrap();
-	let mut dictionary = ColumnBuilder::with_capacity(ValueType::DictionaryId, 3);
-	dictionary.set_dictionary_id(DictionaryId(7));
-	dictionary.push(DictionaryEntryId::U4(1));
-	dictionary.push_none();
-	dictionary.push(DictionaryEntryId::U4(3));
+	let optional = |ty: ValueType| FieldType::from(ValueType::Option(Box::new(ty)));
+	let decimal = ValueType::decimal(Precision::new(10), Scale::new(2));
 	let columns = vec![
-		masked(factory::int32("i", vec![1, 0, 3]), vec![true, false, true]),
-		with_nulls(
-			factory::utf8("u", ["x", "", "z"]),
-			NullBuffer::new(BooleanBuffer::from(vec![true, false, true])),
-		)
-		.unwrap(),
-		masked(
-			factory::decimal("d", Precision::new(10), Scale::new(2), [d("1.50"), d("0.00"), d("-2.25")]),
-			vec![true, false, true],
+		("i", optional(ValueType::Int32), vec![Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)]),
+		(
+			"u",
+			optional(ValueType::Utf8),
+			vec![Value::Utf8("x".to_string()), Value::none_of(ValueType::Utf8), Value::Utf8("z".to_string())],
 		),
-		factory::any_optional("y", vec![Some(Value::Int32(5)), None, Some(Value::Utf8("w".to_string()))]),
-		dictionary.finish("k"),
+		(
+			"d",
+			optional(decimal.clone()),
+			vec![Value::Decimal(d("1.50")), Value::none_of(decimal), Value::Decimal(d("-2.25"))],
+		),
+		(
+			"y",
+			optional(ValueType::Any),
+			vec![
+				Value::Any(Box::new(Value::Int32(5))),
+				Value::none_of(ValueType::Any),
+				Value::Any(Box::new(Value::Utf8("w".to_string()))),
+			],
+		),
+		(
+			"k",
+			FieldType {
+				dictionary_id: Some(DictionaryId(7)),
+				..optional(ValueType::DictionaryId)
+			},
+			vec![
+				Value::DictionaryId(DictionaryEntryId::U4(1)),
+				Value::none_of(ValueType::DictionaryId),
+				Value::DictionaryId(DictionaryEntryId::U4(3)),
+			],
+		),
 	];
 	let mut schema = Vec::new();
 	let mut block_chunks = Vec::new();
-	for column in &columns {
-		let field_type = from_field(&column.0).unwrap();
+	for (name, field_type, values) in columns {
 		let Some(ValueType::Option(bare)) = field_type.value_type.clone() else {
-			panic!("fixture column {} must be optional, got {field_type:?}", column.0.name());
+			panic!("fixture column {name} must be optional, got {field_type:?}");
 		};
-		schema.push((column.0.name().clone(), *bare.clone(), true));
-		block_chunks.push(chunks(*bare, true, column));
+		schema.push((name.to_string(), *bare.clone(), true));
+		block_chunks.push(chunks(*bare, true, field_type, values));
 	}
 	let data = BlockData::new(Arc::new(schema), block_chunks);
 
@@ -204,9 +226,9 @@ fn a_column_read_touches_only_that_columns_byte_ranges() {
 		("c".to_string(), ValueType::Uint64, false),
 	]);
 	let columns = vec![
-		chunks(ValueType::Int32, false, &factory::int32("a", [1i32, 2, 3])),
-		chunks(ValueType::Utf8, false, &factory::utf8("b", ["x", "y", "z"])),
-		chunks(ValueType::Uint64, false, &factory::uint64("c", vec![7u64, 8, 9])),
+		plain(ValueType::Int32, [1i32, 2, 3].map(Value::Int32)),
+		plain(ValueType::Utf8, utf8s(["x", "y", "z"])),
+		plain(ValueType::Uint64, [7u64, 8, 9].map(Value::Uint64)),
 	];
 	let data = BlockData::new(schema, columns);
 	let session = new_session();
@@ -246,14 +268,14 @@ fn encoded_header() -> BlockEncodingHeader {
 			name: "value".to_string(),
 			ty: ValueType::Int64,
 			nullable: false,
-			field_type: from_field(&factory::int64("value", [0i64]).0).unwrap(),
+			field_type: FieldType::from(ValueType::Int64),
 		}],
 	}
 }
 
 fn int64_block() -> BlockData {
 	let schema = Arc::new(vec![("value_delta".to_string(), ValueType::Int64, false)]);
-	BlockData::new(schema, vec![chunks(ValueType::Int64, false, &factory::int64("value_delta", [5i64, 1, 1]))])
+	BlockData::new(schema, vec![plain(ValueType::Int64, [5i64, 1, 1].map(Value::Int64))])
 }
 
 fn stored_header(data: &BlockData) -> BlockFileHeader {
@@ -282,12 +304,4 @@ fn encodings_field_still_holds_only_vortex_ids() {
 	let encoded = stored_header(&int64_block().with_block_encoding(Some(encoded_header())));
 	assert_eq!(plain.encodings, encoded.encodings);
 	assert!(!encoded.encodings.iter().any(|id| id == "delta"));
-}
-
-fn masked(column: (FieldRef, ArrowArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrowArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }
