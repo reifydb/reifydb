@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{procedure::Procedure, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{procedure::Procedure, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -75,41 +72,20 @@ impl BaseVTable for SystemHandlers {
 			}
 		}
 
-		let len = ids.len();
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut sumtype_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut tag_col = ColumnBuilder::with_capacity(ValueType::Uint8, len);
-
-		for id in &ids {
-			id_col.push(*id);
-		}
-		for ns in &namespace_ids {
-			ns_col.push(*ns);
-		}
-		for name in &names {
-			name_col.push(name.as_str());
-		}
-		for st in &sumtype_ids {
-			sumtype_col.push(*st);
-		}
-		for tag in &variant_tags {
-			tag_col.push(*tag);
-		}
-
-		let columns = vec![
-			id_col.finish("id"),
-			ns_col.finish("namespace_id"),
-			name_col.finish("name"),
-			sumtype_col.finish("sumtype_id"),
-			tag_col.finish("variant_tag"),
-		];
+		let rows = (0..ids.len())
+			.map(|i| {
+				vec![
+					Value::uint64(ids[i]),
+					Value::uint64(namespace_ids[i]),
+					Value::utf8(names[i].as_str()),
+					Value::uint64(sumtype_ids[i]),
+					Value::uint8(variant_tags[i]),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "sumtype_id", "variant_tag"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

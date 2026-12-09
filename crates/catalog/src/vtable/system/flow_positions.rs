@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::{catalog::vtable::VTable, flow::FlowPositionSampler},
-	util::ioc::IocContainer,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::{interface::{catalog::vtable::VTable, flow::FlowPositionSampler}, util::ioc::IocContainer};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -48,29 +44,20 @@ impl BaseVTable for SystemFlowPositions {
 			None => vec![],
 		};
 
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut outstanding = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-
-		for row in rows {
-			flow_ids.push(row.flow_id.0);
-			object_ids.push(row.object_id.as_u64());
-			lags.push(row.lag);
-			outstanding.push(row.outstanding);
-		}
-
-		let columns = vec![
-			flow_ids.finish("flow_id"),
-			object_ids.finish("object_id"),
-			lags.finish("lag"),
-			outstanding.finish("outstanding"),
-		];
+		let rows = rows
+			.into_iter()
+			.map(|row| {
+				vec![
+					Value::uint64(row.flow_id.0),
+					Value::uint64(row.object_id.as_u64()),
+					Value::uint64(row.lag),
+					Value::uint64(row.outstanding),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["flow_id", "object_id", "lag", "outstanding"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

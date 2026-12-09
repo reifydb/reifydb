@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{migration::MigrationAction, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{migration::MigrationAction, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -50,42 +47,27 @@ impl BaseVTable for SystemMigrations {
 		let defs = CatalogStore::list_migrations(txn)?;
 		let events = CatalogStore::list_migration_events(txn)?;
 
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, defs.len());
-		let mut actions = ColumnBuilder::with_capacity(ValueType::Utf8, defs.len());
-		let mut bodies = ColumnBuilder::with_capacity(ValueType::Utf8, defs.len());
-		let mut rollback_bodies = ColumnBuilder::with_capacity(ValueType::Utf8, defs.len());
-
-		for def in &defs {
-			let latest = events.iter().find(|e| e.migration_id == def.id);
-
-			let action_str = match latest {
-				Some(e) => match e.action {
-					MigrationAction::Applied => "Applied",
-					MigrationAction::Rollback => "Rollback",
-				},
-				None => "Pending",
-			};
-
-			names.push(def.name.as_str());
-			actions.push(action_str);
-			bodies.push(def.body.as_str());
-			match def.rollback_body.as_deref() {
-				Some(value) => rollback_bodies.push(value),
-				None => rollback_bodies.push_none(),
-			}
-		}
-
-		let columns = vec![
-			names.finish("name"),
-			actions.finish("action"),
-			bodies.finish("body"),
-			rollback_bodies.finish("rollback_body"),
-		];
+		let rows = defs
+			.iter()
+			.map(|def| {
+				let action = match events.iter().find(|e| e.migration_id == def.id) {
+					Some(e) => match e.action {
+						MigrationAction::Applied => "Applied",
+						MigrationAction::Rollback => "Rollback",
+					},
+					None => "Pending",
+				};
+				vec![
+					Value::utf8(def.name.as_str()),
+					Value::utf8(action),
+					Value::utf8(def.body.as_str()),
+					def.rollback_body.as_deref().map_or(Value::none(), Value::utf8),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["name", "action", "body", "rollback_body"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

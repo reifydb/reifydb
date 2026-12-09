@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -48,60 +45,31 @@ impl BaseVTable for SystemRelationships {
 		}
 
 		let rels = CatalogStore::list_relationships(txn)?;
-		let n = rels.len();
-		let mut ids = Vec::with_capacity(n);
-		let mut namespace_ids = Vec::with_capacity(n);
-		let mut names = Vec::with_capacity(n);
-		let mut source_table_ids = Vec::with_capacity(n);
-		let mut source_column_ids = Vec::with_capacity(n);
-		let mut target_table_ids = Vec::with_capacity(n);
-		let mut target_column_ids = Vec::with_capacity(n);
-		let mut junction_table_ids = Vec::with_capacity(n);
-		let mut junction_source_column_ids = Vec::with_capacity(n);
-		let mut junction_target_column_ids = Vec::with_capacity(n);
-		let mut cardinalities: Vec<String> = Vec::with_capacity(n);
-
-		for r in rels {
-			ids.push(r.id.0);
-			namespace_ids.push(r.namespace.0);
-			names.push(r.name);
-			source_table_ids.push(r.source_table.0);
-			source_column_ids.push(r.source_column.0);
-			target_table_ids.push(r.target_table.0);
-			target_column_ids.push(r.target_column.0);
-			match r.junction {
-				Some(j) => {
-					junction_table_ids.push(j.table.0);
-					junction_source_column_ids.push(j.source_column.0);
-					junction_target_column_ids.push(j.target_column.0);
-				}
-				None => {
-					junction_table_ids.push(0);
-					junction_source_column_ids.push(0);
-					junction_target_column_ids.push(0);
-				}
-			}
-			cardinalities.push(r.cardinality.as_str().to_string());
-		}
-
-		let columns = vec![
-			factory::uint64("id", ids),
-			factory::uint64("namespace_id", namespace_ids),
-			factory::utf8("name", names),
-			factory::uint64("source_table_id", source_table_ids),
-			factory::uint64("source_column_id", source_column_ids),
-			factory::uint64("target_table_id", target_table_ids),
-			factory::uint64("target_column_id", target_column_ids),
-			factory::uint64("junction_table_id", junction_table_ids),
-			factory::uint64("junction_source_column_id", junction_source_column_ids),
-			factory::uint64("junction_target_column_id", junction_target_column_ids),
-			factory::utf8("cardinality", cardinalities),
-		];
+		let rows = rels
+			.into_iter()
+			.map(|r| {
+				let (junction_table, junction_source, junction_target) = match r.junction {
+					Some(j) => (j.table.0, j.source_column.0, j.target_column.0),
+					None => (0, 0, 0),
+				};
+				vec![
+					Value::uint64(r.id.0),
+					Value::uint64(r.namespace.0),
+					Value::utf8(r.name),
+					Value::uint64(r.source_table.0),
+					Value::uint64(r.source_column.0),
+					Value::uint64(r.target_table.0),
+					Value::uint64(r.target_column.0),
+					Value::uint64(junction_table),
+					Value::uint64(junction_source),
+					Value::uint64(junction_target),
+					Value::utf8(r.cardinality.as_str()),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "source_table_id", "source_column_id", "target_table_id", "target_column_id", "junction_table_id", "junction_source_column_id", "junction_target_column_id", "cardinality"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,26 +46,13 @@ impl BaseVTable for SystemPolicyOperations {
 
 		let ops = CatalogStore::list_all_policy_operations(txn)?;
 
-		let mut policy_ids = ColumnBuilder::with_capacity(ValueType::Uint64, ops.len());
-		let mut operations = ColumnBuilder::with_capacity(ValueType::Utf8, ops.len());
-		let mut body_sources = ColumnBuilder::with_capacity(ValueType::Utf8, ops.len());
-
-		for op in ops {
-			policy_ids.push(op.policy_id);
-			operations.push(op.operation.as_str());
-			body_sources.push(op.body_source.as_str());
-		}
-
-		let columns = vec![
-			policy_ids.finish("policy_id"),
-			operations.finish("operation"),
-			body_sources.finish("body_source"),
-		];
+		let rows = ops
+			.into_iter()
+			.map(|op| vec![Value::uint64(op.policy_id), Value::utf8(op.operation), Value::utf8(op.body_source)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["policy_id", "operation", "body_source"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

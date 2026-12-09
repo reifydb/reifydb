@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{procedure::Procedure, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{procedure::Procedure, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -54,29 +51,20 @@ impl BaseVTable for SystemProcedures {
 			.filter_map(|entry| entry.value().get_latest())
 			.filter(|p| !p.is_persistent()));
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-
-		for p in &procs {
-			ids.push(*p.id());
-			namespace_ids.push(p.namespace().0);
-			names.push(p.name());
-			kinds.push(p.kind().as_str());
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			namespace_ids.finish("namespace_id"),
-			names.finish("name"),
-			kinds.finish("kind"),
-		];
+		let rows = procs
+			.iter()
+			.map(|p| {
+				vec![
+					Value::uint64(*p.id()),
+					Value::uint64(p.namespace().0),
+					Value::utf8(p.name()),
+					Value::utf8(p.kind().as_str()),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

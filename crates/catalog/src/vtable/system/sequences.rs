@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::{error::ValueError, reifydb_assertions, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,34 +44,23 @@ impl BaseVTable for SystemSequences {
 			return Ok(None);
 		}
 
-		let mut sequence_ids = Vec::new();
-		let mut namespace_ids = Vec::new();
-		let mut sequence_names = Vec::new();
-		let mut current_values = Vec::new();
-
-		let sequences = CatalogStore::list_sequences(txn)?;
-		for sequence in sequences {
-			sequence_ids.push(sequence.id.0);
-
-			reifydb_assertions! {
-				assert_eq!(sequence.namespace, 1);
-			}
-			namespace_ids.push(sequence.namespace.0);
-			sequence_names.push(sequence.name);
-			current_values.push(sequence.value);
-		}
-
-		let columns = vec![
-			factory::uint64("id", sequence_ids),
-			factory::uint64("namespace_id", namespace_ids),
-			factory::utf8("name", sequence_names),
-			factory::uint64("value", current_values),
-		];
+		let rows = CatalogStore::list_sequences(txn)?
+			.into_iter()
+			.map(|sequence| {
+				reifydb_assertions! {
+					assert_eq!(sequence.namespace, 1);
+				}
+				vec![
+					Value::uint64(sequence.id.0),
+					Value::uint64(sequence.namespace.0),
+					Value::utf8(sequence.name),
+					Value::uint64(sequence.value),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "value"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

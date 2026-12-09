@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::{catalog::vtable::VTable, subscription::SubscriptionPositionSampler},
-	util::ioc::IocContainer,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::{interface::{catalog::vtable::VTable, subscription::SubscriptionPositionSampler}, util::ioc::IocContainer};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -48,26 +44,19 @@ impl BaseVTable for SystemSubscriptionPositions {
 			None => vec![],
 		};
 
-		let mut subscription_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-
-		for row in rows {
-			subscription_ids.push(row.subscription_id.0);
-			object_ids.push(row.object_id.as_u64());
-			lags.push(row.lag);
-		}
-
-		let columns = vec![
-			subscription_ids.finish("subscription_id"),
-			object_ids.finish("object_id"),
-			lags.finish("lag"),
-		];
+		let rows = rows
+			.into_iter()
+			.map(|row| {
+				vec![
+					Value::uint64(row.subscription_id.0),
+					Value::uint64(row.object_id.as_u64()),
+					Value::uint64(row.lag),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["subscription_id", "object_id", "lag"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 
 use crate::{
 	CatalogStore,
@@ -52,43 +46,26 @@ impl BaseVTable for SystemTables {
 
 		let tables = CatalogStore::list_tables(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
-		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
-		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
-		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
-
-		for table in tables {
-			ids.push(table.id.0);
-			namespaces.push(table.namespace.0);
-			names.push(table.name.as_str());
-			primary_keys.push_value(
-				table.primary_key
-					.map(|pk| pk.id.0)
-					.map(Value::Uint64)
-					.unwrap_or(Value::none_of(ValueType::Uint64)),
-			);
-			times.push(table.time.domain().as_str());
-			match table.time.ts() {
-				Some(value) => timestamps.push(value),
-				None => timestamps.push_none(),
-			}
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			namespaces.finish("namespace_id"),
-			names.finish("name"),
-			primary_keys.finish("primary_key_id"),
-			times.finish("time_domain"),
-			timestamps.finish("time_column"),
-		];
+		let rows = tables
+			.into_iter()
+			.map(|table| {
+				vec![
+					Value::uint64(table.id.0),
+					Value::uint64(table.namespace.0),
+					Value::utf8(table.name.as_str()),
+					table.primary_key
+						.as_ref()
+						.map(|pk| pk.id.0)
+						.map(Value::Uint64)
+						.unwrap_or(Value::none_of(ValueType::Uint64)),
+					Value::utf8(table.time.domain().as_str()),
+					table.time.ts().map_or(Value::none(), Value::utf8),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "primary_key_id", "time_domain", "time_column"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

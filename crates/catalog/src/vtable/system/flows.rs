@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{flow::FlowStatus, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{flow::FlowStatus, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,42 +46,28 @@ impl BaseVTable for SystemFlowFlows {
 
 		let flows = CatalogStore::list_flows_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, flows.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, flows.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());
-		let mut statuses = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());
-		let mut reasons = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());
-
-		for flow in flows {
-			ids.push(flow.id.0);
-			namespaces.push(flow.namespace.0);
-			names.push(flow.name.as_str());
-
-			let status_str = match flow.status {
-				FlowStatus::Active => "Active",
-				FlowStatus::Poisoned {
-					..
-				} => "Poisoned",
-			};
-			statuses.push(status_str);
-			match flow.status.reason() {
-				Some(reason) => reasons.push(reason),
-				None => reasons.push_none(),
-			}
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			namespaces.finish("namespace_id"),
-			names.finish("name"),
-			statuses.finish("status"),
-			reasons.finish("reason"),
-		];
+		let rows = flows
+			.into_iter()
+			.map(|flow| {
+				let status = match flow.status {
+					FlowStatus::Active => "Active",
+					FlowStatus::Poisoned {
+						..
+					} => "Poisoned",
+				};
+				let reason = flow.status.reason().map_or(Value::none(), Value::utf8);
+				vec![
+					Value::uint64(flow.id.0),
+					Value::uint64(flow.namespace.0),
+					Value::utf8(flow.name),
+					Value::utf8(status),
+					reason,
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "status", "reason"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 use serde_json::to_string;
 
 use crate::{
@@ -51,40 +48,24 @@ impl BaseVTable for SystemAuthenticationMethods {
 
 		let methods = CatalogStore::list_all_authentication_methods(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, methods.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, methods.len());
-		let mut ttls = ColumnBuilder::with_capacity(ValueType::Duration, methods.len());
-		let mut promote_guests = ColumnBuilder::with_capacity(ValueType::Bool, methods.len());
-		let mut properties = ColumnBuilder::with_capacity(ValueType::Utf8, methods.len());
-
+		let mut rows = Vec::new();
 		for m in methods {
 			let json =
 				to_string(&m.properties).map_err(|e| CatalogError::AuthenticationMethodProperties {
 					method: m.name.clone(),
 					reason: e.to_string(),
 				})?;
-			ids.push(m.id);
-			names.push(m.name.as_str());
-			match m.ttl {
-				Some(ttl) => ttls.push(ttl),
-				None => ttls.push_none(),
-			}
-			promote_guests.push(m.promote_guest);
-			properties.push(json.as_str());
+			rows.push(vec![
+				Value::uint64(m.id),
+				Value::utf8(m.name),
+				m.ttl.map_or(Value::none(), Value::Duration),
+				Value::bool(m.promote_guest),
+				Value::utf8(json),
+			]);
 		}
 
-		let columns = vec![
-			ids.finish("id"),
-			names.finish("name"),
-			ttls.finish("ttl"),
-			promote_guests.finish("promote_guest"),
-			properties.finish("properties"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name", "ttl", "promote_guest", "properties"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

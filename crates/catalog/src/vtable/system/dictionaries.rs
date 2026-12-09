@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,33 +44,21 @@ impl BaseVTable for SystemDictionaries {
 			return Ok(None);
 		}
 
-		let mut ids = Vec::new();
-		let mut namespace_ids = Vec::new();
-		let mut names = Vec::new();
-		let mut value_types = Vec::new();
-		let mut id_types = Vec::new();
-
-		let dictionaries = CatalogStore::list_all_dictionaries(txn)?;
-		for dict in dictionaries {
-			ids.push(dict.id.0);
-			namespace_ids.push(dict.namespace.0);
-			names.push(dict.name);
-			value_types.push(dict.value_type.to_string());
-			id_types.push(dict.id_type.to_string());
-		}
-
-		let columns = vec![
-			factory::uint64("id", ids),
-			factory::uint64("namespace_id", namespace_ids),
-			factory::utf8("name", names),
-			factory::utf8("value_type", value_types),
-			factory::utf8("id_type", id_types),
-		];
+		let rows = CatalogStore::list_all_dictionaries(txn)?
+			.into_iter()
+			.map(|dict| {
+				vec![
+					Value::uint64(dict.id.0),
+					Value::uint64(dict.namespace.0),
+					Value::utf8(dict.name),
+					Value::utf8(dict.value_type.to_string()),
+					Value::utf8(dict.id_type.to_string()),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "value_type", "id_type"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

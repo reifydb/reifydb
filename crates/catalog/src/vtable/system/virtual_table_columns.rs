@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -43,44 +40,32 @@ impl BaseVTable for SystemVirtualTableColumns {
 			return Ok(None);
 		}
 
-		let mut column_ids = Vec::new();
-		let mut vtable_ids = Vec::new();
-		let mut names = Vec::new();
-		let mut types = Vec::new();
-		let mut ordinals = Vec::new();
-
+		let mut rows = Vec::new();
 		for vtable in VTableRegistry::list_vtables(txn)? {
 			for col in &vtable.columns {
-				column_ids.push(col.id.0);
-				vtable_ids.push(vtable.id.0);
-				names.push(col.name.clone());
-				types.push(type_constraint_text(&col.constraint));
-				ordinals.push(u16::from(col.index.0));
+				rows.push(vec![
+					Value::uint64(col.id.0),
+					Value::uint64(vtable.id.0),
+					Value::utf8(col.name.as_str()),
+					Value::utf8(type_constraint_text(&col.constraint)),
+					Value::uint16(u16::from(col.index.0)),
+				]);
 			}
 		}
-
 		for vtable in self.catalog.list_user_vtables() {
 			for col in &vtable.columns {
-				column_ids.push(col.id.0);
-				vtable_ids.push(vtable.id.0);
-				names.push(col.name.clone());
-				types.push(type_constraint_text(&col.constraint));
-				ordinals.push(u16::from(col.index.0));
+				rows.push(vec![
+					Value::uint64(col.id.0),
+					Value::uint64(vtable.id.0),
+					Value::utf8(col.name.as_str()),
+					Value::utf8(type_constraint_text(&col.constraint)),
+					Value::uint16(u16::from(col.index.0)),
+				]);
 			}
 		}
 
-		let columns = vec![
-			factory::uint64("id", column_ids),
-			factory::uint64("vtable_id", vtable_ids),
-			factory::utf8("name", names),
-			factory::utf8("type", types),
-			factory::uint16("ordinal", ordinals),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "vtable_id", "name", "type", "ordinal"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

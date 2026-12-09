@@ -3,15 +3,9 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::{
-	interface::catalog::{identity::IdentityAttributeId, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{identity::IdentityAttributeId, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -60,29 +54,20 @@ impl BaseVTable for SystemIdentityAttributeValues {
 			.collect();
 		rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.value.cmp(&b.1.value)));
 
-		let mut identities = ColumnBuilder::with_capacity(ValueType::IdentityId, rows.len());
-		let mut attribute_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
-		let mut attributes = ColumnBuilder::with_capacity(ValueType::Utf8, rows.len());
-		let mut values = ColumnBuilder::with_capacity(ValueType::Any, rows.len());
-
-		for (name, v) in rows {
-			identities.push(v.identity);
-			attribute_ids.push(v.attribute);
-			attributes.push(name);
-			values.push_value(Value::Any(Box::new(v.value)));
-		}
-
-		let columns = vec![
-			identities.finish("identity_id"),
-			attribute_ids.finish("attribute_id"),
-			attributes.finish("attribute"),
-			values.finish("value"),
-		];
+		let rows = rows
+			.into_iter()
+			.map(|(name, v)| {
+				vec![
+					Value::IdentityId(v.identity),
+					Value::uint64(v.attribute),
+					Value::utf8(name),
+					Value::Any(Box::new(v.value)),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["identity_id", "attribute_id", "attribute", "value"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -4,12 +4,9 @@
 use std::sync::Arc;
 
 use reifydb_codec::tag::value_type_from_tag_byte;
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -49,21 +46,12 @@ impl BaseVTable for SystemTypes {
 			return Ok(None);
 		}
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, TYPE_COUNT);
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, TYPE_COUNT);
-
-		for i in 1..=TYPE_COUNT as u8 {
-			let ty = value_type_from_tag_byte(i);
-			ids.push(i);
-			names.push(ty.to_string().to_lowercase().as_str());
-		}
-
-		let columns = vec![ids.finish("id"), names.finish("name")];
+		let rows = (1..=TYPE_COUNT as u8)
+			.map(|i| vec![Value::uint8(i), Value::utf8(value_type_from_tag_byte(i).to_string().to_lowercase())])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

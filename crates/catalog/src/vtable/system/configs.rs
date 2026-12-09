@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	util::ioc::IocContainer,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::{interface::catalog::vtable::VTable, util::ioc::IocContainer};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	cache::CatalogCache,
@@ -60,33 +56,21 @@ impl BaseVTable for SystemConfigs {
 			}
 		}
 
-		let mut keys = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut values = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut values_default = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut requires_restarts = ColumnBuilder::with_capacity(ValueType::Bool, configs.len());
-
-		for cfg in &configs {
-			let key_str = cfg.key.to_string();
-			keys.push(key_str.as_str());
-			values.push(cfg.value.as_string().as_str());
-			values_default.push(cfg.value_default.as_string().as_str());
-			descriptions.push(cfg.description);
-			requires_restarts.push(cfg.requires_restart);
-		}
-
-		let columns = vec![
-			keys.finish("key"),
-			values.finish("value"),
-			values_default.finish("default_value"),
-			descriptions.finish("description"),
-			requires_restarts.finish("requires_restart"),
-		];
+		let rows = configs
+			.iter()
+			.map(|cfg| {
+				vec![
+					Value::utf8(cfg.key.to_string()),
+					Value::utf8(cfg.value.as_string()),
+					Value::utf8(cfg.value_default.as_string()),
+					Value::utf8(cfg.description),
+					Value::bool(cfg.requires_restart),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["key", "value", "default_value", "description", "requires_restart"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

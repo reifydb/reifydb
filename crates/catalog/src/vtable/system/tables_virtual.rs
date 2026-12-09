@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -43,54 +40,26 @@ impl BaseVTable for SystemTablesVirtual {
 			return Ok(None);
 		}
 
-		let mut ids = Vec::new();
-		let mut namespaces = Vec::new();
-		let mut names = Vec::new();
-		let mut kinds = Vec::new();
-
+		let mut rows = Vec::new();
 		for vtable in VTableRegistry::list_vtables(txn)? {
-			ids.push(vtable.id.0);
-			namespaces.push(vtable.namespace.0);
-			names.push(vtable.name.clone());
-			kinds.push("system".to_string());
+			rows.push(vec![
+				Value::uint64(vtable.id.0),
+				Value::uint64(vtable.namespace.0),
+				Value::utf8(vtable.name.as_str()),
+				Value::utf8("system"),
+			]);
 		}
-
 		for def in self.catalog.list_user_vtables() {
-			ids.push(def.id.0);
-			namespaces.push(def.namespace.0);
-			names.push(def.name.clone());
-			kinds.push("user".to_string());
+			rows.push(vec![
+				Value::uint64(def.id.0),
+				Value::uint64(def.namespace.0),
+				Value::utf8(def.name.as_str()),
+				Value::utf8("user"),
+			]);
 		}
-
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, ids.len());
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, namespaces.len());
-		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, names.len());
-		let mut kind_col = ColumnBuilder::with_capacity(ValueType::Utf8, kinds.len());
-
-		for id in ids {
-			id_col.push(id);
-		}
-		for ns in namespaces {
-			ns_col.push(ns);
-		}
-		for name in &names {
-			name_col.push(name.as_str());
-		}
-		for kind in &kinds {
-			kind_col.push(kind.as_str());
-		}
-
-		let columns = vec![
-			id_col.finish("id"),
-			ns_col.finish("namespace_id"),
-			name_col.finish("name"),
-			kind_col.finish("kind"),
-		];
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

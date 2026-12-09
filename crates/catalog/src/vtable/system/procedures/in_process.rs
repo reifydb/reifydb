@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{procedure::Procedure, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{procedure::Procedure, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -43,11 +40,7 @@ impl BaseVTable for SystemProcedureInProcess {
 			return Ok(None);
 		}
 
-		let mut ids = Vec::new();
-		let mut namespace_ids = Vec::new();
-		let mut names = Vec::new();
-		let mut handler_names = Vec::new();
-
+		let mut rows = Vec::new();
 		for entry in self.catalog.cache.procedures.iter() {
 			if let Some(Procedure::InProcess {
 				id,
@@ -57,43 +50,17 @@ impl BaseVTable for SystemProcedureInProcess {
 				..
 			}) = entry.value().get_latest()
 			{
-				ids.push(*id);
-				namespace_ids.push(namespace.0);
-				names.push(name.clone());
-				handler_names.push(handler_name.clone());
+				rows.push(vec![
+					Value::uint64(*id),
+					Value::uint64(namespace.0),
+					Value::utf8(name.as_str()),
+					Value::utf8(handler_name.as_str()),
+				]);
 			}
 		}
 
-		let len = ids.len();
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut handler_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-
-		for v in &ids {
-			id_col.push(*v);
-		}
-		for v in &namespace_ids {
-			ns_col.push(*v);
-		}
-		for v in &names {
-			name_col.push(v.as_str());
-		}
-		for v in &handler_names {
-			handler_col.push(v.as_str());
-		}
-
-		let columns = vec![
-			id_col.finish("id"),
-			ns_col.finish("namespace_id"),
-			name_col.finish("name"),
-			handler_col.finish("handler_name"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "handler_name"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

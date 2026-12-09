@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,20 +46,10 @@ impl BaseVTable for SystemRoles {
 
 		let roles = CatalogStore::list_all_roles(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, roles.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, roles.len());
-
-		for r in roles {
-			ids.push(r.id);
-			names.push(r.name.as_str());
-		}
-
-		let columns = vec![ids.finish("id"), names.finish("name")];
+		let rows = roles.into_iter().map(|r| vec![Value::uint64(r.id), Value::utf8(r.name)]).collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

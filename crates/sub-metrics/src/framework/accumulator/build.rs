@@ -1,36 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::{
-	metrics::sample::MetricKind,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::{internal_error, metrics::sample::MetricKind};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
 };
 
 use crate::framework::{
 	accumulator::{DomainState, MeasureState, column_error, delta_reading, wide_value},
 	spec::{DomainShape, Surface},
+	surface_layout,
 };
 
-pub(crate) fn build_surface(state: &DomainState, now: DateTime, surface: Surface) -> Result<RecordBatch, ValueError> {
-	match state.spec.shape {
-		DomainShape::Long => build_long(state, now, surface),
-		DomainShape::Wide => build_wide(state, now, surface),
-	}
+pub(crate) fn build_surface(
+	state: &DomainState,
+	now: DateTime,
+	surface: Surface,
+) -> Result<(RowLayout, Vec<Row>), ValueError> {
+	let layout = surface_layout(&state.spec.columns(surface))?;
+	let rows = match state.spec.shape {
+		DomainShape::Long => build_long(state, now, surface)?,
+		DomainShape::Wide => build_wide(state, now, surface)?,
+	};
+	Ok((layout, rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect()))
 }
 
-fn build_long(state: &DomainState, now: DateTime, surface: Surface) -> Result<RecordBatch, ValueError> {
-	let mut ts = ColumnBuilder::with_capacity(ValueType::DateTime, 0);
-	let mut scope = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-	let mut metric = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-	let mut value = ColumnBuilder::with_capacity(ValueType::Float64, 0);
-	let mut unit = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-	let mut kind = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
+fn build_long(state: &DomainState, now: DateTime, surface: Surface) -> Result<Vec<Vec<Value>>, ValueError> {
+	let mut rows = Vec::new();
 
 	for (dimensions, row) in &state.rows {
 		let Some(Value::Utf8(row_scope)) = dimensions.first() else {
@@ -101,62 +100,98 @@ fn build_long(state: &DomainState, now: DateTime, surface: Surface) -> Result<Re
 						name
 					);
 				}
-				ts.push(now);
-				scope.push(row_scope.as_str());
-				metric.push(*name);
-				value.push(reading.as_f64());
-				unit.push(reading.unit());
-				kind.push(published_kind.name());
+				rows.push(vec![
+					Value::DateTime(now),
+					Value::utf8(row_scope.as_str()),
+					Value::utf8(*name),
+					Value::float64(reading.as_f64()),
+					Value::utf8(reading.unit()),
+					Value::utf8(published_kind.name()),
+				]);
 			}
 		}
 	}
 
-	batch(vec![
-		ts.finish("ts"),
-		scope.finish("scope"),
-		metric.finish("metric"),
-		value.finish("value"),
-		unit.finish("unit"),
-		kind.finish("kind"),
-	])
+	Ok(rows)
 }
 
-fn build_wide(state: &DomainState, now: DateTime, surface: Surface) -> Result<RecordBatch, ValueError> {
+fn build_wide(state: &DomainState, now: DateTime, surface: Surface) -> Result<Vec<Vec<Value>>, ValueError> {
 	let spec = &state.spec;
 	let measures = spec.surface_measures(surface);
-	let capacity = state.rows.len();
 
-	let mut ts = ColumnBuilder::with_capacity(ValueType::DateTime, capacity);
-	let mut dimension_buffers: Vec<ColumnBuilder> = spec
-		.dimensions
-		.iter()
-		.map(|dimension| ColumnBuilder::with_capacity(dimension.buffer_type(), capacity))
-		.collect();
-	let mut measure_buffers: Vec<ColumnBuilder> =
-		measures.iter().map(|measure| ColumnBuilder::with_capacity(measure.buffer_type(), capacity)).collect();
-
+	let mut rows = Vec::with_capacity(state.rows.len());
 	for (dimensions, row) in &state.rows {
-		ts.push(now);
-		for ((dimension, buffer), value) in
-			spec.dimensions.iter().zip(dimension_buffers.iter_mut()).zip(dimensions)
-		{
-			buffer.push_typed(value.clone(), &dimension.buffer_type()).map_err(|cause| {
+		let mut values = Vec::with_capacity(1 + spec.dimensions.len() + measures.len());
+		values.push(Value::DateTime(now));
+		for (dimension, value) in spec.dimensions.iter().zip(dimensions) {
+			values.push(typed_value(value.clone(), &dimension.buffer_type()).map_err(|cause| {
 				column_error(spec.domain, surface, "dimension", dimension.name, cause)
-			})?;
+			})?);
 		}
-		for (buffer, measure) in measure_buffers.iter_mut().zip(&measures) {
+		for measure in &measures {
 			let value = wide_value(row.measures.get(measure.name), measure, surface)?;
-			buffer.push_typed(value, &measure.buffer_type())
-				.map_err(|cause| column_error(spec.domain, surface, "measure", measure.name, cause))?;
+			values.push(
+				typed_value(value, &measure.buffer_type())
+					.map_err(|cause| column_error(spec.domain, surface, "measure", measure.name, cause))?,
+			);
+		}
+		rows.push(values);
+	}
+	Ok(rows)
+}
+
+fn typed_value(value: Value, declared: &ValueType) -> Result<Value, ValueError> {
+	match declared {
+		ValueType::Option(inner_type) => match value {
+			Value::None {
+				inner: none_type,
+			} => {
+				if none_type != **inner_type {
+					return Err(internal_error!(
+						"column declares Option({:?}) but received a none of type {:?}",
+						inner_type,
+						none_type
+					));
+				}
+				Ok(Value::None {
+					inner: none_type,
+				})
+			}
+			value => {
+				let value = coerced(value, inner_type)?;
+				let value_type = value.get_type();
+				if !same_family(&value, inner_type) && value_type != **inner_type {
+					return Err(internal_error!(
+						"column declares Option({:?}) but received a value of type {:?}",
+						inner_type,
+						value_type
+					));
+				}
+				Ok(value)
+			}
+		},
+		_ => {
+			let value = coerced(value, declared)?;
+			let value_type = value.get_type();
+			if !same_family(&value, declared) && value_type != *declared {
+				return Err(internal_error!(
+					"column declares {:?} but received a value of type {:?}; a required column can hold neither a none nor another type",
+					declared,
+					value_type
+				));
+			}
+			Ok(value)
 		}
 	}
+}
 
-	let mut out = vec![ts.finish("ts")];
-	for (dimension, buffer) in spec.dimensions.iter().zip(dimension_buffers) {
-		out.push(buffer.finish(dimension.name));
+fn same_family(value: &Value, declared: &ValueType) -> bool {
+	matches!((value, declared), (Value::Decimal(_), ValueType::Decimal { .. }))
+}
+
+fn coerced(mut value: Value, declared: &ValueType) -> Result<Value, ValueError> {
+	if same_family(&value, declared) {
+		TypeConstraint::unconstrained(declared.clone()).coerce(&mut value)?;
 	}
-	for (measure, buffer) in measures.iter().zip(measure_buffers) {
-		out.push(buffer.finish(measure.name));
-	}
-	batch(out)
+	Ok(value)
 }

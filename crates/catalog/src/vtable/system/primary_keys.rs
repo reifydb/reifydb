@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,21 +44,13 @@ impl BaseVTable for SystemPrimaryKeys {
 			return Ok(None);
 		}
 
-		let mut pk_ids = Vec::new();
-		let mut object_ids = Vec::new();
-
-		let primary_keys = CatalogStore::list_primary_keys(txn)?;
-		for pk_info in primary_keys {
-			pk_ids.push(pk_info.def.id.0);
-			object_ids.push(pk_info.object_id);
-		}
-
-		let columns = vec![factory::uint64("id", pk_ids), factory::uint64("object_id", object_ids)];
+		let rows = CatalogStore::list_primary_keys(txn)?
+			.into_iter()
+			.map(|pk_info| vec![Value::uint64(pk_info.def.id.0), Value::uint64(pk_info.object_id)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "object_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{procedure::Procedure, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{procedure::Procedure, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -43,12 +40,7 @@ impl BaseVTable for SystemProcedureExternWasm {
 			return Ok(None);
 		}
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
-		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-		let mut handler_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-		let mut module_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
-
+		let mut rows = Vec::new();
 		for entry in self.catalog.cache.procedures.iter() {
 			if let Some(Procedure::ExternWasm {
 				id,
@@ -59,26 +51,18 @@ impl BaseVTable for SystemProcedureExternWasm {
 				..
 			}) = entry.value().get_latest()
 			{
-				id_col.push(*id);
-				ns_col.push(namespace.0);
-				name_col.push(name.as_str());
-				handler_col.push(handler_name.as_str());
-				module_col.push(module_id.0);
+				rows.push(vec![
+					Value::uint64(*id),
+					Value::uint64(namespace.0),
+					Value::utf8(name.as_str()),
+					Value::utf8(handler_name.as_str()),
+					Value::uint64(module_id.0),
+				]);
 			}
 		}
 
-		let columns = vec![
-			id_col.finish("id"),
-			ns_col.finish("namespace_id"),
-			name_col.finish("name"),
-			handler_col.finish("handler_name"),
-			module_col.finish("module_id"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "handler_name", "module_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

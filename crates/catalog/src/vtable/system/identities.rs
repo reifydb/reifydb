@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,29 +46,16 @@ impl BaseVTable for SystemIdentities {
 
 		let identities = CatalogStore::list_all_identities(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::IdentityId, identities.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, identities.len());
-		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Bool, identities.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, identities.len());
-
-		for u in identities {
-			ids.push(u.id);
-			names.push(u.name.as_str());
-			enabled_flags.push(u.enabled);
-			kinds.push(u.resolved_kind().as_str());
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			names.finish("name"),
-			enabled_flags.finish("enabled"),
-			kinds.finish("kind"),
-		];
+		let rows = identities
+			.into_iter()
+			.map(|u| {
+				let kind = u.resolved_kind().as_str().to_string();
+				vec![Value::IdentityId(u.id), Value::utf8(u.name), Value::bool(u.enabled), Value::utf8(kind)]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name", "enabled", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

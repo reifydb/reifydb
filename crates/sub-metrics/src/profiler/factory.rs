@@ -131,8 +131,8 @@ impl SubsystemFactory for ProfilerSubsystemFactory {
 	fn create(self: Box<Self>, ioc: &IocContainer) -> Result<Box<dyn Subsystem>, ValueError> {
 		let engine = ioc.resolve::<StandardEngine>()?;
 		let spec = MetricsDomain::ProfilerSpans.spec();
-		let current_cache = CurrentCache::new(spec.columns(Surface::Current));
-		let total_cache = CurrentCache::new(spec.columns(Surface::Total));
+		let current_cache = CurrentCache::new(spec.columns(Surface::Current))?;
+		let total_cache = CurrentCache::new(spec.columns(Surface::Total))?;
 
 		let subsystem = match self.subsystem {
 			Some(subsystem) => subsystem,

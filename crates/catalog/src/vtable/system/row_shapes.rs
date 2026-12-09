@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -45,20 +42,13 @@ impl BaseVTable for SystemRowShapes {
 
 		let shapes = self.catalog.cache.list_row_shapes();
 
-		let mut fingerprints = ColumnBuilder::with_capacity(ValueType::Uint64, shapes.len());
-		let mut field_counts = ColumnBuilder::with_capacity(ValueType::Uint16, shapes.len());
-
-		for shape in shapes {
-			fingerprints.push(*shape.fingerprint());
-			field_counts.push(shape.field_count() as u16);
-		}
-
-		let columns = vec![fingerprints.finish("fingerprint"), field_counts.finish("field_count")];
+		let rows = shapes
+			.into_iter()
+			.map(|shape| vec![Value::uint64(*shape.fingerprint()), Value::uint16(shape.field_count() as u16)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["fingerprint", "field_count"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

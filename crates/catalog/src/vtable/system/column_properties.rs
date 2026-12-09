@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,30 +44,20 @@ impl BaseVTable for SystemColumnProperties {
 			return Ok(None);
 		}
 
-		let mut property_ids = Vec::new();
-		let mut column_ids = Vec::new();
-		let mut property_types = Vec::new();
-		let mut property_values = Vec::new();
-
-		let properties = CatalogStore::list_column_properties_all(txn)?;
-		for prop in properties {
-			property_ids.push(prop.id.0);
-			column_ids.push(prop.column.0);
-			property_types.push(prop.property.kind_name());
-			property_values.push(prop.property.value_name());
-		}
-
-		let columns = vec![
-			factory::uint64("id", property_ids),
-			factory::uint64("column_id", column_ids),
-			factory::utf8("kind", property_types),
-			factory::utf8("value", property_values),
-		];
+		let rows = CatalogStore::list_column_properties_all(txn)?
+			.into_iter()
+			.map(|prop| {
+				vec![
+					Value::uint64(prop.id.0),
+					Value::uint64(prop.column.0),
+					Value::utf8(prop.property.kind_name()),
+					Value::utf8(prop.property.value_name()),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "column_id", "kind", "value"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

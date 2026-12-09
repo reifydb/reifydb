@@ -3,15 +3,19 @@
 
 use std::cmp::Reverse;
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::batch, column::builder::ColumnBuilder};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_profiler::record::AggregateRecord;
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, duration::Duration, value_type::ValueType},
+	value::{Value, datetime::DateTime, duration::Duration},
 };
 
-pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<RecordBatch, ValueError> {
+use crate::framework::{
+	spec::{MetricsDomain, Surface},
+	surface_layout,
+};
+
+pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	records.sort_by(|a, b| {
 		(Reverse(a.total_us), a.category.name(), &a.span_name, &a.dimensions).cmp(&(
 			Reverse(b.total_us),
@@ -20,68 +24,32 @@ pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<R
 			&b.dimensions,
 		))
 	});
-	let capacity = records.len();
-
-	let mut ts = ColumnBuilder::with_capacity(ValueType::DateTime, capacity);
-	let mut category = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-	let mut span_name = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-	let mut dimension_1 = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-	let mut dimension_2 = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-	let mut calls = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
-	let mut total = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p50 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p75 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p90 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p95 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p98 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut p100 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut input_rows = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
-	let mut output_rows = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
-	let mut lock_wait = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-
-	for record in records.iter() {
-		ts.push(now);
-		category.push(record.category.name());
-		span_name.push(record.span_name.as_str());
-		match record.dimensions.first() {
-			Some(value) => dimension_1.push(value.as_str()),
-			None => dimension_1.push_none(),
-		}
-		match record.dimensions.get(1) {
-			Some(value) => dimension_2.push(value.as_str()),
-			None => dimension_2.push_none(),
-		}
-		calls.push(record.calls);
-		total.push(record.total());
-		let percentiles = record.percentiles();
-		p50.push(percentiles.p50);
-		p75.push(percentiles.p75);
-		p90.push(percentiles.p90);
-		p95.push(percentiles.p95);
-		p98.push(percentiles.p98);
-		p100.push(percentiles.p100);
-		let extras = record.extras();
-		input_rows.push(extras[0]);
-		output_rows.push(extras[1]);
-		lock_wait.push(Duration::from_micros_infallible(extras[2]));
-	}
-
-	batch(vec![
-		ts.finish("ts"),
-		category.finish("category"),
-		span_name.finish("span_name"),
-		dimension_1.finish("dimension_1"),
-		dimension_2.finish("dimension_2"),
-		calls.finish("calls"),
-		total.finish("total"),
-		p50.finish("p50"),
-		p75.finish("p75"),
-		p90.finish("p90"),
-		p95.finish("p95"),
-		p98.finish("p98"),
-		p100.finish("p100"),
-		input_rows.finish("input_rows"),
-		output_rows.finish("output_rows"),
-		lock_wait.finish("lock_wait"),
-	])
+	let layout = surface_layout(&MetricsDomain::ProfilerSpans.spec().columns(Surface::Current))?;
+	let rows = records
+		.iter()
+		.map(|record| {
+			let percentiles = record.percentiles();
+			let extras = record.extras();
+			let values = vec![
+				Value::DateTime(now),
+				Value::utf8(record.category.name()),
+				Value::utf8(record.span_name.as_str()),
+				record.dimensions.first().map_or(Value::none(), |value| Value::utf8(value.as_str())),
+				record.dimensions.get(1).map_or(Value::none(), |value| Value::utf8(value.as_str())),
+				Value::uint64(record.calls),
+				Value::Duration(record.total()),
+				Value::Duration(percentiles.p50),
+				Value::Duration(percentiles.p75),
+				Value::Duration(percentiles.p90),
+				Value::Duration(percentiles.p95),
+				Value::Duration(percentiles.p98),
+				Value::Duration(percentiles.p100),
+				Value::uint64(extras[0]),
+				Value::uint64(extras[1]),
+				Value::Duration(Duration::from_micros_infallible(extras[2])),
+			];
+			Row::new(Default::default(), values.into_iter().collect())
+		})
+		.collect();
+	Ok((layout, rows))
 }

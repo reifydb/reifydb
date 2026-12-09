@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,20 +46,13 @@ impl BaseVTable for SystemGrantedRoles {
 
 		let granted_roles = CatalogStore::list_all_granted_roles(txn)?;
 
-		let mut identities = ColumnBuilder::with_capacity(ValueType::IdentityId, granted_roles.len());
-		let mut role_ids = ColumnBuilder::with_capacity(ValueType::Uint64, granted_roles.len());
-
-		for ir in granted_roles {
-			identities.push(ir.identity);
-			role_ids.push(ir.role_id);
-		}
-
-		let columns = vec![identities.finish("identity_id"), role_ids.finish("role_id")];
+		let rows = granted_roles
+			.into_iter()
+			.map(|ir| vec![Value::IdentityId(ir.identity), Value::uint64(ir.role_id)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["identity_id", "role_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

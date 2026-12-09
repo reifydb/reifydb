@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -72,20 +69,14 @@ impl BaseVTable for SystemOperatorTypes {
 			return Ok(None);
 		}
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, OPERATOR_TYPE_NAMES.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, OPERATOR_TYPE_NAMES.len());
-
-		for (i, name) in OPERATOR_TYPE_NAMES.iter().enumerate() {
-			ids.push(i as u8);
-			names.push(*name);
-		}
-
-		let columns = vec![ids.finish("id"), names.finish("name")];
+		let rows = OPERATOR_TYPE_NAMES
+			.iter()
+			.enumerate()
+			.map(|(i, name)| vec![Value::uint8(i as u8), Value::utf8(*name)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

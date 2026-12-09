@@ -3,14 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
-use super::common_vtable_columns;
+use super::common_vtable_values;
 use crate::{
 	CatalogStore,
 	system::SystemCatalog,
@@ -50,21 +47,18 @@ impl BaseVTable for SystemBindings {
 
 		let bindings = CatalogStore::list_bindings_all(txn)?;
 
-		let mut formats = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-
-		for b in &bindings {
-			formats.push(b.format.as_str());
-			kinds.push(b.protocol.protocol_str());
-		}
-
-		let mut columns = common_vtable_columns(&bindings);
-		columns.extend(vec![formats.finish("format"), kinds.finish("kind")]);
+		let rows = bindings
+			.iter()
+			.map(|b| {
+				let mut row = common_vtable_values(b);
+				row.push(Value::utf8(b.format.as_str()));
+				row.push(Value::utf8(b.protocol.protocol_str()));
+				row
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "procedure_id", "name", "format", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

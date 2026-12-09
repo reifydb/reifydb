@@ -3,18 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{
-		view::{View, ViewKind},
-		vtable::VTable,
-	},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{view::{View, ViewKind}, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 
 use crate::{
 	CatalogStore,
@@ -55,48 +46,35 @@ impl BaseVTable for SystemViews {
 
 		let views = CatalogStore::list_views_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
-		let mut storages = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
-		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
-
-		for view in views {
-			ids.push(view.id().0);
-			namespaces.push(view.namespace().0);
-			names.push(view.name());
-			kinds.push(match view.kind() {
-				ViewKind::Deferred => "deferred",
-				ViewKind::Transactional => "transactional",
-			});
-			storages.push(match &view {
-				View::Table(_) => "table",
-				View::RingBuffer(_) => "ringbuffer",
-				View::Series(_) => "series",
-				View::Queue(_) => "queue",
-			});
-			primary_keys.push_value(
-				view.primary_key()
-					.map(|pk| pk.id.0)
-					.map(Value::Uint64)
-					.unwrap_or(Value::none_of(ValueType::Uint64)),
-			);
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			namespaces.finish("namespace_id"),
-			names.finish("name"),
-			kinds.finish("kind"),
-			storages.finish("storage_kind"),
-			primary_keys.finish("primary_key_id"),
-		];
+		let rows = views
+			.into_iter()
+			.map(|view| {
+				let kind = match view.kind() {
+					ViewKind::Deferred => "deferred",
+					ViewKind::Transactional => "transactional",
+				};
+				let storage = match &view {
+					View::Table(_) => "table",
+					View::RingBuffer(_) => "ringbuffer",
+					View::Series(_) => "series",
+					View::Queue(_) => "queue",
+				};
+				vec![
+					Value::uint64(view.id().0),
+					Value::uint64(view.namespace().0),
+					Value::utf8(view.name()),
+					Value::utf8(kind),
+					Value::utf8(storage),
+					view.primary_key()
+						.map(|pk| pk.id.0)
+						.map(Value::Uint64)
+						.unwrap_or(Value::none_of(ValueType::Uint64)),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "kind", "storage_kind", "primary_key_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

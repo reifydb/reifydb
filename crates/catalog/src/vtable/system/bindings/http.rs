@@ -3,14 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{binding::BindingProtocol, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{binding::BindingProtocol, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
-use super::common_vtable_columns;
+use super::common_vtable_values;
 use crate::{
 	CatalogStore,
 	system::SystemCatalog,
@@ -53,30 +50,26 @@ impl BaseVTable for SystemBindingHttp {
 			.filter(|b| matches!(b.protocol, BindingProtocol::Http { .. }))
 			.collect();
 
-		let mut methods = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-		let mut paths = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-		let mut formats = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-
-		for b in &bindings {
-			let BindingProtocol::Http {
-				method,
-				path,
-			} = &b.protocol
-			else {
-				continue;
-			};
-			methods.push(method.as_str());
-			paths.push(path.as_str());
-			formats.push(b.format.as_str());
-		}
-
-		let mut columns = common_vtable_columns(&bindings);
-		columns.extend(vec![methods.finish("method"), paths.finish("path"), formats.finish("format")]);
+		let rows = bindings
+			.iter()
+			.filter_map(|b| {
+				let BindingProtocol::Http {
+					method,
+					path,
+				} = &b.protocol
+				else {
+					return None;
+				};
+				let mut row = common_vtable_values(b);
+				row.push(Value::utf8(method.as_str()));
+				row.push(Value::utf8(path.as_str()));
+				row.push(Value::utf8(b.format.as_str()));
+				Some(row)
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "procedure_id", "name", "method", "path", "format"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

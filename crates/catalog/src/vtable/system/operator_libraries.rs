@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::{catalog::vtable::VTable, flow::OperatorCapability},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::{catalog::vtable::VTable, flow::OperatorCapability};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use super::operator_libary::OperatorLibrary;
 use crate::{
@@ -45,40 +42,22 @@ impl BaseVTable for SystemOperatorLibraries {
 
 		let infos = self.operator_store.list();
 
-		let capacity = infos.len();
-		let mut operators = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut library_paths = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut abis = ColumnBuilder::with_capacity(ValueType::Uint32, capacity);
-		let mut cap_inserts = ColumnBuilder::with_capacity(ValueType::Bool, capacity);
-		let mut cap_updates = ColumnBuilder::with_capacity(ValueType::Bool, capacity);
-		let mut cap_deletes = ColumnBuilder::with_capacity(ValueType::Bool, capacity);
-
-		for info in infos {
-			operators.push(info.operator.as_str());
-			library_paths.push(info.library_path.to_str().unwrap_or("<invalid path>"));
-			match info.abi {
-				Some(abi) => abis.push(abi),
-				None => abis.push_none(),
-			}
-
-			cap_inserts.push(info.capabilities & OperatorCapability::Insert.bit() != 0);
-			cap_updates.push(info.capabilities & OperatorCapability::Update.bit() != 0);
-			cap_deletes.push(info.capabilities & OperatorCapability::Delete.bit() != 0);
-		}
-
-		let columns = vec![
-			operators.finish("operator_name"),
-			library_paths.finish("library_path"),
-			abis.finish("abi"),
-			cap_inserts.finish("can_insert"),
-			cap_updates.finish("can_update"),
-			cap_deletes.finish("can_delete"),
-		];
+		let rows = infos
+			.iter()
+			.map(|info| {
+				vec![
+					Value::utf8(info.operator.as_str()),
+					Value::utf8(info.library_path.to_str().unwrap_or("<invalid path>")),
+					info.abi.map_or(Value::none(), Value::uint32),
+					Value::bool(info.capabilities & OperatorCapability::Insert.bit() != 0),
+					Value::bool(info.capabilities & OperatorCapability::Update.bit() != 0),
+					Value::bool(info.capabilities & OperatorCapability::Delete.bit() != 0),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["operator_name", "library_path", "abi", "can_insert", "can_update", "can_delete"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

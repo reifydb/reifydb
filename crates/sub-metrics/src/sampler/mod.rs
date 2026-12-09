@@ -145,11 +145,11 @@ impl MetricsSamplerActor {
 		let Some(path) = published.domain.snapshots_path() else {
 			return Ok(());
 		};
-		if published.columns.num_rows() == 0 {
+		if published.rows.is_empty() {
 			return Ok(());
 		}
 		let mut builder = self.collectors.engine.bulk_insert_unchecked(IdentityId::system());
-		builder.series(path).rows(snapshot_rows(&published.columns)?).done();
+		builder.series(path).rows(snapshot_rows(&published.layout, &published.rows)).done();
 		builder.execute().map_err(|mut e| {
 			e.0.notes.push(format!("appending the {path} snapshot"));
 			e

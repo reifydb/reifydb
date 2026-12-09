@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{subscription::SubscriptionInspectorRef, vtable::VTable},
-	util::ioc::IocContainer,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::{interface::catalog::{subscription::SubscriptionInspectorRef, vtable::VTable}, util::ioc::IocContainer};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -48,18 +44,10 @@ impl BaseVTable for SystemSubscriptions {
 			None => vec![],
 		};
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, subscriptions.len());
-
-		for id in subscriptions {
-			id_col.push(id.0);
-		}
-
-		let columns = vec![id_col.finish("id")];
+		let rows = subscriptions.into_iter().map(|id| vec![Value::uint64(id.0)]).collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

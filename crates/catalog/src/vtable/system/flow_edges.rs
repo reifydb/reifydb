@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,29 +46,20 @@ impl BaseVTable for SystemFlowEdges {
 
 		let edges = CatalogStore::list_flow_edges_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
-		let mut sources = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
-		let mut targets = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
-
-		for edge in edges {
-			ids.push(edge.id.0);
-			flow_ids.push(edge.flow.0);
-			sources.push(edge.source.0);
-			targets.push(edge.target.0);
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			flow_ids.finish("flow_id"),
-			sources.finish("source_id"),
-			targets.finish("target_id"),
-		];
+		let rows = edges
+			.into_iter()
+			.map(|edge| {
+				vec![
+					Value::uint64(edge.id.0),
+					Value::uint64(edge.flow.0),
+					Value::uint64(edge.source.0),
+					Value::uint64(edge.target.0),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "flow_id", "source_id", "target_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

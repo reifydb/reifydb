@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{sumtype::SumTypeKind, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{sumtype::SumTypeKind, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -52,52 +49,37 @@ impl BaseVTable for SystemEventVariants {
 			.filter(|st| st.kind == SumTypeKind::Event)
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
-		let mut variant_tags = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
-		let mut variant_names = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-		let mut field_counts = ColumnBuilder::with_capacity(ValueType::Uint16, 0);
-		let mut field_indices = ColumnBuilder::with_capacity(ValueType::Uint16, 0);
-		let mut field_names = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-		let mut field_types = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-
+		let mut rows = Vec::new();
 		for st in &sumtypes {
 			for variant in &st.variants {
 				if variant.fields.is_empty() {
-					ids.push(st.id.0);
-					variant_tags.push(variant.tag);
-					variant_names.push(variant.name.as_str());
-					field_counts.push(0u16);
-					field_indices.push_none();
-					field_names.push_none();
-					field_types.push_none();
+					rows.push(vec![
+						Value::uint64(st.id.0),
+						Value::uint8(variant.tag),
+						Value::utf8(variant.name.as_str()),
+						Value::uint16(0u16),
+						Value::none(),
+						Value::none(),
+						Value::none(),
+					]);
 				} else {
 					for (idx, field) in variant.fields.iter().enumerate() {
-						ids.push(st.id.0);
-						variant_tags.push(variant.tag);
-						variant_names.push(variant.name.as_str());
-						field_counts.push(variant.fields.len() as u16);
-						field_indices.push(idx as u16);
-						field_names.push(field.name.as_str());
-						field_types.push(type_constraint_text(&field.field_type).as_str());
+						rows.push(vec![
+							Value::uint64(st.id.0),
+							Value::uint8(variant.tag),
+							Value::utf8(variant.name.as_str()),
+							Value::uint16(variant.fields.len() as u16),
+							Value::uint16(idx as u16),
+							Value::utf8(field.name.as_str()),
+							Value::utf8(type_constraint_text(&field.field_type)),
+						]);
 					}
 				}
 			}
 		}
 
-		let columns = vec![
-			ids.finish("id"),
-			variant_tags.finish("variant_tag"),
-			variant_names.finish("variant_name"),
-			field_counts.finish("field_count"),
-			field_indices.finish("field_index"),
-			field_names.finish("field_name"),
-			field_types.finish("field_type"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "variant_tag", "variant_name", "field_count", "field_index", "field_name", "field_type"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

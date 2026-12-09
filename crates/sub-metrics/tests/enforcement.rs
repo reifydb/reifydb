@@ -4,15 +4,12 @@
 //! The gauge rule is enforced where tables are born: registration of a `current` table carrying a Counter
 //! column must fail at boot, not surface wrong numbers at query time.
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_catalog::{
 	bootstrap::bootstrap_system_objects,
 	vtable::user::{UserVTable, UserVTableColumn},
 };
-use reifydb_core::{
-	event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind,
-	value::batch::empty_batch,
-};
+use reifydb_core::{event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;
 
@@ -27,8 +24,8 @@ impl UserVTable for CounterTable {
 		]
 	}
 
-	fn get(&self) -> RecordBatch {
-		empty_batch()
+	fn get(&self) -> (RowLayout, Vec<Row>) {
+		(RowLayout::default(), Vec::new())
 	}
 }
 

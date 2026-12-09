@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_profiler::{
 	callsite,
@@ -113,17 +113,18 @@ impl ProfilerCollectorActor {
 		let drained = self.accumulator.write().drain();
 		let mut window_records: Vec<_> = drained.iter().map(|(_, record)| record.clone()).collect();
 		let now = self.clock.now();
-		let current_columns = spans_columns(&mut window_records, now)?;
+		let (current_layout, current_rows) = spans_columns(&mut window_records, now)?;
 		if self.snapshot_due(targets, state.last_snapshot, now) {
-			append_spans_snapshot(&targets.engine, &current_columns)?;
+			append_spans_snapshot(&targets.engine, &current_layout, &current_rows)?;
 			state.last_snapshot = Some(now);
 		}
-		targets.current_cache.store(current_columns);
+		targets.current_cache.store(current_layout, current_rows);
 		for (ident, record) in drained {
 			state.total.absorb(ident, record);
 		}
 		let mut total_records = state.total.all();
-		targets.total_cache.store(spans_columns(&mut total_records, now)?);
+		let (total_layout, total_rows) = spans_columns(&mut total_records, now)?;
+		targets.total_cache.store(total_layout, total_rows);
 		Ok(())
 	}
 
@@ -141,16 +142,15 @@ impl ProfilerCollectorActor {
 	}
 }
 
-fn append_spans_snapshot(engine: &StandardEngine, columns: &RecordBatch) -> Result<(), ValueError> {
-	let row_count = columns.num_rows();
-	if row_count == 0 {
+fn append_spans_snapshot(engine: &StandardEngine, layout: &RowLayout, rows: &[Row]) -> Result<(), ValueError> {
+	if rows.is_empty() {
 		return Ok(());
 	}
 	let Some(path) = MetricsDomain::ProfilerSpans.snapshots_path() else {
 		return Ok(());
 	};
 	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-	builder.series(path).rows(snapshot_rows(columns)?).done();
+	builder.series(path).rows(snapshot_rows(layout, rows)).done();
 	builder.execute().map_err(|mut e| {
 		e.0.notes.push(format!("appending the {path} snapshot"));
 		e

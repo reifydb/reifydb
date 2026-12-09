@@ -23,27 +23,27 @@ struct SurfaceEntry {
 }
 
 impl MetricsSurfaces {
-	pub fn build(specs: impl IntoIterator<Item = DomainSpec>) -> Self {
+	pub fn build(specs: impl IntoIterator<Item = DomainSpec>) -> Result<Self, ValueError> {
 		let mut entries = Vec::new();
 		for spec in specs {
 			entries.push(SurfaceEntry {
 				domain: spec.domain,
 				surface: Surface::Current,
 				namespace: spec.namespace,
-				cache: CurrentCache::new(spec.columns(Surface::Current)),
+				cache: CurrentCache::new(spec.columns(Surface::Current))?,
 			});
 			if spec.has_total {
 				entries.push(SurfaceEntry {
 					domain: spec.domain,
 					surface: Surface::Total,
 					namespace: spec.namespace,
-					cache: CurrentCache::new(spec.columns(Surface::Total)),
+					cache: CurrentCache::new(spec.columns(Surface::Total))?,
 				});
 			}
 		}
-		Self {
+		Ok(Self {
 			entries,
-		}
+		})
 	}
 
 	pub fn cache(&self, domain: MetricsDomain, surface: Surface) -> Option<&CurrentCache> {
@@ -52,7 +52,7 @@ impl MetricsSurfaces {
 
 	pub fn store(&self, published: PublishedSurface) {
 		if let Some(cache) = self.cache(published.domain, published.surface) {
-			cache.store(published.columns);
+			cache.store(published.layout, published.rows);
 		}
 	}
 

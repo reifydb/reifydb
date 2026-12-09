@@ -3,18 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{
-		series::{SeriesKey, TimestampPrecision},
-		vtable::VTable,
-	},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{series::{SeriesKey, TimestampPrecision}, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 
 use crate::{
 	CatalogStore,
@@ -55,59 +46,38 @@ impl BaseVTable for SystemSeries {
 
 		let all_series = CatalogStore::list_series(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-		let mut tag_ids = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
-		let mut key_columns = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-		let mut key_kinds = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-
-		for s in all_series {
-			ids.push(s.id.0);
-			namespaces.push(s.namespace.0);
-			names.push(s.name.as_str());
-			tag_ids.push_value(
-				s.tag.map(|t| Value::Uint64(t.0)).unwrap_or(Value::none_of(ValueType::Uint64)),
-			);
-			key_columns.push(s.key.column());
-			key_kinds.push(match &s.key {
-				SeriesKey::DateTime {
-					precision,
-					..
-				} => match precision {
-					TimestampPrecision::Second => "datetime(second)",
-					TimestampPrecision::Millisecond => "datetime(millisecond)",
-					TimestampPrecision::Microsecond => "datetime(microsecond)",
-					TimestampPrecision::Nanosecond => "datetime(nanosecond)",
-				},
-				SeriesKey::Integer {
-					..
-				} => "integer",
-			});
-			times.push(s.time.domain().as_str());
-			match s.time.ts() {
-				Some(value) => timestamps.push(value),
-				None => timestamps.push_none(),
-			}
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			namespaces.finish("namespace_id"),
-			names.finish("name"),
-			tag_ids.finish("tag_id"),
-			key_columns.finish("key_column"),
-			key_kinds.finish("key_kind"),
-			times.finish("time_domain"),
-			timestamps.finish("time_column"),
-		];
+		let rows = all_series
+			.into_iter()
+			.map(|s| {
+				let key_kind = match &s.key {
+					SeriesKey::DateTime {
+						precision,
+						..
+					} => match precision {
+						TimestampPrecision::Second => "datetime(second)",
+						TimestampPrecision::Millisecond => "datetime(millisecond)",
+						TimestampPrecision::Microsecond => "datetime(microsecond)",
+						TimestampPrecision::Nanosecond => "datetime(nanosecond)",
+					},
+					SeriesKey::Integer {
+						..
+					} => "integer",
+				};
+				vec![
+					Value::uint64(s.id.0),
+					Value::uint64(s.namespace.0),
+					Value::utf8(s.name.as_str()),
+					s.tag.map(|t| Value::Uint64(t.0)).unwrap_or(Value::none_of(ValueType::Uint64)),
+					Value::utf8(s.key.column()),
+					Value::utf8(key_kind),
+					Value::utf8(s.time.domain().as_str()),
+					s.time.ts().map_or(Value::none(), Value::utf8),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "tag_id", "key_column", "key_kind", "time_domain", "time_column"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

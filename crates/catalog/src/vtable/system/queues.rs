@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 
 use crate::{
 	CatalogStore,
@@ -55,92 +49,50 @@ impl BaseVTable for SystemQueueQueues {
 
 		let queues = CatalogStore::list_queues(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut partition_by = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut ordered_by = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut deduplicate_by = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut deduplicate_ttl = ColumnBuilder::with_capacity(ValueType::Duration, queues.len());
-		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut depths = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut in_flights = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut blocked_keys = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut oldest_due_at = ColumnBuilder::with_capacity(ValueType::DateTime, queues.len());
-
+		let mut rows = Vec::new();
 		for queue in queues {
-			ids.push(queue.id.0);
-			namespaces.push(queue.namespace.0);
-			names.push(queue.name.as_str());
-			partition_by.push_value(if queue.partition_by.is_empty() {
-				Value::none_of(ValueType::Utf8)
-			} else {
-				Value::Utf8(queue.partition_by.join(","))
-			});
-			ordered_by.push_value(
-				queue.ordered_by()
-					.map(|column| Value::Utf8(column.to_string()))
-					.unwrap_or(Value::none_of(ValueType::Utf8)),
-			);
-			match &queue.deduplicate {
-				Some(deduplicate) => {
-					deduplicate_by.push_value(Value::Utf8(deduplicate.by.join(",")));
-					if deduplicate.is_forever() {
-						deduplicate_ttl.push_none();
-					} else {
-						deduplicate_ttl.push(deduplicate.ttl);
-					}
-				}
-				None => {
-					deduplicate_by.push_value(Value::none_of(ValueType::Utf8));
-					deduplicate_ttl.push_none();
-				}
-			}
-			times.push(queue.time.domain().as_str());
-			match queue.time.ts() {
-				Some(value) => timestamps.push(value),
-				None => timestamps.push_none(),
-			}
-
-			let stats = partition_stats(txn, &queue)?;
 			let mut depth = 0u64;
 			let mut in_flight = 0u64;
 			let mut blocked = 0u64;
 			let mut oldest = None;
-			for partition in stats {
+			for partition in partition_stats(txn, &queue)? {
 				depth += partition.counters.depth;
 				in_flight += partition.counters.in_flight;
 				blocked += partition.counters.blocked_keys;
 				oldest = earliest(oldest, partition.oldest_due_at);
 			}
-			depths.push_value(Value::Uint64(depth));
-			in_flights.push_value(Value::Uint64(in_flight));
-			blocked_keys.push_value(Value::Uint64(blocked));
-			oldest_due_at
-				.push_value(oldest.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)));
+			let (deduplicate_by, deduplicate_ttl) = match &queue.deduplicate {
+				Some(deduplicate) if deduplicate.is_forever() => {
+					(Value::Utf8(deduplicate.by.join(",")), Value::none())
+				}
+				Some(deduplicate) => (Value::Utf8(deduplicate.by.join(",")), Value::Duration(deduplicate.ttl)),
+				None => (Value::none_of(ValueType::Utf8), Value::none()),
+			};
+			rows.push(vec![
+				Value::uint64(queue.id.0),
+				Value::uint64(queue.namespace.0),
+				Value::utf8(queue.name.as_str()),
+				if queue.partition_by.is_empty() {
+					Value::none_of(ValueType::Utf8)
+				} else {
+					Value::Utf8(queue.partition_by.join(","))
+				},
+				queue.ordered_by()
+					.map(|column| Value::Utf8(column.to_string()))
+					.unwrap_or(Value::none_of(ValueType::Utf8)),
+				deduplicate_by,
+				deduplicate_ttl,
+				Value::utf8(queue.time.domain().as_str()),
+				queue.time.ts().map_or(Value::none(), Value::utf8),
+				Value::Uint64(depth),
+				Value::Uint64(in_flight),
+				Value::Uint64(blocked),
+				oldest.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)),
+			]);
 		}
 
-		let columns = vec![
-			ids.finish("id"),
-			namespaces.finish("namespace_id"),
-			names.finish("name"),
-			partition_by.finish("partition_by"),
-			ordered_by.finish("ordered_by"),
-			deduplicate_by.finish("deduplicate_by"),
-			deduplicate_ttl.finish("deduplicate_ttl"),
-			times.finish("time_domain"),
-			timestamps.finish("time_column"),
-			depths.finish("depth"),
-			in_flights.finish("in_flight"),
-			blocked_keys.finish("blocked_keys"),
-			oldest_due_at.finish("oldest_due_at"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "partition_by", "ordered_by", "deduplicate_by", "deduplicate_ttl", "time_domain", "time_column", "depth", "in_flight", "blocked_keys", "oldest_due_at"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

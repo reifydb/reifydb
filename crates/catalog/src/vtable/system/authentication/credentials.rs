@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,22 +46,13 @@ impl BaseVTable for SystemAuthenticationCredentials {
 
 		let auths = CatalogStore::list_all_authentications(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, auths.len());
-		let mut identities = ColumnBuilder::with_capacity(ValueType::IdentityId, auths.len());
-		let mut methods = ColumnBuilder::with_capacity(ValueType::Utf8, auths.len());
-
-		for a in auths {
-			ids.push(a.id);
-			identities.push(a.identity);
-			methods.push(a.method.as_str());
-		}
-
-		let columns = vec![ids.finish("id"), identities.finish("identity_id"), methods.finish("method")];
+		let rows = auths
+			.into_iter()
+			.map(|a| vec![Value::uint64(a.id), Value::IdentityId(a.identity), Value::utf8(a.method)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "identity_id", "method"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

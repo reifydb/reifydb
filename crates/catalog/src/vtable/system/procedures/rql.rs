@@ -3,18 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{
-		procedure::{Procedure, RqlTrigger},
-		vtable::VTable,
-	},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{procedure::{Procedure, RqlTrigger}, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 use serde_json::to_string;
 
 use crate::{
@@ -59,16 +50,7 @@ impl BaseVTable for SystemProcedureRql {
 			.filter(|p| matches!(p, Procedure::Rql { .. }))
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut return_types = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut bodies = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut trigger_kinds = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut event_sumtypes = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut event_indexes = ColumnBuilder::with_capacity(ValueType::Uint16, procs.len());
-		let mut run_ases = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-
+		let mut rows = Vec::new();
 		for p in procs {
 			let Procedure::Rql {
 				id,
@@ -83,47 +65,33 @@ impl BaseVTable for SystemProcedureRql {
 			else {
 				continue;
 			};
-			ids.push(*id);
-			namespace_ids.push(namespace.0);
-			names.push(name.as_str());
-			return_types.push_value(match return_type {
+			let return_type = match return_type {
 				Some(rt) => Value::Utf8(to_string(&rt).expect("TypeConstraint serializes")),
 				None => Value::none_of(ValueType::Utf8),
-			});
-			bodies.push(body.as_str());
-			run_ases.push(run_as.as_str());
-			match trigger {
+			};
+			let (trigger_kind, event_sumtype, event_index) = match trigger {
 				RqlTrigger::Call => {
-					trigger_kinds.push("call");
-					event_sumtypes.push_value(Value::none_of(ValueType::Uint64));
-					event_indexes.push_value(Value::none_of(ValueType::Uint16));
+					("call", Value::none_of(ValueType::Uint64), Value::none_of(ValueType::Uint16))
 				}
 				RqlTrigger::Event {
 					variant,
-				} => {
-					trigger_kinds.push("event");
-					event_sumtypes.push_value(Value::Uint64(variant.sumtype_id.0));
-					event_indexes.push_value(Value::Uint16(variant.variant_tag as u16));
-				}
-			}
+				} => ("event", Value::Uint64(variant.sumtype_id.0), Value::Uint16(variant.variant_tag as u16)),
+			};
+			rows.push(vec![
+				Value::uint64(*id),
+				Value::uint64(namespace.0),
+				Value::utf8(name),
+				return_type,
+				Value::utf8(body),
+				Value::utf8(trigger_kind),
+				event_sumtype,
+				event_index,
+				Value::utf8(run_as.as_str()),
+			]);
 		}
 
-		let columns = vec![
-			ids.finish("id"),
-			namespace_ids.finish("namespace_id"),
-			names.finish("name"),
-			return_types.finish("return_type"),
-			bodies.finish("body"),
-			trigger_kinds.finish("trigger_kind"),
-			event_sumtypes.finish("event_sumtype_id"),
-			event_indexes.finish("event_variant_index"),
-			run_ases.finish("run_as"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name", "return_type", "body", "trigger_kind", "event_sumtype_id", "event_variant_index", "run_as"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

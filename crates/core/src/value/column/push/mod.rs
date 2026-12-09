@@ -21,7 +21,6 @@ use crate::value::column::builder::{ColumnBuilder, TypedBuilder, array::append_f
 
 pub mod decimal;
 pub mod none;
-pub mod typed;
 pub mod uuid;
 pub mod value;
 

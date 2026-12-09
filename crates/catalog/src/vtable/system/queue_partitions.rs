@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, value_type::ValueType}};
 
 use crate::{
 	CatalogStore,
@@ -52,44 +46,22 @@ impl BaseVTable for SystemQueuePartitions {
 
 		let queues = CatalogStore::list_queues(txn)?;
 
-		let mut queue_ids = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut partitions = ColumnBuilder::with_capacity(ValueType::Uint128, queues.len());
-		let mut depths = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut in_flights = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut blocked_keys = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
-		let mut oldest_due_at = ColumnBuilder::with_capacity(ValueType::DateTime, queues.len());
-
+		let mut rows = Vec::new();
 		for queue in queues {
-			let stats = partition_stats(txn, &queue)?;
-
-			for partition in stats {
-				queue_ids.push(queue.id.0);
-				partitions.push(partition.partition.0);
-				depths.push(partition.counters.depth);
-				in_flights.push(partition.counters.in_flight);
-				blocked_keys.push(partition.counters.blocked_keys);
-				oldest_due_at.push_value(
-					partition
-						.oldest_due_at
-						.map(Value::DateTime)
-						.unwrap_or(Value::none_of(ValueType::DateTime)),
-				);
+			for partition in partition_stats(txn, &queue)? {
+				rows.push(vec![
+					Value::uint64(queue.id.0),
+					Value::uint128(partition.partition.0),
+					Value::uint64(partition.counters.depth),
+					Value::uint64(partition.counters.in_flight),
+					Value::uint64(partition.counters.blocked_keys),
+					partition.oldest_due_at.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)),
+				]);
 			}
 		}
 
-		let columns = vec![
-			queue_ids.finish("queue_id"),
-			partitions.finish("partition"),
-			depths.finish("depth"),
-			in_flights.finish("in_flight"),
-			blocked_keys.finish("blocked_keys"),
-			oldest_due_at.finish("oldest_due_at"),
-		];
-
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["queue_id", "partition", "depth", "in_flight", "blocked_keys", "oldest_due_at"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

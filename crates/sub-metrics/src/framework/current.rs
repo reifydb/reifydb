@@ -3,46 +3,39 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use arrow_schema::{FieldRef, Schema};
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
-use reifydb_core::value::column::builder::ColumnBuilder;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_runtime::sync::rwlock::RwLock;
+use reifydb_value::error::ValueError;
+
+use crate::framework::surface_layout;
 
 #[derive(Clone)]
 pub struct CurrentCache {
 	columns: Vec<UserVTableColumn>,
-	data: Arc<RwLock<RecordBatch>>,
+	data: Arc<RwLock<(RowLayout, Vec<Row>)>>,
 }
 
 impl CurrentCache {
-	pub fn new(columns: Vec<UserVTableColumn>) -> Self {
-		let empty = empty_columns(&columns);
-		Self {
+	pub fn new(columns: Vec<UserVTableColumn>) -> Result<Self, ValueError> {
+		let layout = surface_layout(&columns)?;
+		Ok(Self {
 			columns,
-			data: Arc::new(RwLock::new(empty)),
-		}
+			data: Arc::new(RwLock::new((layout, Vec::new()))),
+		})
 	}
 
-	pub fn store(&self, columns: RecordBatch) {
-		*self.data.write() = columns;
+	pub fn store(&self, layout: RowLayout, rows: Vec<Row>) {
+		*self.data.write() = (layout, rows);
 	}
 
-	pub fn load(&self) -> RecordBatch {
+	pub fn load(&self) -> (RowLayout, Vec<Row>) {
 		self.data.read().clone()
 	}
 
 	pub fn columns(&self) -> Vec<UserVTableColumn> {
 		self.columns.clone()
 	}
-}
-
-fn empty_columns(columns: &[UserVTableColumn]) -> RecordBatch {
-	let fields: Vec<FieldRef> = columns
-		.iter()
-		.map(|c| ColumnBuilder::with_capacity(c.data_type.clone(), 0).finish(&c.name).0)
-		.collect();
-	RecordBatch::new_empty(Arc::new(Schema::new(fields)))
 }
 
 #[derive(Clone)]
@@ -63,7 +56,7 @@ impl UserVTable for CurrentVTable {
 		self.cache.columns()
 	}
 
-	fn get(&self) -> RecordBatch {
+	fn get(&self) -> (RowLayout, Vec<Row>) {
 		self.cache.load()
 	}
 }

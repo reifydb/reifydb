@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use super::operator_libary::OperatorLibrary;
 use crate::{
@@ -44,36 +41,23 @@ impl BaseVTable for SystemOperatorLibraryOutputs {
 		}
 
 		let infos = self.operator_store.list();
-		let capacity: usize = infos.iter().map(|op| op.output_columns.len()).sum();
-
-		let mut operators = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut ordinals = ColumnBuilder::with_capacity(ValueType::Uint16, capacity);
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut column_types = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-
-		for info in infos {
-			for (ordinal, col) in info.output_columns.iter().enumerate() {
-				operators.push(info.operator.as_str());
-				ordinals.push(ordinal as u16);
-				names.push(col.name.as_str());
-				column_types.push(type_constraint_text(&col.field_type).as_str());
-				descriptions.push(col.description.as_str());
-			}
-		}
-
-		let columns = vec![
-			operators.finish("operator_name"),
-			ordinals.finish("ordinal"),
-			names.finish("name"),
-			column_types.finish("type"),
-			descriptions.finish("description"),
-		];
+		let rows = infos
+			.iter()
+			.flat_map(|info| {
+				info.output_columns.iter().enumerate().map(|(ordinal, col)| {
+					vec![
+						Value::utf8(info.operator.as_str()),
+						Value::uint16(ordinal as u16),
+						Value::utf8(col.name.as_str()),
+						Value::utf8(type_constraint_text(&col.field_type)),
+						Value::utf8(col.description.as_str()),
+					]
+				})
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["operator_name", "ordinal", "name", "type", "description"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

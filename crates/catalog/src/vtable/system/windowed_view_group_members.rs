@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,23 +44,16 @@ impl BaseVTable for SystemWindowedViewGroupMembers {
 			return Ok(None);
 		}
 
-		let groups = CatalogStore::list_windowed_view_groups_all(txn)?;
-		let mut group_ids = Vec::new();
-		let mut view_ids = Vec::new();
-
-		for group in groups {
-			for member in group.members {
-				group_ids.push(group.id.0);
-				view_ids.push(member.0);
-			}
-		}
-
-		let columns = vec![factory::uint64("group_id", group_ids), factory::uint64("view_id", view_ids)];
+		let rows = CatalogStore::list_windowed_view_groups_all(txn)?
+			.into_iter()
+			.flat_map(|group| {
+				let group_id = group.id.0;
+				group.members.into_iter().map(move |member| vec![Value::uint64(group_id), Value::uint64(member.0)])
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["group_id", "view_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -115,7 +115,7 @@ impl MetricsSubsystemFactory {
 		lifecycle_metrics: &LifecycleMetrics,
 		epoch_gauge: Arc<EpochGauge>,
 	) -> Result<ActorHandle<SamplerMessage>, ValueError> {
-		let surfaces = Arc::new(MetricsSurfaces::build(MetricsDomain::ALL.map(MetricsDomain::spec)));
+		let surfaces = Arc::new(MetricsSurfaces::build(MetricsDomain::ALL.map(MetricsDomain::spec))?);
 		surfaces.register_all(engine)?;
 		let interval = engine.catalog().get_config_duration(ConfigKey::MetricsSampleInterval);
 		let snapshot_interval = engine.catalog().get_config_duration_opt(ConfigKey::MetricsSnapshotInterval);

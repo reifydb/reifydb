@@ -3,19 +3,61 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
+	internal_error,
 	interface::catalog::vtable::{VTable, VTableId},
 	sort::SortKey,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, params::Params};
+use reifydb_value::{
+	error::ValueError,
+	params::Params,
+	value::{Value, constraint::Constraint, value_type::field::FieldType},
+};
 
 use crate::system::{SystemCatalog, ids::vtable::*};
 
 #[derive(Debug)]
 pub struct Batch {
-	pub batch: RecordBatch,
+	pub layout: Arc<RowLayout>,
+	pub rows: Vec<Row>,
+}
+
+impl Batch {
+	pub fn new(vtable: &VTable, names: &[&str], rows: Vec<Vec<Value>>) -> Result<Self, ValueError> {
+		let columns = names
+			.iter()
+			.map(|name| {
+				let column = vtable.columns.iter().find(|column| column.name == *name).ok_or_else(|| {
+					internal_error!("virtual table {} has no column {}", vtable.name, name)
+				})?;
+				let sumtype = match column.constraint.constraint() {
+					Some(Constraint::SumType(id)) => Some(*id),
+					_ => None,
+				};
+				Ok((
+					column.name.clone(),
+					FieldType {
+						value_type: Some(column.constraint.get_type()),
+						sumtype,
+						..FieldType::default()
+					},
+				))
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Self {
+			layout: Arc::new(RowLayout::overlay(columns)?),
+			rows: rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect(),
+		})
+	}
+
+	pub fn from_parts(layout: RowLayout, rows: Vec<Row>) -> Self {
+		Self {
+			layout: Arc::new(layout),
+			rows,
+		}
+	}
 }
 
 pub mod system;

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,44 +46,22 @@ impl BaseVTable for SystemPolicies {
 
 		let policies = CatalogStore::list_all_policies(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, policies.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
-		let mut target_types = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
-		let mut target_namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
-		let mut target_objects = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
-		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Bool, policies.len());
-
-		for p in policies {
-			ids.push(p.id);
-			match p.name.as_deref() {
-				Some(value) => names.push(value),
-				None => names.push_none(),
-			}
-			target_types.push(p.target_type.as_str());
-			match p.target_namespace.as_deref() {
-				Some(value) => target_namespaces.push(value),
-				None => target_namespaces.push_none(),
-			}
-			match p.target_object.as_deref() {
-				Some(value) => target_objects.push(value),
-				None => target_objects.push_none(),
-			}
-			enabled_flags.push(p.enabled);
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			names.finish("name"),
-			target_types.finish("target_type"),
-			target_namespaces.finish("target_namespace"),
-			target_objects.finish("target_object"),
-			enabled_flags.finish("enabled"),
-		];
+		let rows = policies
+			.into_iter()
+			.map(|p| {
+				vec![
+					Value::uint64(p.id),
+					p.name.map_or(Value::none(), Value::utf8),
+					Value::utf8(p.target_type.as_str()),
+					p.target_namespace.map_or(Value::none(), Value::utf8),
+					p.target_object.map_or(Value::none(), Value::utf8),
+					Value::bool(p.enabled),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name", "target_type", "target_namespace", "target_object", "enabled"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

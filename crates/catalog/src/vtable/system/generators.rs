@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, constraint::arg_count::ArgCount, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::{Value, constraint::arg_count::ArgCount, value_type::ValueType}};
 
 use crate::{
 	system::SystemCatalog,
@@ -61,36 +55,25 @@ impl BaseVTable for SystemGenerators {
 			return Ok(None);
 		}
 
-		let len = self.rows.len();
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut args_min = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut args_max = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-
-		for row in &self.rows {
-			names.push(row.name.as_str());
-			namespaces.push_value(optional_utf8(&row.namespace));
-			args_min.push(row.args_min.count() as u64);
-			args_max.push_value(match row.args_max {
-				Some(n) => Value::Uint64(n.count() as u64),
-				None => Value::none_of(ValueType::Uint64),
-			});
-			descriptions.push_value(optional_utf8(&row.description));
-		}
-
-		let columns = vec![
-			names.finish("name"),
-			namespaces.finish("namespace"),
-			args_min.finish("min_args"),
-			args_max.finish("max_args"),
-			descriptions.finish("description"),
-		];
+		let rows = self
+			.rows
+			.iter()
+			.map(|row| {
+				vec![
+					Value::utf8(row.name.as_str()),
+					optional_utf8(&row.namespace),
+					Value::uint64(row.args_min.count() as u64),
+					match row.args_max {
+						Some(n) => Value::Uint64(n.count() as u64),
+						None => Value::none_of(ValueType::Uint64),
+					},
+					optional_utf8(&row.description),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["name", "namespace", "min_args", "max_args", "description"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

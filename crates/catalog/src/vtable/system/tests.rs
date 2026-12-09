@@ -8,7 +8,7 @@ use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
-	value::{column_view::ColumnView, constraint::arg_count::ArgCount},
+	value::{Value, constraint::arg_count::ArgCount},
 };
 
 use super::{
@@ -188,13 +188,8 @@ fn every_system_vtable_emits_the_columns_its_schema_declares() {
 			match handler.next(&mut txn) {
 				Ok(None) => break,
 				Ok(Some(batch)) => {
-					let emitted: Vec<String> = batch
-						.batch
-						.schema_ref()
-						.fields()
-						.iter()
-						.map(|f| f.name().to_string())
-						.collect();
+					let emitted: Vec<String> =
+						batch.layout.user_columns().map(|c| c.name.clone()).collect();
 
 					if emitted != declared {
 						failures.push(format!(
@@ -244,19 +239,23 @@ fn every_system_vtable_emits_the_types_its_schema_declares() {
 		.unwrap_or_else(|e| panic!("{table}: initialize failed: {e:?}"));
 
 		while let Ok(Some(batch)) = handler.next(&mut txn) {
-			for (index, (name, expected)) in declared.iter().enumerate() {
-				let Some(array) = batch.batch.columns().get(index) else {
-					continue;
-				};
-				let emitted = ColumnView::try_from((array, batch.batch.schema_ref().field(index)))
-					.unwrap_or_else(|e| panic!("{table}.{name}: unreadable column: {e:?}"));
+			for row in &batch.rows {
+				let values = batch.layout.values(row);
+				for (index, (name, expected)) in declared.iter().enumerate() {
+					let Some(value) = values.get(index) else {
+						continue;
+					};
+					if matches!(value, Value::None { .. }) {
+						continue;
+					}
 
-				if emitted.get_type() != *expected {
-					failures.push(format!(
-						"{table}.{name}: builder allocates a {:?} buffer but the schema \
-						 declares {expected:?}",
-						emitted.get_type()
-					));
+					if value.get_type() != *expected {
+						failures.push(format!(
+							"{table}.{name}: row emits a {:?} value but the schema \
+							 declares {expected:?}",
+							value.get_type()
+						));
+					}
 				}
 			}
 		}

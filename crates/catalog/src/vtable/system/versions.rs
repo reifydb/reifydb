@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	util::ioc::IocContainer,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::{interface::catalog::vtable::VTable, util::ioc::IocContainer};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	system::SystemCatalog,
@@ -48,32 +44,20 @@ impl BaseVTable for SystemVersions {
 			None => vec![],
 		};
 
-		let mut names_to_insert = ColumnBuilder::with_capacity(ValueType::Utf8, versions.len());
-
-		let mut versions_to_insert = ColumnBuilder::with_capacity(ValueType::Utf8, versions.len());
-
-		let mut descriptions_to_insert = ColumnBuilder::with_capacity(ValueType::Utf8, versions.len());
-
-		let mut types_to_insert = ColumnBuilder::with_capacity(ValueType::Utf8, versions.len());
-
-		for version in versions {
-			names_to_insert.push(version.name.as_str());
-			versions_to_insert.push(version.version.as_str());
-			descriptions_to_insert.push(version.description.as_str());
-			types_to_insert.push(version.r#type.to_string().as_str());
-		}
-
-		let columns = vec![
-			names_to_insert.finish("name"),
-			versions_to_insert.finish("version"),
-			descriptions_to_insert.finish("description"),
-			types_to_insert.finish("kind"),
-		];
+		let rows = versions
+			.into_iter()
+			.map(|version| {
+				vec![
+					Value::utf8(version.name.as_str()),
+					Value::utf8(version.version.as_str()),
+					Value::utf8(version.description.as_str()),
+					Value::utf8(version.r#type.to_string()),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["name", "version", "description", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

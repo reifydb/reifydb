@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params};
@@ -72,7 +72,7 @@ use super::{
 	},
 };
 
-pub type UserVTableDataFunction = Arc<dyn Fn(&Params) -> RecordBatch + Send + Sync>;
+pub type UserVTableDataFunction = Arc<dyn Fn(&Params) -> (RowLayout, Vec<Row>) + Send + Sync>;
 
 pub enum VTables {
 	Sequences(SystemSequences),
@@ -377,12 +377,10 @@ impl VTables {
 
 				let params_default = Params::default();
 				let params_ref = stored_params.as_ref().unwrap_or(&params_default);
-				let batch = data_fn(params_ref);
+				let (layout, rows) = data_fn(params_ref);
 
 				*exhausted = true;
-				Ok(Some(Batch {
-					batch,
-				}))
+				Ok(Some(Batch::from_parts(layout, rows)))
 			}
 		}
 	}

@@ -3,14 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{binding::BindingProtocol, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{binding::BindingProtocol, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
-use super::common_vtable_columns;
+use super::common_vtable_values;
 use crate::{
 	CatalogStore,
 	system::SystemCatalog,
@@ -53,27 +50,24 @@ impl BaseVTable for SystemBindingWs {
 			.filter(|b| matches!(b.protocol, BindingProtocol::Ws { .. }))
 			.collect();
 
-		let mut rpc_names = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-		let mut formats = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
-
-		for b in &bindings {
-			let BindingProtocol::Ws {
-				name: rpc_name,
-			} = &b.protocol
-			else {
-				continue;
-			};
-			rpc_names.push(rpc_name.as_str());
-			formats.push(b.format.as_str());
-		}
-
-		let mut columns = common_vtable_columns(&bindings);
-		columns.extend(vec![rpc_names.finish("rpc_name"), formats.finish("format")]);
+		let rows = bindings
+			.iter()
+			.filter_map(|b| {
+				let BindingProtocol::Ws {
+					name: rpc_name,
+				} = &b.protocol
+				else {
+					return None;
+				};
+				let mut row = common_vtable_values(b);
+				row.push(Value::utf8(rpc_name.as_str()));
+				row.push(Value::utf8(b.format.as_str()));
+				Some(row)
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "procedure_id", "name", "rpc_name", "format"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

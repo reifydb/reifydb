@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_core::metrics::sample::{MetricKind, Reading};
 use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,
-	value::{Value, datetime::DateTime, system_columns::column_view, value_type::ValueType},
+	value::{Value, datetime::DateTime, value_type::ValueType},
 };
 
 use super::{Measure, MetricsAccumulator, MetricsRow, PublishedSurface};
@@ -38,16 +37,16 @@ fn level_row(scope: &str, metric: &'static str, value: u64) -> MetricsRow {
 	}
 }
 
-fn surface(published: &[PublishedSurface], domain: MetricsDomain, surface: Surface) -> &RecordBatch {
-	&published.iter().find(|p| p.domain == domain && p.surface == surface).unwrap().columns
+fn surface(published: &[PublishedSurface], domain: MetricsDomain, surface: Surface) -> &PublishedSurface {
+	published.iter().find(|p| p.domain == domain && p.surface == surface).unwrap()
 }
 
-fn column_values(columns: &RecordBatch, name: &str) -> Vec<Value> {
-	let column = column_view(columns, name).unwrap().unwrap();
-	(0..column.len()).map(|i| column.get_value(i)).collect()
+fn column_values(columns: &PublishedSurface, name: &str) -> Vec<Value> {
+	let position = columns.layout.position(name).unwrap();
+	columns.rows.iter().map(|row| columns.layout.values(row)[position].clone()).collect()
 }
 
-fn long_value(columns: &RecordBatch, scope: &str, metric: &str) -> Option<(f64, String)> {
+fn long_value(columns: &PublishedSurface, scope: &str, metric: &str) -> Option<(f64, String)> {
 	let scopes = column_values(columns, "scope");
 	let metrics = column_values(columns, "metric");
 	let values = column_values(columns, "value");
@@ -184,13 +183,13 @@ fn an_optional_dimension_publishes_one_type_whatever_order_its_rows_arrive_in() 
 		acc.push(MetricsDomain::Lifecycle, Surface::Current, rows);
 		let published = acc.roll(now(1_000)).unwrap();
 		let columns = surface(&published, MetricsDomain::Lifecycle, Surface::Current);
-		let binding = column_view(columns, "binding").unwrap().unwrap();
+		let position = columns.layout.position("binding").unwrap();
 		assert_eq!(
-			binding.get_type(),
-			declared,
+			columns.layout.columns()[position].field_type.value_type,
+			Some(declared.clone()),
 			"binding must publish Option(Utf8) regardless of which row lands first"
 		);
-		assert_eq!(binding.len(), 2);
+		assert_eq!(column_values(columns, "binding").len(), 2);
 	}
 }
 
@@ -223,7 +222,7 @@ fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 	let total = surface(&published, MetricsDomain::StoreMultiRange, Surface::Total);
 	assert_eq!(column_values(total, "materializes"), vec![Value::Uint64(3), Value::Uint64(9)]);
 	assert!(
-		!total.schema_ref().fields().iter().any(|field| field.name() == "used"),
+		total.layout.position("used").is_none(),
 		"levels must not appear in a wide ::total surface"
 	);
 }
@@ -335,7 +334,7 @@ fn ts_is_the_roll_timestamp_on_every_row() {
 	let stamp = now(123_000);
 	let published = acc.roll(stamp).unwrap();
 	for p in &published {
-		for value in column_values(&p.columns, "ts") {
+		for value in column_values(p, "ts") {
 			assert_eq!(value, Value::DateTime(stamp));
 		}
 	}

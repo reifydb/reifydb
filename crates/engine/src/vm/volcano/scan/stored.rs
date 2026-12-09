@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_fingerprint},
 	layout::{LayoutColumn, RowLayout},
@@ -16,7 +15,6 @@ use reifydb_core::{
 	internal_error,
 };
 use reifydb_evaluate::tree::row::overlay_row;
-use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -438,10 +436,10 @@ pub(crate) fn overlay_layout(entries: Vec<ScanEntry>, source: String) -> Result<
 
 pub(crate) fn split_against(
 	layout: &RowLayout,
-	batch: &RecordBatch,
+	found: &RowLayout,
+	rows: Vec<Row>,
 	source: &str,
 ) -> Result<VecDeque<Row>, ValueError> {
-	let (found, rows) = split_batch(batch)?;
 	let mut picks = Vec::with_capacity(layout.columns().len());
 	for column in layout.columns() {
 		let Some(position) = found.position(&column.name) else {
@@ -450,7 +448,7 @@ pub(crate) fn split_against(
 		let expected = column.field_type.value_type.as_ref().map(ValueType::inner_type);
 		let given = found.columns()[position].field_type.value_type.as_ref().map(ValueType::inner_type);
 		let untyped_fits = given.is_none()
-			&& (batch.num_rows() == 0
+			&& (rows.is_empty()
 				|| matches!(column.field_type.value_type, Some(ValueType::Option(_))));
 		if expected != given && !untyped_fits {
 			return Err(internal_error!(

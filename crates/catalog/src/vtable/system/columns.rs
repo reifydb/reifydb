@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,44 +44,25 @@ impl BaseVTable for SystemColumnsTable {
 			return Ok(None);
 		}
 
-		let mut column_ids = Vec::new();
-		let mut object_ids = Vec::new();
-		let mut object_types = Vec::new();
-		let mut column_names = Vec::new();
-		let mut column_types = Vec::new();
-		let mut ordinals = Vec::new();
-		let mut auto_increments = Vec::new();
-		let mut dictionary_ids = Vec::new();
-		let mut dictionary_present = Vec::new();
-
-		let columns_list = CatalogStore::list_columns_all(txn)?;
-		for info in columns_list {
-			column_ids.push(info.column.id.0);
-			object_ids.push(info.object_id.as_u64());
-			object_types.push(info.object_id.kind_name());
-			column_names.push(info.column.name);
-			column_types.push(type_constraint_text(&info.column.constraint));
-			ordinals.push(u16::from(info.column.index.0));
-			auto_increments.push(info.column.auto_increment);
-			dictionary_ids.push(info.column.dictionary_id.map_or(0, |d| d.0));
-			dictionary_present.push(info.column.dictionary_id.is_some());
-		}
-
-		let columns = vec![
-			factory::uint64("id", column_ids),
-			factory::uint64("object_id", object_ids),
-			factory::utf8("object_kind", object_types),
-			factory::utf8("name", column_names),
-			factory::utf8("type", column_types),
-			factory::uint16("ordinal", ordinals),
-			factory::bool("auto_increment", auto_increments),
-			factory::uint64_with_bitvec("dictionary_id", dictionary_ids, dictionary_present),
-		];
+		let rows = CatalogStore::list_columns_all(txn)?
+			.into_iter()
+			.map(|info| {
+				let column_type = type_constraint_text(&info.column.constraint);
+				vec![
+					Value::uint64(info.column.id.0),
+					Value::uint64(info.object_id.as_u64()),
+					Value::utf8(info.object_id.kind_name()),
+					Value::utf8(info.column.name),
+					Value::utf8(column_type),
+					Value::uint16(u16::from(info.column.index.0)),
+					Value::bool(info.column.auto_increment),
+					info.column.dictionary_id.map_or(Value::none(), |d| Value::uint64(d.0)),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "object_id", "object_kind", "name", "type", "ordinal", "auto_increment", "dictionary_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

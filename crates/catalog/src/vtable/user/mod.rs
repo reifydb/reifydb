@@ -3,7 +3,7 @@
 
 pub mod registry;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::metrics::sample::MetricKind;
 use reifydb_value::value::value_type::ValueType;
 
@@ -41,5 +41,5 @@ impl UserVTableColumn {
 pub trait UserVTable: Clone + Send + Sync + 'static {
 	fn vtable(&self) -> Vec<UserVTableColumn>;
 
-	fn get(&self) -> RecordBatch;
+	fn get(&self) -> (RowLayout, Vec<Row>);
 }

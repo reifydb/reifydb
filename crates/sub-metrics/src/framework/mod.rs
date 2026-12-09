@@ -3,11 +3,12 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
+use reifydb_catalog::vtable::user::UserVTableColumn;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{column_view::ColumnView, system_columns::user_columns},
+	value::value_type::{ValueType, field::FieldType},
 };
 
 pub mod accumulator;
@@ -15,15 +16,33 @@ pub mod current;
 pub mod spec;
 pub mod surfaces;
 
-pub(crate) fn snapshot_rows(columns: &RecordBatch) -> Result<Vec<Params>, ValueError> {
-	let views = user_columns(columns)
-		.map(|(field, array)| Ok((field.name().clone(), ColumnView::try_from((array, field.as_ref()))?)))
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	Ok((0..columns.num_rows())
+pub(crate) fn surface_layout(columns: &[UserVTableColumn]) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(columns.iter().map(|column| {
+		let value_type = if column.undefined {
+			ValueType::Option(Box::new(column.data_type.clone()))
+		} else {
+			column.data_type.clone()
+		};
+		(
+			column.name.clone(),
+			FieldType {
+				value_type: Some(value_type),
+				..FieldType::default()
+			},
+		)
+	}))
+}
+
+pub(crate) fn snapshot_rows(layout: &RowLayout, rows: &[Row]) -> Vec<Params> {
+	rows.iter()
 		.map(|row| {
 			Params::Named(Arc::new(
-				views.iter().map(|(name, view)| (name.clone(), view.get_value(row))).collect::<HashMap<_, _>>(),
+				layout.columns()
+					.iter()
+					.map(|column| column.name.clone())
+					.zip(layout.values(row))
+					.collect::<HashMap<_, _>>(),
 			))
 		})
-		.collect())
+		.collect()
 }

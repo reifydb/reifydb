@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	internal_error,
 	metrics::sample::{MetricKind, Reading},
@@ -39,7 +39,8 @@ pub struct MetricsRow {
 pub struct PublishedSurface {
 	pub domain: MetricsDomain,
 	pub surface: Surface,
-	pub columns: RecordBatch,
+	pub layout: RowLayout,
+	pub rows: Vec<Row>,
 }
 
 pub struct MetricsAccumulator {
@@ -129,16 +130,20 @@ impl MetricsAccumulator {
 	pub fn roll(&mut self, now: DateTime) -> Result<Vec<PublishedSurface>, ValueError> {
 		let mut published = Vec::new();
 		for state in self.domains.values_mut() {
+			let (layout, rows) = build_surface(state, now, Surface::Current)?;
 			published.push(PublishedSurface {
 				domain: state.spec.domain,
 				surface: Surface::Current,
-				columns: build_surface(state, now, Surface::Current)?,
+				layout,
+				rows,
 			});
 			if state.spec.has_total {
+				let (layout, rows) = build_surface(state, now, Surface::Total)?;
 				published.push(PublishedSurface {
 					domain: state.spec.domain,
 					surface: Surface::Total,
-					columns: build_surface(state, now, Surface::Total)?,
+					layout,
+					rows,
 				});
 			}
 			advance_window(state);

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	catalog::Catalog,
@@ -45,41 +42,25 @@ impl BaseVTable for SystemRowShapeFields {
 
 		let shapes = self.catalog.cache.list_row_shapes();
 
-		let total_fields: usize = shapes.iter().map(|s| s.field_count()).sum();
-
-		let mut fingerprints = ColumnBuilder::with_capacity(ValueType::Uint64, total_fields);
-		let mut field_indices = ColumnBuilder::with_capacity(ValueType::Uint16, total_fields);
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);
-		let mut types = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);
-		let mut offsets = ColumnBuilder::with_capacity(ValueType::Uint32, total_fields);
-		let mut sizes = ColumnBuilder::with_capacity(ValueType::Uint32, total_fields);
-
-		for shape in shapes {
-			let fingerprint = *shape.fingerprint();
-
-			for (idx, field) in shape.fields().iter().enumerate() {
-				fingerprints.push(fingerprint);
-				field_indices.push(idx as u16);
-				names.push(field.name.as_str());
-				types.push(type_constraint_text(&field.constraint).as_str());
-				offsets.push(field.offset);
-				sizes.push(field.size);
-			}
-		}
-
-		let columns = vec![
-			fingerprints.finish("fingerprint"),
-			field_indices.finish("field_index"),
-			names.finish("name"),
-			types.finish("type"),
-			offsets.finish("offset"),
-			sizes.finish("size"),
-		];
+		let rows = shapes
+			.iter()
+			.flat_map(|shape| {
+				let fingerprint = *shape.fingerprint();
+				shape.fields().iter().enumerate().map(move |(idx, field)| {
+					vec![
+						Value::uint64(fingerprint),
+						Value::uint16(idx as u16),
+						Value::utf8(field.name.as_str()),
+						Value::utf8(type_constraint_text(&field.constraint)),
+						Value::uint32(field.offset),
+						Value::uint32(field.size),
+					]
+				})
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["fingerprint", "field_index", "name", "type", "offset", "size"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

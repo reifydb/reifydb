@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -47,30 +44,20 @@ impl BaseVTable for SystemNamespaces {
 			return Ok(None);
 		}
 
-		let mut namespace_ids = Vec::new();
-		let mut namespace_names = Vec::new();
-		let mut namespace_local_names = Vec::new();
-		let mut namespace_parent_ids = Vec::new();
-
-		let namespaces = CatalogStore::list_namespaces_all(txn)?;
-		for namespace in namespaces {
-			namespace_ids.push(namespace.id().0);
-			namespace_names.push(namespace.name().to_string());
-			namespace_local_names.push(namespace.local_name().to_string());
-			namespace_parent_ids.push(namespace.parent_id().0);
-		}
-
-		let columns = vec![
-			factory::uint64("id", namespace_ids),
-			factory::utf8("name", namespace_names),
-			factory::utf8("local_name", namespace_local_names),
-			factory::uint64("parent_id", namespace_parent_ids),
-		];
+		let rows = CatalogStore::list_namespaces_all(txn)?
+			.into_iter()
+			.map(|namespace| {
+				vec![
+					Value::uint64(namespace.id().0),
+					Value::utf8(namespace.name()),
+					Value::utf8(namespace.local_name()),
+					Value::uint64(namespace.parent_id().0),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "name", "local_name", "parent_id"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::vtable::VTable,
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -49,22 +46,15 @@ impl BaseVTable for SystemOperators {
 
 		let operators = CatalogStore::list_operators_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, operators.len());
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, operators.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, operators.len());
-
-		for (flow, operator) in operators {
-			ids.push(operator.id.0);
-			flow_ids.push(flow.0);
-			kinds.push(operator.ty.label());
-		}
-
-		let columns = vec![ids.finish("id"), flow_ids.finish("flow_id"), kinds.finish("kind")];
+		let rows = operators
+			.into_iter()
+			.map(|(flow, operator)| {
+				vec![Value::uint64(operator.id.0), Value::uint64(flow.0), Value::utf8(operator.ty.label())]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "flow_id", "kind"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

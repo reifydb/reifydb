@@ -3,12 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::catalog::{sumtype::SumTypeKind, vtable::VTable},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{sumtype::SumTypeKind, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
 	CatalogStore,
@@ -52,22 +49,13 @@ impl BaseVTable for SystemEnums {
 			.filter(|st| st.kind == SumTypeKind::Enum)
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, sumtypes.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, sumtypes.len());
-		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, sumtypes.len());
-
-		for st in sumtypes {
-			ids.push(st.id.0);
-			namespaces.push(st.namespace.0);
-			names.push(st.name.as_str());
-		}
-
-		let columns = vec![ids.finish("id"), namespaces.finish("namespace_id"), names.finish("name")];
+		let rows = sumtypes
+			.into_iter()
+			.map(|st| vec![Value::uint64(st.id.0), Value::uint64(st.namespace.0), Value::utf8(st.name)])
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "namespace_id", "name"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {
