@@ -3,14 +3,9 @@
 
 use std::num::NonZeroU64;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
-	value::column::factory::{
-		int8, int16, int32, int64, int128, none_typed, typed_default, uint8, uint16, uint32, uint64, uint128,
-	},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -35,27 +30,26 @@ impl ColumnSequence {
 		object: impl Into<ObjectId>,
 		column: ColumnId,
 		count: u64,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
+	) -> Result<Vec<Value>, ValueError> {
 		let column = CatalogStore::get_column(&mut txn.as_transaction(), column)?;
 		let key = ColumnSequenceKey::new(object, column.id);
-		let name = column.name.as_str();
 		let ty = column.constraint.get_type();
 		let Some(count) = NonZeroU64::new(count) else {
-			return Ok(typed_default(name, ty, 0));
+			return Ok(Vec::new());
 		};
 
 		Ok(match ty {
-			ValueType::Int8 => int8(name, GeneratorI8::next_run(txn, &key, count)?),
-			ValueType::Int16 => int16(name, GeneratorI16::next_run(txn, &key, count)?),
-			ValueType::Int32 => int32(name, GeneratorI32::next_run(txn, &key, count)?),
-			ValueType::Int64 => int64(name, GeneratorI64::next_run(txn, &key, count)?),
-			ValueType::Int128 => int128(name, GeneratorI128::next_run(txn, &key, count)?),
-			ValueType::Uint8 => uint8(name, GeneratorU8::next_run(txn, &key, count)?),
-			ValueType::Uint16 => uint16(name, GeneratorU16::next_run(txn, &key, count)?),
-			ValueType::Uint32 => uint32(name, GeneratorU32::next_run(txn, &key, count)?),
-			ValueType::Uint64 => uint64(name, GeneratorU64::next_run(txn, &key, count)?),
-			ValueType::Uint128 => uint128(name, GeneratorU128::next_run(txn, &key, count)?),
-			_ => none_typed(name, ty, count.get() as usize),
+			ValueType::Int8 => GeneratorI8::next_run(txn, &key, count)?.map(Value::Int8).collect(),
+			ValueType::Int16 => GeneratorI16::next_run(txn, &key, count)?.map(Value::Int16).collect(),
+			ValueType::Int32 => GeneratorI32::next_run(txn, &key, count)?.map(Value::Int32).collect(),
+			ValueType::Int64 => GeneratorI64::next_run(txn, &key, count)?.map(Value::Int64).collect(),
+			ValueType::Int128 => GeneratorI128::next_run(txn, &key, count)?.map(Value::Int128).collect(),
+			ValueType::Uint8 => GeneratorU8::next_run(txn, &key, count)?.map(Value::Uint8).collect(),
+			ValueType::Uint16 => GeneratorU16::next_run(txn, &key, count)?.map(Value::Uint16).collect(),
+			ValueType::Uint32 => GeneratorU32::next_run(txn, &key, count)?.map(Value::Uint32).collect(),
+			ValueType::Uint64 => GeneratorU64::next_run(txn, &key, count)?.map(Value::Uint64).collect(),
+			ValueType::Uint128 => GeneratorU128::next_run(txn, &key, count)?.map(Value::Uint128).collect(),
+			_ => vec![Value::none_of(ty); count.get() as usize],
 		})
 	}
 

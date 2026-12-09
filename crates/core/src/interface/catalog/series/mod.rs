@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_value::{
 	error::ValueError,
@@ -14,10 +10,7 @@ use reifydb_value::{
 		container::wide_int_array::wide_at,
 		datetime::DateTime,
 		sumtype::SumTypeId,
-		value_type::{
-			ValueType,
-			field::{FieldType, to_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -30,7 +23,6 @@ use crate::{
 		key::PrimaryKey,
 	},
 	return_internal_error,
-	value::column::{builder::ColumnBuilder, factory},
 };
 
 const SERIES_PARTITION_METADATA_WIDTH: usize = 56;
@@ -227,17 +219,11 @@ impl Series {
 		self.key.key_from_u64(v, self.key_column_type())
 	}
 
-	pub fn key_column_data(&self, keys: Vec<u64>) -> (FieldRef, ArrayRef) {
-		match self.key_column_type() {
-			Some(ty) => {
-				let mut builder = ColumnBuilder::with_capacity(ty.clone(), keys.len());
-				for k in keys {
-					builder.push_value(self.key.key_from_u64(k, Some(ty.clone())));
-				}
-				builder.finish(self.key.column())
-			}
-			None => factory::uint64(self.key.column(), keys),
-		}
+	pub fn key_field(&self) -> (String, FieldType) {
+		(
+			self.key.column().to_string(),
+			declared_field(self.key_column_type().unwrap_or(ValueType::Uint64)),
+		)
 	}
 
 	pub fn data_columns(&self) -> impl Iterator<Item = &Column> {
@@ -245,17 +231,23 @@ impl Series {
 		self.columns.iter().filter(move |c| c.name != key_column)
 	}
 
-	pub fn encoding_user_fields(&self) -> Vec<FieldRef> {
-		let mut fields = vec![self.key_column_data(Vec::new()).0];
+	pub fn encoding_user_fields(&self) -> Vec<(String, FieldType)> {
+		let mut fields = vec![self.key_field()];
 		if self.tag.is_some() {
-			fields.push(factory::uint8("tag", Vec::new()).0);
+			fields.push((
+				"tag".to_string(),
+				FieldType {
+					value_type: Some(ValueType::Uint8),
+					..FieldType::default()
+				},
+			));
 		}
 		for column in self.data_columns() {
 			let declared = column.constraint.get_type();
-			fields.push(match column.dictionary_id {
-				Some(id) => Arc::new(to_field(
-					&column.name,
-					&FieldType {
+			fields.push((
+				column.name.clone(),
+				match column.dictionary_id {
+					Some(id) => FieldType {
 						value_type: Some(match declared {
 							ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
 							_ => ValueType::DictionaryId,
@@ -263,11 +255,39 @@ impl Series {
 						dictionary_id: Some(id),
 						..FieldType::default()
 					},
-				)),
-				None => ColumnBuilder::with_capacity(declared, 0).finish(&column.name).0,
-			});
+					None => declared_field(declared),
+				},
+			));
 		}
 		fields
+	}
+}
+
+fn declared_field(declared: ValueType) -> FieldType {
+	match declared {
+		ValueType::Option(inner) => {
+			let inner = declared_field(*inner);
+			FieldType {
+				value_type: inner.value_type.map(|value_type| match value_type {
+					ValueType::Option(_) => value_type,
+					value_type => ValueType::Option(Box::new(value_type)),
+				}),
+				..inner
+			}
+		}
+		ValueType::Tuple(_) => FieldType {
+			value_type: Some(ValueType::Any),
+			..FieldType::default()
+		},
+		declared @ (ValueType::List(_) | ValueType::Record(_)) => FieldType {
+			value_type: Some(declared.clone()),
+			declared_type: Some(declared),
+			..FieldType::default()
+		},
+		declared => FieldType {
+			value_type: Some(declared),
+			..FieldType::default()
+		},
 	}
 }
 

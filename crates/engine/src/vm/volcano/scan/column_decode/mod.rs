@@ -8,13 +8,9 @@ use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError, r
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
 	error::StoreColumnError,
-	native::dtype_of,
+	native::{dtype_of, with_nullable},
 };
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{system_columns::SystemColumn, value_type::field::to_field},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 use vortex_array::{ArrayRef, IntoArray, arrays::ChunkedArray};
 
 pub struct BlockDecoder {
@@ -57,8 +53,12 @@ impl BlockDecoder {
 		let user_fields = header
 			.user
 			.iter()
-			.map(|c| BlockField::from_field(&Arc::new(to_field(&c.name, &c.field_type).with_nullable(c.nullable))))
-			.collect::<Result<Vec<_>, _>>()?;
+			.map(|c| BlockField {
+				name: c.name.clone(),
+				field_type: with_nullable(c.field_type.clone(), c.nullable),
+				nullable: c.nullable,
+			})
+			.collect::<Vec<_>>();
 		let config = deserialize_encoding_config(&header.name, &header.config)?;
 		let bound = encoding.bind(&user_fields, &config)?;
 		let user = bound.decode(header.version, stored)?;

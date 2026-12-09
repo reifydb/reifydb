@@ -4,12 +4,11 @@
 pub mod error;
 pub mod registry;
 
-use arrow_schema::FieldRef;
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		value_type::field::{FieldType, from_field},
+		value_type::field::FieldType,
 	},
 };
 use vortex_array::ArrayRef;
@@ -19,16 +18,6 @@ pub struct BlockField {
 	pub name: String,
 	pub field_type: FieldType,
 	pub nullable: bool,
-}
-
-impl BlockField {
-	pub fn from_field(field: &FieldRef) -> Result<Self, ValueError> {
-		Ok(Self {
-			name: field.name().clone(),
-			field_type: from_field(field)?,
-			nullable: field.is_nullable(),
-		})
-	}
 }
 
 pub trait BlockEncoding: Send + Sync {

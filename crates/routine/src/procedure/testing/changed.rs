@@ -28,7 +28,7 @@ use reifydb_value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field},
+			field::FieldType,
 		},
 	},
 };
@@ -198,9 +198,8 @@ fn resolve_object(
 			let ns = catalog
 				.find_namespace(txn, series.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			let (key, _) = series.key_column_data(vec![]);
 			let data: Vec<Column> = series.data_columns().cloned().collect();
-			let layout = source_layout(Some((key.name().clone(), from_field(&key)?)), &data, &[])?;
+			let layout = source_layout(Some(series.key_field()), &data, &[])?;
 			Ok((format!("{}::{}", ns.name(), series.name), layout))
 		}
 		ObjectId::Dictionary(dict_id) => {

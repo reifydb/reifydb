@@ -29,7 +29,6 @@ use reifydb_value::{
 	value::{
 		Value,
 		blob::Blob,
-		column_view::ColumnView,
 		constraint::{TypeConstraint, precision::Precision, scale::Scale},
 		date::Date,
 		datetime::DateTime,
@@ -414,7 +413,7 @@ fn per_cell_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
 					.catalog
 					.column_sequence_next_values(&mut txn, fixture.table.id, column.id, 1)
 					.unwrap();
-				value = ColumnView::try_from(&drawn).unwrap().get_value(0);
+				value = drawn[0].clone();
 			}
 			let resolved = ResolvedColumn::new(
 				Fragment::internal(&column.name),

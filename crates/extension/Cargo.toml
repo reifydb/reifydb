@@ -18,9 +18,6 @@ default = []
 wasm = ["dep:reifydb-wasm", "reifydb-wasm/runtime"]
 
 [dependencies]
-arrow-array = { workspace = true }
-arrow-buffer = { workspace = true }
-arrow-schema = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-flow-async = { workspace = true, features = ["runtime"] }
@@ -40,6 +37,8 @@ tracing = { workspace = true }
 vortex-array = { workspace = true }
 
 [dev-dependencies]
+arrow-array = { workspace = true }
+arrow-schema = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true }
 tempfile = { workspace = true }

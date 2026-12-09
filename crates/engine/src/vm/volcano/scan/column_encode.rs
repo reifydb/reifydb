@@ -36,11 +36,15 @@ pub fn encode_series_block(
 	let (system, user): (Vec<_>, Vec<_>) =
 		columns.into_iter().partition(|column| SystemColumn::from_name(&column.name).is_some());
 	let name = encoding.name.as_str();
-	let expected = series
+	let expected: Vec<BlockField> = series
 		.encoding_user_fields()
-		.iter()
-		.map(BlockField::from_field)
-		.collect::<Result<Vec<_>, _>>()?;
+		.into_iter()
+		.map(|(name, field_type)| BlockField {
+			name,
+			nullable: nullable(&field_type),
+			field_type,
+		})
+		.collect();
 	let rows = user.first().map(|column| column.array.len()).unwrap_or(0);
 	let mut user_fields: Vec<BlockField> = user
 		.iter()

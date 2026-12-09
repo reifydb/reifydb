@@ -21,7 +21,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, column_view::ColumnView, constraint::Constraint, dictionary::DictionaryId, partition::Partition,
+		Value, constraint::Constraint, dictionary::DictionaryId, partition::Partition,
 		sumtype::SumTypeId,
 	},
 };
@@ -124,9 +124,8 @@ pub(crate) fn fill_sequences(
 	for (index, rows) in fills {
 		let column = &columns[index];
 		let drawn = catalog.column_sequence_next_values(txn, object, column.id, rows.len() as u64)?;
-		let view = ColumnView::try_from(&drawn)?;
 		for (next, row) in rows.into_iter().enumerate() {
-			cast.rows[row][index] = view.get_value(next);
+			cast.rows[row][index] = drawn[next].clone();
 		}
 	}
 	Ok(())

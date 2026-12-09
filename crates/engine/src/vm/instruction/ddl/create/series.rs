@@ -12,7 +12,10 @@ use reifydb_evaluate::stack::Variable;
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_rql::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
-use reifydb_value::{error::ValueError, value::Value};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::vm::{instruction::result::result_rows, services::Services};
 
@@ -44,11 +47,15 @@ pub(crate) fn create_series(
 			.into());
 		};
 		let config = deserialize_encoding_config(&encoding.name, &encoding.config)?;
-		let user_fields = result
+		let user_fields: Vec<BlockField> = result
 			.encoding_user_fields()
-			.iter()
-			.map(BlockField::from_field)
-			.collect::<Result<Vec<_>, _>>()?;
+			.into_iter()
+			.map(|(name, field_type)| BlockField {
+				name,
+				nullable: matches!(field_type.value_type, None | Some(ValueType::Option(_))),
+				field_type,
+			})
+			.collect();
 		let bound = block_encoding.bind(&user_fields, &config)?;
 		let stored_fields = bound.stored_fields();
 		for column in once(result.key.column()).chain(result.tag.is_some().then_some("tag")) {

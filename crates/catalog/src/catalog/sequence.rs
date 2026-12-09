@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::interface::catalog::{
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
@@ -88,7 +86,7 @@ impl Catalog {
 		object: impl Into<ObjectId>,
 		column: ColumnId,
 		count: u64,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
+	) -> Result<Vec<Value>, ValueError> {
 		ColumnSequence::next_values(txn, object, column, count)
 	}
 

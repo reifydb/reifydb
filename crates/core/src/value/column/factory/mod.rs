@@ -100,9 +100,6 @@ macro_rules! native_factory_with_bitvec {
 			column(name, $value_type, native::<$arrow>(values, nulls))
 		}
 	};
-	($name:ident, $name_bv:ident, $arrow:ty, $t:ty, $value_type:expr) => {
-		native_factory_with_bitvec!($name, $name_bv, $arrow, $t, $value_type, |v| v);
-	};
 }
 
 macro_rules! built_factory {
@@ -138,7 +135,7 @@ native_factory!(int64, Int64Type, i64, ValueType::Int64);
 native_factory!(uint8, UInt8Type, u8, ValueType::Uint8);
 native_factory!(uint16, UInt16Type, u16, ValueType::Uint16);
 native_factory!(uint32, UInt32Type, u32, ValueType::Uint32);
-native_factory_with_bitvec!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
+native_factory!(uint64, UInt64Type, u64, ValueType::Uint64);
 
 built_factory!(int128, i128, ValueType::Int128, wide_array);
 built_factory!(uint128, u128, ValueType::Uint128, wide_array);
