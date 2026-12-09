@@ -3,7 +3,7 @@
 
 use postcard::{from_bytes, to_allocvec};
 use reifydb_macro::catalog_shape;
-use reifydb_value::value::{Value, blob::Blob};
+use reifydb_value::value::{Value, blob::Blob, datetime::DateTime};
 
 catalog_shape! {
 	pub(crate) column_block {
@@ -17,6 +17,7 @@ catalog_shape! {
 		partition_lo: u64?,
 		row_count: u64,
 		partition_values: blob,
+		newest_updated_at: DateTime,
 	}
 }
 

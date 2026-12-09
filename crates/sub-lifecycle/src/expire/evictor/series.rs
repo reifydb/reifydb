@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	interface::catalog::{
-		id::buffer::SeriesId, ringbuffer::EvictionVisibility, series::SeriesPartitionMetadata,
+		column_block::{ColumnBlock, ColumnBlockSource},
+		id::buffer::SeriesId,
+		ringbuffer::EvictionVisibility,
+		series::SeriesPartitionMetadata,
 		storage::StorageId,
 	},
 	key::{
@@ -51,9 +54,65 @@ impl Evictor {
 				*budget -= 1;
 			}
 			if drained {
-				return Ok(());
+				break;
 			}
 		}
+		if *budget == 0 || matches!(eviction, EvictionVisibility::Visible) {
+			return Ok(());
+		}
+		let rows = self.evict_series_blocks(id, expiry_floor)?;
+		stats.rows_expired += rows;
+		if rows > 0 {
+			*budget -= 1;
+		}
+		Ok(())
+	}
+
+	#[instrument(name = "lifecycle::expire::evict::series_blocks", level = "trace", skip_all)]
+	fn evict_series_blocks(&self, id: SeriesId, expiry_floor: InstantFloor) -> Result<u64, ValueError> {
+		let catalog = self.engine.catalog();
+		let mut admin = self.engine.begin_admin(IdentityId::system())?;
+		if catalog.find_series(&mut Transaction::Admin(&mut admin), id)?.is_none() {
+			return Ok(0);
+		}
+		let expired: Vec<ColumnBlock> = catalog
+			.list_column_blocks_for_series(&mut Transaction::Admin(&mut admin), id)?
+			.into_iter()
+			.filter(|block| block.newest_updated_at < expiry_floor.instant())
+			.collect();
+		if expired.is_empty() {
+			return Ok(0);
+		}
+
+		let mut dropped_by_partition: HashMap<Partition, u64> = HashMap::new();
+		for block in &expired {
+			catalog.drop_column_block(&mut admin, block.id)?;
+			let ColumnBlockSource::Series {
+				partition,
+				..
+			} = block.source;
+			*dropped_by_partition.entry(partition.unwrap_or_default()).or_default() += block.row_count;
+		}
+		let dropped = dropped_by_partition.values().sum();
+		let (partitions, counts): (Vec<Partition>, Vec<u64>) = dropped_by_partition.into_iter().unzip();
+		let found = catalog.find_series_metadata(&mut Transaction::Admin(&mut admin), id, &partitions)?;
+		let updates: Vec<_> = partitions
+			.into_iter()
+			.zip(counts)
+			.zip(found)
+			.filter_map(|((partition, count), metadata)| {
+				let mut metadata = metadata?;
+				lower_row_count(&mut metadata, count);
+				let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
+					lower_row_count(latest, count);
+					Ok(())
+				};
+				Some((partition, metadata, change))
+			})
+			.collect();
+		catalog.update_series_metadata_rebased_txn(&mut Transaction::Admin(&mut admin), id, updates)?;
+		admin.commit()?;
+		Ok(dropped)
 	}
 
 	#[instrument(name = "lifecycle::expire::evict::series_batch", level = "trace", skip_all)]
@@ -128,5 +187,13 @@ impl Evictor {
 		catalog.update_series_metadata_rebased_txn(&mut Transaction::Command(&mut txn), series.id, updates)?;
 		txn.commit()?;
 		Ok((deleted, drained))
+	}
+}
+
+fn lower_row_count(metadata: &mut SeriesPartitionMetadata, count: u64) {
+	metadata.row_count = metadata.row_count.saturating_sub(count);
+	if metadata.row_count == 0 {
+		metadata.oldest_key = 0;
+		metadata.newest_key = 0;
 	}
 }

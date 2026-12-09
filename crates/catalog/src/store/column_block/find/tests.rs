@@ -14,7 +14,7 @@ use reifydb_core::{
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, partition::Partition};
+use reifydb_value::value::{Value, datetime::DateTime, partition::Partition};
 
 use crate::{CatalogStore, store::column_block::create::ColumnBlockToCreate};
 
@@ -34,6 +34,7 @@ fn partitioned_series_to_create(
 		},
 		row_count: 0,
 		partition_values: vec![Value::Utf8(region.to_string())],
+		newest_updated_at: DateTime::default(),
 	}
 }
 
@@ -48,6 +49,7 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
+		newest_updated_at: DateTime::default(),
 	}
 }
 
@@ -60,6 +62,7 @@ fn table_to_create(table: u64, commit_version: u64) -> ColumnBlockToCreate {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
+		newest_updated_at: DateTime::default(),
 	}
 }
 

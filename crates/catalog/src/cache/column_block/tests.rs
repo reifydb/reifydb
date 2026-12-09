@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::id::object::NamespaceId;
-use reifydb_value::value::Value;
+use reifydb_value::value::{Value, datetime::DateTime};
 
 use super::*;
 
@@ -18,6 +18,7 @@ fn series_block(id: u64, series_id: u64, bucket_start: u64) -> ColumnBlock {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
+		newest_updated_at: DateTime::default(),
 	}
 }
 
@@ -33,6 +34,7 @@ fn partitioned_series_block(id: u64, series_id: u64, bucket_start: u64, partitio
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
+		newest_updated_at: DateTime::default(),
 	}
 }
 
@@ -46,6 +48,7 @@ fn table_block(id: u64, table_id: u64, commit_version: u64) -> ColumnBlock {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
+		newest_updated_at: DateTime::default(),
 	}
 }
 

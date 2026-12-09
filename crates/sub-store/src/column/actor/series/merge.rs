@@ -178,6 +178,10 @@ impl SeriesMaterializationActor {
 				},
 				row_count,
 				partition_values: scope.values.to_vec(),
+				newest_updated_at: inputs
+					.iter()
+					.map(|input| input.newest_updated_at)
+					.fold(inputs[0].newest_updated_at, Ord::max),
 			},
 		)?;
 		for input in inputs {
@@ -188,6 +192,7 @@ impl SeriesMaterializationActor {
 	}
 
 	#[inline]
+	#[allow(clippy::too_many_arguments)]
 	pub(crate) fn create_block_and_drain_rows(
 		&self,
 		admin: &mut AdminTransaction,
@@ -196,6 +201,7 @@ impl SeriesMaterializationActor {
 		bucket: &Bucket,
 		keys: &[TaggedKey],
 		data: Arc<BlockData>,
+		newest_updated_at: DateTime,
 	) -> Result<(), ValueError> {
 		let stored_partition = if series.partition_by.is_empty() {
 			None
@@ -214,6 +220,7 @@ impl SeriesMaterializationActor {
 				},
 				row_count: data.len() as u64,
 				partition_values: scope.values.to_vec(),
+				newest_updated_at,
 			},
 		)?;
 		admin.remove_silent(keys.to_vec())?;

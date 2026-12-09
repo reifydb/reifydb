@@ -12,7 +12,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition},
+	value::{Value, datetime::DateTime, partition::Partition},
 };
 
 use crate::{
@@ -29,6 +29,7 @@ pub struct ColumnBlockToCreate {
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
+	pub newest_updated_at: DateTime,
 }
 
 impl CatalogStore {
@@ -46,6 +47,7 @@ impl CatalogStore {
 			source: to_create.source,
 			row_count: to_create.row_count,
 			partition_values: to_create.partition_values,
+			newest_updated_at: to_create.newest_updated_at,
 		})
 	}
 
@@ -75,6 +77,7 @@ impl CatalogStore {
 
 		column_block::set_row_count(&mut row, to_create.row_count);
 		column_block::set_partition_values(&mut row, &serialize_partition_values(&to_create.partition_values));
+		column_block::set_newest_updated_at(&mut row, to_create.newest_updated_at);
 
 		txn.set(vec![(ColumnBlockKey::new(id).into(), row.freeze().into())])?;
 		Ok(())

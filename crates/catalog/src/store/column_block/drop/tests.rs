@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::partition::Partition;
+use reifydb_value::value::{datetime::DateTime, partition::Partition};
 
 use crate::{CatalogStore, store::column_block::create::ColumnBlockToCreate};
 
@@ -32,6 +32,7 @@ fn test_drop_table_column_block_removes_primary_and_link_rows() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();
@@ -63,6 +64,7 @@ fn test_drop_series_bucket_column_block_removes_link_row() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();
@@ -107,6 +109,7 @@ fn test_drop_does_not_affect_other_blocks() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();
@@ -120,6 +123,7 @@ fn test_drop_does_not_affect_other_blocks() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();

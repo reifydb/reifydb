@@ -3,7 +3,7 @@
 
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition},
+	value::{Value, datetime::DateTime, partition::Partition},
 };
 use serde::{Deserialize, Serialize, de};
 
@@ -60,6 +60,7 @@ pub struct ColumnBlock {
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
+	pub newest_updated_at: DateTime,
 }
 
 impl ColumnBlock {

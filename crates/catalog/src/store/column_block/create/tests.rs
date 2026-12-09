@@ -12,6 +12,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_value::value::datetime::DateTime;
 
 use crate::{CatalogStore, store::column_block::create::ColumnBlockToCreate};
 
@@ -29,6 +30,7 @@ fn test_create_table_column_block() {
 			},
 			row_count: 42,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();
@@ -55,6 +57,7 @@ fn test_create_series_bucket_column_block() {
 			},
 			row_count: 50,
 			partition_values: Vec::new(),
+			newest_updated_at: DateTime::default(),
 		},
 	)
 	.unwrap();
