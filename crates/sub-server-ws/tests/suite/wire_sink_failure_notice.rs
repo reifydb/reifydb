@@ -14,7 +14,7 @@ use reifydb_runtime::context::{
 };
 use reifydb_sub_core::wire_sink::{ChangeDelivery, WireSink};
 use reifydb_sub_server::format::WireFormat;
-use reifydb_sub_server_ws::ephemeral_subscription::registry::{PushMessage, SubscriptionRegistry, WsWireSink};
+use reifydb_sub_server_ws::ephemeral_subscription::registry::{EphemeralSubscriptionRegistry, PushMessage, WsWireSink};
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::value::{
 	Value,

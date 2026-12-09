@@ -17,7 +17,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::common::{Column, Env, batch, col, column, compare, masked, strings, symbols, variable};
+use crate::tree::common::{Column, Env, batch, col, column, compare, masked, strings, symbols, variable};
 
 fn member(negated: bool) -> Expression {
 	Expression::In(InExpression {

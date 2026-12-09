@@ -18,7 +18,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::common::{ARITH_OPS, Env, arith, batch, col, column};
+use crate::tree::common::{ARITH_OPS, Env, arith, batch, col, column};
 
 type Answers = [[&'static str; 6]; 6];
 
