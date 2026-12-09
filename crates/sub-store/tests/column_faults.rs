@@ -5,7 +5,6 @@
 
 use std::{
 	collections::BTreeSet,
-	fs,
 	path::{Path, PathBuf},
 	sync::Arc,
 };
@@ -16,7 +15,7 @@ use reifydb::{
 };
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_runtime::io::fs::{
-	Len, Open, Unlink,
+	Len, Open, ReadDir, Unlink,
 	memory::{MemoryFs, SECTOR_BYTES},
 	testing::NoFaults as FsNoFaults,
 };
@@ -24,7 +23,7 @@ use reifydb_store_column::{device::BlockFileKey, store::ColumnStore, testing::No
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_test_harness::fixture::column::{
 	CorruptReads, FsEvent, LyingSync, MEMORY_ROOT, PauseOnObjectSyncDir, PauseOnRemove, SyncDirLog, TornWrites,
-	block_path, host_store, memory_store,
+	block_path, memory_store,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -35,6 +34,7 @@ use reifydb_value::{
 fn ticking() -> StorageConfig {
 	StorageConfig {
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
+		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
 	}
@@ -43,6 +43,7 @@ fn ticking() -> StorageConfig {
 fn idle() -> StorageConfig {
 	StorageConfig {
 		series_tick_interval: Duration::from_seconds(3600).unwrap(),
+		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
 	}
@@ -62,9 +63,9 @@ fn sqlite_db(path: &Path, config: StorageConfig, store: Option<ColumnStore>) -> 
 	TestDb::from(builder.build().expect("build"))
 }
 
-fn create_table(db: &TestDb) {
+fn create_series(db: &TestDb) {
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
+	db.admin("CREATE SERIES test::s { k: uint64, id: int32, name: utf8 } WITH { key: k }");
 }
 
 fn insert_rows(db: &TestDb, ids: impl IntoIterator<Item = u64>) {
@@ -72,44 +73,45 @@ fn insert_rows(db: &TestDb, ids: impl IntoIterator<Item = u64>) {
 		.into_iter()
 		.map(|i| {
 			format!(
-				"{{id: {}, name: \"{:x}\"}}",
+				"{{k: {}, id: {}, name: \"{:x}\"}}",
+				i,
 				(i * 7919) % 100_003,
 				i.wrapping_mul(2_654_435_761) % (1 << 32)
 			)
 		})
 		.collect();
-	db.command(&format!("INSERT test::t [{}]", rows.join(", ")));
+	db.command(&format!("INSERT test::s [{}]", rows.join(", ")));
 }
 
-fn table_blocks(db: &TestDb) -> Vec<ColumnBlock> {
+fn series_blocks(db: &TestDb) -> Vec<ColumnBlock> {
 	let engine = db.engine();
 	let catalog = engine.catalog();
 	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
 	let mut tx = Transaction::Query(&mut txn);
 	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	let table = catalog.find_table_by_name(&mut tx, namespace.id(), "t").expect("find table").expect("table");
-	catalog.list_column_blocks_for_table(&mut tx, table.id).expect("list table blocks")
+	let series = catalog.find_series_by_name(&mut tx, namespace.id(), "s").expect("find series").expect("series");
+	catalog.list_column_blocks_for_series(&mut tx, series.id).expect("list series blocks")
 }
 
-fn table_id(db: &TestDb) -> u64 {
+fn series_id(db: &TestDb) -> u64 {
 	let engine = db.engine();
 	let catalog = engine.catalog();
 	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
 	let mut tx = Transaction::Query(&mut txn);
 	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	catalog.find_table_by_name(&mut tx, namespace.id(), "t").expect("find table").expect("table").id.0
+	catalog.find_series_by_name(&mut tx, namespace.id(), "s").expect("find series").expect("series").id.0
 }
 
 fn await_block(db: &TestDb, rows: u64) -> ColumnBlock {
 	poll_until(
-		|| table_blocks(db).into_iter().find(|block| block.row_count == rows),
+		|| series_blocks(db).into_iter().find(|block| block.row_count == rows),
 		Duration::from_seconds(5).unwrap().to_std(),
 	)
-	.unwrap_or_else(|| panic!("no {rows}-row table block was committed within 5 seconds"))
+	.unwrap_or_else(|| panic!("no {rows}-row series block was committed within 5 seconds"))
 }
 
 fn column_query(db: &TestDb) -> ExecutionResult {
-	db.engine().query_column_as(IdentityId::root(), "from test::t", Params::None)
+	db.engine().query_as(IdentityId::root(), "from test::s", Params::None)
 }
 
 fn row_count(result: &ExecutionResult) -> usize {
@@ -129,11 +131,11 @@ fn assert_scan_fails_with_column_error(result: &ExecutionResult, what: &str) {
 	assert!(result.frames.is_empty(), "no partial frames may accompany the error");
 }
 
-fn file_names(dir: &Path) -> BTreeSet<u64> {
-	fs::read_dir(dir)
+fn file_names(memory: &MemoryFs, dir: &Path) -> BTreeSet<u64> {
+	memory.read_dir(dir)
 		.expect("list the object folder")
-		.map(|entry| {
-			let path = entry.expect("read folder entry").path();
+		.into_iter()
+		.map(|path| {
 			let stem = path.file_stem().expect("block file has a name").to_string_lossy().to_string();
 			stem.parse()
 				.unwrap_or_else(|_| panic!("unexpected file in the object folder: {}", path.display()))
@@ -146,7 +148,7 @@ fn a_torn_block_write_fails_the_column_scan_instead_of_returning_rows() {
 	// Otherwise the first sector of a block reads as the whole block after a power cut mid-write.
 	let memory = MemoryFs::new();
 	let db = memory_db(memory_store(memory.clone(), Arc::new(TornWrites), Arc::new(NoFaults)).expect("store"));
-	create_table(&db);
+	create_series(&db);
 	insert_rows(&db, 0..2000);
 	let block = await_block(&db, 2000);
 	let path = block_path(Path::new(MEMORY_ROOT), &BlockFileKey::of(&block));
@@ -160,7 +162,7 @@ fn a_torn_block_write_fails_the_column_scan_instead_of_returning_rows() {
 fn a_corrupt_block_read_fails_the_column_scan_instead_of_returning_rows() {
 	// Otherwise flipped bits on a read decode as a block and the scan returns wrong rows.
 	let db = memory_db(memory_store(MemoryFs::new(), Arc::new(CorruptReads), Arc::new(NoFaults)).expect("store"));
-	create_table(&db);
+	create_series(&db);
 	insert_rows(&db, 0..3);
 	await_block(&db, 3);
 
@@ -169,10 +171,10 @@ fn a_corrupt_block_read_fails_the_column_scan_instead_of_returning_rows() {
 
 #[test]
 fn a_cataloged_block_whose_file_is_gone_fails_the_scan_instead_of_reading_empty() {
-	// Otherwise a lost file looks like an empty table.
+	// Otherwise a lost file looks like an empty series.
 	let memory = MemoryFs::new();
 	let db = memory_db(memory_store(memory.clone(), Arc::new(FsNoFaults), Arc::new(NoFaults)).expect("store"));
-	create_table(&db);
+	create_series(&db);
 	insert_rows(&db, 0..3);
 	let block = await_block(&db, 3);
 	memory.unlink(&block_path(Path::new(MEMORY_ROOT), &BlockFileKey::of(&block))).expect("unlink block file");
@@ -200,7 +202,7 @@ fn an_honest_sync_keeps_a_committed_block_through_a_crash() {
 	{
 		let store = memory_store(memory.clone(), Arc::new(FsNoFaults), Arc::new(NoFaults)).expect("store");
 		let mut db = sqlite_db(&db_path, ticking(), Some(store));
-		create_table(&db);
+		create_series(&db);
 		insert_rows(&db, 0..3);
 		await_block(&db, 3);
 		db.stop();
@@ -224,7 +226,7 @@ fn a_lying_sync_loses_the_block_and_the_scan_fails_instead_of_reading_empty() {
 	{
 		let store = memory_store(memory.clone(), Arc::new(LyingSync), Arc::new(NoFaults)).expect("store");
 		let mut db = sqlite_db(&db_path, ticking(), Some(store));
-		create_table(&db);
+		create_series(&db);
 		insert_rows(&db, 0..3);
 		await_block(&db, 3);
 		db.stop();
@@ -240,41 +242,46 @@ fn a_lying_sync_loses_the_block_and_the_scan_fails_instead_of_reading_empty() {
 #[test]
 fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_latest_reads() {
 	// Otherwise a crash at the old-file delete can lose the latest block or its file.
-	let dir = tempfile::tempdir().expect("create test dir");
-	let root = dir.path().join("column");
+	let memory = MemoryFs::new();
 	let (hook, pause) = PauseOnRemove::new();
 	let hook = Arc::new(hook);
 	let db = TestDb::from(
 		db_embedded::memory()
 			.with_storage_config(StorageConfig {
-				series_merge_file_delay: Duration::from_milliseconds(100).unwrap(),
+				series_merge_file_delay: Duration::from_seconds(1).unwrap(),
 				..ticking()
 			})
-			.with_column_store(host_store(root.clone(), hook.clone()).expect("store"))
+			.with_column_store(memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"))
 			.build()
 			.expect("build"),
 	);
-	create_table(&db);
+	create_series(&db);
 	insert_rows(&db, 0..1);
-	let first = await_block(&db, 1);
-	hook.target(first.id.0);
+	let oldest = await_block(&db, 1);
 	insert_rows(&db, 1..2);
+	let merged = await_block(&db, 2);
+	let folder = Path::new(MEMORY_ROOT).join(series_id(&db).to_string());
+	// The sweep must remove files in ascending name order, otherwise the older merged input still sits beside the paused one.
+	let first = file_names(&memory, &folder)
+		.into_iter()
+		.find(|name| *name != oldest.id.0 && *name != merged.id.0)
+		.expect("the second merged input must still have its file before the sweep delay passes");
+	hook.target(first);
 
 	let removing =
 		pause.reached(Duration::from_seconds(5).unwrap()).expect("the old file delete was never reached");
 
-	assert_eq!(removing, first.id.0, "the delete must target the previous block");
-	let blocks = table_blocks(&db);
+	assert_eq!(removing, first, "the delete must target the previous block");
+	let blocks = series_blocks(&db);
 	assert_eq!(blocks.len(), 1, "the catalog must already have dropped the old row when its file is deleted");
 	assert_eq!(blocks[0].row_count, 2, "the committed row must be the latest block");
 	let latest = BlockFileKey::of(&blocks[0]);
-	let folder = root.join(latest.dir.to_string());
 	assert_eq!(
-		file_names(&folder),
-		BTreeSet::from([first.id.0, latest.name]),
+		file_names(&memory, &folder),
+		BTreeSet::from([first, latest.name]),
 		"a crash here must leave the old file as an orphan next to the latest"
 	);
-	let restarted = ColumnStore::host(root.clone()).expect("reopen column dir");
+	let restarted = memory_store(memory.clone(), Arc::new(FsNoFaults), Arc::new(NoFaults)).expect("reopen column dir");
 	let data = restarted
 		.open(&latest)
 		.expect("open latest block")
@@ -285,7 +292,7 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 
 	pause.release();
 	poll_until(
-		|| (file_names(&folder) == BTreeSet::from([latest.name])).then_some(()),
+		|| (file_names(&memory, &folder) == BTreeSet::from([latest.name])).then_some(()),
 		Duration::from_seconds(5).unwrap().to_std(),
 	)
 	.expect("the old file must be deleted once the delete runs");
@@ -297,16 +304,16 @@ fn the_block_row_stays_invisible_until_its_object_folder_is_synced() {
 	let (hook, pause) = PauseOnObjectSyncDir::new();
 	let hook = Arc::new(hook);
 	let db = memory_db(memory_store(MemoryFs::new(), hook.clone(), Arc::new(NoFaults)).expect("store"));
-	create_table(&db);
-	let table = table_id(&db);
-	hook.target(table);
+	create_series(&db);
+	let series = series_id(&db);
+	hook.target(series);
 	insert_rows(&db, 0..3);
 
 	let syncing =
 		pause.reached(Duration::from_seconds(5).unwrap()).expect("the object folder sync was never reached");
 
-	assert_eq!(syncing, PathBuf::from(MEMORY_ROOT).join(table.to_string()));
-	assert!(table_blocks(&db).is_empty(), "no block row may be visible before its folder is synced");
+	assert_eq!(syncing, PathBuf::from(MEMORY_ROOT).join(series.to_string()));
+	assert!(series_blocks(&db).is_empty(), "no block row may be visible before its folder is synced");
 	pause.release();
 	await_block(&db, 3);
 }
@@ -319,8 +326,8 @@ fn the_root_is_synced_once_per_new_object_folder_and_the_object_folder_once_per_
 	assert_eq!(log.paths(), vec![PathBuf::from("/")], "creating the root must sync its parent");
 
 	let db = memory_db(store);
-	create_table(&db);
-	let object = PathBuf::from(MEMORY_ROOT).join(table_id(&db).to_string());
+	create_series(&db);
+	let object = PathBuf::from(MEMORY_ROOT).join(series_id(&db).to_string());
 	insert_rows(&db, 0..1);
 	await_block(&db, 1);
 	assert_folder_syncs(&log, &object);
@@ -349,7 +356,7 @@ fn assert_folder_syncs(log: &SyncDirLog, object: &Path) {
 	let folders = first_creates(&events);
 	assert!(
 		folders.iter().any(|(folder, _)| folder == object),
-		"the table's object folder must get a block: {events:?}"
+		"the series object folder must get a block: {events:?}"
 	);
 	let root_syncs: Vec<usize> = sync_indexes(&events, root);
 	assert_eq!(

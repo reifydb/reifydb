@@ -21,9 +21,9 @@ use reifydb_value::{
 
 const ROWS: usize = 3;
 
-const INSERT: &str = "INSERT test::t [{id: 1, tag: \"same\", note: none},\
-	 {id: 2, tag: \"same\", note: none},\
-	 {id: 3, tag: \"same\", note: none}]";
+const INSERT: &str = "INSERT test::s [{k: 1, id: 1, tag: \"same\", note: none},\
+	 {k: 2, id: 2, tag: \"same\", note: none},\
+	 {k: 3, id: 3, tag: \"same\", note: none}]";
 
 fn encoding_of(data: &BlockData, name: &str) -> String {
 	let (_, chunks) = data.column_by_name(name).unwrap_or_else(|| panic!("column {name} missing from block"));
@@ -46,15 +46,15 @@ fn assert_encodings(data: &BlockData, stage: &str) -> Vec<String> {
 	vec![tag, note, id]
 }
 
-fn table_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<(ColumnBlock, Arc<BlockData>)> {
+fn series_blocks(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<(ColumnBlock, Arc<BlockData>)> {
 	let engine = db.engine();
 	let catalog = engine.catalog();
 	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
 	let mut tx = Transaction::Query(&mut txn);
 	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	let table = catalog.find_table_by_name(&mut tx, namespace.id(), name).expect("find table").expect("table");
-	catalog.list_column_blocks_for_table(&mut tx, table.id)
-		.expect("list table blocks")
+	let series = catalog.find_series_by_name(&mut tx, namespace.id(), name).expect("find series").expect("series");
+	catalog.list_column_blocks_for_series(&mut tx, series.id)
+		.expect("list series blocks")
 		.into_iter()
 		.map(|block| {
 			let data = Arc::new(
@@ -77,6 +77,7 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 	let (block, compressed) = {
 		let storage_config = StorageConfig {
 			series_tick_interval: Duration::from_milliseconds(50).unwrap(),
+			series_seal_delay: Duration::from_milliseconds(0).unwrap(),
 			materialize: true,
 			..StorageConfig::default()
 		};
@@ -90,14 +91,14 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		);
 
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE TABLE test::t { id: int32, tag: utf8, note: Option(utf8) }");
+		db.admin("CREATE SERIES test::s { k: uint64, id: int32, tag: utf8, note: Option(utf8) } WITH { key: k }");
 		db.command(INSERT);
 
 		let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 		let block_store = storage.block_store().clone();
 
 		let (block, data) = poll_until(
-			|| table_blocks(&db, &block_store, "t").into_iter().find(|(_, b)| b.len() == ROWS),
+			|| series_blocks(&db, &block_store, "s").into_iter().find(|(_, b)| b.len() == ROWS),
 			Duration::from_seconds(5).unwrap().to_std(),
 		)
 		.expect("a 3-row block did not materialize within 5 seconds");
