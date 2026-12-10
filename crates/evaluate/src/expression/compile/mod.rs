@@ -24,7 +24,7 @@ use crate::{
 		compare::{compare_target, compare_widened},
 		context::EvalContext,
 	},
-	stack::{Variable, field_label},
+	stack::{Variable, field_label, own_type},
 };
 
 pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> Result<(Value, FieldType), ValueError> {
@@ -87,7 +87,7 @@ pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> R
 		.into()),
 		None => {
 			if let Some(value) = ctx.params.get_named(variable_name) {
-				return Ok((value.clone(), FieldType::from(value.get_type())));
+				return Ok((value.clone(), own_type(value)));
 			}
 			Err(TypeError::Runtime {
 				kind: RuntimeErrorKind::VariableNotFound {

@@ -11,7 +11,11 @@ use reifydb::{
 	},
 	value::{
 		fragment::Fragment,
-		value::{Value, blob::Blob, value_type::ValueType},
+		value::{
+			Value,
+			blob::Blob,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 
@@ -117,12 +121,12 @@ impl Accumulator for PngAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let mut pngs = Vec::with_capacity(self.tiles.len());
 		for (group, tiles) in take(&mut self.tiles) {
 			let png = render_png(&tiles, self.scale).map_err(|reason| self.failed(reason))?;
 			pngs.push((group, Value::Blob(Blob::new(png))));
 		}
-		Ok((ValueType::Blob, pngs))
+		Ok((TypeSpec::bare(ValueType::Blob), pngs))
 	}
 }

@@ -324,6 +324,16 @@ fn fold_prefix(e: &PrefixExpression) -> Option<Expression> {
 }
 
 fn fold_if(e: &IfExpression) -> Option<Expression> {
+	let arms: Vec<bool> = [e.then_expr.as_ref()]
+		.into_iter()
+		.chain(e.else_ifs.iter().map(|elif| elif.then_expr.as_ref()))
+		.map(is_none_literal)
+		.chain([e.else_expr.as_deref().is_none_or(is_none_literal)])
+		.collect();
+	let all_none = arms.iter().all(|none| *none);
+	if !all_none && arms.iter().any(|none| *none) {
+		return None;
+	}
 	match as_bool_constant(&e.condition) {
 		Some(true) => return Some((*e.then_expr).clone()),
 		None => return None,
@@ -336,18 +346,12 @@ fn fold_if(e: &IfExpression) -> Option<Expression> {
 			None => return None,
 		}
 	}
-	match &e.else_expr {
-		Some(else_expr) => Some((**else_expr).clone()),
-		None => {
-			let dropped_all_none = is_none_literal(&e.then_expr)
-				&& e.else_ifs.iter().all(|elif| is_none_literal(&elif.then_expr));
-			dropped_all_none.then(|| {
-				Expression::Constant(ConstantExpression::None {
-					fragment: Fragment::internal("none"),
-				})
-			})
-		}
-	}
+	Some(match &e.else_expr {
+		Some(else_expr) => (**else_expr).clone(),
+		None => Expression::Constant(ConstantExpression::None {
+			fragment: Fragment::internal("none"),
+		}),
+	})
 }
 
 fn is_none_literal(expr: &Expression) -> bool {

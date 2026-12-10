@@ -52,7 +52,7 @@ impl BlockEncoding for OhlcvEncoding {
 				.iter()
 				.find(|field| field.name == column)
 				.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
-			if field.field_type.value_type != Some(ValueType::Int64) || field.nullable {
+			if field.field_type.value_type != ValueType::Int64 || field.nullable {
 				return Err(
 					invalid(format!("`{column}` must be int64, found {}", type_name(field))).into()
 				);
@@ -194,19 +194,13 @@ fn invalid(reason: String) -> BlockEncodingError {
 fn derived(name: &str, value_type: ValueType) -> BlockField {
 	BlockField {
 		name: name.to_string(),
-		field_type: FieldType {
-			value_type: Some(value_type),
-			..FieldType::default()
-		},
+		field_type: FieldType::from(value_type),
 		nullable: false,
 	}
 }
 
 fn type_name(field: &BlockField) -> String {
-	match &field.field_type.value_type {
-		Some(value_type) => value_type.to_string(),
-		None => "none".to_string(),
-	}
+	field.field_type.value_type.to_string()
 }
 
 fn copied(fields: &[BlockField], arrays: &[ArrayRef], name: &str) -> Result<ArrayRef, ValueError> {

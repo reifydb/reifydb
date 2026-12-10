@@ -21,10 +21,7 @@ fn config() -> Vec<(String, Value)> {
 fn field(name: &str, value_type: ValueType) -> BlockField {
 	BlockField {
 		name: name.to_string(),
-		field_type: FieldType {
-			value_type: Some(value_type),
-			..FieldType::default()
-		},
+		field_type: FieldType::from(value_type),
 		nullable: false,
 	}
 }

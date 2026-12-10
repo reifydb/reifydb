@@ -9,7 +9,10 @@ use reifydb::{
 		Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext,
 		error::RoutineError,
 	},
-	value::value::{blob::Blob, value_type::ValueType},
+	value::value::{
+		blob::Blob,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{
@@ -43,7 +46,7 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
 		match self.function {
 			TileFunction::TileKey | TileFunction::EditPixels => ValueType::Uint16,
-			TileFunction::TileKeys => ValueType::List(Box::new(ValueType::Uint16)),
+			TileFunction::TileKeys => ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16))),
 			TileFunction::PixelCount => ValueType::Int32,
 			TileFunction::Paint | TileFunction::Pack => ValueType::Blob,
 			TileFunction::ParsePixels | TileFunction::ParseSprite => edit_list_type(),
@@ -98,7 +101,7 @@ fn blob_value<'v>(ctx: &FunctionContext<'_>, index: usize, value: &'v Value) -> 
 			function: ctx.fragment.clone(),
 			argument_index: index,
 			expected: vec![ValueType::Blob],
-			actual: other.get_type(),
+			actual: TypeSpec::bare(other.get_type()),
 		}),
 	}
 }
@@ -126,7 +129,7 @@ fn paint_value(ctx: &FunctionContext<'_>, by_tile: &EditsByTile, args: &[Value])
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: vec![ValueType::Uint16],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	};
@@ -144,7 +147,7 @@ fn pack_value(ctx: &FunctionContext<'_>, args: &[Value]) -> Result<Value, Routin
 			function: ctx.fragment.clone(),
 			argument_index: 0,
 			expected: vec![ValueType::Uint16],
-			actual: args[0].get_type(),
+			actual: TypeSpec::bare(args[0].get_type()),
 		});
 	};
 	let tile = blob_value(ctx, 1, &args[1])?;

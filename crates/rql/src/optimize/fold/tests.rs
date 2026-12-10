@@ -346,3 +346,51 @@ fn does_not_fold_div_by_zero() {
 	fold(&mut e);
 	assert!(matches!(e, Expression::Div(_)));
 }
+
+fn none_lit() -> Expression {
+	Expression::Constant(ConstantExpression::None {
+		fragment: frag("none"),
+	})
+}
+
+fn if_expr(condition: Expression, then_expr: Expression, else_expr: Option<Expression>) -> Expression {
+	Expression::If(IfExpression {
+		condition: Box::new(condition),
+		then_expr: Box::new(then_expr),
+		else_ifs: vec![],
+		else_expr: else_expr.map(Box::new),
+		fragment: frag("if"),
+	})
+}
+
+#[test]
+fn a_taken_none_arm_beside_a_value_arm_is_not_folded() {
+	// Folding to the none would drop the value arm's type that the unfolded if carries.
+	let mut e = if_expr(bool("true"), none_lit(), Some(num("1")));
+	fold(&mut e);
+	assert!(matches!(e, Expression::If(_)), "{e:?}");
+}
+
+#[test]
+fn a_taken_value_arm_beside_a_none_arm_is_not_folded() {
+	// Folding to the value would drop the optional flag the none arm gives the unfolded if.
+	let mut e = if_expr(bool("true"), num("1"), Some(none_lit()));
+	fold(&mut e);
+	assert!(matches!(e, Expression::If(_)), "{e:?}");
+}
+
+#[test]
+fn a_taken_value_arm_without_else_is_not_folded() {
+	// A missing else is a none arm, so folding to the value would drop the result's optional flag.
+	let mut e = if_expr(bool("true"), num("1"), None);
+	fold(&mut e);
+	assert!(matches!(e, Expression::If(_)), "{e:?}");
+}
+
+#[test]
+fn an_if_with_value_arms_only_still_folds_to_the_taken_arm() {
+	// With no none arm the type cannot change, so dead-branch pruning must keep working.
+	let mut e = if_expr(bool("false"), num("1"), Some(num("2")));
+	fold(&mut e);
+	assert_constant_number(&e, "2");
+}

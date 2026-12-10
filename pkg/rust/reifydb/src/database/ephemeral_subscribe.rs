@@ -4,10 +4,10 @@
 #[cfg(feature = "sub_flow")]
 use std::sync::Arc;
 
+#[cfg(feature = "sub_flow")]
 use reifydb_codec::frame::Frame;
 #[cfg(feature = "sub_flow")]
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
-#[cfg(feature = "sub_flow")]
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 #[cfg(feature = "sub_flow")]

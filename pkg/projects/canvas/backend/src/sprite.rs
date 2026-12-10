@@ -5,13 +5,16 @@ use std::collections::{BTreeMap, HashMap};
 
 use reifydb::{
 	Value,
-	value::{params::Params, value::value_type::ValueType},
+	value::{
+		params::Params,
+		value::value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{CANVAS, COLORS, TILE, encode_edit, sprite_size::SpriteSize};
 
 pub(crate) fn edit_list_type() -> ValueType {
-	ValueType::List(Box::new(ValueType::Blob))
+	ValueType::List(Box::new(TypeSpec::bare(ValueType::Blob)))
 }
 
 pub(crate) fn texts(value: &Value) -> Result<Vec<String>, String> {

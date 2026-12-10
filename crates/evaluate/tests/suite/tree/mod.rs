@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 #[allow(dead_code)]
 #[path = "../lower/common.rs"]
 mod common;
@@ -27,6 +29,7 @@ use reifydb_evaluate::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_value::{
 	fragment::Fragment,
+	params::Params,
 	value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
@@ -385,4 +388,16 @@ fn a_bare_name_resolves_to_the_system_column_first() {
 	assert_eq!(layout.resolve("x"), Some(1));
 	assert_eq!(layout.resolve("created_at"), None);
 	assert_eq!(layout.resolve("missing"), None);
+}
+
+#[test]
+fn a_plain_none_parameter_outside_the_symbol_table_is_untyped() {
+	// A plain none must be untyped on every read path, or it fails to take the other side's type here alone.
+	let env = Env::with_params(Params::from(HashMap::from([("p".to_string(), Value::none())])));
+	let (_, field, values) =
+		evaluate(&env.ctx(), &common::rows(1), &arith("+", variable("$p"), cast(number("1"), ValueType::Int32)))
+			.unwrap();
+	assert_eq!(field.value_type, ValueType::Int32);
+	assert!(field.optional);
+	assert_eq!(values, vec![Value::none_of(ValueType::Int32)]);
 }

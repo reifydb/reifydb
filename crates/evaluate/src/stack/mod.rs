@@ -190,7 +190,7 @@ impl Variable {
 	}
 }
 
-fn own_type(value: &Value) -> FieldType {
+pub(crate) fn own_type(value: &Value) -> FieldType {
 	FieldType {
 		optional: value.is_none(),
 		..FieldType::from(value.get_type())
