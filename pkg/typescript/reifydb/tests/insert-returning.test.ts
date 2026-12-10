@@ -35,7 +35,7 @@ describe('insert returning over the native bridge', () => {
       null,
       [orderShape],
     )
-    expect(orders).toEqual([{ '#rownum': 1, id: 1, customerId: 7 }])
+    expect(orders).toEqual([{ '#rownum': 1, id: 1, customer_id: 7 }])
   })
 
   it('returns one row per record of a list parameter', async () => {
@@ -47,8 +47,8 @@ describe('insert returning over the native bridge', () => {
       [lineShape],
     )
     expect(lines).toEqual([
-      { '#rownum': 1, orderId: 1, sku: 'apple', qty: 2 },
-      { '#rownum': 2, orderId: 1, sku: 'pear', qty: 5 },
+      { '#rownum': 1, order_id: 1, sku: 'apple', qty: 2 },
+      { '#rownum': 2, order_id: 1, sku: 'pear', qty: 5 },
     ])
   })
 })

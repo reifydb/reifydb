@@ -19,6 +19,9 @@ pub mod shutdown;
 
 pub mod sync;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod tls;
+
 pub mod actor;
 
 pub mod version_epoch;
@@ -43,6 +46,8 @@ pub struct RuntimeConfig {
 	pub rng: context::rng::Rng,
 	pub fatal: fatal::FatalConfig,
 	pub schedule: Option<u64>,
+	#[cfg(not(target_arch = "wasm32"))]
+	pub tls: tls::TlsConfig,
 }
 
 impl Default for RuntimeConfig {
@@ -52,6 +57,8 @@ impl Default for RuntimeConfig {
 			rng: context::rng::Rng::default(),
 			fatal: fatal::FatalConfig::default(),
 			schedule: None,
+			#[cfg(not(target_arch = "wasm32"))]
+			tls: tls::TlsConfig::default(),
 		}
 	}
 }
@@ -75,6 +82,12 @@ impl RuntimeConfig {
 
 	pub fn schedule(mut self, seed: u64) -> Self {
 		self.schedule = Some(seed);
+		self
+	}
+
+	#[cfg(not(target_arch = "wasm32"))]
+	pub fn tls(mut self, config: tls::TlsConfig) -> Self {
+		self.tls = config;
 		self
 	}
 }

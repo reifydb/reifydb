@@ -39,9 +39,9 @@ impl StandardSingleStore {
 		direction: Direction,
 	) -> Result<BTreeMap<EncodedKey, Option<CowVec<u8>>>, ValueError> {
 		loop {
-			let evictions = self.tombstone_evictions.load(Ordering::SeqCst);
+			let evictions = self.evictions.load(Ordering::SeqCst);
 			let entries = self.merge_tiers_once(ctx, range, batch_size, direction)?;
-			if self.tombstone_evictions.load(Ordering::SeqCst) == evictions {
+			if self.evictions.load(Ordering::SeqCst) == evictions {
 				return Ok(entries);
 			}
 		}

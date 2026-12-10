@@ -29,6 +29,6 @@ sweep-dry: SWEEP_PRUNE := -exec du -sh {} +
 sweep-dry: sweep
 
 sweep-auto:
-	@cargo sweep --help >/dev/null 2>&1 \
+	@[ -n "$(SWEEP_SKIP)" ] && exit 0; cargo sweep --help >/dev/null 2>&1 \
 		&& $(MAKE) --no-print-directory sweep \
 		|| echo "⏭️  Skipping sweep (cargo-sweep not installed; run: make sweep-install)"

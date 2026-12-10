@@ -51,6 +51,8 @@ pub struct ClassSnapshot {
 	pub budget_exhausted_slices: u64,
 
 	pub gated_slices: u64,
+
+	pub abandoned_partition_cleanups: u64,
 }
 
 #[derive(Default)]
@@ -65,6 +67,7 @@ struct ClassCounters {
 	stuck_slices: AtomicU64,
 	budget_exhausted_slices: AtomicU64,
 	gated_slices: AtomicU64,
+	abandoned_partition_cleanups: AtomicU64,
 }
 
 impl ClassCounters {
@@ -145,6 +148,7 @@ impl ClassCounters {
 			stuck_slices: self.stuck_slices.load(Ordering::Relaxed),
 			budget_exhausted_slices: self.budget_exhausted_slices.load(Ordering::Relaxed),
 			gated_slices: self.gated_slices.load(Ordering::Relaxed),
+			abandoned_partition_cleanups: self.abandoned_partition_cleanups.load(Ordering::Relaxed),
 		}
 	}
 }
@@ -205,6 +209,12 @@ impl LifecycleMetrics {
 	pub fn record_gated(&self, class: LifecycleClass) {
 		if let Some(counters) = self.counters(class) {
 			counters.gated_slices.fetch_add(1, Ordering::Relaxed);
+		}
+	}
+
+	pub fn record_abandoned_partition_cleanup(&self, class: LifecycleClass) {
+		if let Some(counters) = self.counters(class) {
+			counters.abandoned_partition_cleanups.fetch_add(1, Ordering::Relaxed);
 		}
 	}
 

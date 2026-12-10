@@ -11,7 +11,7 @@ const monitor = Shape.object({id: Shape.uuid7(), name: Shape.utf8()});
 const monitorRegion = Shape.object({monitor_id: Shape.uuid7(), region_id: Shape.uuid7()});
 
 type Monitor = {id: string; name: string};
-type MonitorRegion = {monitorId: string; regionId: string};
+type MonitorRegion = {monitor_id: string; region_id: string};
 
 const byId = rql(monitor)<{id: Uuid7Value}>`from uptime::monitors filter { id == $id }`;
 const all = rql(monitor)`from uptime::monitors`;

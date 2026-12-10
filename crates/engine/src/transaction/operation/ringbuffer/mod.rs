@@ -6,12 +6,15 @@ pub(crate) mod rows;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_core::{
-	interface::catalog::ringbuffer::{RingBuffer, RingBufferMetadata},
-	key::any::TaggedKey,
+	interface::catalog::{
+		object::ObjectId,
+		ringbuffer::{RingBuffer, RingBufferMetadata},
+	},
+	key::{any::TaggedKey, partition::PartitionKey},
 	partition::{partition_col_indices, partitions_of_rows},
-	ring::{Evicted, Placement, Ring, oldest_first},
+	ring::{Evicted, Placement, Ring},
 };
-use reifydb_flow::writer::ring::{RingAdapter, RingCounters, RingMetadata, ring_row_tagged};
+use reifydb_flow::writer::ring::{RingCounters, RingMetadata, ring_row_tagged};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -68,7 +71,17 @@ impl RingCounters<DmlTransaction<'_>> for CatalogRing<'_> {
 		txn: &mut DmlTransaction<'_>,
 		partitions: &[Option<Partition>],
 	) -> Result<(), ValueError> {
-		self.catalog.remove_partition_metadata(&mut txn.tx, self.ringbuffer, partitions)
+		self.catalog.remove_partition_metadata(&mut txn.tx, self.ringbuffer, partitions)?;
+		let object = ObjectId::ringbuffer(self.ringbuffer.id);
+		let registry: Vec<_> = partitions
+			.iter()
+			.flatten()
+			.map(|partition| (PartitionKey::new(object, *partition).into(), None))
+			.collect();
+		if registry.is_empty() {
+			return Ok(());
+		}
+		txn.tx.remove(registry)
 	}
 }
 
@@ -113,26 +126,6 @@ pub fn release_ring_rows(
 	};
 	RingMetadata::new(&mut DmlTransaction::over(txn.reborrow()), ringbuffer.id.into())
 		.release(&counters, ring, requests)
-}
-
-pub fn ring_rows_oldest_first(
-	catalog: &Catalog,
-	txn: &mut Transaction<'_>,
-	ringbuffer: &RingBuffer,
-	partition: Option<Partition>,
-) -> Result<Vec<RowNumber>, ValueError> {
-	let counters = CatalogRing {
-		catalog,
-		ringbuffer,
-	};
-	oldest_first(
-		&mut RingAdapter {
-			txn: &mut DmlTransaction::over(txn.reborrow()),
-			counters: &counters,
-			storage: ringbuffer.id.into(),
-		},
-		partition,
-	)
 }
 
 pub fn save_ring(

@@ -221,6 +221,10 @@ impl MultiWriteTransaction {
 		self.conflicts.mark_range(range);
 	}
 
+	pub fn mark_partition_read(&mut self, storage: StorageId, partition: Partition) {
+		self.conflicts.mark_member_read(storage, partition);
+	}
+
 	pub fn mark_write(&mut self, k: &TaggedKey) {
 		self.conflicts.mark_write(k);
 	}
@@ -229,8 +233,8 @@ impl MultiWriteTransaction {
 		self.conflicts.reserve_writes(additional);
 	}
 
-	pub(crate) fn disable_conflict_tracking(&mut self) {
-		self.conflicts.set_disabled();
+	pub(crate) fn track_partition_writes_only(&mut self) {
+		self.conflicts.set_writes_only();
 	}
 }
 

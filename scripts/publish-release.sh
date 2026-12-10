@@ -256,7 +256,7 @@ if [ $SKIP_PNPM -eq 0 ]; then
         run_cmd "pnpm run build"
 
         echo -e "${BLUE}  Publishing all TypeScript packages...${NC}"
-        if run_cmd "pnpm run publish:all"; then
+        if run_cmd "pnpm -r publish --access public --no-git-checks"; then
             log_publish "pnpm:all" "SUCCESS"
             echo -e "${GREEN}  ✓ All TypeScript packages published successfully${NC}"
         else

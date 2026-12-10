@@ -19,6 +19,7 @@ use reifydb_core::{
 		catalog::{
 			flow::FlowId,
 			id::{buffer::RingBufferId, object::ViewId},
+			object::ObjectId,
 			ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
 			series::SeriesPartitionMetadata,
 			view::View,
@@ -26,6 +27,7 @@ use reifydb_core::{
 		store::MultiVersionRow,
 	},
 	key::{
+		partition::PartitionKey,
 		ringbuffer::RingBufferMetadataKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
@@ -1364,4 +1366,132 @@ fn a_table_backlog_still_yields_next_to_handed_off_views() {
 
 	assert_eq!(progress, Progress::Yielded, "a table over budget must still yield for catch-up");
 	drop(test);
+}
+
+fn ringbuffer_partition_registered(engine: &StandardEngine, name: &str, value: &str) -> bool {
+	let ringbuffer = ringbuffer_by_name(engine, name);
+	let key = PartitionKey::new(
+		ObjectId::ringbuffer(ringbuffer.id),
+		Partition::of(&[Value::Utf8(value.to_string())]),
+	);
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
+	txn.rollback().unwrap();
+	registered
+}
+
+#[test]
+fn a_fully_expired_ringbuffer_partition_loses_its_registry_row_until_it_is_written_again() {
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin(
+		"CREATE RINGBUFFER test::rb { a: utf8, v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
+	);
+	test.command("INSERT test::rb [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }]");
+	test.command("INSERT test::rb [{ a: \"eu\", v: 10 }]");
+	assert!(ringbuffer_partition_registered(&test, "rb", "us"), "a written partition must be registered");
+	age_past_ttl(&test);
+	test.command("INSERT test::rb [{ a: \"eu\", v: 20 }]");
+
+	let mut state = EvictorState::default();
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	assert!(
+		!ringbuffer_partition_registered(&test, "rb", "us"),
+		"the fully expired partition must lose its registry row"
+	);
+	assert!(
+		ringbuffer_partition_registered(&test, "rb", "eu"),
+		"a partition that still holds a row must stay registered"
+	);
+
+	test.command("INSERT test::rb [{ a: \"us\", v: 3 }]");
+	assert!(ringbuffer_partition_registered(&test, "rb", "us"), "the next write must register the partition again");
+}
+
+fn table_partition_registered(engine: &StandardEngine, name: &str, value: &str) -> bool {
+	let catalog = engine.catalog();
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let namespace = catalog.find_namespace_by_name(&mut Transaction::Command(&mut txn), "test").unwrap().unwrap();
+	let table =
+		catalog.find_table_by_name(&mut Transaction::Command(&mut txn), namespace.id(), name).unwrap().unwrap();
+	let key = PartitionKey::new(ObjectId::Table(table.id), Partition::of(&[Value::Utf8(value.to_string())]));
+	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
+	txn.rollback().unwrap();
+	registered
+}
+
+#[test]
+fn a_fully_expired_table_partition_loses_its_registry_row_until_it_is_written_again() {
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin(
+		"create table test::pt { a: utf8, v: int32 } with { time: processing, row: { ttl: 1h }, partition: { by: { a } } }",
+	);
+	test.command("INSERT test::pt [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }]");
+	test.command("INSERT test::pt [{ a: \"eu\", v: 10 }]");
+	assert!(table_partition_registered(&test, "pt", "us"), "a written partition must be registered");
+	age_past_ttl(&test);
+	test.command("INSERT test::pt [{ a: \"eu\", v: 20 }]");
+
+	let mut state = EvictorState::default();
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	assert_eq!(TestEngine::row_count(&test.query("FROM test::pt")), 1, "precondition: only the fresh row survives");
+	assert!(
+		!table_partition_registered(&test, "pt", "us"),
+		"the fully expired partition must lose its registry row"
+	);
+	assert!(
+		table_partition_registered(&test, "pt", "eu"),
+		"a partition that still holds a row must stay registered"
+	);
+
+	test.command("INSERT test::pt [{ a: \"us\", v: 3 }]");
+	assert!(table_partition_registered(&test, "pt", "us"), "the next write must register the partition again");
+}
+
+#[test]
+fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition() {
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin(
+		"create table test::pt { a: utf8, v: int32 } with { time: processing, row: { ttl: 1h }, partition: { by: { a } } }",
+	);
+	test.command("INSERT test::pt [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }]");
+	let engine = test.inner().clone();
+	let storage = {
+		let catalog = engine.catalog();
+		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+		let namespace =
+			catalog.find_namespace_by_name(&mut Transaction::Command(&mut txn), "test").unwrap().unwrap();
+		let table = catalog
+			.find_table_by_name(&mut Transaction::Command(&mut txn), namespace.id(), "pt")
+			.unwrap()
+			.unwrap();
+		txn.rollback().unwrap();
+		StorageId::Table(table.id)
+	};
+	let partition = Partition::of(&[Value::Utf8("us".to_string())]);
+	let expired: Vec<TaggedKey> = {
+		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+		let keys = Transaction::Command(&mut txn)
+			.range(PartitionedRowKey::partition_range(storage, partition), RangeScope::All, 1024)
+			.unwrap()
+			.map(|entry| entry.unwrap().key)
+			.collect();
+		txn.rollback().unwrap();
+		keys
+	};
+	assert_eq!(expired.len(), 2, "precondition: both rows of the partition are found");
+
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	remove_expired(&mut txn, &expired, EvictionVisibility::Visible).unwrap();
+	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	builder.table("test::pt").row(params! { a: "us", v: 9i32 }).done();
+	builder.execute().expect("the unchecked bulk commits");
+
+	txn.commit().expect("row expiry must not lose its deletes to ingest into the same partition");
+
+	assert_eq!(row_count(&test, "FROM test::pt"), 1, "only the row the bulk wrote may be left");
 }

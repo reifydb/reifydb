@@ -477,7 +477,7 @@ fn claimed_keys_do_not_slow_a_later_scan_once_flushed() {
 	let read = store.merge_tiers(&system_ctx(), &all, 10, Direction::Reverse).unwrap().len() as u64;
 	assert!(read <= ScanPage::MIN.keys() * 2, "a scan after a flush walked {read} keys, so tombstones survived");
 	let (resident, _) = store.commit.as_ref().unwrap().memory_usage();
-	assert_eq!(resident, 1_000, "flushed tombstones must leave the commit buffer");
+	assert_eq!(resident, 0, "flushed rows must leave the commit buffer");
 }
 
 #[test]
@@ -593,23 +593,108 @@ fn a_stopped_scan_finds_rows_that_only_the_persistent_tier_holds() {
 }
 
 #[test]
-fn removing_tombstones_never_drops_a_live_value() {
-	let buffer = SingleCommitBufferTier::memory();
-	let live = key("live").encode();
-	let removed = key("removed").encode();
-	let absent = key("absent").encode();
-	buffer.set(vec![(live.clone(), Some(CowVec::new(b"1".to_vec()))), (removed.clone(), None)]).unwrap();
-
-	buffer.remove_tombstones(&[&live, &removed, &absent]);
+fn a_flushed_live_row_leaves_the_commit_buffer_and_still_reads_back() {
+	let (mut store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
+	for index in 0..1_000 {
+		write_value(&mut store, &numbered(index), b"v");
+	}
+	assert_eq!(store.commit.as_ref().unwrap().memory_usage().0, 1_000);
+	assert!(store.flush_pending_blocking());
 
 	assert_eq!(
-		buffer.get_with_tombstone(&system_ctx(), &[live.as_ref()])
-			.unwrap()
-			.remove(0)
-			.flatten()
-			.unwrap()
-			.as_ref(),
-		b"1"
+		store.commit.as_ref().unwrap().memory_usage().0,
+		0,
+		"flushed live rows must leave the commit buffer"
 	);
-	assert_eq!(buffer.get_with_tombstone(&system_ctx(), &[removed.as_ref()]).unwrap().remove(0), None);
+	for index in 0..1_000 {
+		let row = SingleVersionGet::get(&store, &system_ctx(), &[numbered(index).encode()])
+			.unwrap()
+			.pop()
+			.flatten();
+		assert_eq!(row.unwrap().bytes.as_ref(), b"v", "row {index} must read back from the persistent tier");
+	}
+}
+
+#[test]
+fn an_unflushed_write_stays_in_the_commit_buffer_across_a_flush_of_other_keys() {
+	let (mut store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
+	let k = key("rewritten");
+	write_value(&mut store, &k, b"1");
+	assert!(store.flush_pending_blocking());
+	write_value(&mut store, &k, b"2");
+
+	let before = probes(&store);
+	let row = SingleVersionGet::get(&store, &system_ctx(), &[k.encode()]).unwrap().pop().flatten();
+	assert_eq!(row.unwrap().bytes.as_ref(), b"2");
+	assert_eq!(probes(&store), before, "the unflushed rewrite must be answered by the commit buffer");
+}
+
+#[test]
+fn a_read_racing_flushes_never_sees_an_older_value_of_a_rewritten_key() {
+	let (store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
+	let k = key("counter");
+	let written = AtomicUsize::new(0);
+	const WRITES: usize = 20_000;
+	thread::scope(|threads| {
+		let mut writer = store.clone();
+		let flusher = store.clone();
+		let (written, k) = (&written, &k);
+		threads.spawn(move || {
+			for value in 1..=WRITES {
+				write_value(&mut writer, k, &(value as u64).to_be_bytes());
+				written.store(value, Ordering::SeqCst);
+			}
+		});
+		threads.spawn(move || {
+			while written.load(Ordering::SeqCst) < WRITES {
+				assert!(flusher.flush_pending_blocking());
+			}
+		});
+		while written.load(Ordering::SeqCst) < WRITES {
+			let floor = written.load(Ordering::SeqCst);
+			if floor == 0 {
+				continue;
+			}
+			let row = SingleVersionGet::get(&store, &system_ctx(), &[k.encode()]).unwrap().pop().flatten();
+			let seen = u64::from_be_bytes(row.unwrap().bytes.as_ref().try_into().unwrap()) as usize;
+			assert!(seen >= floor, "read value {seen} after value {floor} was already written");
+		}
+	});
+}
+
+#[test]
+fn a_scan_racing_flushes_never_misses_a_row_written_before_it_began() {
+	let (store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
+	let written = AtomicUsize::new(0);
+	thread::scope(|threads| {
+		let mut writer = store.clone();
+		let written = &written;
+		threads.spawn(move || {
+			for index in 0..KEYS {
+				write_value(&mut writer, &numbered(index), b"v");
+				written.store(index + 1, Ordering::SeqCst);
+				if index % 7 == 0 {
+					assert!(writer.flush_pending_blocking());
+				}
+			}
+		});
+		while written.load(Ordering::SeqCst) < KEYS {
+			let written_before = written.load(Ordering::SeqCst);
+			let batch = SingleVersionRange::range_batch(
+				&store,
+				&system_ctx(),
+				EncodedKeyRange::all(),
+				KEYS as u64,
+			)
+			.unwrap();
+			assert!(
+				batch.items.len() >= written_before,
+				"scan returned {} rows after {written_before} were written",
+				batch.items.len()
+			);
+			let distinct: BTreeMap<&EncodedKey, ()> =
+				batch.items.iter().map(|row| (&row.key, ())).collect();
+			assert_eq!(distinct.len(), batch.items.len(), "a scan must return each row exactly once");
+		}
+	});
 }

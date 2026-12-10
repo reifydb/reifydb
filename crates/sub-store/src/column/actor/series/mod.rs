@@ -11,6 +11,7 @@ use reifydb_core::{
 		id::buffer::SeriesId,
 		object::ObjectId,
 		series::{Series, SeriesPartitionMetadata},
+		storage::StorageId,
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
 	partition::registry_values,
@@ -200,7 +201,35 @@ impl SeriesMaterializationActor {
 		if self.drop_blocks_outside(series, partition, 0..0)? {
 			self.reset_dirty_mark(series, partition)?;
 		}
-		Ok(())
+		skip_on_conflict(self.forget_empty_partition(series, partition))
+	}
+
+	fn forget_empty_partition(&self, series: &Series, partition: Partition) -> Result<(), ValueError> {
+		if series.partition_by.is_empty() {
+			return Ok(());
+		}
+		let mut admin = self.engine.begin_admin(IdentityId::system())?;
+		if !self.stage_partition_removal(&mut admin, series, partition)? {
+			return Ok(());
+		}
+		commit_admin(admin)
+	}
+
+	fn stage_partition_removal(
+		&self,
+		admin: &mut AdminTransaction,
+		series: &Series,
+		partition: Partition,
+	) -> Result<bool, ValueError> {
+		admin.mark_partition_read(StorageId::Series(series.id), partition)?;
+		let catalog = self.engine.catalog();
+		let mut tx = Transaction::Admin(admin);
+		let found = catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten();
+		if found.is_none_or(|metadata| metadata.row_count != 0) {
+			return Ok(false);
+		}
+		tx.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), partition).into(), None)])?;
+		Ok(true)
 	}
 
 	fn drop_blocks_outside(

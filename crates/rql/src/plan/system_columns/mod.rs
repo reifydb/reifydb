@@ -286,10 +286,7 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 		}
 		PhysicalPlan::Update(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			match &node.target {
-				Some(target) => returning(found, Source::Table(target), &node.returning, &scope),
-				None => Ok(found),
-			}
+			returning(found, Source::Table(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::UpdateRingBuffer(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
@@ -300,18 +297,15 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 			returning(found, Source::Series(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::Delete(node) => {
-			let found = optional(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			match &node.target {
-				Some(target) => returning(found, Source::Table(target), &node.returning, &scope),
-				None => Ok(found),
-			}
+			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
+			returning(found, Source::Table(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::DeleteRingBuffer(node) => {
-			let found = optional(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
+			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
 			returning(found, Source::RingBuffer(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::DeleteSeries(node) => {
-			let found = optional(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
+			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
 			returning(found, Source::Series(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::Declare(node) => match &mut node.value {

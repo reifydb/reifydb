@@ -14,15 +14,15 @@ use crate::plan::logical::LogicalPlan;
 
 #[derive(Debug)]
 pub struct DeleteTableNode<'bump> {
-	pub target: Option<MaybeQualifiedTableIdentifier<'bump>>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub target: MaybeQualifiedTableIdentifier<'bump>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }
 
 #[derive(Debug)]
 pub struct DeleteRingBufferNode<'bump> {
 	pub target: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }
 
@@ -66,27 +66,27 @@ pub struct InsertSeriesNode<'bump> {
 #[derive(Debug)]
 pub struct DeleteSeriesNode<'bump> {
 	pub target: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateTableNode<'bump> {
-	pub target: Option<MaybeQualifiedTableIdentifier<'bump>>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub target: MaybeQualifiedTableIdentifier<'bump>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateRingBufferNode<'bump> {
 	pub target: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateSeriesNode<'bump> {
 	pub target: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub input: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, LogicalPlan<'bump>>,
 	pub returning: Option<Vec<Expression>>,
 }

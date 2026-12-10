@@ -112,9 +112,9 @@ impl CommandTransaction {
 	}
 
 	#[inline]
-	pub fn disable_conflict_tracking(&mut self) -> Result<(), ValueError> {
+	pub fn track_partition_writes_only(&mut self) -> Result<(), ValueError> {
 		self.check_active()?;
-		self.cmd.as_mut().unwrap().disable_conflict_tracking();
+		self.cmd.as_mut().unwrap().track_partition_writes_only();
 		Ok(())
 	}
 

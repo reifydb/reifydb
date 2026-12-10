@@ -55,7 +55,7 @@ help:
 	@echo "  📋 Main Targets"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "help" "Show this help message"
-	@printf "  %-25s %s\n" "all" "Full CI/CD pipeline (format, check, build, test, push)"
+	@printf "  %-25s %s\n" "all" "Full CI/CD pipeline (format, check, build, test, push; LANES=1 runs it in one lane)"
 	@printf "  %-25s %s\n" "rebase" "Rebase reifydb and test siblings, clone missing ones"
 	@echo ""
 	@echo "  🧪 Testing"
@@ -122,11 +122,6 @@ help:
 	@printf "  %-25s %s\n" "format-check" "Format code and fail if files changed"
 	@printf "  %-25s %s\n" "build-wasm" "Build WebAssembly packages (requires wasm-pack)"
 	@echo ""
-	@echo "  🐳 Docker"
-	@echo "  ───────────────────────────────────────────────────────────────"
-	@printf "  %-25s %s\n" "build-testcontainer" "Build test container"
-	@printf "  %-25s %s\n" "push-testcontainer" "Push test container to registry"
-	@echo ""
 	@echo "  📦 Release Management"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "show-version" "Display current version"
@@ -163,21 +158,59 @@ help:
 # Main Pipeline Targets
 # =============================================================================
 
+LANES ?= 2
+
 .PHONY: all
+ifeq ($(LANES),1)
 all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
+else ifeq ($(LANES),2)
+all: pull-siblings format-check check-workspace check-code-quality precheck-all build
+	@./scripts/run-lanes.sh $(MAKE)
+	@$(MAKE) --no-print-directory sweep-auto
+	@$(MAKE) --no-print-directory push-siblings
+	@$(MAKE) --no-print-directory push
+else
+$(error LANES must be 1 or 2, got $(LANES))
+endif
+
+.PHONY: lane-one
+lane-one: test-workspace test-dst-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
+
+.PHONY: lane-two
+lane-two: test-fuzz test-pkg-typescript-run test-projects test-examples
+
+.PHONY: test-siblings
+test-siblings:
+	cd $(TEST_SUITE_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_CRATE_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_CHAOS_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_QUERY_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_DST_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) test-from-parent
+
+.PHONY: push-siblings
+push-siblings:
+	cd $(TEST_SUITE_DIR) && $(MAKE) push
+	cd $(TEST_CRATE_DIR) && $(MAKE) push
+	cd $(TEST_CHAOS_DIR) && $(MAKE) push
+	cd $(TEST_QUERY_DIR) && $(MAKE) push
+	cd $(TEST_DST_DIR) && $(MAKE) push
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) push
+	cd $(TEST_FUZZ_DIR) && $(MAKE) push
 
 .PHONY: precheck
 precheck: format-check check-code-quality check-workspace
 
 .PHONY: precheck-all
 precheck-all:
-	cd $(TEST_SUITE_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_CRATE_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_CHAOS_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_QUERY_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_DST_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_REGRESSION_DIR) && $(MAKE) precheck-from-parent
-	cd $(TEST_FUZZ_DIR) && $(MAKE) precheck-from-parent
+	@./scripts/run-parallel.sh \
+		"$(MAKE) -C $(TEST_SUITE_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_CRATE_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_CHAOS_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_QUERY_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_DST_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_REGRESSION_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_FUZZ_DIR) precheck-from-parent"
 
 .PHONY: test-chaos-ci
 test-chaos-ci:
@@ -212,15 +245,16 @@ tidy-changed:
 .PHONY: check-code-quality
 check-code-quality:
 	@echo "🔍 Checking code quality standards..."
-	@./scripts/check-internal-reexports.sh
-	@./scripts/check-toplevel-imports.sh
-	@./scripts/check-inline-qualifications.sh
-	@./scripts/check-license-headers.sh
-	@./scripts/check-section-comments.sh
-	@./scripts/check-em-dashes.sh
-	@./scripts/check-result-aliases.sh
-	@./scripts/check-plan-refs.sh
-	@./scripts/check-bin-test-false.sh
+	@./scripts/run-parallel.sh \
+		./scripts/check-internal-reexports.sh \
+		./scripts/check-toplevel-imports.sh \
+		./scripts/check-inline-qualifications.sh \
+		./scripts/check-license-headers.sh \
+		./scripts/check-section-comments.sh \
+		./scripts/check-em-dashes.sh \
+		./scripts/check-result-aliases.sh \
+		./scripts/check-plan-refs.sh \
+		./scripts/check-bin-test-false.sh
 	@cargo run -q --release -p tidy | tail -n 1
 	@cargo hakari generate --diff
 	@cargo hakari manage-deps --dry-run
@@ -283,7 +317,7 @@ test: test-full
 test-full: test-workspace test-dst test-pkg-rust test-examples test-suite test-crate test-regression test-query test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
 
-test-full-local: test-workspace test-dst-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects test-fuzz
+test-full-local: test-workspace test-dst-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects
 
 test-dev: test-workspace test-dst test-pkg-rust test-examples test-suite-dev test-crate-dev test-regression test-query-dev
 	@echo "🚀 Development tests completed!"
@@ -315,6 +349,5 @@ include mk/clean.mk
 include mk/sweep.mk
 include mk/build.mk
 include mk/format.mk
-include mk/container.mk
 include mk/release.mk
 include mk/test-fuzz.mk

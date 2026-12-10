@@ -262,7 +262,7 @@ impl CommandTransaction {
 	where
 		F: FnOnce(&mut CommandTransaction) -> Result<R, ValueError>,
 	{
-		self.disable_conflict_tracking()?;
+		self.track_partition_writes_only()?;
 		let r = match body(self) {
 			Ok(r) => r,
 			Err(e) => {

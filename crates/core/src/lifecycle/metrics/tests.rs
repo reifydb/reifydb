@@ -283,3 +283,23 @@ fn a_backlog_that_survives_a_full_budget_is_visible() {
 	assert_eq!(snapshot.budget_exhausted_slices, 1);
 	assert_eq!(snapshot.backlog_hint, 50_000, "the latest backlog estimate must be readable, not accumulated");
 }
+
+#[test]
+fn an_abandoned_partition_cleanup_is_counted_for_its_class_only() {
+	let metrics = LifecycleMetrics::new();
+
+	metrics.record_abandoned_partition_cleanup(LifecycleClass::RowTtl);
+	metrics.record_abandoned_partition_cleanup(LifecycleClass::RowTtl);
+
+	assert_eq!(metrics.snapshot(LifecycleClass::RowTtl).abandoned_partition_cleanups, 2);
+	for (class, snapshot) in metrics.report() {
+		if class != LifecycleClass::RowTtl {
+			assert_eq!(
+				snapshot.abandoned_partition_cleanups,
+				0,
+				"a give-up must not leak into {}",
+				class.name()
+			);
+		}
+	}
+}

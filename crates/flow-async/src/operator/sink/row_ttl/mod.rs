@@ -46,6 +46,11 @@ pub struct RowTtl {
 	partitioned: bool,
 }
 
+pub struct TimerOutcome {
+	pub output: Option<TimedOutput>,
+	pub emptied: Option<Partition>,
+}
+
 pub(crate) struct DueEntry {
 	due: DateTime,
 	row: RowNumber,
@@ -121,13 +126,12 @@ impl RowTtl {
 		Ok(())
 	}
 
-	pub fn on_timer(
-		&self,
-		txn: &mut DeferredTransaction,
-		timer: &Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	pub fn on_timer(&self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<TimerOutcome, ValueError> {
 		if timer.kind != TimerKind::RowTtl {
-			return Ok(None);
+			return Ok(TimerOutcome {
+				output: None,
+				emptied: None,
+			});
 		}
 		let partition = self.timer_partition(&timer.key)?;
 		let armed = self.armed_due(txn, partition)?;
@@ -182,7 +186,10 @@ impl RowTtl {
 		} else {
 			self.arm(txn, partition, armed, earliest)?;
 		}
-		Ok(cut.then(|| TimedOutput::new(Diffs::new(), timer.due)))
+		Ok(TimerOutcome {
+			output: cut.then(|| TimedOutput::new(Diffs::new(), timer.due)),
+			emptied: partition.filter(|_| earliest.is_none()),
+		})
 	}
 }
 

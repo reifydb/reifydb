@@ -162,7 +162,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::UpdateRingBuffer(UpdateRingBufferNode {
 				target: t,
-				input: Some(BumpBox::new_in(pipeline, self.bump)),
+				input: BumpBox::new_in(pipeline, self.bump),
 				returning,
 			}));
 		}
@@ -173,7 +173,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::UpdateSeries(UpdateSeriesNode {
 				target: t,
-				input: Some(BumpBox::new_in(pipeline, self.bump)),
+				input: BumpBox::new_in(pipeline, self.bump),
 				returning,
 			}));
 		}
@@ -193,8 +193,8 @@ impl<'bump> Compiler<'bump> {
 			target = target.with_namespace(namespace);
 		}
 		LogicalPlan::Update(UpdateTableNode {
-			target: Some(target),
-			input: Some(BumpBox::new_in(pipeline, self.bump)),
+			target,
+			input: BumpBox::new_in(pipeline, self.bump),
 			returning,
 		})
 	}

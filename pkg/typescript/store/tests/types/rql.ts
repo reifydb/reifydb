@@ -9,7 +9,7 @@ const monitor = Shape.object({id: Shape.uuid7(), name: Shape.utf8()});
 const monitorRegion = Shape.object({monitor_id: Shape.uuid7(), region_id: Shape.uuid7()});
 
 type Monitor = {id: string; name: string};
-type MonitorRegion = {monitorId: string; regionId: string};
+type MonitorRegion = {monitor_id: string; region_id: string};
 
 function substitutionsDoNotCompile() {
     // A ${} value is spliced into the text instead of sent as a param, so the tag must refuse it.

@@ -95,11 +95,11 @@ impl MultiWriteTransaction {
 		if self.phase == Phase::Discarded {
 			return Err(TransactionError::RolledBack.into());
 		}
-		let _ = mem::take(&mut self.conflicts);
+		let conflicts = mem::take(&mut self.conflicts);
 		let base_version = self.base_version();
 
 		let rebase = self.take_rebase();
-		let result = self.oracle.advance_unchecked(deltas, rebase);
+		let result = self.oracle.advance_unchecked(deltas, rebase, conflicts);
 		self.release_read_snapshot(base_version);
 		let (result, deltas) = result?;
 

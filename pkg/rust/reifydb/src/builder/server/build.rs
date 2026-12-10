@@ -13,6 +13,8 @@ use reifydb_profiler::{
 };
 #[cfg(feature = "sub_metric_profiler")]
 use reifydb_runtime::sync::rwlock::RwLock;
+#[cfg(not(target_arch = "wasm32"))]
+use reifydb_runtime::tls::install as install_tls;
 use reifydb_runtime::{
 	Runtime,
 	context::{RuntimeContext, clock::Clock, rng::Rng, spawner::Spawner, transaction::TransactionContext},
@@ -99,6 +101,8 @@ impl ServerBuilder {
 
 		let runtime_config = self.runtime_config.unwrap_or_default();
 		install_fatal(runtime_config.fatal);
+		#[cfg(not(target_arch = "wasm32"))]
+		install_tls(runtime_config.tls.clone());
 		let runtime = Runtime::from_config(runtime_config, pool_config);
 
 		let spawner = runtime.spawner();

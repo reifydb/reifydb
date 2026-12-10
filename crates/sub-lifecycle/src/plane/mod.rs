@@ -117,6 +117,10 @@ impl LifecyclePlane {
 		self.inner.metrics.record_gated(class);
 	}
 
+	pub fn record_abandoned_partition_cleanup(&self, class: LifecycleClass) {
+		self.inner.metrics.record_abandoned_partition_cleanup(class);
+	}
+
 	pub fn snapshot(&self, class: LifecycleClass) -> ClassSnapshot {
 		self.inner.metrics.snapshot(class)
 	}

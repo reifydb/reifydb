@@ -18,7 +18,7 @@ export const probes = rql(probeShape)`from uptime::probes`.options({
 type ProbeRow = InferShape<typeof probeShape>
 
 function toProbe(row: ProbeRow): Probe {
-  return { id: row.id, name: row.name, last_seen: row.lastSeen.toISOString() }
+  return { id: row.id, name: row.name, last_seen: row.last_seen.toISOString() }
 }
 
 function useProbeRows() {

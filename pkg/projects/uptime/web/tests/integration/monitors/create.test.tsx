@@ -105,10 +105,10 @@ describe('create monitor flow', () => {
     expect(rows).toEqual([
       {
         '#rownum': 1,
-        httpMethod: Option.none('Utf8'),
-        expectedStatus: Option.none('Int16'),
+        http_method: Option.none('Utf8'),
+        expected_status: Option.none('Int16'),
         keyword: Option.none('Utf8'),
-        expectedIp: Option.none('Utf8'),
+        expected_ip: Option.none('Utf8'),
       },
     ])
   })
@@ -128,10 +128,10 @@ describe('create monitor flow', () => {
     expect(rows).toEqual([
       {
         '#rownum': 1,
-        httpMethod: Option.some('HEAD'),
-        expectedStatus: Option.some(204),
+        http_method: Option.some('HEAD'),
+        expected_status: Option.some(204),
         keyword: Option.some('ok'),
-        expectedIp: Option.none('Utf8'),
+        expected_ip: Option.none('Utf8'),
       },
     ])
   })
@@ -150,10 +150,10 @@ describe('create monitor flow', () => {
     expect(rows).toEqual([
       {
         '#rownum': 1,
-        httpMethod: Option.none('Utf8'),
-        expectedStatus: Option.none('Int16'),
+        http_method: Option.none('Utf8'),
+        expected_status: Option.none('Int16'),
         keyword: Option.none('Utf8'),
-        expectedIp: Option.some('93.184.216.34'),
+        expected_ip: Option.some('93.184.216.34'),
       },
     ])
   })

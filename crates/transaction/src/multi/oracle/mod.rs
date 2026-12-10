@@ -9,6 +9,7 @@ use std::{
 	sync::Arc,
 };
 
+use cleanup::cleanup_old_windows;
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
@@ -340,7 +341,9 @@ where
 		&self,
 		mut deltas: CowVec<Delta>,
 		rebase: Option<CommitRebase>,
+		conflicts: ConflictManager,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
+		let window_size = self.config.get_config_uint64(ConfigKey::OracleWindowSize);
 		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		let mut inner = self.inner.write();
 		if let Some(rebase) = rebase {
@@ -350,7 +353,21 @@ where
 			self.allocate_commit_version(&inner, SpanTiming::current(), &mut deltas, None, None, false)?;
 		inner.note_lsn(version, lsn, lsn_step);
 		inner.last_unchecked = version;
+		let mut evicted = Vec::new();
+		if !conflicts.get_member_writes().is_empty() {
+			inner.add_committed_transaction(version, conflicts, window_size);
+			if inner.time_windows.len() > 1 {
+				let state = &mut *inner;
+				cleanup_old_windows(
+					&mut state.time_windows,
+					&mut state.evicted_up_through,
+					self.query.done_until(),
+					&mut evicted,
+				);
+			}
+		}
 		drop(inner);
+		drop(evicted);
 
 		Ok((
 			CreateCommitResult::Success {

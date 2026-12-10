@@ -196,15 +196,15 @@ export async function monitorInDb(db: TestDb, id: string) {
 
 export async function monitorRegionsInDb(db: TestDb, id: string): Promise<Record<string, string>> {
   const rows = await queryRoot(db, monitorRegionsById, { id })
-  return Object.fromEntries(rows.map((row) => [row.regionId, row.status]))
+  return Object.fromEntries(rows.map((row) => [row.region_id, row.status]))
 }
 
 export async function resultRegionsInDb(db: TestDb, id: string): Promise<string[]> {
   const rows = await queryRoot(db, resultRegionsById, { id })
-  return rows.map((row) => row.regionId).sort()
+  return rows.map((row) => row.region_id).sort()
 }
 
 export async function statusPagesOfMonitorInDb(db: TestDb, id: string): Promise<string[]> {
   const rows = await queryRoot(db, statusPagesByMonitor, { id })
-  return rows.map((row) => row.statusPageId)
+  return rows.map((row) => row.status_page_id)
 }

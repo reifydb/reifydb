@@ -129,7 +129,7 @@ impl SinkRingBufferViewOperator {
 	}
 
 	pub(crate) fn evict_due(
-		&self,
+		&mut self,
 		txn: &mut DeferredTransaction,
 		partition: Option<Partition>,
 		at: i64,

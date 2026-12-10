@@ -39,6 +39,7 @@ crossbeam-channel = { workspace = true }
 parking_lot = { workspace = true }
 dashmap = { workspace = true }
 moka = { workspace = true }
+rustls = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

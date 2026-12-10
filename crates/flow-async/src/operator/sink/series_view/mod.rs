@@ -26,7 +26,7 @@ use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
 		RowWrite, RowWrites, SinkRows, encode_rows,
-		partition::{partition_rows, resolve_partitions_flow},
+		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
 			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
@@ -240,10 +240,14 @@ impl DurableSink for SinkSeriesViewOperator {
 	}
 
 	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		match &self.row_ttl {
-			Some(row_ttl) => row_ttl.on_timer(txn, &timer),
-			None => Ok(None),
+		let Some(row_ttl) = &self.row_ttl else {
+			return Ok(None);
+		};
+		let outcome = row_ttl.on_timer(txn, &timer)?;
+		if let Some(partition) = outcome.emptied {
+			forget_partition(txn, self.storage.into(), partition, &mut self.verified_partitions)?;
 		}
+		Ok(outcome.output)
 	}
 }
 

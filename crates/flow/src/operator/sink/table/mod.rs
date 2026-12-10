@@ -38,7 +38,7 @@ use crate::{
 	error::FlowSinkError,
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows,
-		partition::{partition_rows, resolve_partitions_flow},
+		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
 			created_at::{cached_created_at, remember_created_at},
@@ -109,6 +109,14 @@ impl TableSink {
 
 	pub fn id(&self) -> OperatorId {
 		self.operator
+	}
+
+	pub fn forget_partition<T: FlowBatch + ?Sized>(
+		&mut self,
+		txn: &mut T,
+		partition: Partition,
+	) -> Result<(), ValueError> {
+		forget_partition(txn, ObjectId::from(self.storage), partition, &mut self.verified_partitions)
 	}
 
 	pub fn apply<T: FlowStorageTransaction + Emit + Intern>(

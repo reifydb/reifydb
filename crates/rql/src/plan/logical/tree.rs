@@ -140,22 +140,22 @@ pub enum QueryTree<'bump> {
 		right: Input<'bump>,
 	},
 	DeleteTable {
-		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
+		target: MaybeQualifiedTableIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	DeleteRingBuffer {
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	DeleteSeries {
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	Update {
-		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
+		target: MaybeQualifiedTableIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
 		input: Input<'bump>,
 	},
@@ -320,35 +320,32 @@ fn build<'bump>(
 			fragment,
 		},
 		LogicalPlan::DeleteTable(node) => QueryTree::DeleteTable {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::DeleteRingBuffer(node) => QueryTree::DeleteRingBuffer {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::DeleteSeries(node) => QueryTree::DeleteSeries {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::Update(node) => QueryTree::Update {
-			input: own_or_pipeline(bump, node.input, optional, "update")?
-				.ok_or_else(|| missing_input("update"))?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::UpdateRingBuffer(node) => QueryTree::UpdateRingBuffer {
-			input: own_or_pipeline(bump, node.input, optional, "update")?
-				.ok_or_else(|| missing_input("update"))?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::UpdateSeries(node) => QueryTree::UpdateSeries {
-			input: own_or_pipeline(bump, node.input, optional, "update")?
-				.ok_or_else(|| missing_input("update"))?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
 			returning: node.returning,
 		},
@@ -363,18 +360,6 @@ fn subtree<'bump>(
 ) -> Result<Input<'bump>, ValueError> {
 	let tree = fold(bump, plans)?.ok_or_else(|| missing_input(operator))?;
 	Ok(BumpBox::new_in(tree, bump))
-}
-
-fn own_or_pipeline<'bump>(
-	bump: &'bump Bump,
-	own: Option<BumpBox<'bump, LogicalPlan<'bump>>>,
-	pipeline: impl FnOnce() -> Option<Input<'bump>>,
-	operator: &'static str,
-) -> Result<Option<Input<'bump>>, ValueError> {
-	match own {
-		Some(own) => Ok(Some(subtree(bump, once(BumpBox::into_inner(own)), operator)?)),
-		None => Ok(pipeline()),
-	}
 }
 
 fn missing_input(operator: &'static str) -> ValueError {

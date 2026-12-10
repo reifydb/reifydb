@@ -10,8 +10,6 @@ use reifydb_value::{
 
 use crate::{interface::catalog::ringbuffer::RingBufferMetadata, return_internal_error};
 
-const ROW_PAGE: usize = 64;
-
 pub trait RingRead {
 	fn metadata(&mut self, partitions: &[Option<Partition>])
 	-> Result<Vec<Option<RingBufferMetadata>>, ValueError>;
@@ -304,23 +302,6 @@ pub fn oldest(
 		});
 	}
 	Ok(oldest)
-}
-
-pub fn oldest_first(store: &mut impl RingRead, partition: Option<Partition>) -> Result<Vec<RowNumber>, ValueError> {
-	let Some(metadata) = store.metadata(&[partition])?.pop().flatten() else {
-		return Ok(Vec::new());
-	};
-	let mut rows = Vec::new();
-	let mut after = head_cursor(&metadata);
-	loop {
-		let page = store.oldest(partition, after, ROW_PAGE)?;
-		let exhausted = page.len() < ROW_PAGE;
-		after = page.last().map(|&(row, _)| row).or(after);
-		rows.extend(page.into_iter().map(|(row, _)| row));
-		if exhausted {
-			return Ok(rows);
-		}
-	}
 }
 
 fn distinct(partitions: &[Option<Partition>]) -> bool {

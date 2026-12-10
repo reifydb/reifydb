@@ -70,5 +70,6 @@ fn lifecycle_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("stuck_slices", ValueType::Uint64),
 		series_col("budget_exhausted_slices", ValueType::Uint64),
 		series_col("gated_slices", ValueType::Uint64),
+		series_col("abandoned_partition_cleanups", ValueType::Uint64),
 	]
 }

@@ -62,7 +62,7 @@ build-pkg-typescript:
 		echo "  Installing dependencies..."; \
 		pnpm -C pkg/typescript install; \
 		echo "  Building TypeScript packages..."; \
-		pnpm -C pkg/typescript build; \
+		REIFYDB_NAPI_BUILD_FLAGS="--profile $(PROFILE)" pnpm -C pkg/typescript build; \
 	fi
 
 # Build with vendored dependencies
