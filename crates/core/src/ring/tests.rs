@@ -63,6 +63,14 @@ impl RingStore for MemoryStore {
 	}
 }
 
+fn live_rows(store: &mut impl RingRead, partition: Option<Partition>) -> Vec<RowNumber> {
+	let Some(metadata) = store.metadata(&[partition]).unwrap().pop().flatten() else {
+		return Vec::new();
+	};
+	let after = metadata.head.checked_sub(1).map(RowNumber);
+	store.oldest(partition, after, 1024).unwrap().into_iter().map(|(row, _)| row).collect()
+}
+
 fn row(sequence: u64, time: Option<i64>) -> EncodedBytes {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
 	let mut builder = shape.allocate_ringbuffer();
@@ -264,7 +272,7 @@ fn a_batch_larger_than_the_free_room_evicts_only_the_shortfall_oldest_first() {
 		batch.iter().filter_map(|p| p.evicted.as_ref()).map(|evicted| sequence_of(&evicted.bytes)).collect();
 	assert_eq!(evicted, vec![placed[0].row.0], "two rows of room leave a single eviction");
 	assert_eq!(store.metadata[&None].count, 4);
-	let order: Vec<u64> = oldest_first(&mut store, None).unwrap().into_iter().map(|row| row.0).collect();
+	let order: Vec<u64> = live_rows(&mut store, None).into_iter().map(|row| row.0).collect();
 	assert_eq!(order, vec![placed[2].row.0, batch[0].row.0, batch[1].row.0, batch[2].row.0]);
 }
 
@@ -286,7 +294,7 @@ fn eviction_moves_the_head_to_the_oldest_live_sequence() {
 	let mut store = MemoryStore::default();
 	insert(&mut store, 3, None, &[1, 2, 3]);
 	let overflow = insert(&mut store, 3, None, &[4, 5]);
-	let oldest_live = oldest_first(&mut store, None).unwrap()[0].0;
+	let oldest_live = live_rows(&mut store, None)[0].0;
 	assert_eq!(store.metadata[&None].head, oldest_live, "two evictions advance the head past both victims");
 	assert_eq!(overflow.len(), 2);
 }
@@ -319,7 +327,7 @@ fn a_delete_and_an_insert_in_one_session_leave_the_metadata_unwritten() {
 	assert!(next[0].evicted.is_none(), "the delete made room");
 	assert!(ring.writes().is_empty(), "the count and the head end as loaded");
 	store.rows.insert((None, next[0].row), row(next[0].row.0, Some(3)));
-	let order: Vec<u64> = oldest_first(&mut store, None).unwrap().into_iter().map(|row| row.0).collect();
+	let order: Vec<u64> = live_rows(&mut store, None).into_iter().map(|row| row.0).collect();
 	assert_eq!(order, vec![placed[1].row.0, next[0].row.0], "the deleted row leaves and the new row joins");
 }
 

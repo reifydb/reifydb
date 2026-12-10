@@ -15,12 +15,20 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::{catalog::id::buffer::RingBufferId, store::MultiVersionRow},
 	key::bound::TaggedKeyBoundRange,
-	ring::{Evicted, oldest_first},
+	ring::Evicted,
 };
 use reifydb_value::value::value_type::ValueType;
 
 use super::*;
 use crate::txn::{Batch, FlowBatch, FlowGet, Get};
+
+fn live_rows(store: &mut impl RingRead, partition: Option<Partition>) -> Vec<RowNumber> {
+	let Some(metadata) = store.metadata(&[partition]).unwrap().pop().flatten() else {
+		return Vec::new();
+	};
+	let after = metadata.head.checked_sub(1).map(RowNumber);
+	store.oldest(partition, after, 1024).unwrap().into_iter().map(|(row, _)| row).collect()
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum Seam {
@@ -276,7 +284,7 @@ impl Fixture {
 			counters: &self.counters,
 			storage: storage(),
 		};
-		oldest_first(&mut store, partition).unwrap()
+		live_rows(&mut store, partition)
 	}
 
 	fn metadata(&self, partition: Option<Partition>) -> RingBufferMetadata {
