@@ -24,7 +24,5 @@ until (echo > /dev/tcp/127.0.0.1/18090) 2>/dev/null; do
 done
 
 cd pkg/typescript
-pnpm install
-pnpm build
-pnpm test
-pnpm test:integration
+pnpm -r --if-present --stream test
+pnpm -r --stream test:integration

@@ -224,6 +224,34 @@ print $out;
 ENDPERL
 }
 
+strip_files() {
+    local DRY_RUN=$1
+    local RESULTS=$2
+    shift 2
+
+    local TMPFILE
+    TMPFILE=$(mktemp)
+    trap "rm -f '$TMPFILE'" EXIT INT TERM
+
+    local file
+    for file in "$@"; do
+        [[ "$file" =~ /tests/ ]] && continue
+        case "$(basename "$file")" in lib.rs|mod.rs) continue ;; esac
+
+        process_file "$file" > "$TMPFILE"
+
+        if ! cmp -s "$file" "$TMPFILE"; then
+            if $DRY_RUN; then
+                diff -u "$file" "$TMPFILE" || true
+            else
+                cp "$TMPFILE" "$file"
+                echo "  $file" >&2
+                echo "$file" >> "$RESULTS"
+            fi
+        fi
+    done
+}
+
 cmd_strip() {
     local DRY_RUN=false
     local PATH_ARG="crates"
@@ -245,26 +273,15 @@ cmd_strip() {
         mapfile -t files < <(find "$PATH_ARG" -name "*.rs" -not -path "*/tests/*" | sort)
     fi
 
-    local TMPFILE
-    TMPFILE=$(mktemp)
-    trap "rm -f '$TMPFILE'" EXIT INT TERM
+    local RESULTS
+    RESULTS=$(mktemp)
+    trap "rm -f '$RESULTS'" EXIT INT TERM
 
-    for file in "${files[@]}"; do
-        [[ "$file" =~ /tests/ ]] && continue
-        case "$(basename "$file")" in lib.rs|mod.rs) continue ;; esac
+    export -f process_file strip_files
+    printf '%s\0' "${files[@]}" \
+        | xargs -0 -r -n 64 -P "$(nproc)" bash -c 'strip_files "$@"' _ "$DRY_RUN" "$RESULTS"
 
-        process_file "$file" > "$TMPFILE"
-
-        if ! cmp -s "$file" "$TMPFILE"; then
-            if $DRY_RUN; then
-                diff -u "$file" "$TMPFILE" || true
-            else
-                cp "$TMPFILE" "$file"
-                echo "  $file" >&2
-                CHANGED=$((CHANGED + 1))
-            fi
-        fi
-    done
+    CHANGED=$(wc -l < "$RESULTS")
 
     echo "" >&2
     if $DRY_RUN; then

@@ -7,7 +7,7 @@
     "binaryName": "reifydb"
   },
   "scripts": {
-    "prebuild": "napi build --platform --release --manifest-path ../../rust/reifydb-node/Cargo.toml -o native",
+    "prebuild": "napi build --platform ${REIFYDB_NAPI_BUILD_FLAGS:---release} --manifest-path ../../rust/reifydb-node/Cargo.toml -o native",
     "build": "tsup src/index.ts --dts --format cjs --sourcemap --external ../native",
     "test": "vitest run",
     "test:watch": "vitest",
