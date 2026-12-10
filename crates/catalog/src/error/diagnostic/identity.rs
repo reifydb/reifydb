@@ -10,20 +10,18 @@ pub(crate) fn identity_attribute_type_unsupported(
 	fragment: Fragment,
 ) -> Diagnostic {
 	Diagnostic {
-			code: "CA_092".to_string(),
-			rql: None,
-			message: format!("user attribute `{}` has unsupported type `{}`", name, value_type),
-			fragment,
-			label: Some("unsupported user attribute type".to_string()),
-			help: Some(
-				"`any` and `digest` types are not supported; a digest has no user attribute encoding"
-					.to_string(),
-			),
-			column: None,
-			notes: vec![],
-			cause: None,
-			operator_chain: None,
-		}
+		code: "CA_092".to_string(),
+		rql: None,
+		message: format!("user attribute `{}` has unsupported type `{}`", name, value_type),
+		fragment,
+		label: Some("unsupported user attribute type".to_string()),
+		help: Some("`any` and `digest` types are not supported; a digest has no user attribute encoding"
+			.to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
 }
 
 pub(crate) fn identity_attribute_value_invalid(

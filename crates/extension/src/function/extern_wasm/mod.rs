@@ -16,7 +16,12 @@ use reifydb_routine_abi::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, uuid::Uuid7, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		identity::IdentityId,
+		uuid::Uuid7,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::loader::extern_wasm::{ExternWasmInstance, ExternWasmModule};

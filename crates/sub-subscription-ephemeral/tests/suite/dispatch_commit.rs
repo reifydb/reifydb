@@ -24,7 +24,12 @@ use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::Eph
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, duration::Duration, identity::IdentityId, value_type::{ValueType, field::FieldType}},
+	value::{
+		Value,
+		duration::Duration,
+		identity::IdentityId,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 struct Latch {

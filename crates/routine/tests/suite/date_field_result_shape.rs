@@ -19,7 +19,13 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, date::Date, identity::IdentityId, time::Time, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		date::Date,
+		identity::IdentityId,
+		time::Time,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn spec_of(value: &Value) -> TypeSpec {

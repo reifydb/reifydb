@@ -126,7 +126,13 @@ impl Scratch {
 	}
 
 	pub(crate) fn push(&mut self, value: Value) -> Result<(), EncodeError> {
-		if let (Cells::Any(cells), none @ Value::None { .. }) = (&mut self.cells, &value) {
+		if let (
+			Cells::Any(cells),
+			none @ Value::None {
+				..
+			},
+		) = (&mut self.cells, &value)
+		{
 			cells.push(none.clone());
 			self.defined.push(false);
 			return Ok(());

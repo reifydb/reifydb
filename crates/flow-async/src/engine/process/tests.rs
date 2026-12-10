@@ -38,7 +38,11 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	factory::time::at_millis,
-	value::{identity::IdentityId, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		identity::IdentityId,
+		row_number::RowNumber,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use smallvec::{SmallVec, smallvec};
 

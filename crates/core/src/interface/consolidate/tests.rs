@@ -5,7 +5,12 @@ use std::sync::LazyLock;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of as build_rows};
-use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	datetime::DateTime,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use super::*;
 use crate::{
@@ -17,7 +22,10 @@ use crate::{
 };
 
 fn narrow_layout() -> RowLayout {
-	layout_of(&[("v", TypeSpec::bare(ValueType::Int32)), (SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64))])
+	layout_of(&[
+		("v", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+	])
 }
 
 fn row_number_layout() -> &'static RowLayout {

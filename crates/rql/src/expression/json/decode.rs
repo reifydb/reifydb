@@ -27,10 +27,7 @@ use reifydb_core::{
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::expression::json::{
-	JsonExpression,
-	types::parse_cast_type,
-};
+use crate::expression::json::{JsonExpression, types::parse_cast_type};
 
 fn joined_call_fragment(func: &IdentExpression, args: &[Expression]) -> Fragment {
 	let args = args.iter().map(|arg| arg.full_fragment_owned().text().to_string()).collect::<Vec<_>>().join(",");

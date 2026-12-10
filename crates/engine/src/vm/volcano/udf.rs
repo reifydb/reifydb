@@ -405,10 +405,7 @@ fn bind_calls(
 			.map(|expression| RowExpr::bind(expression, &visible, &eval_ctx))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let arg_types = args.iter().map(RowExpr::field_type).collect::<Result<Vec<_>, ValueError>>()?;
-		let value_types = arg_types
-			.iter()
-			.map(argument_spec)
-			.collect::<Vec<_>>();
+		let value_types = arg_types.iter().map(argument_spec).collect::<Vec<_>>();
 		let return_type = return_type_of(&udf, &value_types, context, rx, &eval_ctx)?;
 		let parameter_types = udf
 			.callable
@@ -642,17 +639,15 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 	fn routine_output(&mut self, name: &str) -> Result<RowLayout, ValueError> {
 		match self.context.services.routines.get_procedure(name) {
 			Some(procedure) => match procedure.output() {
-				Some(output) => RowLayout::overlay(
-					output.into_iter().map(|(name, spec)| {
-						(
-							name,
-							FieldType {
-								optional: spec.optional,
-								..FieldType::from(spec.value_type)
-							},
-						)
-					}),
-				),
+				Some(output) => RowLayout::overlay(output.into_iter().map(|(name, spec)| {
+					(
+						name,
+						FieldType {
+							optional: spec.optional,
+							..FieldType::from(spec.value_type)
+						},
+					)
+				})),
 				None => Err(self
 					.typing
 					.refuse(&format!("the procedure {name}, which declares no output"))),

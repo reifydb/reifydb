@@ -34,8 +34,13 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
-	Value, constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, row_number::RowNumber,
-	system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
+	Value,
+	constraint::TypeConstraint,
+	datetime::DateTime,
+	identity::IdentityId,
+	row_number::RowNumber,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 use crate::transaction::{

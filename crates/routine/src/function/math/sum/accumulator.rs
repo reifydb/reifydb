@@ -129,11 +129,7 @@ impl Accumulator for SumAccumulator {
 
 	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let sums: Vec<(GroupId, Value)> = mem::take(&mut self.sums).into_iter().collect();
-		let input = self
-			.input_type
-			.take()
-			.or_else(|| self.declared.take())
-			.unwrap_or(ValueType::Int64);
+		let input = self.input_type.take().or_else(|| self.declared.take()).unwrap_or(ValueType::Int64);
 		let ty = sum_type(input, sums.iter().map(|(_, sum)| sum));
 		let mut values = Vec::with_capacity(sums.len());
 

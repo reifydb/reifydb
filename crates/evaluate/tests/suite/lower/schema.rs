@@ -54,7 +54,12 @@ fn a_column_name_that_names_a_one_row_frame_variable_is_not_found() {
 	// Rows are not a value, so a one-row frame must not stand in for a missing column.
 	let mut recorded = Recorded::inline(&["QUERY_001 \"x\" column not found []"]);
 	let mut symbols = SymbolTable::new();
-	symbols.set("x".to_string(), frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]]), false).unwrap();
+	symbols.set(
+		"x".to_string(),
+		frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]]),
+		false,
+	)
+	.unwrap();
 	let env = Env::with_symbols(symbols);
 
 	let lowered = env.lowered(&column("x"), rows(3)).unwrap_err();

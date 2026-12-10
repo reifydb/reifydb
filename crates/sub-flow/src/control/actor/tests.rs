@@ -1672,7 +1672,11 @@ use reifydb_runtime::{
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,
-	value::{row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use tracing::{
 	Subscriber,

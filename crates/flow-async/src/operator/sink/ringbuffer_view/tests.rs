@@ -42,7 +42,10 @@ use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn,
+		constraint::TypeConstraint,
+		datetime::DateTime,
+		identity::IdentityId,
+		system_columns::SystemColumn,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };

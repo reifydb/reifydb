@@ -44,7 +44,10 @@ fn a_whole_guest_output_decodes_to_its_shape_columns_and_rows() {
 	let output = decoded_output(&guest_bytes()).unwrap();
 	assert_eq!(
 		output.columns,
-		vec![("n".to_string(), TypeSpec::bare(ValueType::Int32)), ("s".to_string(), TypeSpec::bare(ValueType::Utf8))]
+		vec![
+			("n".to_string(), TypeSpec::bare(ValueType::Int32)),
+			("s".to_string(), TypeSpec::bare(ValueType::Utf8))
+		]
 	);
 	assert_eq!(output.rows.len(), 2);
 	for (i, row) in output.rows.iter().enumerate() {

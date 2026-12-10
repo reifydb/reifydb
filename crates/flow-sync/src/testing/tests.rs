@@ -31,7 +31,11 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,
-	value::{Value, dictionary::DictionaryId, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		dictionary::DictionaryId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::{Continue, LookupOutcome, LookupTarget, NoFaults, Outcome, SyncHooks, TestingTx, TestingTxn};

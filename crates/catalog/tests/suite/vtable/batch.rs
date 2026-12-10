@@ -28,7 +28,8 @@ fn optional_utf8_vtable() -> VTable {
 
 #[test]
 fn a_plain_none_in_a_utf8_vtable_column_reads_as_a_none_of_utf8() {
-	// A plain none left in a typed column is a different value from none_of(Utf8) and breaks equality on the column.
+	// A plain none left in a typed column is a different value from none_of(Utf8) and breaks equality on the
+	// column.
 	let vtable = optional_utf8_vtable();
 	let batch = Batch::new(&vtable, &["name"], vec![vec![Value::none()], vec![Value::utf8("p")]]).unwrap();
 

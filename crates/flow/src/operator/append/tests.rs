@@ -36,7 +36,10 @@ fn op(bits: u32, stamps: [Option<u64>; 2]) -> AppendOperator {
 }
 
 fn layout() -> RowLayout {
-	layout_of(&[("v", TypeSpec::bare(ValueType::Uint64)), (SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64))])
+	layout_of(&[
+		("v", TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+	])
 }
 
 fn rows(source_rows: &[u64]) -> Vec<Row> {
@@ -458,8 +461,13 @@ fn append_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
 
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", ids.clone(), syms)])).is_ok());
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", optional_ids, syms)])).is_ok());
-	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", TypeSpec::bare(ValueType::Any), None)])).is_ok());
-	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("x", TypeSpec::bare(ValueType::Utf8), None)])).is_ok());
+	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", TypeSpec::bare(ValueType::Any), None)]))
+		.is_ok());
+	assert!(check_lanes(
+		&lane(&[("m", ids.clone(), syms)]),
+		&lane(&[("x", TypeSpec::bare(ValueType::Utf8), None)])
+	)
+	.is_ok());
 
 	for (second, found) in [
 		(lane(&[("m", ids.clone(), other)]), "DictionaryId of dictionary 2"),

@@ -30,22 +30,30 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::fragment::Fragment;
-use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	system_columns::SystemColumn,
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		datetime::DateTime,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
 const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
-const LEFT_COLUMNS: [(&str, TypeSpec); 3] =
-	[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
-const RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
-	[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
+const LEFT_COLUMNS: [(&str, TypeSpec); 3] = [
+	("lid", TypeSpec::bare(ValueType::Int64)),
+	("k", TypeSpec::bare(ValueType::Int32)),
+	("lv", TypeSpec::bare(ValueType::Int64)),
+];
+const RIGHT_COLUMNS: [(&str, TypeSpec); 3] = [
+	("rid", TypeSpec::bare(ValueType::Int64)),
+	("k", TypeSpec::bare(ValueType::Int32)),
+	("rv", TypeSpec::bare(ValueType::Int64)),
+];
 
 fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
@@ -60,9 +68,14 @@ fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
 
 fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(spec.iter().map(|(name, ty)| {
-		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
-			panic!("{name} row {row} holds a {found} value, the column is {expected}")
-		})
+		let (field_type, _) = typed_column(
+			Some(ty.clone()),
+			Vec::new(),
+			&|| Fragment::internal("none"),
+			|row, expected, found| {
+				panic!("{name} row {row} holds a {found} value, the column is {expected}")
+			},
+		)
 		.unwrap();
 		(name.to_string(), field_type)
 	}))

@@ -6,7 +6,10 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::function::text::value::{is_integer, value_i64};

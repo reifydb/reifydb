@@ -2,17 +2,20 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
-use reifydb_value::fragment::Fragment;
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn typed(values: Vec<Value>) -> (Option<TypeSpec>, Vec<Value>) {
-	let (field_type, values) = typed_column(None, values, &|| Fragment::internal("none"), |row, expected, found| {
-		internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
-	})
-	.unwrap();
+	let (field_type, values) =
+		typed_column(None, values, &|| Fragment::internal("none"), |row, expected, found| {
+			internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
+		})
+		.unwrap();
 	(
 		Some(TypeSpec {
 			value_type: field_type.value_type,
@@ -70,7 +73,15 @@ fn typed_or_error(values: Vec<Value>) -> Result<(TypeSpec, Vec<Value>), String> 
 	typed_column(None, values, &|| Fragment::internal("none"), |row, expected, found| {
 		internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
 	})
-	.map(|(field_type, values)| (TypeSpec { value_type: field_type.value_type, optional: field_type.optional }, values))
+	.map(|(field_type, values)| {
+		(
+			TypeSpec {
+				value_type: field_type.value_type,
+				optional: field_type.optional,
+			},
+			values,
+		)
+	})
 	.map_err(|error| error.0.code.clone())
 }
 

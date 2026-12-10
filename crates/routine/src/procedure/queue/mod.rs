@@ -18,7 +18,10 @@ use reifydb_routine_abi::error::RoutineError;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub(crate) fn require_command_transaction(procedure: &'static str, txn: &Transaction<'_>) -> Result<(), RoutineError> {

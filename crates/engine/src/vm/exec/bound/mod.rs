@@ -275,7 +275,10 @@ fn expression(op: VmOp, operands: &[FieldType], names: &[String]) -> Expression 
 				expression: operand("left"),
 				to: TypeExpression {
 					fragment: fragment.clone(),
-					ty: operands.get(1).map(|right| right.value_type.clone()).unwrap_or(ValueType::Any),
+					ty: operands
+						.get(1)
+						.map(|right| right.value_type.clone())
+						.unwrap_or(ValueType::Any),
 					optional: operands.get(1).is_some_and(|right| right.optional),
 					constraint: None,
 				},

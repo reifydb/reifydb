@@ -253,8 +253,7 @@ impl Node {
 				fragment,
 			} => {
 				let value = inner.eval(row, statement)?;
-				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to)
-				{
+				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to) {
 					true => value,
 					false => {
 						let convert = TargetConvert {

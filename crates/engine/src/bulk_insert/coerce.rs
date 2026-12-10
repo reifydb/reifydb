@@ -47,8 +47,10 @@ impl RowCoercer {
 		} = value
 		{
 			return match column.constraint.is_optional() {
-				true => cast_none(inner, &column.constraint.get_type(), &|| Fragment::internal(&column.name))
-					.map_err(|e| with_row_note(e, source_name, row_idx)),
+				true => cast_none(inner, &column.constraint.get_type(), &|| {
+					Fragment::internal(&column.name)
+				})
+				.map_err(|e| with_row_note(e, source_name, row_idx)),
 				false => Ok(Value::None {
 					inner,
 				}),

@@ -52,11 +52,15 @@ use reifydb_testing_flow::{
 	state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
 };
 use reifydb_testing_sdk::builders::row_layout;
-use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	factory::time::at_millis,
+	fragment::Fragment,
 	value::{
-		Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn,
+		Value,
+		datetime::DateTime,
+		duration::Duration,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -352,10 +356,16 @@ mod join {
 	const RIGHT: OperatorId = OperatorId(11);
 	const JOIN: OperatorId = OperatorId(12);
 
-	static LEFT_COLUMNS: [(&str, TypeSpec); 3] =
-		[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
-	static RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
-		[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
+	static LEFT_COLUMNS: [(&str, TypeSpec); 3] = [
+		("lid", TypeSpec::bare(ValueType::Int64)),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("lv", TypeSpec::bare(ValueType::Int64)),
+	];
+	static RIGHT_COLUMNS: [(&str, TypeSpec); 3] = [
+		("rid", TypeSpec::bare(ValueType::Int64)),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("rv", TypeSpec::bare(ValueType::Int64)),
+	];
 
 	const ALL: &[usize] = &[12];
 	const ONE_BY_ONE: &[usize] = &[1; 12];
@@ -411,9 +421,14 @@ mod join {
 
 	fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 		RowLayout::overlay(spec.iter().map(|(name, ty)| {
-			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
-				panic!("{name} row {row} holds a {found} value, the column is {expected}")
-			})
+			let (field_type, _) = typed_column(
+				Some(ty.clone()),
+				Vec::new(),
+				&|| Fragment::internal("none"),
+				|row, expected, found| {
+					panic!("{name} row {row} holds a {found} value, the column is {expected}")
+				},
+			)
 			.unwrap();
 			(name.to_string(), field_type)
 		}))

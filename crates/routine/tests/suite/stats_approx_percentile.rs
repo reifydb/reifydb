@@ -14,7 +14,13 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, digest::Digest, duration::Duration, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		digest::Digest,
+		duration::Duration,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const ACCURACY: u32 = 10_000;

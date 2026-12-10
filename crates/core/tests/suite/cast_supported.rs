@@ -65,7 +65,8 @@ fn targets() -> Vec<ValueType> {
 
 #[test]
 fn cast_supported_agrees_with_cast_scalar_for_every_type_pair() {
-	// The type-level answer must match the value cast exactly, or a none of type U is refused or let through unlike a value of U.
+	// The type-level answer must match the value cast exactly, or a none of type U is refused or let through unlike
+	// a value of U.
 	let mut mismatches = Vec::new();
 	for value in samples() {
 		let from = value.get_type();

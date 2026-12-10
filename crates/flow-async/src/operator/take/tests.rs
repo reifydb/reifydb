@@ -7,7 +7,10 @@ use reifydb_core::{
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use super::*;
 use crate::{
@@ -16,7 +19,10 @@ use crate::{
 };
 
 fn stamped_layout(stamps: &[SystemColumn]) -> RowLayout {
-	let mut columns = vec![("n", TypeSpec::bare(ValueType::Int32)), (SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64))];
+	let mut columns = vec![
+		("n", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+	];
 	for column in stamps {
 		columns.push((column.name(), TypeSpec::bare(ValueType::DateTime)));
 	}

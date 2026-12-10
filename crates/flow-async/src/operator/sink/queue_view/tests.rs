@@ -31,7 +31,12 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		constraint::TypeConstraint,
+		datetime::DateTime,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::*;

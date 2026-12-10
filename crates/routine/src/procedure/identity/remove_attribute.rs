@@ -10,7 +10,10 @@ use reifydb_routine_abi::{
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::procedure::{

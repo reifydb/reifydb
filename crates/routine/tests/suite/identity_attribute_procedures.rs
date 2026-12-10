@@ -14,7 +14,12 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		identity::IdentityId,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn run_set(

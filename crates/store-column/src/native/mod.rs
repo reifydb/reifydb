@@ -276,12 +276,8 @@ impl ColumnWriter {
 				let cell = match &self.bare {
 					ValueType::Int128 => row.i128(slot).map(|value| ordered(value).to_vec()),
 					ValueType::Uint128 => row.u128(slot).map(|value| ordered(value).to_vec()),
-					ValueType::Uuid4 => {
-						row.uuid4(slot).map(|value| value.as_bytes().to_vec())
-					}
-					ValueType::Uuid7 => {
-						row.uuid7(slot).map(|value| value.as_bytes().to_vec())
-					}
+					ValueType::Uuid4 => row.uuid4(slot).map(|value| value.as_bytes().to_vec()),
+					ValueType::Uuid7 => row.uuid7(slot).map(|value| value.as_bytes().to_vec()),
 					ValueType::IdentityId => {
 						row.identity_id(slot).map(|value| value.as_bytes().to_vec())
 					}

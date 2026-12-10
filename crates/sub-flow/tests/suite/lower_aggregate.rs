@@ -13,14 +13,16 @@ use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
-use reifydb_value::fragment::Fragment;
-use reifydb_value::value::{
-	Value,
-	constraint::{precision::Precision, scale::Scale},
-	datetime::DateTime,
-	decimal::Decimal,
-	duration::Duration,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		constraint::{precision::Precision, scale::Scale},
+		datetime::DateTime,
+		decimal::Decimal,
+		duration::Duration,
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	},
 };
 
 fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
@@ -39,12 +41,12 @@ fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
 
 fn rows() -> (RowLayout, Vec<Row>) {
 	let spec: Vec<(&str, TypeSpec, Vec<Value>)> = vec![
+		("a", TypeSpec::optional(ValueType::Int32), vec![Value::Int32(5), Value::none(), Value::Int32(20)]),
 		(
-			"a",
-			TypeSpec::optional(ValueType::Int32),
-			vec![Value::Int32(5), Value::none(), Value::Int32(20)],
+			"s",
+			TypeSpec::bare(ValueType::Utf8),
+			vec![Value::Utf8("x".into()), Value::Utf8("y".into()), Value::Utf8("z".into())],
 		),
-		("s", TypeSpec::bare(ValueType::Utf8), vec![Value::Utf8("x".into()), Value::Utf8("y".into()), Value::Utf8("z".into())]),
 		(
 			"d",
 			TypeSpec::bare(ValueType::DECIMAL),
@@ -58,9 +60,14 @@ fn rows() -> (RowLayout, Vec<Row>) {
 	let columns = spec
 		.into_iter()
 		.map(|(name, ty, values)| {
-			let (field_type, values) = typed_column(Some(ty), values, &|| Fragment::internal("none"), |row, expected, found| {
-				panic!("{name} row {row} holds a {found} value, the column is {expected}")
-			})
+			let (field_type, values) = typed_column(
+				Some(ty),
+				values,
+				&|| Fragment::internal("none"),
+				|row, expected, found| {
+					panic!("{name} row {row} holds a {found} value, the column is {expected}")
+				},
+			)
 			.unwrap();
 			(name.to_string(), field_type, values)
 		})

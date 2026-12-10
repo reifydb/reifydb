@@ -114,7 +114,13 @@ fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path()
 		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("f", frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(1)], vec![Value::int32(2)]])),
+		(
+			"f",
+			frame(
+				&[("a", TypeSpec::bare(ValueType::Int32))],
+				vec![vec![Value::int32(1)], vec![Value::int32(2)]],
+			),
+		),
 		("c", closure()),
 	]));
 
@@ -224,7 +230,13 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 		"\"a\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("e", frame(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))], vec![])),
+		(
+			"e",
+			frame(
+				&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))],
+				vec![],
+			),
+		),
 		(
 			"n",
 			frame(

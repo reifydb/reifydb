@@ -39,7 +39,11 @@ fn a_udf_result_in_a_query_map_has_the_declared_return_type() {
 	let per_row = column_type(&t.query(&format!("{LOOPY}FROM test::t | map {{ x: loopy(a) }}")), "x");
 	let vectorized = column_type(&t.query(&format!("{TWICE}FROM test::t | map {{ x: twice(a) }}")), "x");
 
-	assert_eq!((per_row, vectorized), (TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int16)), "(per-row udf, vectorized udf)");
+	assert_eq!(
+		(per_row, vectorized),
+		(TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int16)),
+		"(per-row udf, vectorized udf)"
+	);
 }
 
 #[test]

@@ -547,9 +547,7 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 	}
 
 	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError> {
-		Ok(self.columns.column(name).map(|(_, column)| {
-			ValueKind::of_type(&column.field_type.value_type)
-		}))
+		Ok(self.columns.column(name).map(|(_, column)| ValueKind::of_type(&column.field_type.value_type)))
 	}
 
 	fn row_numbers(&self) -> RowNumbers<'_> {

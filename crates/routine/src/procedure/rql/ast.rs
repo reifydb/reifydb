@@ -21,7 +21,10 @@ use reifydb_rql_frontend::{
 	bump::BumpFragment,
 	token::token::{Token, TokenKind},
 };
-use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::procedure::{named_columns, overlay_row, rql::extract_query};
 

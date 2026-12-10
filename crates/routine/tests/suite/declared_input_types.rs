@@ -237,7 +237,10 @@ fn accumulators_per_row_finalize_with_the_declared_type_when_no_row_arrives() {
 		assert!(finalized.1.is_empty(), "no row makes no group");
 	}
 	assert_eq!(per_row(&Min::new(), slice::from_ref(&declared), &[]).0, declared);
-	assert_eq!(per_row(&Sum::new(), slice::from_ref(&declared), &[]).0, bare(decimal_type(Precision::MAX.value(), 2)));
+	assert_eq!(
+		per_row(&Sum::new(), slice::from_ref(&declared), &[]).0,
+		bare(decimal_type(Precision::MAX.value(), 2))
+	);
 }
 
 #[test]
@@ -253,7 +256,9 @@ fn stats_digest_per_row_finalizes_with_the_declared_digest_type_when_no_row_arri
 	// Without the type read at creation a merge over no row answers an untyped none column, never the input digest
 	// type.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
-	let _column = column_answers(&["(TypeSpec { value_type: Digest { inner: Duration, accuracy: 30000 }, optional: false }, [])"]);
+	let _column = column_answers(&[
+		"(TypeSpec { value_type: Digest { inner: Duration, accuracy: 30000 }, optional: false }, [])",
+	]);
 	let declared = bare(ValueType::Digest {
 		inner: Box::new(ValueType::Duration),
 		accuracy: 30000,

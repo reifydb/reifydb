@@ -13,7 +13,10 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::procedure::{named_columns, single_row_output};
@@ -36,7 +39,10 @@ impl SetConfigProcedure {
 
 impl Procedure for SetConfigProcedure {
 	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
-		Some(named_columns(&[("key", TypeSpec::bare(ValueType::Utf8)), ("value", TypeSpec::bare(ValueType::Any))]))
+		Some(named_columns(&[
+			("key", TypeSpec::bare(ValueType::Utf8)),
+			("value", TypeSpec::bare(ValueType::Any)),
+		]))
 	}
 }
 

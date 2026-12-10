@@ -12,7 +12,11 @@ use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
 	value::{
-		Value, constraint::TypeConstraint, digest::Digest, duration::Duration, identity::IdentityId,
+		Value,
+		constraint::TypeConstraint,
+		digest::Digest,
+		duration::Duration,
+		identity::IdentityId,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -317,10 +321,7 @@ fn a_dictionary_over_a_digest_type_is_rejected_at_the_type() {
 	// A dictionary stores its types as a bare tag byte, so accepting a digest panics every later catalog read.
 	for (rql, shown) in [
 		("CREATE DICTIONARY test::d FOR digest(float64, 0.01) AS uint32", "Digest(Float64, 0.01)"),
-		(
-			"CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint32",
-			"Digest(Float64, 0.01)",
-		),
+		("CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint32", "Digest(Float64, 0.01)"),
 		("CREATE DICTIONARY test::d FOR utf8 AS digest(uint32, 0.01)", "Digest(Uint32, 0.01)"),
 	] {
 		let t = engine();

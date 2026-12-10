@@ -24,7 +24,12 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, partition::Partition, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		partition::Partition,
+		row_number::RowNumber,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use tracing::instrument;
 

@@ -328,9 +328,11 @@ pub(crate) fn decoded_column(
 		.zip(defined)
 		.map(|(cell, defined)| match cell {
 			Some(value) if defined => present(value),
-			Some(none @ Value::None {
-				..
-			}) if any_cells => none,
+			Some(
+				none @ Value::None {
+					..
+				},
+			) if any_cells => none,
 			_ => Value::None {
 				inner: base.clone(),
 			},

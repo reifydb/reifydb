@@ -42,10 +42,7 @@ fn shape_field_type(store: &Store, field: &RowShapeField) -> FieldType {
 }
 
 fn system_field(column: SystemColumn) -> (String, FieldType) {
-	(
-		column.name().to_string(),
-		FieldType::from(column.ty()),
-	)
+	(column.name().to_string(), FieldType::from(column.ty()))
 }
 
 fn stamp_value(column: SystemColumn, envelope: &Envelope) -> Value {
@@ -133,9 +130,13 @@ pub(crate) fn decode_run(
 				.chain(stamps.iter().map(|column| match (side, column) {
 					(JoinSide::Right, SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => {
 						Value::DateTime(
-							envelope.time().or_else(|| envelope.created_at()).unwrap_or_else(|| {
-								panic!("a right join row has neither #time nor #created_at")
-							}),
+							envelope.time()
+								.or_else(|| envelope.created_at())
+								.unwrap_or_else(|| {
+									panic!(
+										"a right join row has neither #time nor #created_at"
+									)
+								}),
 						)
 					}
 					_ => stamp_value(*column, envelope),

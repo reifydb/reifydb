@@ -84,12 +84,24 @@ fn avg_types_floats_as_floats_and_everything_else_as_a_wide_decimal() {
 	// Catches avg of an integer typed as an integer, or of a float typed as a decimal.
 	assert_eq!(output(&Avg::new(), plain(bare(ValueType::Float64)), &[]), bare(ValueType::Float64));
 	assert!(
-		matches!(output(&Avg::new(), plain(bare(ValueType::Int32)), &[]), TypeSpec { value_type: ValueType::Decimal { .. }, optional: false }),
+		matches!(
+			output(&Avg::new(), plain(bare(ValueType::Int32)), &[]),
+			TypeSpec {
+				value_type: ValueType::Decimal { .. },
+				optional: false
+			}
+		),
 		"the average of integers must be a decimal"
 	);
 	assert_eq!(output(&Avg::new(), plain(optional(ValueType::Float32)), &[]), optional(ValueType::Float32));
 	assert!(
-		matches!(output(&Avg::new(), untyped(), &[]), TypeSpec { value_type: ValueType::Decimal { .. }, optional: true }),
+		matches!(
+			output(&Avg::new(), untyped(), &[]),
+			TypeSpec {
+				value_type: ValueType::Decimal { .. },
+				optional: true
+			}
+		),
 		"the average of an untyped input must be an optional decimal"
 	);
 }
@@ -117,10 +129,7 @@ fn digest_types_from_the_input_and_the_accuracy_literal() {
 		output(&StatsDigest::new(), plain(optional(ValueType::Int32)), &[accuracy("0.01")]),
 		optional(digest(ValueType::Int32, ppm))
 	);
-	assert_eq!(
-		output(&StatsDigest::new(), untyped(), &[accuracy("0.01")]),
-		optional(digest(ValueType::Any, ppm))
-	);
+	assert_eq!(output(&StatsDigest::new(), untyped(), &[accuracy("0.01")]), optional(digest(ValueType::Any, ppm)));
 	assert_eq!(
 		output(&StatsDigest::new(), plain(bare(digest(ValueType::Int64, ppm))), &[]),
 		bare(digest(ValueType::Int64, ppm)),

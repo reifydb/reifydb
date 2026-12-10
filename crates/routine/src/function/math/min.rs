@@ -20,8 +20,7 @@ use reifydb_value::{
 };
 
 use crate::function::math::sum::value::{
-	accumulator_field, declared_split_type, first_input_type, fitted, not_numeric,
-	optional_if_none,
+	accumulator_field, declared_split_type, first_input_type, fitted, not_numeric, optional_if_none,
 };
 
 pub struct Min {
@@ -171,11 +170,7 @@ impl Accumulator for MinAccumulator {
 	}
 
 	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
-		let ty = self
-			.input_type
-			.take()
-			.or_else(|| self.declared.take())
-			.unwrap_or(ValueType::Float64);
+		let ty = self.input_type.take().or_else(|| self.declared.take()).unwrap_or(ValueType::Float64);
 		let values: Vec<(GroupId, Value)> =
 			mem::take(&mut self.mins).into_iter().map(|(key, min)| (key, fitted(&ty, min))).collect();
 

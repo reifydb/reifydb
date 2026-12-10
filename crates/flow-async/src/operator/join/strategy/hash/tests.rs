@@ -112,7 +112,8 @@ fn a_timeless_join_row_pays_for_one_instant_and_decodes_it_into_both_stamps() {
 
 #[test]
 fn a_timeless_fresh_right_row_is_stamped_with_the_same_instant_its_stored_copy_decodes_to() {
-	// The latest pick ranks fresh and stored rows together, so a fresh stamp that differs from the stored one ranks them on two clocks.
+	// The latest pick ranks fresh and stored rows together, so a fresh stamp that differs from the stored one ranks
+	// them on two clocks.
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(74);

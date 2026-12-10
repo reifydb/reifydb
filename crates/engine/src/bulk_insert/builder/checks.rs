@@ -204,17 +204,15 @@ pub(crate) fn enforce_write_policies(
 	else {
 		return Ok(());
 	};
-	let layout = RowLayout::overlay(
-		columns.iter().map(|column| {
-			(
-				column.name.clone(),
-				FieldType {
-					optional: column.constraint.is_optional(),
-					..FieldType::from(column.constraint.get_type())
-				},
-			)
-		}),
-	)?;
+	let layout = RowLayout::overlay(columns.iter().map(|column| {
+		(
+			column.name.clone(),
+			FieldType {
+				optional: column.constraint.is_optional(),
+				..FieldType::from(column.constraint.get_type())
+			},
+		)
+	}))?;
 	let policies = evaluator.bind_rows(&compiled, &layout, txn.identity(), false);
 	for values in rows {
 		policies.enforce(&overlay_row(values.iter().cloned()))?;

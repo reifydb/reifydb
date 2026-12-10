@@ -331,7 +331,11 @@ fn ensure_join_key_types(
 			continue;
 		};
 		if left_type != right_type {
-			return Err(error!(join_key_type_mismatch(left_key.full_fragment_owned(), left_type, right_type)));
+			return Err(error!(join_key_type_mismatch(
+				left_key.full_fragment_owned(),
+				left_type,
+				right_type
+			)));
 		}
 	}
 	Ok(())

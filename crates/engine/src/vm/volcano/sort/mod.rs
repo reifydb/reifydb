@@ -19,12 +19,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,
-	value::{
-		Value,
-		sumtype::SumTypeId,
-		system_columns::SystemColumn,
-		value_type::ValueType,
-	},
+	value::{Value, sumtype::SumTypeId, system_columns::SystemColumn, value_type::ValueType},
 };
 use tracing::instrument;
 

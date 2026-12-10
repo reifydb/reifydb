@@ -10,7 +10,10 @@ use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::set::extract_millis;

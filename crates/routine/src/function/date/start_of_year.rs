@@ -4,7 +4,11 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, date::Date, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	date::Date,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 pub struct DateStartOfYear {
 	info: RoutineInfo,

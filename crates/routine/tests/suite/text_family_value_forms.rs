@@ -25,7 +25,11 @@ use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::Ro
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn ctx<'a>(runtime: &'a RuntimeContext, identity: IdentityId) -> FunctionContext<'a> {

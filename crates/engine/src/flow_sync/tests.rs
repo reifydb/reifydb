@@ -12,7 +12,10 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::FlowTransaction;

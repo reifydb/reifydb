@@ -63,7 +63,8 @@ pub(crate) fn dictionary_columns(layout: &RowLayout) -> Result<HashMap<String, D
 	let mut columns = HashMap::new();
 	for column in layout.columns() {
 		let field_type = &column.field_type;
-		if let (ValueType::DictionaryId, Some(dictionary)) = (&field_type.value_type, field_type.dictionary_id) {
+		if let (ValueType::DictionaryId, Some(dictionary)) = (&field_type.value_type, field_type.dictionary_id)
+		{
 			columns.insert(column.name.clone(), dictionary);
 		}
 	}

@@ -18,13 +18,20 @@ use reifydb_testing_chaos::operator::{
 };
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
+	Value,
+	datetime::DateTime,
+	row_number::RowNumber,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
 
-pub const COLUMNS: [(&str, TypeSpec); 3] =
-	[("src", TypeSpec::bare(ValueType::Int32)), ("id", TypeSpec::bare(ValueType::Int64)), ("v", TypeSpec::bare(ValueType::Int64))];
+pub const COLUMNS: [(&str, TypeSpec); 3] = [
+	("src", TypeSpec::bare(ValueType::Int32)),
+	("id", TypeSpec::bare(ValueType::Int64)),
+	("v", TypeSpec::bare(ValueType::Int64)),
+];
 
 pub fn input(index: usize) -> OperatorId {
 	OperatorId(21 + index as u64)

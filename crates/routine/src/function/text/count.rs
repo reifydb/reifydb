@@ -4,7 +4,10 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 pub struct TextCount {
 	info: RoutineInfo,

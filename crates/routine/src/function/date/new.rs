@@ -8,7 +8,11 @@ use reifydb_routine_abi::{
 use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
-	value::{Value, date::Date, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		date::Date,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::function::support::coerce::option_if_any_nullable;

@@ -535,10 +535,7 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
 		.iter()
 		.enumerate()
 		.map(|(index, dictionary)| (format!("in{index}"), dictionary_field(*dictionary)))
-		.chain([(
-			"amount".to_string(),
-			FieldType::from(ValueType::Uint64),
-		)])
+		.chain([("amount".to_string(), FieldType::from(ValueType::Uint64))])
 		.collect();
 	Some(RowLayout::overlay(fields).unwrap())
 }

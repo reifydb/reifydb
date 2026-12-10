@@ -43,10 +43,8 @@ pub struct PrimaryKeyEncoder {
 
 impl PrimaryKeyEncoder {
 	pub fn new(pk_def: &PrimaryKey, table: &Table) -> Result<Self, ValueError> {
-		if let Some(column) = pk_def
-			.columns
-			.iter()
-			.find(|c| matches!(c.constraint.get_type(), ValueType::Digest { .. }))
+		if let Some(column) =
+			pk_def.columns.iter().find(|c| matches!(c.constraint.get_type(), ValueType::Digest { .. }))
 		{
 			return Err(CoreError::PrimaryKeyDigestColumn {
 				fragment: Fragment::internal(&column.name),

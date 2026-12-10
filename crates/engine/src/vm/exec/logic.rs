@@ -47,10 +47,6 @@ impl<'a> Vm<'a> {
 			optional: target.optional,
 			..FieldType::from(target.value_type.clone())
 		};
-		self.exec_bound_op(
-			VmOp::Cast,
-			vec![operand, (Value::none(), target)],
-			statement,
-		)
+		self.exec_bound_op(VmOp::Cast, vec![operand, (Value::none(), target)], statement)
 	}
 }

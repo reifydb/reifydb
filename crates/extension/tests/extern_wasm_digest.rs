@@ -8,7 +8,12 @@ use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, digest::Digest, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		digest::Digest,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const NO_BIND_WAT: &str = r#"

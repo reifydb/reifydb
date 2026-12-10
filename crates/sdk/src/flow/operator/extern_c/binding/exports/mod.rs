@@ -50,9 +50,9 @@ fn columns_to_extern_c(columns: &'static [OperatorColumn]) -> ExternCOperatorCol
 		.iter()
 		.map(|c| {
 			let mut type_constraint = Vec::new();
-			encode_type_constraint_info(&c.type_constraint, &mut type_constraint).unwrap_or_else(
-				|error| panic!("type of operator column {} cannot be encoded: {error}", c.name),
-			);
+			encode_type_constraint_info(&c.type_constraint, &mut type_constraint).unwrap_or_else(|error| {
+				panic!("type of operator column {} cannot be encoded: {error}", c.name)
+			});
 			let type_constraint: &'static [u8] = Box::leak(type_constraint.into_boxed_slice());
 			ExternCOperatorColumn {
 				name: str_to_buffer(c.name),

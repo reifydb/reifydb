@@ -26,7 +26,8 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value, diff_type::DiffType, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
-		identity::IdentityId, row_number::RowNumber, system_columns::SystemColumn, value_type::field::FieldType,
+		identity::IdentityId, row_number::RowNumber, system_columns::SystemColumn,
+		value_type::field::FieldType,
 	},
 };
 

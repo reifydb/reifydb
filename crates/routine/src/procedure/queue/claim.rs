@@ -456,9 +456,11 @@ fn claimed_columns(
 
 	for ((column, payload), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
 		let values = match dictionary {
-			Some(dictionary) => resolve_dictionary(payload, constraint_type_spec(&column.constraint), |ids| {
-				ctx.tx.get_from_dictionary(dictionary, ids)
-			})?,
+			Some(dictionary) => {
+				resolve_dictionary(payload, constraint_type_spec(&column.constraint), |ids| {
+					ctx.tx.get_from_dictionary(dictionary, ids)
+				})?
+			}
 			None => payload.finish().1,
 		};
 		payload_values.push(values);

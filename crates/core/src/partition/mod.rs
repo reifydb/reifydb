@@ -67,10 +67,8 @@ pub fn partitions_of_rows(
 ) -> Result<Vec<Partition>, ValueError> {
 	Ok(rows.iter()
 		.map(|row| {
-			let values: Vec<Value> = indices
-				.iter()
-				.map(|&index| partition_value(&shape.get_value(row, index)))
-				.collect();
+			let values: Vec<Value> =
+				indices.iter().map(|&index| partition_value(&shape.get_value(row, index))).collect();
 			Partition::of(&values)
 		})
 		.collect())

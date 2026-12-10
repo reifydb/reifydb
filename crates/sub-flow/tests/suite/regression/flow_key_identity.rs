@@ -23,13 +23,15 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::fragment::Fragment;
-use reifydb_value::value::{
-	Value,
-	datetime::DateTime,
-	digest::Digest,
-	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		datetime::DateTime,
+		digest::Digest,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	},
 };
 
 const DISTINCT_OPERATOR: OperatorId = OperatorId(10);
@@ -83,7 +85,8 @@ fn digest_value(values: &[f64]) -> Value {
 fn digest_buffer(name: &str, rows: &[&[f64]]) -> (String, FieldType) {
 	let (field_type, _) = typed_column(
 		Some(TypeSpec::bare(digest_type())),
-		rows.iter().map(|values| digest_value(values)).collect(), &|| Fragment::internal("none"),
+		rows.iter().map(|values| digest_value(values)).collect(),
+		&|| Fragment::internal("none"),
 		|row, expected, found| panic!("{name} row {row} holds a {found} value, the column is {expected}"),
 	)
 	.unwrap();

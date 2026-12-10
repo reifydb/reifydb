@@ -46,6 +46,12 @@ pub fn assert_echoed(frames: &[Frame], expected_type: TypeSpec, expected: Value)
 		typed_columns(&frames[0].layout, &frames[0].rows).into_iter().next().expect("the first column reads");
 	assert_eq!(name, "v");
 	assert_eq!(values.len(), 1);
-	assert_eq!(TypeSpec { value_type: field_type.value_type, optional: field_type.optional }, expected_type);
+	assert_eq!(
+		TypeSpec {
+			value_type: field_type.value_type,
+			optional: field_type.optional
+		},
+		expected_type
+	);
 	assert_eq!(values[0], expected);
 }

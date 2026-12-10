@@ -9,10 +9,7 @@ use reifydb_evaluate::{
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		value_type::field::FieldType,
-	},
+	value::{Value, value_type::field::FieldType},
 };
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
@@ -61,10 +58,8 @@ impl<'a> Vm<'a> {
 			target: None,
 			take: None,
 		};
-		let untyped: Vec<bool> = operands
-			.iter()
-			.map(|(value, field_type)| is_untyped_scalar(value, field_type))
-			.collect();
+		let untyped: Vec<bool> =
+			operands.iter().map(|(value, field_type)| is_untyped_scalar(value, field_type)).collect();
 		let (values, types): (Vec<Value>, Vec<FieldType>) = operands.into_iter().unzip();
 		let bound = self.ops.bound(op, &types, &untyped, &ctx)?;
 		let value = bound.eval(&values, statement)?;

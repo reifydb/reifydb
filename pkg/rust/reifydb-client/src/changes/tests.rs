@@ -8,7 +8,10 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::*;

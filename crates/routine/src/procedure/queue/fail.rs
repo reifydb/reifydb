@@ -7,7 +7,10 @@ use reifydb_core::interface::catalog::queue::AttemptOutcome;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 use tracing::{field::Empty, instrument};
 
 use crate::procedure::{

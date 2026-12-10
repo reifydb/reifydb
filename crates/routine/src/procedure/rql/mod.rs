@@ -10,7 +10,10 @@ use reifydb_routine_abi::error::RoutineError;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn extract_query(params: &Params, procedure: &'static str) -> Result<String, RoutineError> {

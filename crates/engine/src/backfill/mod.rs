@@ -274,7 +274,9 @@ impl Scan for TransactionScan<'_> {
 								Some(Value::None {
 									..
 								})
-								| None => Value::none_of(column.field_type.value_type.clone()),
+								| None => Value::none_of(
+									column.field_type.value_type.clone(),
+								),
 								Some(value) => value,
 							}
 						})

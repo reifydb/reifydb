@@ -81,7 +81,9 @@ impl Binder<'_, '_> {
 			_ => None,
 		};
 		let field = match item_type {
-			Some(item) => (name.to_string(), FieldType::from(ValueType::List(Box::new(TypeSpec::bare(item))))),
+			Some(item) => {
+				(name.to_string(), FieldType::from(ValueType::List(Box::new(TypeSpec::bare(item)))))
+			}
 			None => (name.to_string(), FieldType::from(ValueType::Any)),
 		};
 		Ok(Node::new(

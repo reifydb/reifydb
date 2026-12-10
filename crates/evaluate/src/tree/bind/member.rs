@@ -123,12 +123,7 @@ impl Binder<'_, '_> {
 				continue;
 			}
 			let item_type = node.inner_type()?;
-			let none_item = matches!(
-				node.kind,
-				Kind::Constant(Value::None {
-					..
-				})
-			);
+			let none_item = matches!(node.kind, Kind::Constant(Value::None { .. }));
 			if is_enum(&value_type) || is_enum(&item_type) {
 				if !enum_comparable(&value_type, &item_type) {
 					return Err(not_applicable(

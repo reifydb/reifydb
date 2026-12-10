@@ -540,10 +540,7 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 		accuracy: 20_000,
 	};
 	let ty = column_type(&frames, "m");
-	assert!(
-		ty.value_type == expected,
-		"an all-none merge must keep the input digest type, got {ty:?}"
-	);
+	assert!(ty.value_type == expected, "an all-none merge must keep the input digest type, got {ty:?}");
 	assert_eq!(column_values(&frames, "m").len(), 1, "the one group must come back");
 	assert!(matches!(column_values(&frames, "m")[0], Value::None { .. }), "an all-none merge must give none");
 	assert_eq!(column_values(&read, "p").len(), 1, "the one group must be read");
@@ -564,10 +561,7 @@ fn a_merge_after_a_filter_that_removes_every_row_keeps_the_input_digest_type() {
 		accuracy: 30_000,
 	};
 	let ty = column_type(&frames, "m");
-	assert!(
-		ty.value_type == expected,
-		"a merge over no rows must keep the input digest type, got {ty:?}"
-	);
+	assert!(ty.value_type == expected, "a merge over no rows must keep the input digest type, got {ty:?}");
 	assert!(column_values(&frames, "m").is_empty(), "a merge without by over no rows must give no row");
 	assert!(column_values(&read, "p").is_empty(), "a read over no digest rows must give no row, not fail");
 }

@@ -37,14 +37,8 @@ impl DictionaryScanNode {
 	pub fn new(dictionary: ResolvedDictionary, context: Arc<QueryContext>) -> Result<Self, ValueError> {
 		let def = dictionary.def();
 		let layout = RowLayout::overlay([
-			(
-				"id".to_string(),
-				FieldType::from(def.id_type.clone()),
-			),
-			(
-				"value".to_string(),
-				FieldType::from(def.value_type.clone()),
-			),
+			("id".to_string(), FieldType::from(def.id_type.clone())),
+			("value".to_string(), FieldType::from(def.value_type.clone())),
 		])?;
 
 		Ok(Self {

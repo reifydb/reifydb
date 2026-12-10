@@ -553,7 +553,11 @@ fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
 	let version = engine.inner().current_version().expect("current version");
 	let stored = stored_partitions(&engine, StorageId::from(table.id));
 	assert_eq!(stored.len(), 1, "the right table must hold the one none-keyed row");
-	assert_eq!(stored[0].0, Partition::of(&[Value::none()]), "the right row must sit under the plain none partition");
+	assert_eq!(
+		stored[0].0,
+		Partition::of(&[Value::none()]),
+		"the right row must sit under the plain none partition"
+	);
 
 	let mut inner = lookup(&table, JoinType::Inner, None);
 	let mut txn = txn_at(&engine, version);
@@ -563,9 +567,13 @@ fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
 
 	let mut left = lookup(&table, JoinType::Left, None);
 	let mut txn = txn_at(&engine, version);
-	let published = only_insert(&run(&mut left, &mut txn, version, Diff::insert(rows(&[None], &[8], at_millis(5)))));
+	let published =
+		only_insert(&run(&mut left, &mut txn, version, Diff::insert(rows(&[None], &[8], at_millis(5)))));
 	assert_eq!(published.len(), 1, "a left lookup must keep the none-keyed row");
-	assert!(matches!(cell(&left, &published, "r_v", 0), Value::None { .. }), "the right columns must be none, not 10");
+	assert!(
+		matches!(cell(&left, &published, "r_v", 0), Value::None { .. }),
+		"the right columns must be none, not 10"
+	);
 	assert!(stored_read(&mut txn, 8).is_some_and(|read| read.right.is_none()), "no right row is kept for 8");
 }
 
@@ -1639,7 +1647,10 @@ fn a_right_change_is_never_dropped_by_the_left_seal() {
 	let second = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, second);
 	txn.set_flow_watermark(at_millis(30_000));
-	let old_right_layout = layout_of(&[("k", TypeSpec::bare(ValueType::Utf8)), (SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime))]);
+	let old_right_layout = layout_of(&[
+		("k", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	]);
 	let old_right = rows_of(
 		&old_right_layout,
 		vec![vec![

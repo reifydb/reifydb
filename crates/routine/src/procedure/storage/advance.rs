@@ -15,7 +15,11 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		datetime::DateTime,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use tracing::warn;
 

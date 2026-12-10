@@ -30,7 +30,11 @@ fn returned(t: &TestEngine, rql: &str) -> Vec<Value> {
 	frame.rows.iter().map(|row| frame.layout.values(row)[column].clone()).collect()
 }
 
-fn execute<V: ValidationMode>(mut builder: BulkInsertBuilder<'_, V>, target: &str, d: Value) -> Result<(), Box<Diagnostic>> {
+fn execute<V: ValidationMode>(
+	mut builder: BulkInsertBuilder<'_, V>,
+	target: &str,
+	d: Value,
+) -> Result<(), Box<Diagnostic>> {
 	let rows = vec![Params::from(HashMap::from([("k".to_string(), Value::Int64(1)), ("d".to_string(), d)]))];
 	match target {
 		"s::r" => {

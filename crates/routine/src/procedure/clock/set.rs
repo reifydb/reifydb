@@ -10,7 +10,11 @@ use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		datetime::DateTime,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::procedure::{named_columns, single_row_output};

@@ -16,18 +16,28 @@ use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing_chaos::operator::workload::{Lanes, Op, Workload};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
+	Value,
+	datetime::DateTime,
+	row_number::RowNumber,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub const LEFT_OPERATOR: OperatorId = OperatorId(10);
 pub const RIGHT_OPERATOR: OperatorId = OperatorId(11);
 pub const JOIN_OPERATOR: OperatorId = OperatorId(12);
 
-pub static LEFT_COLUMNS: [(&str, TypeSpec); 3] =
-	[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::optional(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
+pub static LEFT_COLUMNS: [(&str, TypeSpec); 3] = [
+	("lid", TypeSpec::bare(ValueType::Int64)),
+	("k", TypeSpec::optional(ValueType::Int32)),
+	("lv", TypeSpec::bare(ValueType::Int64)),
+];
 
-pub static RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
-	[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::optional(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
+pub static RIGHT_COLUMNS: [(&str, TypeSpec); 3] = [
+	("rid", TypeSpec::bare(ValueType::Int64)),
+	("k", TypeSpec::optional(ValueType::Int32)),
+	("rv", TypeSpec::bare(ValueType::Int64)),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {

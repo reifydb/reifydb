@@ -13,10 +13,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{
-		Value,
-		value_type::type_spec::TypeSpec,
-	},
+	value::{Value, value_type::type_spec::TypeSpec},
 };
 
 use crate::{

@@ -149,18 +149,15 @@ pub(crate) fn compile_virtual_scan(
 		}));
 	};
 	if let Mode::Type(_) = mode {
-		let layout =
-			RowLayout::overlay(
-				virtual_table_impl.vtable().columns.iter().map(|column| {
-					(
-						column.name.clone(),
-						FieldType {
-							optional: column.constraint.is_optional(),
-							..FieldType::from(column.constraint.get_type())
-						},
-					)
-				}),
-			)?;
+		let layout = RowLayout::overlay(virtual_table_impl.vtable().columns.iter().map(|column| {
+			(
+				column.name.clone(),
+				FieldType {
+					optional: column.constraint.is_optional(),
+					..FieldType::from(column.constraint.get_type())
+				},
+			)
+		}))?;
 		return Ok(Box::new(GeneratorNode::layout_only(layout)));
 	}
 

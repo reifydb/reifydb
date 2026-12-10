@@ -11,10 +11,7 @@ use reifydb_core::{
 	interface::identifier::ColumnObject,
 };
 
-use crate::expression::json::{
-	JsonElseIf, JsonExpression,
-	types::cast_type_name,
-};
+use crate::expression::json::{JsonElseIf, JsonExpression, types::cast_type_name};
 
 fn extract_object(cp: &ColumnObject) -> (String, String) {
 	match cp {

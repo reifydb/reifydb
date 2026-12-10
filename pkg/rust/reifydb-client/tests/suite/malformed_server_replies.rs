@@ -7,7 +7,11 @@ use futures_util::{SinkExt, StreamExt};
 use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, HttpClient, WireFormat, ws::WsClient};
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{Value as RowValue, duration::Duration, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value as RowValue,
+	duration::Duration,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 use rustls::crypto::ring::default_provider;
 use serde_json::{Value, from_str, json};
 use tokio::{net::TcpListener, spawn, time::timeout};

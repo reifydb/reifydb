@@ -11,7 +11,11 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	util::cowvec::CowVec,
-	value::{Value, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		row_number::RowNumber,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use super::*;

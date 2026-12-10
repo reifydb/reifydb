@@ -16,7 +16,11 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, duration::Duration, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		duration::Duration,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use tracing::instrument;
 

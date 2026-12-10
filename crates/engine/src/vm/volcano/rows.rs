@@ -38,15 +38,16 @@ pub(crate) fn records_rows(param: &str, records: &[Value]) -> Result<(RowLayout,
 		.into_iter()
 		.zip(columns)
 		.map(|(name, values)| {
-			let (field_type, values) = typed_column(None, values, &|| Fragment::internal(&name), |row, expected, found| {
-				record_shape_error(
-					param,
-					row,
-					&format!(
-						"has field `{name}` of type {found}, but earlier rows typed it {expected}"
-					),
-				)
-			})?;
+			let (field_type, values) =
+				typed_column(None, values, &|| Fragment::internal(&name), |row, expected, found| {
+					record_shape_error(
+						param,
+						row,
+						&format!(
+							"has field `{name}` of type {found}, but earlier rows typed it {expected}"
+						),
+					)
+				})?;
 			Ok((name, field_type, values))
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;

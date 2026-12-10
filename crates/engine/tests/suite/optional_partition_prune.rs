@@ -8,7 +8,9 @@ use reifydb_value::params::Params;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { id: int32, tenant: Option(int32), v: int32 } WITH { partition: { by: { tenant } } }");
+	t.admin(
+		"CREATE TABLE test::p { id: int32, tenant: Option(int32), v: int32 } WITH { partition: { by: { tenant } } }",
+	);
 	t.command(
 		"INSERT test::p [{ id: 1, tenant: 5, v: 10 }, { id: 2, tenant: 7, v: 20 }, { id: 3, tenant: none, v: 30 }, \
 		 { id: 4, tenant: 5, v: 40 }]",

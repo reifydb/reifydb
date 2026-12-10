@@ -54,10 +54,8 @@ pub async fn recv_with_timeout(sub: &mut GrpcEphemeralSubscription, timeout_ms: 
 }
 
 pub fn find_column(frame: &Frame, name: &str) -> Option<(TypeSpec, Vec<Value>)> {
-	typed_columns(&frame.layout, &frame.rows)
-		.into_iter()
-		.find(|(column, _, _)| column == name)
-		.map(|(_, field_type, values)| {
+	typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).map(
+		|(_, field_type, values)| {
 			(
 				TypeSpec {
 					value_type: field_type.value_type,
@@ -65,7 +63,8 @@ pub fn find_column(frame: &Frame, name: &str) -> Option<(TypeSpec, Vec<Value>)> 
 				},
 				values,
 			)
-		})
+		},
+	)
 }
 
 pub struct EphemeralSubscriptionTestHarness;

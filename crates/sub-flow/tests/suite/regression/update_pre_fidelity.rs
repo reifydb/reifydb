@@ -376,10 +376,16 @@ mod join {
 	const RIGHT: OperatorId = OperatorId(2);
 	const JOIN: OperatorId = OperatorId(3);
 
-	const LEFT_COLUMNS: [(&str, TypeSpec); 3] =
-		[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
-	const RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
-		[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
+	const LEFT_COLUMNS: [(&str, TypeSpec); 3] = [
+		("lid", TypeSpec::bare(ValueType::Int64)),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("lv", TypeSpec::bare(ValueType::Int64)),
+	];
+	const RIGHT_COLUMNS: [(&str, TypeSpec); 3] = [
+		("rid", TypeSpec::bare(ValueType::Int64)),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("rv", TypeSpec::bare(ValueType::Int64)),
+	];
 
 	// The left payload's index in the joined row. Computing it from the side widths is how the
 	// first version of this silently asserted against the right side's key column instead.
@@ -410,9 +416,14 @@ mod join {
 
 	fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 		RowLayout::overlay(spec.iter().map(|(name, ty)| {
-			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
-				panic!("{name} row {row} holds a {found} value, the column is {expected}")
-			})
+			let (field_type, _) = typed_column(
+				Some(ty.clone()),
+				Vec::new(),
+				&|| Fragment::internal("none"),
+				|row, expected, found| {
+					panic!("{name} row {row} holds a {found} value, the column is {expected}")
+				},
+			)
 			.unwrap();
 			(name.to_string(), field_type)
 		}))
@@ -709,11 +720,15 @@ mod source {
 		]
 		.into_iter()
 		.map(|(name, value_type, value)| {
-			let (mut field_type, values): (FieldType, Vec<Value>) =
-				typed_column(Some(TypeSpec::bare(value_type)), vec![value], &|| Fragment::internal("none"), |row, expected, found| {
+			let (mut field_type, values): (FieldType, Vec<Value>) = typed_column(
+				Some(TypeSpec::bare(value_type)),
+				vec![value],
+				&|| Fragment::internal("none"),
+				|row, expected, found| {
 					panic!("{name} row {row} holds a {found} value, the column is {expected}")
-				})
-				.unwrap();
+				},
+			)
+			.unwrap();
 			if name == "sym" {
 				field_type.dictionary_id = Some(dictionary_id);
 			}

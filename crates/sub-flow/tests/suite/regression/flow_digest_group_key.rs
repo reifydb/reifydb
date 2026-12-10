@@ -21,9 +21,9 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
 		datetime::DateTime,
@@ -62,8 +62,11 @@ fn all_none_key() -> (String, FieldType, Vec<Value>) {
 
 fn keyed_by(key: (String, FieldType, Vec<Value>)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
-	let (layout, rows) =
-		stamped(vec![column("k", TypeSpec::bare(ValueType::Int32), vec![Value::Int32(1), Value::Int32(2)]), key], &[1, 2], at);
+	let (layout, rows) = stamped(
+		vec![column("k", TypeSpec::bare(ValueType::Int32), vec![Value::Int32(1), Value::Int32(2)]), key],
+		&[1, 2],
+		at,
+	);
 	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
@@ -178,10 +181,11 @@ fn a_flow_window_by_a_digest_column_is_an_error_like_the_batch_group_by_in_every
 }
 
 fn column(name: &str, value_type: TypeSpec, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
-	let (field_type, values) = typed_column(Some(value_type), values, &|| Fragment::internal("none"), |row, expected, found| {
-		panic!("{name} row {row} holds a {found} value, the column is {expected}")
-	})
-	.unwrap();
+	let (field_type, values) =
+		typed_column(Some(value_type), values, &|| Fragment::internal("none"), |row, expected, found| {
+			panic!("{name} row {row} holds a {found} value, the column is {expected}")
+		})
+		.unwrap();
 	(name.to_string(), field_type, values)
 }
 

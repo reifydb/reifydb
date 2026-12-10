@@ -99,21 +99,21 @@ fn unkeyable(expr: &RowExpr, ty: ValueType) -> ValueError {
 impl Aggregation {
 	pub fn bind_input(&self, layout: &RowLayout) -> Result<BoundInput, ValueError> {
 		let session = self.eval_session();
-		let group_by =
-			self.group_by
-				.iter()
-				.map(|expression| {
-					let expr = RowExpr::bind(expression, layout, &session)?;
-					let declared = Some(expr.field_type()?.value_type)
-						.filter(|value_type| *value_type != ValueType::Any);
-					if let Some(declared) = &declared
-						&& !declared.is_scalar()
-					{
-						return Err(unkeyable(&expr, declared.clone()));
-					}
-					Ok((expr, declared))
-				})
-				.collect::<Result<Vec<_>, ValueError>>()?;
+		let group_by = self
+			.group_by
+			.iter()
+			.map(|expression| {
+				let expr = RowExpr::bind(expression, layout, &session)?;
+				let declared = Some(expr.field_type()?.value_type)
+					.filter(|value_type| *value_type != ValueType::Any);
+				if let Some(declared) = &declared
+					&& !declared.is_scalar()
+				{
+					return Err(unkeyable(&expr, declared.clone()));
+				}
+				Ok((expr, declared))
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?;
 		let slot_args = self
 			.slot_args
 			.iter()

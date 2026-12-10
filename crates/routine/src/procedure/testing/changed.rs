@@ -26,7 +26,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		value_type::{ValueType, type_spec::TypeSpec, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -223,7 +223,8 @@ fn resolve_object(
 }
 
 fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, ValueError> {
-	let mut columns = named_columns(&[("op", TypeSpec::bare(ValueType::Utf8)), ("target", TypeSpec::bare(ValueType::Utf8))]);
+	let mut columns =
+		named_columns(&[("op", TypeSpec::bare(ValueType::Utf8)), ("target", TypeSpec::bare(ValueType::Utf8))]);
 	if entries.is_empty() {
 		return Ok(ProcedureOutput {
 			columns,

@@ -4,7 +4,11 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, time::Time, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	time::Time,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 const NANOS_PER_DAY: i64 = 86_400_000_000_000;
 

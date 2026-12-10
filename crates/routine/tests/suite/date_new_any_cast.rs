@@ -40,8 +40,8 @@ fn both(args: &[Value]) -> Result<Value, String> {
 	let routine = DateNew::new();
 	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
 	let declared = result_type(&routine, &specs);
-	let per_call = call_value(&routine, &mut ctx(&specs), args, None, &declared)
-		.map_err(|error| format!("{error:?}"));
+	let per_call =
+		call_value(&routine, &mut ctx(&specs), args, None, &declared).map_err(|error| format!("{error:?}"));
 	let per_value = routine.execute(&mut ctx(&specs), args).map_err(|error| format!("{error:?}"));
 	assert_eq!(per_value, per_call, "date::new differs between the two forms for {args:?}");
 	per_value

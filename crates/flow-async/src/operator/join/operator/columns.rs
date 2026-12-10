@@ -111,8 +111,7 @@ impl JoinOperator {
 						.collect::<Result<Vec<_>, ValueError>>()?,
 				),
 			};
-			let unkeyable =
-				|value_type: &ValueType| matches!(value_type, ValueType::Digest { .. });
+			let unkeyable = |value_type: &ValueType| matches!(value_type, ValueType::Digest { .. });
 			if unkeyable(&value_type) {
 				return Err(error!(join_key_unkeyable(Fragment::internal(&name), value_type)));
 			}

@@ -315,7 +315,10 @@ fn integer_then_decimal_rows_widen_to_decimal_and_keep_both_values() {
 
 	assert_eq!(
 		column_text(&frames, "v"),
-		(TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))), vec!["1.0".to_string(), "1.5".to_string()])
+		(
+			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))),
+			vec!["1.0".to_string(), "1.5".to_string()]
+		)
 	);
 }
 
@@ -326,7 +329,10 @@ fn decimal_then_integer_rows_widen_to_decimal_and_keep_both_values() {
 
 	assert_eq!(
 		column_text(&frames, "v"),
-		(TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))), vec!["1.5".to_string(), "1.0".to_string()])
+		(
+			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))),
+			vec!["1.5".to_string(), "1.0".to_string()]
+		)
 	);
 }
 
@@ -335,7 +341,10 @@ fn integer_then_float_rows_widen_to_float64_and_keep_both_values() {
 	// An integer first row must not truncate a later float row to an integer.
 	let frames = query("from [{ v: 1 }, { v: cast(1.5, float64) }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.0), Value::float64(1.5)]));
+	assert_eq!(
+		column(&frames, "v"),
+		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.0), Value::float64(1.5)])
+	);
 }
 
 #[test]
@@ -343,7 +352,10 @@ fn float_then_integer_rows_widen_to_float64_and_keep_both_values() {
 	// A float first row must keep a later integer row at its exact value.
 	let frames = query("from [{ v: cast(1.5, float64) }, { v: 1 }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(1.0)]));
+	assert_eq!(
+		column(&frames, "v"),
+		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(1.0)])
+	);
 }
 
 #[test]
@@ -423,7 +435,10 @@ fn float32_then_integer_beyond_float32_precision_keeps_the_integer_exact() {
 	// 2^24 + 1 has no exact float32, so the column must widen to float64 rather than stay float32.
 	let frames = query("from [{ v: cast(1.5, float32) }, { v: 16777217 }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(16_777_217.0)]));
+	assert_eq!(
+		column(&frames, "v"),
+		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(16_777_217.0)])
+	);
 }
 
 #[test]

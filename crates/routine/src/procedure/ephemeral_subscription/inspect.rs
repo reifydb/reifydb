@@ -16,7 +16,10 @@ use reifydb_routine_abi::{
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("subscription::ephemeral::inspect"));

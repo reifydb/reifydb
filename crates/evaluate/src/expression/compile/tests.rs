@@ -35,17 +35,16 @@ struct Input {
 }
 
 fn input(columns: Vec<Column>) -> Input {
-	let layout =
-		RowLayout::overlay(columns.iter().map(|(name, ty, _)| {
-			(
-				name.clone(),
-				FieldType {
-					optional: ty.optional,
-					..FieldType::from(ty.value_type.clone())
-				},
-			)
-		}))
-			.unwrap();
+	let layout = RowLayout::overlay(columns.iter().map(|(name, ty, _)| {
+		(
+			name.clone(),
+			FieldType {
+				optional: ty.optional,
+				..FieldType::from(ty.value_type.clone())
+			},
+		)
+	}))
+	.unwrap();
 	let count = columns.first().map_or(0, |(_, _, values)| values.len());
 	let rows = (0..count)
 		.map(|row| {
@@ -73,9 +72,12 @@ fn collected_type(result: &(FieldType, Vec<Value>)) -> ValueType {
 		value_type: result.0.value_type.clone(),
 		optional: result.0.optional,
 	};
-	let (field_type, _) = typed_column(Some(declared), result.1.clone(), &|| Fragment::internal("none"), |row, expected, found| {
-		panic!("row {row} holds a {found} value, the column is {expected}")
-	})
+	let (field_type, _) = typed_column(
+		Some(declared),
+		result.1.clone(),
+		&|| Fragment::internal("none"),
+		|row, expected, found| panic!("row {row} holds a {found} value, the column is {expected}"),
+	)
 	.unwrap();
 	field_type.value_type
 }
@@ -311,7 +313,11 @@ fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let base = EvalContext::testing();
 	let decimals = ["10.5", "20.5", "30.5", "40.5"].map(|text| Decimal::from_str(text).unwrap());
 	let ctx = four_row_ctx(vec![
-		("f".to_string(), TypeSpec::bare(ValueType::Float64), [1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec()),
+		(
+			"f".to_string(),
+			TypeSpec::bare(ValueType::Float64),
+			[1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec(),
+		),
 		(
 			"d".to_string(),
 			TypeSpec::bare(ValueType::decimal(Precision::new(3), Scale::new(1))),

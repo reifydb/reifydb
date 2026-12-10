@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
-use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
 		digest::Digest,

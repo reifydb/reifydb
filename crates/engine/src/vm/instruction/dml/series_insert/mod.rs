@@ -35,7 +35,8 @@ use reifydb_value::{
 	params::Params,
 	reifydb_assertions, return_error,
 	value::{
-		Value, identity::IdentityId, partition::Partition, row_number::RowNumber, value_type::type_spec::TypeSpec,
+		Value, identity::IdentityId, partition::Partition, row_number::RowNumber,
+		value_type::type_spec::TypeSpec,
 	},
 };
 use tracing::instrument;
@@ -155,9 +156,8 @@ pub(crate) fn insert_series(
 						value_type: column.constraint.get_type(),
 						optional: column.constraint.is_optional(),
 					},
-					|| {
-					Fragment::internal(&column.name)
-				})?;
+					|| Fragment::internal(&column.name),
+				)?;
 			}
 		}
 		let tag_slot = match tag {

@@ -51,7 +51,10 @@ pub fn render_column_type(
 			})
 		}
 		None => Ok(RenderedColumnType {
-			type_text: wrap_option(constraint.is_optional(), render_value_type(&constraint.get_type(), object)?),
+			type_text: wrap_option(
+				constraint.is_optional(),
+				render_value_type(&constraint.get_type(), object)?,
+			),
 			dictionary: None,
 		}),
 	}

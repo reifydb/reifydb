@@ -6,7 +6,10 @@ use std::fmt::Display;
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub(crate) const INTEGER_TYPES: [ValueType; 10] = [

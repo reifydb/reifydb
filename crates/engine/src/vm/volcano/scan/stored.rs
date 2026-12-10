@@ -330,9 +330,7 @@ fn check_stored(shape: &RowShape, check: &StoredCheck) -> Result<(), ValueError>
 		false => Err(CoreError::FrameError {
 			message: format!(
 				"type mismatch for column '{}'({}): incompatible with value {}",
-				check.name,
-				check.storage,
-				stored
+				check.name, check.storage, stored
 			),
 		}
 		.into()),
@@ -456,8 +454,8 @@ pub(crate) fn split_against(
 		let expected = &column.field_type.value_type;
 		let given_field = &found.columns()[position].field_type;
 		let given = &given_field.value_type;
-		let untyped_fits = *given_field == FieldType::optional_any()
-			&& (rows.is_empty() || column.field_type.optional);
+		let untyped_fits =
+			*given_field == FieldType::optional_any() && (rows.is_empty() || column.field_type.optional);
 		if expected != given && !untyped_fits {
 			return Err(internal_error!(
 				"{} gave column {} as {:?}, expected {:?}",

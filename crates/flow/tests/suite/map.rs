@@ -105,10 +105,12 @@ fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 #[test]
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// A moved column must be read by name, never by position, otherwise the wrong value comes out.
-	let first_layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))]);
+	let first_layout =
+		layout_of(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = map(&first_layout, &["b: a + 1"]);
 	let first = rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]);
-	let moved_layout = layout_of(&[("b", TypeSpec::bare(ValueType::Int32)), ("a", TypeSpec::bare(ValueType::Int32))]);
+	let moved_layout =
+		layout_of(&[("b", TypeSpec::bare(ValueType::Int32)), ("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut moved_operator = map(&moved_layout, &["b: a + 1"]);
 	let moved = rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]);
 

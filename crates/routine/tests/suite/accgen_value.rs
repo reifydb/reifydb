@@ -206,7 +206,10 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	let none_float = Value::none_of(ValueType::Float64);
 	let none_decimal = Value::none_of(decimal_type(Precision::MAX.value(), 2));
 	let ints = column(optional(ValueType::Int32), &[Value::Int32(5), none_int.clone(), Value::Int32(-7), none_int]);
-	let small = column(TypeSpec::bare(ValueType::Int8), &[Value::Int8(100), Value::Int8(100), Value::Int8(-3), Value::Int8(9)]);
+	let small = column(
+		TypeSpec::bare(ValueType::Int8),
+		&[Value::Int8(100), Value::Int8(100), Value::Int8(-3), Value::Int8(9)],
+	);
 	let wide = column(TypeSpec::bare(ValueType::Uint64), &[Value::Uint64(u64::MAX), Value::Uint64(u64::MAX)]);
 	let floats = column(
 		optional(ValueType::Float64),
@@ -548,7 +551,8 @@ fn series_generate_refuses_a_none_a_non_integer_and_a_value_past_int4() {
 fn series_generate_declares_one_int4_column_named_value() {
 	// A generator node that names the column after the call breaks every query that reads `value`.
 	let call = Fragment::internal("series::generate(1, 3)");
-	let declared = GenerateSeries::new().output(&call, &[TypeSpec::bare(ValueType::Int8), TypeSpec::bare(ValueType::Int8)]);
+	let declared = GenerateSeries::new()
+		.output(&call, &[TypeSpec::bare(ValueType::Int8), TypeSpec::bare(ValueType::Int8)]);
 	assert_eq!(declared, vec![("value".to_string(), TypeSpec::bare(ValueType::Int32))]);
 }
 

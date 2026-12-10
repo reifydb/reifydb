@@ -39,7 +39,12 @@ use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		Value, date::Date, datetime::DateTime, duration::Duration, identity::IdentityId, time::Time,
+		Value,
+		date::Date,
+		datetime::DateTime,
+		duration::Duration,
+		identity::IdentityId,
+		time::Time,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -342,7 +347,9 @@ fn every_temporal_routine_answers_a_valid_row_like_its_column_form() {
 		let (value_type, _) = both(routine, args).unwrap();
 		assert_eq!(
 			TypeSpec::bare(value_type),
-			routine.return_type_of(&args.iter().map(|arg| TypeSpec::bare(arg.get_type())).collect::<Vec<_>>()),
+			routine.return_type_of(
+				&args.iter().map(|arg| TypeSpec::bare(arg.get_type())).collect::<Vec<_>>()
+			),
 			"{} must answer exactly its declared type",
 			routine.info().name
 		);

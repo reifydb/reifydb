@@ -17,7 +17,11 @@ use reifydb_routine_abi::{Function, Routine, context::FunctionContext};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn ctx() -> FunctionContext<'static> {
@@ -333,7 +337,15 @@ fn gcd_and_lcm_declare_an_optional_result_only_for_an_argument_they_answer_none_
 		assert_eq!(Lcm::new().return_type(&[ValueType::Int32, whole.clone()]), ValueType::Int64, "{whole:?}");
 	}
 	for other in [ValueType::Float64, ValueType::Uint128] {
-		assert_eq!(Gcd::new().return_type_of(&[TypeSpec::bare(other.clone()), TypeSpec::bare(ValueType::Int32)]), optional, "{other:?}");
-		assert_eq!(Lcm::new().return_type_of(&[TypeSpec::bare(ValueType::Int32), TypeSpec::bare(other.clone())]), optional, "{other:?}");
+		assert_eq!(
+			Gcd::new().return_type_of(&[TypeSpec::bare(other.clone()), TypeSpec::bare(ValueType::Int32)]),
+			optional,
+			"{other:?}"
+		);
+		assert_eq!(
+			Lcm::new().return_type_of(&[TypeSpec::bare(ValueType::Int32), TypeSpec::bare(other.clone())]),
+			optional,
+			"{other:?}"
+		);
 	}
 }

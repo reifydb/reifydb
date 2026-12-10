@@ -4,7 +4,11 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, uuid::Uuid4, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	uuid::Uuid4,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 use uuid::{Builder, Uuid};
 
 pub struct UuidV4 {
@@ -72,7 +76,11 @@ impl<'a> Routine<FunctionContext<'a>> for UuidV4 {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: ctx.input_types.first().cloned().unwrap_or_else(|| TypeSpec::bare(other.get_type())),
+				actual: ctx
+					.input_types
+					.first()
+					.cloned()
+					.unwrap_or_else(|| TypeSpec::bare(other.get_type())),
 			}),
 		}
 	}

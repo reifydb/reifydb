@@ -93,9 +93,7 @@ pub fn cast_supported(from: &ValueType, to: &ValueType) -> bool {
 	match to {
 		t if t.is_number() => from.is_number() || from.is_bool() || from.is_utf8(),
 		t if t.is_blob() => from.is_utf8(),
-		t if t.is_bool() => {
-			from.is_utf8() || (from.is_number() && !matches!(from, ValueType::Decimal { .. }))
-		}
+		t if t.is_bool() => from.is_utf8() || (from.is_number() && !matches!(from, ValueType::Decimal { .. })),
 		t if t.is_utf8() => {
 			from.is_number()
 				|| from.is_bool() || from.is_blob()

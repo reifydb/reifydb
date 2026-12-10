@@ -172,12 +172,7 @@ pub fn operator_values_layout(types: impl IntoIterator<Item = ValueType>) -> Res
 type RunKey = (Vec<(String, ValueType)>, bool);
 
 fn run_key(row: &Row) -> RunKey {
-	let fields = row
-		.shape
-		.fields()
-		.iter()
-		.map(|field| (field.name.clone(), field.constraint.get_type()))
-		.collect();
+	let fields = row.shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
 	(fields, row.shape.time(&row.encoded).is_some())
 }
 

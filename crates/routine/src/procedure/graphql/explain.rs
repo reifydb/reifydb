@@ -19,7 +19,10 @@ use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, t
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::procedure::{named_columns, overlay_row};
@@ -131,7 +134,11 @@ impl Procedure for GraphqlExplain {
 }
 
 fn explain_columns() -> Vec<(String, TypeSpec)> {
-	named_columns(&[("idx", TypeSpec::bare(ValueType::Int32)), ("kind", TypeSpec::bare(ValueType::Utf8)), ("detail", TypeSpec::bare(ValueType::Utf8))])
+	named_columns(&[
+		("idx", TypeSpec::bare(ValueType::Int32)),
+		("kind", TypeSpec::bare(ValueType::Utf8)),
+		("detail", TypeSpec::bare(ValueType::Utf8)),
+	])
 }
 
 fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {

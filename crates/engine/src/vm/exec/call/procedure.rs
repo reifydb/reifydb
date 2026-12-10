@@ -58,7 +58,12 @@ impl<'a> Vm<'a> {
 		let mut arguments = Vec::with_capacity(args.len());
 		for (param, arg) in callable.parameters.iter().zip(args) {
 			if param.type_constraint.is_some() {
-				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &FieldType::optional_any())?);
+				arguments.push(cast_value_to_parameter_type(
+					&ctx,
+					param,
+					arg,
+					&FieldType::optional_any(),
+				)?);
 				continue;
 			}
 			arguments.push(arg);

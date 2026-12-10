@@ -5,11 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::vtable::user::UserVTableColumn;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_value::{
-	error::ValueError,
-	params::Params,
-	value::value_type::field::FieldType,
-};
+use reifydb_value::{error::ValueError, params::Params, value::value_type::field::FieldType};
 
 pub mod accumulator;
 pub mod current;

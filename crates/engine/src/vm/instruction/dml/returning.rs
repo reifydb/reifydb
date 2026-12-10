@@ -30,12 +30,8 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
-		Value,
-		dictionary::DictionaryEntryId,
-		identity::IdentityId,
-		row_number::RowNumber,
-		system_columns::SystemColumn,
-		value_type::field::FieldType,
+		Value, dictionary::DictionaryEntryId, identity::IdentityId, row_number::RowNumber,
+		system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
 use smallvec::{SmallVec, smallvec};

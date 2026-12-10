@@ -6,7 +6,11 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, blob::Blob, value_type::{ValueType, type_spec::TypeSpec}},
+	value::{
+		Value,
+		blob::Blob,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub struct BlobHex {

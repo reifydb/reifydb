@@ -375,9 +375,7 @@ impl JoinKey {
 		Self {
 			slots: indices
 				.iter()
-				.map(|&index| {
-					(user[index].slot, user[index].field_type.value_type.clone())
-				})
+				.map(|&index| (user[index].slot, user[index].field_type.value_type.clone()))
 				.collect(),
 		}
 	}

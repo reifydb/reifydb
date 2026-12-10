@@ -9,10 +9,7 @@ use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{
-		Value,
-		value_type::field::FieldType,
-	},
+	value::{Value, value_type::field::FieldType},
 };
 
 pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Variable, ValueError> {

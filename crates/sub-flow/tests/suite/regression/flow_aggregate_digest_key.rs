@@ -13,7 +13,11 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
+	Value,
+	datetime::DateTime,
+	digest::Digest,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(41);

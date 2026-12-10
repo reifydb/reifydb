@@ -60,7 +60,11 @@ impl BlockEncoding for DeltaEncoding {
 			.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
 		let field = &user[index];
 		if field.field_type.value_type != ValueType::Int64 || field.nullable {
-			return Err(invalid(format!("`{column}` must be int64, found {}", field.field_type.value_type)).into());
+			return Err(invalid(format!(
+				"`{column}` must be int64, found {}",
+				field.field_type.value_type
+			))
+			.into());
 		}
 		let stored_name = format!("{column}_delta");
 		if user.iter().any(|field| field.name == stored_name) {

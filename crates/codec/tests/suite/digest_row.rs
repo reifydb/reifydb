@@ -261,6 +261,10 @@ fn a_digest_field_fingerprint_is_stable_and_tracks_inner_type_and_accuracy() {
 		option(digest_type(ValueType::Float64, 10_000)),
 		bare(ValueType::Blob),
 	] {
-		assert_ne!(base, fingerprint(other.clone()), "{other:?} shares a fingerprint with Digest(Float64, 0.01)");
+		assert_ne!(
+			base,
+			fingerprint(other.clone()),
+			"{other:?} shares a fingerprint with Digest(Float64, 0.01)"
+		);
 	}
 }

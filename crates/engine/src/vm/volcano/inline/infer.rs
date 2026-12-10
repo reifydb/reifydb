@@ -171,7 +171,10 @@ impl InlineRows {
 				_ => None,
 			});
 			let Some(none_type) = none_type else {
-				return Ok((FieldType::optional_any(), all_values.iter().map(|_| Value::none()).collect()));
+				return Ok((
+					FieldType::optional_any(),
+					all_values.iter().map(|_| Value::none()).collect(),
+				));
 			};
 			let mut base = none_type;
 			if let ValueType::Tuple(_) = base {
@@ -197,15 +200,20 @@ impl InlineRows {
 				_ => casts[row].take().unwrap_or_else(Value::none),
 			})
 			.collect();
-		typed_column(Some(TypeSpec::bare(wide)), values, &|| Fragment::internal(name), |row, expected, found| {
-			internal_error!(
-				"inline column {} row {} is {}, but the column is {}",
-				name,
-				row,
-				found,
-				expected
-			)
-		})
+		typed_column(
+			Some(TypeSpec::bare(wide)),
+			values,
+			&|| Fragment::internal(name),
+			|row, expected, found| {
+				internal_error!(
+					"inline column {} row {} is {}, but the column is {}",
+					name,
+					row,
+					found,
+					expected
+				)
+			},
+		)
 	}
 
 	fn cast_values(

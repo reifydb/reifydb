@@ -38,7 +38,8 @@ fn constrained_utf8_and_decimal() {
 #[test]
 fn constrained_option_keeps_the_limit_inside_the_option() {
 	let r = NameResolver::empty();
-	let utf8 = TypeConstraint::optional_with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255)));
+	let utf8 =
+		TypeConstraint::optional_with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255)));
 	assert_eq!(render_column_type(&utf8, &r, "s").unwrap().type_text, "option(utf8(255))");
 
 	let dec = TypeConstraint::optional(ValueType::decimal(Precision::new(10), Scale::new(2)));

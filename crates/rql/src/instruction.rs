@@ -3,11 +3,7 @@
 
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		Value,
-		constraint::TypeConstraint,
-		value_type::type_spec::TypeSpec,
-	},
+	value::{Value, constraint::TypeConstraint, value_type::type_spec::TypeSpec},
 };
 
 use crate::{

@@ -101,7 +101,9 @@ impl<'a> Vm<'a> {
 			}
 			(Value::List(items), ValueType::List(item)) => Ok(Value::List(
 				items.into_iter()
-					.map(|value| self.coerce_value(value, &item.value_type, fragment.clone(), statement))
+					.map(|value| {
+						self.coerce_value(value, &item.value_type, fragment.clone(), statement)
+					})
 					.collect::<Result<Vec<_>, ValueError>>()?,
 			)),
 			(value, target) => {

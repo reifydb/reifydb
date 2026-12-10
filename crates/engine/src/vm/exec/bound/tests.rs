@@ -51,7 +51,9 @@ fn cmp_eq_promotes_mixed_numeric_operands_as_the_tree_does() {
 	// Operands bound in the wrong slots or without the tree's promotion would not find 2 equal to 2.0.
 	with_ctx(|ctx, statement| {
 		let mut ops = BoundOps::new();
-		let op = ops.bound(VmOp::CmpEq, &[typed(ValueType::Int32), typed(ValueType::Float64)], &[false, false], ctx).unwrap();
+		let op = ops
+			.bound(VmOp::CmpEq, &[typed(ValueType::Int32), typed(ValueType::Float64)], &[false, false], ctx)
+			.unwrap();
 		assert_eq!(op.eval(&[Value::Int32(2), Value::float64(2.0)], statement).unwrap(), Value::Bool(true));
 		assert_eq!(op.eval(&[Value::Int32(3), Value::float64(2.0)], statement).unwrap(), Value::Bool(false));
 	});
@@ -66,7 +68,9 @@ fn cmp_eq_with_a_none_operand_answers_none() {
 			optional: true,
 			..typed(ValueType::Int32)
 		};
-		let op = ops.bound(VmOp::CmpEq, &[optional.clone(), typed(ValueType::Int32)], &[false, false], ctx).unwrap();
+		let op = ops
+			.bound(VmOp::CmpEq, &[optional.clone(), typed(ValueType::Int32)], &[false, false], ctx)
+			.unwrap();
 		let answer = op.eval(&[Value::none_of(ValueType::Int32), Value::Int32(1)], statement).unwrap();
 		assert!(matches!(answer, Value::None { .. }), "none = 1 answered {answer:?}");
 	});

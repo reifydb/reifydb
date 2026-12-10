@@ -39,7 +39,8 @@ fn a_utf8_cast_to_int_uint_or_decimal_gives_that_type_with_the_parsed_value() {
 	// Text must parse into the arbitrary-precision type, otherwise the text cast only works in one direction.
 	let t = TestEngine::new();
 
-	let (text, target, expected_type, expected_text) = ("1.5", "decimal", TypeSpec::bare(ValueType::DECIMAL), "1.5000000000");
+	let (text, target, expected_type, expected_text) =
+		("1.5", "decimal", TypeSpec::bare(ValueType::DECIMAL), "1.5000000000");
 	let frames = query(&t, &format!("map {{ v: cast('{text}', {target}) }}"));
 
 	let (ty, values) = column(&frames, "v");

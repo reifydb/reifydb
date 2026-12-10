@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(reifydb_assertions)]
+use reifydb_value::value::value_type::ValueType;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
 };
-#[cfg(reifydb_assertions)]
-use reifydb_value::value::value_type::ValueType;
 use smallvec::SmallVec;
 
 use crate::row::view::{OVERLAY_INLINE_CAP, Row, RowOverlayIndex, RowSlot};

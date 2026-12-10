@@ -19,7 +19,8 @@ fn optional(value_type: ValueType) -> FieldType {
 
 #[test]
 fn a_plain_none_from_an_untyped_column_reads_as_a_none_of_the_declared_type() {
-	// The declared column is optional Utf8, so a plain none passed through stays a different value from none_of(Utf8).
+	// The declared column is optional Utf8, so a plain none passed through stays a different value from
+	// none_of(Utf8).
 	let id = ("id".to_string(), FieldType::from(ValueType::Int32));
 	let declared = RowLayout::overlay([id.clone(), ("note".to_string(), optional(ValueType::Utf8))]).unwrap();
 	let found = RowLayout::overlay([id, ("note".to_string(), FieldType::optional_any())]).unwrap();

@@ -142,6 +142,5 @@ pub(crate) fn column_type(kind: ValueKind) -> Result<ValueType, SdkError> {
 	) {
 		return Err(unsupported_column(kind));
 	}
-	TypeTag::new(kind, false).to_type()
-		.map_err(|err| SdkError::Other(err.to_string()))
+	TypeTag::new(kind, false).to_type().map_err(|err| SdkError::Other(err.to_string()))
 }

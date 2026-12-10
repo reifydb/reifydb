@@ -12,10 +12,7 @@ use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
-		Value,
-		datetime::DateTime,
-		row_number::RowNumber,
-		system_columns::SystemColumn,
+		Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::field::FieldType,
 	},
 };

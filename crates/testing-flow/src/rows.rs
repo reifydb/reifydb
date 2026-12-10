@@ -130,10 +130,11 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Val
 			optional: declared_optional,
 		},
 	};
-	let (field_type, values) = typed_column(Some(resolved), stored, &|| Fragment::internal(&column.name), |row, expected, found| {
-		panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
-	})
-	.unwrap();
+	let (field_type, values) =
+		typed_column(Some(resolved), stored, &|| Fragment::internal(&column.name), |row, expected, found| {
+			panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
+		})
+		.unwrap();
 	let built = field_type.value_type;
 	if let (
 		ValueType::Decimal {
