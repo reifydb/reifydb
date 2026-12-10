@@ -5,7 +5,11 @@ use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
 use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
+	Value,
+	constraint::TypeConstraint,
+	datetime::DateTime,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 use super::*;
@@ -134,7 +138,8 @@ fn a_typed_none_into_an_any_column_keeps_its_inner_type() {
 	// An Any view column has no narrower type to give, so the none must keep its own inner type.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none_of(ValueType::Int32));
 	let coerced =
-		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Any)], &RuntimeContext::testing(0, 0)).unwrap();
+		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Any)], &RuntimeContext::testing(0, 0))
+			.unwrap();
 	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
 }
 
@@ -155,5 +160,49 @@ fn a_plain_none_into_a_typed_view_column_takes_its_type() {
 	let coerced =
 		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
 			.unwrap();
+	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+}
+
+#[test]
+fn a_none_of_the_column_type_into_a_non_optional_view_column_is_refused() {
+	// A typed none of the exact column type must not slip past the type match into a non-optional column.
+	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Int32), Value::none_of(ValueType::Int32));
+	let err = sink_rows(&layout, &rows, &[target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
+		.err()
+		.expect("a none must not land in a non-optional view column");
+	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+}
+
+#[test]
+fn a_plain_none_into_a_non_optional_view_column_is_refused() {
+	// A view must refuse a none in a non-optional column, exactly like an INSERT into a table does.
+	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none());
+	let err = sink_rows(&layout, &rows, &[target("v", ValueType::Utf8)], &RuntimeContext::testing(0, 0))
+		.err()
+		.expect("a none must not land in a non-optional view column");
+	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+}
+
+#[test]
+fn a_non_optional_view_column_the_query_does_not_produce_is_refused() {
+	// A declared column missing from the query output would otherwise be filled with a none it cannot hold.
+	let (layout, rows) = n_rows_with_an_extra_pool_column();
+	let err = sink_rows(&layout, &rows, &[target("score", ValueType::Int32)], &RuntimeContext::testing(0, 0))
+		.err()
+		.expect("a missing non-optional view column must not be filled with none");
+	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+}
+
+#[test]
+fn an_optional_view_column_the_query_does_not_produce_is_filled_with_a_typed_none() {
+	// The refusal must hit only non-optional columns; an optional one still takes a none of its type.
+	let (layout, rows) = n_rows_with_an_extra_pool_column();
+	let coerced = sink_rows(
+		&layout,
+		&rows,
+		&[optional_target("score", ValueType::Int32)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.unwrap();
 	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
 }

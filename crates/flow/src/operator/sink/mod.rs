@@ -28,11 +28,15 @@ use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
-	error::ValueError,
+	error::{ConstraintKind, TypeError, ValueError},
 	fragment::Fragment,
 	params::Params,
 	value::{
-		Value, datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
+		Value,
+		datetime::DateTime,
+		identity::IdentityId,
+		partition::Partition,
+		row_number::RowNumber,
 		system_columns::SystemColumn,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
@@ -218,6 +222,7 @@ pub fn sink_rows(
 			.zip(&sources)
 			.map(|(column, slot)| match slot {
 				Some(slot) => coerce_value(&mut ctx, row.value(*slot), column),
+				None if !column.constraint.is_optional() => Err(none_not_allowed(column)),
 				None => Ok(Value::none_of(column.constraint.get_type())),
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?);
@@ -236,7 +241,25 @@ pub fn sink_rows(
 	})
 }
 
+fn none_not_allowed(column: &CatalogColumn) -> ValueError {
+	let column_type = column.constraint.get_type();
+	TypeError::ConstraintViolation {
+		message: format!(
+			"Cannot insert none into non-optional column {} of type {}. Declare the column as Option({}) to allow none values.",
+			column.name, column_type, column_type
+		),
+		kind: ConstraintKind::NoneNotAllowed {
+			column_type,
+		},
+		fragment: Fragment::internal(&column.name),
+	}
+	.into()
+}
+
 fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn) -> Result<Value, ValueError> {
+	if value.is_none() && !column.constraint.is_optional() {
+		return Err(none_not_allowed(column));
+	}
 	let target = column.constraint.get_type();
 	let actual = value.get_type();
 	if actual == target {
