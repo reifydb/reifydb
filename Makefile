@@ -164,7 +164,7 @@ LANES ?= 2
 ifeq ($(LANES),1)
 all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
 else ifeq ($(LANES),2)
-all: pull-siblings format-check check-workspace precheck-all build
+all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE)
 	@$(MAKE) --no-print-directory push-siblings
 	@$(MAKE) --no-print-directory push
@@ -176,7 +176,7 @@ endif
 lane-one: test-workspace test-dst-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
 
 .PHONY: lane-two
-lane-two: check-code-quality test-fuzz test-pkg-typescript-run test-projects test-examples
+lane-two: test-fuzz test-pkg-typescript-run test-projects test-examples
 
 .PHONY: test-siblings
 test-siblings:
