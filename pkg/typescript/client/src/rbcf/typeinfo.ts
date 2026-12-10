@@ -85,6 +85,14 @@ function decodeItemTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
             pos += 2;
             break;
         }
+        case TYPE_CODE.Enum: {
+            const len = readU16(data, pos);
+            pos += 2;
+            if (pos + len > data.length) throw new Error("RBCF: Enum name truncated");
+            base = `Enum(${new TextDecoder("utf-8").decode(data.subarray(pos, pos + len))})`;
+            pos += len;
+            break;
+        }
         default:
             base = kindName;
     }

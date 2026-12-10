@@ -6,9 +6,11 @@ import { NONE_VALUE, columnsFromWire } from "@reifydb/core";
 import { rbcf } from "../src/rbcf";
 import {
     COL_FLAG_HAS_NONES, ColumnEncoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
-    RBCF_MAGIC, RBCF_VERSION, TYPE_CODE,
+    RBCF_MAGIC, RBCF_VERSION, TAG_OPTIONAL_BIT, TYPE_CODE,
 } from "../src/rbcf/format";
+import { decodeAny } from "../src/rbcf/encoding/plain";
 import { encodeBitvec } from "../src/rbcf/nones";
+import { decodeTypeInfo } from "../src/rbcf/typeinfo";
 import { BinaryWriter } from "../src/rbcf/writer";
 
 function enumMessage(enumName: string, names: string[], nones?: boolean[]): Uint8Array {
@@ -109,5 +111,92 @@ describe("json enum columns", () => {
     it("refuse an enum descriptor with a numeric enum", () => {
         // An id is no longer part of the wire, so the old descriptor must be refused, not half read.
         expect(() => columnsFromWire([{ name: "a", type: { id: "Enum", enum: 7 } as any, payload: ["1"] }])).toThrow();
+    });
+});
+
+function enumTypeInfo(name: string): number[] {
+    const bytes = Array.from(new TextEncoder().encode(name));
+    return [TYPE_CODE.Enum, bytes.length & 0xff, bytes.length >> 8, ...bytes];
+}
+
+describe("Enum typeinfo inside a value", () => {
+    it("reads the enum name and leaves the next cell in place", () => {
+        // Without the name being consumed the int32 cell is read from the middle of the enum name.
+        const data = new Uint8Array([TYPE_CODE.Type, ...enumTypeInfo("color"), TYPE_CODE.Int32, 7, 0, 0, 0]);
+        expect(decodeAny(2, data).payload).toEqual(["Enum(color)", "7"]);
+    });
+
+    it("refuses an enum name cut short", () => {
+        // A short name must fail loudly instead of decoding past the end of the buffer.
+        const data = new Uint8Array(enumTypeInfo("color").slice(0, 5));
+        expect(() => decodeTypeInfo(data, 0)).toThrow("RBCF: Enum name truncated");
+    });
+
+    it("reads a none of an enum and the cell after it", () => {
+        // The none carries the enum as its inner type, so the name must be consumed before the next cell.
+        const data = new Uint8Array([TYPE_CODE.None, ...enumTypeInfo("color"), TYPE_CODE.Int32, 7, 0, 0, 0]);
+        expect(decodeAny(2, data).payload).toEqual([NONE_VALUE, "7"]);
+    });
+
+    it("reads an enum as a list element", () => {
+        // The list element typeinfo recurses, so a missing enum case would misplace the next cell.
+        const data = new Uint8Array([
+            TYPE_CODE.Type, TYPE_CODE.List, ...enumTypeInfo("color"), TYPE_CODE.Int32, 7, 0, 0, 0,
+        ]);
+        expect(decodeAny(2, data).payload).toEqual(["List(Enum(color))", "7"]);
+    });
+
+    it("reads an enum record field and the field after it", () => {
+        // The second field name must start right after the enum name bytes.
+        const data = new Uint8Array([
+            TYPE_CODE.Type, TYPE_CODE.Record, 2, 0,
+            1, 0, ..."a".split("").map((c) => c.charCodeAt(0)), ...enumTypeInfo("color"),
+            1, 0, ..."b".split("").map((c) => c.charCodeAt(0)), TYPE_CODE.Int32,
+        ]);
+        expect(decodeAny(1, data).payload).toEqual(["Record(a: Enum(color), b: Int32)"]);
+    });
+
+    it("reads two enums in a tuple with names of different lengths", () => {
+        // The second enum starts exactly where the first name ends, never at a fixed offset.
+        const data = new Uint8Array([TYPE_CODE.Type, TYPE_CODE.Tuple, 2, 0, ...enumTypeInfo("a"), ...enumTypeInfo("bb")]);
+        expect(decodeAny(1, data).payload).toEqual(["Tuple(Enum(a), Enum(bb))"]);
+    });
+
+    it("reads an optional enum nested in a list", () => {
+        // The optional bit must not hide the enum kind, or the name bytes are left unread.
+        const optional = enumTypeInfo("color");
+        optional[0] |= TAG_OPTIONAL_BIT;
+        const data = new Uint8Array([TYPE_CODE.Type, TYPE_CODE.List, ...optional, TYPE_CODE.Int32, 7, 0, 0, 0]);
+        expect(decodeAny(2, data).payload).toEqual(["List(Option(Enum(color)))", "7"]);
+    });
+
+    it("keeps a qualified enum name whole", () => {
+        // The namespace separator is part of the name and must not be split or dropped.
+        const data = new Uint8Array([TYPE_CODE.Type, ...enumTypeInfo("shop::color")]);
+        expect(decodeAny(1, data).payload).toEqual(["Enum(shop::color)"]);
+    });
+
+    it("counts the name length in bytes for a multibyte name", () => {
+        // Counting characters instead of bytes would leave the tail of the name to be read as the next cell.
+        const data = new Uint8Array([TYPE_CODE.Type, ...enumTypeInfo("c\u00f6l\u{1F642}r"), TYPE_CODE.Int32, 7, 0, 0, 0]);
+        expect(decodeAny(2, data).payload).toEqual(["Enum(c\u00f6l\u{1F642}r)", "7"]);
+    });
+
+    it("reads an empty enum name as Rust writes it", () => {
+        // A zero length name is valid on the wire and must not swallow the next cell.
+        const data = new Uint8Array([TYPE_CODE.Type, ...enumTypeInfo(""), TYPE_CODE.Int32, 7, 0, 0, 0]);
+        expect(decodeAny(2, data).payload).toEqual(["Enum()", "7"]);
+    });
+
+    it("refuses an enum whose length prefix is cut short", () => {
+        // A one byte length prefix must fail instead of reading a length from past the buffer end.
+        expect(() => decodeTypeInfo(new Uint8Array([TYPE_CODE.Enum, 5]), 0)).toThrow("RBCF: Enum name truncated");
+    });
+
+    it("refuses an optional enum where a bare type is expected", () => {
+        // A top level typeinfo is never optional, enum or not.
+        const optional = enumTypeInfo("color");
+        optional[0] |= TAG_OPTIONAL_BIT;
+        expect(() => decodeTypeInfo(new Uint8Array(optional), 0)).toThrow("is optional where a bare type is expected");
     });
 });
