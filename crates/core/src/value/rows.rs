@@ -41,7 +41,15 @@ pub fn typed_column(
 	mismatch: impl Fn(usize, &ValueType, &ValueType) -> ValueError,
 ) -> Result<(FieldType, Vec<Value>), ValueError> {
 	let first = declared
-		.or_else(|| values.iter().find(|value| !is_none(value)).map(|value| TypeSpec::bare(value.get_type())));
+		.or_else(|| values.iter().find(|value| !is_none(value)).map(|value| TypeSpec::bare(value.get_type())))
+		.or_else(|| {
+			values.iter().find_map(|value| match value {
+				Value::None {
+					inner,
+				} if *inner != ValueType::Any => Some(TypeSpec::optional(inner.clone())),
+				_ => None,
+			})
+		});
 	let Some(TypeSpec {
 		value_type: mut column,
 		mut optional,

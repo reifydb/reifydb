@@ -65,3 +65,59 @@ fn appending_a_none_column_and_a_utf8_column_gives_utf8_in_either_order() {
 	assert_eq!(text_first_type, Some(option_of(ValueType::Utf8)));
 	assert_eq!(text_first, [a, b, text_none]);
 }
+
+fn typed_or_error(values: Vec<Value>) -> Result<(TypeSpec, Vec<Value>), String> {
+	typed_column(None, values, &|| Fragment::internal("none"), |row, expected, found| {
+		internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
+	})
+	.map(|(field_type, values)| (TypeSpec { value_type: field_type.value_type, optional: field_type.optional }, values))
+	.map_err(|error| error.0.code.clone())
+}
+
+#[test]
+fn a_defined_value_beside_a_typed_none_types_the_column() {
+	// The first defined value sets the type, so the none beside it must become a none of that type.
+	let (spec, values) = typed_or_error(vec![Value::Int32(1), Value::none_of(ValueType::Int32)]).unwrap();
+	assert_eq!(spec, TypeSpec::optional(ValueType::Int32));
+	assert_eq!(values, vec![Value::Int32(1), Value::none_of(ValueType::Int32)]);
+}
+
+#[test]
+fn a_column_of_only_typed_nones_keeps_their_type() {
+	// With no defined value the first typed none must set the type, or the column falls back to Any.
+	let (spec, values) = typed_or_error(nones_of(ValueType::Int32, 2)).unwrap();
+	assert_eq!(spec, TypeSpec::optional(ValueType::Int32));
+	assert_eq!(values, nones_of(ValueType::Int32, 2));
+}
+
+#[test]
+fn a_later_none_of_a_castable_type_takes_the_first_nones_type() {
+	// Later nones are cast like values, so a none of utf8 after a none of int32 must become a none of int32.
+	let (spec, values) =
+		typed_or_error(vec![Value::none_of(ValueType::Int32), Value::none_of(ValueType::Utf8)]).unwrap();
+	assert_eq!(spec, TypeSpec::optional(ValueType::Int32));
+	assert_eq!(values, nones_of(ValueType::Int32, 2));
+}
+
+#[test]
+fn a_later_none_of_an_uncastable_type_is_refused() {
+	// A none of blob cannot become an int32, so the column must refuse it like a blob value.
+	let result = typed_or_error(vec![Value::none_of(ValueType::Int32), Value::none_of(ValueType::Blob)]);
+	assert_eq!(result.unwrap_err(), "CAST_001");
+}
+
+#[test]
+fn a_column_of_plain_nones_stays_optional_any() {
+	// Plain nones carry no type, so the column has nothing to adopt and must stay optional Any.
+	let (spec, values) = typed_or_error(nones(2)).unwrap();
+	assert_eq!(spec, TypeSpec::optional(ValueType::Any));
+	assert_eq!(values, nones(2));
+}
+
+#[test]
+fn a_plain_none_takes_the_type_of_a_later_typed_none() {
+	// The type comes from the first typed none wherever it sits, and a plain none before it must adopt it.
+	let (spec, values) = typed_or_error(vec![Value::none(), Value::none_of(ValueType::Int32)]).unwrap();
+	assert_eq!(spec, TypeSpec::optional(ValueType::Int32));
+	assert_eq!(values, nones_of(ValueType::Int32, 2));
+}

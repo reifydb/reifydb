@@ -319,3 +319,24 @@ fn text_repeat_check_types_accepts_every_integer_count_and_the_default_accepts_a
 	}
 	assert!(Ceil::new().check_types(&call, &[ValueType::Utf8]).is_ok());
 }
+
+#[test]
+fn meta_type_of_a_none_in_an_any_slot_reports_an_optional_of_its_own_type() {
+	// A none must never report as a defined type, and an Any slot keeps the none's own inner type.
+	let any = [optional(ValueType::Any)];
+	assert_eq!(value_form(&Type::new(), &any, &[Value::none()]), Ok(Value::Utf8("Option(Any)".to_string())));
+	assert_eq!(
+		value_form(&Type::new(), &any, &[Value::none_of(ValueType::Int32)]),
+		Ok(Value::Utf8("Option(Int32)".to_string()))
+	);
+}
+
+#[test]
+fn meta_type_of_a_defined_value_in_an_any_slot_stays_bare() {
+	// Only nones report as optional, so a defined value in the same Any slot must keep its plain type.
+	let any = [optional(ValueType::Any)];
+	assert_eq!(
+		value_form(&Type::new(), &any, &[Value::any(Value::Int32(1))]),
+		Ok(Value::Utf8("Int32".to_string()))
+	);
+}

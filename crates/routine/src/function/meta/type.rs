@@ -44,6 +44,9 @@ impl<'a> Routine<FunctionContext<'a>> for Type {
 				..
 			})
 			| None => match &args[0] {
+				Value::None {
+					inner,
+				} => TypeSpec::optional(inner.clone()),
 				Value::Any(inner) => TypeSpec::bare(inner.get_type()),
 				other => TypeSpec::bare(other.get_type()),
 			},
