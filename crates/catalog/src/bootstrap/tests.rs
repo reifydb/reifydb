@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
 	interface::{
-		catalog::{config::ConfigKey, id::object::NamespaceId, namespace::Namespace, token::Token},
+		catalog::{config::ConfigKey, token::Token},
 		store::EntryKind,
 	},
 	key::{config::ConfigStorageKey, identity::TokenByValueKey},
@@ -24,11 +24,9 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{Value, datetime::DateTime, identity::IdentityId};
 
-use super::{ensure_namespace, read_configs, subscription::bootstrap_subscription, token::bootstrap_token_value_keys};
+use super::{read_configs, token::bootstrap_token_value_keys};
 use crate::{
 	CatalogStore,
-	cache::CatalogCache,
-	catalog::{Catalog, namespace::NamespaceToCreate},
 	store::{config::shape::config, token::token_value_hash},
 };
 
@@ -198,64 +196,4 @@ fn backfill_commits_nothing_when_every_token_is_linked() {
 	bootstrap_token_value_keys(&multi, &single, &eventbus, &runtime).unwrap();
 
 	assert_eq!(multi.version().unwrap(), before);
-}
-
-fn subscription_queue_in(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-) -> Option<Namespace> {
-	let mut qt = QueryTransaction::new(
-		multi.begin_query(multi.generate_transaction_id()).unwrap(),
-		single.clone(),
-		Arc::new(TransactionContext::system(multi.runtime_context())),
-	);
-	Catalog::new(catalog.clone())
-		.find_namespace_by_path(&mut Transaction::Query(&mut qt), "system::subscription::queue")
-		.unwrap()
-}
-
-#[test]
-fn bootstrap_subscription_creates_the_queue_namespace_under_an_existing_parent() {
-	let (multi, single, eventbus, runtime) = create_test_transactions();
-	let catalog = CatalogCache::new();
-	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = admin_of(&multi, &single, &eventbus);
-	let system = Namespace::system();
-	catalog_api
-		.create_namespace_with_id(
-			&mut admin,
-			system.id(),
-			NamespaceToCreate {
-				namespace_fragment: None,
-				name: system.name().to_string(),
-				local_name: system.local_name().to_string(),
-				parent_id: system.parent_id(),
-				token: None,
-				grpc: None,
-			},
-		)
-		.unwrap();
-	ensure_namespace(
-		&catalog_api,
-		&mut admin,
-		NamespaceId::SYSTEM_SUBSCRIPTION,
-		"system::subscription",
-		"subscription",
-		NamespaceId::SYSTEM,
-	)
-	.unwrap();
-	admin.commit().unwrap();
-	assert_eq!(
-		subscription_queue_in(&multi, &single, &catalog),
-		None,
-		"the setup must leave the queue namespace out"
-	);
-
-	bootstrap_subscription(&multi, &single, &catalog, &eventbus, &runtime).unwrap();
-
-	let queue = subscription_queue_in(&multi, &single, &catalog).expect("the queue namespace must exist");
-	assert_eq!(queue.id(), NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE);
-	assert_eq!(queue.local_name(), "queue");
-	assert_eq!(queue.parent_id(), NamespaceId::SYSTEM_SUBSCRIPTION);
 }
