@@ -51,6 +51,15 @@ pub fn registry_values(row: &[u8]) -> Vec<Value> {
 	}
 }
 
+pub fn partition_value(value: &Value) -> Value {
+	match value {
+		Value::None {
+			..
+		} => Value::none(),
+		value => value.clone(),
+	}
+}
+
 pub fn partitions_of_rows(
 	shape: &RowShape,
 	indices: &[usize],
@@ -60,12 +69,7 @@ pub fn partitions_of_rows(
 		.map(|row| {
 			let values: Vec<Value> = indices
 				.iter()
-				.map(|&index| match shape.get_value(row, index) {
-					Value::None {
-						..
-					} => Value::none(),
-					value => value,
-				})
+				.map(|&index| partition_value(&shape.get_value(row, index)))
 				.collect();
 			Partition::of(&values)
 		})
@@ -155,7 +159,8 @@ fn stored_hash(shape: &RowShape, row: &EncodedQueueRow, indices: &[usize]) -> Op
 	if indices.is_empty() {
 		return None;
 	}
-	let values: Vec<Value> = indices.iter().map(|&index| shape.get_value(row.as_slice(), index)).collect();
+	let values: Vec<Value> =
+		indices.iter().map(|&index| partition_value(&shape.get_value(row.as_slice(), index))).collect();
 	Some(Partition::of(&values))
 }
 

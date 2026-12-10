@@ -19,7 +19,7 @@ use reifydb_value::{
 
 use self::{
 	convert::{Convert, TargetConvert},
-	uuid::value_to_uuid,
+	uuid::{retags, value_to_uuid},
 };
 
 pub fn cast_value(value: Value, target: &ValueType) -> Result<Value, ValueError> {
@@ -53,10 +53,10 @@ pub fn cast_scalar(
 		return Ok(*inner.clone());
 	}
 	if let Value::None {
-		..
+		inner,
 	} = value
 	{
-		return Ok(Value::none_of(none_type(target)));
+		return cast_none(inner, &none_type(target), lazy_fragment);
 	}
 	if matches!(value, Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) {
 		if target == ValueType::Any {
@@ -78,6 +78,48 @@ pub fn cast_scalar(
 			from: source,
 			to: target.clone(),
 			fragment: lazy_fragment.fragment(),
+		}
+		.into()),
+	}
+}
+
+pub fn cast_supported(from: &ValueType, to: &ValueType) -> bool {
+	if from == to {
+		return true;
+	}
+	if matches!(from, ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)) {
+		return *to == ValueType::Any;
+	}
+	match to {
+		t if t.is_number() => from.is_number() || from.is_bool() || from.is_utf8(),
+		t if t.is_blob() => from.is_utf8(),
+		t if t.is_bool() => {
+			from.is_utf8() || (from.is_number() && !matches!(from, ValueType::Decimal { .. }))
+		}
+		t if t.is_utf8() => {
+			from.is_number()
+				|| from.is_bool() || from.is_blob()
+				|| from.is_temporal() || from.is_uuid()
+				|| matches!(from, ValueType::IdentityId | ValueType::Enum(_))
+		}
+		t if t.is_temporal() => from.is_utf8(),
+		ValueType::IdentityId => from.is_utf8() || retags(from, to),
+		_ if *from == ValueType::IdentityId => retags(from, to),
+		t if t.is_uuid() || from.is_uuid() => (from.is_utf8() && t.is_uuid()) || retags(from, to),
+		_ => false,
+	}
+}
+
+pub fn cast_none(inner: ValueType, target: &ValueType, fragment: &impl LazyFragment) -> Result<Value, ValueError> {
+	match inner {
+		_ if *target == ValueType::Any => Ok(Value::none_of(inner)),
+		ValueType::Any => Ok(Value::none_of(target.clone())),
+		inner if inner == *target => Ok(Value::none_of(inner)),
+		inner if cast_supported(&inner, target) => Ok(Value::none_of(target.clone())),
+		inner => Err(TypeError::UnsupportedCast {
+			from: inner,
+			to: target.clone(),
+			fragment: fragment.fragment(),
 		}
 		.into()),
 	}

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -49,7 +50,7 @@ fn column_of(ty: ValueType, rows: &[Option<Digest>]) -> Result<(FieldType, Vec<V
 			None => Value::none(),
 		})
 		.collect();
-	typed_column(Some(TypeSpec::bare(ty)), values, |_, declared, found| {
+	typed_column(Some(TypeSpec::bare(ty)), values, &|| Fragment::internal("none"), |_, declared, found| {
 		internal_error!("cannot push a {} into a {} column", found, declared)
 	})
 }

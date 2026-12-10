@@ -8,7 +8,10 @@
 use std::str::FromStr;
 
 use ethnum::I256;
-use reifydb_codec::value::{decode_value, encode_value};
+use reifydb_codec::{
+	error::{DecodeError, EncodeError},
+	value::{decode_value, encode_value},
+};
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -200,4 +203,47 @@ fn a_family_payload_outside_its_type_is_rejected() {
 	decimal.push(77);
 	decimal.extend_from_slice(&I256::ONE.to_le_bytes());
 	assert!(decode_value(&decimal).is_err(), "decimal scale past 76");
+}
+
+#[test]
+fn none_of_enum_keeps_its_sumtype_name() {
+	// The enum name is the only thing that tells which sumtype a none belongs to, so it must survive encode.
+	let value = Value::none_of(ValueType::Enum("color".to_string()));
+	let decoded = decode_value(&encode_value(&value).unwrap()).unwrap();
+	assert_value_eq(&value, &decoded);
+}
+
+#[test]
+fn enum_nested_in_list_and_record_types_round_trips() {
+	// A nested enum name must not be dropped or shift the bytes of the types that follow it.
+	let values = [
+		Value::none_of(ValueType::List(Box::new(TypeSpec::optional(ValueType::Enum("color".to_string()))))),
+		Value::none_of(ValueType::Record(vec![
+			("shade".to_string(), TypeSpec::bare(ValueType::Enum("color".to_string()))),
+			("size".to_string(), TypeSpec::optional(ValueType::Int32)),
+		])),
+	];
+	for value in values {
+		let decoded = decode_value(&encode_value(&value).unwrap()).unwrap();
+		assert_value_eq(&value, &decoded);
+	}
+}
+
+#[test]
+fn enum_name_longer_than_u16_is_refused_at_encode() {
+	// A u16 length prefix would silently truncate a longer name and corrupt every byte after it.
+	let value = Value::none_of(ValueType::Enum("x".repeat(u16::MAX as usize + 1)));
+	assert!(matches!(encode_value(&value), Err(EncodeError::UnsupportedType(_))));
+	let fits = Value::none_of(ValueType::Enum("x".repeat(u16::MAX as usize)));
+	assert_value_eq(&fits, &decode_value(&encode_value(&fits).unwrap()).unwrap());
+}
+
+#[test]
+fn enum_name_with_invalid_utf8_is_refused_at_decode() {
+	// Decode must never build an enum type whose name is not valid UTF-8.
+	let mut encoded = encode_value(&Value::none_of(ValueType::Enum("ab".to_string()))).unwrap();
+	let len = encoded.len();
+	encoded[len - 2] = 0xFF;
+	encoded[len - 1] = 0xFE;
+	assert!(matches!(decode_value(&encoded), Err(DecodeError::InvalidData(_))));
 }

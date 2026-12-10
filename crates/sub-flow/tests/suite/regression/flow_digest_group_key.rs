@@ -21,6 +21,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -177,7 +178,7 @@ fn a_flow_window_by_a_digest_column_is_an_error_like_the_batch_group_by_in_every
 }
 
 fn column(name: &str, value_type: TypeSpec, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
-	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(value_type), values, &|| Fragment::internal("none"), |row, expected, found| {
 		panic!("{name} row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();

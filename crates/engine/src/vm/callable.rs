@@ -110,7 +110,7 @@ fn procedure_column(
 		let values = values.into_iter().map(|_| Value::none()).collect();
 		return Ok((name, FieldType::optional_any(), values));
 	}
-	let (field_type, values) = typed_column(Some(type_spec), values, |row, declared, found| {
+	let (field_type, values) = typed_column(Some(type_spec), values, &|| Fragment::internal(&name), |row, declared, found| {
 		internal_error!(
 			"procedure {} answered a {} in column {} row {}, it declared {}",
 			procedure,

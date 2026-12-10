@@ -314,7 +314,7 @@ fn datetime(nanos: i64) -> Value {
 fn the_row_resolver_answers_every_populator_case() {
 	// pins #time per row for every populator case; a wrong field, a swallowed none or a dictionary id read as a
 	// time fails it
-	let none_text = "`trades.block_time` is the declared #time populator but holds None { inner: Any } on this row";
+	let none_text = "`trades.block_time` is the declared #time populator but holds None { inner: DateTime } on this row";
 	for family in [RowFamily::Table, RowFamily::RingBuffer, RowFamily::Queue] {
 		let shape = RowShape::new(
 			family,

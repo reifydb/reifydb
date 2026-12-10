@@ -13,6 +13,7 @@ use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
@@ -57,7 +58,7 @@ fn rows() -> (RowLayout, Vec<Row>) {
 	let columns = spec
 		.into_iter()
 		.map(|(name, ty, values)| {
-			let (field_type, values) = typed_column(Some(ty), values, |row, expected, found| {
+			let (field_type, values) = typed_column(Some(ty), values, &|| Fragment::internal("none"), |row, expected, found| {
 				panic!("{name} row {row} holds a {found} value, the column is {expected}")
 			})
 			.unwrap();

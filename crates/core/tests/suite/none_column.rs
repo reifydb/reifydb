@@ -2,13 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 fn typed(values: Vec<Value>) -> (Option<TypeSpec>, Vec<Value>) {
-	let (field_type, values) = typed_column(None, values, |row, expected, found| {
+	let (field_type, values) = typed_column(None, values, &|| Fragment::internal("none"), |row, expected, found| {
 		internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
 	})
 	.unwrap();

@@ -197,7 +197,7 @@ impl InlineRows {
 				_ => casts[row].take().unwrap_or_else(Value::none),
 			})
 			.collect();
-		typed_column(Some(TypeSpec::bare(wide)), values, |row, expected, found| {
+		typed_column(Some(TypeSpec::bare(wide)), values, &|| Fragment::internal(name), |row, expected, found| {
 			internal_error!(
 				"inline column {} row {} is {}, but the column is {}",
 				name,
@@ -324,7 +324,7 @@ impl InlineRows {
 			}
 		}
 
-		typed_column(Some(column_type), column_data, |row, expected, found| {
+		typed_column(Some(column_type), column_data, &|| column_name.clone(), |row, expected, found| {
 			internal_error!(
 				"inline column {} row {} is {}, but the column is {}",
 				column_name.text(),

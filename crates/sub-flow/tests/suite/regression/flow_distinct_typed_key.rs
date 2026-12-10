@@ -24,6 +24,7 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -353,7 +354,7 @@ fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 }
 
 fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
-	let (field_type, values) = typed_column(Some(TypeSpec::bare(value_type)), values, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(TypeSpec::bare(value_type)), values, &|| Fragment::internal("none"), |row, expected, found| {
 		panic!("{name} row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();

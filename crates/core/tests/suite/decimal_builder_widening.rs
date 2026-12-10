@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
@@ -16,7 +17,7 @@ fn decimal(text: &str) -> Value {
 fn build(ty: ValueType, values: &[&str]) -> (Option<ValueType>, Vec<Value>) {
 	let (field_type, values) = typed_column(
 		Some(TypeSpec::bare(ty)),
-		values.iter().map(|value| decimal(value)).collect(),
+		values.iter().map(|value| decimal(value)).collect(), &|| Fragment::internal("none"),
 		|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
 	)
 	.unwrap();

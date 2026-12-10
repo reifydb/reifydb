@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::column::Column,
-	value::{cast::cast_scalar, write::check_digest_write_type},
+	value::{
+		cast::{cast_none, cast_scalar},
+		write::check_digest_write_type,
+	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
@@ -39,8 +42,17 @@ impl RowCoercer {
 		source_name: &str,
 		row_idx: usize,
 	) -> Result<Value, ValueError> {
-		if matches!(value, Value::None { .. }) {
-			return Ok(value);
+		if let Value::None {
+			inner,
+		} = value
+		{
+			return match column.constraint.is_optional() {
+				true => cast_none(inner, &column.constraint.get_type(), &|| Fragment::internal(&column.name))
+					.map_err(|e| with_row_note(e, source_name, row_idx)),
+				false => Ok(Value::None {
+					inner,
+				}),
+			};
 		}
 		self.cast(value, column).map_err(|e| with_row_note(e, source_name, row_idx))
 	}

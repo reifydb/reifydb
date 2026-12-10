@@ -183,12 +183,11 @@ pub(crate) enum Members {
 	Target {
 		precision: Precision,
 		scale: Scale,
-		items: Vec<Option<I256>>,
+		items: Vec<I256>,
 	},
 	Values {
 		target: ValueType,
 		items: HashSet<Value>,
-		has_none: bool,
 	},
 }
 

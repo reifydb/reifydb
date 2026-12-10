@@ -59,8 +59,8 @@ impl hash::Hash for Value {
 		mem::discriminant(self).hash(state);
 		match self {
 			Value::None {
-				..
-			} => {}
+				inner,
+			} => inner.hash(state),
 			Value::Bool(v) => v.hash(state),
 			Value::Float32(v) => v.hash(state),
 			Value::Float64(v) => v.hash(state),
@@ -112,12 +112,12 @@ impl Ord for Value {
 		match (self, other) {
 			(
 				Value::None {
-					..
+					inner: l,
 				},
 				Value::None {
-					..
+					inner: r,
 				},
-			) => Ordering::Equal,
+			) => l.cmp(r),
 			(
 				Value::None {
 					..

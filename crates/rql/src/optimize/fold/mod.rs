@@ -336,12 +336,22 @@ fn fold_if(e: &IfExpression) -> Option<Expression> {
 			None => return None,
 		}
 	}
-	Some(match &e.else_expr {
-		Some(else_expr) => (**else_expr).clone(),
-		None => Expression::Constant(ConstantExpression::None {
-			fragment: Fragment::internal("none"),
-		}),
-	})
+	match &e.else_expr {
+		Some(else_expr) => Some((**else_expr).clone()),
+		None => {
+			let dropped_all_none = is_none_literal(&e.then_expr)
+				&& e.else_ifs.iter().all(|elif| is_none_literal(&elif.then_expr));
+			dropped_all_none.then(|| {
+				Expression::Constant(ConstantExpression::None {
+					fragment: Fragment::internal("none"),
+				})
+			})
+		}
+	}
+}
+
+fn is_none_literal(expr: &Expression) -> bool {
+	matches!(as_constant(expr), Some(ConstantExpression::None { .. }))
 }
 
 fn as_constant(expr: &Expression) -> Option<&ConstantExpression> {

@@ -273,19 +273,19 @@ impl RowShape {
 
 	pub fn get_value(&self, row: &[u8], index: usize) -> Value {
 		let field = &self.fields()[index];
-		if !self.is_defined(row, index) {
-			return Value::none();
-		}
 		let field_type = field.constraint.get_type();
+		if !self.is_defined(row, index) {
+			return Value::none_of(field_type);
+		}
 
 		match field_type {
 			ValueType::Bool => Value::Bool(self.get::<bool>(row, index)),
 			ValueType::Float32 => OrderedF32::try_from(self.get::<f32>(row, index))
 				.map(Value::Float32)
-				.unwrap_or(Value::none()),
+				.unwrap_or(Value::none_of(ValueType::Float32)),
 			ValueType::Float64 => OrderedF64::try_from(self.get::<f64>(row, index))
 				.map(Value::Float64)
-				.unwrap_or(Value::none()),
+				.unwrap_or(Value::none_of(ValueType::Float64)),
 			ValueType::Int8 => Value::Int8(self.get::<i8>(row, index)),
 			ValueType::Int16 => Value::Int16(self.get::<i16>(row, index)),
 			ValueType::Int32 => Value::Int32(self.get::<i32>(row, index)),

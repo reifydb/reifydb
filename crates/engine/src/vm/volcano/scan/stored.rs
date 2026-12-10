@@ -18,6 +18,7 @@ use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
+	reifydb_assertions,
 	value::{
 		Value,
 		constraint::Constraint,
@@ -447,7 +448,8 @@ pub(crate) fn split_against(
 	source: &str,
 ) -> Result<VecDeque<Row>, ValueError> {
 	let mut picks = Vec::with_capacity(layout.columns().len());
-	for column in layout.columns() {
+	let mut adopted = Vec::new();
+	for (index, column) in layout.columns().iter().enumerate() {
 		let Some(position) = found.position(&column.name) else {
 			return Err(internal_error!("{} gave no column {}", source, column.name));
 		};
@@ -465,6 +467,9 @@ pub(crate) fn split_against(
 				expected
 			));
 		}
+		if expected != given {
+			adopted.push((index, expected.clone()));
+		}
 		picks.push(position);
 	}
 	if found.columns().len() != picks.len() {
@@ -480,10 +485,24 @@ pub(crate) fn split_against(
 		.iter()
 		.map(|position| Ok(RowSlot::Overlay(RowOverlayIndex::try_from(*position)?)))
 		.collect::<Result<Vec<RowSlot>, ValueError>>()?;
-	Ok(rows.into_iter()
-		.map(|row| match in_order {
-			true => row,
-			false => overlay_row(slots.iter().map(|slot| row.value(*slot))),
+	let rows = rows
+		.into_iter()
+		.map(|row| match (in_order, adopted.is_empty()) {
+			(true, true) => row,
+			(_, true) => overlay_row(slots.iter().map(|slot| row.value(*slot))),
+			(_, false) => overlay_row(slots.iter().enumerate().map(|(index, slot)| {
+				match adopted.iter().find(|(adopted_index, _)| *adopted_index == index) {
+					Some((_, expected)) => row.value(*slot).adopt(expected),
+					None => row.value(*slot),
+				}
+			})),
 		})
-		.collect())
+		.collect::<Vec<_>>();
+	reifydb_assertions! {
+		layout.assert_rows(&rows);
+	}
+	Ok(rows.into())
 }
+
+#[cfg(test)]
+mod tests;

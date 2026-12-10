@@ -15,7 +15,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	interface::catalog::{column::Column, object::ObjectId, series::SeriesKey},
 	internal_error,
-	partition::{BatchPartitions, partition_col_indices},
+	partition::{BatchPartitions, partition_col_indices, partition_value},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -213,15 +213,6 @@ pub(crate) fn row_partitions<'r>(
 		partitions.rows.push(partition);
 	}
 	partitions
-}
-
-pub(crate) fn partition_value(value: &Value) -> Value {
-	match value {
-		Value::None {
-			..
-		} => Value::none(),
-		value => value.clone(),
-	}
 }
 
 #[cfg(test)]

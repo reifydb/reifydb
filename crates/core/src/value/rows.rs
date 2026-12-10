@@ -4,6 +4,7 @@
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
+	fragment::LazyFragment,
 	value::{
 		Value,
 		decimal::widen::{integer_digits, widened_decimal},
@@ -12,7 +13,10 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::{internal_error, value::cast::cast_value};
+use crate::{
+	internal_error,
+	value::cast::{cast_none, cast_value},
+};
 
 pub fn typed_rows(columns: Vec<(String, FieldType, Vec<Value>)>) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
@@ -33,6 +37,7 @@ pub fn typed_rows(columns: Vec<(String, FieldType, Vec<Value>)>) -> Result<(RowL
 pub fn typed_column(
 	declared: Option<TypeSpec>,
 	values: Vec<Value>,
+	fragment: &impl LazyFragment,
 	mismatch: impl Fn(usize, &ValueType, &ValueType) -> ValueError,
 ) -> Result<(FieldType, Vec<Value>), ValueError> {
 	let first = declared
@@ -53,9 +58,12 @@ pub fn typed_column(
 	let mut held = 0u8;
 	let mut stored = Vec::with_capacity(values.len());
 	for (row, value) in values.into_iter().enumerate() {
-		if is_none(&value) {
+		if let Value::None {
+			inner,
+		} = value
+		{
 			optional = true;
-			stored.push(None);
+			stored.push(Err(inner));
 			continue;
 		}
 		let any_value = matches!(
@@ -91,16 +99,16 @@ pub fn typed_column(
 			(value, column) if value.get_type() == *column => value,
 			(value, column) => return Err(mismatch(row, column, &value.get_type())),
 		};
-		stored.push(Some(cell));
+		stored.push(Ok(cell));
 	}
 
 	let decimal = matches!(column, ValueType::Decimal { .. });
 	let values = stored
 		.into_iter()
 		.map(|cell| match cell {
-			None => Ok(Value::none_of(column.clone())),
-			Some(value) if decimal => cast_value(value, &column),
-			Some(value) => Ok(value),
+			Err(inner) => cast_none(inner, &column, fragment),
+			Ok(value) if decimal => cast_value(value, &column),
+			Ok(value) => Ok(value),
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	let field_type = FieldType {

@@ -13,6 +13,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
+	reifydb_assertions,
 	value::{Value, constraint::Constraint, value_type::field::FieldType},
 };
 
@@ -49,12 +50,28 @@ impl Batch {
 				))
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
+		let rows = rows
+			.into_iter()
+			.map(|values| {
+				Row::new(
+					Default::default(),
+					values.into_iter()
+						.enumerate()
+						.map(|(index, value)| match columns.get(index) {
+							Some((_, field_type)) => value.adopt(&field_type.value_type),
+							None => value,
+						})
+						.collect(),
+				)
+			})
+			.collect::<Vec<_>>();
+		let layout = RowLayout::overlay(columns)?;
+		reifydb_assertions! {
+			layout.assert_rows(&rows);
+		}
 		Ok(Self {
-			layout: Arc::new(RowLayout::overlay(columns)?),
-			rows: rows
-				.into_iter()
-				.map(|values| Row::new(Default::default(), values.into_iter().collect()))
-				.collect(),
+			layout: Arc::new(layout),
+			rows,
 		})
 	}
 

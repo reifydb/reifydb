@@ -4,6 +4,7 @@
 mod a_leading_untyped_none_takes_the_declared_type;
 mod arith_overflow_policy;
 mod cast_any_container;
+mod cast_supported;
 mod commit_queue_release;
 mod decimal_builder_widening;
 mod decimal_family_columns;

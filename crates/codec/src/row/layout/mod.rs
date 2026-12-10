@@ -5,6 +5,8 @@ use reifydb_value::{
 	error::ValueError,
 	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
 };
+#[cfg(reifydb_assertions)]
+use reifydb_value::value::value_type::ValueType;
 use smallvec::SmallVec;
 
 use crate::row::view::{OVERLAY_INLINE_CAP, Row, RowOverlayIndex, RowSlot};
@@ -99,6 +101,27 @@ impl RowLayout {
 
 	pub fn values(&self, row: &Row) -> SmallVec<[Value; OVERLAY_INLINE_CAP]> {
 		self.columns.iter().map(|column| row.value(column.slot)).collect()
+	}
+
+	#[cfg(reifydb_assertions)]
+	pub fn assert_rows(&self, rows: &[Row]) {
+		for row in rows {
+			for (column, value) in self.columns.iter().zip(self.values(row)) {
+				let declared = &column.field_type.value_type;
+				if let Value::None {
+					inner,
+				} = &value
+				{
+					assert!(
+						*declared == ValueType::Any || inner == declared,
+						"column {} of type {:?} holds a none of {:?}",
+						column.name,
+						declared,
+						inner
+					);
+				}
+			}
+		}
 	}
 }
 

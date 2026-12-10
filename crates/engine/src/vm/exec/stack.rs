@@ -23,6 +23,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
+	reifydb_assertions,
 	value::{
 		Value,
 		sumtype::SumTypeId,
@@ -389,7 +390,17 @@ fn appended(existing: RowSet, incoming: RowSet) -> Result<RowSet, ValueError> {
 	)?;
 	let mut rows = Vec::with_capacity(existing.1.len() + incoming.1.len());
 	for (side, side_rows) in [(&existing.0, &existing.1), (&incoming.0, &incoming.1)] {
-		rows.extend(side_rows.iter().map(|row| overlay_row(side.values(row))));
+		rows.extend(side_rows.iter().map(|row| {
+			overlay_row(
+				side.values(row)
+					.into_iter()
+					.zip(layout.columns())
+					.map(|(value, column)| value.adopt(&column.field_type.value_type)),
+			)
+		}));
+	}
+	reifydb_assertions! {
+		layout.assert_rows(&rows);
 	}
 	Ok((Arc::new(layout), Arc::new(rows)))
 }

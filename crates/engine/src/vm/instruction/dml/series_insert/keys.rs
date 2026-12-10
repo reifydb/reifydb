@@ -19,7 +19,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	partition::BatchPartitions,
+	partition::{BatchPartitions, partition_value},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
@@ -35,10 +35,7 @@ use reifydb_value::{
 use crate::{
 	error::EngineError,
 	vm::{
-		instruction::dml::{
-			columns::{CastRows, partition_value},
-			context::SeriesTarget,
-		},
+		instruction::dml::{columns::CastRows, context::SeriesTarget},
 		services::Services,
 		volcano::query::{QueryContext, query_budget},
 	},

@@ -275,10 +275,27 @@ fn dead_branch_if_false_else_if_true_takes_elif_then() {
 }
 
 #[test]
-fn dead_branch_if_false_no_else_yields_none() {
+fn an_if_false_without_else_and_a_value_arm_is_not_folded() {
+	// Folding to an untypeable none would drop the arm's type that the evaluator gives the unfolded if.
 	let mut e = Expression::If(IfExpression {
 		condition: Box::new(bool("false")),
 		then_expr: Box::new(col("x")),
+		else_ifs: vec![],
+		else_expr: None,
+		fragment: frag("if"),
+	});
+	fold(&mut e);
+	assert!(matches!(e, Expression::If(_)));
+}
+
+#[test]
+fn an_if_false_without_else_and_a_none_arm_folds_to_none() {
+	// A none arm carries no type to lose, so the fold must still collapse it.
+	let mut e = Expression::If(IfExpression {
+		condition: Box::new(bool("false")),
+		then_expr: Box::new(Expression::Constant(ConstantExpression::None {
+			fragment: frag("none"),
+		})),
 		else_ifs: vec![],
 		else_expr: None,
 		fragment: frag("if"),

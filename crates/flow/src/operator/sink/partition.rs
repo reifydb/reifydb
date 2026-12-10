@@ -9,7 +9,7 @@ use std::{
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	key::partition::PartitionKey,
-	partition::{BatchPartitions, PartitionError, registry_matches, registry_row},
+	partition::{BatchPartitions, PartitionError, partition_value, registry_matches, registry_row},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -24,15 +24,7 @@ pub fn partition_rows(indices: &[usize], values: &[Vec<Value>]) -> BatchPartitio
 	let mut seen: HashSet<Partition> = HashSet::new();
 	let mut partitions = BatchPartitions::default();
 	for row in values {
-		let keys: Vec<Value> = indices
-			.iter()
-			.map(|&index| match &row[index] {
-				Value::None {
-					..
-				} => Value::none(),
-				value => value.clone(),
-			})
-			.collect();
+		let keys: Vec<Value> = indices.iter().map(|&index| partition_value(&row[index])).collect();
 		let partition = Partition::of(&keys);
 		if seen.insert(partition) {
 			partitions.distinct.push((partition, keys));

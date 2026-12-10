@@ -330,25 +330,13 @@ impl Node {
 									*precision,
 									*scale,
 								)?;
-								let mut found = Some(false);
-								for item in items {
-									match item {
-										Some(item) if *item == key => {
-											found = Some(true);
-											break;
-										}
-										Some(_) => {}
-										None => found = None,
-									}
-								}
-								found
+								Some(items.contains(&key))
 							}
 						}
 					}
 					Members::Values {
 						target,
 						items,
-						has_none: item_none,
 					} => {
 						let evaluated = value.eval(row, statement)?;
 						match is_none(&evaluated) {
@@ -360,8 +348,7 @@ impl Node {
 								)?;
 								match (is_none(&key), items.contains(&key)) {
 									(true, _) => None,
-									(false, true) => Some(true),
-									(false, false) => (!item_none).then_some(false),
+									(false, found) => Some(found),
 								}
 							}
 						}

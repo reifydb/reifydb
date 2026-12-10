@@ -30,6 +30,7 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
@@ -59,7 +60,7 @@ fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
 
 fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(spec.iter().map(|(name, ty)| {
-		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
 			panic!("{name} row {row} holds a {found} value, the column is {expected}")
 		})
 		.unwrap();

@@ -292,9 +292,9 @@ fn test_temporal_types_with_undefined() {
 	let retrieved_values: Vec<Value> = (0..4).map(|i| shape.get_value(&row, i)).collect();
 
 	assert_eq!(retrieved_values[0], values[0]);
-	assert_eq!(retrieved_values[1], Value::none());
+	assert_eq!(retrieved_values[1], Value::none_of(ValueType::DateTime));
 	assert_eq!(retrieved_values[2], values[2]);
-	assert_eq!(retrieved_values[3], Value::none());
+	assert_eq!(retrieved_values[3], Value::none_of(ValueType::Duration));
 }
 
 #[test]
@@ -398,7 +398,7 @@ fn test_blob_with_undefined() {
 	let retrieved_values: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();
 
 	assert_eq!(retrieved_values[0], values[0]);
-	assert_eq!(retrieved_values[1], Value::none());
+	assert_eq!(retrieved_values[1], Value::none_of(ValueType::Blob));
 	assert_eq!(retrieved_values[2], values[2]);
 }
 
@@ -434,7 +434,7 @@ fn test_uuid_with_undefined() {
 
 	let retrieved_values: Vec<Value> = (0..2).map(|i| shape.get_value(&row, i)).collect();
 
-	assert_eq!(retrieved_values[0], Value::none());
+	assert_eq!(retrieved_values[0], Value::none_of(ValueType::Uuid4));
 	assert_eq!(retrieved_values[1], values[1]);
 }
 
@@ -601,7 +601,7 @@ fn test_dictionary_id_with_undefined() {
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
 
-	assert_eq!(shape.get_value(&row, 0), Value::none());
+	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::DictionaryId));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(42));
 }
 
@@ -677,4 +677,24 @@ fn test_nan_float_reads_back_as_none() {
 
 	assert!(matches!(shape.get_value(&row, 0), Value::None { .. }), "f32 NaN must read as none");
 	assert!(matches!(shape.get_value(&row, 1), Value::None { .. }), "f64 NaN must read as none");
+}
+
+#[test]
+fn test_undefined_and_nan_cells_read_as_none_of_their_column_type() {
+	// A none read from a typed column must carry that type, otherwise it disagrees with the row view and wire decode.
+	let shape = RowShape::testing(
+		RowFamily::Pod,
+		&[ValueType::Int32, ValueType::Utf8, ValueType::Float32, ValueType::Float64, ValueType::Any],
+	);
+	let mut row = shape.allocate_pod();
+	shape.set_none(&mut row, 0);
+	shape.set_none(&mut row, 1);
+	shape.set::<f32>(&mut row, 2, f32::NAN);
+	shape.set::<f64>(&mut row, 3, f64::NAN);
+	shape.set_none(&mut row, 4);
+	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::Int32));
+	assert_eq!(shape.get_value(&row, 1), Value::none_of(ValueType::Utf8));
+	assert_eq!(shape.get_value(&row, 2), Value::none_of(ValueType::Float32));
+	assert_eq!(shape.get_value(&row, 3), Value::none_of(ValueType::Float64));
+	assert_eq!(shape.get_value(&row, 4), Value::none());
 }

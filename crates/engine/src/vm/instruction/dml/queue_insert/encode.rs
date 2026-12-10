@@ -24,7 +24,7 @@ use reifydb_core::{
 		policy::{DataOp, PolicyTargetType},
 	},
 	internal_error,
-	partition::QueuePlacement,
+	partition::{QueuePlacement, partition_value},
 	value::key::{extend_stored_key, stored_key_base_type},
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -45,8 +45,8 @@ use crate::{
 		instruction::dml::{
 			coerce::InputFragments,
 			columns::{
-				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, partition_value,
-				row_partitions, sumtype_variant_tags,
+				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions,
+				sumtype_variant_tags,
 			},
 			input::{drain_rows, unknown_column},
 			queue_insert::{

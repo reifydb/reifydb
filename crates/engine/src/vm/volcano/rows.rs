@@ -5,6 +5,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::value::rows::{typed_column, typed_rows};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
+	fragment::Fragment,
 	value::Value,
 };
 
@@ -37,7 +38,7 @@ pub(crate) fn records_rows(param: &str, records: &[Value]) -> Result<(RowLayout,
 		.into_iter()
 		.zip(columns)
 		.map(|(name, values)| {
-			let (field_type, values) = typed_column(None, values, |row, expected, found| {
+			let (field_type, values) = typed_column(None, values, &|| Fragment::internal(&name), |row, expected, found| {
 				record_shape_error(
 					param,
 					row,

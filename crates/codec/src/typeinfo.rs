@@ -53,6 +53,13 @@ fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), 
 			buf.push(precision.value());
 			buf.push(scale.value());
 		}
+		ValueType::Enum(name) => {
+			let len = u16::try_from(name.len()).map_err(|_| {
+				EncodeError::UnsupportedType(format!("enum name {name} is longer than 65535 bytes"))
+			})?;
+			buf.extend_from_slice(&len.to_le_bytes());
+			buf.extend_from_slice(name.as_bytes());
+		}
 		_ => {}
 	}
 	Ok(())
@@ -129,6 +136,13 @@ pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 			let precision = r.u8()?;
 			let (precision, scale) = decode_params(precision, r.u8()?)?;
 			family_type(kind, precision, scale)?
+		}
+		ValueKind::Enum => {
+			let name_len = r.u16()? as usize;
+			let name = from_utf8(r.take(name_len)?)
+				.map_err(|e| DecodeError::InvalidData(format!("invalid UTF-8 in enum name: {e}")))?
+				.to_string();
+			ValueType::Enum(name)
 		}
 		_ => tag.to_type()?,
 	};

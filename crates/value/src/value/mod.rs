@@ -161,6 +161,15 @@ impl Value {
 		}
 	}
 
+	pub fn adopt(self, slot: &ValueType) -> Value {
+		match self {
+			Value::None {
+				inner: ValueType::Any,
+			} => Value::none_of(slot.clone()),
+			value => value,
+		}
+	}
+
 	pub fn is_none(&self) -> bool {
 		matches!(self, Value::None { .. })
 	}

@@ -195,6 +195,28 @@ fn membership_answers_what_one_equal_per_item_answers() {
 }
 
 #[test]
+fn a_typed_none_item_of_a_wider_type_answers_like_one_equal_per_item() {
+	// A typed none item must not vote on the set target, otherwise x in $list errors where one == per item answers.
+	let int_input = masked(
+		col(
+			"v",
+			ValueType::Int32,
+			vec![Value::Int32(1), Value::Int32(5), Value::Int32(0), Value::Int32(-3), Value::Int32(0)],
+		),
+		vec![true, true, false, true, true],
+	);
+	assert_parity(
+		"int typed none",
+		int_input,
+		vec![
+			vec![Value::Int32(1), Value::none_of(ValueType::Int64)],
+			vec![Value::none_of(ValueType::Int64), Value::Int32(1)],
+			vec![Value::none_of(ValueType::Int64)],
+		],
+	);
+}
+
+#[test]
 fn a_large_list_costs_one_lookup_per_row() {
 	// A per item scan per row turns 20,000 rows against 20,000 items into minutes, as the canvas key filter did.
 	let count = 20_000;

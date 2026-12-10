@@ -48,7 +48,7 @@ fn right_columns() -> Vec<(&'static str, TypeSpec)> {
 
 fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(spec.iter().map(|(name, ty)| {
-		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
 			panic!("{name} row {row} holds a {found} value, the column is {expected}")
 		})
 		.unwrap();

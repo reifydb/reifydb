@@ -73,7 +73,7 @@ fn collected_type(result: &(FieldType, Vec<Value>)) -> ValueType {
 		value_type: result.0.value_type.clone(),
 		optional: result.0.optional,
 	};
-	let (field_type, _) = typed_column(Some(declared), result.1.clone(), |row, expected, found| {
+	let (field_type, _) = typed_column(Some(declared), result.1.clone(), &|| Fragment::internal("none"), |row, expected, found| {
 		panic!("row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();

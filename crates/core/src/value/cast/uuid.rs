@@ -73,7 +73,7 @@ impl_to_uuid!(text_to_uuid4, Uuid4, ValueType::Uuid4, parse_uuid4);
 impl_to_uuid!(text_to_uuid7, Uuid7, ValueType::Uuid7, parse_uuid7);
 impl_to_uuid!(text_to_identity_id, IdentityId, ValueType::IdentityId, parse_identity_id);
 
-fn retags(from: &ValueType, to: &ValueType) -> bool {
+pub(super) fn retags(from: &ValueType, to: &ValueType) -> bool {
 	matches!(
 		(from, to),
 		(ValueType::Uuid4, ValueType::Uuid4)

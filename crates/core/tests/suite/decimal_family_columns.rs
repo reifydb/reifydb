@@ -7,6 +7,7 @@ use reifydb_codec::row::{
 	view::{Row, RowBase, RowSlot},
 };
 use reifydb_core::{internal_error, value::rows::typed_column};
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	Value,
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
@@ -61,7 +62,7 @@ fn a_none_survives_when_a_later_value_widens_the_builder() {
 	for wide in ["123.456", "1234567890123456789012345678901234567890.5"] {
 		let (_, column) = typed_column(
 			Some(TypeSpec::bare(ValueType::decimal(Precision::new(2), Scale::new(1)))),
-			vec![Value::Decimal(decimal("1.5")), Value::none(), Value::Decimal(decimal(wide))],
+			vec![Value::Decimal(decimal("1.5")), Value::none(), Value::Decimal(decimal(wide))], &|| Fragment::internal("none"),
 			|row, declared, found| {
 				internal_error!("row {} is a {}, the column is {}", row, found, declared)
 			},

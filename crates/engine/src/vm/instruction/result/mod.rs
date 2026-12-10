@@ -8,6 +8,7 @@ use reifydb_core::internal_error;
 use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{
 	error::ValueError,
+	reifydb_assertions,
 	value::{
 		Value,
 		value_type::field::FieldType,
@@ -18,12 +19,17 @@ pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Varia
 	if let Some(row) = rows.iter().find(|row| row.len() != names.len()) {
 		return Err(internal_error!("a result row of {} values under {} column names", row.len(), names.len()));
 	}
-	let layout = RowLayout::overlay(
-		names.iter()
-			.enumerate()
-			.map(|(index, name)| (name.to_string(), column_type(rows.iter().map(|row| &row[index])))),
-	)?;
-	Ok(Variable::rows(Arc::new(layout), Arc::new(rows.into_iter().map(overlay_row).collect())))
+	let types: Vec<FieldType> =
+		(0..names.len()).map(|index| column_type(rows.iter().map(|row| &row[index]))).collect();
+	let rows = rows
+		.into_iter()
+		.map(|row| overlay_row(row.into_iter().zip(&types).map(|(value, ty)| value.adopt(&ty.value_type))))
+		.collect::<Vec<_>>();
+	let layout = RowLayout::overlay(names.iter().map(|name| name.to_string()).zip(types))?;
+	reifydb_assertions! {
+		layout.assert_rows(&rows);
+	}
+	Ok(Variable::rows(Arc::new(layout), Arc::new(rows)))
 }
 
 fn column_type<'a>(values: impl Iterator<Item = &'a Value>) -> FieldType {

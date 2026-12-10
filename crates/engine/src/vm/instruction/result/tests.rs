@@ -55,3 +55,14 @@ fn a_row_with_the_wrong_number_of_values_is_an_error() {
 fn overlay_slot(index: usize) -> RowSlot {
 	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }
+
+#[test]
+fn a_plain_none_in_a_typed_result_column_becomes_a_none_of_that_type() {
+	// A plain none next to a Utf8 value is a different value from none_of(Utf8) and breaks equality on the column.
+	let variable =
+		result_rows(&["owner"], vec![vec![Value::Utf8("app".to_string())], vec![Value::none()]]).unwrap();
+	let (layout, rows) = variable.as_rows().unwrap();
+	let values: Vec<Value> = rows.iter().flat_map(|row| layout.values(row)).collect();
+	assert_eq!(values, vec![Value::Utf8("app".to_string()), Value::none_of(ValueType::Utf8)]);
+	assert_eq!(value_type(&variable, 0), (ValueType::Utf8, true));
+}

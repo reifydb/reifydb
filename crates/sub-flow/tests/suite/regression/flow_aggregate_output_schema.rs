@@ -19,6 +19,7 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
+use reifydb_value::fragment::Fragment;
 use reifydb_value::value::{
 	duration::Duration,
 	value_type::{ValueType, type_spec::TypeSpec},
@@ -33,7 +34,7 @@ const OUTPUTS: [&str; 3] = [
 fn parent() -> RowLayout {
 	RowLayout::overlay([("a", ValueType::Int32), ("b", ValueType::Int32), ("latency", ValueType::Float64)].map(
 		|(name, value_type)| {
-			let (field_type, _) = typed_column(Some(TypeSpec::bare(value_type)), Vec::new(), |row, expected, found| {
+			let (field_type, _) = typed_column(Some(TypeSpec::bare(value_type)), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
 				panic!("{name} row {row} holds a {found} value, the column is {expected}")
 			})
 			.unwrap();

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, str::FromStr};
+use std::{
+	cmp::Ordering,
+	collections::{BTreeMap, hash_map::DefaultHasher},
+	hash::{Hash, Hasher},
+	str::FromStr,
+};
 
 use ::uuid::Uuid as StdUuid;
 use ethnum::I256;
@@ -21,6 +26,70 @@ use crate::value::{
 	time::Time,
 	uuid::{Uuid4, Uuid7},
 };
+
+#[test]
+fn a_plain_none_adopts_the_slot_type() {
+	// A plain none entering a typed slot must become a none of that type, or the slot holds a none it does not declare.
+	assert_eq!(Value::none().adopt(&ValueType::Int32), Value::none_of(ValueType::Int32));
+}
+
+#[test]
+fn a_typed_none_keeps_its_own_inner_type() {
+	// Adoption must never retype a typed none, otherwise a mismatched none silently passes as the slot type.
+	assert_eq!(Value::none_of(ValueType::Utf8).adopt(&ValueType::Int32), Value::none_of(ValueType::Utf8));
+}
+
+#[test]
+fn a_defined_value_is_left_alone_by_adopt() {
+	// Adoption only touches the plain none, so a defined value of another type must reach the type check unchanged.
+	assert_eq!(Value::Utf8("a".to_string()).adopt(&ValueType::Int32), Value::Utf8("a".to_string()));
+}
+
+#[test]
+fn adopting_into_an_any_slot_keeps_the_plain_none() {
+	// An Any slot has no narrower type to give, so the plain none must stay plain.
+	assert_eq!(Value::none().adopt(&ValueType::Any), Value::none());
+}
+
+#[test]
+fn nones_of_different_types_never_compare_equal() {
+	// Ord must agree with ==, otherwise a sorted map collapses two unequal nones into one key.
+	let int = Value::none_of(ValueType::Int32);
+	let utf8 = Value::none_of(ValueType::Utf8);
+	assert_ne!(int, utf8);
+	assert_ne!(int.cmp(&utf8), Ordering::Equal);
+	assert_eq!(int.cmp(&Value::none_of(ValueType::Int32)), Ordering::Equal);
+}
+
+#[test]
+fn a_sorted_map_keeps_nones_of_different_types_apart() {
+	// A map keyed by values must hold one entry per distinct none, or a typed none silently overwrites another.
+	let mut map = BTreeMap::new();
+	map.insert(Value::none_of(ValueType::Int32), 1);
+	map.insert(Value::none_of(ValueType::Utf8), 2);
+	map.insert(Value::none(), 3);
+	assert_eq!(map.len(), 3);
+	assert_eq!(map[&Value::none_of(ValueType::Utf8)], 2);
+}
+
+#[test]
+fn nones_still_sort_after_every_defined_value() {
+	// Comparing inner types must not move a none ahead of a defined value.
+	assert_eq!(Value::none_of(ValueType::Int32).cmp(&Value::Int32(i32::MAX)), Ordering::Greater);
+	assert_eq!(Value::Utf8("z".to_string()).cmp(&Value::none()), Ordering::Less);
+}
+
+#[test]
+fn equal_nones_hash_equally_and_typed_nones_hash_apart() {
+	// The hash must follow == exactly, so equal nones collide and typed nones of other types spread out.
+	let hash = |value: &Value| {
+		let mut hasher = DefaultHasher::new();
+		value.hash(&mut hasher);
+		hasher.finish()
+	};
+	assert_eq!(hash(&Value::none_of(ValueType::Int32)), hash(&Value::none_of(ValueType::Int32)));
+	assert_ne!(hash(&Value::none_of(ValueType::Int32)), hash(&Value::none_of(ValueType::Utf8)));
+}
 
 #[test]
 fn to_usize_uint8() {

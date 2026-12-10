@@ -123,6 +123,12 @@ impl Binder<'_, '_> {
 				continue;
 			}
 			let item_type = node.inner_type()?;
+			let none_item = matches!(
+				node.kind,
+				Kind::Constant(Value::None {
+					..
+				})
+			);
 			if is_enum(&value_type) || is_enum(&item_type) {
 				if !enum_comparable(&value_type, &item_type) {
 					return Err(not_applicable(
@@ -133,11 +139,15 @@ impl Binder<'_, '_> {
 					)
 					.into());
 				}
+				if none_item {
+					has_none = true;
+					continue;
+				}
 				nullable |= node.is_nullable();
 				match &node.kind {
 					Kind::Constant(item) => match enum_text(item) {
 						Some(text) => enum_items.push(text),
-						None => has_none = true,
+						None => panic!("an enum list item answered no text"),
 					},
 					_ => {
 						return Err(internal_error!("a list item did not bind to a constant")
@@ -156,6 +166,10 @@ impl Binder<'_, '_> {
 							e.fragment.clone(),
 						)
 					})?;
+			if none_item {
+				has_none = true;
+				continue;
+			}
 			if target.get_or_insert_with(|| item_target.clone()) != &item_target {
 				return Err(not_applicable(BinaryOp::Equal, value_type, item_type, e.fragment.clone())
 					.into());
@@ -171,16 +185,11 @@ impl Binder<'_, '_> {
 			}) => {
 				let mut items = Vec::with_capacity(columns.len());
 				for node in &columns {
-					items.push(match constant_value(node)? {
-						Value::None {
-							..
-						} => None,
-						item => Some(decimal_unscaled(
-							&refit(item, &node.shape),
-							precision,
-							scale,
-						)?),
-					});
+					items.push(decimal_unscaled(
+						&refit(constant_value(node)?, &node.shape),
+						precision,
+						scale,
+					)?);
 				}
 				Members::Target {
 					precision,
@@ -190,21 +199,12 @@ impl Binder<'_, '_> {
 			}
 			Some(target) => {
 				let mut items = HashSet::with_capacity(columns.len());
-				let mut item_none = false;
 				for node in &columns {
-					match widen_value(refit(constant_value(node)?, &node.shape), &target)? {
-						Value::None {
-							..
-						} => item_none = true,
-						item => {
-							items.insert(item);
-						}
-					}
+					items.insert(widen_value(refit(constant_value(node)?, &node.shape), &target)?);
 				}
 				Members::Values {
 					target,
 					items,
-					has_none: item_none,
 				}
 			}
 			None => Members::Never,

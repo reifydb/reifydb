@@ -52,6 +52,7 @@ use reifydb_testing_flow::{
 	state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
 };
 use reifydb_testing_sdk::builders::row_layout;
+use reifydb_value::fragment::Fragment;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -410,7 +411,7 @@ mod join {
 
 	fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 		RowLayout::overlay(spec.iter().map(|(name, ty)| {
-			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
 				panic!("{name} row {row} holds a {found} value, the column is {expected}")
 			})
 			.unwrap();

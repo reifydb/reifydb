@@ -10,7 +10,10 @@ use reifydb_core::{
 		evaluate::TargetColumn,
 		resolved::column::ResolvedColumn,
 	},
-	value::{cast::cast_scalar, write::check_digest_write_type},
+	value::{
+		cast::{cast_none, cast_scalar},
+		write::check_digest_write_type,
+	},
 };
 use reifydb_evaluate::expression::eval::loses_scale;
 use reifydb_rql::query::QueryPlan;
@@ -74,9 +77,12 @@ pub(crate) fn coerce_value_to_column_type(
 	column: ResolvedColumn,
 	ctx: &QueryContext,
 ) -> Result<Value, ValueError> {
-	if matches!(value, Value::None { .. }) {
+	if let Value::None {
+		inner,
+	} = value
+	{
 		return if column.type_constraint().is_optional() {
-			Ok(value)
+			cast_none(inner, &target, &|| Fragment::internal("none"))
 		} else {
 			Err(EngineError::NoneNotAllowed {
 				fragment: column.identifier().clone(),

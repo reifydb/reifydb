@@ -541,6 +541,35 @@ fn a_left_lookup_with_no_match_keeps_the_row_with_none_right_columns() {
 }
 
 #[test]
+fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
+	// A none key must never match, even though a right row is stored under the plain none partition.
+	let engine = TestEngine::new();
+	engine.admin("CREATE NAMESPACE t");
+	engine.admin("CREATE TABLE t::r { k: Option(utf8), v: int32 } WITH { partition: { by: { k } } }");
+	let catalog = engine.inner().catalog();
+	let namespace = catalog.cache().find_namespace_by_name("t").expect("namespace t");
+	let table = catalog.cache().find_table_by_name(namespace.id(), "r").expect("table t::r");
+	engine.command("INSERT t::r [{ k: none, v: 10 }]");
+	let version = engine.inner().current_version().expect("current version");
+	let stored = stored_partitions(&engine, StorageId::from(table.id));
+	assert_eq!(stored.len(), 1, "the right table must hold the one none-keyed row");
+	assert_eq!(stored[0].0, Partition::of(&[Value::none()]), "the right row must sit under the plain none partition");
+
+	let mut inner = lookup(&table, JoinType::Inner, None);
+	let mut txn = txn_at(&engine, version);
+	let out = run(&mut inner, &mut txn, version, Diff::insert(rows(&[None], &[7], at_millis(5))));
+	assert!(out.is_empty(), "an inner lookup must drop a none-keyed left row, got {out:?}");
+	assert_eq!(stored_read(&mut txn, 7), None, "an inner lookup must store nothing for a none key");
+
+	let mut left = lookup(&table, JoinType::Left, None);
+	let mut txn = txn_at(&engine, version);
+	let published = only_insert(&run(&mut left, &mut txn, version, Diff::insert(rows(&[None], &[8], at_millis(5)))));
+	assert_eq!(published.len(), 1, "a left lookup must keep the none-keyed row");
+	assert!(matches!(cell(&left, &published, "r_v", 0), Value::None { .. }), "the right columns must be none, not 10");
+	assert!(stored_read(&mut txn, 8).is_some_and(|read| read.right.is_none()), "no right row is kept for 8");
+}
+
+#[test]
 fn a_retraction_after_the_right_row_changed_returns_the_published_row() {
 	let engine = TestEngine::new();
 	let table = right_table(&engine, false);

@@ -58,7 +58,7 @@ impl QueryNode for RowsNode {
 fn source(data: (ValueType, Vec<Value>)) -> Box<dyn QueryNode> {
 	// Each row carries its input position in i, so the node output reads back as input indices.
 	let row_count = data.1.len() as i32;
-	let (field_type, values) = typed_column(Some(TypeSpec::bare(data.0)), data.1, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(TypeSpec::bare(data.0)), data.1, &|| Fragment::internal("none"), |row, expected, found| {
 		panic!("key row {row} holds a {found} value, the column is {expected}")
 	})
 	.expect("a key column");
@@ -154,7 +154,7 @@ fn a_limit_keeps_the_earliest_rows_among_ties() {
 }
 
 fn column_of(ty: ValueType, values: Vec<Value>) -> (ValueType, Vec<Value>) {
-	let (_, values) = typed_column(Some(TypeSpec::optional(ty.clone())), values, |row, expected, found| {
+	let (_, values) = typed_column(Some(TypeSpec::optional(ty.clone())), values, &|| Fragment::internal("none"), |row, expected, found| {
 		panic!("key row {row} holds a {found} value, the column is {expected}")
 	})
 	.expect("a key column");

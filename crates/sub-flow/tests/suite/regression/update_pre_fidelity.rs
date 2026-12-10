@@ -360,11 +360,14 @@ mod join {
 		harness::Harness,
 		rows::{layout_of, rows_of},
 	};
-	use reifydb_value::value::{
-		Value,
-		datetime::DateTime,
-		system_columns::SystemColumn,
-		value_type::{ValueType, type_spec::TypeSpec},
+	use reifydb_value::{
+		fragment::Fragment,
+		value::{
+			Value,
+			datetime::DateTime,
+			system_columns::SystemColumn,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	};
 
 	use super::{output_layout, values};
@@ -407,7 +410,7 @@ mod join {
 
 	fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 		RowLayout::overlay(spec.iter().map(|(name, ty)| {
-			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
+			let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), &|| Fragment::internal("none"), |row, expected, found| {
 				panic!("{name} row {row} holds a {found} value, the column is {expected}")
 			})
 			.unwrap();
@@ -629,6 +632,7 @@ mod source {
 	use reifydb_testing_flow::harness::Harness;
 	use reifydb_value::{
 		error::ValueError,
+		fragment::Fragment,
 		value::{
 			Value,
 			datetime::DateTime,
@@ -706,7 +710,7 @@ mod source {
 		.into_iter()
 		.map(|(name, value_type, value)| {
 			let (mut field_type, values): (FieldType, Vec<Value>) =
-				typed_column(Some(TypeSpec::bare(value_type)), vec![value], |row, expected, found| {
+				typed_column(Some(TypeSpec::bare(value_type)), vec![value], &|| Fragment::internal("none"), |row, expected, found| {
 					panic!("{name} row {row} holds a {found} value, the column is {expected}")
 				})
 				.unwrap();

@@ -8,11 +8,14 @@ use reifydb_codec::row::{
 use reifydb_core::value::rows::typed_column;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_sdk::laid::assert_declared_optional;
-use reifydb_value::value::{
-	Value,
-	decimal::unscaled::DECIMAL128_MAX_PRECISION,
-	enum_variant::EnumVariant,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		decimal::unscaled::DECIMAL128_MAX_PRECISION,
+		enum_variant::EnumVariant,
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	},
 };
 use smallvec::SmallVec;
 
@@ -127,7 +130,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Val
 			optional: declared_optional,
 		},
 	};
-	let (field_type, values) = typed_column(Some(resolved), stored, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(resolved), stored, &|| Fragment::internal(&column.name), |row, expected, found| {
 		panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
 	})
 	.unwrap();
