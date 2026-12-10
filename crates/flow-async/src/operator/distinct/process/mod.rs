@@ -62,14 +62,22 @@ fn ensure_values_keyable(name: &str, declared: &ValueType, values: &[Value]) -> 
 	Ok(())
 }
 
-fn row_hashes(keys: &[(String, ValueType, Vec<Value>)], row_count: usize) -> Result<Vec<Hash128>, ValueError> {
-	for (name, ty, values) in keys {
+fn row_hashes(
+	keys: &[(String, ValueType, ValueType, Vec<Value>)],
+	row_count: usize,
+) -> Result<Vec<Hash128>, ValueError> {
+	for (name, _, ty, values) in keys {
 		ensure_values_keyable(name, ty, values)?;
 	}
 	let mut rows: Vec<KeySerializer> = (0..row_count).map(|_| KeySerializer::new()).collect();
-	for (_, ty, values) in keys {
+	for (_, declared, ty, values) in keys {
 		for (row, value) in rows.iter_mut().zip(values) {
-			extend_key(row, value, ty)?;
+			let key_type = if value.is_none() && *declared == ValueType::Any {
+				&ValueType::Any
+			} else {
+				ty
+			};
+			extend_key(row, value, key_type)?;
 		}
 	}
 	Ok(rows.into_iter().map(|row| xxh3_128(row.to_encoded_key().as_bytes())).collect())
@@ -326,13 +334,15 @@ impl DistinctPlan {
 			return Ok(Vec::new());
 		}
 
-		let keys: Vec<(String, ValueType, Vec<Value>)> = match bound {
+		let keys: Vec<(String, ValueType, ValueType, Vec<Value>)> = match bound {
 			None => side
-				.stored
-				.iter()
-				.map(|(name, typ, slot)| {
+				.layout
+				.user_columns()
+				.zip(side.stored.iter())
+				.map(|(column, (name, typ, slot))| {
 					(
 						name.clone(),
+						column.field_type.value_type.clone(),
 						typ.value_type.clone(),
 						side.rows.iter().map(|row| row.value(*slot)).collect(),
 					)
@@ -347,7 +357,7 @@ impl DistinctPlan {
 						.map(|row| expr.eval(row, statement))
 						.collect::<Result<Vec<_>, ValueError>>()?;
 					let typ = expr.field_type()?.value_type;
-					Ok((expr.name().to_string(), typ, values))
+					Ok((expr.name().to_string(), typ.clone(), typ, values))
 				})
 				.collect::<Result<_, ValueError>>()?,
 		};

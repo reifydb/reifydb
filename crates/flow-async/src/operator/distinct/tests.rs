@@ -21,7 +21,12 @@ use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}};
+use reifydb_value::value::{
+	Value,
+	datetime::DateTime,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::{
 	operator::{
@@ -254,6 +259,80 @@ fn the_distinct_sample_reports_a_remove_of_a_forgotten_entry() {
 		op.sample().expect("distinct reports a sample").drops,
 		DropCounts {
 			removes_of_forgotten_distinct: Some(1),
+			..DropCounts::default()
+		}
+	);
+}
+
+fn any_layout() -> RowLayout {
+	layout_of(&[
+		("k", TypeSpec::optional(ValueType::Any)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn any_change(values: Vec<(Value, u64)>, remove: bool) -> Change {
+	let changed_at = DateTime::default();
+	let rows = rows_of(
+		&any_layout(),
+		values.into_iter()
+			.map(|(value, row_num)| {
+				vec![
+					("k", value),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(row_num)),
+					(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
+					(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
+					(SystemColumn::Time.name(), Value::DateTime(changed_at)),
+				]
+			})
+			.collect(),
+	);
+	let mut diffs = Diffs::new();
+	diffs.push(if remove {
+		Diff::remove(rows)
+	} else {
+		Diff::insert(rows)
+	});
+	Change::from_flow(OperatorId(99), ChangeVersion::from(CommitVersion(1)), diffs, changed_at)
+}
+
+#[test]
+fn a_none_in_an_any_key_retracts_in_a_batch_whose_other_values_differ() {
+	// the none is keyed under int8 in a mixed batch and must still be found from a none only batch
+	let engine = TestEngine::new();
+	let routines = engine.executor().routines.clone();
+	let rc = RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build();
+	let mut op = DistinctOperator::new(
+		Some(any_layout()),
+		OperatorId(8),
+		Vec::new(),
+		routines,
+		rc,
+		Arc::new(FlowContext::default()),
+	)
+	.expect("the distinct operator must build");
+	let operator = op.plan.operator;
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).deferred();
+
+	op.apply(&mut host(&mut txn, operator), any_change(vec![(Value::Int8(1), 1), (Value::none(), 2)], false))
+		.unwrap();
+	assert_eq!(entry_groups(&op, &mut txn).len(), 2, "precondition: the value and the none are two entries");
+
+	let out = op.apply(&mut host(&mut txn, operator), any_change(vec![(Value::none(), 2)], true)).unwrap();
+
+	assert!(
+		matches!(out.diffs.as_slice(), [Diff::Remove { .. }]),
+		"the none row must be retracted, got {:?}",
+		out.diffs
+	);
+	assert_eq!(entry_groups(&op, &mut txn).len(), 1, "only the value entry may remain");
+	assert_eq!(
+		op.sample().expect("distinct reports a sample").drops,
+		DropCounts {
+			removes_of_forgotten_distinct: Some(0),
 			..DropCounts::default()
 		}
 	);
