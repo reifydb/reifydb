@@ -243,12 +243,14 @@ impl OperatorMetadata for SymIds {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "row id",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "sym",
 			type_constraint: TypeConstraint::unconstrained(ValueType::DictionaryId),
 			description: "the symbol as its dictionary entry id",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
@@ -257,12 +259,14 @@ impl OperatorMetadata for SymIds {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "row id",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "sym",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "the dictionary entry id read from the input",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

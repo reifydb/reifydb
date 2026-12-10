@@ -21,17 +21,23 @@ fn base(text: &str, row_number: u64) -> RowBase {
 }
 
 #[test]
-fn charge_size_counts_every_base_byte_and_the_overlay_heap() {
-	// A charge that skips a base, the overlay text, or a spilled overlay lets a query grow past its memory limit.
+fn charge_size_counts_the_row_struct_every_base_byte_and_the_overlay_heap() {
+	// A charge that skips the row struct, a base, the overlay text, or a spilled overlay lets a query grow past its
+	// memory limit.
 	let first = base("short", 1);
 	let second = base("a much longer stored text", 2);
-	let stored = first.bytes.len() + second.bytes.len();
+	let stored = size_of::<Row>() + first.bytes.len() + second.bytes.len();
 	let bare = Row::new(smallvec![first.clone(), second.clone()], SmallVec::new());
-	assert_eq!(bare.charge_size(), stored, "a row with no overlay is charged its stored bytes exactly");
+	assert_eq!(bare.charge_size(), stored, "a row with no overlay is charged its struct and stored bytes exactly");
 
 	let text = "overlay text of 23 byte";
 	let inline = Row::new(smallvec![first.clone(), second.clone()], smallvec![Value::Utf8(text.to_string())]);
 	assert_eq!(inline.charge_size(), stored + text.len(), "an inline overlay adds only its heap text");
+	assert_eq!(
+		inline.charge_size(),
+		inline.overlay_size() + first.bytes.len() + second.bytes.len(),
+		"the charge is the lift overlay size plus the base bytes, one rule for both"
+	);
 
 	let values: Vec<Value> = (0..5).map(Value::Int32).collect();
 	let spilled = Row::new(smallvec![first, second], values.into_iter().collect());

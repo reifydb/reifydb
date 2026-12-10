@@ -26,6 +26,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -33,6 +34,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	inline::enum_param::enum_operand,
+	layout::forwarded,
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::{UdfEvalNode, evaluate_udfs_no_input},
 };
@@ -180,6 +182,7 @@ impl MapNode {
 	pub fn new(
 		input: Box<dyn QueryNode>,
 		mut expressions: Vec<Expression>,
+		forward: &[SystemColumn],
 		source: Option<ResolvedObject>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
@@ -208,7 +211,7 @@ impl MapNode {
 			}
 		}
 		let mut system = Vec::new();
-		for column in input_layout.columns().iter().filter(|column| column.name.starts_with('#')) {
+		for column in input_layout.columns().iter().filter(|column| forwarded(&column.name, forward)) {
 			columns.push((column.name.clone(), column.field_type.clone()));
 			system.push(column.slot);
 		}

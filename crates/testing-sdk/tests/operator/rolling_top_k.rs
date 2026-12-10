@@ -50,7 +50,7 @@ fn volume_sampler(none_values: bool) -> ColumnSampler {
 
 fn run(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	ChaosHarness::<TopKDriver<TopVolumeRollingTopK>>::builder()
-		.with_input_shape(common::rolling_top_k_shape())
+		.with_input_shape(common::rolling_top_k_shape(none_values))
 		.with_output_shape(common::top_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "rank"])

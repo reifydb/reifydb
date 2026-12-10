@@ -8,7 +8,7 @@ use reifydb_codec::tag::ValueKind;
 use crate::{error::SdkError, flow::operator::column::sink::RowSink};
 
 pub trait Row: Sized {
-	const COLUMNS: &'static [(&'static str, ValueKind)];
+	const COLUMNS: &'static [(&'static str, ValueKind, bool)];
 	const AVG_VAR_BYTES: usize = 0;
 
 	fn encode_into<S: RowSink>(&self, sink: &mut S) -> Result<(), SdkError>;
@@ -56,8 +56,12 @@ impl<K: Ord, R: Row> OutputRows for BTreeMap<K, R> {
 #[macro_export]
 macro_rules! __row_body {
 	($($fname:ident : $fty:ty),+ $(,)?) => {
-		const COLUMNS: &'static [(&'static str, $crate::__codec::tag::ValueKind)] = &[
-			$((stringify!($fname), <$fty as $crate::flow::operator::column::cell::Cell>::COLUMN_TYPE),)+
+		const COLUMNS: &'static [(&'static str, $crate::__codec::tag::ValueKind, bool)] = &[
+			$((
+				stringify!($fname),
+				<$fty as $crate::flow::operator::column::cell::Cell>::COLUMN_TYPE,
+				<$fty as $crate::flow::operator::column::cell::Cell>::OPTIONAL,
+			),)+
 		];
 
 		const AVG_VAR_BYTES: usize = 0 $(+ <$fty as $crate::flow::operator::column::cell::Cell>::AVG_BYTES)+;

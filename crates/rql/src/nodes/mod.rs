@@ -29,7 +29,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value, constraint::TypeConstraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId,
-		value_type::ValueType,
+		system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 
@@ -93,6 +93,7 @@ impl ScalarNode {
 			ScalarNode::Expression(alias) => QueryPlan::Map(MapNode {
 				input: None,
 				map: vec![Expression::Alias(alias)],
+				forward: Vec::new(),
 			}),
 			ScalarNode::Variable(node) => QueryPlan::Variable(node),
 		}
@@ -205,6 +206,7 @@ pub struct SortNode {
 pub struct MapNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub map: Vec<Expression>,
+	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug, Clone)]
@@ -217,6 +219,7 @@ pub struct ExtendNode {
 pub struct PatchNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub assignments: Vec<Expression>,
+	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug, Clone)]

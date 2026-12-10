@@ -148,36 +148,42 @@ macro_rules! volume_operator {
 					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 					description: "group",
 					dictionary_of: None,
+					optional: false,
 				},
 				OperatorColumn {
 					name: "rank",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 					description: "rank",
 					dictionary_of: None,
+					optional: false,
 				},
 				OperatorColumn {
 					name: "trader",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					description: "trader",
 					dictionary_of: None,
+					optional: false,
 				},
 				OperatorColumn {
 					name: "volume",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 					description: "volume",
 					dictionary_of: None,
+					optional: false,
 				},
 				OperatorColumn {
 					name: "start",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					description: "start",
 					dictionary_of: None,
+					optional: false,
 				},
 				OperatorColumn {
 					name: "end",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					description: "end",
 					dictionary_of: None,
+					optional: false,
 				},
 			];
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

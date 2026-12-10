@@ -44,7 +44,11 @@ use reifydb_core::{
 };
 use reifydb_rql_frontend::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	value::{duration::Duration, system_columns::SystemColumn},
+};
 use tracing::instrument;
 
 use crate::{
@@ -413,6 +417,7 @@ pub struct SortNode<'bump> {
 pub struct MapNode<'bump> {
 	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 	pub map: Vec<Expression>,
+	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug)]
@@ -425,6 +430,7 @@ pub struct ExtendNode<'bump> {
 pub struct PatchNode<'bump> {
 	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 	pub assignments: Vec<Expression>,
+	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug)]

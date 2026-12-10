@@ -60,6 +60,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::{forget_pass::StateFootprint, subject::Subject};
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_testing_sdk::in_process::harness::ArmedTimer;
+use reifydb_testing_sdk::laid::assert_change_declared_optional;
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
@@ -372,6 +373,7 @@ impl<O: HostOperator> Harness<O> {
 
 	pub fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
 		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
+		self.assert_input_declared_optional(&change);
 		let operator = self.operator.id();
 		let mut txn = self.begin(at);
 		let out = {
@@ -379,6 +381,7 @@ impl<O: HostOperator> Harness<O> {
 			self.operator.apply(&mut host, change)?
 		};
 		self.end(txn);
+		self.assert_output_declared_optional(&out)?;
 		Ok(out)
 	}
 
@@ -391,11 +394,27 @@ impl<O: HostOperator> Harness<O> {
 		let mut outs = Vec::with_capacity(changes.len());
 		for change in changes {
 			txn.set_batch_time(Some(batch_time_of(self.input_layout.as_ref(), &change)?));
+			self.assert_input_declared_optional(&change);
 			let mut host = TxnHostContext::new(&mut txn, operator);
-			outs.push(self.operator.apply(&mut host, change)?);
+			let out = self.operator.apply(&mut host, change)?;
+			self.assert_output_declared_optional(&out)?;
+			outs.push(out);
 		}
 		self.end(txn);
 		Ok(outs)
+	}
+
+	fn assert_input_declared_optional(&self, change: &Change) {
+		if let Some(layout) = self.input_layout.as_ref() {
+			assert_change_declared_optional(layout, change);
+		}
+	}
+
+	fn assert_output_declared_optional(&self, change: &Change) -> Result<(), ValueError> {
+		if let Some(layout) = self.operator.output_layout()? {
+			assert_change_declared_optional(&layout, change);
+		}
+		Ok(())
 	}
 
 	pub fn on_timer(&mut self, timer: Timer) -> Result<Option<Change>, ValueError> {

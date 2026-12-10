@@ -194,7 +194,7 @@ impl Compiler {
 			let normalized_rql = normalize_statement(&statement);
 			if let Some(mut physical) = plan(bump, &self.0.catalog, tx, statement)? {
 				optimize_physical(&mut physical);
-				let named_system_columns = named_system_columns(&physical)?;
+				let named_system_columns = named_system_columns(&mut physical)?;
 				plans.push(Compiled {
 					instructions: compile_instructions(physical, &self.0.routines)?,
 					is_output,
@@ -227,7 +227,7 @@ impl Compiler {
 		let normalized_rql = normalize_statement(&statement);
 		if let Some(mut physical) = plan(&bump, &self.0.catalog, tx, statement)? {
 			optimize_physical(&mut physical);
-			let named_system_columns = named_system_columns(&physical)?;
+			let named_system_columns = named_system_columns(&mut physical)?;
 			Ok(Some(Compiled {
 				instructions: compile_instructions(physical, &self.0.routines)?,
 				is_output,
@@ -282,7 +282,7 @@ impl Compiler {
 			let normalized_rql = normalize_statement(&statement);
 			if let Some(mut physical) = plan_with_policy(&bump, &self.0.catalog, tx, statement, &policy)? {
 				optimize_physical(&mut physical);
-				let named_system_columns = named_system_columns(&physical)?;
+				let named_system_columns = named_system_columns(&mut physical)?;
 				plans.push(Compiled {
 					instructions: compile_instructions(physical, &self.0.routines)?,
 					is_output,
@@ -319,8 +319,8 @@ impl Compiler {
 			return Ok(None);
 		};
 		optimize_physical(&mut physical);
-		check_flow_system_columns(&physical)?;
-		let named_system_columns = named_system_columns(&physical)?;
+		check_flow_system_columns(&mut physical)?;
+		let named_system_columns = named_system_columns(&mut physical)?;
 		let plan = materialize_query_plan_with(physical, |_| ephemeral_subscription::single_query_required())?;
 		Ok(Some((plan, named_system_columns)))
 	}
@@ -354,7 +354,7 @@ impl Compiler {
 		let normalized_rql = normalize_statement(&statement);
 		if let Some(mut physical) = plan_with_policy(&bump, &self.0.catalog, tx, statement, policy)? {
 			optimize_physical(&mut physical);
-			let named_system_columns = named_system_columns(&physical)?;
+			let named_system_columns = named_system_columns(&mut physical)?;
 			Ok(Some(Compiled {
 				instructions: compile_instructions(physical, &self.0.routines)?,
 				is_output,

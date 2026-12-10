@@ -21,7 +21,7 @@ use path::Path;
 use time::SystemTime;
 
 use crate::{
-	goldenfile::Mint,
+	goldenfile::{Mint, Mode},
 	testscript::{
 		command::{Block, Command},
 		parser::parse,
@@ -40,6 +40,11 @@ fn lock_for(path: &Path) -> Arc<Mutex<()>> {
 
 pub trait Runner {
 	fn run(&mut self, command: &Command) -> Result<String, Box<dyn Error>>;
+
+	#[allow(unused_variables)]
+	fn writes_golden(&self, path: &Path) -> bool {
+		true
+	}
 
 	fn start_script(&mut self) -> Result<(), Box<dyn Error>> {
 		Ok(())
@@ -87,7 +92,12 @@ pub fn run_path<R: Runner, P: AsRef<Path>>(runner: &mut R, path: P) -> io::Resul
 	let input = read_to_string(dir.join(filename))?;
 	let output = generate(runner, &input)?;
 
-	Mint::new(dir).new_goldenfile(filename)?.write_all(output.as_bytes())
+	let mint = if runner.writes_golden(path) {
+		Mint::new(dir)
+	} else {
+		Mint::new_with_mode(dir, Mode::Compare)
+	};
+	mint.new_goldenfile(filename)?.write_all(output.as_bytes())
 }
 
 pub fn run<R: Runner, S: Into<String>>(runner: R, test: S) {

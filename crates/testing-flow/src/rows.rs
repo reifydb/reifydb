@@ -7,6 +7,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::value::rows::typed_column;
 use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_testing_sdk::laid::assert_declared_optional;
 use reifydb_value::value::{
 	Value,
 	decimal::unscaled::DECIMAL128_MAX_PRECISION,
@@ -29,6 +30,12 @@ pub fn layout_of(columns: &[(&str, ValueType)]) -> RowLayout {
 }
 
 pub fn rows_of(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<Row> {
+	let rows = rows_of_unchecked(layout, rows);
+	assert_declared_optional(layout, &rows);
+	rows
+}
+
+pub fn rows_of_unchecked(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<Row> {
 	rows.into_iter()
 		.map(|named| {
 			let mut values: Vec<Option<Value>> = vec![None; layout.columns().len()];
@@ -51,7 +58,8 @@ pub fn rows_of(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<Row> {
 }
 
 pub fn sparse_rows_of(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<Row> {
-	rows.into_iter()
+	let rows: Vec<Row> = rows
+		.into_iter()
 		.map(|named| {
 			let mut values: Vec<Value> = vec![Value::none(); layout.columns().len()];
 			for (name, value) in named {
@@ -62,7 +70,9 @@ pub fn sparse_rows_of(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<
 			}
 			Row::new(SmallVec::new(), values.into())
 		})
-		.collect()
+		.collect();
+	assert_declared_optional(layout, &rows);
+	rows
 }
 
 pub fn row_values(layout: &RowLayout, rows: &[Row], name: &str) -> Vec<Value> {
@@ -146,7 +156,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 	let value_type = match values.iter().any(|value| matches!(value, Value::None { .. })) {
 		true => match declared_type {
 			ValueType::Option(_) | ValueType::Any => declared_type,
-			bare => ValueType::Option(Box::new(bare)),
+			bare => panic!("column {} is declared {bare} but holds none", column.name),
 		},
 		false => declared_type,
 	};

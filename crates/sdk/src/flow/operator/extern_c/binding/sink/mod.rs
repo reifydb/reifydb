@@ -30,7 +30,7 @@ use crate::{
 
 pub struct ExternCRowSink {
 	shape: RowShape,
-	columns: &'static [(&'static str, ValueKind)],
+	columns: &'static [(&'static str, ValueKind, bool)],
 	rows: Vec<EncodedOperatorRowBuilder>,
 	counts: Vec<usize>,
 	passed: Vec<bool>,
@@ -123,7 +123,7 @@ impl ExternCRowSink {
 	}
 }
 
-fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind)]) -> Result<(), SdkError> {
+fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind, bool)]) -> Result<(), SdkError> {
 	let fields = shape.fields();
 	if fields.len() != columns.len() {
 		return Err(SdkError::InvalidInput(format!(
@@ -132,7 +132,7 @@ fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind)]) -> Result<(), 
 			fields.len()
 		)));
 	}
-	for ((name, kind), field) in columns.iter().zip(fields) {
+	for ((name, kind, _), field) in columns.iter().zip(fields) {
 		let declared = field.constraint.get_type().inner_type().clone();
 		if *name != field.name || discriminant(&column_type(*kind)?) != discriminant(&declared) {
 			return Err(SdkError::InvalidInput(format!(

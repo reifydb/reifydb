@@ -48,12 +48,14 @@ impl OperatorMetadata for PassthroughOperator {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -93,12 +95,14 @@ impl OperatorMetadata for DoubleInsertOperator {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -140,12 +144,14 @@ impl OperatorMetadata for SwallowsRemoveOperator {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

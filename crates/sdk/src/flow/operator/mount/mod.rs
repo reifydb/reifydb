@@ -30,14 +30,17 @@ use reifydb_runtime::fatal::{
 	describe_payload, fatal, is_armed,
 	report::{FatalKind, FatalReport},
 };
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{constraint::TypeConstraint, value_type::ValueType},
+};
 
 use crate::{
 	error::SdkError,
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
 		column::{
-			operator::{OperatorColumn, reads_entry_ids},
+			operator::{OperatorColumn, declared_constraint, reads_entry_ids},
 			sink::column_type,
 		},
 		mount::context::InProcessContext,
@@ -103,7 +106,7 @@ fn bare(value_type: ValueType) -> ValueType {
 	}
 }
 
-fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind)]]) -> Result<(), SdkError> {
+fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) -> Result<(), SdkError> {
 	let declared = C::OUTPUT_COLUMNS;
 	if declared.is_empty() {
 		return Ok(());
@@ -117,7 +120,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind)]]) -> Resul
 				declared.len()
 			)));
 		}
-		for ((name, kind), column) in columns.iter().zip(declared) {
+		for ((name, kind, optional), column) in columns.iter().zip(declared) {
 			let emitted_type = Some(column_type(*kind)?);
 			let declared_type = bare(column.type_constraint.get_type());
 			if *name != column.name || emitted_type.as_ref() != Some(&declared_type) {
@@ -128,6 +131,17 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind)]]) -> Resul
 					emitted_type,
 					column.name,
 					declared_type
+				)));
+			}
+			let declared_optional = column.optional;
+			if *optional != declared_optional {
+				return Err(SdkError::OperatorError(format!(
+					"{} emits {} with optional {} but declares {} with optional {}",
+					C::NAME,
+					name,
+					optional,
+					column.name,
+					declared_optional
 				)));
 			}
 		}
@@ -176,7 +190,13 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		declared_layout(self.output_columns.iter().map(|column| (column.name, &column.type_constraint)))
+		let constraints: Vec<TypeConstraint> = self.output_columns.iter().map(declared_constraint).collect();
+		declared_layout(
+			self.output_columns
+				.iter()
+				.zip(&constraints)
+				.map(|(column, constraint)| (column.name, constraint)),
+		)
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {

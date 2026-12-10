@@ -160,6 +160,7 @@ pub(crate) fn materialize_query_plan_with(
 				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
 				.transpose()?,
 			map: node.map,
+			forward: node.forward,
 		}),
 		PhysicalPlan::Extend(node) => QueryPlan::Extend(nodes::ExtendNode {
 			input: node
@@ -174,6 +175,7 @@ pub(crate) fn materialize_query_plan_with(
 				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
 				.transpose()?,
 			assignments: node.assignments,
+			forward: node.forward,
 		}),
 		PhysicalPlan::Apply(node) => QueryPlan::Apply(nodes::ApplyNode {
 			input: node

@@ -74,7 +74,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 			let logical = compile_logical(&bump, ctx.catalog, ctx.tx, statement)?;
 			if let Some(mut plan) = compile_physical(&bump, ctx.catalog, ctx.tx, logical)? {
 				optimize_physical(&mut plan);
-				check_system_columns(&plan)?;
+				check_system_columns(&mut plan)?;
 				walker.walk(&plan, 0, None);
 			}
 		}

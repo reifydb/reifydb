@@ -47,7 +47,7 @@ fn price_sampler(none_values: bool) -> ColumnSampler {
 
 fn run(none_values: bool, scenario: Scenario, seed: u64, immutable: Option<u64>) -> ChaosOutcome {
 	ChaosHarness::<CarryDriver<TwapCarry>>::builder()
-		.with_input_shape(common::carry_shape())
+		.with_input_shape(common::carry_shape(none_values))
 		.with_output_shape(common::carry_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "window_start"])

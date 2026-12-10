@@ -81,7 +81,7 @@ pub struct InProcessContext<'a> {
 	operator: OperatorId,
 	batch_time: DateTime,
 	diffs: Vec<Diff>,
-	emitted: Vec<&'static [(&'static str, ValueKind)]>,
+	emitted: Vec<&'static [(&'static str, ValueKind, bool)]>,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
 }
 
@@ -102,7 +102,7 @@ impl<'a> InProcessContext<'a> {
 		mem::take(&mut self.diffs)
 	}
 
-	pub(crate) fn take_emitted(&mut self) -> Vec<&'static [(&'static str, ValueKind)]> {
+	pub(crate) fn take_emitted(&mut self) -> Vec<&'static [(&'static str, ValueKind, bool)]> {
 		mem::take(&mut self.emitted)
 	}
 }

@@ -247,11 +247,7 @@ impl Row {
 
 	pub fn charge_size(&self) -> usize {
 		let base_bytes: usize = self.bases.iter().map(|base| base.bytes.len()).sum();
-		let spilled = match self.overlay.spilled() {
-			true => self.overlay.capacity() * size_of::<Value>(),
-			false => 0,
-		};
-		base_bytes + spilled + self.overlay.iter().map(value_heap_size).sum::<usize>()
+		base_bytes + self.overlay_size()
 	}
 
 	pub fn overlay_size(&self) -> usize {

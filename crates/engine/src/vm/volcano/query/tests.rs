@@ -54,8 +54,8 @@ fn charge_query_memory_delta_charges_and_rejects_over_budget() {
 	let budget = MemoryBudget::new(ByteSize::from_kib(1));
 	let mut charged = 0usize;
 
-	let small_size = rows_charge(4);
-	assert!(small_size < 1024, "four text rows must fit the 1 KiB budget, charged {small_size}");
+	let small_size = rows_charge(2);
+	assert!(small_size < 1024, "two text rows must fit the 1 KiB budget, charged {small_size}");
 	charge_query_memory_bytes(&budget, &mut charged, small_size).expect("small buffer fits under 1 KiB");
 	let after_first = budget.used().as_bytes();
 	assert!(after_first > 0, "charging a non-empty buffer must consume budget");

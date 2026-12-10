@@ -16,6 +16,7 @@ use crate::{
 pub trait Cell: Sized {
 	const COLUMN_TYPE: ValueKind;
 	const AVG_BYTES: usize = 0;
+	const OPTIONAL: bool = false;
 
 	fn encode_column<'r, S: RowSink>(
 		sink: &mut S,
@@ -92,6 +93,7 @@ impl_cell!(DictionaryEntryId, ValueKind::DictionaryId, 0, dictionary_id_column, 
 impl<T: Cell> Cell for Option<T> {
 	const COLUMN_TYPE: ValueKind = T::COLUMN_TYPE;
 	const AVG_BYTES: usize = T::AVG_BYTES;
+	const OPTIONAL: bool = true;
 	#[inline]
 	fn encode_column<'r, S: RowSink>(
 		sink: &mut S,

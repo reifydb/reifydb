@@ -60,7 +60,7 @@ fn value_sampler(none_values: bool) -> ColumnSampler {
 
 fn run(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	ChaosHarness::<PlainDriver<RollingSum>>::builder()
-		.with_input_shape(common::rolling_shape())
+		.with_input_shape(common::rolling_shape(none_values))
 		.with_output_shape(common::rolling_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group"])
@@ -82,7 +82,7 @@ fn run(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 
 fn run_forgetting(seed: u64) -> ChaosOutcome {
 	ChaosHarness::<PlainDriver<RollingSum>>::builder()
-		.with_input_shape(common::rolling_shape())
+		.with_input_shape(common::rolling_shape(false))
 		.with_output_shape(common::rolling_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group"])

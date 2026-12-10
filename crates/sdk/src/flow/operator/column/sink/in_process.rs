@@ -39,15 +39,16 @@ pub const EMIT_SYSTEM_COLUMNS: [SystemColumn; 4] =
 	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
 
 pub struct InProcessRowSink {
-	columns: &'static [(&'static str, ValueKind)],
+	columns: &'static [(&'static str, ValueKind, bool)],
 	types: Vec<ValueType>,
 	cols: Vec<Vec<Value>>,
 	passed: Vec<bool>,
 }
 
 impl InProcessRowSink {
-	pub fn new(columns: &'static [(&'static str, ValueKind)], row_capacity: usize) -> Result<Self, SdkError> {
-		let types = columns.iter().map(|(_, kind)| column_type(*kind)).collect::<Result<Vec<_>, SdkError>>()?;
+	pub fn new(columns: &'static [(&'static str, ValueKind, bool)], row_capacity: usize) -> Result<Self, SdkError> {
+		let types =
+			columns.iter().map(|(_, kind, _)| column_type(*kind)).collect::<Result<Vec<_>, SdkError>>()?;
 		Ok(Self {
 			columns,
 			types,
@@ -110,9 +111,12 @@ impl InProcessRowSink {
 		if declared != kind {
 			return Err(column_mismatch(col, declared, cell));
 		}
+		let (column, _, optional) = self.columns[col];
 		Ok(Cell {
 			cells: &mut self.cols[col],
 			none: self.types[col].clone(),
+			column,
+			optional,
 			value,
 			_t: PhantomData,
 		})
@@ -130,11 +134,13 @@ impl InProcessRowSink {
 			SdkError::InvalidInput(format!("pass through of {name}, which the input does not carry"))
 		})?;
 		let none = self.types[col].clone();
+		let (column, _, optional) = self.columns[col];
 		for row in (0..mask.len()).filter(|&row| mask[row]) {
 			let cell = match cursor.get(row)? {
 				Some(cell) => value(cell),
 				None => Value::none_of(none.clone()),
 			};
+			check_optional(column, optional, &cell)?;
 			self.cols[col].push(cell);
 		}
 		Ok(())
@@ -144,6 +150,8 @@ impl InProcessRowSink {
 struct Cell<'s, T: ?Sized> {
 	cells: &'s mut Vec<Value>,
 	none: ValueType,
+	column: &'static str,
+	optional: bool,
 	value: fn(&T) -> Value,
 	_t: PhantomData<fn(&T)>,
 }
@@ -151,15 +159,27 @@ struct Cell<'s, T: ?Sized> {
 impl<T: ?Sized> ColumnWriter<T> for Cell<'_, T> {
 	#[inline]
 	fn push(&mut self, value: &T) -> Result<(), SdkError> {
-		self.cells.push((self.value)(value));
+		let cell = (self.value)(value);
+		check_optional(self.column, self.optional, &cell)?;
+		self.cells.push(cell);
 		Ok(())
 	}
 
 	#[inline]
 	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.cells.push(Value::none_of(self.none.clone()));
+		let cell = Value::none_of(self.none.clone());
+		check_optional(self.column, self.optional, &cell)?;
+		self.cells.push(cell);
 		Ok(())
 	}
+}
+
+#[inline]
+fn check_optional(column: &str, optional: bool, cell: &Value) -> Result<(), SdkError> {
+	if !optional && matches!(cell, Value::None { .. }) {
+		return Err(SdkError::InvalidInput(format!("column {column} is not optional and cannot hold none")));
+	}
+	Ok(())
 }
 
 struct Fitted<'s> {
@@ -271,7 +291,9 @@ impl RowSink for InProcessRowSink {
 	#[inline]
 	fn push_none(&mut self, col: usize) -> Result<(), SdkError> {
 		self.open(col)?;
-		self.cols[col].push(Value::none_of(self.types[col].clone()));
+		let cell = Value::none_of(self.types[col].clone());
+		check_optional(self.columns[col].0, self.columns[col].2, &cell)?;
+		self.cols[col].push(cell);
 		Ok(())
 	}
 

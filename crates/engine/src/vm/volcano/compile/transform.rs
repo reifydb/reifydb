@@ -43,11 +43,13 @@ pub(crate) fn compile_map<'a>(
 	if let Some(input) = node.input {
 		let source = extract_resolved_source(&input);
 		let input_node = compile_in(*input, rx, context.clone(), mode)?;
-		return Ok(Box::new(MapNode::new(input_node, node.map, source, context, rx)?));
+		return Ok(Box::new(MapNode::new(input_node, node.map, &node.forward, source, context, rx)?));
 	}
 	match mode {
 		Mode::Run => Ok(Box::new(MapWithoutInputNode::new(node.map, context, rx)?)),
-		Mode::Type(_) => Ok(Box::new(MapNode::new(Box::new(NoopNode), node.map, None, context, rx)?)),
+		Mode::Type(_) => {
+			Ok(Box::new(MapNode::new(Box::new(NoopNode), node.map, &node.forward, None, context, rx)?))
+		}
 	}
 }
 
@@ -77,5 +79,5 @@ pub(crate) fn compile_patch<'a>(
 	let input = node.input.expect("Patch requires input");
 	let source = extract_resolved_source(&input);
 	let input_node = compile_in(*input, rx, context.clone(), mode)?;
-	Ok(Box::new(PatchNode::new(input_node, node.assignments, source, context, rx)?))
+	Ok(Box::new(PatchNode::new(input_node, node.assignments, &node.forward, source, context, rx)?))
 }

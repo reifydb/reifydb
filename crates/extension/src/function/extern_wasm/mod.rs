@@ -5,7 +5,7 @@ pub mod loader;
 
 use std::sync::Arc;
 
-use postcard::from_bytes;
+use postcard::{Error as PostcardError, from_bytes, take_from_bytes, to_allocvec};
 use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
 	wire::{encode_shape, encode_values_row},
@@ -16,7 +16,7 @@ use reifydb_routine_abi::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{Value, identity::IdentityId, uuid::Uuid7, value_type::ValueType},
 };
 
 use crate::loader::extern_wasm::{ExternWasmInstance, ExternWasmModule};
@@ -65,8 +65,8 @@ impl ExternWasmScalarFunction {
 	fn call(&self, bound: &mut BoundInstance, args: &[Value]) -> Result<Value, RoutineError> {
 		let row = encode_values_row(&bound.shape, args).map_err(|e| self.err(e.to_string()))?;
 		let output = bound.instance.call("scalar", &row).map_err(|e| self.err(e.to_string()))?;
-		let value: Value =
-			from_bytes(&output).map_err(|e| self.err(format!("the guest result is not one value: {e}")))?;
+		let value = decode_guest_value(&output)
+			.map_err(|e| self.err(format!("the guest result is not one value: {e}")))?;
 		if let Some((what, version, expected)) = wrong_uuid_version(&value) {
 			return Err(self.err(format!("guest {what} is a uuid v{version}, not a uuid v{expected}")));
 		}
@@ -77,6 +77,15 @@ impl ExternWasmScalarFunction {
 			| Value::Any(_) => value,
 			value => Value::Any(Box::new(value)),
 		})
+	}
+}
+
+fn decode_guest_value(bytes: &[u8]) -> Result<Value, PostcardError> {
+	let identity = to_allocvec(&Value::IdentityId(IdentityId::default()))?;
+	let (identity_tag, _) = take_from_bytes::<u32>(&identity)?;
+	match take_from_bytes::<u32>(bytes) {
+		Ok((tag, rest)) if tag == identity_tag => Ok(Value::IdentityId(IdentityId(from_bytes::<Uuid7>(rest)?))),
+		_ => from_bytes(bytes),
 	}
 }
 

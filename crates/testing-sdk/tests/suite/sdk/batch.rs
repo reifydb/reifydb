@@ -56,30 +56,35 @@ const BAR_COLUMNS: &[OperatorColumn] = &[
 		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 		description: "mint",
 		dictionary_of: None,
+		optional: false,
 	},
 	OperatorColumn {
 		name: "timestamp",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 		description: "timestamp",
 		dictionary_of: None,
+		optional: false,
 	},
 	OperatorColumn {
 		name: "price",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 		description: "price",
 		dictionary_of: None,
+		optional: false,
 	},
 	OperatorColumn {
 		name: "is_open",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
 		description: "is_open",
 		dictionary_of: None,
+		optional: false,
 	},
 	OperatorColumn {
 		name: "count",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 		description: "count",
 		dictionary_of: None,
+		optional: false,
 	},
 ];
 
@@ -368,6 +373,7 @@ impl OperatorMetadata for EmitOpOptU64 {
 		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 		description: "v",
 		dictionary_of: None,
+		optional: true,
 	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
@@ -438,6 +444,7 @@ impl OperatorMetadata for EmitOpOptStr {
 		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 		description: "s",
 		dictionary_of: None,
+		optional: true,
 	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
@@ -508,6 +515,7 @@ impl OperatorMetadata for EmitOpOptBlob {
 		type_constraint: TypeConstraint::unconstrained(ValueType::Blob),
 		description: "b",
 		dictionary_of: None,
+		optional: true,
 	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }

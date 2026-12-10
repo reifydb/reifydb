@@ -4,20 +4,29 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	row::{layout::RowLayout, view::Row},
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 	tag::{TypeTag, ValueKind},
 };
 use reifydb_core::{
 	common::ChangeVersion,
 	interface::change::{Change, ChangeOrigin, Diff},
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{column::sink::in_process::EMIT_SYSTEM_COLUMNS, view::in_process::InProcessColumnsView},
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, diff_type::DiffType, value_type::field::FieldType},
+	value::{
+		Value,
+		datetime::DateTime,
+		diff_type::DiffType,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 #[derive(Debug, Clone)]
@@ -28,8 +37,10 @@ pub struct LaidRows {
 
 impl LaidRows {
 	pub fn new(rows: impl Into<Arc<[Row]>>, layout: RowLayout) -> Self {
+		let rows: Arc<[Row]> = rows.into();
+		assert_declared_optional(&layout, &rows);
 		Self {
-			rows: rows.into(),
+			rows,
 			layout,
 		}
 	}
@@ -159,11 +170,59 @@ impl LaidChange {
 	}
 }
 
-pub fn sink_layout(columns: &[(&str, ValueKind)]) -> Result<RowLayout, ValueError> {
+pub fn assert_declared_optional(layout: &RowLayout, rows: &[Row]) {
+	let layout = rows_layout(layout, rows).unwrap_or_else(|err| panic!("rows read through their layout: {err:?}"));
+	for column in layout.columns().iter().filter(|column| !column.name.starts_with('#')) {
+		let Some(value_type) = &column.field_type.value_type else {
+			continue;
+		};
+		if matches!(value_type, ValueType::Option(_) | ValueType::Any) {
+			continue;
+		}
+		for (index, row) in rows.iter().enumerate() {
+			if holds_slot(row, column.slot) && matches!(row.value(column.slot), Value::None { .. }) {
+				panic!("column {} is declared {value_type} but row {index} holds none", column.name);
+			}
+		}
+	}
+}
+
+pub fn assert_change_declared_optional(layout: &RowLayout, change: &Change) {
+	for diff in change.diffs.iter() {
+		if let Some(pre) = diff.pre() {
+			assert_declared_optional(layout, pre);
+		}
+		if let Some(post) = diff.post() {
+			assert_declared_optional(layout, post);
+		}
+	}
+}
+
+fn holds_slot(row: &Row, slot: RowSlot) -> bool {
+	match slot {
+		RowSlot::Overlay(index) => usize::from(index) < row.overlay().len(),
+		RowSlot::Base {
+			base,
+			index,
+		} => row.bases()
+			.get(usize::from(base))
+			.is_some_and(|base| usize::from(index) < base.shape().field_count()),
+		RowSlot::Header {
+			base,
+			..
+		} => row.bases().get(usize::from(base)).is_some(),
+	}
+}
+
+pub fn sink_layout(columns: &[(&str, ValueKind, bool)]) -> Result<RowLayout, ValueError> {
 	let user = columns
 		.iter()
-		.map(|(name, kind)| {
+		.map(|(name, kind, optional)| {
 			let value_type = TypeTag::new(*kind, 0).map_err(tag_error)?.to_type().map_err(tag_error)?;
+			let value_type = match optional {
+				true => ValueType::Option(Box::new(value_type)),
+				false => value_type,
+			};
 			Ok((
 				name.to_string(),
 				FieldType {

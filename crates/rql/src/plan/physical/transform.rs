@@ -157,6 +157,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::Map(MapNode {
 			map: map.map,
 			input,
+			forward: Vec::new(),
 		}));
 	}
 
@@ -213,6 +214,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::Patch(PatchNode {
 			assignments: patch.assignments,
 			input,
+			forward: Vec::new(),
 		}));
 	}
 

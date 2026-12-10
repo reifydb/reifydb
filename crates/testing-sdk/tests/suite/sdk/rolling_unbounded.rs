@@ -95,18 +95,21 @@ impl OperatorMetadata for EntryMapPlain {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "key",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "key",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "price",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "price",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -170,18 +173,21 @@ impl OperatorMetadata for EntryMapTopK {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "key",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "key",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "price",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "price",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

@@ -15,6 +15,7 @@ mod key;
 mod primitive;
 mod rbcf_decode_fallbacks;
 mod rbcf_option_column_bytes;
+mod rbcf_round_trip_property;
 mod render_rownum_on_empty_frame;
 mod row;
 mod tag;

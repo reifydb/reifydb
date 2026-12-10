@@ -17,6 +17,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		sumtype::SumTypeId,
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -28,6 +29,7 @@ use crate::vm::volcano::{
 		enum_param::take_flat_fields,
 		sumtype::{expand_aliases, expand_sumtype_assignment},
 	},
+	layout::forwarded,
 	map::{Projection, resolve_enums, unbound_column, write_target},
 	query::{QueryContext, QueryNode},
 	udf::UdfEvalNode,
@@ -47,6 +49,7 @@ impl PatchNode {
 	pub fn new(
 		input: Box<dyn QueryNode>,
 		mut expressions: Vec<Expression>,
+		forward: &[SystemColumn],
 		source: Option<ResolvedObject>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
@@ -140,7 +143,11 @@ impl PatchNode {
 				}
 			}
 		}
-		columns.extend(input_layout.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
+		columns.extend(input_layout
+			.columns()
+			.iter()
+			.filter(|column| forwarded(&column.name, forward))
+			.cloned());
 		Ok(Self {
 			input,
 			projections,

@@ -73,18 +73,21 @@ impl OperatorMetadata for LateCarry {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "sum",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "carry_in",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "carry_in",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

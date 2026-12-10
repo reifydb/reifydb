@@ -47,7 +47,7 @@ fn size_sampler(none_values: bool) -> ColumnSampler {
 
 fn run_volume(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	ChaosHarness::<PlainDriver<VolumeTumbling>>::builder()
-		.with_input_shape(common::tumbling_shape())
+		.with_input_shape(common::tumbling_shape(none_values))
 		.with_output_shape(common::volume_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "window_start"])
@@ -74,7 +74,7 @@ fn run_volume(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome 
 
 fn run_min(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	ChaosHarness::<PlainDriver<MinTumbling>>::builder()
-		.with_input_shape(common::tumbling_shape())
+		.with_input_shape(common::tumbling_shape(none_values))
 		.with_output_shape(common::minimum_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "window_start"])
@@ -101,7 +101,7 @@ fn run_ohlcv(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 		samplers::f64_range(10.0..500.0)
 	};
 	ChaosHarness::<PlainDriver<OhlcvImmutableTumbling>>::builder()
-		.with_input_shape(common::ohlcv_shape())
+		.with_input_shape(common::ohlcv_shape(none_values))
 		.with_output_shape(common::ohlcv_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "window_start"])

@@ -50,6 +50,7 @@ use crate::{
 		counting::{Call, CountingHost},
 		transaction::TestFlowTransaction,
 	},
+	laid::assert_change_declared_optional,
 };
 
 const ROUNDS_MAX: usize = 8192;
@@ -104,12 +105,18 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, SdkError> {
+		if let Some(layout) = self.input_layout.as_ref() {
+			assert_change_declared_optional(layout, &input);
+		}
 		let forget = self.operator.forget();
 		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
 		let output = match self.calls.as_mut() {
 			Some(calls) => self.operator.apply(&mut CountingHost::new(host, calls), input)?,
 			None => self.operator.apply(&mut { host }, input)?,
 		};
+		if let Some(layout) = HostOperator::output_layout(&self.operator)? {
+			assert_change_declared_optional(&layout, &output);
+		}
 		self.history.push(output.clone());
 		Ok(output)
 	}

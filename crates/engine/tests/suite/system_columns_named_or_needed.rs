@@ -105,9 +105,28 @@ fn a_plain_query_carries_rownum_but_no_other_unnamed_system_column() {
 
 #[test]
 fn a_map_carries_rownum_but_no_other_unnamed_system_column() {
-	// Map passes its input's system columns through, so the edge is the only place the unnamed ones stop.
+	// Map forwards only #rownum and the system columns a node above names, so the unnamed ones stop at the map
+	// itself.
 	let t = stamped();
-	assert_rownum_without_other_unnamed_system_columns(&t, "FROM test::s | map { id }");
+	let rql = "FROM test::s | map { id }";
+	let internal = query_internal(&t, rql);
+	let full = only_frame(&internal);
+	for column in [
+		SystemColumn::CreatedAt,
+		SystemColumn::UpdatedAt,
+		SystemColumn::Time,
+		SystemColumn::Partitions,
+		SystemColumn::CommitVersion,
+	] {
+		assert!(
+			system_values(&full, column).is_empty(),
+			"`{rql}` never names {column}, so the map must not forward it"
+		);
+	}
+	let frames = t.query(rql);
+	let frame = only_frame(&frames);
+	assert_eq!(ids(frame), vec![2, 1], "the edge must keep the scan's rows in the scan's order, newest first");
+	assert_eq!(row_numbers(&frame), &[RowNumber(2), RowNumber(1)], "`{rql}` must carry #rownum, named or not");
 }
 
 #[test]

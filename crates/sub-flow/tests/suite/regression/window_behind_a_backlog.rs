@@ -156,12 +156,14 @@ impl OperatorMetadata for FoldWindowProbe {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group key",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "counted and summed value",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
@@ -170,24 +172,28 @@ impl OperatorMetadata for FoldWindowProbe {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group key",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "start",
 			type_constraint: TypeConstraint::unconstrained(ValueType::DateTime),
 			description: "window start",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "n",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "rows in the window",
 			dictionary_of: None,
+			optional: false,
 		},
 		OperatorColumn {
 			name: "total",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "window sum",
 			dictionary_of: None,
+			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
