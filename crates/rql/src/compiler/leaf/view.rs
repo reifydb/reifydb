@@ -62,6 +62,24 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
+	pub(crate) fn compile_create_durable_subscription(
+		&mut self,
+		node: physical::CreateDurableSubscriptionNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::CreateDurableSubscription(nodes::create::CreateDurableSubscriptionNode {
+			namespace: node.namespace,
+			subscription: node.subscription,
+			columns: node.columns,
+			as_clause: Box::new(materialize_as_clause_plan(BumpBox::into_inner(node.as_clause))?),
+			partition_by: node.partition_by,
+			dispatch: node.dispatch,
+			done: node.done,
+			retry: node.retry,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
 	pub(crate) fn compile_create_transactional_view(
 		&mut self,
 		node: physical::CreateTransactionalViewNode<'_>,

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::queue::EncodedQueueRow;
 use reifydb_core::{
 	interface::{
@@ -12,7 +13,8 @@ use reifydb_core::{
 	internal_error,
 	key::{any::TaggedKey, row::RowKey},
 };
-use reifydb_routine_abi::{context::ProcedureContext, error::RoutineError, output::ProcedureOutput};
+use reifydb_routine_abi::{error::RoutineError, output::ProcedureOutput};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -36,7 +38,8 @@ use crate::procedure::{
 };
 
 pub(crate) fn claimed_columns(
-	ctx: &mut ProcedureContext<'_, '_>,
+	catalog: &Catalog,
+	tx: &mut Transaction<'_>,
 	queue: &Queue,
 	worker: &str,
 	leases: &[Lease],
@@ -48,7 +51,7 @@ pub(crate) fn claimed_columns(
 	let mut dictionaries: Vec<Option<Dictionary>> = Vec::with_capacity(queue.columns.len());
 	for column in &queue.columns {
 		dictionaries.push(match column.dictionary_id {
-			Some(id) => ctx.catalog.find_dictionary(ctx.tx, id)?,
+			Some(id) => catalog.find_dictionary(tx, id)?,
 			None => None,
 		});
 	}
@@ -71,7 +74,7 @@ pub(crate) fn claimed_columns(
 		.collect();
 
 	let keys: Vec<TaggedKey> = leases.iter().map(|lease| RowKey::new(queue.id, lease.row).into()).collect();
-	let rows = ctx.tx.get(&keys)?;
+	let rows = tx.get(&keys)?;
 
 	for (lease, stored) in leases.iter().zip(rows) {
 		tokens.push(ClaimToken {
@@ -86,7 +89,7 @@ pub(crate) fn claimed_columns(
 		attempts.push(lease.attempt);
 		deadlines.push(lease.deadline);
 
-		push_payload(ctx, queue, stored, &mut payloads)?;
+		push_payload(catalog, tx, queue, stored, &mut payloads)?;
 	}
 
 	let mut columns = named_columns(&[
@@ -103,7 +106,7 @@ pub(crate) fn claimed_columns(
 				dictionary,
 				payload,
 				constraint_type_spec(&column.constraint),
-				|ids| ctx.tx.get_from_dictionary(dictionary, ids),
+				|ids| tx.get_from_dictionary(dictionary, ids),
 			)?,
 			None => payload.finish().1,
 		};
@@ -140,7 +143,8 @@ pub(crate) fn claimed_columns(
 }
 
 fn push_payload(
-	ctx: &mut ProcedureContext<'_, '_>,
+	catalog: &Catalog,
+	tx: &mut Transaction<'_>,
 	queue: &Queue,
 	stored: Option<MultiVersionRow<TaggedKey>>,
 	payloads: &mut [Payload],
@@ -154,7 +158,7 @@ fn push_payload(
 
 	let row = EncodedQueueRow::view(&stored.bytes);
 	let fingerprint = row.fingerprint();
-	let Some(shape) = ctx.catalog.get_or_load_row_shape(fingerprint, &mut *ctx.tx)? else {
+	let Some(shape) = catalog.get_or_load_row_shape(fingerprint, tx)? else {
 		return Err(RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal(PROCEDURE),
 			reason: format!("row shape {fingerprint:?} not found for queue {}", queue.name),

@@ -77,6 +77,18 @@ pub struct CreateDeferredViewNode {
 }
 
 #[derive(Debug, Clone)]
+pub struct CreateDurableSubscriptionNode {
+	pub namespace: Namespace,
+	pub subscription: Fragment,
+	pub columns: Vec<ViewColumnToCreate>,
+	pub as_clause: Box<QueryPlan>,
+	pub partition_by: Vec<String>,
+	pub dispatch: QueueDispatch,
+	pub done: QueueDone,
+	pub retry: QueueRetry,
+}
+
+#[derive(Debug, Clone)]
 pub struct CreateDeferredWindowedViewGroupNode {
 	pub namespace: Namespace,
 	pub group: Fragment,

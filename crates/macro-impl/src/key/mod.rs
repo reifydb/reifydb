@@ -46,6 +46,7 @@ pub enum KeyColumn {
 	SeriesId,
 	SinkId,
 	WindowedViewGroupId,
+	DurableSubscriptionId,
 	SourceId,
 	QueueId,
 	RingBufferId,

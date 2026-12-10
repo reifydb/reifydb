@@ -140,6 +140,12 @@ impl PostCommitInterceptor for QueueSchedulingInterceptor {
 			return Ok(());
 		}
 
+		for change in &ctx.changes.queue {
+			if let (Some(queue), None) = (&change.pre, &change.post) {
+				self.wake.wake_all(queue.id);
+			}
+		}
+
 		if ctx.row_changes.is_empty() {
 			return Ok(());
 		}

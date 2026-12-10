@@ -243,6 +243,7 @@ fn column_type(tokens: &[TokenTree]) -> Option<KeyColumn> {
 		"ViewId" => Some(KeyColumn::ViewId),
 		"SinkId" => Some(KeyColumn::SinkId),
 		"WindowedViewGroupId" => Some(KeyColumn::WindowedViewGroupId),
+		"DurableSubscriptionId" => Some(KeyColumn::DurableSubscriptionId),
 		"SourceId" => Some(KeyColumn::SourceId),
 		"BindingId" => Some(KeyColumn::BindingId),
 		"DictionaryId" => Some(KeyColumn::DictionaryId),

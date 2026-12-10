@@ -43,6 +43,7 @@ pub enum CatalogObjectKind {
 	Relationship,
 	AuthenticationMethod,
 	WindowedViewGroup,
+	DurableSubscription,
 	Token,
 	Credential,
 	Grant,
@@ -61,6 +62,7 @@ pub enum NameKind {
 	Handler,
 	Flow,
 	WindowedViewGroup,
+	DurableSubscription,
 	Sink,
 	Source,
 	Test,
@@ -244,6 +246,18 @@ pub enum CatalogError {
 	WindowedViewGroupMember {
 		view: String,
 		group: String,
+		fragment: Fragment,
+	},
+
+	#[error("view `{view}` is the queue of durable subscription `{subscription}`")]
+	DurableSubscriptionQueueView {
+		view: String,
+		subscription: String,
+		fragment: Fragment,
+	},
+
+	#[error("namespace `system::subscription::queue` is reserved for durable subscription queues")]
+	DurableSubscriptionQueueNamespace {
 		fragment: Fragment,
 	},
 
@@ -438,6 +452,11 @@ pub enum CatalogError {
 	AuthenticationMethodHostSecretMissing {
 		method: String,
 		key: String,
+	},
+
+	#[error("unknown policy target type `{text}`")]
+	UnknownPolicyTargetType {
+		text: String,
 	},
 }
 

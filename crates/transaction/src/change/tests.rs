@@ -3,10 +3,19 @@
 
 use reifydb_core::interface::catalog::{
 	column_block::{ColumnBlock, ColumnBlockSource},
-	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId, routine::MigrationId},
+	durable_subscription::DurableSubscription,
+	id::{
+		buffer::SeriesId,
+		column::ColumnBlockId,
+		object::{DurableSubscriptionId, NamespaceId, ViewId},
+		routine::MigrationId,
+	},
 	migration::Migration,
 };
-use reifydb_value::{util::hash::Hash128, value::datetime::DateTime};
+use reifydb_value::{
+	util::hash::Hash128,
+	value::{datetime::DateTime, identity::IdentityId},
+};
 
 use super::{Change, OperationType, TransactionalCatalogChanges};
 
@@ -46,4 +55,37 @@ fn column_block_changes_alone_are_not_a_catalog_change() {
 		op: OperationType::Create,
 	});
 	assert!(changes.has_catalog_changes(), "any tracked change other than a column block is a catalog change");
+}
+
+#[test]
+fn savepoint_rollback_restores_a_dropped_durable_subscription() {
+	let subscription = DurableSubscription {
+		id: DurableSubscriptionId(1),
+		namespace: NamespaceId(1),
+		name: "orders_feed".to_string(),
+		owner: IdentityId::root(),
+		view: ViewId(7),
+	};
+	let mut changes = TransactionalCatalogChanges::default();
+	changes.add_durable_subscription_change(Change {
+		pre: None,
+		post: Some(subscription.clone()),
+		op: OperationType::Create,
+	});
+
+	let savepoint = changes.savepoint();
+	changes.add_durable_subscription_change(Change {
+		pre: Some(subscription.clone()),
+		post: None,
+		op: OperationType::Delete,
+	});
+	assert_eq!(changes.durable_subscription.len(), 2);
+
+	changes.restore_savepoint(savepoint);
+
+	assert_eq!(changes.durable_subscription.len(), 1, "the delete must be gone after the rollback");
+	let kept = &changes.durable_subscription[0];
+	assert_eq!(kept.op, OperationType::Create);
+	assert_eq!(kept.post.as_ref(), Some(&subscription));
+	assert_eq!(changes.log.len(), 1, "the operation log must drop the delete too");
 }

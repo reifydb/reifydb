@@ -216,6 +216,9 @@ pub fn walk_expressions_mut(
 				walk_expressions_mut(&mut member.as_clause, internal, projection);
 			}
 		}
+		PhysicalPlan::CreateDurableSubscription(n) => {
+			walk_expressions_mut(&mut n.as_clause, internal, projection)
+		}
 		PhysicalPlan::CreateTransactionalView(n) => {
 			walk_expressions_mut(&mut n.as_clause, internal, projection)
 		}
@@ -273,6 +276,7 @@ pub fn walk_expressions_mut(
 		| PhysicalPlan::DropSource(_)
 		| PhysicalPlan::DropSink(_)
 		| PhysicalPlan::DropWindowedViewGroup(_)
+		| PhysicalPlan::DropDurableSubscription(_)
 		| PhysicalPlan::DropProcedure(_)
 		| PhysicalPlan::DropRelationship(_)
 		| PhysicalPlan::DropHandler(_)

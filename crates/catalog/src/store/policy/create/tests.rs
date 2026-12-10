@@ -3,6 +3,7 @@
 
 use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_transaction::transaction::Transaction;
 
 use crate::CatalogStore;
 
@@ -150,4 +151,78 @@ fn test_create_policy_duplicate() {
 	)
 	.unwrap_err();
 	assert_eq!(err.diagnostic().code, "CA_042");
+}
+
+#[test]
+fn test_create_durable_subscription_policy_with_connect() {
+	let mut txn = create_test_admin_transaction();
+	let (def, ops) = CatalogStore::create_policy(
+		&mut txn,
+		PolicyToCreate {
+			name: Some("orders_connect".to_string()),
+			target_type: PolicyTargetType::DurableSubscription,
+			target_namespace: Some("app".to_string()),
+			target_object: Some("orders".to_string()),
+			operations: vec![PolicyOpToCreate {
+				operation: "connect".to_string(),
+				body_source: "filter { true }".to_string(),
+			}],
+		},
+	)
+	.unwrap();
+	assert_eq!(def.target_type, PolicyTargetType::DurableSubscription);
+	assert_eq!(ops.len(), 1);
+	assert_eq!(ops[0].operation, "connect");
+
+	let found = CatalogStore::find_policy_by_name(&mut Transaction::Admin(&mut txn), "orders_connect")
+		.unwrap()
+		.unwrap();
+	assert_eq!(found.target_type, PolicyTargetType::DurableSubscription);
+	assert_eq!(found.target_namespace.as_deref(), Some("app"));
+	assert_eq!(found.target_object.as_deref(), Some("orders"));
+}
+
+#[test]
+fn test_create_durable_subscription_policy_rejects_other_operations() {
+	for operation in ["from", "call", "consume"] {
+		let mut txn = create_test_admin_transaction();
+		let err = CatalogStore::create_policy(
+			&mut txn,
+			PolicyToCreate {
+				name: Some("bad_durable".to_string()),
+				target_type: PolicyTargetType::DurableSubscription,
+				target_namespace: None,
+				target_object: None,
+				operations: vec![PolicyOpToCreate {
+					operation: operation.to_string(),
+					body_source: "filter { true }".to_string(),
+				}],
+			},
+		)
+		.unwrap_err();
+		let diagnostic = err.diagnostic();
+		assert_eq!(diagnostic.code, "CA_086", "{operation}");
+		assert_eq!(
+			diagnostic.help.as_deref(),
+			Some("valid operations for durable subscription policy: connect")
+		);
+	}
+}
+
+#[test]
+fn test_create_queue_policy_reads_back_as_queue() {
+	let mut txn = create_test_admin_transaction();
+	CatalogStore::create_policy(
+		&mut txn,
+		PolicyToCreate {
+			name: Some("queue_pol".to_string()),
+			target_type: PolicyTargetType::Queue,
+			target_namespace: None,
+			target_object: None,
+			operations: vec![],
+		},
+	)
+	.unwrap();
+	let found = CatalogStore::find_policy_by_name(&mut Transaction::Admin(&mut txn), "queue_pol").unwrap().unwrap();
+	assert_eq!(found.target_type, PolicyTargetType::Queue);
 }

@@ -10,7 +10,7 @@ use reifydb_core::interface::catalog::{
 		buffer::{QueueId, RingBufferId, SeriesId},
 		column::ColumnBlockId,
 		connector::{BindingId, SinkId, SourceId},
-		object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+		object::{DurableSubscriptionId, NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
 		routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 	},
 	identity::{IdentityAttributeId, RoleId},
@@ -139,6 +139,10 @@ pub enum Operation {
 	},
 	WindowedViewGroup {
 		id: WindowedViewGroupId,
+		op: OperationType,
+	},
+	DurableSubscription {
+		id: DurableSubscriptionId,
 		op: OperationType,
 	},
 	Ttl {

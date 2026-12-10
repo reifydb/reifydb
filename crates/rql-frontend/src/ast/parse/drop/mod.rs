@@ -10,10 +10,10 @@ use crate::{
 	ast::{
 		ast::{
 			drop::{
-				AstDrop, AstDropDictionary, AstDropHandler, AstDropNamespace, AstDropProcedure,
-				AstDropQueue, AstDropRelationship, AstDropRingBuffer, AstDropSeries, AstDropSink,
-				AstDropSource, AstDropSumType, AstDropTable, AstDropTest, AstDropView,
-				AstDropWindowedViewGroup,
+				AstDrop, AstDropDictionary, AstDropDurableSubscription, AstDropHandler,
+				AstDropNamespace, AstDropProcedure, AstDropQueue, AstDropRelationship,
+				AstDropRingBuffer, AstDropSeries, AstDropSink, AstDropSource, AstDropSumType,
+				AstDropTable, AstDropTest, AstDropView, AstDropWindowedViewGroup,
 			},
 			identity::AstPolicyTargetType,
 		},
@@ -83,6 +83,13 @@ impl<'bump> Parser<'bump> {
 			self.consume_keyword(Keyword::Subscription)?;
 			self.consume_keyword(Keyword::Policy)?;
 			return self.parse_drop_policy(token, AstPolicyTargetType::EphemeralSubscription);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Durable))?).is_some() {
+			self.consume_keyword(Keyword::Subscription)?;
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::DurableSubscription);
+			}
+			return self.parse_drop_durable_subscription(token);
 		}
 		if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
@@ -244,6 +251,18 @@ impl<'bump> Parser<'bump> {
 			token,
 			if_exists,
 			group: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
+		}))
+	}
+
+	fn parse_drop_durable_subscription(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		Ok(AstDrop::DurableSubscription(AstDropDurableSubscription {
+			token,
+			if_exists,
+			subscription: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
 		}))
 	}
 

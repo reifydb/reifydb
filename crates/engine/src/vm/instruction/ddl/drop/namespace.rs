@@ -136,6 +136,14 @@ pub(crate) fn drop_namespace(
 		let dags = services.catalog.list_flow_dags_asc(&mut Transaction::Admin(txn))?;
 		let flows = services.catalog.list_flows_all(&mut Transaction::Admin(txn))?;
 
+		let subscription_views: HashSet<_> = services
+			.catalog
+			.list_durable_subscriptions_all(&mut Transaction::Admin(txn))?
+			.into_iter()
+			.filter(|subscription| subscription.namespace == namespace_id)
+			.map(|subscription| subscription.view)
+			.collect();
+
 		let external_dags: Vec<_> = dags
 			.iter()
 			.filter(|dag| {
@@ -143,6 +151,13 @@ pub(crate) fn drop_namespace(
 					.find(|f| f.id == dag.id())
 					.map(|f| !descendant_ids.contains(&f.namespace))
 					.unwrap_or(false)
+			})
+			.filter(|dag| {
+				!dag.get_operator_ids().any(|id| {
+					dag.get_operator(&id).is_some_and(
+						|node| matches!(&node.ty, OperatorDef::SinkQueueView { view } if subscription_views.contains(view)),
+					)
+				})
 			})
 			.cloned()
 			.collect();

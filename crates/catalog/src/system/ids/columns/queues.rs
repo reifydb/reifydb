@@ -17,9 +17,11 @@ pub const TIME_COLUMN: ColumnId = ColumnId(9);
 pub const DEPTH: ColumnId = ColumnId(10);
 pub const IN_FLIGHT: ColumnId = ColumnId(11);
 pub const BLOCKED_KEYS: ColumnId = ColumnId(12);
-pub const OLDEST_DUE_AT: ColumnId = ColumnId(13);
+pub const DEAD: ColumnId = ColumnId(13);
+pub const DONE: ColumnId = ColumnId(14);
+pub const OLDEST_DUE_AT: ColumnId = ColumnId(15);
 
-pub const ALL: [ColumnId; 13] = [
+pub const ALL: [ColumnId; 15] = [
 	ID,
 	NAMESPACE_ID,
 	NAME,
@@ -32,5 +34,7 @@ pub const ALL: [ColumnId; 13] = [
 	DEPTH,
 	IN_FLIGHT,
 	BLOCKED_KEYS,
+	DEAD,
+	DONE,
 	OLDEST_DUE_AT,
 ];

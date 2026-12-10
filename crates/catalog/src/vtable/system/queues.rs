@@ -57,11 +57,15 @@ impl BaseVTable for SystemQueueQueues {
 			let mut depth = 0u64;
 			let mut in_flight = 0u64;
 			let mut blocked = 0u64;
+			let mut dead = 0u64;
+			let mut done = 0u64;
 			let mut oldest = None;
 			for partition in partition_stats(txn, &queue)? {
 				depth += partition.counters.depth;
 				in_flight += partition.counters.in_flight;
 				blocked += partition.counters.blocked_keys;
+				dead += partition.counters.dead;
+				done += partition.counters.done;
 				oldest = earliest(oldest, partition.oldest_due_at);
 			}
 			let (deduplicate_by, deduplicate_ttl) = match &queue.deduplicate {
@@ -92,6 +96,8 @@ impl BaseVTable for SystemQueueQueues {
 				Value::Uint64(depth),
 				Value::Uint64(in_flight),
 				Value::Uint64(blocked),
+				Value::Uint64(dead),
+				Value::Uint64(done),
 				oldest.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)),
 			]);
 		}
@@ -112,6 +118,8 @@ impl BaseVTable for SystemQueueQueues {
 				"depth",
 				"in_flight",
 				"blocked_keys",
+				"dead",
+				"done",
 				"oldest_due_at",
 			],
 			rows,

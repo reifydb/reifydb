@@ -347,6 +347,10 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 			}
 			Ok(Found::default())
 		}
+		PhysicalPlan::CreateDurableSubscription(node) => {
+			statement(&mut node.as_clause, scope.in_view())?;
+			Ok(Found::default())
+		}
 		PhysicalPlan::CreateTransactionalView(node) => {
 			statement(&mut node.as_clause, scope.in_view())?;
 			Ok(Found::default())

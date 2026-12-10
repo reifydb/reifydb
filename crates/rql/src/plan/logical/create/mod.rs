@@ -5,6 +5,7 @@ pub mod binding;
 pub(crate) mod column;
 pub mod deferred;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod event;
 pub mod handler;
 pub mod index;
@@ -62,6 +63,7 @@ impl<'bump> Compiler<'bump> {
 			AstCreate::DeferredWindowedViewGroup(node) => {
 				self.compile_deferred_windowed_view_group(node, tx)
 			}
+			AstCreate::DurableSubscription(node) => self.compile_durable_subscription(node, tx),
 			AstCreate::TransactionalView(node) => self.compile_transactional_view(node, tx),
 			AstCreate::Namespace(node) => self.compile_create_namespace(node),
 			AstCreate::RemoteNamespace(node) => self.compile_create_remote_namespace(node),
@@ -171,6 +173,14 @@ pub(crate) fn check_view_partition(
 		} => partition_by,
 	};
 
+	check_partition_columns(columns, partition_by, view_ns_segments)
+}
+
+pub(crate) fn check_partition_columns(
+	columns: &[ViewColumnToCreate],
+	partition_by: &[String],
+	view_ns_segments: &[&str],
+) -> Result<(), ValueError> {
 	for pb_col in partition_by {
 		if !columns.iter().any(|c| c.name.text() == pb_col.as_str()) {
 			return Err(CatalogError::NotFound {

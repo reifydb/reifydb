@@ -12,6 +12,7 @@ use crate::{
 		column_block::ColumnBlock,
 		config::Config,
 		dictionary::Dictionary,
+		durable_subscription::DurableSubscription,
 		flow::FlowEntry,
 		handler::Handler,
 		identity::{GrantedRole, Identity, IdentityAttribute, IdentityAttributeValue, Role},
@@ -227,6 +228,12 @@ pub trait CatalogTrackWindowedViewGroupChangeOperations {
 	fn track_windowed_view_group_deleted(&mut self, group: WindowedViewGroup) -> Result<(), ValueError>;
 }
 
+pub trait CatalogTrackDurableSubscriptionChangeOperations {
+	fn track_durable_subscription_created(&mut self, subscription: DurableSubscription) -> Result<(), ValueError>;
+
+	fn track_durable_subscription_deleted(&mut self, subscription: DurableSubscription) -> Result<(), ValueError>;
+}
+
 pub trait CatalogTrackRowShapeChangeOperations {
 	fn track_row_shape_created(&mut self, shape: RowShape) -> Result<(), ValueError>;
 }
@@ -266,6 +273,7 @@ pub trait CatalogTrackChangeOperations:
 	+ CatalogTrackIdentityAttributeValueChangeOperations
 	+ CatalogTrackViewChangeOperations
 	+ CatalogTrackWindowedViewGroupChangeOperations
+	+ CatalogTrackDurableSubscriptionChangeOperations
 	+ CatalogTrackConfigChangeOperations
 	+ CatalogTrackRowSettingsChangeOperations
 	+ CatalogTrackRowShapeChangeOperations

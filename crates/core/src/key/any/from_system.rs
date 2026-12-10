@@ -5,7 +5,7 @@ use crate::key::{
 	any::TaggedKey,
 	catalog::{
 		handler::BindingKey,
-		object::{RelationshipKey, SinkKey, SourceKey, WindowedViewGroupKey},
+		object::{DurableSubscriptionKey, RelationshipKey, SinkKey, SourceKey, WindowedViewGroupKey},
 	},
 	column::{ColumnBlockKey, SeriesColumnBlockKey},
 	config::ConfigStorageKey,
@@ -14,8 +14,8 @@ use crate::key::{
 		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey, TokenKey,
 	},
 	namespace::{
-		NamespaceBindingKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceSinkKey, NamespaceSourceKey,
-		NamespaceWindowedViewGroupKey,
+		NamespaceBindingKey, NamespaceDurableSubscriptionKey, NamespaceProcedureKey, NamespaceQueueKey,
+		NamespaceSinkKey, NamespaceSourceKey, NamespaceWindowedViewGroupKey,
 	},
 	partition::PartitionKey,
 	procedure::{ProcedureKey, ProcedureParamKey},
@@ -136,6 +136,18 @@ impl From<WindowedViewGroupKey> for TaggedKey {
 impl From<NamespaceWindowedViewGroupKey> for TaggedKey {
 	fn from(key: NamespaceWindowedViewGroupKey) -> Self {
 		TaggedKey::NamespaceWindowedViewGroup(key)
+	}
+}
+
+impl From<DurableSubscriptionKey> for TaggedKey {
+	fn from(key: DurableSubscriptionKey) -> Self {
+		TaggedKey::DurableSubscription(key)
+	}
+}
+
+impl From<NamespaceDurableSubscriptionKey> for TaggedKey {
+	fn from(key: NamespaceDurableSubscriptionKey) -> Self {
+		TaggedKey::NamespaceDurableSubscription(key)
 	}
 }
 

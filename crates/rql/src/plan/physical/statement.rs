@@ -38,6 +38,10 @@ impl<'bump> Compiler<'bump> {
 				self.compile_create_deferred_windowed_view_group(rx, create)
 			}
 
+			LogicalPlan::CreateDurableSubscription(create) => {
+				self.compile_create_durable_subscription(rx, create)
+			}
+
 			LogicalPlan::CreateTransactionalView(create) => self.compile_create_transactional(rx, create),
 
 			LogicalPlan::CreateDictionary(create) => self.compile_create_dictionary(rx, create),
@@ -101,6 +105,7 @@ impl<'bump> Compiler<'bump> {
 			LogicalPlan::DropSource(drop) => self.compile_drop_source(rx, drop),
 			LogicalPlan::DropSink(drop) => self.compile_drop_sink(rx, drop),
 			LogicalPlan::DropWindowedViewGroup(drop) => self.compile_drop_windowed_view_group(rx, drop),
+			LogicalPlan::DropDurableSubscription(drop) => self.compile_drop_durable_subscription(rx, drop),
 			LogicalPlan::DropProcedure(drop) => self.compile_drop_procedure(rx, drop),
 			LogicalPlan::DropHandler(drop) => self.compile_drop_handler(rx, drop),
 			LogicalPlan::DropTest(drop) => self.compile_drop_test(rx, drop),

@@ -6,6 +6,7 @@ use reifydb_core::{
 	flow::operator::{FlowNode, OperatorDef},
 	interface::catalog::{
 		column::ColumnIndex,
+		durable_subscription::DurableSubscription,
 		flow::{Flow, FlowEdge, FlowId, OperatorId},
 		handler::Handler,
 		id::{
@@ -28,6 +29,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		constraint::TypeConstraint,
+		identity::IdentityId,
 		sumtype::{SumTypeId, VariantRef},
 	},
 };
@@ -36,10 +38,12 @@ use crate::{
 	CatalogStore,
 	store::{
 		column::create::ColumnToCreate,
+		durable_subscription::create::DurableSubscriptionToCreate,
 		flow::create::FlowToCreate,
 		handler::create::HandlerToCreate,
 		namespace::create::NamespaceToCreate,
 		ringbuffer::create::{RingBufferColumnToCreate, RingBufferToCreate},
+		sequence::durable_subscription::next_durable_subscription_id,
 		sink::create::SinkToCreate,
 		source::create::SourceToCreate,
 		table::create::{TableColumnToCreate, TableToCreate},
@@ -417,6 +421,29 @@ pub fn create_windowed_view_group(
 			namespace: namespace.id(),
 			flow: FlowId(1),
 			members: members.to_vec(),
+		},
+	)
+	.unwrap()
+}
+
+pub fn create_durable_subscription(
+	txn: &mut AdminTransaction,
+	namespace: &str,
+	name: &str,
+	view: ViewId,
+) -> DurableSubscription {
+	let namespace = CatalogStore::find_namespace_by_name(&mut Transaction::Admin(&mut *txn), namespace)
+		.unwrap()
+		.expect("Namespace not found");
+	let id = next_durable_subscription_id(txn).unwrap();
+	CatalogStore::create_durable_subscription(
+		txn,
+		id,
+		DurableSubscriptionToCreate {
+			name: Fragment::internal(name),
+			namespace: namespace.id(),
+			owner: IdentityId::root(),
+			view,
 		},
 	)
 	.unwrap()

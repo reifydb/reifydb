@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog::error::CatalogError;
 use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::CreatePolicyNode;
@@ -14,21 +15,10 @@ pub(crate) fn create_policy(
 	txn: &mut AdminTransaction,
 	plan: CreatePolicyNode,
 ) -> Result<Variable, ValueError> {
-	let target_type = match plan.target_type.as_str() {
-		"table" => PolicyTargetType::Table,
-		"column" => PolicyTargetType::Column,
-		"namespace" => PolicyTargetType::Namespace,
-		"procedure" => PolicyTargetType::Procedure,
-		"function" => PolicyTargetType::Function,
-		"ephemeral subscription" => PolicyTargetType::EphemeralSubscription,
-		"series" => PolicyTargetType::Series,
-		"dictionary" => PolicyTargetType::Dictionary,
-		"session" => PolicyTargetType::Session,
-		"feature" => PolicyTargetType::Feature,
-		"view" => PolicyTargetType::View,
-		"ringbuffer" => PolicyTargetType::RingBuffer,
-		_ => PolicyTargetType::Table,
-	};
+	let target_type =
+		PolicyTargetType::parse(&plan.target_type).ok_or_else(|| CatalogError::UnknownPolicyTargetType {
+			text: plan.target_type.clone(),
+		})?;
 
 	let operations = plan
 		.operations

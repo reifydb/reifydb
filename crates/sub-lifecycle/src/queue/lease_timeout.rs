@@ -220,7 +220,13 @@ impl QueueLeaseTimeoutTask {
 		skip_all,
 		fields(queue = queue.id.0, partition = partition.0, candidates = candidates.len())
 	)]
-	fn time_out(&self, queue: &Queue, partition: Partition, candidates: &[Candidate], now: DateTime) -> u64 {
+	fn time_out(
+		&self,
+		queue: &Queue,
+		partition: Partition,
+		candidates: &[Candidate],
+		now: DateTime,
+	) -> Result<u64, ValueError> {
 		let mut timeouts = Vec::new();
 		for candidate in candidates {
 			let Some(lease_deadline) = candidate.state.lease_deadline else {
@@ -248,20 +254,14 @@ impl QueueLeaseTimeoutTask {
 			}
 		}
 
-		let applied = match apply_timeout_transitions(
+		let applied = apply_timeout_transitions(
 			&Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
 			&self.engine.single_owned(),
 			queue.id,
 			partition,
 			&timeouts,
 			now,
-		) {
-			Ok(applied) => applied,
-			Err(e) => {
-				warn!(queue = queue.id.0, partition = partition.0, leases = timeouts.len(), error = %e, "queue lease timeout failed to transition expired leases");
-				return 0;
-			}
-		};
+		)?;
 
 		let mut timed_out = 0;
 		for ((_, transition), applied) in timeouts.iter().zip(applied) {
@@ -272,7 +272,7 @@ impl QueueLeaseTimeoutTask {
 				}
 			}
 		}
-		timed_out
+		Ok(timed_out)
 	}
 
 	fn is_expired(state: &QueueItemState, now: DateTime) -> bool {
@@ -360,7 +360,13 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 					after = candidates.last().map(|candidate| candidate.key.clone());
 					let drained = candidates.len() < remaining;
 
-					timed_out += self.time_out(queue, partition, &candidates, now);
+					timed_out += match self.time_out(queue, partition, &candidates, now) {
+						Ok(timed_out) => timed_out,
+						Err(e) => panic!(
+							"queue lease timeout failed to transition the expired leases of queue {} partition {}: {}",
+							queue.id.0, partition.0, e
+						),
+					};
 
 					if drained {
 						break;

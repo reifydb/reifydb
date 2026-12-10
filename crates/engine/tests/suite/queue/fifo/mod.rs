@@ -3,7 +3,9 @@
 
 mod ack;
 mod claim;
+mod counters;
 mod ddl;
+mod drop;
 mod extend;
 mod hydrate;
 mod insert;

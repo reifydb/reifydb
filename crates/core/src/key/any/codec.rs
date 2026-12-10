@@ -12,8 +12,8 @@ use crate::{
 			handler::{BindingKey, HandlerKey, TestKey, VariantHandlerKey},
 			index::{IndexEntryKey, IndexKey, PrimaryKeyKey},
 			object::{
-				ColumnPropertyKey, RelationshipKey, SinkKey, SourceKey, SumTypeKey, TableKey, ViewKey,
-				ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey,
+				ColumnPropertyKey, DurableSubscriptionKey, RelationshipKey, SinkKey, SourceKey,
+				SumTypeKey, TableKey, ViewKey, ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey,
 			},
 		},
 		column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
@@ -25,10 +25,11 @@ use crate::{
 			TokenKey,
 		},
 		namespace::{
-			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
-			NamespaceKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey,
-			NamespaceSeriesKey, NamespaceSinkKey, NamespaceSourceKey, NamespaceSumTypeKey,
-			NamespaceTableKey, NamespaceTestKey, NamespaceViewKey, NamespaceWindowedViewGroupKey,
+			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceDurableSubscriptionKey, NamespaceFlowKey,
+			NamespaceHandlerKey, NamespaceKey, NamespaceProcedureKey, NamespaceQueueKey,
+			NamespaceRingBufferKey, NamespaceSeriesKey, NamespaceSinkKey, NamespaceSourceKey,
+			NamespaceSumTypeKey, NamespaceTableKey, NamespaceTestKey, NamespaceViewKey,
+			NamespaceWindowedViewGroupKey,
 		},
 		operator::{
 			key::{OperatorByFlowKey, OperatorKey},
@@ -127,6 +128,8 @@ impl TaggedKey {
 			TaggedKey::NamespaceSink(_) => KeyTag::NamespaceSink,
 			TaggedKey::WindowedViewGroup(_) => KeyTag::WindowedViewGroup,
 			TaggedKey::NamespaceWindowedViewGroup(_) => KeyTag::NamespaceWindowedViewGroup,
+			TaggedKey::DurableSubscription(_) => KeyTag::DurableSubscription,
+			TaggedKey::NamespaceDurableSubscription(_) => KeyTag::NamespaceDurableSubscription,
 			TaggedKey::RowSettings(_) => KeyTag::RowSettings,
 			TaggedKey::Procedure(_) => KeyTag::Procedure,
 			TaggedKey::NamespaceProcedure(_) => KeyTag::NamespaceProcedure,
@@ -241,6 +244,8 @@ impl TaggedKey {
 			TaggedKey::NamespaceSink(key) => key.encode(),
 			TaggedKey::WindowedViewGroup(key) => key.encode(),
 			TaggedKey::NamespaceWindowedViewGroup(key) => key.encode(),
+			TaggedKey::DurableSubscription(key) => key.encode(),
+			TaggedKey::NamespaceDurableSubscription(key) => key.encode(),
 			TaggedKey::RowSettings(key) => key.encode(),
 			TaggedKey::Procedure(key) => key.encode(),
 			TaggedKey::NamespaceProcedure(key) => key.encode(),
@@ -358,6 +363,11 @@ impl TaggedKey {
 			KeyTag::NamespaceWindowedViewGroup => {
 				NamespaceWindowedViewGroupKey::decode(key).map(TaggedKey::NamespaceWindowedViewGroup)
 			}
+			KeyTag::DurableSubscription => {
+				DurableSubscriptionKey::decode(key).map(TaggedKey::DurableSubscription)
+			}
+			KeyTag::NamespaceDurableSubscription => NamespaceDurableSubscriptionKey::decode(key)
+				.map(TaggedKey::NamespaceDurableSubscription),
 			KeyTag::RowSettings => RowSettingsKey::decode(key).map(TaggedKey::RowSettings),
 			KeyTag::Procedure => ProcedureKey::decode(key).map(TaggedKey::Procedure),
 			KeyTag::NamespaceProcedure => {

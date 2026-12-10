@@ -94,6 +94,12 @@ pub struct DropSourceNode<'bump> {
 }
 
 #[derive(Debug)]
+pub struct DropDurableSubscriptionNode<'bump> {
+	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
+	pub if_exists: bool,
+}
+
+#[derive(Debug)]
 pub struct DropWindowedViewGroupNode<'bump> {
 	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
 	pub if_exists: bool,

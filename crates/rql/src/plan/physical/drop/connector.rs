@@ -108,6 +108,29 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
+	pub(crate) fn compile_drop_durable_subscription(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		drop: logical::drop::node::DropDurableSubscriptionNode<'_>,
+	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		let ns_segments: Vec<&str> = drop.subscription.namespace.iter().map(|n| n.text()).collect();
+		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
+			let ns_name = ns_segments.join("::");
+			let ns_fragment = if let Some(n) = drop.subscription.namespace.first() {
+				self.interner.intern_fragment(n).with_text(&ns_name)
+			} else {
+				Fragment::internal("default")
+			};
+			return_error!(namespace_not_found(ns_fragment, &ns_name));
+		};
+
+		Ok(PhysicalPlan::DropDurableSubscription(nodes::drop::DropDurableSubscriptionNode {
+			if_exists: drop.if_exists,
+			namespace,
+			subscription: self.interner.intern_fragment(&drop.subscription.name),
+		}))
+	}
+
 	pub(crate) fn compile_drop_relationship(
 		&mut self,
 		rx: &mut Transaction<'_>,

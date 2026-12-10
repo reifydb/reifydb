@@ -5,13 +5,14 @@ use reifydb_core::interface::catalog::{
 	binding::Binding,
 	column_block::ColumnBlock,
 	dictionary::Dictionary,
+	durable_subscription::DurableSubscription,
 	flow::{FlowEntry, FlowId},
 	handler::Handler,
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
 		column::ColumnBlockId,
 		connector::BindingId,
-		object::{NamespaceId, TableId, ViewId},
+		object::{DurableSubscriptionId, NamespaceId, TableId, ViewId},
 		routine::{HandlerId, ProcedureId, TestId},
 	},
 	migration::Migration,
@@ -34,12 +35,12 @@ use reifydb_value::value::{dictionary::DictionaryId, sumtype::SumTypeId};
 use crate::{
 	change::{
 		TransactionalBindingChanges, TransactionalChanges, TransactionalColumnBlockChanges,
-		TransactionalDictionaryChanges, TransactionalFlowChanges, TransactionalHandlerChanges,
-		TransactionalMigrationChanges, TransactionalNamespaceChanges, TransactionalProcedureChanges,
-		TransactionalQueueChanges, TransactionalRelationshipChanges, TransactionalRingBufferChanges,
-		TransactionalSeriesChanges, TransactionalSinkChanges, TransactionalSourceChanges,
-		TransactionalSumTypeChanges, TransactionalTableChanges, TransactionalTestChanges,
-		TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
+		TransactionalDictionaryChanges, TransactionalDurableSubscriptionChanges, TransactionalFlowChanges,
+		TransactionalHandlerChanges, TransactionalMigrationChanges, TransactionalNamespaceChanges,
+		TransactionalProcedureChanges, TransactionalQueueChanges, TransactionalRelationshipChanges,
+		TransactionalRingBufferChanges, TransactionalSeriesChanges, TransactionalSinkChanges,
+		TransactionalSourceChanges, TransactionalSumTypeChanges, TransactionalTableChanges,
+		TransactionalTestChanges, TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
 	},
 	transaction::query::QueryTransaction,
 };
@@ -318,6 +319,28 @@ impl TransactionalWindowedViewGroupChanges for QueryTransaction {
 	}
 
 	fn is_windowed_view_group_deleted_by_name(&self, _namespace: NamespaceId, _name: &str) -> bool {
+		false
+	}
+}
+
+impl TransactionalDurableSubscriptionChanges for QueryTransaction {
+	fn find_durable_subscription(&self, _id: DurableSubscriptionId) -> Option<&DurableSubscription> {
+		None
+	}
+
+	fn find_durable_subscription_by_name(
+		&self,
+		_namespace: NamespaceId,
+		_name: &str,
+	) -> Option<&DurableSubscription> {
+		None
+	}
+
+	fn is_durable_subscription_deleted(&self, _id: DurableSubscriptionId) -> bool {
+		false
+	}
+
+	fn is_durable_subscription_deleted_by_name(&self, _namespace: NamespaceId, _name: &str) -> bool {
 		false
 	}
 }

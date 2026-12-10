@@ -60,14 +60,18 @@ fn column(index: u8, name: &str, ty: ValueType) -> Column {
 struct Options {
 	partition_by: Vec<String>,
 	ordered_by: Option<String>,
+	durable: bool,
 }
 
 fn sink(options: Options) -> SinkQueueViewOperator {
-	let columns = vec![
+	let mut columns = vec![
 		column(0, "id", ValueType::Int32),
 		column(1, "tenant", ValueType::Utf8),
 		column(2, QueueView::CHANGE_COLUMN, ValueType::Utf8),
 	];
+	if options.durable {
+		columns.push(column(3, QueueView::SOURCE_ROWNUM_COLUMN, ValueType::Uint64));
+	}
 	let def = View::Queue(QueueView {
 		id: ViewId(1),
 		namespace: NamespaceId(1),
@@ -145,6 +149,52 @@ fn rows(cells: &[(i32, &str)]) -> Vec<Row> {
 		})
 		.collect();
 	rows_of(&layout, rows)
+}
+
+fn layout_without_row_numbers() -> RowLayout {
+	layout_of(&[
+		("id", TypeSpec::bare(ValueType::Int32)),
+		("tenant", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn rows_without_row_numbers(cells: &[(i32, &str)]) -> Vec<Row> {
+	let layout = layout_without_row_numbers();
+	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
+	let rows = cells
+		.iter()
+		.map(|(id, tenant)| {
+			vec![
+				("id", Value::Int32(*id)),
+				("tenant", Value::Utf8(tenant.to_string())),
+				(SystemColumn::CreatedAt.name(), stamp.clone()),
+				(SystemColumn::UpdatedAt.name(), stamp.clone()),
+				(SystemColumn::Time.name(), stamp.clone()),
+			]
+		})
+		.collect();
+	rows_of(&layout, rows)
+}
+
+fn source_row_numbers(sink: &SinkQueueViewOperator, txn: &DeferredTransaction) -> Vec<(u64, String, Value)> {
+	txn.pending
+		.rows_ordered()
+		.filter_map(|(key, write)| {
+			let TaggedKey::Row(key) = TaggedKey::decode(key)? else {
+				return None;
+			};
+			let PendingWrite::Set(bytes) = write else {
+				panic!("a queue view must never remove a row");
+			};
+			let Value::Utf8(label) = sink.shape.get_value(bytes.as_slice(), 2) else {
+				panic!("an item row must hold its change label");
+			};
+			Some((key.row.0, label, sink.shape.get_value(bytes.as_slice(), 3)))
+		})
+		.collect()
 }
 
 fn change(diffs: Vec<Diff>) -> Change {
@@ -270,4 +320,147 @@ fn an_item_row_lives_under_the_queue_and_never_under_the_view() {
 	sink.apply(&mut txn, change(vec![Diff::insert(rows(&[(1, "a")]))])).unwrap();
 	assert!(txn.pending.write_at(&RowKey::new(QUEUE, RowNumber(1)).encode()).is_some());
 	assert!(txn.pending.write_at(&RowKey::new(StorageId::View(ViewId(1)), RowNumber(1)).encode()).is_none());
+}
+
+#[test]
+fn a_durable_item_carries_the_source_row_number_and_update_and_remove_repeat_the_one_of_the_insert() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options {
+		durable: true,
+		..Options::default()
+	});
+	sink.apply(
+		&mut txn,
+		change(vec![
+			Diff::insert(rows(&[(1, "a")])),
+			Diff::update(rows(&[(1, "a")]), rows(&[(1, "b")])),
+			Diff::remove(rows(&[(1, "b")])),
+		]),
+	)
+	.unwrap();
+	assert_eq!(
+		source_row_numbers(&sink, &txn),
+		vec![
+			(1, "insert".to_string(), Value::Uint64(100)),
+			(2, "update".to_string(), Value::Uint64(100)),
+			(3, "remove".to_string(), Value::Uint64(100)),
+		],
+		"every change of one source row must name that row, never the item number and never a filler"
+	);
+}
+
+#[test]
+fn every_row_of_a_durable_batch_carries_its_own_source_row_number() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options {
+		durable: true,
+		..Options::default()
+	});
+	sink.apply(&mut txn, change(vec![Diff::insert(rows(&[(7, "a"), (8, "a")]))])).unwrap();
+	assert_eq!(
+		source_row_numbers(&sink, &txn),
+		vec![(1, "insert".to_string(), Value::Uint64(100)), (2, "insert".to_string(), Value::Uint64(101))],
+		"a consumer must be able to tell the two source rows of one batch apart"
+	);
+}
+
+#[test]
+fn a_durable_batch_without_row_numbers_fails_and_writes_no_item() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options {
+		durable: true,
+		..Options::default()
+	})
+	.with_input_layout(Some(layout_without_row_numbers()));
+	let error = sink
+		.apply(&mut txn, change(vec![Diff::insert(rows_without_row_numbers(&[(1, "a")]))]))
+		.err()
+		.expect("a durable item with no source row must stop the flow, not be filled in");
+	assert_eq!(error.code, "FLOW_002", "got {:?}: {}", error.code, error.message);
+	assert!(error.message.contains("#rownum"), "the error must name the missing column: {}", error.message);
+	assert_eq!(source_row_numbers(&sink, &txn), vec![], "a failed batch must leave no item behind");
+	assert!(txn.pending.queue_items().is_empty(), "a failed batch must admit nothing");
+}
+
+#[test]
+fn a_plain_queue_view_keeps_its_item_shape_and_never_gains_the_source_row_number() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	txn.capture_emits();
+	let mut sink = sink(Options::default());
+	sink.apply(&mut txn, change(vec![Diff::insert(rows(&[(1, "a")]))])).unwrap();
+	assert_eq!(stored(&sink, &txn), vec![(1, 1, "a".to_string(), "insert".to_string())]);
+	assert_eq!(sink.shape.field_count(), 3, "a plain item row must hold the user columns and change only");
+	let emitted = txn.take_emits(ViewId(1));
+	assert_eq!(emitted.len(), 1);
+	let Diff::Insert {
+		post,
+		..
+	} = &emitted[0]
+	else {
+		panic!("a queue view must emit every item as an insert");
+	};
+	let layout = view_layout(sink.view.def()).unwrap();
+	assert_eq!(post.len(), 1);
+	assert_eq!(post[0].overlay().len(), layout.columns().len(), "an emitted row must hold no extra cell");
+	let cells: Vec<Value> = layout
+		.user_columns()
+		.map(|column| post[0].overlay()[layout.position(&column.name).unwrap()].clone())
+		.collect();
+	assert_eq!(cells, vec![Value::Int32(1), Value::Utf8("a".to_string()), Value::Utf8("insert".to_string())]);
+	let names: Vec<&str> = layout.user_columns().map(|column| column.name.as_str()).collect();
+	assert_eq!(names, vec!["id", "tenant", QueueView::CHANGE_COLUMN], "a plain queue view must not change shape");
+}
+
+#[test]
+fn a_plain_queue_view_takes_a_batch_without_row_numbers_and_writes_its_items_as_before() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options::default()).with_input_layout(Some(layout_without_row_numbers()));
+	sink.apply(
+		&mut txn,
+		change(vec![
+			Diff::insert(rows_without_row_numbers(&[(1, "a")])),
+			Diff::update(rows_without_row_numbers(&[(1, "a")]), rows_without_row_numbers(&[(1, "b")])),
+			Diff::remove(rows_without_row_numbers(&[(1, "b")])),
+		]),
+	)
+	.unwrap();
+	assert_eq!(
+		stored(&sink, &txn),
+		vec![
+			(1, 1, "a".to_string(), "insert".to_string()),
+			(2, 1, "b".to_string(), "update".to_string()),
+			(3, 1, "b".to_string(), "remove".to_string()),
+		],
+		"only a durable queue view may demand the source row number"
+	);
+	assert_eq!(txn.pending.queue_items().len(), 3, "every written item must also be admitted");
+}
+
+#[test]
+fn ordering_by_the_source_row_number_keys_every_change_of_one_source_row_alike() {
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options {
+		ordered_by: Some(QueueView::SOURCE_ROWNUM_COLUMN.to_string()),
+		durable: true,
+		..Options::default()
+	});
+	sink.apply(
+		&mut txn,
+		change(vec![
+			Diff::insert(rows(&[(1, "a"), (2, "a")])),
+			Diff::update(rows(&[(1, "a")]), rows(&[(1, "b")])),
+		]),
+	)
+	.unwrap();
+	let keys: Vec<Option<u64>> = txn.pending.queue_items().iter().map(|item| item.key_hash).collect();
+	assert_eq!(keys.len(), 3);
+	assert!(keys[0].is_some(), "an ordered item must carry a key");
+	assert_eq!(keys[0], keys[2], "the update must queue behind the insert of the same source row");
+	assert_ne!(keys[0], keys[1], "two source rows must not block each other");
 }

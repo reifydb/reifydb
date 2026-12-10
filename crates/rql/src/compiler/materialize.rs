@@ -226,6 +226,7 @@ fn physical_plan_kind_name(plan: &PhysicalPlan<'_>) -> &'static str {
 	match plan {
 		PhysicalPlan::CreateDeferredView(_) => "CREATE DEFERRED VIEW",
 		PhysicalPlan::CreateDeferredWindowedViewGroup(_) => "CREATE DEFERRED WINDOWED VIEW GROUP",
+		PhysicalPlan::CreateDurableSubscription(_) => "CREATE DURABLE SUBSCRIPTION",
 		PhysicalPlan::CreateTransactionalView(_) => "CREATE TRANSACTIONAL VIEW",
 		PhysicalPlan::CreateNamespace(_) => "CREATE NAMESPACE",
 		PhysicalPlan::CreateRemoteNamespace(_) => "CREATE REMOTE NAMESPACE",
@@ -258,6 +259,7 @@ fn physical_plan_kind_name(plan: &PhysicalPlan<'_>) -> &'static str {
 		PhysicalPlan::DropSource(_) => "DROP SOURCE",
 		PhysicalPlan::DropSink(_) => "DROP SINK",
 		PhysicalPlan::DropWindowedViewGroup(_) => "DROP WINDOWED VIEW GROUP",
+		PhysicalPlan::DropDurableSubscription(_) => "DROP DURABLE SUBSCRIPTION",
 		PhysicalPlan::DropProcedure(_) => "DROP PROCEDURE",
 		PhysicalPlan::DropHandler(_) => "DROP HANDLER",
 		PhysicalPlan::DropTest(_) => "DROP TEST",

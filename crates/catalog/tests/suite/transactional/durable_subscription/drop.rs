@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_catalog::catalog::durable_subscription::DurableSubscriptionToCreate;
+use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
+use reifydb_test_harness::engine::TestEngine;
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
+
+#[test]
+fn dropped_subscription_is_gone_from_the_cache_after_commit() {
+	// A committed drop must clear the cache entry and the by-name index, otherwise readers keep consuming a dropped
+	// subscription.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let namespace = create_namespace(&t, "ds_drop_a");
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let id = catalog.next_durable_subscription_id(&mut txn).unwrap();
+	let subscription =
+		catalog.create_durable_subscription(&mut txn, id, mk_subscription(namespace, "feed")).unwrap();
+	txn.commit().unwrap();
+	assert!(catalog.cache().find_durable_subscription_by_name(namespace, "feed").is_some());
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	catalog.drop_durable_subscription_row(&mut txn, subscription.clone()).unwrap();
+	txn.commit().unwrap();
+
+	assert!(catalog.cache().find_durable_subscription_by_name(namespace, "feed").is_none());
+	assert!(catalog.cache().find_durable_subscription(subscription.id).is_none());
+
+	let mut probe = t.begin_admin(IdentityId::system()).unwrap();
+	let found = catalog
+		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut probe), namespace, "feed")
+		.unwrap();
+	assert!(found.is_none(), "dropped subscription still visible: {:?}", found);
+	let listed = catalog.list_durable_subscriptions_all(&mut Transaction::Admin(&mut probe)).unwrap();
+	assert!(listed.is_empty(), "dropped subscription still listed: {:?}", listed);
+}
+
+#[test]
+fn uncommitted_drop_hides_the_subscription_within_its_txn_only() {
+	// The dropping txn must stop seeing the subscription by name, by id and by view, while the cache keeps it until
+	// the commit.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let namespace = create_namespace(&t, "ds_drop_b");
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let id = catalog.next_durable_subscription_id(&mut txn).unwrap();
+	let subscription =
+		catalog.create_durable_subscription(&mut txn, id, mk_subscription(namespace, "feed")).unwrap();
+	txn.commit().unwrap();
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	catalog.drop_durable_subscription_row(&mut txn, subscription.clone()).unwrap();
+
+	let by_name = catalog
+		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut txn), namespace, "feed")
+		.unwrap();
+	assert_eq!(by_name, None);
+	let by_id = catalog.find_durable_subscription(&mut Transaction::Admin(&mut txn), subscription.id).unwrap();
+	assert_eq!(by_id, None);
+	let by_view = catalog.find_durable_subscription_by_view(&mut Transaction::Admin(&mut txn), ViewId(77)).unwrap();
+	assert_eq!(by_view, None);
+
+	txn.rollback().unwrap();
+
+	let mut probe = t.begin_admin(IdentityId::system()).unwrap();
+	let found = catalog
+		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut probe), namespace, "feed")
+		.unwrap();
+	assert_eq!(found, Some(subscription), "a rolled back drop must leave the subscription in place");
+}
+
+fn create_namespace(t: &TestEngine, name: &str) -> NamespaceId {
+	t.admin(&format!("CREATE NAMESPACE {name}"));
+	let mut probe = t.begin_admin(IdentityId::system()).unwrap();
+	t.catalog().find_namespace_by_name(&mut Transaction::Admin(&mut probe), name).unwrap().unwrap().id()
+}
+
+fn mk_subscription(namespace: NamespaceId, name: &str) -> DurableSubscriptionToCreate {
+	DurableSubscriptionToCreate {
+		name: Fragment::internal(name),
+		namespace,
+		owner: IdentityId::root(),
+		view: ViewId(77),
+	}
+}

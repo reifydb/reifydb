@@ -114,6 +114,11 @@ pub(crate) fn already_exists(
 			"windowed view group",
 			"choose a different name, drop the existing windowed view group or create it in a different namespace",
 		),
+		CatalogObjectKind::DurableSubscription => (
+			"CA_141",
+			"durable subscription",
+			"choose a different name, drop the existing durable subscription or create it in a different namespace",
+		),
 		CatalogObjectKind::Token => ("CA_140", "token", "tokens are unique; this should never happen"),
 		CatalogObjectKind::Credential => ("CA_146", "credential", "drop the existing credential first"),
 		CatalogObjectKind::Grant => ("CA_148", "grant", "the user already holds this role"),

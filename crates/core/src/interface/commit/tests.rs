@@ -76,6 +76,8 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::NamespaceSink => {}
 		KeyTag::WindowedViewGroup => {}
 		KeyTag::NamespaceWindowedViewGroup => {}
+		KeyTag::DurableSubscription => {}
+		KeyTag::NamespaceDurableSubscription => {}
 		KeyTag::RowSettings => {}
 		KeyTag::Procedure => {}
 		KeyTag::NamespaceProcedure => {}

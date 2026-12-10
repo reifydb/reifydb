@@ -260,6 +260,16 @@ impl Catalog {
 		txn: &mut AdminTransaction,
 		to_create: ViewToCreate,
 	) -> Result<View, ValueError> {
+		self.create_deferred_view_allowing(txn, to_create, NameAllowed::default())
+	}
+
+	#[instrument(name = "catalog::view::create_deferred_allowing", level = "info", skip(self, txn, to_create))]
+	pub fn create_deferred_view_allowing(
+		&self,
+		txn: &mut AdminTransaction,
+		to_create: ViewToCreate,
+		allowed: NameAllowed,
+	) -> Result<View, ValueError> {
 		let owned_queue = match &to_create.storage {
 			ViewStorage::Queue {
 				queue,
@@ -273,7 +283,7 @@ impl Catalog {
 			NameKind::View,
 			NameAllowed {
 				queue: owned_queue,
-				..NameAllowed::default()
+				..allowed
 			},
 		)?;
 		let view = CatalogStore::create_deferred_view(txn, to_create.into())?;

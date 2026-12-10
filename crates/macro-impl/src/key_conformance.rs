@@ -111,6 +111,7 @@ impl KeyColumn {
 			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
+			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
 			| KeyColumn::RingBufferId
@@ -175,6 +176,7 @@ impl KeyColumn {
 			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
+			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
 			| KeyColumn::RingBufferId

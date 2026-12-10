@@ -23,6 +23,13 @@ pub struct DropSourceNode {
 }
 
 #[derive(Debug, Clone)]
+pub struct DropDurableSubscriptionNode {
+	pub if_exists: bool,
+	pub namespace: Namespace,
+	pub subscription: Fragment,
+}
+
+#[derive(Debug, Clone)]
 pub struct DropWindowedViewGroupNode {
 	pub if_exists: bool,
 	pub namespace: Namespace,

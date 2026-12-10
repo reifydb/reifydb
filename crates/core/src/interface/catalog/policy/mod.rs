@@ -90,6 +90,26 @@ impl SessionOp {
 	}
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DurableSubscriptionOp {
+	Connect,
+}
+
+impl DurableSubscriptionOp {
+	pub fn as_str(&self) -> &'static str {
+		match self {
+			DurableSubscriptionOp::Connect => "connect",
+		}
+	}
+
+	pub fn parse(s: &str) -> Option<Self> {
+		match s {
+			"connect" => Some(DurableSubscriptionOp::Connect),
+			_ => None,
+		}
+	}
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum PolicyTargetType {
 	Table,
@@ -105,6 +125,7 @@ pub enum PolicyTargetType {
 	View,
 	RingBuffer,
 	Queue,
+	DurableSubscription,
 }
 
 impl PolicyTargetType {
@@ -123,6 +144,27 @@ impl PolicyTargetType {
 			PolicyTargetType::View => "view",
 			PolicyTargetType::RingBuffer => "ringbuffer",
 			PolicyTargetType::Queue => "queue",
+			PolicyTargetType::DurableSubscription => "durable subscription",
+		}
+	}
+
+	pub fn parse(s: &str) -> Option<Self> {
+		match s {
+			"table" => Some(PolicyTargetType::Table),
+			"column" => Some(PolicyTargetType::Column),
+			"namespace" => Some(PolicyTargetType::Namespace),
+			"procedure" => Some(PolicyTargetType::Procedure),
+			"function" => Some(PolicyTargetType::Function),
+			"ephemeral subscription" => Some(PolicyTargetType::EphemeralSubscription),
+			"series" => Some(PolicyTargetType::Series),
+			"dictionary" => Some(PolicyTargetType::Dictionary),
+			"session" => Some(PolicyTargetType::Session),
+			"feature" => Some(PolicyTargetType::Feature),
+			"view" => Some(PolicyTargetType::View),
+			"ringbuffer" => Some(PolicyTargetType::RingBuffer),
+			"queue" => Some(PolicyTargetType::Queue),
+			"durable subscription" => Some(PolicyTargetType::DurableSubscription),
+			_ => None,
 		}
 	}
 
@@ -137,6 +179,7 @@ impl PolicyTargetType {
 			| PolicyTargetType::Namespace => DataOp::parse(op).is_some(),
 			PolicyTargetType::Procedure | PolicyTargetType::Function => CallableOp::parse(op).is_some(),
 			PolicyTargetType::Session => SessionOp::parse(op).is_some(),
+			PolicyTargetType::DurableSubscription => DurableSubscriptionOp::parse(op).is_some(),
 			PolicyTargetType::EphemeralSubscription
 			| PolicyTargetType::Feature
 			| PolicyTargetType::Queue => false,
@@ -154,6 +197,7 @@ impl PolicyTargetType {
 			| PolicyTargetType::Namespace => &["from", "insert", "update", "delete"],
 			PolicyTargetType::Procedure | PolicyTargetType::Function => &["call"],
 			PolicyTargetType::Session => &["admin", "command", "query", "ephemeral_subscription"],
+			PolicyTargetType::DurableSubscription => &["connect"],
 			PolicyTargetType::EphemeralSubscription
 			| PolicyTargetType::Feature
 			| PolicyTargetType::Queue => &[],
@@ -190,3 +234,6 @@ pub struct PolicyOpToCreate {
 	pub operation: String,
 	pub body_source: String,
 }
+
+#[cfg(test)]
+mod tests;

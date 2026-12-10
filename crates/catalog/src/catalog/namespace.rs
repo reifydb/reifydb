@@ -351,6 +351,7 @@ impl Catalog {
 	pub fn drop_namespace(&self, txn: &mut AdminTransaction, namespace: Namespace) -> Result<(), ValueError> {
 		let id = namespace.id();
 		self.drop_child_namespaces(txn, id)?;
+		self.drop_durable_subscriptions_in(txn, id)?;
 		self.drop_routines_in(txn, id)?;
 		self.drop_connectors_in(txn, id)?;
 		self.drop_views_in(txn, id)?;
@@ -367,6 +368,19 @@ impl Catalog {
 		children.retain(|child| child.parent_id() == parent);
 		for child in children {
 			self.drop_namespace(txn, child)?;
+		}
+		Ok(())
+	}
+
+	fn drop_durable_subscriptions_in(
+		&self,
+		txn: &mut AdminTransaction,
+		namespace: NamespaceId,
+	) -> Result<(), ValueError> {
+		for subscription in self.list_durable_subscriptions_all(&mut Transaction::Admin(&mut *txn))? {
+			if subscription.namespace == namespace {
+				self.drop_durable_subscription(txn, subscription)?;
+			}
 		}
 		Ok(())
 	}

@@ -4,6 +4,7 @@
 pub mod binding;
 pub mod deferred;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod event;
 pub mod handler;
 pub mod namespace;

@@ -7,6 +7,7 @@ use reifydb_core::{
 		column_block::ColumnBlock,
 		config::Config,
 		dictionary::Dictionary,
+		durable_subscription::DurableSubscription,
 		flow::FlowEntry,
 		handler::Handler,
 		key::PrimaryKey,
@@ -283,6 +284,21 @@ impl TransactionalCatalogChanges {
 		let op = change.op;
 		self.windowed_view_group.push(change);
 		self.log.push(Operation::WindowedViewGroup {
+			id,
+			op,
+		});
+	}
+
+	pub fn add_durable_subscription_change(&mut self, change: Change<DurableSubscription>) {
+		let id = change
+			.post
+			.as_ref()
+			.or(change.pre.as_ref())
+			.map(|s| s.id)
+			.expect("Change must have either pre or post state");
+		let op = change.op;
+		self.durable_subscription.push(change);
+		self.log.push(Operation::DurableSubscription {
 			id,
 			op,
 		});

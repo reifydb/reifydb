@@ -226,6 +226,8 @@ pub struct QueuePartitionCounters {
 	pub depth: u64,
 	pub in_flight: u64,
 	pub blocked_keys: u64,
+	pub dead: u64,
+	pub done: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -369,6 +371,8 @@ mod partition_counters_shape {
 	pub(crate) const DEPTH: usize = 0;
 	pub(crate) const IN_FLIGHT: usize = 1;
 	pub(crate) const BLOCKED_KEYS: usize = 2;
+	pub(crate) const DEAD: usize = 3;
+	pub(crate) const DONE: usize = 4;
 
 	pub(crate) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
 		RowShape::new(
@@ -377,6 +381,8 @@ mod partition_counters_shape {
 				RowShapeField::of("depth", ValueType::Uint64),
 				RowShapeField::of("in_flight", ValueType::Uint64),
 				RowShapeField::of("blocked_keys", ValueType::Uint64),
+				RowShapeField::of("dead", ValueType::Uint64),
+				RowShapeField::of("done", ValueType::Uint64),
 			],
 		)
 	});
@@ -421,6 +427,8 @@ pub fn encode_queue_partition_counters(counters: &QueuePartitionCounters) -> Enc
 	shape.set::<u64>(&mut row, partition_counters_shape::DEPTH, counters.depth);
 	shape.set::<u64>(&mut row, partition_counters_shape::IN_FLIGHT, counters.in_flight);
 	shape.set::<u64>(&mut row, partition_counters_shape::BLOCKED_KEYS, counters.blocked_keys);
+	shape.set::<u64>(&mut row, partition_counters_shape::DEAD, counters.dead);
+	shape.set::<u64>(&mut row, partition_counters_shape::DONE, counters.done);
 	row.freeze()
 }
 
@@ -431,6 +439,8 @@ pub fn decode_queue_partition_counters(row: &EncodedPodRow) -> QueuePartitionCou
 		depth: shape.get::<u64>(row, partition_counters_shape::DEPTH),
 		in_flight: shape.get::<u64>(row, partition_counters_shape::IN_FLIGHT),
 		blocked_keys: shape.get::<u64>(row, partition_counters_shape::BLOCKED_KEYS),
+		dead: shape.get::<u64>(row, partition_counters_shape::DEAD),
+		done: shape.get::<u64>(row, partition_counters_shape::DONE),
 	}
 }
 

@@ -75,6 +75,14 @@ impl QueueWakeRegistry {
 		}
 	}
 
+	pub fn wake_all(&self, queue: QueueId) {
+		let woken = self.0.queues.lock().remove(&queue);
+
+		for waiter in woken.into_iter().flatten() {
+			waiter.notify();
+		}
+	}
+
 	pub fn parked(&self, queue: QueueId) -> usize {
 		self.0.queues.lock().get(&queue).map_or(0, VecDeque::len)
 	}

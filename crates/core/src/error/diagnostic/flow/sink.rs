@@ -13,6 +13,14 @@ pub fn flow_sink_missing_system_column(column: &str, row_idx: usize) -> Diagnost
 	)
 }
 
+pub fn flow_sink_missing_system_column_in_batch(column: &str) -> Diagnostic {
+	flow_diagnostic(
+		"FLOW_002",
+		format!("batch is missing the '{}' system column", column),
+		"A view sink batch is missing a required system column. This indicates an encoding bug upstream of the sink.",
+	)
+}
+
 pub fn flow_sink_dictionary_not_found(dictionary_id: String, column: &str) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_037",

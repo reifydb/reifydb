@@ -26,7 +26,10 @@ use tracing::{instrument, warn};
 
 use crate::{
 	CatalogStore,
-	catalog::{Catalog, name::QualifiedName},
+	catalog::{
+		Catalog,
+		name::{NameAllowed, QualifiedName},
+	},
 	error::NameKind,
 	store::queue::create::{QueueColumnToCreate as StoreQueueColumnToCreate, QueueToCreate as StoreQueueToCreate},
 };
@@ -261,7 +264,22 @@ impl Catalog {
 
 	#[instrument(name = "catalog::queue::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_queue(&self, txn: &mut AdminTransaction, to_create: QueueToCreate) -> Result<Queue, ValueError> {
-		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Queue)?;
+		self.create_queue_allowing(txn, to_create, NameAllowed::default())
+	}
+
+	#[instrument(name = "catalog::queue::create_allowing", level = "info", skip(self, txn, to_create))]
+	pub fn create_queue_allowing(
+		&self,
+		txn: &mut AdminTransaction,
+		to_create: QueueToCreate,
+		allowed: NameAllowed,
+	) -> Result<Queue, ValueError> {
+		self.reject_name_taken_allowing(
+			&mut Transaction::Admin(&mut *txn),
+			to_create.qualified(),
+			NameKind::Queue,
+			allowed,
+		)?;
 		let queue = CatalogStore::create_queue(txn, to_create.into())?;
 		txn.track_queue_created(queue.clone())?;
 

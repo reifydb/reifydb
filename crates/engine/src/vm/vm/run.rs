@@ -19,7 +19,8 @@ use crate::vm::{
 			create::{
 				authentication::create_authentication,
 				authentication_method::create_authentication_method, binding::create_binding,
-				deferred::create_deferred_view, dictionary::create_dictionary, event::create_event,
+				deferred::create_deferred_view, dictionary::create_dictionary,
+				durable_subscription::create_durable_subscription, event::create_event,
 				identity::create_identity, identity_attribute::create_identity_attribute,
 				migration::create_migration, namespace::create_namespace, policy::create_policy,
 				primary_key::create_primary_key, procedure::create_procedure,
@@ -32,7 +33,8 @@ use crate::vm::{
 			},
 			drop::{
 				authentication::drop_authentication, authentication_method::drop_authentication_method,
-				binding::drop_binding, dictionary::drop_dictionary, handler::drop_handler,
+				binding::drop_binding, dictionary::drop_dictionary,
+				durable_subscription::drop_durable_subscription, handler::drop_handler,
 				identity::drop_identity, identity_attribute::drop_identity_attribute,
 				namespace::drop_namespace, policy::drop_policy, procedure::drop_procedure,
 				queue::drop_queue, relationship::drop_relationship, ringbuffer::drop_ringbuffer,
@@ -242,6 +244,11 @@ impl<'a> Vm<'a> {
 						create_deferred_windowed_view_group(s, t, sym, n.clone())
 					})?
 				}
+				Instruction::CreateDurableSubscription(n) => {
+					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
+						create_durable_subscription(s, t, sym, n.clone())
+					})?
+				}
 				Instruction::CreateTransactionalView(n) => {
 					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
 						create_transactional_view(s, t, sym, n.clone())
@@ -356,6 +363,9 @@ impl<'a> Vm<'a> {
 				}
 				Instruction::DropWindowedViewGroup(n) => {
 					self.exec_ddl(services, tx, |s, t| drop_windowed_view_group(s, t, n.clone()))?
+				}
+				Instruction::DropDurableSubscription(n) => {
+					self.exec_ddl(services, tx, |s, t| drop_durable_subscription(s, t, n.clone()))?
 				}
 				Instruction::DropProcedure(n) => {
 					self.exec_ddl(services, tx, |s, t| drop_procedure(s, t, n.clone()))?

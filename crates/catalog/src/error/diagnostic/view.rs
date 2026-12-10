@@ -20,6 +20,38 @@ pub(crate) fn windowed_view_group_member(view: String, group: String, fragment: 
 	}
 }
 
+pub(crate) fn durable_subscription_queue_view(view: String, subscription: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_143".to_string(),
+		rql: None,
+		message: format!("view '{}' is the queue of durable subscription '{}'", view, subscription),
+		fragment,
+		label: Some("queue of a durable subscription".to_string()),
+		help: Some(format!("drop the subscription instead: drop durable subscription {}", subscription)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn durable_subscription_queue_namespace(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_144".to_string(),
+		rql: None,
+		message: "namespace 'system::subscription::queue' is reserved for durable subscription queues"
+			.to_string(),
+		fragment,
+		label: Some("reserved namespace".to_string()),
+		help: Some("objects here are created by `create durable subscription`; choose a different namespace"
+			.to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn namespace_has_windowed_view_group_member(
 	namespace: String,
 	group: String,

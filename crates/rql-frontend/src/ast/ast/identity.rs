@@ -139,6 +139,7 @@ pub enum AstPolicyTargetType {
 	Feature,
 	View,
 	RingBuffer,
+	DurableSubscription,
 }
 
 impl AstPolicyTargetType {
@@ -156,6 +157,7 @@ impl AstPolicyTargetType {
 			AstPolicyTargetType::Feature => "feature",
 			AstPolicyTargetType::View => "view",
 			AstPolicyTargetType::RingBuffer => "ringbuffer",
+			AstPolicyTargetType::DurableSubscription => "durable subscription",
 		}
 	}
 }

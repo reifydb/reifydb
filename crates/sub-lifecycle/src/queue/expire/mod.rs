@@ -136,14 +136,23 @@ impl QueueExpireTask {
 			limit as u64,
 		)?;
 
-		Ok(batch.items
-			.iter()
-			.filter_map(|item| {
-				let key = QueueItemStateKey::decode(&item.key)?;
-				let state = decode_queue_item_state(EncodedPodRow::view(&item.bytes))?;
-				Some((item.key.clone(), key.row, state.status, state.attempt))
-			})
-			.collect())
+		let mut states = Vec::with_capacity(batch.items.len());
+		for item in &batch.items {
+			let Some(key) = QueueItemStateKey::decode(&item.key) else {
+				continue;
+			};
+			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
+				return_internal_error!(
+					"queue {} partition {} item {} holds an item state that does not decode",
+					queue.0,
+					partition.0,
+					key.row.0
+				);
+			};
+			states.push((item.key.clone(), key.row, state.status, state.attempt));
+		}
+
+		Ok(states)
 	}
 
 	fn owning_view(&self, queue: &Queue) -> Result<Option<ViewId>, ValueError> {
@@ -356,10 +365,10 @@ impl LifecycleTask for QueueExpireTask {
 						remaining,
 					) {
 						Ok(states) => states,
-						Err(e) => {
-							warn!(queue = queue.id.0, partition = partition.0, error = %e, "queue expire failed to scan item state");
-							break;
-						}
+						Err(e) => panic!(
+							"queue expire failed to scan the item states of queue {} partition {}: {}",
+							queue.id.0, partition.0, e
+						),
 					};
 					if states.is_empty() {
 						break;
@@ -418,7 +427,10 @@ impl LifecycleTask for QueueExpireTask {
 							partition,
 							&rows,
 						) {
-							warn!(queue = queue.id.0, partition = partition.0, error = %e, "queue expire failed to remove item state");
+							panic!(
+								"queue expire failed to remove the item states of queue {} partition {}: {}",
+								queue.id.0, partition.0, e
+							);
 						}
 					}
 

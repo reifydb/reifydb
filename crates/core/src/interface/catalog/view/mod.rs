@@ -108,6 +108,7 @@ impl QueueView {
 	pub const CHANGE_INSERT: &'static str = "insert";
 	pub const CHANGE_UPDATE: &'static str = "update";
 	pub const CHANGE_REMOVE: &'static str = "remove";
+	pub const SOURCE_ROWNUM_COLUMN: &'static str = "source_rownum";
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

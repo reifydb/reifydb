@@ -113,6 +113,13 @@ impl Ord for TaggedKey {
 			(TaggedKey::NamespaceWindowedViewGroup(left), TaggedKey::NamespaceWindowedViewGroup(right)) => {
 				left.cmp_fields(right)
 			}
+			(TaggedKey::DurableSubscription(left), TaggedKey::DurableSubscription(right)) => {
+				left.cmp_fields(right)
+			}
+			(
+				TaggedKey::NamespaceDurableSubscription(left),
+				TaggedKey::NamespaceDurableSubscription(right),
+			) => left.cmp_fields(right),
 			(TaggedKey::RowSettings(left), TaggedKey::RowSettings(right)) => left.cmp_fields(right),
 			(TaggedKey::Procedure(left), TaggedKey::Procedure(right)) => left.cmp_fields(right),
 			(TaggedKey::NamespaceProcedure(left), TaggedKey::NamespaceProcedure(right)) => {

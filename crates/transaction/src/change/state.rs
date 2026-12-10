@@ -41,6 +41,7 @@ impl TransactionalCatalogChanges {
 			policy: Vec::new(),
 			view: Vec::new(),
 			windowed_view_group: Vec::new(),
+			durable_subscription: Vec::new(),
 			row_settings: Vec::new(),
 			row_shape: Vec::new(),
 			primary_key: Vec::new(),
@@ -92,6 +93,7 @@ impl TransactionalCatalogChanges {
 		self.policy.clear();
 		self.view.clear();
 		self.windowed_view_group.clear();
+		self.durable_subscription.clear();
 		self.log.clear();
 	}
 }

@@ -62,9 +62,29 @@ fn test_partition_counters_roundtrip() {
 		depth: 42,
 		in_flight: 7,
 		blocked_keys: 3,
+		dead: 5,
+		done: 11,
 	};
 
 	assert_eq!(decode_queue_partition_counters(&encode_queue_partition_counters(&counters)), counters);
+}
+
+#[test]
+fn test_partition_counters_keep_all_five_fields_apart() {
+	let counters = QueuePartitionCounters {
+		depth: 1,
+		in_flight: 2,
+		blocked_keys: 3,
+		dead: 4,
+		done: 5,
+	};
+
+	let decoded = decode_queue_partition_counters(&encode_queue_partition_counters(&counters));
+
+	assert_eq!(
+		[decoded.depth, decoded.in_flight, decoded.blocked_keys, decoded.dead, decoded.done],
+		[1, 2, 3, 4, 5]
+	);
 }
 
 #[test]

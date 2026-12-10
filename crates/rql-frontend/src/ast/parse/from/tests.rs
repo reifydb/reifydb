@@ -545,3 +545,30 @@ fn test_from_namespace_hyphens_with_alias() {
 		panic!("Expected AstFrom::Source");
 	}
 }
+
+#[test]
+fn test_from_source_named_like_the_durable_keyword() {
+	let bump = Bump::new();
+	let source = "from system::subscription::durable";
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, source, tokens);
+	let mut result = parser.parse().unwrap();
+	assert_eq!(result.len(), 1);
+
+	let result = result.pop().unwrap();
+	let Some(Ast::From(from)) = result.nodes.first() else {
+		panic!("not from")
+	};
+
+	match from {
+		AstFrom::Source {
+			source,
+			..
+		} => {
+			let namespace: Vec<&str> = source.namespace.iter().map(|s| s.text()).collect();
+			assert_eq!(namespace, vec!["system", "subscription"]);
+			assert_eq!(source.name.text(), "durable");
+		}
+		_ => unreachable!(),
+	}
+}

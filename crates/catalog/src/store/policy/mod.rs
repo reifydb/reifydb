@@ -8,7 +8,10 @@ use reifydb_core::interface::{
 };
 use reifydb_value::error::ValueError;
 
-use crate::store::policy::shape::{policy, policy_op};
+use crate::{
+	error::CatalogError,
+	store::policy::shape::{policy, policy_op},
+};
 
 pub mod alter;
 pub mod create;
@@ -27,21 +30,10 @@ pub(crate) fn convert_policy<K>(multi: MultiVersionRow<K>) -> Result<Policy, Val
 		Some(name_str)
 	};
 	let target_type_str = policy::get_target_type(&bytes);
-	let target_type = match target_type_str {
-		"table" => PolicyTargetType::Table,
-		"column" => PolicyTargetType::Column,
-		"namespace" => PolicyTargetType::Namespace,
-		"procedure" => PolicyTargetType::Procedure,
-		"function" => PolicyTargetType::Function,
-		"ephemeral subscription" => PolicyTargetType::EphemeralSubscription,
-		"series" => PolicyTargetType::Series,
-		"dictionary" => PolicyTargetType::Dictionary,
-		"session" => PolicyTargetType::Session,
-		"feature" => PolicyTargetType::Feature,
-		"view" => PolicyTargetType::View,
-		"ringbuffer" => PolicyTargetType::RingBuffer,
-		_ => PolicyTargetType::Table,
-	};
+	let target_type =
+		PolicyTargetType::parse(target_type_str).ok_or_else(|| CatalogError::UnknownPolicyTargetType {
+			text: target_type_str.to_string(),
+		})?;
 	let target_ns_str = policy::get_target_namespace(&bytes).to_string();
 	let target_namespace = if target_ns_str.is_empty() {
 		None
@@ -78,3 +70,6 @@ pub(crate) fn convert_policy_op<K>(multi: MultiVersionRow<K>) -> Result<PolicyOp
 		body_source,
 	})
 }
+
+#[cfg(test)]
+mod tests;

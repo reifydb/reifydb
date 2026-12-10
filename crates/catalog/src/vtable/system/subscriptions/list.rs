@@ -11,6 +11,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
+	CatalogStore,
 	system::SystemCatalog,
 	vtable::{BaseVTable, Batch, VTableContext},
 };
@@ -37,7 +38,7 @@ impl BaseVTable for SystemSubscriptions {
 		Ok(())
 	}
 
-	fn next(&mut self, _txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
+	fn next(&mut self, txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
 		if self.exhausted {
 			return Ok(None);
 		}
@@ -47,10 +48,13 @@ impl BaseVTable for SystemSubscriptions {
 			None => vec![],
 		};
 
-		let rows = subscriptions
+		let mut rows: Vec<Vec<Value>> = subscriptions
 			.into_iter()
 			.map(|id| vec![Value::uint64(id.0), Value::utf8("ephemeral")])
 			.collect();
+		rows.extend(CatalogStore::list_durable_subscriptions_all(txn)?
+			.into_iter()
+			.map(|subscription| vec![Value::uint64(subscription.id.0), Value::utf8("durable")]));
 
 		self.exhausted = true;
 		Ok(Some(Batch::new(&self.vtable, &["id", "kind"], rows)?))

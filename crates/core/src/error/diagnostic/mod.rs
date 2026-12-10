@@ -10,5 +10,6 @@ pub mod index;
 pub mod internal;
 pub mod operation;
 pub mod query;
+pub mod queue;
 pub mod sequence;
 pub mod subsystem;

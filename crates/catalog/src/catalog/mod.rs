@@ -8,6 +8,7 @@ pub mod column;
 pub mod column_block;
 pub mod config;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod eviction;
 pub mod flow;
 pub mod handler;

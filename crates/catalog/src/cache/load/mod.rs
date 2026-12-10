@@ -7,6 +7,7 @@ pub mod binding;
 pub mod column_block;
 pub mod config;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod flow;
 pub mod granted_role;
 pub mod handler;
@@ -38,6 +39,7 @@ use binding::load_bindings;
 use column_block::load_column_blocks;
 use config::load_configs;
 use dictionary::load_dictionaries;
+use durable_subscription::load_durable_subscriptions;
 use flow::load_flows;
 use granted_role::load_granted_roles;
 use handler::load_handlers;
@@ -98,6 +100,7 @@ impl CatalogCacheLoader {
 		load_sources(rx, catalog)?;
 		load_sinks(rx, catalog)?;
 		load_windowed_view_groups(rx, catalog)?;
+		load_durable_subscriptions(rx, catalog)?;
 
 		load_identities(rx, catalog)?;
 		load_authentications(rx, catalog)?;

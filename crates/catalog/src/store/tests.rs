@@ -16,6 +16,10 @@ use crate::store::{
 	dictionary::shape::{
 		dictionary::SHAPE as DICTIONARY_SHAPE, dictionary_namespace::SHAPE as DICTIONARY_NAMESPACE_SHAPE,
 	},
+	durable_subscription::shape::{
+		durable_subscription::SHAPE as DURABLE_SUBSCRIPTION_SHAPE,
+		durable_subscription_namespace::SHAPE as DURABLE_SUBSCRIPTION_NAMESPACE_SHAPE,
+	},
 	flow::shape::{flow::SHAPE as FLOW_SHAPE, flow_namespace::SHAPE as FLOW_NAMESPACE_SHAPE},
 	flow_edge::shape::{flow_edge::SHAPE as FLOW_EDGE_SHAPE, flow_edge_by_flow::SHAPE as FLOW_EDGE_BY_FLOW_SHAPE},
 	granted_role::shape::granted_role::SHAPE as GRANTED_ROLE_SHAPE,
@@ -398,6 +402,18 @@ fn pinned() -> Vec<Pin> {
 		(
 			"windowed_view_group::windowed_view_group_namespace",
 			&*WINDOWED_VIEW_GROUP_NAMESPACE_SHAPE,
+			0x4ba761281fac062e,
+			&["id", "name"],
+		),
+		(
+			"durable_subscription::durable_subscription",
+			&*DURABLE_SUBSCRIPTION_SHAPE,
+			0x4acb99e0d5b11316,
+			&["id", "namespace", "name", "owner", "view"],
+		),
+		(
+			"durable_subscription::durable_subscription_namespace",
+			&*DURABLE_SUBSCRIPTION_NAMESPACE_SHAPE,
 			0x4ba761281fac062e,
 			&["id", "name"],
 		),

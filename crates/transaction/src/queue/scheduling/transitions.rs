@@ -25,7 +25,7 @@ use crate::{
 	change::{QueueAckTransition, QueueRowAck},
 	queue::{
 		chain::{ChainHead, ChainOverlay, chain_peek, chain_remove},
-		scheduling::{ExpiredLease, TransitionEffect},
+		scheduling::{ExpiredLease, TransitionEffect, TransitionEnd, lower_counter, shift_counter},
 	},
 	single::{SingleTransaction, write::SingleWriteTransaction},
 };
@@ -75,14 +75,14 @@ pub(crate) fn apply_state_transition(
 
 	state.lease_deadline = None;
 
-	let terminal = match transition {
+	let end = match transition {
 		QueueAckTransition::Done => {
 			state.status = QueueItemStatus::Done;
-			true
+			TransitionEnd::Done
 		}
 		QueueAckTransition::Dead => {
 			state.status = QueueItemStatus::Dead;
-			true
+			TransitionEnd::Dead
 		}
 		QueueAckTransition::Retry {
 			backoff_until,
@@ -90,14 +90,14 @@ pub(crate) fn apply_state_transition(
 			state.status = QueueItemStatus::Ready;
 			state.backoff_until = Some(*backoff_until);
 			expose_due(tx, queue, partition, row, state)?;
-			false
+			TransitionEnd::Requeued
 		}
 	};
 
 	tx.set(vec![(QueueItemStateKey::new(queue, partition, row), encode_queue_item_state(state))])?;
 
-	let blocked_delta = match (terminal, key_hash) {
-		(true, Some(key_hash)) => {
+	let blocked_delta = match (&end, key_hash) {
+		(TransitionEnd::Done | TransitionEnd::Dead, Some(key_hash)) => {
 			chain_remove(tx, overlay, queue, partition, key_hash, row)?;
 			promote_next(ctx, single, tx, overlay, queue, partition, key_hash)?
 		}
@@ -105,7 +105,7 @@ pub(crate) fn apply_state_transition(
 	};
 
 	Ok(TransitionEffect {
-		requeued: !terminal,
+		end,
 		blocked_delta,
 	})
 }
@@ -176,17 +176,45 @@ pub(crate) fn read_counters(
 		.unwrap_or_default())
 }
 
+#[derive(Default)]
+pub(crate) struct SettledItems {
+	applied: u64,
+	requeued: u64,
+	dead: u64,
+	done: u64,
+	blocked_delta: i64,
+}
+
+impl SettledItems {
+	pub(crate) fn record(&mut self, effect: &TransitionEffect) {
+		self.applied += 1;
+		match effect.end {
+			TransitionEnd::Done => self.done += 1,
+			TransitionEnd::Dead => self.dead += 1,
+			TransitionEnd::Requeued => self.requeued += 1,
+		}
+		self.blocked_delta += effect.blocked_delta;
+	}
+
+	pub(crate) fn applied(&self) -> u64 {
+		self.applied
+	}
+}
+
 pub(crate) fn adjust_counters(
 	tx: &mut SingleWriteTransaction<'_>,
 	lock_key: &QueuePartitionKey,
-	applied: u64,
-	requeued: u64,
-	blocked_delta: i64,
+	settled: &SettledItems,
 ) -> Result<(), ValueError> {
+	let queue = lock_key.queue;
+	let partition = lock_key.partition;
 	let mut counters = read_counters(tx, lock_key)?;
-	counters.in_flight = counters.in_flight.saturating_sub(applied);
-	counters.depth += requeued;
-	counters.blocked_keys = counters.blocked_keys.saturating_add_signed(blocked_delta);
+	counters.in_flight = lower_counter(queue, partition, "in_flight", counters.in_flight, settled.applied)?;
+	counters.depth += settled.requeued;
+	counters.blocked_keys =
+		shift_counter(queue, partition, "blocked_keys", counters.blocked_keys, settled.blocked_delta)?;
+	counters.dead += settled.dead;
+	counters.done += settled.done;
 	tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 
 	Ok(())

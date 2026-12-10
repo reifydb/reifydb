@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::policy::{Policy, PolicyId, PolicyOperation},
+	interface::catalog::policy::{Policy, PolicyId, PolicyOperation, PolicyTargetType},
 	key::identity::{PolicyKey, PolicyOpKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
@@ -21,6 +21,27 @@ impl CatalogStore {
 		for entry in stream {
 			let multi = entry?;
 			result.push(convert_policy(multi)?);
+		}
+
+		Ok(result)
+	}
+
+	pub(crate) fn list_durable_subscription_policy_ids(
+		rx: &mut Transaction<'_>,
+		namespace: &str,
+		name: &str,
+	) -> Result<Vec<PolicyId>, ValueError> {
+		let mut result = Vec::new();
+		let stream = rx.range(PolicyKey::full_scan(), RangeScope::All, 1024)?;
+
+		for entry in stream {
+			let policy = convert_policy(entry?)?;
+			if policy.target_type == PolicyTargetType::DurableSubscription
+				&& policy.target_namespace.as_deref() == Some(namespace)
+				&& policy.target_object.as_deref() == Some(name)
+			{
+				result.push(policy.id);
+			}
 		}
 
 		Ok(result)

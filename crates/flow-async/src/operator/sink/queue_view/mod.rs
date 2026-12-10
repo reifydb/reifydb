@@ -26,6 +26,7 @@ use reifydb_core::{
 	state::typed::typed_key,
 };
 use reifydb_flow::{
+	error::FlowSinkError,
 	operator::sink::{
 		encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
@@ -38,7 +39,7 @@ use reifydb_flow::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, row_number::RowNumber},
+	value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -58,6 +59,7 @@ pub struct SinkQueueViewOperator {
 	storage: StorageId,
 	user_columns: Vec<Column>,
 	columns: Vec<Column>,
+	durable: bool,
 	partition_indices: Vec<usize>,
 	ordered_by: Option<usize>,
 	verified_partitions: HashMap<Partition, Vec<Value>>,
@@ -73,13 +75,18 @@ impl SinkQueueViewOperator {
 		shape: RowShape,
 		runtime_context: RuntimeContext,
 	) -> Result<Self, ValueError> {
-		let user_columns: Vec<Column> =
-			view.def().columns().iter().filter(|c| c.name != QueueView::CHANGE_COLUMN).cloned().collect();
-		let columns = user_columns
+		let durable = view.def().columns().iter().any(|c| c.name == QueueView::SOURCE_ROWNUM_COLUMN);
+		let user_columns: Vec<Column> = view
+			.def()
+			.columns()
 			.iter()
+			.filter(|c| c.name != QueueView::CHANGE_COLUMN && c.name != QueueView::SOURCE_ROWNUM_COLUMN)
 			.cloned()
-			.chain(view.def().columns().iter().find(|c| c.name == QueueView::CHANGE_COLUMN).cloned())
 			.collect();
+		let columns = [QueueView::CHANGE_COLUMN, QueueView::SOURCE_ROWNUM_COLUMN]
+			.iter()
+			.filter_map(|name| view.def().columns().iter().find(|c| c.name == *name).cloned());
+		let columns = user_columns.iter().cloned().chain(columns).collect();
 		Ok(Self {
 			operator,
 			storage: view.def().storage_id(),
@@ -90,6 +97,7 @@ impl SinkQueueViewOperator {
 			shape,
 			user_columns,
 			columns,
+			durable,
 			verified_partitions: HashMap::new(),
 			runtime_context,
 			input_layout: None,
@@ -136,6 +144,17 @@ impl SinkQueueViewOperator {
 		)?;
 		for values in items.values.iter_mut() {
 			values.push(Value::Utf8(change.to_string()));
+		}
+		if self.durable {
+			if !layout.columns().iter().any(|column| column.name == SystemColumn::RowNumbers.name()) {
+				return Err(ValueError::from(FlowSinkError::MissingSystemColumnInBatch {
+					column: SystemColumn::RowNumbers.name(),
+				}));
+			}
+			let numbers = items.row_numbers()?;
+			for (values, number) in items.values.iter_mut().zip(numbers) {
+				values.push(Value::Uint64(number.0));
+			}
 		}
 		let dict_encoded = dictionary_encode_view_columns(txn, &self.columns, &items.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&items.values);

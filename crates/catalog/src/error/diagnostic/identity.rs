@@ -139,6 +139,24 @@ pub(crate) fn policy_invalid_operation(
 		}
 }
 
+pub(crate) fn unknown_policy_target_type(text: String) -> Diagnostic {
+	Diagnostic {
+		code: "CA_145".to_string(),
+		rql: None,
+		message: format!("unknown policy target type `{}`", text),
+		fragment: Fragment::None,
+		label: Some("unknown policy target type".to_string()),
+		help: Some(
+			"a policy targets one of the known object kinds, for example `table` or `durable subscription`"
+				.to_string(),
+		),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn authentication_method_properties(method: String, reason: String) -> Diagnostic {
 	Diagnostic {
 		code: "CA_124".to_string(),

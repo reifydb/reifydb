@@ -5,9 +5,13 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::{
+	CatalogStore,
 	system::SystemCatalog,
 	vtable::{BaseVTable, Batch, VTableContext},
 };
@@ -38,10 +42,27 @@ impl BaseVTable for SystemSubscriptionDurable {
 		Ok(())
 	}
 
-	fn next(&mut self, _txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
+	fn next(&mut self, txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
 		if self.exhausted {
 			return Ok(None);
 		}
+
+		let rows = CatalogStore::list_durable_subscriptions_all(txn)?
+			.into_iter()
+			.map(|subscription| {
+				vec![
+					Value::uint64(subscription.id.0),
+					Value::uint64(subscription.namespace.0),
+					Value::utf8(subscription.name),
+					Value::IdentityId(subscription.owner),
+					Value::uint64(subscription.view.0),
+					Value::none_of(ValueType::Utf8),
+					Value::none_of(ValueType::IdentityId),
+					Value::none_of(ValueType::Utf8),
+					Value::none_of(ValueType::DateTime),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
 		Ok(Some(Batch::new(
@@ -57,7 +78,7 @@ impl BaseVTable for SystemSubscriptionDurable {
 				"worker",
 				"consumer_since",
 			],
-			Vec::new(),
+			rows,
 		)?))
 	}
 

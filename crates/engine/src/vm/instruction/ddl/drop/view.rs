@@ -44,6 +44,19 @@ pub(crate) fn drop_view(
 		.into());
 	}
 
+	if let Some(subscription) =
+		services.catalog.find_durable_subscription_by_view(&mut Transaction::Admin(txn), view_id)?
+	{
+		let subscription_namespace =
+			services.catalog.get_namespace(&mut Transaction::Admin(txn), subscription.namespace)?;
+		return Err(CatalogError::DurableSubscriptionQueueView {
+			view: plan.view_name.text().to_string(),
+			subscription: format!("{}::{}", subscription_namespace.name(), subscription.name),
+			fragment: plan.view_name.clone(),
+		}
+		.into());
+	}
+
 	let dags = services.catalog.list_flow_dags_asc(&mut Transaction::Admin(txn))?;
 	let flows = services.catalog.list_flows_all(&mut Transaction::Admin(txn))?;
 	let own_flow_id = flows.iter().find(|f| f.namespace == def.namespace() && f.name == def.name()).map(|f| f.id);

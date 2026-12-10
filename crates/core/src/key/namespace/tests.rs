@@ -345,6 +345,45 @@ fn namespace_windowed_view_group_key_order_preserving() {
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
 
+use super::NamespaceDurableSubscriptionKey;
+use crate::interface::catalog::id::object::DurableSubscriptionId;
+
+#[test]
+fn namespace_durable_subscription_key_encode_decode() {
+	let key = NamespaceDurableSubscriptionKey {
+		namespace: NamespaceId(0xABCD),
+		durable_subscription: DurableSubscriptionId(0x123456789ABCDEF0),
+	};
+	let encoded = key.encode();
+	let decoded = NamespaceDurableSubscriptionKey::decode(&encoded).unwrap();
+	assert_eq!(decoded.namespace, NamespaceId(0xABCD));
+	assert_eq!(decoded.durable_subscription, DurableSubscriptionId(0x123456789ABCDEF0));
+	assert_eq!(key, decoded);
+}
+
+#[test]
+fn namespace_durable_subscription_key_order_preserving() {
+	let key1 = NamespaceDurableSubscriptionKey {
+		namespace: NamespaceId::SYSTEM,
+		durable_subscription: DurableSubscriptionId(100),
+	};
+	let key2 = NamespaceDurableSubscriptionKey {
+		namespace: NamespaceId::SYSTEM,
+		durable_subscription: DurableSubscriptionId(200),
+	};
+	let key3 = NamespaceDurableSubscriptionKey {
+		namespace: NamespaceId::DEFAULT,
+		durable_subscription: DurableSubscriptionId(0),
+	};
+
+	let encoded1 = key1.encode();
+	let encoded2 = key2.encode();
+	let encoded3 = key3.encode();
+
+	assert!(encoded3 < encoded2, "ordering not preserved");
+	assert!(encoded2 < encoded1, "ordering not preserved");
+}
+
 use super::NamespaceSourceKey;
 use crate::interface::catalog::id::connector::SourceId;
 

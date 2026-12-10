@@ -57,6 +57,7 @@ impl Catalog {
 		txn: &mut AdminTransaction,
 		to_create: RelationshipToCreate,
 	) -> Result<Relationship, ValueError> {
+		self.reject_subscription_queue_namespace(to_create.namespace, &to_create.name)?;
 		let rel = CatalogStore::create_relationship(txn, to_create.into())?;
 		txn.track_relationship_created(rel.clone())?;
 		Ok(rel)

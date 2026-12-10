@@ -34,7 +34,7 @@ use crate::error::{
 			identity_attribute_type_unsupported, identity_attribute_value_invalid,
 			identity_attribute_value_none, identity_kind_invalid, missing_method_setting,
 			policy_invalid_operation, promote_guest_not_allowed, unknown_authentication_provider,
-			unknown_method_setting,
+			unknown_method_setting, unknown_policy_target_type,
 		},
 		not_found::not_found,
 		object::{in_use, invalid_definition, invalid_relationship, relationship_junction_mismatch},
@@ -43,6 +43,7 @@ use crate::error::{
 			ephemeral_procedure_id_collision, migration_hash_mismatch, migration_no_rollback_body,
 		},
 		view::{
+			durable_subscription_queue_namespace, durable_subscription_queue_view,
 			namespace_has_windowed_view_group_member, windowed_view_group_member,
 			windowed_view_group_namespace_not_empty,
 		},
@@ -187,6 +188,14 @@ impl IntoDiagnostic for CatalogError {
 				group,
 				fragment,
 			} => windowed_view_group_member(view, group, fragment),
+			CatalogError::DurableSubscriptionQueueView {
+				view,
+				subscription,
+				fragment,
+			} => durable_subscription_queue_view(view, subscription, fragment),
+			CatalogError::DurableSubscriptionQueueNamespace {
+				fragment,
+			} => durable_subscription_queue_namespace(fragment),
 			CatalogError::NamespaceHasWindowedViewGroupMember {
 				namespace,
 				group,
@@ -305,6 +314,9 @@ impl IntoDiagnostic for CatalogError {
 				method,
 				key,
 			} => missing_method_setting(method, key),
+			CatalogError::UnknownPolicyTargetType {
+				text,
+			} => unknown_policy_target_type(text),
 		}
 	}
 }

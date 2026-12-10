@@ -1936,3 +1936,96 @@ fn a_transactional_queue_view_is_refused_rather_than_panicking() {
 	let message = parser.parse().map(|_| ()).expect_err("transactional must fail").to_string();
 	assert!(message.contains("deferred only"), "{message}");
 }
+
+use crate::ast::ast::create_view::AstCreateDurableSubscription;
+
+fn with_durable_subscription<R>(tail: &str, check: impl FnOnce(AstCreateDurableSubscription<'_>) -> R) -> R {
+	let source = format!("create durable subscription ns::feed {{ id: int32, kind: utf8 }} {tail}");
+	let bump = Bump::new();
+	let tokens = tokenize(&bump, &source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, &source, tokens);
+	let mut statements = parser.parse().unwrap();
+	let Ast::Create(create) = statements[0].nodes.remove(0) else {
+		panic!("expected a create statement");
+	};
+	let AstCreate::DurableSubscription(subscription) = BumpBox::into_inner(create) else {
+		panic!("expected a durable subscription");
+	};
+	check(subscription)
+}
+
+fn durable_subscription_error(tail: &str) -> String {
+	let source = format!("create durable subscription ns::feed {{ id: int32, kind: utf8 }} {tail}");
+	let bump = Bump::new();
+	let tokens = tokenize(&bump, &source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, &source, tokens);
+	parser.parse().map(|_| ()).expect_err(tail).to_string()
+}
+
+#[test]
+fn a_durable_subscription_parses_without_a_with_block() {
+	with_durable_subscription(QUEUE_VIEW_AS, |subscription| {
+		assert_eq!(subscription.subscription.namespace[0].text(), "ns");
+		assert_eq!(subscription.subscription.name.text(), "feed");
+		assert_eq!(subscription.columns.len(), 2);
+		assert_eq!(subscription.as_clause.nodes.len(), 1);
+		assert!(subscription.queue.partition_by.is_empty());
+		assert!(subscription.queue.dispatch.is_none());
+		assert!(subscription.queue.done.is_none());
+		assert!(subscription.queue.retry.is_none());
+	});
+}
+
+#[test]
+fn a_durable_subscription_takes_an_empty_with_block_and_an_empty_queue_block() {
+	for with in ["with {}", "with { queue: {} }"] {
+		with_durable_subscription(&format!("{with} {QUEUE_VIEW_AS}"), |subscription| {
+			assert!(subscription.queue.dispatch.is_none(), "{with}");
+			assert!(subscription.queue.partition_by.is_empty(), "{with}");
+		});
+	}
+}
+
+#[test]
+fn a_durable_subscription_carries_every_queue_option() {
+	let with = "with { queue: { partition: { by: { kind } }, fifo: { ordered_by: id }, retention: { done: 1h }, retry: { attempts: 3, backoff: 1s } } }";
+	with_durable_subscription(&format!("{with} {QUEUE_VIEW_AS}"), |subscription| {
+		assert_eq!(subscription.queue.partition_by, vec!["kind".to_string()]);
+		assert!(subscription.queue.done.is_some());
+		assert!(subscription.queue.retry.is_some());
+		let Some(AstQueueDispatch::Fifo(fifo)) = subscription.queue.dispatch else {
+			panic!("the fifo block must reach the plan");
+		};
+		assert_eq!(fifo.ordered_by.map(|t| t.fragment.text().to_string()), Some("id".to_string()));
+	});
+}
+
+#[test]
+fn a_durable_subscription_keeps_an_empty_fifo_block_apart_from_no_fifo_block() {
+	with_durable_subscription(&format!("with {{ queue: {{ fifo: {{}} }} }} {QUEUE_VIEW_AS}"), |subscription| {
+		let Some(AstQueueDispatch::Fifo(fifo)) = subscription.queue.dispatch else {
+			panic!("an explicit fifo block must not look like a missing one");
+		};
+		assert!(fifo.ordered_by.is_none());
+	});
+}
+
+#[test]
+fn a_queue_option_outside_the_queue_block_names_the_queue_key() {
+	let message = durable_subscription_error(&format!("with {{ fifo: {{}} }} {QUEUE_VIEW_AS}"));
+	assert!(message.contains("expected 'queue', found `fifo`"), "{message}");
+}
+
+#[test]
+fn a_durable_subscription_refuses_deduplicate_and_time() {
+	for (key, options) in [("deduplicate", "deduplicate: { by: { id } }"), ("time", "time: processing")] {
+		let message = durable_subscription_error(&format!("with {{ queue: {{ {options} }} }} {QUEUE_VIEW_AS}"));
+		assert!(message.contains(&format!("does not support `{key}`")), "{key}: {message}");
+	}
+}
+
+#[test]
+fn a_durable_subscription_needs_its_query() {
+	let message = durable_subscription_error("with { queue: {} } ;");
+	assert!(message.contains("'as'"), "{message}");
+}

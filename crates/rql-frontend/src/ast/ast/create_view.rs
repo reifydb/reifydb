@@ -51,6 +51,14 @@ pub struct AstQueueViewOptions<'bump> {
 	pub retry: Option<AstQueueRetry<'bump>>,
 }
 
+#[derive(Debug, Default)]
+pub struct AstQueueOptions<'bump> {
+	pub partition_by: Vec<String>,
+	pub dispatch: Option<AstQueueDispatch<'bump>>,
+	pub done: Option<AstQueueDone<'bump>>,
+	pub retry: Option<AstQueueRetry<'bump>>,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum AstTimestampPrecision {
 	Second,
@@ -68,6 +76,15 @@ pub struct AstCreateDeferredView<'bump> {
 	pub storage_kind: AstViewStorageKind,
 	pub settings: Option<AstRowSettings<'bump>>,
 	pub queue: Option<AstQueueViewOptions<'bump>>,
+}
+
+#[derive(Debug)]
+pub struct AstCreateDurableSubscription<'bump> {
+	pub token: Token<'bump>,
+	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
+	pub columns: Vec<AstColumnToCreate<'bump>>,
+	pub queue: AstQueueOptions<'bump>,
+	pub as_clause: AstStatement<'bump>,
 }
 
 #[derive(Debug)]

@@ -8,9 +8,10 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{
 	Compiler, LogicalPlan,
 	drop::node::{
-		DropBindingNode, DropDictionaryNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
-		DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode, DropSinkNode, DropSourceNode,
-		DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode, DropWindowedViewGroupNode,
+		DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode,
+		DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode,
+		DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
+		DropWindowedViewGroupNode,
 	},
 	security::{DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode, DropRoleNode},
 };
@@ -92,6 +93,12 @@ impl<'bump> Compiler<'bump> {
 			AstDrop::WindowedViewGroup(node) => {
 				Ok(LogicalPlan::DropWindowedViewGroup(DropWindowedViewGroupNode {
 					group: node.group,
+					if_exists: node.if_exists,
+				}))
+			}
+			AstDrop::DurableSubscription(node) => {
+				Ok(LogicalPlan::DropDurableSubscription(DropDurableSubscriptionNode {
+					subscription: node.subscription,
 					if_exists: node.if_exists,
 				}))
 			}

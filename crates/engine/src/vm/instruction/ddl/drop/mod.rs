@@ -6,6 +6,7 @@ pub mod authentication_method;
 pub mod binding;
 pub mod dependent;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod handler;
 pub mod identity;
 pub mod identity_attribute;

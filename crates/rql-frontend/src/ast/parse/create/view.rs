@@ -11,8 +11,8 @@ use crate::{
 			create::AstCreate,
 			create_object::{AstQueueDispatch, AstViewWithClause},
 			create_view::{
-				AstCreateDeferredView, AstCreateTransactionalView, AstQueueViewOptions,
-				AstViewStorageKind,
+				AstCreateDeferredView, AstCreateTransactionalView, AstQueueOptions,
+				AstQueueViewOptions, AstViewStorageKind,
 			},
 		},
 		identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
@@ -157,6 +157,40 @@ impl<'bump> Parser<'bump> {
 		let view = MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace);
 
 		self.consume_keyword(Keyword::With)?;
+		let AstQueueOptions {
+			partition_by,
+			dispatch,
+			done,
+			retry,
+		} = self.parse_queue_options()?;
+
+		let Some(dispatch) = dispatch else {
+			return Err(missing_queue_view_dispatch(&token));
+		};
+
+		let as_clause = self.parse_view_as_clause()?;
+
+		Ok(AstCreate::DeferredView(AstCreateDeferredView {
+			token,
+			view,
+			columns,
+			as_clause,
+			storage_kind: AstViewStorageKind::Queue {
+				partition_by,
+				dispatch: QueueDispatch::default(),
+				done: QueueDone::default(),
+				retry: QueueRetry::default(),
+			},
+			settings: None,
+			queue: Some(AstQueueViewOptions {
+				dispatch,
+				done,
+				retry,
+			}),
+		}))
+	}
+
+	pub(crate) fn parse_queue_options(&mut self) -> Result<AstQueueOptions<'bump>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut partition_by: Vec<String> = Vec::new();
@@ -210,30 +244,12 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseCurly)?;
 
-		let Some(dispatch) = dispatch else {
-			return Err(missing_queue_view_dispatch(&token));
-		};
-
-		let as_clause = self.parse_view_as_clause()?;
-
-		Ok(AstCreate::DeferredView(AstCreateDeferredView {
-			token,
-			view,
-			columns,
-			as_clause,
-			storage_kind: AstViewStorageKind::Queue {
-				partition_by,
-				dispatch: QueueDispatch::default(),
-				done: QueueDone::default(),
-				retry: QueueRetry::default(),
-			},
-			settings: None,
-			queue: Some(AstQueueViewOptions {
-				dispatch,
-				done,
-				retry,
-			}),
-		}))
+		Ok(AstQueueOptions {
+			partition_by,
+			dispatch,
+			done,
+			retry,
+		})
 	}
 
 	pub(crate) fn parse_transactional_view(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {

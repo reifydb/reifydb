@@ -9,7 +9,7 @@ use crate::{
 	interface::catalog::id::{
 		column::{ColumnId, ColumnPropertyId},
 		connector::{SinkId, SourceId},
-		object::{RelationshipId, TableId, ViewId, WindowedViewGroupId},
+		object::{DurableSubscriptionId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
 	},
 	key::{
 		any::field::{Field, KeyFields, Width},
@@ -150,6 +150,24 @@ impl WindowedViewGroupKey {
 	pub fn new(windowed_view_group: impl Into<WindowedViewGroupId>) -> Self {
 		Self {
 			windowed_view_group: windowed_view_group.into(),
+		}
+	}
+
+	pub fn full_scan() -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::kind(Self::TAG)
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = DurableSubscription)]
+pub struct DurableSubscriptionKey {
+	pub durable_subscription: DurableSubscriptionId,
+}
+
+impl DurableSubscriptionKey {
+	pub fn new(durable_subscription: impl Into<DurableSubscriptionId>) -> Self {
+		Self {
+			durable_subscription: durable_subscription.into(),
 		}
 	}
 

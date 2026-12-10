@@ -99,6 +99,13 @@ pub(crate) fn fingerprint_drop(buf: &mut FingerprintBuffer, node: &AstDrop<'_>) 
 			}
 			buf.write_str(n.group.name.text());
 		}
+		AstDrop::DurableSubscription(n) => {
+			buf.write_u8(0x17);
+			for ns in &n.subscription.namespace {
+				buf.write_str(ns.text());
+			}
+			buf.write_str(n.subscription.name.text());
+		}
 		AstDrop::Sink(n) => {
 			buf.write_u8(0x0E);
 			for ns in &n.sink.namespace {

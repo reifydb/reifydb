@@ -7,6 +7,7 @@ pub mod binding;
 pub mod column_block;
 pub mod config;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod flow;
 pub mod granted_role;
 pub mod handler;
@@ -51,6 +52,7 @@ use reifydb_core::{
 		column_block::ColumnBlock,
 		config::{Config, ConfigKey, GetConfig},
 		dictionary::Dictionary,
+		durable_subscription::DurableSubscription,
 		flow::{FlowEntry, FlowId},
 		handler::Handler,
 		id::{
@@ -58,7 +60,10 @@ use reifydb_core::{
 			column::ColumnBlockId,
 			connector::{BindingId, SinkId, SourceId},
 			index::PrimaryKeyId,
-			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+			object::{
+				DurableSubscriptionId, NamespaceId, RelationshipId, TableId, ViewId,
+				WindowedViewGroupId,
+			},
 			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 		},
 		identity::{
@@ -132,6 +137,7 @@ pub type MultiVersionAuthenticationMethod = MultiVersionContainer<Authentication
 pub type MultiVersionSource = MultiVersionContainer<Source>;
 pub type MultiVersionSink = MultiVersionContainer<Sink>;
 pub type MultiVersionWindowedViewGroup = MultiVersionContainer<WindowedViewGroup>;
+pub type MultiVersionDurableSubscription = MultiVersionContainer<DurableSubscription>;
 pub type MultiVersionRowSettings = MultiVersionContainer<RowSettings>;
 pub type MultiVersionConfig = MultiVersionContainer<Value>;
 pub type MultiVersionAuthentication = MultiVersionContainer<Authentication>;
@@ -269,6 +275,10 @@ pub struct CatalogCacheInner {
 
 	pub(crate) windowed_view_groups_by_name: SkipMap<(NamespaceId, String), WindowedViewGroupId>,
 
+	pub(crate) durable_subscriptions: SkipMap<DurableSubscriptionId, MultiVersionDurableSubscription>,
+
+	pub(crate) durable_subscriptions_by_name: SkipMap<(NamespaceId, String), DurableSubscriptionId>,
+
 	pub(crate) vtable_user: SkipMap<VTableId, Arc<VTable>>,
 
 	pub(crate) vtable_user_by_name: SkipMap<(NamespaceId, String), VTableId>,
@@ -366,6 +376,8 @@ impl CatalogCache {
 			sinks_by_name: SkipMap::new(),
 			windowed_view_groups: SkipMap::new(),
 			windowed_view_groups_by_name: SkipMap::new(),
+			durable_subscriptions: SkipMap::new(),
+			durable_subscriptions_by_name: SkipMap::new(),
 			vtable_user: SkipMap::new(),
 			vtable_user_by_name: SkipMap::new(),
 			row_shapes: SkipMap::new(),

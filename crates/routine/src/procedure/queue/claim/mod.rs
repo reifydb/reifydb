@@ -3,12 +3,15 @@
 
 use std::sync::LazyLock;
 
+use reifydb_catalog::catalog::Catalog;
+use reifydb_core::interface::catalog::queue::Queue;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -101,13 +104,25 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueClaim {
 		let now = ctx.runtime_context.clock.now();
 		let queue = resolve_queue_by_name(ctx.catalog, &mut *ctx.tx, &queue_name, &ctx.fragment)?;
 
-		let single = ctx.tx.single().clone();
-
-		let leases = lease_due_items(ctx, &single, &queue, &worker, count_max, lease_ttl, now)?;
-		span.record("claimed", leases.len());
-
-		claimed_columns(ctx, &queue, &worker, &leases)
+		claim_items(ctx.catalog, &mut *ctx.tx, now, &queue, &worker, count_max, lease_ttl)
 	}
+}
+
+pub fn claim_items(
+	catalog: &Catalog,
+	tx: &mut Transaction<'_>,
+	now: DateTime,
+	queue: &Queue,
+	worker: &str,
+	count_max: ClaimCount,
+	lease_ttl: Duration,
+) -> Result<ProcedureOutput, RoutineError> {
+	let single = tx.single().clone();
+
+	let leases = lease_due_items(tx, &single, queue, worker, count_max, lease_ttl, now)?;
+	Span::current().record("claimed", leases.len());
+
+	claimed_columns(catalog, tx, queue, worker, &leases)
 }
 
 fn non_empty_utf8(value: &Value, argument_index: usize) -> Result<String, RoutineError> {

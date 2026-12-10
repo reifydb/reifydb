@@ -69,7 +69,7 @@ pub fn subscriptions_durable() -> Arc<VTable> {
 				Column {
 					id: CONSUMER_ID,
 					name: "consumer_id".to_string(),
-					constraint: TypeConstraint::of(ValueType::Utf8),
+					constraint: TypeConstraint::optional_of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,
@@ -78,7 +78,7 @@ pub fn subscriptions_durable() -> Arc<VTable> {
 				Column {
 					id: CONSUMER_IDENTITY,
 					name: "consumer_identity".to_string(),
-					constraint: TypeConstraint::of(ValueType::IdentityId),
+					constraint: TypeConstraint::optional_of(ValueType::IdentityId),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,
@@ -87,7 +87,7 @@ pub fn subscriptions_durable() -> Arc<VTable> {
 				Column {
 					id: WORKER,
 					name: "worker".to_string(),
-					constraint: TypeConstraint::of(ValueType::Utf8),
+					constraint: TypeConstraint::optional_of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(7),
 					auto_increment: false,
@@ -96,7 +96,7 @@ pub fn subscriptions_durable() -> Arc<VTable> {
 				Column {
 					id: CONSUMER_SINCE,
 					name: "consumer_since".to_string(),
-					constraint: TypeConstraint::of(ValueType::DateTime),
+					constraint: TypeConstraint::optional_of(ValueType::DateTime),
 					properties: vec![],
 					index: ColumnIndex(8),
 					auto_increment: false,

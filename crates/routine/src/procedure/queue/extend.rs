@@ -14,10 +14,12 @@ use reifydb_routine_abi::{
 	error::{ArgumentType, QueueError, RoutineError},
 	output::ProcedureOutput,
 };
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
+		datetime::DateTime,
 		duration::Duration,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
@@ -80,61 +82,70 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 		let raw_token = utf8_arg(PROCEDURE, &args[0], 0)?;
 		let ttl = positive_duration(&args[1], 1)?;
 
-		let token = ClaimToken::parse(PROCEDURE, &ctx.fragment, &raw_token)?;
 		let now = ctx.runtime_context.clock.now();
 
-		let single = ctx.tx.single().clone();
-		let context = ctx.tx.context().clone();
-
-		let fragment = ctx.fragment.clone();
-		let stale = |reason: &str| -> RoutineError {
-			QueueError::ExtendStale {
-				procedure: PROCEDURE,
-				fragment: fragment.clone(),
-				token: raw_token.clone(),
-				reason: reason.to_string(),
-			}
-			.into()
-		};
-
-		let lock_key = QueuePartitionKey::new(token.queue, token.partition);
-		let mut tx = single.begin_command_ranged(
-			&context,
-			[&lock_key.encode()],
-			vec![QueueItemStateKey::partition_scan(token.queue, token.partition).encode()],
-		)?;
-
-		let state_key = QueueItemStateKey::new(token.queue, token.partition, token.row);
-		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
-			return Err(stale("the item has no scheduling state"));
-		};
-		let Some(mut state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
-			return Err(stale("the item's scheduling state is unreadable"));
-		};
-
-		if state.status != QueueItemStatus::Leased {
-			return Err(stale("the item is not leased"));
-		}
-		if state.attempt != token.attempt {
-			return Err(stale("the lease has been reissued under a later attempt"));
-		}
-
-		let requested = now.add_duration(&ttl)?;
-		let deadline = match state.lease_deadline {
-			Some(existing) if existing > requested => existing,
-			_ => requested,
-		};
-		state.lease_deadline = Some(deadline);
-
-		tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
-		tx.commit()?;
-
-		Ok(single_row_output([
-			("item", Value::Uint64(token.row.0)),
-			("attempt", Value::Uint32(token.attempt)),
-			("deadline", Value::DateTime(deadline)),
-		]))
+		extend_leases(&mut *ctx.tx, now, &ctx.fragment, &raw_token, ttl)
 	}
+}
+
+pub fn extend_leases(
+	tx: &mut Transaction<'_>,
+	now: DateTime,
+	fragment: &Fragment,
+	raw_token: &str,
+	ttl: Duration,
+) -> Result<ProcedureOutput, RoutineError> {
+	let token = ClaimToken::parse(PROCEDURE, fragment, raw_token)?;
+	let single = tx.single().clone();
+	let context = tx.context().clone();
+
+	let stale = |reason: &str| -> RoutineError {
+		QueueError::ExtendStale {
+			procedure: PROCEDURE,
+			fragment: fragment.clone(),
+			token: raw_token.to_string(),
+			reason: reason.to_string(),
+		}
+		.into()
+	};
+
+	let lock_key = QueuePartitionKey::new(token.queue, token.partition);
+	let mut tx = single.begin_command_ranged(
+		&context,
+		[&lock_key.encode()],
+		vec![QueueItemStateKey::partition_scan(token.queue, token.partition).encode()],
+	)?;
+
+	let state_key = QueueItemStateKey::new(token.queue, token.partition, token.row);
+	let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
+		return Err(stale("the item has no scheduling state"));
+	};
+	let Some(mut state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
+		return Err(stale("the item's scheduling state is unreadable"));
+	};
+
+	if state.status != QueueItemStatus::Leased {
+		return Err(stale("the item is not leased"));
+	}
+	if state.attempt != token.attempt {
+		return Err(stale("the lease has been reissued under a later attempt"));
+	}
+
+	let requested = now.add_duration(&ttl)?;
+	let deadline = match state.lease_deadline {
+		Some(existing) if existing > requested => existing,
+		_ => requested,
+	};
+	state.lease_deadline = Some(deadline);
+
+	tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
+	tx.commit()?;
+
+	Ok(single_row_output([
+		("item", Value::Uint64(token.row.0)),
+		("attempt", Value::Uint32(token.attempt)),
+		("deadline", Value::DateTime(deadline)),
+	]))
 }
 
 fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, RoutineError> {

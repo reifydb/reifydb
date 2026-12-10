@@ -26,6 +26,7 @@ pub enum AstDrop<'bump> {
 	Table(AstDropTable<'bump>),
 	View(AstDropView<'bump>),
 	WindowedViewGroup(AstDropWindowedViewGroup<'bump>),
+	DurableSubscription(AstDropDurableSubscription<'bump>),
 	RingBuffer(AstDropRingBuffer<'bump>),
 	Queue(AstDropQueue<'bump>),
 	Namespace(AstDropNamespace<'bump>),
@@ -60,6 +61,13 @@ pub struct AstDropWindowedViewGroup<'bump> {
 	pub token: Token<'bump>,
 	pub if_exists: bool,
 	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AstDropDurableSubscription<'bump> {
+	pub token: Token<'bump>,
+	pub if_exists: bool,
+	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

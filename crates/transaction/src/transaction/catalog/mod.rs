@@ -11,6 +11,7 @@ pub mod binding;
 pub mod column_block;
 pub mod config;
 pub mod dictionary;
+pub mod durable_subscription;
 pub mod flow;
 pub mod granted_role;
 pub mod handler;

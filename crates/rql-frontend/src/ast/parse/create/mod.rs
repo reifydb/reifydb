@@ -3,6 +3,7 @@
 
 mod column;
 mod dictionary;
+mod durable_subscription;
 mod handler;
 mod namespace;
 mod procedure;
@@ -40,6 +41,7 @@ use crate::{
 const QUEUE_OPTION_KEYS: &str = "'partition', 'fifo', 'deduplicate', 'retention', 'retry', or 'time'";
 const TIME_VALUES: &str = "'none', 'event(<column>)', or 'processing'";
 const QUEUE_VIEW_OPTION_KEYS: &str = "'partition', 'fifo', 'retention', or 'retry'";
+const DURABLE_SUBSCRIPTION_OPTION_KEYS: &str = "'queue'";
 const QUEUE_FIFO_KEYS: &str = "'ordered_by'";
 const QUEUE_DEDUPLICATE_KEYS: &str = "'by' or 'ttl'";
 const QUEUE_DONE_KEYS: &str = "'done'";
@@ -322,6 +324,14 @@ impl<'bump> Parser<'bump> {
 			self.consume_keyword(Keyword::Subscription)?;
 			self.consume_keyword(Keyword::Policy)?;
 			return self.parse_create_policy(token, AstPolicyTargetType::EphemeralSubscription);
+		}
+
+		if (self.consume_if(TokenKind::Keyword(Keyword::Durable))?).is_some() {
+			self.consume_keyword(Keyword::Subscription)?;
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_create_policy(token, AstPolicyTargetType::DurableSubscription);
+			}
+			return self.parse_durable_subscription(token);
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Primary))?).is_some() {

@@ -58,6 +58,8 @@ impl BaseVTable for SystemQueuePartitions {
 					Value::uint64(partition.counters.depth),
 					Value::uint64(partition.counters.in_flight),
 					Value::uint64(partition.counters.blocked_keys),
+					Value::uint64(partition.counters.dead),
+					Value::uint64(partition.counters.done),
 					partition
 						.oldest_due_at
 						.map(Value::DateTime)
@@ -69,7 +71,16 @@ impl BaseVTable for SystemQueuePartitions {
 		self.exhausted = true;
 		Ok(Some(Batch::new(
 			&self.vtable,
-			&["queue_id", "partition", "depth", "in_flight", "blocked_keys", "oldest_due_at"],
+			&[
+				"queue_id",
+				"partition",
+				"depth",
+				"in_flight",
+				"blocked_keys",
+				"dead",
+				"done",
+				"oldest_due_at",
+			],
 			rows,
 		)?))
 	}

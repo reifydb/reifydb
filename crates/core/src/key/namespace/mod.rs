@@ -12,7 +12,7 @@ use crate::{
 		id::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			connector::{BindingId, SinkId, SourceId},
-			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
+			object::{DurableSubscriptionId, NamespaceId, TableId, ViewId, WindowedViewGroupId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 	},
@@ -304,6 +304,33 @@ impl NamespaceWindowedViewGroupKey {
 		windowed_view_group: impl Into<WindowedViewGroupId>,
 	) -> EncodedKey {
 		Self::new(namespace, windowed_view_group).encode()
+	}
+
+	pub fn full_scan(namespace: NamespaceId) -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U64, namespace.0 as u128)])
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = NamespaceDurableSubscription)]
+pub struct NamespaceDurableSubscriptionKey {
+	pub namespace: NamespaceId,
+	pub durable_subscription: DurableSubscriptionId,
+}
+
+impl NamespaceDurableSubscriptionKey {
+	pub fn new(namespace: impl Into<NamespaceId>, durable_subscription: impl Into<DurableSubscriptionId>) -> Self {
+		Self {
+			namespace: namespace.into(),
+			durable_subscription: durable_subscription.into(),
+		}
+	}
+
+	pub fn encoded(
+		namespace: impl Into<NamespaceId>,
+		durable_subscription: impl Into<DurableSubscriptionId>,
+	) -> EncodedKey {
+		Self::new(namespace, durable_subscription).encode()
 	}
 
 	pub fn full_scan(namespace: NamespaceId) -> TaggedKeyBoundRange {

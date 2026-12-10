@@ -6,7 +6,8 @@ use reifydb_core::error::diagnostic::flow::{
 	flow_parent_operator_not_found, flow_unknown_diff_origin, flow_unknown_operator, flow_unsupported_operator,
 	sink::{
 		flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found, flow_sink_missing_series_key,
-		flow_sink_missing_system_column, flow_sink_not_a_source_family,
+		flow_sink_missing_system_column, flow_sink_missing_system_column_in_batch,
+		flow_sink_not_a_source_family,
 	},
 };
 use reifydb_value::error::{Diagnostic, IntoDiagnostic, ValueError};
@@ -101,6 +102,11 @@ pub enum FlowSinkError {
 		row_idx: usize,
 	},
 
+	#[error("batch is missing the '{column}' system column")]
+	MissingSystemColumnInBatch {
+		column: &'static str,
+	},
+
 	#[error("dictionary {dictionary_id} not found for view column '{column}'")]
 	DictionaryNotFound {
 		dictionary_id: String,
@@ -133,6 +139,9 @@ impl IntoDiagnostic for FlowSinkError {
 				column,
 				row_idx,
 			} => flow_sink_missing_system_column(column, row_idx),
+			FlowSinkError::MissingSystemColumnInBatch {
+				column,
+			} => flow_sink_missing_system_column_in_batch(column),
 			FlowSinkError::DictionaryNotFound {
 				dictionary_id,
 				column,

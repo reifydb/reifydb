@@ -34,7 +34,7 @@ use crate::{
 	},
 };
 
-fn queue_view_columns(columns: &[ViewColumnToCreate]) -> Vec<QueueColumnToCreate> {
+pub(crate) fn queue_view_columns(columns: &[ViewColumnToCreate]) -> Vec<QueueColumnToCreate> {
 	columns.iter()
 		.map(|column| QueueColumnToCreate {
 			name: column.name.clone(),
@@ -47,13 +47,50 @@ fn queue_view_columns(columns: &[ViewColumnToCreate]) -> Vec<QueueColumnToCreate
 		.collect()
 }
 
-fn change_column() -> ViewColumnToCreate {
+pub(crate) fn change_column() -> ViewColumnToCreate {
 	ViewColumnToCreate {
 		name: Fragment::internal(QueueView::CHANGE_COLUMN),
 		fragment: Fragment::internal(QueueView::CHANGE_COLUMN),
 		constraint: TypeConstraint::of(ValueType::Utf8),
 		dictionary_id: None,
 	}
+}
+
+pub(crate) fn source_rownum_column() -> ViewColumnToCreate {
+	ViewColumnToCreate {
+		name: Fragment::internal(QueueView::SOURCE_ROWNUM_COLUMN),
+		fragment: Fragment::internal(QueueView::SOURCE_ROWNUM_COLUMN),
+		constraint: TypeConstraint::of(ValueType::Uint64),
+		dictionary_id: None,
+	}
+}
+
+pub(crate) fn reject_reserved_queue_view_columns(
+	kind: CatalogObjectKind,
+	name: &str,
+	columns: &[ViewColumnToCreate],
+) -> Result<(), ValueError> {
+	if let Some(column) = columns.iter().find(|c| c.name.text() == QueueView::CHANGE_COLUMN) {
+		return Err(CatalogError::InvalidDefinition {
+			kind,
+			name: name.to_string(),
+			field: "column change",
+			reason: "is reserved on a queue view: the sink writes it on every item".to_string(),
+			fragment: column.name.clone(),
+		}
+		.into());
+	}
+	if let Some(column) = columns.iter().find(|c| c.name.text() == QueueView::SOURCE_ROWNUM_COLUMN) {
+		return Err(CatalogError::InvalidDefinition {
+			kind,
+			name: name.to_string(),
+			field: "column source_rownum",
+			reason: "the name is reserved for the source row number of a durable subscription".to_string(),
+			fragment: column.name.clone(),
+		}
+		.into());
+	}
+	Ok(())
 }
 
 impl<'bump> Compiler<'bump> {
@@ -69,18 +106,11 @@ impl<'bump> Compiler<'bump> {
 
 		let storage_kind = match ast.queue {
 			Some(options) => {
-				if let Some(column) = columns.iter().find(|c| c.name.text() == QueueView::CHANGE_COLUMN)
-				{
-					return Err(CatalogError::InvalidDefinition {
-						kind: CatalogObjectKind::View,
-						name: ast.view.name.text().to_string(),
-						field: "column change",
-						reason: "is reserved on a queue view: the sink writes it on every item"
-							.to_string(),
-						fragment: column.name.clone(),
-					}
-					.into());
-				}
+				reject_reserved_queue_view_columns(
+					CatalogObjectKind::View,
+					ast.view.name.text(),
+					&columns,
+				)?;
 				let queue_columns = queue_view_columns(&columns);
 				let partition_by = match ast.storage_kind {
 					AstViewStorageKind::Queue {

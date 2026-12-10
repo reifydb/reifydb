@@ -29,8 +29,9 @@ pub const IDENTITY_ATTRIBUTE: SequenceId = SequenceId(23);
 pub const RELATIONSHIP: SequenceId = SequenceId(24);
 pub const AUTHENTICATION_METHOD: SequenceId = SequenceId(25);
 pub const WINDOWED_VIEW_GROUP: SequenceId = SequenceId(26);
+pub const DURABLE_SUBSCRIPTION: SequenceId = SequenceId(27);
 
-pub const ALL: [(SequenceId, &str); 26] = [
+pub const ALL: [(SequenceId, &str); 27] = [
 	(NAMESPACE, "namespace"),
 	(SOURCE, "source"),
 	(COLUMN, "column"),
@@ -57,4 +58,5 @@ pub const ALL: [(SequenceId, &str); 26] = [
 	(RELATIONSHIP, "relationship"),
 	(AUTHENTICATION_METHOD, "authentication_method"),
 	(WINDOWED_VIEW_GROUP, "windowed_view_group"),
+	(DURABLE_SUBSCRIPTION, "durable_subscription"),
 ];

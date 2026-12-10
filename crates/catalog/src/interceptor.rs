@@ -313,6 +313,16 @@ impl PrePublishInterceptor for CatalogCacheInterceptor {
 			self.catalog.set_windowed_view_group(id, version, change.post.clone());
 		}
 
+		for change in &ctx.changes.durable_subscription {
+			let id = change
+				.post
+				.as_ref()
+				.or(change.pre.as_ref())
+				.map(|s| s.id)
+				.expect("Change must have either pre or post state");
+			self.catalog.set_durable_subscription(id, version, change.post.clone());
+		}
+
 		for change in &ctx.changes.config {
 			let key = change
 				.post

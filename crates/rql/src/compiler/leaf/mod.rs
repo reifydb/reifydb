@@ -156,6 +156,10 @@ impl InstructionCompiler {
 				self.emit(Instruction::DropWindowedViewGroup(node));
 				self.emit_output();
 			}
+			PhysicalPlan::DropDurableSubscription(node) => {
+				self.emit(Instruction::DropDurableSubscription(node));
+				self.emit_output();
+			}
 			PhysicalPlan::DropSink(node) => {
 				self.emit(Instruction::DropSink(node));
 				self.emit_output();
@@ -247,6 +251,9 @@ impl InstructionCompiler {
 			PhysicalPlan::CreateDeferredView(node) => self.compile_create_deferred_view(node)?,
 			PhysicalPlan::CreateDeferredWindowedViewGroup(node) => {
 				self.compile_create_deferred_windowed_view_group(node)?
+			}
+			PhysicalPlan::CreateDurableSubscription(node) => {
+				self.compile_create_durable_subscription(node)?
 			}
 			PhysicalPlan::CreateTransactionalView(node) => self.compile_create_transactional_view(node)?,
 			PhysicalPlan::AlterTable(node) => self.compile_alter_table(node)?,

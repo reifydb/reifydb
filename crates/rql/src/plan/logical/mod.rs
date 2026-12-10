@@ -38,14 +38,14 @@ use crate::{
 		control::{AssignNode, ConditionalNode, DeclareNode, DefineClosureNode, ForNode, LoopNode, WhileNode},
 		create::node::{
 			CreateBindingNode, CreateDeferredViewNode, CreateDeferredWindowedViewGroupNode,
-			CreateDictionaryNode, CreateEventNode, CreateMigrationNode, CreateNamespaceNode,
+			CreateDictionaryNode, CreateDurableSubscriptionNode, CreateEventNode, CreateMigrationNode, CreateNamespaceNode,
 			CreateProcedureNode, CreateQueueNode, CreateRelationshipNode, CreateRemoteNamespaceNode,
 			CreateRingBufferNode, CreateSequenceNode, CreateSeriesNode, CreateSinkNode, CreateSourceNode,
 			CreateSumTypeNode, CreateTableNode, CreateTestNode, CreateTransactionalViewNode, IndexColumn,
 			MigrateNode, PrimaryKeyColumn, RollbackMigrationNode, RunTestsNode,
 		},
 		drop::node::{
-			DropBindingNode, DropDictionaryNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
+			DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
 			DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode, DropSinkNode,
 			DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
 			DropWindowedViewGroupNode,
@@ -113,6 +113,7 @@ pub fn compile_logical<'b>(
 pub enum LogicalPlan<'bump> {
 	CreateDeferredView(CreateDeferredViewNode<'bump>),
 	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
+	CreateDurableSubscription(CreateDurableSubscriptionNode<'bump>),
 	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
 	CreateNamespace(CreateNamespaceNode<'bump>),
 	CreateRemoteNamespace(CreateRemoteNamespaceNode<'bump>),
@@ -151,6 +152,7 @@ pub enum LogicalPlan<'bump> {
 	DropSource(DropSourceNode<'bump>),
 	DropSink(DropSinkNode<'bump>),
 	DropWindowedViewGroup(DropWindowedViewGroupNode<'bump>),
+	DropDurableSubscription(DropDurableSubscriptionNode<'bump>),
 	DropProcedure(DropProcedureNode<'bump>),
 	DropHandler(DropHandlerNode<'bump>),
 	DropTest(DropTestNode<'bump>),

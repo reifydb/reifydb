@@ -12,7 +12,8 @@ use crate::{
 				AstCreateTable, AstCreateTest,
 			},
 			create_view::{
-				AstCreateDeferredView, AstCreateDeferredWindowedViewGroup, AstCreateTransactionalView,
+				AstCreateDeferredView, AstCreateDeferredWindowedViewGroup,
+				AstCreateDurableSubscription, AstCreateTransactionalView,
 			},
 			handler::{AstCreateEvent, AstCreateHandler, AstCreateMigration},
 			identity::{
@@ -33,6 +34,7 @@ use crate::{
 pub enum AstCreate<'bump> {
 	DeferredView(AstCreateDeferredView<'bump>),
 	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup<'bump>),
+	DurableSubscription(AstCreateDurableSubscription<'bump>),
 	TransactionalView(AstCreateTransactionalView<'bump>),
 	Namespace(AstCreateNamespace<'bump>),
 	RemoteNamespace(AstCreateRemoteNamespace<'bump>),

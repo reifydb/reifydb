@@ -126,6 +126,8 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::NamespaceSink => ReadFrom::Query,
 			KeyTag::WindowedViewGroup => ReadFrom::Query,
 			KeyTag::NamespaceWindowedViewGroup => ReadFrom::Query,
+			KeyTag::DurableSubscription => ReadFrom::Query,
+			KeyTag::NamespaceDurableSubscription => ReadFrom::Query,
 			KeyTag::RowSettings => ReadFrom::Query,
 			KeyTag::Procedure => ReadFrom::Query,
 			KeyTag::NamespaceProcedure => ReadFrom::Query,

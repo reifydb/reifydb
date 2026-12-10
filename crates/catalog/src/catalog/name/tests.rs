@@ -8,9 +8,13 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		binding::{BindingFormat, BindingProtocol},
-		id::object::NamespaceId,
+		id::{
+			column::ColumnId,
+			object::{NamespaceId, TableId},
+		},
 		procedure::{RqlTrigger, RunAs},
 		queue::{QueueDispatch, QueueDone, QueueRetry},
+		relationship::RelationshipCardinality,
 		series::{SeriesKey, TimestampPrecision},
 		view::View,
 	},
@@ -26,13 +30,15 @@ use reifydb_value::{
 	},
 };
 
-use super::NameAllowed;
+use super::{NameAllowed, QualifiedName};
 use crate::{
 	catalog::{
 		Catalog, binding::BindingToCreate, dictionary::DictionaryToCreate, flow::FlowToCreate,
-		handler::HandlerToCreate, procedure::ProcedureToCreate, queue::QueueToCreate, series::SeriesToCreate,
-		table::TableToCreate, test::TestToCreate, view::ViewToCreate,
+		handler::HandlerToCreate, procedure::ProcedureToCreate, queue::QueueToCreate,
+		relationship::RelationshipToCreate, series::SeriesToCreate, table::TableToCreate, test::TestToCreate,
+		view::ViewToCreate,
 	},
+	error::NameKind,
 	store::view::create::ViewStorage,
 	test_utils::{
 		create_flow, create_namespace, create_ringbuffer, create_sink, create_source, create_sumtype,
@@ -390,4 +396,45 @@ fn a_flow_name_is_refused_for_a_transactional_view() {
 		},
 	);
 	assert_taken_by(result, "flow");
+}
+
+#[test]
+fn the_subscription_queue_namespace_refuses_a_name_without_the_durable_allowance() {
+	let catalog = Catalog::testing();
+	let mut txn = create_test_admin_transaction();
+	let name = Fragment::internal("ds_1");
+	let err = catalog
+		.reject_name_taken(
+			&mut Transaction::Admin(&mut txn),
+			QualifiedName {
+				namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
+				name: &name,
+			},
+			NameKind::Table,
+		)
+		.expect_err("a plain create in the queue namespace must be refused");
+	assert_eq!(err.code, "CA_144", "{}", err.message);
+	assert_eq!(err.message, "namespace 'system::subscription::queue' is reserved for durable subscription queues");
+}
+
+#[test]
+fn a_relationship_in_the_subscription_queue_namespace_is_refused() {
+	let catalog = Catalog::testing();
+	let mut txn = create_test_admin_transaction();
+	let err = catalog
+		.create_relationship(
+			&mut txn,
+			RelationshipToCreate {
+				name: Fragment::internal("r"),
+				namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
+				source_table: TableId(1),
+				source_column: ColumnId(1),
+				target_table: TableId(2),
+				target_column: ColumnId(2),
+				junction: None,
+				cardinality: RelationshipCardinality::ManyToOne,
+			},
+		)
+		.expect_err("a relationship in the queue namespace must be refused");
+	assert_eq!(err.code, "CA_144", "{}", err.message);
 }

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod column;
+pub mod durable_subscription;
 pub mod find;
 pub mod flow;
 pub mod generator;

@@ -18,9 +18,13 @@ use reifydb_core::{
 		row::RowKey,
 	},
 };
-use reifydb_routine_abi::{context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::error::RoutineError;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{queue::scheduling::partition_counters_page, single::SingleTransaction};
+use reifydb_transaction::{
+	queue::scheduling::{lower_counter, partition_counters_page},
+	single::SingleTransaction,
+	transaction::Transaction,
+};
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, partition::Partition, queue::claim_count::ClaimCount,
 	row_number::RowNumber,
@@ -32,7 +36,7 @@ use crate::procedure::queue::claim::Lease;
 const CONTENTION_RETRIES: usize = 3;
 
 pub(crate) fn lease_due_items(
-	ctx: &mut ProcedureContext<'_, '_>,
+	tx: &mut Transaction<'_>,
 	single: &SingleTransaction,
 	queue: &Queue,
 	worker: &str,
@@ -40,7 +44,7 @@ pub(crate) fn lease_due_items(
 	lease_ttl: Duration,
 	now: DateTime,
 ) -> Result<Vec<Lease>, RoutineError> {
-	let context = ctx.tx.context().clone();
+	let context = tx.context().clone();
 	let mut leases = Vec::new();
 	for range in worker_partition_walk(queue, worker) {
 		let mut next = Some(range);
@@ -56,7 +60,7 @@ pub(crate) fn lease_due_items(
 
 				let need = count_max.count() as usize - leases.len();
 				leases.extend(lease_from_partition(
-					ctx, single, queue, partition, need, lease_ttl, now,
+					tx, single, queue, partition, need, lease_ttl, now,
 				)?);
 			}
 			next = page.next;
@@ -79,7 +83,7 @@ fn worker_partition_walk(queue: &Queue, worker: &str) -> [EncodedKeyRange; 2] {
 }
 
 fn lease_from_partition(
-	ctx: &mut ProcedureContext<'_, '_>,
+	tx: &mut Transaction<'_>,
 	single: &SingleTransaction,
 	queue: &Queue,
 	partition: Partition,
@@ -87,14 +91,14 @@ fn lease_from_partition(
 	lease_ttl: Duration,
 	now: DateTime,
 ) -> Result<Vec<Lease>, RoutineError> {
-	let context = ctx.tx.context().clone();
+	let context = tx.context().clone();
 	for _ in 0..=CONTENTION_RETRIES {
 		let candidates = due_candidates(&context, single, queue, partition, now, need)?;
 		if candidates.is_empty() {
 			return Ok(Vec::new());
 		}
 
-		let readable = readable_candidates(ctx, queue, &candidates)?;
+		let readable = readable_candidates(tx, queue, &candidates)?;
 		if readable.is_empty() {
 			return Ok(Vec::new());
 		}
@@ -109,12 +113,12 @@ fn lease_from_partition(
 }
 
 fn readable_candidates(
-	ctx: &mut ProcedureContext<'_, '_>,
+	tx: &mut Transaction<'_>,
 	queue: &Queue,
 	candidates: &[RowNumber],
 ) -> Result<Vec<RowNumber>, RoutineError> {
 	let keys: Vec<TaggedKey> = candidates.iter().map(|row| RowKey::new(queue.id, *row).into()).collect();
-	let stored = ctx.tx.get(&keys)?;
+	let stored = tx.get(&keys)?;
 	let mut readable = Vec::with_capacity(candidates.len());
 	for (row, stored) in candidates.iter().zip(stored) {
 		if stored.is_some() {
@@ -217,7 +221,7 @@ fn lease_candidates(
 			.remove(0)
 			.map(|stored| decode_queue_partition_counters(EncodedPodRow::view(&stored.bytes)))
 			.unwrap_or_default();
-		counters.depth = counters.depth.saturating_sub(leases.len() as u64);
+		counters.depth = lower_counter(queue.id, partition, "depth", counters.depth, leases.len() as u64)?;
 		counters.in_flight += leases.len() as u64;
 		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 	}

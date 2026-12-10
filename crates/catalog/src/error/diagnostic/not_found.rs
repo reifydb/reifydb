@@ -137,6 +137,11 @@ pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String
 				"windowed view group",
 				"ensure the windowed view group exists or create it first using `CREATE DEFERRED WINDOWED VIEW GROUP`".to_string(),
 			),
+			CatalogObjectKind::DurableSubscription => (
+				"CA_142",
+				"durable subscription",
+				"ensure the durable subscription exists or create it first using `CREATE DURABLE SUBSCRIPTION`".to_string(),
+			),
 			CatalogObjectKind::Token => (
 				"CA_139",
 				"token",

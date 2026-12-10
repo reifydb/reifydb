@@ -56,6 +56,15 @@ pub(crate) fn fingerprint_create(buf: &mut FingerprintBuffer, node: &BumpBox<'_,
 				write_statement(buf, stmt);
 			}
 		}
+		AstCreate::DurableSubscription(n) => {
+			buf.write_u8(0x1f);
+			for ns in &n.subscription.namespace {
+				buf.write_str(ns.text());
+			}
+			buf.write_str(n.subscription.name.text());
+			write_column_defs(buf, &n.columns);
+			write_statement(buf, &n.as_clause);
+		}
 		AstCreate::TransactionalView(n) => {
 			buf.write_u8(0x04);
 			for ns in &n.view.namespace {

@@ -89,3 +89,43 @@ fn test_queues_do_not_share_a_park_list() {
 	assert!(!theirs.wait_timeout(zero()), "a nudge must not cross queue boundaries");
 	assert_eq!(registry.parked(QueueId(2)), 1);
 }
+
+#[test]
+fn test_wake_all_wakes_every_waiter_of_the_queue() {
+	let registry = QueueWakeRegistry::new();
+	let queue = QueueId(4);
+
+	let first = park(&registry, queue);
+	let second = park(&registry, queue);
+	let third = park(&registry, queue);
+
+	registry.wake_all(queue);
+
+	assert!(first.wait_timeout(zero()));
+	assert!(second.wait_timeout(zero()), "wake_all must not stop at the oldest waiter");
+	assert!(third.wait_timeout(zero()));
+	assert_eq!(registry.parked(queue), 0, "woken waiters must leave the park list");
+}
+
+#[test]
+fn test_wake_all_wakes_no_waiter_of_another_queue() {
+	let registry = QueueWakeRegistry::new();
+
+	let mine = park(&registry, QueueId(1));
+	let theirs = park(&registry, QueueId(2));
+
+	registry.wake_all(QueueId(1));
+
+	assert!(mine.wait_timeout(zero()));
+	assert!(!theirs.wait_timeout(zero()), "wake_all must not cross queue boundaries");
+	assert_eq!(registry.parked(QueueId(2)), 1);
+}
+
+#[test]
+fn test_wake_all_on_a_queue_with_no_waiter_is_harmless() {
+	let registry = QueueWakeRegistry::new();
+
+	registry.wake_all(QueueId(8));
+
+	assert_eq!(registry.parked(QueueId(8)), 0);
+}

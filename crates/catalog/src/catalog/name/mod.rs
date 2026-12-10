@@ -25,6 +25,7 @@ pub struct NameAllowed {
 	pub queue: Option<QueueId>,
 	pub view: Option<ViewId>,
 	pub namespace: Option<NamespaceId>,
+	pub subscription_queue_namespace: bool,
 }
 
 impl Catalog {
@@ -48,6 +49,9 @@ impl Catalog {
 			namespace,
 			name,
 		} = target;
+		if !allowed.subscription_queue_namespace {
+			self.reject_subscription_queue_namespace(namespace, name)?;
+		}
 		let text = name.text();
 		let Some(existing) = self.find_name_holder(txn, namespace, text, creating, allowed)? else {
 			return Ok(());
@@ -60,6 +64,20 @@ impl Catalog {
 			fragment: name.clone(),
 		}
 		.into())
+	}
+
+	pub fn reject_subscription_queue_namespace(
+		&self,
+		namespace: NamespaceId,
+		name: &Fragment,
+	) -> Result<(), ValueError> {
+		if namespace == NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE {
+			return Err(CatalogError::DurableSubscriptionQueueNamespace {
+				fragment: name.clone(),
+			}
+			.into());
+		}
+		Ok(())
 	}
 
 	fn find_name_holder(
@@ -116,6 +134,11 @@ impl Catalog {
 			&& self.find_windowed_view_group_by_name(txn, namespace, text)?.is_some()
 		{
 			return Ok(Some(NameKind::WindowedViewGroup));
+		}
+		if creating != NameKind::DurableSubscription
+			&& self.find_durable_subscription_by_name(txn, namespace, text)?.is_some()
+		{
+			return Ok(Some(NameKind::DurableSubscription));
 		}
 		if creating != NameKind::Sink && self.find_sink_by_name(txn, namespace, text)?.is_some() {
 			return Ok(Some(NameKind::Sink));

@@ -116,6 +116,13 @@ impl<'bump> Parser<'bump> {
 			return self.parse_alter_policy(token, AstPolicyTargetType::EphemeralSubscription);
 		}
 
+		if self.current()?.is_keyword(Keyword::Durable) {
+			self.consume_keyword(Keyword::Durable)?;
+			self.consume_keyword(Keyword::Subscription)?;
+			self.consume_keyword(Keyword::Policy)?;
+			return self.parse_alter_policy(token, AstPolicyTargetType::DurableSubscription);
+		}
+
 		if self.current()?.is_keyword(Keyword::Feature) {
 			self.consume_keyword(Keyword::Feature)?;
 			self.consume_keyword(Keyword::Policy)?;

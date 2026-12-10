@@ -110,7 +110,7 @@ fn build_deferred_flow(view: &View) -> FlowToCreate {
 				View::Queue(queue) => Some(queue.queue),
 				_ => None,
 			},
-			namespace: None,
+			..NameAllowed::default()
 		},
 	}
 }

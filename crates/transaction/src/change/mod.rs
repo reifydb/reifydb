@@ -10,13 +10,14 @@ use reifydb_core::{
 		column_block::ColumnBlock,
 		config::Config,
 		dictionary::Dictionary,
+		durable_subscription::DurableSubscription,
 		flow::{FlowEntry, FlowId},
 		handler::Handler,
 		id::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::ColumnBlockId,
 			connector::BindingId,
-			object::{NamespaceId, TableId, ViewId},
+			object::{DurableSubscriptionId, NamespaceId, TableId, ViewId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 		identity::{
@@ -75,6 +76,7 @@ pub trait TransactionalChanges:
 	+ TransactionalSeriesChanges
 	+ TransactionalSinkChanges
 	+ TransactionalWindowedViewGroupChanges
+	+ TransactionalDurableSubscriptionChanges
 	+ TransactionalSourceChanges
 	+ TransactionalSumTypeChanges
 	+ TransactionalTableChanges
@@ -321,6 +323,17 @@ pub trait TransactionalWindowedViewGroupChanges {
 	fn is_windowed_view_group_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
 }
 
+pub trait TransactionalDurableSubscriptionChanges {
+	fn find_durable_subscription(&self, id: DurableSubscriptionId) -> Option<&DurableSubscription>;
+
+	fn find_durable_subscription_by_name(&self, namespace: NamespaceId, name: &str)
+	-> Option<&DurableSubscription>;
+
+	fn is_durable_subscription_deleted(&self, id: DurableSubscriptionId) -> bool;
+
+	fn is_durable_subscription_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
+}
+
 pub trait TransactionalMigrationChanges {
 	fn find_migration_by_name(&self, name: &str) -> Option<&Migration>;
 }
@@ -384,6 +397,8 @@ pub struct TransactionalCatalogChanges {
 	pub view: Vec<Change<View>>,
 
 	pub windowed_view_group: Vec<Change<WindowedViewGroup>>,
+
+	pub durable_subscription: Vec<Change<DurableSubscription>>,
 
 	pub row_settings: Vec<Change<(StorageId, RowSettings)>>,
 

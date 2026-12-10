@@ -54,6 +54,17 @@ pub struct CreateDeferredViewNode<'bump> {
 }
 
 #[derive(Debug)]
+pub struct CreateDurableSubscriptionNode<'bump> {
+	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
+	pub columns: Vec<ViewColumnToCreate>,
+	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub partition_by: Vec<String>,
+	pub dispatch: QueueDispatch,
+	pub done: QueueDone,
+	pub retry: QueueRetry,
+}
+
+#[derive(Debug)]
 pub struct CreateDeferredWindowedViewGroupNode<'bump> {
 	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
 	pub columns: Vec<ViewColumnToCreate>,

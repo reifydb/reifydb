@@ -5,6 +5,7 @@ mod authentication;
 mod authentication_method;
 mod binding;
 mod dictionary;
+mod durable_subscription;
 mod flow;
 mod handler;
 mod identity;

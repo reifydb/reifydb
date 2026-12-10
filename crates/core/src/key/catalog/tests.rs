@@ -644,6 +644,19 @@ fn windowed_view_group_key_encode_decode() {
 	assert_eq!(key, decoded);
 }
 
+use crate::{interface::catalog::id::object::DurableSubscriptionId, key::catalog::object::DurableSubscriptionKey};
+
+#[test]
+fn durable_subscription_key_encode_decode() {
+	let key = DurableSubscriptionKey {
+		durable_subscription: DurableSubscriptionId(0x1234),
+	};
+	let encoded = key.encode();
+	let decoded = DurableSubscriptionKey::decode(&encoded).unwrap();
+	assert_eq!(decoded.durable_subscription, DurableSubscriptionId(0x1234));
+	assert_eq!(key, decoded);
+}
+
 use crate::{interface::catalog::id::object::RelationshipId, key::catalog::object::RelationshipKey};
 
 #[test]
@@ -852,4 +865,31 @@ fn primary_key_key_encode_decode() {
 	let encoded = key.encode();
 	let decoded = PrimaryKeyKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.primary_key, PrimaryKeyId(0xABCD));
+}
+
+use crate::key::{any::TaggedKey, namespace::NamespaceDurableSubscriptionKey};
+
+#[test]
+fn durable_subscription_keys_carry_their_own_tags_and_order() {
+	let row = DurableSubscriptionKey::new(DurableSubscriptionId(5));
+	let link = NamespaceDurableSubscriptionKey::new(NamespaceId(3), DurableSubscriptionId(5));
+
+	assert_eq!(KeyTag::DurableSubscription as u8, 0x64);
+	assert_eq!(KeyTag::NamespaceDurableSubscription as u8, 0x65);
+	assert_eq!(DurableSubscriptionKey::TAG, KeyTag::DurableSubscription);
+	assert_eq!(NamespaceDurableSubscriptionKey::TAG, KeyTag::NamespaceDurableSubscription);
+
+	let row_bytes = row.encode();
+	let link_bytes = link.encode();
+	assert_eq!(DurableSubscriptionKey::decode(&row_bytes), Some(row.clone()));
+	assert_eq!(NamespaceDurableSubscriptionKey::decode(&link_bytes), Some(link.clone()));
+	assert_eq!(DurableSubscriptionKey::decode(&link_bytes), None);
+	assert_eq!(NamespaceDurableSubscriptionKey::decode(&row_bytes), None);
+
+	assert_eq!(TaggedKey::decode(&row_bytes).map(|key| key.kind()), Some(KeyTag::DurableSubscription));
+	assert_eq!(TaggedKey::decode(&link_bytes).map(|key| key.kind()), Some(KeyTag::NamespaceDurableSubscription));
+
+	let lower = DurableSubscriptionKey::new(DurableSubscriptionId(1)).encode();
+	let higher = DurableSubscriptionKey::new(DurableSubscriptionId(2)).encode();
+	assert!(higher < lower, "ordering not preserved");
 }

@@ -241,3 +241,45 @@ fn test_drop_enum_if_exists_qualified() {
 	assert_eq!(drop.sumtype.name.text(), "my_enum");
 	assert!(drop.cascade);
 }
+
+#[test]
+fn test_drop_durable_subscription_basic() {
+	let bump = Bump::new();
+	let source = "DROP DURABLE SUBSCRIPTION alice::orders_feed";
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, source, tokens);
+	let result = parser.parse_drop().unwrap();
+
+	let AstDrop::DurableSubscription(drop) = result else {
+		panic!("expected DurableSubscription")
+	};
+	assert!(!drop.if_exists);
+	assert_eq!(drop.subscription.namespace[0].text(), "alice");
+	assert_eq!(drop.subscription.name.text(), "orders_feed");
+}
+
+#[test]
+fn test_drop_durable_subscription_if_exists() {
+	let bump = Bump::new();
+	let source = "DROP DURABLE SUBSCRIPTION IF EXISTS alice::orders_feed";
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, source, tokens);
+	let result = parser.parse_drop().unwrap();
+
+	let AstDrop::DurableSubscription(drop) = result else {
+		panic!("expected DurableSubscription")
+	};
+	assert!(drop.if_exists);
+	assert_eq!(drop.subscription.name.text(), "orders_feed");
+}
+
+#[test]
+fn test_drop_durable_subscription_policy_stays_a_policy_drop() {
+	let bump = Bump::new();
+	let source = "DROP DURABLE SUBSCRIPTION POLICY orders_connect";
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, source, tokens);
+	let result = parser.parse_drop().unwrap();
+
+	assert!(matches!(result, AstDrop::Policy(_)));
+}

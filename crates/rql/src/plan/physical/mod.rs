@@ -35,7 +35,11 @@ use reifydb_core::{
 	common::JoinType,
 	expression::Expression,
 	interface::{
-		catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
+		catalog::{
+			namespace::Namespace,
+			queue::{QueueDispatch, QueueDone, QueueRetry},
+			ringbuffer::EvictionVisibility,
+		},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject},
 	},
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, JoinWith, LookupWith, WindowWith},
@@ -70,6 +74,7 @@ use crate::{
 pub enum PhysicalPlan<'bump> {
 	CreateDeferredView(CreateDeferredViewNode<'bump>),
 	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
+	CreateDurableSubscription(CreateDurableSubscriptionNode<'bump>),
 	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
 	CreateNamespace(CreateNamespaceNode),
 	CreateRemoteNamespace(nodes::create::CreateRemoteNamespaceNode),
@@ -106,6 +111,7 @@ pub enum PhysicalPlan<'bump> {
 	DropSource(nodes::drop::DropSourceNode),
 	DropSink(nodes::drop::DropSinkNode),
 	DropWindowedViewGroup(nodes::drop::DropWindowedViewGroupNode),
+	DropDurableSubscription(nodes::drop::DropDurableSubscriptionNode),
 	DropProcedure(nodes::drop::DropProcedureNode),
 	DropHandler(nodes::drop::DropHandlerNode),
 	DropTest(nodes::drop::DropTestNode),
@@ -215,6 +221,18 @@ pub struct CreateDeferredViewNode<'bump> {
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
+}
+
+#[derive(Debug)]
+pub struct CreateDurableSubscriptionNode<'bump> {
+	pub namespace: Namespace,
+	pub subscription: Fragment,
+	pub columns: Vec<ViewColumnToCreate>,
+	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub partition_by: Vec<String>,
+	pub dispatch: QueueDispatch,
+	pub done: QueueDone,
+	pub retry: QueueRetry,
 }
 
 #[derive(Debug)]

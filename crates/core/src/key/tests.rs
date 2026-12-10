@@ -275,7 +275,7 @@ use crate::{
 			column::ColumnBlockId,
 			connector::{BindingId, SinkId, SourceId},
 			index::PrimaryKeyId,
-			object::{ViewId, WindowedViewGroupId},
+			object::{DurableSubscriptionId, ViewId, WindowedViewGroupId},
 			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 		},
 	},
@@ -284,7 +284,10 @@ use crate::{
 			dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
 			handler::{BindingKey, HandlerKey, TestKey, VariantHandlerKey},
 			index::{IndexEntryKey, PrimaryKeyKey},
-			object::{SinkKey, SourceKey, ViewKey, ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey},
+			object::{
+				DurableSubscriptionKey, SinkKey, SourceKey, ViewKey, ViewQueueKey, ViewRingBufferKey,
+				WindowedViewGroupKey,
+			},
 		},
 		column::{ColumnBlockKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
@@ -295,9 +298,9 @@ use crate::{
 			TokenKey,
 		},
 		namespace::{
-			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
-			NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey, NamespaceSeriesKey,
-			NamespaceSinkKey, NamespaceSourceKey, NamespaceTestKey, NamespaceViewKey,
+			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceDurableSubscriptionKey, NamespaceFlowKey,
+			NamespaceHandlerKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey,
+			NamespaceSeriesKey, NamespaceSinkKey, NamespaceSourceKey, NamespaceTestKey, NamespaceViewKey,
 			NamespaceWindowedViewGroupKey,
 		},
 		operator::key::{OperatorByFlowKey, OperatorKey},
@@ -607,6 +610,15 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		KeyTag::NamespaceWindowedViewGroup => NamespaceWindowedViewGroupKey {
 			namespace: NamespaceId(1),
 			windowed_view_group: WindowedViewGroupId(1),
+		}
+		.encode(),
+		KeyTag::DurableSubscription => DurableSubscriptionKey {
+			durable_subscription: DurableSubscriptionId(1),
+		}
+		.encode(),
+		KeyTag::NamespaceDurableSubscription => NamespaceDurableSubscriptionKey {
+			namespace: NamespaceId(1),
+			durable_subscription: DurableSubscriptionId(1),
 		}
 		.encode(),
 		KeyTag::RowSettings => RowSettingsKey {

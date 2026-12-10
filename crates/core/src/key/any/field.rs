@@ -182,6 +182,8 @@ impl KeyFields for TaggedKey {
 			TaggedKey::NamespaceSink(key) => key.fields(),
 			TaggedKey::WindowedViewGroup(key) => key.fields(),
 			TaggedKey::NamespaceWindowedViewGroup(key) => key.fields(),
+			TaggedKey::DurableSubscription(key) => key.fields(),
+			TaggedKey::NamespaceDurableSubscription(key) => key.fields(),
 			TaggedKey::RowSettings(key) => key.fields(),
 			TaggedKey::Procedure(key) => key.fields(),
 			TaggedKey::NamespaceProcedure(key) => key.fields(),

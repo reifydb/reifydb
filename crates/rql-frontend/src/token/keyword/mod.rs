@@ -114,6 +114,7 @@ Sequence => "SEQUENCE",
 Series  => "SERIES",
 Subscription => "SUBSCRIPTION",
 Ephemeral => "EPHEMERAL",
+Durable => "DURABLE",
 Table  => "TABLE",
 Ringbuffer => "RINGBUFFER",
 Queue => "QUEUE",
@@ -239,6 +240,7 @@ static KEYWORD_MAP: LazyLock<HashMap<&'static str, Keyword>> = LazyLock::new(|| 
 	map.insert("SERIES", Keyword::Series);
 	map.insert("SUBSCRIPTION", Keyword::Subscription);
 	map.insert("EPHEMERAL", Keyword::Ephemeral);
+	map.insert("DURABLE", Keyword::Durable);
 	map.insert("TABLE", Keyword::Table);
 	map.insert("RINGBUFFER", Keyword::Ringbuffer);
 	map.insert("QUEUE", Keyword::Queue);

@@ -17,7 +17,10 @@ use reifydb_core::{
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_transaction::change::{QueueAckTransition, QueueRowAck, RowChange};
+use reifydb_transaction::{
+	change::{QueueAckTransition, QueueRowAck, RowChange},
+	transaction::Transaction,
+};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
@@ -115,20 +118,31 @@ pub(crate) fn record_outcome(
 	let now = ctx.runtime_context.clock.now();
 	let queue = resolve_queue_by_id(ctx.catalog, &mut *ctx.tx, token.queue, &ctx.fragment)?;
 
-	let state = live_state(ctx, &token)?;
-	let existing = existing_attempt(ctx, &token)?;
+	settle_items(&mut *ctx.tx, now, &queue, &token, outcome, response)
+}
+
+pub fn settle_items(
+	tx: &mut Transaction<'_>,
+	now: DateTime,
+	queue: &Queue,
+	token: &ClaimToken,
+	outcome: AttemptOutcome,
+	response: Option<String>,
+) -> Result<ProcedureOutput, RoutineError> {
+	let state = live_state(tx, token)?;
+	let existing = existing_attempt(tx, token)?;
 
 	let status = match (existing, state.as_ref()) {
 		(Some(record), Some(state)) if record.outcome == outcome => {
-			track(ctx, &queue, &token, state, outcome, now);
+			track(tx, queue, token, state, outcome, now);
 			STATUS_OK
 		}
 		(Some(record), None) if record.outcome == outcome => STATUS_REPEAT,
 		(Some(record), _) => {
 			let anomaly = format!("conflicting late ack: {}", outcome_name(outcome));
 			write_attempt(
-				ctx,
-				&token,
+				tx,
+				token,
 				QueueAttemptRecord {
 					anomaly: Some(anomaly),
 					..record
@@ -138,8 +152,8 @@ pub(crate) fn record_outcome(
 		}
 		(None, Some(state)) => {
 			write_attempt(
-				ctx,
-				&token,
+				tx,
+				token,
 				QueueAttemptRecord {
 					worker: token.worker.clone(),
 					outcome,
@@ -149,13 +163,13 @@ pub(crate) fn record_outcome(
 					anomaly: None,
 				},
 			)?;
-			track(ctx, &queue, &token, state, outcome, now);
+			track(tx, queue, token, state, outcome, now);
 			STATUS_OK
 		}
 		(None, None) => {
 			write_attempt(
-				ctx,
-				&token,
+				tx,
+				token,
 				QueueAttemptRecord {
 					worker: token.worker.clone(),
 					outcome,
@@ -186,13 +200,12 @@ pub(crate) fn outcome_columns() -> Vec<(String, TypeSpec)> {
 	])
 }
 
-fn live_state(ctx: &ProcedureContext<'_, '_>, token: &ClaimToken) -> Result<Option<QueueItemState>, RoutineError> {
-	let single = ctx.tx.single();
+fn live_state(tx: &Transaction<'_>, token: &ClaimToken) -> Result<Option<QueueItemState>, RoutineError> {
+	let single = tx.single();
 	let store = single.read_store();
 	let key = QueueItemStateKey::encoded(token.queue, token.partition, token.row);
 
-	let Some(stored) = SingleVersionGet::get(&store, ctx.tx.context(), slice::from_ref(&key))?.pop().flatten()
-	else {
+	let Some(stored) = SingleVersionGet::get(&store, tx.context(), slice::from_ref(&key))?.pop().flatten() else {
 		return Ok(None);
 	};
 	let Some(state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
@@ -206,30 +219,22 @@ fn live_state(ctx: &ProcedureContext<'_, '_>, token: &ClaimToken) -> Result<Opti
 	}
 }
 
-fn existing_attempt(
-	ctx: &mut ProcedureContext<'_, '_>,
-	token: &ClaimToken,
-) -> Result<Option<QueueAttemptRecord>, RoutineError> {
+fn existing_attempt(tx: &mut Transaction<'_>, token: &ClaimToken) -> Result<Option<QueueAttemptRecord>, RoutineError> {
 	let key = QueueAttemptKey::new(token.queue, token.row, token.attempt);
-	Ok(ctx.tx
-		.get(&[key.clone().into()])?
+	Ok(tx.get(&[key.clone().into()])?
 		.pop()
 		.flatten()
 		.and_then(|stored| decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes))))
 }
 
-fn write_attempt(
-	ctx: &mut ProcedureContext<'_, '_>,
-	token: &ClaimToken,
-	record: QueueAttemptRecord,
-) -> Result<(), RoutineError> {
+fn write_attempt(tx: &mut Transaction<'_>, token: &ClaimToken, record: QueueAttemptRecord) -> Result<(), RoutineError> {
 	let key = QueueAttemptKey::new(token.queue, token.row, token.attempt);
-	ctx.tx.set(vec![(key.clone().into(), encode_queue_attempt(&record).into())])?;
+	tx.set(vec![(key.clone().into(), encode_queue_attempt(&record).into())])?;
 	Ok(())
 }
 
 fn track(
-	ctx: &mut ProcedureContext<'_, '_>,
+	tx: &mut Transaction<'_>,
 	queue: &Queue,
 	token: &ClaimToken,
 	state: &QueueItemState,
@@ -249,7 +254,7 @@ fn track(
 		},
 	};
 
-	ctx.tx.track_row_change(&[RowChange::QueueAck(QueueRowAck {
+	tx.track_row_change(&[RowChange::QueueAck(QueueRowAck {
 		queue_id: token.queue,
 		partition: token.partition,
 		key_hash: queue.ordered_by().is_some().then_some(state.key_hash),

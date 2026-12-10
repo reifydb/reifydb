@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::pod::EncodedPodRow,
 };
 use reifydb_core::{
+	error::diagnostic::queue::counter_underflow,
 	interface::{
 		catalog::{
 			id::buffer::QueueId,
@@ -28,6 +29,7 @@ use reifydb_core::{
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{
 	error::ValueError,
+	return_error,
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
 use tracing::debug;
@@ -37,7 +39,8 @@ use crate::{
 	queue::{
 		chain::{ChainHead, ChainOverlay, chain_add, chain_peek},
 		scheduling::transitions::{
-			TransitionTarget, adjust_counters, apply_state_transition, expose_due, read_counters,
+			SettledItems, TransitionTarget, adjust_counters, apply_state_transition, expose_due,
+			read_counters,
 		},
 	},
 	single::SingleTransaction,
@@ -53,9 +56,42 @@ pub struct QueueAdmission {
 	pub not_before: Option<DateTime>,
 }
 
+pub(crate) enum TransitionEnd {
+	Done,
+	Dead,
+	Requeued,
+}
+
 pub(crate) struct TransitionEffect {
-	requeued: bool,
+	end: TransitionEnd,
 	blocked_delta: i64,
+}
+
+pub fn lower_counter(
+	queue: QueueId,
+	partition: Partition,
+	counter: &'static str,
+	current: u64,
+	delta: u64,
+) -> Result<u64, ValueError> {
+	let Some(lowered) = current.checked_sub(delta) else {
+		return_error!(counter_underflow(queue, partition, counter, current, delta));
+	};
+	Ok(lowered)
+}
+
+pub(crate) fn shift_counter(
+	queue: QueueId,
+	partition: Partition,
+	counter: &'static str,
+	current: u64,
+	delta: i64,
+) -> Result<u64, ValueError> {
+	if delta < 0 {
+		lower_counter(queue, partition, counter, current, delta.unsigned_abs())
+	} else {
+		Ok(current + delta.unsigned_abs())
+	}
 }
 
 pub struct PartitionCounterPage {
@@ -163,7 +199,8 @@ pub fn admit_ready_items(
 	if admitted > 0 {
 		let mut counters = read_counters(&mut tx, &lock_key)?;
 		counters.depth += admitted;
-		counters.blocked_keys = counters.blocked_keys.saturating_add_signed(blocked_delta);
+		counters.blocked_keys =
+			shift_counter(queue, partition, "blocked_keys", counters.blocked_keys, blocked_delta)?;
 		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 	}
 
@@ -192,9 +229,7 @@ pub fn apply_ack_transitions(
 	tx.get::<TaggedKey>(&keys)?;
 
 	let mut overlay = ChainOverlay::default();
-	let mut applied = 0u64;
-	let mut requeued = 0u64;
-	let mut blocked_delta = 0i64;
+	let mut settled = SettledItems::default();
 	for ack in acks {
 		let state_key = QueueItemStateKey::new(queue, partition, ack.row_number);
 		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
@@ -230,20 +265,16 @@ pub fn apply_ack_transitions(
 			&mut state,
 			&ack.transition,
 		)?;
-		if effect.requeued {
-			requeued += 1;
-		}
-		blocked_delta += effect.blocked_delta;
-		applied += 1;
+		settled.record(&effect);
 	}
 
-	if applied > 0 {
-		adjust_counters(&mut tx, &lock_key, applied, requeued, blocked_delta)?;
+	if settled.applied() > 0 {
+		adjust_counters(&mut tx, &lock_key, &settled)?;
 	}
 
 	tx.commit()?;
 
-	Ok(applied)
+	Ok(settled.applied())
 }
 
 pub struct ExpiredLease {
@@ -311,7 +342,9 @@ pub fn apply_timeout_transitions(
 			&mut state,
 			transition,
 		)?;
-		adjust_counters(&mut tx, &lock_key, 1, u64::from(effect.requeued), effect.blocked_delta)?;
+		let mut settled = SettledItems::default();
+		settled.record(&effect);
+		adjust_counters(&mut tx, &lock_key, &settled)?;
 		applied.push(true);
 	}
 	tx.commit()?;
@@ -376,7 +409,8 @@ pub fn apply_replay_transition(
 
 	let mut counters = read_counters(&mut tx, &lock_key)?;
 	counters.depth += 1;
-	counters.blocked_keys = counters.blocked_keys.saturating_add_signed(blocked_delta);
+	counters.blocked_keys = shift_counter(queue, partition, "blocked_keys", counters.blocked_keys, blocked_delta)?;
+	counters.dead = lower_counter(queue, partition, "dead", counters.dead, 1)?;
 	tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 
 	tx.commit()?;
@@ -405,35 +439,49 @@ pub fn remove_item_states(
 	let keys: Vec<_> = rows.iter().map(|row| QueueItemStateKey::new(queue, partition, *row)).collect();
 	tx.get(&keys)?;
 
-	let mut removed = 0u64;
+	let mut dead = 0u64;
+	let mut done = 0u64;
 	for row in rows {
 		let state_key = QueueItemStateKey::new(queue, partition, *row);
 		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 			continue;
 		};
 		let Some(state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
-			tx.remove(from_ref(&state_key))?;
-			removed += 1;
-			continue;
+			return_internal_error!(
+				"queue {} partition {} item {} holds an item state that does not decode",
+				queue.0,
+				partition.0,
+				row.0
+			);
 		};
 
-		if state.status != QueueItemStatus::Done && state.status != QueueItemStatus::Dead {
-			debug!(
-				queue = queue.0,
-				partition = partition.0,
-				item = row.0,
-				"queue expire skipped an item that stopped being terminal under it"
-			);
-			continue;
+		match state.status {
+			QueueItemStatus::Done => done += 1,
+			QueueItemStatus::Dead => dead += 1,
+			QueueItemStatus::Ready | QueueItemStatus::Leased | QueueItemStatus::Parked => {
+				debug!(
+					queue = queue.0,
+					partition = partition.0,
+					item = row.0,
+					"queue expire skipped an item that stopped being terminal under it"
+				);
+				continue;
+			}
 		}
 
 		tx.remove(from_ref(&state_key))?;
-		removed += 1;
+	}
+
+	if dead + done > 0 {
+		let mut counters = read_counters(&mut tx, &lock_key)?;
+		counters.dead = lower_counter(queue, partition, "dead", counters.dead, dead)?;
+		counters.done = lower_counter(queue, partition, "done", counters.done, done)?;
+		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 	}
 
 	tx.commit()?;
 
-	Ok(removed)
+	Ok(dead + done)
 }
 
 pub fn remove_queue_scheduling_state(
@@ -451,6 +499,7 @@ pub fn remove_queue_scheduling_state(
 	let ranges = vec![
 		QueueItemStateKey::queue_scan(queue).encode(),
 		QueueDueKey::queue_scan(queue).encode(),
+		QueueKeyActiveKey::queue_scan(queue).encode(),
 		QueuePartitionKey::queue_scan(queue).encode(),
 	];
 

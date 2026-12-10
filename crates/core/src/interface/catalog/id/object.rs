@@ -376,3 +376,71 @@ impl<'de> Deserialize<'de> for WindowedViewGroupId {
 		deserializer.deserialize_u64(U64Visitor)
 	}
 }
+
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]
+pub struct DurableSubscriptionId(pub u64);
+
+impl Display for DurableSubscriptionId {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Display::fmt(&self.0, f)
+	}
+}
+
+impl Deref for DurableSubscriptionId {
+	type Target = u64;
+
+	fn deref(&self) -> &Self::Target {
+		&self.0
+	}
+}
+
+impl PartialEq<u64> for DurableSubscriptionId {
+	fn eq(&self, other: &u64) -> bool {
+		self.0.eq(other)
+	}
+}
+
+impl From<DurableSubscriptionId> for u64 {
+	fn from(value: DurableSubscriptionId) -> Self {
+		value.0
+	}
+}
+
+impl From<u64> for DurableSubscriptionId {
+	fn from(value: u64) -> Self {
+		Self(value)
+	}
+}
+
+impl Serialize for DurableSubscriptionId {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: Serializer,
+	{
+		serializer.serialize_u64(self.0)
+	}
+}
+
+impl<'de> Deserialize<'de> for DurableSubscriptionId {
+	fn deserialize<D>(deserializer: D) -> Result<DurableSubscriptionId, D::Error>
+	where
+		D: Deserializer<'de>,
+	{
+		struct U64Visitor;
+
+		impl Visitor<'_> for U64Visitor {
+			type Value = DurableSubscriptionId;
+
+			fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+				formatter.write_str("an unsigned 64-bit number")
+			}
+
+			fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+				Ok(DurableSubscriptionId(value))
+			}
+		}
+
+		deserializer.deserialize_u64(U64Visitor)
+	}
+}
