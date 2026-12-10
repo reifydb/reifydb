@@ -3689,10 +3689,11 @@ fn a_wait_seen_on_several_drains_is_one_span_from_the_first_sighting() {
 #[test]
 fn a_handled_message_is_one_handle_span_named_after_its_kind() {
 	recording(|spans| {
-		let (_te, actor, sink, _ticks) = expire_actor();
+		let (_te, actor, sink, ticks) = expire_actor();
 		let mut harness = TestHarness::new(actor);
 
 		hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
+		next_expire_commit(&ticks);
 
 		let closed = spans.closed.lock().unwrap().clone();
 		let handled: Vec<_> = closed.iter().filter(|(name, _)| *name == "flow::actor::handle").collect();
