@@ -68,7 +68,7 @@ fn system_column_ids_are_reserved_unique_and_below_user_range() {
 		}
 	}
 
-	assert_eq!(count, 4 * 6 + 16 + 7 + 10 + 14, "expected exactly 71 reserved system column ids");
+	assert_eq!(count, 4 * 6 + 16 + 7 + 11 + 14, "expected exactly 72 reserved system column ids");
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn snapshot_column_arrays_have_expected_widths() {
 	}
 	assert_eq!(arrays[4].len(), 16, "spans snapshot series must declare 16 column ids");
 	assert_eq!(arrays[5].len(), 7, "epoch snapshot series must declare 7 column ids");
-	assert_eq!(arrays[6].len(), 10, "lifecycle snapshot series must declare 10 column ids");
+	assert_eq!(arrays[6].len(), 11, "lifecycle snapshot series must declare 11 column ids");
 	assert_eq!(arrays[7].len(), 14, "storage snapshot series must declare 14 column ids");
 }
 

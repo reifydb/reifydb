@@ -12,7 +12,7 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
-	lifecycle::class::InstantFloor,
+	lifecycle::class::{InstantFloor, LifecycleClass},
 	retry::is_conflict,
 };
 use reifydb_engine::{
@@ -137,6 +137,7 @@ impl Evictor {
 				other => return other.map(|_| ()),
 			}
 		}
+		self.plane.record_abandoned_partition_cleanup(LifecycleClass::RowTtl);
 		Ok(())
 	}
 

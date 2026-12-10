@@ -69,6 +69,7 @@ pub(crate) fn lifecycle_rows(metrics: &LifecycleMetrics) -> Vec<MetricsRow> {
 				counter_count("stuck_slices", snapshot.stuck_slices),
 				counter_count("budget_exhausted_slices", snapshot.budget_exhausted_slices),
 				counter_count("gated_slices", snapshot.gated_slices),
+				counter_count("abandoned_partition_cleanups", snapshot.abandoned_partition_cleanups),
 			];
 			MetricsRow {
 				dimensions: vec![Value::Utf8(class.name().to_string()), binding],

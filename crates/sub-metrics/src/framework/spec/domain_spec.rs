@@ -320,6 +320,7 @@ impl MetricsDomain {
 					counter("stuck_slices", ValueType::Uint64),
 					counter("budget_exhausted_slices", ValueType::Uint64),
 					counter("gated_slices", ValueType::Uint64),
+					counter("abandoned_partition_cleanups", ValueType::Uint64),
 				],
 				has_total: true,
 			},
