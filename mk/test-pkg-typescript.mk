@@ -5,10 +5,12 @@
 # TypeScript Package Testing
 # =============================================================================
 
-.PHONY: test-pkg-typescript
+.PHONY: test-pkg-typescript test-pkg-typescript-run
 
 # Run TypeScript tests against a testcontainer built from this workspace
-test-pkg-typescript: build-workspace build-wasm build-pkg-typescript
+test-pkg-typescript: build-workspace build-wasm build-pkg-typescript test-pkg-typescript-run
+
+test-pkg-typescript-run:
 	@echo "🧪 Running TypeScript tests..."
 	@if [ -d "pkg/typescript" ]; then \
 		./scripts/test-pkg-typescript.sh; \

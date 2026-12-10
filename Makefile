@@ -55,7 +55,7 @@ help:
 	@echo "  📋 Main Targets"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "help" "Show this help message"
-	@printf "  %-25s %s\n" "all" "Full CI/CD pipeline (format, check, build, test, push)"
+	@printf "  %-25s %s\n" "all" "Full CI/CD pipeline (format, check, build, test, push; LANES=1 runs it in one lane)"
 	@printf "  %-25s %s\n" "rebase" "Rebase reifydb and test siblings, clone missing ones"
 	@echo ""
 	@echo "  🧪 Testing"
@@ -158,8 +158,44 @@ help:
 # Main Pipeline Targets
 # =============================================================================
 
+LANES ?= 2
+
 .PHONY: all
+ifeq ($(LANES),1)
 all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
+else ifeq ($(LANES),2)
+all: pull-siblings format-check check-workspace precheck-all build
+	@./scripts/run-lanes.sh $(MAKE)
+	@$(MAKE) --no-print-directory push-siblings
+	@$(MAKE) --no-print-directory push
+else
+$(error LANES must be 1 or 2, got $(LANES))
+endif
+
+.PHONY: lane-one
+lane-one: test-workspace test-dst-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
+
+.PHONY: lane-two
+lane-two: check-code-quality test-fuzz test-pkg-typescript-run test-projects test-examples
+
+.PHONY: test-siblings
+test-siblings:
+	cd $(TEST_SUITE_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_CRATE_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_CHAOS_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_QUERY_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_DST_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) test-from-parent
+
+.PHONY: push-siblings
+push-siblings:
+	cd $(TEST_SUITE_DIR) && $(MAKE) push
+	cd $(TEST_CRATE_DIR) && $(MAKE) push
+	cd $(TEST_CHAOS_DIR) && $(MAKE) push
+	cd $(TEST_QUERY_DIR) && $(MAKE) push
+	cd $(TEST_DST_DIR) && $(MAKE) push
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) push
+	cd $(TEST_FUZZ_DIR) && $(MAKE) push
 
 .PHONY: precheck
 precheck: format-check check-code-quality check-workspace
