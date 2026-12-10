@@ -29,9 +29,9 @@ const DELETE_STATUS_PAGE = rql.write([])<{ id: Uuid7Value }>`CALL uptime::delete
 function monitorIdsByPage(rows: readonly StatusPageMonitorRow[]): Map<string, string[]> {
   const byPage = new Map<string, string[]>()
   for (const row of [...rows].sort((a, b) => a.position - b.position)) {
-    const ids = byPage.get(row.statusPageId) ?? []
-    ids.push(row.monitorId)
-    byPage.set(row.statusPageId, ids)
+    const ids = byPage.get(row.status_page_id) ?? []
+    ids.push(row.monitor_id)
+    byPage.set(row.status_page_id, ids)
   }
   return byPage
 }
@@ -41,7 +41,7 @@ function toStatusPage(row: StatusPageRow, monitorIds: Map<string, string[]>): St
     id: row.id,
     slug: row.slug,
     title: row.title,
-    created_at: row.createdAt.toISOString(),
+    created_at: row.created_at.toISOString(),
     monitor_ids: monitorIds.get(row.id) ?? [],
   }
 }

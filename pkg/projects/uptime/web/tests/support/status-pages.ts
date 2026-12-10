@@ -53,7 +53,7 @@ export async function readMembers(
   pageId: string,
 ): Promise<{ monitorId: string; position: number }[]> {
   const rows = await queryRoot(db, membersOfPage, { id: new Uuid7Value(pageId) })
-  return rows.map(({ monitorId, position }) => ({ monitorId, position })).sort((a, b) => a.position - b.position)
+  return rows.map(({ monitor_id, position }) => ({ monitorId: monitor_id, position })).sort((a, b) => a.position - b.position)
 }
 
 export async function countMembers(db: TestDb): Promise<number> {

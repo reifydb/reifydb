@@ -49,38 +49,38 @@ function toMonitor(row: MonitorRow): Monitor {
     target: row.target,
     interval_ms: durationMs(row.interval) ?? 0,
     timeout_ms: durationMs(row.timeout) ?? 0,
-    http_method: orNull(row.httpMethod),
-    expected_status: orNull(row.expectedStatus),
+    http_method: orNull(row.http_method),
+    expected_status: orNull(row.expected_status),
     keyword: orNull(row.keyword),
-    expected_ip: orNull(row.expectedIp),
-    failure_threshold: row.failureThreshold,
+    expected_ip: orNull(row.expected_ip),
+    failure_threshold: row.failure_threshold,
     enabled: row.enabled,
     status: row.status as MonitorStatus,
-    created_at: row.createdAt.toISOString(),
-    last_checked_at: orNull(row.lastCheckedAt.map((d) => d.toISOString())),
-    consecutive_failures: row.consecutiveFailures,
+    created_at: row.created_at.toISOString(),
+    last_checked_at: orNull(row.last_checked_at.map((d) => d.toISOString())),
+    consecutive_failures: row.consecutive_failures,
   }
 }
 
 function toResult(row: ResultRow): Result {
   return {
-    region_id: row.regionId,
+    region_id: row.region_id,
     probe: orNull(row.probe),
-    checked_at: row.checkedAt.toISOString(),
+    checked_at: row.checked_at.toISOString(),
     success: row.success,
-    response_time_ms: orNull(row.responseTime.map(durationMs)),
-    status_code: orNull(row.statusCode),
+    response_time_ms: orNull(row.response_time.map(durationMs)),
+    status_code: orNull(row.status_code),
     error: orNull(row.error),
   }
 }
 
 function toMonitorRegion(row: MonitorRegionRow): MonitorRegion {
   return {
-    monitor_id: row.monitorId,
-    region_id: row.regionId,
+    monitor_id: row.monitor_id,
+    region_id: row.region_id,
     status: row.status as MonitorStatus,
-    last_checked_at: orNull(row.lastCheckedAt.map((d) => d.toISOString())),
-    consecutive_failures: row.consecutiveFailures,
+    last_checked_at: orNull(row.last_checked_at.map((d) => d.toISOString())),
+    consecutive_failures: row.consecutive_failures,
   }
 }
 
@@ -131,10 +131,10 @@ export function useLiveDaily(): Map<string, DailyUptime[]> {
     const byMonitor = new Map<string, Map<string, DailyUptime>>()
     const bucket = (row: DailyRow): DailyUptime => {
       const day = isoDay(row.day)
-      let days = byMonitor.get(row.monitorId)
+      let days = byMonitor.get(row.monitor_id)
       if (days == null) {
         days = new Map()
-        byMonitor.set(row.monitorId, days)
+        byMonitor.set(row.monitor_id, days)
       }
       let b = days.get(day)
       if (b == null) {
@@ -178,7 +178,7 @@ export function useMonitorRegions(monitorId: string): { data: MonitorRegion[]; r
   const data = useMemo(
     () =>
       entry.data
-        .filter((mr) => mr.monitorId === monitorId)
+        .filter((mr) => mr.monitor_id === monitorId)
         .map(toMonitorRegion)
         .sort(byRegionId),
     [entry.data, monitorId],
