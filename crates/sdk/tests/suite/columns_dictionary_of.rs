@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 use reifydb_codec::row::shape::RowShapeField;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -72,7 +74,7 @@ fn extern_c_columns_answer_exactly_like_in_process_columns() {
 		vec![Diff::insert(batch.rows().to_vec())],
 		DateTime::default(),
 	);
-	let mut shapes = InputShapes::new(batch.layout().clone()).unwrap();
+	let mut shapes = InputShapes::new(batch.layout().clone(), &HashMap::new()).unwrap();
 	let mut arena = Arena::new();
 	let extern_c = arena.marshal_change(&change, &mut shapes).unwrap();
 	// SAFETY: `extern_c` points into `arena`, which outlives every read below.

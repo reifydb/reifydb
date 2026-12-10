@@ -116,9 +116,9 @@ impl Aggregation {
 		let aggregate_fields = aggregate_output_names.iter().enumerate().map(|(index, name)| {
 			let declared =
 				bare_outputs.as_ref().and_then(|bare| slot_types.get(bare[index]).cloned().flatten());
-			let value_type = match declared {
-				Some(declared) => ValueType::Option(Box::new(declared)),
-				None => ValueType::Any,
+			let value_type = match declared.map(|declared| declared.inner_type().clone()) {
+				Some(inner) if inner != ValueType::Any => ValueType::Option(Box::new(inner)),
+				_ => ValueType::Any,
 			};
 			(name.clone(), FieldType::from(value_type))
 		});

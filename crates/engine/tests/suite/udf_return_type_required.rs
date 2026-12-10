@@ -31,10 +31,10 @@ fn an_untyped_udf_whose_body_calls_a_procedure_without_declared_output_asks_for_
 	// A procedure with no declared output can only be typed by running it, which typing must never do.
 	let t = TestEngine::new();
 	assert_eq!(
-		error(&t, "UDF g ($x) { RETURN subscription::inspect($x) }; from [{ a: 1 }, { a: 2 }] map { v: g(a) }"),
+		error(&t, "UDF g ($x) { RETURN subscription::ephemeral::inspect($x) }; from [{ a: 1 }, { a: 2 }] map { v: g(a) }"),
 		(
 			"CALLABLE_003".to_string(),
-			"function `g` needs a declared return type: its body uses the procedure subscription::inspect, which declares no output, which cannot be typed at compile"
+			"function `g` needs a declared return type: its body uses the procedure subscription::ephemeral::inspect, which declares no output, which cannot be typed at compile"
 				.to_string()
 		)
 	);

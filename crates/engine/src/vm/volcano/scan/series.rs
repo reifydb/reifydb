@@ -173,6 +173,9 @@ impl SeriesScanNode {
 			};
 
 			if let Some((key_val, sequence, variant_tag, partition)) = decoded {
+				if self.variant_tag.is_some() && variant_tag != self.variant_tag {
+					continue;
+				}
 				fetched.push(self.fetched(entry.bytes, key_val, sequence, variant_tag, partition)?);
 				keys.push(entry.key.clone());
 

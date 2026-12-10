@@ -321,6 +321,7 @@ pub(crate) fn decoded_column(
 				cells.len()
 			)));
 		}
+		Some(layer) if value_type == ValueType::Any => (ValueType::Any, layer),
 		Some(layer) => (ValueType::Option(Box::new(value_type.clone())), layer),
 		None if nones == 0 => (value_type.clone(), vec![true; cells.len()]),
 		None if matches!(value_type, ValueType::Digest { .. }) => {

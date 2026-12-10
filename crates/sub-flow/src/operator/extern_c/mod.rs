@@ -3,6 +3,7 @@
 
 use std::{
 	cell::UnsafeCell,
+	collections::HashMap,
 	ffi::c_void,
 	panic::{AssertUnwindSafe, catch_unwind},
 	process::abort,
@@ -51,7 +52,7 @@ use reifydb_sdk::{
 		operator::extern_c::{
 			binding::{
 				arena::Arena,
-				marshal::{InputShapes, output_field_constraint},
+				marshal::{InputShapes, field_constraint},
 			},
 			wire::{
 				context::ExternCContextRaw, descriptor::ExternCOperatorDescriptor,
@@ -65,8 +66,8 @@ use reifydb_value::{
 	count::Count,
 	error::ValueError,
 	value::{
-		Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn,
-		value_type::ValueType,
+		Value, constraint::TypeConstraint, datetime::DateTime, dictionary::DictionaryId,
+		system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 use smallvec::SmallVec;
@@ -89,6 +90,7 @@ pub struct ExternCOperatorHandle {
 	builder_registry: BuilderRegistry,
 	output_columns: Vec<(String, TypeConstraint)>,
 	dictionaries: Vec<(String, String)>,
+	bound: Option<(Option<RowLayout>, Option<RowLayout>)>,
 	input: Option<InputShapes>,
 	output: Option<OutputShape>,
 }
@@ -100,13 +102,13 @@ struct OutputShape {
 }
 
 impl OutputShape {
-	fn new(layout: RowLayout) -> Result<Self, ValueError> {
+	fn new(layout: RowLayout, id_types: &HashMap<DictionaryId, ValueType>) -> Result<Self, ValueError> {
 		let fields = layout
 			.user_columns()
 			.map(|column| {
 				Ok(RowShapeField::new(
 					column.name.clone(),
-					output_field_constraint(&column.name, &column.field_type)?,
+					field_constraint(&column.name, &column.field_type, id_types)?,
 				))
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
@@ -218,6 +220,7 @@ impl ExternCOperatorHandle {
 			instance,
 			operator_id,
 			builder_registry: BuilderRegistry::new(),
+			bound: None,
 			input: None,
 			output: None,
 		}
@@ -291,8 +294,9 @@ impl HostOperator for ExternCOperatorHandle {
 	}
 
 	fn bind_layouts(&mut self, input: Option<RowLayout>, output: Option<RowLayout>) -> Result<(), ValueError> {
-		self.input = input.map(InputShapes::new).transpose()?;
-		self.output = output.map(OutputShape::new).transpose()?;
+		self.bound = Some((input, output));
+		self.input = None;
+		self.output = None;
 		Ok(())
 	}
 
@@ -302,6 +306,7 @@ impl HostOperator for ExternCOperatorHandle {
 		output_diff_count = field::Empty
 	))]
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		self.resolve_shapes(host)?;
 		let Some(shapes) = self.input.as_mut() else {
 			return internal_err!("extern-C operator {} has no input layout", self.operator_id.0);
 		};
@@ -346,6 +351,7 @@ impl HostOperator for ExternCOperatorHandle {
 		output_diff_count = field::Empty
 	))]
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		self.resolve_shapes(host)?;
 		let key = timer.key.as_ref();
 
 		let at = host.batch_time();
@@ -440,6 +446,33 @@ fn sample_from_usage(usage: &ExternCStateUsage) -> OperatorSample {
 }
 
 impl ExternCOperatorHandle {
+	fn resolve_shapes(&mut self, host: &mut dyn HostContext) -> Result<(), ValueError> {
+		let Some((input, output)) = self.bound.take() else {
+			return Ok(());
+		};
+		let mut id_types = HashMap::new();
+		for column in input.iter().chain(output.iter()).flat_map(|layout| layout.user_columns()) {
+			let is_id = column.field_type.value_type.as_ref().map(ValueType::inner_type) == Some(&ValueType::DictionaryId);
+			let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_id) else {
+				continue;
+			};
+			if id_types.contains_key(&dictionary) {
+				continue;
+			}
+			let Some(id_type) = host.dictionary_id_type(dictionary) else {
+				return internal_err!(
+					"extern-C operator {} reads dictionary {:?} that the catalog does not hold",
+					self.operator_id.0,
+					dictionary
+				);
+			};
+			id_types.insert(dictionary, id_type);
+		}
+		self.input = input.map(|layout| InputShapes::new(layout, &id_types)).transpose()?;
+		self.output = output.map(|layout| OutputShape::new(layout, &id_types)).transpose()?;
+		Ok(())
+	}
+
 	fn output_buffer(&self) -> ExternCBuffer {
 		self.output.as_ref().map_or(ExternCBuffer::empty(), OutputShape::buffer)
 	}

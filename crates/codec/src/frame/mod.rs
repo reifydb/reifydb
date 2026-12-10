@@ -119,6 +119,7 @@ pub(crate) fn base_type(field_type: &FieldType) -> ValueType {
 pub fn column_type(field_type: &FieldType) -> ValueType {
 	let base = base_type(field_type);
 	match field_type.value_type {
+		_ if base == ValueType::Any => base,
 		None | Some(ValueType::Option(_)) => ValueType::Option(Box::new(base)),
 		Some(_) => base,
 	}
@@ -176,7 +177,7 @@ fn resolved_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, Valu
 fn optional_field(field_type: FieldType) -> FieldType {
 	FieldType {
 		value_type: field_type.value_type.clone().map(|value_type| match value_type {
-			ValueType::Option(_) => value_type,
+			ValueType::Option(_) | ValueType::Any => value_type,
 			bare => ValueType::Option(Box::new(bare)),
 		}),
 		..field_type

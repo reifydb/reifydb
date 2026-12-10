@@ -74,7 +74,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HarnessBuilder<C> {
 		let schema = handle.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		Ok(Harness {
 			operator: ApplyOperator::new(schema, OPERATOR, Box::new(handle), &ApplyWith::default())?
-				.with_input_layout(self.input_layout),
+				.with_input_layout(self.input_layout)
+				.with_bound_layouts()?,
 			txn: TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0))),
 			history: Vec::new(),
 			_operator: PhantomData,

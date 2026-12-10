@@ -58,7 +58,11 @@ fn assert_values_between_none_rows_keep_type(first: Value, second: Value, expect
 	let frames = query("from [{ v: $a }, { v: none }, { v: $b }]", params);
 
 	let (ty, values) = column(&frames, "v");
-	assert_eq!(ty, ValueType::Option(Box::new(expected.clone())));
+	let expected_type = match expected {
+		ValueType::Any => ValueType::Any,
+		ref inner => ValueType::Option(Box::new(inner.clone())),
+	};
+	assert_eq!(ty, expected_type);
 	assert_eq!(values, vec![first, Value::none_of(expected), second]);
 }
 
@@ -230,7 +234,7 @@ fn untyped_none_only_column_is_the_untyped_none() {
 	let frames = query("from [{ v: none }, { v: none }]", Params::None);
 
 	let (ty, values) = column(&frames, "v");
-	assert_eq!(ty, ValueType::Option(Box::new(ValueType::Any)));
+	assert_eq!(ty, ValueType::Any);
 	assert_eq!(values, vec![Value::none(), Value::none()]);
 }
 

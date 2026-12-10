@@ -38,11 +38,14 @@ impl<'a> Routine<FunctionContext<'a>> for Type {
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let declared = match ctx.input_types.first() {
+		let reported = match ctx.input_types.first() {
+			Some(ValueType::Any) | None => match &args[0] {
+				Value::Any(inner) => inner.get_type(),
+				other => other.get_type(),
+			},
 			Some(declared) => declared.clone(),
-			None => args[0].get_type(),
 		};
-		Ok(Value::Utf8(declared.to_string()))
+		Ok(Value::Utf8(reported.to_string()))
 	}
 }
 

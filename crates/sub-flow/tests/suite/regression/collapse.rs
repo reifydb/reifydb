@@ -11,7 +11,7 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_value::value::duration::Duration;
 
 use crate::{
@@ -120,12 +120,13 @@ fn rows(db: &TestDb, view: &str, columns: &[&str]) -> Vec<String> {
 	};
 	let read: Vec<_> = columns
 		.iter()
-		.map(|name| {
-			typed_columns(&frame.layout, &frame.rows)
+		.map(|name| match name.starts_with('#') {
+			true => row_values(&frame.layout, &frame.rows, name),
+			false => typed_columns(&frame.layout, &frame.rows)
 				.into_iter()
 				.find(|(column, _, _)| column == *name)
 				.map(|(_, _, values)| values)
-				.unwrap_or_else(|| panic!("{view} has no {name}"))
+				.unwrap_or_else(|| panic!("{view} has no {name}")),
 		})
 		.collect();
 	let count = read.first().map_or(0, |column| column.len());

@@ -104,8 +104,8 @@ pub fn typed_column(
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	let field_type = FieldType::from(match optional {
-		true => ValueType::Option(Box::new(column)),
-		false => column,
+		true if column != ValueType::Any => ValueType::Option(Box::new(column)),
+		_ => column,
 	});
 	Ok((field_type, values))
 }

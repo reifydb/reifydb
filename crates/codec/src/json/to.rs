@@ -25,6 +25,14 @@ pub fn value_to_json(value: &Value, declared: &ValueType) -> JsonValue {
 		} => JsonValue::String(none_marker(depth.saturating_sub(peel_options(inner).1 + 1))),
 		Value::Blob(b) => JsonValue::String(b.to_hex()),
 		Value::Digest(digest) => JsonValue::String(format!("0x{}", encode(&digest.encode()))),
+		Value::Any(inner)
+			if matches!(
+				peel_options(declared).0,
+				ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
+			) =>
+		{
+			value_to_json(inner, declared)
+		}
 		Value::List(items) => {
 			let elem_ty = match peel_options(declared).0 {
 				ValueType::List(inner) => inner.as_ref(),

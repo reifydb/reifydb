@@ -131,7 +131,7 @@ impl Scratch {
 			..
 		} = value
 		{
-			self.push_zero();
+			self.push_none_slot();
 			self.defined.push(false);
 			return Ok(());
 		}
@@ -230,6 +230,25 @@ impl Scratch {
 		}
 		self.defined.push(true);
 		Ok(())
+	}
+
+	fn push_none_slot(&mut self) {
+		match &mut self.cells {
+			Cells::Int8(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Int16(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Int32(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Int64(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Int128(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Uint8(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Uint16(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Uint32(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Uint64(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Uint128(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Date(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::DateTime(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			Cells::Time(cells) => cells.push(cells.last().copied().unwrap_or_default()),
+			_ => self.push_zero(),
+		}
 	}
 
 	fn push_zero(&mut self) {

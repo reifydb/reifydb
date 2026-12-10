@@ -214,7 +214,7 @@ fn an_untyped_parameter_binds_the_argument_unchanged_on_every_path() {
 
 		assert_eq!(
 			(ty.as_str(), value.as_str()),
-			("Any", "[1, 2]"),
+			("List(Int8)", "[1, 2]"),
 			"{}: the list must reach the body unchanged",
 			path.name
 		);

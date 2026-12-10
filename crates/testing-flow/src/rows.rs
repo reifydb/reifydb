@@ -110,10 +110,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 		(None, ValueType::Any) => match any_column_type(column, &stored) {
 			Some(resolved) => resolved,
 			None => {
-				return (
-					ValueType::Option(Box::new(ValueType::Any)),
-					stored.into_iter().map(|_| Value::none()).collect(),
-				);
+				return (ValueType::Any, stored.into_iter().map(|_| Value::none()).collect());
 			}
 		},
 		(None, _) => declared.clone(),
@@ -148,7 +145,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 	};
 	let value_type = match values.iter().any(|value| matches!(value, Value::None { .. })) {
 		true => match declared_type {
-			ValueType::Option(_) => declared_type,
+			ValueType::Option(_) | ValueType::Any => declared_type,
 			bare => ValueType::Option(Box::new(bare)),
 		},
 		false => declared_type,
@@ -184,7 +181,8 @@ fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<ValueType>
 		}
 	}
 	found.map(|value_type| match optional {
-		true => ValueType::Option(Box::new(value_type)),
+		true if value_type != ValueType::Any => ValueType::Option(Box::new(value_type)),
+		true => value_type,
 		false => value_type,
 	})
 }

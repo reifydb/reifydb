@@ -46,6 +46,12 @@ pub fn cast_scalar(
 	if value.get_type() == target {
 		return Ok(value);
 	}
+	if let Value::Any(inner) = &value
+		&& matches!(target, ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))
+		&& inner.get_type() == target
+	{
+		return Ok(*inner.clone());
+	}
 	if let Value::None {
 		..
 	} = value

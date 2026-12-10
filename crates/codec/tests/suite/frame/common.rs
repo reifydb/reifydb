@@ -443,11 +443,11 @@ pub fn assert_option_round_trip(col: ColumnData, expected_inner_type: ValueType,
 
 	let col = view_at(&frame, 0);
 	let decoded_col = view_at(&decoded_frames[0], 0);
-	assert_eq!(
-		decoded_col.get_type(),
-		ValueType::Option(Box::new(expected_inner_type.clone())),
-		"decoded column type should be Option(inner)"
-	);
+	let expected_type = match expected_inner_type {
+		ValueType::Any => ValueType::Any,
+		ref inner => ValueType::Option(Box::new(inner.clone())),
+	};
+	assert_eq!(decoded_col.get_type(), expected_type, "decoded column type should be Option(inner), or Any for Any");
 	assert_eq!(decoded_col.len(), expected_defined.len(), "length mismatch");
 
 	for (i, &is_def) in expected_defined.iter().enumerate() {

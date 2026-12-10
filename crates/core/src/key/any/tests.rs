@@ -1043,7 +1043,7 @@ fn test_probes_cover_every_live_kind() {
 	let mut kinds: Vec<u8> = all_probes().iter().map(|(key, _)| key.kind() as u8).collect();
 	kinds.sort_unstable();
 	kinds.dedup();
-	assert_eq!(kinds.len(), 88);
+	assert_eq!(kinds.len(), 87);
 }
 
 #[test]

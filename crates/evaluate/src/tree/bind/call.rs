@@ -35,6 +35,14 @@ fn variant_column(e: &IsVariantExpression) -> String {
 	}
 }
 
+fn list_item_type(items: &[Node]) -> Option<ValueType> {
+	let first = items.first()?.field.1.value_type.clone()?;
+	if matches!(first, ValueType::Any | ValueType::Option(_)) {
+		return None;
+	}
+	items.iter().all(|item| item.field.1.value_type.as_ref() == Some(&first)).then_some(first)
+}
+
 fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
 	args.iter().map(|node| Ok((base_type(&node.field.1), node.is_nullable()))).collect()
 }
@@ -64,7 +72,14 @@ impl Binder<'_, '_> {
 		for item in items {
 			nodes.push(self.node(item)?);
 		}
-		let field = (name.to_string(), FieldType::from(ValueType::Any));
+		let item_type = match shape {
+			Construct::List => list_item_type(&nodes),
+			_ => None,
+		};
+		let field = match item_type {
+			Some(item) => (name.to_string(), FieldType::from(ValueType::List(Box::new(item)))),
+			None => (name.to_string(), FieldType::from(ValueType::Any)),
+		};
 		Ok(Node::new(
 			Kind::Construct {
 				shape,

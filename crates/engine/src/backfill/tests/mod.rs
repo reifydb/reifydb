@@ -469,10 +469,24 @@ fn assert_matches_from(
 		assert_eq!(change.version, ChangeVersion::from(version), "every snapshot change must carry V");
 		let post = post(change);
 		assert!(!post.rows.is_empty(), "a 0-row chunk must never reach consume");
-		let columns = names(post);
+		let commit_version = SystemColumn::CommitVersion.name();
+		if post.layout.position(commit_version).is_some() {
+			for stamp in row_values(&post.layout, &post.rows, commit_version) {
+				assert!(
+					matches!(stamp, Value::None { .. }),
+					"B2b: a snapshot chunk must leave the commit version for the source to stamp, got {stamp:?}"
+				);
+			}
+		}
+		let time = SystemColumn::Time.name();
+		let hidden_time = !expected_names.iter().any(|name| name == time);
+		let columns: Vec<String> = names(post)
+			.into_iter()
+			.filter(|name| name != commit_version && !(hidden_time && name == time))
+			.collect();
 		assert!(
-			!columns.iter().any(|name| name == "#commit_version" || name == "#partition"),
-			"B2b: snapshot rows must not carry #commit_version or #partition, got {columns:?}"
+			!columns.iter().any(|name| name == "#partition"),
+			"B2b: snapshot rows must not carry #partition, got {columns:?}"
 		);
 		assert_eq!(
 			columns, expected_names,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{fmt::Display, ptr};
+use std::{collections::HashMap, fmt::Display, ptr};
 
 use reifydb_codec::row::{
 	layout::RowLayout,
@@ -56,7 +56,7 @@ pub struct InputShapes {
 }
 
 impl InputShapes {
-	pub fn new(layout: RowLayout) -> Result<Self, ValueError> {
+	pub fn new(layout: RowLayout, id_types: &HashMap<DictionaryId, ValueType>) -> Result<Self, ValueError> {
 		let user: Vec<usize> = layout
 			.columns()
 			.iter()
@@ -79,7 +79,7 @@ impl InputShapes {
 			let column = &layout.columns()[position];
 			fields.push(RowShapeField::new(
 				column.name.clone(),
-				field_constraint(&column.name, &column.field_type)?,
+				field_constraint(&column.name, &column.field_type, id_types)?,
 			));
 			dictionaries.push(column.field_type.dictionary_id.map_or(0, |id| id.0));
 		}
@@ -128,14 +128,21 @@ impl InputShapes {
 	}
 }
 
-fn field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint, ValueError> {
+pub fn field_constraint(
+	name: &str,
+	field_type: &FieldType,
+	id_types: &HashMap<DictionaryId, ValueType>,
+) -> Result<TypeConstraint, ValueError> {
 	let value_type = field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any);
 	Ok(match value_type {
 		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8),
-		ValueType::DictionaryId => TypeConstraint::dictionary(
-			field_type.dictionary_id.unwrap_or(DictionaryId(0)),
-			ValueType::Uint128,
-		),
+		ValueType::DictionaryId => {
+			let dictionary = field_type.dictionary_id.unwrap_or(DictionaryId(0));
+			TypeConstraint::dictionary(
+				dictionary,
+				id_types.get(&dictionary).cloned().unwrap_or(ValueType::Uint128),
+			)
+		}
 		ValueType::Digest {
 			..
 		}
@@ -144,14 +151,6 @@ fn field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint
 		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, value_type))),
 		value_type => TypeConstraint::unconstrained(value_type),
 	})
-}
-
-pub fn output_field_constraint(name: &str, field_type: &FieldType) -> Result<TypeConstraint, ValueError> {
-	let constraint = field_constraint(name, field_type)?;
-	match constraint.get_type().inner_type() {
-		ValueType::Any => Err(error!(extern_column_type_unsupported(name, ValueType::Any))),
-		_ => Ok(constraint),
-	}
 }
 
 fn encode_error(err: impl Display) -> ValueError {

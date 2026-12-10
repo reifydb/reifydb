@@ -639,7 +639,7 @@ pub fn column_values(
 			cells.collect(|index| {
 				let value = decode_any(&binary.bytes_at(index))?;
 				Ok(match field_type.declared_type {
-					Some(ValueType::List(_) | ValueType::Record(_)) => value,
+					Some(ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)) => value,
 					_ => Value::Any(Box::new(value)),
 				})
 			})
