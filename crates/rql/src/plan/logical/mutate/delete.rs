@@ -125,7 +125,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::DeleteRingBuffer(DeleteRingBufferNode {
 				target: t,
-				input: Some(BumpBox::new_in(pipeline, self.bump)),
+				input: BumpBox::new_in(pipeline, self.bump),
 				returning,
 			}));
 		}
@@ -136,7 +136,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::DeleteSeries(DeleteSeriesNode {
 				target: t,
-				input: Some(BumpBox::new_in(pipeline, self.bump)),
+				input: BumpBox::new_in(pipeline, self.bump),
 				returning,
 			}));
 		}
@@ -156,8 +156,8 @@ impl<'bump> Compiler<'bump> {
 			target = target.with_namespace(namespace);
 		}
 		LogicalPlan::DeleteTable(DeleteTableNode {
-			target: Some(target),
-			input: Some(BumpBox::new_in(pipeline, self.bump)),
+			target,
+			input: BumpBox::new_in(pipeline, self.bump),
 			returning,
 		})
 	}

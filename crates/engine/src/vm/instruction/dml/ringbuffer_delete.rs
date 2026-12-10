@@ -49,9 +49,7 @@ use super::{
 };
 use crate::{
 	policy::PolicyEvaluator,
-	transaction::operation::ringbuffer::{
-		RingBufferOperations, release_ring_rows, ring_rows_oldest_first, save_ring,
-	},
+	transaction::operation::ringbuffer::{RingBufferOperations, release_ring_rows, save_ring},
 	vm::{
 		services::Services,
 		volcano::{
@@ -86,19 +84,15 @@ pub(crate) fn delete_ringbuffer(
 		services,
 		symbols,
 	};
-	let rows_filter = if let Some(input_plan) = input {
-		Some(collect_rows_for_ringbuffer_delete(
-			&exec,
-			txn,
-			*input_plan,
-			&target_data,
-			&resolved_source,
-			&params,
-			caller,
-		)?)
-	} else {
-		None
-	};
+	let rows_filter = collect_rows_for_ringbuffer_delete(
+		&exec,
+		txn,
+		*input,
+		&target_data,
+		&resolved_source,
+		&params,
+		caller,
+	)?;
 
 	let (deleted_count, returned_rows) =
 		delete_ringbuffer_rows(services, txn, &target_data, rows_filter, returning.is_some())?;
@@ -217,7 +211,7 @@ fn delete_ringbuffer_rows(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
 	target: &RingBufferTarget<'_>,
-	rows_filter: Option<Vec<(Option<Partition>, RowNumber)>>,
+	rows_filter: Vec<(Option<Partition>, RowNumber)>,
 	has_returning: bool,
 ) -> Result<(u64, Vec<(RowNumber, EncodedBytes)>), ValueError> {
 	let ringbuffer = target.ringbuffer;
@@ -225,24 +219,12 @@ fn delete_ringbuffer_rows(
 	let mut ring = Ring::new(ringbuffer.capacity);
 	let mut grouped: Vec<(Option<Partition>, Vec<RowNumber>)> = Vec::new();
 	let mut group_index: HashMap<Option<Partition>, usize> = HashMap::new();
-	match rows_filter {
-		Some(rows) => {
-			for (partition, row) in rows {
-				let index = *group_index.entry(partition).or_insert_with(|| {
-					grouped.push((partition, Vec::new()));
-					grouped.len() - 1
-				});
-				grouped[index].1.push(row);
-			}
-		}
-		None => {
-			for listed in catalog.list_ringbuffer_partitions(txn, ringbuffer.id.into())? {
-				grouped.push((
-					listed.partition,
-					ring_rows_oldest_first(catalog, txn, ringbuffer, listed.partition)?,
-				));
-			}
-		}
+	for (partition, row) in rows_filter {
+		let index = *group_index.entry(partition).or_insert_with(|| {
+			grouped.push((partition, Vec::new()));
+			grouped.len() - 1
+		});
+		grouped[index].1.push(row);
 	}
 
 	let mut deleted_count = 0u64;

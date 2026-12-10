@@ -18,10 +18,7 @@ impl InstructionCompiler {
 		node: physical::mutate::node::DeleteTableNode<'_>,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::Delete(nodes::mutate::DeleteTableNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
 			returning: node.returning,
 		}));
@@ -34,10 +31,7 @@ impl InstructionCompiler {
 		node: physical::mutate::node::DeleteRingBufferNode<'_>,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::DeleteRingBuffer(nodes::mutate::DeleteRingBufferNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
 			returning: node.returning,
 		}));
@@ -83,10 +77,7 @@ impl InstructionCompiler {
 		node: physical::mutate::node::DeleteSeriesNode<'_>,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::DeleteSeries(nodes::mutate::DeleteSeriesNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
 			returning: node.returning,
 		}));

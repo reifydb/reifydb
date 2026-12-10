@@ -14,14 +14,14 @@ use crate::plan::physical::PhysicalPlan;
 
 #[derive(Debug)]
 pub struct DeleteTableNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
-	pub target: Option<ResolvedTable>,
+	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub target: ResolvedTable,
 	pub returning: Option<Vec<Expression>>,
 }
 
 #[derive(Debug)]
 pub struct DeleteRingBufferNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedRingBuffer,
 	pub returning: Option<Vec<Expression>>,
 }
@@ -65,7 +65,7 @@ pub struct InsertSeriesNode<'bump> {
 
 #[derive(Debug)]
 pub struct DeleteSeriesNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedSeries,
 	pub returning: Option<Vec<Expression>>,
 }

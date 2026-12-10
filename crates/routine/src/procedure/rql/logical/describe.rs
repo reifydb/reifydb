@@ -130,15 +130,8 @@ pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 			)
 		}
 		LogicalPlan::DeleteTable(node) => {
-			let target = node
-				.target
-				.as_ref()
-				.map(|t| {
-					let ns = t.namespace.first().map(|n| n.text()).unwrap_or("default");
-					format!("{}::{}", ns, t.name.text())
-				})
-				.unwrap_or_else(|| "<inferred>".to_string());
-			("DeleteTable", format!("target={}", target))
+			let ns = node.target.namespace.first().map(|n| n.text()).unwrap_or("default");
+			("DeleteTable", format!("target={}::{}", ns, node.target.name.text()))
 		}
 		LogicalPlan::DeleteRingBuffer(node) => {
 			let ns = node.target.namespace.first().map(|n| n.text()).unwrap_or("default");

@@ -18,15 +18,12 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	key::{
-		any::TaggedKey,
-		row::{RowKeyRange, partitioned::PartitionedRowKey},
-	},
+	key::any::TaggedKey,
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{nodes::mutate::DeleteTableNode, query::QueryPlan};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -72,7 +69,6 @@ pub(crate) fn delete(
 		target,
 		returning,
 	} = plan;
-	let target = target.expect("DELETE without input requires explicit target table");
 	let (namespace, table) = resolve_delete_table_target(services, txn, &target)?;
 	let resolved_source = build_delete_table_resolved_source(&namespace, &table);
 	let target_data = TableTarget {
@@ -85,20 +81,16 @@ pub(crate) fn delete(
 		services,
 		symbols,
 	};
-	let (deleted_count, returned_rows) = if let Some(input_plan) = input {
-		run_table_delete_with_input(
-			&exec,
-			txn,
-			*input_plan,
-			&target_data,
-			&resolved_source,
-			&params,
-			returning.is_some(),
-			caller,
-		)?
-	} else {
-		run_table_delete_all(services, txn, &table, returning.is_some())?
-	};
+	let (deleted_count, returned_rows) = run_table_delete_with_input(
+		&exec,
+		txn,
+		*input,
+		&target_data,
+		&resolved_source,
+		&params,
+		returning.is_some(),
+		caller,
+	)?;
 
 	if let Some(returning_exprs) = &returning {
 		let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
@@ -264,59 +256,6 @@ fn collect_rows_to_delete(
 		}
 	}
 	Ok((row_numbers_to_delete, partitions_to_delete))
-}
-
-fn run_table_delete_all(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	table: &Table,
-	has_returning: bool,
-) -> Result<(u64, Vec<(RowNumber, EncodedBytes)>), ValueError> {
-	let partitioned = !table.partition_by.is_empty();
-	let range = if partitioned {
-		PartitionedRowKey::full_scan(table.id)
-	} else {
-		RowKeyRange::storage_scan(table.id.into())
-	};
-	let pk_def = primary_key::get_primary_key(&services.catalog, txn, table)?;
-	let mut pk_index = pk_def.as_ref().map(PrimaryKeyIndex::new);
-	let rows: Vec<_> = txn.range(range, RangeScope::All, 32)?.collect::<Result<Vec<_>, ValueError>>()?;
-
-	let mut filtered_ids: Vec<RowNumber> = Vec::with_capacity(rows.len());
-	let mut filtered_partitions: Vec<Partition> = Vec::with_capacity(rows.len());
-	let mut filtered_rows: Vec<EncodedBytes> = Vec::with_capacity(rows.len());
-	for multi in rows {
-		if let Some(pk_index) = &mut pk_index {
-			pk_index.remove(&services.catalog, txn, table, &multi.bytes)?;
-		}
-		filtered_rows.push(multi.bytes);
-		if partitioned {
-			let TaggedKey::PartitionedRow(key) = multi.key else {
-				panic!("valid PartitionedRowKey encoding");
-			};
-			filtered_ids.push(key.row);
-			filtered_partitions.push(key.partition);
-		} else {
-			let TaggedKey::Row(row_key) = multi.key else {
-				panic!("valid RowKey encoding");
-			};
-			filtered_ids.push(row_key.row);
-		}
-	}
-
-	if let Some(pk_index) = pk_index {
-		pk_index.write(txn)?;
-	}
-	let removed =
-		txn.remove_from_table(&services.catalog, table, &filtered_ids, &filtered_partitions, &filtered_rows)?;
-	forget_empty_partitions(txn, StorageId::Table(table.id), filtered_partitions.iter().copied())?;
-	let deleted_count = removed.len() as u64;
-	let returned_rows: Vec<(RowNumber, EncodedBytes)> = if has_returning {
-		removed
-	} else {
-		Vec::new()
-	};
-	Ok((deleted_count, returned_rows))
 }
 
 #[inline]

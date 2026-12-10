@@ -32,37 +32,32 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_delete_table(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
+		target: MaybeQualifiedTableIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
+		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|i| self.bump_box(i));
+		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		let input = self.bump_box(input);
 
-		let target = if let Some(table_id) = target {
-			let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
-			let namespace = self.catalog.find_namespace_by_segments(rx, &ns_segments)?.unwrap();
-			let Some(table_def) =
-				self.catalog.find_table_by_name(rx, namespace.id(), table_id.name.text())?
-			else {
-				return Err(self.view_or_table_not_found(rx, &namespace, &table_id.name, "DELETE")?);
-			};
-
-			let namespace_id = if let Some(n) = table_id.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
-				interned.with_text(namespace.name())
-			} else {
-				Fragment::internal(namespace.name())
-			};
-			let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
-			Some(ResolvedTable::new(
-				self.interner.intern_fragment(&table_id.name),
-				resolved_namespace,
-				table_def,
-			))
-		} else {
-			None
+		let table_id = target;
+		let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
+		let namespace = self.catalog.find_namespace_by_segments(rx, &ns_segments)?.unwrap();
+		let Some(table_def) = self.catalog.find_table_by_name(rx, namespace.id(), table_id.name.text())? else {
+			return Err(self.view_or_table_not_found(rx, &namespace, &table_id.name, "DELETE")?);
 		};
+
+		let namespace_id = if let Some(n) = table_id.namespace.first() {
+			let interned = self.interner.intern_fragment(n);
+			interned.with_text(namespace.name())
+		} else {
+			Fragment::internal(namespace.name())
+		};
+		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
+		let target = ResolvedTable::new(
+			self.interner.intern_fragment(&table_id.name),
+			resolved_namespace,
+			table_def,
+		);
 
 		return Ok(PhysicalPlan::Delete(DeleteTableNode {
 			input,
@@ -77,10 +72,10 @@ impl<'bump> Compiler<'bump> {
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
+		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|i| self.bump_box(i));
+		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		let input = self.bump_box(input);
 
 		let ringbuffer_id = target;
 		let ns_segments: Vec<&str> = ringbuffer_id.namespace.iter().map(|n| n.text()).collect();
@@ -129,10 +124,10 @@ impl<'bump> Compiler<'bump> {
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
+		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|i| self.bump_box(i));
+		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		let input = self.bump_box(input);
 
 		let series_id = target;
 		let ns_segments: Vec<&str> = series_id.namespace.iter().map(|n| n.text()).collect();

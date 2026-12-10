@@ -140,19 +140,19 @@ pub enum QueryTree<'bump> {
 		right: Input<'bump>,
 	},
 	DeleteTable {
-		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
+		target: MaybeQualifiedTableIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	DeleteRingBuffer {
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	DeleteSeries {
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
-		input: Option<Input<'bump>>,
+		input: Input<'bump>,
 	},
 	Update {
 		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
@@ -320,17 +320,17 @@ fn build<'bump>(
 			fragment,
 		},
 		LogicalPlan::DeleteTable(node) => QueryTree::DeleteTable {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::DeleteRingBuffer(node) => QueryTree::DeleteRingBuffer {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},
 		LogicalPlan::DeleteSeries(node) => QueryTree::DeleteSeries {
-			input: own_or_pipeline(bump, node.input, optional, "delete")?,
+			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
 			returning: node.returning,
 		},

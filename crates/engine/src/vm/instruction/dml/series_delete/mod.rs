@@ -91,11 +91,10 @@ pub(crate) fn delete_series(
 		services,
 		symbols,
 	};
-	let input_plan = input.expect("DELETE on a series requires a filter pipeline");
 	let (deleted_by_partition, returned_rows) = run_series_delete_with_input(
 		&exec,
 		txn,
-		*input_plan,
+		*input,
 		&target_data,
 		&params,
 		has_tag,

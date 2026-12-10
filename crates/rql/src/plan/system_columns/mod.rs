@@ -260,18 +260,15 @@ fn visit(plan: &PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError> {
 			returning(found, Source::Series(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::Delete(node) => {
-			let found = optional(&node.input, scope.fresh())?;
-			match &node.target {
-				Some(target) => returning(found, Source::Table(target), &node.returning, &scope),
-				None => Ok(found),
-			}
+			let found = visit(&node.input, scope.fresh())?;
+			returning(found, Source::Table(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::DeleteRingBuffer(node) => {
-			let found = optional(&node.input, scope.fresh())?;
+			let found = visit(&node.input, scope.fresh())?;
 			returning(found, Source::RingBuffer(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::DeleteSeries(node) => {
-			let found = optional(&node.input, scope.fresh())?;
+			let found = visit(&node.input, scope.fresh())?;
 			returning(found, Source::Series(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::Declare(node) => match &node.value {

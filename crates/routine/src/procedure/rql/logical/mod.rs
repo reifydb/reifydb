@@ -140,16 +140,8 @@ impl LogicalWalker {
 					self.walk(child, depth, parent);
 				}
 			}
-			LogicalPlan::DeleteTable(node) => {
-				if let Some(input) = &node.input {
-					self.walk(input, depth, parent);
-				}
-			}
-			LogicalPlan::DeleteRingBuffer(node) => {
-				if let Some(input) = &node.input {
-					self.walk(input, depth, parent);
-				}
-			}
+			LogicalPlan::DeleteTable(node) => self.walk(&node.input, depth, parent),
+			LogicalPlan::DeleteRingBuffer(node) => self.walk(&node.input, depth, parent),
 			LogicalPlan::Update(node) => {
 				if let Some(input) = &node.input {
 					self.walk(input, depth, parent);

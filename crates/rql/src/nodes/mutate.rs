@@ -13,8 +13,8 @@ use crate::query::QueryPlan;
 
 #[derive(Debug, Clone)]
 pub struct DeleteTableNode {
-	pub input: Option<Box<QueryPlan>>,
-	pub target: Option<ResolvedTable>,
+	pub input: Box<QueryPlan>,
+	pub target: ResolvedTable,
 	pub returning: Option<Vec<Expression>>,
 }
 
@@ -57,7 +57,7 @@ pub struct UpdateTableNode {
 
 #[derive(Debug, Clone)]
 pub struct DeleteRingBufferNode {
-	pub input: Option<Box<QueryPlan>>,
+	pub input: Box<QueryPlan>,
 	pub target: ResolvedRingBuffer,
 	pub returning: Option<Vec<Expression>>,
 }
@@ -85,7 +85,7 @@ pub struct InsertSeriesNode {
 
 #[derive(Debug, Clone)]
 pub struct DeleteSeriesNode {
-	pub input: Option<Box<QueryPlan>>,
+	pub input: Box<QueryPlan>,
 	pub target: ResolvedSeries,
 	pub returning: Option<Vec<Expression>>,
 }

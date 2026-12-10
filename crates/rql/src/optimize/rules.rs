@@ -303,7 +303,7 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 			} => QueryTree::DeleteTable {
 				target,
 				returning,
-				input: self.opt_some(input),
+				input: self.opt(input),
 			},
 			QueryTree::DeleteRingBuffer {
 				target,
@@ -312,7 +312,7 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 			} => QueryTree::DeleteRingBuffer {
 				target,
 				returning,
-				input: self.opt_some(input),
+				input: self.opt(input),
 			},
 			QueryTree::DeleteSeries {
 				target,
@@ -321,7 +321,7 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 			} => QueryTree::DeleteSeries {
 				target,
 				returning,
-				input: self.opt_some(input),
+				input: self.opt(input),
 			},
 			QueryTree::Update {
 				target,

@@ -192,21 +192,9 @@ pub fn walk_expressions_mut(
 			None => {}
 		},
 
-		PhysicalPlan::Delete(n) => {
-			if let Some(input) = n.input.as_mut() {
-				walk_expressions_mut(input, internal, projection);
-			}
-		}
-		PhysicalPlan::DeleteRingBuffer(n) => {
-			if let Some(input) = n.input.as_mut() {
-				walk_expressions_mut(input, internal, projection);
-			}
-		}
-		PhysicalPlan::DeleteSeries(n) => {
-			if let Some(input) = n.input.as_mut() {
-				walk_expressions_mut(input, internal, projection);
-			}
-		}
+		PhysicalPlan::Delete(n) => walk_expressions_mut(&mut n.input, internal, projection),
+		PhysicalPlan::DeleteRingBuffer(n) => walk_expressions_mut(&mut n.input, internal, projection),
+		PhysicalPlan::DeleteSeries(n) => walk_expressions_mut(&mut n.input, internal, projection),
 		PhysicalPlan::RowParameterLookup(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
 		PhysicalPlan::PartitionParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
 		PhysicalPlan::SeriesParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
