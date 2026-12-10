@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod admin;
+pub(crate) mod durable_subscription;
 pub(crate) mod ephemeral_subscribe;
 pub(crate) mod symbols;
 pub(crate) mod testing;

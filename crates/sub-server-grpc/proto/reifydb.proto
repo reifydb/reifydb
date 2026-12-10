@@ -11,6 +11,10 @@ service ReifyDB {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc Call(OperationRequest) returns (OperationResponse);
   rpc QueueClaim(QueueClaimRequest) returns (QueueClaimResponse);
+  rpc DurableSubscriptionConsume(DurableSubscriptionConsumeRequest) returns (stream DurableSubscriptionEvent);
+  rpc DurableSubscriptionAcknowledge(DurableSubscriptionAcknowledgeRequest) returns (DurableSubscriptionAcknowledgeResponse);
+  rpc DurableSubscriptionExtend(DurableSubscriptionExtendRequest) returns (DurableSubscriptionExtendResponse);
+  rpc DurableSubscriptionCancel(DurableSubscriptionCancelRequest) returns (DurableSubscriptionCancelResponse);
 }
 
 // Every response payload is an RBCF message (the canonical binary columnar
@@ -61,6 +65,40 @@ message EphemeralSubscribedItem { uint32 index = 1; string ephemeral_subscriptio
 message ChangeEvent { repeated ChangeEntry entries = 1; }
 message ChangeEntry { string ephemeral_subscription_id = 1; bytes rbcf = 2; }
 message EphemeralSubscriptionClosedEvent { string ephemeral_subscription_id = 1; }
+
+message DurableSubscriptionConsumeRequest {
+  string subscription = 1;
+  string worker = 2;
+  optional uint32 batch = 3;
+  optional string lease_ttl = 4;
+}
+message DurableSubscriptionEvent {
+  oneof event {
+    DurableSubscriptionConsumingEvent durable_subscription_consuming = 1;
+    DurableSubscriptionRecordsEvent durable_subscription_records = 2;
+    DurableSubscriptionClosedEvent durable_subscription_closed = 3;
+  }
+}
+message DurableSubscriptionConsumingEvent { string connection_id = 1; string consumer_id = 2; string subscription = 3; }
+message DurableSubscriptionRecordsEvent { string consumer_id = 1; bytes rbcf = 2; }
+message DurableSubscriptionClosedEvent { string consumer_id = 1; optional string reason = 2; }
+message DurableSubscriptionAcknowledgeRequest {
+  string connection_id = 1;
+  string consumer_id = 2;
+  repeated string accept = 3;
+  repeated string release = 4;
+  repeated string reject = 5;
+}
+message DurableSubscriptionAcknowledgeResponse { string consumer_id = 1; repeated string stale = 2; }
+message DurableSubscriptionExtendRequest {
+  string connection_id = 1;
+  string consumer_id = 2;
+  repeated string tokens = 3;
+  string by = 4;
+}
+message DurableSubscriptionExtendResponse { string consumer_id = 1; repeated string stale = 2; }
+message DurableSubscriptionCancelRequest { string connection_id = 1; string consumer_id = 2; }
+message DurableSubscriptionCancelResponse { string consumer_id = 1; }
 
 message AuthenticateRequest {
   string method = 1;

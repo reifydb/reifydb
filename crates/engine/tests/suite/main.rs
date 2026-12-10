@@ -38,6 +38,7 @@ mod distinct_row_identity;
 mod distinct_typed_key;
 mod division_by_a_none_divisor;
 mod durable_subscription;
+mod durable_subscription_connect;
 mod durable_subscription_policy;
 mod duration_add_overflow;
 mod duration_mixed_unit_identity;

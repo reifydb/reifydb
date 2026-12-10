@@ -24,6 +24,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{accept::accept_admitted, state::AppState};
+use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::error::ValueError;
 use tokio::{
@@ -58,6 +59,7 @@ pub struct GrpcSubsystem {
 	ephemeral_subscription_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
 	poller_stop_tx: Mutex<Option<watch::Sender<bool>>>,
 	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+	durable: Option<DurableSubscriptionConsumers>,
 }
 
 impl GrpcSubsystem {
@@ -68,6 +70,7 @@ impl GrpcSubsystem {
 		handle: Handle,
 		poll_batch_size: usize,
 		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+		durable: Option<DurableSubscriptionConsumers>,
 	) -> Result<Self, ValueError> {
 		let connection_semaphore = Arc::new(Semaphore::new(state.connections_max().connections()));
 		let subsystem = Self {
@@ -88,6 +91,7 @@ impl GrpcSubsystem {
 			ephemeral_subscription_shutdown_tx: Mutex::new(None),
 			poller_stop_tx: Mutex::new(None),
 			ephemeral_subscription_store,
+			durable,
 		};
 
 		let registry = subsystem.init_ephemeral_subscription_registry();
@@ -169,10 +173,11 @@ impl GrpcSubsystem {
 		let state = self.state.clone();
 		let semaphore = self.connection_semaphore.clone();
 		let running = self.running.clone();
+		let durable = self.durable.clone();
 		self.handle.spawn(async move {
 			running.store(true, Ordering::SeqCst);
 			let server_state = GrpcServerState::new(state);
-			let service = ReifyDbService::new(server_state, false, registry, sub_shutdown_rx);
+			let service = ReifyDbService::new(server_state, false, registry, durable, sub_shutdown_rx);
 			let served = serve_grpc(listener, service, semaphore, shutdown_rx, "gRPC server").await;
 			let _ = poller_stop_tx.send(true);
 			running.store(false, Ordering::SeqCst);
@@ -200,9 +205,15 @@ impl GrpcSubsystem {
 		let admin_sub_shutdown_rx =
 			self.ephemeral_subscription_shutdown_tx.lock().as_ref().unwrap().subscribe();
 		let semaphore = self.connection_semaphore.clone();
+		let admin_durable = self.durable.clone();
 		self.handle.spawn(async move {
-			let admin_service =
-				ReifyDbService::new(admin_server_state, true, admin_registry, admin_sub_shutdown_rx);
+			let admin_service = ReifyDbService::new(
+				admin_server_state,
+				true,
+				admin_registry,
+				admin_durable,
+				admin_sub_shutdown_rx,
+			);
 			let served =
 				serve_grpc(listener, admin_service, semaphore, admin_shutdown_rx, "gRPC admin server")
 					.await;

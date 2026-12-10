@@ -9,6 +9,7 @@ use reifydb_sub_server::auth::{AuthError, extract_identity_from_ws_auth};
 use reifydb_value::value::identity::IdentityId;
 
 use crate::{
+	durable_subscription::handler::close_durable_consumers_on_identity_change,
 	handler::{ConnectionContext, WsResponse, build_error},
 	protocol::AuthRequest,
 	response::Response,
@@ -20,6 +21,14 @@ pub(crate) async fn handle_auth(
 	auth: AuthRequest,
 	conn: &mut ConnectionContext<'_>,
 ) -> Option<WsResponse> {
+	let before = *conn.identity;
+	let response = authenticate(request_id, auth, conn).await;
+	close_durable_consumers_on_identity_change(conn, before);
+	response
+}
+
+#[inline]
+async fn authenticate(request_id: &str, auth: AuthRequest, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
 	if let Some(method) = auth.method.as_deref() {
 		let credentials = auth.credentials.unwrap_or_default();
 		let caller = match extract_identity_from_ws_auth(conn.state.auth_service(), conn.auth_token.as_deref())
@@ -95,6 +104,14 @@ pub(crate) async fn handle_auth(
 
 #[inline]
 pub(crate) async fn handle_logout(request_id: &str, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
+	let before = *conn.identity;
+	let response = logout(request_id, conn).await;
+	close_durable_consumers_on_identity_change(conn, before);
+	response
+}
+
+#[inline]
+async fn logout(request_id: &str, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
 	let Some(token) = conn.auth_token.as_ref() else {
 		return Some(WsResponse::Text(build_error(request_id, "AUTH_REQUIRED", "No active session to logout")));
 	};

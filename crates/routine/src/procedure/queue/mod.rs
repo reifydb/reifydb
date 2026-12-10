@@ -14,7 +14,7 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::{id::buffer::QueueId, queue::Queue};
-use reifydb_routine_abi::error::{ArgumentType, RoutineError};
+use reifydb_routine_abi::error::{ArgumentType, QueueError, RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
@@ -68,6 +68,28 @@ pub(crate) fn resolve_queue_by_id(
 	fragment: &Fragment,
 ) -> Result<Queue, RoutineError> {
 	catalog.find_queue(txn, queue)?.ok_or_else(|| not_found("", &queue.0.to_string(), fragment))
+}
+
+pub(crate) fn refuse_durable_subscription_queue(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	queue: &Queue,
+) -> Result<(), RoutineError> {
+	let Some(view) = catalog.find_view_by_name(txn, queue.namespace, &queue.name)? else {
+		return Ok(());
+	};
+	let Some(subscription) = catalog.find_durable_subscription_by_view(txn, view.id())? else {
+		return Ok(());
+	};
+
+	let queue_namespace = catalog.get_namespace(txn, queue.namespace)?;
+	let subscription_namespace = catalog.get_namespace(txn, subscription.namespace)?;
+
+	Err(QueueError::AccessRefused {
+		queue: format!("{}::{}", queue_namespace.name(), queue.name),
+		subscription: format!("{}::{}", subscription_namespace.name(), subscription.name),
+	}
+	.into())
 }
 
 fn not_found(namespace: &str, name: &str, fragment: &Fragment) -> RoutineError {

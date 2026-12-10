@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod core_error;
+pub mod durable_subscription;
 pub mod engine;
 pub mod ephemeral_subscription;
 pub mod flow;

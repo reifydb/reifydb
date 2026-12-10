@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::interface::catalog::vtable::VTable;
+use reifydb_core::{
+	interface::catalog::{
+		durable_subscription::{DurableSubscriptionConsumerStats, DurableSubscriptionInspectorRef},
+		id::object::DurableSubscriptionId,
+		vtable::VTable,
+	},
+	util::ioc::IocContainer,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -19,19 +26,15 @@ use crate::{
 pub struct SystemSubscriptionDurable {
 	pub(crate) vtable: Arc<VTable>,
 	exhausted: bool,
-}
-
-impl Default for SystemSubscriptionDurable {
-	fn default() -> Self {
-		Self::new()
-	}
+	ioc: IocContainer,
 }
 
 impl SystemSubscriptionDurable {
-	pub fn new() -> Self {
+	pub fn new(ioc: IocContainer) -> Self {
 		Self {
 			vtable: SystemCatalog::get_system_subscriptions_durable_table().clone(),
 			exhausted: false,
+			ioc,
 		}
 	}
 }
@@ -47,19 +50,38 @@ impl BaseVTable for SystemSubscriptionDurable {
 			return Ok(None);
 		}
 
+		let consumers: HashMap<DurableSubscriptionId, DurableSubscriptionConsumerStats> =
+			match self.ioc.try_resolve::<DurableSubscriptionInspectorRef>() {
+				Some(inspector) => inspector
+					.durable_subscription_consumers()
+					.into_iter()
+					.map(|consumer| (consumer.subscription, consumer))
+					.collect(),
+				None => HashMap::new(),
+			};
+
 		let rows = CatalogStore::list_durable_subscriptions_all(txn)?
 			.into_iter()
 			.map(|subscription| {
+				let consumer = consumers.get(&subscription.id);
 				vec![
 					Value::uint64(subscription.id.0),
 					Value::uint64(subscription.namespace.0),
 					Value::utf8(subscription.name),
 					Value::IdentityId(subscription.owner),
 					Value::uint64(subscription.view.0),
-					Value::none_of(ValueType::Utf8),
-					Value::none_of(ValueType::IdentityId),
-					Value::none_of(ValueType::Utf8),
-					Value::none_of(ValueType::DateTime),
+					consumer.map_or(Value::none_of(ValueType::Utf8), |c| {
+						Value::utf8(c.consumer_id.as_str())
+					}),
+					consumer.map_or(Value::none_of(ValueType::IdentityId), |c| {
+						Value::IdentityId(c.identity)
+					}),
+					consumer.map_or(Value::none_of(ValueType::Utf8), |c| {
+						Value::utf8(c.worker.as_str())
+					}),
+					consumer.map_or(Value::none_of(ValueType::DateTime), |c| {
+						Value::DateTime(c.since)
+					}),
 				]
 			})
 			.collect();

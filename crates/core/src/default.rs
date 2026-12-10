@@ -224,3 +224,22 @@ pub mod queue {
 	pub const EXPIRE_BATCH_SIZE: u64 = 1024;
 	pub const EXPIRE_BATCH_SIZE_TESTING: u64 = 16;
 }
+
+pub mod durable_subscription {
+	use reifydb_value::value::duration::Duration;
+
+	pub const BATCH_DEFAULT: u64 = 100;
+	pub const BATCH_DEFAULT_TESTING: u64 = 100;
+
+	pub const BATCH_MAX: u64 = 10_000;
+	pub const BATCH_MAX_TESTING: u64 = 10_000;
+
+	pub const LEASE_DEFAULT: Duration = Duration::from_seconds_const(30);
+	pub const LEASE_DEFAULT_TESTING: Duration = Duration::from_seconds_const(30);
+
+	pub const LEASE_MAX: Duration = Duration::from_hours_const(1);
+	pub const LEASE_MAX_TESTING: Duration = Duration::from_hours_const(1);
+
+	pub const IDLE_CAP: Duration = Duration::from_seconds_const(60);
+	pub const IDLE_CAP_TESTING: Duration = Duration::from_seconds_const(60);
+}

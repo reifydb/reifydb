@@ -191,6 +191,18 @@ impl StandardEngine {
 			})
 	}
 
+	#[instrument(name = "engine::durable_subscription_authorize_connect", level = "debug", skip(self))]
+	pub fn durable_subscription_authorize_connect(
+		&self,
+		identity: IdentityId,
+		namespace: &str,
+		name: &str,
+	) -> Result<(), ValueError> {
+		self.begin_query(identity).and_then(|mut txn| {
+			self.executor.durable_subscription_authorize_connect(&mut txn, namespace, name)
+		})
+	}
+
 	pub fn register_virtual_table<T: UserVTable>(
 		&self,
 		namespace_id: NamespaceId,

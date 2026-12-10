@@ -30,7 +30,7 @@ use crate::procedure::{
 	identity::set_attribute::extract_args,
 	queue::{
 		claim::{columns::claimed_columns, lease::lease_due_items},
-		require_command_transaction, resolve_queue_by_name, utf8_arg,
+		refuse_durable_subscription_queue, require_command_transaction, resolve_queue_by_name, utf8_arg,
 	},
 };
 
@@ -103,6 +103,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueClaim {
 
 		let now = ctx.runtime_context.clock.now();
 		let queue = resolve_queue_by_name(ctx.catalog, &mut *ctx.tx, &queue_name, &ctx.fragment)?;
+		refuse_durable_subscription_queue(ctx.catalog, &mut *ctx.tx, &queue)?;
 
 		claim_items(ctx.catalog, &mut *ctx.tx, now, &queue, &worker, count_max, lease_ttl)
 	}

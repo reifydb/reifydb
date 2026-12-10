@@ -147,6 +147,8 @@ pub use reifydb_sub_store as sub_store;
 #[cfg(feature = "column")]
 pub use reifydb_sub_store::column::error::SubStoreError;
 #[cfg(feature = "sub_flow")]
+pub use reifydb_sub_subscription_durable as sub_subscription_durable;
+#[cfg(feature = "sub_flow")]
 pub use reifydb_sub_subscription_ephemeral as sub_subscription_ephemeral;
 #[cfg(not(reifydb_single_threaded))]
 pub use reifydb_sub_task as sub_task;

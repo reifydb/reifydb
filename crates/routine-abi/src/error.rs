@@ -4,6 +4,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use reifydb_catalog::error::CatalogError;
+use reifydb_core::error::diagnostic::durable_subscription::queue_access_refused;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, TypeError, ValueError},
 	fragment::Fragment,
@@ -45,6 +46,12 @@ pub enum QueueError {
 		queue: String,
 		item: u64,
 		status: String,
+	},
+
+	#[error("queue {queue} is the queue of durable subscription {subscription}: access refused")]
+	AccessRefused {
+		queue: String,
+		subscription: String,
 	},
 }
 
@@ -126,6 +133,10 @@ impl IntoDiagnostic for QueueError {
 				cause: None,
 				operator_chain: None,
 			},
+			QueueError::AccessRefused {
+				queue,
+				subscription,
+			} => queue_access_refused(&queue, &subscription),
 		}
 	}
 }

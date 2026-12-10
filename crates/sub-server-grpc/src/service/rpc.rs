@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::{
 	actors::server::{ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason},
 	interface::catalog::{
@@ -16,25 +18,46 @@ use reifydb_sub_server::{
 	claim::{WireClaimRequest, native::dispatch_claim},
 	dispatch::dispatch,
 };
-use reifydb_value::{params::Params, value::queue::claim_count::ClaimCount};
-use tokio::task::spawn_blocking;
+use reifydb_value::{
+	params::Params,
+	value::{queue::claim_count::ClaimCount, uuid::Uuid7},
+};
+use tokio::{
+	sync::{Notify, mpsc},
+	task::spawn_blocking,
+};
 use tokio_stream::wrappers::UnboundedReceiverStream;
-use tonic::{Request, Response, Status};
+use tonic::{Code, Request, Response, Status};
 use tracing::debug;
 
 use crate::{
 	convert::proto_ephemeral_subscribe_options,
+	durable_subscription::{
+		DurableStream, GrpcDurableDelivery, acknowledgement, every_token, parse_consume, parse_consumer_id,
+		parse_positive_duration,
+	},
 	ephemeral_subscription::WireFormat,
-	error::SubServerGrpcError,
+	error::{SubServerGrpcError, diagnostic_status, refusal_status},
 	generated::{
 		AdminRequest, AdminResponse, AuthenticateRequest, AuthenticateResponse, CommandRequest,
-		CommandResponse, EphemeralSubscriptionEvent, EphemeralSubscriptionSubscribeRequest,
+		CommandResponse, DurableSubscriptionAcknowledgeRequest, DurableSubscriptionAcknowledgeResponse,
+		DurableSubscriptionCancelRequest, DurableSubscriptionCancelResponse, DurableSubscriptionConsumeRequest,
+		DurableSubscriptionEvent, DurableSubscriptionExtendRequest, DurableSubscriptionExtendResponse,
+		EphemeralSubscriptionEvent, EphemeralSubscriptionSubscribeRequest,
 		EphemeralSubscriptionUnsubscribeRequest, EphemeralSubscriptionUnsubscribeResponse, LogoutRequest,
 		LogoutResponse, OperationRequest, OperationResponse, QueryRequest, QueryResponse, QueueClaimRequest,
 		QueueClaimResponse, reify_db_server::ReifyDb,
 	},
 	service::{ReifyDbService, encode_rbcf, ephemeral_subscribe_error_to_status, insert_meta_headers},
 };
+
+fn invalid_request(message: String) -> Status {
+	diagnostic_status(Code::InvalidArgument, "INVALID_REQUEST", message)
+}
+
+fn invalid_consumer_id(message: String) -> Status {
+	diagnostic_status(Code::InvalidArgument, "INVALID_DURABLE_CONSUMER_ID", message)
+}
 
 #[tonic::async_trait]
 impl ReifyDb for ReifyDbService {
@@ -289,5 +312,108 @@ impl ReifyDb for ReifyDbService {
 		});
 		insert_meta_headers(response.metadata_mut(), &metrics);
 		Ok(response)
+	}
+
+	type DurableSubscriptionConsumeStream = UnboundedReceiverStream<Result<DurableSubscriptionEvent, Status>>;
+
+	async fn durable_subscription_consume(
+		&self,
+		request: Request<DurableSubscriptionConsumeRequest>,
+	) -> Result<Response<Self::DurableSubscriptionConsumeStream>, Status> {
+		let identity = self.extract_identity(&request)?;
+		let consume = parse_consume(request.into_inner()).map_err(invalid_request)?;
+		let durable = self.durable()?;
+
+		let (tx, rx) = mpsc::unbounded_channel();
+		let connection_id = Uuid7::generate(self.state.clock(), self.state.rng());
+		let done = Arc::new(Notify::new());
+		let delivery = Arc::new(GrpcDurableDelivery::new(done.clone()));
+
+		match durable
+			.consume(connection_id, identity, consume, delivery.clone())
+			.await
+			.unwrap_or_else(|e| panic!("gRPC durable consume failed: {e}"))
+		{
+			Ok(consuming) => {
+				let stream = DurableStream {
+					identity,
+					consumer: consuming.consumer,
+					done,
+				};
+				delivery.start(tx.clone(), connection_id, consuming);
+				Ok(self.spawn_durable_stream_cleanup(durable.clone(), tx, rx, connection_id, stream))
+			}
+			Err(refusal) => Err(refusal_status(refusal)),
+		}
+	}
+
+	async fn durable_subscription_acknowledge(
+		&self,
+		request: Request<DurableSubscriptionAcknowledgeRequest>,
+	) -> Result<Response<DurableSubscriptionAcknowledgeResponse>, Status> {
+		let identity = self.extract_identity(&request)?;
+		let inner = request.into_inner();
+		let durable = self.durable()?;
+		let consumer = parse_consumer_id(&inner.consumer_id).map_err(invalid_consumer_id)?;
+		let owned = self.durable_streams.owned(&inner.connection_id, consumer, identity);
+		let consumer_id = inner.consumer_id.clone();
+		let ack = acknowledgement(inner);
+
+		let stale = match owned {
+			Some((connection_id, _)) => durable
+				.acknowledge(connection_id, consumer, ack)
+				.await
+				.unwrap_or_else(|e| panic!("gRPC durable acknowledge failed: {e}"))
+				.map_err(refusal_status)?,
+			None => every_token(ack),
+		};
+		Ok(Response::new(DurableSubscriptionAcknowledgeResponse {
+			consumer_id,
+			stale,
+		}))
+	}
+
+	async fn durable_subscription_extend(
+		&self,
+		request: Request<DurableSubscriptionExtendRequest>,
+	) -> Result<Response<DurableSubscriptionExtendResponse>, Status> {
+		let identity = self.extract_identity(&request)?;
+		let inner = request.into_inner();
+		let durable = self.durable()?;
+		let consumer = parse_consumer_id(&inner.consumer_id).map_err(invalid_consumer_id)?;
+		let by = parse_positive_duration("by", &inner.by).map_err(invalid_request)?;
+
+		let stale = match self.durable_streams.owned(&inner.connection_id, consumer, identity) {
+			Some((connection_id, _)) => durable
+				.extend(connection_id, consumer, inner.tokens, by)
+				.await
+				.unwrap_or_else(|e| panic!("gRPC durable extend failed: {e}"))
+				.map_err(refusal_status)?,
+			None => inner.tokens,
+		};
+		Ok(Response::new(DurableSubscriptionExtendResponse {
+			consumer_id: inner.consumer_id,
+			stale,
+		}))
+	}
+
+	async fn durable_subscription_cancel(
+		&self,
+		request: Request<DurableSubscriptionCancelRequest>,
+	) -> Result<Response<DurableSubscriptionCancelResponse>, Status> {
+		let identity = self.extract_identity(&request)?;
+		let inner = request.into_inner();
+		let durable = self.durable()?;
+		let consumer = parse_consumer_id(&inner.consumer_id).map_err(invalid_consumer_id)?;
+
+		if let Some((connection_id, stream)) =
+			self.durable_streams.owned(&inner.connection_id, consumer, identity)
+		{
+			durable.cancel(connection_id, &[consumer]);
+			stream.done.notify_one();
+		}
+		Ok(Response::new(DurableSubscriptionCancelResponse {
+			consumer_id: inner.consumer_id,
+		}))
 	}
 }

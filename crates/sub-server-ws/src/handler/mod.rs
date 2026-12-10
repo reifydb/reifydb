@@ -11,6 +11,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription;
 use reifydb_sub_server::{actor::ServerActor, execute::ExecuteError, state::AppState};
+use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId, uuid::Uuid7},
@@ -30,6 +31,9 @@ use uuid::Builder;
 
 use crate::{
 	acceptor::Access,
+	durable_subscription::handler::{
+		handle_durable_acknowledge, handle_durable_cancel, handle_durable_consume, handle_durable_extend,
+	},
 	ephemeral_subscription::{
 		handler::{handle_ephemeral_subscribe, handle_ephemeral_unsubscribe},
 		registry::{EphemeralSubscriptionRegistry, PushMessage},
@@ -58,6 +62,7 @@ pub async fn handle_connection<S>(
 	peer: Option<SocketAddr>,
 	state: AppState,
 	registry: Arc<EphemeralSubscriptionRegistry>,
+	durable: Option<DurableSubscriptionConsumers>,
 	mut shutdown: watch::Receiver<bool>,
 	access: Access,
 ) where
@@ -123,6 +128,11 @@ pub async fn handle_connection<S>(
 					PushMessage::EphemeralSubscriptionClosed { ephemeral_subscription_id, reason } => {
 						Message::Text(ServerPush::ephemeral_subscription_closed(ephemeral_subscription_id.to_string(), reason).to_json().into())
 					}
+					PushMessage::DurableRecordsJson { payload } => Message::Text(ServerPush::durable_subscription_records(payload).to_json().into()),
+					PushMessage::DurableRecordsRbcf { envelope } => Message::Binary(envelope.into()),
+					PushMessage::DurableSubscriptionClosed { consumer_id, reason } => {
+						Message::Text(ServerPush::durable_subscription_closed(consumer_id, reason).to_json().into())
+					}
 				};
 				if sender.send(msg).await.is_err() {
 					debug!("Failed to send push message to {:?}", peer);
@@ -142,6 +152,7 @@ pub async fn handle_connection<S>(
 								auth_token: &mut auth_token,
 								connection_id,
 								registry: &registry,
+								durable: durable.as_ref(),
 								push_tx: push_tx.clone(),
 								remote_tasks: &mut remote_tasks,
 								hydration_tasks: &mut hydration_tasks,
@@ -198,6 +209,9 @@ pub async fn handle_connection<S>(
 		handle.abort();
 	}
 	abort_remote_tasks(remote_tasks, hydration_tasks);
+	if let Some(durable) = &durable {
+		durable.close_connection(connection_id);
+	}
 	if shutting_down {
 		registry.cleanup_connection(connection_id);
 	} else if let Err(error) =
@@ -278,6 +292,7 @@ pub(crate) struct ConnectionContext<'a> {
 	pub auth_token: &'a mut Option<String>,
 	pub connection_id: ConnectionId,
 	pub registry: &'a Arc<EphemeralSubscriptionRegistry>,
+	pub durable: Option<&'a DurableSubscriptionConsumers>,
 	pub push_tx: mpsc::UnboundedSender<PushMessage>,
 	pub remote_tasks: &'a mut HashMap<EphemeralSubscriptionId, JoinHandle<()>>,
 	pub hydration_tasks: &'a mut Vec<JoinHandle<()>>,
@@ -330,6 +345,18 @@ async fn process_message(text: &str, conn: &mut ConnectionContext<'_>) -> Result
 			handle_ephemeral_subscribe(&request.id, sub, conn).await?.map(WsResponse::Text)
 		}
 		RequestPayload::QueueClaim(claim) => handle_queue_claim(&request.id, claim, conn),
+		RequestPayload::DurableSubscriptionConsume(consume) => {
+			handle_durable_consume(&request.id, consume, conn).await?.map(WsResponse::Text)
+		}
+		RequestPayload::DurableSubscriptionAcknowledge(acknowledge) => {
+			handle_durable_acknowledge(&request.id, acknowledge, conn).await?.map(WsResponse::Text)
+		}
+		RequestPayload::DurableSubscriptionExtend(extend) => {
+			handle_durable_extend(&request.id, extend, conn).await?.map(WsResponse::Text)
+		}
+		RequestPayload::DurableSubscriptionCancel(cancel) => {
+			handle_durable_cancel(&request.id, cancel, conn).map(WsResponse::Text)
+		}
 		RequestPayload::Logout => handle_logout(&request.id, conn).await,
 		RequestPayload::EphemeralSubscriptionUnsubscribe(unsub) => {
 			handle_ephemeral_unsubscribe(&request.id, unsub, conn).await?.map(WsResponse::Text)
@@ -340,7 +367,13 @@ async fn process_message(text: &str, conn: &mut ConnectionContext<'_>) -> Result
 fn required_access(payload: &RequestPayload) -> Access {
 	match payload {
 		RequestPayload::Admin(_) => Access::Admin,
-		RequestPayload::Command(_) | RequestPayload::Call(_) | RequestPayload::QueueClaim(_) => Access::Command,
+		RequestPayload::Command(_)
+		| RequestPayload::Call(_)
+		| RequestPayload::QueueClaim(_)
+		| RequestPayload::DurableSubscriptionConsume(_)
+		| RequestPayload::DurableSubscriptionAcknowledge(_)
+		| RequestPayload::DurableSubscriptionExtend(_)
+		| RequestPayload::DurableSubscriptionCancel(_) => Access::Command,
 		RequestPayload::Auth(_)
 		| RequestPayload::Query(_)
 		| RequestPayload::EphemeralSubscriptionSubscribe(_)

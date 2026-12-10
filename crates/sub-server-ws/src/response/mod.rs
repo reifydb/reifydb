@@ -25,6 +25,10 @@ pub enum ResponsePayload {
 	Call(CallResponse),
 	EphemeralSubscriptionSubscribed(EphemeralSubscriptionSubscribedResponse),
 	EphemeralSubscriptionUnsubscribed(EphemeralSubscriptionUnsubscribedResponse),
+	DurableSubscriptionConsuming(DurableSubscriptionConsumingResponse),
+	DurableSubscriptionAcknowledged(DurableSubscriptionAcknowledgedResponse),
+	DurableSubscriptionExtended(DurableSubscriptionExtendedResponse),
+	DurableSubscriptionCancelled(DurableSubscriptionCancelledResponse),
 	Logout(LogoutResponse),
 }
 
@@ -105,6 +109,29 @@ pub struct EphemeralSubscriptionUnsubscribedResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct DurableSubscriptionConsumingResponse {
+	pub consumer_id: String,
+	pub subscription: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DurableSubscriptionAcknowledgedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DurableSubscriptionExtendedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DurableSubscriptionCancelledResponse {
+	pub consumer_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct LogoutResponse {
 	pub status: String,
 }
@@ -114,6 +141,8 @@ pub struct LogoutResponse {
 pub enum ServerPush {
 	EphemeralSubscriptionChange(ChangePayload),
 	EphemeralSubscriptionClosed(EphemeralSubscriptionClosedPayload),
+	DurableSubscriptionRecords(DurableSubscriptionRecordsPayload),
+	DurableSubscriptionClosed(DurableSubscriptionClosedPayload),
 }
 
 #[derive(Debug, Serialize)]
@@ -131,6 +160,20 @@ pub struct ChangeEntry {
 #[derive(Debug, Serialize)]
 pub struct EphemeralSubscriptionClosedPayload {
 	pub ephemeral_subscription_id: String,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub reason: Option<Diagnostic>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DurableSubscriptionRecordsPayload {
+	pub consumer_id: String,
+	pub content_type: String,
+	pub body: JsonValue,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DurableSubscriptionClosedPayload {
+	pub consumer_id: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub reason: Option<Diagnostic>,
 }
@@ -264,6 +307,51 @@ impl Response {
 		}
 	}
 
+	pub fn durable_consuming(
+		id: impl Into<String>,
+		consumer_id: impl Into<String>,
+		subscription: impl Into<String>,
+	) -> Self {
+		Self {
+			id: id.into(),
+			payload: ResponsePayload::DurableSubscriptionConsuming(DurableSubscriptionConsumingResponse {
+				consumer_id: consumer_id.into(),
+				subscription: subscription.into(),
+			}),
+		}
+	}
+
+	pub fn durable_acknowledged(id: impl Into<String>, consumer_id: impl Into<String>, stale: Vec<String>) -> Self {
+		Self {
+			id: id.into(),
+			payload: ResponsePayload::DurableSubscriptionAcknowledged(
+				DurableSubscriptionAcknowledgedResponse {
+					consumer_id: consumer_id.into(),
+					stale,
+				},
+			),
+		}
+	}
+
+	pub fn durable_extended(id: impl Into<String>, consumer_id: impl Into<String>, stale: Vec<String>) -> Self {
+		Self {
+			id: id.into(),
+			payload: ResponsePayload::DurableSubscriptionExtended(DurableSubscriptionExtendedResponse {
+				consumer_id: consumer_id.into(),
+				stale,
+			}),
+		}
+	}
+
+	pub fn durable_cancelled(id: impl Into<String>, consumer_ids: Vec<String>) -> Self {
+		Self {
+			id: id.into(),
+			payload: ResponsePayload::DurableSubscriptionCancelled(DurableSubscriptionCancelledResponse {
+				consumer_ids,
+			}),
+		}
+	}
+
 	pub fn logout(id: impl Into<String>) -> Self {
 		Self {
 			id: id.into(),
@@ -333,6 +421,17 @@ impl ServerPush {
 	) -> Self {
 		ServerPush::EphemeralSubscriptionClosed(EphemeralSubscriptionClosedPayload {
 			ephemeral_subscription_id: ephemeral_subscription_id.into(),
+			reason,
+		})
+	}
+
+	pub fn durable_subscription_records(payload: DurableSubscriptionRecordsPayload) -> Self {
+		ServerPush::DurableSubscriptionRecords(payload)
+	}
+
+	pub fn durable_subscription_closed(consumer_id: impl Into<String>, reason: Option<Diagnostic>) -> Self {
+		ServerPush::DurableSubscriptionClosed(DurableSubscriptionClosedPayload {
+			consumer_id: consumer_id.into(),
 			reason,
 		})
 	}

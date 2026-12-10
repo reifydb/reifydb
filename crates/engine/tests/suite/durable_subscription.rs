@@ -158,8 +158,9 @@ fn source_rownum_is_refused_as_a_user_column_on_a_queue_view_and_on_a_durable_su
 		let error = refused(&t, rql);
 		assert_eq!(error.code, "CA_132", "{rql}: {}", error.message);
 		assert!(
-			error.message
-				.contains("the name is reserved for the source row number of a durable subscription"),
+			error.message.contains(
+				"column source_rownum is reserved for the source row number of a durable subscription"
+			),
 			"{rql}: {}",
 			error.message
 		);

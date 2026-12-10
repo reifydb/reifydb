@@ -85,7 +85,7 @@ pub(crate) fn reject_reserved_queue_view_columns(
 			kind,
 			name: name.to_string(),
 			field: "column source_rownum",
-			reason: "the name is reserved for the source row number of a durable subscription".to_string(),
+			reason: "is reserved for the source row number of a durable subscription".to_string(),
 			fragment: column.name.clone(),
 		}
 		.into());

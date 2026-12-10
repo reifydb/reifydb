@@ -23,6 +23,7 @@ use reifydb_sub_server::{
 	accept::{BACKOFF_MIN, backoff_after_accept_error},
 	state::AppState,
 };
+use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::error::ValueError;
 use tokio::{
@@ -70,6 +71,8 @@ pub struct WsSubsystem {
 	poll_batch_size: usize,
 
 	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+
+	durable: Option<DurableSubscriptionConsumers>,
 }
 
 impl WsSubsystem {
@@ -80,6 +83,7 @@ impl WsSubsystem {
 		runtime: Handle,
 		poll_batch_size: usize,
 		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+		durable: Option<DurableSubscriptionConsumers>,
 	) -> Result<Self, ValueError> {
 		let connections_max = state.connections_max();
 		let clock = state.clock().clone();
@@ -99,6 +103,7 @@ impl WsSubsystem {
 			registry: Arc::new(EphemeralSubscriptionRegistry::new(clock)),
 			poll_batch_size,
 			ephemeral_subscription_store,
+			durable,
 		};
 
 		let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -137,6 +142,7 @@ impl WsSubsystem {
 		WsStreamAcceptor::new(
 			self.state.clone(),
 			self.registry.clone(),
+			self.durable.clone(),
 			self.connection_semaphore.clone(),
 			self.active_connections.clone(),
 			self.shutdown_tx.clone(),
@@ -170,6 +176,7 @@ impl WsSubsystem {
 		let running = self.running.clone();
 		let state = self.state.clone();
 		let registry = self.registry.clone();
+		let durable = self.durable.clone();
 		let semaphore = self.connection_semaphore.clone();
 		let active_connections = self.active_connections.clone();
 		let runtime_inner = self.runtime.clone();
@@ -179,6 +186,7 @@ impl WsSubsystem {
 				listener,
 				state,
 				registry,
+				durable,
 				semaphore,
 				active_connections,
 				shutdown_rx,
@@ -207,6 +215,7 @@ impl WsSubsystem {
 		let admin_config = self.state.config().clone().admin_enabled(true);
 		let admin_state = self.state.clone_with_config(admin_config);
 		let admin_registry = self.registry.clone();
+		let admin_durable = self.durable.clone();
 		let admin_semaphore = self.connection_semaphore.clone();
 		let admin_active = self.active_connections.clone();
 		let admin_shutdown_rx = self.shutdown_tx.lock().as_ref().unwrap().subscribe();
@@ -216,6 +225,7 @@ impl WsSubsystem {
 				listener,
 				admin_state,
 				admin_registry,
+				admin_durable,
 				admin_semaphore,
 				admin_active,
 				admin_shutdown_rx,
@@ -333,6 +343,7 @@ async fn run_accept_loop(
 	listener: TcpListener,
 	state: AppState,
 	registry: Arc<EphemeralSubscriptionRegistry>,
+	durable: Option<DurableSubscriptionConsumers>,
 	semaphore: Arc<Semaphore>,
 	active_connections: Arc<AtomicUsize>,
 	mut shutdown_rx: watch::Receiver<bool>,
@@ -357,6 +368,7 @@ async fn run_accept_loop(
 							pair,
 							&state,
 							&registry,
+							&durable,
 							&semaphore,
 							&active_connections,
 							&shutdown_rx,
@@ -377,6 +389,7 @@ fn handle_accept_result(
 	accept: (TcpStream, SocketAddr),
 	state: &AppState,
 	registry: &Arc<EphemeralSubscriptionRegistry>,
+	durable: &Option<DurableSubscriptionConsumers>,
 	semaphore: &Arc<Semaphore>,
 	active_connections: &Arc<AtomicUsize>,
 	shutdown_rx: &watch::Receiver<bool>,
@@ -390,6 +403,7 @@ fn handle_accept_result(
 		peer,
 		state,
 		registry,
+		durable,
 		semaphore,
 		active_connections,
 		shutdown_rx,
@@ -404,6 +418,7 @@ pub(crate) fn spawn_connection<S>(
 	peer: Option<SocketAddr>,
 	state: &AppState,
 	registry: &Arc<EphemeralSubscriptionRegistry>,
+	durable: &Option<DurableSubscriptionConsumers>,
 	semaphore: &Arc<Semaphore>,
 	active_connections: &Arc<AtomicUsize>,
 	shutdown_rx: &watch::Receiver<bool>,
@@ -418,12 +433,14 @@ pub(crate) fn spawn_connection<S>(
 	};
 	let conn_state = state.clone();
 	let conn_registry = registry.clone();
+	let conn_durable = durable.clone();
 	let conn_shutdown_rx = shutdown_rx.clone();
 	let active = active_connections.clone();
 	active.fetch_add(1, Ordering::SeqCst);
 	debug!("Accepted connection from {:?}", peer);
 	runtime.spawn(async move {
-		handle_connection(stream, peer, conn_state, conn_registry, conn_shutdown_rx, access).await;
+		handle_connection(stream, peer, conn_state, conn_registry, conn_durable, conn_shutdown_rx, access)
+			.await;
 		active.fetch_sub(1, Ordering::SeqCst);
 		drop(permit);
 	});

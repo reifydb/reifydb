@@ -32,6 +32,10 @@ pub enum RequestPayload {
 	EphemeralSubscriptionUnsubscribe(EphemeralSubscriptionUnsubscribeRequest),
 	Call(CallRequest),
 	QueueClaim(QueueClaimRequest),
+	DurableSubscriptionConsume(DurableSubscriptionConsumeRequest),
+	DurableSubscriptionAcknowledge(DurableSubscriptionAcknowledgeRequest),
+	DurableSubscriptionExtend(DurableSubscriptionExtendRequest),
+	DurableSubscriptionCancel(DurableSubscriptionCancelRequest),
 	Logout,
 }
 
@@ -52,6 +56,48 @@ pub struct QueueClaimRequest {
 	pub format: WireFormat,
 
 	pub unwrap: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionConsumeRequest {
+	pub subscription: String,
+
+	pub worker: String,
+
+	pub batch: Option<u32>,
+
+	pub lease_ttl: Option<String>,
+
+	#[serde(default)]
+	pub format: WireFormat,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionAcknowledgeRequest {
+	pub consumer_id: String,
+
+	#[serde(default)]
+	pub accept: Vec<String>,
+
+	#[serde(default)]
+	pub release: Vec<String>,
+
+	#[serde(default)]
+	pub reject: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionExtendRequest {
+	pub consumer_id: String,
+
+	pub tokens: Vec<String>,
+
+	pub by: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionCancelRequest {
+	pub consumer_ids: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

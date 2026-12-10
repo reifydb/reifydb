@@ -266,6 +266,21 @@ impl ConfigKey {
 			ConfigKey::QueueExpireBatchSize => {
 				"Max records one queue expire slice may scan across its item and deduplication sweeps. Remaining work drains on the next slice."
 			}
+			ConfigKey::DurableSubscriptionBatchDefault => {
+				"Records per batch a durable subscription consumer gets when its consume request names no batch size. Capped by DURABLE_SUBSCRIPTION_BATCH_MAX. Must be > 0."
+			}
+			ConfigKey::DurableSubscriptionBatchMax => {
+				"Largest batch size a durable subscription consume request may ask for; a larger one is refused. Must be > 0."
+			}
+			ConfigKey::DurableSubscriptionLeaseDefault => {
+				"Lease a durable subscription batch gets when its consume request names no lease. Capped by DURABLE_SUBSCRIPTION_LEASE_MAX. Must be > 0."
+			}
+			ConfigKey::DurableSubscriptionLeaseMax => {
+				"Longest lease a durable subscription consume or extend request may ask for; a longer one is refused. Must be > 0."
+			}
+			ConfigKey::DurableSubscriptionIdleCap => {
+				"Longest time an idle durable subscription consumer waits before it checks its queue and its source flow again without a wake. Must be > 0."
+			}
 		}
 	}
 
@@ -327,6 +342,11 @@ impl ConfigKey {
 			ConfigKey::QueueExpireInterval => false,
 			ConfigKey::QueueExpireBatchSize => false,
 			ConfigKey::CommitMergeInterval => true,
+			ConfigKey::DurableSubscriptionBatchDefault => false,
+			ConfigKey::DurableSubscriptionBatchMax => false,
+			ConfigKey::DurableSubscriptionLeaseDefault => false,
+			ConfigKey::DurableSubscriptionLeaseMax => false,
+			ConfigKey::DurableSubscriptionIdleCap => false,
 		}
 	}
 
@@ -388,6 +408,11 @@ impl ConfigKey {
 			ConfigKey::QueueExpireInterval => &[ValueType::Duration],
 			ConfigKey::QueueExpireBatchSize => &[ValueType::Uint64],
 			ConfigKey::CommitMergeInterval => &[ValueType::Duration],
+			ConfigKey::DurableSubscriptionBatchDefault => &[ValueType::Uint64],
+			ConfigKey::DurableSubscriptionBatchMax => &[ValueType::Uint64],
+			ConfigKey::DurableSubscriptionLeaseDefault => &[ValueType::Duration],
+			ConfigKey::DurableSubscriptionLeaseMax => &[ValueType::Duration],
+			ConfigKey::DurableSubscriptionIdleCap => &[ValueType::Duration],
 		}
 	}
 
@@ -449,6 +474,11 @@ impl ConfigKey {
 			ConfigKey::QueueExpireInterval => false,
 			ConfigKey::QueueExpireBatchSize => false,
 			ConfigKey::CommitMergeInterval => false,
+			ConfigKey::DurableSubscriptionBatchDefault => false,
+			ConfigKey::DurableSubscriptionBatchMax => false,
+			ConfigKey::DurableSubscriptionLeaseDefault => false,
+			ConfigKey::DurableSubscriptionLeaseMax => false,
+			ConfigKey::DurableSubscriptionIdleCap => false,
 		}
 	}
 }

@@ -7,9 +7,12 @@ use serde_json::{Value, from_str};
 
 use crate::{
 	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireChangePayload,
-	WireEphemeralSubscribeItem, changes::frames_to_changes, ephemeral_subscription::EphemeralSubscribeItem,
+	WireDurableSubscriptionRecordsPayload, WireEphemeralSubscribeItem, changes::frames_to_changes,
+	durable_subscription::DurableRecords, ephemeral_subscription::EphemeralSubscribeItem,
 	ephemeral_subscription_options_to_wire, error::ClientError, ws::client::ClientResponse,
 };
+
+const CONTENT_TYPE_RBCF: &str = "application/vnd.reifydb.rbcf";
 
 pub(crate) fn ephemeral_subscriptions_to_wire(items: &[EphemeralSubscribeItem<'_>]) -> Vec<WireEphemeralSubscribeItem> {
 	items.iter()
@@ -115,4 +118,14 @@ pub(crate) fn change_entries_from_json(wire: WireChangePayload) -> Vec<ChangePay
 			}
 		})
 		.collect()
+}
+
+pub(crate) fn durable_records_from_json(wire: WireDurableSubscriptionRecordsPayload) -> DurableRecords {
+	let decoded = frames_from_envelope(wire.body.clone()).map_err(|e| e.to_string());
+	DurableRecords::decoded(wire.consumer_id, wire.content_type, wire.body, decoded)
+}
+
+pub(crate) fn durable_records_from_rbcf(consumer_id: String, rbcf: &[u8]) -> DurableRecords {
+	let decoded = decode_frames(rbcf).map_err(|e| e.to_string());
+	DurableRecords::decoded(consumer_id, CONTENT_TYPE_RBCF.to_string(), Value::Null, decoded)
 }

@@ -4,7 +4,7 @@
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 use serde_json::{Value as JsonValue, from_str, json};
 
-use super::{ChangeEntry, EphemeralSubscriptionInfo, Response, ServerPush};
+use super::{ChangeEntry, DurableSubscriptionRecordsPayload, EphemeralSubscriptionInfo, Response, ServerPush};
 
 fn parsed(text: &str) -> JsonValue {
 	from_str(text).expect("the push must be valid json")
@@ -101,4 +101,76 @@ fn an_err_frame_for_a_whole_call_failure_has_no_index() {
 	let payload = &parsed(&Response::internal_error("s", "X", "bad").to_json())["payload"];
 
 	assert!(payload.get("index").is_none(), "{payload}");
+}
+
+#[test]
+fn durable_consuming_names_the_consumer_and_the_subscription() {
+	assert_eq!(
+		parsed(&Response::durable_consuming("r1", "d-1", "alice::orders_feed").to_json()),
+		json!({"id": "r1", "type": "DurableSubscriptionConsuming", "payload": {"consumer_id": "d-1", "subscription": "alice::orders_feed"}})
+	);
+}
+
+#[test]
+fn durable_acknowledged_and_extended_list_the_stale_tokens() {
+	assert_eq!(
+		parsed(&Response::durable_acknowledged("r2", "d-1", vec!["qt1:9:0:1:1:c1".to_string()]).to_json()),
+		json!({"id": "r2", "type": "DurableSubscriptionAcknowledged", "payload": {"consumer_id": "d-1", "stale": ["qt1:9:0:1:1:c1"]}})
+	);
+	assert_eq!(
+		parsed(&Response::durable_extended("r3", "d-1", vec![]).to_json()),
+		json!({"id": "r3", "type": "DurableSubscriptionExtended", "payload": {"consumer_id": "d-1", "stale": []}})
+	);
+}
+
+#[test]
+fn durable_cancelled_echoes_the_consumer_ids() {
+	assert_eq!(
+		parsed(&Response::durable_cancelled("r4", vec!["d-1".to_string(), "d-9".to_string()]).to_json()),
+		json!({"id": "r4", "type": "DurableSubscriptionCancelled", "payload": {"consumer_ids": ["d-1", "d-9"]}})
+	);
+}
+
+#[test]
+fn a_durable_records_push_carries_consumer_content_type_and_body_and_no_id() {
+	let push = ServerPush::durable_subscription_records(DurableSubscriptionRecordsPayload {
+		consumer_id: "d-1".to_string(),
+		content_type: "application/vnd.reifydb.frames".to_string(),
+		body: json!({"frames": []}),
+	});
+
+	assert_eq!(
+		parsed(&push.to_json()),
+		json!({"type": "DurableSubscriptionRecords", "payload": {"consumer_id": "d-1", "content_type": "application/vnd.reifydb.frames", "body": {"frames": []}}})
+	);
+}
+
+#[test]
+fn a_durable_closed_push_carries_its_reason() {
+	let reason = Diagnostic {
+		code: "DSUBS_005".to_string(),
+		rql: None,
+		message: "durable subscription `a::b` was dropped".to_string(),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: None,
+		notes: Vec::new(),
+		cause: None,
+		operator_chain: None,
+	};
+
+	let push = parsed(&ServerPush::durable_subscription_closed("d-1", Some(reason)).to_json());
+
+	assert_eq!(push["type"], "DurableSubscriptionClosed");
+	assert_eq!(push["payload"]["consumer_id"], "d-1");
+	assert_eq!(push["payload"]["reason"]["code"], "DSUBS_005");
+	assert!(push.get("id").is_none(), "{push}");
+}
+
+#[test]
+fn a_durable_closed_push_without_a_reason_leaves_the_field_out() {
+	let push = parsed(&ServerPush::durable_subscription_closed("d-1", None).to_json());
+
+	assert_eq!(push, json!({"type": "DurableSubscriptionClosed", "payload": {"consumer_id": "d-1"}}));
 }

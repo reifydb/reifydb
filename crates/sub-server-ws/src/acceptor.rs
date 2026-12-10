@@ -8,6 +8,7 @@ use std::{
 
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_server::state::AppState;
+use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use tokio::{
 	io::{AsyncRead, AsyncWrite},
 	runtime::Handle,
@@ -28,6 +29,7 @@ pub enum Access {
 pub struct WsStreamAcceptor {
 	state: AppState,
 	registry: Arc<EphemeralSubscriptionRegistry>,
+	durable: Option<DurableSubscriptionConsumers>,
 	semaphore: Arc<Semaphore>,
 	active_connections: Arc<AtomicUsize>,
 	shutdown_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
@@ -38,6 +40,7 @@ impl WsStreamAcceptor {
 	pub(crate) fn new(
 		state: AppState,
 		registry: Arc<EphemeralSubscriptionRegistry>,
+		durable: Option<DurableSubscriptionConsumers>,
 		semaphore: Arc<Semaphore>,
 		active_connections: Arc<AtomicUsize>,
 		shutdown_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
@@ -46,6 +49,7 @@ impl WsStreamAcceptor {
 		Self {
 			state,
 			registry,
+			durable,
 			semaphore,
 			active_connections,
 			shutdown_tx,
@@ -66,6 +70,7 @@ impl WsStreamAcceptor {
 			peer,
 			&self.state,
 			&self.registry,
+			&self.durable,
 			&self.semaphore,
 			&self.active_connections,
 			&shutdown_rx,

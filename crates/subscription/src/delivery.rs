@@ -45,3 +45,48 @@ pub trait EphemeralSubscriptionDelivery: Send + Sync {
 		false
 	}
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DurableConsumerId(pub u64);
+
+impl DurableConsumerId {
+	const PREFIX: &str = "d-";
+
+	pub fn format(&self) -> String {
+		format!("{}{}", Self::PREFIX, self.0)
+	}
+
+	pub fn parse(raw: &str) -> Option<Self> {
+		let digits = raw.strip_prefix(Self::PREFIX)?;
+		if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+			return None;
+		}
+		digits.parse::<u64>().ok().map(Self)
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DurableDelivery {
+	Delivered,
+
+	Disconnected,
+
+	EncodeFailed {
+		message: String,
+	},
+}
+
+pub trait DurableSubscriptionDelivery: Send + Sync {
+	fn deliver_records(
+		&self,
+		consumer: DurableConsumerId,
+		layout: Arc<RowLayout>,
+		rows: Vec<Row>,
+	) -> DurableDelivery;
+
+	fn deliver_closed(&self, consumer: DurableConsumerId, reason: Option<Diagnostic>) -> DurableDelivery;
+
+	fn simulated_clock(&self) -> bool {
+		false
+	}
+}

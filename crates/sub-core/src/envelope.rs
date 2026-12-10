@@ -6,6 +6,7 @@
 pub enum BinaryKind {
 	Response = 0x00,
 	Change = 0x01,
+	Records = 0x02,
 }
 
 pub fn encode_rbcf_envelope(kind: BinaryKind, id: &str, rbcf_bytes: &[u8], meta_json: Option<&str>) -> Vec<u8> {

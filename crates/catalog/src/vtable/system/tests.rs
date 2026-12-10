@@ -129,7 +129,7 @@ fn all_system_vtables() -> Vec<Box<dyn BaseVTable>> {
 		Box::new(SystemConfigs::new(ioc.clone())),
 		Box::new(SystemSubscriptions::new(ioc.clone())),
 		Box::new(SystemSubscriptionEphemeral::new(ioc.clone())),
-		Box::new(SystemSubscriptionDurable::new()),
+		Box::new(SystemSubscriptionDurable::new(ioc.clone())),
 		Box::new(SystemVirtualTableColumns::new(catalog.clone())),
 		Box::new(SystemProcedureRql::new()),
 		Box::new(SystemProcedureTest::new()),

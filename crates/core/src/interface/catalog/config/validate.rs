@@ -102,6 +102,32 @@ impl ConfigKey {
 				Value::Duration(_) => Err("COMMIT_MERGE_INTERVAL must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
+			ConfigKey::DurableSubscriptionBatchDefault => match value {
+				Value::Uint64(0) => Err("DURABLE_SUBSCRIPTION_BATCH_DEFAULT must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::DurableSubscriptionBatchMax => match value {
+				Value::Uint64(0) => Err("DURABLE_SUBSCRIPTION_BATCH_MAX must be greater than zero".to_string()),
+				Value::Uint64(n) if *n > u32::MAX as u64 => {
+					Err(format!("DURABLE_SUBSCRIPTION_BATCH_MAX must be at most {}", u32::MAX))
+				}
+				_ => Ok(()),
+			},
+			ConfigKey::DurableSubscriptionLeaseDefault => match value {
+				Value::Duration(d) if d.is_positive() => Ok(()),
+				Value::Duration(_) => Err("DURABLE_SUBSCRIPTION_LEASE_DEFAULT must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::DurableSubscriptionLeaseMax => match value {
+				Value::Duration(d) if d.is_positive() => Ok(()),
+				Value::Duration(_) => Err("DURABLE_SUBSCRIPTION_LEASE_MAX must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::DurableSubscriptionIdleCap => match value {
+				Value::Duration(d) if d.is_positive() => Ok(()),
+				Value::Duration(_) => Err("DURABLE_SUBSCRIPTION_IDLE_CAP must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::MultiFlushSliceBytes => match value {
 				Value::Uint64(n) if *n > 0 => Ok(()),
 				Value::Uint64(_) => Err("MULTI_FLUSH_SLICE_BYTES must be greater than zero".to_string()),

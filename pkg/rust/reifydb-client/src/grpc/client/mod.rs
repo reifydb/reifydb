@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::HashMap,
+	sync::{Arc, OnceLock},
+};
 
 use reifydb_codec::frame::{Frame, decode::decode_frames};
 pub use reifydb_codec::wire::RawChangePayload;
-use reifydb_value::{error::ValueError, params::Params, value::queue::claim_count::ClaimCount};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	params::Params,
+	value::queue::claim_count::ClaimCount,
+};
 use tokio::{
 	spawn,
 	sync::{Mutex, mpsc},
@@ -31,6 +38,7 @@ use crate::{
 	AdminResult, CommandResult, FrameChange, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions,
 	ResponseMeta, WireFormat,
 	changes::frames_to_changes,
+	durable_subscription::DurableRecords,
 	ephemeral_subscription::EphemeralSubscribeItem,
 	error::ClientError,
 	grpc::client::{
@@ -40,6 +48,7 @@ use crate::{
 };
 
 mod client_trait;
+mod durable_consume;
 mod proto;
 mod stream;
 
@@ -463,6 +472,28 @@ impl GrpcEphemeralSubscription {
 
 	pub async fn ephemeral_recv_raw(&mut self) -> Result<Option<RawChangePayload>, ValueError> {
 		self.rx.recv().await.transpose()
+	}
+}
+
+pub struct GrpcDurableConsumer {
+	durable_consumer_id: String,
+	connection_id: String,
+	records_rx: mpsc::Receiver<DurableRecords>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
+	_task: StreamTask,
+}
+
+impl GrpcDurableConsumer {
+	pub fn durable_consumer_id(&self) -> &str {
+		&self.durable_consumer_id
+	}
+
+	pub async fn durable_recv(&mut self) -> Option<DurableRecords> {
+		self.records_rx.recv().await
+	}
+
+	pub fn durable_close_reason(&self) -> Option<&Diagnostic> {
+		self.close_reason.get()
 	}
 }
 

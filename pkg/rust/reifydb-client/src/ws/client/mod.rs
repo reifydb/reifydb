@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 use std::{
 	collections::HashMap,
-	sync::{Arc, atomic::AtomicU64},
+	sync::{Arc, OnceLock, atomic::AtomicU64},
 };
 
 use futures_util::{
@@ -10,7 +10,10 @@ use futures_util::{
 	stream::{SplitSink, SplitStream},
 };
 use reifydb_codec::frame::Frame;
-use reifydb_value::{error::ValueError, params::Params};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	params::Params,
+};
 use tokio::{
 	net::TcpStream,
 	spawn,
@@ -22,6 +25,7 @@ use crate::{
 	AdminRequest, AdminResult, AuthRequest, CallRequest, ChangePayload, CommandRequest, CommandResult, LoginResult,
 	QueryRequest, QueryResult, QueueClaimRequest, ReconnectOptions, Request, RequestPayload, Response,
 	ResponseMeta, ResponsePayload, WireFormat, WsQueueClaimRequest,
+	durable_subscription::DurableRecords,
 	ephemeral_subscription::EphemeralSubscriptionConfig,
 	error::ClientError,
 	params_to_wire,
@@ -31,6 +35,7 @@ use crate::{
 
 mod client_trait;
 mod connection;
+mod durable_consume;
 mod ephemeral_subscribe;
 mod wire;
 
@@ -52,12 +57,19 @@ struct SubEntry {
 	call_id: u64,
 }
 
+struct DurableEntry {
+	sender: mpsc::Sender<DurableRecords>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
+}
+
 #[derive(Clone)]
 pub(crate) struct Shared {
 	pending: PendingRequests,
 	active_subs: Arc<Mutex<HashMap<u64, SubEntry>>>,
 	server_to_client_sub: Arc<Mutex<HashMap<String, u64>>>,
 	pending_sub_acks: Arc<Mutex<HashMap<String, Vec<u64>>>>,
+	durable_consumers: Arc<Mutex<HashMap<String, DurableEntry>>>,
+	pending_durable_consumes: Arc<Mutex<HashMap<String, DurableEntry>>>,
 	format: WireFormat,
 }
 
@@ -124,6 +136,8 @@ impl WsClient {
 			active_subs: Arc::new(Mutex::new(HashMap::new())),
 			server_to_client_sub: Arc::new(Mutex::new(HashMap::new())),
 			pending_sub_acks: Arc::new(Mutex::new(HashMap::new())),
+			durable_consumers: Arc::new(Mutex::new(HashMap::new())),
+			pending_durable_consumes: Arc::new(Mutex::new(HashMap::new())),
 			format: options.format,
 		};
 
@@ -445,6 +459,26 @@ impl WsEphemeralSubscription {
 
 	pub async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
 		self.change_rx.recv().await
+	}
+}
+
+pub struct WsDurableConsumer {
+	durable_consumer_id: String,
+	records_rx: mpsc::Receiver<DurableRecords>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
+}
+
+impl WsDurableConsumer {
+	pub fn durable_consumer_id(&self) -> &str {
+		&self.durable_consumer_id
+	}
+
+	pub async fn durable_recv(&mut self) -> Option<DurableRecords> {
+		self.records_rx.recv().await
+	}
+
+	pub fn durable_close_reason(&self) -> Option<&Diagnostic> {
+		self.close_reason.get()
 	}
 }
 

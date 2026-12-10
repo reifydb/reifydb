@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_sub_server::format::WireFormat;
 use reifydb_value::{params::Params, value::Value};
 use serde_json::from_str;
 
@@ -85,4 +86,87 @@ fn an_ephemeral_unsubscribe_request_carries_every_id_in_order() {
 		}
 		other => panic!("expected an unsubscribe payload, got {other:?}"),
 	}
+}
+
+fn durable(json: &str) -> RequestPayload {
+	from_str::<Request>(json).expect("a durable subscription request should deserialise").payload
+}
+
+#[test]
+fn a_durable_consume_request_reads_every_field() {
+	let RequestPayload::DurableSubscriptionConsume(consume) = durable(
+		r#"{"id":"r1","type":"DurableSubscriptionConsume","payload":{"subscription":"alice::orders_feed","worker":"c1","batch":100,"lease_ttl":"30s","format":"rbcf"}}"#,
+	) else {
+		panic!("expected a consume payload");
+	};
+
+	assert_eq!(consume.subscription, "alice::orders_feed");
+	assert_eq!(consume.worker, "c1");
+	assert_eq!(consume.batch, Some(100));
+	assert_eq!(consume.lease_ttl.as_deref(), Some("30s"));
+	assert_eq!(consume.format, WireFormat::Rbcf);
+}
+
+#[test]
+fn a_durable_consume_request_defaults_to_frames_and_no_options() {
+	let RequestPayload::DurableSubscriptionConsume(consume) = durable(
+		r#"{"id":"r1","type":"DurableSubscriptionConsume","payload":{"subscription":"alice::orders_feed","worker":"c1"}}"#,
+	) else {
+		panic!("expected a consume payload");
+	};
+
+	assert_eq!(consume.format, WireFormat::Frames);
+	assert_eq!(consume.batch, None);
+	assert_eq!(consume.lease_ttl, None);
+}
+
+#[test]
+fn a_durable_acknowledge_request_reads_its_three_lists() {
+	let RequestPayload::DurableSubscriptionAcknowledge(acknowledge) = durable(
+		r#"{"id":"r2","type":"DurableSubscriptionAcknowledge","payload":{"consumer_id":"d-1","accept":["qt1:9:0:1:1:c1"],"release":["qt1:9:0:2:1:c1"],"reject":["qt1:9:0:3:1:c1"]}}"#,
+	) else {
+		panic!("expected an acknowledge payload");
+	};
+
+	assert_eq!(acknowledge.consumer_id, "d-1");
+	assert_eq!(acknowledge.accept, ["qt1:9:0:1:1:c1"]);
+	assert_eq!(acknowledge.release, ["qt1:9:0:2:1:c1"]);
+	assert_eq!(acknowledge.reject, ["qt1:9:0:3:1:c1"]);
+}
+
+#[test]
+fn a_durable_acknowledge_request_defaults_missing_lists_to_empty() {
+	let RequestPayload::DurableSubscriptionAcknowledge(acknowledge) =
+		durable(r#"{"id":"r2","type":"DurableSubscriptionAcknowledge","payload":{"consumer_id":"d-1"}}"#)
+	else {
+		panic!("expected an acknowledge payload");
+	};
+
+	assert!(acknowledge.accept.is_empty());
+	assert!(acknowledge.release.is_empty());
+	assert!(acknowledge.reject.is_empty());
+}
+
+#[test]
+fn a_durable_extend_request_reads_tokens_and_by() {
+	let RequestPayload::DurableSubscriptionExtend(extend) = durable(
+		r#"{"id":"r3","type":"DurableSubscriptionExtend","payload":{"consumer_id":"d-1","tokens":["qt1:9:0:2:1:c1"],"by":"2m"}}"#,
+	) else {
+		panic!("expected an extend payload");
+	};
+
+	assert_eq!(extend.consumer_id, "d-1");
+	assert_eq!(extend.tokens, ["qt1:9:0:2:1:c1"]);
+	assert_eq!(extend.by, "2m");
+}
+
+#[test]
+fn a_durable_cancel_request_reads_its_consumer_ids() {
+	let RequestPayload::DurableSubscriptionCancel(cancel) =
+		durable(r#"{"id":"r4","type":"DurableSubscriptionCancel","payload":{"consumer_ids":["d-1","d-2"]}}"#)
+	else {
+		panic!("expected a cancel payload");
+	};
+
+	assert_eq!(cancel.consumer_ids, ["d-1", "d-2"]);
 }

@@ -29,7 +29,10 @@ use tracing::instrument;
 use crate::procedure::{
 	identity::set_attribute::extract_args,
 	named_columns,
-	queue::{require_command_transaction, token::ClaimToken, utf8_arg},
+	queue::{
+		refuse_durable_subscription_queue, require_command_transaction, resolve_queue_by_id, token::ClaimToken,
+		utf8_arg,
+	},
 	single_row_output,
 };
 
@@ -82,9 +85,12 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 		let raw_token = utf8_arg(PROCEDURE, &args[0], 0)?;
 		let ttl = positive_duration(&args[1], 1)?;
 
+		let token = ClaimToken::parse(PROCEDURE, &ctx.fragment, &raw_token)?;
 		let now = ctx.runtime_context.clock.now();
+		let queue = resolve_queue_by_id(ctx.catalog, &mut *ctx.tx, token.queue, &ctx.fragment)?;
+		refuse_durable_subscription_queue(ctx.catalog, &mut *ctx.tx, &queue)?;
 
-		extend_leases(&mut *ctx.tx, now, &ctx.fragment, &raw_token, ttl)
+		extend_leases(&mut *ctx.tx, now, &ctx.fragment, &token, &raw_token, ttl)
 	}
 }
 
@@ -92,10 +98,10 @@ pub fn extend_leases(
 	tx: &mut Transaction<'_>,
 	now: DateTime,
 	fragment: &Fragment,
+	token: &ClaimToken,
 	raw_token: &str,
 	ttl: Duration,
 ) -> Result<ProcedureOutput, RoutineError> {
-	let token = ClaimToken::parse(PROCEDURE, fragment, raw_token)?;
 	let single = tx.single().clone();
 	let context = tx.context().clone();
 

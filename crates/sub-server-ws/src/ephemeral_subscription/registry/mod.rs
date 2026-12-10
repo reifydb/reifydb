@@ -21,7 +21,7 @@ use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc;
 use tracing::{instrument, warn};
 
-use crate::response::ChangeEntry;
+use crate::response::{ChangeEntry, DurableSubscriptionRecordsPayload};
 
 pub type ConnectionId = Uuid7;
 
@@ -39,6 +39,19 @@ pub enum PushMessage {
 
 	EphemeralSubscriptionClosed {
 		ephemeral_subscription_id: EphemeralSubscriptionId,
+		reason: Option<Diagnostic>,
+	},
+
+	DurableRecordsJson {
+		payload: DurableSubscriptionRecordsPayload,
+	},
+
+	DurableRecordsRbcf {
+		envelope: Vec<u8>,
+	},
+
+	DurableSubscriptionClosed {
+		consumer_id: String,
 		reason: Option<Diagnostic>,
 	},
 }

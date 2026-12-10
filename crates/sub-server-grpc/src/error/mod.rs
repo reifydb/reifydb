@@ -26,6 +26,11 @@ pub(crate) fn diagnostic_status(code: Code, diagnostic_code: &str, message: Stri
 	Status::new(code, json)
 }
 
+pub(crate) fn refusal_status(refusal: Diagnostic) -> Status {
+	let json = to_json(&refusal).unwrap_or_else(|_| refusal.message.clone());
+	Status::invalid_argument(json)
+}
+
 pub enum SubServerGrpcError {
 	InvalidParamEncoding(DecodeError),
 

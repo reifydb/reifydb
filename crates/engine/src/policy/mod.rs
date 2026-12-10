@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
-	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
+	interface::catalog::policy::{CallableOp, DataOp, DurableSubscriptionOp, PolicyTargetType, SessionOp},
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -118,6 +118,23 @@ impl<'a> PolicyEvaluator<'a> {
 			object: target_object,
 			operation,
 			target_type,
+		};
+		enforce_identity_policy(&self.services.catalog, tx, identity, &target, self)
+	}
+
+	pub fn enforce_durable_subscription_policy(
+		&self,
+		tx: &mut Transaction<'_>,
+		identity: IdentityId,
+		target_namespace: &str,
+		target_object: &str,
+		operation: DurableSubscriptionOp,
+	) -> Result<(), ValueError> {
+		let target = PolicyTarget {
+			namespace: target_namespace,
+			object: target_object,
+			operation: operation.as_str(),
+			target_type: PolicyTargetType::DurableSubscription,
 		};
 		enforce_identity_policy(&self.services.catalog, tx, identity, &target, self)
 	}

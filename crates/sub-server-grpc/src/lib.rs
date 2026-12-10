@@ -9,6 +9,8 @@
 #[cfg(not(reifydb_single_threaded))]
 pub mod convert;
 #[cfg(not(reifydb_single_threaded))]
+pub mod durable_subscription;
+#[cfg(not(reifydb_single_threaded))]
 pub mod ephemeral_subscription;
 #[cfg(not(reifydb_single_threaded))]
 pub mod error;

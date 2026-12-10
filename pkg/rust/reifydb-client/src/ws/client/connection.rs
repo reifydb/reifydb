@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_value::error::ValueError;
+use reifydb_value::error::{Diagnostic, ValueError};
 use serde_json::{from_str, to_string};
 use tokio::{
 	pin, select,
@@ -19,13 +19,17 @@ use tokio_tungstenite::{
 use crate::{
 	AuthRequest, ChangePayload, EphemeralSubscriptionSubscribeRequest, ErrResponse, ReconnectOptions, Request,
 	RequestPayload, Response, ResponseMeta, ResponsePayload, ServerPush, WireEphemeralSubscribeItem,
+	durable_subscription::DurableRecords,
 	ephemeral_subscription_options_to_wire,
 	error::ClientError,
 	reconnect::{backoff_millis, fire, millis_to_std},
 	utils::generate_request_id,
 	ws::client::{
 		ClientResponse, Flow, PumpOutcome, Shared, WsClient, WsRead, WsWrite,
-		wire::{change_entries_from_json, parse_rbcf_change_envelope, query_response_from_rbcf, request_id_of},
+		wire::{
+			change_entries_from_json, durable_records_from_json, durable_records_from_rbcf,
+			parse_rbcf_change_envelope, query_response_from_rbcf, request_id_of,
+		},
 	},
 };
 
@@ -55,6 +59,7 @@ impl WsClient {
 						attempt = 0;
 					}
 					Self::reject_pending(&shared).await;
+					Self::end_durable_consumers(&shared).await;
 					fire(&options.on_disconnect);
 					match Self::reconnect(
 						&url,
@@ -80,6 +85,8 @@ impl WsClient {
 
 		Self::reject_pending(&shared).await;
 		shared.active_subs.lock().await.clear();
+		shared.pending_durable_consumes.lock().await.clear();
+		shared.durable_consumers.lock().await.clear();
 	}
 
 	async fn pump(
@@ -184,8 +191,17 @@ impl WsClient {
 					}
 				}
 			}
+			ResponsePayload::DurableSubscriptionConsuming(consuming) => {
+				if let Some(entry) = shared.pending_durable_consumes.lock().await.remove(&response.id) {
+					shared.durable_consumers
+						.lock()
+						.await
+						.insert(consuming.consumer_id.clone(), entry);
+				}
+			}
 			ResponsePayload::Err(_) => {
 				shared.pending_sub_acks.lock().await.remove(&response.id);
+				shared.pending_durable_consumes.lock().await.remove(&response.id);
 			}
 			_ => {}
 		}
@@ -204,6 +220,12 @@ impl WsClient {
 			}
 			ServerPush::EphemeralSubscriptionClosed(closed) => {
 				Self::close_ephemeral_subscription(shared, &closed.ephemeral_subscription_id).await
+			}
+			ServerPush::DurableSubscriptionRecords(wire) => {
+				Self::route_durable_records(shared, durable_records_from_json(wire)).await
+			}
+			ServerPush::DurableSubscriptionClosed(closed) => {
+				Self::close_durable_consumer(shared, &closed.consumer_id, closed.reason).await
 			}
 		}
 	}
@@ -265,6 +287,8 @@ impl WsClient {
 			&& let Some(tx) = shared.pending.lock().await.remove(&id)
 		{
 			let _ = tx.send(query_response_from_rbcf(id, rbcf_data, meta));
+		} else if data[0] == 0x02 {
+			Self::route_durable_records(shared, durable_records_from_rbcf(id, rbcf_data)).await;
 		}
 	}
 
@@ -284,6 +308,36 @@ impl WsClient {
 			return;
 		};
 		shared.active_subs.lock().await.remove(&cid);
+	}
+
+	async fn route_durable_records(shared: &Shared, records: DurableRecords) {
+		let sender = shared
+			.durable_consumers
+			.lock()
+			.await
+			.get(&records.durable_consumer_id)
+			.map(|entry| entry.sender.clone());
+		if let Some(sender) = sender {
+			let _ = sender.send(records).await;
+		}
+	}
+
+	async fn close_durable_consumer(shared: &Shared, consumer_id: &str, reason: Option<Diagnostic>) {
+		let Some(entry) = shared.durable_consumers.lock().await.remove(consumer_id) else {
+			return;
+		};
+		if let Some(reason) = reason {
+			let _ = entry.close_reason.set(reason);
+		}
+	}
+
+	async fn end_durable_consumers(shared: &Shared) {
+		let pending = shared.pending_durable_consumes.lock().await.drain().collect::<Vec<_>>();
+		let consuming = shared.durable_consumers.lock().await.drain().collect::<Vec<_>>();
+		for (_, entry) in pending.into_iter().chain(consuming) {
+			let lost: ValueError = ClientError::ConnectionLost.into();
+			let _ = entry.close_reason.set(*lost.0);
+		}
 	}
 
 	async fn reject_pending(shared: &Shared) {

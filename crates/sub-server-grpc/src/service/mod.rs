@@ -21,6 +21,7 @@ use reifydb_sub_server::{
 	execute::ExecuteError,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
 };
+use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_value::{
 	params::Params,
 	value::{identity::IdentityId, uuid::Uuid7},
@@ -39,11 +40,12 @@ use tracing::debug;
 
 use crate::{
 	convert::proto_params_to_params,
+	durable_subscription::{DurableEventSender, DurableStream, DurableStreams},
 	ephemeral_subscription::{EphemeralSubscriptionRegistry, GrpcWireSink},
 	error::{SubServerGrpcError, diagnostic_status, with_ephemeral_subscribe_index},
 	generated::{
-		AdminRequest, AdminResponse, CommandRequest, CommandResponse, EphemeralSubscriptionEvent,
-		OperationResponse, Params as ProtoParams, QueryRequest, QueryResponse,
+		AdminRequest, AdminResponse, CommandRequest, CommandResponse, DurableSubscriptionEvent,
+		EphemeralSubscriptionEvent, OperationResponse, Params as ProtoParams, QueryRequest, QueryResponse,
 	},
 	server_state::GrpcServerState,
 };
@@ -68,6 +70,8 @@ pub struct ReifyDbService {
 	admin_enabled: bool,
 	registry: Arc<EphemeralSubscriptionRegistry>,
 	owners: Arc<Mutex<HashMap<Uuid7, StreamOwner>>>,
+	durable: Option<DurableSubscriptionConsumers>,
+	durable_streams: DurableStreams,
 	shutdown_rx: watch::Receiver<bool>,
 }
 
@@ -76,6 +80,7 @@ impl ReifyDbService {
 		state: GrpcServerState,
 		admin_enabled: bool,
 		registry: Arc<EphemeralSubscriptionRegistry>,
+		durable: Option<DurableSubscriptionConsumers>,
 		shutdown_rx: watch::Receiver<bool>,
 	) -> Self {
 		Self {
@@ -83,6 +88,8 @@ impl ReifyDbService {
 			admin_enabled,
 			registry,
 			owners: Arc::new(Mutex::new(HashMap::new())),
+			durable,
+			durable_streams: DurableStreams::default(),
 			shutdown_rx,
 		}
 	}
@@ -270,6 +277,44 @@ impl ReifyDbService {
 			connection_id,
 			ack.ephemeral_subscriptions.len()
 		);
+		Response::new(UnboundedReceiverStream::new(rx))
+	}
+
+	fn durable(&self) -> Result<&DurableSubscriptionConsumers, Status> {
+		self.durable.as_ref().ok_or_else(|| {
+			diagnostic_status(
+				Code::FailedPrecondition,
+				"DURABLE_SUBSCRIPTION_SERVICE_UNAVAILABLE",
+				"the durable subscription subsystem is not running on this server".to_string(),
+			)
+		})
+	}
+
+	fn spawn_durable_stream_cleanup(
+		&self,
+		durable: DurableSubscriptionConsumers,
+		tx: DurableEventSender,
+		rx: mpsc::UnboundedReceiver<Result<DurableSubscriptionEvent, Status>>,
+		connection_id: Uuid7,
+		stream: DurableStream,
+	) -> Response<UnboundedReceiverStream<Result<DurableSubscriptionEvent, Status>>> {
+		let streams = self.durable_streams.clone();
+		let mut shutdown_rx = self.shutdown_rx.clone();
+		let done = stream.done.clone();
+		streams.insert(connection_id, stream);
+		spawn(async move {
+			select! {
+				_ = tx.closed() => {}
+				_ = done.notified() => {}
+				_ = shutdown_rx.changed() => {}
+			}
+			drop(tx);
+			streams.remove(&connection_id);
+			durable.close_connection(connection_id);
+			debug!("gRPC durable consume stream {} closed", connection_id);
+		});
+
+		debug!("gRPC durable consume stream {} created", connection_id);
 		Response::new(UnboundedReceiverStream::new(rx))
 	}
 

@@ -54,6 +54,7 @@ reifydb-sub-server-admin = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, optional = true, features = ["runtime"] }
 reifydb-sub-flow = { workspace = true, optional = true }
+reifydb-sub-subscription-durable = { workspace = true, optional = true }
 reifydb-sub-subscription-ephemeral = { workspace = true, optional = true }
 reifydb-sub-task = { workspace = true }
 reifydb-sub-tracing = { workspace = true, optional = true }
@@ -106,7 +107,7 @@ wasm = ["reifydb-extension/wasm"]
 # Subsystem features
 column = ["dep:reifydb-store-column", "dep:vortex-array", "reifydb-engine/column", "reifydb-sub-lifecycle/column", "reifydb-sub-store/column"]
 column-pco = ["column", "reifydb-store-column/pco", "reifydb-sub-store/pco"]
-sub_flow = ["dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-sub-flow", "dep:reifydb-sub-subscription-ephemeral"]
+sub_flow = ["dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-sub-flow", "dep:reifydb-sub-subscription-durable", "dep:reifydb-sub-subscription-ephemeral"]
 flow_testing = ["testing"]
 sub_tracing = ["dep:reifydb-sub-tracing"]
 sub_metric_profiler = ["dep:tracing-subscriber"]

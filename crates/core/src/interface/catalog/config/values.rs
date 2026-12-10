@@ -66,6 +66,11 @@ impl ConfigKey {
 			ConfigKey::QueueExpireInterval,
 			ConfigKey::QueueExpireBatchSize,
 			ConfigKey::CommitMergeInterval,
+			ConfigKey::DurableSubscriptionBatchDefault,
+			ConfigKey::DurableSubscriptionBatchMax,
+			ConfigKey::DurableSubscriptionLeaseDefault,
+			ConfigKey::DurableSubscriptionLeaseMax,
+			ConfigKey::DurableSubscriptionIdleCap,
 		]
 	}
 
@@ -171,6 +176,21 @@ impl ConfigKey {
 			ConfigKey::QueueExpireInterval => Value::Duration(default::queue::EXPIRE_INTERVAL),
 			ConfigKey::QueueExpireBatchSize => Value::Uint64(default::queue::EXPIRE_BATCH_SIZE),
 			ConfigKey::CommitMergeInterval => Value::Duration(default::store::COMMIT_MERGE_INTERVAL),
+			ConfigKey::DurableSubscriptionBatchDefault => {
+				Value::Uint64(default::durable_subscription::BATCH_DEFAULT)
+			}
+			ConfigKey::DurableSubscriptionBatchMax => {
+				Value::Uint64(default::durable_subscription::BATCH_MAX)
+			}
+			ConfigKey::DurableSubscriptionLeaseDefault => {
+				Value::Duration(default::durable_subscription::LEASE_DEFAULT)
+			}
+			ConfigKey::DurableSubscriptionLeaseMax => {
+				Value::Duration(default::durable_subscription::LEASE_MAX)
+			}
+			ConfigKey::DurableSubscriptionIdleCap => {
+				Value::Duration(default::durable_subscription::IDLE_CAP)
+			}
 		}
 	}
 
@@ -283,6 +303,21 @@ impl ConfigKey {
 			ConfigKey::QueueExpireBatchSize => Value::Uint64(default::queue::EXPIRE_BATCH_SIZE_TESTING),
 			ConfigKey::CommitMergeInterval => {
 				Value::Duration(default::store::COMMIT_MERGE_INTERVAL_TESTING)
+			}
+			ConfigKey::DurableSubscriptionBatchDefault => {
+				Value::Uint64(default::durable_subscription::BATCH_DEFAULT_TESTING)
+			}
+			ConfigKey::DurableSubscriptionBatchMax => {
+				Value::Uint64(default::durable_subscription::BATCH_MAX_TESTING)
+			}
+			ConfigKey::DurableSubscriptionLeaseDefault => {
+				Value::Duration(default::durable_subscription::LEASE_DEFAULT_TESTING)
+			}
+			ConfigKey::DurableSubscriptionLeaseMax => {
+				Value::Duration(default::durable_subscription::LEASE_MAX_TESTING)
+			}
+			ConfigKey::DurableSubscriptionIdleCap => {
+				Value::Duration(default::durable_subscription::IDLE_CAP_TESTING)
 			}
 		}
 	}

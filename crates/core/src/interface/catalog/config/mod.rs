@@ -106,6 +106,11 @@ pub enum ConfigKey {
 	QueueExpireInterval,
 	QueueExpireBatchSize,
 	CommitMergeInterval,
+	DurableSubscriptionBatchDefault,
+	DurableSubscriptionBatchMax,
+	DurableSubscriptionLeaseDefault,
+	DurableSubscriptionLeaseMax,
+	DurableSubscriptionIdleCap,
 }
 
 impl fmt::Display for ConfigKey {
@@ -171,6 +176,11 @@ impl fmt::Display for ConfigKey {
 			ConfigKey::QueueExpireInterval => write!(f, "QUEUE_EXPIRE_INTERVAL"),
 			ConfigKey::QueueExpireBatchSize => write!(f, "QUEUE_EXPIRE_BATCH_SIZE"),
 			ConfigKey::CommitMergeInterval => write!(f, "COMMIT_MERGE_INTERVAL"),
+			ConfigKey::DurableSubscriptionBatchDefault => write!(f, "DURABLE_SUBSCRIPTION_BATCH_DEFAULT"),
+			ConfigKey::DurableSubscriptionBatchMax => write!(f, "DURABLE_SUBSCRIPTION_BATCH_MAX"),
+			ConfigKey::DurableSubscriptionLeaseDefault => write!(f, "DURABLE_SUBSCRIPTION_LEASE_DEFAULT"),
+			ConfigKey::DurableSubscriptionLeaseMax => write!(f, "DURABLE_SUBSCRIPTION_LEASE_MAX"),
+			ConfigKey::DurableSubscriptionIdleCap => write!(f, "DURABLE_SUBSCRIPTION_IDLE_CAP"),
 		}
 	}
 }
@@ -236,6 +246,11 @@ impl FromStr for ConfigKey {
 			"QUEUE_EXPIRE_INTERVAL" => Ok(ConfigKey::QueueExpireInterval),
 			"QUEUE_EXPIRE_BATCH_SIZE" => Ok(ConfigKey::QueueExpireBatchSize),
 			"COMMIT_MERGE_INTERVAL" => Ok(ConfigKey::CommitMergeInterval),
+			"DURABLE_SUBSCRIPTION_BATCH_DEFAULT" => Ok(ConfigKey::DurableSubscriptionBatchDefault),
+			"DURABLE_SUBSCRIPTION_BATCH_MAX" => Ok(ConfigKey::DurableSubscriptionBatchMax),
+			"DURABLE_SUBSCRIPTION_LEASE_DEFAULT" => Ok(ConfigKey::DurableSubscriptionLeaseDefault),
+			"DURABLE_SUBSCRIPTION_LEASE_MAX" => Ok(ConfigKey::DurableSubscriptionLeaseMax),
+			"DURABLE_SUBSCRIPTION_IDLE_CAP" => Ok(ConfigKey::DurableSubscriptionIdleCap),
 			_ => Err(format!("Unknown system configuration key: {}", s)),
 		}
 	}

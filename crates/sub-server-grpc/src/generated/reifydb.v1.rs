@@ -159,6 +159,107 @@ pub struct EphemeralSubscriptionClosedEvent {
     #[prost(string, tag = "1")]
     pub ephemeral_subscription_id: ::prost::alloc::string::String,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionConsumeRequest {
+    #[prost(string, tag = "1")]
+    pub subscription: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub worker: ::prost::alloc::string::String,
+    #[prost(uint32, optional, tag = "3")]
+    pub batch: ::core::option::Option<u32>,
+    #[prost(string, optional, tag = "4")]
+    pub lease_ttl: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionEvent {
+    #[prost(oneof = "durable_subscription_event::Event", tags = "1, 2, 3")]
+    pub event: ::core::option::Option<durable_subscription_event::Event>,
+}
+
+pub mod durable_subscription_event {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Event {
+        #[prost(message, tag = "1")]
+        DurableSubscriptionConsuming(super::DurableSubscriptionConsumingEvent),
+        #[prost(message, tag = "2")]
+        DurableSubscriptionRecords(super::DurableSubscriptionRecordsEvent),
+        #[prost(message, tag = "3")]
+        DurableSubscriptionClosed(super::DurableSubscriptionClosedEvent),
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionConsumingEvent {
+    #[prost(string, tag = "1")]
+    pub connection_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub subscription: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionRecordsEvent {
+    #[prost(string, tag = "1")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(bytes = "vec", tag = "2")]
+    pub rbcf: ::prost::alloc::vec::Vec<u8>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionClosedEvent {
+    #[prost(string, tag = "1")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag = "2")]
+    pub reason: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionAcknowledgeRequest {
+    #[prost(string, tag = "1")]
+    pub connection_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "3")]
+    pub accept: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag = "4")]
+    pub release: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag = "5")]
+    pub reject: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionAcknowledgeResponse {
+    #[prost(string, tag = "1")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "2")]
+    pub stale: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionExtendRequest {
+    #[prost(string, tag = "1")]
+    pub connection_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "3")]
+    pub tokens: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag = "4")]
+    pub by: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionExtendResponse {
+    #[prost(string, tag = "1")]
+    pub consumer_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "2")]
+    pub stale: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionCancelRequest {
+    #[prost(string, tag = "1")]
+    pub connection_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub consumer_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DurableSubscriptionCancelResponse {
+    #[prost(string, tag = "1")]
+    pub consumer_id: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AuthenticateRequest {
     #[prost(string, tag = "1")]
@@ -519,6 +620,115 @@ pub mod reify_db_client {
                 .insert(GrpcMethod::new("reifydb.v1.ReifyDB", "QueueClaim"));
             self.inner.unary(req, path, codec).await
         }
+        pub async fn durable_subscription_consume(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DurableSubscriptionConsumeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<tonic::codec::Streaming<super::DurableSubscriptionEvent>>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/reifydb.v1.ReifyDB/DurableSubscriptionConsume",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("reifydb.v1.ReifyDB", "DurableSubscriptionConsume"),
+                );
+            self.inner.server_streaming(req, path, codec).await
+        }
+        pub async fn durable_subscription_acknowledge(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::DurableSubscriptionAcknowledgeRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionAcknowledgeResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/reifydb.v1.ReifyDB/DurableSubscriptionAcknowledge",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "reifydb.v1.ReifyDB",
+                        "DurableSubscriptionAcknowledge",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn durable_subscription_extend(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DurableSubscriptionExtendRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionExtendResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/reifydb.v1.ReifyDB/DurableSubscriptionExtend",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("reifydb.v1.ReifyDB", "DurableSubscriptionExtend"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn durable_subscription_cancel(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DurableSubscriptionCancelRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionCancelResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/reifydb.v1.ReifyDB/DurableSubscriptionCancel",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("reifydb.v1.ReifyDB", "DurableSubscriptionCancel"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 
@@ -592,6 +802,43 @@ pub mod reify_db_server {
             request: tonic::Request<super::QueueClaimRequest>,
         ) -> std::result::Result<
             tonic::Response<super::QueueClaimResponse>,
+            tonic::Status,
+        >;
+
+        type DurableSubscriptionConsumeStream: tonic::codegen::tokio_stream::Stream<
+                Item = std::result::Result<
+                    super::DurableSubscriptionEvent,
+                    tonic::Status,
+                >,
+            >
+            + std::marker::Send
+            + 'static;
+        async fn durable_subscription_consume(
+            &self,
+            request: tonic::Request<super::DurableSubscriptionConsumeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<Self::DurableSubscriptionConsumeStream>,
+            tonic::Status,
+        >;
+        async fn durable_subscription_acknowledge(
+            &self,
+            request: tonic::Request<super::DurableSubscriptionAcknowledgeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionAcknowledgeResponse>,
+            tonic::Status,
+        >;
+        async fn durable_subscription_extend(
+            &self,
+            request: tonic::Request<super::DurableSubscriptionExtendRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionExtendResponse>,
+            tonic::Status,
+        >;
+        async fn durable_subscription_cancel(
+            &self,
+            request: tonic::Request<super::DurableSubscriptionCancelRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DurableSubscriptionCancelResponse>,
             tonic::Status,
         >;
     }
@@ -1066,6 +1313,209 @@ pub mod reify_db_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = QueueClaimSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/reifydb.v1.ReifyDB/DurableSubscriptionConsume" => {
+                    #[allow(non_camel_case_types)]
+                    struct DurableSubscriptionConsumeSvc<T: ReifyDb>(pub Arc<T>);
+                    impl<
+                        T: ReifyDb,
+                    > tonic::server::ServerStreamingService<
+                        super::DurableSubscriptionConsumeRequest,
+                    > for DurableSubscriptionConsumeSvc<T> {
+                        type Response = super::DurableSubscriptionEvent;
+                        type ResponseStream = T::DurableSubscriptionConsumeStream;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::ResponseStream>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DurableSubscriptionConsumeRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ReifyDb>::durable_subscription_consume(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DurableSubscriptionConsumeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.server_streaming(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/reifydb.v1.ReifyDB/DurableSubscriptionAcknowledge" => {
+                    #[allow(non_camel_case_types)]
+                    struct DurableSubscriptionAcknowledgeSvc<T: ReifyDb>(pub Arc<T>);
+                    impl<
+                        T: ReifyDb,
+                    > tonic::server::UnaryService<
+                        super::DurableSubscriptionAcknowledgeRequest,
+                    > for DurableSubscriptionAcknowledgeSvc<T> {
+                        type Response = super::DurableSubscriptionAcknowledgeResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DurableSubscriptionAcknowledgeRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ReifyDb>::durable_subscription_acknowledge(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DurableSubscriptionAcknowledgeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/reifydb.v1.ReifyDB/DurableSubscriptionExtend" => {
+                    #[allow(non_camel_case_types)]
+                    struct DurableSubscriptionExtendSvc<T: ReifyDb>(pub Arc<T>);
+                    impl<
+                        T: ReifyDb,
+                    > tonic::server::UnaryService<
+                        super::DurableSubscriptionExtendRequest,
+                    > for DurableSubscriptionExtendSvc<T> {
+                        type Response = super::DurableSubscriptionExtendResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DurableSubscriptionExtendRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ReifyDb>::durable_subscription_extend(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DurableSubscriptionExtendSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/reifydb.v1.ReifyDB/DurableSubscriptionCancel" => {
+                    #[allow(non_camel_case_types)]
+                    struct DurableSubscriptionCancelSvc<T: ReifyDb>(pub Arc<T>);
+                    impl<
+                        T: ReifyDb,
+                    > tonic::server::UnaryService<
+                        super::DurableSubscriptionCancelRequest,
+                    > for DurableSubscriptionCancelSvc<T> {
+                        type Response = super::DurableSubscriptionCancelResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DurableSubscriptionCancelRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ReifyDb>::durable_subscription_cancel(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DurableSubscriptionCancelSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

@@ -12,6 +12,8 @@ mod changes;
 pub mod client;
 #[cfg(all(feature = "dst", reifydb_single_threaded))]
 pub mod dst;
+#[cfg(any(feature = "ws", feature = "grpc"))]
+pub mod durable_subscription;
 #[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
 pub mod ephemeral_subscription;
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
@@ -38,6 +40,8 @@ use std::sync::Arc;
 
 #[cfg(all(feature = "dst", reifydb_single_threaded))]
 pub use dst::DstClient;
+#[cfg(any(feature = "ws", feature = "grpc"))]
+pub use durable_subscription::{DurableConsumeOptions, DurableRecord, DurableRecords};
 #[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
 pub use ephemeral_subscription::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, HydrationConfig, Linger, Throttle,
@@ -45,7 +49,9 @@ pub use ephemeral_subscription::{
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 pub use error::ClientError;
 #[cfg(feature = "grpc")]
-pub use grpc::{GrpcChange, GrpcClient, GrpcClientOptions, GrpcEphemeralSubscription, RawChangePayload};
+pub use grpc::{
+	GrpcChange, GrpcClient, GrpcClientOptions, GrpcDurableConsumer, GrpcEphemeralSubscription, RawChangePayload,
+};
 #[cfg(feature = "http")]
 pub use http::HttpClient;
 #[cfg(any(feature = "ws", feature = "grpc"))]
@@ -82,7 +88,7 @@ pub use reifydb_value::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 #[cfg(feature = "ws")]
-pub use ws::{WsClient, WsClientOptions, WsEphemeralSubscription};
+pub use ws::{WsClient, WsClientOptions, WsDurableConsumer, WsEphemeralSubscription};
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
@@ -217,6 +223,10 @@ pub enum RequestPayload {
 	EphemeralSubscriptionUnsubscribe(EphemeralSubscriptionUnsubscribeRequest),
 	Call(CallRequest),
 	QueueClaim(WsQueueClaimRequest),
+	DurableSubscriptionConsume(DurableSubscriptionConsumeRequest),
+	DurableSubscriptionAcknowledge(DurableSubscriptionAcknowledgeRequest),
+	DurableSubscriptionExtend(DurableSubscriptionExtendRequest),
+	DurableSubscriptionCancel(DurableSubscriptionCancelRequest),
 	Logout,
 }
 
@@ -338,6 +348,42 @@ pub struct WsQueueClaimRequest {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionConsumeRequest {
+	pub subscription: String,
+	pub worker: String,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub batch: Option<ClaimCount>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub lease_ttl: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub format: Option<WireFormat>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionAcknowledgeRequest {
+	pub consumer_id: String,
+	pub accept: Vec<String>,
+	pub release: Vec<String>,
+	pub reject: Vec<String>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionExtendRequest {
+	pub consumer_id: String,
+	pub tokens: Vec<String>,
+	pub by: String,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionCancelRequest {
+	pub consumer_ids: Vec<String>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
 	pub id: String,
 	#[serde(flatten)]
@@ -356,6 +402,10 @@ pub enum ResponsePayload {
 	EphemeralSubscriptionSubscribed(EphemeralSubscriptionSubscribedResponse),
 	EphemeralSubscriptionUnsubscribed(EphemeralSubscriptionUnsubscribedResponse),
 	Call(CallResponse),
+	DurableSubscriptionConsuming(DurableSubscriptionConsumingResponse),
+	DurableSubscriptionAcknowledged(DurableSubscriptionAcknowledgedResponse),
+	DurableSubscriptionExtended(DurableSubscriptionExtendedResponse),
+	DurableSubscriptionCancelled(DurableSubscriptionCancelledResponse),
 	Logout(LogoutResponsePayload),
 }
 
@@ -436,6 +486,33 @@ pub struct EphemeralSubscriptionUnsubscribedResponse {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionConsumingResponse {
+	pub consumer_id: String,
+	pub subscription: String,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionAcknowledgedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionExtendedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionCancelledResponse {
+	pub consumer_ids: Vec<String>,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct LogoutResponsePayload {
 	pub status: String,
 }
@@ -446,6 +523,8 @@ pub struct LogoutResponsePayload {
 pub enum ServerPush {
 	EphemeralSubscriptionChange(WireChangePayload),
 	EphemeralSubscriptionClosed(WireEphemeralSubscriptionClosedPayload),
+	DurableSubscriptionRecords(WireDurableSubscriptionRecordsPayload),
+	DurableSubscriptionClosed(WireDurableSubscriptionClosedPayload),
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -466,6 +545,22 @@ pub struct WireChangeEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WireEphemeralSubscriptionClosedPayload {
 	pub ephemeral_subscription_id: String,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireDurableSubscriptionRecordsPayload {
+	pub consumer_id: String,
+	pub content_type: String,
+	pub body: JsonValue,
+}
+
+#[cfg(any(feature = "http", feature = "ws"))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireDurableSubscriptionClosedPayload {
+	pub consumer_id: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub reason: Option<Diagnostic>,
 }
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]

@@ -359,7 +359,7 @@ fn compile_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTa
 		"ephemeral" => {
 			VTables::SubscriptionEphemeral(SystemSubscriptionEphemeral::new(context.services.ioc.clone()))
 		}
-		"durable" => VTables::SubscriptionDurable(SystemSubscriptionDurable::new()),
+		"durable" => VTables::SubscriptionDurable(SystemSubscriptionDurable::new(context.services.ioc.clone())),
 		_ => return None,
 	})
 }

@@ -20,7 +20,7 @@ use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::{constraint::TypeConstraint, dictionary::DictionaryId},
+	value::{constraint::TypeConstraint, datetime::DateTime, dictionary::DictionaryId},
 };
 use tracing::{instrument, warn};
 
@@ -32,6 +32,7 @@ use crate::{
 	},
 	error::NameKind,
 	store::queue::create::{QueueColumnToCreate as StoreQueueColumnToCreate, QueueToCreate as StoreQueueToCreate},
+	vtable::system::queue_stats::{earliest, partition_stats},
 };
 
 #[derive(Debug, Clone)]
@@ -103,6 +104,14 @@ impl Catalog {
 	) -> Result<RowShape, ValueError> {
 		let fields = self.column_shape_fields(txn, &queue.columns)?;
 		self.get_or_create_row_shape(txn, RowFamily::Queue, fields)
+	}
+
+	pub fn queue_next_due_at(
+		&self,
+		txn: &mut Transaction<'_>,
+		queue: &Queue,
+	) -> Result<Option<DateTime>, ValueError> {
+		Ok(partition_stats(txn, queue)?.into_iter().fold(None, |due, stats| earliest(due, stats.oldest_due_at)))
 	}
 
 	#[instrument(name = "catalog::queue::find", level = "trace", skip(self, txn))]

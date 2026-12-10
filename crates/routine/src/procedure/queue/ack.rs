@@ -31,7 +31,10 @@ use tracing::{Span, field::Empty, instrument};
 use crate::procedure::{
 	identity::set_attribute::extract_args,
 	named_columns,
-	queue::{require_command_transaction, resolve_queue_by_id, token::ClaimToken, utf8_arg},
+	queue::{
+		refuse_durable_subscription_queue, require_command_transaction, resolve_queue_by_id, token::ClaimToken,
+		utf8_arg,
+	},
 	single_row_output,
 };
 
@@ -117,6 +120,7 @@ pub(crate) fn record_outcome(
 	let token = ClaimToken::parse(procedure, &ctx.fragment, raw_token)?;
 	let now = ctx.runtime_context.clock.now();
 	let queue = resolve_queue_by_id(ctx.catalog, &mut *ctx.tx, token.queue, &ctx.fragment)?;
+	refuse_durable_subscription_queue(ctx.catalog, &mut *ctx.tx, &queue)?;
 
 	settle_items(&mut *ctx.tx, now, &queue, &token, outcome, response)
 }

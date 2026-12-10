@@ -14,6 +14,7 @@ mod digest_view;
 mod digest_view_cycle;
 mod digest_view_sink_write;
 mod digest_view_sort_key;
+mod durable_subscription_queue_guard;
 mod enum_name_in_view;
 mod flow_caught_up;
 mod flow_isolation;
