@@ -349,11 +349,12 @@ impl Database {
 				reader.ephemeral_subscription().0
 			))));
 		}
-		if !reader.wait_for_ephemeral_subscription(target, WAIT_DEFAULT) {
+		let through = progress.tx().current()?.max(target);
+		if !reader.wait_for_ephemeral_subscription(through, WAIT_DEFAULT) {
 			return Err(ValueError(Box::new(internal!(
 				"caught_up timed out waiting for the subscription reader to reach version {}: \
 				 released={}, subscription={}",
-				target.0,
+				through.0,
 				reader.released().0,
 				reader.ephemeral_subscription().0
 			))));
@@ -384,3 +385,6 @@ fn lagged_ephemeral_subscriptions(store: &EphemeralSubscriptionStore) -> Vec<Eph
 
 #[cfg(all(test, reifydb_dst))]
 mod tests;
+
+#[cfg(all(test, not(reifydb_dst)))]
+mod threaded_tests;
