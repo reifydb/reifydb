@@ -2,7 +2,7 @@
 
 A shared 8192 x 8192 pixel canvas built on ReifyDB. Anyone can paint pixels,
 commit up to 1,024 of them at once, and watch every other commit arrive live
-through ReifyDB subscriptions. Runs as a single binary that embeds an in-memory
+through ReifyDB ephemeral subscriptions. Runs as a single binary that embeds an in-memory
 ReifyDB server.
 
 ## Quick start
@@ -55,9 +55,9 @@ never need older changes.
   retries a conflicted commit up to 5 times with exponential backoff and jitter,
   and keeps the pixels pending if it still fails.
 - Policies let the anonymous identity call `canvas::commit`, read and update
-  `canvas::tile`, and open subscriptions. Inserts and deletes are refused.
-- The browser streams only the tiles on screen: per newly visible tile it opens a
-  subscription with hydration off and loads the tile with a query, then
+  `canvas::tile`, and open ephemeral subscriptions. Inserts and deletes are refused.
+- The browser streams only the tiles on screen: per newly visible tile it opens an
+  ephemeral subscription with hydration off and loads the tile with a query, then
   decompresses it with the browser's `DecompressionStream`. Every snapshot
   and change carries the tile's `#commit_version`, and a tile is drawn only when
   its version is newer than the one held, so a late snapshot never rolls a tile

@@ -273,7 +273,7 @@ writeFileSync('view.png', Buffer.from(frames[0][0].png.value))
 from canvas::tile filter { tile in $keys } map { tile, pixels, #commit_version }
 ```
 
-Run it as a query to read once, or subscribe to get every change live. Order updates by `#commit_version`.
+Run it as a query to read once, or open an ephemeral subscription to get every change live. Order updates by `#commit_version`.
 
 - `tile` is `ty * 128 + tx`. `$keys` is a `ListValue` of `Uint16Value`, tagged `'Uint16'`.
 - `pixels` is the 64 x 64 tile, raw deflate. Inflate it (`zlib.inflateRawSync` or `DecompressionStream('deflate-raw')`) to exactly 4096 bytes: one color index per pixel, row by row. Pixel `(x, y)` is `bytes[(y % 64) * 64 + (x % 64)]`.

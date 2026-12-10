@@ -48,7 +48,7 @@ const POLL_PASSES: usize = 64;
 ///
 /// A socket server holds one of these per connection. There is exactly one here: the node process
 /// is the connection, so it gets one connection id and one queue for its lifetime.
-pub struct Subscriptions {
+pub struct EphemeralSubscriptions {
 	connection_id: ConnectionId,
 	sink: NodeWireSink,
 	registry: Arc<EphemeralSubscriptionRegistry<NodeWireSink>>,
@@ -60,7 +60,7 @@ pub struct Subscriptions {
 	remote_tasks: Mutex<HashMap<EphemeralSubscriptionId, JoinHandle<()>>>,
 }
 
-impl Subscriptions {
+impl EphemeralSubscriptions {
 	pub fn new(db: &Database) -> Result<Self, ValueError> {
 		let store = db
 			.subsystem::<EphemeralSubscriptionSubsystem>()

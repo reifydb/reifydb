@@ -43,13 +43,13 @@ pub mod ephemeral_subscription;
 
 use reifydb::ValueError;
 
-use crate::ephemeral_subscription::{Subscriptions, sink::NodePush};
+use crate::ephemeral_subscription::{EphemeralSubscriptions, sink::NodePush};
 
 #[napi]
 #[derive(Clone)]
 pub struct ReifydbNode {
 	db: Arc<Database>,
-	ephemeral_subscriptions: Arc<Subscriptions>,
+	ephemeral_subscriptions: Arc<EphemeralSubscriptions>,
 }
 
 #[napi(object)]
@@ -203,7 +203,7 @@ impl ReifydbNode {
 	/// Binds a built database to a subscription transport. Every entry point goes through here so
 	/// none of them can hand back a node whose subscriptions were never wired up.
 	pub fn from_database(db: Database) -> Result<Self, ValueError> {
-		let ephemeral_subscriptions = Subscriptions::new(&db)?;
+		let ephemeral_subscriptions = EphemeralSubscriptions::new(&db)?;
 		Ok(Self {
 			db: Arc::new(db),
 			ephemeral_subscriptions: Arc::new(ephemeral_subscriptions),
