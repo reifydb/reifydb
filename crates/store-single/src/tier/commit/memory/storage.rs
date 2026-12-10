@@ -64,12 +64,10 @@ impl MemoryRowStorage {
 		Ok(())
 	}
 
-	pub fn remove_tombstones(&self, keys: &[&EncodedKey]) {
+	pub fn remove_flushed(&self, keys: &[&EncodedKey]) {
 		let mut map = self.inner.data.write();
 		for key in keys {
-			if matches!(map.get(*key), Some(None)) {
-				map.remove(*key);
-			}
+			map.remove(*key);
 		}
 	}
 }

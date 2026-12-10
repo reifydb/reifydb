@@ -51,7 +51,7 @@ pub struct Flusher {
 	in_flight: Arc<AtomicUsize>,
 	persistent: SinglePersistentTier,
 	buffer: Option<SingleCommitBufferTier>,
-	tombstone_evictions: Arc<AtomicU64>,
+	evictions: Arc<AtomicU64>,
 	checkpoint: Arc<dyn WalFloorCheckpoint>,
 	draining: Mutex<()>,
 	last_saved: Mutex<Option<Lsn>>,
@@ -71,7 +71,7 @@ impl Flusher {
 		in_flight: Arc<AtomicUsize>,
 		persistent: SinglePersistentTier,
 		buffer: Option<SingleCommitBufferTier>,
-		tombstone_evictions: Arc<AtomicU64>,
+		evictions: Arc<AtomicU64>,
 		checkpoint: Arc<dyn WalFloorCheckpoint>,
 	) -> Self {
 		Self {
@@ -80,7 +80,7 @@ impl Flusher {
 			in_flight,
 			persistent,
 			buffer,
-			tombstone_evictions,
+			evictions,
 			checkpoint,
 			draining: Mutex::new(()),
 			last_saved: Mutex::new(None),
@@ -95,24 +95,20 @@ impl Flusher {
 			return;
 		}
 		self.flush_to_persistent(&drained, through);
-		self.evict_flushed_tombstones(&drained);
+		self.evict_flushed(&drained);
 	}
 
-	fn evict_flushed_tombstones(&self, drained: &DirtyMap) {
+	fn evict_flushed(&self, drained: &DirtyMap) {
 		let Some(buffer) = &self.buffer else {
 			return;
 		};
 		let dirty = self.dirty.lock();
-		let flushed: Vec<&EncodedKey> = drained
-			.iter()
-			.filter(|(key, value)| value.is_none() && !dirty.contains_key(*key))
-			.map(|(key, _)| key)
-			.collect();
+		let flushed: Vec<&EncodedKey> = drained.keys().filter(|key| !dirty.contains_key(*key)).collect();
 		if flushed.is_empty() {
 			return;
 		}
-		self.tombstone_evictions.fetch_add(1, Ordering::SeqCst);
-		buffer.remove_tombstones(&flushed);
+		self.evictions.fetch_add(1, Ordering::SeqCst);
+		buffer.remove_flushed(&flushed);
 	}
 
 	fn advance_idle(&self) {

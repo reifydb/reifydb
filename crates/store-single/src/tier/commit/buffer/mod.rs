@@ -40,9 +40,9 @@ impl SingleCommitBufferTier {
 		}
 	}
 
-	pub fn remove_tombstones(&self, keys: &[&EncodedKey]) {
+	pub fn remove_flushed(&self, keys: &[&EncodedKey]) {
 		match self {
-			SingleCommitBufferTier::Memory(s) => s.remove_tombstones(keys),
+			SingleCommitBufferTier::Memory(s) => s.remove_flushed(keys),
 		}
 	}
 

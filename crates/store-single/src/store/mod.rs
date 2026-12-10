@@ -79,7 +79,7 @@ pub struct StandardSingleStoreInner {
 	pub(crate) in_flight: Arc<AtomicUsize>,
 	pub(crate) persistent_probes: AtomicU64,
 	pub(crate) persistent_absent: AtomicU64,
-	pub(crate) tombstone_evictions: Arc<AtomicU64>,
+	pub(crate) evictions: Arc<AtomicU64>,
 	_spawner: ActorSpawner,
 }
 
@@ -94,7 +94,7 @@ impl StandardSingleStore {
 		let dirty: Arc<Mutex<DirtyMap>> = Arc::new(Mutex::new(HashMap::new()));
 		let through: Arc<Mutex<Option<Lsn>>> = Arc::new(Mutex::new(None));
 		let in_flight = Arc::new(AtomicUsize::new(0));
-		let tombstone_evictions = Arc::new(AtomicU64::new(0));
+		let evictions = Arc::new(AtomicU64::new(0));
 
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		let (persistent, flush_actor, flusher) = {
@@ -108,7 +108,7 @@ impl StandardSingleStore {
 						Arc::clone(&in_flight),
 						p.clone(),
 						commit.clone(),
-						Arc::clone(&tombstone_evictions),
+						Arc::clone(&evictions),
 						Arc::clone(&cfg.checkpoint),
 					)),
 					cfg.flush_interval,
@@ -138,7 +138,7 @@ impl StandardSingleStore {
 			in_flight,
 			persistent_probes: AtomicU64::new(0),
 			persistent_absent: AtomicU64::new(0),
-			tombstone_evictions,
+			evictions,
 			_spawner: spawner,
 		})))
 	}
