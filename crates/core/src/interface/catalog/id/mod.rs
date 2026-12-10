@@ -16,7 +16,7 @@ pub mod routine;
 
 pub(crate) const RESERVED_USER_ID_START: u64 = 16385;
 
-const RESERVED_NAMESPACE_IDS: [u64; 60] = [
+const RESERVED_NAMESPACE_IDS: [u64; 61] = [
 	NamespaceId::ROOT.0,
 	NamespaceId::SYSTEM.0,
 	NamespaceId::DEFAULT.0,
@@ -73,6 +73,7 @@ const RESERVED_NAMESPACE_IDS: [u64; 60] = [
 	NamespaceId::SYSTEM_ROW_SHAPE.0,
 	NamespaceId::SYSTEM_POLICY.0,
 	NamespaceId::SYSTEM_SUBSCRIPTION.0,
+	NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE.0,
 	NamespaceId::SYSTEM_PRIMARY_KEY.0,
 	NamespaceId::SYSTEM_COLUMN.0,
 	NamespaceId::SYSTEM_IDENTITY.0,

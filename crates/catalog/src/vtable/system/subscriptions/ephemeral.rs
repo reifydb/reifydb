@@ -8,30 +8,33 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::Value};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::ValueType},
+};
 
 use crate::{
 	system::SystemCatalog,
 	vtable::{BaseVTable, Batch, VTableContext},
 };
 
-pub struct SystemSubscriptions {
+pub struct SystemSubscriptionEphemeral {
 	pub(crate) vtable: Arc<VTable>,
 	exhausted: bool,
 	ioc: IocContainer,
 }
 
-impl SystemSubscriptions {
+impl SystemSubscriptionEphemeral {
 	pub fn new(ioc: IocContainer) -> Self {
 		Self {
-			vtable: SystemCatalog::get_system_subscriptions_table().clone(),
+			vtable: SystemCatalog::get_system_subscriptions_ephemeral_table().clone(),
 			exhausted: false,
 			ioc,
 		}
 	}
 }
 
-impl BaseVTable for SystemSubscriptions {
+impl BaseVTable for SystemSubscriptionEphemeral {
 	fn initialize(&mut self, _txn: &mut Transaction<'_>, _ctx: VTableContext) -> Result<(), ValueError> {
 		self.exhausted = false;
 		Ok(())
@@ -42,15 +45,26 @@ impl BaseVTable for SystemSubscriptions {
 			return Ok(None);
 		}
 
-		let subscriptions = match self.ioc.try_resolve::<EphemeralSubscriptionInspectorRef>() {
-			Some(inspector) => inspector.active_ephemeral_subscriptions(),
+		let stats = match self.ioc.try_resolve::<EphemeralSubscriptionInspectorRef>() {
+			Some(inspector) => inspector.ephemeral_subscription_stats(),
 			None => vec![],
 		};
 
-		let rows = subscriptions.into_iter().map(|id| vec![Value::uint64(id.0)]).collect();
+		let rows = stats
+			.into_iter()
+			.map(|row| {
+				vec![
+					Value::uint64(row.id.0),
+					Value::uint64(row.capacity),
+					Value::uint64(row.pending),
+					row.overrun.map(Value::Uint16).unwrap_or(Value::none_of(ValueType::Uint16)),
+					Value::bool(row.hydrating),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id"], rows)?))
+		Ok(Some(Batch::new(&self.vtable, &["id", "capacity", "pending", "overrun", "hydrating"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

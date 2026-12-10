@@ -15,6 +15,17 @@ pub trait EphemeralSubscriptionInspector: Send + Sync {
 	fn inspect(&self, id: EphemeralSubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError>;
 
 	fn active_ephemeral_subscriptions(&self) -> Vec<EphemeralSubscriptionId>;
+
+	fn ephemeral_subscription_stats(&self) -> Vec<EphemeralSubscriptionStats>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EphemeralSubscriptionStats {
+	pub id: EphemeralSubscriptionId,
+	pub capacity: u64,
+	pub pending: u64,
+	pub overrun: Option<u16>,
+	pub hydrating: bool,
 }
 
 pub type EphemeralSubscriptionInspectorRef = Arc<dyn EphemeralSubscriptionInspector>;

@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	interface::catalog::{
-		ephemeral_subscription::EphemeralSubscriptionInspector,
+		ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	internal_error,
@@ -34,6 +34,10 @@ pub(crate) struct EphemeralSubscriptionInspectorImpl {
 impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 	fn active_ephemeral_subscriptions(&self) -> Vec<EphemeralSubscriptionId> {
 		self.store.active_ephemeral_subscriptions()
+	}
+
+	fn ephemeral_subscription_stats(&self) -> Vec<EphemeralSubscriptionStats> {
+		self.store.ephemeral_subscription_stats()
 	}
 
 	fn inspect(&self, id: EphemeralSubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {

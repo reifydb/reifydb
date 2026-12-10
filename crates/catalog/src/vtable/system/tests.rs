@@ -61,7 +61,9 @@ use super::{
 	row_shapes::SystemRowShapes,
 	sequences::SystemSequences,
 	series::SystemSeries,
-	subscriptions::SystemSubscriptions,
+	subscriptions::{
+		durable::SystemSubscriptionDurable, ephemeral::SystemSubscriptionEphemeral, list::SystemSubscriptions,
+	},
 	tables::SystemTables,
 	tables_virtual::SystemTablesVirtual,
 	types::SystemTypes,
@@ -126,6 +128,8 @@ fn all_system_vtables() -> Vec<Box<dyn BaseVTable>> {
 		Box::new(SystemAuthenticationMethods::new()),
 		Box::new(SystemConfigs::new(ioc.clone())),
 		Box::new(SystemSubscriptions::new(ioc.clone())),
+		Box::new(SystemSubscriptionEphemeral::new(ioc.clone())),
+		Box::new(SystemSubscriptionDurable::new()),
 		Box::new(SystemVirtualTableColumns::new(catalog.clone())),
 		Box::new(SystemProcedureRql::new()),
 		Box::new(SystemProcedureTest::new()),
@@ -217,7 +221,7 @@ fn every_system_vtable_emits_the_columns_its_schema_declares() {
 
 	assert!(failures.is_empty(), "system vtable schema drift:\n  {}", failures.join("\n  "));
 
-	assert_eq!(checked, 62, "expected every system vtable handler to be exercised");
+	assert_eq!(checked, 64, "expected every system vtable handler to be exercised");
 }
 
 #[test]

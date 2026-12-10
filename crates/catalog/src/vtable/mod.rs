@@ -164,6 +164,8 @@ impl VTableRegistry {
 			}
 			AUTHENTICATION_METHODS => Some(SystemCatalog::get_system_authentication_methods_table()),
 			CONFIGS => Some(SystemCatalog::get_configs_table()),
+			SUBSCRIPTIONS_EPHEMERAL => Some(SystemCatalog::get_system_subscriptions_ephemeral_table()),
+			SUBSCRIPTIONS_DURABLE => Some(SystemCatalog::get_system_subscriptions_durable_table()),
 			_ => None,
 		})
 	}
@@ -232,6 +234,8 @@ impl VTableRegistry {
 			SystemCatalog::get_system_flow_positions_table(),
 			SystemCatalog::get_system_subscriptions_table(),
 			SystemCatalog::get_system_ephemeral_subscription_positions_table(),
+			SystemCatalog::get_system_subscriptions_ephemeral_table(),
+			SystemCatalog::get_system_subscriptions_durable_table(),
 		])
 	}
 }

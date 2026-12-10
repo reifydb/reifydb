@@ -61,7 +61,10 @@ use super::{
 		row_shapes::SystemRowShapes,
 		sequences::SystemSequences,
 		series::SystemSeries,
-		subscriptions::SystemSubscriptions,
+		subscriptions::{
+			durable::SystemSubscriptionDurable, ephemeral::SystemSubscriptionEphemeral,
+			list::SystemSubscriptions,
+		},
 		tables::SystemTables,
 		tables_virtual::SystemTablesVirtual,
 		types::SystemTypes,
@@ -139,6 +142,8 @@ pub enum VTables {
 
 	Configs(SystemConfigs),
 	Subscriptions(SystemSubscriptions),
+	SubscriptionEphemeral(SystemSubscriptionEphemeral),
+	SubscriptionDurable(SystemSubscriptionDurable),
 	VirtualTableColumns(SystemVirtualTableColumns),
 
 	UserDefined {
@@ -214,6 +219,8 @@ impl VTables {
 			VTables::WindowedViewGroupMembers(t) => &t.vtable,
 			VTables::Configs(t) => &t.vtable,
 			VTables::Subscriptions(t) => &t.vtable,
+			VTables::SubscriptionEphemeral(t) => &t.vtable,
+			VTables::SubscriptionDurable(t) => &t.vtable,
 			VTables::VirtualTableColumns(t) => &t.vtable,
 			VTables::UserDefined {
 				vtable,
@@ -285,6 +292,8 @@ impl VTables {
 			VTables::WindowedViewGroupMembers(t) => t.initialize(txn, ctx),
 			VTables::Configs(t) => t.initialize(txn, ctx),
 			VTables::Subscriptions(t) => t.initialize(txn, ctx),
+			VTables::SubscriptionEphemeral(t) => t.initialize(txn, ctx),
+			VTables::SubscriptionDurable(t) => t.initialize(txn, ctx),
 			VTables::VirtualTableColumns(t) => t.initialize(txn, ctx),
 			VTables::UserDefined {
 				params: stored_params,
@@ -369,6 +378,8 @@ impl VTables {
 			VTables::WindowedViewGroupMembers(t) => t.next(txn),
 			VTables::Configs(t) => t.next(txn),
 			VTables::Subscriptions(t) => t.next(txn),
+			VTables::SubscriptionEphemeral(t) => t.next(txn),
+			VTables::SubscriptionDurable(t) => t.next(txn),
 			VTables::VirtualTableColumns(t) => t.next(txn),
 			VTables::UserDefined {
 				data_fn,

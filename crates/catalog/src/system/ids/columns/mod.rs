@@ -306,13 +306,7 @@ pub mod ephemeral_subscription_positions {
 	pub const ALL: [ColumnId; 3] = [EPHEMERAL_SUBSCRIPTION_ID, OBJECT_ID, LAG];
 }
 
-pub mod subscriptions {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
-
-	pub const ID: ColumnId = ColumnId(1);
-
-	pub const ALL: [ColumnId; 1] = [ID];
-}
+pub mod subscriptions;
 
 pub mod shapes {
 	use reifydb_core::interface::catalog::id::column::ColumnId;

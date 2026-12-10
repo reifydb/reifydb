@@ -308,3 +308,39 @@ fn the_hydration_guard_clears_the_flag_when_the_scope_panics() {
 	assert!(panicked.is_err(), "the body must have panicked");
 	assert!(!store.is_hydrating(&id), "a panic must still clear the hydrating flag");
 }
+
+#[test]
+fn test_ephemeral_subscription_stats() {
+	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(2));
+	let pending = store.next_id();
+	let lagged = store.next_id();
+	store.register(pending);
+	store.register(lagged);
+
+	store.commit_staged(stage(pending, &[1]));
+	store.begin_hydration(pending);
+	store.commit_staged(stage(lagged, &[1, 2, 3]));
+
+	let mut stats = store.ephemeral_subscription_stats();
+	stats.sort_by_key(|row| row.id);
+
+	assert_eq!(
+		stats,
+		vec![
+			EphemeralSubscriptionStats {
+				id: pending,
+				capacity: 2,
+				pending: 1,
+				overrun: None,
+				hydrating: true,
+			},
+			EphemeralSubscriptionStats {
+				id: lagged,
+				capacity: 2,
+				pending: 0,
+				overrun: Some(3),
+				hydrating: false,
+			},
+		]
+	);
+}

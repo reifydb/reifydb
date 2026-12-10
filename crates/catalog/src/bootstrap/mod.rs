@@ -56,6 +56,7 @@ pub mod procedure;
 pub mod profiler;
 pub mod runtime;
 pub mod store;
+pub mod subscription;
 pub mod token;
 
 pub fn bootstrap_system_objects(
@@ -80,6 +81,7 @@ pub fn bootstrap_system_objects(
 	epoch::bootstrap_epoch(multi, single, catalog, eventbus, runtime)?;
 	lifecycle::bootstrap_lifecycle(multi, single, catalog, eventbus, runtime)?;
 	flow::bootstrap_flow(multi, single, catalog, eventbus, runtime)?;
+	subscription::bootstrap_subscription(multi, single, catalog, eventbus, runtime)?;
 	completeness::bootstrap_completeness(multi, single, catalog, eventbus, runtime)?;
 	policy::bootstrap_call_policies(multi, single, eventbus, runtime)?;
 	load_catalog_cache(multi, single, catalog, runtime)?;
@@ -182,6 +184,14 @@ pub fn bootstrap_root_namespaces(
 		"system::subscription",
 		"subscription",
 		NamespaceId::SYSTEM,
+	)?;
+	ensure_namespace(
+		&catalog_api,
+		&mut admin,
+		NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
+		"system::subscription::queue",
+		"queue",
+		NamespaceId::SYSTEM_SUBSCRIPTION,
 	)?;
 	ensure_namespace(
 		&catalog_api,

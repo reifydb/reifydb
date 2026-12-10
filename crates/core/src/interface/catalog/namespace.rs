@@ -65,6 +65,7 @@ impl NamespaceId {
 	pub const SYSTEM_ROW_SHAPE: NamespaceId = NamespaceId(35);
 	pub const SYSTEM_POLICY: NamespaceId = NamespaceId(36);
 	pub const SYSTEM_SUBSCRIPTION: NamespaceId = NamespaceId(45);
+	pub const SYSTEM_SUBSCRIPTION_QUEUE: NamespaceId = NamespaceId(44);
 	pub const SYSTEM_PRIMARY_KEY: NamespaceId = NamespaceId(48);
 	pub const SYSTEM_COLUMN: NamespaceId = NamespaceId(49);
 	pub const SYSTEM_IDENTITY: NamespaceId = NamespaceId(50);

@@ -14,7 +14,12 @@ use std::{
 
 use batches::Batches;
 use dashmap::{DashMap, DashSet};
-use reifydb_core::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
+use reifydb_core::interface::{
+	catalog::{
+		ephemeral_subscription::EphemeralSubscriptionStats, id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
+	change::StagedBatch,
+};
 use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
 	rwlock::{RwLock, RwLockReadGuard},
@@ -158,6 +163,19 @@ impl EphemeralSubscriptionStore {
 
 	pub fn active_ephemeral_subscriptions(&self) -> Vec<EphemeralSubscriptionId> {
 		self.inner.iter().map(|entry| *entry.key()).collect()
+	}
+
+	pub fn ephemeral_subscription_stats(&self) -> Vec<EphemeralSubscriptionStats> {
+		self.inner
+			.iter()
+			.map(|entry| EphemeralSubscriptionStats {
+				id: *entry.key(),
+				capacity: entry.capacity as u64,
+				pending: entry.queue.len() as u64,
+				overrun: entry.overrun,
+				hydrating: self.hydrating.contains(entry.key()),
+			})
+			.collect()
 	}
 
 	#[instrument(name = "ephemeral_subscription::commit_staged", level = "debug", skip(self, staged), fields(subs = staged.len()))]

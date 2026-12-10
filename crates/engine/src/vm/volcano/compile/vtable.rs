@@ -56,7 +56,10 @@ use reifydb_catalog::vtable::{
 		row_shapes::SystemRowShapes,
 		sequences::SystemSequences,
 		series::SystemSeries,
-		subscriptions::SystemSubscriptions,
+		subscriptions::{
+			durable::SystemSubscriptionDurable, ephemeral::SystemSubscriptionEphemeral,
+			list::SystemSubscriptions,
+		},
 		tables::SystemTables,
 		tables_virtual::SystemTablesVirtual,
 		types::SystemTypes,
@@ -140,7 +143,7 @@ fn compile_builtin_vtable(namespace: NamespaceId, name: &str, context: &QueryCon
 		NamespaceId::SYSTEM_VIRTUAL_TABLE => compile_virtual_table_vtable(name, context),
 		NamespaceId::SYSTEM_ROW_SHAPE => compile_row_shape_vtable(name, context),
 		NamespaceId::SYSTEM_POLICY => compile_policy_vtable(name),
-		NamespaceId::SYSTEM_SUBSCRIPTION => compile_ephemeral_subscription_vtable(name, context),
+		NamespaceId::SYSTEM_SUBSCRIPTION => compile_subscription_vtable(name, context),
 		NamespaceId::SYSTEM_PRIMARY_KEY => compile_primary_key_vtable(name),
 		NamespaceId::SYSTEM_COLUMN => compile_column_vtable(name),
 		NamespaceId::SYSTEM_IDENTITY => compile_identity_vtable(name),
@@ -348,11 +351,15 @@ fn compile_policy_vtable(name: &str) -> Option<VTables> {
 	})
 }
 
-fn compile_ephemeral_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
+fn compile_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
 	Some(match name {
 		"ephemeral_positions" => VTables::EphemeralSubscriptionPositions(
 			SystemEphemeralSubscriptionPositions::new(context.services.ioc.clone()),
 		),
+		"ephemeral" => {
+			VTables::SubscriptionEphemeral(SystemSubscriptionEphemeral::new(context.services.ioc.clone()))
+		}
+		"durable" => VTables::SubscriptionDurable(SystemSubscriptionDurable::new()),
 		_ => return None,
 	})
 }

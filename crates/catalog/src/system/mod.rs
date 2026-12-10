@@ -104,7 +104,7 @@ use row_shape_fields::row_shape_fields;
 use row_shapes::row_shapes;
 use sequence::sequences;
 use series::series;
-use subscriptions::subscriptions;
+use subscriptions::{durable::subscriptions_durable, ephemeral::subscriptions_ephemeral, list::subscriptions};
 use tables::tables;
 use tables_virtual::virtual_tables;
 use types::types;
@@ -169,6 +169,14 @@ impl SystemCatalog {
 
 	pub fn get_system_subscriptions_table() -> Arc<VTable> {
 		subscriptions()
+	}
+
+	pub fn get_system_subscriptions_ephemeral_table() -> Arc<VTable> {
+		subscriptions_ephemeral()
+	}
+
+	pub fn get_system_subscriptions_durable_table() -> Arc<VTable> {
+		subscriptions_durable()
 	}
 
 	pub fn get_system_columns_table() -> Arc<VTable> {

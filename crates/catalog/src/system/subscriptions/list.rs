@@ -10,7 +10,7 @@ use reifydb_core::interface::catalog::{
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
-use super::ids::{columns::subscriptions::*, vtable::SUBSCRIPTIONS};
+use crate::system::ids::{columns::subscriptions::list::*, vtable::SUBSCRIPTIONS};
 
 pub fn subscriptions() -> Arc<VTable> {
 	static INSTANCE: OnceLock<Arc<VTable>> = OnceLock::new();
@@ -20,15 +20,26 @@ pub fn subscriptions() -> Arc<VTable> {
 			id: SUBSCRIPTIONS,
 			namespace: NamespaceId::SYSTEM,
 			name: "subscriptions".to_string(),
-			columns: vec![Column {
-				id: ID,
-				name: "id".to_string(),
-				constraint: TypeConstraint::of(ValueType::Uint64),
-				properties: vec![],
-				index: ColumnIndex(0),
-				auto_increment: false,
-				dictionary_id: None,
-			}],
+			columns: vec![
+				Column {
+					id: ID,
+					name: "id".to_string(),
+					constraint: TypeConstraint::of(ValueType::Uint64),
+					properties: vec![],
+					index: ColumnIndex(0),
+					auto_increment: false,
+					dictionary_id: None,
+				},
+				Column {
+					id: KIND,
+					name: "kind".to_string(),
+					constraint: TypeConstraint::of(ValueType::Utf8),
+					properties: vec![],
+					index: ColumnIndex(1),
+					auto_increment: false,
+					dictionary_id: None,
+				},
+			],
 		})
 	})
 	.clone()
