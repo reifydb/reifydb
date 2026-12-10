@@ -8,7 +8,7 @@
 .PHONY: test-pkg-typescript
 
 # Run TypeScript tests against a testcontainer built from this workspace
-test-pkg-typescript: build-wasm build-pkg-typescript
+test-pkg-typescript: build-workspace build-wasm build-pkg-typescript
 	@echo "🧪 Running TypeScript tests..."
 	@if [ -d "pkg/typescript" ]; then \
 		./scripts/test-pkg-typescript.sh; \

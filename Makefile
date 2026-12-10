@@ -122,11 +122,6 @@ help:
 	@printf "  %-25s %s\n" "format-check" "Format code and fail if files changed"
 	@printf "  %-25s %s\n" "build-wasm" "Build WebAssembly packages (requires wasm-pack)"
 	@echo ""
-	@echo "  🐳 Docker"
-	@echo "  ───────────────────────────────────────────────────────────────"
-	@printf "  %-25s %s\n" "build-testcontainer" "Build test container"
-	@printf "  %-25s %s\n" "push-testcontainer" "Push test container to registry"
-	@echo ""
 	@echo "  📦 Release Management"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "show-version" "Display current version"
@@ -317,6 +312,5 @@ include mk/clean.mk
 include mk/sweep.mk
 include mk/build.mk
 include mk/format.mk
-include mk/container.mk
 include mk/release.mk
 include mk/test-fuzz.mk

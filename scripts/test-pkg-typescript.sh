@@ -8,8 +8,6 @@ cd "$(dirname "$0")/.."
 
 log=target/testcontainer-ts.log
 
-MAKEFLAGS= cargo build --offline --profile gate -p testcontainer
-
 ./target/gate/testcontainer > "$log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
