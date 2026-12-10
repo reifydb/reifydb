@@ -18,6 +18,11 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 	match value {
 		Value::None {
 			..
+		} if *key_type == ValueType::Any => {
+			row.try_extend_value(value)?;
+		}
+		Value::None {
+			..
 		} => {
 			row.try_extend_value(&Value::None {
 				inner: key_type.clone(),

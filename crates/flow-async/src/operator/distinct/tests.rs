@@ -337,3 +337,50 @@ fn a_none_in_an_any_key_retracts_in_a_batch_whose_other_values_differ() {
 		}
 	);
 }
+
+#[test]
+fn nones_of_different_inner_types_in_an_any_key_are_separate_entries() {
+	// an any key keeps each none's own inner type, so none of int32, none of utf8 and a plain none never merge.
+	let engine = TestEngine::new();
+	let routines = engine.executor().routines.clone();
+	let rc = RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build();
+	let mut op = DistinctOperator::new(
+		Some(any_layout()),
+		OperatorId(9),
+		Vec::new(),
+		routines,
+		rc,
+		Arc::new(FlowContext::default()),
+	)
+	.expect("the distinct operator must build");
+	let operator = op.plan.operator;
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).deferred();
+
+	let out = op
+		.apply(
+			&mut host(&mut txn, operator),
+			any_change(
+				vec![
+					(Value::none_of(ValueType::Int32), 1),
+					(Value::none_of(ValueType::Utf8), 2),
+					(Value::none(), 3),
+					(Value::none_of(ValueType::Int32), 4),
+				],
+				false,
+			),
+		)
+		.unwrap();
+	assert_eq!(entry_groups(&op, &mut txn).len(), 4, "distinct keeps one entry row per source row");
+	let inserted: usize = out
+		.diffs
+		.iter()
+		.map(|diff| match diff {
+			Diff::Insert {
+				post,
+				..
+			} => post.len(),
+			other => panic!("a first sighting must only insert, got {other:?}"),
+		})
+		.sum();
+	assert_eq!(inserted, 3, "three inner types publish three rows, the repeat of none of int32 publishes nothing");
+}

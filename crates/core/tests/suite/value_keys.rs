@@ -40,6 +40,18 @@ fn a_none_takes_the_key_column_type_whatever_its_own_inner_type() {
 }
 
 #[test]
+fn a_none_under_an_any_key_keeps_its_own_inner_type() {
+	// an any key has no column type to give, so nones of different inner types must key apart.
+	let int32 = equality_key(&Value::none_of(ValueType::Int32), &ValueType::Any);
+	let utf8 = equality_key(&Value::none_of(ValueType::Utf8), &ValueType::Any);
+	let plain = equality_key(&Value::none(), &ValueType::Any);
+	assert_ne!(int32, utf8);
+	assert_ne!(plain, int32);
+	assert_ne!(plain, utf8);
+	assert_eq!(int32, equality_key(&Value::none_of(ValueType::Int32), &ValueType::Any));
+}
+
+#[test]
 fn decimals_equal_by_value_give_one_equality_key_whatever_their_scale() {
 	// a key at the value's own scale would put 1.0 and 1.00 in two groups and fail a join between them.
 	let key_type = ValueType::decimal(Precision::new(38), Scale::new(2));
