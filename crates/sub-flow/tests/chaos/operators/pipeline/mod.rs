@@ -189,7 +189,7 @@ impl HostOperator for Pipeline {
 }
 
 pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
-	let source_schema = Some(row_layout(&generator::shape()).unwrap());
+	let parent = row_layout(&generator::shape()).unwrap();
 	let expressions: Vec<_> = chain
 		.stage_rql()
 		.iter()
@@ -213,14 +213,16 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 		),
 		Chain::Map => Box::new(
 			MapOperator::new(
-				source_schema.clone(),
+				Some(parent.user_layout().unwrap()),
 				STAGE_OPERATOR,
 				expressions,
 				routines(),
 				runtime.clone(),
 				ctx.clone(),
 			)
-			.expect("the map operator must build"),
+			.expect("the map operator must build")
+			.with_input_system(parent.system_columns())
+			.with_input_layout(Some(parent)),
 		),
 		Chain::Gate {
 			..
@@ -238,7 +240,7 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 	};
 
 	let terminal = AggregateOperator::new(
-		source_schema,
+		stage.output_layout().expect("the stage must publish its output layout"),
 		TERMINAL_OPERATOR,
 		parse_expression(GROUP_COLUMN).expect("group_by parses"),
 		parse_expression(&format!("{TOTAL_COLUMN}: math::sum({})", chain.summed_column()))

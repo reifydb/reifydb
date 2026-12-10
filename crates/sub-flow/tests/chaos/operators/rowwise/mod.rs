@@ -181,7 +181,9 @@ impl HostOperator for Rowwise {
 }
 
 pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
-	let parent_schema = Some(row_layout(&generator::shape()).unwrap());
+	let parent = row_layout(&generator::shape()).unwrap();
+	let input_system = parent.system_columns();
+	let parent_schema = Some(parent.user_layout().unwrap());
 	let expressions: Vec<_> = shape
 		.rql()
 		.iter()
@@ -204,11 +206,15 @@ pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
 		),
 		Shape::Map => Rowwise::Map(
 			MapOperator::new(parent_schema, ROWWISE_OPERATOR, expressions, routines(), runtime, ctx)
-				.expect("the map operator must build"),
+				.expect("the map operator must build")
+				.with_input_system(input_system)
+				.with_input_layout(Some(parent)),
 		),
 		Shape::Extend => Rowwise::Extend(
 			ExtendOperator::new(parent_schema, ROWWISE_OPERATOR, expressions, routines(), runtime, ctx)
-				.expect("the extend operator must build"),
+				.expect("the extend operator must build")
+				.with_input_system(input_system)
+				.with_input_layout(Some(parent)),
 		),
 	}
 }
