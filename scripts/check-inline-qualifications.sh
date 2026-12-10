@@ -9,7 +9,7 @@
 #
 # Exit code: 0 if no violations, 1 if violations found
 
-set -e
+set -eo pipefail
 
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 
@@ -39,11 +39,10 @@ if [ -z "$crates_files" ]; then
     exit 0
 fi
 
-violations_found=false
-violation_count=0
-
-while IFS= read -r file; do
-    result=$(awk -v vendor_pat="$vendor_pattern" '
+check_files() {
+    local file result violation
+    for file in "$@"; do
+        result=$(awk -v vendor_pat="$vendor_pattern" '
     BEGIN {
         in_block_comment = 0
         in_use_block = 0
@@ -211,29 +210,45 @@ while IFS= read -r file; do
             print lineno ":" orig_line
         }
     }
-    ' "$file")
+        ' "$file") || exit 255
+        if [ -n "$result" ]; then
+            while IFS= read -r violation; do
+                printf '%s:%s\n' "$file" "$violation"
+            done <<< "$result"
+        fi
+    done
+}
+export -f check_files
+export vendor_pattern
 
-    if [ -n "$result" ]; then
-        while IFS= read -r violation; do
-            line_num=$(echo "$violation" | cut -d: -f1)
-            content=$(echo "$violation" | cut -d: -f2-)
+results=$(printf '%s\n' "$crates_files" \
+    | xargs -d '\n' -n 64 -P "$(nproc)" bash -c 'check_files "$@"' _ \
+    | sort -t: -k1,1 -k2,2n)
 
-            if [ "$violations_found" = false ]; then
-                echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-                echo "❌ Inline qualification violations detected!"
-                echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-                echo ""
-                violations_found=true
-            fi
+violations_found=false
+violation_count=0
 
-            rel_path="${file#$REPO_ROOT/}"
-            echo "  📄 $rel_path:$line_num"
-            echo "     $content"
-            echo ""
-            violation_count=$((violation_count + 1))
-        done <<< "$result"
+while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    file="${entry%%:*}"
+    violation="${entry#*:}"
+    line_num=$(echo "$violation" | cut -d: -f1)
+    content=$(echo "$violation" | cut -d: -f2-)
+
+    if [ "$violations_found" = false ]; then
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "❌ Inline qualification violations detected!"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        violations_found=true
     fi
-done <<< "$crates_files"
+
+    rel_path="${file#$REPO_ROOT/}"
+    echo "  📄 $rel_path:$line_num"
+    echo "     $content"
+    echo ""
+    violation_count=$((violation_count + 1))
+done <<< "$results"
 
 if [ "$violations_found" = true ]; then
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
