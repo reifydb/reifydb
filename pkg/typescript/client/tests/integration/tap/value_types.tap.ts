@@ -325,6 +325,6 @@ describe('Value Types', () => {
             [Shape.object({id: Shape.int32(), v: Shape.utf8(), v_circle_radius: Shape.option(Shape.float64()), v_rect_w: Shape.option(Shape.float64()), v_rect_h: Shape.option(Shape.float64())})]
         );
         expect(frames).toHaveLength(1);
-        expect(frames[0]).toEqual([{'#rownum': 1, id: 1, v: 'point', vCircleRadius: Option.none('Float64'), vRectW: Option.none('Float64'), vRectH: Option.none('Float64')}, {'#rownum': 2, id: 2, v: 'circle', vCircleRadius: Option.some(1.5), vRectW: Option.none('Float64'), vRectH: Option.none('Float64')}, {'#rownum': 3, id: 3, v: 'rect', vCircleRadius: Option.none('Float64'), vRectW: Option.some(2), vRectH: Option.some(3)}]);
+        expect(frames[0]).toEqual([{'#rownum': 1, id: 1, v: 'point', v_circle_radius: Option.none('Float64'), v_rect_w: Option.none('Float64'), v_rect_h: Option.none('Float64')}, {'#rownum': 2, id: 2, v: 'circle', v_circle_radius: Option.some(1.5), v_rect_w: Option.none('Float64'), v_rect_h: Option.none('Float64')}, {'#rownum': 3, id: 3, v: 'rect', v_circle_radius: Option.none('Float64'), v_rect_w: Option.some(2), v_rect_h: Option.some(3)}]);
     });
 });
