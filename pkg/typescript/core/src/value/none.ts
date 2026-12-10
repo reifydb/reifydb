@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {Type, Value, TypeValuePair, isOptionType} from ".";
 import {NONE_VALUE} from "../constant";
+import {describeType} from "./describe-type";
 
 export class NoneValue implements Value {
     public readonly innerType: Type;
@@ -31,14 +32,13 @@ export class NoneValue implements Value {
     }
 
     equals(other: Value): boolean {
-        if (!(other instanceof NoneValue)) {
-            return false;
-        }
-        return true;
+        return other instanceof NoneValue && describeType(this.innerType) === describeType(other.innerType);
     }
 
     compare(other: NoneValue): number {
-        return 0;
+        const left = describeType(this.innerType);
+        const right = describeType(other.innerType);
+        return left === right ? 0 : left < right ? -1 : 1;
     }
 
     toJSON(): null {

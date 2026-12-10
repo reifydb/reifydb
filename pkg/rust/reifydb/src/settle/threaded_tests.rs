@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
-use reifydb_value::{params::Params, value::frame::frame::Frame};
+use reifydb_codec::frame::Frame;
+use reifydb_value::params::Params;
 
 use crate::{Database, WithSubsystem, embedded, ephemeral_subscribe::EphemeralSubscription};
 

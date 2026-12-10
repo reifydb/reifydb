@@ -30,7 +30,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
@@ -42,7 +42,7 @@ use reifydb_value::value::{
 	dictionary::{DictionaryEntryId, DictionaryId},
 	identity::IdentityId,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 use super::DurableSink;
@@ -332,7 +332,6 @@ use reifydb_core::{
 	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
 	key::partition::PartitionKey,
 	state::timer::TimerKind,
-	value::column::factory::utf8,
 };
 use reifydb_flow::{
 	operator::sink::partition::{forget_partition, resolve_partitions_flow},
@@ -427,20 +426,34 @@ fn region_view_sink() -> SinkTableViewOperator {
 		OperatorId(1),
 		view,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
-	);
+	)
+	.with_input_layout(Some(region_layout()));
 	SinkTableViewOperator::new(sink, hour_row_ttl())
 }
 
-fn region_row(region: &str, row: u64, time: i64) -> RecordBatch {
-	let user = batch(vec![utf8("region", vec![region.to_string()])]).unwrap();
-	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(time)])) };
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row]))),
-		(SystemColumn::CreatedAt, stamp()),
-		(SystemColumn::UpdatedAt, stamp()),
-		(SystemColumn::Time, stamp()),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+fn region_layout() -> RowLayout {
+	layout_of(&[
+		("region", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn region_row(region: &str, row: u64, time: i64) -> Vec<Row> {
+	let layout = region_layout();
+	let stamp = Value::DateTime(DateTime::from_nanos(time));
+	rows_of(
+		&layout,
+		vec![vec![
+			("region", Value::Utf8(region.to_string())),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(row)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
+	)
 }
 
 #[test]

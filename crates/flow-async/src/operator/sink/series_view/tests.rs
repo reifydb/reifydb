@@ -192,18 +192,23 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		vec!["region".to_string()],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
+	.with_input_layout(Some(region_layout()))
 	.with_row_ttl(RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true))
 }
 
-fn region_row(region: &str, key: i32, row: u64, time: i64) -> Vec<Row> {
-	let layout = layout_of(&[
+fn region_layout() -> RowLayout {
+	layout_of(&[
 		("region", TypeSpec::bare(ValueType::Utf8)),
 		("k", TypeSpec::bare(ValueType::Int32)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
 		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
-	]);
+	])
+}
+
+fn region_row(region: &str, key: i32, row: u64, time: i64) -> Vec<Row> {
+	let layout = region_layout();
 	let stamp = Value::DateTime(DateTime::from_nanos(time));
 	rows_of(
 		&layout,

@@ -47,10 +47,21 @@ describe('NoneValue', () => {
             expect(value1.equals(value2)).toBe(true);
         });
 
-        it('should be equal to NoneValue with different innerType', () => {
+        it('should not be equal to NoneValue with different innerType', () => {
+            // A none's inner type is part of its identity, exactly as in Rust.
             const value1 = new NoneValue('Int32');
             const value2 = new NoneValue('Utf8');
-            expect(value1.equals(value2)).toBe(true);
+            expect(value1.equals(value2)).toBe(false);
+        });
+
+        it('should not be equal to a none of another enum', () => {
+            // Two enum nones differ by their enum name, not only by the Enum kind.
+            expect(new NoneValue({Enum: 'a'}).equals(new NoneValue({Enum: 'b'}))).toBe(false);
+        });
+
+        it('should be equal to a none of the same nested type', () => {
+            // Structurally equal nested types are separate objects and must still compare equal.
+            expect(new NoneValue({List: 'Int32'}).equals(new NoneValue({List: 'Int32'}))).toBe(true);
         });
     });
 
@@ -59,6 +70,14 @@ describe('NoneValue', () => {
             const value1 = new NoneValue('Int32');
             const value2 = new NoneValue('Int32');
             expect(value1.compare(value2)).toBe(0);
+        });
+
+        it('should order nones of different types and flip when swapped', () => {
+            // A zero here would make nones of different types sort as duplicates.
+            const int32 = new NoneValue('Int32');
+            const utf8 = new NoneValue('Utf8');
+            expect(int32.compare(utf8)).not.toBe(0);
+            expect(utf8.compare(int32)).toBe(-int32.compare(utf8));
         });
     });
 
