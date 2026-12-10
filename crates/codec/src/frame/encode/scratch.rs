@@ -126,6 +126,11 @@ impl Scratch {
 	}
 
 	pub(crate) fn push(&mut self, value: Value) -> Result<(), EncodeError> {
+		if let (Cells::Any(cells), none @ Value::None { .. }) = (&mut self.cells, &value) {
+			cells.push(none.clone());
+			self.defined.push(false);
+			return Ok(());
+		}
 		if let Value::None {
 			..
 		} = value
@@ -216,7 +221,6 @@ impl Scratch {
 				})?;
 				values.push(unscaled);
 			}
-			(Cells::Any(cells), Value::Any(value)) => cells.push(*value),
 			(Cells::Any(cells), value) => cells.push(value),
 			(Cells::DictionaryId(cells), Value::DictionaryId(value)) => cells.push(Some(value)),
 			(Cells::Digest(cells), Value::Digest(value)) => cells.push(value.encode()),

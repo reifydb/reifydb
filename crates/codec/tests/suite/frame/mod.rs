@@ -3,6 +3,7 @@
 
 mod common;
 
+mod any_typed_none;
 mod canonical_floats;
 mod delta;
 mod delta_rle;

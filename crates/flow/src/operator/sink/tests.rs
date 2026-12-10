@@ -117,3 +117,43 @@ fn a_column_of_another_type_is_still_cast_to_the_target() {
 	assert_eq!(n[0], Value::Int64(7));
 	assert_eq!(n[1], Value::Int64(8));
 }
+
+fn optional_target(name: &str, ty: ValueType) -> CatalogColumn {
+	CatalogColumn {
+		constraint: TypeConstraint::optional(ty.clone()),
+		..target(name, ty)
+	}
+}
+
+fn one_value_rows(declared: TypeSpec, value: Value) -> (RowLayout, Vec<Row>) {
+	(layout_of(&[("v", declared)]), vec![Row::new(SmallVec::new(), vec![value].into())])
+}
+
+#[test]
+fn a_typed_none_into_an_any_column_keeps_its_inner_type() {
+	// An Any view column has no narrower type to give, so the none must keep its own inner type.
+	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none_of(ValueType::Int32));
+	let coerced =
+		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Any)], &RuntimeContext::testing(0, 0)).unwrap();
+	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+}
+
+#[test]
+fn a_none_of_an_uncastable_type_into_a_view_column_is_refused() {
+	// A view must refuse a none of blob in a date column, exactly like an INSERT into a table does.
+	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Blob), Value::none_of(ValueType::Blob));
+	let err = sink_rows(&layout, &rows, &[optional_target("v", ValueType::Date)], &RuntimeContext::testing(0, 0))
+		.err()
+		.expect("a none of blob must not land in a date column");
+	assert_eq!(err.0.code, "CAST_001", "{err:?}");
+}
+
+#[test]
+fn a_plain_none_into_a_typed_view_column_takes_its_type() {
+	// A plain none written to a typed column must become a none of that type.
+	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none());
+	let coerced =
+		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
+			.unwrap();
+	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+}

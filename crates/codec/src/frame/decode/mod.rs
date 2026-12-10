@@ -319,6 +319,7 @@ pub(crate) fn decoded_column(
 		(Value::Utf8(variant), ValueType::Enum(r#enum)) => {
 			Value::Enum(EnumVariant::new(r#enum.clone(), variant))
 		}
+		(value @ Value::Any(_), _) if any_cells => reloaded_any_cell(&value),
 		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),
 		(value, _) => value,
 	};
@@ -327,6 +328,9 @@ pub(crate) fn decoded_column(
 		.zip(defined)
 		.map(|(cell, defined)| match cell {
 			Some(value) if defined => present(value),
+			Some(none @ Value::None {
+				..
+			}) if any_cells => none,
 			_ => Value::None {
 				inner: base.clone(),
 			},

@@ -648,6 +648,29 @@ fn test_any_field_stores_wrapped_none_duration() {
 }
 
 #[test]
+fn a_bare_typed_none_in_an_any_field_reads_back_bare_with_its_type() {
+	// An Any slot keeps a none's own inner type, and a bare none must not come back wrapped.
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
+	let mut row = shape.allocate_pod();
+
+	shape.set_value(&mut row, 0, &Value::none_of(ValueType::Int32));
+
+	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::Int32));
+}
+
+#[test]
+fn a_plain_none_in_an_any_field_stays_an_absent_value() {
+	// A plain none carries no type to keep, so it must stay a cleared slot, not a stored payload.
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
+	let mut row = shape.allocate_pod();
+
+	shape.set_value(&mut row, 0, &Value::none());
+
+	assert!(!row.is_defined(0));
+	assert_eq!(shape.get_value(&row, 0), Value::none());
+}
+
+#[test]
 fn test_negative_zero_float_reads_back_as_positive_zero() {
 	// A row must never hand out -0.0, otherwise equal values get different sort and hash keys.
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);

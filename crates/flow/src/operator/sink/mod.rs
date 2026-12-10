@@ -19,7 +19,10 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
 	internal_error,
-	value::{cast::cast_scalar, write::check_digest_write_type},
+	value::{
+		cast::{cast_none, cast_scalar},
+		write::check_digest_write_type,
+	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
@@ -241,8 +244,8 @@ fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn)
 	}
 	match value {
 		Value::None {
-			..
-		} => return Ok(Value::none_of(target)),
+			inner,
+		} => return cast_none(inner, &target, &|| Fragment::internal(&column.name)),
 		Value::DictionaryId(_) if column.dictionary_id.is_some() => return Ok(value),
 		_ => {}
 	}
