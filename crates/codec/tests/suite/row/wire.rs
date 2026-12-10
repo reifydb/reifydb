@@ -13,7 +13,8 @@ use reifydb_codec::{
 	},
 };
 use reifydb_value::value::{
-	Value, blob::Blob, datetime::DateTime, decimal::Decimal, uuid::Uuid7, value_type::ValueType,
+	Value, blob::Blob, constraint::TypeConstraint, datetime::DateTime, decimal::Decimal, uuid::Uuid7,
+	value_type::ValueType,
 };
 use smallvec::SmallVec;
 use uuid::Uuid;
@@ -33,7 +34,7 @@ fn table_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("name", ValueType::Utf8),
-			RowShapeField::unconstrained("maybe", ValueType::Option(Box::new(ValueType::Int64))),
+			RowShapeField::new("maybe", TypeConstraint::optional(ValueType::Int64)),
 			RowShapeField::unconstrained("blob", ValueType::Blob),
 			RowShapeField::unconstrained("amount", ValueType::DECIMAL),
 			RowShapeField::unconstrained("at", ValueType::DateTime),

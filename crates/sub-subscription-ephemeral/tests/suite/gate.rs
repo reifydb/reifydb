@@ -17,7 +17,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
-		value_type::ValueType,
+		value_type::field::FieldType,
 	},
 };
 
@@ -157,7 +157,7 @@ fn the_gate_admits_changes_committed_after_registration_and_refuses_the_ones_bef
 }
 
 struct RowBatch {
-	columns: Vec<(String, ValueType, Vec<Value>)>,
+	columns: Vec<(String, FieldType, Vec<Value>)>,
 	len: usize,
 }
 

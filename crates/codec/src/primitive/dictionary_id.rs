@@ -20,7 +20,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*field.constraint.get_type().inner_type(), ValueType::DictionaryId);
+			assert_eq!(field.constraint.get_type(), ValueType::DictionaryId);
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
@@ -62,7 +62,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*field.constraint.get_type().inner_type(), ValueType::DictionaryId);
+			assert_eq!(field.constraint.get_type(), ValueType::DictionaryId);
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),

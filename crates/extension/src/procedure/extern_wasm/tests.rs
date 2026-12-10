@@ -13,7 +13,7 @@ use reifydb_value::{
 		Value,
 		identity::IdentityId,
 		uuid::{Uuid4, Uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use uuid::Uuid;
@@ -42,7 +42,10 @@ fn guest_bytes() -> Vec<u8> {
 #[test]
 fn a_whole_guest_output_decodes_to_its_shape_columns_and_rows() {
 	let output = decoded_output(&guest_bytes()).unwrap();
-	assert_eq!(output.columns, vec![("n".to_string(), ValueType::Int32), ("s".to_string(), ValueType::Utf8)]);
+	assert_eq!(
+		output.columns,
+		vec![("n".to_string(), TypeSpec::bare(ValueType::Int32)), ("s".to_string(), TypeSpec::bare(ValueType::Utf8))]
+	);
 	assert_eq!(output.rows.len(), 2);
 	for (i, row) in output.rows.iter().enumerate() {
 		assert_eq!(row.value(overlay_slot(0)), Value::Int32(i as i32));

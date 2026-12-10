@@ -32,7 +32,7 @@ use reifydb_runtime::fatal::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{constraint::TypeConstraint, value_type::ValueType},
+	value::value_type::ValueType,
 };
 
 use crate::{
@@ -40,7 +40,7 @@ use crate::{
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
 		column::{
-			operator::{OperatorColumn, declared_constraint, reads_entry_ids},
+			operator::{OperatorColumn, reads_entry_ids},
 			sink::column_type,
 		},
 		mount::context::InProcessContext,
@@ -79,8 +79,7 @@ fn dictionary_values(
 		return Ok(values);
 	};
 	for (position, column) in layout.columns().iter().enumerate() {
-		let is_dictionary = column.field_type.value_type.as_ref().map(ValueType::inner_type)
-			== Some(&ValueType::DictionaryId);
+		let is_dictionary = column.field_type.value_type == ValueType::DictionaryId;
 		let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_dictionary) else {
 			continue;
 		};
@@ -99,13 +98,6 @@ fn dictionary_values(
 	Ok(values)
 }
 
-fn bare(value_type: ValueType) -> ValueType {
-	match value_type {
-		ValueType::Option(inner) => *inner,
-		other => other,
-	}
-}
-
 fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) -> Result<(), SdkError> {
 	let declared = C::OUTPUT_COLUMNS;
 	if declared.is_empty() {
@@ -122,7 +114,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 		}
 		for ((name, kind, optional), column) in columns.iter().zip(declared) {
 			let emitted_type = Some(column_type(*kind)?);
-			let declared_type = bare(column.type_constraint.get_type());
+			let declared_type = column.type_constraint.get_type();
 			if *name != column.name || emitted_type.as_ref() != Some(&declared_type) {
 				return Err(SdkError::OperatorError(format!(
 					"{} emits {} of {:?} but declares {} of {:?}",
@@ -133,7 +125,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 					declared_type
 				)));
 			}
-			let declared_optional = column.optional;
+			let declared_optional = column.type_constraint.is_optional();
 			if *optional != declared_optional {
 				return Err(SdkError::OperatorError(format!(
 					"{} emits {} with optional {} but declares {} with optional {}",
@@ -190,13 +182,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		let constraints: Vec<TypeConstraint> = self.output_columns.iter().map(declared_constraint).collect();
-		declared_layout(
-			self.output_columns
-				.iter()
-				.zip(&constraints)
-				.map(|(column, constraint)| (column.name, constraint)),
-		)
+		declared_layout(self.output_columns.iter().map(|column| (column.name, &column.type_constraint)))
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {

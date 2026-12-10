@@ -6,7 +6,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -41,11 +41,15 @@ impl<'a> Vm<'a> {
 		)
 	}
 
-	pub(crate) fn exec_cast(&mut self, target: &ValueType, statement: &StatementContext) -> Result<(), ValueError> {
+	pub(crate) fn exec_cast(&mut self, target: &TypeSpec, statement: &StatementContext) -> Result<(), ValueError> {
 		let operand = self.pop_operand()?;
+		let target = FieldType {
+			optional: target.optional,
+			..FieldType::from(target.value_type.clone())
+		};
 		self.exec_bound_op(
 			VmOp::Cast,
-			vec![operand, (Value::none(), FieldType::from(target.clone()))],
+			vec![operand, (Value::none(), target)],
 			statement,
 		)
 	}

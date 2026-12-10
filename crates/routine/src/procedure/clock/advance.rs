@@ -10,7 +10,7 @@ use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use super::set::extract_millis;
@@ -47,8 +47,8 @@ impl ClockAdvanceProcedure {
 }
 
 impl Procedure for ClockAdvanceProcedure {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
-		Some(named_columns(&[("clock", ValueType::DateTime)]))
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
+		Some(named_columns(&[("clock", TypeSpec::bare(ValueType::DateTime))]))
 	}
 }
 
@@ -126,7 +126,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockAdvanceProcedure {
 								procedure: Fragment::internal("clock::advance"),
 								argument_index: 0,
 								expected: EXPECTED_ADVANCE_TYPES.to_vec(),
-								actual: other.get_type(),
+								actual: TypeSpec::bare(other.get_type()),
 							}
 						})?;
 						mock.advance_millis(millis);

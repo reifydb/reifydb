@@ -155,7 +155,13 @@ fn layout(columns: &[(String, ValueType)]) -> Layout {
 	Layout::of_columns(
 		columns.iter()
 			.map(|(name, value_type)| {
-				(name.clone(), FieldType::from(ValueType::Option(Box::new(value_type.clone()))))
+				(
+					name.clone(),
+					FieldType {
+						optional: true,
+						..FieldType::from(value_type.clone())
+					},
+				)
 			})
 			.collect(),
 	)

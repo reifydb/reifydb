@@ -42,7 +42,7 @@ pub(crate) fn constant_value(expr: &ConstantExpression) -> Result<(Value, FieldT
 		} => typed(Value::Duration(parse_duration(fragment.clone())?)),
 		ConstantExpression::None {
 			..
-		} => (Value::none(), FieldType::default()),
+		} => (Value::none(), FieldType::optional_any()),
 	})
 }
 

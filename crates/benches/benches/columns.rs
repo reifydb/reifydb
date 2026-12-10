@@ -161,10 +161,10 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 				.collect(),
 		];
 		for ((slot, part), (_, ty, nullable)) in per_column.iter_mut().zip(parts).zip(&schema) {
-			let field_type = FieldType::from(match *nullable {
-				true => ValueType::Option(Box::new(ty.clone())),
-				false => ty.clone(),
-			});
+			let field_type = FieldType {
+				optional: *nullable,
+				..FieldType::from(ty.clone())
+			};
 			let mut writer = ColumnWriter::new(&field_type);
 			for value in part {
 				writer.append_value(value).expect("bench cell writes");

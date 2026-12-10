@@ -35,7 +35,7 @@ use crate::{
 		constant::constant_value,
 		context::EvalContext,
 	},
-	stack::Variable,
+	stack::{Variable, is_untyped_scalar},
 	tree::{Construct, Kind, Layout, Logic, Node, Tree, cell::Shape},
 };
 
@@ -61,17 +61,31 @@ pub(super) struct Binder<'c, 'a> {
 impl Node {
 	pub(crate) fn new(kind: Kind, field: (String, FieldType)) -> Result<Self, ValueError> {
 		let shape = Shape::of(&field.1);
-		Ok(Self {
+		Ok(Node::shaped(kind, field, shape))
+	}
+
+	pub(crate) fn untyped(kind: Kind, name: &str) -> Result<Self, ValueError> {
+		Ok(Node::shaped(kind, (name.to_string(), FieldType::optional_any()), Shape::Untyped))
+	}
+
+	fn shaped(kind: Kind, field: (String, FieldType), shape: Shape) -> Self {
+		Self {
 			kind,
 			none: shape.none(),
 			shape,
 			field,
-		})
+		}
+	}
+
+	fn constant(value: Value, field: (String, FieldType)) -> Result<Self, ValueError> {
+		match is_untyped_scalar(&value, &field.1) {
+			true => Node::untyped(Kind::Constant(value), &field.0),
+			false => Node::new(Kind::Constant(value), field),
+		}
 	}
 
 	pub(crate) fn renamed(self, name: &str) -> Result<Self, ValueError> {
-		let field_type = self.field.1;
-		Node::new(self.kind, (name.to_string(), field_type))
+		Ok(Node::shaped(self.kind, (name.to_string(), self.field.1), self.shape))
 	}
 
 	pub(crate) fn is_untyped(&self) -> bool {
@@ -79,34 +93,14 @@ impl Node {
 	}
 
 	pub(crate) fn inner_type(&self) -> Result<ValueType, ValueError> {
-		match &self.field.1.value_type {
-			Some(value_type) => Ok(value_type.inner_type().clone()),
-			None => Err(internal_error!("operand {} has no value type", self.field.0)),
+		match self.is_untyped() {
+			false => Ok(self.field.1.value_type.clone()),
+			true => Err(internal_error!("operand {} has no value type", self.field.0)),
 		}
 	}
 
 	pub(crate) fn is_nullable(&self) -> bool {
-		is_optional(&self.field.1)
-	}
-}
-
-fn is_optional(field_type: &FieldType) -> bool {
-	matches!(field_type.value_type, None | Some(ValueType::Option(_)))
-}
-
-fn base_type(field_type: &FieldType) -> ValueType {
-	match &field_type.value_type {
-		Some(ValueType::Option(inner)) => inner.as_ref().clone(),
-		Some(other) => other.clone(),
-		None => ValueType::Any,
-	}
-}
-
-fn view_type(field_type: &FieldType) -> ValueType {
-	let base = base_type(field_type);
-	match is_optional(field_type) {
-		true => ValueType::Option(Box::new(base)),
-		false => base,
+		self.field.1.optional
 	}
 }
 
@@ -115,11 +109,13 @@ fn bool_field(name: &str, nullable: bool) -> (String, FieldType) {
 }
 
 fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> (String, FieldType) {
-	let value_type = match nullable {
-		true => ValueType::Option(Box::new(value_type)),
-		false => value_type,
-	};
-	(name.to_string(), FieldType::from(value_type))
+	(
+		name.to_string(),
+		FieldType {
+			optional: nullable,
+			..FieldType::from(value_type)
+		},
+	)
 }
 
 fn value_field(value: &Value) -> FieldType {
@@ -128,14 +124,12 @@ fn value_field(value: &Value) -> FieldType {
 			FieldType::from(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())))
 		}
 		Value::None {
-			inner: ValueType::Any,
-		} => FieldType::default(),
-		Value::None {
 			inner,
-		} => FieldType::from(ValueType::Option(Box::new(inner.inner_type().clone()))),
-		Value::Any(inner) if matches!(inner.as_ref(), Value::None { .. }) => {
-			FieldType::from(ValueType::Option(Box::new(ValueType::Any)))
-		}
+		} => FieldType {
+			optional: true,
+			..FieldType::from(inner.clone())
+		},
+		Value::Any(inner) if inner.is_none() => FieldType::optional_any(),
 		Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => {
 			FieldType::from(ValueType::Any)
 		}
@@ -145,11 +139,11 @@ fn value_field(value: &Value) -> FieldType {
 
 fn constant_of(name: &str, value: Value) -> Result<Node, ValueError> {
 	let field_type = value_field(&value);
-	Node::new(Kind::Constant(value), (name.to_string(), field_type))
+	Node::constant(value, (name.to_string(), field_type))
 }
 
 fn scalar_constant(name: &str, value: Value, field_type: &FieldType) -> Result<Node, ValueError> {
-	Node::new(Kind::Constant(value), (name.to_string(), field_type.clone()))
+	Node::constant(value, (name.to_string(), field_type.clone()))
 }
 
 fn none_bool(name: &str) -> Result<Node, ValueError> {
@@ -179,10 +173,7 @@ impl Binder<'_, '_> {
 			Expression::AccessSource(access) => Ok(self.access(access)?),
 			Expression::Constant(constant) => {
 				let (value, field_type) = constant_value(constant)?;
-				Ok(Node::new(
-					Kind::Constant(value),
-					(display_label(expression).text().to_string(), field_type),
-				)?)
+				Ok(Node::constant(value, (display_label(expression).text().to_string(), field_type))?)
 			}
 			Expression::Prefix(prefix) => match prefix.operator {
 				PrefixOperator::Not(_) => self.not(expression, prefix),
@@ -286,6 +277,9 @@ impl Binder<'_, '_> {
 				true => (name.to_string(), field_type),
 				false => (column_name, field_type),
 			};
+			if self.layout.is_untyped(index) {
+				return Node::untyped(Kind::Slot(self.slot(index)?), &field.0);
+			}
 			return Node::new(Kind::Slot(self.slot(index)?), field);
 		}
 		if let Some((value, field_type)) = self.ctx.symbols.get(name).and_then(Variable::as_scalar) {

@@ -7,7 +7,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_rql::fingerprint::{request::fingerprint_request, statement::fingerprint_statement};
 use reifydb_rql_frontend::ast::parse_str;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct RqlFingerprint {
 	info: RoutineInfo,
@@ -52,7 +52,7 @@ impl<'a> Routine<FunctionContext<'a>> for RqlFingerprint {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

@@ -311,12 +311,8 @@ fn ensure_lookup_key_types(
 			continue;
 		};
 		let right_type = right_column.constraint.get_type();
-		if !lookup_key_types_compatible(left_type.inner_type(), right_type.inner_type()) {
-			return Err(error!(lookup_key_type_mismatch(
-				key.full_fragment_owned(),
-				left_type.inner_type().clone(),
-				right_type.inner_type().clone()
-			)));
+		if !lookup_key_types_compatible(&left_type, &right_type) {
+			return Err(error!(lookup_key_type_mismatch(key.full_fragment_owned(), left_type, right_type)));
 		}
 	}
 	Ok(())
@@ -334,12 +330,8 @@ fn ensure_join_key_types(
 		else {
 			continue;
 		};
-		if left_type.inner_type() != right_type.inner_type() {
-			return Err(error!(join_key_type_mismatch(
-				left_key.full_fragment_owned(),
-				left_type.inner_type().clone(),
-				right_type.inner_type().clone()
-			)));
+		if left_type != right_type {
+			return Err(error!(join_key_type_mismatch(left_key.full_fragment_owned(), left_type, right_type)));
 		}
 	}
 	Ok(())
@@ -351,7 +343,11 @@ fn key_type(key: &Expression, layout: &RowLayout) -> Option<ValueType> {
 		Expression::AccessSource(access) => access.column.name.text(),
 		_ => return None,
 	};
-	layout.columns().iter().find(|column| column.name == name)?.field_type.value_type.clone()
+	let field_type = &layout.columns().iter().find(|column| column.name == name)?.field_type;
+	match (&field_type.value_type, field_type.optional) {
+		(ValueType::Any, true) => None,
+		(value_type, _) => Some(value_type.clone()),
+	}
 }
 
 fn lookup_key_types_compatible(left: &ValueType, right: &ValueType) -> bool {

@@ -8,7 +8,10 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const AGGREGATE: &str = "FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k }";
@@ -56,12 +59,15 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 	values
 }
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
-	value_type
+	TypeSpec {
+		value_type: value_type.value_type,
+		optional: value_type.optional,
+	}
 }
 
 fn digest_type() -> ValueType {
@@ -81,7 +87,7 @@ fn a_digest_inserted_from_a_query_reads_back_equal_to_the_query_result() {
 	command(&t, &format!("LET $agg = {AGGREGATE}; INSERT test::t $agg")).unwrap();
 
 	let stored = t.query("FROM test::t | sort { k }");
-	assert_eq!(column_type(&stored, "d"), digest_type());
+	assert_eq!(column_type(&stored, "d"), TypeSpec::bare(digest_type()));
 	assert_eq!(column_values(&stored, "k"), column_values(&expected, "k"));
 	let digests = column_values(&stored, "d");
 	assert_eq!(digests.len(), 2);

@@ -8,7 +8,7 @@ use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
+	value::{Value, digest::Digest, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 const NO_BIND_WAT: &str = r#"
@@ -39,7 +39,7 @@ fn wasm_scalar_function_given_a_digest_argument_reports_extern_001_before_loadin
 	let statement = StatementContext {
 		time: runtime_context.clock.now(),
 	};
-	let input_types = [digest_value().get_type()];
+	let input_types = [TypeSpec::bare(digest_value().get_type())];
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("f"),
 		identity: IdentityId::default(),

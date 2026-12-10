@@ -6,7 +6,7 @@ import {
     Int8Value, Int16Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
     Uint8Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
-    NoneValue, Utf8Value,
+    Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType
 } from '../value';
@@ -38,7 +38,6 @@ export interface PrimitiveTSMap {
     Duration: string;
     Uuid4: string;
     Uuid7: string;
-    None: undefined;
     IdentityId: string;
 }
 
@@ -65,7 +64,6 @@ export interface PrimitiveValueMap {
     Duration: DurationValue;
     Uuid4: Uuid4Value;
     Uuid7: Uuid7Value;
-    None: NoneValue;
     IdentityId: IdentityIdValue;
 }
 

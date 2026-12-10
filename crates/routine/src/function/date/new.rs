@@ -8,7 +8,7 @@ use reifydb_routine_abi::{
 use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
-	value::{Value, date::Date, value_type::ValueType},
+	value::{Value, date::Date, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::function::support::coerce::option_if_any_nullable;
@@ -57,7 +57,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 		ValueType::Date
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
 		option_if_any_nullable(ValueType::Date, args)
 	}
 
@@ -74,7 +74,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 					function: ctx.fragment.clone(),
 					argument_index,
 					expected: INTEGER_TYPES.to_vec(),
-					actual,
+					actual: TypeSpec::bare(actual),
 				});
 			}
 		}

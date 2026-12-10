@@ -14,7 +14,7 @@ use reifydb_value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -105,7 +105,7 @@ fn policies() -> Vec<(&'static str, Option<TargetColumn>)> {
 	let target = |strategy| TargetColumn::Partial {
 		source_name: None,
 		column_name: Some("out".to_string()),
-		column_type: ValueType::Int32,
+		column_type: TypeSpec::bare(ValueType::Int32),
 		properties: vec![ColumnPropertyKind::Saturation(strategy)],
 	};
 	vec![

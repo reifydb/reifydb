@@ -14,7 +14,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 fn run_set(
@@ -177,7 +177,7 @@ fn set_with_non_identity_user_arg_is_type_error() {
 		} => {
 			assert_eq!(argument_index, 0);
 			assert_eq!(expected, vec![ValueType::IdentityId, ValueType::Utf8]);
-			assert_eq!(actual, ValueType::Int32);
+			assert_eq!(actual, TypeSpec::bare(ValueType::Int32));
 		}
 		other => panic!("expected invalid argument type, got {other:?}"),
 	}

@@ -110,7 +110,7 @@ impl<'a> Vm<'a> {
 				Ok(())
 			}
 			Variable::Closure(_) => {
-				let layout = RowLayout::overlay([(column.to_string(), FieldType::default())])?;
+				let layout = RowLayout::overlay([(column.to_string(), FieldType::optional_any())])?;
 				result.push(Frame::new(&layout, vec![overlay_row([Value::none()])])?);
 				self.emitted_scalar = Some((Variable::scalar(Value::none()), column.to_string()));
 				Ok(())
@@ -334,8 +334,8 @@ fn named_enums(
 
 fn widened_type(column: &LayoutColumn, other: &RowLayout) -> Option<FieldType> {
 	let theirs = other.columns().iter().find(|theirs| theirs.name == column.name)?;
-	let mine_type = inner_type(&column.field_type);
-	let theirs_type = inner_type(&theirs.field_type);
+	let mine_type = column.field_type.value_type.clone();
+	let theirs_type = theirs.field_type.value_type.clone();
 	if mine_type == theirs_type || !mine_type.is_number() || !theirs_type.is_number() {
 		return None;
 	}
@@ -343,14 +343,10 @@ fn widened_type(column: &LayoutColumn, other: &RowLayout) -> Option<FieldType> {
 	if target == mine_type {
 		return None;
 	}
-	Some(FieldType::from(match column.field_type.value_type {
-		Some(ValueType::Option(_)) => ValueType::Option(Box::new(target)),
-		_ => target,
-	}))
-}
-
-fn inner_type(field_type: &FieldType) -> ValueType {
-	field_type.value_type.as_ref().map(|value_type| value_type.inner_type().clone()).unwrap_or(ValueType::Any)
+	Some(FieldType {
+		optional: column.field_type.optional,
+		..FieldType::from(target)
+	})
 }
 
 fn appended(existing: RowSet, incoming: RowSet) -> Result<RowSet, ValueError> {
@@ -403,11 +399,11 @@ fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, V
 		return Ok(lead.field_type.clone());
 	}
 	let (lead_type, part_type) = (&lead.field_type.value_type, &part.field_type.value_type);
-	let inner = match (lead_type, part_type) {
-		(None, Some(typed)) | (Some(typed), None) => typed.inner_type().clone(),
-		(Some(lead_type), Some(part_type)) if lead_type.inner_type() == part_type.inner_type() => {
-			lead_type.inner_type().clone()
-		}
+	let untyped = FieldType::optional_any();
+	let inner = match (lead.field_type == untyped, part.field_type == untyped) {
+		(true, false) => part_type.clone(),
+		(false, true) => lead_type.clone(),
+		_ if lead_type == part_type => lead_type.clone(),
 		_ => {
 			return Err(internal_error!(
 				"APPEND column {} joins {:?} and {:?}",
@@ -417,17 +413,14 @@ fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, V
 			));
 		}
 	};
-	let optional = matches!(lead_type, None | Some(ValueType::Option(_)))
-		|| matches!(part_type, None | Some(ValueType::Option(_)));
+	let optional = lead.field_type.optional || part.field_type.optional;
 	let sumtype = match lead.field_type.sumtype == part.field_type.sumtype {
 		true => lead.field_type.sumtype,
 		false => None,
 	};
 	Ok(FieldType {
+		optional,
 		sumtype,
-		..FieldType::from(match optional {
-			true => ValueType::Option(Box::new(inner)),
-			false => inner,
-		})
+		..FieldType::from(inner)
 	})
 }

@@ -30,22 +30,21 @@ use crate::operator::{
 
 fn shape_field_type(store: &Store, field: &RowShapeField) -> FieldType {
 	FieldType {
-		value_type: Some(store.enum_type(&field.name).cloned().unwrap_or_else(|| field.constraint.get_type())),
+		value_type: store.enum_type(&field.name).cloned().unwrap_or_else(|| field.constraint.get_type()),
+		optional: field.constraint.is_optional(),
+		bytes_max: None,
 		dictionary_id: match field.constraint.constraint() {
 			Some(Constraint::Dictionary(id, _)) => Some(*id),
 			_ => None,
 		},
-		..FieldType::default()
+		sumtype: None,
 	}
 }
 
 fn system_field(column: SystemColumn) -> (String, FieldType) {
 	(
 		column.name().to_string(),
-		FieldType {
-			value_type: Some(column.ty()),
-			..FieldType::default()
-		},
+		FieldType::from(column.ty()),
 	)
 }
 
@@ -124,9 +123,7 @@ pub(crate) fn decode_run(
 						match shape.get_value(body, index) {
 							Value::None {
 								..
-							} => Value::none_of(
-								field.constraint.get_type().inner_type().clone(),
-							),
+							} => Value::none_of(field.constraint.get_type()),
 							value => value,
 						},
 						store.enum_type(&field.name),
@@ -136,9 +133,9 @@ pub(crate) fn decode_run(
 				.chain(stamps.iter().map(|column| match (side, column) {
 					(JoinSide::Right, SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => {
 						Value::DateTime(
-							envelope.time()
-								.or_else(|| envelope.created_at())
-								.unwrap_or_default(),
+							envelope.time().or_else(|| envelope.created_at()).unwrap_or_else(|| {
+								panic!("a right join row has neither #time nor #created_at")
+							}),
 						)
 					}
 					_ => stamp_value(*column, envelope),

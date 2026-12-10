@@ -4,7 +4,7 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -14,20 +14,23 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
-	value_type
+	TypeSpec {
+		value_type: value_type.value_type,
+		optional: value_type.optional,
+	}
 }
 
 fn assert_same_type_as_populated(t: &TestEngine, populated: &str, other: &str, rows: usize) {
 	// A Bool on both sides would pass the equality, so the populated type itself must be the real one.
 	let expected = column_type(&t.query(populated), "x");
-	assert_ne!(expected, ValueType::Option(Box::new(ValueType::Bool)), "populated query: {populated}");
-	assert_ne!(expected, ValueType::Bool, "populated query: {populated}");
+	assert_ne!(expected, TypeSpec::optional(ValueType::Bool), "populated query: {populated}");
+	assert_ne!(expected, TypeSpec::bare(ValueType::Bool), "populated query: {populated}");
 
 	let frames = t.query(other);
 	assert_eq!(TestEngine::row_count(&frames), rows, "query: {other}");

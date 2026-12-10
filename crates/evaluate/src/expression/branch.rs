@@ -23,7 +23,7 @@ impl BranchLayout {
 		};
 		for (name, ty, fits_any) in columns {
 			layout.described.push(describe(name, &ty));
-			layout.types.push(ty.inner_type().clone());
+			layout.types.push(ty);
 			layout.open.push(fits_any);
 		}
 		layout
@@ -47,7 +47,6 @@ impl BranchLayout {
 				if *fits_any {
 					continue;
 				}
-				let ty = ty.inner_type();
 				if *open {
 					*slot = ty.clone();
 					*open = false;

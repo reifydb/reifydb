@@ -9,10 +9,9 @@ pub enum EncodeError {
 	#[error("unsupported type: {0}")]
 	UnsupportedType(String),
 
-	#[error("option nesting depth {depth} exceeds the maximum of {max}")]
-	OptionDepthTooDeep {
-		depth: u32,
-		max: u8,
+	#[error("column {column} is not optional and cannot hold none")]
+	NoneInBareColumn {
+		column: String,
 	},
 
 	#[error("serialization failed: {0}")]

@@ -126,7 +126,10 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 	);
 
 	let column =
-		chunks(ValueType::Int32, true, FieldType::from(ValueType::Option(Box::new(ValueType::Int32))), built);
+		chunks(ValueType::Int32, true, FieldType {
+			optional: true,
+			..FieldType::from(ValueType::Int32)
+		}, built);
 	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, true)]);
 	let data = BlockData::new(schema, vec![column]);
 
@@ -145,7 +148,10 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 #[test]
 fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	let d = |text: &str| Decimal::parse(text).unwrap();
-	let optional = |ty: ValueType| FieldType::from(ValueType::Option(Box::new(ty)));
+	let optional = |ty: ValueType| FieldType {
+		optional: true,
+		..FieldType::from(ty)
+	};
 	let decimal = ValueType::decimal(Precision::new(10), Scale::new(2));
 	let columns = vec![
 		(
@@ -192,11 +198,12 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	let mut schema = Vec::new();
 	let mut block_chunks = Vec::new();
 	for (name, field_type, values) in columns {
-		let Some(ValueType::Option(bare)) = field_type.value_type.clone() else {
+		if !field_type.optional {
 			panic!("fixture column {name} must be optional, got {field_type:?}");
-		};
-		schema.push((name.to_string(), *bare.clone(), true));
-		block_chunks.push(chunks(*bare, true, field_type, values));
+		}
+		let bare = field_type.value_type.clone();
+		schema.push((name.to_string(), bare.clone(), true));
+		block_chunks.push(chunks(bare, true, field_type, values));
 	}
 	let data = BlockData::new(Arc::new(schema), block_chunks);
 

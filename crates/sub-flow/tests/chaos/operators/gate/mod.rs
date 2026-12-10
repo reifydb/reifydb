@@ -7,7 +7,6 @@ pub mod workload;
 use std::sync::Arc;
 
 use rand::RngExt;
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::gate::GateOperator;
 use reifydb_rql::expression::parse_expression;
@@ -20,9 +19,10 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::{
 		gate::{
 			oracle::GateOracle,
@@ -38,7 +38,7 @@ pub fn condition(threshold: i64) -> String {
 
 pub fn build(threshold: i64, runtime: RuntimeContext) -> GateOperator {
 	GateOperator::new(
-		Some(RowLayout::empty()),
+		Some(row_layout(&generator::shape()).unwrap()),
 		GATE_OPERATOR,
 		parse_expression(&condition(threshold)).expect("the gate condition parses"),
 		routines(),

@@ -36,7 +36,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		value_type::{ValueType, field::FieldType},
+		value_type::{field::FieldType, type_spec::TypeSpec},
 	},
 };
 use tracing::instrument;
@@ -63,7 +63,7 @@ const BRANCHES_DIFFER: &str = "RUNTIME_012";
 
 struct TypingFrame {
 	name: String,
-	assumed: Option<ValueType>,
+	assumed: Option<TypeSpec>,
 	recursed: bool,
 }
 
@@ -71,7 +71,7 @@ thread_local! {
 	static TYPING: RefCell<Vec<TypingFrame>> = const { RefCell::new(Vec::new()) };
 }
 
-fn assumed_type(name: &str) -> Option<Result<ValueType, ValueError>> {
+fn assumed_type(name: &str) -> Option<Result<TypeSpec, ValueError>> {
 	TYPING.with(|typing| {
 		let mut typing = typing.borrow_mut();
 		let frame = typing.iter_mut().rev().find(|frame| frame.name == name)?;
@@ -86,7 +86,7 @@ fn assumed_type(name: &str) -> Option<Result<ValueType, ValueError>> {
 	})
 }
 
-fn assume(assumed: &ValueType) -> bool {
+fn assume(assumed: &TypeSpec) -> bool {
 	TYPING.with(|typing| match typing.borrow_mut().last_mut() {
 		Some(frame) => {
 			frame.assumed = Some(assumed.clone());
@@ -103,8 +103,8 @@ fn in_fixpoint(name: &str) -> bool {
 fn typed_once(
 	name: &str,
 	fragment: &Fragment,
-	mut infer: impl FnMut() -> Result<ValueType, ValueError>,
-) -> Result<ValueType, ValueError> {
+	mut infer: impl FnMut() -> Result<TypeSpec, ValueError>,
+) -> Result<TypeSpec, ValueError> {
 	if let Some(assumed) = assumed_type(name) {
 		return assumed;
 	}
@@ -123,8 +123,8 @@ fn typed_once(
 fn settle(
 	name: &str,
 	fragment: &Fragment,
-	infer: &mut impl FnMut() -> Result<ValueType, ValueError>,
-) -> Result<ValueType, ValueError> {
+	infer: &mut impl FnMut() -> Result<TypeSpec, ValueError>,
+) -> Result<TypeSpec, ValueError> {
 	let refuse = |reason: &str| -> ValueError {
 		EngineError::ReturnTypeRequired {
 			name: name.to_string(),
@@ -207,7 +207,7 @@ impl UdfEvalNode {
 			}
 			Err(error) if typing_cycle_of(&error).is_some() => return Err(error),
 			Err(error) => {
-				columns.extend(names.into_iter().map(|name| (name, FieldType::default())));
+				columns.extend(names.into_iter().map(|name| (name, FieldType::optional_any())));
 				(Vec::new(), Vec::new(), Some(error))
 			}
 		};
@@ -318,32 +318,48 @@ fn parameter_type(parameter: &FunctionParameter, argument: &FieldType) -> FieldT
 	let Some(declared) = &parameter.type_constraint else {
 		return argument.clone();
 	};
-	let declared = declared.get_type();
-	let optional = !matches!(&argument.value_type, Some(value_type) if !value_type.is_option());
-	match optional && !declared.is_option() {
-		true => FieldType::from(ValueType::Option(Box::new(declared))),
-		false => FieldType::from(declared),
+	FieldType {
+		optional: argument.optional || declared.is_optional(),
+		..FieldType::from(declared.get_type())
+	}
+}
+
+fn constraint_field_type(constraint: &TypeConstraint) -> FieldType {
+	FieldType {
+		optional: constraint.is_optional(),
+		..FieldType::from(constraint.get_type())
+	}
+}
+
+fn argument_spec(field_type: &FieldType) -> TypeSpec {
+	TypeSpec {
+		value_type: field_type.value_type.clone(),
+		optional: field_type.optional,
 	}
 }
 
 fn return_type_of(
 	udf: &ExtractedUdf,
-	arg_types: &[ValueType],
+	arg_types: &[TypeSpec],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
 	eval_ctx: &EvalContext,
 ) -> Result<TypeConstraint, ValueError> {
-	match &udf.callable.return_type {
-		Some(declared) => Ok(declared.clone()),
-		None => Ok(TypeConstraint::unconstrained(typed_once(&udf.name, &udf.fragment, || {
-			infer_return_type(
-				&udf.callable,
-				arg_types,
-				eval_ctx,
-				&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
-			)
-		})?)),
+	if let Some(declared) = &udf.callable.return_type {
+		return Ok(declared.clone());
 	}
+	let inferred = typed_once(&udf.name, &udf.fragment, || {
+		infer_return_type(
+			&udf.callable,
+			arg_types,
+			eval_ctx,
+			&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
+		)
+	})?;
+	Ok(match inferred.optional {
+		true => TypeConstraint::optional(inferred.value_type),
+		false => TypeConstraint::unconstrained(inferred.value_type),
+	})
 }
 
 fn body_fits(
@@ -364,7 +380,7 @@ fn body_fits(
 		Ok(tree) => tree,
 		Err(_) => return Ok(false),
 	};
-	Ok(tree.field_type()? == FieldType::from(return_type.get_type()))
+	Ok(tree.field_type()? == constraint_field_type(return_type))
 }
 
 fn bind_calls(
@@ -391,7 +407,7 @@ fn bind_calls(
 		let arg_types = args.iter().map(RowExpr::field_type).collect::<Result<Vec<_>, ValueError>>()?;
 		let value_types = arg_types
 			.iter()
-			.map(|field_type| field_type.value_type.clone().unwrap_or(ValueType::Any))
+			.map(argument_spec)
 			.collect::<Vec<_>>();
 		let return_type = return_type_of(&udf, &value_types, context, rx, &eval_ctx)?;
 		let parameter_types = udf
@@ -405,7 +421,7 @@ fn bind_calls(
 			spliced.push((udf.result_column.text().to_string(), expression));
 			continue;
 		}
-		let result_type = FieldType::from(return_type.get_type());
+		let result_type = constraint_field_type(&return_type);
 		visible_columns.push((udf.result_column.text().to_string(), result_type.clone()));
 		result_types.push(result_type);
 		calls.push(BoundUdfCall {
@@ -516,7 +532,7 @@ pub(crate) fn evaluate_udfs_no_input(
 		for (parameter, expression) in udf.callable.parameters.iter().zip(udf.arg_expressions.iter()) {
 			let arg = RowExpr::bind(expression, &no_columns, &eval_ctx)?;
 			let field_type = arg.field_type()?;
-			arg_types.push(field_type.value_type.clone().unwrap_or(ValueType::Any));
+			arg_types.push(argument_spec(&field_type));
 			parameter_types.push(parameter_type(parameter, &field_type));
 			args.push(arg);
 		}
@@ -543,7 +559,7 @@ pub(crate) fn evaluate_udfs_no_input(
 			None => return_type_of(&udf, &arg_types, ctx, rx, &eval_ctx)?,
 		};
 		values.push(declared_return_value(&eval_ctx, value, &return_type, &udf.name, &udf.fragment)?);
-		columns.push((udf.result_column.text().to_string(), FieldType::from(return_type.get_type())));
+		columns.push((udf.result_column.text().to_string(), constraint_field_type(&return_type)));
 	}
 
 	let rewritten = rewritten.iter().map(|expression| splice_columns(expression, &spliced)).collect();
@@ -572,7 +588,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 
 	fn catalog_procedure(&mut self, procedure: &Procedure, name: &Fragment) -> Result<RowLayout, ValueError> {
 		if let Some(declared) = procedure.return_type() {
-			return RowLayout::overlay([(name.text().to_string(), FieldType::from(declared.get_type()))]);
+			return RowLayout::overlay([(name.text().to_string(), constraint_field_type(declared))]);
 		}
 		if let Some(handler) = procedure.handler_name() {
 			return self.routine_output(handler);
@@ -581,7 +597,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 			return Err(internal_error!("procedure {} has neither a handler nor a body", name.text()));
 		};
 		if self.active.iter().any(|active| active == name.text()) {
-			return RowLayout::overlay([(name.text().to_string(), FieldType::default())]);
+			return RowLayout::overlay([(name.text().to_string(), FieldType::optional_any())]);
 		}
 		let context = self.context;
 		let compiled = context.services.compiler.compile_with_policy(self.rx, body, inject_from_policies)?;
@@ -601,21 +617,41 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 			captured: HashMap::new(),
 			return_type: None,
 		};
-		let arguments: Vec<ValueType> =
-			procedure.params().iter().map(|param| param.param_type.get_type()).collect();
+		let arguments: Vec<TypeSpec> = procedure
+			.params()
+			.iter()
+			.map(|param| TypeSpec {
+				value_type: param.param_type.get_type(),
+				optional: param.param_type.is_optional(),
+			})
+			.collect();
 		let session = eval_context_from_query(context);
 		self.active.push(name.text().to_string());
 		let result = infer_return_type(&callable, &arguments, &session.with_eval_empty(), self);
 		self.active.pop();
-		RowLayout::overlay([(name.text().to_string(), FieldType::from(result?))])
+		let result = result?;
+		RowLayout::overlay([(
+			name.text().to_string(),
+			FieldType {
+				optional: result.optional,
+				..FieldType::from(result.value_type)
+			},
+		)])
 	}
 
 	fn routine_output(&mut self, name: &str) -> Result<RowLayout, ValueError> {
 		match self.context.services.routines.get_procedure(name) {
 			Some(procedure) => match procedure.output() {
 				Some(output) => RowLayout::overlay(
-					output.into_iter()
-						.map(|(name, value_type)| (name, FieldType::from(value_type))),
+					output.into_iter().map(|(name, spec)| {
+						(
+							name,
+							FieldType {
+								optional: spec.optional,
+								..FieldType::from(spec.value_type)
+							},
+						)
+					}),
 				),
 				None => Err(self
 					.typing

@@ -3,51 +3,43 @@
 
 use std::str::from_utf8;
 
-use reifydb_value::value::{digest::Digest, value_type::ValueType};
+use reifydb_value::value::{
+	digest::Digest,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::{
 	error::{DecodeError, EncodeError},
-	option_depth::OptionDepth,
 	reader::Reader,
-	tag::{EXTENDED_TYPE_TAG, TypeTag, ValueKind, peel_options},
+	tag::{TypeTag, ValueKind},
 	unscaled::{decode_params, family_type},
 };
 
 pub fn encode_value_type(ty: &ValueType, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	let (base, depth) = peel_options(ty);
-	if depth > OptionDepth::MAX.depth() as u32 {
-		if depth > u8::MAX as u32 {
-			return Err(EncodeError::OptionDepthTooDeep {
-				depth,
-				max: u8::MAX,
-			});
-		}
-		buf.push(EXTENDED_TYPE_TAG);
-		buf.push(depth as u8);
-		encode_base(base, 0, buf)
-	} else {
-		encode_base(base, depth as u8, buf)
-	}
+	encode_node(ty, false, buf)
 }
 
-fn encode_base(base: &ValueType, depth: u8, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	let tag = TypeTag::new(ValueKind::of_type(base), depth)?;
-	buf.push(tag.byte());
-	match base {
-		ValueType::List(element) => encode_value_type(element, buf)?,
+pub fn encode_type_spec(item: &TypeSpec, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+	encode_node(&item.value_type, item.optional, buf)
+}
+
+fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+	buf.push(TypeTag::new(ValueKind::of_type(ty), optional).byte());
+	match ty {
+		ValueType::List(element) => encode_type_spec(element, buf)?,
 		ValueType::Record(fields) => {
 			buf.extend_from_slice(&(fields.len() as u16).to_le_bytes());
 			for (name, field_ty) in fields {
 				let name_bytes = name.as_bytes();
 				buf.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
 				buf.extend_from_slice(name_bytes);
-				encode_value_type(field_ty, buf)?;
+				encode_type_spec(field_ty, buf)?;
 			}
 		}
 		ValueType::Tuple(elements) => {
 			buf.extend_from_slice(&(elements.len() as u16).to_le_bytes());
 			for element in elements {
-				encode_value_type(element, buf)?;
+				encode_type_spec(element, buf)?;
 			}
 		}
 		ValueType::Digest {
@@ -74,7 +66,14 @@ pub fn encode_digest_params(inner: &ValueType, accuracy: u32, buf: &mut Vec<u8>)
 }
 
 pub fn decode_digest_params(r: &mut Reader) -> Result<(ValueType, u32), DecodeError> {
-	let inner = TypeTag::from_byte(r.u8()?)?.to_type()?;
+	let tag = TypeTag::from_byte(r.u8()?)?;
+	if tag.optional() {
+		return Err(DecodeError::InvalidData(format!(
+			"digest inner type byte 0x{:02X} is optional",
+			tag.byte()
+		)));
+	}
+	let inner = tag.to_type()?;
 	let accuracy = r.u32()?;
 	Digest::new(inner.clone(), accuracy)
 		.map_err(|error| DecodeError::InvalidData(format!("invalid digest type: {error}")))?;
@@ -82,16 +81,19 @@ pub fn decode_digest_params(r: &mut Reader) -> Result<(ValueType, u32), DecodeEr
 }
 
 pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
-	let first = r.u8()?;
-	if first == EXTENDED_TYPE_TAG {
-		let depth = r.u8()?;
-		let base = decode_value_type(r)?;
-		return Ok((0..depth).fold(base, |ty, _| ValueType::Option(Box::new(ty))));
+	let item = decode_type_spec(r)?;
+	if item.optional {
+		return Err(DecodeError::InvalidData(format!("type {item} is optional where a bare type is expected")));
 	}
+	Ok(item.value_type)
+}
+
+pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
+	let first = r.u8()?;
 	let tag = TypeTag::from_byte(first)?;
 	let kind = tag.kind().ok_or(DecodeError::UnknownTypeCode(first))?;
-	let base = match kind {
-		ValueKind::List => ValueType::List(Box::new(decode_value_type(r)?)),
+	let value_type = match kind {
+		ValueKind::List => ValueType::List(Box::new(decode_type_spec(r)?)),
 		ValueKind::Record => {
 			let count = r.u16()?;
 			let mut fields = Vec::with_capacity(count as usize);
@@ -104,7 +106,7 @@ pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
 						))
 					})?
 					.to_string();
-				fields.push((name, decode_value_type(r)?));
+				fields.push((name, decode_type_spec(r)?));
 			}
 			ValueType::Record(fields)
 		}
@@ -112,7 +114,7 @@ pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
 			let count = r.u16()?;
 			let mut elements = Vec::with_capacity(count as usize);
 			for _ in 0..count {
-				elements.push(decode_value_type(r)?);
+				elements.push(decode_type_spec(r)?);
 			}
 			ValueType::Tuple(elements)
 		}
@@ -128,7 +130,10 @@ pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
 			let (precision, scale) = decode_params(precision, r.u8()?)?;
 			family_type(kind, precision, scale)?
 		}
-		_ => return tag.to_type(),
+		_ => tag.to_type()?,
 	};
-	Ok((0..tag.depth()).fold(base, |ty, _| ValueType::Option(Box::new(ty))))
+	Ok(TypeSpec {
+		value_type,
+		optional: tag.optional(),
+	})
 }

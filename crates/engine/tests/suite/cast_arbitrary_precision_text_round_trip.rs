@@ -6,7 +6,10 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn query(t: &TestEngine, rql: &str) -> Vec<Frame> {
@@ -17,12 +20,18 @@ fn query(t: &TestEngine, rql: &str) -> Vec<Frame> {
 	result.frames
 }
 
-fn column(frames: &[Frame], name: &str) -> (ValueType, Vec<Value>) {
+fn column(frames: &[Frame], name: &str) -> (TypeSpec, Vec<Value>) {
 	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
-	(value_type, values)
+	(
+		TypeSpec {
+			value_type: value_type.value_type,
+			optional: value_type.optional,
+		},
+		values,
+	)
 }
 
 #[test]
@@ -30,7 +39,7 @@ fn a_utf8_cast_to_int_uint_or_decimal_gives_that_type_with_the_parsed_value() {
 	// Text must parse into the arbitrary-precision type, otherwise the text cast only works in one direction.
 	let t = TestEngine::new();
 
-	let (text, target, expected_type, expected_text) = ("1.5", "decimal", ValueType::DECIMAL, "1.5000000000");
+	let (text, target, expected_type, expected_text) = ("1.5", "decimal", TypeSpec::bare(ValueType::DECIMAL), "1.5000000000");
 	let frames = query(&t, &format!("map {{ v: cast('{text}', {target}) }}"));
 
 	let (ty, values) = column(&frames, "v");
@@ -53,7 +62,7 @@ fn an_arbitrary_precision_number_cast_to_utf8_reads_exactly_as_the_number_displa
 		let (_, numbers) = column(&frames, "n");
 		assert_eq!(
 			column(&frames, "v"),
-			(ValueType::Utf8, vec![Value::Utf8(numbers[0].to_string())]),
+			(TypeSpec::bare(ValueType::Utf8), vec![Value::Utf8(numbers[0].to_string())]),
 			"{target} {text}"
 		);
 	}

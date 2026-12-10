@@ -13,7 +13,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value, constraint::TypeConstraint, digest::Digest, duration::Duration, identity::IdentityId,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -51,21 +51,28 @@ fn digest(inner: ValueType, accuracy: u32) -> ValueType {
 	}
 }
 
-fn optional(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
+fn optional(inner: ValueType) -> TypeSpec {
+	TypeSpec::optional(inner)
 }
 
 fn test_namespace(catalog: &CatalogCache) -> NamespaceId {
 	catalog.find_namespace_by_name("test").expect("namespace test is in the catalog").id()
 }
 
-fn table_types(catalog: &CatalogCache, table: &str) -> Vec<(String, ValueType)> {
+fn table_types(catalog: &CatalogCache, table: &str) -> Vec<(String, TypeSpec)> {
 	let table = catalog.find_table_by_name(test_namespace(catalog), table).expect("table is in the catalog");
-	table.columns.iter().map(|c| (c.name.clone(), c.constraint.get_type())).collect()
+	table.columns.iter().map(|c| (c.name.clone(), constraint_type(&c.constraint))).collect()
 }
 
-fn column_type(columns: &[Column], name: &str) -> ValueType {
-	columns.iter().find(|c| c.name == name).expect("column is in the catalog").constraint.get_type()
+fn constraint_type(constraint: &TypeConstraint) -> TypeSpec {
+	TypeSpec {
+		value_type: constraint.get_type(),
+		optional: constraint.is_optional(),
+	}
+}
+
+fn column_type(columns: &[Column], name: &str) -> TypeSpec {
+	constraint_type(&columns.iter().find(|c| c.name == name).expect("column is in the catalog").constraint)
 }
 
 fn reloaded_catalog(t: &TestEngine) -> CatalogCache {
@@ -76,12 +83,12 @@ fn reloaded_catalog(t: &TestEngine) -> CatalogCache {
 	cold
 }
 
-fn expected_digest_table() -> Vec<(String, ValueType)> {
+fn expected_digest_table() -> Vec<(String, TypeSpec)> {
 	vec![
-		("service".to_string(), ValueType::Utf8),
-		("lat".to_string(), digest(ValueType::Duration, 10_000)),
+		("service".to_string(), TypeSpec::bare(ValueType::Utf8)),
+		("lat".to_string(), TypeSpec::bare(digest(ValueType::Duration, 10_000))),
 		("opt".to_string(), optional(digest(ValueType::Float64, 12_500))),
-		("padded".to_string(), digest(ValueType::Int32, 10_000)),
+		("padded".to_string(), TypeSpec::bare(digest(ValueType::Int32, 10_000))),
 	]
 }
 
@@ -246,16 +253,16 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
 		let table = catalog.find_table_by_name(ns, "src").unwrap();
-		assert_eq!(column_type(&table.columns, "lat"), digest(ValueType::Float64, 10_000));
+		assert_eq!(column_type(&table.columns, "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
 		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint16, 1_000)));
 		let view = catalog.find_view_by_name(ns, "dv").unwrap();
-		assert_eq!(column_type(view.columns(), "lat"), digest(ValueType::Float64, 10_000));
+		assert_eq!(column_type(view.columns(), "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
 		let ringbuffer = catalog.find_ringbuffer_by_name(ns, "rb").unwrap();
-		assert_eq!(column_type(&ringbuffer.columns, "lat"), digest(ValueType::Int64, 50_000));
+		assert_eq!(column_type(&ringbuffer.columns, "lat"), TypeSpec::bare(digest(ValueType::Int64, 50_000)));
 		let series = catalog.find_series_by_name(ns, "s").unwrap();
-		assert_eq!(column_type(&series.columns, "lat"), digest(ValueType::Duration, 100_000));
+		assert_eq!(column_type(&series.columns, "lat"), TypeSpec::bare(digest(ValueType::Duration, 100_000)));
 		let queue = catalog.find_queue_by_name(ns, "q").unwrap();
-		assert_eq!(column_type(&queue.columns, "lat"), digest(ValueType::Float32, 20_000));
+		assert_eq!(column_type(&queue.columns, "lat"), TypeSpec::bare(digest(ValueType::Float32, 20_000)));
 	}
 }
 
@@ -282,12 +289,12 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 			TypeConstraint::unconstrained(digest(ValueType::Float64, 10_000))
 		);
 		for (sumtype, expected) in [
-			("e", digest(ValueType::Int32, 20_000)),
-			("ev", digest(ValueType::Uint64, 30_000)),
-			("tg", optional(digest(ValueType::Duration, 40_000))),
+			("e", TypeConstraint::unconstrained(digest(ValueType::Int32, 20_000))),
+			("ev", TypeConstraint::unconstrained(digest(ValueType::Uint64, 30_000))),
+			("tg", TypeConstraint::optional(digest(ValueType::Duration, 40_000))),
 		] {
 			let found = catalog.find_sumtype_by_name(ns, sumtype).unwrap();
-			assert_eq!(found.variants[0].fields[0].field_type, TypeConstraint::unconstrained(expected));
+			assert_eq!(found.variants[0].fields[0].field_type, expected);
 		}
 	}
 }
@@ -312,7 +319,7 @@ fn a_dictionary_over_a_digest_type_is_rejected_at_the_type() {
 		("CREATE DICTIONARY test::d FOR digest(float64, 0.01) AS uint32", "Digest(Float64, 0.01)"),
 		(
 			"CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint32",
-			"Option(Digest(Float64, 0.01))",
+			"Digest(Float64, 0.01)",
 		),
 		("CREATE DICTIONARY test::d FOR utf8 AS digest(uint32, 0.01)", "Digest(Uint32, 0.01)"),
 	] {

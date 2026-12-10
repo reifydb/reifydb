@@ -4,7 +4,7 @@
 use reifydb_codec::json::wire_type::{WireValueType, from_json, to_json};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 use serde_json::{Value as JsonValue, from_str, from_value, json, to_value};
 
@@ -12,11 +12,15 @@ use serde_json::{Value as JsonValue, from_str, from_value, json, to_value};
 // responses share this rendering, so a type that survives one direction must survive the other; the
 // round trip tests below are what keep the two directions from drifting apart.
 
-fn option(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
+fn option(inner: ValueType) -> TypeSpec {
+	TypeSpec::optional(inner)
 }
 
-fn round_trip(ty: ValueType) {
+fn bare(ty: ValueType) -> TypeSpec {
+	TypeSpec::bare(ty)
+}
+
+fn round_trip(ty: TypeSpec) {
 	let rendered = to_json(&ty);
 	assert_eq!(from_json(&rendered), Ok(ty.clone()), "{ty} did not survive the round trip: {rendered}");
 }
@@ -25,14 +29,14 @@ fn round_trip(ty: ValueType) {
 fn a_scalar_type_is_an_object_naming_it_and_never_a_bare_string() {
 	// A bare "Utf8" was the old rendering. Every type is an object now, so a consumer reads one shape
 	// instead of branching on whether the type happens to wrap something.
-	assert_eq!(to_json(&ValueType::Utf8), json!({"id": "Utf8"}));
-	assert_eq!(to_json(&ValueType::Int32), json!({"id": "Int32"}));
-	assert_eq!(to_json(&ValueType::Bool), json!({"id": "Bool"}));
+	assert_eq!(to_json(&bare(ValueType::Utf8)), json!({"id": "Utf8"}));
+	assert_eq!(to_json(&bare(ValueType::Int32)), json!({"id": "Int32"}));
+	assert_eq!(to_json(&bare(ValueType::Bool)), json!({"id": "Bool"}));
 }
 
 #[test]
 fn a_scalar_type_carries_no_underlying_key_at_all() {
-	let rendered = to_json(&ValueType::Int32);
+	let rendered = to_json(&bare(ValueType::Int32));
 	assert!(
 		rendered.get("underlying").is_none(),
 		"a type that wraps nothing must omit the key rather than send an empty one: {rendered}"
@@ -45,33 +49,16 @@ fn an_option_names_option_as_the_id_and_the_wrapped_type_as_the_underlying() {
 }
 
 #[test]
-fn each_option_layer_nests_one_level_deeper_so_the_depth_is_readable() {
-	// The none markers say how many layers are present, so a reader that cannot count the declared
-	// layers cannot tell an outer none from an inner one.
-	assert_eq!(
-		to_json(&option(option(ValueType::Utf8))),
-		json!({"id": "Option", "underlying": {"id": "Option", "underlying": {"id": "Utf8"}}})
-	);
-	assert_eq!(
-		to_json(&option(option(option(ValueType::Int32)))),
-		json!({
-			"id": "Option",
-			"underlying": {"id": "Option", "underlying": {"id": "Option", "underlying": {"id": "Int32"}}}
-		})
-	);
-}
-
-#[test]
 fn a_list_carries_its_element_type_as_a_single_underlying_object() {
 	assert_eq!(
-		to_json(&ValueType::list_of(ValueType::Int32)),
+		to_json(&bare(ValueType::list_of(ValueType::Int32))),
 		json!({"id": "List", "underlying": {"id": "Int32"}})
 	);
 }
 
 #[test]
 fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
-	let ty = ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8, option(ValueType::Bool)]);
+	let ty = bare(ValueType::Tuple(vec![bare(ValueType::Int32), bare(ValueType::Utf8), option(ValueType::Bool)]));
 	assert_eq!(
 		to_json(&ty),
 		json!({
@@ -87,10 +74,10 @@ fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
 
 #[test]
 fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
-	let ty = ValueType::Record(vec![
-		("id".to_string(), ValueType::Int32),
+	let ty = bare(ValueType::Record(vec![
+		("id".to_string(), bare(ValueType::Int32)),
 		("label".to_string(), option(ValueType::Utf8)),
-	]);
+	]));
 	assert_eq!(
 		to_json(&ty),
 		json!({
@@ -134,30 +121,30 @@ fn every_type_the_wire_can_carry_survives_a_round_trip() {
 		ValueType::Any,
 		ValueType::DictionaryId,
 	] {
-		round_trip(ty);
+		round_trip(bare(ty));
 	}
 }
 
 #[test]
 fn the_wrapping_types_survive_a_round_trip_including_nested_ones() {
 	round_trip(option(ValueType::Int32));
-	round_trip(option(option(ValueType::Utf8)));
-	round_trip(ValueType::list_of(option(ValueType::Int32)));
-	round_trip(ValueType::Tuple(vec![ValueType::Int32, option(ValueType::Utf8)]));
-	round_trip(ValueType::Record(vec![
-		("a".to_string(), ValueType::Int32),
-		("b".to_string(), ValueType::list_of(ValueType::Utf8)),
-	]));
+	round_trip(bare(ValueType::List(Box::new(option(ValueType::Int32)))));
+	round_trip(bare(ValueType::Tuple(vec![bare(ValueType::Int32), option(ValueType::Utf8)])));
+	round_trip(bare(ValueType::Record(vec![
+		("a".to_string(), bare(ValueType::Int32)),
+		("b".to_string(), bare(ValueType::list_of(ValueType::Utf8))),
+	])));
 }
 
 #[test]
 fn the_serde_impls_agree_with_the_json_helpers() {
 	// ResponseColumn and the request parameters both go through serde rather than the helpers, so a
 	// helper that drifts from the impl would corrupt the wire while these helpers still looked right.
-	let ty = option(option(ValueType::Int32));
-	let wire = WireValueType(ty.clone());
-	assert_eq!(to_value(&wire).unwrap(), to_json(&ty));
-	assert_eq!(from_value::<WireValueType>(to_json(&ty)).unwrap(), wire);
+	for ty in [bare(ValueType::Int32), option(ValueType::Int32)] {
+		let wire = WireValueType(ty.clone());
+		assert_eq!(to_value(&wire).unwrap(), to_json(&ty));
+		assert_eq!(from_value::<WireValueType>(to_json(&ty)).unwrap(), wire);
+	}
 }
 
 #[test]
@@ -200,16 +187,15 @@ fn a_record_field_missing_its_name_or_type_is_rejected() {
 
 #[test]
 fn a_descriptor_parses_from_the_text_a_client_would_actually_send() {
-	let wire: WireValueType =
-		from_str(r#"{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Utf8"}}}"#).unwrap();
-	assert_eq!(wire.0, option(option(ValueType::Utf8)));
+	let wire: WireValueType = from_str(r#"{"id":"Option","underlying":{"id":"Utf8"}}"#).unwrap();
+	assert_eq!(wire.0, option(ValueType::Utf8));
 }
 
 #[test]
 fn a_family_type_carries_its_precision_and_scale() {
 	// Without the params a client reads every int column as int(76) and every decimal at scale 10.
 	assert_eq!(
-		to_json(&ValueType::decimal(Precision::new(10), Scale::new(2))),
+		to_json(&bare(ValueType::decimal(Precision::new(10), Scale::new(2)))),
 		json!({"id": "Decimal", "precision": 10, "scale": 2})
 	);
 	assert_eq!(
@@ -221,10 +207,10 @@ fn a_family_type_carries_its_precision_and_scale() {
 #[test]
 fn a_family_descriptor_without_params_reads_as_the_bare_default() {
 	// An older client sends a bare id; it must mean the bare RQL type, not an error or a narrow column.
-	assert_eq!(from_json(&json!({"id": "Decimal"})), Ok(ValueType::DECIMAL));
+	assert_eq!(from_json(&json!({"id": "Decimal"})), Ok(bare(ValueType::DECIMAL)));
 	assert_eq!(
 		from_json(&json!({"id": "Decimal", "precision": 20})),
-		Ok(ValueType::decimal(Precision::new(20), Scale::new(10)))
+		Ok(bare(ValueType::decimal(Precision::new(20), Scale::new(10))))
 	);
 }
 

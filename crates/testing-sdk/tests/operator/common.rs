@@ -184,21 +184,18 @@ impl OperatorMetadata for VolumeTumbling {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "window_start",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "volume",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -322,21 +319,18 @@ impl OperatorMetadata for MinTumbling {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "window_start",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "min",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "min",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -499,42 +493,36 @@ impl OperatorMetadata for OhlcvImmutableTumbling {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "window_start",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "open",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "open",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "high",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "high",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "low",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "low",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "close",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "close",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -687,21 +675,18 @@ impl OperatorMetadata for RollingSum {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "windows",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -806,28 +791,24 @@ impl OperatorMetadata for TopVolumeRollingTopK {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rank",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "rank",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "trader",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "trader",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "volume",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -948,35 +929,30 @@ impl OperatorMetadata for TwapCarry {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "window_start",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "carry_in",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "carry_in",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "has_carry",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			description: "has_carry",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -1065,7 +1041,7 @@ pub fn tumbling_shape(none_values: bool) -> RowShape {
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
 			RowShapeField::unconstrained("slot", ValueType::Uint64),
-			RowShapeField::unconstrained("size", sampled_type(none_values, ValueType::Float64)),
+			RowShapeField::new("size", sampled_type(none_values, ValueType::Float64)),
 		],
 	)
 }
@@ -1076,7 +1052,7 @@ pub fn ohlcv_shape(none_values: bool) -> RowShape {
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
 			RowShapeField::unconstrained("slot", ValueType::Uint64),
-			RowShapeField::unconstrained("price", sampled_type(none_values, ValueType::Float64)),
+			RowShapeField::new("price", sampled_type(none_values, ValueType::Float64)),
 		],
 	)
 }
@@ -1087,7 +1063,7 @@ pub fn rolling_shape(none_values: bool) -> RowShape {
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
 			RowShapeField::unconstrained("ts", ValueType::Uint64),
-			RowShapeField::unconstrained("value", sampled_type(none_values, ValueType::Float64)),
+			RowShapeField::new("value", sampled_type(none_values, ValueType::Float64)),
 		],
 	)
 }
@@ -1099,7 +1075,7 @@ pub fn rolling_top_k_shape(none_values: bool) -> RowShape {
 			RowShapeField::unconstrained("group", ValueType::Utf8),
 			RowShapeField::unconstrained("ts", ValueType::Uint64),
 			RowShapeField::unconstrained("trader", ValueType::Uint64),
-			RowShapeField::unconstrained("volume", sampled_type(none_values, ValueType::Float64)),
+			RowShapeField::new("volume", sampled_type(none_values, ValueType::Float64)),
 		],
 	)
 }
@@ -1110,17 +1086,17 @@ pub fn carry_shape(none_values: bool) -> RowShape {
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
 			RowShapeField::unconstrained("ts", ValueType::Uint64),
-			RowShapeField::unconstrained("price", sampled_type(none_values, ValueType::Float64)),
+			RowShapeField::new("price", sampled_type(none_values, ValueType::Float64)),
 		],
 	)
 }
 
-fn sampled_type(none_values: bool, ty: ValueType) -> ValueType {
+fn sampled_type(none_values: bool, ty: ValueType) -> TypeConstraint {
 	// A sampler that yields none must feed a column declared optional, or the declared-optional guard refuses the
 	// row.
 	match none_values {
-		true => ValueType::Option(Box::new(ty)),
-		false => ty,
+		true => TypeConstraint::optional(ty),
+		false => TypeConstraint::unconstrained(ty),
 	}
 }
 

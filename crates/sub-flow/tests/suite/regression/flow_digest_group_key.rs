@@ -29,7 +29,7 @@ use reifydb_value::{
 		digest::Digest,
 		duration::Duration,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -52,17 +52,17 @@ fn filled_key() -> (String, FieldType, Vec<Value>) {
 		}
 		digests.push(Value::Digest(Box::new(digest)));
 	}
-	column("d", digest_type(), digests)
+	column("d", TypeSpec::bare(digest_type()), digests)
 }
 
 fn all_none_key() -> (String, FieldType, Vec<Value>) {
-	column("d", ValueType::Option(Box::new(digest_type())), vec![Value::none(), Value::none()])
+	column("d", TypeSpec::optional(digest_type()), vec![Value::none(), Value::none()])
 }
 
 fn keyed_by(key: (String, FieldType, Vec<Value>)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
 	let (layout, rows) =
-		stamped(vec![column("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]), key], &[1, 2], at);
+		stamped(vec![column("k", TypeSpec::bare(ValueType::Int32), vec![Value::Int32(1), Value::Int32(2)]), key], &[1, 2], at);
 	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
@@ -176,7 +176,7 @@ fn a_flow_window_by_a_digest_column_is_an_error_like_the_batch_group_by_in_every
 	assert!(failures.is_empty(), "{failures:#?}");
 }
 
-fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
+fn column(name: &str, value_type: TypeSpec, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
 	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
 		panic!("{name} row {row} holds a {found} value, the column is {expected}")
 	})
@@ -189,11 +189,11 @@ fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: Date
 	let mut columns = user;
 	columns.push(column(
 		SystemColumn::RowNumbers.name(),
-		ValueType::Uint64,
+		TypeSpec::bare(ValueType::Uint64),
 		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
 	));
-	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
-	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
-	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
+	columns.push(column(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime), stamps.clone()));
+	columns.push(column(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime), stamps.clone()));
+	columns.push(column(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime), stamps));
 	typed_rows(columns).expect("user and system columns form rows")
 }

@@ -27,7 +27,7 @@ use reifydb_value::{
 	value::{
 		Value, datetime::DateTime, diff_type::DiffType, duration::Duration,
 		ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId, row_number::RowNumber,
-		system_columns::SystemColumn, value_type::ValueType,
+		system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
 
@@ -727,7 +727,7 @@ fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, Value
 }
 
 struct RowBatch {
-	columns: Vec<(String, ValueType, Vec<Value>)>,
+	columns: Vec<(String, FieldType, Vec<Value>)>,
 	row_numbers: Vec<Value>,
 	len: usize,
 }

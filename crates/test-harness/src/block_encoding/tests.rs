@@ -13,10 +13,7 @@ use super::DeltaEncoding;
 fn field(name: &str, ty: ValueType, nullable: bool) -> BlockField {
 	BlockField {
 		name: name.to_string(),
-		field_type: FieldType {
-			value_type: Some(ty),
-			..FieldType::default()
-		},
+		field_type: FieldType::from(ty),
 		nullable,
 	}
 }

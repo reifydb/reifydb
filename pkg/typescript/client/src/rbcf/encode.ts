@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 import {
-    DigestValue, fixedPointKind, isDigestType, isEnumType, isFixedPointType, noneMarkerDepth, optionDepth, unwrapOptionType,
+    DigestValue, NONE_VALUE, fixedPointKind, isDigestType, isEnumType, isFixedPointType, isOptionType,
     type DigestType,
 } from "@reifydb/core";
 
 import {
     COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, FRAME_HEADER_SIZE,
-    MESSAGE_HEADER_SIZE, RBCF_MAGIC, RBCF_VERSION, TAG_DEPTH_SHIFT, TYPE_CODE, type TypeName,
+    MESSAGE_HEADER_SIZE, RBCF_MAGIC, RBCF_VERSION, TYPE_CODE, type TypeName,
 } from "./format";
 import { BinaryWriter } from "./writer";
 import { encodeBitvec } from "./nones";
@@ -49,42 +49,39 @@ function encodeFrame(w: BinaryWriter, frame: WireFrame): void {
 }
 
 function encodeColumn(w: BinaryWriter, col: WireColumn): void {
-    const unwrapped = unwrapOptionType(col.type);
+    const optional = isOptionType(col.type);
+    const unwrapped = isOptionType(col.type) ? col.type.Option : col.type;
     const enumName = isEnumType(unwrapped) ? unwrapped.Enum : undefined;
     const base = (isDigestType(unwrapped) ? "Digest" : isFixedPointType(unwrapped) ? fixedPointKind(unwrapped) : enumName !== undefined ? "Utf8" : unwrapped) as TypeName;
-    const depth = optionDepth(col.type);
     const rowCount = col.payload.length;
 
-    const typeCode = (depth << TAG_DEPTH_SHIFT) | TYPE_CODE[enumName === undefined ? base : "Enum"];
+    const typeCode = TYPE_CODE[enumName === undefined ? base : "Enum"];
 
-    const layers = Array.from({ length: depth }, () => new Array<boolean>(rowCount).fill(true));
+    const defined = new Array<boolean>(rowCount).fill(true);
     const definedPayload = new Array<string>(rowCount);
     for (let i = 0; i < rowCount; i++) {
         const cell = col.payload[i];
-        const noneAt = depth === 0 ? undefined : noneMarkerDepth(cell);
-        if (noneAt === undefined) {
+        if (cell !== NONE_VALUE) {
             definedPayload[i] = cell;
             continue;
         }
-        if (noneAt >= depth) {
-            throw new Error(
-                `RBCF encode: column '${col.name}' none under ${noneAt} Some layers cannot fit an option of depth ${depth}`
-            );
+        if (!optional) {
+            throw new Error(`RBCF encode: column '${col.name}' is not optional and cannot hold none`);
         }
-        for (let layer = noneAt; layer < depth; layer++) layers[layer][i] = false;
+        defined[i] = false;
         definedPayload[i] = placeholderFor(base);
     }
 
-    const nonesBytes = concat(layers.map(encodeBitvec));
+    const nonesBytes = optional ? encodeBitvec(defined) : new Uint8Array(0);
 
     const { data, offsets, extra: dataExtra } = isDigestType(unwrapped)
-        ? encodeDigestData(unwrapped, definedPayload, (i) => depth > 0 && !layers[depth - 1][i])
+        ? encodeDigestData(unwrapped, definedPayload, (i) => !defined[i])
         : { ...encodePlainData(base, definedPayload), extra: new Uint8Array(0) };
     const extra = enumName === undefined ? dataExtra : concat([enumNameBytes(enumName), dataExtra]);
 
     w.u8(typeCode);
     w.u8(ColumnEncoding.Plain);
-    w.u8(depth > 0 ? COL_FLAG_HAS_NONES : 0);
+    w.u8(optional ? COL_FLAG_HAS_NONES : 0);
     w.u8(0);
     const nameBytes = new TextEncoder().encode(col.name);
     w.u16(nameBytes.length);

@@ -25,6 +25,6 @@ fn clamp_of_an_int_by_a_float_bound_keeps_the_fraction() {
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");
 	let values: Vec<String> = values.iter().map(|value| value.to_string()).collect();
-	assert_eq!(value_type, ValueType::Float64);
+	assert_eq!((value_type.value_type, value_type.optional), (ValueType::Float64, false));
 	assert_eq!(values, vec!["0.5", "10"]);
 }

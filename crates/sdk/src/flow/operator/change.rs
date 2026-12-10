@@ -238,7 +238,7 @@ impl<'a> BorrowedColumns<'a> {
 				)));
 			}
 			for (field_index, field) in self.shape.fields().iter().enumerate() {
-				if !is_dynamic(field.constraint.get_type().inner_type())
+				if !is_dynamic(&field.constraint.get_type())
 					|| !self.shape.is_defined(row, field_index)
 				{
 					continue;
@@ -288,7 +288,7 @@ impl<'a> BorrowedColumn<'a> {
 	}
 
 	pub fn field_type(&self) -> ValueType {
-		self.rows.shape.fields()[self.index].constraint.get_type().inner_type().clone()
+		self.rows.shape.fields()[self.index].constraint.get_type()
 	}
 
 	pub fn row_count(&self) -> usize {

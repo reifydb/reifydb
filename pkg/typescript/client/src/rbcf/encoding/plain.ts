@@ -92,7 +92,7 @@ export function decodePlain(
         case "Blob":
             return decodeVarlenBlobs(data, offsets, rowCount);
         case "Any":
-            return decodeAny(rowCount, data);
+            return decodeAny(rowCount, data).payload;
         case "DictionaryId":
             return decodeDictionaryIds(rowCount, data);
     }
@@ -166,15 +166,17 @@ function decodeDigest(bytes: Uint8Array, where: string): DigestValue {
     }
 }
 
-function decodeAny(rowCount: number, data: Uint8Array): string[] {
-    const out = new Array<string>(rowCount);
+export function decodeAny(rowCount: number, data: Uint8Array): { payload: string[]; nones: number } {
+    const payload = new Array<string>(rowCount);
+    let nones = 0;
     let pos = 0;
     for (let i = 0; i < rowCount; i++) {
+        if (data[pos] === TYPE_CODE.None) nones++;
         const { value, nextPos } = decodeAnyValue(data, pos);
-        out[i] = value;
+        payload[i] = value;
         pos = nextPos;
     }
-    return out;
+    return { payload, nones };
 }
 
 export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; nextPos: number } {

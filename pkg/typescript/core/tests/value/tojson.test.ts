@@ -155,7 +155,7 @@ describe('toJSON', () => {
     describe('unset values serialize as null', () => {
 
         it('NoneValue returns null', () => {
-            expect(new NoneValue().toJSON()).toBeNull();
+            expect(new NoneValue('Int32').toJSON()).toBeNull();
         });
     });
 

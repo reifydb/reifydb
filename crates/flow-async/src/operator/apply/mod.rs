@@ -296,7 +296,18 @@ pub fn declared_layout<'a>(
 ) -> Result<Option<RowLayout>, ValueError> {
 	let columns: Vec<(String, FieldType)> = columns
 		.into_iter()
-		.map(|(name, constraint)| (name.to_string(), FieldType::from(constraint.get_type())))
+		.map(|(name, constraint)| {
+			(
+				name.to_string(),
+				FieldType {
+					value_type: constraint.get_type(),
+					optional: constraint.is_optional(),
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
+				},
+			)
+		})
 		.collect();
 	match columns.is_empty() {
 		true => Ok(None),
@@ -327,11 +338,8 @@ pub fn output_layout_of(
 		.iter()
 		.map(|column| {
 			let mut field_type = column.field_type.clone();
-			let untagged_id = field_type.dictionary_id.is_none()
-				&& field_type
-					.value_type
-					.as_ref()
-					.is_some_and(|t| *t.inner_type() == ValueType::DictionaryId);
+			let untagged_id =
+				field_type.dictionary_id.is_none() && field_type.value_type == ValueType::DictionaryId;
 			let dictionary = match sources.iter().find(|(output, _)| *output == column.name) {
 				Some((output, input)) if untagged_id => {
 					Some(*parent_dictionaries.get(input).ok_or_else(|| {

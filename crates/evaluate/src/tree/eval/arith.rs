@@ -510,7 +510,6 @@ pub(crate) fn prefix_type(
 		PrefixOperator::Not(_) => Err(logical(OperandCategory::Number)),
 	};
 	match value_type {
-		ValueType::Option(inner) => prefix_type(operator, inner, fragment),
 		ValueType::Bool => match not {
 			true => Ok(ValueType::Bool),
 			false => Err(frame("Cannot apply arithmetic prefix operator to bool".to_string())),

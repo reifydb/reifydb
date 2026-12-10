@@ -1672,7 +1672,7 @@ use reifydb_runtime::{
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,
-	value::{row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
+	value::{row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
 };
 use tracing::{
 	Subscriber,
@@ -1755,11 +1755,11 @@ impl HostOperator for Ring {
 
 	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
 		let layout = layout_of(&[
-			("id", ValueType::Int32),
-			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-			(SystemColumn::Time.name(), ValueType::DateTime),
+			("id", TypeSpec::bare(ValueType::Int32)),
+			(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+			(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+			(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+			(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 		]);
 		let rows = rows_of(
 			&layout,

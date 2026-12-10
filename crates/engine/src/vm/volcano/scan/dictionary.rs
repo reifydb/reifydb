@@ -39,17 +39,11 @@ impl DictionaryScanNode {
 		let layout = RowLayout::overlay([
 			(
 				"id".to_string(),
-				FieldType {
-					value_type: Some(def.id_type.clone()),
-					..FieldType::default()
-				},
+				FieldType::from(def.id_type.clone()),
 			),
 			(
 				"value".to_string(),
-				FieldType {
-					value_type: Some(def.value_type.clone()),
-					..FieldType::default()
-				},
+				FieldType::from(def.value_type.clone()),
 			),
 		])?;
 

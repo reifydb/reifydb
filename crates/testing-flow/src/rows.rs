@@ -12,19 +12,13 @@ use reifydb_value::value::{
 	Value,
 	decimal::unscaled::DECIMAL128_MAX_PRECISION,
 	enum_variant::EnumVariant,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::SmallVec;
 
-pub fn layout_of(columns: &[(&str, ValueType)]) -> RowLayout {
-	RowLayout::overlay(columns.iter().map(|(name, value_type)| {
-		(
-			name.to_string(),
-			FieldType {
-				value_type: Some(value_type.clone()),
-				..FieldType::default()
-			},
-		)
+pub fn layout_of(columns: &[(&str, TypeSpec)]) -> RowLayout {
+	RowLayout::overlay(columns.iter().map(|(name, type_spec)| {
+		(name.to_string(), column_field_type(type_spec.value_type.clone(), type_spec.optional))
 	}))
 	.unwrap()
 }
@@ -89,19 +83,20 @@ pub fn normalized_columns(layout: &RowLayout, rows: &[Row]) -> Vec<(String, Vec<
 	typed_columns(layout, rows).into_iter().map(|(name, _, values)| (name, values)).collect()
 }
 
-pub fn typed_columns(layout: &RowLayout, rows: &[Row]) -> Vec<(String, ValueType, Vec<Value>)> {
+pub fn typed_columns(layout: &RowLayout, rows: &[Row]) -> Vec<(String, FieldType, Vec<Value>)> {
 	let layout = rows_layout(layout, rows).unwrap();
 	layout.user_columns()
 		.map(|column| {
-			let (value_type, values) = normalized_column(column, rows);
-			(column.name.clone(), value_type, values)
+			let (field_type, values) = normalized_column(column, rows);
+			(column.name.clone(), field_type, values)
 		})
 		.collect()
 }
 
-fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Value>) {
-	let declared = column.field_type.value_type.clone().unwrap_or(ValueType::Any);
-	let enum_name = match declared.inner_type() {
+fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Value>) {
+	let declared = &column.field_type.value_type;
+	let declared_optional = column.field_type.optional;
+	let enum_name = match declared {
 		ValueType::Enum(name) => Some(name.clone()),
 		_ => None,
 	};
@@ -112,54 +107,56 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 			other => other,
 		})
 		.collect();
-	let resolved = match (&enum_name, declared.inner_type()) {
-		(Some(_), _) => match declared.is_option() {
-			true => ValueType::Option(Box::new(ValueType::Utf8)),
-			false => ValueType::Utf8,
+	let resolved = match (&enum_name, declared) {
+		(Some(_), _) => TypeSpec {
+			value_type: ValueType::Utf8,
+			optional: declared_optional,
 		},
 		(None, ValueType::Any) => match any_column_type(column, &stored) {
 			Some(resolved) => resolved,
 			None => {
-				return (ValueType::Any, stored.into_iter().map(|_| Value::none()).collect());
+				let optional = declared_optional || stored.iter().any(Value::is_none);
+				return (
+					column_field_type(ValueType::Any, optional),
+					stored.into_iter().map(|_| Value::none()).collect(),
+				);
 			}
 		},
-		(None, _) => declared.clone(),
+		(None, _) => TypeSpec {
+			value_type: declared.clone(),
+			optional: declared_optional,
+		},
 	};
-	let (field_type, values) = typed_column(Some(resolved.clone()), stored, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(resolved), stored, |row, expected, found| {
 		panic!("column {} row {row} holds a {found} value, the column is {expected}", column.name)
 	})
 	.unwrap();
+	let built = field_type.value_type;
 	if let (
 		ValueType::Decimal {
 			..
 		},
-		Some(built),
-	) = (declared.inner_type(), field_type.value_type.as_ref())
-		&& built.inner_type() != declared.inner_type()
+		built @ ValueType::Decimal {
+			..
+		},
+	) = (declared, &built)
+		&& built != declared
 	{
 		panic!(
 			"a user column reads: column {} holds arrow type {}, but its field says {}",
 			column.name,
-			decimal_arrow_type(built.inner_type()),
-			decimal_arrow_type(declared.inner_type())
+			decimal_arrow_type(built),
+			decimal_arrow_type(declared)
 		);
 	}
-	let built = field_type.value_type.clone().unwrap_or(resolved);
-	let declared_type = match declared.inner_type() {
-		ValueType::Any => built,
-		ValueType::Enum(name) => match declared.is_option() {
-			true => ValueType::Option(Box::new(ValueType::Enum(name.clone()))),
-			false => ValueType::Enum(name.clone()),
-		},
-		_ => declared.clone(),
+	let (declared_type, optional) = match declared {
+		ValueType::Any => (built, field_type.optional),
+		ValueType::Enum(name) => (ValueType::Enum(name.clone()), declared_optional),
+		_ => (declared.clone(), declared_optional),
 	};
-	let value_type = match values.iter().any(|value| matches!(value, Value::None { .. })) {
-		true => match declared_type {
-			ValueType::Option(_) | ValueType::Any => declared_type,
-			bare => panic!("column {} is declared {bare} but holds none", column.name),
-		},
-		false => declared_type,
-	};
+	if !optional && values.iter().any(Value::is_none) {
+		panic!("column {} is declared {declared_type} but holds none", column.name);
+	}
 	let values = match enum_name {
 		Some(name) => values
 			.into_iter()
@@ -170,14 +167,24 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (ValueType, Vec<Val
 			.collect(),
 		None => values,
 	};
-	(value_type, values)
+	(column_field_type(declared_type, optional), values)
 }
 
-fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<ValueType> {
+fn column_field_type(value_type: ValueType, optional: bool) -> FieldType {
+	FieldType {
+		value_type,
+		optional,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
+	}
+}
+
+fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<TypeSpec> {
 	let mut found: Option<ValueType> = None;
-	let mut optional = false;
+	let mut optional = column.field_type.optional;
 	for value in stored {
-		if matches!(value, Value::None { .. }) {
+		if value.is_none() {
 			optional = true;
 			continue;
 		}
@@ -190,10 +197,9 @@ fn any_column_type(column: &LayoutColumn, stored: &[Value]) -> Option<ValueType>
 			}
 		}
 	}
-	found.map(|value_type| match optional {
-		true if value_type != ValueType::Any => ValueType::Option(Box::new(value_type)),
-		true => value_type,
-		false => value_type,
+	found.map(|value_type| TypeSpec {
+		value_type,
+		optional,
 	})
 }
 

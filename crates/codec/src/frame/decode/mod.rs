@@ -210,7 +210,6 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 	let encoding = Encoding::from_u8(encoding_byte).ok_or(DecodeError::UnknownEncoding(encoding_byte))?;
 	let has_nones = flags & COL_FLAG_HAS_NONES != 0;
 	let tag = TypeTag::from_byte(type_code)?;
-	let depth = tag.depth() as usize;
 	let base_code = tag.kind_bits();
 
 	check_len(data, pos, name_len)?;
@@ -224,35 +223,22 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 	let result = (|| -> Result<((String, FieldType, Vec<Value>), usize), DecodeError> {
 		let mut pos = pos;
 
-		if has_nones != (depth > 0) {
+		if tag.optional() {
 			return Err(DecodeError::InvalidData(format!(
-				"column type code 0x{type_code:02X} has option depth {depth} but the has-nones flag is {}",
-				if has_nones {
-					"set"
-				} else {
-					"clear"
-				}
+				"column type code 0x{type_code:02X} sets the optional bit, but a column is optional only through the has-nones flag"
 			)));
 		}
-		if depth > 1 {
+		let mask_len = match has_nones {
+			true => row_count.div_ceil(8),
+			false => 0,
+		};
+		if nones_len != mask_len {
 			return Err(DecodeError::InvalidData(format!(
-				"column type code 0x{type_code:02X} has option depth {depth}, but a column holds at most one option layer"
-			)));
-		}
-		let layer_len = row_count.div_ceil(8);
-		if nones_len != depth * layer_len {
-			return Err(DecodeError::InvalidData(format!(
-				"nones length {nones_len} disagrees with option depth {depth} and row count {row_count} (expected {})",
-				depth * layer_len
+				"nones length {nones_len} disagrees with the has-nones flag and row count {row_count} (expected {mask_len})"
 			)));
 		}
 		check_len(data, pos, nones_len)?;
-		let layers: Vec<Vec<bool>> = (0..depth)
-			.map(|layer| {
-				let start = pos + layer * layer_len;
-				decode_bitvec(&data[start..start + layer_len], row_count)
-			})
-			.collect();
+		let mask = has_nones.then(|| decode_bitvec(&data[pos..pos + nones_len], row_count));
 		pos += nones_len;
 
 		check_len(data, pos, data_len)?;
@@ -282,10 +268,10 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 			data_bytes,
 			offsets_bytes,
 			extra_bytes,
-			layers.last().map(Vec::as_slice),
+			mask.as_deref(),
 		)?;
 
-		let column = decoded_column(&name, value_type, cells, layers.into_iter().next(), enum_name)?;
+		let column = decoded_column(&name, value_type, cells, mask, enum_name)?;
 		Ok((column, pos))
 	})()
 	.map_err(|e| DecodeError::ColumnDecodeFailed {
@@ -310,10 +296,10 @@ pub(crate) fn decoded_column(
 	};
 	let declared_type = matches!(value_type, ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))
 		.then(|| value_type.clone());
-	let base = declared_type.clone().unwrap_or_else(|| value_type.clone());
+	let base = value_type.clone();
 	let any_cells = declared_type.is_some() || value_type == ValueType::Any;
 	let nones = cells.iter().filter(|cell| cell.is_none()).count();
-	let (field_value_type, defined) = match layer {
+	let (optional, defined) = match layer {
 		Some(layer) if layer.len() != cells.len() => {
 			return Err(DecodeError::InvalidData(format!(
 				"option layer does not fit the column: the layer holds {} rows, the column {}",
@@ -321,12 +307,8 @@ pub(crate) fn decoded_column(
 				cells.len()
 			)));
 		}
-		Some(layer) if value_type == ValueType::Any => (ValueType::Any, layer),
-		Some(layer) => (ValueType::Option(Box::new(value_type.clone())), layer),
-		None if nones == 0 => (value_type.clone(), vec![true; cells.len()]),
-		None if matches!(value_type, ValueType::Digest { .. }) => {
-			(ValueType::Option(Box::new(value_type.clone())), vec![true; cells.len()])
-		}
+		Some(layer) => (true, layer),
+		None if nones == 0 => (false, vec![true; cells.len()]),
 		None => {
 			return Err(DecodeError::InvalidData(format!(
 				"column of type {value_type:?} holds {nones} none cells but has no option layer"
@@ -351,9 +333,11 @@ pub(crate) fn decoded_column(
 		})
 		.collect();
 	let field_type = FieldType {
-		value_type: Some(field_value_type),
-		declared_type,
-		..FieldType::default()
+		value_type: value_type.clone(),
+		optional,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
 	};
 	Ok((name.to_string(), field_type, values))
 }

@@ -171,13 +171,11 @@ pub(crate) fn decode_side(
 	let decoded_layout = RowLayout::overlay(layout.columns().iter().enumerate().map(|(index, column)| {
 		let field_type = match decoded.iter().find(|(at, _)| *at == index) {
 			Some((_, dictionary)) => FieldType {
-				value_type: Some(
-					match column.field_type.value_type.as_ref().is_some_and(ValueType::is_option) {
-						true => ValueType::Option(Box::new(dictionary.value_type.clone())),
-						false => dictionary.value_type.clone(),
-					},
-				),
-				..FieldType::default()
+				value_type: dictionary.value_type.clone(),
+				optional: column.field_type.optional,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 			None => column.field_type.clone(),
 		};

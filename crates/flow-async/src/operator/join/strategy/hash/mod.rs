@@ -26,7 +26,7 @@ use tracing::instrument;
 use crate::operator::{
 	host::HostContext,
 	join::{rows::SideRows, state::JoinSide, store::Store, strategy::hash::decode::refuse_partial_stamps},
-	take::{stored_type, stored_value, system_slot},
+	take::{stored_constraint, stored_type, stored_value, system_slot},
 };
 
 pub(crate) mod decode;
@@ -45,7 +45,7 @@ pub(crate) fn build_shape(host: &mut dyn HostContext, rows: &SideRows) -> Result
 				})?;
 				TypeConstraint::dictionary(id, dictionary.id_type)
 			}
-			None => TypeConstraint::unconstrained(stored_type(column, rows.rows())?),
+			None => stored_constraint(&stored_type(column, rows.rows())?),
 		};
 		fields.push(RowShapeField::new(column.name.clone(), constraint));
 	}
@@ -101,18 +101,12 @@ impl JoinRows {
 		let times = taken.times();
 		let numbers = taken.row_numbers()?;
 		let user: Vec<_> = taken.layout().user_columns().cloned().collect();
-		let instant = FieldType {
-			value_type: Some(SystemColumn::CreatedAt.ty()),
-			..FieldType::default()
-		};
+		let instant = FieldType::from(SystemColumn::CreatedAt.ty());
 		let layout = RowLayout::overlay(
 			user.iter().map(|column| (column.name.clone(), column.field_type.clone())).chain([
 				(
 					SystemColumn::RowNumbers.name().to_string(),
-					FieldType {
-						value_type: Some(SystemColumn::RowNumbers.ty()),
-						..FieldType::default()
-					},
+					FieldType::from(SystemColumn::RowNumbers.ty()),
 				),
 				(SystemColumn::CreatedAt.name().to_string(), instant.clone()),
 				(SystemColumn::UpdatedAt.name().to_string(), instant),

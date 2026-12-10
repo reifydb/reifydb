@@ -24,7 +24,7 @@ use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::Eph
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType},
+	value::{Value, duration::Duration, identity::IdentityId, value_type::{ValueType, field::FieldType}},
 };
 
 struct Latch {
@@ -166,7 +166,7 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 }
 
 struct RowBatch {
-	columns: Vec<(String, ValueType, Vec<Value>)>,
+	columns: Vec<(String, FieldType, Vec<Value>)>,
 	len: usize,
 }
 

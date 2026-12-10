@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::text::value::value_i32;
 
@@ -41,7 +41,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: args[0].get_type(),
+				actual: TypeSpec::bare(args[0].get_type()),
 			});
 		};
 		let start_pos = value_i32(&ctx.fragment, &args[1])?.unwrap_or(0);

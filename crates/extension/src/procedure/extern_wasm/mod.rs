@@ -12,7 +12,10 @@ use reifydb_sdk::error::SdkError;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{error::ExtensionError, function::extern_wasm::wrong_uuid_version, loader::extern_wasm::ExternWasmModule};
@@ -45,7 +48,7 @@ unsafe impl Send for ExternWasmProcedure {}
 unsafe impl Sync for ExternWasmProcedure {}
 
 impl Procedure for ExternWasmProcedure {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -100,7 +103,19 @@ fn decoded_output(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {
 			))));
 		}
 	}
-	let columns = shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
+	let columns = shape
+		.fields()
+		.iter()
+		.map(|field| {
+			(
+				field.name.clone(),
+				TypeSpec {
+					value_type: field.constraint.get_type(),
+					optional: field.constraint.is_optional(),
+				},
+			)
+		})
+		.collect();
 	Ok(ProcedureOutput {
 		columns,
 		rows,

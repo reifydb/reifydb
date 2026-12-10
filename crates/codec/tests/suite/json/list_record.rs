@@ -14,7 +14,7 @@ use reifydb_codec::{
 use reifydb_testing_flow::rows::normalized_columns;
 use reifydb_value::value::{
 	Value,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use serde_json::json;
 use smallvec::{SmallVec, smallvec};
@@ -24,14 +24,19 @@ fn list_int32() -> ValueType {
 }
 
 fn record_region() -> ValueType {
-	ValueType::Record(vec![("name".to_string(), ValueType::Utf8), ("interval".to_string(), ValueType::Int32)])
+	ValueType::Record(vec![
+		("name".to_string(), TypeSpec::bare(ValueType::Utf8)),
+		("interval".to_string(), TypeSpec::bare(ValueType::Int32)),
+	])
 }
 
-fn declared(value_type: ValueType, declared_type: ValueType) -> FieldType {
+fn declared(value_type: ValueType) -> FieldType {
 	FieldType {
-		value_type: Some(value_type),
-		declared_type: Some(declared_type),
-		..FieldType::default()
+		value_type,
+		optional: false,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
 	}
 }
 
@@ -49,13 +54,14 @@ fn first_value(frame: &Frame) -> Value {
 
 #[test]
 fn a_json_array_parses_as_a_list_of_the_declared_element_type() {
-	let value = parse_json_value(&list_int32(), &json!(["1", "2", "3"])).unwrap();
+	let value = parse_json_value(&TypeSpec::bare(list_int32()), &json!(["1", "2", "3"])).unwrap();
 	assert_eq!(value, Value::List(vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]));
 }
 
 #[test]
 fn a_json_object_parses_as_a_record_of_the_declared_fields() {
-	let value = parse_json_value(&record_region(), &json!({"name": "eu", "interval": "30"})).unwrap();
+	let value =
+		parse_json_value(&TypeSpec::bare(record_region()), &json!({"name": "eu", "interval": "30"})).unwrap();
 	assert_eq!(
 		value,
 		Value::Record(vec![
@@ -67,13 +73,13 @@ fn a_json_object_parses_as_a_record_of_the_declared_fields() {
 
 #[test]
 fn a_record_missing_a_declared_field_is_a_decode_error() {
-	let err = parse_json_value(&record_region(), &json!({"name": "eu"})).unwrap_err().to_string();
+	let err = parse_json_value(&TypeSpec::bare(record_region()), &json!({"name": "eu"})).unwrap_err().to_string();
 	assert!(err.contains("interval"), "{err}");
 }
 
 #[test]
 fn a_scalar_json_string_where_a_list_is_declared_is_a_decode_error() {
-	let err = parse_json_value(&list_int32(), &json!("not a list")).unwrap_err().to_string();
+	let err = parse_json_value(&TypeSpec::bare(list_int32()), &json!("not a list")).unwrap_err().to_string();
 	assert!(err.contains("List"), "{err}");
 }
 
@@ -89,8 +95,7 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 			("interval".to_string(), Value::Int32(60)),
 		]),
 	];
-	let declared_type = ValueType::list_of(record_region());
-	let frame = frame("regions", declared(declared_type.clone(), declared_type), Value::List(regions.clone()));
+	let frame = frame("regions", declared(ValueType::list_of(record_region())), Value::List(regions.clone()));
 
 	let response = convert_frames(&[frame]).unwrap();
 	let payload = &response[0].columns[0].payload[0];
@@ -106,7 +111,10 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 fn a_none_list_column_still_renders_as_the_none_marker() {
 	let frame = frame(
 		"maybe_regions",
-		declared(ValueType::Option(Box::new(list_int32())), list_int32()),
+		FieldType {
+			optional: true,
+			..declared(list_int32())
+		},
 		Value::none_of(list_int32()),
 	);
 

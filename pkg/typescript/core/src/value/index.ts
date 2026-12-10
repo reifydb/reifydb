@@ -25,7 +25,7 @@ export {Uint16Value} from './uint16';
 export {Uint32Value} from './uint32';
 export {Uint64Value} from './uint64';
 export {Uint128Value} from './uint128';
-export {NoneValue, noneDepth} from './none';
+export {NoneValue} from './none';
 export {Option, isOption} from './option';
 export {Utf8Value} from './utf8';
 export {EnumVariant} from './enum-variant';
@@ -47,10 +47,9 @@ export type BaseType =
     | "Utf8"
     | "Date" | "DateTime" | "Time" | "Duration"
     | "Uuid4" | "Uuid7"
-    | "IdentityId"
-    | "None";
+    | "IdentityId";
 
-export interface OptionType { Option: Type }
+export interface OptionType { Option: Exclude<Type, OptionType> }
 export type DigestInnerType =
     | "Float32" | "Float64"
     | "Int8" | "Int16" | "Int32" | "Int64" | "Int128"
@@ -85,15 +84,6 @@ export function isListType(t: Type): t is ListType {
 
 export function isRecordType(t: Type): t is RecordType {
     return typeof t === 'object' && t !== null && 'Record' in t;
-}
-
-export function unwrapOptionType(t: Type): BaseType | DigestType | FixedPointType | ListType | RecordType | EnumType {
-    if (isOptionType(t)) return unwrapOptionType(t.Option);
-    return t;
-}
-
-export function optionDepth(t: Type): number {
-    return isOptionType(t) ? optionDepth(t.Option) + 1 : 0;
 }
 
 export function innerOfOption(t: OptionType): Type {

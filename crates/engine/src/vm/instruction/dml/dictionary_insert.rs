@@ -27,7 +27,7 @@ use reifydb_value::{
 		Value,
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -173,7 +173,7 @@ pub(crate) fn insert_dictionary(
 
 fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Result<Value, ValueError> {
 	let display = value.to_string();
-	check_digest_write_type(&value.get_type(), target_type, || Fragment::internal(&display))?;
+	check_digest_write_type(&value.get_type(), &TypeSpec::bare(target_type.clone()), || Fragment::internal(&display))?;
 	cast_value(value, target_type)
 }
 

@@ -22,6 +22,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
+		constraint::TypeConstraint,
 		identity::IdentityId,
 		value_type::{ValueType, field::FieldType},
 	},
@@ -57,7 +58,7 @@ impl<'a> Vm<'a> {
 		let mut arguments = Vec::with_capacity(args.len());
 		for (param, arg) in callable.parameters.iter().zip(args) {
 			if param.type_constraint.is_some() {
-				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &FieldType::default())?);
+				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &FieldType::optional_any())?);
 				continue;
 			}
 			arguments.push(arg);
@@ -72,8 +73,7 @@ impl<'a> Vm<'a> {
 
 		for (param, arg) in callable.parameters.iter().zip(arguments) {
 			let param_name = strip_dollar_prefix(param.name.text()).to_string();
-			let declared = param.type_constraint.as_ref().map(|constraint| constraint.get_type());
-			self.symbols.set(param_name, parameter_variable(arg, declared), true)?;
+			self.symbols.set(param_name, parameter_variable(arg, param.type_constraint.as_ref()), true)?;
 		}
 
 		self.ip = 0;
@@ -325,7 +325,7 @@ impl<'a> Vm<'a> {
 			)?;
 			self.symbols.set(
 				param_def.name.clone(),
-				parameter_variable(arg, Some(param_def.param_type.get_type())),
+				parameter_variable(arg, Some(&param_def.param_type)),
 				true,
 			)?;
 		}
@@ -399,16 +399,20 @@ impl<'a> Vm<'a> {
 	}
 }
 
-fn parameter_variable(value: Value, declared: Option<ValueType>) -> Variable {
-	match (declared, &value) {
-		(Some(ValueType::Any) | None, _) => Variable::scalar(value),
-		(Some(declared @ ValueType::Option(_)), _) => Variable::typed_scalar(value, FieldType::from(declared)),
-		(
-			Some(declared),
-			Value::None {
-				..
-			},
-		) => Variable::typed_scalar(value, FieldType::from(ValueType::Option(Box::new(declared)))),
-		(Some(declared), _) => Variable::typed_scalar(value, FieldType::from(declared)),
+fn parameter_variable(value: Value, declared: Option<&TypeConstraint>) -> Variable {
+	let Some(declared) = declared else {
+		return Variable::scalar(value);
+	};
+	let value_type = declared.get_type();
+	if value_type == ValueType::Any && !declared.is_optional() {
+		return Variable::scalar(value);
 	}
+	let optional = declared.is_optional() || value.is_none();
+	Variable::typed_scalar(
+		value,
+		FieldType {
+			optional,
+			..FieldType::from(value_type)
+		},
+	)
 }

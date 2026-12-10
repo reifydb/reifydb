@@ -10,7 +10,7 @@ use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, single_row_output};
@@ -47,8 +47,8 @@ impl ClockSetProcedure {
 }
 
 impl Procedure for ClockSetProcedure {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
-		Some(named_columns(&[("clock", ValueType::DateTime)]))
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
+		Some(named_columns(&[("clock", TypeSpec::bare(ValueType::DateTime))]))
 	}
 }
 
@@ -113,7 +113,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 								procedure: Fragment::internal("clock::set"),
 								argument_index: 0,
 								expected: EXPECTED_SET_TYPES.to_vec(),
-								actual: other.get_type(),
+								actual: TypeSpec::bare(other.get_type()),
 							}
 						})?;
 						mock.set_millis(millis);

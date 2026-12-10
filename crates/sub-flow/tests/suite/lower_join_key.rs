@@ -26,22 +26,27 @@ use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		Value,
+		datetime::DateTime,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
 const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
-fn left_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("lid", ValueType::Int64), ("a", ValueType::Option(Box::new(ValueType::Int32)))]
+fn left_columns() -> Vec<(&'static str, TypeSpec)> {
+	vec![("lid", TypeSpec::bare(ValueType::Int64)), ("a", TypeSpec::optional(ValueType::Int32))]
 }
 
-fn right_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("rid", ValueType::Int64), ("flag", ValueType::Bool)]
+fn right_columns() -> Vec<(&'static str, TypeSpec)> {
+	vec![("rid", TypeSpec::bare(ValueType::Int64)), ("flag", TypeSpec::bare(ValueType::Bool))]
 }
 
-fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(spec.iter().map(|(name, ty)| {
 		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
 			panic!("{name} row {row} holds a {found} value, the column is {expected}")
@@ -52,18 +57,18 @@ fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
 	.unwrap()
 }
 
-fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
-	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
+	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
 	columns.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	layout_of(&columns)
 }
 
-fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> Vec<Row> {
+fn row(spec: &[(&str, TypeSpec)], number: u64, values: Vec<Value>) -> Vec<Row> {
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
 	let mut cells: Vec<(&str, Value)> = spec.iter().map(|(name, _)| *name).zip(values).collect();
 	cells.extend([

@@ -845,8 +845,11 @@ fn one_row<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> (RowLayout
 		.into_iter()
 		.map(|(name, value)| {
 			let field_type = FieldType {
-				value_type: Some(value.get_type()),
-				..FieldType::default()
+				value_type: value.get_type(),
+				optional: value.is_none(),
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			};
 			((name.to_string(), field_type), value)
 		})

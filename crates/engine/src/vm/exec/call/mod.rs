@@ -23,7 +23,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -34,13 +34,13 @@ pub(crate) struct CallContext<'a, 'b> {
 	pub tx: &'a mut Transaction<'b>,
 }
 
-fn coerced_field(source: &FieldType, target: &ValueType) -> FieldType {
-	if source.value_type.as_ref() == Some(target) {
+fn coerced_field(source: &FieldType, target: &TypeSpec) -> FieldType {
+	if source.value_type == target.value_type && source.optional == target.optional {
 		return source.clone();
 	}
-	match (matches!(source.value_type, None | Some(ValueType::Option(_))), target) {
-		(true, target) if !target.is_option() => FieldType::from(ValueType::Option(Box::new(target.clone()))),
-		(_, target) => FieldType::from(target.clone()),
+	FieldType {
+		optional: source.optional || target.optional,
+		..FieldType::from(target.value_type.clone())
 	}
 }
 
@@ -56,7 +56,10 @@ impl<'a> Vm<'a> {
 			return Ok(result);
 		};
 		let ctx = self.eval_ctx(statement);
-		let target = declared.get_type();
+		let target = TypeSpec {
+			value_type: declared.get_type(),
+			optional: declared.is_optional(),
+		};
 		let coerce = |value: Value| declared_return_value(&ctx, value, declared, name.text(), name);
 		match result {
 			Variable::Rows {
@@ -98,7 +101,7 @@ impl<'a> Vm<'a> {
 			}
 			(Value::List(items), ValueType::List(item)) => Ok(Value::List(
 				items.into_iter()
-					.map(|value| self.coerce_value(value, item, fragment.clone(), statement))
+					.map(|value| self.coerce_value(value, &item.value_type, fragment.clone(), statement))
 					.collect::<Result<Vec<_>, ValueError>>()?,
 			)),
 			(value, target) => {

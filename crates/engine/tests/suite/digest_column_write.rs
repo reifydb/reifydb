@@ -408,8 +408,8 @@ fn a_table_keyed_by_a_digest_or_optional_digest_column_refuses_rows_naming_the_c
 	admin.commit().unwrap();
 	for (rql, ty) in [
 		("INSERT test::pk [{ k: 1, d: $right }]", COLUMN),
-		("INSERT test::opk [{ k: 1, d: $right }]", "Option(Digest(Float64, 0.01))"),
-		("INSERT test::opk [{ k: 1, d: none }]", "Option(Digest(Float64, 0.01))"),
+		("INSERT test::opk [{ k: 1, d: $right }]", COLUMN),
+		("INSERT test::opk [{ k: 1, d: none }]", COLUMN),
 	] {
 		let err = command(&t, rql).expect_err(rql);
 		assert_eq!(err.code, "INDEX_003", "{rql}: {err:?}");

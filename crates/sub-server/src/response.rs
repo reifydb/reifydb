@@ -3,7 +3,7 @@
 
 use reifydb_codec::{
 	frame::{Frame, column_type, encode::encode_frames, options::EncodeOptions},
-	json::{none_marker, wire_type::to_json},
+	json::wire_type::to_json,
 	row::layout::LayoutColumn,
 };
 use reifydb_value::{
@@ -79,7 +79,7 @@ fn render_body_column(frame: Frame, unwrap: bool) -> Result<String, String> {
 		.ok_or_else(|| "column not found: body".to_string())?;
 	let body_col: Vec<Value> = frame.try_column("body").map_err(|e| e.to_string())?.collect();
 
-	if *body_type.inner_type() == ValueType::Utf8 {
+	if body_type.value_type == ValueType::Utf8 {
 		let values: Vec<String> = body_col
 			.into_iter()
 			.map(|value| match value {
@@ -111,28 +111,11 @@ fn render_body_column(frame: Frame, unwrap: bool) -> Result<String, String> {
 	}
 }
 
-fn option_depth(ty: &ValueType) -> u32 {
-	let mut depth = 0;
-	let mut base = ty;
-	while let ValueType::Option(inner) = base {
-		depth += 1;
-		base = inner;
-	}
-	depth
-}
-
-fn row_value(column_type: &ValueType, value: Value) -> JsonValue {
+fn row_value(value: Value) -> JsonValue {
 	match &value {
 		Value::None {
-			inner,
-		} => {
-			let wrapped = option_depth(column_type).saturating_sub(option_depth(inner) + 1);
-			if wrapped == 0 {
-				JsonValue::Null
-			} else {
-				JsonValue::String(none_marker(wrapped))
-			}
-		}
+			..
+		} => JsonValue::Null,
 		_ => value.to_json_value(),
 	}
 }
@@ -176,8 +159,7 @@ fn frames_to_json_rows(frames: &[Frame]) -> Result<Vec<Vec<JsonValue>>, String> 
 
 fn frame_json_rows(frame: &Frame) -> Result<Vec<JsonValue>, String> {
 	let numbers = frame.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name());
-	let columns: Vec<(&LayoutColumn, ValueType)> =
-		data_columns(frame).into_iter().map(|column| (column, column_type(&column.field_type))).collect();
+	let columns = data_columns(frame);
 	Ok(frame.rows
 		.iter()
 		.map(|row| {
@@ -185,8 +167,8 @@ fn frame_json_rows(frame: &Frame) -> Result<Vec<JsonValue>, String> {
 			if let Some(Value::Uint64(rn)) = numbers.map(|column| row.value(column.slot)) {
 				obj.insert(SystemColumn::RowNumbers.name().to_string(), JsonValue::from(rn));
 			}
-			for (column, column_type) in &columns {
-				obj.insert(column.name.clone(), row_value(column_type, row.value(column.slot)));
+			for column in &columns {
+				obj.insert(column.name.clone(), row_value(row.value(column.slot)));
 			}
 			JsonValue::Object(obj)
 		})

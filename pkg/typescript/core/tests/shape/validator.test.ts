@@ -61,13 +61,6 @@ describe('validateShape', () => {
             expect(validateShape({kind: 'primitive', type: 'Blob'}, new ArrayBuffer(4))).toBe(true);
         });
 
-        it('should validate None with undefined', () => {
-            expect(validateShape({kind: 'primitive', type: 'None'}, undefined)).toBe(true);
-        });
-
-        it('should validate None with null', () => {
-            expect(validateShape({kind: 'primitive', type: 'None'}, null)).toBe(true);
-        });
     });
 
     describe('primitive kind — wrong types', () => {
@@ -123,18 +116,14 @@ describe('validateShape', () => {
             expect(validateShape({kind: 'value', type: 'Utf8'}, 'hello')).toBe(false);
         });
 
-        it('should validate None value kind with null/undefined', () => {
-            expect(validateShape({kind: 'value', type: 'None'}, null)).toBe(true);
-            expect(validateShape({kind: 'value', type: 'None'}, undefined)).toBe(true);
-        });
-
         it('should reject null/undefined for non-None value kind', () => {
             expect(validateShape({kind: 'value', type: 'Int32'}, null)).toBe(false);
             expect(validateShape({kind: 'value', type: 'Int32'}, undefined)).toBe(false);
         });
 
-        it('should validate NoneValue instance for None value kind', () => {
-            expect(validateShape({kind: 'value', type: 'None'}, new NoneValue())).toBe(true);
+        it('should reject a NoneValue for a bare value kind of its own inner type', () => {
+            // a none must never pass as a present value just because its inner type matches
+            expect(validateShape({kind: 'value', type: 'Int32'}, new NoneValue('Int32'))).toBe(false);
         });
     });
 

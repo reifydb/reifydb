@@ -21,7 +21,12 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	util::hash::{Hash128, xxh3_128},
-	value::{Value, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		Value,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::operator::{
@@ -46,7 +51,7 @@ fn ensure_distinct_keyable(name: &str, ty: &ValueType) -> Result<(), ValueError>
 }
 
 fn ensure_values_keyable(name: &str, declared: &ValueType, values: &[Value]) -> Result<(), ValueError> {
-	if *declared.inner_type() != ValueType::Any {
+	if *declared != ValueType::Any {
 		return ensure_distinct_keyable(name, declared);
 	}
 	for value in values {
@@ -63,9 +68,8 @@ fn row_hashes(keys: &[(String, ValueType, Vec<Value>)], row_count: usize) -> Res
 	}
 	let mut rows: Vec<KeySerializer> = (0..row_count).map(|_| KeySerializer::new()).collect();
 	for (_, ty, values) in keys {
-		let key_type = ty.inner_type().clone();
 		for (row, value) in rows.iter_mut().zip(values) {
-			extend_key(row, value, &key_type)?;
+			extend_key(row, value, ty)?;
 		}
 	}
 	Ok(rows.into_iter().map(|row| xxh3_128(row.to_encoded_key().as_bytes())).collect())
@@ -74,7 +78,7 @@ fn row_hashes(keys: &[(String, ValueType, Vec<Value>)], row_count: usize) -> Res
 pub(crate) struct Side<'a> {
 	rows: &'a [Row],
 	layout: RowLayout,
-	stored: Vec<(String, ValueType, RowSlot)>,
+	stored: Vec<(String, TypeSpec, RowSlot)>,
 }
 
 impl<'a> Side<'a> {
@@ -98,7 +102,7 @@ impl<'a> Side<'a> {
 		self.rows.len()
 	}
 
-	pub(crate) fn columns(&self) -> Vec<(String, ValueType)> {
+	pub(crate) fn columns(&self) -> Vec<(String, TypeSpec)> {
 		self.stored.iter().map(|(name, typ, _)| (name.clone(), typ.clone())).collect()
 	}
 
@@ -158,7 +162,7 @@ fn emit_stored(layout: &DistinctLayout, output: &RowLayout, row: &SerializedRow,
 				Some(_) => none_of(column),
 				None => match layout.position(&column.name) {
 					Some(index) => {
-						enum_value(values[index].clone(), column.field_type.value_type.as_ref())
+						enum_value(values[index].clone(), Some(&column.field_type.value_type))
 					}
 					None => none_of(column),
 				},
@@ -329,7 +333,7 @@ impl DistinctPlan {
 				.map(|(name, typ, slot)| {
 					(
 						name.clone(),
-						typ.clone(),
+						typ.value_type.clone(),
 						side.rows.iter().map(|row| row.value(*slot)).collect(),
 					)
 				})
@@ -342,7 +346,7 @@ impl DistinctPlan {
 						.iter()
 						.map(|row| expr.eval(row, statement))
 						.collect::<Result<Vec<_>, ValueError>>()?;
-					let typ = expr.field_type()?.value_type.unwrap_or(ValueType::Any);
+					let typ = expr.field_type()?.value_type;
 					Ok((expr.name().to_string(), typ, values))
 				})
 				.collect::<Result<_, ValueError>>()?,

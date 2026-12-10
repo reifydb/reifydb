@@ -128,7 +128,7 @@ fn table_with_plain_and_constrained_columns() {
 					Constraint::BytesMax(FieldBytes::new(50)),
 				),
 			),
-			column(2, "note", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Utf8)))),
+			column(2, "note", TypeConstraint::optional(ValueType::Utf8)),
 		],
 	);
 	assert_eq!(
@@ -438,7 +438,7 @@ fn enum_structured_column_absorbs_field_columns() {
 	// A structured-variant enum column expands to a `_tag` column plus one Option column per
 	// variant field (`shape_circle_radius`, ...); export must absorb the field columns and emit
 	// only the single logical `shape: sales::shape`.
-	let opt_f8 = || TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Float64)));
+	let opt_f8 = || TypeConstraint::optional(ValueType::Float64);
 	let t = table(
 		"t",
 		vec![

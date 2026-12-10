@@ -106,14 +106,6 @@ describe('checkFrames', () => {
         expect(() => checkFrames([drifted], [shape])).toThrow('column "id": expected Option(Int32), got Option(Int64)');
     });
 
-    it('lets a None shape under an option accept a None column and any deeper Option column, since only nones can come out of it', () => {
-        const shape = Shape.object({id: Shape.option(Shape.noneValue())});
-        const deep: Frame = {columns: [{name: 'id', type: {Option: {Option: 'Utf8'}}, payload: ['']}]};
-        expect(() => checkFrames([deep], [shape])).not.toThrow();
-        const plain: Frame = {columns: [{name: 'id', type: 'None', payload: ['']}]};
-        expect(() => checkFrames([plain], [shape])).not.toThrow();
-    });
-
     it('ignores a frame column the shape does not mention, since shapes are projections', () => {
         const shape = Shape.object({id: Shape.int32()});
         expect(() => checkFrames([users], [shape])).not.toThrow();
@@ -184,14 +176,6 @@ describe('checkFrames', () => {
         expect(() => checkFrames([counter], [Shape.object({id: Shape.int8Value()})]))
             .toThrow('column "id": expected Int8, got Uint8');
         expect(() => checkFrames([counter], [Shape.object({id: Shape.int16Value()})])).not.toThrow();
-    });
-
-    it('lets a None shape accept an Option column, since a none payload decodes to NoneValue whatever the inner type', () => {
-        const none: Frame = {columns: [{name: 'result', type: {Option: 'Int32'}, payload: ['']}]};
-        expect(() => checkFrames([none], [Shape.object({result: Shape.noneValue()})])).not.toThrow();
-        expect(() => checkFrames([none], [Shape.object({result: Shape.none()})])).not.toThrow();
-        const plain: Frame = {columns: [{name: 'result', type: 'Int32', payload: ['1']}]};
-        expect(() => checkFrames([plain], [Shape.object({result: Shape.noneValue()})])).toThrow('column "result": expected None, got Int32');
     });
 
     it('names the frame shape kind when it is not an object, since a frame is a set of named columns', () => {

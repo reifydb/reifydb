@@ -17,12 +17,12 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::parse::{parse_uuid4, parse_uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
-fn option(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
+fn option(inner: ValueType) -> TypeSpec {
+	TypeSpec::optional(inner)
 }
 
 fn uuid7() -> reifydb_value::value::uuid::Uuid7 {
@@ -69,58 +69,45 @@ fn frame_text(value: &Value) -> String {
 fn every_base_type_round_trips_through_its_frame_text() {
 	for value in base_values() {
 		let ty = value.get_type();
-		assert_eq!(parse_value(&ty, &frame_text(&value)), Ok(value.clone()), "{ty}");
+		assert_eq!(parse_value(&TypeSpec::bare(ty.clone()), &frame_text(&value)), Ok(value.clone()), "{ty}");
 	}
 }
 
 #[test]
 fn a_present_value_on_an_option_type_is_the_base_value() {
 	assert_eq!(parse_value(&option(ValueType::Int32), "7"), Ok(Value::Int32(7)));
-	assert_eq!(parse_value(&option(option(ValueType::Utf8)), "seven"), Ok(Value::Utf8("seven".to_string())));
 }
 
 #[test]
-fn a_none_at_each_layer_of_option_option_int32_names_what_it_is_a_none_of() {
-	let ty = option(option(ValueType::Int32));
-	assert_eq!(parse_value(&ty, &none_marker(0)), Ok(Value::none_of(option(ValueType::Int32))));
-	assert_eq!(parse_value(&ty, &none_marker(1)), Ok(Value::none_of(ValueType::Int32)));
+fn a_none_marker_on_an_optional_int32_names_what_it_is_a_none_of() {
+	assert_eq!(parse_value(&option(ValueType::Int32), &none_marker()), Ok(Value::none_of(ValueType::Int32)));
 }
 
 #[test]
 fn a_none_marker_on_a_non_option_type_is_rejected() {
-	let err = parse_value(&ValueType::Int32, &none_marker(0)).unwrap_err().to_string();
+	let err = parse_value(&TypeSpec::bare(ValueType::Int32), &none_marker()).unwrap_err().to_string();
 	assert!(err.contains("none") && err.contains("Int32"), "{err}");
-	let err = parse_value(&ValueType::Utf8, &none_marker(1)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Utf8"), "{err}");
-}
-
-#[test]
-fn a_none_marker_at_or_beyond_the_option_depth_is_rejected() {
-	let err = parse_value(&option(ValueType::Int32), &none_marker(1)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Option(Int32)"), "{err}");
-	let err = parse_value(&option(option(ValueType::Int32)), &none_marker(2)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Option(Option(Int32))"), "{err}");
 }
 
 #[test]
 fn garbage_text_is_rejected_with_the_type_in_the_message() {
 	let cases = [
-		(ValueType::Bool, "yes"),
-		(ValueType::Int32, "abc"),
-		(ValueType::Int8, "200"),
-		(ValueType::Uint16, "-1"),
-		(ValueType::Float32, "NaN"),
-		(ValueType::Date, "2024-13-40"),
-		(ValueType::DateTime, "yesterday"),
-		(ValueType::Time, "25:61:00"),
-		(ValueType::Duration, "soon"),
-		(ValueType::Uuid4, "01890000-0000-7000-8000-000000000001"),
-		(ValueType::Uuid7, "550e8400-e29b-41d4-a716-446655440000"),
-		(ValueType::IdentityId, "not-a-uuid"),
-		(ValueType::Blob, "0xzz"),
-		(ValueType::DECIMAL, "twelve"),
-		(ValueType::decimal(Precision::new(5), Scale::new(1)), "1.25"),
-		(ValueType::decimal(Precision::new(3), Scale::new(1)), "100.0"),
+		(TypeSpec::bare(ValueType::Bool), "yes"),
+		(TypeSpec::bare(ValueType::Int32), "abc"),
+		(TypeSpec::bare(ValueType::Int8), "200"),
+		(TypeSpec::bare(ValueType::Uint16), "-1"),
+		(TypeSpec::bare(ValueType::Float32), "NaN"),
+		(TypeSpec::bare(ValueType::Date), "2024-13-40"),
+		(TypeSpec::bare(ValueType::DateTime), "yesterday"),
+		(TypeSpec::bare(ValueType::Time), "25:61:00"),
+		(TypeSpec::bare(ValueType::Duration), "soon"),
+		(TypeSpec::bare(ValueType::Uuid4), "01890000-0000-7000-8000-000000000001"),
+		(TypeSpec::bare(ValueType::Uuid7), "550e8400-e29b-41d4-a716-446655440000"),
+		(TypeSpec::bare(ValueType::IdentityId), "not-a-uuid"),
+		(TypeSpec::bare(ValueType::Blob), "0xzz"),
+		(TypeSpec::bare(ValueType::DECIMAL), "twelve"),
+		(TypeSpec::bare(ValueType::decimal(Precision::new(5), Scale::new(1))), "1.25"),
+		(TypeSpec::bare(ValueType::decimal(Precision::new(3), Scale::new(1))), "100.0"),
 		(option(ValueType::Int32), "abc"),
 	];
 	for (ty, text) in cases {
@@ -132,7 +119,8 @@ fn garbage_text_is_rejected_with_the_type_in_the_message() {
 #[test]
 fn a_family_value_is_parsed_at_the_column_scale() {
 	// The column scale, not the literal's, decides the stored scale, so 1.5 must come back as 1.5000.
-	let parsed = parse_value(&ValueType::decimal(Precision::new(10), Scale::new(4)), "1.5").unwrap();
+	let parsed =
+		parse_value(&TypeSpec::bare(ValueType::decimal(Precision::new(10), Scale::new(4))), "1.5").unwrap();
 	let Value::Decimal(decimal) = &parsed else {
 		panic!("expected a decimal, got {parsed:?}");
 	};

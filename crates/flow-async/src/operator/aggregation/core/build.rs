@@ -116,11 +116,17 @@ impl Aggregation {
 		let aggregate_fields = aggregate_output_names.iter().enumerate().map(|(index, name)| {
 			let declared =
 				bare_outputs.as_ref().and_then(|bare| slot_types.get(bare[index]).cloned().flatten());
-			let value_type = match declared.map(|declared| declared.inner_type().clone()) {
-				Some(inner) if inner != ValueType::Any => ValueType::Option(Box::new(inner)),
-				_ => ValueType::Any,
+			let field_type = match declared {
+				Some(value_type) if value_type != ValueType::Any => FieldType {
+					value_type,
+					optional: true,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
+				},
+				_ => FieldType::from(ValueType::Any),
 			};
-			(name.clone(), FieldType::from(value_type))
+			(name.clone(), field_type)
 		});
 		let mut output_columns = group_by
 			.iter()
@@ -132,9 +138,7 @@ impl Aggregation {
 			(0..group_by.len()).map(|index| output_layout.columns()[index].name.clone()).collect();
 		let mut all_declared = slot_kinds.is_some() && slot_types.iter().all(Option::is_some);
 		for index in 0..group_names.len() {
-			let declared = output_layout.columns()[index].field_type.value_type.clone();
-			all_declared &=
-				declared.is_some_and(|value_type| !matches!(value_type.inner_type(), ValueType::Any));
+			all_declared &= output_layout.columns()[index].field_type.value_type != ValueType::Any;
 		}
 
 		Ok(Self {

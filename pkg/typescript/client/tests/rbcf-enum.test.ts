@@ -6,7 +6,7 @@ import { NONE_VALUE, columnsFromWire } from "@reifydb/core";
 import { rbcf } from "../src/rbcf";
 import {
     COL_FLAG_HAS_NONES, ColumnEncoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
-    RBCF_MAGIC, RBCF_VERSION, TAG_DEPTH_SHIFT, TYPE_CODE,
+    RBCF_MAGIC, RBCF_VERSION, TYPE_CODE,
 } from "../src/rbcf/format";
 import { encodeBitvec } from "../src/rbcf/nones";
 import { BinaryWriter } from "../src/rbcf/writer";
@@ -27,14 +27,13 @@ function enumMessage(enumName: string, names: string[], nones?: boolean[]): Uint
     const extra = new Uint8Array(2 + nameBytes.length);
     new DataView(extra.buffer).setUint16(0, nameBytes.length, true);
     extra.set(nameBytes, 2);
-    const depth = nones ? 1 : 0;
     const noneBytes = nones ? encodeBitvec(nones) : new Uint8Array(0);
 
     const w = new BinaryWriter();
     const messageAt = w.reserve(MESSAGE_HEADER_SIZE);
     const frameAt = w.reserve(FRAME_HEADER_SIZE);
     const columnName = new TextEncoder().encode("status");
-    w.u8((depth << TAG_DEPTH_SHIFT) | TYPE_CODE.Enum);
+    w.u8(TYPE_CODE.Enum);
     w.u8(ColumnEncoding.Plain);
     w.u8(nones ? COL_FLAG_HAS_NONES : 0);
     w.u8(0);

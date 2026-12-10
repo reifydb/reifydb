@@ -24,8 +24,13 @@ use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
-		Value, datetime::DateTime, enum_variant::EnumVariant, row_number::RowNumber,
-		system_columns::SystemColumn, value_type::ValueType,
+		Value,
+		constraint::TypeConstraint,
+		datetime::DateTime,
+		enum_variant::EnumVariant,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -95,19 +100,18 @@ pub struct TakePlan {
 
 pub struct TakeOperator {
 	plan: TakePlan,
-	shape: Option<(Vec<(String, ValueType)>, RowShape)>,
+	shape: Option<(Vec<(String, TypeSpec)>, RowShape)>,
 }
 
-pub(crate) fn stored_type(column: &LayoutColumn, rows: &[Row]) -> Result<ValueType, ValueError> {
-	let declared = match &column.field_type.value_type {
-		None => ValueType::Any,
-		Some(ValueType::Enum(_)) => ValueType::Utf8,
-		Some(ValueType::Option(inner)) if matches!(inner.as_ref(), ValueType::Enum(_)) => {
-			ValueType::Option(Box::new(ValueType::Utf8))
-		}
-		Some(value_type) => value_type.clone(),
+pub(crate) fn stored_type(column: &LayoutColumn, rows: &[Row]) -> Result<TypeSpec, ValueError> {
+	let declared = TypeSpec {
+		value_type: match &column.field_type.value_type {
+			ValueType::Enum(_) => ValueType::Utf8,
+			value_type => value_type.clone(),
+		},
+		optional: column.field_type.optional,
 	};
-	if *declared.inner_type() != ValueType::Any {
+	if declared.value_type != ValueType::Any {
 		return Ok(declared);
 	}
 	let mut found: Option<ValueType> = None;
@@ -134,11 +138,20 @@ pub(crate) fn stored_type(column: &LayoutColumn, rows: &[Row]) -> Result<ValueTy
 			}
 		}
 	}
-	Ok(match (found, optional) {
-		(None, _) => declared,
-		(Some(found), true) => ValueType::Option(Box::new(found)),
-		(Some(found), false) => found,
+	Ok(match found {
+		None => declared,
+		Some(found) => TypeSpec {
+			value_type: found,
+			optional,
+		},
 	})
+}
+
+pub(crate) fn stored_constraint(stored: &TypeSpec) -> TypeConstraint {
+	match stored.optional {
+		true => TypeConstraint::optional(stored.value_type.clone()),
+		false => TypeConstraint::unconstrained(stored.value_type.clone()),
+	}
 }
 
 pub(crate) fn stored_value(value: Value) -> Value {
@@ -149,7 +162,7 @@ pub(crate) fn stored_value(value: Value) -> Value {
 }
 
 pub(crate) fn enum_value(value: Value, value_type: Option<&ValueType>) -> Value {
-	match (value, value_type.map(ValueType::inner_type)) {
+	match (value, value_type) {
 		(Value::Utf8(variant), Some(ValueType::Enum(name))) => {
 			Value::Enum(EnumVariant::new(name.clone(), variant))
 		}
@@ -169,9 +182,7 @@ pub(crate) fn enum_columns(layout: Option<&RowLayout>) -> Vec<(String, ValueType
 	};
 	layout.user_columns()
 		.filter_map(|column| match &column.field_type.value_type {
-			Some(value_type) if matches!(value_type.inner_type(), ValueType::Enum(_)) => {
-				Some((column.name.clone(), value_type.clone()))
-			}
+			value_type @ ValueType::Enum(_) => Some((column.name.clone(), value_type.clone())),
 			_ => None,
 		})
 		.collect()
@@ -182,13 +193,7 @@ pub(crate) fn system_slot(layout: &RowLayout, column: SystemColumn) -> Option<Ro
 }
 
 pub(crate) fn none_of(column: &LayoutColumn) -> Value {
-	Value::none_of(
-		column.field_type
-			.value_type
-			.as_ref()
-			.map(|value_type| value_type.inner_type().clone())
-			.unwrap_or(ValueType::Any),
-	)
+	Value::none_of(column.field_type.value_type.clone())
 }
 
 pub(crate) fn row_numbers_of(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
@@ -213,7 +218,7 @@ fn datetime_at(row: &Row, slot: Option<RowSlot>) -> Option<DateTime> {
 pub(crate) struct TakeInput {
 	layout: RowLayout,
 	rows: Arc<[Row]>,
-	columns: Vec<(String, ValueType, RowSlot)>,
+	columns: Vec<(String, TypeSpec, RowSlot)>,
 }
 
 impl TakeInput {
@@ -243,8 +248,8 @@ impl TakeInput {
 	}
 }
 
-fn row_shape_for(cache: &mut Option<(Vec<(String, ValueType)>, RowShape)>, input: &TakeInput) -> RowShape {
-	let key: Vec<(String, ValueType)> =
+fn row_shape_for(cache: &mut Option<(Vec<(String, TypeSpec)>, RowShape)>, input: &TakeInput) -> RowShape {
+	let key: Vec<(String, TypeSpec)> =
 		input.columns.iter().map(|(name, typ, _)| (name.clone(), typ.clone())).collect();
 	if let Some((known, shape)) = cache.as_ref()
 		&& *known == key
@@ -252,7 +257,7 @@ fn row_shape_for(cache: &mut Option<(Vec<(String, ValueType)>, RowShape)>, input
 		return shape.clone();
 	}
 	let fields: Vec<RowShapeField> =
-		key.iter().map(|(name, typ)| RowShapeField::unconstrained(name.clone(), typ.clone())).collect();
+		key.iter().map(|(name, typ)| RowShapeField::new(name.clone(), stored_constraint(typ))).collect();
 	let shape = RowShape::new(RowFamily::Pod, fields);
 	*cache = Some((key, shape.clone()));
 	shape
@@ -305,16 +310,10 @@ fn decode_take_row(
 					match shape.get_value(body, index) {
 						Value::None {
 							..
-						} => Value::none_of(
-							shape.fields()[index]
-								.constraint
-								.get_type()
-								.inner_type()
-								.clone(),
-						),
+						} => Value::none_of(shape.fields()[index].constraint.get_type()),
 						value => value,
 					},
-					column.field_type.value_type.as_ref(),
+					Some(&column.field_type.value_type),
 				),
 				None => none_of(column),
 			},

@@ -18,7 +18,7 @@ fn column(value_type: ValueType, values: impl IntoIterator<Item = Value>) -> (Va
 }
 
 fn view((value_type, values): &(ValueType, Vec<Value>)) -> Scratch {
-	let mut scratch = Scratch::for_type(value_type.inner_type(), values.len());
+	let mut scratch = Scratch::for_type(value_type, values.len());
 	for value in values {
 		scratch.push(value.clone()).unwrap();
 	}
@@ -142,15 +142,6 @@ fn choose_encoding_ignores_the_heuristic_entirely_when_compression_is_off() {
 fn choose_encoding_stays_plain_below_min_rows_even_with_compression_on() {
 	let data = column(ValueType::Int32, [1, 2, 3].map(Value::Int32));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::Fast), Encoding::Plain);
-}
-
-#[test]
-fn choose_encoding_peels_the_option_wrapper_before_applying_the_heuristic() {
-	let wrapped = column(
-		ValueType::Option(Box::new(ValueType::Utf8)),
-		(0..100).map(|i| Value::Utf8(format!("v{}", i % 5))),
-	);
-	assert_eq!(choose_encoding(&view(&wrapped), CompressionLevel::Fast), Encoding::Dict);
 }
 
 #[test]

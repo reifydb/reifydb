@@ -16,7 +16,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
-		row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+		row_number::RowNumber, system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
 
@@ -114,7 +114,7 @@ fn hydration_carries_rownum_it_never_names() {
 }
 
 struct RowBatch {
-	columns: Vec<(String, ValueType, Vec<Value>)>,
+	columns: Vec<(String, FieldType, Vec<Value>)>,
 	row_numbers: Vec<Value>,
 	len: usize,
 }

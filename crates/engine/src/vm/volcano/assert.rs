@@ -36,11 +36,7 @@ fn bind_checks(
 	let mut checks = Vec::with_capacity(expressions.len());
 	for expression in expressions {
 		let expr = RowExpr::bind(&expression, layout, &bind_ctx)?;
-		let is_boolean = expr
-			.field_type()?
-			.value_type
-			.as_ref()
-			.is_some_and(|value_type| *value_type.inner_type() == ValueType::Bool);
+		let is_boolean = expr.field_type()?.value_type == ValueType::Bool;
 		if !is_boolean {
 			return Err(failed(&expression, "assert expression must evaluate to a boolean".to_string()));
 		}

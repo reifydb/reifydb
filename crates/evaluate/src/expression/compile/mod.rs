@@ -129,21 +129,14 @@ fn enum_field(
 }
 
 fn optional(field_type: &FieldType) -> FieldType {
-	match &field_type.value_type {
-		Some(ValueType::Option(_)) | None => field_type.clone(),
-		Some(value_type) => FieldType {
-			value_type: Some(ValueType::Option(Box::new(value_type.clone()))),
-			..field_type.clone()
-		},
+	FieldType {
+		optional: true,
+		..field_type.clone()
 	}
 }
 
 fn column_value_type(column: &LayoutColumn) -> ValueType {
-	column.field_type
-		.value_type
-		.as_ref()
-		.map(|value_type| value_type.inner_type().clone())
-		.unwrap_or(ValueType::Any)
+	column.field_type.value_type.clone()
 }
 
 fn is_param(ctx: &EvalContext, name: &str) -> bool {

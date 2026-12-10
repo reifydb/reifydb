@@ -18,7 +18,7 @@ use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, single_row_output};
@@ -76,7 +76,7 @@ pub(crate) fn resolve_identity(
 				procedure: Fragment::internal(procedure),
 				argument_index: 0,
 				expected: vec![ValueType::IdentityId, ValueType::Utf8],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	};
@@ -106,7 +106,7 @@ pub(crate) fn extract_utf8_arg(
 			procedure: Fragment::internal(procedure),
 			argument_index,
 			expected: vec![ValueType::Utf8],
-			actual: other.get_type(),
+			actual: TypeSpec::bare(other.get_type()),
 		}),
 	}
 }
@@ -129,11 +129,11 @@ pub(crate) fn resolve_attribute(
 }
 
 impl Procedure for SetIdentityAttribute {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(named_columns(&[
-			("identity", ValueType::Utf8),
-			("attribute", ValueType::Utf8),
-			("value", ValueType::Any),
+			("identity", TypeSpec::bare(ValueType::Utf8)),
+			("attribute", TypeSpec::bare(ValueType::Utf8)),
+			("value", TypeSpec::bare(ValueType::Any)),
 		]))
 	}
 }
@@ -203,7 +203,7 @@ pub(crate) fn coerce_to_declared_type(
 			procedure: Fragment::internal(procedure),
 			argument_index,
 			expected: vec![expected.clone()],
-			actual: value.get_type(),
+			actual: TypeSpec::bare(value.get_type()),
 		});
 	}
 	Ok(cast_value(value, expected)?)

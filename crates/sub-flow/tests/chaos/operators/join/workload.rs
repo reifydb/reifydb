@@ -16,18 +16,18 @@ use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing_chaos::operator::workload::{Lanes, Op, Workload};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub const LEFT_OPERATOR: OperatorId = OperatorId(10);
 pub const RIGHT_OPERATOR: OperatorId = OperatorId(11);
 pub const JOIN_OPERATOR: OperatorId = OperatorId(12);
 
-pub const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
+pub static LEFT_COLUMNS: [(&str, TypeSpec); 3] =
+	[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::optional(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
 
-pub const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
+pub static RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
+	[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::optional(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
@@ -43,7 +43,7 @@ impl Side {
 		}
 	}
 
-	fn spec(self) -> &'static [(&'static str, ValueType); 3] {
+	fn spec(self) -> &'static [(&'static str, TypeSpec); 3] {
 		match self {
 			Side::Left => &LEFT_COLUMNS,
 			Side::Right => &RIGHT_COLUMNS,
@@ -78,21 +78,21 @@ impl JoinRow {
 /// A zero-row schema naming one side's shape. The join needs the right one at construction time
 /// to know which columns an unmatched left row fills with none, and their types decide which
 /// `Value::None` variant it fills them with.
-pub fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
-	layout_of(spec)
+pub fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
+	// Row numbers alone leave every system time empty, so the times must be written alongside the numbers.
+	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
+	columns.extend([
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	]);
+	layout_of(&columns)
 }
 
 fn columns_of(rows: &[&JoinRow]) -> Vec<Row> {
 	let spec = rows[0].side.spec();
-	// Row numbers alone leave every system time empty, so the times must be written alongside the numbers.
-	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
-	columns.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
-	let layout = layout_of(&columns);
+	let layout = schema(spec);
 	let values = rows
 		.iter()
 		.map(|row| {

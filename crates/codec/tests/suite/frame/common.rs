@@ -21,6 +21,7 @@ pub type ColumnData = (FieldType, Vec<Value>);
 
 pub struct ColumnRead {
 	value_type: ValueType,
+	optional: bool,
 	values: Vec<Value>,
 }
 
@@ -31,6 +32,10 @@ impl ColumnRead {
 
 	pub fn get_type(&self) -> ValueType {
 		self.value_type.clone()
+	}
+
+	pub fn is_optional(&self) -> bool {
+		self.optional
 	}
 
 	pub fn get_value(&self, index: usize) -> Value {
@@ -47,7 +52,7 @@ pub fn data(value_type: ValueType, values: impl IntoIterator<Item = Value>) -> C
 }
 
 pub fn optional((field_type, values): ColumnData, defined: &[bool]) -> ColumnData {
-	let value_type = field_type.value_type.clone().expect("an optional column needs a value type");
+	let value_type = field_type.value_type.clone();
 	assert_eq!(values.len(), defined.len(), "nulls fit the column");
 	let values = values
 		.into_iter()
@@ -61,7 +66,7 @@ pub fn optional((field_type, values): ColumnData, defined: &[bool]) -> ColumnDat
 		.collect();
 	(
 		FieldType {
-			value_type: Some(ValueType::Option(Box::new(value_type))),
+			optional: true,
 			..field_type
 		},
 		values,
@@ -93,11 +98,11 @@ pub fn frame_without_columns() -> Frame {
 pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Frame {
 	let holds_nones = values.iter().any(|value| matches!(value, Value::None { .. }));
 	let field_type = FieldType {
-		value_type: Some(match holds_nones {
-			true => ValueType::Option(Box::new(column.ty())),
-			false => column.ty(),
-		}),
-		..FieldType::default()
+		value_type: column.ty(),
+		optional: holds_nones,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
 	};
 	let rank = |system: SystemColumn| SystemColumn::ALL.iter().position(|other| *other == system);
 	let mut fields: Vec<(String, FieldType)> =
@@ -138,11 +143,12 @@ pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Fr
 pub fn columns(frame: &Frame) -> Vec<(String, ColumnRead)> {
 	let mut columns: Vec<(String, ColumnRead)> = typed_columns(&frame.layout, &frame.rows)
 		.into_iter()
-		.map(|(name, value_type, values)| {
+		.map(|(name, field_type, values)| {
 			(
 				name,
 				ColumnRead {
-					value_type,
+					value_type: field_type.value_type,
+					optional: field_type.optional,
 					values,
 				},
 			)
@@ -157,14 +163,11 @@ pub fn columns(frame: &Frame) -> Vec<(String, ColumnRead)> {
 		if !frame.rows.is_empty() && values.iter().all(|value| matches!(value, Value::None { .. })) {
 			continue;
 		}
-		let value_type = match holds_nones {
-			true => ValueType::Option(Box::new(system.ty())),
-			false => system.ty(),
-		};
 		columns.push((
 			system.name().to_string(),
 			ColumnRead {
-				value_type,
+				value_type: system.ty(),
+				optional: holds_nones,
 				values,
 			},
 		));
@@ -179,6 +182,7 @@ pub fn view_at(frame: &Frame, index: usize) -> ColumnRead {
 pub fn assert_col_data_eq(a: &ColumnRead, b: &ColumnRead) {
 	assert_eq!(a.len(), b.len(), "column length mismatch");
 	assert_eq!(a.get_type(), b.get_type(), "column type mismatch");
+	assert_eq!(a.is_optional(), b.is_optional(), "column optional mismatch");
 	for i in 0..a.len() {
 		let va = a.get_value(i);
 		let vb = b.get_value(i);
@@ -443,15 +447,8 @@ pub fn assert_option_round_trip(col: ColumnData, expected_inner_type: ValueType,
 
 	let col = view_at(&frame, 0);
 	let decoded_col = view_at(&decoded_frames[0], 0);
-	let expected_type = match expected_inner_type {
-		ValueType::Any => ValueType::Any,
-		ref inner => ValueType::Option(Box::new(inner.clone())),
-	};
-	assert_eq!(
-		decoded_col.get_type(),
-		expected_type,
-		"decoded column type should be Option(inner), or Any for Any"
-	);
+	assert_eq!(decoded_col.get_type(), expected_inner_type, "decoded column type should be the bare inner type");
+	assert!(decoded_col.is_optional(), "decoded column should be optional");
 	assert_eq!(decoded_col.len(), expected_defined.len(), "length mismatch");
 
 	for (i, &is_def) in expected_defined.iter().enumerate() {

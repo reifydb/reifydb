@@ -6,7 +6,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::function::text::value::{is_integer, value_i64};
@@ -56,7 +56,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextRepeat {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: args[0].get_type(),
+				actual: TypeSpec::bare(args[0].get_type()),
 			});
 		};
 		if !is_integer(&args[1]) {
@@ -75,7 +75,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextRepeat {
 					ValueType::Uint64,
 					ValueType::Uint128,
 				],
-				actual: args[1].get_type(),
+				actual: TypeSpec::bare(args[1].get_type()),
 			});
 		}
 		match value_i64(&ctx.fragment, &args[1])? {
@@ -98,13 +98,12 @@ impl Function for TextRepeat {
 		let (Some(text), Some(count)) = (input_types.first(), input_types.get(1)) else {
 			return Ok(());
 		};
-		let (text, count) = (text.inner_type(), count.inner_type());
 		if *text != ValueType::Utf8 {
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: call.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: text.clone(),
+				actual: TypeSpec::bare(text.clone()),
 			});
 		}
 		if !is_integer_value_type(count) {
@@ -123,7 +122,7 @@ impl Function for TextRepeat {
 					ValueType::Uint64,
 					ValueType::Uint128,
 				],
-				actual: count.clone(),
+				actual: TypeSpec::bare(count.clone()),
 			});
 		}
 		Ok(())

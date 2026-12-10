@@ -26,7 +26,6 @@ export type ValueRole =
     | 'unknown';
 
 const ROLE_BY_TYPE: Record<string, ValueRole> = {
-    None: 'none',
     Bool: 'boolean',
     Int8: 'number',
     Int16: 'number',
@@ -58,13 +57,18 @@ function typeName(value: unknown): string | undefined {
     return typeof candidate === 'string' ? candidate : undefined;
 }
 
+function isNoneValue(value: unknown): boolean {
+    const candidate = value as {isNone?: unknown} | null | undefined;
+    return typeof candidate?.isNone === 'function' && (candidate as {isNone(): boolean}).isNone();
+}
+
 export function valueTypeName(value: unknown): string | undefined {
-    if (value === null || value === undefined) return 'None';
+    if (value === null || value === undefined) return undefined;
     return typeName(value);
 }
 
 export function valueRole(value: unknown): ValueRole {
-    if (value === null || value === undefined || value === NONE_VALUE) return 'none';
+    if (value === null || value === undefined || value === NONE_VALUE || isNoneValue(value)) return 'none';
 
     const name = typeName(value);
     if (name !== undefined) {
@@ -85,12 +89,11 @@ export function valueRole(value: unknown): ValueRole {
 }
 
 export function formatValue(value: unknown): string {
-    if (value === null || value === undefined || value === NONE_VALUE) return NONE_PRESENTATION.text;
+    if (value === null || value === undefined || value === NONE_VALUE || isNoneValue(value)) return NONE_PRESENTATION.text;
     if (typeof value === 'bigint') return value.toString();
 
     if (typeof value === 'object') {
         const name = typeName(value);
-        if (name === 'None') return NONE_PRESENTATION.text;
         if (name !== undefined) return String(value);
         return JSON.stringify(value) ?? String(value);
     }

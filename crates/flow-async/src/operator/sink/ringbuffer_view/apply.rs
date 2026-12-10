@@ -62,12 +62,7 @@ fn stored_rows(layout: &RowLayout, shape: &RowShape, row_numbers: &[RowNumber], 
 				usize::from(index),
 				match column.name == SystemColumn::RowNumbers.name() {
 					true => None,
-					false => Some(column
-						.field_type
-						.value_type
-						.as_ref()
-						.map(|value_type| value_type.inner_type().clone())
-						.unwrap_or(ValueType::Any)),
+					false => Some(column.field_type.value_type.clone()),
 				},
 			)),
 			_ => None,

@@ -290,7 +290,7 @@ describe.each([
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -540,7 +540,7 @@ describe.each([
             const frames = await wsClient.command(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -790,7 +790,7 @@ describe.each([
             const frames = await wsClient.query(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));

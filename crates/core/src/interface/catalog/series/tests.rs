@@ -108,7 +108,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		("label", TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)))),
 		("region", TypeConstraint::dictionary(DictionaryId(3), ValueType::Uint32)),
 		("id", TypeConstraint::unconstrained(ValueType::Uuid7)),
-		("maybe", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int32)))),
+		("maybe", TypeConstraint::optional(ValueType::Int32)),
 	];
 	let mut columns = vec![column(0, "ts", TypeConstraint::unconstrained(ValueType::Int64), None)];
 	for (i, (name, constraint)) in data.iter().enumerate() {
@@ -142,30 +142,41 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		(
 			"label",
 			FieldType {
-				value_type: Some(ValueType::Utf8),
-				..FieldType::default()
+				value_type: ValueType::Utf8,
+				optional: false,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		),
 		(
 			"region",
 			FieldType {
-				value_type: Some(ValueType::DictionaryId),
+				value_type: ValueType::DictionaryId,
+				optional: false,
+				bytes_max: None,
 				dictionary_id: Some(DictionaryId(3)),
-				..FieldType::default()
+				sumtype: None,
 			},
 		),
 		(
 			"id",
 			FieldType {
-				value_type: Some(ValueType::Uuid7),
-				..FieldType::default()
+				value_type: ValueType::Uuid7,
+				optional: false,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		),
 		(
 			"maybe",
 			FieldType {
-				value_type: Some(ValueType::Option(Box::new(ValueType::Int32))),
-				..FieldType::default()
+				value_type: ValueType::Int32,
+				optional: true,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		),
 	];
@@ -173,9 +184,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		let (_, field) = fields.iter().find(|(n, _)| n == name).unwrap();
 		assert_eq!(field, expected, "field {name} must equal the seal scan field");
 	}
-	let is_optional = |name: &str| {
-		matches!(fields.iter().find(|(n, _)| n == name).unwrap().1.value_type, Some(ValueType::Option(_)))
-	};
+	let is_optional = |name: &str| fields.iter().find(|(n, _)| n == name).unwrap().1.optional;
 	assert!(is_optional("maybe"));
 	assert!(!is_optional("ts"));
 }

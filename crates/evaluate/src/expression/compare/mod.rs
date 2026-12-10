@@ -123,7 +123,7 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 	if matches!(value, Value::None { .. }) {
 		return Ok(Value::none_of(target.clone()));
 	}
-	if value.get_type().inner_type() == target {
+	if value.get_type() == *target {
 		return Ok(value);
 	}
 	Ok(match (target, &value) {

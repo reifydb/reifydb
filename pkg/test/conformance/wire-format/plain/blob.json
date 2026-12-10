@@ -10,7 +10,10 @@
               "0xdeadbeef",
               "0x00ff00ff"
             ],
-            "type": "Blob"
+            "type": {
+              "optional": false,
+              "value_type": "Blob"
+            }
           }
         ]
       }
@@ -23,7 +26,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Blob"
+            "type": {
+              "optional": false,
+              "value_type": "Blob"
+            }
           }
         ]
       }
@@ -38,7 +44,10 @@
             "payload": [
               "0x"
             ],
-            "type": "Blob"
+            "type": {
+              "optional": false,
+              "value_type": "Blob"
+            }
           }
         ]
       }
@@ -57,7 +66,8 @@
               "0x00ff00ff"
             ],
             "type": {
-              "Option": "Blob"
+              "optional": true,
+              "value_type": "Blob"
             }
           }
         ]
@@ -74,7 +84,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Blob"
+              "optional": true,
+              "value_type": "Blob"
             }
           }
         ]
@@ -119,7 +130,10 @@
               "0x00ff00ff",
               "0x00ff00ff"
             ],
-            "type": "Blob"
+            "type": {
+              "optional": false,
+              "value_type": "Blob"
+            }
           }
         ]
       }

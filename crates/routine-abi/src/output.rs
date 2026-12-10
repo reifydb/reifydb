@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::type_spec::TypeSpec;
 
 #[derive(Debug, Clone)]
 pub struct ProcedureOutput {
-	pub columns: Vec<(String, ValueType)>,
+	pub columns: Vec<(String, TypeSpec)>,
 	pub rows: Vec<Row>,
 }
 

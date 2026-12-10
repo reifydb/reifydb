@@ -5,7 +5,6 @@ pub mod oracle;
 pub mod workload;
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow_async::operator::aggregation::operator::AggregateOperator;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
@@ -17,10 +16,11 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::value::Value;
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::{
 		aggregate::{
 			oracle::AggregateOracle,
@@ -99,7 +99,7 @@ impl Agg {
 
 pub fn build(agg: Agg, runtime: RuntimeContext) -> AggregateOperator {
 	AggregateOperator::new(
-		Some(RowLayout::empty()),
+		Some(row_layout(&generator::shape()).unwrap()),
 		AGGREGATE_OPERATOR,
 		parse_expression(GROUP_COLUMN).expect("group_by parses"),
 		parse_expression(agg.expression()).expect("aggregation parses"),

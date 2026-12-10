@@ -66,7 +66,6 @@ pub(crate) struct Scratch {
 impl Scratch {
 	pub(crate) fn for_type(value_type: &ValueType, capacity: usize) -> Self {
 		let cells = match value_type {
-			ValueType::Option(inner) => return Self::for_type(inner, capacity),
 			ValueType::Bool => Cells::Bool(Vec::with_capacity(capacity)),
 			ValueType::Int8 => Cells::Int8(Vec::with_capacity(capacity)),
 			ValueType::Int16 => Cells::Int16(Vec::with_capacity(capacity)),

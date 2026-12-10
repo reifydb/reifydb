@@ -111,28 +111,24 @@ macro_rules! sum_operator {
 					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 					description: "group",
 					dictionary_of: None,
-					optional: false,
 				},
 				OperatorColumn {
 					name: "sum",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 					description: "sum",
 					dictionary_of: None,
-					optional: false,
 				},
 				OperatorColumn {
 					name: "start",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					description: "start",
 					dictionary_of: None,
-					optional: false,
 				},
 				OperatorColumn {
 					name: "end",
 					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					description: "end",
 					dictionary_of: None,
-					optional: false,
 				},
 			];
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

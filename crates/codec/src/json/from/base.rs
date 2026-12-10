@@ -39,7 +39,6 @@ pub(crate) fn base_column(
 	rows: Vec<Option<String>>,
 ) -> Result<(ValueType, Cells), DecodeError> {
 	let cells = match base {
-		ValueType::Option(inner) => return base_column(name, inner, rows),
 		ValueType::Bool => cells(name, base, rows, |s| s.parse().ok().map(Value::Bool))?,
 		ValueType::Float32 => cells(name, base, rows, parsed(|s| s.parse().ok().map(OrderedF32::canonical)))?,
 		ValueType::Float64 => cells(name, base, rows, parsed(|s| s.parse().ok().map(OrderedF64::canonical)))?,

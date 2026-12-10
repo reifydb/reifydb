@@ -54,10 +54,10 @@ pub fn name_enums(
 		let enum_type = ValueType::Enum((*r#enum).clone());
 		columns[*index] = LayoutColumn {
 			name: column.name.strip_suffix("_tag").unwrap_or(&column.name).to_string(),
-			field_type: FieldType::from(match column.field_type.value_type {
-				Some(ValueType::Option(_)) => ValueType::Option(Box::new(enum_type)),
-				_ => enum_type,
-			}),
+			field_type: FieldType {
+				optional: column.field_type.optional,
+				..FieldType::from(enum_type)
+			},
 			slot: RowSlot::Overlay(RowOverlayIndex::try_from(start + offset)?),
 		};
 	}

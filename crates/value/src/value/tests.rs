@@ -208,13 +208,6 @@ fn test_none_with_different_inner_type_are_not_equal() {
 }
 
 #[test]
-fn test_none_with_different_nesting_depth_are_not_equal() {
-	let option_duration = Value::none_of(ValueType::Option(Box::new(ValueType::Duration)));
-	let duration = Value::none_of(ValueType::Duration);
-	assert_ne!(option_duration, duration);
-}
-
-#[test]
 fn test_none_any_is_not_equal_to_none_of_concrete_type() {
 	assert_ne!(Value::none(), Value::none_of(ValueType::Duration));
 }
@@ -252,7 +245,7 @@ fn test_value_every_arm_round_trips() {
 		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
-		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int32)])),
+		Value::Type(ValueType::Record(vec![("k".to_string(), TypeSpec::bare(ValueType::Int32))])),
 		Value::List(vec![Value::Int32(1), Value::Utf8("x".to_string())]),
 		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
 		Value::Tuple(vec![

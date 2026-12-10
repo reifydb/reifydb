@@ -35,7 +35,7 @@ use reifydb_value::{
 		enum_variant::EnumVariant,
 		ordered_f64::OrderedF64,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -69,7 +69,7 @@ fn row_of(tree: &Tree, input: &Input, index: usize) -> Row {
 }
 
 fn inner_of(field: &FieldType) -> ValueType {
-	field.value_type.clone().unwrap().inner_type().clone()
+	field.value_type.clone()
 }
 
 fn decimal_column(name: &str, precision: Precision, scale: Scale, values: Vec<Decimal>) -> Column {
@@ -78,9 +78,11 @@ fn decimal_column(name: &str, precision: Precision, scale: Scale, values: Vec<De
 
 fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 	let field = FieldType {
-		value_type: Some(ValueType::DictionaryId),
+		value_type: ValueType::DictionaryId,
+		optional: false,
+		bytes_max: None,
 		dictionary_id: Some(DictionaryId(dictionary)),
-		..FieldType::default()
+		sumtype: None,
 	};
 	let values = entries.into_iter().map(|entry| Value::DictionaryId(DictionaryEntryId::U4(entry))).collect();
 	(name.to_string(), field, values)
@@ -327,7 +329,7 @@ fn a_cast_under_saturation_none_is_declared_optional_before_any_row() {
 	let target = TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type: ValueType::Int8,
+		column_type: TypeSpec::bare(ValueType::Int8),
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
 	let small = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
@@ -343,12 +345,12 @@ fn a_cast_under_saturation_none_is_declared_optional_before_any_row() {
 	let fits = evaluate(&in_range, &small, &expression).unwrap();
 	let drops = evaluate(&out_of_range, &large, &expression).unwrap();
 
-	assert!(declared.1.value_type.as_ref().is_some_and(ValueType::is_option));
+	assert!(declared.1.optional);
 	assert_eq!((fits.0.clone(), fits.1.clone()), declared);
 	assert_eq!((drops.0.clone(), drops.1.clone()), declared);
 	assert_eq!(strings(&fits), vec!["1", "2"]);
 	assert_eq!(strings(&drops), vec!["1", "none"]);
-	assert!(!plain.1.value_type.as_ref().is_some_and(ValueType::is_option));
+	assert!(!plain.1.optional);
 }
 
 #[test]

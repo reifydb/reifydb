@@ -9,7 +9,7 @@ import {
 } from './fixed-point';
 
 function peelOption(type: Type): Type {
-    return isOptionType(type) ? peelOption(type.Option) : type;
+    return isOptionType(type) ? type.Option : type;
 }
 
 /**
@@ -35,6 +35,9 @@ export interface WireType {
 
 export function typeToWire(type: Type): WireType {
     if (isOptionType(type)) {
+        if (isOptionType(type.Option)) {
+            throw new Error('`Option` cannot hold an optional type');
+        }
         return {id: 'Option', underlying: typeToWire(type.Option)};
     }
     if (isDigestType(type)) {
@@ -66,7 +69,11 @@ export function typeFromWire(wire: WireType): Type {
         if (!wire.underlying || Array.isArray(wire.underlying)) {
             throw new Error('Option type descriptor is missing its underlying type');
         }
-        return {Option: typeFromWire(wire.underlying)};
+        const inner = typeFromWire(wire.underlying);
+        if (isOptionType(inner)) {
+            throw new Error(`\`Option\` cannot hold an optional type: ${JSON.stringify(wire)}`);
+        }
+        return {Option: inner};
     }
     if (wire.id === 'Digest') {
         const inner = !Array.isArray(wire.underlying) ? wire.underlying?.id : undefined;

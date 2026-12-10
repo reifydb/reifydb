@@ -36,10 +36,11 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::{
 		aggregate::workload::{AggregateRow, AggregateWorkload},
 		pipeline::oracle::PipelineOracle,
@@ -188,7 +189,7 @@ impl HostOperator for Pipeline {
 }
 
 pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
-	let source_schema = Some(RowLayout::empty());
+	let source_schema = Some(row_layout(&generator::shape()).unwrap());
 	let expressions: Vec<_> = chain
 		.stage_rql()
 		.iter()
@@ -201,7 +202,7 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 			..
 		} => Box::new(
 			FilterOperator::new(
-				Some(RowLayout::empty()),
+				Some(row_layout(&generator::shape()).unwrap()),
 				STAGE_OPERATOR,
 				expressions,
 				routines(),
@@ -225,7 +226,7 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 			..
 		} => Box::new(
 			GateOperator::new(
-				Some(RowLayout::empty()),
+				Some(row_layout(&generator::shape()).unwrap()),
 				STAGE_OPERATOR,
 				expressions,
 				routines(),

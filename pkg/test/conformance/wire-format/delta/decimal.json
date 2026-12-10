@@ -13,9 +13,12 @@
               "0.0000000010"
             ],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -31,9 +34,12 @@
             "name": "val",
             "payload": [],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -51,9 +57,12 @@
               "-123.4560000000"
             ],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -76,7 +85,8 @@
               "0.0000000010"
             ],
             "type": {
-              "Option": {
+              "optional": true,
+              "value_type": {
                 "Decimal": {
                   "precision": 76,
                   "scale": 10
@@ -98,7 +108,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": {
+              "optional": true,
+              "value_type": {
                 "Decimal": {
                   "precision": 76,
                   "scale": 10
@@ -169,9 +180,12 @@
               "0.0000000010"
             ],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -194,7 +208,8 @@
               "0.000000001"
             ],
             "type": {
-              "Option": {
+              "optional": true,
+              "value_type": {
                 "Decimal": {
                   "precision": 38,
                   "scale": 9
@@ -265,9 +280,12 @@
               "0.000000001"
             ],
             "type": {
-              "Decimal": {
-                "precision": 38,
-                "scale": 9
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 38,
+                  "scale": 9
+                }
               }
             }
           }
@@ -287,9 +305,12 @@
               "999999999999999999999999999999999999999999999999999999999999999999.9999999999"
             ],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -311,9 +332,12 @@
               "50.0000000000"
             ],
             "type": {
-              "Decimal": {
-                "precision": 76,
-                "scale": 10
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 76,
+                  "scale": 10
+                }
               }
             }
           }
@@ -335,9 +359,12 @@
               "50.000000000"
             ],
             "type": {
-              "Decimal": {
-                "precision": 38,
-                "scale": 9
+              "optional": false,
+              "value_type": {
+                "Decimal": {
+                  "precision": 38,
+                  "scale": 9
+                }
               }
             }
           }

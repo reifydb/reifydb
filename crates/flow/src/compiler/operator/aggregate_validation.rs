@@ -59,7 +59,7 @@ pub(crate) fn validate_flow_aggregations(
 			&& let Some(kind) = added.iter().map(|(kind, _)| *kind).find(|kind| !has_zero(*kind))
 			&& let Some(column) =
 				sink.and_then(|sink| sink.columns().iter().find(|column| column.name == output))
-			&& !column.constraint.get_type().is_option()
+			&& !column.constraint.is_optional()
 		{
 			return Err(ValueError(Box::new(flow_rolling_zero_column_not_option(
 				&output,

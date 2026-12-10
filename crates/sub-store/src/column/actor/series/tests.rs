@@ -4,7 +4,7 @@
 use std::{cell::Cell, thread::scope};
 
 use reifydb_core::interface::catalog::series::SeriesPartitionMetadata;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_test_harness::{assert::column_values, engine::TestEngine};
 use reifydb_transaction::error::TransactionError;
 use reifydb_value::params;
 
@@ -69,7 +69,11 @@ fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngi
 		bulk.join().expect("the bulk writer never fails");
 	});
 
-	let stored = TestEngine::row_count(&test.query("FROM test::s")) as u64;
+	let counted = test.query("FROM test::s | aggregate { n: math::count(k) }");
+	let stored = match column_values(&counted[0], "n").as_slice() {
+		[Value::Int64(n)] => *n as u64,
+		other => panic!("the count must be one int64, got {other:?}"),
+	};
 	let metadata = stored_metadata(&engine);
 	assert_eq!(metadata.row_count, stored, "row_count must count every committed row");
 	assert_eq!(metadata.sequence_counter, stored, "the counter must never rewind below the rows it numbered");

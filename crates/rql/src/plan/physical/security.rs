@@ -3,6 +3,7 @@
 
 use std::collections;
 
+use reifydb_catalog::error::CatalogError;
 use reifydb_core::error::diagnostic::catalog::namespace_not_found;
 use reifydb_rql_frontend::ast::ast::identity::{AstAlterPolicyAction, AstPolicyScope};
 use reifydb_transaction::transaction::Transaction;
@@ -61,7 +62,15 @@ impl<'bump> Compiler<'bump> {
 		&mut self,
 		node: logical::security::CreateIdentityAttributeNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let value_type = convert_data_type_with_constraints(&node.value_type)?.get_type();
+		let constraint = convert_data_type_with_constraints(&node.value_type)?;
+		if constraint.is_optional() {
+			return Err(CatalogError::IdentityAttributeOptional {
+				name: node.name.text().to_string(),
+				fragment: self.interner.intern_fragment(&node.name),
+			}
+			.into());
+		}
+		let value_type = constraint.get_type();
 		return Ok(PhysicalPlan::CreateIdentityAttribute(nodes::security::CreateIdentityAttributeNode {
 			name: self.interner.intern_fragment(&node.name),
 			value_type,

@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, date::Date, value_type::ValueType};
+use reifydb_value::value::{Value, date::Date, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct DateStartOfMonth {
 	info: RoutineInfo,
@@ -42,7 +42,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateStartOfMonth {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Date],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

@@ -10,7 +10,10 @@
               "0",
               "127"
             ],
-            "type": "Int8"
+            "type": {
+              "optional": false,
+              "value_type": "Int8"
+            }
           }
         ]
       }
@@ -23,7 +26,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Int8"
+            "type": {
+              "optional": false,
+              "value_type": "Int8"
+            }
           }
         ]
       }
@@ -38,7 +44,10 @@
             "payload": [
               "-128"
             ],
-            "type": "Int8"
+            "type": {
+              "optional": false,
+              "value_type": "Int8"
+            }
           }
         ]
       }
@@ -57,7 +66,8 @@
               "127"
             ],
             "type": {
-              "Option": "Int8"
+              "optional": true,
+              "value_type": "Int8"
             }
           }
         ]
@@ -74,7 +84,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Int8"
+              "optional": true,
+              "value_type": "Int8"
             }
           }
         ]
@@ -119,7 +130,10 @@
               "127",
               "127"
             ],
-            "type": "Int8"
+            "type": {
+              "optional": false,
+              "value_type": "Int8"
+            }
           }
         ]
       }
@@ -138,7 +152,10 @@
               "40",
               "50"
             ],
-            "type": "Int8"
+            "type": {
+              "optional": false,
+              "value_type": "Int8"
+            }
           }
         ]
       }

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::value::value_type::ValueType;
+use crate::value::value_type::{ValueType, field::FieldType, type_spec::TypeSpec};
 
-fn opt(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
+fn opt(inner: ValueType) -> FieldType {
+	FieldType {
+		optional: true,
+		..FieldType::from(inner)
+	}
 }
 
 fn digest() -> ValueType {
@@ -44,7 +47,7 @@ fn every_scalar_type_and_its_option_is_scalar() {
 	];
 	for ty in scalars {
 		assert!(ty.is_scalar(), "{ty:?} must be scalar");
-		assert!(opt(ty.clone()).is_scalar(), "Option({ty:?}) must be scalar");
+		assert!(opt(ty.clone()).value_type.is_scalar(), "Option({ty:?}) must be scalar");
 	}
 }
 
@@ -52,13 +55,13 @@ fn every_scalar_type_and_its_option_is_scalar() {
 fn any_list_record_tuple_digest_and_their_options_are_not_scalar() {
 	let composites = [
 		ValueType::Any,
-		ValueType::List(Box::new(ValueType::Int32)),
-		ValueType::Record(vec![("a".to_string(), ValueType::Int32)]),
-		ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
+		ValueType::list_of(ValueType::Int32),
+		ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
+		ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]),
 		digest(),
 	];
 	for ty in composites {
 		assert!(!ty.is_scalar(), "{ty:?} must not be scalar");
-		assert!(!opt(ty.clone()).is_scalar(), "Option({ty:?}) must not be scalar");
+		assert!(!opt(ty.clone()).value_type.is_scalar(), "Option({ty:?}) must not be scalar");
 	}
 }

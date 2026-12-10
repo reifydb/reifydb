@@ -251,7 +251,8 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 							expression: Box::new(inner),
 							to: TypeExpression {
 								fragment: self.fragment.clone(),
-								ty: target.clone(),
+								ty: target.value_type.clone(),
+								optional: target.optional,
 								constraint: None,
 							},
 						}));

@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct TextConcat {
 	info: RoutineInfo,
@@ -43,7 +43,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextConcat {
 						function: ctx.fragment.clone(),
 						argument_index: idx,
 						expected: vec![ValueType::Utf8],
-						actual: other.get_type(),
+						actual: TypeSpec::bare(other.get_type()),
 					});
 				}
 			}

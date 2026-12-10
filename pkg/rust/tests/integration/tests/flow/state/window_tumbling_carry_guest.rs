@@ -132,14 +132,12 @@ impl OperatorMetadata for GuestCarry {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Summed value",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
@@ -148,21 +146,18 @@ impl OperatorMetadata for GuestCarry {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "total",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Window sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "carried_in",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Running total of the earlier windows",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

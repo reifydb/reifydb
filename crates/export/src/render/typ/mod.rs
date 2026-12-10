@@ -44,23 +44,23 @@ pub fn render_column_type(
 			})
 		}
 		Some(Constraint::BytesMax(max)) => {
-			let base = render_value_type(constraint.get_type().inner_type(), object)?;
+			let base = render_value_type(&constraint.get_type(), object)?;
 			Ok(RenderedColumnType {
-				type_text: wrap_option(&constraint.get_type(), format!("{}({})", base, max)),
+				type_text: wrap_option(constraint.is_optional(), format!("{}({})", base, max)),
 				dictionary: None,
 			})
 		}
 		None => Ok(RenderedColumnType {
-			type_text: render_value_type(&constraint.get_type(), object)?,
+			type_text: wrap_option(constraint.is_optional(), render_value_type(&constraint.get_type(), object)?),
 			dictionary: None,
 		}),
 	}
 }
 
-fn wrap_option(ty: &ValueType, text: String) -> String {
-	match ty {
-		ValueType::Option(_) => format!("option({})", text),
-		_ => text,
+fn wrap_option(optional: bool, text: String) -> String {
+	match optional {
+		true => format!("option({})", text),
+		false => text,
 	}
 }
 
@@ -95,7 +95,6 @@ pub fn render_value_type(ty: &ValueType, object: &str) -> Result<String, ExportE
 			precision,
 			scale,
 		} => format!("decimal({},{})", precision, scale),
-		ValueType::Option(inner) => format!("option({})", render_value_type(inner, object)?),
 		ValueType::Any
 		| ValueType::DictionaryId
 		| ValueType::List(_)

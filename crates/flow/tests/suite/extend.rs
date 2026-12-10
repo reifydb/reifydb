@@ -22,7 +22,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		datetime::DateTime,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -68,7 +68,7 @@ fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 	// The input must pass through, and between must answer per row over a nullable column.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let rows = rows_of(
 		&layout,
 		vec![
@@ -93,7 +93,7 @@ fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 #[test]
 fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch extends through a broken expression.
-	let layout = layout_of(&[("a", ValueType::Int32)]);
+	let layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = extend(&layout, &["b: a > 'x'"]).unwrap();
 	let rows = rows_of(&layout, vec![vec![("a", Value::Int32(1))], vec![("a", Value::Int32(2))]]);
 
@@ -107,10 +107,10 @@ fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 #[test]
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// A moved column must be read by name, never by position, otherwise the wrong value comes out.
-	let first_layout = layout_of(&[("a", ValueType::Int32), ("b", ValueType::Int32)]);
+	let first_layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = extend(&first_layout, &["c: a + 1"]).unwrap();
 	let first = rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]);
-	let moved_layout = layout_of(&[("b", ValueType::Int32), ("a", ValueType::Int32)]);
+	let moved_layout = layout_of(&[("b", TypeSpec::bare(ValueType::Int32)), ("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut moved_operator = extend(&moved_layout, &["c: a + 1"]).unwrap();
 	let moved = rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]);
 
@@ -158,7 +158,13 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 		.unwrap()
 		.map(|layout| layout.user_layout().unwrap())
 		.expect("an extend always has an output schema");
-	let value_type = |name: &str| field_with_name(&schema, name).unwrap().1.value_type.clone();
+	let value_type = |name: &str| {
+		let field_type = field_with_name(&schema, name).unwrap().1;
+		TypeSpec {
+			value_type: field_type.value_type.clone(),
+			optional: field_type.optional,
+		}
+	};
 	let parent = parent();
 
 	for name in ["a", "b", "flag"] {
@@ -168,7 +174,7 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 			"{name} changed"
 		);
 	}
-	assert_eq!(value_type("c"), Some(ValueType::Utf8));
-	assert_eq!(value_type("i"), Some(ValueType::Utf8));
-	assert_eq!(value_type("t"), Some(ValueType::Any), "an untypable column must stay Any");
+	assert_eq!(value_type("c"), TypeSpec::bare(ValueType::Utf8));
+	assert_eq!(value_type("i"), TypeSpec::bare(ValueType::Utf8));
+	assert_eq!(value_type("t"), TypeSpec::bare(ValueType::Any), "an untypable column must stay Any");
 }

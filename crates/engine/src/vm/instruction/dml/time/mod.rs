@@ -76,7 +76,7 @@ impl<'a> RowTime<'a> {
 			column: ts.to_string(),
 		})?;
 		let shape = self.shape;
-		if *shape.fields()[field].constraint.get_type().inner_type() == ValueType::DateTime
+		if shape.fields()[field].constraint.get_type() == ValueType::DateTime
 			&& shape.is_defined(row, field)
 		{
 			return Ok(shape.get::<DateTime>(row, field));

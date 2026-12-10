@@ -10,13 +10,17 @@ use reifydb_core::{
 use reifydb_routine_abi::{Accumulator, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, decimal::Decimal, value_type::ValueType},
+	value::{
+		Value,
+		decimal::Decimal,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::function::{
 	math::{
 		avg::{average, avg_decimal_type, avg_overflow, whole},
-		sum::value::{declared_input_type, first_input_type, not_numeric, optional_if_none, stored},
+		sum::value::{first_input_type, not_numeric, optional_if_none, stored},
 	},
 	support::numeric::{finite, finite_f32},
 };
@@ -165,8 +169,8 @@ impl Accumulator for AvgAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
-		if let (None, Some(declared)) = (&self.input_type, declared_input_type(&mut self.declared)) {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
+		if let (None, Some(declared)) = (&self.input_type, self.declared.take()) {
 			self.start(declared);
 		}
 		let state = mem::replace(&mut self.state, AvgState::Unset);
@@ -174,7 +178,7 @@ impl Accumulator for AvgAccumulator {
 		let input_scale = self.input_type.as_ref().and_then(ValueType::scale).map_or(0, |scale| scale.value());
 
 		match state {
-			AvgState::Unset => Ok((avg_decimal_type(0), Vec::new())),
+			AvgState::Unset => Ok((TypeSpec::bare(avg_decimal_type(0)), Vec::new())),
 			AvgState::Int(sums) | AvgState::Decimal(sums) => {
 				let mut averages = Vec::with_capacity(sums.len());
 				for (key, sum) in sums {

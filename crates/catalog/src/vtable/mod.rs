@@ -40,9 +40,11 @@ impl Batch {
 				Ok((
 					column.name.clone(),
 					FieldType {
-						value_type: Some(column.constraint.get_type()),
+						value_type: column.constraint.get_type(),
+						optional: column.constraint.is_optional(),
+						bytes_max: None,
+						dictionary_id: None,
 						sumtype,
-						..FieldType::default()
 					},
 				))
 			})

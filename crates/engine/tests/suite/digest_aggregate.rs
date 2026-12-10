@@ -9,7 +9,12 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
+	value::{
+		Value,
+		digest::Digest,
+		duration::Duration,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const ROWS: &[Row] = &[
@@ -187,13 +192,16 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 	values
 }
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
-	value_type
+	TypeSpec {
+		value_type: value_type.value_type,
+		optional: value_type.optional,
+	}
 }
 
 fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
@@ -353,10 +361,10 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 	assert_eq!(column_values(&frames, "x"), column_values(&frames, "y"));
 	assert_eq!(
 		column_type(&frames, "y"),
-		ValueType::Option(Box::new(ValueType::Digest {
+		TypeSpec::optional(ValueType::Digest {
 			inner: Box::new(ValueType::Float64),
 			accuracy: 10_000
-		}))
+		})
 	);
 }
 
@@ -496,7 +504,7 @@ fn an_empty_raw_input_gives_a_digest_of_the_declared_input_type() {
 	};
 	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
 		assert!(
-			ty == expected || ty == ValueType::Option(Box::new(expected.clone())),
+			ty.value_type == expected,
 			"{input} must give a digest of the declared duration input at the written accuracy, got {ty:?}"
 		);
 	}
@@ -533,7 +541,7 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 	};
 	let ty = column_type(&frames, "m");
 	assert!(
-		ty == expected || ty == ValueType::Option(Box::new(expected.clone())),
+		ty.value_type == expected,
 		"an all-none merge must keep the input digest type, got {ty:?}"
 	);
 	assert_eq!(column_values(&frames, "m").len(), 1, "the one group must come back");
@@ -557,7 +565,7 @@ fn a_merge_after_a_filter_that_removes_every_row_keeps_the_input_digest_type() {
 	};
 	let ty = column_type(&frames, "m");
 	assert!(
-		ty == expected || ty == ValueType::Option(Box::new(expected.clone())),
+		ty.value_type == expected,
 		"a merge over no rows must keep the input digest type, got {ty:?}"
 	);
 	assert!(column_values(&frames, "m").is_empty(), "a merge without by over no rows must give no row");

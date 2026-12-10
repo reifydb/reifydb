@@ -60,9 +60,7 @@ pub fn generators() -> Arc<VTable> {
 				Column {
 					id: DESCRIPTION,
 					name: "description".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Option(Box::new(
-						ValueType::Utf8,
-					))),
+					constraint: TypeConstraint::optional(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

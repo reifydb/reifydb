@@ -110,7 +110,7 @@ fn zero_rolling(
 			} => Value::Int64(0),
 			SlotKind::Sum => {
 				let declared = types.get(slot).cloned().flatten().unwrap_or_else(|| value.get_type());
-				match Value::zero_of(declared.inner_type()) {
+				match Value::zero_of(&declared) {
 					Some(zero) => zero,
 					None => {
 						return internal_err!(

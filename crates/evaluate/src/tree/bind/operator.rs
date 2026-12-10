@@ -167,8 +167,9 @@ impl Binder<'_, '_> {
 		let arith = self.ctx.arith();
 		let name = display_label(expression);
 		let name = name.text();
+		let untyped = left.is_untyped() && right.is_untyped();
 		let field = match (left.is_untyped(), right.is_untyped()) {
-			(true, true) => (name.to_string(), FieldType::default()),
+			(true, true) => (name.to_string(), FieldType::optional_any()),
 			(true, false) => typed_field(name, right.inner_type()?, true),
 			(false, true) => typed_field(name, left.inner_type()?, true),
 			(false, false) => typed_field(
@@ -182,17 +183,18 @@ impl Binder<'_, '_> {
 			),
 		};
 		let how = Arith::bind(op, &left.shape, &right.shape)?;
-		Ok(Node::new(
-			Kind::Arith {
-				op,
-				how,
-				left: Box::new(left),
-				right: Box::new(right),
-				arith,
-				fragment,
-			},
-			field,
-		)?)
+		let kind = Kind::Arith {
+			op,
+			how,
+			left: Box::new(left),
+			right: Box::new(right),
+			arith,
+			fragment,
+		};
+		match untyped {
+			true => Node::untyped(kind, &field.0),
+			false => Node::new(kind, field),
+		}
 	}
 
 	pub(super) fn compare(

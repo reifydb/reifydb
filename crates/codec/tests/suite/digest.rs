@@ -14,11 +14,16 @@ use reifydb_codec::{
 	reader::Reader,
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
-	typeinfo::{decode_value_type, encode_value_type},
+	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
 	value::{decode_value, encode_value},
 };
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	digest::Digest,
+	duration::Duration,
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+};
 use serde_json::json;
 use smallvec::{SmallVec, smallvec};
 
@@ -63,10 +68,10 @@ fn duration_digest(millis: &[i64]) -> Digest {
 	digest
 }
 
-fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (ValueType, Vec<Value>) {
-	let value_type = match rows.iter().all(Option::is_some) {
-		true => digest_type(inner.clone(), ACCURACY),
-		false => ValueType::Option(Box::new(digest_type(inner.clone(), ACCURACY))),
+fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (FieldType, Vec<Value>) {
+	let field_type = FieldType {
+		optional: !rows.iter().all(Option::is_some),
+		..FieldType::from(digest_type(inner.clone(), ACCURACY))
 	};
 	let values = rows
 		.into_iter()
@@ -75,12 +80,12 @@ fn digest_column(rows: Vec<Option<Digest>>, inner: ValueType) -> (ValueType, Vec
 			None => Value::none_of(digest_type(inner.clone(), ACCURACY)),
 		})
 		.collect();
-	(value_type, values)
+	(field_type, values)
 }
 
-fn frame((value_type, values): (ValueType, Vec<Value>)) -> Frame {
+fn frame((field_type, values): (FieldType, Vec<Value>)) -> Frame {
 	Frame {
-		layout: Arc::new(RowLayout::overlay([("d".to_string(), value_type.into())]).unwrap()),
+		layout: Arc::new(RowLayout::overlay([("d".to_string(), field_type)]).unwrap()),
 		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
 		op: None,
 	}
@@ -88,6 +93,7 @@ fn frame((value_type, values): (ValueType, Vec<Value>)) -> Frame {
 
 struct ColumnRead {
 	value_type: ValueType,
+	optional: bool,
 	values: Vec<Value>,
 }
 
@@ -105,7 +111,7 @@ impl ColumnRead {
 	}
 
 	fn is_nullable(&self) -> bool {
-		self.value_type.is_option()
+		self.optional
 	}
 
 	fn none_at(&self, row: usize) -> bool {
@@ -114,9 +120,10 @@ impl ColumnRead {
 }
 
 fn view(frame: &Frame) -> ColumnRead {
-	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+	let (_, field_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
 	ColumnRead {
-		value_type,
+		value_type: field_type.value_type,
+		optional: field_type.optional,
 		values,
 	}
 }
@@ -170,21 +177,20 @@ fn typeinfo_carries_inner_kind_and_accuracy_ppm_little_endian() {
 	assert_eq!(buf, vec![30, 18, 0x39, 0x30, 0, 0]);
 
 	let mut buf = Vec::new();
-	encode_value_type(&ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY))), &mut buf).unwrap();
+	encode_type_spec(&TypeSpec::optional(digest_type(ValueType::Float64, ACCURACY)), &mut buf).unwrap();
 	assert_eq!(buf, vec![(1 << 6) | 30, 3, 0x10, 0x27, 0, 0]);
 }
 
 #[test]
-fn typeinfo_round_trips_every_inner_type_under_option_layers() {
-	// Depth 4 goes through the extended tag, which must still reach the digest params.
+fn typeinfo_round_trips_every_inner_type_bare_and_optional() {
+	// The optional bit sits on the digest tag byte, so setting it must still reach the digest params.
 	for inner in SUPPORTED_INNER {
-		for depth in [0, 1, 3, 4] {
-			let ty = (0..depth)
-				.fold(digest_type(inner.clone(), 1_000), |ty, _| ValueType::Option(Box::new(ty)));
+		let ty = digest_type(inner.clone(), 1_000);
+		for item in [TypeSpec::bare(ty.clone()), TypeSpec::optional(ty)] {
 			let mut buf = Vec::new();
-			encode_value_type(&ty, &mut buf).unwrap();
+			encode_type_spec(&item, &mut buf).unwrap();
 			let mut reader = Reader::new(&buf);
-			assert_eq!(decode_value_type(&mut reader).unwrap(), ty, "{ty} did not survive typeinfo");
+			assert_eq!(decode_type_spec(&mut reader).unwrap(), item, "{item} did not survive typeinfo");
 		}
 	}
 }
@@ -244,7 +250,7 @@ fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression(
 		);
 		assert_eq!(
 			column.get_type(),
-			ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY))),
+			digest_type(ValueType::Float64, ACCURACY),
 			"the inner column must stay a digest column"
 		);
 	}
@@ -308,11 +314,11 @@ fn json_round_trip_keeps_digests_nones_and_column_params() {
 #[test]
 fn json_wire_type_names_digest_with_inner_type_and_accuracy() {
 	let ty = digest_type(ValueType::Duration, ACCURACY);
-	let rendered = to_json(&ty);
+	let rendered = to_json(&TypeSpec::bare(ty.clone()));
 	assert_eq!(rendered, json!({"id": "Digest", "underlying": {"id": "Duration"}, "accuracy": 10000}));
-	assert_eq!(from_json(&rendered), Ok(ty));
+	assert_eq!(from_json(&rendered), Ok(TypeSpec::bare(ty)));
 
-	let option = ValueType::Option(Box::new(digest_type(ValueType::Int32, 1_000)));
+	let option = TypeSpec::optional(digest_type(ValueType::Int32, 1_000));
 	assert_eq!(from_json(&to_json(&option)), Ok(option));
 }
 

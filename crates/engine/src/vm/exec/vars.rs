@@ -207,9 +207,5 @@ fn column_label(column: &LayoutColumn) -> String {
 }
 
 fn column_value_type(column: &LayoutColumn) -> ValueType {
-	column.field_type
-		.value_type
-		.as_ref()
-		.map(|value_type| value_type.inner_type().clone())
-		.unwrap_or(ValueType::Any)
+	column.field_type.value_type.clone()
 }

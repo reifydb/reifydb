@@ -5,24 +5,33 @@ use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
+	value_type::type_spec::TypeSpec,
 };
 
 use crate::{
 	error::{DecodeError, EncodeError},
 	reader::Reader,
-	typeinfo::{decode_value_type, encode_value_type},
+	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
 };
 
 pub fn encode_type_constraint_info(tc: &TypeConstraint, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	encode_value_type(&tc.get_type(), buf)?;
+	encode_type_spec(
+		&TypeSpec {
+			value_type: tc.get_type(),
+			optional: tc.is_optional(),
+		},
+		buf,
+	)?;
 	encode_constraint_info(tc.constraint().as_ref(), buf)
 }
 
 pub fn decode_type_constraint_info(r: &mut Reader) -> Result<TypeConstraint, DecodeError> {
-	let ty = decode_value_type(r)?;
-	Ok(match decode_constraint_info(r)? {
-		Some(constraint) => TypeConstraint::with_constraint(ty, constraint),
-		None => TypeConstraint::unconstrained(ty),
+	let item = decode_type_spec(r)?;
+	Ok(match (decode_constraint_info(r)?, item.optional) {
+		(Some(constraint), false) => TypeConstraint::with_constraint(item.value_type, constraint),
+		(Some(constraint), true) => TypeConstraint::optional_with_constraint(item.value_type, constraint),
+		(None, false) => TypeConstraint::unconstrained(item.value_type),
+		(None, true) => TypeConstraint::optional(item.value_type),
 	})
 }
 

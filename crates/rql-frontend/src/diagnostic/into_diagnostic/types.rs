@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::Diagnostic, fragment::Fragment, value::value_type::ValueType};
+use reifydb_value::{error::Diagnostic, fragment::Fragment, value::value_type::type_spec::TypeSpec};
 
 pub(crate) fn unrecognized_type(fragment: Fragment) -> Diagnostic {
 	let type_name = fragment.text().to_string();
@@ -35,7 +35,7 @@ pub(crate) fn unsupported_type_parameters(fragment: Fragment) -> Diagnostic {
 		}
 }
 
-pub(crate) fn digest_input_type_unsupported(inner: ValueType, fragment: Fragment) -> Diagnostic {
+pub(crate) fn digest_input_type_unsupported(inner: TypeSpec, fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 		code: "AST_013".to_string(),
 		rql: None,

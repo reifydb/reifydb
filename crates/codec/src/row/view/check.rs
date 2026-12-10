@@ -11,7 +11,7 @@ impl RowShape {
 			return Ok(());
 		};
 		let stored = field.constraint.get_type();
-		match stored.inner_type().is_readable_as(expected.inner_type()) {
+		match stored.is_readable_as(expected) {
 			true => Ok(()),
 			false => Err(FieldTypeMismatch {
 				index,
@@ -37,14 +37,9 @@ impl StoredFieldType for ValueType {
 					..
 				},
 			) => true,
-			(
-				ValueType::Option(_)
-				| ValueType::Enum(_)
-				| ValueType::List(_)
-				| ValueType::Record(_)
-				| ValueType::Tuple(_),
-				_,
-			) => false,
+			(ValueType::Enum(_) | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_), _) => {
+				false
+			}
 			(stored, expected) => stored == expected,
 		}
 	}

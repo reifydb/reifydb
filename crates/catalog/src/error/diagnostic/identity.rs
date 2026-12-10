@@ -16,7 +16,7 @@ pub(crate) fn identity_attribute_type_unsupported(
 			fragment,
 			label: Some("unsupported user attribute type".to_string()),
 			help: Some(
-				"`any`, `option` and `digest` types are not supported; attributes are inherently optional (unset reads as none) and a digest has no user attribute encoding"
+				"`any` and `digest` types are not supported; a digest has no user attribute encoding"
 					.to_string(),
 			),
 			column: None,
@@ -40,6 +40,24 @@ pub(crate) fn identity_attribute_value_invalid(
 		label: Some("invalid user attribute value".to_string()),
 		help: Some(format!(
 			"the attribute `{}` is of type `{}`; provide a `{}` value or bind a parameter of that type",
+			name, expected, expected
+		)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn identity_attribute_value_none(name: String, expected: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_141".to_string(),
+		rql: None,
+		message: format!("user attribute `{}` expects `{}`, found none", name, expected),
+		fragment,
+		label: Some("none for a user attribute".to_string()),
+		help: Some(format!(
+			"the attribute `{}` is of type `{}`; provide a `{}` value or remove the attribute instead",
 			name, expected, expected
 		)),
 		column: None,
@@ -260,6 +278,23 @@ pub(crate) fn missing_method_setting(method: String, key: String) -> Diagnostic 
 		fragment: Fragment::None,
 		label: Some("missing setting".to_string()),
 		help: Some(format!("add {}: '<value>' to the WITH block", key)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn identity_attribute_optional(name: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_144".to_string(),
+		rql: None,
+		message: format!("user attribute `{}` cannot be optional", name),
+		fragment,
+		label: Some("optional user attribute type".to_string()),
+		help: Some(
+			"attributes are inherently optional (unset reads as none); declare the type bare".to_string()
+		),
 		column: None,
 		notes: vec![],
 		cause: None,

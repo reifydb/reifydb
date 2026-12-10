@@ -29,6 +29,9 @@ macro_rules! coerce_temporal {
 							found: ValueType::Utf8,
 						}
 					}),
+					_ if value.is_none() => Err(FromValueError::NoneValue {
+						expected: $expected,
+					}),
 					_ => Err(FromValueError::TypeMismatch {
 						expected: $expected,
 						found: value.get_type(),
@@ -65,6 +68,9 @@ macro_rules! coerce_int {
 					Value::Uint128(v) => {
 						<$t>::try_from(*v).map_err(|_| out_of_range(v.to_string()))
 					}
+					_ if value.is_none() => Err(FromValueError::NoneValue {
+						expected: $expected,
+					}),
 					_ => Err(FromValueError::TypeMismatch {
 						expected: $expected,
 						found: value.get_type(),
@@ -104,6 +110,9 @@ impl TryFromValueCoerce for f32 {
 			Value::Uint32(v) => Ok(*v as f32),
 			Value::Uint64(v) => Ok(*v as f32),
 			Value::Uint128(v) => Ok(*v as f32),
+			_ if value.is_none() => Err(FromValueError::NoneValue {
+				expected: ValueType::Float32,
+			}),
 			_ => Err(FromValueError::TypeMismatch {
 				expected: ValueType::Float32,
 				found: value.get_type(),
@@ -129,6 +138,9 @@ impl TryFromValueCoerce for f64 {
 			Value::Uint32(v) => Ok(*v as f64),
 			Value::Uint64(v) => Ok(*v as f64),
 			Value::Uint128(v) => Ok(*v as f64),
+			_ if value.is_none() => Err(FromValueError::NoneValue {
+				expected: ValueType::Float64,
+			}),
 			_ => Err(FromValueError::TypeMismatch {
 				expected: ValueType::Float64,
 				found: value.get_type(),

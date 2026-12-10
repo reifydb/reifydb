@@ -116,6 +116,7 @@ fn seen_keys<'d>(
 	Ok(keys)
 }
 
+#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 fn key_numbers<'a>(
 	diff: &'a Diff,
 	key: RowKey<'_>,

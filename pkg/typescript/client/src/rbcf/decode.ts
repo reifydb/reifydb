@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import type { FixedPointKind, FixedPointType, Type } from "@reifydb/core";
-import { FIXED_POINT_NARROW_PRECISION, fixedPointType, noneMarker } from "@reifydb/core";
+import type { FixedPointKind, FixedPointType, OptionType, Type } from "@reifydb/core";
+import { FIXED_POINT_NARROW_PRECISION, NONE_VALUE, fixedPointType } from "@reifydb/core";
 
 import {
     COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, FRAME_HEADER_SIZE,
     MESSAGE_HEADER_SIZE,
-    RBCF_MAGIC, RBCF_VERSION, TAG_DEPTH_SHIFT, TAG_KIND_MASK, TYPE_CODE, dictIndexWidthFromFlags, typeNameFromCode,
+    RBCF_MAGIC, RBCF_VERSION, TAG_FREE_BIT, TAG_KIND_MASK, TAG_OPTIONAL_BIT, TYPE_CODE, dictIndexWidthFromFlags, typeNameFromCode,
 } from "./format";
 import { BinaryReader } from "./reader";
 import { decodeBitvec } from "./nones";
 import { digitCount, formatFixedPoint } from "./values";
 import type { WireColumn, WireFrame } from "./types";
-import { decodeDigestPlain, decodePlain, decodePlainFixedPoint } from "./encoding/plain";
+import { decodeAny, decodeDigestPlain, decodePlain, decodePlainFixedPoint } from "./encoding/plain";
 import { decodeDict } from "./encoding/dict";
 import { decodeRle, decodeRleFixedPoint } from "./encoding/rle";
 import { decodeDelta, decodeDeltaFixedPoint, decodeDeltaRle } from "./encoding/delta";
@@ -78,7 +78,6 @@ function decodeColumn(r: BinaryReader): WireColumn {
 
     const encoding = encodingByte as ColumnEncoding;
     const hasNones = (flags & COL_FLAG_HAS_NONES) !== 0;
-    const depth = typeCode >> TAG_DEPTH_SHIFT;
 
     const name = r.utf8(nameLen);
     const namePad = (4 - (nameLen % 4)) % 4;
@@ -89,20 +88,27 @@ function decodeColumn(r: BinaryReader): WireColumn {
     const offsetsBytes = r.bytes(offsetsLen);
     const extraBytes = r.bytes(extraLen);
 
-    const bitmapLen = (rowCount + 7) >> 3;
-    if (nonesLen !== depth * bitmapLen) {
+    const typeHex = typeCode.toString(16).toUpperCase().padStart(2, "0");
+    if ((typeCode & TAG_FREE_BIT) !== 0) {
+        throw new Error(`RBCF: column '${name}' has unknown type code 0x${typeHex}`);
+    }
+    if ((typeCode & TAG_OPTIONAL_BIT) !== 0) {
         throw new Error(
-            `RBCF: column '${name}' nones length ${nonesLen} disagrees with option depth ${depth} ` +
-            `and row count ${rowCount} (expected ${depth * bitmapLen})`
+            `RBCF: column '${name}' type code 0x${typeHex} sets the optional bit, ` +
+            `but a column is optional only through the has-nones flag`
         );
     }
-    if (hasNones !== depth > 0) {
-        throw new Error(`RBCF: column '${name}' has-nones flag disagrees with option depth ${depth}`);
+    const maskLen = hasNones ? (rowCount + 7) >> 3 : 0;
+    if (nonesLen !== maskLen) {
+        throw new Error(
+            `RBCF: column '${name}' nones length ${nonesLen} disagrees with the has-nones flag ` +
+            `and row count ${rowCount} (expected ${maskLen})`
+        );
     }
 
     const kind = typeCode & TAG_KIND_MASK;
     const baseName = typeNameFromCode(kind);
-    let type: Type = baseName as Type;
+    let type: Exclude<Type, OptionType> = baseName as Exclude<Type, OptionType>;
     let payload: string[];
 
     try {
@@ -115,8 +121,13 @@ function decodeColumn(r: BinaryReader): WireColumn {
                 throw new Error(`digest column must use plain encoding, found ${ColumnEncoding[encoding] ?? encoding}`);
             }
             const digest = decodeDigestPlain(rowCount, dataBytes, offsetsBytes, extraBytes);
+            refuseBareNones(baseName, hasNones, digest.payload.filter((cell) => cell === "").length);
             type = digest.type;
             payload = digest.payload;
+        } else if (kind === TYPE_CODE.Any && (encoding === ColumnEncoding.Plain || encoding === ColumnEncoding.BitPack)) {
+            const any = decodeAny(rowCount, dataBytes);
+            refuseBareNones(baseName, hasNones, any.nones);
+            payload = any.payload;
         } else if (kind === TYPE_CODE.Decimal) {
             const fixed = decodeFixedPointColumn(baseName as FixedPointKind, encoding, rowCount, dataBytes, extraBytes);
             type = fixed.type;
@@ -129,19 +140,20 @@ function decodeColumn(r: BinaryReader): WireColumn {
         throw new Error(`RBCF: column '${name}' decode failed: ${msg}`);
     }
 
-    const defined = new Array<boolean>(rowCount).fill(true);
-    for (let layer = 0; layer < depth; layer++) {
-        const bits = decodeBitvec(nonesBytes.subarray(layer * bitmapLen, (layer + 1) * bitmapLen), rowCount);
-        const marker = noneMarker(layer);
+    if (hasNones) {
+        const defined = decodeBitvec(nonesBytes, rowCount);
         for (let i = 0; i < rowCount; i++) {
-            if (!defined[i] || bits[i]) continue;
-            defined[i] = false;
-            payload[i] = marker;
+            if (!defined[i]) payload[i] = NONE_VALUE;
         }
-        type = { Option: type };
     }
 
-    return { name, type, payload };
+    return { name, type: hasNones ? { Option: type } : type, payload };
+}
+
+function refuseBareNones(typeName: string, hasNones: boolean, nones: number): void {
+    if (!hasNones && nones > 0) {
+        throw new Error(`column of type ${typeName} holds ${nones} none cells but has no option layer`);
+    }
 }
 
 function decodeEnumName(extra: Uint8Array): { name: string; rest: Uint8Array } {

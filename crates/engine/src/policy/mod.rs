@@ -137,10 +137,7 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 		};
 		let condition = RowExpr::bind(expr, &RowLayout::empty(), &ctx)?;
 		let answer = condition.eval(&overlay_row([]), &statement)?;
-		let is_bool = condition
-			.field_type()?
-			.value_type
-			.is_some_and(|value_type| value_type.inner_type() == &ValueType::Bool);
+		let is_bool = condition.field_type()?.value_type == ValueType::Bool;
 		Ok(is_bool && matches!(answer, Value::Bool(true)))
 	}
 }

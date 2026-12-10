@@ -65,6 +65,8 @@ pub use reifydb_value as value;
 use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 use reifydb_value::value::queue::claim_count::ClaimCount;
+#[cfg(any(feature = "http", feature = "ws"))]
+use reifydb_value::value::value_type::type_spec::TypeSpec;
 pub use reifydb_value::{
 	params::Params,
 	value::{
@@ -159,7 +161,10 @@ fn value_to_wire(value: Value) -> WireValue {
 	while let Value::Any(inner) = value {
 		value = *inner;
 	}
-	let r#type = value.get_type();
+	let r#type = TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	};
 	let json = value_to_json(&value, &r#type);
 	WireValue {
 		r#type: WireValueType(r#type),

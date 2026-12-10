@@ -26,6 +26,9 @@ fn multiplying_two_wide_scale_decimal_columns_keeps_six_fraction_digits() {
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");
-	assert_eq!(value_type, ValueType::decimal(Precision::new(76), Scale::new(6)));
+	assert_eq!(
+		(value_type.value_type, value_type.optional),
+		(ValueType::decimal(Precision::new(76), Scale::new(6)), false)
+	);
 	assert_eq!(values[0].to_string(), "2.250000");
 }

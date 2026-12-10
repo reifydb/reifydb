@@ -10,7 +10,11 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{
+		Value,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 struct ReportsNoneArguments {
@@ -18,10 +22,10 @@ struct ReportsNoneArguments {
 }
 
 impl Procedure for ReportsNoneArguments {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(vec![
-			("saw_none".to_string(), ValueType::Bool),
-			("arg".to_string(), ValueType::Option(Box::new(ValueType::Int32))),
+			("saw_none".to_string(), TypeSpec::bare(ValueType::Bool)),
+			("arg".to_string(), TypeSpec::optional(ValueType::Int32)),
 		])
 	}
 }
@@ -87,7 +91,7 @@ fn a_procedure_with_a_none_argument_runs_and_sees_the_none() {
 	assert_eq!(output.rows.len(), 1, "the body must run and answer its one row");
 	assert_eq!(
 		output.columns[0],
-		("saw_none".to_string(), ValueType::Bool),
+		("saw_none".to_string(), TypeSpec::bare(ValueType::Bool)),
 		"the column must come from the body with no none layer, not a none stand-in"
 	);
 	assert_eq!(cell(&output, 0, 0), Value::Bool(true), "the body must see the none argument");

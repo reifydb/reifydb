@@ -15,7 +15,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}},
 };
 use tracing::warn;
 
@@ -40,7 +40,7 @@ impl StorageAdvanceProcedure {
 }
 
 impl Procedure for StorageAdvanceProcedure {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(advance_columns())
 	}
 }
@@ -79,7 +79,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for StorageAdvanceProcedure {
 					procedure: Fragment::internal(NAME),
 					argument_index: 1,
 					expected: vec![ValueType::DateTime],
-					actual: other.get_type(),
+					actual: TypeSpec::bare(other.get_type()),
 				});
 			}
 		};
@@ -121,7 +121,7 @@ fn identifiers(objects: &Value) -> Result<Vec<String>, RoutineError> {
 							procedure: Fragment::internal(NAME),
 							argument_index: 0,
 							expected: vec![ValueType::Utf8],
-							actual: other.get_type(),
+							actual: TypeSpec::bare(other.get_type()),
 						});
 					}
 				}
@@ -132,7 +132,7 @@ fn identifiers(objects: &Value) -> Result<Vec<String>, RoutineError> {
 				procedure: Fragment::internal(NAME),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	}
@@ -276,10 +276,10 @@ fn output(asserted: &[(String, ObjectId)], at: DateTime) -> ProcedureOutput {
 	}
 }
 
-fn advance_columns() -> Vec<(String, ValueType)> {
+fn advance_columns() -> Vec<(String, TypeSpec)> {
 	named_columns(&[
-		("object", ValueType::Utf8),
-		("object_id", ValueType::Uint64),
-		("complete_through", ValueType::DateTime),
+		("object", TypeSpec::bare(ValueType::Utf8)),
+		("object_id", TypeSpec::bare(ValueType::Uint64)),
+		("complete_through", TypeSpec::bare(ValueType::DateTime)),
 	])
 }

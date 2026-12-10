@@ -24,7 +24,11 @@ use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{
+		Value,
+		datetime::DateTime,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const GATE: OperatorId = OperatorId(1);
@@ -72,7 +76,7 @@ fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_gate_drops_none_false_and_non_boolean_rows() {
 	// Only true may open the gate, and between must answer per row over a nullable column.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let rows = rows_of(
 		&layout,
 		vec![
@@ -97,7 +101,7 @@ fn the_gate_drops_none_false_and_non_boolean_rows() {
 #[test]
 fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 	// The error must come back on every apply, otherwise a later batch opens a broken gate.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let mut operator = gate(&layout, "a > 'x'");
 	let none = || {
 		vec![(

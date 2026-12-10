@@ -5,7 +5,10 @@ use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{Arity, Generator, Routine, RoutineInfo, context::GeneratorContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub struct GenerateSeries {
@@ -103,7 +106,7 @@ impl Generator for GenerateSeries {
 		Arity::Exact(2)
 	}
 
-	fn output(&self, _call: &Fragment, _input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
-		vec![("value".to_string(), ValueType::Int32)]
+	fn output(&self, _call: &Fragment, _input_types: &[TypeSpec]) -> Vec<(String, TypeSpec)> {
+		vec![("value".to_string(), TypeSpec::bare(ValueType::Int32))]
 	}
 }

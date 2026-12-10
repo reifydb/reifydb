@@ -6,15 +6,18 @@ use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 	value_call::assert_declared_columns,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 struct DeclaresInt32AnswersUtf8 {
 	info: RoutineInfo,
 }
 
 impl Procedure for DeclaresInt32AnswersUtf8 {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
-		Some(vec![("n".to_string(), ValueType::Int32)])
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
+		Some(vec![("n".to_string(), TypeSpec::bare(ValueType::Int32))])
 	}
 }
 
@@ -46,7 +49,7 @@ fn an_answered_column_type_that_differs_from_the_declared_one_trips_the_check() 
 		info: RoutineInfo::new("test::declares_int32"),
 	};
 	let answer = ProcedureOutput {
-		columns: vec![("n".to_string(), ValueType::Utf8)],
+		columns: vec![("n".to_string(), TypeSpec::bare(ValueType::Utf8))],
 		rows: vec![Row::new(Default::default(), [Value::Utf8("one".to_string())].into_iter().collect())],
 	};
 	assert_declared_columns(&procedure, &answer)

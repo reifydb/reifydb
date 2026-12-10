@@ -106,7 +106,7 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 	let mut columns = Vec::new();
 	for (field, array) in bound.stored_fields().into_iter().zip(stored) {
 		columns.push(ColumnChunks::single(
-			field.field_type.value_type.clone().unwrap(),
+			field.field_type.value_type.clone(),
 			field.nullable,
 			field.field_type.clone(),
 			array,

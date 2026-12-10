@@ -12,7 +12,10 @@
               "true",
               "false"
             ],
-            "type": "Bool"
+            "type": {
+              "optional": false,
+              "value_type": "Bool"
+            }
           }
         ]
       }
@@ -25,7 +28,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Bool"
+            "type": {
+              "optional": false,
+              "value_type": "Bool"
+            }
           }
         ]
       }
@@ -40,7 +46,10 @@
             "payload": [
               "true"
             ],
-            "type": "Bool"
+            "type": {
+              "optional": false,
+              "value_type": "Bool"
+            }
           }
         ]
       }
@@ -61,7 +70,8 @@
               "false"
             ],
             "type": {
-              "Option": "Bool"
+              "optional": true,
+              "value_type": "Bool"
             }
           }
         ]
@@ -78,7 +88,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Bool"
+              "optional": true,
+              "value_type": "Bool"
             }
           }
         ]
@@ -143,7 +154,10 @@
               "false",
               "false"
             ],
-            "type": "Bool"
+            "type": {
+              "optional": false,
+              "value_type": "Bool"
+            }
           }
         ]
       }

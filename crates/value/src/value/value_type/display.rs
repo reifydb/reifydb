@@ -41,7 +41,6 @@ impl Display for ValueType {
 				precision,
 				scale,
 			} => write!(f, "Decimal({precision}, {scale})"),
-			ValueType::Option(inner) => write!(f, "Option({inner})"),
 			ValueType::Any => f.write_str("Any"),
 			ValueType::DictionaryId => f.write_str("DictionaryId"),
 			ValueType::List(inner) => write!(f, "List({inner})"),

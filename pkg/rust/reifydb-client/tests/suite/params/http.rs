@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_client::{HttpClient, Value, ValueType, WireFormat};
 use reifydb_codec::frame::Frame;
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::value_type::type_spec::TypeSpec};
 use tokio::runtime::Runtime;
 
 use super::{assert_echoed, list_of_records, named, named_as, option, ordinal};
@@ -36,10 +36,10 @@ where
 fn a_present_int32_param_echoes_as_int32() {
 	run(|client| async move {
 		let frames = client.query("MAP { v: $1 }", Some(ordinal(Value::Int32(5)))).await.unwrap();
-		assert_echoed(&frames, ValueType::Int32, Value::Int32(5));
+		assert_echoed(&frames, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
 
 		let frames = client.query("MAP { v: $v }", Some(named(Value::Int32(5)))).await.unwrap();
-		assert_echoed(&frames, ValueType::Int32, Value::Int32(5));
+		assert_echoed(&frames, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
 	});
 }
 
@@ -55,21 +55,6 @@ fn a_none_of_int32_param_echoes_as_a_none_of_int32() {
 	});
 }
 
-#[test]
-fn a_none_of_option_int32_param_echoes_as_a_none_of_int32() {
-	// The wire carries the two-layer type Option(Option(Int32)), and the server decodes it into
-	// a none of Option(Int32); the engine then folds the outer none into the column, so the
-	// echoed column is a single-layer Option(Int32) holding a none of Int32.
-	run(|client| async move {
-		let none = Value::none_of(option(ValueType::Int32));
-		let frames = client.query("MAP { v: $1 }", Some(ordinal(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int32), Value::none_of(ValueType::Int32));
-
-		let frames = client.query("MAP { v: $v }", Some(named(none))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int32), Value::none_of(ValueType::Int32));
-	});
-}
-
 fn regions() -> Value {
 	list_of_records(vec![
 		vec![("id", Value::Utf8("us".to_string())), ("label", Value::Utf8("US".to_string()))],
@@ -77,11 +62,11 @@ fn regions() -> Value {
 	])
 }
 
-fn regions_type() -> ValueType {
-	ValueType::List(Box::new(ValueType::Record(vec![
-		("id".to_string(), ValueType::Utf8),
-		("label".to_string(), ValueType::Utf8),
-	])))
+fn regions_type() -> TypeSpec {
+	TypeSpec::bare(ValueType::List(Box::new(TypeSpec::bare(ValueType::Record(vec![
+		("id".to_string(), TypeSpec::bare(ValueType::Utf8)),
+		("label".to_string(), TypeSpec::bare(ValueType::Utf8)),
+	])))))
 }
 
 #[test]

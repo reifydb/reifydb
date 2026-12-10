@@ -347,12 +347,14 @@ fn stored_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 			Ok(LayoutColumn {
 				name: field.name.clone(),
 				field_type: FieldType {
-					value_type: Some(field.constraint.get_type()),
+					value_type: field.constraint.get_type(),
+					optional: field.constraint.is_optional(),
+					bytes_max: None,
 					dictionary_id: match field.constraint.constraint() {
 						Some(Constraint::Dictionary(id, _)) => Some(*id),
 						_ => None,
 					},
-					..FieldType::default()
+					sumtype: None,
 				},
 				slot: RowSlot::Base {
 					base: 0,

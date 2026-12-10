@@ -5,7 +5,7 @@ use reifydb_core::value::arith::ArithOp;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::{
 	math::arith::{
@@ -50,10 +50,10 @@ impl<'a> Routine<FunctionContext<'a>> for SubNone {
 		}
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		match arith_return_type_of(args, ArithOp::Sub, ArithShape::Two) {
-			value_type @ ValueType::Option(_) => value_type,
-			value_type => ValueType::Option(Box::new(value_type)),
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		TypeSpec {
+			optional: true,
+			..arith_return_type_of(args, ArithOp::Sub, ArithShape::Two)
 		}
 	}
 

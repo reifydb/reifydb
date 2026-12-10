@@ -12,10 +12,17 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
+
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -31,9 +38,9 @@ fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 
 fn call(function: impl Function, rows: usize, arity: usize) -> Vec<Value> {
 	let args = vec![Value::none(); arity];
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(&function, &input_types);
-	(0..rows).map(|_| call_value(&function, &mut ctx(&input_types), &args, None, &declared).unwrap()).collect()
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(&function, &specs);
+	(0..rows).map(|_| call_value(&function, &mut ctx(&specs), &args, None, &declared).unwrap()).collect()
 }
 
 #[test]

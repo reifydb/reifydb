@@ -32,13 +32,15 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		identity::IdentityId,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
 type Column = (ValueType, Vec<Value>);
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+type Answer = (TypeSpec, Vec<Value>);
+
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -52,21 +54,22 @@ fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	}
 }
 
-fn call(function: impl Function, args: Vec<Column>) -> Result<Column, RoutineError> {
+fn call(function: impl Function, args: Vec<Column>) -> Result<Answer, RoutineError> {
 	let input_types: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
-	let declared = result_type(&function, &input_types);
+	let specs: Vec<TypeSpec> = input_types.iter().cloned().map(TypeSpec::bare).collect();
+	let declared = result_type(&function, &specs);
 	let row_count = args.first().map_or(0, |(_, values)| values.len());
 	let mut out = Vec::with_capacity(row_count);
 	for row in 0..row_count {
 		let values: Vec<Value> = args.iter().map(|(_, values)| values[row].clone()).collect();
-		out.push(call_value(&function, &mut ctx(&input_types), &values, None, &declared)?);
+		out.push(call_value(&function, &mut ctx(&specs), &values, None, &declared)?);
 	}
 	Ok((declared, out))
 }
 
-fn aggregate(function: impl Function, data: Column) -> Result<Column, RoutineError> {
+fn aggregate(function: impl Function, data: Column) -> Result<Answer, RoutineError> {
 	let (input_type, values) = data;
-	let input_types = [input_type];
+	let input_types = [TypeSpec::bare(input_type)];
 	let mut accumulator =
 		function.accumulator(&mut ctx(&input_types), &[]).unwrap().expect("the function must be an aggregate");
 	for value in values {
@@ -111,7 +114,7 @@ fn add_takes_the_wider_scale_and_one_more_integer_digit() {
 	// decimal(10,2) + decimal(5,1): 8 + 1 integer digits at scale 2, not the promoted decimal(76, 2).
 	let out = call(Add::new(), vec![decimal(10, 2, &["1.25"]), decimal(5, 1, &["2.5"])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(11, 2));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(11, 2)));
 	assert_eq!(view.1[0].as_string(), "3.75");
 }
 
@@ -120,7 +123,7 @@ fn mul_adds_the_scales() {
 	// A product rounded back to the common scale would print 3.13 instead of the exact 3.125.
 	let out = call(Mul::new(), vec![decimal(4, 2, &["1.25"]), decimal(3, 1, &["2.5"])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(7, 3));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(7, 3)));
 	assert_eq!(view.1[0].as_string(), "3.125");
 }
 
@@ -129,7 +132,7 @@ fn div_keeps_at_least_six_fraction_digits() {
 	// An integer divisor must not drop the quotient to scale 1 (0.3) or truncate the sixth digit.
 	let out = call(Div::new(), vec![decimal(4, 1, &["1.0", "2.0"]), int32([3, 3])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(9, 6));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(9, 6)));
 	assert_eq!(view.1[0].as_string(), "0.333333");
 	assert_eq!(view.1[1].as_string(), "0.666667");
 }
@@ -139,7 +142,7 @@ fn saturating_div_by_zero_stays_within_the_result_precision() {
 	// A saturated row wider than decimal(9, 6) would panic in the column builder instead of being clamped.
 	let out = call(DivSaturate::new(), vec![int(3, &[5, -5, 9]), int(3, &[0, 0, 3])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(9, 6));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(9, 6)));
 	assert!(!matches!(view.1[0], Value::None { .. }) && !matches!(view.1[1], Value::None { .. }));
 	for row in 0..2 {
 		let text = view.1[row].as_string();
@@ -161,7 +164,7 @@ fn sum_of_decimals_keeps_the_scale_at_full_precision() {
 	// A sum typed as the input decimal(4,2) could not hold 99.99 + 99.99.
 	let out = aggregate(Sum::new(), decimal(4, 2, &["99.99", "99.99"])).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(76, 2));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(76, 2)));
 	assert_eq!(view.1[0].as_string(), "199.98");
 }
 
@@ -170,7 +173,7 @@ fn avg_of_integers_has_six_fraction_digits() {
 	// The average follows the division rule, so 3 / 2 keeps its half.
 	let out = aggregate(Avg::new(), int32([1, 2])).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(76, 6));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(76, 6)));
 	assert_eq!(view.1[0].as_string(), "1.500000");
 }
 
@@ -179,7 +182,7 @@ fn ceil_keeps_precision_and_scale() {
 	// Rounding must still hand back the input decimal(5,2), not a scale 0 decimal.
 	let out = call(Ceil::new(), vec![decimal(5, 2, &["1.21", "-1.21"])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(5, 2));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(5, 2)));
 	assert_eq!(view.1[0].as_string(), "2.00");
 	assert_eq!(view.1[1].as_string(), "-1.00");
 }
@@ -213,7 +216,7 @@ fn round_to_negative_digits_rounds_to_tens_at_the_column_scale() {
 	// A negative digit count must round left of the point, and the row must stay at scale 2.
 	let out = call(Round::new(), vec![decimal(6, 2, &["123.45", "125.00"]), int32([-1, -1])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(6, 2));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(6, 2)));
 	assert_eq!(view.1[0].as_string(), "120.00");
 	assert_eq!(view.1[1].as_string(), "130.00");
 }
@@ -231,7 +234,7 @@ fn abs_keeps_precision_and_scale() {
 	// abs must not reset the column to the default decimal(76, 10).
 	let out = call(Abs::new(), vec![decimal(5, 2, &["-1.50", "2.25"])]).unwrap();
 	let view = &out;
-	assert_eq!(view.0, decimal_type(5, 2));
+	assert_eq!(view.0, TypeSpec::bare(decimal_type(5, 2)));
 	assert_eq!(view.1[0].as_string(), "1.50");
 	assert_eq!(view.1[1].as_string(), "2.25");
 }

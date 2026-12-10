@@ -100,14 +100,12 @@ impl OperatorMetadata for ReadsSizeAsInt {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "total",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "total",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

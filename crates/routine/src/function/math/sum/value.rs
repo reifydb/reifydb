@@ -9,57 +9,19 @@ use reifydb_value::{
 		Value,
 		constraint::precision::Precision,
 		decimal::Decimal,
-		value_type::{ValueType, field::FieldType, input_types::InputTypes},
+		value_type::{ValueType, field::FieldType, input_types::InputTypes, type_spec::TypeSpec},
 	},
 };
 
-pub(crate) fn input_type(value: &Value) -> ValueType {
-	match value {
-		Value::None {
-			inner,
-		} => inner.clone(),
-		other => other.get_type(),
-	}
-}
-
-pub(crate) fn column_type(value: &Value) -> ValueType {
-	match value {
-		Value::None {
-			inner:
-				ValueType::Any
-				| ValueType::Digest {
-					..
-				}
-				| ValueType::List(_)
-				| ValueType::Record(_)
-				| ValueType::Tuple(_),
-		} => value.get_type(),
-		other => input_type(other),
-	}
-}
-
-pub(crate) fn split_type(declared: &ValueType) -> ValueType {
-	match declared {
-		ValueType::Option(inner) if !matches!(**inner, ValueType::Any | ValueType::Digest { .. }) => {
-			inner.as_ref().clone()
-		}
-		other => other.clone(),
-	}
-}
-
 pub(crate) fn declared_split_type(ctx: &FunctionContext, argument_index: usize) -> Option<ValueType> {
-	ctx.input_types.get(argument_index).map(split_type)
+	ctx.input_types.get(argument_index).map(|spec| spec.value_type.clone())
 }
 
 pub(crate) fn first_input_type(declared: Option<&ValueType>, value: &Value) -> ValueType {
 	match declared {
-		Some(declared) => declared.inner_type().clone(),
-		None => input_type(value),
+		Some(declared) => declared.clone(),
+		None => value.get_type(),
 	}
-}
-
-pub(crate) fn declared_input_type(declared: &mut Option<ValueType>) -> Option<ValueType> {
-	declared.take().map(|declared| declared.inner_type().clone())
 }
 
 pub(crate) fn actual_type(declared: Option<&ValueType>, value: &Value) -> ValueType {
@@ -70,7 +32,7 @@ pub(crate) fn actual_type(declared: Option<&ValueType>, value: &Value) -> ValueT
 				..
 			},
 		)
-		| (None, _) => column_type(value),
+		| (None, _) => value.get_type(),
 		(Some(declared), _) => declared.clone(),
 	}
 }
@@ -85,7 +47,7 @@ pub(crate) fn not_numeric(
 		function: function.clone(),
 		argument_index,
 		expected: InputTypes::numeric().expected_at(0).to_vec(),
-		actual: actual_type(declared, value),
+		actual: TypeSpec::bare(actual_type(declared, value)),
 	}
 }
 
@@ -120,25 +82,16 @@ pub(crate) fn fitted(value_type: &ValueType, value: Value) -> Value {
 	}
 }
 
-pub(crate) fn accumulator_field(
-	input: &FieldType,
-	untyped: ValueType,
-	output: impl FnOnce(ValueType) -> ValueType,
-) -> FieldType {
-	let (bare, optional) = match &input.value_type {
-		Some(value_type) => (value_type.inner_type().clone(), value_type.is_option()),
-		None => (untyped, true),
-	};
-	let value_type = output(bare);
-	FieldType::from(match optional {
-		true => ValueType::Option(Box::new(value_type)),
-		false => value_type,
-	})
+pub(crate) fn accumulator_field(input: &FieldType, output: impl FnOnce(ValueType) -> ValueType) -> FieldType {
+	FieldType {
+		optional: input.optional,
+		..FieldType::from(output(input.value_type.clone()))
+	}
 }
 
-pub(crate) fn optional_if_none(value_type: ValueType, values: &[(GroupId, Value)]) -> ValueType {
-	match values.iter().any(|(_, value)| matches!(value, Value::None { .. })) {
-		true => ValueType::Option(Box::new(value_type)),
-		false => value_type,
+pub(crate) fn optional_if_none(value_type: ValueType, values: &[(GroupId, Value)]) -> TypeSpec {
+	TypeSpec {
+		value_type,
+		optional: values.iter().any(|(_, value)| value.is_none()),
 	}
 }

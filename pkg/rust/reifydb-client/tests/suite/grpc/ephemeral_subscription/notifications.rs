@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_client::{ChangeKind, EphemeralSubscriptionConfig, Value, ValueType};
+use reifydb_value::value::value_type::type_spec::TypeSpec;
 
 use super::{EphemeralSubscriptionTestHarness, TestContext, find_column};
 
@@ -103,15 +104,15 @@ fn test_recv_preserves_data_types() {
 
 		let id_col = find_column(frame, "id").unwrap();
 		assert_eq!(id_col.1[0].clone(), Value::Int32(42));
-		assert_eq!(id_col.0.clone(), ValueType::Int32, "id should be Int32");
+		assert_eq!(id_col.0.clone(), TypeSpec::bare(ValueType::Int32), "id should be Int32");
 
 		let value_col = find_column(frame, "value").unwrap();
 		assert_eq!(value_col.1[0].clone(), Value::Int64(9999999999));
-		assert_eq!(value_col.0.clone(), ValueType::Int64, "value should be Int64");
+		assert_eq!(value_col.0.clone(), TypeSpec::bare(ValueType::Int64), "value should be Int64");
 
 		let name_col = find_column(frame, "name").unwrap();
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("test".to_string()));
-		assert_eq!(name_col.0.clone(), ValueType::Utf8, "name should be Utf8");
+		assert_eq!(name_col.0.clone(), TypeSpec::bare(ValueType::Utf8), "name should be Utf8");
 
 		Ok(())
 	});

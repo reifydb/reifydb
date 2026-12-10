@@ -54,7 +54,7 @@ impl RowShape {
 
 	fn check_digest_type(&self, index: usize, digest: &Digest) {
 		let field = &self.fields()[index];
-		match field.constraint.get_type().inner_type() {
+		match &field.constraint.get_type() {
 			ValueType::Digest {
 				inner,
 				accuracy,

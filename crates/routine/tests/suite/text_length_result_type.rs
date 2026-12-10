@@ -13,8 +13,15 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -31,8 +38,8 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 }
 
 fn call(function: &dyn Function, name: &str, args: &[Value]) -> Result<Value, RoutineError> {
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(function, &input_types);
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(function, &specs);
 	call_value(function, &mut ctx(name), args, None, &declared)
 }
 
@@ -64,5 +71,5 @@ fn text_length_of_an_empty_column_answers_an_empty_non_nullable_int32() {
 	// An empty input must not gain a none mask, otherwise the column turns into an optional type.
 	let routine = TextLength::new();
 
-	assert_eq!(result_type(&routine, &[ValueType::Utf8]), ValueType::Int32);
+	assert_eq!(result_type(&routine, &[TypeSpec::bare(ValueType::Utf8)]), TypeSpec::bare(ValueType::Int32));
 }

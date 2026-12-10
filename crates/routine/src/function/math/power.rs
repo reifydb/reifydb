@@ -10,12 +10,12 @@ use reifydb_value::{
 	value::{
 		Value,
 		decimal::{Decimal, unscaled},
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
 use crate::function::{
-	math::value::{bare_value_type, coerce_value, ensure_numeric_value, is_none},
+	math::value::{coerce_value, ensure_numeric_value, is_none},
 	support::{
 		coerce::{promote_pair, promoted_return_type},
 		numeric::{finite, finite_f32},
@@ -57,14 +57,14 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 		}
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
 		promoted_return_type(&args[..args.len().min(2)])
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		ensure_numeric_value(ctx, &args[0], 0)?;
 		ensure_numeric_value(ctx, &args[1], 1)?;
-		let promoted = promote_pair(bare_value_type(&args[0]), bare_value_type(&args[1]));
+		let promoted = promote_pair(args[0].get_type(), args[1].get_type());
 		if promoted == ValueType::Any {
 			if is_none(&args[0]) && is_none(&args[1]) {
 				return Ok(Value::none());
@@ -73,7 +73,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![],
-				actual: ValueType::Any,
+				actual: TypeSpec::bare(ValueType::Any),
 			});
 		}
 		let mut cast = Vec::with_capacity(2);

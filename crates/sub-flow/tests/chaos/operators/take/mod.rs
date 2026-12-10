@@ -5,7 +5,6 @@ pub mod oracle;
 pub mod workload;
 
 use rand::RngExt;
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow_async::operator::take::TakeOperator;
 use reifydb_testing_chaos::{
 	corpus::Corpus,
@@ -15,9 +14,10 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::take::{
 		oracle::TakeOracle,
 		workload::{TAKE_OPERATOR, TakeWorkload},
@@ -31,7 +31,7 @@ pub const fn exact_oracle_ceiling(limit: usize) -> usize {
 }
 
 pub fn build(limit: usize) -> TakeOperator {
-	TakeOperator::new(Some(RowLayout::empty()), TAKE_OPERATOR, limit)
+	TakeOperator::new(Some(row_layout(&generator::shape()).unwrap()), TAKE_OPERATOR, limit)
 }
 
 #[derive(Debug, Clone)]

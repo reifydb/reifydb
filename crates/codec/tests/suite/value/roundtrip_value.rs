@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 //! Round-trip coverage for the canonical value codec: every Value variant, the none-with-inner-type
-//! matrix across option depths (the bug class that motivated the codec crate), and adversarial
+//! matrix across inner types (the bug class that motivated the codec crate), and adversarial
 //! truncation (every prefix of a valid encoding must decode to Err, never panic).
 
 use std::str::FromStr;
@@ -23,21 +23,22 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 fn sample_values() -> Vec<Value> {
 	vec![
 		Value::none(),
 		Value::none_of(ValueType::Duration),
-		Value::none_of(ValueType::Option(Box::new(ValueType::Duration))),
-		Value::none_of(ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Duration))))),
-		Value::none_of(ValueType::List(Box::new(ValueType::Int32))),
+		Value::none_of(ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32)))),
 		Value::none_of(ValueType::Record(vec![
-			("a".to_string(), ValueType::Int32),
-			("b".to_string(), ValueType::Option(Box::new(ValueType::Utf8))),
+			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+			("b".to_string(), TypeSpec::optional(ValueType::Utf8)),
 		])),
-		Value::none_of(ValueType::Tuple(vec![ValueType::Bool, ValueType::Blob])),
+		Value::none_of(ValueType::Tuple(vec![
+			TypeSpec::bare(ValueType::Bool),
+			TypeSpec::bare(ValueType::Blob),
+		])),
 		Value::Bool(true),
 		Value::Bool(false),
 		Value::Float32(OrderedF32::try_from(3.5f32).unwrap()),
@@ -76,8 +77,7 @@ fn sample_values() -> Vec<Value> {
 		Value::DictionaryId(DictionaryEntryId::U8(5_000_000_000)),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Duration),
-		Value::Type(ValueType::Option(Box::new(ValueType::Int32))),
-		Value::Type(ValueType::Record(vec![("x".to_string(), ValueType::Float64)])),
+		Value::Type(ValueType::Record(vec![("x".to_string(), TypeSpec::bare(ValueType::Float64))])),
 		Value::List(vec![]),
 		Value::List(vec![Value::Int32(1), Value::Utf8("two".to_string()), Value::none_of(ValueType::Int32)]),
 		Value::Record(vec![
@@ -148,36 +148,17 @@ fn none_inner_matrix_round_trips() {
 		ValueType::Any,
 		ValueType::DictionaryId,
 	];
-	for base in scalar_inners {
-		for depth in 0..=3u8 {
-			let inner = (0..depth).fold(base.clone(), |ty, _| ValueType::Option(Box::new(ty)));
-			let value = Value::none_of(inner.clone());
-			let encoded = encode_value(&value)
-				.unwrap_or_else(|e| panic!("encode failed for none of {inner:?}: {e}"));
-			match decode_value(&encoded) {
-				Ok(Value::None {
-					inner: decoded_inner,
-				}) => {
-					assert_eq!(inner, decoded_inner, "inner type mismatch at depth {depth}");
-				}
-				other => panic!("expected none of {inner:?}, got {other:?}"),
-			}
-		}
-	}
-}
-
-#[test]
-fn none_inner_deeper_than_tag_cap_round_trips_via_extended_typeinfo() {
-	let base = ValueType::Duration;
-	for depth in 4..=6u32 {
-		let inner = (0..depth).fold(base.clone(), |ty, _| ValueType::Option(Box::new(ty)));
+	for inner in scalar_inners {
 		let value = Value::none_of(inner.clone());
-		let encoded = encode_value(&value).unwrap_or_else(|e| panic!("encode failed at depth {depth}: {e}"));
+		let encoded =
+			encode_value(&value).unwrap_or_else(|e| panic!("encode failed for none of {inner:?}: {e}"));
 		match decode_value(&encoded) {
 			Ok(Value::None {
 				inner: decoded_inner,
-			}) => assert_eq!(inner, decoded_inner, "inner type mismatch at depth {depth}"),
-			other => panic!("expected none at depth {depth}, got {other:?}"),
+			}) => {
+				assert_eq!(inner, decoded_inner, "inner type mismatch");
+			}
+			other => panic!("expected none of {inner:?}, got {other:?}"),
 		}
 	}
 }

@@ -66,9 +66,9 @@ fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> 
 }
 
 fn lane_type(field: &FieldType) -> Option<(ValueType, Option<DictionaryId>)> {
-	match field.value_type.as_ref().map(ValueType::inner_type) {
-		None | Some(ValueType::Any) => None,
-		Some(value_type) => Some((value_type.clone(), field.dictionary_id)),
+	match &field.value_type {
+		ValueType::Any => None,
+		value_type => Some((value_type.clone(), field.dictionary_id)),
 	}
 }
 
@@ -191,15 +191,9 @@ impl AppendOperator {
 						match (source, column.name == SystemColumn::RowNumbers.name()) {
 							(_, true) => Value::Uint64(stamped.0),
 							(Some(slot), false) => row.value(*slot),
-							(None, false) => Value::none_of(
-								column.field_type
-									.value_type
-									.as_ref()
-									.map(|value_type| {
-										value_type.inner_type().clone()
-									})
-									.unwrap_or(ValueType::Any),
-							),
+							(None, false) => {
+								Value::none_of(column.field_type.value_type.clone())
+							}
 						}
 					})
 					.collect();

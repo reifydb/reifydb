@@ -4,7 +4,10 @@
 use reifydb_value::{
 	error::{IntoDiagnostic, TypeError, ValueError},
 	fragment::Fragment,
-	value::{duration::Duration, value_type::ValueType},
+	value::{
+		duration::Duration,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub mod diagnostic;
@@ -141,7 +144,7 @@ pub enum CoreError {
 	#[error("expected {expected}, got {actual}")]
 	DigestWriteTypeMismatch {
 		fragment: Fragment,
-		expected: ValueType,
+		expected: TypeSpec,
 		actual: ValueType,
 	},
 

@@ -3,7 +3,11 @@
 
 use reifydb_value::{
 	util::hex::encode,
-	value::{Value, diff_type::DiffType, value_type::ValueType},
+	value::{
+		Value,
+		diff_type::DiffType,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use serde_json::{Error, Value as JsonValue, to_string};
 
@@ -14,34 +18,34 @@ use crate::{
 		types::{ResponseColumn, ResponseFrame},
 		wire_type::WireColumnType,
 	},
-	tag::peel_options,
 };
 
-pub fn value_to_json(value: &Value, declared: &ValueType) -> JsonValue {
-	let depth = peel_options(declared).1;
+static ANY_ITEM: TypeSpec = TypeSpec::bare(ValueType::Any);
+
+pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 	match value {
 		Value::None {
-			inner,
-		} => JsonValue::String(none_marker(depth.saturating_sub(peel_options(inner).1 + 1))),
+			..
+		} => JsonValue::String(none_marker()),
 		Value::Blob(b) => JsonValue::String(b.to_hex()),
 		Value::Digest(digest) => JsonValue::String(format!("0x{}", encode(&digest.encode()))),
 		Value::Any(inner)
 			if matches!(
-				peel_options(declared).0,
+				declared.value_type,
 				ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
 			) =>
 		{
 			value_to_json(inner, declared)
 		}
 		Value::List(items) => {
-			let elem_ty = match peel_options(declared).0 {
+			let elem_ty = match &declared.value_type {
 				ValueType::List(inner) => inner.as_ref(),
-				_ => &ValueType::Any,
+				_ => &ANY_ITEM,
 			};
 			JsonValue::Array(items.iter().map(|item| value_to_json(item, elem_ty)).collect())
 		}
 		Value::Record(fields) => {
-			let field_types: &[(String, ValueType)] = match peel_options(declared).0 {
+			let field_types: &[(String, TypeSpec)] = match &declared.value_type {
 				ValueType::Record(f) => f.as_slice(),
 				_ => &[],
 			};
@@ -52,7 +56,7 @@ pub fn value_to_json(value: &Value, declared: &ValueType) -> JsonValue {
 							.iter()
 							.find(|(n, _)| n == name)
 							.map(|(_, t)| t)
-							.unwrap_or(&ValueType::Any);
+							.unwrap_or(&ANY_ITEM);
 						(name.clone(), value_to_json(item, field_ty))
 					})
 					.collect(),
@@ -79,7 +83,7 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 			columns.push(ResponseColumn {
 				name: column.name.clone(),
 				r#type: WireColumnType {
-					value_type: column_type,
+					type_spec: column_type,
 				},
 				payload: column_data,
 			});

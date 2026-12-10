@@ -6,33 +6,22 @@ import { NONE_VALUE } from "@reifydb/core";
 import { rbcf, type WireFrame } from "../src/rbcf";
 import {
     COL_FLAG_HAS_NONES, ColumnEncoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
-    RBCF_MAGIC, RBCF_VERSION, TAG_DEPTH_SHIFT, TYPE_CODE, type TypeName,
+    RBCF_MAGIC, RBCF_VERSION, TYPE_CODE, type TypeName,
 } from "../src/rbcf/format";
 import { encodeBitvec } from "../src/rbcf/nones";
 import { BinaryWriter } from "../src/rbcf/writer";
 
-const SOME_NONE = `${NONE_VALUE.slice(0, -1)}:1${NONE_VALUE.slice(-1)}`;
+const DEPTH_MARKER = `${NONE_VALUE.slice(0, -1)}:1${NONE_VALUE.slice(-1)}`;
 
 interface ColumnSpec {
     name: string;
     base: TypeName;
-    depth: number;
+    optional: boolean;
     rows: number;
-    flags: number;
     nones: Uint8Array;
     data: Uint8Array;
     offsets: Uint8Array;
-}
-
-function bitmaps(layers: boolean[][]): Uint8Array {
-    const parts = layers.map(encodeBitvec);
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let pos = 0;
-    for (const p of parts) {
-        out.set(p, pos);
-        pos += p.length;
-    }
-    return out;
+    typeByte?: number;
 }
 
 function int32Data(values: number[]): Uint8Array {
@@ -59,9 +48,9 @@ function message(col: ColumnSpec): Uint8Array {
     const frameAt = w.reserve(FRAME_HEADER_SIZE);
 
     const nameBytes = new TextEncoder().encode(col.name);
-    w.u8((col.depth << TAG_DEPTH_SHIFT) | TYPE_CODE[col.base]);
+    w.u8(col.typeByte ?? TYPE_CODE[col.base]);
     w.u8(ColumnEncoding.Plain);
-    w.u8(col.flags);
+    w.u8(col.optional ? COL_FLAG_HAS_NONES : 0);
     w.u8(0);
     w.u16(nameBytes.length);
     w.u16(0);
@@ -98,94 +87,73 @@ function decodeOne(col: ColumnSpec) {
 }
 
 describe("RBCF option columns", () => {
-    it("depth zero decodes as a plain column", () => {
+    it("bare column decodes as a plain column", () => {
         const col = decodeOne({
-            name: "n", base: "Int32", depth: 0, rows: 2, flags: 0,
+            name: "n", base: "Int32", optional: false, rows: 2,
             nones: new Uint8Array(0), data: int32Data([1, 2]), offsets: new Uint8Array(0),
         });
         expect(col).toEqual({ name: "n", type: "Int32", payload: ["1", "2"] });
     });
 
-    it("depth one fixed-width: None and Some(v)", () => {
+    it("optional fixed-width: None and Some(v)", () => {
         const col = decodeOne({
-            name: "n", base: "Int32", depth: 1, rows: 2, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[false, true]]), data: int32Data([0, 7]), offsets: new Uint8Array(0),
+            name: "n", base: "Int32", optional: true, rows: 2,
+            nones: encodeBitvec([false, true]), data: int32Data([0, 7]), offsets: new Uint8Array(0),
         });
         expect(col).toEqual({ name: "n", type: { Option: "Int32" }, payload: [NONE_VALUE, "7"] });
     });
 
-    it("depth one varlen: None and Some(v)", () => {
+    it("optional varlen: None and Some(v)", () => {
         const { data, offsets } = utf8Data(["", "ab"]);
         const col = decodeOne({
-            name: "s", base: "Utf8", depth: 1, rows: 2, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[false, true]]), data, offsets,
+            name: "s", base: "Utf8", optional: true, rows: 2,
+            nones: encodeBitvec([false, true]), data, offsets,
         });
         expect(col).toEqual({ name: "s", type: { Option: "Utf8" }, payload: [NONE_VALUE, "ab"] });
     });
 
-    it("depth two fixed-width: None, Some(None) and Some(Some(v))", () => {
-        // The inner bit under the outer None is cleared too: it must not turn that row into Some(None).
-        const col = decodeOne({
-            name: "n", base: "Int32", depth: 2, rows: 3, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[false, true, true], [false, false, true]]),
-            data: int32Data([0, 0, 7]), offsets: new Uint8Array(0),
-        });
-        expect(col).toEqual({
-            name: "n",
-            type: { Option: { Option: "Int32" } },
-            payload: [NONE_VALUE, SOME_NONE, "7"],
-        });
-    });
-
-    it("depth two varlen: None, Some(None) and Some(Some(v))", () => {
-        const { data, offsets } = utf8Data(["", "", "ab"]);
-        const col = decodeOne({
-            name: "s", base: "Utf8", depth: 2, rows: 3, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[false, true, true], [true, false, true]]), data, offsets,
-        });
-        expect(col).toEqual({
-            name: "s",
-            type: { Option: { Option: "Utf8" } },
-            payload: [NONE_VALUE, SOME_NONE, "ab"],
-        });
-    });
-
-    it("depth two slices one ceil(rows / 8) bitmap per layer beyond eight rows", () => {
-        const rows = 9;
-        const outer = new Array<boolean>(rows).fill(true);
-        const inner = new Array<boolean>(rows).fill(true);
-        outer[8] = false;
-        inner[0] = false;
-        const values = Array.from({ length: rows }, (_, i) => i);
-        const col = decodeOne({
-            name: "n", base: "Int32", depth: 2, rows, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([outer, inner]), data: int32Data(values), offsets: new Uint8Array(0),
-        });
-        expect(col.payload).toEqual([SOME_NONE, "1", "2", "3", "4", "5", "6", "7", NONE_VALUE]);
-    });
-
     it("fully populated option column keeps its option type", () => {
         const col = decodeOne({
-            name: "n", base: "Int32", depth: 1, rows: 2, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[true, true]]), data: int32Data([1, 2]), offsets: new Uint8Array(0),
+            name: "n", base: "Int32", optional: true, rows: 2,
+            nones: encodeBitvec([true, true]), data: int32Data([1, 2]), offsets: new Uint8Array(0),
         });
         expect(col).toEqual({ name: "n", type: { Option: "Int32" }, payload: ["1", "2"] });
     });
 
-    it("rejects a nones length that disagrees with depth and row count", () => {
+    it("rejects a nones length that disagrees with the mask size for the row count", () => {
+        // An optional column carries exactly ceil(rows / 8) mask bytes; a second layer must not be read as data.
         const bytes = message({
-            name: "broken", base: "Int32", depth: 2, rows: 3, flags: COL_FLAG_HAS_NONES,
-            nones: bitmaps([[true, true, true]]), data: int32Data([1, 2, 3]), offsets: new Uint8Array(0),
+            name: "broken", base: "Int32", optional: true, rows: 3,
+            nones: new Uint8Array([0x07, 0x07]), data: int32Data([1, 2, 3]), offsets: new Uint8Array(0),
         });
-        expect(() => rbcf.decode(bytes)).toThrow(/column 'broken'.*nones length 1.*depth 2/);
+        expect(() => rbcf.decode(bytes)).toThrow(/column 'broken'.*nones length 2.*row count 3 \(expected 1\)/);
     });
 
-    it("rejects a has-nones flag that disagrees with depth", () => {
+    it("rejects a has-nones flag without a mask", () => {
         const bytes = message({
-            name: "flagged", base: "Int32", depth: 0, rows: 1, flags: COL_FLAG_HAS_NONES,
+            name: "flagged", base: "Int32", optional: true, rows: 1,
             nones: new Uint8Array(0), data: int32Data([1]), offsets: new Uint8Array(0),
         });
         expect(() => rbcf.decode(bytes)).toThrow(/column 'flagged'.*has-nones flag/);
+    });
+
+    it("rejects the optional bit in a column type byte", () => {
+        // Optional lives only in the has-nones flag; a type byte with bit 6 must never decode as a column kind.
+        const bytes = message({
+            name: "tagged", base: "Int32", optional: true, rows: 2, typeByte: (1 << 6) | TYPE_CODE.Int32,
+            nones: encodeBitvec([false, true]), data: int32Data([0, 7]), offsets: new Uint8Array(0),
+        });
+        expect(() => rbcf.decode(bytes)).toThrow(/column 'tagged' type code 0x46 sets the optional bit/);
+    });
+
+    it("rejects a none cell in a bare Any column", () => {
+        // Without a mask a bare column cannot hold none; an Any none cell there means the encoder lost the optional flag.
+        const bytes = message({
+            name: "a", base: "Any", optional: false, rows: 2,
+            nones: new Uint8Array(0), data: new Uint8Array([TYPE_CODE.Int32, 5, 0, 0, 0, TYPE_CODE.None, TYPE_CODE.Int32]),
+            offsets: new Uint8Array(0),
+        });
+        expect(() => rbcf.decode(bytes)).toThrow("column of type Any holds 1 none cells but has no option layer");
     });
 });
 
@@ -196,7 +164,7 @@ describe("RBCF option columns round trip", () => {
         return frames[0];
     }
 
-    it("depth zero column is unchanged", () => {
+    it("bare column is unchanged", () => {
         const frame: WireFrame = {
             columns: [
                 { name: "n", type: "Int32", payload: ["1", "2", "3"] },
@@ -206,7 +174,7 @@ describe("RBCF option columns round trip", () => {
         expect(roundTrip(frame)).toEqual(frame);
     });
 
-    it("depth one: None and Some(v) for fixed-width and varlen", () => {
+    it("optional: None and Some(v) for fixed-width and varlen", () => {
         const frame: WireFrame = {
             columns: [
                 { name: "n", type: { Option: "Int32" }, payload: [NONE_VALUE, "7", NONE_VALUE] },
@@ -216,31 +184,20 @@ describe("RBCF option columns round trip", () => {
         expect(roundTrip(frame)).toEqual(frame);
     });
 
-    it("depth two: None, Some(None) and Some(Some(v)) for fixed-width and varlen", () => {
-        const frame: WireFrame = {
-            columns: [
-                { name: "n", type: { Option: { Option: "Int32" } }, payload: [NONE_VALUE, SOME_NONE, "7"] },
-                { name: "s", type: { Option: { Option: "Utf8" } }, payload: ["ab", NONE_VALUE, SOME_NONE] },
-            ],
-        };
-        expect(roundTrip(frame)).toEqual(frame);
-    });
-
-    it("depth two writes one bitmap per layer beyond eight rows", () => {
-        const payload = Array.from({ length: 9 }, (_, i) => String(i));
-        payload[0] = SOME_NONE;
-        payload[8] = NONE_VALUE;
-        const frame: WireFrame = { columns: [{ name: "n", type: { Option: { Option: "Int32" } }, payload }] };
-        expect(roundTrip(frame)).toEqual(frame);
-    });
-
     it("fully populated option column keeps its option type", () => {
         const frame: WireFrame = { columns: [{ name: "n", type: { Option: "Int32" }, payload: ["1", "2"] }] };
         expect(roundTrip(frame)).toEqual(frame);
     });
 
-    it("rejects a none deeper than the column's option depth", () => {
-        const frame: WireFrame = { columns: [{ name: "n", type: { Option: "Int32" }, payload: [SOME_NONE] }] };
-        expect(() => rbcf.encode([frame])).toThrow(/column 'n' none under 1 Some layers.*depth 1/);
+    it("rejects the old depth marker in an optional Int32 column as a parse error", () => {
+        // The depth marker is no longer a none; silently reading it as none would hide a stale client.
+        const frame: WireFrame = { columns: [{ name: "n", type: { Option: "Int32" }, payload: [DEPTH_MARKER] }] };
+        expect(() => rbcf.encode([frame])).toThrow(`RBCF encode: invalid integer '${DEPTH_MARKER}'`);
+    });
+
+    it("rejects a none in a bare column", () => {
+        // A bare column has no mask, so a none there would reach the server as a placeholder value.
+        const frame: WireFrame = { columns: [{ name: "n", type: "Int32", payload: ["1", NONE_VALUE] }] };
+        expect(() => rbcf.encode([frame])).toThrow("RBCF encode: column 'n' is not optional and cannot hold none");
     });
 });

@@ -14,7 +14,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{field::FieldType, type_spec::TypeSpec},
 	},
 };
 use tracing::instrument;
@@ -84,26 +84,37 @@ impl GeneratorNode {
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let value_type =
-						Tree::resolve(expression, &empty, &eval_ctx)?.field_type()?.value_type;
-					Ok(match value_type {
-						Some(ValueType::Option(inner)) => (*inner, true),
-						Some(other) => (other, false),
-						None => (ValueType::Any, true),
+					let field_type = Tree::resolve(expression, &empty, &eval_ctx)?.field_type()?;
+					Ok(TypeSpec {
+						value_type: field_type.value_type,
+						optional: field_type.optional,
 					})
 				})
 				.collect::<Result<Vec<_>, ValueError>>()?;
 			let output = generator.output(&function_name, &types);
-			return Ok(Self::layout_only(RowLayout::overlay(
-				output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))),
-			)?));
+			return Ok(Self::layout_only(RowLayout::overlay(output.into_iter().map(|(name, spec)| {
+				(
+					name,
+					FieldType {
+						optional: spec.optional,
+						..FieldType::from(spec.value_type)
+					},
+				)
+			}))?));
 		}
 		if let Some(procedure) = context.services.routines.get_procedure(name) {
 			return match procedure.output() {
-				Some(output) => Ok(Self::layout_only(RowLayout::overlay(
-					output.into_iter()
-						.map(|(name, value_type)| (name, FieldType::from(value_type))),
-				)?)),
+				Some(output) => Ok(Self::layout_only(RowLayout::overlay(output.into_iter().map(
+					|(name, spec)| {
+						(
+							name,
+							FieldType {
+								optional: spec.optional,
+								..FieldType::from(spec.value_type)
+							},
+						)
+					},
+				))?)),
 				None => Err(typing.refuse(&format!("the procedure {name}, which declares no output"))),
 			};
 		}
@@ -116,14 +127,20 @@ impl GeneratorNode {
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::eval_params")]
-fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec<(ValueType, Value)>, ValueError> {
+fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec<(TypeSpec, Value)>, ValueError> {
 	let session = eval_context_from_query(context);
 	let evaluation_ctx = session.with_eval_empty();
 	expressions
 		.iter()
 		.map(|expression| {
 			let (field_type, value) = eval_constant(expression, &evaluation_ctx)?;
-			Ok((field_type.value_type.unwrap_or(ValueType::Any), value))
+			Ok((
+				TypeSpec {
+					value_type: field_type.value_type,
+					optional: field_type.optional,
+				},
+				value,
+			))
 		})
 		.collect()
 }
@@ -132,25 +149,28 @@ fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec
 fn run_generator(
 	generator: Arc<dyn Generator>,
 	function_name: &Fragment,
-	params: Vec<(ValueType, Value)>,
+	params: Vec<(TypeSpec, Value)>,
 	context: &QueryContext,
 ) -> Result<GeneratorNode, ValueError> {
-	let (input_types, values): (Vec<ValueType>, Vec<Value>) = params.into_iter().unzip();
+	let (argument_types, values): (Vec<TypeSpec>, Vec<Value>) = params.into_iter().unzip();
 	let mut generator_ctx = GeneratorContext {
 		fragment: function_name.clone(),
 		identity: context.identity,
 		runtime_context: &context.services.runtime_context,
 		statement: &context.statement,
-		input_types: &input_types,
+		input_types: &argument_types,
 	};
 	let rows = generator.execute(&mut generator_ctx, &values)?;
-	let argument_types: Vec<(ValueType, bool)> = input_types
-		.iter()
-		.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
-		.collect();
 	let output = generator.output(function_name, &argument_types);
-	let layout =
-		RowLayout::overlay(output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))))?;
+	let layout = RowLayout::overlay(output.into_iter().map(|(name, spec)| {
+		(
+			name,
+			FieldType {
+				optional: spec.optional,
+				..FieldType::from(spec.value_type)
+			},
+		)
+	}))?;
 	Ok(GeneratorNode {
 		layout,
 		rows: rows.into_iter(),
@@ -161,7 +181,7 @@ fn run_generator(
 fn invoke_procedure(
 	procedure: Arc<dyn Procedure>,
 	function_name: &Fragment,
-	params: Vec<(ValueType, Value)>,
+	params: Vec<(TypeSpec, Value)>,
 	context: &QueryContext,
 	txn: &mut Transaction<'_>,
 ) -> Result<GeneratorNode, ValueError> {

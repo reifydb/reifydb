@@ -16,7 +16,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*field.constraint.get_type().inner_type(), T::VALUE_TYPE);
+			assert_eq!(field.constraint.get_type(), T::VALUE_TYPE);
 		}
 		let offset = field.offset as usize;
 		self.set_valid(row, index, true);
@@ -33,7 +33,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*field.constraint.get_type().inner_type(), T::VALUE_TYPE);
+			assert_eq!(field.constraint.get_type(), T::VALUE_TYPE);
 		}
 		let offset = field.offset as usize;
 		T::read_le(&row[offset..offset + T::ENCODED_SIZE])

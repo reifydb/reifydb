@@ -515,13 +515,18 @@ fn other_timer_kinds_still_reach_the_guest() {
 
 use std::iter::empty;
 
-use reifydb_value::value::{dictionary::DictionaryId, value_type::field::FieldType};
+use reifydb_value::value::{
+	dictionary::DictionaryId,
+	value_type::{field::FieldType, type_spec::TypeSpec},
+};
 
 fn dictionary_field(dictionary: DictionaryId) -> FieldType {
 	FieldType {
-		value_type: Some(ValueType::DictionaryId),
+		value_type: ValueType::DictionaryId,
+		optional: false,
+		bytes_max: None,
 		dictionary_id: Some(dictionary),
-		..FieldType::default()
+		sumtype: None,
 	}
 }
 
@@ -532,10 +537,7 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
 		.map(|(index, dictionary)| (format!("in{index}"), dictionary_field(*dictionary)))
 		.chain([(
 			"amount".to_string(),
-			FieldType {
-				value_type: Some(ValueType::Uint64),
-				..FieldType::default()
-			},
+			FieldType::from(ValueType::Uint64),
 		)])
 		.collect();
 	Some(RowLayout::overlay(fields).unwrap())
@@ -543,7 +545,7 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
 
 fn declared() -> Option<RowLayout> {
 	let id = TypeConstraint::unconstrained(ValueType::DictionaryId);
-	let maybe = TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::DictionaryId)));
+	let maybe = TypeConstraint::optional(ValueType::DictionaryId);
 	let n = TypeConstraint::unconstrained(ValueType::Uint64);
 	declared_layout([("base", &id), ("quote", &maybe), ("n", &n)]).unwrap()
 }
@@ -573,13 +575,19 @@ fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
 		dictionaries(out.clone()),
 		vec![("base".into(), Some(MINTS)), ("quote".into(), Some(MINTS)), ("n".into(), None)]
 	);
-	let types: Vec<_> = shape(out).into_iter().map(|(_, field)| field.value_type).collect();
+	let types: Vec<_> = shape(out)
+		.into_iter()
+		.map(|(_, field)| TypeSpec {
+			value_type: field.value_type,
+			optional: field.optional,
+		})
+		.collect();
 	assert_eq!(
 		types,
 		vec![
-			Some(ValueType::DictionaryId),
-			Some(ValueType::Option(Box::new(ValueType::DictionaryId))),
-			Some(ValueType::Uint64)
+			TypeSpec::bare(ValueType::DictionaryId),
+			TypeSpec::optional(ValueType::DictionaryId),
+			TypeSpec::bare(ValueType::Uint64)
 		],
 		"the declared types, optionality included, are what the apply emits"
 	);
@@ -667,7 +675,7 @@ fn recorder(with: ApplyWith) -> (ApplyOperator, Arc<Mutex<Seen>>) {
 	(
 		ApplyOperator::new(None, OP, Box::new(inner), &with)
 			.unwrap()
-			.with_input_layout(Some(rows_layout_of(ValueType::DateTime))),
+			.with_input_layout(Some(rows_layout_of(TypeSpec::bare(ValueType::DateTime)))),
 		seen,
 	)
 }
@@ -704,7 +712,7 @@ fn reporter(with: ApplyWith, drops: DropCounts) -> ApplyOperator {
 		&with,
 	)
 	.unwrap()
-	.with_input_layout(Some(rows_layout_of(ValueType::DateTime)))
+	.with_input_layout(Some(rows_layout_of(TypeSpec::bare(ValueType::DateTime))))
 }
 
 fn drop_span(seconds: u64) -> ApplyWith {
@@ -720,20 +728,19 @@ fn seal_txn(engine: &TestEngine, watermark_millis: i64) -> DeferredTransaction {
 	txn
 }
 
-fn rows_layout_of(time: ValueType) -> RowLayout {
+fn rows_layout_of(time: TypeSpec) -> RowLayout {
 	layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
 		(SystemColumn::Time.name(), time),
 	])
 }
 
 fn rows(keys: &[i32], times: &[Option<i64>]) -> Vec<Row> {
-	let time = match times.iter().any(Option::is_none) {
-		true => ValueType::Option(Box::new(ValueType::DateTime)),
-		false => ValueType::DateTime,
-	};
-	let layout = rows_layout_of(time);
+	let layout = rows_layout_of(TypeSpec {
+		value_type: ValueType::DateTime,
+		optional: times.iter().any(Option::is_none),
+	});
 	let rows = keys
 		.iter()
 		.zip(times)
@@ -764,7 +771,7 @@ fn apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, diffs: Vec<Diff>
 
 fn keys_seen(seen: &Arc<Mutex<Seen>>) -> Vec<i32> {
 	let seen = seen.lock().unwrap();
-	let layout = rows_layout_of(ValueType::DateTime);
+	let layout = rows_layout_of(TypeSpec::bare(ValueType::DateTime));
 	let mut keys = Vec::new();
 	for diff in &seen.diffs {
 		let batch = match diff {

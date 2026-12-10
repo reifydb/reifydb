@@ -9,7 +9,7 @@ use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
 	decimal::{Decimal, unscaled},
-	value_type::{ValueType, input_types::InputTypes},
+	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 };
 
 use crate::function::{
@@ -67,8 +67,8 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 		false
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		let bare: Vec<ValueType> = args.iter().map(|arg| arg.value_type.clone()).collect();
 		optional_return_type(self.return_type(&bare), args)
 	}
 
@@ -94,7 +94,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 					ValueType::Uint64,
 					ValueType::Uint128,
 				],
-				actual: digits.get_type(),
+				actual: TypeSpec::bare(digits.get_type()),
 			});
 		}
 		let digits = |ctx: &FunctionContext| -> Result<i32, RoutineError> {
@@ -132,7 +132,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: InputTypes::numeric().expected_at(0).to_vec(),
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

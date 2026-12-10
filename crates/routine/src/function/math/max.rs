@@ -15,12 +15,12 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
 use crate::function::math::sum::value::{
-	accumulator_field, declared_input_type, declared_split_type, first_input_type, fitted, not_numeric,
+	accumulator_field, declared_split_type, first_input_type, fitted, not_numeric,
 	optional_if_none,
 };
 
@@ -84,7 +84,7 @@ impl Function for Max {
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
-		Ok(accumulator_field(input, ValueType::Float64, |value_type| value_type))
+		Ok(accumulator_field(input, |value_type| value_type))
 	}
 
 	fn accumulator(
@@ -170,11 +170,11 @@ impl Accumulator for MaxAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let ty = self
 			.input_type
 			.take()
-			.or_else(|| declared_input_type(&mut self.declared))
+			.or_else(|| self.declared.take())
 			.unwrap_or(ValueType::Float64);
 		let values: Vec<(GroupId, Value)> =
 			mem::take(&mut self.maxs).into_iter().map(|(key, max)| (key, fitted(&ty, max))).collect();

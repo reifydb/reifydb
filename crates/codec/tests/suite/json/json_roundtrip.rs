@@ -9,15 +9,22 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_testing_flow::rows::normalized_columns;
-use reifydb_value::value::{Value, blob::Blob, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	blob::Blob,
+	value_type::{ValueType, field::FieldType},
+};
 use smallvec::SmallVec;
 
 fn frame(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
+	frame_of(columns.into_iter().map(|(name, value_type, values)| (name, value_type.into(), values)).collect())
+}
+
+fn frame_of(columns: Vec<(&str, FieldType, Vec<Value>)>) -> Frame {
 	let len = columns.first().map_or(0, |(_, _, values)| values.len());
-	let layout = RowLayout::overlay(
-		columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
-	)
-	.unwrap();
+	let layout =
+		RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.to_string(), field_type.clone())))
+			.unwrap();
 	let rows = (0..len)
 		.map(|row| {
 			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
@@ -80,7 +87,11 @@ fn primitives() {
 #[test]
 fn option_with_nones() {
 	let inner = vec![Value::Int32(10), Value::none_of(ValueType::Int32), Value::Int32(30)];
-	round_trip(frame(vec![("maybe", ValueType::Option(Box::new(ValueType::Int32)), inner)]));
+	let field_type = FieldType {
+		optional: true,
+		..FieldType::from(ValueType::Int32)
+	};
+	round_trip(frame_of(vec![("maybe", field_type, inner)]));
 }
 
 #[test]

@@ -14,14 +14,14 @@ use reifydb_codec::{
 		view::Row,
 	},
 	tag::ValueKind,
-	typeinfo::{decode_value_type, encode_value_type},
+	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
 };
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{
 	Value,
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
 	decimal::Decimal,
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::SmallVec;
 
@@ -31,10 +31,6 @@ fn p(value: u8) -> Precision {
 
 fn s(value: u8) -> Scale {
 	Scale::new(value)
-}
-
-fn option(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
 }
 
 fn family_types() -> Vec<ValueType> {
@@ -52,12 +48,11 @@ fn decimal(text: &str) -> Decimal {
 	Decimal::from_str(text).unwrap()
 }
 
-fn frame(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
+fn frame(columns: Vec<(&str, FieldType, Vec<Value>)>) -> Frame {
 	let len = columns.first().map_or(0, |(_, _, values)| values.len());
-	let layout = RowLayout::overlay(
-		columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
-	)
-	.unwrap();
+	let layout =
+		RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.to_string(), field_type.clone())))
+			.unwrap();
 	let rows = (0..len)
 		.map(|row| {
 			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
@@ -85,16 +80,15 @@ fn masked(values: Vec<Value>, inner: ValueType, defined: &[bool]) -> Vec<Value> 
 }
 
 #[test]
-fn typeinfo_carries_precision_and_scale_at_every_option_depth() {
+fn typeinfo_carries_precision_and_scale_bare_and_optional() {
+	// The optional bit shares the tag byte with the kind, so setting it must not drop the params.
 	for base in family_types() {
-		for depth in [0u8, 1, 3, 5] {
-			// Deep options take the extended tag path, which must not drop the params either.
-			let ty = (0..depth).fold(base.clone(), |ty, _| option(ty));
+		for item in [TypeSpec::bare(base.clone()), TypeSpec::optional(base)] {
 			let mut buf = Vec::new();
-			encode_value_type(&ty, &mut buf).unwrap();
+			encode_type_spec(&item, &mut buf).unwrap();
 			let mut reader = Reader::new(&buf);
-			assert_eq!(decode_value_type(&mut reader).unwrap(), ty, "{ty}");
-			assert!(reader.is_empty(), "{ty} left trailing bytes");
+			assert_eq!(decode_type_spec(&mut reader).unwrap(), item, "{item}");
+			assert!(reader.is_empty(), "{item} left trailing bytes");
 		}
 	}
 }
@@ -110,15 +104,14 @@ fn typeinfo_rejects_params_no_layout_can_hold() {
 
 #[test]
 fn a_family_type_constraint_round_trips_including_options() {
+	// An optional family column must keep the params, or it decodes at the defaults.
 	for base in family_types() {
-		for ty in [base.clone(), option(base.clone()), option(option(base))] {
-			// An option around the family must keep the params, or a nullable column decodes at the
-			// defaults.
-			let tc = TypeConstraint::unconstrained(ty.clone());
+		for tc in [TypeConstraint::unconstrained(base.clone()), TypeConstraint::optional(base.clone())] {
 			let mut bytes = Vec::new();
 			encode_type_constraint_info(&tc, &mut bytes).unwrap();
 			let decoded = decode_type_constraint_info(&mut Reader::new(&bytes)).unwrap();
-			assert_eq!(decoded.get_type(), ty, "{ty}");
+			assert_eq!(decoded.get_type(), base, "{base}");
+			assert_eq!(decoded.is_optional(), tc.is_optional(), "{base}");
 		}
 	}
 }
@@ -151,10 +144,17 @@ fn row_values_round_trip_at_both_slot_widths() {
 #[test]
 fn json_frames_keep_precision_scale_and_values() {
 	let frame = frame(vec![
-		("d", ValueType::decimal(p(10), s(2)), decimals(s(2), [decimal("1.5"), decimal("-99999999.99")])),
+		(
+			"d",
+			FieldType::from(ValueType::decimal(p(10), s(2))),
+			decimals(s(2), [decimal("1.5"), decimal("-99999999.99")]),
+		),
 		(
 			"od",
-			option(ValueType::decimal(p(50), s(3))),
+			FieldType {
+				optional: true,
+				..FieldType::from(ValueType::decimal(p(50), s(3)))
+			},
 			masked(
 				decimals(s(3), [decimal("0.001"), decimal("0")]),
 				ValueType::decimal(p(50), s(3)),
@@ -182,7 +182,11 @@ fn json_frames_keep_precision_scale_and_values() {
 }
 
 fn decimal5_2_frame_bytes() -> Vec<u8> {
-	let frame = frame(vec![("n", ValueType::decimal(p(5), s(2)), decimals(s(2), [decimal("123.45")]))]);
+	let frame = frame(vec![(
+		"n",
+		FieldType::from(ValueType::decimal(p(5), s(2))),
+		decimals(s(2), [decimal("123.45")]),
+	)]);
 	encode_frames(&[frame], &EncodeOptions::none()).unwrap()
 }
 

@@ -41,6 +41,11 @@ pub enum DigestError {
 	#[error("digest accuracy must be between 0.001 and 0.1")]
 	AccuracyOutOfRange,
 
+	#[error("digest of {expected} cannot take none")]
+	NoneValue {
+		expected: ValueType,
+	},
+
 	#[error("digest of {expected} cannot take a {actual} value")]
 	InputTypeMismatch {
 		expected: ValueType,
@@ -278,6 +283,11 @@ impl Digest {
 	}
 
 	fn input(&self, value: &Value) -> Result<f64, DigestError> {
+		if value.is_none() {
+			return Err(DigestError::NoneValue {
+				expected: self.inner.clone(),
+			});
+		}
 		match (&self.inner, value) {
 			(ValueType::Float32, Value::Float32(v)) => Ok(f64::from(v.value())),
 			(ValueType::Float64, Value::Float64(v)) => Ok(v.value()),

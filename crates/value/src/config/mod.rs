@@ -103,6 +103,9 @@ impl ExtensionParams {
 
 	fn invalid(&self, key: &str, expected: &'static str, value: &Value, error: FromValueError) -> ValueError {
 		match error {
+			FromValueError::NoneValue {
+				..
+			} => panic!("parameter {key} of {} reached conversion as none", self.name),
 			FromValueError::TypeMismatch {
 				..
 			} => TypeError::ParamTypeMismatch {

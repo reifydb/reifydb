@@ -26,7 +26,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, type_spec::TypeSpec, field::FieldType},
 	},
 };
 
@@ -47,7 +47,7 @@ impl TestingChanged {
 }
 
 impl Procedure for TestingChanged {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -209,8 +209,11 @@ fn resolve_object(
 			let layout = RowLayout::overlay([(
 				"value".to_string(),
 				FieldType {
-					value_type: Some(dict.value_type.clone()),
-					..FieldType::default()
+					value_type: dict.value_type.clone(),
+					optional: false,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
 				},
 			)])?;
 			Ok((format!("{}::{}", ns.name(), dict.name), layout))
@@ -220,7 +223,7 @@ fn resolve_object(
 }
 
 fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, ValueError> {
-	let mut columns = named_columns(&[("op", ValueType::Utf8), ("target", ValueType::Utf8)]);
+	let mut columns = named_columns(&[("op", TypeSpec::bare(ValueType::Utf8)), ("target", TypeSpec::bare(ValueType::Utf8))]);
 	if entries.is_empty() {
 		return Ok(ProcedureOutput {
 			columns,

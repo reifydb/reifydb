@@ -22,7 +22,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -63,13 +63,11 @@ pub trait Routine<C: Context>: Send + Sync {
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType;
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
-		let value_type = self.return_type(&bare);
-		if self.propagates_options() && args.iter().any(|(_, nullable)| *nullable) && !value_type.is_option() {
-			ValueType::Option(Box::new(value_type))
-		} else {
-			value_type
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		let bare: Vec<ValueType> = args.iter().map(|arg| arg.value_type.clone()).collect();
+		TypeSpec {
+			value_type: self.return_type(&bare),
+			optional: self.propagates_options() && args.iter().any(|arg| arg.optional),
 		}
 	}
 
@@ -168,11 +166,14 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
-		let argument = match &input.value_type {
-			Some(value_type) => (value_type.inner_type().clone(), value_type.is_option()),
-			None => (ValueType::Any, true),
-		};
-		Ok(FieldType::from(self.return_type_of(&[argument])))
+		let output = self.return_type_of(&[TypeSpec {
+			value_type: input.value_type.clone(),
+			optional: input.optional,
+		}]);
+		Ok(FieldType {
+			optional: output.optional,
+			..FieldType::from(output.value_type)
+		})
 	}
 
 	fn literal_arguments_max(&self) -> LiteralArguments {
@@ -185,17 +186,17 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 }
 
 pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {
-	fn output(&self) -> Option<Vec<(String, ValueType)>>;
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>>;
 }
 
 pub trait Generator: for<'a> Routine<context::GeneratorContext<'a>> {
 	fn arity(&self) -> Arity;
 
-	fn output(&self, call: &Fragment, input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)>;
+	fn output(&self, call: &Fragment, input_types: &[TypeSpec]) -> Vec<(String, TypeSpec)>;
 }
 
 pub trait Accumulator: Send + Sync {
 	fn update(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError>;
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError>;
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError>;
 	fn heap_size(&self) -> usize;
 }

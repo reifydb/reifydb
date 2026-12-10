@@ -32,14 +32,12 @@ const KEY_VALUE_COLUMNS: &[OperatorColumn] = &[
 		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 		description: "key, copied from the input",
 		dictionary_of: None,
-		optional: false,
 	},
 	OperatorColumn {
 		name: "v",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "value, copied from the input",
 		dictionary_of: None,
-		optional: false,
 	},
 ];
 const KEY_VALUE_TIME_COLUMNS: &[OperatorColumn] = &[
@@ -48,21 +46,18 @@ const KEY_VALUE_TIME_COLUMNS: &[OperatorColumn] = &[
 		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 		description: "key, copied from the input",
 		dictionary_of: None,
-		optional: false,
 	},
 	OperatorColumn {
 		name: "v",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "value, copied from the input",
 		dictionary_of: None,
-		optional: false,
 	},
 	OperatorColumn {
 		name: "ts",
 		type_constraint: TypeConstraint::unconstrained(ValueType::DateTime),
 		description: "event time, copied from the input",
 		dictionary_of: None,
-		optional: false,
 	},
 ];
 

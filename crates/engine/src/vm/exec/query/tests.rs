@@ -62,7 +62,10 @@ fn source(timed: impl Fn(usize) -> bool) -> Box<dyn QueryNode> {
 		},
 		LayoutColumn {
 			name: SystemColumn::Time.name().to_string(),
-			field_type: FieldType::from(ValueType::Option(Box::new(ValueType::DateTime))),
+			field_type: FieldType {
+				optional: true,
+				..FieldType::from(ValueType::DateTime)
+			},
 			slot: overlay_slot(1),
 		},
 	]);

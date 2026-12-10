@@ -14,14 +14,14 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
 use crate::function::{
 	math::sum::{
 		sum_type,
-		value::{declared_input_type, first_input_type, fitted, not_numeric, optional_if_none},
+		value::{first_input_type, fitted, not_numeric, optional_if_none},
 	},
 	support::numeric::{finite, finite_f32},
 };
@@ -127,12 +127,12 @@ impl Accumulator for SumAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let sums: Vec<(GroupId, Value)> = mem::take(&mut self.sums).into_iter().collect();
 		let input = self
 			.input_type
 			.take()
-			.or_else(|| declared_input_type(&mut self.declared))
+			.or_else(|| self.declared.take())
 			.unwrap_or(ValueType::Int64);
 		let ty = sum_type(input, sums.iter().map(|(_, sum)| sum));
 		let mut values = Vec::with_capacity(sums.len());

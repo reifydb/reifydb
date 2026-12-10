@@ -43,7 +43,7 @@ impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 				return Ok(None);
 			}
 			return Ok(Some((
-				RowLayout::overlay([(OP_COLUMN.to_string(), FieldType::default())])?,
+				RowLayout::overlay([(OP_COLUMN.to_string(), FieldType::optional_any())])?,
 				Vec::new(),
 			)));
 		};

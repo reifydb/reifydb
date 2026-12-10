@@ -55,7 +55,7 @@ use ordered_f32::OrderedF32;
 use ordered_f64::OrderedF64;
 use time::Time;
 use uuid::{Uuid4, Uuid7};
-use value_type::ValueType;
+use value_type::{ValueType, type_spec::TypeSpec};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Value {
@@ -159,6 +159,10 @@ impl Value {
 		Value::None {
 			inner: ty,
 		}
+	}
+
+	pub fn is_none(&self) -> bool {
+		matches!(self, Value::None { .. })
 	}
 
 	pub fn bool(v: impl Into<bool>) -> Self {
@@ -338,7 +342,7 @@ impl Value {
 		match self {
 			Value::None {
 				inner,
-			} => ValueType::Option(Box::new(inner.clone())),
+			} => inner.clone(),
 			Value::Bool(_) => ValueType::Bool,
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
@@ -366,13 +370,34 @@ impl Value {
 			Value::DictionaryId(_) => ValueType::DictionaryId,
 			Value::Type(t) => t.clone(),
 			Value::List(items) => {
-				let element_type = items.first().map(|v| v.get_type()).unwrap_or(ValueType::Any);
-				ValueType::list_of(element_type)
+				let value_type = items.first().map(|v| v.get_type()).unwrap_or(ValueType::Any);
+				let optional = items.iter().any(Value::is_none);
+				ValueType::List(Box::new(TypeSpec {
+					value_type,
+					optional,
+				}))
 			}
-			Value::Record(fields) => {
-				ValueType::Record(fields.iter().map(|(k, v)| (k.clone(), v.get_type())).collect())
-			}
-			Value::Tuple(items) => ValueType::Tuple(items.iter().map(|v| v.get_type()).collect()),
+			Value::Record(fields) => ValueType::Record(
+				fields.iter()
+					.map(|(k, v)| {
+						(
+							k.clone(),
+							TypeSpec {
+								value_type: v.get_type(),
+								optional: v.is_none(),
+							},
+						)
+					})
+					.collect(),
+			),
+			Value::Tuple(items) => ValueType::Tuple(
+				items.iter()
+					.map(|v| TypeSpec {
+						value_type: v.get_type(),
+						optional: v.is_none(),
+					})
+					.collect(),
+			),
 			Value::Digest(digest) => ValueType::Digest {
 				inner: Box::new(digest.inner().clone()),
 				accuracy: digest.accuracy(),

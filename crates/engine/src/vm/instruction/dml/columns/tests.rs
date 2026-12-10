@@ -47,7 +47,7 @@ use reifydb_value::{
 		partition::Partition,
 		time::Time,
 		uuid::Uuid4,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -71,14 +71,14 @@ struct Fixture {
 
 struct Spec {
 	name: &'static str,
-	input: Option<ValueType>,
-	target: ValueType,
+	input: Option<TypeSpec>,
+	target: TypeSpec,
 	values: Vec<Value>,
 	auto_increment: bool,
 	dictionary: bool,
 }
 
-fn spec(name: &'static str, input: ValueType, target: ValueType, values: Vec<Value>) -> Spec {
+fn spec(name: &'static str, input: TypeSpec, target: TypeSpec, values: Vec<Value>) -> Spec {
 	Spec {
 		name,
 		input: Some(input),
@@ -89,8 +89,8 @@ fn spec(name: &'static str, input: ValueType, target: ValueType, values: Vec<Val
 	}
 }
 
-fn option(ty: ValueType) -> ValueType {
-	ValueType::Option(Box::new(ty))
+fn option(ty: ValueType) -> TypeSpec {
+	TypeSpec::optional(ty)
 }
 
 fn decimal(precision: u8, scale: u8) -> ValueType {
@@ -116,7 +116,7 @@ fn specs() -> Vec<Spec> {
 		Spec {
 			name: "id",
 			input: Some(option(ValueType::Int32)),
-			target: ValueType::Int32,
+			target: TypeSpec::bare(ValueType::Int32),
 			values: vec![Value::Int32(1), none(ValueType::Int32), Value::Int32(3), none(ValueType::Int32)],
 			auto_increment: true,
 			dictionary: false,
@@ -124,15 +124,15 @@ fn specs() -> Vec<Spec> {
 		Spec {
 			name: "seq",
 			input: None,
-			target: ValueType::Uint64,
+			target: TypeSpec::bare(ValueType::Uint64),
 			values: vec![],
 			auto_increment: true,
 			dictionary: false,
 		},
 		spec(
 			"b",
-			ValueType::Bool,
-			ValueType::Bool,
+			TypeSpec::bare(ValueType::Bool),
+			TypeSpec::bare(ValueType::Bool),
 			vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)],
 		),
 		spec(
@@ -143,14 +143,14 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i1",
-			ValueType::Int8,
-			ValueType::Int8,
+			TypeSpec::bare(ValueType::Int8),
+			TypeSpec::bare(ValueType::Int8),
 			vec![Value::Int8(-128), Value::Int8(0), Value::Int8(7), Value::Int8(127)],
 		),
 		spec(
 			"i2",
-			ValueType::Int16,
-			ValueType::Int64,
+			TypeSpec::bare(ValueType::Int16),
+			TypeSpec::bare(ValueType::Int64),
 			vec![Value::Int16(7), Value::Int16(-3), Value::Int16(0), Value::Int16(i16::MAX)],
 		),
 		spec(
@@ -161,32 +161,32 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i8",
-			ValueType::Int64,
+			TypeSpec::bare(ValueType::Int64),
 			option(ValueType::Int64),
 			vec![Value::Int64(i64::MIN), Value::Int64(1), Value::Int64(2), Value::Int64(i64::MAX)],
 		),
 		spec(
 			"i16",
-			ValueType::Int128,
-			ValueType::Int128,
+			TypeSpec::bare(ValueType::Int128),
+			TypeSpec::bare(ValueType::Int128),
 			vec![Value::Int128(i128::MIN), Value::Int128(0), Value::Int128(5), Value::Int128(i128::MAX)],
 		),
 		spec(
 			"u1",
-			ValueType::Uint8,
+			TypeSpec::bare(ValueType::Uint8),
 			option(ValueType::Uint8),
 			vec![Value::Uint8(0), Value::Uint8(255), Value::Uint8(1), Value::Uint8(2)],
 		),
 		spec(
 			"u2",
-			ValueType::Uint16,
-			ValueType::Uint32,
+			TypeSpec::bare(ValueType::Uint16),
+			TypeSpec::bare(ValueType::Uint32),
 			vec![Value::Uint16(0), Value::Uint16(u16::MAX), Value::Uint16(1), Value::Uint16(2)],
 		),
 		spec(
 			"u8",
-			ValueType::Uint64,
-			ValueType::Uint64,
+			TypeSpec::bare(ValueType::Uint64),
+			TypeSpec::bare(ValueType::Uint64),
 			vec![Value::Uint64(0), Value::Uint64(u64::MAX), Value::Uint64(1), Value::Uint64(2)],
 		),
 		spec(
@@ -202,8 +202,8 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"f4",
-			ValueType::Float32,
-			ValueType::Float32,
+			TypeSpec::bare(ValueType::Float32),
+			TypeSpec::bare(ValueType::Float32),
 			vec![
 				Value::float32(1.5_f32),
 				Value::float32(-2.5_f32),
@@ -219,14 +219,14 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"f84",
-			ValueType::Float64,
-			ValueType::Float32,
+			TypeSpec::bare(ValueType::Float64),
+			TypeSpec::bare(ValueType::Float32),
 			vec![Value::float64(1.5), Value::float64(-0.25), Value::float64(2.0), Value::float64(8.0)],
 		),
 		spec(
 			"s",
-			ValueType::Utf8,
-			ValueType::Utf8,
+			TypeSpec::bare(ValueType::Utf8),
+			TypeSpec::bare(ValueType::Utf8),
 			vec![
 				Value::Utf8("x".into()),
 				Value::Utf8(String::new()),
@@ -249,8 +249,8 @@ fn specs() -> Vec<Spec> {
 		},
 		Spec {
 			name: "r",
-			input: Some(ValueType::Utf8),
-			target: ValueType::Utf8,
+			input: Some(TypeSpec::bare(ValueType::Utf8)),
+			target: TypeSpec::bare(ValueType::Utf8),
 			values: vec![
 				Value::Utf8("a".into()),
 				Value::Utf8("y".into()),
@@ -262,7 +262,7 @@ fn specs() -> Vec<Spec> {
 		},
 		spec(
 			"bl",
-			ValueType::Blob,
+			TypeSpec::bare(ValueType::Blob),
 			option(ValueType::Blob),
 			vec![
 				Value::Blob(Blob::new(vec![0xde, 0xad])),
@@ -271,29 +271,29 @@ fn specs() -> Vec<Spec> {
 				Value::Blob(Blob::new(vec![2, 3, 4])),
 			],
 		),
-		spec("m", decimal(10, 4), decimal(12, 2), vec![dec("1.5"), dec("2.25"), dec("3"), dec("-0.5")]),
+		spec("m", TypeSpec::bare(decimal(10, 4)), TypeSpec::bare(decimal(12, 2)), vec![dec("1.5"), dec("2.25"), dec("3"), dec("-0.5")]),
 		spec(
 			"om",
 			option(decimal(12, 2)),
 			option(decimal(12, 2)),
 			vec![none(decimal(12, 2)), dec("7.25"), dec("0"), none(decimal(12, 2))],
 		),
-		spec("d", ValueType::Date, ValueType::Date, vec![Value::Date(date); 4]),
+		spec("d", TypeSpec::bare(ValueType::Date), TypeSpec::bare(ValueType::Date), vec![Value::Date(date); 4]),
 		spec(
 			"dt",
 			option(ValueType::DateTime),
 			option(ValueType::DateTime),
 			vec![Value::DateTime(at), none(ValueType::DateTime), Value::DateTime(at), Value::DateTime(at)],
 		),
-		spec("t", ValueType::Time, ValueType::Time, vec![Value::Time(time); 4]),
-		spec("du", ValueType::Duration, option(ValueType::Duration), vec![Value::Duration(duration); 4]),
-		spec("u4", ValueType::Uuid4, ValueType::Uuid4, vec![Value::Uuid4(uuid); 4]),
-		spec("u7", ValueType::Uuid7, option(ValueType::Uuid7), vec![Value::Uuid7(identity.value()); 4]),
-		spec("id7", ValueType::IdentityId, ValueType::IdentityId, vec![Value::IdentityId(identity); 4]),
+		spec("t", TypeSpec::bare(ValueType::Time), TypeSpec::bare(ValueType::Time), vec![Value::Time(time); 4]),
+		spec("du", TypeSpec::bare(ValueType::Duration), option(ValueType::Duration), vec![Value::Duration(duration); 4]),
+		spec("u4", TypeSpec::bare(ValueType::Uuid4), TypeSpec::bare(ValueType::Uuid4), vec![Value::Uuid4(uuid); 4]),
+		spec("u7", TypeSpec::bare(ValueType::Uuid7), option(ValueType::Uuid7), vec![Value::Uuid7(identity.value()); 4]),
+		spec("id7", TypeSpec::bare(ValueType::IdentityId), TypeSpec::bare(ValueType::IdentityId), vec![Value::IdentityId(identity); 4]),
 		spec(
 			"txt",
-			ValueType::Utf8,
-			ValueType::Int32,
+			TypeSpec::bare(ValueType::Utf8),
+			TypeSpec::bare(ValueType::Int32),
 			vec![
 				Value::Utf8("12".into()),
 				Value::Utf8("-7".into()),
@@ -317,7 +317,14 @@ fn input(specs: &[Spec]) -> (RowLayout, Vec<Row>) {
 		specs.iter()
 			.filter_map(|spec| {
 				let ty = spec.input.clone()?;
-				Some((spec.name.to_string(), FieldType::from(ty), spec.values.clone()))
+				Some((
+					spec.name.to_string(),
+					FieldType {
+						optional: ty.optional,
+						..FieldType::from(ty.value_type)
+					},
+					spec.values.clone(),
+				))
 			})
 			.collect(),
 	)
@@ -358,7 +365,10 @@ fn fixture(specs: &[Spec]) -> Fixture {
 		.map(|spec| TableColumnToCreate {
 			name: Fragment::internal(spec.name),
 			fragment: Fragment::internal(spec.name),
-			constraint: TypeConstraint::unconstrained(spec.target.clone()),
+			constraint: match spec.target.optional {
+				true => TypeConstraint::optional(spec.target.value_type.clone()),
+				false => TypeConstraint::unconstrained(spec.target.value_type.clone()),
+			},
 			properties: vec![],
 			auto_increment: spec.auto_increment,
 			dictionary_id: spec.dictionary.then_some(dictionary.id),
@@ -567,7 +577,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 	let optional_int = || -> PartitionColumn {
 		(
 			"o",
-			plain(option(ValueType::Int32)),
+			TypeConstraint::optional(ValueType::Int32),
 			vec![Value::Int32(1), Value::none(), Value::Int32(1), Value::none(), Value::Int32(2)],
 		)
 	};
@@ -577,7 +587,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 		vec![optional_int()],
 		vec![(
 			"u",
-			plain(option(ValueType::Utf8)),
+			TypeConstraint::optional(ValueType::Utf8),
 			vec![Value::none(), Value::utf8("x"), Value::none(), Value::utf8("y"), Value::utf8("x")],
 		)],
 		vec![(

@@ -50,12 +50,6 @@ pub enum BlockEncodingError {
 		name: String,
 	},
 
-	#[error("'{name}' stored field '{field}' has no value type")]
-	UnsupportedStoredType {
-		name: String,
-		field: String,
-	},
-
 	#[error("invalid config for '{name}': {reason}")]
 	InvalidConfig {
 		name: String,
@@ -170,22 +164,6 @@ impl IntoDiagnostic for BlockEncodingError {
 				fragment: Fragment::None,
 				label: Some("encoded fields differ from stored_fields()".to_string()),
 				help: Some("encode must return exactly the fields that stored_fields() declares".to_string()),
-				notes: vec![],
-				cause: None,
-				operator_chain: None,
-			},
-
-			BlockEncodingError::UnsupportedStoredType {
-				name,
-				field,
-			} => Diagnostic {
-				code: "BENC_007".to_string(),
-				rql: None,
-				message: format!("'{name}' stored field '{field}' has no value type"),
-				column: None,
-				fragment: Fragment::None,
-				label: Some("stored field has no value type".to_string()),
-				help: Some("stored fields must use arrow types that map to a value type".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

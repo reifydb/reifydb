@@ -168,6 +168,19 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("user attribute `{name}` expects `{expected}`, found none")]
+	IdentityAttributeValueNone {
+		name: String,
+		expected: ValueType,
+		fragment: Fragment,
+	},
+
+	#[error("user attribute `{name}` cannot be optional")]
+	IdentityAttributeOptional {
+		name: String,
+		fragment: Fragment,
+	},
+
 	#[error("user attribute name `{name}` is not allowed: {reason}")]
 	IdentityAttributeNameInvalid {
 		name: String,
@@ -216,6 +229,18 @@ pub enum CatalogError {
 	DictionaryTypeUnsupported {
 		dictionary: String,
 		ty: ValueType,
+		fragment: Fragment,
+	},
+
+	#[error("dictionary `{dictionary}` value type cannot be optional")]
+	DictionaryValueTypeOptional {
+		dictionary: String,
+		fragment: Fragment,
+	},
+
+	#[error("dictionary `{dictionary}` id type cannot be optional")]
+	DictionaryIdTypeOptional {
+		dictionary: String,
 		fragment: Fragment,
 	},
 

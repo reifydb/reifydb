@@ -13,8 +13,15 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -31,8 +38,8 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 }
 
 fn call(function: &dyn Function, name: &str, args: &[Value]) -> Result<Value, RoutineError> {
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(function, &input_types);
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(function, &specs);
 	call_value(function, &mut ctx(name), args, None, &declared)
 }
 
@@ -94,10 +101,10 @@ fn an_empty_pattern_is_true_for_every_row_in_all_three_predicates() {
 #[test]
 fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullable() {
 	// An all defined none mask must survive the strip and reattach, otherwise the declared type loses its option.
-	let optional_utf8 = ValueType::Option(Box::new(ValueType::Utf8));
+	let optional_utf8 = TypeSpec::optional(ValueType::Utf8);
 	assert_eq!(
-		result_type(&TextContains::new(), &[optional_utf8, ValueType::Utf8]),
-		ValueType::Option(Box::new(ValueType::Bool))
+		result_type(&TextContains::new(), &[optional_utf8, TypeSpec::bare(ValueType::Utf8)]),
+		TypeSpec::optional(ValueType::Bool)
 	);
 
 	for haystack in ["abc", "abd"] {
@@ -109,7 +116,10 @@ fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullabl
 #[test]
 fn a_predicate_over_two_non_nullable_columns_answers_a_non_nullable_boolean() {
 	// A spurious none mask on the result would change the declared type to an option and the wire bytes with it.
-	assert_eq!(result_type(&TextContains::new(), &[ValueType::Utf8, ValueType::Utf8]), ValueType::Bool);
+	assert_eq!(
+		result_type(&TextContains::new(), &[TypeSpec::bare(ValueType::Utf8), TypeSpec::bare(ValueType::Utf8)]),
+		TypeSpec::bare(ValueType::Bool)
+	);
 
 	let answers: Vec<Value> = [("abc", "ab"), ("abd", "zz")]
 		.iter()

@@ -43,7 +43,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -161,7 +161,7 @@ fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
 fn input_layout(partitioned: bool) -> RowLayout {
 	let mut columns = Vec::new();
 	if partitioned {
-		columns.push(("base", ValueType::Utf8));
+		columns.push(("base", TypeSpec::bare(ValueType::Utf8)));
 	}
 	columns.extend(stamped_columns());
 	layout_of(&columns)
@@ -185,13 +185,13 @@ fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, tim
 	row_values(&layout, values)
 }
 
-fn stamped_columns() -> Vec<(&'static str, ValueType)> {
+fn stamped_columns() -> Vec<(&'static str, TypeSpec)> {
 	vec![
-		("n", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("n", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]
 }
 

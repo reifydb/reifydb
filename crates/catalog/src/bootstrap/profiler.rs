@@ -108,6 +108,7 @@ fn matches_columns(series: &Series, columns: &[SeriesColumnToCreate]) -> bool {
 		&& series.columns.iter().zip(columns).all(|(existing, expected)| {
 			existing.name == expected.name.text()
 				&& existing.constraint.get_type() == expected.constraint.get_type()
+				&& existing.constraint.is_optional() == expected.constraint.is_optional()
 		})
 }
 

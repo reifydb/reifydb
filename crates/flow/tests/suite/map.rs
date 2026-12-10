@@ -20,7 +20,7 @@ use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 use crate::common::NoDictionaries;
@@ -66,7 +66,7 @@ fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_flow_map_names_each_column_by_its_label() {
 	// Each column must carry its label, and between must answer per row over a nullable column.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let rows = rows_of(
 		&layout,
 		vec![
@@ -91,7 +91,7 @@ fn the_flow_map_names_each_column_by_its_label() {
 #[test]
 fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch projects through a broken map.
-	let layout = layout_of(&[("a", ValueType::Int32)]);
+	let layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = map(&layout, &["b: a > 'x'"]);
 	let rows = rows_of(&layout, vec![vec![("a", Value::Int32(1))], vec![("a", Value::Int32(2))]]);
 
@@ -105,10 +105,10 @@ fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 #[test]
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// A moved column must be read by name, never by position, otherwise the wrong value comes out.
-	let first_layout = layout_of(&[("a", ValueType::Int32), ("b", ValueType::Int32)]);
+	let first_layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = map(&first_layout, &["b: a + 1"]);
 	let first = rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]);
-	let moved_layout = layout_of(&[("b", ValueType::Int32), ("a", ValueType::Int32)]);
+	let moved_layout = layout_of(&[("b", TypeSpec::bare(ValueType::Int32)), ("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut moved_operator = map(&moved_layout, &["b: a + 1"]);
 	let moved = rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]);
 
@@ -123,7 +123,16 @@ fn parent() -> RowLayout {
 		("a".to_string(), FieldType::from(ValueType::Utf8)),
 		("b".to_string(), FieldType::from(ValueType::Utf8)),
 		("flag".to_string(), FieldType::from(ValueType::Bool)),
-		("oflag".to_string(), FieldType::from(ValueType::Option(Box::new(ValueType::Bool)))),
+		(
+			"oflag".to_string(),
+			FieldType {
+				value_type: ValueType::Bool,
+				optional: true,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
+			},
+		),
 		("n".to_string(), FieldType::from(ValueType::Int32)),
 	])
 	.unwrap()
@@ -148,17 +157,17 @@ fn typed_map(engine: &TestEngine, expressions: &[&str]) -> MapOperator {
 	.unwrap()
 }
 
-fn output_type(operator: &MapOperator, name: &str) -> Option<ValueType> {
+fn output_type(operator: &MapOperator, name: &str) -> TypeSpec {
 	let schema = operator
 		.output_layout()
 		.unwrap()
 		.map(|layout| layout.user_layout().unwrap())
 		.expect("a map always has an output schema");
-	field_with_name(&schema, name).expect("the output names the column").1.value_type.clone()
-}
-
-fn optional(value_type: ValueType) -> ValueType {
-	ValueType::Option(Box::new(value_type))
+	let field_type = field_with_name(&schema, name).expect("the output names the column").1;
+	TypeSpec {
+		value_type: field_type.value_type.clone(),
+		optional: field_type.optional,
+	}
 }
 
 #[test]
@@ -187,7 +196,7 @@ fn a_computed_column_reports_the_type_its_expression_produces() {
 	let mut failures = Vec::new();
 	for (expression, want) in cases {
 		let got = output_type(&typed_map(&engine, &[expression]), "k");
-		if got.as_ref() != Some(&want) {
+		if got != TypeSpec::bare(want.clone()) {
 			failures.push(format!("{expression}: got {got:?}, want {want:?}"));
 		}
 	}
@@ -201,9 +210,12 @@ fn an_if_with_a_none_branch_is_optional_and_an_optional_condition_is_not() {
 
 	assert_eq!(
 		output_type(&typed_map(&engine, &["k: if flag { a } else { none }"]), "k"),
-		Some(optional(ValueType::Utf8))
+		TypeSpec::optional(ValueType::Utf8)
 	);
-	assert_eq!(output_type(&typed_map(&engine, &["k: if oflag { a } else { b }"]), "k"), Some(ValueType::Utf8));
+	assert_eq!(
+		output_type(&typed_map(&engine, &["k: if oflag { a } else { b }"]), "k"),
+		TypeSpec::bare(ValueType::Utf8)
+	);
 }
 
 #[test]
@@ -211,5 +223,5 @@ fn an_untypable_expression_stays_any() {
 	// Guessing a type where none can be known would let a lookup register on a wrong type and match the wrong rows.
 	let engine = TestEngine::new();
 
-	assert_eq!(output_type(&typed_map(&engine, &["k: (a, b)"]), "k"), Some(ValueType::Any));
+	assert_eq!(output_type(&typed_map(&engine, &["k: (a, b)"]), "k"), TypeSpec::bare(ValueType::Any));
 }

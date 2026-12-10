@@ -10,7 +10,12 @@ use reifydb_core::{
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	params::Params,
+	value::{Value, value_type::type_spec::TypeSpec},
+};
 
 pub(crate) struct RowCoercer {
 	ctx: Arc<TransactionContext>,
@@ -43,12 +48,18 @@ impl RowCoercer {
 	fn cast(&self, value: Value, column: &Column) -> Result<Value, ValueError> {
 		let target = column.constraint.get_type();
 		let fragment = || Fragment::internal(&column.name);
-		check_digest_write_type(&value.get_type(), &target, fragment)?;
-		let cast_target = target.inner_type().clone();
-		if value.get_type() == cast_target {
+		check_digest_write_type(
+			&value.get_type(),
+			&TypeSpec {
+				value_type: target.clone(),
+				optional: column.constraint.is_optional(),
+			},
+			fragment,
+		)?;
+		if value.get_type() == target {
 			return Ok(value);
 		}
-		cast_scalar(&self.context(), value, cast_target, &fragment)
+		cast_scalar(&self.context(), value, target, &fragment)
 	}
 
 	fn context(&self) -> EvalContext<'_> {

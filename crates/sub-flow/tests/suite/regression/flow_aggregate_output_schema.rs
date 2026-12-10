@@ -19,7 +19,10 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{duration::Duration, value_type::ValueType};
+use reifydb_value::value::{
+	duration::Duration,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 const OUTPUTS: [&str; 3] = [
 	"n: math::count(latency)",
@@ -30,7 +33,7 @@ const OUTPUTS: [&str; 3] = [
 fn parent() -> RowLayout {
 	RowLayout::overlay([("a", ValueType::Int32), ("b", ValueType::Int32), ("latency", ValueType::Float64)].map(
 		|(name, value_type)| {
-			let (field_type, _) = typed_column(Some(value_type), Vec::new(), |row, expected, found| {
+			let (field_type, _) = typed_column(Some(TypeSpec::bare(value_type)), Vec::new(), |row, expected, found| {
 				panic!("{name} row {row} holds a {found} value, the column is {expected}")
 			})
 			.unwrap();
@@ -44,10 +47,18 @@ fn expressions(sources: &[&str]) -> Vec<Expression> {
 	sources.iter().flat_map(|source| parse_expression(source).expect("expression parses")).collect()
 }
 
-fn described(layout: Option<RowLayout>) -> Vec<(String, ValueType)> {
+fn described(layout: Option<RowLayout>) -> Vec<(String, TypeSpec)> {
 	typed_columns(&layout.expect("the operator must report its output schema"), &[])
 		.into_iter()
-		.map(|(name, value_type, _)| (name, value_type))
+		.map(|(name, field_type, _)| {
+			(
+				name,
+				TypeSpec {
+					value_type: field_type.value_type,
+					optional: field_type.optional,
+				},
+			)
+		})
 		.collect()
 }
 
@@ -68,10 +79,10 @@ fn a_flow_aggregate_output_schema_is_its_group_keys_then_its_outputs_never_its_i
 	assert_eq!(
 		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
-			("a".to_string(), ValueType::Int32),
-			("n".to_string(), ValueType::Any),
-			("p".to_string(), ValueType::Any),
-			("sum99".to_string(), ValueType::Any),
+			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+			("n".to_string(), TypeSpec::bare(ValueType::Any)),
+			("p".to_string(), TypeSpec::bare(ValueType::Any)),
+			("sum99".to_string(), TypeSpec::bare(ValueType::Any)),
 		]
 	);
 }
@@ -105,12 +116,12 @@ fn a_flow_window_output_schema_is_its_group_keys_then_its_outputs_including_the_
 	assert_eq!(
 		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
-			("a".to_string(), ValueType::Int32),
-			("n".to_string(), ValueType::Any),
-			("p".to_string(), ValueType::Any),
-			("sum99".to_string(), ValueType::Any),
-			("opened".to_string(), ValueType::Any),
-			("closed".to_string(), ValueType::Any),
+			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+			("n".to_string(), TypeSpec::bare(ValueType::Any)),
+			("p".to_string(), TypeSpec::bare(ValueType::Any)),
+			("sum99".to_string(), TypeSpec::bare(ValueType::Any)),
+			("opened".to_string(), TypeSpec::bare(ValueType::Any)),
+			("closed".to_string(), TypeSpec::bare(ValueType::Any)),
 		]
 	);
 }

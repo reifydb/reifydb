@@ -21,13 +21,13 @@ use reifydb_value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
 use crate::{expression::context::EvalContext, tree::row::RowExpr};
 
-type Column = (String, ValueType, Vec<Value>);
+type Column = (String, TypeSpec, Vec<Value>);
 
 struct Input {
 	layout: RowLayout,
@@ -36,7 +36,15 @@ struct Input {
 
 fn input(columns: Vec<Column>) -> Input {
 	let layout =
-		RowLayout::overlay(columns.iter().map(|(name, ty, _)| (name.clone(), FieldType::from(ty.clone()))))
+		RowLayout::overlay(columns.iter().map(|(name, ty, _)| {
+			(
+				name.clone(),
+				FieldType {
+					optional: ty.optional,
+					..FieldType::from(ty.value_type.clone())
+				},
+			)
+		}))
 			.unwrap();
 	let count = columns.first().map_or(0, |(_, _, values)| values.len());
 	let rows = (0..count)
@@ -61,11 +69,15 @@ fn evaluate(ctx: &EvalContext, input: &Input, expr: &Expression) -> Result<(Fiel
 }
 
 fn collected_type(result: &(FieldType, Vec<Value>)) -> ValueType {
-	let (field_type, _) = typed_column(result.0.value_type.clone(), result.1.clone(), |row, expected, found| {
+	let declared = TypeSpec {
+		value_type: result.0.value_type.clone(),
+		optional: result.0.optional,
+	};
+	let (field_type, _) = typed_column(Some(declared), result.1.clone(), |row, expected, found| {
 		panic!("row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();
-	field_type.value_type.unwrap()
+	field_type.value_type
 }
 
 fn column(name: &str) -> Expression {
@@ -84,6 +96,7 @@ fn uncastable() -> Expression {
 		to: TypeExpression {
 			fragment: Fragment::testing_empty(),
 			ty: ValueType::Int32,
+			optional: false,
 			constraint: None,
 		},
 	})
@@ -112,11 +125,11 @@ fn conditional(
 }
 
 fn bools(name: &str, data: [bool; 4]) -> Column {
-	(name.to_string(), ValueType::Bool, data.map(Value::Bool).to_vec())
+	(name.to_string(), TypeSpec::bare(ValueType::Bool), data.map(Value::Bool).to_vec())
 }
 
 fn ints(name: &str, data: [i32; 4]) -> Column {
-	(name.to_string(), ValueType::Int32, data.map(Value::Int32).to_vec())
+	(name.to_string(), TypeSpec::bare(ValueType::Int32), data.map(Value::Int32).to_vec())
 }
 
 #[test]
@@ -211,7 +224,7 @@ fn branches_of_different_types_are_rejected_instead_of_aborting() {
 	let base = EvalContext::testing();
 	let ctx = four_row_ctx(vec![
 		ints("small", [1, 2, 3, 4]),
-		("wide".to_string(), ValueType::Int64, [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
+		("wide".to_string(), TypeSpec::bare(ValueType::Int64), [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
 	]);
 
 	let err = evaluate(&base, &ctx, &conditional(column("flag"), column("small"), vec![], Some(column("wide"))))
@@ -284,7 +297,7 @@ fn a_mismatched_branch_no_row_selects_is_rejected() {
 	let ctx = input(vec![
 		bools("flag", [true, true, true, true]),
 		ints("small", [1, 2, 3, 4]),
-		("wide".to_string(), ValueType::Int64, [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
+		("wide".to_string(), TypeSpec::bare(ValueType::Int64), [5i64, 6, 7, 8].map(Value::Int64).to_vec()),
 	]);
 
 	let err = evaluate(&base, &ctx, &conditional(column("flag"), column("small"), vec![], Some(column("wide"))))
@@ -298,10 +311,10 @@ fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let base = EvalContext::testing();
 	let decimals = ["10.5", "20.5", "30.5", "40.5"].map(|text| Decimal::from_str(text).unwrap());
 	let ctx = four_row_ctx(vec![
-		("f".to_string(), ValueType::Float64, [1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec()),
+		("f".to_string(), TypeSpec::bare(ValueType::Float64), [1.5, 2.5, 3.5, 4.5].map(Value::float64).to_vec()),
 		(
 			"d".to_string(),
-			ValueType::decimal(Precision::new(3), Scale::new(1)),
+			TypeSpec::bare(ValueType::decimal(Precision::new(3), Scale::new(1))),
 			decimals.map(Value::Decimal).to_vec(),
 		),
 	]);
@@ -309,7 +322,7 @@ fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let float_then = evaluate(&base, &ctx, &conditional(column("flag"), column("f"), vec![], Some(column("d"))))
 		.expect("a float then branch must unify with a decimal else branch");
 	let view = &float_then.1;
-	assert_eq!(*collected_type(&float_then).inner_type(), ValueType::Float64);
+	assert_eq!(collected_type(&float_then), ValueType::Float64);
 	assert_eq!(view[0], Value::float64(1.5));
 	assert_eq!(view[1], Value::float64(20.5));
 	assert_eq!(view[2], Value::float64(30.5));
@@ -318,7 +331,7 @@ fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let decimal_then = evaluate(&base, &ctx, &conditional(column("flag"), column("d"), vec![], Some(column("f"))))
 		.expect("a decimal then branch must unify with a float else branch");
 	let view = &decimal_then.1;
-	assert_eq!(*collected_type(&decimal_then).inner_type(), ValueType::Float64);
+	assert_eq!(collected_type(&decimal_then), ValueType::Float64);
 	assert_eq!(view[0], Value::float64(10.5));
 	assert_eq!(view[1], Value::float64(2.5));
 	assert_eq!(view[2], Value::float64(3.5));
@@ -344,10 +357,10 @@ fn masked(column: Column, bitvec: Vec<bool>) -> Column {
 				.zip(bitvec)
 				.map(|(value, defined)| match defined {
 					true => value,
-					false => Value::none_of(ty.clone()),
+					false => Value::none_of(ty.value_type.clone()),
 				})
 				.collect();
-			(name, ValueType::Option(Box::new(ty)), values)
+			(name, TypeSpec::optional(ty.value_type), values)
 		}
 		false => (name, ty, values),
 	}

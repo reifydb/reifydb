@@ -245,37 +245,6 @@ fn test_encode_decode_none_various_inner_types() {
 }
 
 #[test]
-fn test_encode_decode_none_nested_option_duration() {
-	// The inner type must carry the full nesting, not collapse to the base scalar.
-	let inner_ty = ValueType::Option(Box::new(ValueType::Duration));
-
-	let encoded = encode_value(&Value::none_of(inner_ty.clone()));
-	match decode_value(&encoded) {
-		Value::None {
-			inner,
-		} => assert_eq!(inner, inner_ty),
-		other => panic!("expected Value::None, got {other:?}"),
-	}
-}
-
-#[test]
-fn test_encode_decode_none_triple_nested_option() {
-	// Depth 3 is OptionDepth::MAX, the deepest nesting the two depth bits of the type tag
-	// can hold before it has to fall back to the extended tag.
-	let inner_ty = ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Option(Box::new(
-		ValueType::Duration,
-	))))));
-
-	let encoded = encode_value(&Value::none_of(inner_ty.clone()));
-	match decode_value(&encoded) {
-		Value::None {
-			inner,
-		} => assert_eq!(inner, inner_ty),
-		other => panic!("expected Value::None, got {other:?}"),
-	}
-}
-
-#[test]
 fn test_any_set_get_none_duration() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
@@ -287,22 +256,6 @@ fn test_any_set_get_none_duration() {
 		Value::None {
 			inner,
 		} => assert_eq!(inner, ValueType::Duration),
-		other => panic!("expected Value::None, got {other:?}"),
-	}
-}
-
-#[test]
-fn test_any_set_get_none_nested_option_duration() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
-	let mut row = shape.allocate_pod();
-
-	let inner_ty = ValueType::Option(Box::new(ValueType::Duration));
-	shape.set_any(&mut row, 0, &Value::none_of(inner_ty.clone()));
-
-	match shape.get_any(&row, 0) {
-		Value::None {
-			inner,
-		} => assert_eq!(inner, inner_ty),
 		other => panic!("expected Value::None, got {other:?}"),
 	}
 }

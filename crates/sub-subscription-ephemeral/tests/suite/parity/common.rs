@@ -26,7 +26,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value, diff_type::DiffType, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
-		identity::IdentityId, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+		identity::IdentityId, row_number::RowNumber, system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
 
@@ -310,7 +310,7 @@ pub fn random_rows(seed: u64, count: usize, id_max: i32) -> Vec<Row> {
 }
 
 pub struct RowBatch {
-	columns: Vec<(String, ValueType, Vec<Value>)>,
+	columns: Vec<(String, FieldType, Vec<Value>)>,
 	row_numbers: Vec<Value>,
 	len: usize,
 }

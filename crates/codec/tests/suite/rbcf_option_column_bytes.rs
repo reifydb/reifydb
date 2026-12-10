@@ -14,7 +14,12 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, dictionary::DictionaryEntryId, digest::Digest, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	dictionary::DictionaryEntryId,
+	digest::Digest,
+	value_type::{ValueType, field::FieldType},
+};
 use smallvec::{SmallVec, smallvec};
 
 const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
@@ -23,42 +28,42 @@ const PINS: &[Pin] = &[
 	Pin {
 		name: "plain_option_int32",
 		encoding: Encoding::Plain,
-		bytes: "52424346010000000100000049000000030000000100000039000000460001000100000003000000010000000c00000000000000000000006300000005010000000100000003000000",
+		bytes: "52424346010000000100000049000000030000000100000039000000060001000100000003000000010000000c00000000000000000000006300000005010000000100000003000000",
 	},
 	Pin {
 		name: "plain_option_int32_zero_nones",
 		encoding: Encoding::Plain,
-		bytes: "52424346010000000100000049000000030000000100000039000000460001000100000003000000010000000c00000000000000000000006300000007010000000200000003000000",
+		bytes: "52424346010000000100000049000000030000000100000039000000060001000100000003000000010000000c00000000000000000000006300000007010000000200000003000000",
 	},
 	Pin {
 		name: "dict_option_utf8",
 		encoding: Encoding::Dict,
-		bytes: "5242434601000000010000005b00000008000000010000004b0000004901010001000000080000000100000008000000000000001600000063000000b7000100020100020003000000000000000100000002000000020000007879",
+		bytes: "5242434601000000010000005b00000008000000010000004b0000000901010001000000080000000100000008000000000000001600000063000000b7000100020100020003000000000000000100000002000000020000007879",
 	},
 	Pin {
 		name: "rle_option_int32",
 		encoding: Encoding::Rle,
-		bytes: "5242434601000000010000004d00000008000000010000003d0000004602010001000000080000000100000010000000000000000000000063000000e705000000050000000700000003000000",
+		bytes: "5242434601000000010000004d00000008000000010000003d0000000602010001000000080000000100000010000000000000000000000063000000e705000000050000000700000003000000",
 	},
 	Pin {
 		name: "delta_option_int32",
 		encoding: Encoding::Delta,
-		bytes: "52424346010000000100000049000000080000000100000039000000460301000100000008000000010000000c000000000000000000000063000000f7010a00000001010002010101",
+		bytes: "52424346010000000100000049000000080000000100000039000000060301000100000008000000010000000c000000000000000000000063000000f7010a00000001010002010101",
 	},
 	Pin {
 		name: "plain_option_any",
 		encoding: Encoding::Plain,
-		bytes: "5242434601000000010000004a00000003000000010000003a000000580001000100000003000000010000000d0000000000000000000000630000000506090000000018090100000078",
+		bytes: "5242434601000000010000004a00000003000000010000003a000000180001000100000003000000010000000d0000000000000000000000630000000506090000000018090100000078",
 	},
 	Pin {
 		name: "plain_option_digest",
 		encoding: Encoding::Plain,
-		bytes: "5242434601000000010000006b00000003000000010000005b0000005e00010001000000030000000100000019000000100000000500000063000000050103904e000000000200012e010103904e000000018c010100000000000d0000000d000000190000000310270000",
+		bytes: "5242434601000000010000006b00000003000000010000005b0000001e00010001000000030000000100000019000000100000000500000063000000050103904e000000000200012e010103904e000000018c010100000000000d0000000d000000190000000310270000",
 	},
 	Pin {
 		name: "plain_option_dictionary_id",
 		encoding: Encoding::Plain,
-		bytes: "5242434601000000010000004100000003000000010000003100000059000100010000000300000001000000040000000000000000000000630000000501030009",
+		bytes: "5242434601000000010000004100000003000000010000003100000019000100010000000300000001000000040000000000000000000000630000000501030009",
 	},
 ];
 const REJECTED_PINS: &[(&str, usize, &str)] = &[
@@ -82,7 +87,7 @@ struct Pin {
 
 type Column = (ValueType, Vec<Value>);
 
-fn option((value_type, values): Column, defined: &[bool]) -> Column {
+fn option((value_type, values): Column, defined: &[bool]) -> (FieldType, Vec<Value>) {
 	assert_eq!(values.len(), defined.len(), "the defined mask fits the column");
 	let values = values
 		.into_iter()
@@ -92,7 +97,13 @@ fn option((value_type, values): Column, defined: &[bool]) -> Column {
 			false => Value::none_of(value_type.clone()),
 		})
 		.collect();
-	(ValueType::Option(Box::new(value_type)), values)
+	(
+		FieldType {
+			optional: true,
+			..FieldType::from(value_type)
+		},
+		values,
+	)
 }
 
 fn int32(values: &[i32]) -> Column {
@@ -111,7 +122,7 @@ fn float_digest(values: &[f64]) -> Digest {
 	digest
 }
 
-fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
+fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 	vec![
 		("plain_option_int32", EncodeOptions::none(), option(int32(&[1, 99, 3]), &[true, false, true])),
 		(
@@ -194,15 +205,15 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 	]
 }
 
-fn frame((value_type, values): Column) -> Frame {
+fn frame((field_type, values): (FieldType, Vec<Value>)) -> Frame {
 	Frame {
-		layout: Arc::new(RowLayout::overlay([("c".to_string(), value_type.into())]).unwrap()),
+		layout: Arc::new(RowLayout::overlay([("c".to_string(), field_type)]).unwrap()),
 		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
 		op: None,
 	}
 }
 
-fn columns(frame: &Frame) -> Vec<(String, ValueType, Vec<Value>)> {
+fn columns(frame: &Frame) -> Vec<(String, FieldType, Vec<Value>)> {
 	typed_columns(&frame.layout, &frame.rows)
 }
 
@@ -325,10 +336,10 @@ fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
 
 #[test]
 fn nested_option_pins_are_rejected_on_decode() {
-	// A column holds at most one option layer, so depth two or three bytes must never decode.
-	for (name, depth, bytes) in REJECTED_PINS {
+	// Bit 7 of a type byte is free, so the old depth two and three bytes must never decode.
+	for (name, _, bytes) in REJECTED_PINS {
 		let error = decode_single(name, &unhex(bytes)).map(|frame| frame.rows.len()).unwrap_err();
-		let expected = format!("has option depth {depth}, but a column holds at most one option layer");
+		let expected = format!("unknown type code: {}", unhex(bytes)[28]);
 		assert!(error.contains(&expected), "{error}");
 	}
 }

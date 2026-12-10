@@ -160,7 +160,7 @@ impl PatchNode {
 }
 
 fn mark_tag(name: &str, field_type: &FieldType, id: SumTypeId) -> Result<FieldType, ValueError> {
-	if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {
+	if field_type.value_type != ValueType::Uint8 {
 		return Err(internal_error!("sumtype tag column {} is not uint8", name));
 	}
 	Ok(FieldType {

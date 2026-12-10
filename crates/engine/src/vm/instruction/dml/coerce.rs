@@ -17,7 +17,10 @@ use reifydb_rql::query::QueryPlan;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{
@@ -71,22 +74,8 @@ pub(crate) fn coerce_value_to_column_type(
 	column: ResolvedColumn,
 	ctx: &QueryContext,
 ) -> Result<Value, ValueError> {
-	if value.get_type() == target {
-		return Ok(value);
-	}
-
-	if let ValueType::Option(inner) = &target
-		&& value.get_type() == **inner
-	{
-		return Ok(value);
-	}
-
-	if loses_scale(&value, &target) {
-		return Ok(value);
-	}
-
 	if matches!(value, Value::None { .. }) {
-		return if target.is_option() {
+		return if column.type_constraint().is_optional() {
 			Ok(value)
 		} else {
 			Err(EngineError::NoneNotAllowed {
@@ -97,12 +86,24 @@ pub(crate) fn coerce_value_to_column_type(
 		};
 	}
 
+	if value.get_type() == target {
+		return Ok(value);
+	}
+
+	if loses_scale(&value, &target) {
+		return Ok(value);
+	}
+
 	let value_str = value.to_string();
+	let target_spec = TypeSpec {
+		value_type: target.clone(),
+		optional: column.type_constraint().is_optional(),
+	};
 
 	let base = eval_context_from_query(ctx);
 	let mut eval_ctx = base.with_eval_empty();
 	eval_ctx.target = Some(TargetColumn::Resolved(column));
-	check_digest_write_type(&value.get_type(), &target, || Fragment::internal(&value_str))?;
+	check_digest_write_type(&value.get_type(), &target_spec, || Fragment::internal(&value_str))?;
 	cast_scalar(&eval_ctx, value, target, &|| Fragment::internal(&value_str))
 }
 

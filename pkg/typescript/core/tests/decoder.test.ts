@@ -8,7 +8,7 @@ import {
     Int32Value, DurationValue, TimeValue,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue
 } from '../src/value';
-import { NONE_VALUE, noneMarker, noneMarkerDepth } from '../src/constant';
+import { NONE_VALUE, noneMarker } from '../src/constant';
 
 describe('decode', () => {
     it('should decode Boolean type with "true" value', () => {
@@ -73,15 +73,6 @@ describe('decode', () => {
         expect(result).toBeInstanceOf(Utf8Value);
         expect(result.type).toBe('Utf8');
         expect(result.valueOf()).toBe('');
-    });
-
-    it('should decode None type', () => {
-        const pair = { type: 'None' as const, value: '' };
-        const result = decode(pair);
-
-        expect(result).toBeInstanceOf(NoneValue);
-        expect(result.type).toBe('None');
-        expect(result.valueOf()).toBeUndefined();
     });
 
     it('should throw error for unsupported type', () => {
@@ -168,53 +159,25 @@ describe('decode', () => {
     });
 
     describe('none marker', () => {
-        it('round trips the depth through the marker text', () => {
-            expect(noneMarker(0)).toBe(NONE_VALUE);
-            expect(noneMarkerDepth(noneMarker(0))).toBe(0);
-            expect(noneMarkerDepth(noneMarker(1))).toBe(1);
-            expect(noneMarkerDepth(noneMarker(12))).toBe(12);
-            expect(noneMarker(1)).not.toBe(NONE_VALUE);
-            expect(noneMarker(1).startsWith(NONE_VALUE.slice(0, -1))).toBe(true);
-            expect(noneMarker(1).endsWith(NONE_VALUE.slice(-1))).toBe(true);
+        it('is the one marker text, with no depth form', () => {
+            // a second spelling would let a depth marker sneak back onto the wire
+            expect(noneMarker()).toBe(NONE_VALUE);
         });
 
-        it('does not read an empty payload as a none, because an empty string is a value', () => {
-            expect(noneMarkerDepth('')).toBeUndefined();
-        });
-
-        it('does not read a value payload or a malformed marker as a none', () => {
-            expect(noneMarkerDepth('7')).toBeUndefined();
-            expect(noneMarkerDepth('none')).toBeUndefined();
-            expect(noneMarkerDepth(NONE_VALUE.slice(0, -1) + ':0' + NONE_VALUE.slice(-1))).toBeUndefined();
-            expect(noneMarkerDepth(NONE_VALUE.slice(0, -1) + ':x' + NONE_VALUE.slice(-1))).toBeUndefined();
-            expect(noneMarkerDepth(NONE_VALUE.slice(0, -1) + ':1')).toBeUndefined();
+        it('reads the old depth form as no marker, so a bare Int32 cannot parse it', () => {
+            // the depth form must not decode as a none anywhere
+            const depthText = NONE_VALUE.slice(0, -1) + ':1' + NONE_VALUE.slice(-1);
+            expect(() => decode({ type: 'Int32', value: depthText })).toThrow();
+            expect(() => decode({ type: { Option: 'Int32' as const }, value: depthText })).toThrow();
         });
     });
 
     describe('Option(Option(Int32)) decoding', () => {
-        const type = { Option: { Option: 'Int32' as const } };
-
-        it('decodes the outermost none as a NoneValue missing an Option(Int32)', () => {
-            const result = decode({ type, value: NONE_VALUE });
-            expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toEqual({ Option: 'Int32' });
-        });
-
-        it('decodes a none under one Some as a NoneValue missing an Int32', () => {
-            const result = decode({ type, value: noneMarker(1) });
-            expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Int32');
-        });
-
-        it('decodes a value payload with the base type', () => {
-            const result = decode({ type, value: '7' });
-            expect(result).toBeInstanceOf(Int32Value);
-            expect(result.valueOf()).toBe(7);
-        });
-
-        it('rejects a none deeper than the column has Some layers', () => {
-            expect(() => decode({ type, value: noneMarker(2) })).toThrow('none under 2 Some layers cannot fit an option of depth 2');
-            expect(() => decode({ type: { Option: 'Int32' as const }, value: noneMarker(1) })).toThrow('none under 1 Some layers cannot fit an option of depth 1');
+        it('refuses an optional inside an optional', () => {
+            // nesting must fail loud since optional is one flag on the slot
+            const type = { Option: { Option: 'Int32' } } as any;
+            expect(() => decode({ type, value: NONE_VALUE })).toThrow('`Option` cannot hold an optional type');
+            expect(() => decode({ type, value: '7' })).toThrow('`Option` cannot hold an optional type');
         });
     });
 

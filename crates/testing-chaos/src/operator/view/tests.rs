@@ -6,12 +6,12 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}};
 
 use super::*;
 
 fn layout() -> RowLayout {
-	layout_of(&[("v", ValueType::Int64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)])
+	layout_of(&[("v", TypeSpec::bare(ValueType::Int64)), (SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64))])
 }
 
 fn columns(numbers: &[u64]) -> Vec<Row> {

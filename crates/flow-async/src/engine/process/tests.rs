@@ -38,7 +38,7 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	factory::time::at_millis,
-	value::{identity::IdentityId, row_number::RowNumber, value_type::ValueType},
+	value::{identity::IdentityId, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
 };
 use smallvec::{SmallVec, smallvec};
 
@@ -614,7 +614,7 @@ fn recorder(id: OperatorId, order: InputOrder) -> (Box<Recorder>, Arc<Mutex<Vec<
 }
 
 fn one_row_change(origin: ObjectId) -> Change {
-	let layout = layout_of(&[("k", ValueType::Uint64)]);
+	let layout = layout_of(&[("k", TypeSpec::bare(ValueType::Uint64))]);
 	let post = rows_of(&layout, vec![vec![("k", Value::Uint64(1))]]);
 	Change {
 		origin: ChangeOrigin::Object(origin),

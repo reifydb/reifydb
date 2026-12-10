@@ -8,7 +8,10 @@
             "payload": [
               "550e8400-e29b-41d4-a716-446655440000"
             ],
-            "type": "Uuid4"
+            "type": {
+              "optional": false,
+              "value_type": "Uuid4"
+            }
           }
         ]
       }
@@ -21,7 +24,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Uuid4"
+            "type": {
+              "optional": false,
+              "value_type": "Uuid4"
+            }
           }
         ]
       }
@@ -36,7 +42,10 @@
             "payload": [
               "550e8400-e29b-41d4-a716-446655440000"
             ],
-            "type": "Uuid4"
+            "type": {
+              "optional": false,
+              "value_type": "Uuid4"
+            }
           }
         ]
       }
@@ -53,7 +62,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Uuid4"
+              "optional": true,
+              "value_type": "Uuid4"
             }
           }
         ]
@@ -70,7 +80,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Uuid4"
+              "optional": true,
+              "value_type": "Uuid4"
             }
           }
         ]
@@ -95,7 +106,10 @@
               "550e8400-e29b-41d4-a716-446655440000",
               "550e8400-e29b-41d4-a716-446655440000"
             ],
-            "type": "Uuid4"
+            "type": {
+              "optional": false,
+              "value_type": "Uuid4"
+            }
           }
         ]
       }

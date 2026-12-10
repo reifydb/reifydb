@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::NumberOutOfRangeDescriptor, value::value_type::ValueType};
+use reifydb_value::{error::NumberOutOfRangeDescriptor, value::value_type::type_spec::TypeSpec};
 
 use crate::interface::{
 	catalog::{column::Column, property::ColumnPropertyKind},
@@ -15,7 +15,7 @@ pub enum TargetColumn {
 	Partial {
 		source_name: Option<String>,
 		column_name: Option<String>,
-		column_type: ValueType,
+		column_type: TypeSpec,
 		properties: Vec<ColumnPropertyKind>,
 	},
 }
@@ -25,14 +25,20 @@ impl TargetColumn {
 		TargetColumn::Partial {
 			source_name,
 			column_name: Some(column.name.clone()),
-			column_type: column.constraint.get_type(),
+			column_type: TypeSpec {
+				value_type: column.constraint.get_type(),
+				optional: column.constraint.is_optional(),
+			},
 			properties: column.properties.iter().map(|p| p.property.clone()).collect(),
 		}
 	}
 
-	pub fn column_type(&self) -> ValueType {
+	pub fn column_type(&self) -> TypeSpec {
 		match self {
-			TargetColumn::Resolved(col) => col.column_type(),
+			TargetColumn::Resolved(col) => TypeSpec {
+				value_type: col.column_type(),
+				optional: col.type_constraint().is_optional(),
+			},
 			TargetColumn::Partial {
 				column_type,
 				..
@@ -64,7 +70,7 @@ impl TargetColumn {
 						namespace: None,
 						table: source_name.clone(),
 						column: column_name.clone(),
-						column_type: Some(column_type.clone()),
+						column_type: Some(column_type.value_type.clone()),
 					})
 				} else {
 					None

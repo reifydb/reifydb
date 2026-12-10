@@ -22,8 +22,8 @@ use reifydb_value::{
 };
 
 fn compared(op: &str, left: Column, right: Column) -> Vec<Option<bool>> {
-	let left = col("left", left.1.value_type.unwrap(), left.2);
-	let right = col("right", right.1.value_type.unwrap(), right.2);
+	let left = col("left", left.1.value_type, left.2);
+	let right = col("right", right.1.value_type, right.2);
 	let output =
 		Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
 	output.2.iter()
@@ -38,8 +38,8 @@ fn compared(op: &str, left: Column, right: Column) -> Vec<Option<bool>> {
 }
 
 fn computed(op: &str, left: Column, right: Column) -> Result<Output, ValueError> {
-	let left = col("left", left.1.value_type.unwrap(), left.2);
-	let right = col("right", right.1.value_type.unwrap(), right.2);
+	let left = col("left", left.1.value_type, left.2);
+	let right = col("right", right.1.value_type, right.2);
 	Env::new().lowered(&arith(op, column("left"), column("right")), batch(vec![left, right]))
 }
 
@@ -56,7 +56,7 @@ fn decimal(precision: u8, scale: u8, values: &[&str]) -> Column {
 }
 
 fn type_of(literal: &(FieldType, Value)) -> ValueType {
-	literal.0.value_type.clone().unwrap()
+	literal.0.value_type.clone()
 }
 
 fn literal(text: &str) -> Result<(FieldType, Value), ValueError> {
@@ -133,7 +133,7 @@ fn arithmetic_result_types_follow_the_fixed_rules() {
 	];
 	for (op, ty, text) in cases {
 		let result = computed(op, left(), right()).unwrap();
-		assert_eq!(result.1.value_type, Some(ty), "type of {op}");
+		assert_eq!((result.1.value_type.clone(), result.1.optional), (ty, false), "type of {op}");
 		assert_eq!(strings(&result), [text], "value of {op}");
 	}
 }
@@ -142,7 +142,7 @@ fn arithmetic_result_types_follow_the_fixed_rules() {
 fn a_product_trims_its_scale_only_down_to_what_the_whole_digits_leave() {
 	// Whole digits 30 + 10 leave 36 fraction digits, so trimming to 6 would round away digits that still fit.
 	let product = computed("*", decimal(60, 30, &["1.5"]), decimal(30, 20, &["1.5"])).unwrap();
-	assert_eq!(product.1.value_type, Some(decimal_type(76, 36)));
+	assert_eq!((product.1.value_type.clone(), product.1.optional), (decimal_type(76, 36), false));
 	assert_eq!(strings(&product), [format!("2.25{}", "0".repeat(34))]);
 }
 
@@ -150,11 +150,11 @@ fn a_product_trims_its_scale_only_down_to_what_the_whole_digits_leave() {
 fn prefix_minus_keeps_precision_and_scale() {
 	// Negation must not fall back to a default decimal(76, 10) or drop the column scale.
 	let input = decimal(10, 2, &["1.50", "-0.25"]);
-	let input = col("column", input.1.value_type.unwrap(), input.2);
+	let input = col("column", input.1.value_type, input.2);
 	let result = Env::new()
 		.lowered(&prefix(PrefixOperator::Minus(frag("-")), column("column")), batch(vec![input]))
 		.unwrap();
-	assert_eq!(result.1.value_type, Some(decimal_type(10, 2)));
+	assert_eq!((result.1.value_type.clone(), result.1.optional), (decimal_type(10, 2), false));
 	assert_eq!(strings(&result), ["-1.50", "0.25"]);
 }
 

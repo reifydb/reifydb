@@ -24,10 +24,11 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::{
 		routines,
 		rowwise::{
@@ -180,7 +181,7 @@ impl HostOperator for Rowwise {
 }
 
 pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
-	let parent_schema = Some(RowLayout::empty());
+	let parent_schema = Some(row_layout(&generator::shape()).unwrap());
 	let expressions: Vec<_> = shape
 		.rql()
 		.iter()
@@ -192,7 +193,7 @@ pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
 			..
 		} => Rowwise::Filter(
 			FilterOperator::new(
-				Some(RowLayout::empty()),
+				Some(row_layout(&generator::shape()).unwrap()),
 				ROWWISE_OPERATOR,
 				expressions,
 				routines(),

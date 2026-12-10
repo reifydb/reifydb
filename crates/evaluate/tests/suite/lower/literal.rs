@@ -4,7 +4,10 @@
 use reifydb_core::expression::{Expression, constant::TypeExpression, reference::ParameterExpression};
 use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::lower::common::{
 	Env, Recorded, and, batch, between, bind, bool, call, closure, col, column, compare, duration, field_access,
@@ -111,7 +114,7 @@ fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path()
 		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("f", frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(1)], vec![Value::int32(2)]])),
+		("f", frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(1)], vec![Value::int32(2)]])),
 		("c", closure()),
 	]));
 
@@ -141,13 +144,13 @@ fn an_undefined_variable_fails_with_variable_not_found_at_its_fragment() {
 fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 	// The value must come from row zero under the field's own name, otherwise the filter reads another value.
 	let mut recorded = Recorded::inline(&[
-		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"7\", \"7\"]",
-		"\"b\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"abc\", \"abc\", \"abc\"]",
+		"\"a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"7\", \"7\", \"7\"]",
+		"\"b\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"abc\", \"abc\", \"abc\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
 		frame(
-			&[("a", ValueType::Int32), ("b", ValueType::Utf8)],
+			&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Utf8))],
 			vec![vec![Value::int32(7), Value::utf8("abc")]],
 		),
 	)]));
@@ -170,7 +173,7 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
 		frame(
-			&[("a", ValueType::Int32), ("b", ValueType::Utf8)],
+			&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Utf8))],
 			vec![vec![Value::int32(7), Value::utf8("abc")]],
 		),
 	)]));
@@ -189,11 +192,11 @@ fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_ava
 	// A one-cell frame is rows, not a scalar, so its field read must give the cell, while a closure still has no
 	// fields.
 	let mut recorded = Recorded::inline(&[
-		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"7\", \"7\"]",
+		"\"a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"7\", \"7\", \"7\"]",
 		"RUNTIME_009 \"\" Field 'a' not found on variable 'c' []",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("s", frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(7)]])),
+		("s", frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]])),
 		("c", closure()),
 	]));
 
@@ -217,15 +220,15 @@ fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_ava
 fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 	// A record without rows or with none at row zero must give none, never a panic or a default value.
 	let mut recorded = Recorded::inline(&[
-		"\"a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
-		"\"a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"a\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"a\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("e", frame(&[("a", ValueType::Int32), ("b", ValueType::Int32)], vec![])),
+		("e", frame(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))], vec![])),
 		(
 			"n",
 			frame(
-				&[("a", ValueType::Option(Box::new(ValueType::Int32))), ("b", ValueType::Int32)],
+				&[("a", TypeSpec::optional(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))],
 				vec![vec![Value::none_of(ValueType::Int32), Value::int32(1)]],
 			),
 		),
@@ -251,7 +254,7 @@ fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 	let Variable::Rows {
 		layout,
 		rows: iterated,
-	} = frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(1)], vec![Value::int32(2)]])
+	} = frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(1)], vec![Value::int32(2)]])
 	else {
 		unreachable!()
 	};
@@ -329,6 +332,7 @@ fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 		Expression::Type(TypeExpression {
 			fragment: frag("int32"),
 			ty: ValueType::Int32,
+			optional: false,
 			constraint: None,
 		})
 	};

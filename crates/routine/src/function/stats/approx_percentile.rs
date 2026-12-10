@@ -7,10 +7,8 @@ use reifydb_routine_abi::{
 use reifydb_value::value::{
 	Value,
 	digest::DigestError,
-	value_type::{ValueType, input_types::InputTypes},
+	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 };
-
-use crate::function::math::sum::value::input_type;
 
 pub struct ApproxPercentile {
 	info: RoutineInfo,
@@ -32,7 +30,6 @@ impl ApproxPercentile {
 
 fn output_type(input: &ValueType) -> ValueType {
 	match input {
-		ValueType::Option(inner) => output_type(inner),
 		ValueType::Digest {
 			inner,
 			..
@@ -81,9 +78,9 @@ impl<'a> Routine<FunctionContext<'a>> for ApproxPercentile {
 		input_types.first().map(output_type).unwrap_or(ValueType::Float64)
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
-		ValueType::Option(Box::new(self.return_type(&bare)))
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		let bare: Vec<ValueType> = args.iter().map(|arg| arg.value_type.clone()).collect();
+		TypeSpec::optional(self.return_type(&bare))
 	}
 
 	fn propagates_options(&self) -> bool {
@@ -106,7 +103,7 @@ impl<'a> Routine<FunctionContext<'a>> for ApproxPercentile {
 					ctx,
 					format!(
 						"a {} input needs an accuracy and is only supported inside window or aggregate",
-						input_type(other)
+						other.get_type()
 					),
 				));
 			}
@@ -128,12 +125,12 @@ impl<'a> Routine<FunctionContext<'a>> for ApproxPercentile {
 			return Ok(Value::none_of(result_type));
 		}
 
-		if !input_type(&args[1]).is_number() {
+		if !args[1].get_type().is_number() {
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: InputTypes::numeric().expected_at(0).to_vec(),
-				actual: input_type(&args[1]),
+				actual: TypeSpec::bare(args[1].get_type()),
 			});
 		}
 

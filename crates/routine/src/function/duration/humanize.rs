@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value, duration::Duration, value_type::{ValueType, type_spec::TypeSpec}};
 
 const NANOS_PER_DAY: u128 = 86_400_000_000_000;
 
@@ -82,7 +82,7 @@ impl<'a> Routine<FunctionContext<'a>> for DurationHumanize {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

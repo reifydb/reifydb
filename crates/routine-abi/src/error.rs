@@ -5,7 +5,7 @@ use reifydb_catalog::error::CatalogError;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::value_type::{ValueType, type_spec::TypeSpec},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -140,12 +140,12 @@ pub enum RoutineError {
 		actual: usize,
 	},
 
-	#[error("function {} argument {} has invalid type: got {actual:?}", function.text(), argument_index + 1)]
+	#[error("function {} argument {} has invalid type: got {actual}", function.text(), argument_index + 1)]
 	FunctionInvalidArgumentType {
 		function: Fragment,
 		argument_index: usize,
 		expected: Vec<ValueType>,
-		actual: ValueType,
+		actual: TypeSpec,
 	},
 
 	#[error("function {} execution failed: {reason}", function.text())]
@@ -166,12 +166,12 @@ pub enum RoutineError {
 		actual: usize,
 	},
 
-	#[error("procedure {} argument {} has invalid type: got {actual:?}", procedure.text(), argument_index + 1)]
+	#[error("procedure {} argument {} has invalid type: got {actual}", procedure.text(), argument_index + 1)]
 	ProcedureInvalidArgumentType {
 		procedure: Fragment,
 		argument_index: usize,
 		expected: Vec<ValueType>,
-		actual: ValueType,
+		actual: TypeSpec,
 	},
 
 	#[error("procedure {} execution failed: {reason}", procedure.text())]
@@ -258,7 +258,7 @@ impl IntoDiagnostic for RoutineError {
 					code: "FUNCTION_004".to_string(),
 					rql: None,
 					message: format!(
-						"Function {} argument {} has invalid type: expected one of [{}], got {:?}",
+						"Function {} argument {} has invalid type: expected one of [{}], got {}",
 						name,
 						argument_index + 1,
 						expected_types,
@@ -347,7 +347,7 @@ impl IntoDiagnostic for RoutineError {
 					code: "PROCEDURE_002".to_string(),
 					rql: None,
 					message: format!(
-						"Procedure {} argument {} has invalid type: expected one of [{}], got {:?}",
+						"Procedure {} argument {} has invalid type: expected one of [{}], got {}",
 						name,
 						argument_index + 1,
 						expected_types,

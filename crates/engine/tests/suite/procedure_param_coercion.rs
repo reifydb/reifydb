@@ -9,7 +9,10 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const ADD: &str = "CALL test::add($id, $note, $count)";
@@ -47,6 +50,17 @@ fn column(frames: &[Frame], name: &str) -> Value {
 	.clone()
 }
 
+fn column_spec(frames: &[Frame], name: &str) -> TypeSpec {
+	let (_, field_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| panic!("column {name} missing"));
+	TypeSpec {
+		value_type: field_type.value_type,
+		optional: field_type.optional,
+	}
+}
+
 #[test]
 fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 	// The body sees the parameter as the declared Option(utf8), so `map { note: $note }` must come back as a
@@ -66,12 +80,8 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 
 	let note = column(&frames, "note");
 	assert_eq!(
-		typed_columns(&frames[0].layout, &frames[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "note")
-			.unwrap_or_else(|| panic!("column note missing"))
-			.1,
-		ValueType::Option(Box::new(ValueType::Utf8))
+		column_spec(&frames, "note"),
+		TypeSpec::optional(ValueType::Utf8)
 	);
 	assert_eq!(
 		note,
@@ -107,12 +117,8 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 
 	let note = column(&frames, "note");
 	assert_eq!(
-		typed_columns(&frames[0].layout, &frames[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "note")
-			.unwrap_or_else(|| panic!("column note missing"))
-			.1,
-		ValueType::Option(Box::new(ValueType::Utf8))
+		column_spec(&frames, "note"),
+		TypeSpec::optional(ValueType::Utf8)
 	);
 	assert_eq!(
 		note,
@@ -215,12 +221,8 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 
 	let note = column(&frames, "note");
 	assert_eq!(
-		typed_columns(&frames[0].layout, &frames[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "note")
-			.unwrap_or_else(|| panic!("column note missing"))
-			.1,
-		ValueType::Option(Box::new(ValueType::Utf8))
+		column_spec(&frames, "note"),
+		TypeSpec::optional(ValueType::Utf8)
 	);
 	assert_eq!(
 		note,
@@ -293,20 +295,12 @@ fn int32_into_utf8_and_into_option_utf8_both_bind_the_text() {
 	assert_eq!(stored_plain, Value::Utf8("42".to_string()));
 	assert_eq!(stored_opt, stored_plain);
 	assert_eq!(
-		typed_columns(&stored_plain_frames[0].layout, &stored_plain_frames[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "v")
-			.unwrap_or_else(|| panic!("column v missing"))
-			.1,
-		ValueType::Utf8
+		column_spec(&stored_plain_frames, "v"),
+		TypeSpec::bare(ValueType::Utf8)
 	);
 	assert_eq!(
-		typed_columns(&stored_opt_frames[0].layout, &stored_opt_frames[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "v")
-			.unwrap_or_else(|| panic!("column v missing"))
-			.1,
-		ValueType::Option(Box::new(ValueType::Utf8))
+		column_spec(&stored_opt_frames, "v"),
+		TypeSpec::optional(ValueType::Utf8)
 	);
 }
 
@@ -347,23 +341,11 @@ fn none_into_int32_and_into_option_int32_both_bind_a_none_of_int32() {
 	);
 	assert_eq!(column(&opt, "v"), column(&plain, "v"));
 	assert_eq!(
-		typed_columns(&plain[0].layout, &plain[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "v")
-			.unwrap_or_else(|| panic!("column v missing"))
-			.1,
-		ValueType::Option(Box::new(ValueType::Int32))
+		column_spec(&plain, "v"),
+		TypeSpec::optional(ValueType::Int32)
 	);
 	assert_eq!(
-		typed_columns(&opt[0].layout, &opt[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "v")
-			.unwrap_or_else(|| panic!("column v missing"))
-			.1,
-		typed_columns(&plain[0].layout, &plain[0].rows)
-			.into_iter()
-			.find(|(column, _, _)| column == "v")
-			.unwrap_or_else(|| panic!("column v missing"))
-			.1
+		column_spec(&opt, "v"),
+		column_spec(&plain, "v")
 	);
 }

@@ -136,7 +136,7 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 			})?;
 			keys = decode_ids(txn, &dictionary, &keys)?;
 		}
-		let key_type = column.constraint.get_type().inner_type().clone();
+		let key_type = column.constraint.get_type();
 		for (row, value) in rows.iter_mut().zip(&keys) {
 			extend_value_with_direction(row, value, &key_type, key.direction.clone().into())?;
 		}

@@ -26,15 +26,15 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
-	sort::{column_type, sumtype_tag_position},
+	sort::sumtype_tag_position,
 };
 
 fn distinct_key(name: &Fragment, slot: RowSlot, field_type: &FieldType) -> Result<(RowSlot, ValueType), ValueError> {
-	let ty = column_type(field_type);
+	let ty = field_type.value_type.clone();
 	if !ty.is_scalar() {
 		return Err(error!(operation::distinct_key_unkeyable(name.clone(), ty)));
 	}
-	Ok((slot, ty.inner_type().clone()))
+	Ok((slot, ty))
 }
 
 fn bind_keys(layout: &RowLayout, columns: &[ResolvedColumn]) -> Result<Vec<(RowSlot, ValueType)>, ValueError> {

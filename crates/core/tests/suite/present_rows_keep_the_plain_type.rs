@@ -12,5 +12,5 @@ fn from_rows_with_a_none_row_is_optional() {
 	})
 	.unwrap();
 
-	assert_eq!(field_type.value_type, Some(ValueType::Option(Box::new(ValueType::Int32))));
+	assert_eq!((field_type.value_type, field_type.optional), (ValueType::Int32, true));
 }

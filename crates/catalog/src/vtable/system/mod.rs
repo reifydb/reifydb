@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::constraint::{Constraint, TypeConstraint};
+use reifydb_value::value::{
+	constraint::{Constraint, TypeConstraint},
+	value_type::type_spec::TypeSpec,
+};
 
 pub mod authentication;
 pub mod bindings;
@@ -60,7 +63,10 @@ pub mod windowed_view_group_members;
 pub mod windowed_view_groups;
 
 pub(crate) fn type_constraint_text(type_constraint: &TypeConstraint) -> String {
-	let ty = type_constraint.get_type();
+	let ty = TypeSpec {
+		value_type: type_constraint.get_type(),
+		optional: type_constraint.is_optional(),
+	};
 	match type_constraint.constraint() {
 		None => ty.to_string(),
 		Some(Constraint::BytesMax(max)) => format!("{ty}({})", max.bytes()),

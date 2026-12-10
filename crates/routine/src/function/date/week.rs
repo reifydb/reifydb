@@ -6,7 +6,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, date::Date, value_type::ValueType},
+	value::{Value, date::Date, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 pub struct DateWeek {
@@ -66,7 +66,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateWeek {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Date],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

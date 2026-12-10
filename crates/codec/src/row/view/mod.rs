@@ -197,7 +197,7 @@ impl RowBase {
 		};
 		match self.shape.is_defined(&self.bytes, index) {
 			true => self.shape.get_value(&self.bytes, index),
-			false => Value::none_of(field.constraint.get_type().inner_type().clone()),
+			false => Value::none_of(field.constraint.get_type()),
 		}
 	}
 }

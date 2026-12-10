@@ -35,10 +35,10 @@ interface ColumnSpec {
 }
 
 function message(spec: ColumnSpec): Uint8Array {
-    const depth = spec.nones ? 1 : 0;
+    const flags = spec.nones ? 1 : 0;
     const nones = spec.nones ?? [];
     const column = [
-        (depth << 6) | spec.kind, spec.encoding, depth, 0,
+        spec.kind, spec.encoding, flags, 0,
         1, 0, 0, 0,
         ...u32(spec.rowCount), ...u32(nones.length), ...u32(spec.data.length), ...u32(0), ...u32(spec.extra.length),
         0x76, 0, 0, 0,
@@ -219,10 +219,15 @@ describe("RBCF fixed-point typeinfo", () => {
         [[TYPE_CODE.Decimal, 76, 10], "Decimal"],
         [[TYPE_CODE.Decimal, 38, 9], "Decimal(38, 9)"],
         [[TYPE_CODE.Decimal, 76, 0], "Decimal(76, 0)"],
-        [[(1 << 6) | TYPE_CODE.Decimal, 12, 2], "Option(Decimal(12, 2))"],
     ])("reads %j as %s and consumes the parameter bytes", (bytes, name) => {
         // The parameters are inline, so a reader that skips them misreads every following type.
         expect(decodeTypeInfo(new Uint8Array(bytes), 0)).toEqual({ name, nextPos: bytes.length });
+    });
+
+    it("rejects the optional bit on a top-level typeinfo", () => {
+        // A top-level type is always bare; optional exists only on items, so this byte must not decode as Option.
+        expect(() => decodeTypeInfo(new Uint8Array([(1 << 6) | TYPE_CODE.Decimal, 12, 2]), 0))
+            .toThrow("is optional where a bare type is expected");
     });
 
     it("rejects typeinfo cut off before its parameters", () => {

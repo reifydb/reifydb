@@ -40,18 +40,17 @@ use crate::vm::volcano::query::{QueryContext, QueryNode};
 pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> Result<Vec<ScanEntry>, ValueError> {
 	let mut entries = vec![ScanEntry::Stamp(
 		def.key.column().to_string(),
-		FieldType {
-			value_type: Some(def.key_column_type().unwrap_or(ValueType::Uint64)),
-			..FieldType::default()
-		},
+		FieldType::from(def.key_column_type().unwrap_or(ValueType::Uint64)),
 	)];
 	if let Some(sumtype) = def.tag {
 		entries.push(ScanEntry::Stamp(
 			"tag".to_string(),
 			FieldType {
-				value_type: Some(ValueType::Uint8),
+				value_type: ValueType::Uint8,
+				optional: false,
+				bytes_max: None,
+				dictionary_id: None,
 				sumtype: Some(sumtype),
-				..FieldType::default()
 			},
 		));
 	}

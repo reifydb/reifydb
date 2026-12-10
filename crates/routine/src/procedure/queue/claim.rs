@@ -43,6 +43,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
+		constraint::TypeConstraint,
 		datetime::DateTime,
 		decimal::{
 			Decimal,
@@ -55,7 +56,7 @@ use reifydb_value::{
 		queue::claim_count::ClaimCount,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use tracing::{Span, debug, field::Empty, instrument};
@@ -93,7 +94,7 @@ struct Lease {
 }
 
 impl Procedure for QueueClaim {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -169,7 +170,7 @@ fn positive_count(value: &Value, argument_index: usize) -> Result<ClaimCount, Ro
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
 				expected: vec![ValueType::Int32, ValueType::Int64, ValueType::Uint64],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	};
@@ -195,7 +196,7 @@ fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, R
 			procedure: Fragment::internal(PROCEDURE),
 			argument_index,
 			expected: vec![ValueType::Duration],
-			actual: other.get_type(),
+			actual: TypeSpec::bare(other.get_type()),
 		}),
 	}
 }
@@ -419,8 +420,8 @@ fn claimed_columns(
 		.zip(&dictionaries)
 		.map(|(column, dictionary)| {
 			let stored = match dictionary {
-				Some(_) => ValueType::DictionaryId,
-				None => column.constraint.get_type(),
+				Some(_) => TypeSpec::bare(ValueType::DictionaryId),
+				None => constraint_type_spec(&column.constraint),
 			};
 			Payload::new(stored, leases.len())
 		})
@@ -446,24 +447,24 @@ fn claimed_columns(
 	}
 
 	let mut columns = named_columns(&[
-		("token", ValueType::Utf8),
-		("item", ValueType::Uint64),
-		("attempt", ValueType::Uint32),
-		("deadline", ValueType::DateTime),
+		("token", TypeSpec::bare(ValueType::Utf8)),
+		("item", TypeSpec::bare(ValueType::Uint64)),
+		("attempt", TypeSpec::bare(ValueType::Uint32)),
+		("deadline", TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let mut payload_values: Vec<Vec<Value>> = Vec::with_capacity(queue.columns.len());
 
 	for ((column, payload), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
 		let values = match dictionary {
-			Some(dictionary) => resolve_dictionary(payload, column.constraint.get_type(), |ids| {
+			Some(dictionary) => resolve_dictionary(payload, constraint_type_spec(&column.constraint), |ids| {
 				ctx.tx.get_from_dictionary(dictionary, ids)
 			})?,
 			None => payload.finish().1,
 		};
 		payload_values.push(values);
-		columns.push((column.name.clone(), column.constraint.get_type()));
+		columns.push((column.name.clone(), constraint_type_spec(&column.constraint)));
 	}
-	columns.push((SystemColumn::RowNumbers.name().to_string(), SystemColumn::RowNumbers.ty()));
+	columns.push((SystemColumn::RowNumbers.name().to_string(), TypeSpec::bare(SystemColumn::RowNumbers.ty())));
 
 	let rows = tokens
 		.into_iter()
@@ -524,7 +525,7 @@ fn push_payload(
 
 fn resolve_dictionary(
 	payload: Payload,
-	target: ValueType,
+	target: TypeSpec,
 	resolve: impl FnOnce(&[DictionaryEntryId]) -> Result<Vec<Option<Value>>, ValueError>,
 ) -> Result<Vec<Value>, RoutineError> {
 	let mut distinct: Vec<DictionaryEntryId> = Vec::new();
@@ -586,23 +587,23 @@ struct Payload {
 }
 
 impl Payload {
-	fn new(stored: ValueType, capacity: usize) -> Self {
-		let base = match stored.inner_type() {
+	fn new(stored: TypeSpec, capacity: usize) -> Self {
+		let base = match &stored.value_type {
 			ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
 			ValueType::Any | ValueType::Tuple(_) => ValueType::Any,
 			other => other.clone(),
 		};
 		Self {
 			base,
-			optional: stored.is_option(),
+			optional: stored.optional,
 			cells: Vec::with_capacity(capacity),
 		}
 	}
 
-	fn get_type(&self) -> ValueType {
-		match self.optional {
-			true => ValueType::Option(Box::new(self.base.clone())),
-			false => self.base.clone(),
+	fn get_type(&self) -> TypeSpec {
+		TypeSpec {
+			value_type: self.base.clone(),
+			optional: self.optional,
 		}
 	}
 
@@ -617,7 +618,7 @@ impl Payload {
 			return Ok(());
 		}
 		let field = shape.fields()[index].constraint.get_type();
-		if !decodes(&self.base, field.inner_type()) {
+		if !decodes(&self.base, &field) {
 			return Err(CoreError::FrameError {
 				message: format!(
 					"type mismatch for column '{}'({}): incompatible with value {}",
@@ -767,6 +768,13 @@ impl Payload {
 			})
 			.collect();
 		(self.base, values)
+	}
+}
+
+fn constraint_type_spec(constraint: &TypeConstraint) -> TypeSpec {
+	TypeSpec {
+		value_type: constraint.get_type(),
+		optional: constraint.is_optional(),
 	}
 }
 

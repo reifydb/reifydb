@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{Value, value_type::ValueType};
-
-use crate::{
-	error::{DecodeError, EncodeError},
-	option_depth::OptionDepth,
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::error::DecodeError;
+
 pub const RESERVED_KIND: u8 = 63;
-pub const EXTENDED_TYPE_TAG: u8 = 0xFF;
+const OPTIONAL_BIT: u8 = 1 << 6;
+const FREE_BIT: u8 = 1 << 7;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -137,7 +138,6 @@ impl ValueKind {
 
 	pub fn of_type(ty: &ValueType) -> ValueKind {
 		match ty {
-			ValueType::Option(inner) => Self::of_type(inner),
 			ValueType::Bool => ValueKind::Bool,
 			ValueType::Float32 => ValueKind::Float32,
 			ValueType::Float64 => ValueKind::Float64,
@@ -180,22 +180,19 @@ impl ValueKind {
 pub struct TypeTag(u8);
 
 impl TypeTag {
-	pub fn new(kind: ValueKind, depth: u8) -> Result<TypeTag, EncodeError> {
-		if depth > OptionDepth::MAX.depth() {
-			return Err(EncodeError::OptionDepthTooDeep {
-				depth: depth as u32,
-				max: OptionDepth::MAX.depth(),
-			});
+	pub const fn new(kind: ValueKind, optional: bool) -> TypeTag {
+		match optional {
+			true => TypeTag(OPTIONAL_BIT | kind.byte()),
+			false => TypeTag(kind.byte()),
 		}
-		Ok(TypeTag((depth << 6) | kind.byte()))
 	}
 
 	pub const fn byte(self) -> u8 {
 		self.0
 	}
 
-	pub const fn depth(self) -> u8 {
-		self.0 >> 6
+	pub const fn optional(self) -> bool {
+		self.0 & OPTIONAL_BIT != 0
 	}
 
 	pub const fn kind_bits(self) -> u8 {
@@ -211,28 +208,20 @@ impl TypeTag {
 		if kind_bits == RESERVED_KIND {
 			return Err(DecodeError::ReservedTag(byte));
 		}
-		if ValueKind::from_byte(kind_bits).is_none() {
+		if byte & FREE_BIT != 0 || ValueKind::from_byte(kind_bits).is_none() {
 			return Err(DecodeError::UnknownTypeCode(byte));
 		}
 		let tag = TypeTag(byte);
-		if tag.depth() > 0 && kind_bits == ValueKind::None.byte() {
+		if tag.optional() && kind_bits == ValueKind::None.byte() {
 			return Err(DecodeError::InvalidData(format!(
-				"tag byte 0x{byte:02X} wraps the none kind in option depth {}",
-				tag.depth()
+				"tag byte 0x{byte:02X} marks the none kind optional"
 			)));
 		}
 		Ok(tag)
 	}
 
-	pub fn of_type(ty: &ValueType) -> Result<TypeTag, EncodeError> {
-		let (base, depth) = peel_options(ty);
-		if depth > OptionDepth::MAX.depth() as u32 {
-			return Err(EncodeError::OptionDepthTooDeep {
-				depth,
-				max: OptionDepth::MAX.depth(),
-			});
-		}
-		Self::new(ValueKind::of_type(base), depth as u8)
+	pub fn of_type(ty: &ValueType) -> TypeTag {
+		Self::new(ValueKind::of_type(ty), false)
 	}
 
 	pub fn to_type(self) -> Result<ValueType, DecodeError> {
@@ -279,22 +268,12 @@ impl TypeTag {
 			ValueKind::Decimal => ValueType::DECIMAL,
 			ValueKind::Any => ValueType::Any,
 			ValueKind::DictionaryId => ValueType::DictionaryId,
-			ValueKind::List => ValueType::List(Box::new(ValueType::Any)),
+			ValueKind::List => ValueType::List(Box::new(TypeSpec::bare(ValueType::Any))),
 			ValueKind::Record => ValueType::Record(Vec::new()),
 			ValueKind::Tuple => ValueType::Tuple(Vec::new()),
 		};
-		Ok((0..self.depth()).fold(base, |ty, _| ValueType::Option(Box::new(ty))))
+		Ok(base)
 	}
-}
-
-pub(crate) fn peel_options(ty: &ValueType) -> (&ValueType, u32) {
-	let mut depth = 0u32;
-	let mut base = ty;
-	while let ValueType::Option(inner) = base {
-		depth += 1;
-		base = inner;
-	}
-	(base, depth)
 }
 
 pub fn value_type_from_tag_byte(byte: u8) -> ValueType {

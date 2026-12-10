@@ -37,15 +37,15 @@ fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
 		inner: Box::new(ValueType::Float64),
 		accuracy: ACCURACY,
 	};
-	let column_type = match rows.iter().any(Option::is_none) {
-		true => ValueType::Option(Box::new(digest_type.clone())),
-		false => digest_type.clone(),
-	};
+	let optional = rows.iter().any(Option::is_none);
 	let layout = RowLayout::overlay([(
 		"d".to_string(),
 		FieldType {
-			value_type: Some(column_type),
-			..FieldType::default()
+			value_type: digest_type.clone(),
+			optional,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 		},
 	)])
 	.unwrap();

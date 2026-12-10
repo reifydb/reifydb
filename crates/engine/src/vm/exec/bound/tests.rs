@@ -40,7 +40,7 @@ fn cmp_eq_answers_equal_and_unequal_operands_of_one_type() {
 	with_ctx(|ctx, statement| {
 		let mut ops = BoundOps::new();
 		let int4 = typed(ValueType::Int32);
-		let op = ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], ctx).unwrap();
+		let op = ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], &[false, false], ctx).unwrap();
 		assert_eq!(op.eval(&[Value::Int32(7), Value::Int32(7)], statement).unwrap(), Value::Bool(true));
 		assert_eq!(op.eval(&[Value::Int32(7), Value::Int32(8)], statement).unwrap(), Value::Bool(false));
 	});
@@ -51,7 +51,7 @@ fn cmp_eq_promotes_mixed_numeric_operands_as_the_tree_does() {
 	// Operands bound in the wrong slots or without the tree's promotion would not find 2 equal to 2.0.
 	with_ctx(|ctx, statement| {
 		let mut ops = BoundOps::new();
-		let op = ops.bound(VmOp::CmpEq, &[typed(ValueType::Int32), typed(ValueType::Float64)], ctx).unwrap();
+		let op = ops.bound(VmOp::CmpEq, &[typed(ValueType::Int32), typed(ValueType::Float64)], &[false, false], ctx).unwrap();
 		assert_eq!(op.eval(&[Value::Int32(2), Value::float64(2.0)], statement).unwrap(), Value::Bool(true));
 		assert_eq!(op.eval(&[Value::Int32(3), Value::float64(2.0)], statement).unwrap(), Value::Bool(false));
 	});
@@ -62,8 +62,11 @@ fn cmp_eq_with_a_none_operand_answers_none() {
 	// A none operand compared as a value instead of propagating none would answer false.
 	with_ctx(|ctx, statement| {
 		let mut ops = BoundOps::new();
-		let optional = typed(ValueType::Option(Box::new(ValueType::Int32)));
-		let op = ops.bound(VmOp::CmpEq, &[optional.clone(), typed(ValueType::Int32)], ctx).unwrap();
+		let optional = FieldType {
+			optional: true,
+			..typed(ValueType::Int32)
+		};
+		let op = ops.bound(VmOp::CmpEq, &[optional.clone(), typed(ValueType::Int32)], &[false, false], ctx).unwrap();
 		let answer = op.eval(&[Value::none_of(ValueType::Int32), Value::Int32(1)], statement).unwrap();
 		assert!(matches!(answer, Value::None { .. }), "none = 1 answered {answer:?}");
 	});
@@ -75,13 +78,13 @@ fn one_tree_is_bound_per_operation_and_operand_types() {
 	with_ctx(|ctx, _| {
 		let mut ops = BoundOps::new();
 		let (int4, int8) = (typed(ValueType::Int32), typed(ValueType::Int64));
-		ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], ctx).unwrap();
-		ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], ctx).unwrap();
+		ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], &[false, false], ctx).unwrap();
+		ops.bound(VmOp::CmpEq, &[int4.clone(), int4.clone()], &[false, false], ctx).unwrap();
 		assert_eq!(ops.bound.len(), 1);
-		ops.bound(VmOp::CmpEq, &[int4.clone(), int8.clone()], ctx).unwrap();
-		ops.bound(VmOp::CmpEq, &[int8.clone(), int4.clone()], ctx).unwrap();
+		ops.bound(VmOp::CmpEq, &[int4.clone(), int8.clone()], &[false, false], ctx).unwrap();
+		ops.bound(VmOp::CmpEq, &[int8.clone(), int4.clone()], &[false, false], ctx).unwrap();
 		assert_eq!(ops.bound.len(), 3);
-		let found = ops.bound(VmOp::CmpEq, &[int4.clone(), int8.clone()], ctx).unwrap();
+		let found = ops.bound(VmOp::CmpEq, &[int4.clone(), int8.clone()], &[false, false], ctx).unwrap();
 		assert_eq!(found.operands, [int4.clone(), int8.clone()]);
 		assert_eq!(ops.bound.len(), 3);
 	});

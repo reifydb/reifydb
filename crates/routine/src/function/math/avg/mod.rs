@@ -14,14 +14,14 @@ use reifydb_value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
 use crate::function::{
 	math::{
 		avg::accumulator::AvgAccumulator,
-		sum::value::{accumulator_field, declared_split_type, input_type, not_numeric, stored},
+		sum::value::{accumulator_field, declared_split_type, not_numeric, stored},
 	},
 	support::{
 		division_scale::DivisionScale,
@@ -114,7 +114,7 @@ fn value_float32(ctx: &FunctionContext, args: &[Value]) -> Result<Value, Routine
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Float32],
-				actual: mismatched_type(ctx, index, value),
+				actual: TypeSpec::bare(mismatched_type(ctx, index, value)),
 			});
 		};
 		sum += value.value();
@@ -130,7 +130,7 @@ fn value_float64(ctx: &FunctionContext, args: &[Value]) -> Result<Value, Routine
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Float64],
-				actual: mismatched_type(ctx, index, value),
+				actual: TypeSpec::bare(mismatched_type(ctx, index, value)),
 			});
 		};
 		sum += value.value();
@@ -177,13 +177,13 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 		false
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		let bare: Vec<ValueType> = args.iter().map(|arg| arg.value_type.clone()).collect();
 		optional_return_type(self.return_type(&bare), args)
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let result_type = avg_return_type(&input_type(&args[0]));
+		let result_type = avg_return_type(&args[0].get_type());
 		if args.iter().any(|value| matches!(value, Value::None { .. })) {
 			return Ok(Value::none_of(result_type));
 		}
@@ -210,7 +210,7 @@ impl Function for Avg {
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
-		Ok(accumulator_field(input, ValueType::Int64, |value_type| avg_return_type(&value_type)))
+		Ok(accumulator_field(input, |value_type| avg_return_type(&value_type)))
 	}
 
 	fn accumulator(

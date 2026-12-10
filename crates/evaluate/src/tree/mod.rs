@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod bind;
-mod cell;
+pub(crate) mod cell;
 mod eval;
 pub mod row;
 pub mod typed;
@@ -31,6 +31,7 @@ use reifydb_value::{
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
+			type_spec::TypeSpec,
 		},
 	},
 };
@@ -42,6 +43,7 @@ use crate::{
 
 pub struct Layout {
 	columns: Vec<(String, FieldType)>,
+	untyped: Vec<bool>,
 }
 
 impl Layout {
@@ -56,8 +58,22 @@ impl Layout {
 
 	pub(crate) fn of_columns(columns: Vec<(String, FieldType)>) -> Self {
 		Self {
+			untyped: vec![false; columns.len()],
 			columns,
 		}
+	}
+
+	pub fn of_operands(operands: Vec<(String, FieldType, bool)>) -> Self {
+		let (columns, untyped) =
+			operands.into_iter().map(|(name, field_type, untyped)| ((name, field_type), untyped)).unzip();
+		Self {
+			columns,
+			untyped,
+		}
+	}
+
+	pub(crate) fn is_untyped(&self, index: usize) -> bool {
+		self.untyped.get(index).copied().unwrap_or(false)
 	}
 
 	pub(crate) fn field(&self, index: usize) -> (String, FieldType) {
@@ -133,6 +149,10 @@ impl Tree {
 		Ok(self.root.field.1.clone())
 	}
 
+	pub(crate) fn is_untyped(&self) -> bool {
+		self.root.is_untyped()
+	}
+
 	pub fn reads(&self) -> &[usize] {
 		&self.reads
 	}
@@ -179,8 +199,8 @@ pub(crate) struct Call {
 	pub(crate) identity: IdentityId,
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) prepared: Option<Prepared>,
-	pub(crate) input_types: Vec<ValueType>,
-	pub(crate) declared: ValueType,
+	pub(crate) input_types: Vec<TypeSpec>,
+	pub(crate) declared: TypeSpec,
 }
 
 pub(crate) enum Kind {

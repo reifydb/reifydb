@@ -10,7 +10,7 @@ use reifydb_routine_abi::{
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{
@@ -35,11 +35,11 @@ impl RemoveIdentityAttribute {
 }
 
 impl Procedure for RemoveIdentityAttribute {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(named_columns(&[
-			("identity", ValueType::Utf8),
-			("attribute", ValueType::Utf8),
-			("removed", ValueType::Bool),
+			("identity", TypeSpec::bare(ValueType::Utf8)),
+			("attribute", TypeSpec::bare(ValueType::Utf8)),
+			("removed", TypeSpec::bare(ValueType::Bool)),
 		]))
 	}
 }

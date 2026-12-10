@@ -3,7 +3,11 @@
 
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::{fragment::Fragment, params::Params, value::value_type::ValueType};
+use reifydb_value::{
+	fragment::Fragment,
+	params::Params,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -97,7 +101,7 @@ fn an_insert_returning_a_pre_image_column_gives_none_typed_like_the_stored_colum
 		.find(|(column, _, _)| column == "pre_a")
 		.expect("pre_a column");
 	assert_eq!(pre_a[0].to_string(), "none");
-	assert_eq!(pre_a_type, ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!((pre_a_type.value_type, pre_a_type.optional), (ValueType::Int32, true));
 }
 
 #[test]
@@ -109,9 +113,23 @@ fn a_dictionary_insert_that_stores_nothing_still_returns_typed_columns() {
 	let frames = t.command("INSERT test::codes [{ value: none }] RETURNING { id, value }");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	let types: Vec<(String, ValueType)> = typed_columns(&frames[0].layout, &frames[0].rows)
+	let types: Vec<(String, TypeSpec)> = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
-		.map(|(name, value_type, _)| (name, value_type))
+		.map(|(name, field_type, _)| {
+			(
+				name,
+				TypeSpec {
+					value_type: field_type.value_type,
+					optional: field_type.optional,
+				},
+			)
+		})
 		.collect();
-	assert_eq!(types, vec![("id".to_string(), ValueType::Uint32), ("value".to_string(), ValueType::Utf8)]);
+	assert_eq!(
+		types,
+		vec![
+			("id".to_string(), TypeSpec::bare(ValueType::Uint32)),
+			("value".to_string(), TypeSpec::bare(ValueType::Utf8))
+		]
+	);
 }

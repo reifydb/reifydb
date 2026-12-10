@@ -10,7 +10,10 @@
               "2025-04-14T12:00:00.000000000Z",
               "2262-04-11T23:47:16.854775807Z"
             ],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }
@@ -23,7 +26,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }
@@ -38,7 +44,10 @@
             "payload": [
               "1970-01-01T00:00:00.000000000Z"
             ],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }
@@ -57,7 +66,8 @@
               "2262-04-11T23:47:16.854775807Z"
             ],
             "type": {
-              "Option": "DateTime"
+              "optional": true,
+              "value_type": "DateTime"
             }
           }
         ]
@@ -74,7 +84,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "DateTime"
+              "optional": true,
+              "value_type": "DateTime"
             }
           }
         ]
@@ -119,7 +130,10 @@
               "2262-04-11T23:47:16.854775807Z",
               "2262-04-11T23:47:16.854775807Z"
             ],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }
@@ -136,7 +150,10 @@
               "2025-04-14T12:00:00.000000000Z",
               "2262-04-11T23:47:16.854775807Z"
             ],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }
@@ -153,7 +170,10 @@
               "1970-01-01T00:00:00.000000000Z",
               "2262-04-11T23:47:16.854775807Z"
             ],
-            "type": "DateTime"
+            "type": {
+              "optional": false,
+              "value_type": "DateTime"
+            }
           }
         ]
       }

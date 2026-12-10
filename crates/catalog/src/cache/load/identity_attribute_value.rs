@@ -25,6 +25,13 @@ pub(crate) fn load_identity_attribute_values(
 				value.attribute
 			);
 		};
+		if value.value.is_none() {
+			return_internal_error!(
+				"identity attribute value for `{}` is none, catalog declares {}",
+				attribute.name,
+				attribute.value_type
+			);
+		}
 		if value.value.get_type() != attribute.value_type {
 			return_internal_error!(
 				"identity attribute value for `{}` has type {}, catalog declares {}",

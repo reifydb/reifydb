@@ -86,6 +86,9 @@ fn value_cell<T: TryFromValue>(value: &Value, col: &BorrowedColumn<'_>) -> Resul
 				FromValueError::OutOfRange {
 					..
 				} => ColumnReadReason::DoesNotFit,
+				FromValueError::NoneValue {
+					..
+				} => panic!("column {} reached conversion as none", col.name()),
 			};
 			read_error::<T>(col, reason)
 		}),

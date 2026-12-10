@@ -67,7 +67,7 @@ impl Function for Sum {
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
-		Ok(accumulator_field(input, ValueType::Int64, |value_type| sum_type(value_type, iter::empty())))
+		Ok(accumulator_field(input, |value_type| sum_type(value_type, iter::empty())))
 	}
 
 	fn accumulator(

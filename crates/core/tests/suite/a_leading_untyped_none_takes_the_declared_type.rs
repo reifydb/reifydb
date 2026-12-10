@@ -2,25 +2,24 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
-use reifydb_value::value::{Value, value_type::ValueType};
-
-fn optional_int32() -> ValueType {
-	ValueType::Option(Box::new(ValueType::Int32))
-}
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 #[test]
-fn a_builder_for_a_nested_option_type_builds_one_nullable_layer() {
-	// A nested option type must build one layer, and a leading none must stay a none row in it.
+fn a_leading_untyped_none_takes_the_declared_type() {
+	// A leading untyped none must become a none of the declared type, otherwise the column loses its type.
 	let (field_type, rows) = typed_column(
-		Some(ValueType::Option(Box::new(optional_int32()))),
+		Some(TypeSpec::optional(ValueType::Int32)),
 		vec![Value::none(), Value::Int32(2), Value::none_of(ValueType::Int32)],
 		|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
 	)
 	.unwrap();
 	assert_eq!(
-		field_type.value_type,
-		Some(optional_int32()),
-		"the built column must carry exactly one option layer"
+		(field_type.value_type, field_type.optional),
+		(ValueType::Int32, true),
+		"the built column must be an optional int32"
 	);
 	assert_eq!(rows, vec![Value::none_of(ValueType::Int32), Value::Int32(2), Value::none_of(ValueType::Int32)]);
 }

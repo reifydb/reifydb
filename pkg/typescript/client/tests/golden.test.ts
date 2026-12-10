@@ -58,8 +58,6 @@ describe("RBCF golden vectors", () => {
     const valueCases: Array<[string, string]> = [
         ["none_any.bin", NONE_VALUE],
         ["none_duration.bin", NONE_VALUE],
-        ["none_option_duration.bin", NONE_VALUE],
-        ["none_option3_duration.bin", NONE_VALUE],
         ["none_record.bin", NONE_VALUE],
         ["boolean_true.bin", "true"],
         ["float32.bin", "3.5"],
@@ -87,7 +85,6 @@ describe("RBCF golden vectors", () => {
         ["any_int32.bin", "5"],
         ["any_none_duration.bin", NONE_VALUE],
         ["dictionary_id_u2.bin", "300"],
-        ["type_option_int32.bin", "Option(Int32)"],
         ["list_mixed.bin", `[1, two, ${NONE_VALUE}]`],
         ["record.bin", "{k: false}"],
         ["tuple.bin", "(1, 2)"],

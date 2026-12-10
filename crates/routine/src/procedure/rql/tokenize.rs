@@ -8,7 +8,7 @@ use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_rql_frontend::token::{token::TokenKind, tokenize};
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::procedure::{named_columns, overlay_row, rql::extract_query};
 
@@ -74,18 +74,18 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlTokenize {
 }
 
 impl Procedure for RqlTokenize {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(tokenize_columns())
 	}
 }
 
-fn tokenize_columns() -> Vec<(String, ValueType)> {
+fn tokenize_columns() -> Vec<(String, TypeSpec)> {
 	named_columns(&[
-		("idx", ValueType::Int32),
-		("line", ValueType::Int32),
-		("column", ValueType::Int32),
-		("kind", ValueType::Utf8),
-		("value", ValueType::Utf8),
+		("idx", TypeSpec::bare(ValueType::Int32)),
+		("line", TypeSpec::bare(ValueType::Int32)),
+		("column", TypeSpec::bare(ValueType::Int32)),
+		("kind", TypeSpec::bare(ValueType::Utf8)),
+		("value", TypeSpec::bare(ValueType::Utf8)),
 	])
 }
 

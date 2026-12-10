@@ -5,15 +5,21 @@ use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
-	value_type
+	TypeSpec {
+		value_type: value_type.value_type,
+		optional: value_type.optional,
+	}
 }
 
 fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
@@ -36,8 +42,8 @@ fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
 	out
 }
 
-fn optional_int32() -> ValueType {
-	ValueType::Option(Box::new(ValueType::Int32))
+fn optional_int32() -> TypeSpec {
+	TypeSpec::optional(ValueType::Int32)
 }
 
 fn engine() -> TestEngine {
@@ -60,8 +66,8 @@ fn a_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right_columns
 	assert_eq!(rows(&frames, &["v"]).len(), 2, "a left join keeps every left row:\n{}", frames[0]);
 	assert_eq!(column_type(&frames, "r_k"), optional_int32());
 	assert_eq!(column_type(&frames, "r_w"), optional_int32());
-	assert_eq!(column_type(&frames, "k"), ValueType::Int32);
-	assert_eq!(column_type(&frames, "v"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "k"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(column_type(&frames, "v"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -152,5 +158,5 @@ fn a_natural_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right
 
 	assert_eq!(rows(&frames, &["a"]).len(), 1, "a left join keeps every left row:\n{}", frames[0]);
 	assert_eq!(column_type(&frames, "r_b"), optional_int32());
-	assert_eq!(column_type(&frames, "a"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "a"), TypeSpec::bare(ValueType::Int32));
 }

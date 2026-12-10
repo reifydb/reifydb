@@ -11,7 +11,7 @@ use std::{
 use reifydb_value::{
 	error::{IntoDiagnostic, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::value_type::type_spec::TypeSpec,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -90,7 +90,7 @@ pub enum AstError {
 
 	#[error("digest not supported for {inner}")]
 	DigestInputTypeUnsupported {
-		inner: ValueType,
+		inner: TypeSpec,
 		fragment: Fragment,
 	},
 

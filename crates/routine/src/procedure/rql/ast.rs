@@ -21,7 +21,7 @@ use reifydb_rql_frontend::{
 	bump::BumpFragment,
 	token::token::{Token, TokenKind},
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::procedure::{named_columns, overlay_row, rql::extract_query};
 
@@ -76,17 +76,17 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlAst {
 }
 
 impl Procedure for RqlAst {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(ast_columns())
 	}
 }
 
-fn ast_columns() -> Vec<(String, ValueType)> {
+fn ast_columns() -> Vec<(String, TypeSpec)> {
 	named_columns(&[
-		("idx", ValueType::Int32),
-		("depth", ValueType::Int32),
-		("kind", ValueType::Utf8),
-		("detail", ValueType::Utf8),
+		("idx", TypeSpec::bare(ValueType::Int32)),
+		("depth", TypeSpec::bare(ValueType::Int32)),
+		("kind", TypeSpec::bare(ValueType::Utf8)),
+		("detail", TypeSpec::bare(ValueType::Utf8)),
 	])
 }
 

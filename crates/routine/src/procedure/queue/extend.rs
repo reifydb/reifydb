@@ -16,7 +16,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, duration::Duration, value_type::ValueType},
+	value::{Value, duration::Duration, value_type::{ValueType, type_spec::TypeSpec}},
 };
 use tracing::instrument;
 
@@ -46,11 +46,11 @@ impl QueueExtend {
 }
 
 impl Procedure for QueueExtend {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(named_columns(&[
-			("item", ValueType::Uint64),
-			("attempt", ValueType::Uint32),
-			("deadline", ValueType::DateTime),
+			("item", TypeSpec::bare(ValueType::Uint64)),
+			("attempt", TypeSpec::bare(ValueType::Uint32)),
+			("deadline", TypeSpec::bare(ValueType::DateTime)),
 		]))
 	}
 }
@@ -144,7 +144,7 @@ fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, R
 			procedure: Fragment::internal(PROCEDURE),
 			argument_index,
 			expected: vec![ValueType::Duration],
-			actual: other.get_type(),
+			actual: TypeSpec::bare(other.get_type()),
 		}),
 	}
 }

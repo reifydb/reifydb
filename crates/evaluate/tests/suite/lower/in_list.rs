@@ -48,7 +48,7 @@ fn every_in_shape_matches_the_old_path() {
 fn in_over_text_matches_the_old_path() {
 	// Text compares byte for byte, so a lowered in must keep that and not fold case or trim.
 	let mut recorded = Recorded::inline(&[
-		"\"in\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"false\", \"false\"]",
+		"\"in\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"false\", \"false\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![col(

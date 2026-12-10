@@ -107,7 +107,7 @@ impl<'bump> Compiler<'bump> {
 						)?;
 
 						let column_type = constraint.get_type();
-						if column_type.inner_type() != &dictionary.value_type {
+						if column_type != dictionary.value_type {
 							return Err(CatalogError::DictionaryTypeMismatch {
 								column: col.name.text().to_string(),
 								column_type,
@@ -120,10 +120,22 @@ impl<'bump> Compiler<'bump> {
 
 						dictionary_id = Some(dictionary.id);
 
-						constraint = TypeConstraint::with_constraint(
-							constraint.get_type(),
-							Constraint::Dictionary(dictionary.id, dictionary.id_type),
-						);
+						constraint = match constraint.is_optional() {
+							true => TypeConstraint::optional_with_constraint(
+								constraint.get_type(),
+								Constraint::Dictionary(
+									dictionary.id,
+									dictionary.id_type,
+								),
+							),
+							false => TypeConstraint::with_constraint(
+								constraint.get_type(),
+								Constraint::Dictionary(
+									dictionary.id,
+									dictionary.id_type,
+								),
+							),
+						};
 					}
 					AstColumnProperty::Saturation(value) => {
 						properties.push(column_saturation_property(value)?)

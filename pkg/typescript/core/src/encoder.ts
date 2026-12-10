@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {NONE_VALUE, noneMarker, noneMarkerDepth} from "./constant";
-import {NoneValue, TypeValuePair, WireCellValue, WireType, isOption, typeToWire} from "./value";
+import {NONE_VALUE} from "./constant";
+import {NoneValue, TypeValuePair, WireCellValue, WireType, isOption, isOptionType, typeToWire} from "./value";
+
+function refuseNestedOption(pair: TypeValuePair, name: string): TypeValuePair {
+    if (isOptionType(pair.type) && isOptionType(pair.type.Option)) {
+        throw new Error(`parameter ${name}: \`Option\` cannot hold an optional type`);
+    }
+    return pair;
+}
 
 export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
 
@@ -9,24 +16,19 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
         throw new Error(`parameter ${name} is null or undefined, use Option.none(inner)`);
     }
 
-    if (value instanceof NoneValue && value.innerType === 'None') {
-        throw new Error(`parameter ${name} is a NoneValue without an inner type, use Option.none(inner)`);
-    }
-
     if (isOption(value)) {
         if (value.isNone()) {
-            return { type: value.type, value: NONE_VALUE };
+            return refuseNestedOption({ type: value.type, value: NONE_VALUE }, name);
         }
         const inner = encodeValue(value.unwrap(), name);
-        const noneAt = typeof inner.value === 'string' ? noneMarkerDepth(inner.value) : undefined;
-        return {
-            type: { Option: inner.type },
-            value: noneAt === undefined ? inner.value : noneMarker(noneAt + 1),
-        };
+        if (isOptionType(inner.type)) {
+            throw new Error(`parameter ${name}: \`Option\` cannot hold an optional type`);
+        }
+        return { type: { Option: inner.type }, value: inner.value };
     }
 
     if (value && typeof value === 'object' && 'encode' in value && typeof value.encode === 'function') {
-        return value.encode();
+        return refuseNestedOption(value.encode(), name);
     }
 
     if (Array.isArray(value)) {

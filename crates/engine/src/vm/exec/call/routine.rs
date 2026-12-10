@@ -13,7 +13,10 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::type_spec::TypeSpec,
+	},
 };
 
 use crate::{
@@ -85,8 +88,14 @@ impl<'a> Vm<'a> {
 		})?;
 		function.arity().check(name, args.len())?;
 
-		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-		let declared = result_type(function.as_ref(), &input_types);
+		let argument_types: Vec<TypeSpec> = args
+			.iter()
+			.map(|value| TypeSpec {
+				value_type: value.get_type(),
+				optional: value.is_none(),
+			})
+			.collect();
+		let declared = result_type(function.as_ref(), &argument_types);
 		let identity = self.identity;
 		let statement = ctx.tx.context().statement;
 		let mut fn_ctx = RoutineFunctionContext {
@@ -94,7 +103,7 @@ impl<'a> Vm<'a> {
 			identity,
 			runtime_context: &ctx.services.runtime_context,
 			statement: &statement,
-			input_types: &input_types,
+			input_types: &argument_types,
 		};
 		let value = call_value(function.as_ref(), &mut fn_ctx, &args, None, &declared)
 			.map_err(|e| e.with_context(name.clone(), false))?;

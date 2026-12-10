@@ -30,7 +30,8 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value, datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
-		system_columns::SystemColumn, value_type::ValueType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use smallvec::SmallVec;
@@ -149,11 +150,7 @@ impl SinkRows {
 				None => (
 					columns.iter().position(|found| found.name == column.name),
 					None,
-					column.field_type
-						.value_type
-						.as_ref()
-						.map(|value_type| value_type.inner_type().clone())
-						.unwrap_or(ValueType::Any),
+					column.field_type.value_type.clone(),
 				),
 			})
 			.collect();
@@ -218,7 +215,7 @@ pub fn sink_rows(
 			.zip(&sources)
 			.map(|(column, slot)| match slot {
 				Some(slot) => coerce_value(&mut ctx, row.value(*slot), column),
-				None => Ok(Value::none_of(column.constraint.get_type().inner_type().clone())),
+				None => Ok(Value::none_of(column.constraint.get_type())),
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?);
 		stamped.push(SystemColumn::ALL
@@ -239,18 +236,25 @@ pub fn sink_rows(
 fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn) -> Result<Value, ValueError> {
 	let target = column.constraint.get_type();
 	let actual = value.get_type();
-	if actual == target || &actual == target.inner_type() {
+	if actual == target {
 		return Ok(value);
 	}
 	match value {
 		Value::None {
 			..
-		} => return Ok(Value::none_of(target.inner_type().clone())),
+		} => return Ok(Value::none_of(target)),
 		Value::DictionaryId(_) if column.dictionary_id.is_some() => return Ok(value),
 		_ => {}
 	}
 	let fragment = Fragment::internal(&column.name);
-	check_digest_write_type(&value.get_type(), &target, &fragment)?;
+	check_digest_write_type(
+		&value.get_type(),
+		&TypeSpec {
+			value_type: column.constraint.get_type(),
+			optional: column.constraint.is_optional(),
+		},
+		&fragment,
+	)?;
 	ctx.target = Some(TargetColumn::of_column(None, column));
 	cast_scalar(&*ctx, value, target, &fragment)
 }

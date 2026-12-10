@@ -14,10 +14,6 @@ impl ValueType {
 			return ValueType::Any;
 		}
 
-		if matches!(left, ValueType::Option(_)) || matches!(right, ValueType::Option(_)) {
-			return left;
-		}
-
 		if left == ValueType::Utf8 || right == ValueType::Utf8 {
 			return ValueType::Utf8;
 		}

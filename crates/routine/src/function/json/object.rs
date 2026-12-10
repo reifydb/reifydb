@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct JsonObject {
 	info: RoutineInfo,
@@ -48,7 +48,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 					function: ctx.fragment.clone(),
 					argument_index: i,
 					expected: vec![ValueType::Utf8],
-					actual: arg.get_type(),
+					actual: TypeSpec::bare(arg.get_type()),
 				});
 			}
 		}

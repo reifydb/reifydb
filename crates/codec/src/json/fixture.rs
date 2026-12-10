@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::type_spec::TypeSpec;
 use serde_json::{Error, Value as JsonValue, from_str, from_value, to_string};
 
 use crate::{
@@ -27,7 +27,7 @@ fn rewrite_types(frames: &mut JsonValue) -> Result<(), Error> {
 			let Some(value) = column.get_mut("type") else {
 				continue;
 			};
-			let parsed: ValueType = from_value(value.clone())?;
+			let parsed: TypeSpec = from_value(value.clone())?;
 			*value = to_json(&parsed);
 		}
 	}

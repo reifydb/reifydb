@@ -35,7 +35,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::field::FieldType,
 	},
 };
 use smallvec::{SmallVec, smallvec};
@@ -169,13 +169,16 @@ pub(crate) fn image_rows(
 			Some(id) => catalog.find_dictionary(txn, id)?,
 			None => None,
 		};
-		let value_type = match (&dictionary, column) {
-			(Some(_), Some(column)) => column.constraint.get_type(),
-			_ => field.constraint.get_type(),
+		let constraint = match (&dictionary, column) {
+			(Some(_), Some(column)) => &column.constraint,
+			_ => &field.constraint,
 		};
 		fields.push(ImageField {
 			name: field.name.clone(),
-			field_type: FieldType::from(value_type),
+			field_type: FieldType {
+				optional: constraint.is_optional(),
+				..FieldType::from(constraint.get_type())
+			},
 			dictionary,
 		});
 	}
@@ -377,18 +380,16 @@ fn entry_value(entries: &Decoded, image: &Image, index: usize, field_type: &Fiel
 }
 
 fn none_of(field_type: &FieldType) -> Value {
-	match &field_type.value_type {
-		Some(value_type) => Value::none_of(value_type.inner_type().clone()),
-		None => Value::none(),
-	}
+	Value::none_of(field_type.value_type.clone())
 }
 
 fn optional(field_type: &FieldType) -> FieldType {
-	match &field_type.value_type {
-		Some(value_type) if !value_type.is_option() => {
-			FieldType::from(ValueType::Option(Box::new(value_type.clone())))
-		}
-		_ => field_type.clone(),
+	match field_type.optional {
+		true => field_type.clone(),
+		false => FieldType {
+			optional: true,
+			..FieldType::from(field_type.value_type.clone())
+		},
 	}
 }
 

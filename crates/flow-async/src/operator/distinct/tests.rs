@@ -21,7 +21,7 @@ use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::{
 	operator::{
@@ -55,11 +55,11 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 
 fn keyed_layout() -> RowLayout {
 	layout_of(&[
-		("k", ValueType::Int64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("k", TypeSpec::bare(ValueType::Int64)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 

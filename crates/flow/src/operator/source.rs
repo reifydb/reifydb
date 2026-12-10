@@ -171,15 +171,11 @@ pub fn decode_change_keeping<T: Resolve + ?Sized>(
 	let decoded_layout = RowLayout::overlay(layout.columns().iter().enumerate().map(|(index, column)| {
 		let field_type = match decoded.iter().find(|(at, _)| *at == index) {
 			Some((_, dictionary)) => FieldType {
-				value_type: Some(
-					match column.field_type.value_type.as_ref().is_some_and(ValueType::is_option)
-						&& !dictionary.value_type.is_option()
-					{
-						true => ValueType::Option(Box::new(dictionary.value_type.clone())),
-						false => dictionary.value_type.clone(),
-					},
-				),
-				..FieldType::default()
+				value_type: dictionary.value_type.clone(),
+				optional: column.field_type.optional,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 			None => column.field_type.clone(),
 		};
@@ -250,8 +246,8 @@ pub fn decode_ids<T: Resolve + ?Sized>(
 }
 
 pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {
-	match field_type.value_type.as_ref().map(ValueType::inner_type) {
-		Some(ValueType::DictionaryId) => field_type.dictionary_id,
+	match field_type.value_type {
+		ValueType::DictionaryId => field_type.dictionary_id,
 		_ => None,
 	}
 }
@@ -263,15 +259,7 @@ pub fn decoded_layout(
 	let mut columns = Vec::with_capacity(layout.columns().len());
 	for column in layout.columns() {
 		let field_type = &column.field_type;
-		let (optional, bare) = match &field_type.value_type {
-			Some(ValueType::Option(inner)) => (true, inner.as_ref()),
-			Some(bare) => (false, bare),
-			None => {
-				columns.push((column.name.clone(), field_type.clone()));
-				continue;
-			}
-		};
-		let (ValueType::DictionaryId, Some(id)) = (bare, field_type.dictionary_id) else {
+		let (ValueType::DictionaryId, Some(id)) = (&field_type.value_type, field_type.dictionary_id) else {
 			columns.push((column.name.clone(), field_type.clone()));
 			continue;
 		};
@@ -281,11 +269,16 @@ pub fn decoded_layout(
 				column: column.name.clone(),
 			})
 		})?;
-		let value_type = match optional && !dictionary.value_type.is_option() {
-			true => ValueType::Option(Box::new(dictionary.value_type)),
-			false => dictionary.value_type,
-		};
-		columns.push((column.name.clone(), FieldType::from(value_type)));
+		columns.push((
+			column.name.clone(),
+			FieldType {
+				value_type: dictionary.value_type,
+				optional: field_type.optional,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
+			},
+		));
 	}
 	RowLayout::overlay(columns)
 }
@@ -368,8 +361,7 @@ pub fn mark_layout(layout: &RowLayout, sumtypes: &HashMap<String, SumTypeId>) ->
 		.map(|column| {
 			let mut field_type = column.field_type.clone();
 			if let Some(id) = sumtypes.get(&column.name) {
-				if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8)
-				{
+				if field_type.value_type != ValueType::Uint8 {
 					return Err(internal_error!("sumtype tag column {} is not uint8", column.name));
 				}
 				field_type.sumtype = Some(*id);
@@ -386,16 +378,20 @@ pub fn catalog_layout(columns: &[Column]) -> Result<RowLayout, ValueError> {
 
 fn column_field_type(column: &Column) -> FieldType {
 	let Some(id) = column.dictionary_id else {
-		return FieldType::from(column.constraint.get_type());
-	};
-	let value_type = match column.constraint.get_type() {
-		ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
-		_ => ValueType::DictionaryId,
+		return FieldType {
+			value_type: column.constraint.get_type(),
+			optional: column.constraint.is_optional(),
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
+		};
 	};
 	FieldType {
-		value_type: Some(value_type),
+		value_type: ValueType::DictionaryId,
+		optional: column.constraint.is_optional(),
+		bytes_max: None,
 		dictionary_id: Some(id),
-		..FieldType::default()
+		sumtype: None,
 	}
 }
 

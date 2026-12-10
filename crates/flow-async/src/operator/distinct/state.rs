@@ -12,20 +12,22 @@ use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	util::hash::Hash128,
-	value::{Value, datetime::DateTime, row_number::RowNumber, value_type::ValueType},
+	value::{Value, datetime::DateTime, row_number::RowNumber, value_type::type_spec::TypeSpec},
 };
 use serde::{Deserialize, Serialize};
+
+use crate::operator::take::stored_constraint;
 
 #[operator_state]
 #[derive(Debug, Clone)]
 pub(crate) struct DistinctLayout {
 	names: Vec<String>,
-	types: Vec<ValueType>,
+	types: Vec<TypeSpec>,
 }
 
 impl HeapSize for DistinctLayout {
 	fn heap_size(&self) -> usize {
-		self.names.heap_size() + self.types.capacity() * size_of::<ValueType>()
+		self.names.heap_size() + self.types.capacity() * size_of::<TypeSpec>()
 	}
 }
 
@@ -60,7 +62,7 @@ impl DistinctLayout {
 		let fields = self.names[..width]
 			.iter()
 			.zip(&self.types[..width])
-			.map(|(name, typ)| RowShapeField::unconstrained(name.clone(), typ.clone()))
+			.map(|(name, typ)| RowShapeField::new(name.clone(), stored_constraint(typ)))
 			.collect();
 		RowShape::new(RowFamily::Pod, fields)
 	}
@@ -95,10 +97,10 @@ impl DistinctLayout {
 				true => match shape.get_value(&row.body, index) {
 					Value::None {
 						..
-					} => Value::none_of(typ.inner_type().clone()),
+					} => Value::none_of(typ.value_type.clone()),
 					value => value,
 				},
-				false => Value::none_of(typ.inner_type().clone()),
+				false => Value::none_of(typ.value_type.clone()),
 			})
 			.collect()
 	}
@@ -107,7 +109,7 @@ impl DistinctLayout {
 		self.names.iter().position(|known| known == name)
 	}
 
-	pub(crate) fn update_from_columns(&mut self, columns: &[(String, ValueType)]) -> bool {
+	pub(crate) fn update_from_columns(&mut self, columns: &[(String, TypeSpec)]) -> bool {
 		if columns.is_empty() {
 			return false;
 		}
@@ -121,7 +123,7 @@ impl DistinctLayout {
 		let mut changed = false;
 		for (i, (name, new_type)) in columns.iter().enumerate() {
 			if i < self.types.len() {
-				if !self.types[i].is_option() && new_type.is_option() {
+				if !self.types[i].optional && new_type.optional {
 					self.types[i] = new_type.clone();
 					changed = true;
 				}

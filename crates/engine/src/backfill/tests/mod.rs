@@ -1127,8 +1127,8 @@ fn dictionary_of(changes: &[Chunk], column: &str) -> Vec<Option<DictionaryId>> {
 }
 
 fn dictionary_bound(field_type: &FieldType) -> Option<DictionaryId> {
-	match field_type.value_type.as_ref().map(ValueType::inner_type) {
-		Some(ValueType::DictionaryId) => field_type.dictionary_id,
+	match field_type.value_type {
+		ValueType::DictionaryId => field_type.dictionary_id,
 		_ => None,
 	}
 }

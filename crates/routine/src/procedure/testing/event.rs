@@ -11,7 +11,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
@@ -33,7 +33,7 @@ impl TestingEventsDispatched {
 }
 
 impl Procedure for TestingEventsDispatched {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -124,11 +124,11 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 	}
 
 	let mut columns = named_columns(&[
-		("sequence", ValueType::Uint64),
-		("namespace", ValueType::Utf8),
-		("event", ValueType::Utf8),
-		("variant", ValueType::Utf8),
-		("depth", ValueType::Uint8),
+		("sequence", TypeSpec::bare(ValueType::Uint64)),
+		("namespace", TypeSpec::bare(ValueType::Utf8)),
+		("event", TypeSpec::bare(ValueType::Utf8)),
+		("variant", TypeSpec::bare(ValueType::Utf8)),
+		("depth", TypeSpec::bare(ValueType::Uint8)),
 	]);
 	for (name, values) in field_names.iter().zip(&field_columns) {
 		columns.push((name.clone(), first_defined_type(values)));

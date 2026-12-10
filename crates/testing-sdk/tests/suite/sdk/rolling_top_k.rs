@@ -80,28 +80,24 @@ impl OperatorMetadata for TestTopVolume {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rank",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "rank",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "trader",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "trader",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "volume",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -433,28 +429,24 @@ impl OperatorMetadata for SealedTopVolume {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rank",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "rank",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "trader",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			description: "trader",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "volume",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

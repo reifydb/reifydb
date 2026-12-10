@@ -6,7 +6,7 @@ use std::fmt::Display;
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 pub(crate) const INTEGER_TYPES: [ValueType; 10] = [
@@ -68,7 +68,7 @@ fn wide(function: &Fragment, argument_index: usize, value: &Value) -> Result<i12
 			function: function.clone(),
 			argument_index,
 			expected: INTEGER_TYPES.to_vec(),
-			actual: other.get_type(),
+			actual: TypeSpec::bare(other.get_type()),
 		}),
 	}
 }

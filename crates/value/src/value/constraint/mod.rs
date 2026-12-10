@@ -20,6 +20,7 @@ pub mod scale;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TypeConstraint {
 	base_type: ValueType,
+	optional: bool,
 	constraint: Option<Constraint>,
 }
 
@@ -36,6 +37,15 @@ impl TypeConstraint {
 	pub const fn unconstrained(ty: ValueType) -> Self {
 		Self {
 			base_type: ty,
+			optional: false,
+			constraint: None,
+		}
+	}
+
+	pub const fn optional(ty: ValueType) -> Self {
+		Self {
+			base_type: ty,
+			optional: true,
 			constraint: None,
 		}
 	}
@@ -43,6 +53,7 @@ impl TypeConstraint {
 	pub fn with_constraint(ty: ValueType, constraint: Constraint) -> Self {
 		Self {
 			base_type: ty,
+			optional: false,
 			constraint: Some(constraint),
 		}
 	}
@@ -50,6 +61,7 @@ impl TypeConstraint {
 	pub fn dictionary(dictionary_id: DictionaryId, id_type: ValueType) -> Self {
 		Self {
 			base_type: ValueType::DictionaryId,
+			optional: false,
 			constraint: Some(Constraint::Dictionary(dictionary_id, id_type)),
 		}
 	}
@@ -57,6 +69,31 @@ impl TypeConstraint {
 	pub fn sumtype(id: SumTypeId) -> Self {
 		Self {
 			base_type: ValueType::Uint8,
+			optional: false,
+			constraint: Some(Constraint::SumType(id)),
+		}
+	}
+
+	pub fn optional_with_constraint(ty: ValueType, constraint: Constraint) -> Self {
+		Self {
+			base_type: ty,
+			optional: true,
+			constraint: Some(constraint),
+		}
+	}
+
+	pub fn optional_dictionary(dictionary_id: DictionaryId, id_type: ValueType) -> Self {
+		Self {
+			base_type: ValueType::DictionaryId,
+			optional: true,
+			constraint: Some(Constraint::Dictionary(dictionary_id, id_type)),
+		}
+	}
+
+	pub fn optional_sumtype(id: SumTypeId) -> Self {
+		Self {
+			base_type: ValueType::Uint8,
+			optional: true,
 			constraint: Some(Constraint::SumType(id)),
 		}
 	}
@@ -72,18 +109,22 @@ impl TypeConstraint {
 		}
 	}
 
+	pub fn is_optional(&self) -> bool {
+		self.optional
+	}
+
 	pub fn constraint(&self) -> &Option<Constraint> {
 		&self.constraint
 	}
 
 	pub fn coerce(&self, value: &mut Value) -> Result<(), ValueError> {
 		let value_type = value.get_type();
-		if !matches!(value, Value::None { .. }) && !same_family(&value_type, self.base_type.inner_type()) {
+		if !value.is_none() && !same_family(&value_type, &self.base_type) {
 			unimplemented!()
 		}
 
-		if matches!(value, Value::None { .. }) {
-			if self.base_type.is_option() {
+		if value.is_none() {
+			if self.optional {
 				return Ok(());
 			} else {
 				return Err(TypeError::ConstraintViolation {
@@ -100,7 +141,7 @@ impl TypeConstraint {
 			}
 		}
 
-		match (self.base_type.inner_type(), &self.constraint) {
+		match (&self.base_type, &self.constraint) {
 			(ValueType::Utf8, Some(Constraint::BytesMax(max))) => {
 				if let Value::Utf8(s) = value {
 					let byte_len = s.len();
@@ -195,7 +236,7 @@ impl TypeConstraint {
 
 	#[allow(clippy::inherent_to_string)]
 	pub fn to_string(&self) -> String {
-		match &self.constraint {
+		let bare = match &self.constraint {
 			None => format!("{}", self.base_type),
 			Some(Constraint::BytesMax(max)) => {
 				format!("{}({})", self.base_type, max)
@@ -206,6 +247,11 @@ impl TypeConstraint {
 			Some(Constraint::SumType(id)) => {
 				format!("SumType({})", id)
 			}
+		};
+		if self.optional {
+			format!("Option({bare})")
+		} else {
+			bare
 		}
 	}
 }

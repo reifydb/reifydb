@@ -152,7 +152,13 @@ pub(crate) fn compile_virtual_scan(
 		let layout =
 			RowLayout::overlay(
 				virtual_table_impl.vtable().columns.iter().map(|column| {
-					(column.name.clone(), FieldType::from(column.constraint.get_type()))
+					(
+						column.name.clone(),
+						FieldType {
+							optional: column.constraint.is_optional(),
+							..FieldType::from(column.constraint.get_type())
+						},
+					)
 				}),
 			)?;
 		return Ok(Box::new(GeneratorNode::layout_only(layout)));

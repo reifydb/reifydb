@@ -791,7 +791,7 @@ fn option_attribute_declaration_is_rejected() {
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql("CREATE USER ATTRIBUTE iav_opt_ar: option(int32)", Params::None);
 	let error = r.error.expect("option attribute types must be rejected");
-	assert_eq!(error.diagnostic().code, "CA_092");
+	assert_eq!(error.diagnostic().code, "CA_144");
 }
 
 #[test]
@@ -804,7 +804,7 @@ fn none_param_body_value_is_rejected() {
 	let r = txn
 		.rql("ALTER USER iav_alice_al { iav_org_al: $new_org }", named_params(&[("new_org", Value::none())]));
 	let error = r.error.expect("none body value must be rejected, not silently unset");
-	assert_eq!(error.diagnostic().code, "CA_094");
+	assert_eq!(error.diagnostic().code, "CA_141");
 }
 
 #[test]

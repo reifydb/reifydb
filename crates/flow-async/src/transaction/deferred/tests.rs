@@ -11,7 +11,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	util::cowvec::CowVec,
-	value::{Value, row_number::RowNumber, value_type::ValueType},
+	value::{Value, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use super::*;
@@ -63,7 +63,7 @@ fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	txn.emit(ViewId(1), Diff::insert(Vec::<Row>::new())).unwrap();
 	assert!(!txn.emitted, "an empty diff must not mark the transaction emitted");
 
-	let layout = layout_of(&[("c", ValueType::Int32)]);
+	let layout = layout_of(&[("c", TypeSpec::bare(ValueType::Int32))]);
 	txn.emit(ViewId(1), Diff::insert(rows_of(&layout, vec![vec![("c", Value::Int32(1))]]))).unwrap();
 	assert!(txn.emitted, "a diff with a row must mark the transaction emitted");
 }

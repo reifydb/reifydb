@@ -24,14 +24,14 @@ use reifydb_value::{
 			},
 		},
 		to_value::ToValue,
-		value_type::{ValueType, input_types::InputTypes},
+		value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 	},
 };
 
 use crate::function::{
 	math::{
 		arith::dispatch::{BasicStrategy, arith_target as fallback_target},
-		value::{bare_value_type, coerce_value, declared_value_type, ensure_numeric_value, is_none},
+		value::{coerce_value, declared_value_type, ensure_numeric_value, is_none},
 	},
 	support::numeric::{finite, finite_f32},
 };
@@ -331,7 +331,7 @@ fn preamble(ctx: &FunctionContext, left: &Value, right: &Value, op: ArithOp) -> 
 	}
 	ensure_numeric_value(ctx, left, 0)?;
 	ensure_numeric_value(ctx, right, 1)?;
-	let (left_type, right_type) = (bare_value_type(left), bare_value_type(right));
+	let (left_type, right_type) = (left.get_type(), right.get_type());
 	let both_any = left_type == ValueType::Any && right_type == ValueType::Any;
 	if matches!(left, Value::Any(_)) || matches!(right, Value::Any(_)) {
 		if both_any {
@@ -339,7 +339,7 @@ fn preamble(ctx: &FunctionContext, left: &Value, right: &Value, op: ArithOp) -> 
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: InputTypes::numeric().expected_at(0).to_vec(),
-				actual: ValueType::Any,
+				actual: TypeSpec::bare(ValueType::Any),
 			});
 		}
 		return Err(ValueError::from(TypeError::BinaryOperatorNotApplicable {
@@ -435,7 +435,7 @@ fn widened_by_fallback(
 }
 
 fn is_typed_none(value: &Value) -> bool {
-	is_none(value) && bare_value_type(value) != ValueType::Any
+	is_none(value) && value.get_type() != ValueType::Any
 }
 
 fn is_overflow(kernel: &Kernel, left: &Value, right: &Value) -> bool {
@@ -505,13 +505,13 @@ pub(crate) fn dispatch_strict_value(
 	args: &[Value],
 	op: ArithOp,
 ) -> Result<Answer, RoutineError> {
-	let actual = bare_value_type(&args[2]);
+	let actual = args[2].get_type();
 	if actual != ValueType::Utf8 {
 		return Err(RoutineError::FunctionInvalidArgumentType {
 			function: ctx.fragment.clone(),
 			argument_index: 2,
 			expected: vec![ValueType::Utf8],
-			actual,
+			actual: TypeSpec::bare(actual),
 		});
 	}
 	if let Some(early) = preamble(ctx, &args[0], &args[1], op)? {

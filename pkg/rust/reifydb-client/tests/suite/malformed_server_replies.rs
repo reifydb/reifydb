@@ -7,7 +7,7 @@ use futures_util::{SinkExt, StreamExt};
 use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, HttpClient, WireFormat, ws::WsClient};
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{Value as RowValue, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value as RowValue, duration::Duration, value_type::{ValueType, type_spec::TypeSpec}};
 use rustls::crypto::ring::default_provider;
 use serde_json::{Value, from_str, json};
 use tokio::{net::TcpListener, spawn, time::timeout};
@@ -220,7 +220,7 @@ async fn an_http_request_to_a_closed_port_is_an_error_not_a_panic() {
 }
 
 fn int32_frame() -> Frame {
-	let layout = layout_of(&[("a", ValueType::Int32)]);
+	let layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32))]);
 	let rows = rows_of(&layout, vec![vec![("a", RowValue::Int32(7))]]);
 	Frame {
 		layout: Arc::new(layout),

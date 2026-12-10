@@ -41,10 +41,7 @@ impl RowShape {
 			);
 		}
 
-		let field_type = match field.constraint.get_type() {
-			ValueType::Option(inner) => *inner,
-			other => other,
-		};
+		let field_type = field.constraint.get_type();
 
 		match (field_type, val) {
 			(ValueType::Bool, Value::Bool(v)) => self.set::<bool>(row, index, *v),
@@ -279,10 +276,7 @@ impl RowShape {
 		if !self.is_defined(row, index) {
 			return Value::none();
 		}
-		let field_type = match field.constraint.get_type() {
-			ValueType::Option(inner) => *inner,
-			other => other,
-		};
+		let field_type = field.constraint.get_type();
 
 		match field_type {
 			ValueType::Bool => Value::Bool(self.get::<bool>(row, index)),
@@ -318,7 +312,6 @@ impl RowShape {
 				..
 			} => Value::Decimal(self.get_decimal(row, index)),
 			ValueType::DictionaryId => Value::DictionaryId(self.get_dictionary_id(row, index)),
-			ValueType::Option(_) => unreachable!("Option type already unwrapped"),
 			ValueType::Any => Value::Any(Box::new(self.get_any(row, index))),
 			ValueType::List(_) => unreachable!("List type cannot be stored in database"),
 			ValueType::Record(_) => unreachable!("Record type cannot be stored in database"),

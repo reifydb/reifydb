@@ -4,7 +4,6 @@
 use reifydb_core::{
 	expression::{Expression, compound::IfExpression, constant::CastExpression, name::display_label},
 	interface::catalog::property::ColumnSaturationStrategy,
-	internal_error,
 	value::cast::convert::TargetConvert,
 };
 use reifydb_value::{
@@ -12,7 +11,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		dictionary::DictionaryId,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -20,7 +19,7 @@ use crate::{
 	expression::branch::BranchLayout,
 	tree::{
 		Kind, Node,
-		bind::{Binder, typed_field, view_type},
+		bind::{Binder, typed_field},
 	},
 };
 
@@ -39,16 +38,14 @@ pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>,
 }
 
 pub(super) fn dictionary_field(name: &str, dictionary: DictionaryId, nullable: bool) -> (String, FieldType) {
-	let value_type = match nullable {
-		true => ValueType::Option(Box::new(ValueType::DictionaryId)),
-		false => ValueType::DictionaryId,
-	};
 	(
 		name.to_string(),
 		FieldType {
-			value_type: Some(value_type),
+			value_type: ValueType::DictionaryId,
+			optional: nullable,
+			bytes_max: None,
 			dictionary_id: Some(dictionary),
-			..FieldType::default()
+			sumtype: None,
 		},
 	)
 }
@@ -62,10 +59,7 @@ fn branch_layout(
 	let describe = |((name, field_type), untyped): &((String, FieldType), bool)| -> Result<(String, ValueType, bool), ValueError> {
 		let value_type = match untyped {
 			true => ValueType::Any,
-			false => match &field_type.value_type {
-				Some(value_type) => value_type.inner_type().clone(),
-				None => return Err(internal_error!("operand {} has no value type", name)),
-			},
+			false => field_type.value_type.clone(),
 		};
 		Ok((name.clone(), value_type, *untyped))
 	};
@@ -97,7 +91,7 @@ fn branch_layout(
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn cast_field(&self, name: &str, to: &ValueType, input: &Node) -> (String, FieldType) {
+	pub(super) fn cast_field(&self, name: &str, to: &TypeSpec, input: &Node) -> (String, FieldType) {
 		let drops_to_none = matches!(
 			TargetConvert {
 				target: self.ctx.target.as_ref(),
@@ -105,7 +99,7 @@ impl Binder<'_, '_> {
 			.saturation_policy(),
 			ColumnSaturationStrategy::None
 		);
-		typed_field(name, to.inner_type().clone(), input.is_nullable() || to.is_option() || drops_to_none)
+		typed_field(name, to.value_type.clone(), to.optional || input.is_nullable() || drops_to_none)
 	}
 
 	pub(super) fn cast(&mut self, expression: &Expression, cast: &CastExpression) -> Result<Node, ValueError> {
@@ -114,11 +108,15 @@ impl Binder<'_, '_> {
 		let to = cast.to.ty.clone();
 		if cast.to.constraint.is_none()
 			&& matches!(cast.expression.as_ref(), Expression::Constant(_))
-			&& view_type(&inner.field.1) == to
+			&& inner.field.1.value_type == to
 		{
 			return Ok(inner.renamed(label.text())?);
 		}
-		let field = self.cast_field(label.text(), &to, &inner);
+		let target = TypeSpec {
+			value_type: to.clone(),
+			optional: cast.to.optional,
+		};
+		let field = self.cast_field(label.text(), &target, &inner);
 		Ok(Node::new(
 			Kind::Cast {
 				inner: Box::new(inner),
@@ -132,7 +130,7 @@ impl Binder<'_, '_> {
 	}
 
 	pub(super) fn cast_branch(&self, node: Node, to: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
-		let field = self.cast_field(&node.field.0.clone(), to, &node);
+		let field = self.cast_field(&node.field.0.clone(), &TypeSpec::bare(to.clone()), &node);
 		Node::new(
 			Kind::Cast {
 				inner: Box::new(node),
@@ -176,14 +174,16 @@ impl Binder<'_, '_> {
 		let dictionary = shared_dictionary(&all)?;
 
 		let Some(target) = target else {
+			let untyped = all.iter().all(|node| node.is_untyped());
 			let field = (name, first);
-			return Ok(Node::new(
-				Kind::If {
-					arms: conditions.into_iter().zip(branches).collect(),
-					otherwise: otherwise.map(Box::new),
-				},
-				field,
-			)?);
+			let kind = Kind::If {
+				arms: conditions.into_iter().zip(branches).collect(),
+				otherwise: otherwise.map(Box::new),
+			};
+			return match untyped {
+				true => Node::untyped(kind, &field.0),
+				false => Node::new(kind, field),
+			};
 		};
 
 		let mut shaped = Vec::with_capacity(branches.len());

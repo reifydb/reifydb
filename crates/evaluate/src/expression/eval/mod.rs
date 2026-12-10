@@ -29,7 +29,7 @@ pub fn cast_value_for_write(
 
 pub fn loses_scale(value: &Value, target: &ValueType) -> bool {
 	matches!(
-		(value, target.inner_type()),
+		(value, target),
 		(Value::Decimal(decimal), ValueType::Decimal { scale, .. })
 			if decimal.scale() > scale.value() && decimal.rescale(scale.value()).is_none()
 	)
@@ -37,7 +37,7 @@ pub fn loses_scale(value: &Value, target: &ValueType) -> bool {
 
 fn scale_drops(from: &ValueType, target: &ValueType) -> bool {
 	matches!(
-		(from.inner_type(), target.inner_type()),
+		(from, target),
 		(ValueType::Decimal { scale: from, .. }, ValueType::Decimal { scale: to, .. }) if from > to
 	)
 }
@@ -46,7 +46,7 @@ fn refuse_lost_scale(mut value: Value, target: &ValueType, fragment: &impl LazyF
 	let ValueType::Decimal {
 		scale,
 		..
-	} = target.inner_type()
+	} = target
 	else {
 		return Ok(());
 	};

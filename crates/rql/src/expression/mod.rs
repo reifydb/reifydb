@@ -184,6 +184,7 @@ impl ExpressionCompiler {
 					to: TypeExpression {
 						fragment: node.ty.name_fragment().to_owned(),
 						ty: target.get_type(),
+						optional: target.is_optional(),
 						constraint: target.constraint().clone(),
 					},
 				}))

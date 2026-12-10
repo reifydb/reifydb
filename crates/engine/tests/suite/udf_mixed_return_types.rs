@@ -24,11 +24,12 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
 			None => format!(
-				"ok {:?}",
+				"ok {}",
 				typed_columns(&result.frames[0].layout, &result.frames[0].rows)
 					.into_iter()
 					.find(|(column, _, _)| column == "v")
-					.map(|(_, value_type, _)| value_type)
+					.map(|(_, value_type, _)| format!("Some({value_type})"))
+					.unwrap_or_else(|| "None".to_string())
 			),
 		},
 	}

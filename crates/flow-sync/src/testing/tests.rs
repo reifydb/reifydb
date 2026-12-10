@@ -31,7 +31,7 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,
-	value::{Value, dictionary::DictionaryId, value_type::ValueType},
+	value::{Value, dictionary::DictionaryId, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use super::{Continue, LookupOutcome, LookupTarget, NoFaults, Outcome, SyncHooks, TestingTx, TestingTxn};
@@ -286,7 +286,7 @@ fn a_crash_at_the_third_call_keeps_the_first_two_writes_and_stops_before_the_thi
 fn no_faults_over_a_memory_transaction_behaves_exactly_like_the_bare_memory_transaction() {
 	let mut bare = catalog();
 	let mut txn = TestingTxn::over(catalog(), Arc::new(NoFaults));
-	let layout = layout_of(&[("qty", ValueType::Int64)]);
+	let layout = layout_of(&[("qty", TypeSpec::bare(ValueType::Int64))]);
 	let diff = Diff::insert(rows_of(&layout, vec![vec![("qty", Value::Int64(10))]]));
 
 	assert_eq!(txn.get(&[key(1)]), bare.get(&[key(1)]));

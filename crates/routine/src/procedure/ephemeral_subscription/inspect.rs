@@ -16,7 +16,7 @@ use reifydb_routine_abi::{
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("subscription::ephemeral::inspect"));
@@ -36,7 +36,7 @@ impl InspectEphemeralSubscription {
 }
 
 impl Procedure for InspectEphemeralSubscription {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -105,19 +105,15 @@ fn inspected_output(layout: &RowLayout, rows: Vec<Row>) -> ProcedureOutput {
 	}
 }
 
-fn output_type(column: &LayoutColumn, rows: &[Row]) -> ValueType {
-	let declared = column.field_type.value_type.clone().unwrap_or(ValueType::Any);
+fn output_type(column: &LayoutColumn, rows: &[Row]) -> TypeSpec {
+	let declared = &column.field_type;
 	let values: Vec<Value> = rows.iter().map(|row| row.value(column.slot)).collect();
-	let defined = match *declared.inner_type() == ValueType::Any {
-		true => values
-			.iter()
-			.find(|value| !matches!(value, Value::None { .. }))
-			.map_or(ValueType::Any, Value::get_type),
-		false => declared.inner_type().clone(),
+	let value_type = match declared.value_type == ValueType::Any {
+		true => values.iter().find(|value| !value.is_none()).map_or(ValueType::Any, Value::get_type),
+		false => declared.value_type.clone(),
 	};
-	let optional = declared.is_option() || values.iter().any(|value| matches!(value, Value::None { .. }));
-	match optional {
-		true => ValueType::Option(Box::new(defined)),
-		false => defined,
+	TypeSpec {
+		value_type,
+		optional: declared.optional || values.iter().any(Value::is_none),
 	}
 }

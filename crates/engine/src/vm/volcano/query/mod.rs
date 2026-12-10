@@ -85,8 +85,8 @@ impl QueryNode for Box<dyn QueryNode> {
 #[cfg(reifydb_assertions)]
 fn assert_canonical_row(row: &Row, layout: &RowLayout, boundary: &str) {
 	for column in layout.columns() {
-		match column.field_type.value_type.as_ref().map(ValueType::inner_type) {
-			Some(ValueType::Float32) => {
+		match column.field_type.value_type {
+			ValueType::Float32 => {
 				if let Some(value) = row.f32(column.slot) {
 					assert!(
 						value.to_bits() == OrderedF32::canonical(value).to_bits(),
@@ -95,7 +95,7 @@ fn assert_canonical_row(row: &Row, layout: &RowLayout, boundary: &str) {
 					);
 				}
 			}
-			Some(ValueType::Float64) => {
+			ValueType::Float64 => {
 				if let Some(value) = row.f64(column.slot) {
 					assert!(
 						value.to_bits() == OrderedF64::canonical(value).to_bits(),

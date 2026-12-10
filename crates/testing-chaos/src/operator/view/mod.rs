@@ -288,11 +288,7 @@ impl Default for MaterializedView {
 }
 
 fn none_type(field_type: &FieldType) -> ValueType {
-	let mut value_type = field_type.value_type.clone().unwrap_or(ValueType::Any);
-	while let ValueType::Option(inner) = value_type {
-		value_type = *inner;
-	}
-	match value_type {
+	match field_type.value_type.clone() {
 		ValueType::Tuple(_) => ValueType::Any,
 		other => other,
 	}

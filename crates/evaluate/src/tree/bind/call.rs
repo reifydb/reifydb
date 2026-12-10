@@ -10,13 +10,13 @@ use reifydb_core::expression::{
 	name::display_label,
 	reference::{CallExpression, FieldAccessExpression},
 };
-use reifydb_routine_abi::{Function, context::FunctionContext};
+use reifydb_routine_abi::context::FunctionContext;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -24,7 +24,7 @@ use crate::{
 	error::EvaluateError,
 	tree::{
 		Call, Construct, Kind, Node,
-		bind::{Binder, base_type, bool_field, constant_of, operator::is_enum, typed_field},
+		bind::{Binder, bool_field, constant_of, operator::is_enum, typed_field},
 	},
 };
 
@@ -36,22 +36,26 @@ fn variant_column(e: &IsVariantExpression) -> String {
 }
 
 fn list_item_type(items: &[Node]) -> Option<ValueType> {
-	let first = items.first()?.field.1.value_type.clone()?;
-	if matches!(first, ValueType::Any | ValueType::Option(_)) {
+	let first = items.first()?.field.1.clone();
+	if first.value_type == ValueType::Any || first.optional {
 		return None;
 	}
-	items.iter().all(|item| item.field.1.value_type.as_ref() == Some(&first)).then_some(first)
+	items.iter()
+		.all(|item| !item.field.1.optional && item.field.1.value_type == first.value_type)
+		.then_some(first.value_type)
 }
 
-fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
-	args.iter().map(|node| Ok((base_type(&node.field.1), node.is_nullable()))).collect()
+fn argument_types(args: &[Node]) -> Vec<TypeSpec> {
+	args.iter()
+		.map(|node| TypeSpec {
+			value_type: node.field.1.value_type.clone(),
+			optional: node.is_nullable(),
+		})
+		.collect()
 }
 
-fn routine_field(name: &str, function: &dyn Function, value_type: &ValueType) -> (String, FieldType) {
-	if !function.propagates_options() && *value_type == ValueType::Option(Box::new(ValueType::Any)) {
-		return (name.to_string(), FieldType::default());
-	}
-	typed_field(name, value_type.inner_type().clone(), value_type.is_option())
+fn routine_field(name: &str, declared: &TypeSpec) -> (String, FieldType) {
+	typed_field(name, declared.value_type.clone(), declared.optional)
 }
 
 impl Binder<'_, '_> {
@@ -77,7 +81,7 @@ impl Binder<'_, '_> {
 			_ => None,
 		};
 		let field = match item_type {
-			Some(item) => (name.to_string(), FieldType::from(ValueType::List(Box::new(item)))),
+			Some(item) => (name.to_string(), FieldType::from(ValueType::List(Box::new(TypeSpec::bare(item))))),
 			None => (name.to_string(), FieldType::from(ValueType::Any)),
 		};
 		Ok(Node::new(
@@ -97,11 +101,14 @@ impl Binder<'_, '_> {
 		for expression in expressions {
 			nodes.push(self.node(expression)?);
 		}
-		let field = match nodes.first() {
-			Some(node) => node.field.clone(),
-			None => bool_field("none", true),
+		let (field, untyped) = match nodes.first() {
+			Some(node) => (node.field.clone(), node.is_untyped()),
+			None => (bool_field("none", true), false),
 		};
-		Ok(Node::new(Kind::Projection(nodes), field)?)
+		match untyped {
+			true => Node::untyped(Kind::Projection(nodes), &field.0),
+			false => Node::new(Kind::Projection(nodes), field),
+		}
 	}
 
 	pub(super) fn field_access(
@@ -110,14 +117,16 @@ impl Binder<'_, '_> {
 		access: &FieldAccessExpression,
 	) -> Result<Node, ValueError> {
 		let object = self.node(&access.object)?;
+		let untyped = object.is_untyped();
 		let field = (display_label(expression).text().to_string(), object.field.1.clone());
-		Ok(Node::new(
-			Kind::FieldAccess {
-				object: Box::new(object),
-				field: access.field.text().to_string(),
-			},
-			field,
-		)?)
+		let kind = Kind::FieldAccess {
+			object: Box::new(object),
+			field: access.field.text().to_string(),
+		};
+		match untyped {
+			true => Node::untyped(kind, &field.0),
+			false => Node::new(kind, field),
+		}
 	}
 
 	pub(super) fn is_variant(&mut self, e: &IsVariantExpression) -> Result<Node, ValueError> {
@@ -129,12 +138,8 @@ impl Binder<'_, '_> {
 			.or_else(|| self.layout.resolve(&column).filter(|index| self.layout.is_sumtype_tag(*index)));
 		if let Some(index) = tag_column {
 			let (_, field_type) = self.layout.field(index);
-			let nullable = matches!(field_type.value_type, None | Some(ValueType::Option(_)));
-			let uint8 = match field_type.value_type {
-				Some(ValueType::Uint8) => true,
-				Some(ValueType::Option(inner)) => *inner == ValueType::Uint8,
-				_ => false,
-			};
+			let nullable = field_type.optional;
+			let uint8 = field_type.value_type == ValueType::Uint8;
 			if uint8 {
 				return Node::new(
 					Kind::IsVariant {
@@ -182,18 +187,12 @@ impl Binder<'_, '_> {
 			};
 			args.push(enum_as_text(node)?);
 		}
-		let types = argument_types(&args)?;
-		let input_types: Vec<ValueType> = types
-			.iter()
-			.map(|(value_type, optional)| match optional {
-				true => ValueType::Option(Box::new(value_type.inner_type().clone())),
-				false => value_type.clone(),
-			})
-			.collect();
+		let types = argument_types(&args);
+		let input_types: Vec<ValueType> = types.iter().map(|type_spec| type_spec.value_type.clone()).collect();
 		function.check_types(&call.func.0, &input_types)
 			.map_err(|error| error.with_context(call.func.0.clone(), false))?;
 		let declared = function.return_type_of(&types);
-		let field = routine_field(display_label(expression).text(), function.as_ref(), &declared);
+		let field = routine_field(display_label(expression).text(), &declared);
 		let empty = Row::new(Default::default(), Default::default());
 		let mut constants = Vec::with_capacity(args.len());
 		for arg in &args {
@@ -207,7 +206,7 @@ impl Binder<'_, '_> {
 			identity: self.ctx.identity,
 			runtime_context: self.ctx.runtime_context,
 			statement: self.ctx.statement,
-			input_types: &input_types,
+			input_types: &types,
 		};
 		let constants: Vec<Option<&Value>> = constants.iter().map(Option::as_ref).collect();
 		let prepared = function
@@ -221,7 +220,7 @@ impl Binder<'_, '_> {
 				identity: self.ctx.identity,
 				runtime_context: self.ctx.runtime_context.clone(),
 				prepared,
-				input_types,
+				input_types: types,
 				declared,
 			}),
 			field,
@@ -230,10 +229,7 @@ impl Binder<'_, '_> {
 }
 
 fn enum_as_text(node: Node) -> Result<Node, ValueError> {
-	let Some(value_type) = node.field.1.value_type.as_ref().map(|value_type| value_type.inner_type().clone())
-	else {
-		return Ok(node);
-	};
+	let value_type = node.field.1.value_type.clone();
 	if !is_enum(&value_type) {
 		return Ok(node);
 	}

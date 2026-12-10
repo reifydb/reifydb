@@ -22,7 +22,7 @@ use reifydb_value::{
 	return_error,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use tracing::instrument;
@@ -111,8 +111,7 @@ impl InlineRows {
 				let eval_ctx = session.with_eval_empty();
 
 				let (field_type, value) = eval_constant(&alias_expr.expression, &eval_ctx)?;
-				let evaluated_type =
-					field_type.value_type.unwrap_or(ValueType::Any).inner_type().clone();
+				let evaluated_type = field_type.value_type;
 				if first_value_type.is_none() && !matches!(value, Value::None { .. }) {
 					first_value_type = Some(evaluated_type.clone());
 				}
@@ -172,17 +171,17 @@ impl InlineRows {
 				_ => None,
 			});
 			let Some(none_type) = none_type else {
-				return Ok((FieldType::default(), all_values.iter().map(|_| Value::none()).collect()));
+				return Ok((FieldType::optional_any(), all_values.iter().map(|_| Value::none()).collect()));
 			};
 			let mut base = none_type;
-			while let ValueType::Option(inner) = base {
-				base = *inner;
-			}
 			if let ValueType::Tuple(_) = base {
 				base = ValueType::Any;
 			}
 			return Ok((
-				FieldType::from(ValueType::Option(Box::new(base.clone()))),
+				FieldType {
+					optional: true,
+					..FieldType::from(base.clone())
+				},
 				all_values.iter().map(|_| Value::none_of(base.clone())).collect(),
 			));
 		};
@@ -198,7 +197,7 @@ impl InlineRows {
 				_ => casts[row].take().unwrap_or_else(Value::none),
 			})
 			.collect();
-		typed_column(Some(wide), values, |row, expected, found| {
+		typed_column(Some(TypeSpec::bare(wide)), values, |row, expected, found| {
 			internal_error!(
 				"inline column {} row {} is {}, but the column is {}",
 				name,
@@ -290,7 +289,10 @@ impl InlineRows {
 		column_name: &Fragment,
 	) -> Result<TypedColumn, ValueError> {
 		let table_column = source.columns().iter().find(|col| col.name == column_name.text());
-		let column_type = table_column.map_or(ValueType::Uint8, |tc| tc.constraint.get_type());
+		let column_type = table_column.map_or(TypeSpec::bare(ValueType::Uint8), |tc| TypeSpec {
+			value_type: tc.constraint.get_type(),
+			optional: tc.constraint.is_optional(),
+		});
 
 		let mut column_data = Vec::with_capacity(rows_data.len());
 		for row_data in rows_data {

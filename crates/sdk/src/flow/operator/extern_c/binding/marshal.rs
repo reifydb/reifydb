@@ -122,8 +122,7 @@ impl InputShapes {
 			&& stored.field_count() == self.user.len()
 			&& stored.fields().iter().zip(self.shape.fields()).all(|(stored, layout)| {
 				stored.name == layout.name
-					&& stored.constraint.get_type().inner_type()
-						== layout.constraint.get_type().inner_type()
+					&& stored.constraint.get_type() == layout.constraint.get_type()
 			})
 	}
 }
@@ -133,8 +132,7 @@ pub fn field_constraint(
 	field_type: &FieldType,
 	id_types: &HashMap<DictionaryId, ValueType>,
 ) -> Result<TypeConstraint, ValueError> {
-	let value_type = field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any);
-	Ok(match value_type {
+	Ok(match field_type.value_type.clone() {
 		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8),
 		ValueType::DictionaryId => {
 			let dictionary = field_type.dictionary_id.unwrap_or(DictionaryId(0));
@@ -148,7 +146,7 @@ pub fn field_constraint(
 		}
 		| ValueType::List(_)
 		| ValueType::Record(_)
-		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, value_type))),
+		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, field_type.value_type.clone()))),
 		value_type => TypeConstraint::unconstrained(value_type),
 	})
 }
@@ -359,7 +357,7 @@ fn user_values(row: &Row, shapes: &InputShapes, layout: &RowLayout) -> Vec<Value
 		.zip(shapes.shape.fields())
 		.map(|(&position, field)| {
 			let value = row.value(layout.columns()[position].slot);
-			match (value, field.constraint.get_type().inner_type()) {
+			match (value, field.constraint.get_type()) {
 				(
 					value @ Value::None {
 						..

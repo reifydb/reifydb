@@ -38,7 +38,7 @@ pub fn encode_shape(shape: &RowShape) -> Result<Vec<u8>, EncodeError> {
 pub fn encode_values_row(shape: &RowShape, values: &[Value]) -> Result<Vec<u8>, EncodeError> {
 	let mut builder = EncodedRowBuilder::zeroed(shape.total_static_size());
 	for (index, (field, value)) in shape.fields().iter().zip(values).enumerate() {
-		let field_type = field.constraint.get_type().inner_type().clone();
+		let field_type = field.constraint.get_type();
 		match value {
 			Value::None {
 				..
@@ -63,7 +63,7 @@ fn encode_row(shape: &RowShape, row: &Row) -> Result<Vec<u8>, EncodeError> {
 	let mut builder = EncodedRowBuilder::zeroed(shape.total_static_size());
 	for (index, field) in shape.fields().iter().enumerate() {
 		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
-		match field.constraint.get_type().inner_type() {
+		match field.constraint.get_type() {
 			ValueType::Utf8 => match row.utf8(slot) {
 				Some(text) => shape.set_utf8(&mut builder, index, text),
 				None => shape.set_none(&mut builder, index),
@@ -88,7 +88,7 @@ fn decode_row(shape: &RowShape, bytes: &[u8]) -> Result<Row, DecodeError> {
 		.enumerate()
 		.map(|(index, field)| match shape.is_defined(bytes, index) {
 			true => shape.get_value(bytes, index),
-			false => Value::none_of(field.constraint.get_type().inner_type().clone()),
+			false => Value::none_of(field.constraint.get_type()),
 		})
 		.collect();
 	Ok(Row::new(smallvec![], overlay))

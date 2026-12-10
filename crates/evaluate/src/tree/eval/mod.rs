@@ -49,8 +49,8 @@ pub(crate) fn assert_declared_type(
 	declared: &FieldType,
 ) {
 	reifydb_assertions! {
-		let answered = answered.map(|value_type| value_type.inner_type().clone());
-		let declared_type = declared.value_type.as_ref().map(|value_type| value_type.inner_type().clone());
+		let answered = answered.cloned();
+		let declared_type = Some(declared.value_type.clone());
 		assert_eq!(
 			answered,
 			declared_type,
@@ -253,7 +253,7 @@ impl Node {
 				fragment,
 			} => {
 				let value = inner.eval(row, statement)?;
-				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to.inner_type())
+				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to)
 				{
 					true => value,
 					false => {

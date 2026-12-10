@@ -6,7 +6,12 @@ use reifydb_core::{internal_error, metrics::sample::MetricKind};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
+	value::{
+		Value,
+		constraint::TypeConstraint,
+		datetime::DateTime,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::framework::{
@@ -141,43 +146,55 @@ fn build_wide(state: &DomainState, now: DateTime, surface: Surface) -> Result<Ve
 	Ok(rows)
 }
 
-fn typed_value(value: Value, declared: &ValueType) -> Result<Value, ValueError> {
-	match declared {
-		ValueType::Option(inner_type) => match value {
+fn typed_value(value: Value, declared: &TypeSpec) -> Result<Value, ValueError> {
+	let inner_type = &declared.value_type;
+	match (declared.optional, value) {
+		(
+			true,
 			Value::None {
 				inner: none_type,
-			} => {
-				if none_type != **inner_type {
-					return Err(internal_error!(
-						"column declares Option({:?}) but received a none of type {:?}",
-						inner_type,
-						none_type
-					));
-				}
-				Ok(Value::None {
-					inner: none_type,
-				})
+			},
+		) => {
+			if none_type != *inner_type {
+				return Err(internal_error!(
+					"column declares Option({:?}) but received a none of type {:?}",
+					inner_type,
+					none_type
+				));
 			}
-			value => {
-				let value = coerced(value, inner_type)?;
-				let value_type = value.get_type();
-				if !same_family(&value, inner_type) && value_type != **inner_type {
-					return Err(internal_error!(
-						"column declares Option({:?}) but received a value of type {:?}",
-						inner_type,
-						value_type
-					));
-				}
-				Ok(value)
-			}
-		},
-		_ => {
-			let value = coerced(value, declared)?;
+			Ok(Value::None {
+				inner: none_type,
+			})
+		}
+		(
+			false,
+			Value::None {
+				inner: none_type,
+			},
+		) => Err(internal_error!(
+			"column declares {:?} but received a none of type {:?}; a required column can hold neither a none nor another type",
+			inner_type,
+			none_type
+		)),
+		(true, value) => {
+			let value = coerced(value, inner_type)?;
 			let value_type = value.get_type();
-			if !same_family(&value, declared) && value_type != *declared {
+			if !same_family(&value, inner_type) && value_type != *inner_type {
+				return Err(internal_error!(
+					"column declares Option({:?}) but received a value of type {:?}",
+					inner_type,
+					value_type
+				));
+			}
+			Ok(value)
+		}
+		(false, value) => {
+			let value = coerced(value, inner_type)?;
+			let value_type = value.get_type();
+			if !same_family(&value, inner_type) && value_type != *inner_type {
 				return Err(internal_error!(
 					"column declares {:?} but received a value of type {:?}; a required column can hold neither a none nor another type",
-					declared,
+					inner_type,
 					value_type
 				));
 			}

@@ -30,29 +30,34 @@ use reifydb_flow_async::operator::{
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	datetime::DateTime,
+	system_columns::SystemColumn,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
 const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
-const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
-const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
+const LEFT_COLUMNS: [(&str, TypeSpec); 3] =
+	[("lid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("lv", TypeSpec::bare(ValueType::Int64))];
+const RIGHT_COLUMNS: [(&str, TypeSpec); 3] =
+	[("rid", TypeSpec::bare(ValueType::Int64)), ("k", TypeSpec::bare(ValueType::Int32)), ("rv", TypeSpec::bare(ValueType::Int64))];
 
-fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
-	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
+	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
 	columns.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	layout_of(&columns)
 }
 
-fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
+fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(spec.iter().map(|(name, ty)| {
 		let (field_type, _) = typed_column(Some(ty.clone()), Vec::new(), |row, expected, found| {
 			panic!("{name} row {row} holds a {found} value, the column is {expected}")
@@ -63,7 +68,7 @@ fn schema(spec: &[(&str, ValueType)]) -> RowLayout {
 	.unwrap()
 }
 
-fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
+fn row(spec: &[(&str, TypeSpec); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
 	let cells = vec![
 		(spec[0].0, Value::Int64(number as i64)),

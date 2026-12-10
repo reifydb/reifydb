@@ -28,10 +28,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::{
-	query::{QueryContext, QueryNode, charge_query_memory_bytes},
-	sort::column_type,
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode, charge_query_memory_bytes};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum JoinMode {
@@ -98,13 +95,8 @@ fn extent(layout: &RowLayout) -> (usize, usize) {
 }
 
 fn optional(field_type: &FieldType) -> FieldType {
-	let value_type = match &field_type.value_type {
-		Some(ValueType::Option(inner)) => Some(ValueType::Option(inner.clone())),
-		Some(value_type) => Some(ValueType::Option(Box::new(value_type.clone()))),
-		None => None,
-	};
 	FieldType {
-		value_type,
+		optional: true,
 		..field_type.clone()
 	}
 }
@@ -206,7 +198,7 @@ impl JoinShape {
 			JoinMode::Inner => Vec::new(),
 			JoinMode::Left => right_user
 				.iter()
-				.map(|column| (column.slot, column_type(&column.field_type).inner_type().clone()))
+				.map(|column| (column.slot, column.field_type.value_type.clone()))
 				.collect(),
 		};
 		let mut next_overlay = left_overlay
@@ -384,7 +376,7 @@ impl JoinKey {
 			slots: indices
 				.iter()
 				.map(|&index| {
-					(user[index].slot, column_type(&user[index].field_type).inner_type().clone())
+					(user[index].slot, user[index].field_type.value_type.clone())
 				})
 				.collect(),
 		}
@@ -409,9 +401,9 @@ pub(crate) fn ensure_join_keyable(
 ) -> Result<(), ValueError> {
 	let user = user_columns(layout);
 	for (key, &index) in key_indices.iter().enumerate() {
-		let ty = column_type(&user[index].field_type);
+		let ty = user[index].field_type.value_type.clone();
 		if matches!(
-			ty.inner_type(),
+			ty,
 			ValueType::Digest { .. }
 				| ValueType::Any | ValueType::List(_)
 				| ValueType::Record(_) | ValueType::Tuple(_)
@@ -432,13 +424,13 @@ pub(crate) fn ensure_join_key_types(
 	let left_user = user_columns(left);
 	let right_user = user_columns(right);
 	for (key, (&left_index, &right_index)) in left_indices.iter().zip(right_indices.iter()).enumerate() {
-		let left_ty = column_type(&left_user[left_index].field_type);
-		let right_ty = column_type(&right_user[right_index].field_type);
-		if common_key_type(left_ty.inner_type(), right_ty.inner_type()).is_none() {
+		let left_ty = &left_user[left_index].field_type.value_type;
+		let right_ty = &right_user[right_index].field_type.value_type;
+		if common_key_type(left_ty, right_ty).is_none() {
 			return Err(error!(operation::join_key_type_mismatch(
 				fragment(key),
-				left_ty.inner_type().clone(),
-				right_ty.inner_type().clone()
+				left_ty.clone(),
+				right_ty.clone()
 			)));
 		}
 	}

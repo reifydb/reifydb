@@ -176,7 +176,7 @@ fn run_key(row: &Row) -> RunKey {
 		.shape
 		.fields()
 		.iter()
-		.map(|field| (field.name.clone(), field.constraint.get_type().inner_type().clone()))
+		.map(|field| (field.name.clone(), field.constraint.get_type()))
 		.collect();
 	(fields, row.shape.time(&row.encoded).is_some())
 }
@@ -297,19 +297,21 @@ pub fn row_batch(row: &Row) -> Result<LaidRows, ValueError> {
 pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 	let mut columns = Vec::with_capacity(shape.fields().len() + 4);
 	for (index, field) in shape.fields().iter().enumerate() {
-		let declared = field.constraint.get_type();
+		let optional = field.constraint.is_optional();
 		let field_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(dictionary, _)) => FieldType {
-				value_type: Some(match declared {
-					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
-					_ => ValueType::DictionaryId,
-				}),
+				value_type: ValueType::DictionaryId,
+				optional,
+				bytes_max: None,
 				dictionary_id: Some(*dictionary),
-				..FieldType::default()
+				sumtype: None,
 			},
 			_ => FieldType {
-				value_type: Some(declared),
-				..FieldType::default()
+				value_type: field.constraint.get_type(),
+				optional,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		};
 		columns.push(LayoutColumn {
@@ -323,10 +325,7 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 	}
 	let stamp = |column: SystemColumn, slot: RowSlot| LayoutColumn {
 		name: column.name().to_string(),
-		field_type: FieldType {
-			value_type: Some(column.ty()),
-			..FieldType::default()
-		},
+		field_type: FieldType::from(column.ty()),
 		slot,
 	};
 	columns.push(stamp(SystemColumn::RowNumbers, RowSlot::Overlay(RowOverlayIndex::try_from(0usize)?)));

@@ -81,13 +81,13 @@ describe('Option', () => {
     describe('type', () => {
         it('wraps the missing type in one Option layer for a None', () => {
             expect(Option.none('Int32').type).toEqual({Option: 'Int32'});
-            expect(Option.none({Option: 'Int32'}).type).toEqual({Option: {Option: 'Int32'}});
+            expect(() => Option.none({Option: 'Int32'} as any).type).toThrow('`Option` cannot hold an optional type');
         });
 
         it('wraps the type of a Value or nested Option for a Some', () => {
             expect(Option.some(new Int32Value(1)).type).toEqual({Option: 'Int32'});
-            expect(Option.some(Option.none('Utf8')).type).toEqual({Option: {Option: 'Utf8'}});
-            expect(Option.some(Option.some(new Utf8Value('a'))).type).toEqual({Option: {Option: 'Utf8'}});
+            expect(() => Option.some(Option.none('Utf8')).type).toThrow('`Option` cannot hold an optional type');
+            expect(() => Option.some(Option.some(new Utf8Value('a'))).type).toThrow('`Option` cannot hold an optional type');
         });
 
         it('throws for a Some over a raw primitive, since no wire type can be read off it', () => {

@@ -2,21 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}};
 
 use super::*;
 
 fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> SideRows {
 	let changed_at = DateTime::from_nanos(1_000);
 	let mut columns = vec![
-		("v", ValueType::Int64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("v", TypeSpec::bare(ValueType::Int64)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	];
 	if sequences.is_some() {
-		columns.push((SystemColumn::Sequence.name(), ValueType::Uint64));
+		columns.push((SystemColumn::Sequence.name(), TypeSpec::bare(ValueType::Uint64)));
 	}
 	let layout = layout_of(&columns);
 	let rows = [10, 20]

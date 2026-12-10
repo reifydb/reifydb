@@ -4,7 +4,7 @@
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	digest::Digest,
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as DeError, ser::Error as SerError};
 use serde_json::{Map, Value as JsonValue};
@@ -19,20 +19,20 @@ const SCALE: &str = "scale";
 const ENUM: &str = "enum";
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct WireValueType(pub ValueType);
+pub struct WireValueType(pub TypeSpec);
 
-impl From<ValueType> for WireValueType {
-	fn from(ty: ValueType) -> Self {
+impl From<TypeSpec> for WireValueType {
+	fn from(ty: TypeSpec) -> Self {
 		Self(ty)
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WireColumnType {
-	pub value_type: ValueType,
+	pub type_spec: TypeSpec,
 }
 
-impl From<WireValueType> for ValueType {
+impl From<WireValueType> for TypeSpec {
 	fn from(wire: WireValueType) -> Self {
 		wire.0
 	}
@@ -68,7 +68,6 @@ fn scalar_id(ty: &ValueType) -> Option<&'static str> {
 			..
 		}
 		| ValueType::Enum(_)
-		| ValueType::Option(_)
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_)
@@ -148,7 +147,14 @@ fn descriptor(id: &str, underlying: Option<JsonValue>) -> JsonValue {
 	JsonValue::Object(object)
 }
 
-pub fn to_json(ty: &ValueType) -> JsonValue {
+pub fn to_json(item: &TypeSpec) -> JsonValue {
+	match item.optional {
+		true => descriptor("Option", Some(value_type_json(&item.value_type))),
+		false => value_type_json(&item.value_type),
+	}
+}
+
+fn value_type_json(ty: &ValueType) -> JsonValue {
 	if let Some(id) = scalar_id(ty) {
 		return descriptor(id, None);
 	}
@@ -157,7 +163,6 @@ pub fn to_json(ty: &ValueType) -> JsonValue {
 			precision,
 			scale,
 		} => family_descriptor("Decimal", *precision, Some(*scale)),
-		ValueType::Option(inner) => descriptor("Option", Some(to_json(inner))),
 		ValueType::Enum(name) => {
 			let mut object = Map::new();
 			object.insert(ID.to_string(), JsonValue::String("Enum".to_string()));
@@ -184,7 +189,7 @@ pub fn to_json(ty: &ValueType) -> JsonValue {
 			inner,
 			accuracy,
 		} => {
-			let mut object = descriptor("Digest", Some(to_json(inner)));
+			let mut object = descriptor("Digest", Some(value_type_json(inner)));
 			if let JsonValue::Object(fields) = &mut object {
 				fields.insert(ACCURACY.to_string(), JsonValue::from(*accuracy));
 			}
@@ -194,7 +199,7 @@ pub fn to_json(ty: &ValueType) -> JsonValue {
 	}
 }
 
-pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
+pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 	let object = value.as_object().ok_or_else(|| format!("expected a type descriptor object, got {value}"))?;
 	let id = object
 		.get(ID)
@@ -203,20 +208,28 @@ pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
 	let underlying = object.get(UNDERLYING);
 
 	if let Some(scalar) = scalar_from_id(id) {
-		return Ok(scalar);
+		return Ok(TypeSpec::bare(scalar));
 	}
 
-	let child = || -> Result<ValueType, String> {
+	let child = || -> Result<TypeSpec, String> {
 		let underlying = underlying.ok_or_else(|| format!("`{id}` needs an `{UNDERLYING}` type: {value}"))?;
 		from_json(underlying)
 	};
 
-	match id {
+	let bare_child = || -> Result<ValueType, String> {
+		let item = child()?;
+		match item.optional {
+			true => Err(format!("`{id}` cannot hold an optional type: {value}")),
+			false => Ok(item.value_type),
+		}
+	};
+
+	let value_type = match id {
 		"Enum" => object
 			.get(ENUM)
 			.and_then(JsonValue::as_str)
 			.map(|name| ValueType::Enum(name.to_string()))
-			.ok_or_else(|| format!("`Enum` needs a string `{ENUM}`: {value}")),
+			.ok_or_else(|| format!("`Enum` needs a string `{ENUM}`: {value}"))?,
 		"Decimal" => {
 			let precision = family_precision(
 				object,
@@ -227,15 +240,15 @@ pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
 			let scale = family_param(object, SCALE, scale_default.value(), value)?;
 			let scale = Scale::try_new_with_precision(scale, precision)
 				.map_err(|error| format!("invalid `{SCALE}` {scale}: {error}"))?;
-			Ok(ValueType::decimal(precision, scale))
+			ValueType::decimal(precision, scale)
 		}
-		"Option" => Ok(ValueType::Option(Box::new(child()?))),
-		"List" => Ok(ValueType::List(Box::new(child()?))),
+		"Option" => return Ok(TypeSpec::optional(bare_child()?)),
+		"List" => ValueType::List(Box::new(child()?)),
 		"Tuple" => {
 			let members = underlying
 				.and_then(JsonValue::as_array)
 				.ok_or_else(|| format!("`Tuple` needs an `{UNDERLYING}` array: {value}"))?;
-			members.iter().map(from_json).collect::<Result<Vec<_>, _>>().map(ValueType::Tuple)
+			members.iter().map(from_json).collect::<Result<Vec<_>, _>>().map(ValueType::Tuple)?
 		}
 		"Record" => {
 			let fields = underlying
@@ -253,10 +266,10 @@ pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
 					Ok((name.to_string(), from_json(ty)?))
 				})
 				.collect::<Result<Vec<_>, String>>()
-				.map(ValueType::Record)
+				.map(ValueType::Record)?
 		}
 		"Digest" => {
-			let inner = child()?;
+			let inner = bare_child()?;
 			let accuracy = object
 				.get(ACCURACY)
 				.and_then(JsonValue::as_u64)
@@ -264,18 +277,19 @@ pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
 				.ok_or_else(|| format!("`Digest` needs an unsigned 32-bit `{ACCURACY}`: {value}"))?;
 			Digest::new(inner.clone(), accuracy)
 				.map_err(|error| format!("invalid `Digest` type: {error}"))?;
-			Ok(ValueType::Digest {
+			ValueType::Digest {
 				inner: Box::new(inner),
 				accuracy,
-			})
+			}
 		}
-		unknown => Err(format!("unknown type id `{unknown}`")),
-	}
+		unknown => return Err(format!("unknown type id `{unknown}`")),
+	};
+	Ok(TypeSpec::bare(value_type))
 }
 
 impl Serialize for WireColumnType {
 	fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-		to_json(&self.value_type).serialize(serializer).map_err(S::Error::custom)
+		to_json(&self.type_spec).serialize(serializer).map_err(S::Error::custom)
 	}
 }
 
@@ -283,8 +297,8 @@ impl<'de> Deserialize<'de> for WireColumnType {
 	fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
 		let value = JsonValue::deserialize(deserializer)?;
 		from_json(&value)
-			.map(|value_type| WireColumnType {
-				value_type,
+			.map(|type_spec| WireColumnType {
+				type_spec,
 			})
 			.map_err(D::Error::custom)
 	}

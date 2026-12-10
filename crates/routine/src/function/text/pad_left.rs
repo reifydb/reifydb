@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct TextPadLeft {
 	info: RoutineInfo,
@@ -39,7 +39,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 				function: ctx.fragment.clone(),
 				argument_index: 2,
 				expected: vec![ValueType::Utf8],
-				actual: args[2].get_type(),
+				actual: TypeSpec::bare(args[2].get_type()),
 			});
 		};
 		let Value::Utf8(text) = &args[0] else {
@@ -47,7 +47,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: args[0].get_type(),
+				actual: TypeSpec::bare(args[0].get_type()),
 			});
 		};
 		let target_len = match &args[1] {
@@ -68,7 +68,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 						ValueType::Int32,
 						ValueType::Int64,
 					],
-					actual: other.get_type(),
+					actual: TypeSpec::bare(other.get_type()),
 				});
 			}
 		};

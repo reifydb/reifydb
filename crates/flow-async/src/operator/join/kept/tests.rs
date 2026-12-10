@@ -33,9 +33,11 @@ fn side(columns: &[(&str, Option<DictionaryId>)]) -> RowLayout {
 		(
 			name.to_string(),
 			FieldType {
-				value_type: Some(value_type),
+				value_type,
+				optional: false,
+				bytes_max: None,
 				dictionary_id: *dictionary,
-				..FieldType::default()
+				sumtype: None,
 			},
 		)
 	}))

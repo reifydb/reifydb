@@ -100,20 +100,21 @@ pub fn source_layout(
 		let declared = column.constraint.get_type();
 		let field_type = match column.dictionary_id {
 			Some(id) => FieldType {
-				value_type: Some(match declared {
-					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
-					_ => ValueType::DictionaryId,
-				}),
+				value_type: ValueType::DictionaryId,
+				optional: column.constraint.is_optional(),
+				bytes_max: None,
 				dictionary_id: Some(id),
-				..FieldType::default()
+				sumtype: None,
 			},
 			None => FieldType {
-				value_type: Some(declared),
+				value_type: declared,
+				optional: column.constraint.is_optional(),
+				bytes_max: None,
+				dictionary_id: None,
 				sumtype: match column.constraint.constraint() {
 					Some(Constraint::SumType(id)) => Some(*id),
 					_ => None,
 				},
-				..FieldType::default()
 			},
 		};
 		layout.push(LayoutColumn {
@@ -152,8 +153,11 @@ pub fn source_layout(
 		layout.push(LayoutColumn {
 			name: column.name().to_string(),
 			field_type: FieldType {
-				value_type: Some(column.ty()),
-				..FieldType::default()
+				value_type: column.ty(),
+				optional: false,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 			slot,
 		});

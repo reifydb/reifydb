@@ -28,7 +28,7 @@ use reifydb_value::{
 			Uuid4, Uuid7,
 			parse::{parse_uuid4, parse_uuid7},
 		},
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use serde::de::Error as _;
@@ -40,8 +40,7 @@ use crate::{
 		Frame,
 		decode::{Cells, decoded_column, frame_rows},
 	},
-	json::{excerpt, from::base::base_column, none_marker_depth, types::ResponseFrame},
-	tag::peel_options,
+	json::{NONE_MARKER, excerpt, from::base::base_column, types::ResponseFrame},
 	unscaled::decimal_unscaled,
 };
 
@@ -85,7 +84,7 @@ fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
 	let columns = frame
 		.columns
 		.into_iter()
-		.map(|col| convert_column_to_data(&col.name, col.r#type.value_type, col.payload))
+		.map(|col| convert_column_to_data(&col.name, col.r#type.type_spec, col.payload))
 		.collect::<Result<Vec<_>, DecodeError>>()?;
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
 
@@ -113,37 +112,28 @@ fn column_error(column: &str, row: usize, reason: String) -> DecodeError {
 	}
 }
 
-pub fn parse_value(ty: &ValueType, text: &str) -> Result<Value, DecodeError> {
-	let (base, depth) = peel_options(ty);
-	match none_marker_depth(text) {
-		Some(_) if depth == 0 => Err(DecodeError::InvalidData(format!("none marker for non-Option type {ty}"))),
-		Some(wrapped) if wrapped >= depth => Err(DecodeError::InvalidData(format!(
-			"none marker depth {wrapped} exceeds the {depth} Option layers of type {ty}"
-		))),
-		Some(wrapped) => Ok(Value::None {
-			inner: strip_options(ty, wrapped + 1),
+pub fn parse_value(ty: &TypeSpec, text: &str) -> Result<Value, DecodeError> {
+	if text == NONE_MARKER {
+		return none_for(ty);
+	}
+	parse_base(&ty.value_type, text)
+		.ok_or_else(|| DecodeError::InvalidData(format!("cannot parse '{text}' as {ty}")))
+}
+
+fn none_for(ty: &TypeSpec) -> Result<Value, DecodeError> {
+	match ty.optional {
+		true => Ok(Value::None {
+			inner: ty.value_type.clone(),
 		}),
-		None => parse_base(base, text)
-			.ok_or_else(|| DecodeError::InvalidData(format!("cannot parse '{text}' as {ty}"))),
+		false => Err(DecodeError::InvalidData(format!("none marker for non-Option type {ty}"))),
 	}
 }
 
-pub fn parse_json_value(ty: &ValueType, json: &JsonValue) -> Result<Value, DecodeError> {
-	let (base, depth) = peel_options(ty);
-	if let Some(wrapped) = json.as_str().and_then(none_marker_depth) {
-		return match wrapped {
-			_ if depth == 0 => {
-				Err(DecodeError::InvalidData(format!("none marker for non-Option type {ty}")))
-			}
-			wrapped if wrapped >= depth => Err(DecodeError::InvalidData(format!(
-				"none marker depth {wrapped} exceeds the {depth} Option layers of type {ty}"
-			))),
-			wrapped => Ok(Value::None {
-				inner: strip_options(ty, wrapped + 1),
-			}),
-		};
+pub fn parse_json_value(ty: &TypeSpec, json: &JsonValue) -> Result<Value, DecodeError> {
+	if json.as_str() == Some(NONE_MARKER) {
+		return none_for(ty);
 	}
-	match base {
+	match &ty.value_type {
 		ValueType::List(inner) => {
 			let items = json
 				.as_array()
@@ -180,16 +170,6 @@ pub fn parse_json_value(ty: &ValueType, json: &JsonValue) -> Result<Value, Decod
 	}
 }
 
-fn strip_options(ty: &ValueType, layers: u32) -> ValueType {
-	let mut inner = ty;
-	for _ in 0..layers {
-		if let ValueType::Option(next) = inner {
-			inner = next;
-		}
-	}
-	inner.clone()
-}
-
 fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 	match base {
 		ValueType::Bool => text.parse().ok().map(Value::Bool),
@@ -219,7 +199,6 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 			precision,
 			scale,
 		} => parse_decimal_text(text, *precision, *scale).map(Value::Decimal),
-		ValueType::Option(inner) => parse_base(inner, text),
 		ValueType::Digest {
 			inner,
 			accuracy,
@@ -288,21 +267,12 @@ fn parse_decimal_text(text: &str, precision: Precision, scale: Scale) -> Option<
 
 pub fn convert_column_to_data(
 	name: &str,
-	target: ValueType,
+	target: TypeSpec,
 	data: Vec<JsonValue>,
 ) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
-	let (base, depth) = peel_options(&target);
-	if depth > 1 {
-		return Err(DecodeError::ColumnDecodeFailed {
-			column_name: name.to_string(),
-			row_index: None,
-			source: Box::new(DecodeError::InvalidData(format!(
-				"type {target} has {depth} option layers, but a column holds at most one"
-			))),
-		});
-	}
+	let base = &target.value_type;
 	if matches!(base, ValueType::List(_) | ValueType::Record(_)) {
-		return convert_list_or_record_column(name, &target, base, depth, data);
+		return convert_list_or_record_column(name, &target, data);
 	}
 	let data: Vec<String> = data
 		.into_iter()
@@ -316,68 +286,53 @@ pub fn convert_column_to_data(
 			)),
 		})
 		.collect::<Result<_, _>>()?;
-	let mut layers = vec![vec![true; data.len()]; depth as usize];
+	let mut mask = vec![true; data.len()];
 	let mut rows = Vec::with_capacity(data.len());
 	for (row, payload) in data.into_iter().enumerate() {
-		match none_marker_depth(&payload) {
-			None => rows.push(Some(payload)),
-			Some(wrapped) if wrapped < depth => {
-				for layer in &mut layers[wrapped as usize..] {
-					layer[row] = false;
-				}
+		match payload == NONE_MARKER {
+			false => rows.push(Some(payload)),
+			true if target.optional => {
+				mask[row] = false;
 				rows.push(None);
 			}
-			Some(0) if matches!(base, ValueType::Digest { .. }) => rows.push(None),
-			Some(_) if depth == 0 => {
+			true => {
 				return Err(column_error(
 					name,
 					row,
 					format!("none marker for non-Option type {target}"),
 				));
 			}
-			Some(wrapped) => {
-				return Err(column_error(
-					name,
-					row,
-					format!(
-						"none marker depth {wrapped} exceeds the {depth} Option layers of type {target}"
-					),
-				));
-			}
 		}
 	}
 	let (value_type, cells) = base_column(name, base, rows)?;
-	column(name, value_type, cells, layers)
+	column(name, value_type, cells, target.optional.then_some(mask))
 }
 
 fn column(
 	name: &str,
 	value_type: ValueType,
 	cells: Cells,
-	layers: Vec<Vec<bool>>,
+	mask: Option<Vec<bool>>,
 ) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
-	decoded_column(name, value_type, cells, layers.into_iter().next(), None).map_err(|error| {
-		DecodeError::ColumnDecodeFailed {
-			column_name: name.to_string(),
-			row_index: None,
-			source: Box::new(error),
-		}
+	decoded_column(name, value_type, cells, mask, None).map_err(|error| DecodeError::ColumnDecodeFailed {
+		column_name: name.to_string(),
+		row_index: None,
+		source: Box::new(error),
 	})
 }
 
 fn convert_list_or_record_column(
 	name: &str,
-	target: &ValueType,
-	base: &ValueType,
-	depth: u32,
+	target: &TypeSpec,
 	data: Vec<JsonValue>,
 ) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
-	let mut layers = vec![vec![true; data.len()]; depth as usize];
+	let base = TypeSpec::bare(target.value_type.clone());
+	let mut mask = vec![true; data.len()];
 	let mut values = Vec::with_capacity(data.len());
 	for (row, payload) in data.into_iter().enumerate() {
-		match payload.as_str().and_then(none_marker_depth) {
-			None => {
-				let value = parse_json_value(base, &payload)
+		match payload.as_str() == Some(NONE_MARKER) {
+			false => {
+				let value = parse_json_value(&base, &payload)
 					.map_err(|e| column_error(name, row, e.to_string()))?;
 				if let Value::None {
 					..
@@ -391,29 +346,18 @@ fn convert_list_or_record_column(
 				}
 				values.push(Some(value));
 			}
-			Some(wrapped) if wrapped < depth => {
-				for layer in &mut layers[wrapped as usize..] {
-					layer[row] = false;
-				}
+			true if target.optional => {
+				mask[row] = false;
 				values.push(None);
 			}
-			Some(_) if depth == 0 => {
+			true => {
 				return Err(column_error(
 					name,
 					row,
 					format!("none marker for non-Option type {target}"),
 				));
 			}
-			Some(wrapped) => {
-				return Err(column_error(
-					name,
-					row,
-					format!(
-						"none marker depth {wrapped} exceeds the {depth} Option layers of type {target}"
-					),
-				));
-			}
 		}
 	}
-	column(name, base.clone(), values, layers)
+	column(name, target.value_type.clone(), values, target.optional.then_some(mask))
 }

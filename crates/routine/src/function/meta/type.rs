@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct Type {
 	info: RoutineInfo,
@@ -39,9 +39,13 @@ impl<'a> Routine<FunctionContext<'a>> for Type {
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		let reported = match ctx.input_types.first() {
-			Some(ValueType::Any) | None => match &args[0] {
-				Value::Any(inner) => inner.get_type(),
-				other => other.get_type(),
+			Some(TypeSpec {
+				value_type: ValueType::Any,
+				..
+			})
+			| None => match &args[0] {
+				Value::Any(inner) => TypeSpec::bare(inner.get_type()),
+				other => TypeSpec::bare(other.get_type()),
 			},
 			Some(declared) => declared.clone(),
 		};

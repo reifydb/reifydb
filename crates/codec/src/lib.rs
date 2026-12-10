@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod option_depth;
-
 pub mod constraint;
 pub mod error;
 pub mod frame;

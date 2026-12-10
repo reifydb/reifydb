@@ -9,6 +9,7 @@ pub mod input_types;
 pub mod promote;
 pub mod scalar;
 pub mod super_type;
+pub mod type_spec;
 
 mod display;
 mod from_str;
@@ -25,6 +26,7 @@ use crate::{
 		identity::IdentityId,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
+		value_type::type_spec::TypeSpec,
 	},
 };
 
@@ -79,17 +81,15 @@ pub enum ValueType {
 		scale: Scale,
 	},
 
-	Option(Box<ValueType>),
-
 	Any,
 
 	DictionaryId,
 
-	List(Box<ValueType>),
+	List(Box<TypeSpec>),
 
-	Record(Vec<(String, ValueType)>),
+	Record(Vec<(String, TypeSpec)>),
 
-	Tuple(Vec<ValueType>),
+	Tuple(Vec<TypeSpec>),
 
 	Digest {
 		inner: Box<ValueType>,
@@ -133,54 +133,40 @@ impl ValueType {
 	}
 
 	pub fn list_of(ty: ValueType) -> Self {
-		ValueType::List(Box::new(ty))
+		ValueType::List(Box::new(TypeSpec::bare(ty)))
 	}
 
 	pub fn is_number(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_number(),
-			_ => {
-				matches!(
-					self,
-					ValueType::Float32
-						| ValueType::Float64 | ValueType::Int8 | ValueType::Int16
-						| ValueType::Int32 | ValueType::Int64 | ValueType::Int128
-						| ValueType::Uint8 | ValueType::Uint16 | ValueType::Uint32
-						| ValueType::Uint64 | ValueType::Uint128 | ValueType::Decimal { .. }
-				)
-			}
-		}
+		matches!(
+			self,
+			ValueType::Float32
+				| ValueType::Float64 | ValueType::Int8
+				| ValueType::Int16 | ValueType::Int32
+				| ValueType::Int64 | ValueType::Int128
+				| ValueType::Uint8 | ValueType::Uint16
+				| ValueType::Uint32 | ValueType::Uint64
+				| ValueType::Uint128 | ValueType::Decimal { .. }
+		)
 	}
 
 	pub fn is_bool(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_bool(),
-			_ => matches!(self, ValueType::Bool),
-		}
+		matches!(self, ValueType::Bool)
 	}
 
 	pub fn is_signed_integer(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_signed_integer(),
-			_ => matches!(
-				self,
-				ValueType::Int8
-					| ValueType::Int16 | ValueType::Int32
-					| ValueType::Int64 | ValueType::Int128
-			),
-		}
+		matches!(
+			self,
+			ValueType::Int8 | ValueType::Int16 | ValueType::Int32 | ValueType::Int64 | ValueType::Int128
+		)
 	}
 
 	pub fn is_unsigned_integer(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_unsigned_integer(),
-			_ => matches!(
-				self,
-				ValueType::Uint8
-					| ValueType::Uint16 | ValueType::Uint32
-					| ValueType::Uint64 | ValueType::Uint128
-			),
-		}
+		matches!(
+			self,
+			ValueType::Uint8
+				| ValueType::Uint16 | ValueType::Uint32
+				| ValueType::Uint64 | ValueType::Uint128
+		)
 	}
 
 	pub fn is_integer(&self) -> bool {
@@ -188,52 +174,23 @@ impl ValueType {
 	}
 
 	pub fn is_floating_point(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_floating_point(),
-			_ => matches!(self, ValueType::Float32 | ValueType::Float64),
-		}
+		matches!(self, ValueType::Float32 | ValueType::Float64)
 	}
 
 	pub fn is_utf8(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_utf8(),
-			_ => matches!(self, ValueType::Utf8),
-		}
+		matches!(self, ValueType::Utf8)
 	}
 
 	pub fn is_temporal(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_temporal(),
-			_ => matches!(
-				self,
-				ValueType::Date | ValueType::DateTime | ValueType::Time | ValueType::Duration
-			),
-		}
+		matches!(self, ValueType::Date | ValueType::DateTime | ValueType::Time | ValueType::Duration)
 	}
 
 	pub fn is_uuid(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_uuid(),
-			_ => matches!(self, ValueType::Uuid4 | ValueType::Uuid7),
-		}
+		matches!(self, ValueType::Uuid4 | ValueType::Uuid7)
 	}
 
 	pub fn is_blob(&self) -> bool {
-		match self {
-			ValueType::Option(inner) => inner.is_blob(),
-			_ => matches!(self, ValueType::Blob),
-		}
-	}
-
-	pub fn is_option(&self) -> bool {
-		matches!(self, ValueType::Option(_))
-	}
-
-	pub fn inner_type(&self) -> &ValueType {
-		match self {
-			ValueType::Option(inner) => inner,
-			other => other,
-		}
+		matches!(self, ValueType::Blob)
 	}
 
 	pub fn none(&self) -> DictionaryEntryId {
@@ -286,7 +243,6 @@ impl ValueType {
 					32
 				}
 			}
-			ValueType::Option(inner) => inner.size(),
 			ValueType::Any => 8,
 			ValueType::List(_) => 8,
 			ValueType::Record(_) => 8,
@@ -325,7 +281,6 @@ impl ValueType {
 			ValueType::Decimal {
 				..
 			} => 16,
-			ValueType::Option(inner) => inner.alignment(),
 			ValueType::Any => 8,
 			ValueType::DictionaryId => 16,
 			ValueType::List(_) => 8,

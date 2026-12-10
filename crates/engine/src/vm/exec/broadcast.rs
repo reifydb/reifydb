@@ -2,11 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::internal_error;
-use reifydb_evaluate::{expression::context::EvalContext, stack::Variable};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	stack::{Variable, is_untyped_scalar},
+};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::field::FieldType},
+	value::{
+		Value,
+		value_type::field::FieldType,
+	},
 };
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
@@ -18,7 +24,7 @@ impl<'a> Vm<'a> {
 				value,
 				field_type,
 			} => Ok((value, field_type)),
-			Variable::Closure(_) => Ok((Value::none(), FieldType::default())),
+			Variable::Closure(_) => Ok((Value::none(), FieldType::optional_any())),
 			Variable::Rows {
 				..
 			}
@@ -36,7 +42,7 @@ impl<'a> Vm<'a> {
 
 	pub(crate) fn exec_unary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
 		let operand = self.pop_operand()?;
-		self.exec_bound_op(op, vec![operand, (Value::none(), FieldType::default())], statement)
+		self.exec_bound_op(op, vec![operand, (Value::none(), FieldType::optional_any())], statement)
 	}
 
 	pub(crate) fn exec_bound_op(
@@ -55,8 +61,12 @@ impl<'a> Vm<'a> {
 			target: None,
 			take: None,
 		};
+		let untyped: Vec<bool> = operands
+			.iter()
+			.map(|(value, field_type)| is_untyped_scalar(value, field_type))
+			.collect();
 		let (values, types): (Vec<Value>, Vec<FieldType>) = operands.into_iter().unzip();
-		let bound = self.ops.bound(op, &types, &ctx)?;
+		let bound = self.ops.bound(op, &types, &untyped, &ctx)?;
 		let value = bound.eval(&values, statement)?;
 		let field_type = bound.field_type()?;
 		self.stack.push(Variable::typed_scalar(value, field_type));

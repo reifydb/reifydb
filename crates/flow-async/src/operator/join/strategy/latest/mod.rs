@@ -41,7 +41,7 @@ fn instant_values(columns: &SideRows) -> Option<Vec<Value>> {
 			Some(at) => Some(Value::DateTime(at)),
 			None => match created.get(idx) {
 				Some(Value::DateTime(at)) => Some(Value::DateTime(*at)),
-				Some(_) => Some(Value::DateTime(Default::default())),
+				Some(other) => panic!("join #created_at holds {other:?}, not a datetime"),
 				None => None,
 			},
 		})

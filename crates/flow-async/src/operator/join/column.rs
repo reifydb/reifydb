@@ -16,7 +16,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::field::FieldType,
 	},
 };
 use smallvec::SmallVec;
@@ -84,10 +84,7 @@ pub(crate) fn joined_layout(
 
 fn optional(field_type: FieldType) -> FieldType {
 	FieldType {
-		value_type: field_type.value_type.clone().map(|value_type| match value_type {
-			ValueType::Option(_) => value_type,
-			bare => ValueType::Option(Box::new(bare)),
-		}),
+		optional: true,
 		..field_type
 	}
 }

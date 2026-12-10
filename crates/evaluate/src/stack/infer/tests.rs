@@ -15,7 +15,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -110,10 +110,10 @@ fn the_body_type_follows_the_argument_type_not_a_fixed_any() {
 	let ctx = EvalContext::testing();
 
 	let float =
-		infer_return_type(&callable(&["$x"], body.clone()), &[ValueType::Float64], &ctx, &mut NoTyper).unwrap();
-	let boolean = infer_return_type(&callable(&["$x"], body), &[ValueType::Bool], &ctx, &mut NoTyper);
+		infer_return_type(&callable(&["$x"], body.clone()), &[TypeSpec::bare(ValueType::Float64)], &ctx, &mut NoTyper).unwrap();
+	let boolean = infer_return_type(&callable(&["$x"], body), &[TypeSpec::bare(ValueType::Bool)], &ctx, &mut NoTyper);
 
-	assert_eq!(float, ValueType::Float64);
+	assert_eq!(float, TypeSpec::bare(ValueType::Float64));
 	assert!(boolean.is_err(), "a bool plus a float must not type: {boolean:?}");
 }
 
@@ -132,10 +132,10 @@ fn a_branch_returning_none_takes_the_type_of_the_other_branch() {
 	];
 
 	let result =
-		infer_return_type(&callable(&["$x"], body), &[ValueType::Int32], &EvalContext::testing(), &mut NoTyper)
+		infer_return_type(&callable(&["$x"], body), &[TypeSpec::bare(ValueType::Int32)], &EvalContext::testing(), &mut NoTyper)
 			.unwrap();
 
-	assert_eq!(result, ValueType::Int32);
+	assert_eq!(result, TypeSpec::optional(ValueType::Int32));
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn branches_of_unrelated_types_are_refused_at_compile() {
 	];
 
 	let result =
-		infer_return_type(&callable(&["$x"], body), &[ValueType::Bool], &EvalContext::testing(), &mut NoTyper);
+		infer_return_type(&callable(&["$x"], body), &[TypeSpec::bare(ValueType::Bool)], &EvalContext::testing(), &mut NoTyper);
 
 	assert!(result.is_err(), "utf8 and bool branches must not join: {result:?}");
 }
@@ -200,9 +200,9 @@ fn a_recursive_call_takes_its_type_from_the_base_case() {
 		..EvalContext::testing()
 	};
 
-	let result = infer_return_type(&callable(&["$n"], body), &[ValueType::Int64], &ctx, &mut NoTyper).unwrap();
+	let result = infer_return_type(&callable(&["$n"], body), &[TypeSpec::bare(ValueType::Int64)], &ctx, &mut NoTyper).unwrap();
 
-	assert_eq!(result, ValueType::Int64);
+	assert_eq!(result, TypeSpec::bare(ValueType::Int64));
 }
 
 #[test]
@@ -225,13 +225,13 @@ fn a_loop_settles_on_the_type_its_variable_keeps() {
 
 	let result = infer_return_type(
 		&callable(&["$x"], body),
-		&[ValueType::Float64],
+		&[TypeSpec::bare(ValueType::Float64)],
 		&EvalContext::testing(),
 		&mut NoTyper,
 	)
 	.unwrap();
 
-	assert_eq!(result, ValueType::Float64);
+	assert_eq!(result, TypeSpec::bare(ValueType::Float64));
 }
 
 #[test]
@@ -245,10 +245,10 @@ fn a_procedure_call_takes_the_first_column_of_its_declared_output() {
 	};
 
 	let result =
-		infer_return_type(&callable(&["$x"], body), &[ValueType::Int32], &EvalContext::testing(), &mut typer)
+		infer_return_type(&callable(&["$x"], body), &[TypeSpec::bare(ValueType::Int32)], &EvalContext::testing(), &mut typer)
 			.unwrap();
 
-	assert_eq!(result, ValueType::Utf8);
+	assert_eq!(result, TypeSpec::bare(ValueType::Utf8));
 	assert_eq!(typer.seen, vec!["ns::lookup".to_string()]);
 }
 
@@ -279,10 +279,10 @@ fn a_query_body_is_typed_from_its_plan_with_the_parameters_in_scope() {
 	};
 
 	let result =
-		infer_return_type(&callable(&["$x"], body), &[ValueType::Int32], &EvalContext::testing(), &mut typer)
+		infer_return_type(&callable(&["$x"], body), &[TypeSpec::bare(ValueType::Int32)], &EvalContext::testing(), &mut typer)
 			.unwrap();
 
-	assert_eq!(result, ValueType::Float64);
+	assert_eq!(result, TypeSpec::bare(ValueType::Float64));
 	assert_eq!(typer.seen, vec!["x".to_string()]);
 }
 

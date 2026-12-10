@@ -6,7 +6,7 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::field::FieldType},
 };
 
 const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
@@ -64,7 +64,7 @@ fn paths(param_type: &str, arg: &str) -> Vec<Path> {
 	]
 }
 
-fn run(t: &TestEngine, rql: &str) -> Result<(ValueType, Vec<Value>), Box<Diagnostic>> {
+fn run(t: &TestEngine, rql: &str) -> Result<(FieldType, Vec<Value>), Box<Diagnostic>> {
 	let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	if let Some(err) = result.error {
 		return Err(err.0);
@@ -77,7 +77,7 @@ fn run(t: &TestEngine, rql: &str) -> Result<(ValueType, Vec<Value>), Box<Diagnos
 	Ok((value_type, values))
 }
 
-fn same_text_on_every_row(path: &str, column: &(ValueType, Vec<Value>)) -> String {
+fn same_text_on_every_row(path: &str, column: &(FieldType, Vec<Value>)) -> String {
 	let texts: Vec<String> = column.1.iter().map(|value| value.to_string()).collect();
 	assert!(
 		!texts.is_empty() && texts.iter().all(|v| *v == texts[0]),

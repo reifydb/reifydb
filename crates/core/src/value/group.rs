@@ -169,10 +169,6 @@ pub fn common_key_type(left: &ValueType, right: &ValueType) -> Option<ValueType>
 			let precision = (digits + scale).min(Precision::MAX.value());
 			Some(ValueType::decimal(Precision::new(precision), Scale::new(scale)))
 		}
-		(ValueType::Option(_), _) | (_, ValueType::Option(_)) => {
-			common_key_type(left.inner_type(), right.inner_type())
-				.map(|merged| ValueType::Option(Box::new(merged)))
-		}
 		_ => None,
 	}
 }

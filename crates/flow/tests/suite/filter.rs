@@ -16,7 +16,11 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
-use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	datetime::DateTime,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::common::NoDictionaries;
 
@@ -57,7 +61,7 @@ fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_filter_drops_none_and_false_and_rejects_a_non_boolean() {
 	// None and false must drop a row, and between must answer per row over a nullable column.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let rows = rows_of(
 		&layout,
 		vec![
@@ -82,7 +86,7 @@ fn the_filter_drops_none_and_false_and_rejects_a_non_boolean() {
 #[test]
 fn a_type_mismatch_builds_the_filter_and_fails_every_apply_even_on_all_none() {
 	// The error must come back on every apply, otherwise a later batch passes rows through a broken filter.
-	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let layout = layout_of(&[("a", TypeSpec::optional(ValueType::Int32))]);
 	let mut operator = filter(&layout, "a > 'x'");
 	let none = || {
 		vec![(
@@ -104,7 +108,7 @@ fn a_type_mismatch_builds_the_filter_and_fails_every_apply_even_on_all_none() {
 #[test]
 fn an_empty_change_passes_a_broken_filter_without_an_error() {
 	// A change without rows must never lower, otherwise an empty batch fails a flow that passes today.
-	let layout = layout_of(&[("a", ValueType::Int32)]);
+	let layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = filter(&layout, "a > 'x'");
 	let rows = rows_of(&layout, Vec::new());
 
@@ -116,10 +120,10 @@ fn an_empty_change_passes_a_broken_filter_without_an_error() {
 #[test]
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// A moved column must be read by name, never by position, otherwise the wrong row passes.
-	let first_layout = layout_of(&[("a", ValueType::Int32), ("b", ValueType::Int32)]);
+	let first_layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))]);
 	let mut operator = filter(&first_layout, "a > 1");
 	let first = rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]);
-	let moved_layout = layout_of(&[("b", ValueType::Int32), ("a", ValueType::Int32)]);
+	let moved_layout = layout_of(&[("b", TypeSpec::bare(ValueType::Int32)), ("a", TypeSpec::bare(ValueType::Int32))]);
 	let mut moved_operator = filter(&moved_layout, "a > 1");
 	let moved = rows_of(
 		&moved_layout,

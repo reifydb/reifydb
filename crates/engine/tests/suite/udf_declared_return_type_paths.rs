@@ -4,7 +4,11 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::{error::Diagnostic, params::Params, value::value_type::ValueType};
+use reifydb_value::{
+	error::Diagnostic,
+	params::Params,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 const LOOPY: &str = "UDF loopy ($x: int32): int32 { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; ";
 const TWICE: &str = "UDF twice ($x: int32): int16 { RETURN $x * 2 }; ";
@@ -17,13 +21,16 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
-	value_type
+	TypeSpec {
+		value_type: value_type.value_type,
+		optional: value_type.optional,
+	}
 }
 
 fn column_strings(frames: &[Frame], name: &str) -> Vec<String> {
@@ -66,7 +73,7 @@ fn a_udf_result_in_extend_has_the_declared_return_type() {
 	let per_row = column_type(&t.query(&format!("{LOOPY}FROM test::t | extend {{ x: loopy(a) }}")), "x");
 	let vectorized = column_type(&t.query(&format!("{TWICE}FROM test::t | extend {{ x: twice(a) }}")), "x");
 
-	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int16), "(per-row udf, vectorized udf)");
+	assert_eq!((per_row, vectorized), (TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int16)), "(per-row udf, vectorized udf)");
 }
 
 #[test]
@@ -80,7 +87,7 @@ fn a_udf_result_without_an_input_has_the_declared_return_type() {
 
 	assert_eq!(
 		(map, extend, vectorizable),
-		(ValueType::Int32, ValueType::Int32, ValueType::Int16),
+		(TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int16)),
 		"(map, extend, twice)"
 	);
 }
@@ -99,7 +106,7 @@ fn a_udf_result_as_an_aggregate_input_has_the_declared_return_type() {
 		"x",
 	);
 
-	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int16), "(per-row udf, vectorized udf)");
+	assert_eq!((per_row, vectorized), (TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Int16)), "(per-row udf, vectorized udf)");
 }
 
 #[test]
@@ -112,7 +119,7 @@ fn a_udf_that_returns_none_for_some_rows_gives_an_optional_column_of_its_declare
 	for body in [vectorized, per_row] {
 		let frames = t.query(&format!("{body}FROM test::t | sort {{ g: asc }} | map {{ x: double_small(a) }}"));
 
-		assert_eq!(column_type(&frames, "x"), ValueType::Option(Box::new(ValueType::Int16)), "{body}");
+		assert_eq!(column_type(&frames, "x"), TypeSpec::optional(ValueType::Int16), "{body}");
 		assert_eq!(column_strings(&frames, "x"), vec!["none", "10"], "{body}");
 	}
 }
@@ -142,9 +149,9 @@ fn a_udf_declared_to_return_an_option_gives_an_optional_column_when_every_row_ha
 	assert_eq!(
 		(per_row, vectorized, called_from_a_batch_body),
 		(
-			ValueType::Option(Box::new(ValueType::Int32)),
-			ValueType::Option(Box::new(ValueType::Int16)),
-			ValueType::Option(Box::new(ValueType::Int32))
+			TypeSpec::optional(ValueType::Int32),
+			TypeSpec::optional(ValueType::Int16),
+			TypeSpec::optional(ValueType::Int32)
 		),
 		"(per-row udf, vectorized udf, per-row udf called from a vectorized body)"
 	);

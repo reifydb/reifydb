@@ -5,10 +5,6 @@ use std::iter;
 
 use crate::value::value_type::ValueType;
 
-fn opt(inner: ValueType) -> ValueType {
-	ValueType::Option(Box::new(inner))
-}
-
 #[test]
 fn empty_input_returns_any() {
 	assert_eq!(ValueType::super_type_of(Vec::<ValueType>::new()), ValueType::Any);
@@ -42,7 +38,6 @@ fn single_element_passes_through_for_all_representative_types() {
 		ValueType::DictionaryId,
 		ValueType::DECIMAL,
 		ValueType::Any,
-		opt(ValueType::Int32),
 	];
 	for ty in cases {
 		let input = [ty.clone()];
@@ -268,26 +263,6 @@ fn utf8_dominates_boolean() {
 }
 
 #[test]
-fn option_on_left_short_circuits() {
-	assert_eq!(ValueType::super_type_of([opt(ValueType::Int32), ValueType::Int8]), opt(ValueType::Int32));
-	assert_eq!(ValueType::super_type_of([opt(ValueType::Int32), ValueType::Int128]), opt(ValueType::Int32));
-	assert_eq!(ValueType::super_type_of([opt(ValueType::Utf8), ValueType::Bool]), opt(ValueType::Utf8));
-	assert_eq!(ValueType::super_type_of([opt(opt(ValueType::Int32)), ValueType::Int8]), opt(opt(ValueType::Int32)));
-	assert_eq!(
-		ValueType::super_type_of([opt(ValueType::Int32), ValueType::Int8, ValueType::Int16]),
-		opt(ValueType::Int32)
-	);
-}
-
-#[test]
-fn option_on_right_short_circuits_to_left() {
-	assert_eq!(ValueType::super_type_of([ValueType::Int8, opt(ValueType::Int32)]), ValueType::Int8);
-	assert_eq!(ValueType::super_type_of([ValueType::Int128, opt(ValueType::Int32)]), ValueType::Int128);
-	assert_eq!(ValueType::super_type_of([ValueType::Bool, opt(ValueType::Utf8)]), ValueType::Bool);
-	assert_eq!(ValueType::super_type_of([ValueType::Utf8, opt(ValueType::Int32)]), ValueType::Utf8);
-}
-
-#[test]
 fn non_numeric_pass_through() {
 	let cases = [
 		ValueType::Date,
@@ -327,7 +302,6 @@ fn any_is_absorbing() {
 		ValueType::Date,
 		ValueType::Uuid4,
 		ValueType::Blob,
-		opt(ValueType::Int32),
 	];
 	for ty in &others {
 		assert_eq!(ValueType::super_type_of([ValueType::Any, ty.clone()]), ValueType::Any, "[Any, {:?}]", ty);

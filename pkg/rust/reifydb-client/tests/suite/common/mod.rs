@@ -179,7 +179,7 @@ fn parse_typed_param(s: &str) -> Option<Value> {
 	let ty = resolve_type(&serde_json::json!({ "id": id }), &text_json)
 		.unwrap_or_else(|e| panic!("typed param {s}: unknown type: {e}"));
 	if text == "none" {
-		return Some(Value::none_of(ty));
+		return Some(Value::none_of(ty.value_type));
 	}
 	Some(parse_json_value(&ty, &text_json).unwrap_or_else(|e| panic!("typed param {s}: {e}")))
 }

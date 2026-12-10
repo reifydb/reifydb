@@ -25,7 +25,7 @@ use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::Ro
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 fn ctx<'a>(runtime: &'a RuntimeContext, identity: IdentityId) -> FunctionContext<'a> {
@@ -278,22 +278,22 @@ fn one_text_argument_routines_refuse_a_number_like_the_column_form() {
 	// A wrong argument index or expected list in the per-value error points the user at the wrong argument.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	for function in single_text_routines() {
 		let error = same(function.as_ref(), &[Value::Int32(7)]).expect_err("an int32 is not text");
@@ -349,18 +349,18 @@ fn two_text_argument_routines_name_the_wrong_argument_like_the_column_form() {
 	// The first argument is reported before the second; a swapped order names the wrong argument.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	for function in pair_text_routines() {
 		for args in [
@@ -381,11 +381,11 @@ fn replace_and_concat_answer_like_the_column_form() {
 	let _column = column_answers(&[
 		"Ok(Utf8(\"a+b+c\"))",
 		"Ok(Utf8(\"-a-b-c-\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 		"Ok(Utf8(\"aß\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	let replace = TextReplace::new();
 	assert_eq!(same(&replace, &[text("a-b-c"), text("-"), text("+")]), Ok(text("a+b+c")));
@@ -418,7 +418,7 @@ fn substring_answers_like_the_column_form() {
 		"Ok(Utf8(\"\"))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"9223372036854775807 is out of range for Int32\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int32\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	let substring = TextSubstring::new();
 	assert_eq!(same(&substring, &[text("hello"), Value::Int32(1), Value::Int32(3)]), Ok(text("ell")));
@@ -448,8 +448,8 @@ fn repeat_answers_like_the_column_form() {
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int64\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"18446744073709551615 is out of range for Int64\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"-170141183460469231731687303715884105728 is out of range for Int64\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	let repeat = TextRepeat::new();
 	assert_eq!(same(&repeat, &[text("ab"), Value::Uint128(3)]), Ok(text("ababab")));
@@ -473,21 +473,21 @@ fn pad_answers_like_the_column_form() {
 		"Ok(Utf8(\"ab\"))",
 		"Ok(Utf8(\"ab\"))",
 		"Ok(Utf8(\"\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Uint64 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Int128 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Uint64, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Int128, optional: false } }\")",
 		"Ok(Utf8(\"abxyx\"))",
 		"Ok(Utf8(\"Grüßeßßß\"))",
 		"Ok(Utf8(\"ab\"))",
 		"Ok(Utf8(\"ab\"))",
 		"Ok(Utf8(\"\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Uint64 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Int128 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Uint64, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: TypeSpec { value_type: Int128, optional: false } }\")",
 		"Ok(Utf8(\"xyxab\"))",
 		"Ok(Utf8(\"abxyx\"))",
 	]);
@@ -521,8 +521,8 @@ fn char_answers_like_the_column_form() {
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"-1 is not a character code point\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"55296 is not a character code point\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"4294967295 is not a character code point\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: Uint64 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: TypeSpec { value_type: Uint64, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
 	]);
 	let char = TextChar::new();
 	assert_eq!(same(&char, &[Value::Int32(223)]), Ok(text("ß")));
@@ -550,8 +550,8 @@ fn format_bytes_answers_like_the_column_form() {
 		"Ok(Utf8(\"-1 B\"))",
 		"Ok(Utf8(\"1.5 KiB\"))",
 		"Ok(Utf8(\"-2.38 MiB\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Int128 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Int128, optional: false } }\")",
 		"Ok(Utf8(\"0 B\"))",
 		"Ok(Utf8(\"-1.54 KB\"))",
 		"Ok(Utf8(\"1.02 KB\"))",
@@ -562,8 +562,8 @@ fn format_bytes_answers_like_the_column_form() {
 		"Ok(Utf8(\"-1 B\"))",
 		"Ok(Utf8(\"1.54 KB\"))",
 		"Ok(Utf8(\"-2.5 MB\"))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Int128 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Int128, optional: false } }\")",
 		"Ok(Utf8(\"1.5 KiB\"))",
 		"Ok(Utf8(\"1.5 KB\"))",
 	]);
@@ -597,7 +597,7 @@ fn json_routines_answer_like_the_column_form() {
 		"Ok(Any(List([Int32(1), Utf8(\"a\")])))",
 		"Ok(Any(Record([(\"a\", Int32(1)), (\"b\", Utf8(\"x\"))])))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"json::object requires an even number of arguments (key-value pairs)\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 		"Ok(Utf8(\"{\\\"a\\\\\\\"b\\\": [1, null], \\\"c\\\": \\\"x\\\\\\\\y\\\"}\"))",
 		"Ok(Utf8(\"7\"))",
 		"Ok(Utf8(\"\\\"q\\\\\\\"\\\"\"))",
@@ -658,8 +658,8 @@ fn is_routines_answer_like_the_column_form() {
 		"Ok(Bool(false))",
 		"Ok(Bool(true))",
 		"Ok(Bool(false))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	let none = IsNone::new();
 	let some = IsSome::new();
@@ -750,16 +750,16 @@ fn uuid_routines_parse_text_like_the_column_form() {
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"expected UUID v4, got v7\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"invalid UUID string 'not-a-uuid': invalid character: found `n` at 0\\\" }\")",
 		"Ok(None { inner: Uuid4 })",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Any) }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Int32) }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 		"Ok(Uuid7(Uuid7(018f4e5c-7a3b-7c1d-8e9f-0a1b2c3d4e5f)))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"expected UUID v7, got v4\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"invalid UUID string 'not-a-uuid': invalid character: found `n` at 0\\\" }\")",
 		"Ok(None { inner: Uuid7 })",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Any) }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Int32) }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 	]);
 	let v4 = "fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9";
 	let v7 = "018f4e5c-7a3b-7c1d-8e9f-0a1b2c3d4e5f";
@@ -788,7 +788,7 @@ fn value_form_errors_keep_the_routine_error_variants() {
 	assert!(
 		matches!(
 			&error,
-			Err(RoutineError::FunctionInvalidArgumentType { argument_index: 0, expected, actual: ValueType::Int32, .. })
+			Err(RoutineError::FunctionInvalidArgumentType { argument_index: 0, expected, actual: TypeSpec { value_type: ValueType::Int32, optional: false }, .. })
 				if *expected == vec![ValueType::Utf8]
 		),
 		"{error:?}"

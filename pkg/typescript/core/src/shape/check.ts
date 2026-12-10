@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {Column, Frame} from '../types';
-import {
-    Type, digestTypeName, fixedPointKind, fixedPointTypeName, isDigestType, isEnumType, isFixedPointType, isListType, isOptionType,
-    isRecordType,
-} from '../value';
+import {Type, fixedPointKind, isEnumType, isFixedPointType, isOptionType} from '../value';
+import {describeType} from '../value/describe-type';
 import {ShapeNode} from '.';
 import {widens} from './widen';
 
@@ -36,21 +34,19 @@ export function checkFrame(columns: Column[], shape: ShapeNode): void {
             throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, missing from frame`);
         }
         if (!matches(propertyShape, column.type)) {
-            throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, got ${typeName(column.type)}`);
+            throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, got ${describeType(column.type)}`);
         }
     }
 }
 
 // A primitive shape decodes every wire type whose value shares its representation, so drift
-// inside a family (Int32 read as Float64) is not drift; None accepts Option columns because a
-// none payload decodes to NoneValue whatever the inner type is.
+// inside a family (Int32 read as Float64) is not drift.
 const FAMILIES: readonly (readonly string[])[] = [
     ['Bool'],
     ['Int8', 'Int16', 'Int32', 'Int64', 'Int128', 'Uint8', 'Uint16', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'],
     ['Utf8', 'Decimal', 'Duration', 'Uuid4', 'Uuid7', 'IdentityId'],
     ['Date', 'DateTime', 'Time'],
     ['Blob'],
-    ['None'],
 ];
 
 function familyOf(type: string): readonly string[] {
@@ -69,14 +65,8 @@ function matches(shape: ShapeNode, type: Type): boolean {
     }
     switch (shape.kind) {
         case 'primitive':
-            if (shape.type === 'None') {
-                return type === 'None' || isOptionType(type);
-            }
             return typeof type === 'string' && familyOf(shape.type).includes(type);
         case 'value':
-            if (shape.type === 'None') {
-                return type === 'None' || isOptionType(type);
-            }
             return type === shape.type || widens(shape.type, type);
         case 'option':
             return isOptionType(type) ? matches(shape.inner, type.Option) : matches(shape.inner, type);
@@ -97,26 +87,4 @@ function describe(shape: ShapeNode): string {
         case 'array':
             return shape.kind;
     }
-}
-
-function typeName(type: Type): string {
-    if (isDigestType(type)) {
-        return digestTypeName(type);
-    }
-    if (isFixedPointType(type)) {
-        return fixedPointTypeName(type);
-    }
-    if (isOptionType(type)) {
-        return `Option(${typeName(type.Option)})`;
-    }
-    if (isListType(type)) {
-        return `List(${typeName(type.List)})`;
-    }
-    if (isRecordType(type)) {
-        return `Record(${type.Record.map(field => `${field.name}: ${typeName(field.type)}`).join(', ')})`;
-    }
-    if (isEnumType(type)) {
-        return `Enum(${type.Enum})`;
-    }
-    return type;
 }

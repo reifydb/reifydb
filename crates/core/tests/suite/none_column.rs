@@ -2,14 +2,23 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{internal_error, value::rows::typed_column};
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
-fn typed(values: Vec<Value>) -> (Option<ValueType>, Vec<Value>) {
+fn typed(values: Vec<Value>) -> (Option<TypeSpec>, Vec<Value>) {
 	let (field_type, values) = typed_column(None, values, |row, expected, found| {
 		internal_error!("row {} is a {}, earlier rows typed it {}", row, found, expected)
 	})
 	.unwrap();
-	(field_type.value_type, values)
+	(
+		Some(TypeSpec {
+			value_type: field_type.value_type,
+			optional: field_type.optional,
+		}),
+		values,
+	)
 }
 
 fn nones(count: usize) -> Vec<Value> {
@@ -20,8 +29,8 @@ fn nones_of(ty: ValueType, count: usize) -> Vec<Value> {
 	vec![Value::none_of(ty); count]
 }
 
-fn option_of(ty: ValueType) -> ValueType {
-	ValueType::Option(Box::new(ty))
+fn option_of(ty: ValueType) -> TypeSpec {
+	TypeSpec::optional(ty)
 }
 
 #[test]

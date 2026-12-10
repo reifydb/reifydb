@@ -14,7 +14,6 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::{Constraint, TypeConstraint},
-		value_type::ValueType,
 	},
 };
 
@@ -93,22 +92,24 @@ pub(crate) fn expand_sumtype_columns<C: SumTypeExpandable>(
 				expanded.push(C::expanded(
 					format!("{col_name}_tag"),
 					col.fragment().clone(),
-					TypeConstraint::with_constraint(
-						col.constraint().get_type(),
-						Constraint::SumType(*id),
-					),
+					match col.constraint().is_optional() {
+						true => TypeConstraint::optional_with_constraint(
+							col.constraint().get_type(),
+							Constraint::SumType(*id),
+						),
+						false => TypeConstraint::with_constraint(
+							col.constraint().get_type(),
+							Constraint::SumType(*id),
+						),
+					},
 				));
 
 				for variant in &def.variants {
 					for field in &variant.fields {
-						let field_type = match field.field_type.get_type() {
-							optional @ ValueType::Option(_) => optional,
-							other => ValueType::Option(Box::new(other)),
-						};
 						expanded.push(C::expanded(
 							format!("{col_name}_{}_{}", variant.name, field.name),
 							col.fragment().clone(),
-							TypeConstraint::unconstrained(field_type),
+							TypeConstraint::optional(field.field_type.get_type()),
 						));
 					}
 				}

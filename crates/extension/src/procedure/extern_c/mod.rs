@@ -24,7 +24,10 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use tracing::instrument;
 
@@ -95,7 +98,7 @@ fn procedure_host_callbacks() -> ProcedureCallbacks {
 }
 
 impl Procedure for ExternCProcedure {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -184,7 +187,19 @@ fn guest_rows(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {
 			SdkError::Serialization(format!("Failed to deserialize procedure rows: {}", e)).into(),
 		))
 	})?;
-	let columns = shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
+	let columns = shape
+		.fields()
+		.iter()
+		.map(|field| {
+			(
+				field.name.clone(),
+				TypeSpec {
+					value_type: field.constraint.get_type(),
+					optional: field.constraint.is_optional(),
+				},
+			)
+		})
+		.collect();
 	Ok(ProcedureOutput {
 		columns,
 		rows,

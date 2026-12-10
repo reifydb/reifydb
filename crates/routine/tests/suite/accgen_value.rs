@@ -23,11 +23,11 @@ use reifydb_value::{
 		decimal::Decimal,
 		duration::Duration,
 		identity::IdentityId,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
-type Finalized = Result<(ValueType, Vec<(GroupId, Value)>), String>;
+type Finalized = Result<(TypeSpec, Vec<(GroupId, Value)>), String>;
 
 fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -43,8 +43,8 @@ fn ctx() -> FunctionContext<'static> {
 	}
 }
 
-fn optional(value_type: ValueType) -> ValueType {
-	ValueType::Option(Box::new(value_type))
+fn optional(value_type: ValueType) -> TypeSpec {
+	TypeSpec::optional(value_type)
 }
 
 fn decimal_type(precision: u8, scale: u8) -> ValueType {
@@ -55,9 +55,9 @@ fn decimal(text: &str) -> Value {
 	Value::Decimal(Decimal::parse(text).expect("the test decimal parses"))
 }
 
-fn column(value_type: ValueType, values: &[Value]) -> Vec<Value> {
+fn column(spec: TypeSpec, values: &[Value]) -> Vec<Value> {
 	// A none of an untyped column cannot go through a typed builder, so it is built as the untyped column.
-	if value_type == ValueType::Any {
+	if spec.value_type == ValueType::Any {
 		return none(values.len());
 	}
 	values.to_vec()
@@ -133,92 +133,92 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	// A per-row form that types a none, wraps the result type, orders groups or merges differently changes results.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(2))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2))]))",
-		"Ok((Int64, [(GroupId(0), Int64(0)), (GroupId(2), Int64(2))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(1))]))",
-		"Ok((Int64, [(GroupId(0), Int64(2))]))",
-		"Ok((Int64, [(GroupId(0), Int64(0))]))",
-		"Ok((Int64, [(GroupId(0), Int64(0)), (GroupId(1), Int64(0))]))",
-		"Ok((Option(Int64), [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
-		"Ok((Option(Int64), [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
-		"Ok((Int16, [(GroupId(0), Int16(109)), (GroupId(1), Int16(97))]))",
-		"Ok((Uint128, [(GroupId(0), Uint128(36893488147419103230))]))",
-		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.75)))]))",
-		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(1.75)))]))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: 125, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
-		"Ok((Option(Int32), [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
-		"Ok((Option(Int32), [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
-		"Ok((Int8, [(GroupId(0), Int8(9)), (GroupId(1), Int8(-3))]))",
-		"Ok((Uint64, [(GroupId(0), Uint64(18446744073709551615))]))",
-		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-2.25)))]))",
-		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(0.25)))]))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: -25, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
-		"Ok((Duration, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 5000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
-		"Ok((Option(Int32), [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
-		"Ok((Option(Int32), [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
-		"Ok((Int8, [(GroupId(0), Int8(100)), (GroupId(1), Int8(100))]))",
-		"Ok((Uint64, [(GroupId(0), Uint64(18446744073709551615))]))",
-		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(1.5)))]))",
-		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(1.5)))]))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
-		"Ok((Duration, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 9000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
-		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, [(GroupId(0), Decimal(Decimal { unscaled: 54500000, scale: 6 })), (GroupId(1), Decimal(Decimal { unscaled: 48500000, scale: 6 }))]))",
-		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, [(GroupId(0), Decimal(Decimal { unscaled: 18446744073709551615000000, scale: 6 }))]))",
-		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.375)))]))",
-		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(0.875)))]))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: 625000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
-		"Ok((Option(Digest { inner: Int32, accuracy: 10000 }), [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
-		"Ok((Option(Digest { inner: Int32, accuracy: 10000 }), [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
-		"Ok((Digest { inner: Int8, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Int8, accuracy: 10000, negative: {}, zero: 0, positive: {110: 1, 231: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Int8, accuracy: 10000, negative: {55: 1}, zero: 0, positive: {231: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
-		"Ok((Digest { inner: Uint64, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Uint64, accuracy: 10000, negative: {}, zero: 0, positive: {2218: 2}, negative_infinity: 0, positive_infinity: 0 }))]))",
-		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(2), Digest(Digest { inner: Float64, accuracy: 10000, negative: {41: 1}, zero: 0, positive: {21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
-		"Ok((Digest { inner: Float32, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Float32, accuracy: 10000, negative: {}, zero: 0, positive: {-69: 1, 21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2)), (GroupId(1), Int64(2))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(0)), (GroupId(2), Int64(2))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2)), (GroupId(1), Int64(1))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(2))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(0))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: false }, [(GroupId(0), Int64(0)), (GroupId(1), Int64(0))]))",
+		"Ok((TypeSpec { value_type: Int64, optional: true }, [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
+		"Ok((TypeSpec { value_type: Int64, optional: true }, [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
+		"Ok((TypeSpec { value_type: Int16, optional: false }, [(GroupId(0), Int16(109)), (GroupId(1), Int16(97))]))",
+		"Ok((TypeSpec { value_type: Uint128, optional: false }, [(GroupId(0), Uint128(36893488147419103230))]))",
+		"Ok((TypeSpec { value_type: Float64, optional: true }, [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.75)))]))",
+		"Ok((TypeSpec { value_type: Float32, optional: false }, [(GroupId(0), Float32(OrderedF32(1.75)))]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(2) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: 125, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Duration, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Ok((TypeSpec { value_type: Int32, optional: true }, [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((TypeSpec { value_type: Int32, optional: true }, [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((TypeSpec { value_type: Int8, optional: false }, [(GroupId(0), Int8(9)), (GroupId(1), Int8(-3))]))",
+		"Ok((TypeSpec { value_type: Uint64, optional: false }, [(GroupId(0), Uint64(18446744073709551615))]))",
+		"Ok((TypeSpec { value_type: Float64, optional: true }, [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-2.25)))]))",
+		"Ok((TypeSpec { value_type: Float32, optional: false }, [(GroupId(0), Float32(OrderedF32(0.25)))]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(2) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: -25, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Ok((TypeSpec { value_type: Duration, optional: false }, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 5000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Ok((TypeSpec { value_type: Int32, optional: true }, [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((TypeSpec { value_type: Int32, optional: true }, [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((TypeSpec { value_type: Int8, optional: false }, [(GroupId(0), Int8(100)), (GroupId(1), Int8(100))]))",
+		"Ok((TypeSpec { value_type: Uint64, optional: false }, [(GroupId(0), Uint64(18446744073709551615))]))",
+		"Ok((TypeSpec { value_type: Float64, optional: true }, [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(1.5)))]))",
+		"Ok((TypeSpec { value_type: Float32, optional: false }, [(GroupId(0), Float32(OrderedF32(1.5)))]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(2) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Ok((TypeSpec { value_type: Duration, optional: false }, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 9000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 54500000, scale: 6 })), (GroupId(1), Decimal(Decimal { unscaled: 48500000, scale: 6 }))]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 18446744073709551615000000, scale: 6 }))]))",
+		"Ok((TypeSpec { value_type: Float64, optional: true }, [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.375)))]))",
+		"Ok((TypeSpec { value_type: Float32, optional: false }, [(GroupId(0), Float32(OrderedF32(0.875)))]))",
+		"Ok((TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: true }, [(GroupId(0), Decimal(Decimal { unscaled: 625000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Duration, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Any, optional: false } }\")",
+		"Ok((TypeSpec { value_type: Digest { inner: Int32, accuracy: 10000 }, optional: true }, [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Int32, accuracy: 10000 }, optional: true }, [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Int8, accuracy: 10000 }, optional: false }, [(GroupId(0), Digest(Digest { inner: Int8, accuracy: 10000, negative: {}, zero: 0, positive: {110: 1, 231: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Int8, accuracy: 10000, negative: {55: 1}, zero: 0, positive: {231: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Uint64, accuracy: 10000 }, optional: false }, [(GroupId(0), Digest(Digest { inner: Uint64, accuracy: 10000, negative: {}, zero: 0, positive: {2218: 2}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Float64, accuracy: 10000 }, optional: true }, [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(2), Digest(Digest { inner: Float64, accuracy: 10000, negative: {41: 1}, zero: 0, positive: {21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Float32, accuracy: 10000 }, optional: false }, [(GroupId(0), Digest(Digest { inner: Float32, accuracy: 10000, negative: {}, zero: 0, positive: {-69: 1, 21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
 		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"AGGREGATE_016\\\", rql: None, message: \\\"call not supported for Decimal(76, 2)\\\", column: None, fragment: Internal { text: \\\"call\\\" }, label: Some(\\\"unsupported input type\\\"), help: Some(\\\"Use an int, float or duration input; other types have no natural zero or no buckets yet\\\"), notes: [], cause: None, operator_chain: None }))\")",
-		"Ok((Digest { inner: Duration, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1117: 1, 1146: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1071: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Duration, accuracy: 10000 }, optional: false }, [(GroupId(0), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1117: 1, 1146: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1071: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
 		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"AGGREGATE_016\\\", rql: None, message: \\\"call not supported for Utf8\\\", column: None, fragment: Internal { text: \\\"call\\\" }, label: Some(\\\"unsupported input type\\\"), help: Some(\\\"Use an int, float or duration input; other types have no natural zero or no buckets yet\\\"), notes: [], cause: None, operator_chain: None }))\")",
-		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
-		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(1), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
-		"Ok((Digest { inner: Float64, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Float64, accuracy: 10000, negative: {}, zero: 0, positive: {0: 1, 35: 1, 55: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
-		"Ok((Option(Any), [(GroupId(0), None { inner: Any })]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Float64, accuracy: 10000 }, optional: true }, [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Float64, accuracy: 10000 }, optional: true }, [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(1), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
+		"Ok((TypeSpec { value_type: Digest { inner: Float64, accuracy: 10000 }, optional: false }, [(GroupId(0), Digest(Digest { inner: Float64, accuracy: 10000, negative: {}, zero: 0, positive: {0: 1, 35: 1, 55: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((TypeSpec { value_type: Any, optional: true }, [(GroupId(0), None { inner: Any })]))",
 	]);
 	let none_int = Value::none_of(ValueType::Int32);
 	let none_float = Value::none_of(ValueType::Float64);
 	let none_decimal = Value::none_of(decimal_type(Precision::MAX.value(), 2));
 	let ints = column(optional(ValueType::Int32), &[Value::Int32(5), none_int.clone(), Value::Int32(-7), none_int]);
-	let small = column(ValueType::Int8, &[Value::Int8(100), Value::Int8(100), Value::Int8(-3), Value::Int8(9)]);
-	let wide = column(ValueType::Uint64, &[Value::Uint64(u64::MAX), Value::Uint64(u64::MAX)]);
+	let small = column(TypeSpec::bare(ValueType::Int8), &[Value::Int8(100), Value::Int8(100), Value::Int8(-3), Value::Int8(9)]);
+	let wide = column(TypeSpec::bare(ValueType::Uint64), &[Value::Uint64(u64::MAX), Value::Uint64(u64::MAX)]);
 	let floats = column(
 		optional(ValueType::Float64),
 		&[Value::float64(1.5), none_float.clone(), Value::float64(-2.25), none_float],
 	);
-	let singles = column(ValueType::Float32, &[Value::float32(1.5f32), Value::float32(0.25f32)]);
+	let singles = column(TypeSpec::bare(ValueType::Float32), &[Value::float32(1.5f32), Value::float32(0.25f32)]);
 	let decimals = column(
 		optional(decimal_type(Precision::MAX.value(), 2)),
 		&[decimal("1.50"), none_decimal.clone(), decimal("-0.25"), none_decimal],
 	);
-	let durations = column(ValueType::Duration, &[duration(5), duration(2), duration(9)]);
-	let texts = column(ValueType::Utf8, &[Value::utf8("a"), Value::utf8("b")]);
+	let durations = column(TypeSpec::bare(ValueType::Duration), &[duration(5), duration(2), duration(9)]);
+	let texts = column(TypeSpec::bare(ValueType::Utf8), &[Value::utf8("a"), Value::utf8("b")]);
 	let none_texts = column(optional(ValueType::Utf8), &[Value::none_of(ValueType::Utf8)]);
 	let untyped = none(2);
 	let digests = column(
@@ -287,7 +287,7 @@ fn count_per_row_counts_defined_values_whatever_the_column_is_called() {
 
 	let counted = per_row(&Count::new(), &[], &dummy, &[0, 0, 0]);
 
-	assert_eq!(counted, Ok((ValueType::Int64, vec![(GroupId(0), Value::Int64(2))])));
+	assert_eq!(counted, Ok((TypeSpec::bare(ValueType::Int64), vec![(GroupId(0), Value::Int64(2))])));
 }
 
 #[test]
@@ -295,8 +295,8 @@ fn a_group_of_nones_only_exists_with_a_typed_none() {
 	// Dropping a group whose rows are all none loses its output row; an untyped none breaks the declared type.
 	let none_int = Value::none_of(ValueType::Int32);
 	let mut wrong = Vec::new();
-	let cases: [(&str, Box<dyn Function>, ValueType, Value); 5] = [
-		("count", Box::new(Count::new()), ValueType::Int64, Value::Int64(0)),
+	let cases: [(&str, Box<dyn Function>, TypeSpec, Value); 5] = [
+		("count", Box::new(Count::new()), TypeSpec::bare(ValueType::Int64), Value::Int64(0)),
 		("sum", Box::new(Sum::new()), optional(ValueType::Int64), Value::none_of(ValueType::Int64)),
 		("min", Box::new(Min::new()), optional(ValueType::Int32), Value::none_of(ValueType::Int32)),
 		("max", Box::new(Max::new()), optional(ValueType::Int32), Value::none_of(ValueType::Int32)),
@@ -337,9 +337,9 @@ fn sum_of_decimals_finalizes_with_the_widest_scale_seen() {
 
 	let (value_type, sums) = accumulator.finalize().unwrap();
 
-	assert_eq!(value_type, decimal_type(Precision::MAX.value(), 4));
+	assert_eq!(value_type, TypeSpec::bare(decimal_type(Precision::MAX.value(), 4)));
 	let types: Vec<ValueType> = sums.iter().map(|(_, sum)| sum.get_type()).collect();
-	assert_eq!(types, vec![value_type.clone(), value_type]);
+	assert_eq!(types, vec![value_type.value_type.clone(), value_type.value_type]);
 	assert_eq!(sums, vec![(GroupId(0), decimal("1.25")), (GroupId(1), decimal("2.5001"))]);
 }
 
@@ -363,9 +363,9 @@ fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 		"Ok((Float64, Float64(OrderedF64(0.5))))",
 		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 2000000000 })))",
 		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 5000000000 })))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Duration, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
 		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 12345, scale: 4 })))",
 		"Ok((Decimal { precision: Precision(76), scale: Scale(2) }, Decimal(Decimal { unscaled: 123, scale: 2 })))",
 		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 12000, scale: 4 })))",
@@ -378,25 +378,25 @@ fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 		"Ok((Float32, Float32(OrderedF32(1.75))))",
 		"Ok((Float64, Float64(OrderedF64(1.75))))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"result is infinite\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Float32], actual: Int8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Float32 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
-		"Ok((Option(Float32), None { inner: Float32 }))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(8) }), None { inner: Decimal { precision: Precision(76), scale: Scale(8) } }))",
-		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Float32], actual: TypeSpec { value_type: Int8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Float32, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Ok((Float32, None { inner: Float32 }))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(8) }, None { inner: Decimal { precision: Precision(76), scale: Scale(8) } }))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
 		"Ok((Float64, Float64(OrderedF64(1.9936617014173446))))",
 		"Ok((Float64, Float64(OrderedF64(2.9742334234767016))))",
 		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 1007402466 })))",
-		"Ok((Option(Float64), None { inner: Float64 }))",
-		"Ok((Option(Float64), None { inner: Float64 }))",
-		"Ok((Option(Float64), None { inner: Float64 }))",
-		"Ok((Option(Float64), None { inner: Float64 }))",
-		"Ok((Option(Float64), None { inner: Float64 }))",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Ok((Float64, None { inner: Float64 }))",
+		"Ok((Float64, None { inner: Float64 }))",
+		"Ok((Float64, None { inner: Float64 }))",
+		"Ok((Float64, None { inner: Float64 }))",
+		"Ok((Float64, None { inner: Float64 }))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: TypeSpec { value_type: Utf8, optional: false } }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"p must be between 0 and 1\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"accuracy comes from the digest type, remove the argument\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"a Float64 input needs an accuracy and is only supported inside window or aggregate\\\" }\")",
@@ -548,8 +548,8 @@ fn series_generate_refuses_a_none_a_non_integer_and_a_value_past_int4() {
 fn series_generate_declares_one_int4_column_named_value() {
 	// A generator node that names the column after the call breaks every query that reads `value`.
 	let call = Fragment::internal("series::generate(1, 3)");
-	let declared = GenerateSeries::new().output(&call, &[(ValueType::Int8, false), (ValueType::Int8, false)]);
-	assert_eq!(declared, vec![("value".to_string(), ValueType::Int32)]);
+	let declared = GenerateSeries::new().output(&call, &[TypeSpec::bare(ValueType::Int8), TypeSpec::bare(ValueType::Int8)]);
+	assert_eq!(declared, vec![("value".to_string(), TypeSpec::bare(ValueType::Int32))]);
 }
 
 fn overlay_slot(index: usize) -> RowSlot {

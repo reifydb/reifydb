@@ -7,7 +7,7 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
     if (shape.kind === 'primitive') {
         const objectType = shape.type as Type;
         if (value === null || value === undefined) {
-            return objectType === 'None';
+            return false;
         }
 
         switch (objectType) {
@@ -39,8 +39,6 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
                 return value instanceof Date || typeof value === 'string';
             case 'Blob':
                 return value instanceof Uint8Array || value instanceof ArrayBuffer;
-            case 'None':
-                return value === undefined;
             default:
                 return false;
         }
@@ -73,8 +71,8 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
     }
 
     if (shape.kind === 'value') {
-        if (value === null || value === undefined) {
-            return shape.type === 'None';
+        if (value === null || value === undefined || (typeof value.isNone === 'function' && value.isNone())) {
+            return false;
         }
         if (typeof value === 'object' && value !== null && 'type' in value && 'encode' in value) {
             return value.type === shape.type;

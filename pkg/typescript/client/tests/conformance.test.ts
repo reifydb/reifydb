@@ -48,13 +48,13 @@ describe("RBCF Conformance", () => {
                         // Normalize frames for comparison (handle row_numbers stringification, empty metadata arrays, and float precision)
                         const normalize = (frames: any[]) => frames.map((f: any) => ({
                             columns: f.columns.map((c: any) => {
-                                if (c.type === "Float32" || c.type?.Option === "Float32") {
+                                if (c.type.value_type === "Float32") {
                                     return {
                                         ...c,
                                         payload: c.payload.map((v: string) => v === "⟪none⟫" ? v : Math.fround(Number(v)))
                                     };
                                 }
-                                if (c.type === "Float64" || c.type?.Option === "Float64") {
+                                if (c.type.value_type === "Float64") {
                                     return {
                                         ...c,
                                         payload: c.payload.map((v: string) => v === "⟪none⟫" ? v : Number(v))
@@ -68,7 +68,12 @@ describe("RBCF Conformance", () => {
                         }));
 
                         const normalizedExpected = normalize(testCase.frames);
-                        const normalizedDecoded = normalize(decodedFrames);
+                        const itemType = (t: any) =>
+                            t?.Option !== undefined ? { value_type: t.Option, optional: true } : { value_type: t, optional: false };
+                        const normalizedDecoded = normalize(decodedFrames.map((f: any) => ({
+                            ...f,
+                            columns: f.columns.map((c: any) => ({ ...c, type: itemType(c.type) })),
+                        })));
 
                         try {
                             expect(normalizedDecoded).toEqual(normalizedExpected);

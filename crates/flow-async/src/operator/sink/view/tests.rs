@@ -35,7 +35,7 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
 	Value, constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, row_number::RowNumber,
-	system_columns::SystemColumn, value_type::ValueType,
+	system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
 };
 
 use crate::transaction::{
@@ -79,11 +79,11 @@ fn test_sink() -> TableSink {
 
 fn input_layout() -> RowLayout {
 	layout_of(&[
-		("v", ValueType::Float64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("v", TypeSpec::bare(ValueType::Float64)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 

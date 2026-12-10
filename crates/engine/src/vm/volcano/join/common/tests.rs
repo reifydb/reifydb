@@ -108,8 +108,8 @@ fn a_left_join_types_right_columns_optional_and_fills_typed_nones_when_unmatched
 
 	assert_eq!(name.name, "r_name");
 	assert_eq!(
-		name.field_type.value_type,
-		Some(ValueType::Option(Box::new(ValueType::Utf8))),
+		(&name.field_type.value_type, name.field_type.optional),
+		(&ValueType::Utf8, true),
 		"a left join's right column must be optional at compile, not upgraded per row"
 	);
 

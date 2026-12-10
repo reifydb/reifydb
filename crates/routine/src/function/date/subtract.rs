@@ -7,7 +7,7 @@ use reifydb_routine_abi::{
 use reifydb_value::value::{
 	Value,
 	date::{Date, month_days::MonthDays},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub struct DateSubtract {
@@ -65,13 +65,13 @@ impl<'a> Routine<FunctionContext<'a>> for DateSubtract {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Date],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

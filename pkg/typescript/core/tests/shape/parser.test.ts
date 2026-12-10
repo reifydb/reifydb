@@ -9,7 +9,7 @@ import {
     Int8Value, Int16Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
     Uint8Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
-    NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, Option, isOption
+    Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, Option, isOption
 } from '../../src/value';
 import {ForeignOption} from '../foreign-option';
 
@@ -50,12 +50,6 @@ describe('parseValue', () => {
         it('should return undefined for None type with undefined value', () => {
             const shape: ShapeNode = {kind: 'primitive', type: 'None'};
             expect(parseValue(shape, undefined)).toBeUndefined();
-        });
-
-        it('should parse None type with non-null value', () => {
-            const shape: ShapeNode = {kind: 'primitive', type: 'None'};
-            const result = parseValue(shape, 'anything');
-            expect(result).toBeInstanceOf(NoneValue);
         });
 
         it('should return undefined for null value', () => {

@@ -57,7 +57,7 @@ fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
 		let lowered = env.lowered(&minus(column("a")), input.clone()).unwrap();
 		let old = recorded.old(&env, &minus(column("a")), input).unwrap();
 		assert_eq!(lowered, old, "{unsigned:?}");
-		let declared = lowered.1.value_type.map(|value_type| value_type.inner_type().clone());
+		let declared = Some(lowered.1.value_type.clone());
 		assert_eq!(declared, Some(signed), "{unsigned:?}");
 	}
 }
@@ -94,8 +94,8 @@ fn an_unsigned_value_beyond_the_signed_range_errors_like_the_old_path() {
 fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 	// A none must stay none per row, and a bare none must not turn into a typed zero.
 	let mut recorded = Recorded::inline(&[
-		"\"-a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"-1\", \"none\", \"3\"]",
-		"\"-none\" FieldType { value_type: None, bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\"]",
+		"\"-a\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"-1\", \"none\", \"3\"]",
+		"\"-none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![masked(

@@ -8,7 +8,7 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use super::*;
@@ -53,7 +53,7 @@ fn frame_without_op_defaults_to_insert() {
 }
 
 fn int32_frame(name: &str, value: i32) -> Frame {
-	let layout = layout_of(&[(name, ValueType::Int32)]);
+	let layout = layout_of(&[(name, TypeSpec::bare(ValueType::Int32))]);
 	let rows = rows_of(&layout, vec![vec![(name, Value::Int32(value))]]);
 	Frame {
 		layout: Arc::new(layout),

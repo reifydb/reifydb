@@ -31,8 +31,8 @@ fn int64(values: impl IntoIterator<Item = i64>) -> Vec<Value> {
 }
 
 fn compared(op: &str, left: Column, right: Column) -> Vec<bool> {
-	let left = col("left", left.1.value_type.unwrap(), left.2);
-	let right = col("right", right.1.value_type.unwrap(), right.2);
+	let left = col("left", left.1.value_type, left.2);
+	let right = col("right", right.1.value_type, right.2);
 	let output =
 		Env::new().lowered(&compare(op, column("left"), column("right")), batch(vec![left, right])).unwrap();
 	output.2.iter()
@@ -44,18 +44,18 @@ fn compared(op: &str, left: Column, right: Column) -> Vec<bool> {
 }
 
 fn added(left: Column, right: Column) -> Result<Output, ValueError> {
-	let left = col("left", left.1.value_type.unwrap(), left.2);
-	let right = col("right", right.1.value_type.unwrap(), right.2);
+	let left = col("left", left.1.value_type, left.2);
+	let right = col("right", right.1.value_type, right.2);
 	Env::new().lowered(&arith("+", column("left"), column("right")), batch(vec![left, right]))
 }
 
 fn plus(input: Column) -> Output {
-	let input = col("column", input.1.value_type.unwrap(), input.2);
+	let input = col("column", input.1.value_type, input.2);
 	Env::new().lowered(&prefix(PrefixOperator::Plus(frag("+")), column("column")), batch(vec![input])).unwrap()
 }
 
 fn uint128_rows(output: &Output) -> Vec<u128> {
-	assert_eq!(output.1.value_type, Some(ValueType::Uint128));
+	assert_eq!((output.1.value_type.clone(), output.1.optional), (ValueType::Uint128, false));
 	output.2.iter()
 		.map(|value| match value {
 			Value::Uint128(value) => *value,
@@ -65,7 +65,7 @@ fn uint128_rows(output: &Output) -> Vec<u128> {
 }
 
 fn int128_rows(output: &Output) -> Vec<i128> {
-	assert_eq!(output.1.value_type, Some(ValueType::Int128));
+	assert_eq!((output.1.value_type.clone(), output.1.optional), (ValueType::Int128, false));
 	output.2.iter()
 		.map(|value| match value {
 			Value::Int128(value) => *value,

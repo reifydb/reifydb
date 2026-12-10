@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	constraint::decode_constraint_info, reader::Reader, row::catalog::EncodedCatalogRow,
-	typeinfo::decode_value_type,
+	constraint::decode_constraint_info, reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_type_spec,
 };
 use reifydb_core::{
 	interface::catalog::{
@@ -44,16 +43,22 @@ impl CatalogStore {
 			Some(DictionaryId(dict_id_raw))
 		};
 
-		let value_type = decode_value_type(&mut Reader::new(column::get_value_type(&bytes).as_bytes()))
+		let item = decode_type_spec(&mut Reader::new(column::get_value_type(&bytes).as_bytes()))
 			.unwrap_or_else(|error| panic!("invalid persisted type of column {id:?}: {error}"));
-		let constraint =
-			match decode_constraint_info(&mut Reader::new(column::get_constraint(&bytes).as_bytes()))
+		let constraint = match (
+			decode_constraint_info(&mut Reader::new(column::get_constraint(&bytes).as_bytes()))
 				.unwrap_or_else(|error| {
 					panic!("invalid persisted constraint of column {id:?}: {error}")
-				}) {
-				Some(constraint) => TypeConstraint::with_constraint(value_type, constraint),
-				None => TypeConstraint::unconstrained(value_type),
-			};
+				}),
+			item.optional,
+		) {
+			(Some(constraint), false) => TypeConstraint::with_constraint(item.value_type, constraint),
+			(Some(constraint), true) => {
+				TypeConstraint::optional_with_constraint(item.value_type, constraint)
+			}
+			(None, false) => TypeConstraint::unconstrained(item.value_type),
+			(None, true) => TypeConstraint::optional(item.value_type),
+		};
 
 		let properties = Self::list_column_properties(rx, id)?;
 

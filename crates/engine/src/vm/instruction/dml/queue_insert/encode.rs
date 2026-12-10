@@ -207,7 +207,7 @@ fn statement_key_bytes(layout: &RowLayout, input: &[Row]) -> Result<Vec<Vec<u8>>
 		.user_columns()
 		.find(|column| column.name == QUEUE_DEDUPLICATION_KEY_FIELD)
 		.ok_or_else(|| internal_error!("queue insert reads no {} column", QUEUE_DEDUPLICATION_KEY_FIELD))?;
-	let base_type = stored_key_base_type(&column.field_type.value_type.clone().unwrap_or(ValueType::Any));
+	let base_type = stored_key_base_type(&column.field_type.value_type);
 	let postcard = matches!(
 		base_type,
 		ValueType::Digest { .. } | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)

@@ -24,12 +24,19 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, decimal::Decimal, identity::IdentityId, value_type::ValueType},
+	value::{Value, decimal::Decimal, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
 const TWO_POW_64: u128 = 1 << 64;
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
+
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -48,15 +55,15 @@ fn call(function: impl Function, args: Vec<Vec<Value>>) -> Result<Vec<Value>, Ro
 	let mut out = Vec::with_capacity(row_count);
 	for row in 0..row_count {
 		let values: Vec<Value> = args.iter().map(|column| column[row].clone()).collect();
-		let input_types: Vec<ValueType> = values.iter().map(Value::get_type).collect();
-		let declared = result_type(&function, &input_types);
-		out.push(call_value(&function, &mut ctx(&input_types), &values, None, &declared)?);
+		let specs: Vec<TypeSpec> = values.iter().map(spec_of).collect();
+		let declared = result_type(&function, &specs);
+		out.push(call_value(&function, &mut ctx(&specs), &values, None, &declared)?);
 	}
 	Ok(out)
 }
 
 fn aggregate(function: impl Function, data: Vec<Value>) -> Vec<Value> {
-	let input_types = [data[0].get_type()];
+	let input_types = [spec_of(&data[0])];
 	let mut accumulator =
 		function.accumulator(&mut ctx(&input_types), &[]).unwrap().expect("the function must be an aggregate");
 	for value in data {

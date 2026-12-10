@@ -10,7 +10,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::field::FieldType,
 	},
 };
 
@@ -42,10 +42,15 @@ fn column_type<'a>(values: impl Iterator<Item = &'a Value>) -> FieldType {
 		}
 	}
 	match (found, none_of) {
-		(Some(value_type), _) if has_none => FieldType::from(ValueType::Option(Box::new(value_type))),
-		(Some(value_type), _) => FieldType::from(value_type),
-		(None, Some(ValueType::Any)) | (None, None) => FieldType::default(),
-		(None, Some(inner)) => FieldType::from(ValueType::Option(Box::new(inner))),
+		(Some(value_type), _) => FieldType {
+			optional: has_none,
+			..FieldType::from(value_type)
+		},
+		(None, Some(inner)) => FieldType {
+			optional: true,
+			..FieldType::from(inner)
+		},
+		(None, None) => FieldType::optional_any(),
 	}
 }
 

@@ -59,8 +59,8 @@ impl BlockEncoding for DeltaEncoding {
 			.position(|field| field.name == column)
 			.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
 		let field = &user[index];
-		if field.field_type.value_type != Some(ValueType::Int64) || field.nullable {
-			return Err(invalid(format!("`{column}` must be int64, found {}", type_name(field))).into());
+		if field.field_type.value_type != ValueType::Int64 || field.nullable {
+			return Err(invalid(format!("`{column}` must be int64, found {}", field.field_type.value_type)).into());
 		}
 		let stored_name = format!("{column}_delta");
 		if user.iter().any(|field| field.name == stored_name) {
@@ -69,10 +69,7 @@ impl BlockEncoding for DeltaEncoding {
 		let mut stored = user.to_vec();
 		stored[index] = BlockField {
 			name: stored_name.clone(),
-			field_type: FieldType {
-				value_type: Some(ValueType::Int64),
-				..FieldType::default()
-			},
+			field_type: FieldType::from(ValueType::Int64),
 			nullable: false,
 		};
 		Ok(Box::new(BoundDelta {
@@ -118,13 +115,6 @@ fn invalid(reason: String) -> BlockEncodingError {
 	BlockEncodingError::InvalidConfig {
 		name: DELTA.to_string(),
 		reason,
-	}
-}
-
-fn type_name(field: &BlockField) -> String {
-	match &field.field_type.value_type {
-		Some(value_type) => value_type.to_string(),
-		None => "none".to_string(),
 	}
 }
 

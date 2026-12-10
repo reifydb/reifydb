@@ -111,7 +111,6 @@ impl OperatorMetadata for Wedged {
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "Never emitted",
 		dictionary_of: None,
-		optional: false,
 	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }

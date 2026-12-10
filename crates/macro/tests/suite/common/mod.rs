@@ -16,10 +16,25 @@ use reifydb_value::value::{
 	value_type::{ValueType, field::FieldType},
 };
 
-type TestColumn = (String, ValueType, Vec<Value>);
+type TestColumn = (String, FieldType, Vec<Value>);
 
 fn column(name: &str, ty: ValueType, values: Vec<Value>) -> TestColumn {
-	(name.to_string(), ty, values)
+	declared_column(name, ty, false, values)
+}
+
+fn optional_column(name: &str, ty: ValueType, values: Vec<Value>) -> TestColumn {
+	declared_column(name, ty, true, values)
+}
+
+fn declared_column(name: &str, value_type: ValueType, optional: bool, values: Vec<Value>) -> TestColumn {
+	let field_type = FieldType {
+		value_type,
+		optional,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
+	};
+	(name.to_string(), field_type, values)
 }
 
 fn optional<T>(values: Vec<Option<T>>, value: impl Fn(T) -> Value) -> Vec<Value> {
@@ -107,24 +122,16 @@ pub fn uuid7_column(name: &str, values: Vec<Uuid7>) -> TestColumn {
 }
 
 pub fn optional_int64_column(name: &str, values: Vec<Option<i64>>) -> TestColumn {
-	column(name, ValueType::Option(Box::new(ValueType::Int64)), optional(values, Value::Int64))
+	optional_column(name, ValueType::Int64, optional(values, Value::Int64))
 }
 
 pub fn optional_utf8_column(name: &str, values: Vec<Option<&str>>) -> TestColumn {
-	column(name, ValueType::Option(Box::new(ValueType::Utf8)), optional(values, |s| Value::Utf8(s.to_string())))
+	optional_column(name, ValueType::Utf8, optional(values, |s| Value::Utf8(s.to_string())))
 }
 
 pub fn frame(columns: Vec<TestColumn>) -> Frame {
-	let layout = RowLayout::overlay(columns.iter().map(|(name, ty, _)| {
-		(
-			name.clone(),
-			FieldType {
-				value_type: Some(ty.clone()),
-				..FieldType::default()
-			},
-		)
-	}))
-	.expect("the test columns form a layout");
+	let layout = RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.clone(), field_type.clone())))
+		.expect("the test columns form a layout");
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
 	assert!(
 		columns.iter().all(|(_, _, values)| values.len() == row_count),

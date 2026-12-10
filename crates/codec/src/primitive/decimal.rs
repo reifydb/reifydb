@@ -13,7 +13,7 @@ use crate::{
 
 impl RowShape {
 	pub fn decimal_fits(&self, index: usize, value: &Decimal) -> bool {
-		match *self.fields()[index].constraint.get_type().inner_type() {
+		match self.fields()[index].constraint.get_type() {
 			ValueType::Decimal {
 				precision,
 				scale,
@@ -35,7 +35,7 @@ impl RowShape {
 		let ValueType::Decimal {
 			precision,
 			scale,
-		} = *field.constraint.get_type().inner_type()
+		} = field.constraint.get_type()
 		else {
 			panic!("set_decimal on field {:?} of type {}", field.name, field.constraint.get_type());
 		};
@@ -64,7 +64,7 @@ impl RowShape {
 		let ValueType::Decimal {
 			scale,
 			..
-		} = *field.constraint.get_type().inner_type()
+		} = field.constraint.get_type()
 		else {
 			panic!("get_decimal on field {:?} of type {}", field.name, field.constraint.get_type());
 		};

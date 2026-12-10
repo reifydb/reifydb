@@ -197,7 +197,7 @@ pub(crate) fn declared_keys(
 		let field = &shape.fields()[index];
 		let field_type = field.constraint.get_type();
 		if matches!(
-			field_type.inner_type(),
+			field_type,
 			ValueType::Digest { .. }
 				| ValueType::Any | ValueType::List(_)
 				| ValueType::Record(_) | ValueType::Tuple(_)

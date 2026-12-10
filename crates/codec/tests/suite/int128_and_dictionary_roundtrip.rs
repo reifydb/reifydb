@@ -14,7 +14,11 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, dictionary::DictionaryEntryId, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	dictionary::DictionaryEntryId,
+	value_type::{ValueType, field::FieldType},
+};
 use smallvec::{SmallVec, smallvec};
 
 const FIRST_COLUMN_ENCODING_BYTE: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
@@ -26,16 +30,20 @@ const INT128_EXTREMES: [i128; 4] = [i128::MIN, -1, 0, i128::MAX];
 const UINT128_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
 
 fn frame(value_type: ValueType, values: Vec<Value>) -> Frame {
+	frame_of(value_type.into(), values)
+}
+
+fn frame_of(field_type: FieldType, values: Vec<Value>) -> Frame {
 	Frame {
-		layout: Arc::new(RowLayout::overlay([("c".to_string(), value_type.into())]).unwrap()),
+		layout: Arc::new(RowLayout::overlay([("c".to_string(), field_type)]).unwrap()),
 		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
 		op: None,
 	}
 }
 
 fn view(frame: &Frame) -> (ValueType, Vec<Value>) {
-	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
-	(value_type, values)
+	let (_, field_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+	(field_type.value_type, values)
 }
 
 fn int128_values(values: Vec<i128>) -> Vec<Value> {
@@ -136,7 +144,13 @@ fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> Frame {
 			false => Value::none_of(value_type.clone()),
 		})
 		.collect();
-	frame(ValueType::Option(Box::new(value_type)), values)
+	frame_of(
+		FieldType {
+			optional: true,
+			..FieldType::from(value_type)
+		},
+		values,
+	)
 }
 
 fn row_values(frame: &Frame) -> Vec<Value> {

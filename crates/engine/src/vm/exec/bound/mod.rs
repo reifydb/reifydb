@@ -62,6 +62,7 @@ pub(crate) enum VmOp {
 pub(crate) struct BoundOp {
 	op: VmOp,
 	operands: Vec<FieldType>,
+	untyped: Vec<bool>,
 	tree: Tree,
 	reads: Vec<RowSlot>,
 	typed: Option<TypedTree>,
@@ -82,24 +83,32 @@ impl BoundOps {
 		&mut self,
 		op: VmOp,
 		operands: &[FieldType],
+		untyped: &[bool],
 		ctx: &EvalContext,
 	) -> Result<&BoundOp, ValueError> {
-		if let Some(index) =
-			self.bound.iter().position(|bound| bound.op == op && bound.operands.as_slice() == operands)
-		{
+		if let Some(index) = self.bound.iter().position(|bound| {
+			bound.op == op && bound.operands.as_slice() == operands && bound.untyped.as_slice() == untyped
+		}) {
 			return Ok(&self.bound[index]);
 		}
-		let bound = BoundOp::bind(op, operands, ctx)?;
+		let bound = BoundOp::bind(op, operands, untyped, ctx)?;
 		self.bound.push(bound);
 		Ok(&self.bound[self.bound.len() - 1])
 	}
 }
 
 impl BoundOp {
-	fn bind(op: VmOp, operands: &[FieldType], ctx: &EvalContext) -> Result<Self, ValueError> {
+	fn bind(op: VmOp, operands: &[FieldType], untyped: &[bool], ctx: &EvalContext) -> Result<Self, ValueError> {
 		let names = operand_names(op, operands.len());
 		let layout = RowLayout::overlay(names.iter().cloned().zip(operands.iter().cloned()))?;
-		let tree = Tree::resolve(&expression(op, operands, &names), &Layout::of(&layout), ctx)?;
+		let resolved = Layout::of_operands(
+			layout.columns()
+				.iter()
+				.zip(untyped)
+				.map(|(column, untyped)| (column.name.clone(), column.field_type.clone(), *untyped))
+				.collect(),
+		);
+		let tree = Tree::resolve(&expression(op, operands, &names), &resolved, ctx)?;
 		let reads = tree
 			.reads()
 			.iter()
@@ -111,6 +120,7 @@ impl BoundOp {
 		Ok(Self {
 			op,
 			operands: operands.to_vec(),
+			untyped: untyped.to_vec(),
 			typed: tree.typed(&reads),
 			tree,
 			reads,
@@ -265,10 +275,8 @@ fn expression(op: VmOp, operands: &[FieldType], names: &[String]) -> Expression 
 				expression: operand("left"),
 				to: TypeExpression {
 					fragment: fragment.clone(),
-					ty: operands
-						.get(1)
-						.and_then(|right| right.value_type.clone())
-						.unwrap_or(ValueType::Any),
+					ty: operands.get(1).map(|right| right.value_type.clone()).unwrap_or(ValueType::Any),
+					optional: operands.get(1).is_some_and(|right| right.optional),
 					constraint: None,
 				},
 				fragment,

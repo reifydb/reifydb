@@ -223,7 +223,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let mut txn = create_test_admin_transaction();
 	ensure_test_table(&mut txn);
 
-	let mut create = |name: &str, index: u8, ty: ValueType| {
+	let mut create = |name: &str, index: u8, constraint: TypeConstraint| {
 		CatalogStore::create_column(
 			&mut txn,
 			TableId(1),
@@ -232,7 +232,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 				namespace_name: "test_namespace".to_string(),
 				object_name: "test_table".to_string(),
 				column: name.to_string(),
-				constraint: TypeConstraint::unconstrained(ty),
+				constraint,
 				properties: vec![],
 				index: ColumnIndex(index),
 				auto_increment: false,
@@ -245,18 +245,18 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let plain = create(
 		"plain",
 		0,
-		ValueType::Digest {
+		TypeConstraint::unconstrained(ValueType::Digest {
 			inner: Box::new(ValueType::Duration),
 			accuracy: 10_000,
-		},
+		}),
 	);
 	let optional = create(
 		"optional",
 		1,
-		ValueType::Option(Box::new(ValueType::Digest {
+		TypeConstraint::optional(ValueType::Digest {
 			inner: Box::new(ValueType::Uint128),
 			accuracy: 100_000,
-		})),
+		}),
 	);
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));

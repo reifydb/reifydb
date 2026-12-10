@@ -31,7 +31,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
+	value::{constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use super::*;
@@ -113,12 +113,12 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 
 fn input_layout() -> RowLayout {
 	layout_of(&[
-		("id", ValueType::Int32),
-		("tenant", ValueType::Utf8),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("id", TypeSpec::bare(ValueType::Int32)),
+		("tenant", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 

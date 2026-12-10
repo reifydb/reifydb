@@ -19,7 +19,7 @@ use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, t
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, overlay_row};
@@ -66,7 +66,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 						procedure: Fragment::internal("graphql::explain"),
 						argument_index: 0,
 						expected: vec![ValueType::Utf8],
-						actual: other.get_type(),
+						actual: TypeSpec::bare(other.get_type()),
 					});
 				}
 			},
@@ -125,13 +125,13 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 }
 
 impl Procedure for GraphqlExplain {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(explain_columns())
 	}
 }
 
-fn explain_columns() -> Vec<(String, ValueType)> {
-	named_columns(&[("idx", ValueType::Int32), ("kind", ValueType::Utf8), ("detail", ValueType::Utf8)])
+fn explain_columns() -> Vec<(String, TypeSpec)> {
+	named_columns(&[("idx", TypeSpec::bare(ValueType::Int32)), ("kind", TypeSpec::bare(ValueType::Utf8)), ("detail", TypeSpec::bare(ValueType::Utf8))])
 }
 
 fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {

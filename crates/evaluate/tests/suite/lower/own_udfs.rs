@@ -32,7 +32,7 @@ fn xor_follows_the_old_truth_table_with_none() {
 fn xor_over_columns_matches_the_old_path() {
 	// Columns run through the same kernel, so the per-row answers and the field must equal today's.
 	let mut recorded = Recorded::inline(&[
-		"\"l xor r\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"false\", \"true\", \"true\", \"false\"]",
+		"\"l xor r\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"false\", \"true\", \"true\", \"false\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![
@@ -74,9 +74,9 @@ fn xor_over_a_non_boolean_errors_like_the_old_path() {
 fn contains_matches_the_old_path_on_list_rows() {
 	// A row's list must hold every item, so the and over items and the false for non-lists must stay as today.
 	let mut recorded = Recorded::inline(&[
-		"\"contains\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"false\", \"false\"]",
-		"\"contains\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"false\", \"false\"]",
-		"\"contains\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"true\", \"true\"]",
+		"\"contains\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"false\", \"false\"]",
+		"\"contains\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"false\", \"false\"]",
+		"\"contains\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\", \"true\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![col(
@@ -104,8 +104,8 @@ fn contains_matches_the_old_path_on_list_rows() {
 fn is_variant_reads_the_tag_column_like_the_old_path() {
 	// A variant test reads the hidden tag column; a missing or nullable tag must answer none as today.
 	let mut recorded = Recorded::inline(&[
-		"\"is circle\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"false\", \"true\"]",
-		"\"is circle\" FieldType { value_type: Some(Option(Bool)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"is circle\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"false\", \"true\"]",
+		"\"is circle\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let tagged = batch(vec![col(

@@ -28,7 +28,7 @@ use reifydb_value::{
 		Value,
 		identity::IdentityId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -83,17 +83,17 @@ pub(crate) fn procedure_rows(
 	let row_numbers = SystemColumn::RowNumbers.name();
 	let mut user = Vec::with_capacity(output.columns.len());
 	let mut system = Vec::new();
-	for (index, (name, value_type)) in output.columns.into_iter().enumerate() {
+	for (index, (name, type_spec)) in output.columns.into_iter().enumerate() {
 		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
 		let values: Vec<Value> = output.rows.iter().map(|row| row.value(slot)).collect();
 		match name == row_numbers {
 			true => system.push(procedure_column(
 				&procedure.info().name,
 				name,
-				SystemColumn::RowNumbers.ty(),
+				TypeSpec::bare(SystemColumn::RowNumbers.ty()),
 				values,
 			)?),
-			false => user.push(procedure_column(&procedure.info().name, name, value_type, values)?),
+			false => user.push(procedure_column(&procedure.info().name, name, type_spec, values)?),
 		}
 	}
 	user.extend(system);
@@ -103,15 +103,14 @@ pub(crate) fn procedure_rows(
 fn procedure_column(
 	procedure: &str,
 	name: String,
-	value_type: ValueType,
+	type_spec: TypeSpec,
 	values: Vec<Value>,
 ) -> Result<(String, FieldType, Vec<Value>), ValueError> {
-	if *value_type.inner_type() == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. }))
-	{
+	if type_spec.value_type == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. })) {
 		let values = values.into_iter().map(|_| Value::none()).collect();
-		return Ok((name, FieldType::default(), values));
+		return Ok((name, FieldType::optional_any(), values));
 	}
-	let (field_type, values) = typed_column(Some(value_type), values, |row, declared, found| {
+	let (field_type, values) = typed_column(Some(type_spec), values, |row, declared, found| {
 		internal_error!(
 			"procedure {} answered a {} in column {} row {}, it declared {}",
 			procedure,

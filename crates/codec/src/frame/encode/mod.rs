@@ -15,7 +15,7 @@ use tracing::{Span, instrument};
 use crate::{
 	error::EncodeError,
 	frame::{
-		Frame, base_type,
+		Frame,
 		encoding::plain::{encode_bitvec, encode_plain},
 		format::{
 			COL_FLAG_HAS_NONES, Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE, RBCF_MAGIC, RBCF_VERSION,
@@ -24,7 +24,7 @@ use crate::{
 		options::EncodeOptions,
 	},
 	row::{layout::LayoutColumn, view::Row},
-	tag::{TypeTag, ValueKind},
+	tag::ValueKind,
 	typeinfo::encode_digest_params,
 	unscaled::params,
 };
@@ -119,10 +119,15 @@ fn encode_column(
 	buf: &mut Vec<u8>,
 	options: &EncodeOptions,
 ) -> Result<(), EncodeError> {
-	let base_type = base_type(&column.field_type);
+	let base_type = column.field_type.value_type.clone();
 	let mut scratch = Scratch::for_type(&base_type, rows.len());
 	for row in rows {
 		scratch.push(row.value(column.slot))?;
+	}
+	if !column.field_type.optional && scratch.defined.iter().any(|defined| !defined) {
+		return Err(EncodeError::NoneInBareColumn {
+			column: column.name.clone(),
+		});
 	}
 	let desired = options.force_encoding.unwrap_or_else(|| choose_encoding(&scratch, options.compression));
 	let enc = try_encode_with(&column.field_type, &base_type, &scratch, desired)?;
@@ -136,8 +141,7 @@ fn try_encode_with(
 	scratch: &Scratch,
 	desired: Encoding,
 ) -> Result<EncodedColumn, EncodeError> {
-	let has_nones = matches!(field_type.value_type, None | Some(ValueType::Option(_)))
-		|| (*base_type == ValueType::Any && scratch.defined.iter().any(|defined| !defined));
+	let has_nones = field_type.optional;
 	let row_count = scratch.len() as u32;
 
 	let result = match desired {
@@ -178,7 +182,6 @@ fn try_encode_with(
 	}
 
 	if has_nones {
-		enc.type_code = TypeTag::of_type(&ValueType::Option(Box::new(base_type.clone())))?.byte();
 		enc.nones = encode_bitvec(&scratch.defined);
 		enc.flags |= COL_FLAG_HAS_NONES;
 	}
@@ -197,7 +200,7 @@ fn mark_enum(enc: &mut EncodedColumn, name: &str) -> Result<(), EncodeError> {
 	extra.extend_from_slice(name.as_bytes());
 	extra.append(&mut enc.extra);
 	enc.extra = extra;
-	enc.type_code = (enc.type_code & !0x3F) | ValueKind::Enum.byte();
+	enc.type_code = ValueKind::Enum.byte();
 	Ok(())
 }
 

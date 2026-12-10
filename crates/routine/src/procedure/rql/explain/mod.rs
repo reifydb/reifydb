@@ -23,7 +23,7 @@ use reifydb_rql::{
 	},
 };
 use reifydb_rql_frontend::ast::parse_str;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::procedure::{
 	named_columns, overlay_row,
@@ -84,18 +84,18 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 }
 
 impl Procedure for RqlExplain {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(explain_columns())
 	}
 }
 
-fn explain_columns() -> Vec<(String, ValueType)> {
+fn explain_columns() -> Vec<(String, TypeSpec)> {
 	named_columns(&[
-		("idx", ValueType::Int32),
-		("depth", ValueType::Int32),
-		("parent", ValueType::Option(Box::new(ValueType::Int32))),
-		("kind", ValueType::Utf8),
-		("detail", ValueType::Utf8),
+		("idx", TypeSpec::bare(ValueType::Int32)),
+		("depth", TypeSpec::bare(ValueType::Int32)),
+		("parent", TypeSpec::optional(ValueType::Int32)),
+		("kind", TypeSpec::bare(ValueType::Utf8)),
+		("detail", TypeSpec::bare(ValueType::Utf8)),
 	])
 }
 

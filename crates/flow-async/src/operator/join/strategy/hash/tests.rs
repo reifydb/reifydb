@@ -45,10 +45,7 @@ fn stamps(at: &[DateTime]) -> Option<Vec<Value>> {
 }
 
 fn batch_with_fields(fields: &[(&str, i32)], row_number: u64, time: Option<DateTime>) -> (RowLayout, Vec<Row>) {
-	let typed = |value_type: ValueType| FieldType {
-		value_type: Some(value_type),
-		..FieldType::default()
-	};
+	let typed = FieldType::from;
 	let mut columns: Vec<(String, FieldType)> =
 		fields.iter().map(|(name, _)| (name.to_string(), typed(ValueType::Int32))).collect();
 	let mut values: Vec<Value> = fields.iter().map(|(_, value)| Value::Int32(*value)).collect();
@@ -111,6 +108,39 @@ fn a_timeless_join_row_pays_for_one_instant_and_decodes_it_into_both_stamps() {
 		"a row that carried no #time must not gain one on the way back"
 	);
 	assert_eq!(column_of(&decoded, "mint").unwrap()[0], Value::Int32(7));
+}
+
+#[test]
+fn a_timeless_fresh_right_row_is_stamped_with_the_same_instant_its_stored_copy_decodes_to() {
+	// The latest pick ranks fresh and stored rows together, so a fresh stamp that differs from the stored one ranks them on two clocks.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(74);
+	let store = Store::new(JoinSide::Right, Vec::new());
+
+	let batch_time = DateTime::from_nanos(1_700_000_000_000_000_000);
+	let columns = columns_with_time(&[("mint", 7)], 1, None);
+	let shape = build_shape(&mut host(&mut txn, operator), &columns).unwrap();
+	let mut rows = JoinRows::new(&columns, JoinSide::Right, batch_time);
+
+	let fresh = rows.stored_right_columns(&[0]).unwrap();
+	let row = rows.encoded(&mut host(&mut txn, operator), &store).unwrap().row(0).clone();
+	let stored = decode_run(
+		&mut host(&mut txn, operator),
+		&store,
+		shape.fingerprint(),
+		&[RowNumber(1)],
+		&[row.into_bytes()],
+	)
+	.unwrap();
+
+	assert_eq!(column_of(&fresh, SystemColumn::CreatedAt.name()), stamps(&[batch_time]));
+	assert_eq!(column_of(&fresh, SystemColumn::UpdatedAt.name()), stamps(&[batch_time]));
+	assert_eq!(
+		column_of(&fresh, SystemColumn::CreatedAt.name()),
+		column_of(&stored, SystemColumn::CreatedAt.name()),
+		"a fresh row and its stored copy must rank on one clock"
+	);
 }
 
 #[test]

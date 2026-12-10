@@ -4,7 +4,7 @@
 //! The append family's corpus: N inputs numbering their own rows, and a change carrying all of them.
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -18,13 +18,13 @@ use reifydb_testing_chaos::operator::{
 };
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
 
-pub const COLUMNS: [(&str, ValueType); 3] =
-	[("src", ValueType::Int32), ("id", ValueType::Int64), ("v", ValueType::Int64)];
+pub const COLUMNS: [(&str, TypeSpec); 3] =
+	[("src", TypeSpec::bare(ValueType::Int32)), ("id", TypeSpec::bare(ValueType::Int64)), ("v", TypeSpec::bare(ValueType::Int64))];
 
 pub fn input(index: usize) -> OperatorId {
 	OperatorId(21 + index as u64)
@@ -41,10 +41,14 @@ pub struct AppendRow {
 	pub value: i64,
 }
 
+pub fn input_layout() -> RowLayout {
+	let mut columns: Vec<(&str, TypeSpec)> = COLUMNS.to_vec();
+	columns.push((SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)));
+	layout_of(&columns)
+}
+
 fn columns_of(rows: &[&AppendRow]) -> Vec<Row> {
-	let mut columns: Vec<(&str, ValueType)> = COLUMNS.to_vec();
-	columns.push((SystemColumn::RowNumbers.name(), ValueType::Uint64));
-	let layout = layout_of(&columns);
+	let layout = input_layout();
 	let values = rows
 		.iter()
 		.map(|row| {

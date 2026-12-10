@@ -7,7 +7,9 @@ use std::{
 };
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint};
-use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{
+	Value, constraint::TypeConstraint, digest::Digest, duration::Duration, value_type::ValueType,
+};
 
 fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 	ValueType::Digest {
@@ -16,8 +18,12 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 	}
 }
 
-fn option(ty: ValueType) -> ValueType {
-	ValueType::Option(Box::new(ty))
+fn option(ty: ValueType) -> TypeConstraint {
+	TypeConstraint::optional(ty)
+}
+
+fn bare(ty: ValueType) -> TypeConstraint {
+	TypeConstraint::unconstrained(ty)
 }
 
 fn digest_of(inner: ValueType, accuracy: u32, values: impl IntoIterator<Item = Value>) -> Digest {
@@ -50,12 +56,13 @@ fn spread_values(inner: &ValueType, count: i32) -> Vec<Value> {
 }
 
 fn shape_of(types: &[ValueType]) -> RowShape {
+	shape_of_constraints(&types.iter().cloned().map(bare).collect::<Vec<_>>())
+}
+
+fn shape_of_constraints(constraints: &[TypeConstraint]) -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
-		types.iter()
-			.enumerate()
-			.map(|(i, ty)| RowShapeField::unconstrained(format!("c{i}"), ty.clone()))
-			.collect(),
+		constraints.iter().enumerate().map(|(i, tc)| RowShapeField::new(format!("c{i}"), tc.clone())).collect(),
 	)
 }
 
@@ -121,15 +128,15 @@ fn a_digest_field_stores_the_canonical_bytes_behind_an_offset_and_length_slot() 
 #[test]
 fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 	// A digest missing from the dynamic reference arms leaves a stale offset when a neighbour grows or shrinks.
-	let first_type = digest_type(ValueType::Float64, 10_000);
+	let first_type = bare(digest_type(ValueType::Float64, 10_000));
 	let second_type = option(digest_type(ValueType::Duration, 50_000));
-	let shape = shape_of(&[
-		ValueType::Int64,
+	let shape = shape_of_constraints(&[
+		bare(ValueType::Int64),
 		first_type,
-		ValueType::Utf8,
-		ValueType::Float64,
+		bare(ValueType::Utf8),
+		bare(ValueType::Float64),
 		second_type,
-		ValueType::Bool,
+		bare(ValueType::Bool),
 	]);
 	let first = digest_of(ValueType::Float64, 10_000, spread_values(&ValueType::Float64, 50));
 	let second = digest_of(ValueType::Duration, 50_000, spread_values(&ValueType::Duration, 20));
@@ -173,7 +180,7 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 
 #[test]
 fn a_none_digest_reads_back_as_none_and_holds_no_dynamic_bytes() {
-	let shape = shape_of(&[option(digest_type(ValueType::Int32, 1_000)), ValueType::Int32]);
+	let shape = shape_of_constraints(&[option(digest_type(ValueType::Int32, 1_000)), bare(ValueType::Int32)]);
 	let row = write_row(&shape, &[Value::none_of(digest_type(ValueType::Int32, 1_000)), Value::Int32(3)]);
 	assert!(matches!(shape.get_value(&row, 0), Value::None { .. }));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(3));
@@ -244,17 +251,16 @@ fn writing_a_digest_of_another_type_into_a_digest_field_panics_naming_the_column
 #[test]
 fn a_digest_field_fingerprint_is_stable_and_tracks_inner_type_and_accuracy() {
 	// Two digest types sharing a fingerprint would reuse one stored shape and misread each other's rows.
-	let fingerprint =
-		|ty: ValueType| compute_fingerprint(RowFamily::Table, &[RowShapeField::unconstrained("d", ty)]);
-	let base = fingerprint(digest_type(ValueType::Float64, 10_000));
-	assert_eq!(base, fingerprint(digest_type(ValueType::Float64, 10_000)));
+	let fingerprint = |tc: TypeConstraint| compute_fingerprint(RowFamily::Table, &[RowShapeField::new("d", tc)]);
+	let base = fingerprint(bare(digest_type(ValueType::Float64, 10_000)));
+	assert_eq!(base, fingerprint(bare(digest_type(ValueType::Float64, 10_000))));
 	for other in [
-		digest_type(ValueType::Float64, 10_001),
-		digest_type(ValueType::Float32, 10_000),
-		digest_type(ValueType::Int32, 10_000),
+		bare(digest_type(ValueType::Float64, 10_001)),
+		bare(digest_type(ValueType::Float32, 10_000)),
+		bare(digest_type(ValueType::Int32, 10_000)),
 		option(digest_type(ValueType::Float64, 10_000)),
-		ValueType::Blob,
+		bare(ValueType::Blob),
 	] {
-		assert_ne!(base, fingerprint(other.clone()), "{other} shares a fingerprint with Digest(Float64, 0.01)");
+		assert_ne!(base, fingerprint(other.clone()), "{other:?} shares a fingerprint with Digest(Float64, 0.01)");
 	}
 }

@@ -13,13 +13,13 @@ describe('missing value contract', () => {
         // would have moved the shell and console while leaving typed none values behind
         expect(formatValue(null)).toBe(NONE_PRESENTATION.text);
         expect(formatValue(undefined)).toBe(NONE_PRESENTATION.text);
-        expect(formatValue(new NoneValue())).toBe(NONE_PRESENTATION.text);
+        expect(formatValue(new NoneValue('Int32'))).toBe(NONE_PRESENTATION.text);
     });
 
     it('gives the shell and the console the same emphasis', () => {
         // the two surfaces each held their own italic flag; drift here is invisible until someone
         // compares a screenshot to a terminal
-        const consoleStyle = getValueStyle(new NoneValue());
+        const consoleStyle = getValueStyle(new NoneValue('Int32'));
         const shellStyle = reifydbDarkTableTheme.values?.none;
 
         expect(consoleStyle.italic).toBe(NONE_PRESENTATION.italic);
@@ -27,7 +27,7 @@ describe('missing value contract', () => {
     });
 
     it('mutes the value on both surfaces', () => {
-        const consoleStyle = getValueStyle(new NoneValue());
+        const consoleStyle = getValueStyle(new NoneValue('Int32'));
         const shellStyle = reifydbDarkTableTheme.values?.none;
 
         expect(consoleStyle.color !== undefined).toBe(NONE_PRESENTATION.muted);

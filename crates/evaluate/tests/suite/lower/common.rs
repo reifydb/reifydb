@@ -44,7 +44,7 @@ use reifydb_value::{
 		Value,
 		constraint::Constraint,
 		identity::IdentityId,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -125,7 +125,7 @@ pub fn masked(column: Column, defined: Vec<bool>) -> Column {
 	if !defined.contains(&false) {
 		return (name, field_type, values);
 	}
-	let inner = field_type.value_type.clone().unwrap_or(ValueType::Any).inner_type().clone();
+	let inner = field_type.value_type.clone();
 	let values = values
 		.into_iter()
 		.zip(defined)
@@ -137,7 +137,7 @@ pub fn masked(column: Column, defined: Vec<bool>) -> Column {
 	(
 		name,
 		FieldType {
-			value_type: Some(ValueType::Option(Box::new(inner))),
+			optional: true,
 			..field_type
 		},
 		values,
@@ -396,6 +396,7 @@ pub fn cast(inner: Expression, to: ValueType) -> Expression {
 		to: TypeExpression {
 			fragment: frag("type"),
 			ty: to,
+			optional: false,
 			constraint: None,
 		},
 	})
@@ -408,6 +409,7 @@ pub fn cast_constrained(inner: Expression, to: ValueType, constraint: Constraint
 		to: TypeExpression {
 			fragment: frag("type"),
 			ty: to,
+			optional: false,
 			constraint: Some(constraint),
 		},
 	})
@@ -421,10 +423,16 @@ pub fn symbols(variables: Vec<(&str, Variable)>) -> SymbolTable {
 	symbols
 }
 
-pub fn frame(columns: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> Variable {
-	let layout = RowLayout::overlay(
-		columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))),
-	)
+pub fn frame(columns: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> Variable {
+	let layout = RowLayout::overlay(columns.iter().map(|(name, type_spec)| {
+		(
+			name.to_string(),
+			FieldType {
+				optional: type_spec.optional,
+				..FieldType::from(type_spec.value_type.clone())
+			},
+		)
+	}))
 	.unwrap();
 	let rows = rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect();
 	Variable::rows(Arc::new(layout), Arc::new(rows))

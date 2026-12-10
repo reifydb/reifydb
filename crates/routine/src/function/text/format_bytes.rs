@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 const IEC_UNITS: [&str; 6] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 
@@ -80,7 +80,7 @@ pub(crate) fn format_bytes_value(
 					ValueType::Float64,
 					ValueType::DECIMAL,
 				],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	};

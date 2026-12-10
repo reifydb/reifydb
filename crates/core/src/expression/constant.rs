@@ -135,6 +135,7 @@ impl CastExpression {
 pub struct TypeExpression {
 	pub fragment: Fragment,
 	pub ty: ValueType,
+	pub optional: bool,
 	pub constraint: Option<Constraint>,
 }
 

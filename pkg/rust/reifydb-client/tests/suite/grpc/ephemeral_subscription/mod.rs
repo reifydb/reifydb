@@ -9,7 +9,7 @@ use reifydb_client::{
 	WireFormat,
 };
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value, duration::Duration, value_type::type_spec::TypeSpec};
 use tokio::{runtime::Runtime, time::timeout};
 
 use crate::common::{cleanup_server, create_server_instance, start_server_and_get_grpc_port};
@@ -53,11 +53,19 @@ pub async fn recv_with_timeout(sub: &mut GrpcEphemeralSubscription, timeout_ms: 
 		.flatten()
 }
 
-pub fn find_column(frame: &Frame, name: &str) -> Option<(ValueType, Vec<Value>)> {
+pub fn find_column(frame: &Frame, name: &str) -> Option<(TypeSpec, Vec<Value>)> {
 	typed_columns(&frame.layout, &frame.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.map(|(_, value_type, values)| (value_type, values))
+		.map(|(_, field_type, values)| {
+			(
+				TypeSpec {
+					value_type: field_type.value_type,
+					optional: field_type.optional,
+				},
+				values,
+			)
+		})
 }
 
 pub struct EphemeralSubscriptionTestHarness;

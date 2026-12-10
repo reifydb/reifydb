@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {encodeParams, encodeValue} from '../src/encoder';
 import {decode} from '../src/decoder';
-import {NONE_VALUE, noneMarker} from '../src/constant';
+import {NONE_VALUE} from '../src/constant';
 import {Int32Value, NoneValue, Option, Utf8Value} from '../src/value';
 import {ForeignOption, unbrandedOption} from './foreign-option';
 
@@ -17,10 +17,8 @@ describe('encodeParams', () => {
         expect(() => encodeParams({name: undefined})).toThrow('parameter $name is null or undefined, use Option.none(inner)');
     });
 
-    it('encodes a typed NoneValue like Option.none of its inner type and rejects an untyped one naming the parameter', () => {
+    it('encodes a typed NoneValue like Option.none of its inner type', () => {
         expect(encodeParams([new NoneValue('Int32')])).toEqual(encodeParams([Option.none('Int32')]));
-        expect(() => encodeParams([1, new NoneValue()])).toThrow('parameter $2 is a NoneValue without an inner type, use Option.none(inner)');
-        expect(() => encodeParams({name: new NoneValue()})).toThrow('parameter $name is a NoneValue without an inner type, use Option.none(inner)');
     });
 
     it('encodes a Some as its value with the type wrapped in one Option layer', () => {
@@ -33,7 +31,6 @@ describe('encodeParams', () => {
     it('encodes an Option from another copy of the module the same as one of its own', () => {
         expect(encodeValue(ForeignOption.some(new Int32Value(7)))).toEqual(encodeValue(Option.some(new Int32Value(7))));
         expect(encodeValue(ForeignOption.none('Int32'))).toEqual(encodeValue(Option.none('Int32')));
-        expect(encodeValue(ForeignOption.some(ForeignOption.none('Utf8')))).toEqual({type: {Option: {Option: 'Utf8'}}, value: noneMarker(1)});
     });
 
     it('rejects an unbranded object shaped like an Option as it rejects any other object', () => {
@@ -42,23 +39,20 @@ describe('encodeParams', () => {
 
     it('encodes a None as a typed none with the Option type and the none marker', () => {
         expect(encodeParams([Option.none('Int32')])).toEqual([{type: {id: 'Option', underlying: {id: 'Int32'}}, value: NONE_VALUE}]);
-        expect(encodeParams({name: Option.none({Option: 'Utf8'})})).toEqual({name: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Utf8'}}}, value: NONE_VALUE}});
     });
 
-    it('wraps nested options layer by layer and pushes a none marker one Some deeper per layer', () => {
-        expect(encodeValue(Option.some(Option.some(new Int32Value(7))))).toEqual({type: {Option: {Option: 'Int32'}}, value: '7'});
-        expect(encodeValue(Option.some(Option.none('Int32')))).toEqual({type: {Option: {Option: 'Int32'}}, value: noneMarker(1)});
-        expect(encodeValue(Option.some(Option.some(Option.none('Utf8'))))).toEqual({type: {Option: {Option: {Option: 'Utf8'}}}, value: noneMarker(2)});
-        expect(encodeValue(Option.none({Option: 'Int32'}))).toEqual({type: {Option: {Option: 'Int32'}}, value: NONE_VALUE});
+    it('refuses an optional inside an optional instead of nesting the type', () => {
+        // a nested Option type would reach the server as a type it rejects
+        expect(() => encodeValue(Option.some(Option.some(new Int32Value(7))))).toThrow('`Option` cannot hold an optional type');
+        expect(() => encodeValue(Option.some(Option.none('Int32')))).toThrow('`Option` cannot hold an optional type');
+        expect(() => encodeValue(Option.none({Option: 'Int32'} as any))).toThrow('`Option` cannot hold an optional type');
     });
 
     it('produces payloads the decoder reads back at the same layer', () => {
-        const someNone = decode(encodeValue(Option.some(Option.none('Int32'))));
-        expect(someNone).toBeInstanceOf(NoneValue);
-        expect((someNone as NoneValue).innerType).toBe('Int32');
-        const none = decode(encodeValue(Option.none({Option: 'Int32'})));
-        expect((none as NoneValue).innerType).toEqual({Option: 'Int32'});
-        const value = decode(encodeValue(Option.some(Option.some(new Utf8Value('x')))));
+        const none = decode(encodeValue(Option.none('Int32')));
+        expect(none).toBeInstanceOf(NoneValue);
+        expect((none as NoneValue).innerType).toBe('Int32');
+        const value = decode(encodeValue(Option.some(new Utf8Value('x'))));
         expect(value).toBeInstanceOf(Utf8Value);
         expect(value.valueOf()).toBe('x');
     });

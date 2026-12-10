@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, uuid::Uuid4, value_type::ValueType};
+use reifydb_value::value::{Value, uuid::Uuid4, value_type::{ValueType, type_spec::TypeSpec}};
 use uuid::{Builder, Uuid};
 
 pub struct UuidV4 {
@@ -38,11 +38,10 @@ impl<'a> Routine<FunctionContext<'a>> for UuidV4 {
 		false
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		if args.iter().any(|(_, nullable)| *nullable) {
-			ValueType::Option(Box::new(ValueType::Uuid4))
-		} else {
-			ValueType::Uuid4
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		TypeSpec {
+			value_type: ValueType::Uuid4,
+			optional: args.iter().any(|arg| arg.optional),
 		}
 	}
 
@@ -73,7 +72,7 @@ impl<'a> Routine<FunctionContext<'a>> for UuidV4 {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: ctx.input_types.first().cloned().unwrap_or_else(|| other.get_type()),
+				actual: ctx.input_types.first().cloned().unwrap_or_else(|| TypeSpec::bare(other.get_type())),
 			}),
 		}
 	}

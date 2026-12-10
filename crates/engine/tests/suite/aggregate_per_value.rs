@@ -82,6 +82,6 @@ fn a_max_over_no_rows_keeps_the_input_type() {
 		.into_iter()
 		.find(|(column, _, _)| column == "m")
 		.unwrap_or_else(|| panic!("no column m"));
-	assert_eq!(ty.inner_type(), &ValueType::Int32, "a max over no rows must keep int32, got {ty:?}");
+	assert_eq!(ty.value_type, ValueType::Int32, "a max over no rows must keep int32, got {ty:?}");
 	assert!(column_values(&frames, "m").is_empty(), "a grouped max over no rows must give no row");
 }

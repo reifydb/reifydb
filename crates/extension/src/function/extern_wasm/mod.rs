@@ -16,7 +16,7 @@ use reifydb_routine_abi::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, uuid::Uuid7, value_type::ValueType},
+	value::{Value, identity::IdentityId, uuid::Uuid7, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::loader::extern_wasm::{ExternWasmInstance, ExternWasmModule};
@@ -51,7 +51,7 @@ impl ExternWasmScalarFunction {
 		}
 	}
 
-	fn bound_instance(&self, input_types: &[ValueType]) -> Result<BoundInstance, RoutineError> {
+	fn bound_instance(&self, input_types: &[TypeSpec]) -> Result<BoundInstance, RoutineError> {
 		let shape = args_shape(input_types).map_err(|reason| self.err(reason))?;
 		let descriptor = encode_shape(&shape).map_err(|e| self.err(e.to_string()))?;
 		let mut instance = self.module.instance().map_err(|e| self.err(e.to_string()))?;
@@ -102,11 +102,12 @@ pub(crate) fn wrong_uuid_version(value: &Value) -> Option<(&'static str, usize, 
 	}
 }
 
-fn args_shape(input_types: &[ValueType]) -> Result<RowShape, String> {
+fn args_shape(input_types: &[TypeSpec]) -> Result<RowShape, String> {
 	let fields = input_types
 		.iter()
+		.map(|spec| &spec.value_type)
 		.enumerate()
-		.map(|(index, value_type)| match value_type.inner_type() {
+		.map(|(index, value_type)| match value_type {
 			ValueType::List(_)
 			| ValueType::Record(_)
 			| ValueType::Tuple(_)

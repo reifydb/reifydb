@@ -60,10 +60,10 @@ pub(crate) fn create_primary_key(
 
 		let ty = column.constraint.get_type();
 		if column.dictionary_id.is_some()
+			|| column.constraint.is_optional()
 			|| matches!(
 				ty,
-				ValueType::Option(_)
-					| ValueType::Decimal { .. } | ValueType::Utf8
+				ValueType::Decimal { .. } | ValueType::Utf8
 					| ValueType::Blob | ValueType::Any | ValueType::List(_)
 					| ValueType::Record(_) | ValueType::Tuple(_)
 					| ValueType::Digest { .. }

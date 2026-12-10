@@ -91,11 +91,8 @@ impl Aggregation {
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		for (index, name) in self.group_names.iter().enumerate() {
-			let declared = self.output_layout.columns()[index]
-				.field_type
-				.value_type
-				.clone()
-				.filter(|value_type| !matches!(value_type.inner_type(), ValueType::Any));
+			let declared = Some(self.output_layout.columns()[index].field_type.value_type.clone())
+				.filter(|value_type| *value_type != ValueType::Any);
 			column_type(name, declared, rows.iter().map(|row| &row.group_values[index]))?;
 		}
 		let outputs = self.output_values(rows, &slot_types)?;
@@ -127,7 +124,7 @@ impl Aggregation {
 					.map(|&slot| match &row.slot_values[slot] {
 						Value::None {
 							..
-						} => Value::none_of(slot_types[slot].inner_type().clone()),
+						} => Value::none_of(slot_types[slot].clone()),
 						value => value.clone(),
 					})
 					.collect()
@@ -148,13 +145,14 @@ impl Aggregation {
 
 	fn evaluated_values(&self, rows: &[&EmitRow], slot_types: &[ValueType]) -> Result<Vec<Vec<Value>>, ValueError> {
 		let layout = RowLayout::overlay(slot_types.iter().enumerate().map(|(slot, value_type)| {
-			let optional = !value_type.is_option()
-				&& rows.iter().any(|row| matches!(row.slot_values[slot], Value::None { .. }));
-			let value_type = match optional {
-				true => ValueType::Option(Box::new(value_type.clone())),
-				false => value_type.clone(),
+			let field_type = FieldType {
+				value_type: value_type.clone(),
+				optional: rows.iter().any(|row| matches!(row.slot_values[slot], Value::None { .. })),
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			};
-			(synthetic_aggregate_column_name(slot), FieldType::from(value_type))
+			(synthetic_aggregate_column_name(slot), field_type)
 		}))?;
 		let session = self.eval_session();
 		let exprs = self

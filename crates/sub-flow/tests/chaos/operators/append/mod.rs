@@ -5,7 +5,6 @@ pub mod oracle;
 pub mod workload;
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_flow::operator::append::{AppendOperator, lane::AppendLanes};
 use reifydb_testing_chaos::{
@@ -21,7 +20,7 @@ use crate::{
 	framework::harness::Harness,
 	operators::append::{
 		oracle::AppendOracle,
-		workload::{APPEND_OPERATOR, AppendWorkload, input},
+		workload::{APPEND_OPERATOR, AppendWorkload, input, input_layout},
 	},
 };
 
@@ -30,7 +29,7 @@ pub const APPEND_INPUTS: usize = 2;
 pub fn build() -> AppendOperator {
 	let operators: Vec<OperatorId> = (0..APPEND_INPUTS).map(input).collect();
 	let lanes = AppendLanes::new(APPEND_OPERATOR, 1, [Some(0), Some(1)]);
-	AppendOperator::new(APPEND_OPERATOR, Some(RowLayout::empty()), operators, lanes)
+	AppendOperator::new(APPEND_OPERATOR, Some(input_layout()), operators, lanes)
 }
 
 #[derive(Debug, Clone)]

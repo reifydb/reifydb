@@ -69,8 +69,6 @@ pub(crate) fn series_tag_slot(layout: &RowLayout, has_tag: bool) -> Option<RowSl
 	}
 	layout.user_columns()
 		.find(|column| column.name == "tag")
-		.filter(|column| {
-			column.field_type.value_type.as_ref().map(ValueType::inner_type) == Some(&ValueType::Uint8)
-		})
+		.filter(|column| column.field_type.value_type == ValueType::Uint8)
 		.map(|column| column.slot)
 }

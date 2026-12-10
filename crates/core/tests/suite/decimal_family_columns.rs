@@ -12,7 +12,7 @@ use reifydb_value::value::{
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},
 	decimal::Decimal,
 	row_number::RowNumber,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::smallvec;
 
@@ -35,8 +35,11 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 	let layout = RowLayout::new(vec![LayoutColumn {
 		name: "d".to_string(),
 		field_type: FieldType {
-			value_type: Some(shape.fields()[0].constraint.get_type()),
-			..FieldType::default()
+			value_type: shape.fields()[0].constraint.get_type(),
+			optional: false,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 		},
 		slot: RowSlot::Base {
 			base: 0,
@@ -47,7 +50,7 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 	let user_columns: Vec<&LayoutColumn> = layout.user_columns().collect();
 	assert_eq!(user_columns.len(), 1);
 	for (index, ty) in types.iter().enumerate() {
-		assert_eq!(user_columns[index].field_type.value_type.as_ref(), Some(ty));
+		assert_eq!(&user_columns[index].field_type.value_type, ty);
 	}
 	assert_eq!(layout.values(&row)[0].to_string(), "1.250");
 }
@@ -57,7 +60,7 @@ fn a_none_survives_when_a_later_value_widens_the_builder() {
 	// Widening rebuilds the decimal storage; a none before it must not turn into a zero.
 	for wide in ["123.456", "1234567890123456789012345678901234567890.5"] {
 		let (_, column) = typed_column(
-			Some(ValueType::decimal(Precision::new(2), Scale::new(1))),
+			Some(TypeSpec::bare(ValueType::decimal(Precision::new(2), Scale::new(1)))),
 			vec![Value::Decimal(decimal("1.5")), Value::none(), Value::Decimal(decimal(wide))],
 			|row, declared, found| {
 				internal_error!("row {} is a {}, the column is {}", row, found, declared)

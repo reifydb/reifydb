@@ -33,8 +33,11 @@ fn int32() -> (RowLayout, Vec<Row>) {
 	let layout = RowLayout::overlay([(
 		"a".to_string(),
 		FieldType {
-			value_type: Some(ValueType::Int32),
-			..FieldType::default()
+			value_type: ValueType::Int32,
+			optional: false,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 		},
 	)])
 	.unwrap();

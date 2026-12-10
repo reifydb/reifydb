@@ -16,7 +16,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*self.fields()[index].constraint.get_type().inner_type(), ValueType::Utf8);
+			assert_eq!(self.fields()[index].constraint.get_type(), ValueType::Utf8);
 		}
 		self.replace_dynamic_data(row, index, value.as_ref().as_bytes());
 	}
@@ -30,7 +30,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(*field.constraint.get_type().inner_type(), ValueType::Utf8);
+			assert_eq!(field.constraint.get_type(), ValueType::Utf8);
 		}
 
 		let ref_slice = &row[field.offset as usize..field.offset as usize + 8];

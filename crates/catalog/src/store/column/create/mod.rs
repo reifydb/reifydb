@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_value_type};
+use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_type_spec};
 use reifydb_core::{
 	interface::catalog::{object::ObjectId, property::ColumnPropertyKind},
 	key::column::{ColumnKey, ColumnsKey},
@@ -13,13 +13,18 @@ use reifydb_value::{
 		blob::Blob,
 		constraint::{Constraint, TypeConstraint},
 		dictionary::DictionaryId,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
-fn value_type_blob(ty: &ValueType) -> Blob {
+fn value_type_blob(type_constraint: &TypeConstraint) -> Blob {
+	let item = TypeSpec {
+		value_type: type_constraint.get_type(),
+		optional: type_constraint.is_optional(),
+	};
 	let mut bytes = Vec::new();
-	encode_value_type(ty, &mut bytes).unwrap_or_else(|error| panic!("column type {ty} cannot be encoded: {error}"));
+	encode_type_spec(&item, &mut bytes)
+		.unwrap_or_else(|error| panic!("column type {item} cannot be encoded: {error}"));
 	Blob::from(bytes)
 }
 
@@ -120,6 +125,12 @@ impl CatalogStore {
 			return Ok(column_to_create.constraint.clone());
 		}
 		Ok(match Self::find_dictionary(&mut Transaction::Admin(&mut *txn), dict_id)? {
+			Some(dictionary) if column_to_create.constraint.is_optional() => {
+				TypeConstraint::optional_with_constraint(
+					column_to_create.constraint.get_type(),
+					Constraint::Dictionary(dict_id, dictionary.id_type),
+				)
+			}
 			Some(dictionary) => TypeConstraint::with_constraint(
 				column_to_create.constraint.get_type(),
 				Constraint::Dictionary(dict_id, dictionary.id_type),
@@ -181,7 +192,7 @@ impl CatalogStore {
 		column::set_id(&mut row, u64::from(id));
 		column::set_object(&mut row, u64::from(object));
 		column::set_name(&mut row, &column_to_create.column);
-		column::set_value_type(&mut row, &value_type_blob(&column_to_create.constraint.get_type()));
+		column::set_value_type(&mut row, &value_type_blob(&column_to_create.constraint));
 		column::set_index(&mut row, u8::from(column_to_create.index));
 		column::set_auto_increment(&mut row, column_to_create.auto_increment);
 		column::set_constraint(&mut row, &constraint_blob(&column_to_create.constraint));

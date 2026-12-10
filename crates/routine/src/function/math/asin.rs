@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::{
 	math::value::{is_none, numeric_f64},
@@ -42,7 +42,7 @@ impl<'a> Routine<FunctionContext<'a>> for Asin {
 		false
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
 		optional_return_type(ValueType::Float64, args)
 	}
 

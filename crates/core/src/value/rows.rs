@@ -7,7 +7,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		decimal::widen::{integer_digits, widened_decimal},
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use smallvec::SmallVec;
@@ -31,19 +31,19 @@ pub fn typed_rows(columns: Vec<(String, FieldType, Vec<Value>)>) -> Result<(RowL
 }
 
 pub fn typed_column(
-	declared: Option<ValueType>,
+	declared: Option<TypeSpec>,
 	values: Vec<Value>,
 	mismatch: impl Fn(usize, &ValueType, &ValueType) -> ValueError,
 ) -> Result<(FieldType, Vec<Value>), ValueError> {
-	let first = declared.or_else(|| values.iter().find(|value| !is_none(value)).map(Value::get_type));
-	let Some(mut column) = first else {
-		return Ok((FieldType::default(), values.into_iter().map(|_| Value::none()).collect()));
+	let first = declared
+		.or_else(|| values.iter().find(|value| !is_none(value)).map(|value| TypeSpec::bare(value.get_type())));
+	let Some(TypeSpec {
+		value_type: mut column,
+		mut optional,
+	}) = first
+	else {
+		return Ok((FieldType::optional_any(), values.into_iter().map(|_| Value::none()).collect()));
 	};
-	let mut optional = false;
-	while let ValueType::Option(inner) = column {
-		optional = true;
-		column = *inner;
-	}
 	column = match column {
 		ValueType::Enum(_) => return Err(internal_error!("an inline row column can not be an enum")),
 		ValueType::Tuple(_) => ValueType::Any,
@@ -103,10 +103,10 @@ pub fn typed_column(
 			Some(value) => Ok(value),
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
-	let field_type = FieldType::from(match optional {
-		true if column != ValueType::Any => ValueType::Option(Box::new(column)),
-		_ => column,
-	});
+	let field_type = FieldType {
+		optional,
+		..FieldType::from(column)
+	};
 	Ok((field_type, values))
 }
 

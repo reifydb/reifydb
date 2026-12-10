@@ -24,7 +24,7 @@ use reifydb_core::{
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		constraint::{precision::Precision, scale::Scale},
+		constraint::{Constraint, bytes::FieldBytes, precision::Precision, scale::Scale},
 		value_type::ValueType,
 	},
 };
@@ -454,6 +454,7 @@ fn test_cast() {
 		to: TypeExpression {
 			ty: ValueType::Int32,
 			fragment: internal_fragment("Int32"),
+			optional: false,
 			constraint: None,
 		},
 		fragment: Fragment::None,
@@ -466,6 +467,59 @@ fn test_cast() {
 	);
 
 	let recovered = from_json(&json).unwrap();
+	assert_eq!(to_json(&recovered), json);
+}
+
+#[test]
+fn test_cast_to_optional() {
+	// The optional bit must survive the round trip, otherwise a cast to Option(T) decodes as a bare cast.
+	let expr = Expression::Cast(CastExpression {
+		expression: Box::new(column_expr("value")),
+		to: TypeExpression {
+			ty: ValueType::Utf8,
+			fragment: internal_fragment("Utf8"),
+			optional: true,
+			constraint: Some(Constraint::BytesMax(FieldBytes::new(16))),
+		},
+		fragment: Fragment::None,
+	});
+
+	let json = to_json(&expr);
+	assert_eq!(
+		json,
+		r#"{"type":"cast","expression":{"type":"column","namespace":"_context","object":"_context","name":"value"},"to":"Option(Utf8(16))"}"#
+	);
+
+	let recovered = from_json(&json).unwrap();
+	let Expression::Cast(cast) = &recovered else {
+		panic!("expected a cast, got {:?}", recovered);
+	};
+	assert_eq!(cast.to.ty, ValueType::Utf8);
+	assert!(cast.to.optional);
+	assert_eq!(cast.to.constraint, Some(Constraint::BytesMax(FieldBytes::new(16))));
+	assert_eq!(to_json(&recovered), json);
+}
+
+#[test]
+fn test_type_expression_to_optional() {
+	// The optional bit and the byte bound must survive the round trip, otherwise Option(Utf8(16)) decodes as Utf8.
+	let expr = Expression::Type(TypeExpression {
+		ty: ValueType::Utf8,
+		fragment: internal_fragment("Utf8"),
+		optional: true,
+		constraint: Some(Constraint::BytesMax(FieldBytes::new(16))),
+	});
+
+	let json = to_json(&expr);
+	assert_eq!(json, r#"{"type":"type","ty":"Option(Utf8(16))"}"#);
+
+	let recovered = from_json(&json).unwrap();
+	let Expression::Type(ty) = &recovered else {
+		panic!("expected a type expression, got {:?}", recovered);
+	};
+	assert_eq!(ty.ty, ValueType::Utf8);
+	assert!(ty.optional);
+	assert_eq!(ty.constraint, Some(Constraint::BytesMax(FieldBytes::new(16))));
 	assert_eq!(to_json(&recovered), json);
 }
 
@@ -714,6 +768,7 @@ fn test_type_expression() {
 	let expr = Expression::Type(TypeExpression {
 		ty: ValueType::Utf8,
 		fragment: internal_fragment("Utf8"),
+		optional: false,
 		constraint: None,
 	});
 
@@ -730,6 +785,7 @@ fn test_family_type_expression_keeps_its_parameters() {
 		let expr = Expression::Type(TypeExpression {
 			ty: ty.clone(),
 			fragment: internal_fragment("t"),
+			optional: false,
 			constraint: None,
 		});
 		let Expression::Type(recovered) = from_json(&to_json(&expr)).unwrap() else {

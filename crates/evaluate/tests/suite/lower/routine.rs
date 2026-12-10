@@ -11,7 +11,10 @@ use reifydb_routine_abi::{
 	registry::Routines,
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+};
 
 use crate::lower::{
 	common::{
@@ -102,7 +105,7 @@ fn arity_mismatch_matches_the_old_path() {
 fn all_none_args_match_the_old_path() {
 	// An all-none argument must short-circuit to a typed none column, never reach the routine body.
 	let mut recorded = Recorded::inline(&[
-		"\"math::abs(a)\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"math::abs(a)\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(0); 3]), vec![false; 3])]);
@@ -119,12 +122,15 @@ fn all_none_args_match_the_old_path() {
 fn a_routine_over_a_nullable_column_without_nones_declares_the_old_field() {
 	// No none in the rows means no widening at evaluate, so the declared field alone must be nullable.
 	let mut recorded = Recorded::inline(&[
-		"\"math::abs(a)\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1\", \"2\"]",
+		"\"math::abs(a)\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"1\", \"2\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![col(
-		"a",
-		ValueType::Option(Box::new(ValueType::Int32)),
+	let input = batch(vec![(
+		"a".to_string(),
+		FieldType {
+			optional: true,
+			..FieldType::from(ValueType::Int32)
+		},
 		vec![Value::Int32(1), Value::Int32(-2)],
 	)]);
 	let expression = call("math::abs", vec![column("a")]);
@@ -140,9 +146,9 @@ fn a_routine_over_a_nullable_column_without_nones_declares_the_old_field() {
 fn seeded_rng_uuid_v4_sequence_matches_the_old_path() {
 	// The routine must draw from the shared rng, never a copy, otherwise a seeded run repeats uuids.
 	let mut recorded = Recorded::inline(&[
-		"\"uuid::v4()\" FieldType { value_type: Some(Uuid4), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9\", \"5e831ca1-477e-4b21-9e3a-ba7a1f21d500\", \"37ae6bd2-3910-41ee-89ac-4e992e019381\"]",
-		"\"uuid::v4()\" FieldType { value_type: Some(Uuid4), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"a2242722-6377-4c86-bd51-ad3f130af08a\", \"d13451de-7160-4fa2-b230-76fd782de967\", \"ea9f11f8-dfb0-4a08-a881-0f9ea39c3a6a\"]",
-		"\"uuid::v4()\" FieldType { value_type: Some(Uuid4), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9\", \"5e831ca1-477e-4b21-9e3a-ba7a1f21d500\", \"37ae6bd2-3910-41ee-89ac-4e992e019381\"]",
+		"\"uuid::v4()\" FieldType { value_type: Uuid4, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9\", \"5e831ca1-477e-4b21-9e3a-ba7a1f21d500\", \"37ae6bd2-3910-41ee-89ac-4e992e019381\"]",
+		"\"uuid::v4()\" FieldType { value_type: Uuid4, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"a2242722-6377-4c86-bd51-ad3f130af08a\", \"d13451de-7160-4fa2-b230-76fd782de967\", \"ea9f11f8-dfb0-4a08-a881-0f9ea39c3a6a\"]",
+		"\"uuid::v4()\" FieldType { value_type: Uuid4, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9\", \"5e831ca1-477e-4b21-9e3a-ba7a1f21d500\", \"37ae6bd2-3910-41ee-89ac-4e992e019381\"]",
 	]);
 	let expression = call("uuid::v4", vec![]);
 	let mixed = Env::with_routines(registry(), RuntimeContext::testing(0, 42));
@@ -161,7 +167,7 @@ fn seeded_rng_uuid_v4_sequence_matches_the_old_path() {
 fn mock_clock_now_reads_the_mock_time() {
 	// The routine must read the context clock, never the wall clock, otherwise a deterministic run drifts.
 	let mut recorded = Recorded::inline(&[
-		"\"clock::now()\" FieldType { value_type: Some(Int64), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1700000000000\", \"1700000000000\"]",
+		"\"clock::now()\" FieldType { value_type: Int64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"1700000000000\", \"1700000000000\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(1_700_000_000_000, 0));
 	let expression = call("clock::now", vec![]);
@@ -176,7 +182,7 @@ fn mock_clock_now_reads_the_mock_time() {
 fn is_type_with_a_type_argument_matches_the_old_path() {
 	// A type-named argument must lower to a type literal, never to a lookup of a column that does not exist.
 	let mut recorded = Recorded::inline(&[
-		"\"is::type(a, int32)\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"true\"]",
+		"\"is::type(a, int32)\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)])]);
@@ -225,7 +231,7 @@ impl<'a> Routine<FunctionContext<'a>> for ListOfKeys {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::List(Box::new(ValueType::Uint16))
+		ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16)))
 	}
 
 	fn execute(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
@@ -257,7 +263,10 @@ fn a_routine_returning_a_typed_list_plans_and_keeps_its_list_type() {
 	let (_, field, array) = env.lowered(&call("test::keys", vec![]), rows(3)).unwrap();
 
 	assert_eq!(array.len(), 3);
-	assert_eq!(field.value_type, Some(ValueType::List(Box::new(ValueType::Uint16))));
+	assert_eq!(
+		(field.value_type.clone(), field.optional),
+		(ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16))), false)
+	);
 }
 
 struct CountedPrepare {
@@ -361,7 +370,7 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
 	// clamp declares float64 for untyped nones but answers an untyped none, so its field must never be declared.
 	let mut recorded = Recorded::inline(&[
-		"\"math::clamp(none, none, none)\" FieldType { value_type: None, bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\"]",
+		"\"math::clamp(none, none, none)\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("math::clamp", vec![none(), none(), none()]);
@@ -370,7 +379,7 @@ fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
 	let old = recorded.old(&env, &expression, rows(2)).unwrap();
 
 	assert_eq!(lowered, old);
-	assert_eq!(lowered.1.value_type, None);
+	assert_eq!((lowered.1.value_type.clone(), lowered.1.optional), (ValueType::Any, true));
 }
 
 #[test]
@@ -496,7 +505,7 @@ fn a_none_argument_reaches_an_outer_routine_as_an_option() {
 	// meta::type reads its argument field, so a declared int32 where the kernel answers Option(int32) shows the
 	// wrong type.
 	let mut recorded = Recorded::inline(&[
-		"\"meta::type(math::mod(cast(7, type), none))\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"Option(Int32)\"]",
+		"\"meta::type(math::mod(cast(7, type), none))\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"Option(Int32)\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::mod", vec![cast(number("7"), ValueType::Int32), none()])]);
@@ -512,7 +521,7 @@ fn a_none_argument_reaches_an_outer_routine_as_an_option() {
 fn an_untyped_none_first_argument_takes_the_other_arguments_type() {
 	// The kernel sees an untyped none as any and promotes to the other side, so the plan must not answer any.
 	let mut recorded = Recorded::inline(&[
-		"\"math::power(none, cast(3, type))\" FieldType { value_type: Some(Option(Uint64)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\"]",
+		"\"math::power(none, cast(3, type))\" FieldType { value_type: Uint64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("math::power", vec![none(), cast(number("3"), ValueType::Uint64)]);
@@ -558,7 +567,14 @@ fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_th
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::add_none", vec![column("a"), column("a")])]);
-	let without_none = batch(vec![col("a", ValueType::Option(Box::new(ValueType::Int8)), vec![Value::Int8(1); 3])]);
+	let without_none = batch(vec![(
+		"a".to_string(),
+		FieldType {
+			optional: true,
+			..FieldType::from(ValueType::Int8)
+		},
+		vec![Value::Int8(1); 3],
+	)]);
 	let with_none = batch(vec![nullable_column("a", (Value::Int8(1), Value::Int8(2)))]);
 
 	let without = strings(&env.lowered(&expression, without_none).unwrap());

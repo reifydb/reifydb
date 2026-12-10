@@ -22,6 +22,7 @@ use reifydb_value::{
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
+			type_spec::TypeSpec,
 		},
 	},
 };
@@ -39,6 +40,15 @@ pub fn field_label(name: &str, field_type: &FieldType) -> String {
 
 pub fn strip_dollar_prefix(name: &str) -> &str {
 	name.strip_prefix('$').unwrap_or(name)
+}
+
+pub fn is_untyped_scalar(value: &Value, field_type: &FieldType) -> bool {
+	matches!(
+		value,
+		Value::None {
+			inner: ValueType::Any
+		}
+	) && *field_type == FieldType::optional_any()
 }
 
 #[derive(Debug, Clone)]
@@ -63,9 +73,9 @@ pub trait BodyTyper {
 	}
 }
 
-pub fn widen_integers(left: &ValueType, right: &ValueType) -> Option<ValueType> {
-	let optional = left.is_option() || right.is_option();
-	let (left, right) = (left.inner_type(), right.inner_type());
+pub fn widen_integers(left: &TypeSpec, right: &TypeSpec) -> Option<TypeSpec> {
+	let optional = left.optional || right.optional;
+	let (left, right) = (&left.value_type, &right.value_type);
 	let wider = match (integer_width(left), integer_width(right)) {
 		_ if left == right => left.clone(),
 		(Some((left_signed, left_width)), Some((right_signed, right_width))) if left_signed == right_signed => {
@@ -76,9 +86,9 @@ pub fn widen_integers(left: &ValueType, right: &ValueType) -> Option<ValueType> 
 		}
 		_ => return None,
 	};
-	Some(match optional {
-		true => ValueType::Option(Box::new(wider)),
-		false => wider,
+	Some(TypeSpec {
+		value_type: wider,
+		optional,
 	})
 }
 
@@ -100,10 +110,10 @@ fn integer_width(value_type: &ValueType) -> Option<(bool, u8)> {
 
 pub fn infer_return_type(
 	callable: &Callable,
-	arguments: &[ValueType],
+	arguments: &[TypeSpec],
 	ctx: &EvalContext,
 	typer: &mut dyn BodyTyper,
-) -> Result<ValueType, ValueError> {
+) -> Result<TypeSpec, ValueError> {
 	Infer::new(ctx, typer).return_type(callable, arguments)
 }
 
@@ -181,14 +191,9 @@ impl Variable {
 }
 
 fn own_type(value: &Value) -> FieldType {
-	match value {
-		Value::None {
-			inner: ValueType::Any,
-		} => FieldType::default(),
-		Value::None {
-			inner: ValueType::Option(inner),
-		} => FieldType::from(ValueType::Option(inner.clone())),
-		other => FieldType::from(other.get_type()),
+	FieldType {
+		optional: value.is_none(),
+		..FieldType::from(value.get_type())
 	}
 }
 

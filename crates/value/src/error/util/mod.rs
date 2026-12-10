@@ -11,7 +11,6 @@ pub fn value_max(value: ValueType) -> Cow<'static, str> {
 			precision,
 			scale,
 		} => Cow::Owned(nines(precision.value(), scale.value())),
-		ValueType::Option(inner) => value_max(*inner),
 		other => Cow::Borrowed(fixed_max(other)),
 	}
 }
@@ -25,7 +24,6 @@ pub fn value_range(value: ValueType) -> Cow<'static, str> {
 			let max = nines(precision.value(), scale.value());
 			Cow::Owned(format!("-{max} to {max}"))
 		}
-		ValueType::Option(inner) => value_range(*inner),
 		other => Cow::Borrowed(fixed_range(other)),
 	}
 }
@@ -79,7 +77,6 @@ fn fixed_max(value: ValueType) -> &'static str {
 		ValueType::Decimal {
 			..
 		} => unreachable!(),
-		ValueType::Option(_) => unreachable!(),
 		ValueType::Any => unreachable!(),
 		ValueType::DictionaryId => unreachable!(),
 		ValueType::List(_) => unreachable!(),
@@ -120,7 +117,6 @@ fn fixed_range(value: ValueType) -> &'static str {
 		ValueType::Decimal {
 			..
 		} => unreachable!(),
-		ValueType::Option(_) => unreachable!(),
 		ValueType::Any => unreachable!(),
 		ValueType::DictionaryId => unreachable!(),
 		ValueType::List(_) => unreachable!(),

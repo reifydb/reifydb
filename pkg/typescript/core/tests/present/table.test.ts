@@ -9,7 +9,7 @@ describe('formatValue', () => {
         // reifydb has no null - the shell used to print the literal string "undefined" here
         expect(formatValue(null)).toBe('none');
         expect(formatValue(undefined)).toBe('none');
-        expect(formatValue(new NoneValue())).toBe('none');
+        expect(formatValue(new NoneValue('Int32'))).toBe('none');
     });
 
     it('renders a bigint without throwing', () => {
@@ -24,7 +24,7 @@ describe('valueRole', () => {
     });
 
     it('treats a missing value as none', () => {
-        expect(valueRole(new NoneValue())).toBe('none');
+        expect(valueRole(new NoneValue('Int32'))).toBe('none');
         expect(valueRole(undefined)).toBe('none');
     });
 });
@@ -41,7 +41,7 @@ describe('inferColumns', () => {
     it('skips leading none values when deciding a column type', () => {
         // one missing value at the top must not flip the whole column to left-aligned text
         const columns = inferColumns([
-            {age: new NoneValue()},
+            {age: new NoneValue('Int32')},
             {age: new Int32Value(34)},
         ]);
         expect(columns[0].align).toBe('right');

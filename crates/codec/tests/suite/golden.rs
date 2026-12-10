@@ -12,7 +12,7 @@ use reifydb_codec::{
 	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
-	value::encode_value,
+	value::{decode_value, encode_value},
 };
 use reifydb_value::value::{
 	Value,
@@ -27,7 +27,7 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::SmallVec;
 
@@ -66,14 +66,10 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 	vec![
 		("value/none_any.bin", Value::none()),
 		("value/none_duration.bin", Value::none_of(ValueType::Duration)),
-		("value/none_option_duration.bin", Value::none_of(ValueType::Option(Box::new(ValueType::Duration)))),
 		(
-			"value/none_option3_duration.bin",
-			Value::none_of(ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Option(
-				Box::new(ValueType::Duration),
-			)))))),
+			"value/none_record.bin",
+			Value::none_of(ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))])),
 		),
-		("value/none_record.bin", Value::none_of(ValueType::Record(vec![("a".to_string(), ValueType::Int32)]))),
 		("value/boolean_true.bin", Value::Bool(true)),
 		("value/float32.bin", Value::Float32(OrderedF32::try_from(3.5f32).unwrap())),
 		("value/float64.bin", Value::Float64(OrderedF64::try_from(-2.25f64).unwrap())),
@@ -100,7 +96,6 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 		("value/any_int32.bin", Value::Any(Box::new(Value::Int32(5)))),
 		("value/any_none_duration.bin", Value::Any(Box::new(Value::none_of(ValueType::Duration)))),
 		("value/dictionary_id_u2.bin", Value::DictionaryId(DictionaryEntryId::U2(300))),
-		("value/type_option_int32.bin", Value::Type(ValueType::Option(Box::new(ValueType::Int32)))),
 		(
 			"value/list_mixed.bin",
 			Value::List(vec![
@@ -126,7 +121,6 @@ fn golden_value_codec() {
 fn golden_key_codec() {
 	let cases: Vec<(&str, Value)> = vec![
 		("key/none_any.bin", Value::none()),
-		("key/none_option_duration.bin", Value::none_of(ValueType::Option(Box::new(ValueType::Duration)))),
 		("key/boolean_true.bin", Value::Bool(true)),
 		("key/int32_positive.bin", Value::Int32(42)),
 		("key/int32_negative.bin", Value::Int32(-42)),
@@ -148,12 +142,16 @@ fn golden_key_codec() {
 #[test]
 fn golden_rbcf_frames() {
 	// A bare Any column can not hold a none, so the anys column must carry its option layer.
-	let concrete_columns: Vec<(&str, ValueType, Vec<Value>)> = vec![
-		("bools", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false), Value::Bool(true)]),
-		("ints", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
+	let concrete_columns: Vec<(&str, FieldType, Vec<Value>)> = vec![
+		(
+			"bools",
+			FieldType::from(ValueType::Bool),
+			vec![Value::Bool(true), Value::Bool(false), Value::Bool(true)],
+		),
+		("ints", FieldType::from(ValueType::Int32), vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]),
 		(
 			"texts",
-			ValueType::Utf8,
+			FieldType::from(ValueType::Utf8),
 			vec![
 				Value::Utf8("a".to_string()),
 				Value::Utf8("bb".to_string()),
@@ -162,7 +160,7 @@ fn golden_rbcf_frames() {
 		),
 		(
 			"anys",
-			ValueType::Option(Box::new(ValueType::Any)),
+			FieldType::optional_any(),
 			vec![
 				Value::Any(Box::new(Value::Int32(9))),
 				Value::none(),
@@ -171,7 +169,7 @@ fn golden_rbcf_frames() {
 		),
 	];
 	let layout = RowLayout::overlay(
-		concrete_columns.iter().map(|(name, value_type, _)| (name.to_string(), value_type.clone().into())),
+		concrete_columns.iter().map(|(name, field_type, _)| (name.to_string(), field_type.clone())),
 	)
 	.unwrap();
 	let rows = (0..3)
@@ -214,7 +212,6 @@ fn golden_key_codec_decodes() {
 	// The write pin proves bytes out only; without this the read path could drift and no fixture would notice.
 	let cases: Vec<(&str, Value)> = vec![
 		("key/none_any.bin", Value::none()),
-		("key/none_option_duration.bin", Value::none_of(ValueType::Option(Box::new(ValueType::Duration)))),
 		("key/boolean_true.bin", Value::Bool(true)),
 		("key/int32_positive.bin", Value::Int32(42)),
 		("key/int32_negative.bin", Value::Int32(-42)),
@@ -236,4 +233,10 @@ fn golden_key_codec_decodes() {
 		assert_eq!(decoded, value, "golden fixture {path} must decode back to the value it was written from");
 		assert!(de.is_empty(), "golden fixture {path} must be consumed exactly, with no trailing bytes");
 	}
+}
+
+#[test]
+fn a_none_whose_inner_type_carries_the_optional_bit_does_not_decode() {
+	// A none's inner type is always bare, so bit 6 on its typeinfo byte must be refused, not dropped.
+	assert!(decode_value(&[0x00, 0x52]).is_err(), "a none of an optional Duration must not decode");
 }

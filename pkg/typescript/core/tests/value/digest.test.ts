@@ -293,14 +293,14 @@ describe('digest decode and encode', () => {
         expect(value).toBeInstanceOf(DigestValue);
         expect(value.toString()).toBe('digest(n: 7)');
 
-        const none = decode({type: {Option: FLOAT64}, value: noneMarker(0)});
+        const none = decode({type: {Option: FLOAT64}, value: noneMarker()});
         expect(none).toBeInstanceOf(NoneValue);
         expect((none as NoneValue).innerType).toEqual(FLOAT64);
     });
 
     it('rejects a none payload in a digest column that is not an option', () => {
         // Other legacy types turn this into an empty value; a digest must never pretend to hold count 0.
-        expect(() => decode({type: FLOAT64, value: noneMarker(0)})).toThrow('as Digest(Float64, 0.01)');
+        expect(() => decode({type: FLOAT64, value: noneMarker()})).toThrow('none marker for non-Option type Digest(Float64, 0.01)');
     });
 
     it('decodes the rows of a JSON envelope', () => {
@@ -327,7 +327,7 @@ describe('digest decode and encode', () => {
         const wireType = {id: 'Digest', underlying: {id: 'Float64'}, accuracy: 10000};
         expect(encodeParams([digest])).toEqual([{type: wireType, value: SAMPLE_HEX}]);
         expect(encodeParams({d: Option.some(digest)})).toEqual({d: {type: {id: 'Option', underlying: wireType}, value: SAMPLE_HEX}});
-        expect(encodeParams([Option.none(FLOAT64)])).toEqual([{type: {id: 'Option', underlying: wireType}, value: noneMarker(0)}]);
+        expect(encodeParams([Option.none(FLOAT64)])).toEqual([{type: {id: 'Option', underlying: wireType}, value: noneMarker()}]);
     });
 
     it('names the digest type when an option of digest is unwrapped as none', () => {

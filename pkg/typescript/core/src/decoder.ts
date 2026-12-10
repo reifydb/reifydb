@@ -6,28 +6,25 @@ import {
     TimeValue, Uint8Value, Uint16Value, Uint32Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
     ListValue, RecordValue,
-    Value, TypeValuePair, Type, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType, unwrapOptionType, optionDepth, innerOfOption,
+    Value, TypeValuePair, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType, innerOfOption,
     fixedPointTypeName, isFixedPointType
 } from './value';
-import {noneMarkerDepth, ROW_NUMBER_KEY} from './constant';
+import {describeType} from './value/describe-type';
+import {NONE_VALUE, ROW_NUMBER_KEY} from './constant';
 import {Column} from './types';
 
 
-function stripOptionLayers(type: Type, layers: number): Type {
-    return layers === 0 || !isOptionType(type) ? type : stripOptionLayers(innerOfOption(type), layers - 1);
-}
-
 export function decode(pair: TypeValuePair): Value {
     if (isOptionType(pair.type)) {
-        const noneAt = typeof pair.value === 'string' ? noneMarkerDepth(pair.value) : undefined;
-        if (noneAt === undefined) {
-            return decode({type: unwrapOptionType(pair.type), value: pair.value});
+        const inner = innerOfOption(pair.type);
+        if (isOptionType(inner)) {
+            throw new Error('`Option` cannot hold an optional type');
         }
-        const depth = optionDepth(pair.type);
-        if (noneAt >= depth) {
-            throw new Error(`none under ${noneAt} Some layers cannot fit an option of depth ${depth}`);
-        }
-        return new NoneValue(stripOptionLayers(pair.type, noneAt + 1));
+        return pair.value === NONE_VALUE ? new NoneValue(inner) : decode({type: inner, value: pair.value});
+    }
+
+    if (pair.value === NONE_VALUE) {
+        throw new Error(`none marker for non-Option type ${describeType(pair.type)}`);
     }
 
     if (isEnumType(pair.type)) {
@@ -119,8 +116,6 @@ export function decode(pair: TypeValuePair): Value {
             return Uint64Value.parse(value);
         case "Uint128":
             return Uint128Value.parse(value);
-        case "None":
-            return NoneValue.parse(value);
         case "Utf8":
             return Utf8Value.parse(value);
         case "Uuid4":

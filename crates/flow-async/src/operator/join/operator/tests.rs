@@ -73,7 +73,12 @@ use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
-	value::{Value, dictionary::DictionaryEntryId, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		Value,
+		dictionary::DictionaryEntryId,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{
@@ -147,9 +152,9 @@ fn txn_at(engine: &TestEngine, step: u64) -> DeferredTransaction {
 
 fn key_layout() -> RowLayout {
 	layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 
@@ -1009,10 +1014,10 @@ fn forgotten_right_rows_enumerate_their_groups_left_side_once_not_once_each() {
 
 fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> SideRows {
 	let layout = layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::DateTime),
-		(SystemColumn::Sequence.name(), ValueType::Uint64),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Sequence.name(), TypeSpec::bare(ValueType::Uint64)),
 	]);
 	let rows = keys
 		.iter()
@@ -1142,10 +1147,10 @@ fn left_and_right_driven_updates_emit_one_column_set() {
 fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 	let priced = |keys: &[i32], values: &[i32], numbers: &[u64], at: DateTime| {
 		let layout = layout_of(&[
-			("k", ValueType::Int32),
-			("v", ValueType::Int32),
-			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-			(SystemColumn::Time.name(), ValueType::DateTime),
+			("k", TypeSpec::bare(ValueType::Int32)),
+			("v", TypeSpec::bare(ValueType::Int32)),
+			(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+			(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 		]);
 		let rows = keys
 			.iter()
@@ -1313,9 +1318,9 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 	let mut txn = txn_at(&engine, 100);
 	txn.set_flow_watermark(at_millis(30_000));
 	let layout = layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::Option(Box::new(ValueType::DateTime))),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::optional(ValueType::DateTime)),
 	]);
 	let mixed = rows_of(
 		&layout,

@@ -13,8 +13,15 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -32,8 +39,8 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 
 fn repeat(args: &[Value]) -> Result<Value, RoutineError> {
 	let function = TextRepeat::new();
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(&function, &input_types);
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(&function, &specs);
 	call_value(&function, &mut ctx("text::repeat"), args, None, &declared)
 }
 
@@ -88,7 +95,7 @@ fn text_repeat_rejects_a_non_integer_count_even_with_no_rows() {
 			..
 		} => {
 			assert_eq!(argument_index, 1);
-			assert_eq!(actual, ValueType::Utf8);
+			assert_eq!(actual, TypeSpec::bare(ValueType::Utf8));
 			assert_eq!(expected.len(), 10, "every integer type is named: {expected:?}");
 			assert!(expected.contains(&ValueType::Int128), "int128 is named: {expected:?}");
 		}

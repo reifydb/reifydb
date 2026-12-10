@@ -9,12 +9,12 @@ pub mod tumbling;
 
 use std::sync::Arc;
 
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{common::WindowKind, interface::catalog::flow::OperatorId};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::value::duration::Duration;
 
 pub struct WindowSpec {
@@ -24,7 +24,7 @@ pub struct WindowSpec {
 	pub drop: Option<Duration>,
 }
 
-use crate::operators::routines;
+use crate::{framework::generator, operators::routines};
 
 pub fn build(spec: &WindowSpec, runtime: RuntimeContext) -> WindowOperator {
 	build_immutable(spec, None, runtime)
@@ -34,7 +34,7 @@ pub fn build_immutable(spec: &WindowSpec, immutable: Option<Duration>, runtime: 
 	let operator = OperatorId(1);
 
 	WindowOperator::new(WindowConfig {
-		parent_layout: Some(RowLayout::empty()),
+		parent_layout: Some(row_layout(&generator::shape()).unwrap()),
 		operator,
 		kind: spec.kind.clone(),
 		group_by: parse_expression(spec.group_by).expect("group_by parses"),

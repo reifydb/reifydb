@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, time::Time, value_type::ValueType};
+use reifydb_value::value::{Value, time::Time, value_type::{ValueType, type_spec::TypeSpec}};
 
 const NANOS_PER_DAY: i64 = 86_400_000_000_000;
 
@@ -49,13 +49,13 @@ impl<'a> Routine<FunctionContext<'a>> for TimeSubtract {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Time],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

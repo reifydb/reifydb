@@ -4,15 +4,18 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
-fn column_type(frames: &[Frame], name: &str) -> ValueType {
+fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+	let (_, field_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
-	value_type
+	TypeSpec {
+		value_type: field_type.value_type,
+		optional: field_type.optional,
+	}
 }
 
 fn engine() -> TestEngine {
@@ -31,7 +34,7 @@ fn empty_table_scan_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::items");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -42,7 +45,7 @@ fn map_over_an_empty_table_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::items | map { id }");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -54,7 +57,7 @@ fn empty_deferred_view_scan_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::v");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -66,7 +69,7 @@ fn empty_ringbuffer_scan_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::rb");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -78,7 +81,7 @@ fn empty_queue_scan_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::jobs");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -89,7 +92,7 @@ fn empty_table_scan_keeps_an_optional_column_optional() {
 	let frames = t.query("FROM test::optional");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "x"), ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(column_type(&frames, "x"), TypeSpec::optional(ValueType::Int32));
 }
 
 #[test]
@@ -99,8 +102,8 @@ fn populated_table_scan_reports_the_same_types_as_the_empty_one() {
 	t.command("INSERT test::items [{id: 1}]");
 	t.command("INSERT test::optional [{x: 1}]");
 
-	assert_eq!(column_type(&t.query("FROM test::items"), "id"), ValueType::Int32);
-	assert_eq!(column_type(&t.query("FROM test::optional"), "x"), ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(column_type(&t.query("FROM test::items"), "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(column_type(&t.query("FROM test::optional"), "x"), TypeSpec::optional(ValueType::Int32));
 }
 
 fn notes() -> TestEngine {
@@ -113,8 +116,8 @@ fn notes() -> TestEngine {
 
 fn assert_notes_types(frames: &[Frame]) {
 	assert_eq!(TestEngine::row_count(frames), 0);
-	assert_eq!(column_type(frames, "id"), ValueType::Int32);
-	assert_eq!(column_type(frames, "label"), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(column_type(frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(column_type(frames, "label"), TypeSpec::optional(ValueType::Utf8));
 }
 
 #[test]
@@ -144,7 +147,7 @@ fn map_after_a_filter_matching_nothing_evaluates_on_zero_rows() {
 	let frames = t.query("FROM test::notes | filter id == 3 | map { label, doubled: id * 2 }");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "label"), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(column_type(&frames, "label"), TypeSpec::optional(ValueType::Utf8));
 	assert_eq!(column_type(&frames, "doubled"), column_type(&populated, "doubled"));
 }
 
@@ -200,7 +203,7 @@ fn aggregate_group_key_over_a_filter_matching_nothing_keeps_the_key_type() {
 	let frames = t.query("FROM test::notes | filter id == 3 | aggregate { total: math::count(id) } by { label }");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "label"), ValueType::Option(Box::new(ValueType::Utf8)));
+	assert_eq!(column_type(&frames, "label"), TypeSpec::optional(ValueType::Utf8));
 }
 
 #[test]
@@ -235,5 +238,5 @@ fn udf_in_a_map_after_a_filter_matching_nothing_evaluates_on_zero_rows() {
 	);
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
+	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
 }

@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	Value,
 	date::{Date, month_days::MonthDays},
 	datetime::DateTime,
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub struct DateTimeSubtract {
@@ -76,13 +76,13 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeSubtract {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::DateTime],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

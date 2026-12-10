@@ -129,8 +129,7 @@ fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 		ValueType::DECIMAL,
 		ValueType::Any,
 		ValueType::DictionaryId,
-		ValueType::Option(Box::new(ValueType::Int32)),
-		ValueType::List(Box::new(ValueType::Float64)),
+		ValueType::list_of(ValueType::Float64),
 	];
 	for inner in rejected {
 		let result = Digest::new(inner.clone(), 10_000);
@@ -328,7 +327,6 @@ fn add_value_rejects_a_value_of_another_type() {
 		(Value::Int32(1), ValueType::Int32),
 		(Value::utf8("1"), ValueType::Utf8),
 		(Value::float32(1.0f32), ValueType::Float32),
-		(Value::none_of(ValueType::Float64), ValueType::Option(Box::new(ValueType::Float64))),
 	];
 	for (value, actual) in cases {
 		let added = digest.add_value(&value);
@@ -338,6 +336,19 @@ fn add_value_rejects_a_value_of_another_type() {
 		);
 		assert!(matches!(digest.remove_value(&value), Err(DigestError::InputTypeMismatch { .. })));
 	}
+	let none = Value::none_of(ValueType::Float64);
+	assert!(matches!(
+		digest.add_value(&none),
+		Err(DigestError::NoneValue {
+			expected: ValueType::Float64
+		})
+	));
+	assert!(matches!(
+		digest.remove_value(&none),
+		Err(DigestError::NoneValue {
+			expected: ValueType::Float64
+		})
+	));
 	assert_eq!(digest, before);
 }
 

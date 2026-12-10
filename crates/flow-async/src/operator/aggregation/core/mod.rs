@@ -263,9 +263,9 @@ fn slot_input_type(
 }
 
 fn known_inner_type(field_type: &FieldType) -> Option<ValueType> {
-	match field_type.value_type.as_ref()?.inner_type() {
+	match &field_type.value_type {
 		ValueType::Any => None,
-		inner => Some(inner.clone()),
+		value_type => Some(value_type.clone()),
 	}
 }
 
@@ -318,7 +318,7 @@ fn column_type<'v>(
 	let values: Vec<&Value> = values.collect();
 	match declared {
 		Some(declared) => {
-			let family = type_family(declared.inner_type());
+			let family = type_family(&declared);
 			if let Some(value) =
 				values.iter().find(|value| value_family(value).is_some_and(|got| got != family))
 			{

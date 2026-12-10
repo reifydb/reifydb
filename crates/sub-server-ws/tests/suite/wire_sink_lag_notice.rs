@@ -42,8 +42,11 @@ fn int64_row(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
 	let layout = RowLayout::overlay([(
 		name.to_string(),
 		FieldType {
-			value_type: Some(ValueType::Int64),
-			..FieldType::default()
+			value_type: ValueType::Int64,
+			optional: false,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 		},
 	)])
 	.unwrap();

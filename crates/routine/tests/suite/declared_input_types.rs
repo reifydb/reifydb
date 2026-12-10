@@ -29,13 +29,13 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		identity::IdentityId,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
-type Finalized = (ValueType, Vec<(GroupId, Value)>);
+type Finalized = (TypeSpec, Vec<(GroupId, Value)>);
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -49,8 +49,12 @@ fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	}
 }
 
-fn optional(value_type: ValueType) -> ValueType {
-	ValueType::Option(Box::new(value_type))
+fn optional(value_type: ValueType) -> TypeSpec {
+	TypeSpec::optional(value_type)
+}
+
+fn bare(value_type: ValueType) -> TypeSpec {
+	TypeSpec::bare(value_type)
 }
 
 fn decimal_type(precision: u8, scale: u8) -> ValueType {
@@ -88,11 +92,11 @@ fn column_answer() -> &'static str {
 		.expect("a column answer for every compared call")
 }
 
-fn value_form(function: &dyn Function, types: &[ValueType], args: &[Value]) -> Result<Value, String> {
+fn value_form(function: &dyn Function, types: &[TypeSpec], args: &[Value]) -> Result<Value, String> {
 	function.execute(&mut ctx(types), args).map_err(|error| error.to_string())
 }
 
-fn per_row(function: &dyn Function, types: &[ValueType], values: &[Value]) -> Finalized {
+fn per_row(function: &dyn Function, types: &[TypeSpec], values: &[Value]) -> Finalized {
 	let mut accumulator = function.accumulator(&mut ctx(types), &[]).unwrap().expect("an aggregate");
 	for value in values {
 		accumulator.update(GroupId(0), slice::from_ref(value)).expect("the row update");
@@ -109,7 +113,7 @@ fn ceil_floor_and_round_per_value_raise_when_the_result_outgrows_the_declared_pr
 		"Err(\"function call execution failed: floor of -9.99 is out of range for Decimal(3, 2)\")",
 		"Err(\"function call execution failed: round of 9.99 is out of range for Decimal(3, 2)\")",
 	]);
-	let declared = [decimal_type(3, 2)];
+	let declared = [bare(decimal_type(3, 2))];
 	let cases: [(&dyn Function, &str, &str); 3] = [
 		(&Ceil::new(), "9.99", "ceil of 9.99 is out of range for Decimal(3, 2)"),
 		(&Floor::new(), "-9.99", "floor of -9.99 is out of range for Decimal(3, 2)"),
@@ -134,7 +138,7 @@ fn round_per_value_of_a_none_digit_count_answers_a_none_of_the_declared_decimal(
 	// Without the declared type the none carries the widest precision, never the column's Decimal(10, 2).
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(10), scale: Scale(2) } })"]);
-	let declared = [decimal_type(10, 2), optional(ValueType::Int32)];
+	let declared = [bare(decimal_type(10, 2)), optional(ValueType::Int32)];
 	let args = [decimal("1.25"), Value::none_of(ValueType::Int32)];
 	assert_eq!(value_form(&Round::new(), &declared, &args), Ok(Value::none_of(decimal_type(10, 2))));
 	assert_eq!(format!("{:?}", value_form(&Round::new(), &declared, &args)), column_answer());
@@ -146,7 +150,7 @@ fn a_decimal_multiply_per_value_has_the_result_type_of_the_column_form() {
 	// Decimal(13, 1).
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(13), scale: Scale(1) } })"]);
-	let declared = [decimal_type(3, 1), optional(ValueType::Int32)];
+	let declared = [bare(decimal_type(3, 1)), optional(ValueType::Int32)];
 	let args = [decimal("1.5"), Value::none_of(ValueType::Int32)];
 	assert_eq!(value_form(&Mul::new(), &declared, &args), Ok(Value::none_of(decimal_type(13, 1))));
 	assert_eq!(format!("{:?}", value_form(&Mul::new(), &declared, &args)), column_answer());
@@ -157,7 +161,7 @@ fn a_decimal_multiply_per_value_computes_the_value_of_the_column_form() {
 	// A native kernel that skipped the fit to the result type would answer other digits than the column form.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&["Ok(Decimal(Decimal { unscaled: 3375, scale: 3 }))"]);
-	let declared = [decimal_type(3, 1), decimal_type(4, 2)];
+	let declared = [bare(decimal_type(3, 1)), bare(decimal_type(4, 2))];
 	let args = [decimal("1.5"), decimal("2.25")];
 	let answered = value_form(&Mul::new(), &declared, &args).expect("the product fits");
 	assert_eq!(answered.to_string(), "3.375");
@@ -169,7 +173,7 @@ fn a_decimal_multiply_with_a_fallback_per_value_widens_the_result_type_like_the_
 	// Without the fallback's declared digits the none is typed by the two operands only: Decimal(7, 3).
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(12), scale: Scale(4) } })"]);
-	let declared = [decimal_type(3, 1), optional(decimal_type(4, 2)), decimal_type(12, 4)];
+	let declared = [bare(decimal_type(3, 1)), optional(decimal_type(4, 2)), bare(decimal_type(12, 4))];
 	let args = [decimal("1.5"), Value::none_of(decimal_type(4, 2)), decimal("7.0000")];
 	let answered = value_form(&MulDefault::new(), &declared, &args);
 	assert_eq!(format!("{answered:?}"), column_answer());
@@ -201,10 +205,10 @@ fn min_and_max_per_row_finalize_with_the_declared_decimal_precision() {
 	// Without the declared type the first value sets the type, and a decimal value reports the widest precision.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"(Decimal { precision: Precision(10), scale: Scale(2) }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 }))])",
-		"(Decimal { precision: Precision(10), scale: Scale(2) }, [(GroupId(0), Decimal(Decimal { unscaled: 325, scale: 2 }))])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 }))])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 325, scale: 2 }))])",
 	]);
-	let declared = decimal_type(10, 2);
+	let declared = bare(decimal_type(10, 2));
 	let values = [decimal("3.25"), decimal("1.50"), decimal("2.75")];
 	let cases: [(&dyn Function, &str); 2] = [(&Min::new(), "1.50"), (&Max::new(), "3.25")];
 	for (function, expected) in cases {
@@ -220,12 +224,12 @@ fn accumulators_per_row_finalize_with_the_declared_type_when_no_row_arrives() {
 	// Decimal(76, 6).
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"(Decimal { precision: Precision(10), scale: Scale(2) }, [])",
-		"(Decimal { precision: Precision(10), scale: Scale(2) }, [])",
-		"(Decimal { precision: Precision(76), scale: Scale(2) }, [])",
-		"(Decimal { precision: Precision(76), scale: Scale(6) }, [])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(2) }, optional: false }, [])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(76), scale: Scale(6) }, optional: false }, [])",
 	]);
-	let declared = decimal_type(10, 2);
+	let declared = bare(decimal_type(10, 2));
 	let cases: [&dyn Function; 4] = [&Min::new(), &Max::new(), &Sum::new(), &Avg::new()];
 	for function in cases {
 		let finalized = per_row(function, slice::from_ref(&declared), &[]);
@@ -233,15 +237,15 @@ fn accumulators_per_row_finalize_with_the_declared_type_when_no_row_arrives() {
 		assert!(finalized.1.is_empty(), "no row makes no group");
 	}
 	assert_eq!(per_row(&Min::new(), slice::from_ref(&declared), &[]).0, declared);
-	assert_eq!(per_row(&Sum::new(), slice::from_ref(&declared), &[]).0, decimal_type(Precision::MAX.value(), 2));
+	assert_eq!(per_row(&Sum::new(), slice::from_ref(&declared), &[]).0, bare(decimal_type(Precision::MAX.value(), 2)));
 }
 
 #[test]
 fn accumulators_per_row_without_declared_types_keep_the_type_of_no_input() {
 	// A caller that does not fill the declared types yet must keep the answers it has today.
-	assert_eq!(per_row(&Min::new(), &[], &[]).0, ValueType::Float64);
-	assert_eq!(per_row(&Sum::new(), &[], &[]).0, ValueType::Int128);
-	assert_eq!(per_row(&Min::new(), &[], &[decimal("1.50")]).0, decimal_type(Precision::MAX.value(), 2));
+	assert_eq!(per_row(&Min::new(), &[], &[]).0, bare(ValueType::Float64));
+	assert_eq!(per_row(&Sum::new(), &[], &[]).0, bare(ValueType::Int128));
+	assert_eq!(per_row(&Min::new(), &[], &[decimal("1.50")]).0, bare(decimal_type(Precision::MAX.value(), 2)));
 }
 
 #[test]
@@ -249,11 +253,11 @@ fn stats_digest_per_row_finalizes_with_the_declared_digest_type_when_no_row_arri
 	// Without the type read at creation a merge over no row answers an untyped none column, never the input digest
 	// type.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
-	let _column = column_answers(&["(Digest { inner: Duration, accuracy: 30000 }, [])"]);
-	let declared = ValueType::Digest {
+	let _column = column_answers(&["(TypeSpec { value_type: Digest { inner: Duration, accuracy: 30000 }, optional: false }, [])"]);
+	let declared = bare(ValueType::Digest {
 		inner: Box::new(ValueType::Duration),
 		accuracy: 30000,
-	};
+	});
 	let finalized = per_row(&StatsDigest::new(), slice::from_ref(&declared), &[]);
 	assert_eq!(finalized, (declared.clone(), Vec::new()));
 	assert_eq!(format!("{finalized:?}"), column_answer());
@@ -298,7 +302,7 @@ fn text_repeat_check_types_rejects_a_non_integer_count_before_any_row() {
 			..
 		} => {
 			assert_eq!(argument_index, 1);
-			assert_eq!(actual, ValueType::Utf8);
+			assert_eq!(actual, TypeSpec::bare(ValueType::Utf8));
 			assert_eq!(expected.len(), 10, "every integer type is named: {expected:?}");
 			assert!(expected.contains(&ValueType::Int128), "int128 is named: {expected:?}");
 		}
@@ -310,7 +314,7 @@ fn text_repeat_check_types_rejects_a_non_integer_count_before_any_row() {
 fn text_repeat_check_types_accepts_every_integer_count_and_the_default_accepts_anything() {
 	// A check that refused a valid call would break the statement at bind, before any row could prove it right.
 	let call = Fragment::internal("call");
-	for count in [ValueType::Int8, ValueType::Int128, ValueType::Uint128, optional(ValueType::Int32)] {
+	for count in [ValueType::Int8, ValueType::Int128, ValueType::Uint128, optional(ValueType::Int32).value_type] {
 		assert!(TextRepeat::new().check_types(&call, &[ValueType::Utf8, count]).is_ok());
 	}
 	assert!(Ceil::new().check_types(&call, &[ValueType::Utf8]).is_ok());

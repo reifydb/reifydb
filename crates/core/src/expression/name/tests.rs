@@ -273,6 +273,7 @@ fn canonical_cast_preserves_type() {
 		to: TypeExpression {
 			fragment: frag("Int32"),
 			ty: ValueType::Int32,
+			optional: false,
 			constraint: None,
 		},
 	});
@@ -545,6 +546,7 @@ fn leaf_nodes_produce_nothing() {
 	let ty = Expression::Type(TypeExpression {
 		fragment: frag("Int32"),
 		ty: ValueType::Int32,
+		optional: false,
 		constraint: None,
 	});
 	assert!(collect(&ty).is_empty());
@@ -575,6 +577,7 @@ fn cast_collects_from_inner() {
 		to: TypeExpression {
 			fragment: frag("Int32"),
 			ty: ValueType::Int32,
+			optional: false,
 			constraint: None,
 		},
 	});

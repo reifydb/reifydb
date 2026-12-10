@@ -3,7 +3,7 @@
 
 use reifydb_catalog::vtable::user::UserVTableColumn;
 use reifydb_core::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
 mod domain_spec;
 mod measures;
@@ -72,11 +72,10 @@ pub struct DimensionSpec {
 }
 
 impl DimensionSpec {
-	pub fn buffer_type(&self) -> ValueType {
-		if self.optional {
-			ValueType::Option(Box::new(self.data_type.clone()))
-		} else {
-			self.data_type.clone()
+	pub fn buffer_type(&self) -> TypeSpec {
+		TypeSpec {
+			value_type: self.data_type.clone(),
+			optional: self.optional,
 		}
 	}
 }
@@ -90,11 +89,10 @@ pub struct MeasureSpec {
 }
 
 impl MeasureSpec {
-	pub fn buffer_type(&self) -> ValueType {
-		if self.optional {
-			ValueType::Option(Box::new(self.data_type.clone()))
-		} else {
-			self.data_type.clone()
+	pub fn buffer_type(&self) -> TypeSpec {
+		TypeSpec {
+			value_type: self.data_type.clone(),
+			optional: self.optional,
 		}
 	}
 }

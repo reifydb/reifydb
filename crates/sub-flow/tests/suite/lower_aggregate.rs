@@ -19,7 +19,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	decimal::Decimal,
 	duration::Duration,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
@@ -37,16 +37,16 @@ fn grouped(engine: &TestEngine, by: &str, aggregation: &str) -> Aggregation {
 }
 
 fn rows() -> (RowLayout, Vec<Row>) {
-	let spec: Vec<(&str, ValueType, Vec<Value>)> = vec![
+	let spec: Vec<(&str, TypeSpec, Vec<Value>)> = vec![
 		(
 			"a",
-			ValueType::Option(Box::new(ValueType::Int32)),
+			TypeSpec::optional(ValueType::Int32),
 			vec![Value::Int32(5), Value::none(), Value::Int32(20)],
 		),
-		("s", ValueType::Utf8, vec![Value::Utf8("x".into()), Value::Utf8("y".into()), Value::Utf8("z".into())]),
+		("s", TypeSpec::bare(ValueType::Utf8), vec![Value::Utf8("x".into()), Value::Utf8("y".into()), Value::Utf8("z".into())]),
 		(
 			"d",
-			ValueType::DECIMAL,
+			TypeSpec::bare(ValueType::DECIMAL),
 			vec![
 				Value::Decimal(Decimal::from_str("1.5").unwrap()),
 				Value::Decimal(Decimal::from_str("2.25").unwrap()),
@@ -183,10 +183,16 @@ fn a_computed_group_key_and_a_min_over_a_computed_value_report_their_types() {
 	// A computed group key or min reported as Any fails a lookup on it; RQL cannot name an inline by key.
 	let engine = TestEngine::new();
 	let aggregation = typed_grouped(&engine, "cast(a, utf8)", "m: math::min(cast(a, utf8))");
-	let value_type = |index: usize| aggregation.output_layout.columns()[index].field_type.value_type.clone();
+	let value_type = |index: usize| {
+		let field_type = &aggregation.output_layout.columns()[index].field_type;
+		TypeSpec {
+			value_type: field_type.value_type.clone(),
+			optional: field_type.optional,
+		}
+	};
 
-	assert_eq!(value_type(0), Some(ValueType::Utf8), "the computed group key");
-	assert_eq!(value_type(1), Some(ValueType::Option(Box::new(ValueType::Utf8))), "the min over a computed value");
+	assert_eq!(value_type(0), TypeSpec::bare(ValueType::Utf8), "the computed group key");
+	assert_eq!(value_type(1), TypeSpec::optional(ValueType::Utf8), "the min over a computed value");
 }
 
 #[test]
@@ -195,9 +201,13 @@ fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
 	let engine = TestEngine::new();
 	let output_type = |aggregation: &str| {
 		let aggregation = typed_grouped(&engine, "a", aggregation);
-		aggregation.output_layout.columns()[1].field_type.value_type.clone()
+		let field_type = &aggregation.output_layout.columns()[1].field_type;
+		TypeSpec {
+			value_type: field_type.value_type.clone(),
+			optional: field_type.optional,
+		}
 	};
-	let optional = |value_type: ValueType| Some(ValueType::Option(Box::new(value_type)));
+	let optional = TypeSpec::optional;
 
 	assert_eq!(
 		output_type("s: math::sum(n)"),

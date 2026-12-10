@@ -135,13 +135,13 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 fn violates_constraint(column: &Column, value: &Value, filled: bool) -> bool {
 	let target = column.constraint.get_type();
 	if matches!(value, Value::None { .. }) {
-		return !target.is_option() && !filled;
+		return !column.constraint.is_optional() && !filled;
 	}
 	let bytes_max = match column.constraint.constraint() {
 		Some(Constraint::BytesMax(max)) => Some(usize::from(*max)),
 		_ => None,
 	};
-	match (target.inner_type(), bytes_max, value) {
+	match (target, bytes_max, value) {
 		(ValueType::Utf8, Some(max), Value::Utf8(text)) => text.len() > max,
 		(ValueType::Blob, Some(max), Value::Blob(bytes)) => bytes.len() > max,
 		_ => false,
@@ -205,7 +205,15 @@ pub(crate) fn enforce_write_policies(
 		return Ok(());
 	};
 	let layout = RowLayout::overlay(
-		columns.iter().map(|column| (column.name.clone(), FieldType::from(column.constraint.get_type()))),
+		columns.iter().map(|column| {
+			(
+				column.name.clone(),
+				FieldType {
+					optional: column.constraint.is_optional(),
+					..FieldType::from(column.constraint.get_type())
+				},
+			)
+		}),
 	)?;
 	let policies = evaluator.bind_rows(&compiled, &layout, txn.identity(), false);
 	for values in rows {

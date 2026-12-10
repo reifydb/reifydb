@@ -13,7 +13,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	Value,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 pub struct Count {
@@ -104,11 +104,11 @@ impl Accumulator for CountAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let counts = mem::take(&mut self.counts)
 			.into_iter()
 			.map(|(key, count)| (key, Value::Int64(count)))
 			.collect();
-		Ok((ValueType::Int64, counts))
+		Ok((TypeSpec::bare(ValueType::Int64), counts))
 	}
 }

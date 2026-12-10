@@ -48,7 +48,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		partition::Partition,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -114,14 +114,14 @@ fn put_right(engine: &TestEngine, key: &str, value: i32) -> CommitVersion {
 }
 
 fn left_schema() -> RowLayout {
-	layout_of(&[("lk", ValueType::Utf8)])
+	layout_of(&[("lk", TypeSpec::bare(ValueType::Utf8))])
 }
 
 fn left_layout() -> RowLayout {
 	layout_of(&[
-		("lk", ValueType::Utf8),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("lk", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 
@@ -215,14 +215,14 @@ fn txn_at(engine: &TestEngine, version: CommitVersion) -> DeferredTransaction {
 }
 
 fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> Vec<Row> {
-	let lk = match keys.iter().any(Option::is_none) {
-		true => ValueType::Option(Box::new(ValueType::Utf8)),
-		false => ValueType::Utf8,
+	let lk = TypeSpec {
+		value_type: ValueType::Utf8,
+		optional: keys.iter().any(Option::is_none),
 	};
 	let layout = layout_of(&[
 		("lk", lk),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let rows = keys
 		.iter()
@@ -385,12 +385,12 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	});
 	let storage = view.storage_id();
 	let input_layout = layout_of(&[
-		("k", ValueType::Utf8),
-		("v", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("k", TypeSpec::bare(ValueType::Utf8)),
+		("v", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let mut sink = TableSink::new(OperatorId(OP + 1), view, RuntimeContext::testing(0, 1))
 		.with_input_layout(Some(input_layout.clone()));
@@ -668,10 +668,7 @@ fn a_dictionary_miss_is_no_match_and_the_dictionary_does_not_grow() {
 }
 
 fn id_rows(dictionary: DictionaryId, id: DictionaryEntryId, number: u64, at: DateTime) -> (RowLayout, Vec<Row>) {
-	let typed = |value_type: ValueType| FieldType {
-		value_type: Some(value_type),
-		..FieldType::default()
-	};
+	let typed = FieldType::from;
 	let layout = RowLayout::overlay([
 		(
 			"lk".to_string(),
@@ -846,7 +843,7 @@ fn re_emitting(table: &Table, join_type: JoinType, forget: Option<Duration>) -> 
 }
 
 fn right_rows_layout() -> RowLayout {
-	layout_of(&[("k", ValueType::Utf8)])
+	layout_of(&[("k", TypeSpec::bare(ValueType::Utf8))])
 }
 
 fn right_rows(key: &str) -> Vec<Row> {
@@ -1613,7 +1610,7 @@ fn a_right_change_is_never_dropped_by_the_left_seal() {
 	let second = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, second);
 	txn.set_flow_watermark(at_millis(30_000));
-	let old_right_layout = layout_of(&[("k", ValueType::Utf8), (SystemColumn::Time.name(), ValueType::DateTime)]);
+	let old_right_layout = layout_of(&[("k", TypeSpec::bare(ValueType::Utf8)), (SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime))]);
 	let old_right = rows_of(
 		&old_right_layout,
 		vec![vec![

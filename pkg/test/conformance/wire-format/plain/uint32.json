@@ -9,7 +9,10 @@
               "0",
               "4294967295"
             ],
-            "type": "Uint32"
+            "type": {
+              "optional": false,
+              "value_type": "Uint32"
+            }
           }
         ]
       }
@@ -22,7 +25,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Uint32"
+            "type": {
+              "optional": false,
+              "value_type": "Uint32"
+            }
           }
         ]
       }
@@ -37,7 +43,10 @@
             "payload": [
               "0"
             ],
-            "type": "Uint32"
+            "type": {
+              "optional": false,
+              "value_type": "Uint32"
+            }
           }
         ]
       }
@@ -55,7 +64,8 @@
               "4294967295"
             ],
             "type": {
-              "Option": "Uint32"
+              "optional": true,
+              "value_type": "Uint32"
             }
           }
         ]
@@ -72,7 +82,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Uint32"
+              "optional": true,
+              "value_type": "Uint32"
             }
           }
         ]
@@ -107,7 +118,10 @@
               "4294967295",
               "4294967295"
             ],
-            "type": "Uint32"
+            "type": {
+              "optional": false,
+              "value_type": "Uint32"
+            }
           }
         ]
       }
@@ -126,7 +140,10 @@
               "40",
               "50"
             ],
-            "type": "Uint32"
+            "type": {
+              "optional": false,
+              "value_type": "Uint32"
+            }
           }
         ]
       }

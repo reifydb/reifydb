@@ -20,15 +20,16 @@ fn every_displayed_type_parses_back_to_itself() {
 		ValueType::Int32,
 		ValueType::DECIMAL,
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
-		ValueType::Option(Box::new(ValueType::Utf8)),
-		ValueType::Option(Box::new(ValueType::decimal(Precision::new(12), Scale::new(4)))),
-		ValueType::List(Box::new(ValueType::Option(Box::new(ValueType::Int64)))),
+		ValueType::List(Box::new(TypeSpec::optional(ValueType::Int64))),
 		ValueType::Enum("color".to_string()),
-		ValueType::Tuple(vec![ValueType::Int8, ValueType::decimal(Precision::new(5), Scale::new(1))]),
+		ValueType::Tuple(vec![
+			TypeSpec::bare(ValueType::Int8),
+			TypeSpec::bare(ValueType::decimal(Precision::new(5), Scale::new(1))),
+		]),
 		ValueType::Tuple(Vec::new()),
 		ValueType::Record(vec![
-			("a".to_string(), ValueType::Utf8),
-			("b".to_string(), ValueType::List(Box::new(ValueType::Uint16))),
+			("a".to_string(), TypeSpec::bare(ValueType::Utf8)),
+			("b".to_string(), TypeSpec::bare(ValueType::list_of(ValueType::Uint16))),
 		]),
 		ValueType::Record(Vec::new()),
 		ValueType::Digest {
@@ -58,7 +59,6 @@ fn a_malformed_composite_is_rejected_not_guessed() {
 fn width_switches_from_sixteen_to_thirty_two_bytes_past_precision_thirty_eight() {
 	assert_eq!(ValueType::decimal(Precision::new(38), Scale::new(2)).size(), 16);
 	assert_eq!(ValueType::decimal(Precision::new(39), Scale::new(2)).size(), 32);
-	assert_eq!(ValueType::Option(Box::new(ValueType::DECIMAL)).size(), 32);
 }
 
 #[test]

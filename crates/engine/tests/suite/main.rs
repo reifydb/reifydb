@@ -89,6 +89,7 @@ mod nested_option_types;
 mod nested_read_policy_bypass;
 mod none_operand_expression_types;
 mod ordinal_insert;
+mod optional_partition_prune;
 mod output_rule;
 mod partition_dictionary_scan;
 mod partition_parameter_scan;

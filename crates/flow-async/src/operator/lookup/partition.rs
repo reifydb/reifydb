@@ -93,10 +93,7 @@ impl<'a> PartitionLookup<'a> {
 			.iter()
 			.map(|name| {
 				columns.iter().find(|column| column.name == *name).map(|column| PartitionSlot {
-					target: match column.constraint.get_type() {
-						ValueType::Option(inner) => *inner,
-						other => other,
-					},
+					target: column.constraint.get_type(),
 					dictionary: column.dictionary_id,
 				})
 			})

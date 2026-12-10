@@ -10,7 +10,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, single_row_output};
@@ -32,8 +32,8 @@ impl IdentityInject {
 }
 
 impl Procedure for IdentityInject {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
-		Some(named_columns(&[("identity_id", ValueType::IdentityId)]))
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
+		Some(named_columns(&[("identity_id", TypeSpec::bare(ValueType::IdentityId))]))
 	}
 }
 
@@ -66,7 +66,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for IdentityInject {
 						procedure: Fragment::internal("identity::inject"),
 						argument_index: 0,
 						expected: vec![ValueType::IdentityId],
-						actual: other.get_type(),
+						actual: TypeSpec::bare(other.get_type()),
 					});
 				}
 			},

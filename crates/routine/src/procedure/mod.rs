@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{output::ProcedureOutput, registry::RoutinesConfigurator};
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::type_spec::TypeSpec};
 
 pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesConfigurator {
 	let builder = builder
@@ -44,8 +44,15 @@ pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesC
 	testing::register_testing_native_procedures(builder)
 }
 
-pub(crate) fn named_columns(columns: &[(&str, ValueType)]) -> Vec<(String, ValueType)> {
-	columns.iter().map(|(name, value_type)| (name.to_string(), value_type.clone())).collect()
+pub(crate) fn named_columns(columns: &[(&str, TypeSpec)]) -> Vec<(String, TypeSpec)> {
+	columns.iter().map(|(name, type_spec)| (name.to_string(), type_spec.clone())).collect()
+}
+
+pub(crate) fn value_type_spec(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
 }
 
 pub(crate) fn overlay_row(values: impl IntoIterator<Item = Value>) -> Row {
@@ -54,7 +61,7 @@ pub(crate) fn overlay_row(values: impl IntoIterator<Item = Value>) -> Row {
 
 pub(crate) fn single_row_output<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> ProcedureOutput {
 	let (columns, values): (Vec<_>, Vec<_>) =
-		values.into_iter().map(|(name, value)| ((name.to_string(), value.get_type()), value)).unzip();
+		values.into_iter().map(|(name, value)| ((name.to_string(), value_type_spec(&value)), value)).unzip();
 	ProcedureOutput {
 		columns,
 		rows: vec![overlay_row(values)],

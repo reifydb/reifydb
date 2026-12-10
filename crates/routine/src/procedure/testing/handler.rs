@@ -10,7 +10,7 @@ use reifydb_routine_abi::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
-	value::{Value, value_type::ValueType},
+	value::{Value, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 use crate::procedure::{named_columns, overlay_row};
@@ -32,7 +32,7 @@ impl TestingHandlersInvoked {
 }
 
 impl Procedure for TestingHandlersInvoked {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		None
 	}
 }
@@ -118,14 +118,14 @@ fn build_invocations(invocations: &[CapturedInvocation], filter_name: Option<&st
 
 	ProcedureOutput {
 		columns: named_columns(&[
-			("sequence", ValueType::Uint64),
-			("namespace", ValueType::Utf8),
-			("handler", ValueType::Utf8),
-			("event", ValueType::Utf8),
-			("variant", ValueType::Utf8),
-			("duration", ValueType::Duration),
-			("outcome", ValueType::Utf8),
-			("message", ValueType::Utf8),
+			("sequence", TypeSpec::bare(ValueType::Uint64)),
+			("namespace", TypeSpec::bare(ValueType::Utf8)),
+			("handler", TypeSpec::bare(ValueType::Utf8)),
+			("event", TypeSpec::bare(ValueType::Utf8)),
+			("variant", TypeSpec::bare(ValueType::Utf8)),
+			("duration", TypeSpec::bare(ValueType::Duration)),
+			("outcome", TypeSpec::bare(ValueType::Utf8)),
+			("message", TypeSpec::bare(ValueType::Utf8)),
 		]),
 		rows,
 	}

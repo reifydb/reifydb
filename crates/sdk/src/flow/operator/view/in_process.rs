@@ -184,7 +184,7 @@ fn cell<'r>(row: &'r Row, column: &LayoutColumn, position: usize) -> Result<RowC
 			if !shape.is_defined(bytes, index) {
 				return Ok(RowCell::None);
 			}
-			Ok(match field.constraint.get_type().inner_type() {
+			Ok(match field.constraint.get_type() {
 				ValueType::Utf8 => RowCell::Text(shape.get_utf8(bytes, index)),
 				ValueType::Blob => RowCell::Bytes(shape.get_blob_slice(bytes, index)),
 				_ => RowCell::Value(Cow::Owned(shape.get_value(bytes, index))),
@@ -212,7 +212,7 @@ fn missing_cell(column: &LayoutColumn) -> SdkError {
 }
 
 fn column_type(column: &LayoutColumn) -> ValueType {
-	column.field_type.value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any)
+	column.field_type.value_type.clone()
 }
 
 fn column_read<T: ?Sized>(column: &LayoutColumn, reason: ColumnReadReason) -> SdkError {
@@ -548,7 +548,7 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 
 	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError> {
 		Ok(self.columns.column(name).map(|(_, column)| {
-			column.field_type.value_type.as_ref().map_or(ValueKind::Any, ValueKind::of_type)
+			ValueKind::of_type(&column.field_type.value_type)
 		}))
 	}
 

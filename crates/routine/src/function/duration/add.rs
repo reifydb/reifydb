@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct DurationAdd {
 	info: RoutineInfo,
@@ -40,13 +40,13 @@ impl<'a> Routine<FunctionContext<'a>> for DurationAdd {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Duration],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

@@ -13,7 +13,7 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
+	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(41);
@@ -46,12 +46,12 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 	};
 	let at = DateTime::from_millis(1_000_000);
 	let layout = layout_of(&[
-		("k", ValueType::Int32),
-		("d", ty),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("d", TypeSpec::bare(ty)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let rows = rows_of(
 		&layout,

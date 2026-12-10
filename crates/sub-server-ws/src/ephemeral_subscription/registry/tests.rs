@@ -45,8 +45,11 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 
 fn typed_field(value_type: ValueType) -> FieldType {
 	FieldType {
-		value_type: Some(value_type),
-		..FieldType::default()
+		value_type: value_type,
+		optional: false,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
 	}
 }
 

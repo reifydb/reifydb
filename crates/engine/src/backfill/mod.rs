@@ -38,7 +38,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, partition::ScanPartitions, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, partition::ScanPartitions, system_columns::SystemColumn},
 };
 use smallvec::SmallVec;
 
@@ -274,15 +274,7 @@ impl Scan for TransactionScan<'_> {
 								Some(Value::None {
 									..
 								})
-								| None => Value::none_of(
-									column.field_type
-										.value_type
-										.as_ref()
-										.map(|value_type| {
-											value_type.inner_type().clone()
-										})
-										.unwrap_or(ValueType::Any),
-								),
+								| None => Value::none_of(column.field_type.value_type.clone()),
 								Some(value) => value,
 							}
 						})

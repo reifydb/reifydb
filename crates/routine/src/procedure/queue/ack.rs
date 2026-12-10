@@ -18,7 +18,7 @@ use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_transaction::change::{QueueAckTransition, QueueRowAck, RowChange};
-use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::{ValueType, type_spec::TypeSpec}};
 use tracing::{Span, field::Empty, instrument};
 
 use crate::procedure::{
@@ -50,7 +50,7 @@ impl QueueAck {
 }
 
 impl Procedure for QueueAck {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(outcome_columns())
 	}
 }
@@ -174,8 +174,8 @@ pub(crate) fn record_outcome(
 	]))
 }
 
-pub(crate) fn outcome_columns() -> Vec<(String, ValueType)> {
-	named_columns(&[("status", ValueType::Utf8), ("item", ValueType::Uint64), ("attempt", ValueType::Uint32)])
+pub(crate) fn outcome_columns() -> Vec<(String, TypeSpec)> {
+	named_columns(&[("status", TypeSpec::bare(ValueType::Utf8)), ("item", TypeSpec::bare(ValueType::Uint64)), ("attempt", TypeSpec::bare(ValueType::Uint32))])
 }
 
 fn live_state(ctx: &ProcedureContext<'_, '_>, token: &ClaimToken) -> Result<Option<QueueItemState>, RoutineError> {

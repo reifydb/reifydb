@@ -15,7 +15,7 @@ use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, identity::IdentityId},
+	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
 use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};
@@ -112,10 +112,18 @@ fn evaluate_attribute_value(
 	eval_ctx.target = Some(TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type: attribute.value_type.clone(),
+		column_type: TypeSpec::bare(attribute.value_type.clone()),
 		properties: vec![],
 	});
 	let value = evaluate_for_write(&assignment.value, &eval_ctx)?;
+	if value.is_none() {
+		return Err(CatalogError::IdentityAttributeValueNone {
+			name: assignment.name.text().to_string(),
+			expected: attribute.value_type.clone(),
+			fragment: assignment.value.full_fragment_owned(),
+		}
+		.into());
+	}
 	if value.get_type() != attribute.value_type {
 		return Err(CatalogError::IdentityAttributeValueInvalid {
 			name: assignment.name.text().to_string(),

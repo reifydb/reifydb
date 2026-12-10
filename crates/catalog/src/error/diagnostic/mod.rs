@@ -17,8 +17,9 @@ use crate::error::{
 	diagnostic::{
 		column::{
 			auto_increment_invalid_type, column_already_exists, column_not_found,
-			column_property_already_exists, dictionary_column_unsupported, dictionary_type_mismatch,
-			dictionary_type_unsupported, primary_key_column_not_found, primary_key_empty,
+			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
+			dictionary_type_mismatch, dictionary_type_unsupported, dictionary_value_type_optional,
+			primary_key_column_not_found, primary_key_empty,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -29,10 +30,11 @@ use crate::error::{
 		identity::{
 			authentication_method_host_secret_missing, authentication_method_in_use,
 			authentication_method_not_declared, authentication_method_properties,
-			authentication_properties, identity_attribute_name_invalid,
-			identity_attribute_type_unsupported, identity_attribute_value_invalid, identity_kind_invalid,
-			missing_method_setting, policy_invalid_operation, promote_guest_not_allowed,
-			unknown_authentication_provider, unknown_method_setting,
+			authentication_properties, identity_attribute_name_invalid, identity_attribute_optional,
+			identity_attribute_type_unsupported, identity_attribute_value_invalid,
+			identity_attribute_value_none, identity_kind_invalid, missing_method_setting,
+			policy_invalid_operation, promote_guest_not_allowed, unknown_authentication_provider,
+			unknown_method_setting,
 		},
 		not_found::not_found,
 		object::{in_use, invalid_definition, invalid_relationship, relationship_junction_mismatch},
@@ -73,6 +75,15 @@ impl IntoDiagnostic for CatalogError {
 				actual,
 				fragment,
 			} => identity_attribute_value_invalid(name, expected, actual, fragment),
+			CatalogError::IdentityAttributeValueNone {
+				name,
+				expected,
+				fragment,
+			} => identity_attribute_value_none(name, expected, fragment),
+			CatalogError::IdentityAttributeOptional {
+				name,
+				fragment,
+			} => identity_attribute_optional(name, fragment),
 			CatalogError::IdentityAttributeNameInvalid {
 				name,
 				reason,
@@ -114,6 +125,14 @@ impl IntoDiagnostic for CatalogError {
 				ty,
 				fragment,
 			} => dictionary_type_unsupported(dictionary, ty, fragment),
+			CatalogError::DictionaryValueTypeOptional {
+				dictionary,
+				fragment,
+			} => dictionary_value_type_optional(dictionary, fragment),
+			CatalogError::DictionaryIdTypeOptional {
+				dictionary,
+				fragment,
+			} => dictionary_id_type_optional(dictionary, fragment),
 			CatalogError::DictionaryColumnUnsupported {
 				column,
 				ty,

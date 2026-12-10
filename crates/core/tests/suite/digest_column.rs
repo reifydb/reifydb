@@ -8,7 +8,7 @@ use reifydb_value::{
 		Value,
 		digest::Digest,
 		duration::Duration,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -49,7 +49,7 @@ fn column_of(ty: ValueType, rows: &[Option<Digest>]) -> Result<(FieldType, Vec<V
 			None => Value::none(),
 		})
 		.collect();
-	typed_column(Some(ty), values, |_, declared, found| {
+	typed_column(Some(TypeSpec::bare(ty)), values, |_, declared, found| {
 		internal_error!("cannot push a {} into a {} column", found, declared)
 	})
 }
@@ -74,7 +74,7 @@ fn push_keeps_every_digest_and_none_with_the_column_type() {
 	let (field_type, values) = column_of(digest_type(ValueType::Float64, ACCURACY), &rows).unwrap();
 
 	assert_eq!(values, expected(&rows));
-	assert_eq!(field_type.value_type, Some(ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY)))));
+	assert_eq!((field_type.value_type, field_type.optional), (digest_type(ValueType::Float64, ACCURACY), true));
 	assert!(!matches!(values[0], Value::None { .. })
 		&& matches!(values[1], Value::None { .. })
 		&& !matches!(values[2], Value::None { .. }));

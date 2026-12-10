@@ -43,7 +43,6 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 
 pub fn stored_key_base_type(value_type: &ValueType) -> ValueType {
 	match value_type {
-		ValueType::Option(inner) => stored_key_base_type(inner),
 		ValueType::Tuple(_) => ValueType::Any,
 		other => other.clone(),
 	}
@@ -98,12 +97,7 @@ pub fn extend_stored_key(row: &mut KeySerializer, value: &Value, base_type: &Val
 fn extend_stored_none(row: &mut KeySerializer, base_type: &ValueType) -> Result<(), ValueError> {
 	match base_type {
 		ValueType::Float32 | ValueType::Float64 => {
-			row.extend_raw(&[
-				ValueKind::None.byte(),
-				TypeTag::of_type(base_type)
-					.expect("option nesting in a key none inner exceeds the supported depth")
-					.byte(),
-			]);
+			row.extend_raw(&[ValueKind::None.byte(), TypeTag::of_type(base_type).byte()]);
 		}
 		_ => {
 			row.try_extend_value(&Value::None {

@@ -18,7 +18,7 @@ use reifydb_rql_frontend::{
 use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
 	digest::{Digest, DigestError, literal::parse_accuracy},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 pub mod compiler;
@@ -127,10 +127,12 @@ pub(crate) fn convert_data_type_with_constraints(ast: &AstType) -> Result<TypeCo
 				.into());
 			}
 			let inner_tc = convert_data_type_with_constraints(inner)?;
-			let base_type = ValueType::Option(Box::new(inner_tc.get_type()));
+			let base_type = inner_tc.get_type();
 			Ok(match inner_tc.constraint() {
-				Some(constraint) => TypeConstraint::with_constraint(base_type, constraint.clone()),
-				None => TypeConstraint::unconstrained(base_type),
+				Some(constraint) => {
+					TypeConstraint::optional_with_constraint(base_type, constraint.clone())
+				}
+				None => TypeConstraint::optional(base_type),
 			})
 		}
 		AstType::Qualified {
@@ -204,8 +206,11 @@ fn convert_list_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>]) -
 		.into());
 	}
 
-	let item = item_constraint.get_type();
-	if !item.is_scalar() {
+	let item = TypeSpec {
+		value_type: item_constraint.get_type(),
+		optional: item_constraint.is_optional(),
+	};
+	if !item.value_type.is_scalar() {
 		return Err(AstError::ListItemNotScalar {
 			fragment: item_type.name_fragment().to_owned(),
 		}
@@ -254,6 +259,13 @@ fn convert_digest_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>])
 		}
 		.into());
 	}
+	if input_constraint.is_optional() {
+		return Err(AstError::DigestInputTypeUnsupported {
+			inner: TypeSpec::optional(input_constraint.get_type()),
+			fragment: input_type.name_fragment().to_owned(),
+		}
+		.into());
+	}
 
 	let accuracy_fragment = accuracy.fragment().to_owned();
 	let accuracy = match accuracy {
@@ -281,7 +293,7 @@ fn convert_digest_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>])
 		DigestError::UnsupportedInnerType {
 			inner,
 		} => AstError::DigestInputTypeUnsupported {
-			inner,
+			inner: TypeSpec::bare(inner),
 			fragment: input_type.name_fragment().to_owned(),
 		}
 		.into(),

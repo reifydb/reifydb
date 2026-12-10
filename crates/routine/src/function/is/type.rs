@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct IsType {
 	info: RoutineInfo,
@@ -40,33 +40,31 @@ impl<'a> Routine<FunctionContext<'a>> for IsType {
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		let target_type = match &args[1] {
 			Value::Any(boxed) => match boxed.as_ref() {
-				Value::Type(t) => t.clone(),
+				Value::Type(t) => Some(t.clone()),
 				_ => {
 					return Err(RoutineError::FunctionInvalidArgumentType {
 						function: ctx.fragment.clone(),
 						argument_index: 1,
 						expected: vec![ValueType::Any],
-						actual: boxed.get_type(),
+						actual: TypeSpec::bare(boxed.get_type()),
 					});
 				}
 			},
 			Value::None {
 				..
-			} => ValueType::Option(Box::new(ValueType::Any)),
+			} => None,
 			other => {
 				return Err(RoutineError::FunctionInvalidArgumentType {
 					function: ctx.fragment.clone(),
 					argument_index: 1,
 					expected: vec![ValueType::Any],
-					actual: other.get_type(),
+					actual: TypeSpec::bare(other.get_type()),
 				});
 			}
 		};
-		let vtype = args[0].get_type();
-		let is_match = if target_type == ValueType::Option(Box::new(ValueType::Any)) {
-			vtype.is_option()
-		} else {
-			!vtype.is_option() && vtype.inner_type() == target_type.inner_type()
+		let is_match = match target_type {
+			None => args[0].is_none(),
+			Some(target_type) => !args[0].is_none() && args[0].get_type() == target_type,
 		};
 		Ok(Value::Bool(is_match))
 	}

@@ -6,7 +6,10 @@ use std::str::FromStr;
 use reifydb_core::expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{
@@ -136,7 +139,10 @@ impl InstructionCompiler {
 			}
 			Expression::Cast(c) => {
 				self.compile_expression(&c.expression)?;
-				self.emit(Instruction::Cast(c.to.ty.clone()));
+				self.emit(Instruction::Cast(TypeSpec {
+					value_type: c.to.ty.clone(),
+					optional: c.to.optional,
+				}));
 			}
 			Expression::Between(b) => {
 				self.compile_expression(&b.value)?;

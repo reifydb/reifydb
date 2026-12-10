@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {Type, Value, TypeValuePair, optionDepth} from ".";
+import {Type, Value, TypeValuePair, isOptionType} from ".";
 import {NONE_VALUE} from "../constant";
 
 export class NoneValue implements Value {
-    readonly type: Type = "None" as const;
     public readonly innerType: Type;
 
-    constructor(innerType?: Type) {
-        this.innerType = innerType ?? "None";
+    constructor(innerType: Type) {
+        this.innerType = innerType;
     }
 
-    static parse(str: string, innerType?: Type): NoneValue {
-        const trimmed = str.trim();
-        if (trimmed === '' || trimmed === NONE_VALUE || trimmed === 'none') {
-            return new NoneValue(innerType);
-        }
-        throw new Error(`Cannot parse "${str}" as None`);
+    get type(): Type {
+        return this.innerType;
     }
 
     isNone(): boolean {
@@ -51,13 +46,12 @@ export class NoneValue implements Value {
     }
 
     encode(): TypeValuePair {
+        if (isOptionType(this.innerType)) {
+            throw new Error('`Option` cannot hold an optional type');
+        }
         return {
             type: {Option: this.innerType},
             value: NONE_VALUE
         };
     }
-}
-
-export function noneDepth(v: NoneValue): number {
-    return optionDepth(v.innerType) + 1;
 }

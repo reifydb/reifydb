@@ -283,6 +283,14 @@ impl Catalog {
 		attribute: &IdentityAttribute,
 		value: Value,
 	) -> Result<IdentityAttributeValue, ValueError> {
+		if value.is_none() {
+			return Err(CatalogError::IdentityAttributeValueNone {
+				name: attribute.name.clone(),
+				expected: attribute.value_type.clone(),
+				fragment: Fragment::None,
+			}
+			.into());
+		}
 		if value.get_type() != attribute.value_type {
 			return Err(CatalogError::IdentityAttributeValueInvalid {
 				name: attribute.name.clone(),

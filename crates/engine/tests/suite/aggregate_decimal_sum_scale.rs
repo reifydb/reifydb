@@ -20,7 +20,7 @@ fn a_decimal_sum_keeps_the_declared_scale_of_its_input() {
 		.into_iter()
 		.find(|(column, _, _)| column == "s")
 		.expect("column s");
-	match value_type.inner_type() {
+	match &value_type.value_type {
 		ValueType::Decimal {
 			scale,
 			..

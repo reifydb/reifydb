@@ -34,7 +34,9 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	reifydb_assertions, return_error,
-	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber, value_type::ValueType},
+	value::{
+		Value, identity::IdentityId, partition::Partition, row_number::RowNumber, value_type::type_spec::TypeSpec,
+	},
 };
 use tracing::instrument;
 
@@ -147,8 +149,13 @@ pub(crate) fn insert_series(
 				continue;
 			};
 			if input.iter().any(|row| !matches!(row.value(*slot), Value::None { .. })) {
-				let actual = input_column.field_type.value_type.clone().unwrap_or(ValueType::Any);
-				check_digest_write_type(actual.inner_type(), &column.constraint.get_type(), || {
+				check_digest_write_type(
+					&input_column.field_type.value_type,
+					&TypeSpec {
+						value_type: column.constraint.get_type(),
+						optional: column.constraint.is_optional(),
+					},
+					|| {
 					Fragment::internal(&column.name)
 				})?;
 			}

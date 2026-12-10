@@ -7,7 +7,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, input_types::InputTypes},
+		value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 	},
 };
 
@@ -15,18 +15,9 @@ pub(crate) fn is_none(value: &Value) -> bool {
 	matches!(value, Value::None { .. })
 }
 
-pub(crate) fn bare_value_type(value: &Value) -> ValueType {
-	match value {
-		Value::None {
-			inner,
-		} => inner.clone(),
-		other => other.get_type(),
-	}
-}
-
 pub(crate) fn declared_value_type(ctx: &FunctionContext, argument_index: usize, value: &Value) -> ValueType {
-	let own = bare_value_type(value);
-	match (ctx.input_types.get(argument_index).map(ValueType::inner_type), &own) {
+	let own = value.get_type();
+	match (ctx.input_types.get(argument_index).map(|spec| &spec.value_type), &own) {
 		(
 			Some(
 				declared @ ValueType::Decimal {
@@ -46,13 +37,13 @@ pub(crate) fn ensure_numeric_value(
 	value: &Value,
 	argument_index: usize,
 ) -> Result<(), RoutineError> {
-	let actual = bare_value_type(value);
+	let actual = value.get_type();
 	if !actual.is_number() && actual != ValueType::Any {
 		return Err(RoutineError::FunctionInvalidArgumentType {
 			function: ctx.fragment.clone(),
 			argument_index,
 			expected: InputTypes::numeric().expected_at(0).to_vec(),
-			actual,
+			actual: TypeSpec::bare(actual),
 		});
 	}
 	Ok(())
@@ -82,14 +73,14 @@ pub(crate) fn numeric_f64(ctx: &FunctionContext, value: &Value, argument_index: 
 		function: ctx.fragment.clone(),
 		argument_index,
 		expected: InputTypes::numeric().expected_at(0).to_vec(),
-		actual: value.get_type(),
+		actual: TypeSpec::bare(value.get_type()),
 	})
 }
 
-pub(crate) fn divisor_result_type(input_types: &[ValueType]) -> ValueType {
-	let whole = input_types.iter().all(|value_type| {
+pub(crate) fn divisor_result_type(args: &[TypeSpec]) -> TypeSpec {
+	let whole = args.iter().all(|arg| {
 		matches!(
-			value_type,
+			arg.value_type,
 			ValueType::Int8
 				| ValueType::Int16 | ValueType::Int32
 				| ValueType::Int64 | ValueType::Int128
@@ -97,10 +88,9 @@ pub(crate) fn divisor_result_type(input_types: &[ValueType]) -> ValueType {
 				| ValueType::Uint32 | ValueType::Uint64
 		)
 	});
-	if whole {
-		ValueType::Int64
-	} else {
-		ValueType::Option(Box::new(ValueType::Int64))
+	TypeSpec {
+		value_type: ValueType::Int64,
+		optional: !whole || args.iter().any(|arg| arg.optional),
 	}
 }
 

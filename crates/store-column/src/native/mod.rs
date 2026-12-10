@@ -33,7 +33,7 @@ use uuid::Uuid;
 use vortex_array::{
 	ArrayRef, ExecutionCtx, IntoArray, VortexSessionExecute,
 	arrays::{
-		BoolArray, DecimalArray, ExtensionArray, FixedSizeListArray, NullArray, PrimitiveArray, StructArray,
+		BoolArray, DecimalArray, ExtensionArray, FixedSizeListArray, PrimitiveArray, StructArray,
 		TemporalArray, VarBinViewArray, extension::ExtensionArrayExt,
 		fixed_size_list::FixedSizeListArraySlotsExt, struct_::StructArrayExt,
 	},
@@ -63,28 +63,19 @@ pub struct NativeColumn {
 }
 
 pub fn nullable(field_type: &FieldType) -> bool {
-	matches!(field_type.value_type, None | Some(ValueType::Option(_)))
+	field_type.optional
 }
 
 pub fn with_nullable(field_type: FieldType, nullable: bool) -> FieldType {
-	let value_type = field_type.value_type.clone().map(|value_type| match (value_type, nullable) {
-		(ValueType::Option(inner), false) => *inner,
-		(ValueType::Option(inner), true) => ValueType::Option(inner),
-		(bare, true) => ValueType::Option(Box::new(bare)),
-		(bare, false) => bare,
-	});
 	FieldType {
-		value_type,
+		optional: nullable,
 		..field_type
 	}
 }
 
 pub fn dtype_of(field_type: &FieldType, nullable: bool) -> DType {
 	let nullability = nullability(nullable);
-	let Some(bare) = bare(field_type) else {
-		return DType::Null;
-	};
-	match bare {
+	match &field_type.value_type {
 		ValueType::Bool => DType::Bool(nullability),
 		ValueType::Int8 => DType::Primitive(PType::I8, nullability),
 		ValueType::Int16 => DType::Primitive(PType::I16, nullability),
@@ -129,12 +120,10 @@ pub fn dtype_of(field_type: &FieldType, nullable: bool) -> DType {
 		| ValueType::Digest {
 			..
 		} => DType::Binary(nullability),
-		ValueType::Option(_) => panic!("a nested Option has no stored dtype, found {field_type:?}"),
 	}
 }
 
 enum Cells {
-	Null,
 	Bool(Vec<bool>),
 	Int8(Vec<i8>),
 	Int16(Vec<i16>),
@@ -172,7 +161,7 @@ enum Cells {
 }
 
 pub struct ColumnWriter {
-	bare: Option<ValueType>,
+	bare: ValueType,
 	declared: FieldType,
 	nullable: bool,
 	valid: Vec<bool>,
@@ -181,46 +170,43 @@ pub struct ColumnWriter {
 
 impl ColumnWriter {
 	pub fn new(field_type: &FieldType) -> Self {
-		let bare = bare(field_type).cloned();
+		let bare = field_type.value_type.clone();
 		let cells = match &bare {
-			None => Cells::Null,
-			Some(ValueType::Bool) => Cells::Bool(Vec::new()),
-			Some(ValueType::Int8) => Cells::Int8(Vec::new()),
-			Some(ValueType::Int16) => Cells::Int16(Vec::new()),
-			Some(ValueType::Int32) => Cells::Int32(Vec::new()),
-			Some(ValueType::Int64) => Cells::Int64(Vec::new()),
-			Some(ValueType::Uint8) => Cells::Uint8(Vec::new()),
-			Some(ValueType::Uint16) => Cells::Uint16(Vec::new()),
-			Some(ValueType::Uint32) => Cells::Uint32(Vec::new()),
-			Some(ValueType::Uint64) => Cells::Uint64(Vec::new()),
-			Some(ValueType::Float32) => Cells::Float32(Vec::new()),
-			Some(ValueType::Float64) => Cells::Float64(Vec::new()),
-			Some(ValueType::Date) => Cells::Date(Vec::new()),
-			Some(ValueType::DateTime) => Cells::DateTime(Vec::new()),
-			Some(ValueType::Time) => Cells::Time(Vec::new()),
-			Some(ValueType::Duration) => Cells::Duration {
+			ValueType::Bool => Cells::Bool(Vec::new()),
+			ValueType::Int8 => Cells::Int8(Vec::new()),
+			ValueType::Int16 => Cells::Int16(Vec::new()),
+			ValueType::Int32 => Cells::Int32(Vec::new()),
+			ValueType::Int64 => Cells::Int64(Vec::new()),
+			ValueType::Uint8 => Cells::Uint8(Vec::new()),
+			ValueType::Uint16 => Cells::Uint16(Vec::new()),
+			ValueType::Uint32 => Cells::Uint32(Vec::new()),
+			ValueType::Uint64 => Cells::Uint64(Vec::new()),
+			ValueType::Float32 => Cells::Float32(Vec::new()),
+			ValueType::Float64 => Cells::Float64(Vec::new()),
+			ValueType::Date => Cells::Date(Vec::new()),
+			ValueType::DateTime => Cells::DateTime(Vec::new()),
+			ValueType::Time => Cells::Time(Vec::new()),
+			ValueType::Duration => Cells::Duration {
 				months: Vec::new(),
 				days: Vec::new(),
 				nanos: Vec::new(),
 			},
-			Some(
-				ValueType::Int128
-				| ValueType::Uint128
-				| ValueType::Uuid4
-				| ValueType::Uuid7
-				| ValueType::IdentityId,
-			) => Cells::Fixed {
+			ValueType::Int128
+			| ValueType::Uint128
+			| ValueType::Uuid4
+			| ValueType::Uuid7
+			| ValueType::IdentityId => Cells::Fixed {
 				width: WIDE_WIDTH,
 				bytes: Vec::new(),
 			},
-			Some(ValueType::DictionaryId) => Cells::Fixed {
+			ValueType::DictionaryId => Cells::Fixed {
 				width: DICTIONARY_ENTRY_WIDTH,
 				bytes: Vec::new(),
 			},
-			Some(ValueType::Decimal {
+			ValueType::Decimal {
 				precision,
 				scale,
-			}) => {
+			} => {
 				let decimal = decimal_dtype(*precision, *scale);
 				match precision.value() <= DECIMAL128_MAX_PRECISION {
 					true => Cells::Decimal128 {
@@ -235,21 +221,16 @@ impl ColumnWriter {
 					},
 				}
 			}
-			Some(
-				ValueType::Utf8
-				| ValueType::Enum(_)
-				| ValueType::Blob
-				| ValueType::Any
-				| ValueType::List(_)
-				| ValueType::Record(_)
-				| ValueType::Tuple(_)
-				| ValueType::Digest {
-					..
-				},
-			) => Cells::Binary(Vec::new()),
-			Some(ValueType::Option(_)) => {
-				panic!("a nested Option has no column writer, found {field_type:?}")
-			}
+			ValueType::Utf8
+			| ValueType::Enum(_)
+			| ValueType::Blob
+			| ValueType::Any
+			| ValueType::List(_)
+			| ValueType::Record(_)
+			| ValueType::Tuple(_)
+			| ValueType::Digest {
+				..
+			} => Cells::Binary(Vec::new()),
 		};
 		Self {
 			bare,
@@ -262,12 +243,6 @@ impl ColumnWriter {
 
 	pub fn append(&mut self, row: &Row, slot: RowSlot) -> Result<(), ValueError> {
 		let defined = match &mut self.cells {
-			Cells::Null => match row.value(slot) {
-				Value::None {
-					..
-				} => false,
-				value => return Err(mismatch(&value, &self.declared)),
-			},
 			Cells::Bool(values) => put(values, row.bool(slot)),
 			Cells::Int8(values) => put(values, row.i8(slot)),
 			Cells::Int16(values) => put(values, row.i16(slot)),
@@ -299,15 +274,15 @@ impl ColumnWriter {
 				bytes,
 			} => {
 				let cell = match &self.bare {
-					Some(ValueType::Int128) => row.i128(slot).map(|value| ordered(value).to_vec()),
-					Some(ValueType::Uint128) => row.u128(slot).map(|value| ordered(value).to_vec()),
-					Some(ValueType::Uuid4) => {
+					ValueType::Int128 => row.i128(slot).map(|value| ordered(value).to_vec()),
+					ValueType::Uint128 => row.u128(slot).map(|value| ordered(value).to_vec()),
+					ValueType::Uuid4 => {
 						row.uuid4(slot).map(|value| value.as_bytes().to_vec())
 					}
-					Some(ValueType::Uuid7) => {
+					ValueType::Uuid7 => {
 						row.uuid7(slot).map(|value| value.as_bytes().to_vec())
 					}
-					Some(ValueType::IdentityId) => {
+					ValueType::IdentityId => {
 						row.identity_id(slot).map(|value| value.as_bytes().to_vec())
 					}
 					_ => row.dictionary_id(slot).map(|entry| {
@@ -360,9 +335,9 @@ impl ColumnWriter {
 			},
 			Cells::Binary(values) => {
 				let cell = match &self.bare {
-					Some(ValueType::Utf8) => row.utf8(slot).map(|text| text.as_bytes().to_vec()),
-					Some(ValueType::Blob) => row.blob(slot).map(<[u8]>::to_vec),
-					Some(ValueType::Enum(_)) => match row.value(slot) {
+					ValueType::Utf8 => row.utf8(slot).map(|text| text.as_bytes().to_vec()),
+					ValueType::Blob => row.blob(slot).map(<[u8]>::to_vec),
+					ValueType::Enum(_) => match row.value(slot) {
 						Value::None {
 							..
 						} => None,
@@ -370,9 +345,9 @@ impl ColumnWriter {
 						Value::Utf8(text) => Some(text.into_bytes()),
 						value => return Err(mismatch(&value, &self.declared)),
 					},
-					Some(ValueType::Digest {
+					ValueType::Digest {
 						..
-					}) => match row.value(slot) {
+					} => match row.value(slot) {
 						Value::None {
 							..
 						} => None,
@@ -414,7 +389,6 @@ impl ColumnWriter {
 			false => Validity::NonNullable,
 		};
 		match self.cells {
-			Cells::Null => NullArray::new(len).into_array(),
 			Cells::Bool(values) => BoolArray::new(BitBuffer::from_iter(values), validity).into_array(),
 			Cells::Int8(values) => PrimitiveArray::new(values, validity).into_array(),
 			Cells::Int16(values) => PrimitiveArray::new(values, validity).into_array(),
@@ -486,9 +460,7 @@ pub fn column_values(
 	session: &VortexSession,
 ) -> Result<Vec<Value>, ValueError> {
 	let len = array.len();
-	let Some(bare) = bare(field_type).cloned() else {
-		return Ok(vec![Value::none(); len]);
-	};
+	let bare = field_type.value_type.clone();
 	let mut ctx = session.create_execution_ctx();
 	let mask = array.validity().map_err(vortex("read"))?.execute_mask(len, &mut ctx).map_err(vortex("read"))?;
 	let valid: Vec<bool> = (0..len).map(|index| mask.value(index)).collect();
@@ -638,13 +610,12 @@ pub fn column_values(
 			let binary = binary(array, &mut ctx)?;
 			cells.collect(|index| {
 				let value = decode_any(&binary.bytes_at(index))?;
-				Ok(match field_type.declared_type {
-					Some(ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)) => value,
+				Ok(match field_type.value_type {
+					ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_) => value,
 					_ => Value::Any(Box::new(value)),
 				})
 			})
 		}
-		ValueType::Option(_) => panic!("a nested Option has no stored dtype, found {field_type:?}"),
 	}
 }
 
@@ -664,13 +635,6 @@ impl CellMask<'_> {
 			})
 			.collect()
 	}
-}
-
-fn bare(field_type: &FieldType) -> Option<&ValueType> {
-	field_type.value_type.as_ref().map(|value_type| match value_type {
-		ValueType::Option(inner) => inner.as_ref(),
-		other => other,
-	})
 }
 
 fn nullability(nullable: bool) -> Nullability {

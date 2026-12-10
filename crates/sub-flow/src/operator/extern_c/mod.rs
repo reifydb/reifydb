@@ -144,21 +144,17 @@ impl OutputShape {
 				Some(SystemColumn::RowNumbers) => Value::Uint64(rows.row_numbers[index]),
 				Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => Value::DateTime(at),
 				Some(SystemColumn::Time) => Value::DateTime(DateTime::from_nanos(rows.times[index])),
-				Some(_) => Value::none_of(column_type(&column.field_type.value_type)),
+				Some(_) => Value::none_of(column.field_type.value_type.clone()),
 				None => match self.shape.find_field_index(&column.name) {
 					Some(field) if self.shape.is_defined(bytes, field) => {
 						self.shape.get_value(bytes, field)
 					}
-					_ => Value::none_of(column_type(&column.field_type.value_type)),
+					_ => Value::none_of(column.field_type.value_type.clone()),
 				},
 			})
 			.collect();
 		Ok(Row::new(SmallVec::new(), values))
 	}
-}
-
-fn column_type(value_type: &Option<ValueType>) -> ValueType {
-	value_type.as_ref().map(ValueType::inner_type).cloned().unwrap_or(ValueType::Any)
 }
 
 fn check_row(shape: &RowShape, row: &[u8]) -> Result<(), ValueError> {
@@ -170,7 +166,7 @@ fn check_row(shape: &RowShape, row: &[u8]) -> Result<(), ValueError> {
 		);
 	}
 	for (index, field) in shape.fields().iter().enumerate() {
-		let field_type = field.constraint.get_type().inner_type().clone();
+		let field_type = field.constraint.get_type();
 		let dynamic = matches!(
 			&field_type,
 			ValueType::Utf8 | ValueType::Blob | ValueType::Any | ValueType::Digest { .. }
@@ -452,8 +448,7 @@ impl ExternCOperatorHandle {
 		};
 		let mut id_types = HashMap::new();
 		for column in input.iter().chain(output.iter()).flat_map(|layout| layout.user_columns()) {
-			let is_id = column.field_type.value_type.as_ref().map(ValueType::inner_type)
-				== Some(&ValueType::DictionaryId);
+			let is_id = column.field_type.value_type == ValueType::DictionaryId;
 			let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_id) else {
 				continue;
 			};

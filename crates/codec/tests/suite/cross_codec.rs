@@ -23,7 +23,6 @@ use smallvec::{SmallVec, smallvec};
 fn cross_codec_values() -> Vec<Value> {
 	vec![
 		Value::none_of(ValueType::Duration),
-		Value::none_of(ValueType::Option(Box::new(ValueType::Duration))),
 		Value::Bool(true),
 		Value::Int32(-7),
 		Value::Int64(i64::MAX),
@@ -67,7 +66,7 @@ fn value_codec_and_rbcf_any_column_round_trip_identically() {
 	let bytes = encode_frames(&[frame], &EncodeOptions::fast()).unwrap();
 	let decoded = decode_frames(&bytes).unwrap();
 	let field = &decoded[0].layout.columns()[0].field_type;
-	assert_eq!(field.value_type, Some(ValueType::Any), "expected any column, got {field:?}");
+	assert_eq!(field.value_type, ValueType::Any, "expected any column, got {field:?}");
 	let container: Vec<Value> = row_values(&decoded[0].layout, &decoded[0].rows, "c")
 		.into_iter()
 		.map(|value| match value {
@@ -137,18 +136,17 @@ fn constraint_extern_c_round_trips_base_types() {
 		reader::Reader,
 	};
 
-	let types = [
-		ValueType::Bool,
-		ValueType::Int32,
-		ValueType::Utf8,
-		ValueType::Option(Box::new(ValueType::Duration)),
-		ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Int64)))),
+	let constraints = [
+		TypeConstraint::unconstrained(ValueType::Bool),
+		TypeConstraint::unconstrained(ValueType::Int32),
+		TypeConstraint::unconstrained(ValueType::Utf8),
+		TypeConstraint::optional(ValueType::Duration),
 	];
-	for ty in types {
-		let tc = TypeConstraint::unconstrained(ty.clone());
+	for tc in constraints {
 		let mut extern_c = Vec::new();
 		encode_type_constraint_info(&tc, &mut extern_c).unwrap();
 		let back = decode_type_constraint_info(&mut Reader::new(&extern_c)).unwrap();
-		assert_eq!(back.get_type(), ty, "constraint base type must round-trip");
+		assert_eq!(back.get_type(), tc.get_type(), "constraint base type must round-trip");
+		assert_eq!(back.is_optional(), tc.is_optional(), "constraint optional bit must round-trip");
 	}
 }

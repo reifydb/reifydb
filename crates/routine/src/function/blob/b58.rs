@@ -6,7 +6,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, blob::Blob, value_type::ValueType},
+	value::{Value, blob::Blob, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 pub struct BlobB58 {
@@ -43,7 +43,7 @@ impl<'a> Routine<FunctionContext<'a>> for BlobB58 {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

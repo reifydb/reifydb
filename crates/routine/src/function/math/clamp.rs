@@ -6,10 +6,10 @@ use std::fmt::Display;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::{
-	math::value::{bare_value_type, coerce_value, ensure_numeric_value, is_none},
+	math::value::{coerce_value, ensure_numeric_value, is_none},
 	support::coerce::{promote_all, promoted_return_type},
 };
 
@@ -52,7 +52,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 		}
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
 		promoted_return_type(&args[..args.len().min(3)])
 	}
 
@@ -61,7 +61,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 		for (argument_index, value) in operands.iter().enumerate() {
 			ensure_numeric_value(ctx, value, argument_index)?;
 		}
-		let promoted = promote_all(operands.iter().map(bare_value_type));
+		let promoted = promote_all(operands.iter().map(Value::get_type));
 		if promoted == ValueType::Any {
 			if operands.iter().all(is_none) {
 				return Ok(Value::none());
@@ -70,7 +70,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![],
-				actual: ValueType::Any,
+				actual: TypeSpec::bare(ValueType::Any),
 			});
 		}
 		let mut cast = Vec::with_capacity(3);

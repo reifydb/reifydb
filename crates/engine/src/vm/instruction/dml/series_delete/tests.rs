@@ -48,8 +48,8 @@ fn series() -> Series {
 	}
 }
 
-fn input(name: &str, ty: ValueType, values: Vec<Value>) -> (RowLayout, Vec<Row>) {
-	typed_rows(vec![(name.to_string(), FieldType::from(ty), values)]).unwrap()
+fn input(name: &str, ty: impl Into<FieldType>, values: Vec<Value>) -> (RowLayout, Vec<Row>) {
+	typed_rows(vec![(name.to_string(), ty.into(), values)]).unwrap()
 }
 
 fn delete_keys(series: &Series, columns: &(RowLayout, Vec<Row>)) -> Result<Vec<u64>, ValueError> {
@@ -62,7 +62,10 @@ fn delete_keys(series: &Series, columns: &(RowLayout, Vec<Row>)) -> Result<Vec<u
 #[test]
 fn a_delete_key_that_does_not_convert_is_an_error() {
 	let series = series();
-	let optional = ValueType::Option(Box::new(ValueType::Int32));
+	let optional = FieldType {
+		optional: true,
+		..FieldType::from(ValueType::Int32)
+	};
 
 	let converted = delete_keys(&series, &input("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(7)]));
 

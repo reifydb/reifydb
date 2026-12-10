@@ -235,11 +235,11 @@ impl SeriesMaterializationActor {
 						sumtype: None,
 						..column.field_type.clone()
 					};
-					match declared.value_type.as_ref().map(ValueType::inner_type) {
-						None | Some(ValueType::Any) => resolved_field_type(
+					match &declared.value_type {
+						ValueType::Any => resolved_field_type(
 							rows.iter().map(|row| row.value(column.slot)),
 						)?,
-						Some(_) => {
+						_ => {
 							let optional = nullable(&declared)
 								|| rows.iter().any(|row| !row.is_defined(column.slot));
 							with_nullable(declared, optional)

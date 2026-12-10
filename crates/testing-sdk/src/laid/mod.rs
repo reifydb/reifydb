@@ -25,7 +25,7 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		diff_type::DiffType,
-		value_type::{ValueType, field::FieldType},
+		value_type::field::FieldType,
 	},
 };
 
@@ -173,12 +173,10 @@ impl LaidChange {
 pub fn assert_declared_optional(layout: &RowLayout, rows: &[Row]) {
 	let layout = rows_layout(layout, rows).unwrap_or_else(|err| panic!("rows read through their layout: {err:?}"));
 	for column in layout.columns().iter().filter(|column| !column.name.starts_with('#')) {
-		let Some(value_type) = &column.field_type.value_type else {
-			continue;
-		};
-		if matches!(value_type, ValueType::Option(_) | ValueType::Any) {
+		if column.field_type.optional {
 			continue;
 		}
+		let value_type = &column.field_type.value_type;
 		for (index, row) in rows.iter().enumerate() {
 			if holds_slot(row, column.slot) && matches!(row.value(column.slot), Value::None { .. }) {
 				panic!("column {} is declared {value_type} but row {index} holds none", column.name);
@@ -218,16 +216,15 @@ pub fn sink_layout(columns: &[(&str, ValueKind, bool)]) -> Result<RowLayout, Val
 	let user = columns
 		.iter()
 		.map(|(name, kind, optional)| {
-			let value_type = TypeTag::new(*kind, 0).map_err(tag_error)?.to_type().map_err(tag_error)?;
-			let value_type = match optional {
-				true => ValueType::Option(Box::new(value_type)),
-				false => value_type,
-			};
+			let value_type = TypeTag::new(*kind, false).to_type().map_err(tag_error)?;
 			Ok((
 				name.to_string(),
 				FieldType {
-					value_type: Some(value_type),
-					..FieldType::default()
+					value_type,
+					optional: *optional,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
 				},
 			))
 		})

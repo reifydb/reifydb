@@ -648,25 +648,6 @@ fn test_any_field_stores_wrapped_none_duration() {
 }
 
 #[test]
-fn test_any_field_stores_wrapped_none_nested_option_duration() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
-	let mut row = shape.allocate_pod();
-
-	let inner_ty = ValueType::Option(Box::new(ValueType::Duration));
-	shape.set_value(&mut row, 0, &Value::any(Value::none_of(inner_ty.clone())));
-
-	match shape.get_value(&row, 0) {
-		Value::Any(inner) => match *inner {
-			Value::None {
-				inner,
-			} => assert_eq!(inner, inner_ty),
-			other => panic!("expected Value::None inside Any, got {other:?}"),
-		},
-		other => panic!("expected Value::Any, got {other:?}"),
-	}
-}
-
-#[test]
 fn test_negative_zero_float_reads_back_as_positive_zero() {
 	// A row must never hand out -0.0, otherwise equal values get different sort and hash keys.
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);

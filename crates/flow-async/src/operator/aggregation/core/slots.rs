@@ -104,16 +104,14 @@ impl Aggregation {
 				.iter()
 				.map(|expression| {
 					let expr = RowExpr::bind(expression, layout, &session)?;
-					let declared = expr.field_type()?.value_type.filter(|value_type| {
-						!matches!(value_type.inner_type(), ValueType::Any)
-					});
+					let declared = Some(expr.field_type()?.value_type)
+						.filter(|value_type| *value_type != ValueType::Any);
 					if let Some(declared) = &declared
 						&& !declared.is_scalar()
 					{
 						return Err(unkeyable(&expr, declared.clone()));
 					}
-					let base = declared.map(|declared| declared.inner_type().clone());
-					Ok((expr, base))
+					Ok((expr, declared))
 				})
 				.collect::<Result<Vec<_>, ValueError>>()?;
 		let slot_args = self

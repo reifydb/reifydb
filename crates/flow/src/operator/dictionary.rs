@@ -196,13 +196,11 @@ impl DictionaryBinding {
 			let column = &mut columns[*index];
 			let value_type = dictionaries[index].value_type.clone();
 			column.field_type = FieldType {
-				value_type: Some(
-					match column.field_type.value_type.as_ref().is_some_and(ValueType::is_option) {
-						true => ValueType::Option(Box::new(value_type)),
-						false => value_type,
-					},
-				),
-				..FieldType::default()
+				value_type,
+				optional: column.field_type.optional,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			};
 			column.slot = RowSlot::Overlay(RowOverlayIndex::try_from(free + offset)?);
 		}
@@ -210,9 +208,11 @@ impl DictionaryBinding {
 			columns.push(LayoutColumn {
 				name: literal_name(slot),
 				field_type: FieldType {
-					value_type: Some(ValueType::DictionaryId),
+					value_type: ValueType::DictionaryId,
+					optional: false,
+					bytes_max: None,
 					dictionary_id: Some(dictionaries[index].id),
-					..FieldType::default()
+					sumtype: None,
 				},
 				slot: RowSlot::Overlay(RowOverlayIndex::try_from(free + self.decoded.len() + slot)?),
 			});

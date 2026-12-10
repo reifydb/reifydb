@@ -187,7 +187,14 @@ impl Series {
 	}
 
 	pub fn key_field(&self) -> (String, FieldType) {
-		(self.key.column().to_string(), declared_field(self.key_column_type().unwrap_or(ValueType::Uint64)))
+		let key_column = self.columns.iter().find(|c| c.name == self.key.column());
+		(
+			self.key.column().to_string(),
+			declared_field(
+				key_column.map_or(ValueType::Uint64, |c| c.constraint.get_type()),
+				key_column.is_some_and(|c| c.constraint.is_optional()),
+			),
+		)
 	}
 
 	pub fn data_columns(&self) -> impl Iterator<Item = &Column> {
@@ -201,27 +208,27 @@ impl Series {
 			fields.push((
 				"tag".to_string(),
 				FieldType {
-					value_type: Some(ValueType::Uint8),
-					..FieldType::default()
+					value_type: ValueType::Uint8,
+					optional: false,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
 				},
 			));
 		}
 		for column in self.data_columns() {
-			let declared = column.constraint.get_type();
+			let optional = column.constraint.is_optional();
 			fields.push((
 				column.name.clone(),
 				match column.dictionary_id {
 					Some(id) => FieldType {
-						value_type: Some(match declared {
-							ValueType::Option(_) => {
-								ValueType::Option(Box::new(ValueType::DictionaryId))
-							}
-							_ => ValueType::DictionaryId,
-						}),
+						value_type: ValueType::DictionaryId,
+						optional,
+						bytes_max: None,
 						dictionary_id: Some(id),
-						..FieldType::default()
+						sumtype: None,
 					},
-					None => declared_field(declared),
+					None => declared_field(column.constraint.get_type(), optional),
 				},
 			));
 		}
@@ -229,31 +236,17 @@ impl Series {
 	}
 }
 
-fn declared_field(declared: ValueType) -> FieldType {
-	match declared {
-		ValueType::Option(inner) => {
-			let inner = declared_field(*inner);
-			FieldType {
-				value_type: inner.value_type.map(|value_type| match value_type {
-					ValueType::Option(_) => value_type,
-					value_type => ValueType::Option(Box::new(value_type)),
-				}),
-				..inner
-			}
-		}
-		ValueType::Tuple(_) => FieldType {
-			value_type: Some(ValueType::Any),
-			..FieldType::default()
-		},
-		declared @ (ValueType::List(_) | ValueType::Record(_)) => FieldType {
-			value_type: Some(declared.clone()),
-			declared_type: Some(declared),
-			..FieldType::default()
-		},
-		declared => FieldType {
-			value_type: Some(declared),
-			..FieldType::default()
-		},
+fn declared_field(declared: ValueType, optional: bool) -> FieldType {
+	let value_type = match declared {
+		ValueType::Tuple(_) => ValueType::Any,
+		declared => declared,
+	};
+	FieldType {
+		value_type,
+		optional,
+		bytes_max: None,
+		dictionary_id: None,
+		sumtype: None,
 	}
 }
 

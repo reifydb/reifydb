@@ -12,7 +12,7 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::parse::parse_decimal,
 		duration::Duration,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as DeError};
@@ -24,7 +24,7 @@ pub struct WireValue {
 	pub value: JsonValue,
 }
 
-pub fn resolve_type(r#type: &JsonValue, value: &JsonValue) -> Result<ValueType, String> {
+pub fn resolve_type(r#type: &JsonValue, value: &JsonValue) -> Result<TypeSpec, String> {
 	let is_bare_decimal = r#type.as_object().is_some_and(|object| {
 		object.get("id").and_then(JsonValue::as_str) == Some("Decimal") && !object.contains_key("scale")
 	});
@@ -42,7 +42,7 @@ pub fn resolve_type(r#type: &JsonValue, value: &JsonValue) -> Result<ValueType, 
 			.unwrap_or(Precision::MAX);
 		let scale =
 			Scale::try_new_with_precision(decimal.scale(), precision).map_err(|error| error.to_string())?;
-		return Ok(ValueType::decimal(precision, scale));
+		return Ok(TypeSpec::bare(ValueType::decimal(precision, scale)));
 	}
 
 	wire_type::from_json(r#type)

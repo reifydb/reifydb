@@ -4,7 +4,7 @@ import {ShapeNode} from '.';
 import {ShapeMismatch} from './check';
 import {shapeType} from './type';
 import {widen} from './widen';
-import {DurationValue, NoneValue, Option, TimeValue, noneDepth} from '../value';
+import {DurationValue, NoneValue, Option, TimeValue} from '../value';
 import {FrameResults} from '../types';
 
 function snakeToCamel(key: string): string {
@@ -58,27 +58,19 @@ export function transformResult(row: any, resultShape: any): any {
     }
 
     if (resultShape && resultShape.kind === 'option') {
+        if (resultShape.inner.kind === 'option') {
+            throw new ShapeMismatch('a shape cannot hold an optional inside an optional');
+        }
         if (row === null || row === undefined) {
             return Option.none(shapeType(resultShape.inner));
         }
         if (row instanceof NoneValue) {
-            const remaining = optionLayers(resultShape);
-            const depth = noneDepth(row);
-            if (depth > remaining) {
-                throw new ShapeMismatch(`a none ${depth} layers deep does not fit a shape with ${remaining} option layers`);
-            }
-            if (depth === remaining) {
-                return Option.none(row.innerType);
-            }
+            return Option.none(row.innerType);
         }
         return Option.some(transformResult(row, resultShape.inner));
     }
 
     return row;
-}
-
-function optionLayers(shape: ShapeNode): number {
-    return shape.kind === 'option' ? optionLayers(shape.inner) + 1 : 0;
 }
 
 function toPrimitive(value: any, valueType: string): any {

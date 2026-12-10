@@ -22,15 +22,7 @@ pub(crate) enum Shape {
 
 impl Shape {
 	pub(crate) fn of(field_type: &FieldType) -> Self {
-		let Some(value_type) = field_type.value_type.as_ref().map(ValueType::inner_type) else {
-			return Shape::Untyped;
-		};
-		let inner = match value_type {
-			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_) => {
-				field_type.declared_type.clone().unwrap_or(ValueType::Any).inner_type().clone()
-			}
-			other => other.clone(),
-		};
+		let inner = field_type.value_type.clone();
 		match inner {
 			ValueType::Enum(_) => Shape::Enum(inner),
 			ValueType::Any | ValueType::Tuple(_) | ValueType::List(_) | ValueType::Record(_) => {

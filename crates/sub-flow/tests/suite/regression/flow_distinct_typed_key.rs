@@ -31,7 +31,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::Digest,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -48,12 +48,12 @@ fn columns(named: Vec<(String, FieldType, Vec<Value>)>) -> (RowLayout, Vec<Row>)
 
 fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers: &[u64]) -> (RowLayout, Vec<Row>) {
 	let at = DateTime::from_millis(1_000_000);
-	let mut spec: Vec<(&str, ValueType)> = user.to_vec();
+	let mut spec: Vec<(&str, TypeSpec)> = user.iter().map(|(name, ty)| (*name, TypeSpec::bare(ty.clone()))).collect();
 	spec.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let cells = rows
 		.into_iter()
@@ -353,7 +353,7 @@ fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 }
 
 fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
-	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(TypeSpec::bare(value_type)), values, |row, expected, found| {
 		panic!("{name} row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();

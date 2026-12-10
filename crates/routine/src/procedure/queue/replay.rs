@@ -24,7 +24,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, partition::Partition, row_number::RowNumber, value_type::ValueType},
+	value::{Value, partition::Partition, row_number::RowNumber, value_type::{ValueType, type_spec::TypeSpec}},
 };
 use tracing::instrument;
 
@@ -54,11 +54,11 @@ impl QueueReplay {
 }
 
 impl Procedure for QueueReplay {
-	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(named_columns(&[
-			("queue", ValueType::Utf8),
-			("item", ValueType::Uint64),
-			("state", ValueType::Utf8),
+			("queue", TypeSpec::bare(ValueType::Utf8)),
+			("item", TypeSpec::bare(ValueType::Uint64)),
+			("state", TypeSpec::bare(ValueType::Utf8)),
 		]))
 	}
 }
@@ -149,7 +149,7 @@ fn row_number_arg(value: &Value, argument_index: usize) -> Result<RowNumber, Rou
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
 				expected: vec![ValueType::Int32, ValueType::Int64, ValueType::Uint64],
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			});
 		}
 	};

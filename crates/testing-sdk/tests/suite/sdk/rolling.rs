@@ -120,21 +120,18 @@ impl OperatorMetadata for TestRollingSum {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "windows",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -416,21 +413,18 @@ impl OperatorMetadata for SealedRollingSum {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "windows",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -563,21 +557,18 @@ impl OperatorMetadata for CarriedRollingSum {
 			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
-			optional: false,
 		},
 		OperatorColumn {
 			name: "windows",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
-			optional: false,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

@@ -1,30 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {OptionType, Type, digestTypeName, fixedPointTypeName, isDigestType, isEnumType, isFixedPointType, isListType, isOptionType, isRecordType} from '.';
+import {OptionType, Type, isOptionType} from '.';
+import {describeType} from './describe-type';
 import {NONE_PRESENTATION} from '../present/value';
 
 type State<T> = {some: true; value: T} | {some: false; inner: Type};
 
-function describeType(t: Type): string {
-    if (isDigestType(t)) {
-        return digestTypeName(t);
+function optionOf(inner: Type): OptionType {
+    if (isOptionType(inner)) {
+        throw new Error('`Option` cannot hold an optional type');
     }
-    if (isFixedPointType(t)) {
-        return fixedPointTypeName(t);
-    }
-    if (isOptionType(t)) {
-        return `Option(${describeType(t.Option)})`;
-    }
-    if (isListType(t)) {
-        return `List(${describeType(t.List)})`;
-    }
-    if (isRecordType(t)) {
-        return `Record(${t.Record.map(field => `${field.name}: ${describeType(field.type)}`).join(', ')})`;
-    }
-    if (isEnumType(t)) {
-        return `Enum(${t.Enum})`;
-    }
-    return t;
+    return {Option: inner};
 }
 
 function hasType(value: unknown): value is {type: Type} {
@@ -88,10 +74,10 @@ export class Option<T> {
 
     get type(): OptionType {
         if (!this.state.some) {
-            return {Option: this.state.inner};
+            return optionOf(this.state.inner);
         }
         if (hasType(this.state.value)) {
-            return {Option: this.state.value.type};
+            return optionOf(this.state.value.type);
         }
         throw new Error(`Option.some over a raw ${typeof this.state.value} has no wire type`);
     }

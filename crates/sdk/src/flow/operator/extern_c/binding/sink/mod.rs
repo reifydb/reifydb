@@ -133,7 +133,7 @@ fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind, bool)]) -> Resul
 		)));
 	}
 	for ((name, kind, _), field) in columns.iter().zip(fields) {
-		let declared = field.constraint.get_type().inner_type().clone();
+		let declared = field.constraint.get_type();
 		if *name != field.name || discriminant(&column_type(*kind)?) != discriminant(&declared) {
 			return Err(SdkError::InvalidInput(format!(
 				"emit column {name} of {kind:?} does not match output field {} of {declared}",

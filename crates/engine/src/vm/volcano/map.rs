@@ -27,7 +27,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use tracing::instrument;
@@ -57,7 +57,10 @@ impl Projection {
 		session.target = target.clone();
 		let expr = RowExpr::bind(expression, layout, &session)?;
 		let bound = expr.field_type()?;
-		let target = target.filter(|target| bound.value_type.as_ref() != Some(&target.column_type()));
+		let target = target.filter(|target| {
+			let column_type = target.column_type();
+			bound.value_type != column_type.value_type || bound.optional != column_type.optional
+		});
 		let field_type = match &target {
 			Some(target) => written_type(&bound, target.column_type()),
 			None => bound,
@@ -88,12 +91,11 @@ impl Projection {
 	}
 }
 
-fn written_type(bound: &FieldType, target: ValueType) -> FieldType {
-	let optional = bound.value_type.as_ref().is_none_or(ValueType::is_option);
-	FieldType::from(match optional && !target.is_option() {
-		true => ValueType::Option(Box::new(target)),
-		false => target,
-	})
+fn written_type(bound: &FieldType, target: TypeSpec) -> FieldType {
+	FieldType {
+		optional: bound.optional || target.optional,
+		..FieldType::from(target.value_type)
+	}
 }
 
 fn cast_written(
@@ -103,10 +105,11 @@ fn cast_written(
 	context: &QueryContext,
 	digest: bool,
 ) -> Result<Value, ValueError> {
-	let target_type = target.column_type();
+	let target_spec = target.column_type();
+	let target_type = target_spec.value_type.clone();
 	let from = value.get_type();
 	if digest && !matches!(value, Value::None { .. }) {
-		check_digest_write_type(&from, &target_type, fragment)?;
+		check_digest_write_type(&from, &target_spec, fragment)?;
 	}
 	let mut session = eval_context_from_query(context);
 	session.target = Some(target.clone());

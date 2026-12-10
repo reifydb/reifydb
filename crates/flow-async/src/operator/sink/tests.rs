@@ -85,10 +85,7 @@ fn dictionary_column_with_id(dictionary: DictionaryId, entry_id: DictionaryEntry
 }
 
 fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (RowLayout, Vec<Row>) {
-	let typed = |value_type: ValueType| FieldType {
-		value_type: Some(value_type),
-		..FieldType::default()
-	};
+	let typed = FieldType::from;
 	let stamp = Value::DateTime(DateTime::from_nanos(1));
 	let mut fields: Vec<(String, FieldType)> = columns
 		.iter()

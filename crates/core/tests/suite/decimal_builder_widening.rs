@@ -6,7 +6,7 @@ use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 fn decimal(text: &str) -> Value {
@@ -14,12 +14,13 @@ fn decimal(text: &str) -> Value {
 }
 
 fn build(ty: ValueType, values: &[&str]) -> (Option<ValueType>, Vec<Value>) {
-	let (field_type, values) =
-		typed_column(Some(ty), values.iter().map(|value| decimal(value)).collect(), |row, declared, found| {
-			internal_error!("row {} is a {}, the column is {}", row, found, declared)
-		})
-		.unwrap();
-	(field_type.value_type, values)
+	let (field_type, values) = typed_column(
+		Some(TypeSpec::bare(ty)),
+		values.iter().map(|value| decimal(value)).collect(),
+		|row, declared, found| internal_error!("row {} is a {}, the column is {}", row, found, declared),
+	)
+	.unwrap();
+	(Some(field_type.value_type), values)
 }
 
 fn texts(values: &[Value]) -> Vec<String> {

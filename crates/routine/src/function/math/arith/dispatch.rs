@@ -4,10 +4,10 @@
 use reifydb_core::value::arith::{ArithOp as CoreArithOp, arith_target as core_arith_target, family_digits, is_family};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use crate::function::support::coerce::{kernel_type, promote_pair};
+use crate::function::support::coerce::promote_pair;
 
 #[derive(Debug, Clone, Copy)]
 pub enum BasicStrategy {
@@ -25,13 +25,6 @@ pub enum ArithShape {
 	Strict,
 }
 
-fn unwrap_option(ty: ValueType) -> ValueType {
-	match ty {
-		ValueType::Option(inner) => *inner,
-		other => other,
-	}
-}
-
 pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallback: Option<&ValueType>) -> ValueType {
 	let promoted = promote_pair(a.clone(), b.clone());
 	if promoted == ValueType::Any {
@@ -41,7 +34,7 @@ pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallba
 		return promoted;
 	}
 	let target = core_arith_target(op, a.clone(), b.clone());
-	let Some(fallback) = fallback.map(|fallback| unwrap_option(fallback.clone())) else {
+	let Some(fallback) = fallback else {
 		return target;
 	};
 	if !is_family(&target) {
@@ -55,7 +48,7 @@ pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallba
 		}
 	};
 	let (Some((target_digits, target_scale)), Some((fallback_digits, fallback_scale))) =
-		(digits(&target), digits(&fallback))
+		(digits(&target), digits(fallback))
 	else {
 		return target;
 	};
@@ -67,19 +60,17 @@ pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallba
 	)
 }
 
-pub(crate) fn arith_return_type_of(args: &[(ValueType, bool)], op: CoreArithOp, shape: ArithShape) -> ValueType {
-	let (Some((a, a_nullable)), Some((b, b_nullable))) = (args.first(), args.get(1)) else {
-		return ValueType::Float64;
+pub(crate) fn arith_return_type_of(args: &[TypeSpec], op: CoreArithOp, shape: ArithShape) -> TypeSpec {
+	let (Some(a), Some(b)) = (args.first(), args.get(1)) else {
+		return TypeSpec::bare(ValueType::Float64);
 	};
 	let fallback = match shape {
 		ArithShape::Fallback => args.get(2),
 		_ => None,
 	};
-	let fallback_type = fallback.map(|(value_type, _)| kernel_type(value_type));
-	let target = arith_target(op, &kernel_type(a), &kernel_type(b), fallback_type.as_ref());
-	if *a_nullable || *b_nullable || target == ValueType::Any {
-		ValueType::Option(Box::new(target))
-	} else {
-		target
+	let target = arith_target(op, &a.value_type, &b.value_type, fallback.map(|fallback| &fallback.value_type));
+	TypeSpec {
+		optional: a.optional || b.optional || target == ValueType::Any,
+		value_type: target,
 	}
 }

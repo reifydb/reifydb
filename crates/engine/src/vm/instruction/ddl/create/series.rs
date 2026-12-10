@@ -12,10 +12,7 @@ use reifydb_evaluate::stack::Variable;
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_rql::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};
 
@@ -52,7 +49,7 @@ pub(crate) fn create_series(
 			.into_iter()
 			.map(|(name, field_type)| BlockField {
 				name,
-				nullable: matches!(field_type.value_type, None | Some(ValueType::Option(_))),
+				nullable: field_type.optional,
 				field_type,
 			})
 			.collect();

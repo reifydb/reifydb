@@ -4,7 +4,7 @@
 import { digestType, digestTypeName, fixedPointType, fixedPointTypeName, type DigestType } from "@reifydb/core";
 
 import {
-    EXTENDED_TYPE_TAG, RESERVED_KIND, TAG_DEPTH_SHIFT, TAG_KIND_MASK,
+    RESERVED_KIND, TAG_FREE_BIT, TAG_KIND_MASK, TAG_OPTIONAL_BIT,
     TYPE_CODE, typeNameFromCode,
 } from "./format";
 import { readU16, readU32 } from "./reader";
@@ -18,19 +18,21 @@ export interface DecodedTypeInfo {
 }
 
 export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
+    const item = decodeItemTypeInfo(data, pos);
+    if ((data[pos] & TAG_OPTIONAL_BIT) !== 0) {
+        throw new Error(`RBCF: type ${item.name} is optional where a bare type is expected`);
+    }
+    return item;
+}
+
+function decodeItemTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
     if (pos >= data.length) throw new Error("RBCF: typeinfo truncated");
     const first = data[pos];
     pos += 1;
-    if (first === EXTENDED_TYPE_TAG) {
-        if (pos >= data.length) throw new Error("RBCF: extended typeinfo truncated");
-        const depth = data[pos];
-        pos += 1;
-        const base = decodeTypeInfo(data, pos);
-        return { name: wrapOption(base.name, depth), nextPos: base.nextPos };
-    }
     const kind = first & TAG_KIND_MASK;
-    const depth = first >> TAG_DEPTH_SHIFT;
+    const optional = (first & TAG_OPTIONAL_BIT) !== 0;
     if (kind === RESERVED_KIND) throw new Error(`RBCF: reserved typeinfo tag 0x${first.toString(16)}`);
+    if ((first & TAG_FREE_BIT) !== 0) throw new Error(`RBCF: unknown typeinfo tag 0x${first.toString(16)}`);
     const kindName = typeNameFromCode(kind);
 
     let base: string;
@@ -39,7 +41,7 @@ export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
         case TYPE_CODE.Type:
             throw new Error(`RBCF: kind ${kindName} has no standalone value type`);
         case TYPE_CODE.List: {
-            const element = decodeTypeInfo(data, pos);
+            const element = decodeItemTypeInfo(data, pos);
             base = `List(${element.name})`;
             pos = element.nextPos;
             break;
@@ -53,7 +55,7 @@ export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
                 pos += 2;
                 const name = new TextDecoder("utf-8").decode(data.subarray(pos, pos + nameLen));
                 pos += nameLen;
-                const field = decodeTypeInfo(data, pos);
+                const field = decodeItemTypeInfo(data, pos);
                 pos = field.nextPos;
                 fields.push(`${name}: ${field.name}`);
             }
@@ -65,7 +67,7 @@ export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
             pos += 2;
             const elements: string[] = [];
             for (let i = 0; i < count; i++) {
-                const element = decodeTypeInfo(data, pos);
+                const element = decodeItemTypeInfo(data, pos);
                 pos = element.nextPos;
                 elements.push(element.name);
             }
@@ -86,7 +88,7 @@ export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
         default:
             base = kindName;
     }
-    return { name: wrapOption(base, depth), nextPos: pos };
+    return { name: optional ? `Option(${base})` : base, nextPos: pos };
 }
 
 export function decodeDigestParams(data: Uint8Array, pos: number): DigestType {
@@ -99,10 +101,4 @@ export function encodeDigestParams(type: DigestType): Uint8Array {
     w.u8(TYPE_CODE[type.Digest.inner]);
     w.u32(type.Digest.accuracy);
     return w.finish().slice();
-}
-
-function wrapOption(name: string, depth: number): string {
-    let out = name;
-    for (let i = 0; i < depth; i++) out = `Option(${out})`;
-    return out;
 }

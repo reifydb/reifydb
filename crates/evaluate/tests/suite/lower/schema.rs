@@ -3,7 +3,10 @@
 
 use reifydb_core::interface::identifier::ColumnObject;
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::lower::common::{Env, Recorded, access, batch, col, column, frag, frame, rows, strings};
 
@@ -11,7 +14,7 @@ use crate::lower::common::{Env, Recorded, access, batch, col, column, frag, fram
 fn a_duplicate_column_name_reads_the_first_match() {
 	// Reading a later duplicate would silently filter on the wrong column after a join or extend.
 	let mut recorded = Recorded::inline(&[
-		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1\", \"2\"]",
+		"\"a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"1\", \"2\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![
@@ -30,7 +33,7 @@ fn a_duplicate_column_name_reads_the_first_match() {
 fn a_system_column_named_without_its_hash_reads_the_system_column() {
 	// Without the system column rule, rownum would resolve to a user column or not resolve at all.
 	let mut recorded = Recorded::inline(&[
-		"\"rownum\" FieldType { value_type: Some(Uint64), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"8\"]",
+		"\"rownum\" FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"7\", \"8\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![
@@ -51,7 +54,7 @@ fn a_column_name_that_names_a_one_row_frame_variable_is_not_found() {
 	// Rows are not a value, so a one-row frame must not stand in for a missing column.
 	let mut recorded = Recorded::inline(&["QUERY_001 \"x\" column not found []"]);
 	let mut symbols = SymbolTable::new();
-	symbols.set("x".to_string(), frame(&[("x", ValueType::Int32)], vec![vec![Value::int32(7)]]), false).unwrap();
+	symbols.set("x".to_string(), frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]]), false).unwrap();
 	let env = Env::with_symbols(symbols);
 
 	let lowered = env.lowered(&column("x"), rows(3)).unwrap_err();
@@ -69,7 +72,7 @@ fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
 	let mut symbols = SymbolTable::new();
 	symbols.set(
 		"x".to_string(),
-		frame(&[("x", ValueType::Int32)], vec![vec![Value::int32(7)], vec![Value::int32(8)]]),
+		frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)], vec![Value::int32(8)]]),
 		false,
 	)
 	.unwrap();
@@ -87,7 +90,7 @@ fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
 fn a_qualified_access_reads_the_dotted_name_or_the_bare_name() {
 	// The bare name rule is what lets t.a find a column the scan named plain a.
 	let mut recorded = Recorded::inline(&[
-		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"6\"]",
+		"\"a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"6\"]",
 	]);
 	let env = Env::new();
 	let qualified = || ColumnObject::Qualified {
@@ -114,7 +117,7 @@ fn a_qualified_access_reads_the_dotted_name_or_the_bare_name() {
 fn a_qualified_access_skips_system_columns_but_keeps_their_index() {
 	// The index must count the system columns it skips, or the lowered column points one slot early.
 	let mut recorded = Recorded::inline(&[
-		"\"t.a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"3\"]",
+		"\"t.a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"3\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![

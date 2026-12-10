@@ -96,7 +96,7 @@ impl JoinOperator {
 			let (name, value_type, values) = match read {
 				KeyRead::Column(name, Some((slot, field_type))) => (
 					name.clone(),
-					field_type.value_type.clone().unwrap_or(ValueType::Any),
+					field_type.value_type.clone(),
 					rows.rows().iter().map(|row| row.value(*slot)).collect::<Vec<_>>(),
 				),
 				KeyRead::Column(name, None) => {
@@ -104,7 +104,7 @@ impl JoinOperator {
 				}
 				KeyRead::Expr(expr) => (
 					expr.name().to_string(),
-					expr.field_type()?.value_type.unwrap_or(ValueType::Any),
+					expr.field_type()?.value_type,
 					rows.rows()
 						.iter()
 						.map(|row| expr.eval(row, &self.statement))
@@ -112,11 +112,11 @@ impl JoinOperator {
 				),
 			};
 			let unkeyable =
-				|value_type: &ValueType| matches!(value_type.inner_type(), ValueType::Digest { .. });
+				|value_type: &ValueType| matches!(value_type, ValueType::Digest { .. });
 			if unkeyable(&value_type) {
 				return Err(error!(join_key_unkeyable(Fragment::internal(&name), value_type)));
 			}
-			if *value_type.inner_type() == ValueType::Any
+			if value_type == ValueType::Any
 				&& let Some(value) = values.iter().find(|value| unkeyable(&value.get_type()))
 			{
 				return Err(error!(join_key_unkeyable(Fragment::internal(&name), value.get_type())));

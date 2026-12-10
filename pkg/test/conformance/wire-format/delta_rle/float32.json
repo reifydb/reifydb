@@ -14,7 +14,10 @@
               "-340282350000000000000000000000000000000",
               "0.00000000000000000000000000000000000001175494"
             ],
-            "type": "Float32"
+            "type": {
+              "optional": false,
+              "value_type": "Float32"
+            }
           }
         ]
       }
@@ -27,7 +30,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Float32"
+            "type": {
+              "optional": false,
+              "value_type": "Float32"
+            }
           }
         ]
       }
@@ -42,7 +48,10 @@
             "payload": [
               "-3.125"
             ],
-            "type": "Float32"
+            "type": {
+              "optional": false,
+              "value_type": "Float32"
+            }
           }
         ]
       }
@@ -65,7 +74,8 @@
               "0.00000000000000000000000000000000000001175494"
             ],
             "type": {
-              "Option": "Float32"
+              "optional": true,
+              "value_type": "Float32"
             }
           }
         ]
@@ -82,7 +92,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Float32"
+              "optional": true,
+              "value_type": "Float32"
             }
           }
         ]
@@ -167,7 +178,10 @@
               "0.00000000000000000000000000000000000001175494",
               "0.00000000000000000000000000000000000001175494"
             ],
-            "type": "Float32"
+            "type": {
+              "optional": false,
+              "value_type": "Float32"
+            }
           }
         ]
       }
@@ -186,7 +200,10 @@
               "4",
               "5"
             ],
-            "type": "Float32"
+            "type": {
+              "optional": false,
+              "value_type": "Float32"
+            }
           }
         ]
       }

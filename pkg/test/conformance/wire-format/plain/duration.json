@@ -13,7 +13,10 @@
               "1000y",
               "0s"
             ],
-            "type": "Duration"
+            "type": {
+              "optional": false,
+              "value_type": "Duration"
+            }
           }
         ]
       }
@@ -26,7 +29,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Duration"
+            "type": {
+              "optional": false,
+              "value_type": "Duration"
+            }
           }
         ]
       }
@@ -41,7 +47,10 @@
             "payload": [
               "0s"
             ],
-            "type": "Duration"
+            "type": {
+              "optional": false,
+              "value_type": "Duration"
+            }
           }
         ]
       }
@@ -63,7 +72,8 @@
               "0s"
             ],
             "type": {
-              "Option": "Duration"
+              "optional": true,
+              "value_type": "Duration"
             }
           }
         ]
@@ -80,7 +90,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Duration"
+              "optional": true,
+              "value_type": "Duration"
             }
           }
         ]
@@ -155,7 +166,10 @@
               "0s",
               "0s"
             ],
-            "type": "Duration"
+            "type": {
+              "optional": false,
+              "value_type": "Duration"
+            }
           }
         ]
       }

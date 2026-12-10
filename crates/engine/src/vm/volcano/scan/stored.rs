@@ -61,6 +61,7 @@ struct DictionaryRead {
 	id: DictionaryId,
 	dictionary: Option<Dictionary>,
 	target: ValueType,
+	optional: bool,
 }
 
 pub(crate) struct StoredRows {
@@ -108,6 +109,7 @@ impl StoredRows {
 					read,
 				} => {
 					let declared = column.constraint.get_type();
+					let optional = column.constraint.is_optional();
 					let sumtype = match column.constraint.constraint() {
 						Some(Constraint::SumType(id)) => Some(*id),
 						_ => None,
@@ -116,9 +118,11 @@ impl StoredRows {
 						StoredRead::Plain => (
 							declared.clone(),
 							FieldType {
-								value_type: Some(declared),
+								value_type: declared,
+								optional,
+								bytes_max: None,
+								dictionary_id: None,
 								sumtype,
-								..FieldType::default()
 							},
 							RowSlot::Base {
 								base: 0,
@@ -135,13 +139,16 @@ impl StoredRows {
 								id,
 								dictionary,
 								target: declared.clone(),
+								optional,
 							});
 							(
 								ValueType::DictionaryId,
 								FieldType {
-									value_type: Some(declared),
+									value_type: declared,
+									optional,
+									bytes_max: None,
+									dictionary_id: None,
 									sumtype,
-									..FieldType::default()
 								},
 								slot,
 							)
@@ -177,12 +184,11 @@ impl StoredRows {
 		let mut columns = self.layout.columns().to_vec();
 		for read in self.dictionaries.drain(..) {
 			columns[read.position].field_type = FieldType {
-				value_type: Some(match read.target {
-					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
-					_ => ValueType::DictionaryId,
-				}),
+				value_type: ValueType::DictionaryId,
+				optional: read.optional,
+				bytes_max: None,
 				dictionary_id: Some(read.id),
-				..FieldType::default()
+				sumtype: None,
 			};
 			columns[read.position].slot = RowSlot::Base {
 				base: 0,
@@ -276,7 +282,7 @@ impl StoredRows {
 					distinct.len()
 				));
 			}
-			let none = Value::none_of(read.target.inner_type().clone());
+			let none = Value::none_of(read.target.clone());
 			decoded.push(picks
 				.into_iter()
 				.map(|pick| match pick.and_then(|position| found[position].clone()) {
@@ -314,8 +320,8 @@ fn check_stored(shape: &RowShape, check: &StoredCheck) -> Result<(), ValueError>
 		return Ok(());
 	};
 	let stored = field.constraint.get_type();
-	let fits = match is_value_read(check.storage.inner_type()) {
-		true => is_value_read(stored.inner_type()),
+	let fits = match is_value_read(&check.storage) {
+		true => is_value_read(&stored),
 		false => shape.check_field(index, &check.storage).is_ok(),
 	};
 	match fits {
@@ -324,7 +330,7 @@ fn check_stored(shape: &RowShape, check: &StoredCheck) -> Result<(), ValueError>
 			message: format!(
 				"type mismatch for column '{}'({}): incompatible with value {}",
 				check.name,
-				check.storage.inner_type(),
+				check.storage,
 				stored
 			),
 		}
@@ -337,10 +343,7 @@ fn is_value_read(value_type: &ValueType) -> bool {
 }
 
 fn system_field_type(system: SystemColumn) -> FieldType {
-	FieldType {
-		value_type: Some(system.ty()),
-		..FieldType::default()
-	}
+	FieldType::from(system.ty())
 }
 
 pub(crate) fn stored_entries(
@@ -448,10 +451,11 @@ pub(crate) fn split_against(
 		let Some(position) = found.position(&column.name) else {
 			return Err(internal_error!("{} gave no column {}", source, column.name));
 		};
-		let expected = column.field_type.value_type.as_ref().map(ValueType::inner_type);
-		let given = found.columns()[position].field_type.value_type.as_ref().map(ValueType::inner_type);
-		let untyped_fits = given.is_none()
-			&& (rows.is_empty() || matches!(column.field_type.value_type, Some(ValueType::Option(_))));
+		let expected = &column.field_type.value_type;
+		let given_field = &found.columns()[position].field_type;
+		let given = &given_field.value_type;
+		let untyped_fits = *given_field == FieldType::optional_any()
+			&& (rows.is_empty() || column.field_type.optional);
 		if expected != given && !untyped_fits {
 			return Err(internal_error!(
 				"{} gave column {} as {:?}, expected {:?}",

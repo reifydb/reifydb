@@ -132,12 +132,7 @@ pub fn encode_series_block(
 	}
 	let mut out = Vec::with_capacity(stored.len() + system.len());
 	for (field, array) in stored_fields.iter().zip(stored) {
-		let ty = field.field_type.value_type.clone().ok_or_else(|| {
-			BlockEncodingError::UnsupportedStoredType {
-				name: name.to_string(),
-				field: field.name.clone(),
-			}
-		})?;
+		let ty = field.field_type.value_type.clone();
 		out.push(NativeColumn {
 			name: field.name.clone(),
 			ty,

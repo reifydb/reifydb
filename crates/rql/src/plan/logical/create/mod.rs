@@ -124,7 +124,7 @@ pub(crate) fn column_saturation_property(value: &Ast<'_>) -> Result<ColumnProper
 }
 
 pub(crate) fn reject_dictionary_on_decimal(column: &str, ty: &ValueType, fragment: Fragment) -> Result<(), ValueError> {
-	if matches!(ty.inner_type(), ValueType::Decimal { .. }) {
+	if matches!(ty, ValueType::Decimal { .. }) {
 		return Err(CatalogError::DictionaryColumnUnsupported {
 			column: column.to_string(),
 			ty: ty.clone(),
@@ -189,7 +189,7 @@ pub(crate) fn reject_digest_partition_columns<'a>(
 	partition_by: &[String],
 ) -> Result<(), ValueError> {
 	for (name, ty) in columns {
-		if matches!(ty.inner_type(), ValueType::Digest { .. }) && partition_by.iter().any(|pb| pb == name) {
+		if matches!(ty, ValueType::Digest { .. }) && partition_by.iter().any(|pb| pb == name) {
 			return Err(PartitionError::DigestPartitionColumn {
 				column: name.to_string(),
 				ty,

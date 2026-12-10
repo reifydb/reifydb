@@ -17,7 +17,7 @@ use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(61);
@@ -108,7 +108,7 @@ fn flow_aggregate_by_an_any_list_record_or_tuple_column_is_an_error_like_the_bat
 }
 
 fn column(name: &str, value_type: ValueType, values: Vec<Value>) -> (String, FieldType, Vec<Value>) {
-	let (field_type, values) = typed_column(Some(value_type), values, |row, expected, found| {
+	let (field_type, values) = typed_column(Some(TypeSpec::bare(value_type)), values, |row, expected, found| {
 		panic!("{name} row {row} holds a {found} value, the column is {expected}")
 	})
 	.unwrap();

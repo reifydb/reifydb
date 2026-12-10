@@ -13,7 +13,7 @@ use reifydb_core::{
 
 use crate::expression::json::{
 	JsonElseIf, JsonExpression,
-	types::{cast_type_name, type_name},
+	types::cast_type_name,
 };
 
 fn extract_object(cp: &ColumnObject) -> (String, String) {
@@ -219,7 +219,7 @@ impl From<&Expression> for JsonExpression {
 				expressions: e.expressions.iter().map(|a| a.into()).collect(),
 			},
 			Expression::Type(e) => JsonExpression::Type {
-				ty: type_name(&e.ty),
+				ty: cast_type_name(e),
 			},
 			Expression::IsVariant(_) => JsonExpression::Type {
 				ty: "IsVariant".to_string(),

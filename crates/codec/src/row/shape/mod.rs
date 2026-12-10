@@ -319,7 +319,7 @@ impl RowShape {
 			return None;
 		}
 		let field = &self.fields()[index];
-		match field.constraint.get_type().inner_type() {
+		match field.constraint.get_type() {
 			ValueType::Utf8
 			| ValueType::Blob
 			| ValueType::Any
@@ -341,7 +341,7 @@ impl RowShape {
 
 	pub(crate) fn write_dynamic_ref(&self, row: &mut impl RowBuilder, index: usize, offset: usize, length: usize) {
 		let field = &self.fields()[index];
-		match field.constraint.get_type().inner_type() {
+		match field.constraint.get_type() {
 			ValueType::Utf8
 			| ValueType::Blob
 			| ValueType::Any

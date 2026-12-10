@@ -17,7 +17,7 @@ use reifydb_routine_abi::{Function, Routine, context::FunctionContext};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 fn ctx() -> FunctionContext<'static> {
@@ -327,13 +327,13 @@ fn sqrt_of_a_none_is_none_and_of_a_negative_number_is_an_error() {
 #[test]
 fn gcd_and_lcm_declare_an_optional_result_only_for_an_argument_they_answer_none_for() {
 	// A plain Int64 declared for a float argument lets a none travel in a column declared not optional.
-	let optional = ValueType::Option(Box::new(ValueType::Int64));
+	let optional = TypeSpec::optional(ValueType::Int64);
 	for whole in [ValueType::Int8, ValueType::Int128, ValueType::Uint64] {
 		assert_eq!(Gcd::new().return_type(&[whole.clone(), ValueType::Int32]), ValueType::Int64, "{whole:?}");
 		assert_eq!(Lcm::new().return_type(&[ValueType::Int32, whole.clone()]), ValueType::Int64, "{whole:?}");
 	}
 	for other in [ValueType::Float64, ValueType::Uint128] {
-		assert_eq!(Gcd::new().return_type(&[other.clone(), ValueType::Int32]), optional, "{other:?}");
-		assert_eq!(Lcm::new().return_type(&[ValueType::Int32, other.clone()]), optional, "{other:?}");
+		assert_eq!(Gcd::new().return_type_of(&[TypeSpec::bare(other.clone()), TypeSpec::bare(ValueType::Int32)]), optional, "{other:?}");
+		assert_eq!(Lcm::new().return_type_of(&[TypeSpec::bare(ValueType::Int32), TypeSpec::bare(other.clone())]), optional, "{other:?}");
 	}
 }

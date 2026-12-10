@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_codec::row::shape::RowShape;
 use reifydb_value::{
 	error::ValueError,
-	value::{row_number::RowNumber, value_type::ValueType},
+	value::{row_number::RowNumber, value_type::type_spec::TypeSpec},
 };
 use tracing::instrument;
 
@@ -14,7 +14,7 @@ use crate::operator::take::{
 	Kind, Output, TakeInput, TakePlan, TakeRows, TakeState, encode_take_rows, is_timed, row_shape_for,
 };
 
-type ShapeCache = Option<(Vec<(String, ValueType)>, RowShape)>;
+type ShapeCache = Option<(Vec<(String, TypeSpec)>, RowShape)>;
 
 impl TakePlan {
 	#[inline]

@@ -19,8 +19,11 @@ fn frame_of(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 		(
 			name.to_string(),
 			FieldType {
-				value_type: Some(value_type.clone()),
-				..FieldType::default()
+				value_type: value_type.clone(),
+				optional: false,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		)
 	}))

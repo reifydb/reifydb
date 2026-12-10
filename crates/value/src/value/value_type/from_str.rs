@@ -5,8 +5,38 @@ use std::str::FromStr;
 
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
+
+impl FromStr for FieldType {
+	type Err = ();
+
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		let item = parse_item(s)?;
+		Ok(FieldType {
+			optional: item.optional,
+			..FieldType::from(item.value_type)
+		})
+	}
+}
+
+fn parse_item(s: &str) -> Result<TypeSpec, ()> {
+	match strip_option(s.trim()) {
+		Some(inner) => ValueType::from_str(inner).map(TypeSpec::optional),
+		None => ValueType::from_str(s).map(TypeSpec::bare),
+	}
+}
+
+fn strip_option(s: &str) -> Option<&str> {
+	let upper = s.to_uppercase();
+	if upper.starts_with("OPTION<") && upper.ends_with('>') {
+		return Some(s[7..s.len() - 1].trim());
+	}
+	if upper.starts_with("OPTION(") && upper.ends_with(')') {
+		return Some(s[7..s.len() - 1].trim());
+	}
+	None
+}
 
 impl FromStr for ValueType {
 	type Err = ();
@@ -14,10 +44,8 @@ impl FromStr for ValueType {
 	fn from_str(s: &str) -> Result<Self, Self::Err> {
 		let upper = s.to_uppercase();
 
-		if upper.starts_with("OPTION<") && upper.ends_with('>') {
-			let inner_str = &s[7..s.len() - 1];
-			let inner = ValueType::from_str(inner_str)?;
-			return Ok(ValueType::Option(Box::new(inner)));
+		if strip_option(s.trim()).is_some() {
+			return Err(());
 		}
 		if let Some((name, args)) = s.strip_suffix(')').and_then(|rest| rest.split_once('(')) {
 			return parse_composite(name.trim(), &split_top_level(args));
@@ -55,8 +83,7 @@ impl FromStr for ValueType {
 
 fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 	match (name.to_uppercase().as_str(), args) {
-		("OPTION", [inner]) => Ok(ValueType::Option(Box::new(ValueType::from_str(inner)?))),
-		("LIST", [inner]) => Ok(ValueType::List(Box::new(ValueType::from_str(inner)?))),
+		("LIST", [inner]) => Ok(ValueType::List(Box::new(parse_item(inner)?))),
 		("DECIMAL", [precision, scale]) => {
 			let precision = Precision::try_new(precision.parse().map_err(|_| ())?).map_err(|_| ())?;
 			let scale = Scale::try_new_with_precision(scale.parse().map_err(|_| ())?, precision)
@@ -65,13 +92,13 @@ fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 		}
 		("ENUM", [name]) => Ok(ValueType::Enum(name.to_string())),
 		("TUPLE", types) => {
-			types.iter().map(|ty| ValueType::from_str(ty)).collect::<Result<_, _>>().map(ValueType::Tuple)
+			types.iter().map(|ty| parse_item(ty)).collect::<Result<_, _>>().map(ValueType::Tuple)
 		}
 		("RECORD", fields) => fields
 			.iter()
 			.map(|field| {
 				let (name, ty) = field.split_once(':').ok_or(())?;
-				Ok((name.trim().to_string(), ValueType::from_str(ty.trim())?))
+				Ok((name.trim().to_string(), parse_item(ty.trim())?))
 			})
 			.collect::<Result<_, _>>()
 			.map(ValueType::Record),

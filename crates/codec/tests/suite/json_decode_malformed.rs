@@ -6,11 +6,8 @@ use reifydb_codec::{
 	json::{
 		NONE_MARKER,
 		from::{frames_from_envelope, frames_from_json},
-		none_marker,
 	},
 };
-use reifydb_testing_flow::rows::normalized_columns;
-use reifydb_value::value::Value;
 use serde_json::{Value as JsonValue, json, to_string};
 
 fn one_column(ty: JsonValue, payload: Vec<String>) -> JsonValue {
@@ -34,7 +31,7 @@ fn a_none_marker_deeper_than_the_option_column_is_a_decode_error_not_clamped() {
 	// Clamping a marker the column cannot hold turns a malformed cell into an outer none without a trace.
 	let ty = json!({"id": "Option", "underlying": {"id": "Int32"}});
 
-	let result = decode(one_column(ty, vec![none_marker(1)]));
+	let result = decode(one_column(ty, vec!["\u{27EA}none:1\u{27EB}".to_string()]));
 
 	assert!(result.is_err(), "expected a decode error, got {result:?}");
 }
@@ -90,15 +87,4 @@ fn a_system_timestamp_key_is_rejected_by_name() {
 	let error = decode(json).unwrap_err();
 
 	assert!(error.contains("frame key updated_at is not supported, system columns travel as # columns"), "{error}");
-}
-
-#[test]
-fn a_bare_digest_column_still_reads_an_empty_slot_marker_as_none() {
-	// RBCF keeps empty slots in a bare digest column, so rejecting the JSON marker splits the formats.
-	let ty = json!({"id": "Digest", "underlying": {"id": "Float64"}, "accuracy": 10000});
-
-	let frames = decode(one_column(ty, vec![NONE_MARKER.to_string()])).expect("an empty digest slot must decode");
-
-	let (_, column) = normalized_columns(&frames[0].layout, &frames[0].rows).remove(0);
-	assert!(matches!(column[0], Value::None { .. }));
 }

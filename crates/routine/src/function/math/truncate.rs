@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
-	value_type::{ValueType, input_types::InputTypes},
+	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 };
 
 pub struct Truncate {
@@ -60,7 +60,7 @@ impl<'a> Routine<FunctionContext<'a>> for Truncate {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: InputTypes::numeric().expected_at(0).to_vec(),
-				actual: other.get_type(),
+				actual: TypeSpec::bare(other.get_type()),
 			}),
 		}
 	}

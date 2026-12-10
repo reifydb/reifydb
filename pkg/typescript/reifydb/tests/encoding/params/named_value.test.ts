@@ -262,7 +262,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -513,7 +513,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -764,7 +764,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
                 { value: new NoneValue('Int32') },
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));

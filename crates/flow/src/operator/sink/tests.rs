@@ -5,7 +5,7 @@ use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
 use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType,
+	Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::{ValueType, type_spec::TypeSpec},
 };
 
 use super::*;
@@ -15,8 +15,8 @@ fn single_field_shape() -> RowShape {
 }
 
 fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, time: i64) -> (RowLayout, Vec<Row>) {
-	let mut columns = vec![("n", ValueType::Int32)];
-	columns.extend(stamps.iter().map(|stamp| (stamp.name(), stamp.ty())));
+	let mut columns = vec![("n", TypeSpec::bare(ValueType::Int32))];
+	columns.extend(stamps.iter().map(|stamp| (stamp.name(), TypeSpec::bare(stamp.ty()))));
 	let layout = layout_of(&columns);
 	let values = [
 		(SystemColumn::RowNumbers, Value::Uint64(1)),
@@ -92,7 +92,7 @@ fn target(name: &str, ty: ValueType) -> CatalogColumn {
 }
 
 fn n_rows_with_an_extra_pool_column() -> (RowLayout, Vec<Row>) {
-	let layout = layout_of(&[("pool", ValueType::Utf8), ("n", ValueType::Int32)]);
+	let layout = layout_of(&[("pool", TypeSpec::bare(ValueType::Utf8)), ("n", TypeSpec::bare(ValueType::Int32))]);
 	let rows = rows_of(
 		&layout,
 		vec![

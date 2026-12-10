@@ -38,7 +38,6 @@ const COUNT_OUTPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 	description: "Rows seen so far (emitted only after a deliberate delay)",
 	dictionary_of: None,
-	optional: false,
 }];
 
 struct SlowCounter;

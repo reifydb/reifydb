@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::math::value::{divisor_result_type, integer_to_i128};
 
@@ -56,8 +56,12 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 		&self.info
 	}
 
-	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		divisor_result_type(input_types)
+	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
+		ValueType::Int64
+	}
+
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
+		divisor_result_type(args)
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
@@ -76,7 +80,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: expected_types,
-				actual: args[0].get_type(),
+				actual: TypeSpec::bare(args[0].get_type()),
 			});
 		}
 		if !args[1].get_type().is_number() {
@@ -84,7 +88,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
 				expected: expected_types,
-				actual: args[1].get_type(),
+				actual: TypeSpec::bare(args[1].get_type()),
 			});
 		}
 		let (Some(a), Some(b)) = (integer_to_i128(&args[0]), integer_to_i128(&args[1])) else {

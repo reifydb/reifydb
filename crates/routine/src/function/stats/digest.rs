@@ -18,7 +18,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		digest::{Digest, DigestError, literal::parse_accuracy},
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -81,23 +81,21 @@ impl Function for StatsDigest {
 			[literal] => Some(accuracy_literal(literal)?),
 			_ => None,
 		};
-		let output = match (input.value_type.as_ref().map(ValueType::inner_type), accuracy) {
+		let output = match (&input.value_type, accuracy) {
 			(
-				Some(ValueType::Digest {
+				ValueType::Digest {
 					inner,
 					accuracy,
-				}),
+				},
 				_,
 			) => digest_type(inner.as_ref().clone(), *accuracy),
-			(Some(inner), Some(accuracy)) => digest_type(inner.clone(), accuracy),
-			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
-			(_, None) => return Ok(FieldType::default()),
+			(inner, Some(accuracy)) => digest_type(inner.clone(), accuracy),
+			(_, None) => return Ok(FieldType::optional_any()),
 		};
-		let optional = input.value_type.as_ref().is_none_or(ValueType::is_option);
-		Ok(FieldType::from(match optional {
-			true => ValueType::Option(Box::new(output)),
-			false => output,
-		}))
+		Ok(FieldType {
+			optional: input.optional,
+			..FieldType::from(output)
+		})
 	}
 
 	fn accumulator(
@@ -116,7 +114,7 @@ impl Function for StatsDigest {
 				});
 			}
 		};
-		let declared = match ctx.input_types.first().map(ValueType::inner_type) {
+		let declared = match ctx.input_types.first().map(|spec| &spec.value_type) {
 			Some(ValueType::Digest {
 				inner,
 				accuracy,
@@ -280,7 +278,7 @@ impl Accumulator for DigestAccumulator {
 		Ok(())
 	}
 
-	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(TypeSpec, Vec<(GroupId, Value)>), RoutineError> {
 		let digests = mem::take(&mut self.digests);
 		let output = match (self.seen.take().or_else(|| self.declared.take()), self.accuracy) {
 			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
@@ -288,7 +286,7 @@ impl Accumulator for DigestAccumulator {
 			(None, None) => {
 				let values: Vec<(GroupId, Value)> =
 					digests.into_iter().map(|(group, _)| (group, Value::none())).collect();
-				return Ok((Value::none().get_type(), values));
+				return Ok((TypeSpec::optional(ValueType::Any), values));
 			}
 		};
 		let values: Vec<(GroupId, Value)> = digests

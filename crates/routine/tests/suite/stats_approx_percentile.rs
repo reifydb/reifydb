@@ -14,10 +14,17 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, digest::Digest, duration::Duration, identity::IdentityId, value_type::ValueType},
+	value::{Value, digest::Digest, duration::Duration, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
 
 const ACCURACY: u32 = 10_000;
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -74,8 +81,8 @@ fn call(args: Vec<Vec<Value>>) -> Result<Vec<Value>, RoutineError> {
 	(0..row_count)
 		.map(|row| {
 			let row_args: Vec<Value> = args.iter().map(|column| column[row].clone()).collect();
-			let input_types: Vec<ValueType> = row_args.iter().map(Value::get_type).collect();
-			let declared = result_type(&function, &input_types);
+			let specs: Vec<TypeSpec> = row_args.iter().map(spec_of).collect();
+			let declared = result_type(&function, &specs);
 			call_value(&function, &mut ctx(), &row_args, None, &declared)
 		})
 		.collect()
@@ -204,7 +211,7 @@ fn a_none_digest_or_a_none_p_gives_none_for_that_row_only() {
 	assert!(is_none(&out[2]), "a none p must give none");
 	assert_eq!(out[3], digest.percentile_value(1.0).unwrap());
 	for answer in &out {
-		assert_eq!(answer.get_type().inner_type(), &ValueType::Duration, "every row answers in Duration");
+		assert_eq!(answer.get_type(), ValueType::Duration, "every row answers in Duration");
 	}
 }
 
@@ -249,7 +256,7 @@ fn an_empty_digest_gives_a_none_typed_like_a_filled_one() {
 	assert!(is_none(&out[0]), "an empty digest has no percentile");
 	assert_eq!(out[1], digests[1].as_ref().unwrap().percentile_value(0.5).unwrap());
 	for answer in &out {
-		assert_eq!(answer.get_type().inner_type(), &ValueType::Duration);
+		assert_eq!(answer.get_type(), ValueType::Duration);
 	}
 }
 
@@ -315,7 +322,7 @@ fn return_type_is_duration_only_for_a_duration_digest() {
 	let f = ApproxPercentile::new();
 	assert_eq!(f.return_type(&[digest_type(ValueType::Duration), ValueType::Float64]), ValueType::Duration);
 	assert_eq!(
-		f.return_type(&[ValueType::Option(Box::new(digest_type(ValueType::Duration)))]),
+		f.return_type_of(&[TypeSpec::optional(digest_type(ValueType::Duration))]).value_type,
 		ValueType::Duration
 	);
 	assert_eq!(f.return_type(&[digest_type(ValueType::Int32), ValueType::Float64]), ValueType::Float64);

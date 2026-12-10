@@ -509,7 +509,7 @@ export class DurationValue implements Value {
     encode(): TypeValuePair {
         return {
             type: this.type,
-            value: this.value === undefined ? NONE_VALUE : this.toIsoString()
+            value: this.toIsoString()
         };
     }
 }

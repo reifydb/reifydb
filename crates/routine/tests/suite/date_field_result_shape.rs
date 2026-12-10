@@ -19,8 +19,15 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, date::Date, identity::IdentityId, time::Time, value_type::ValueType},
+	value::{Value, date::Date, identity::IdentityId, time::Time, value_type::{ValueType, type_spec::TypeSpec}},
 };
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -38,8 +45,8 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 
 fn call(function: &dyn Function, name: &str, arg: &Value) -> Result<Value, RoutineError> {
 	let args = [arg.clone()];
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(function, &input_types);
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(function, &specs);
 	call_value(function, &mut ctx(name), &args, None, &declared)
 }
 
@@ -84,8 +91,8 @@ fn date_and_time_field_functions_answer_a_non_nullable_int32() {
 
 	for (name, routine) in date_fields() {
 		assert_eq!(
-			result_type(routine.as_ref(), &[ValueType::Date]),
-			ValueType::Int32,
+			result_type(routine.as_ref(), &[TypeSpec::bare(ValueType::Date)]),
+			TypeSpec::bare(ValueType::Int32),
 			"{name} declared over a date"
 		);
 		for value in &dates {
@@ -96,8 +103,8 @@ fn date_and_time_field_functions_answer_a_non_nullable_int32() {
 
 	for (name, routine) in time_fields() {
 		assert_eq!(
-			result_type(routine.as_ref(), &[ValueType::Time]),
-			ValueType::Int32,
+			result_type(routine.as_ref(), &[TypeSpec::bare(ValueType::Time)]),
+			TypeSpec::bare(ValueType::Int32),
 			"{name} declared over a time"
 		);
 		for value in &times {

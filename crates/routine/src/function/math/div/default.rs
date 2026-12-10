@@ -5,7 +5,7 @@ use reifydb_core::value::arith::ArithOp;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 use crate::function::{
 	math::arith::{
@@ -50,7 +50,7 @@ impl<'a> Routine<FunctionContext<'a>> for DivDefault {
 		}
 	}
 
-	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
 		arith_return_type_of(args, ArithOp::Div, ArithShape::Fallback)
 	}
 

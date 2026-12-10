@@ -46,7 +46,7 @@ impl PrimaryKeyEncoder {
 		if let Some(column) = pk_def
 			.columns
 			.iter()
-			.find(|c| matches!(c.constraint.get_type().inner_type(), ValueType::Digest { .. }))
+			.find(|c| matches!(c.constraint.get_type(), ValueType::Digest { .. }))
 		{
 			return Err(CoreError::PrimaryKeyDigestColumn {
 				fragment: Fragment::internal(&column.name),
@@ -163,9 +163,6 @@ impl PrimaryKeyEncoder {
 				ValueType::IdentityId => {
 					let val = shape.get::<IdentityId>(row, *table_idx);
 					self.shape.set_identity_id(&mut index_key, pk_idx, val);
-				}
-				ValueType::Option(_) => {
-					self.shape.set_none(&mut index_key, pk_idx);
 				}
 				ValueType::Utf8
 				| ValueType::Blob

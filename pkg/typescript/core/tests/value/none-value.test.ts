@@ -14,7 +14,6 @@ import {
     DurationValue,
     TimeValue,
     Uint128Value, Uint8Value, Uint16Value, Uint32Value, Uint64Value,
-    NoneValue,
     Utf8Value,
     Uuid4Value,
     Uuid7Value
@@ -129,9 +128,4 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Uuid7Value.parse(noneString)).toThrow();
     });
 
-    it('should parse NONE_VALUE for NoneValue', () => {
-        const noneValue = NoneValue.parse(noneString);
-        expect(noneValue.value).toBeUndefined();
-        expect(noneValue.type).toBe('None');
-    });
 });

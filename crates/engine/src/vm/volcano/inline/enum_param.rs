@@ -205,7 +205,7 @@ pub(crate) fn expand_enum_name(
 	if let Some(missing) = chosen
 		.fields
 		.iter()
-		.find(|f| !f.field_type.get_type().is_option() && !given.contains_key(&f.name.to_lowercase()))
+		.find(|f| !f.field_type.is_optional() && !given.contains_key(&f.name.to_lowercase()))
 	{
 		return_error!(enum_field_missing(
 			name,

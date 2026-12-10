@@ -18,13 +18,28 @@ pub(crate) fn type_name(ty: &ValueType) -> String {
 }
 
 pub(crate) fn cast_type_name(to: &TypeExpression) -> String {
-	match &to.constraint {
+	let name = match &to.constraint {
 		Some(Constraint::BytesMax(max)) => format!("{}({})", type_name(&to.ty), usize::from(*max)),
 		_ => type_name(&to.ty),
+	};
+	if to.optional {
+		format!("Option({})", name)
+	} else {
+		name
 	}
 }
 
-pub(crate) fn parse_cast_type(s: &str) -> Result<(ValueType, Option<Constraint>), ValueError> {
+pub(crate) fn parse_cast_type(s: &str) -> Result<(ValueType, bool, Option<Constraint>), ValueError> {
+	let lower = s.to_lowercase();
+	if let Some(inner) = lower.strip_prefix("option(").and_then(|rest| rest.strip_suffix(')')) {
+		let (ty, constraint) = parse_bare_cast_type(inner)?;
+		return Ok((ty, true, constraint));
+	}
+	let (ty, constraint) = parse_bare_cast_type(s)?;
+	Ok((ty, false, constraint))
+}
+
+fn parse_bare_cast_type(s: &str) -> Result<(ValueType, Option<Constraint>), ValueError> {
 	let lower = s.to_lowercase();
 	let sized = lower.strip_suffix(')').and_then(|rest| rest.split_once('('));
 	if let Some((name @ ("utf8" | "blob"), bytes)) = sized {

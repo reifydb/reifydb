@@ -23,7 +23,7 @@ fn casting_a_list_to_utf8_returns_instead_of_overflowing_the_stack() {
 				.into_iter()
 				.find(|(column, _, _)| column == "x")
 				.expect("x column");
-			assert_eq!(value_type, ValueType::Utf8);
+			assert_eq!((value_type.value_type, value_type.optional), (ValueType::Utf8, false));
 		}
 		return;
 	}

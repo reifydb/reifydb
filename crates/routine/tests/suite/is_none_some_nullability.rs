@@ -13,8 +13,15 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::{ValueType, type_spec::TypeSpec}},
 };
+
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
@@ -32,20 +39,20 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 
 fn call(function: &dyn Function, name: &str, arg: &Value) -> Result<Value, RoutineError> {
 	let args = [arg.clone()];
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(function, &input_types);
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(function, &specs);
 	call_value(function, &mut ctx(name), &args, None, &declared)
 }
 
-fn optional_int32() -> ValueType {
-	ValueType::Option(Box::new(ValueType::Int32))
+fn optional_int32() -> TypeSpec {
+	TypeSpec::optional(ValueType::Int32)
 }
 
-fn shapes() -> Vec<(&'static str, ValueType, Vec<Value>, Vec<bool>)> {
+fn shapes() -> Vec<(&'static str, TypeSpec, Vec<Value>, Vec<bool>)> {
 	vec![
 		(
 			"non nullable",
-			ValueType::Int32,
+			TypeSpec::bare(ValueType::Int32),
 			vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)],
 			vec![false, false, false],
 		),
@@ -71,7 +78,7 @@ fn shapes() -> Vec<(&'static str, ValueType, Vec<Value>, Vec<bool>)> {
 			],
 			vec![true, true, true],
 		),
-		("empty", ValueType::Int32, vec![], vec![]),
+		("empty", TypeSpec::bare(ValueType::Int32), vec![], vec![]),
 	]
 }
 
@@ -81,12 +88,12 @@ fn is_none_and_is_some_answer_a_non_nullable_boolean_for_every_input_shape() {
 	for (label, column_type, values, _) in shapes() {
 		assert_eq!(
 			result_type(&IsNone::new(), from_ref(&column_type)),
-			ValueType::Bool,
+			TypeSpec::bare(ValueType::Bool),
 			"is::none declared over a {label} column"
 		);
 		assert_eq!(
 			result_type(&IsSome::new(), from_ref(&column_type)),
-			ValueType::Bool,
+			TypeSpec::bare(ValueType::Bool),
 			"is::some declared over a {label} column"
 		);
 		for value in &values {

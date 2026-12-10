@@ -182,3 +182,33 @@ pub(crate) fn column_not_found(
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn dictionary_value_type_optional(dictionary: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_142".to_string(),
+		rql: None,
+		message: format!("dictionary `{}` value type cannot be optional", dictionary),
+		fragment,
+		label: Some("optional dictionary value type".to_string()),
+		help: Some("a dictionary never stores none; declare the value type bare and make the using column optional instead".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn dictionary_id_type_optional(dictionary: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_143".to_string(),
+		rql: None,
+		message: format!("dictionary `{}` id type cannot be optional", dictionary),
+		fragment,
+		label: Some("optional dictionary id type".to_string()),
+		help: Some("every dictionary entry has an id; declare the id type bare".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

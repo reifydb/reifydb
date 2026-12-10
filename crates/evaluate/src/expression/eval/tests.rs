@@ -43,6 +43,7 @@ fn test_cast_integer() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Int32,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -69,6 +70,7 @@ fn test_cast_negative_integer() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Int32,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -95,6 +97,7 @@ fn test_cast_negative_min() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Int8,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -117,6 +120,7 @@ fn test_cast_float_8() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Float64,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -139,6 +143,7 @@ fn test_cast_float_4() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Float32,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -161,6 +166,7 @@ fn test_cast_negative_float_4() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Float32,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -183,6 +189,7 @@ fn test_cast_negative_float_8() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Float64,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -205,6 +212,7 @@ fn test_cast_string_to_bool() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Bool,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -227,6 +235,7 @@ fn test_cast_string_neg_one_to_bool_should_fail() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Bool,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -255,6 +264,7 @@ fn test_cast_boolean_to_date_should_fail() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::Date,
+				optional: false,
 				constraint: None,
 			},
 		}),
@@ -280,6 +290,7 @@ fn test_cast_text_to_decimal() {
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
 				ty: ValueType::DECIMAL,
+				optional: false,
 				constraint: None,
 			},
 		}),

@@ -35,8 +35,8 @@ impl IndexScanNode {
 			(
 				col.name.clone(),
 				FieldType {
-					value_type: Some(col.constraint.get_type()),
-					..FieldType::default()
+					optional: col.constraint.is_optional(),
+					..FieldType::from(col.constraint.get_type())
 				},
 			)
 		}))?;

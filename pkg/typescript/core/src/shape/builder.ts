@@ -95,10 +95,6 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Uuid7'};
     }
 
-    static none(): PrimitiveShapeNode<'None'> {
-        return {kind: 'primitive', type: 'None'};
-    }
-
     static identityid(): PrimitiveShapeNode<'IdentityId'> {
         return {kind: 'primitive', type: 'IdentityId'};
     }
@@ -197,10 +193,6 @@ export class ShapeBuilder {
 
     static uuid7Value(): ValueShapeNode<'Uuid7'> {
         return {kind: 'value', type: 'Uuid7'};
-    }
-
-    static noneValue(): ValueShapeNode<'None'> {
-        return {kind: 'value', type: 'None'};
     }
 
     static blobValue(): ValueShapeNode<'Blob'> {

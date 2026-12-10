@@ -35,7 +35,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use tracing::instrument;
@@ -43,7 +43,7 @@ use tracing::instrument;
 use crate::vm::volcano::{
 	aggregate::parse::parse_keys_and_aggregates,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query},
-	sort::{column_type, sumtype_tag_position},
+	sort::sumtype_tag_position,
 	udf::UdfEvalNode,
 };
 
@@ -131,10 +131,14 @@ fn bind_keys(keys: &[String], projections: &[Projection], layout: &RowLayout) ->
 		} => None,
 	});
 	for (index, alias) in found.iter().zip(aliases) {
-		if let Some(ty) = index.and_then(|index| layout.columns()[index].field_type.value_type.as_ref())
-			&& !ty.is_scalar()
+		if let Some(field_type) = index.map(|index| &layout.columns()[index].field_type)
+			&& *field_type != FieldType::optional_any()
+			&& !field_type.value_type.is_scalar()
 		{
-			return Err(error!(operation::aggregate_group_by_unkeyable(alias.clone(), ty.clone())));
+			return Err(error!(operation::aggregate_group_by_unkeyable(
+				alias.clone(),
+				field_type.value_type.clone()
+			)));
 		}
 	}
 	keys.iter()
@@ -148,7 +152,7 @@ fn bind_keys(keys: &[String], projections: &[Projection], layout: &RowLayout) ->
 			let column = &layout.columns()[index];
 			Ok(GroupKey {
 				slot: column.slot,
-				key_type: column_type(&column.field_type).inner_type().clone(),
+				key_type: column.field_type.value_type.clone(),
 			})
 		})
 		.collect()
@@ -186,7 +190,10 @@ fn bind_slot(
 			(SlotRead::Input(*index), field_type)
 		}
 	};
-	let input_types = [column_type(&input)];
+	let input_types = [TypeSpec {
+		value_type: input.value_type.clone(),
+		optional: input.optional,
+	}];
 	let mut fn_ctx = FunctionContext {
 		fragment: slot.name.clone(),
 		identity: ctx.identity,
@@ -209,25 +216,19 @@ fn bind_slot(
 }
 
 fn fit(value: Value, field_type: &FieldType) -> Value {
-	match (value, field_type.value_type.as_ref().map(ValueType::inner_type)) {
+	match (value, &field_type.value_type) {
 		(
 			Value::None {
 				..
 			},
-			Some(inner),
+			inner,
 		) => Value::none_of(inner.clone()),
 		(
-			Value::None {
-				..
-			},
-			None,
-		) => Value::none(),
-		(
 			Value::Decimal(decimal),
-			Some(ValueType::Decimal {
+			ValueType::Decimal {
 				precision,
 				scale,
-			}),
+			},
 		) => {
 			let fitted = decimal
 				.fits(precision.value(), scale.value())

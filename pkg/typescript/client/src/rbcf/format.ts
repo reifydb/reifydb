@@ -43,8 +43,7 @@ export function dictIndexWidthToFlags(width: number): number {
 export {TYPE_CODE, typeNameFromCode} from '@reifydb/core';
 export type {TypeName} from '@reifydb/core';
 
-// TypeTag byte layout for typeinfo bytes: (option_depth << 6) | kind.
 export const TAG_KIND_MASK = 0x3f;
-export const TAG_DEPTH_SHIFT = 6;
+export const TAG_OPTIONAL_BIT = 1 << 6;
+export const TAG_FREE_BIT = 1 << 7;
 export const RESERVED_KIND = 63;
-export const EXTENDED_TYPE_TAG = 0xff;

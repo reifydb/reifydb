@@ -5,7 +5,10 @@ use reifydb_core::interface::{
 	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	evaluate::TargetColumn,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::lower::{
 	common::{
@@ -46,7 +49,7 @@ fn int32_plus_int32_declares_an_int64_field() {
 
 	let lowered = env.lowered(&arith("+", column("l"), column("r")), input).unwrap();
 
-	assert_eq!(lowered.1.value_type, Some(ValueType::Int64));
+	assert_eq!((lowered.1.value_type.clone(), lowered.1.optional), (ValueType::Int64, false));
 }
 
 #[test]
@@ -93,7 +96,7 @@ fn a_division_by_zero_errors_like_the_old_path() {
 fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	// The target column rides inside the lowered call, so its policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"\"l + r\" FieldType { value_type: Some(Option(Int128)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\"]",
+		"\"l + r\" FieldType { value_type: Int128, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![
@@ -104,7 +107,7 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	let target = TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type: ValueType::Int128,
+		column_type: TypeSpec::bare(ValueType::Int128),
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
 	let mut ctx = env.ctx();
@@ -121,8 +124,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 fn text_plus_a_number_concatenates_like_the_old_path() {
 	// Plus on text is ours, not DataFusion's, so it must keep concatenating.
 	let mut recorded = Recorded::inline(&[
-		"\"\\\"a\\\" + 1\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"a1\"]",
-		"\"1 + \\\"a\\\"\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1a\"]",
+		"\"\\\"a\\\" + 1\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"a1\"]",
+		"\"1 + \\\"a\\\"\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"1a\"]",
 	]);
 	let env = Env::new();
 

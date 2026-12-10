@@ -10,7 +10,10 @@
               "12:30:45.123456789",
               "23:59:59.999999999"
             ],
-            "type": "Time"
+            "type": {
+              "optional": false,
+              "value_type": "Time"
+            }
           }
         ]
       }
@@ -23,7 +26,10 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Time"
+            "type": {
+              "optional": false,
+              "value_type": "Time"
+            }
           }
         ]
       }
@@ -38,7 +44,10 @@
             "payload": [
               "00:00:00.000000000"
             ],
-            "type": "Time"
+            "type": {
+              "optional": false,
+              "value_type": "Time"
+            }
           }
         ]
       }
@@ -57,7 +66,8 @@
               "23:59:59.999999999"
             ],
             "type": {
-              "Option": "Time"
+              "optional": true,
+              "value_type": "Time"
             }
           }
         ]
@@ -74,7 +84,8 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Time"
+              "optional": true,
+              "value_type": "Time"
             }
           }
         ]
@@ -119,7 +130,10 @@
               "23:59:59.999999999",
               "23:59:59.999999999"
             ],
-            "type": "Time"
+            "type": {
+              "optional": false,
+              "value_type": "Time"
+            }
           }
         ]
       }
@@ -136,7 +150,10 @@
               "12:30:45.123456789",
               "23:59:59.999999999"
             ],
-            "type": "Time"
+            "type": {
+              "optional": false,
+              "value_type": "Time"
+            }
           }
         ]
       }

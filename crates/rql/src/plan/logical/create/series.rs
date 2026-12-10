@@ -16,7 +16,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::value_type::{ValueType, type_spec::TypeSpec},
 };
 
 use crate::{
@@ -110,7 +110,7 @@ impl<'bump> Compiler<'bump> {
 							col.name.to_owned(),
 						)?;
 
-						if column_type.inner_type() != &dictionary.value_type {
+						if column_type != dictionary.value_type {
 							return Err(CatalogError::DictionaryTypeMismatch {
 								column: col.name.text().to_string(),
 								column_type,
@@ -164,6 +164,20 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let key_type = key_col.constraint.get_type();
+		if key_col.constraint.is_optional() {
+			return Err(TypeError::Ast {
+				kind: AstErrorKind::UnexpectedToken {
+					expected: "datetime or integer type for key column".to_string(),
+				},
+				message: format!(
+					"key column '{}' has type {}, but only datetime and integer types are allowed as series keys",
+					key_column_name,
+					TypeSpec::optional(key_type)
+				),
+				fragment: key_fragment.to_owned(),
+			}
+			.into());
+		}
 		let key = match key_type {
 			ValueType::DateTime => {
 				let precision = match ast.precision {

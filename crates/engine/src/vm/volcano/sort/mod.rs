@@ -23,7 +23,7 @@ use reifydb_value::{
 		Value,
 		sumtype::SumTypeId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::ValueType,
 	},
 };
 use tracing::instrument;
@@ -53,13 +53,13 @@ impl OrderKeys {
 				let index = resolve_layout_column(layout, key.column.text())
 					.ok_or_else(|| error!(query::column_not_found(key.column.clone())))?;
 				let column = &layout.columns()[index];
-				let ty = column_type(&column.field_type);
+				let ty = column.field_type.value_type.clone();
 				if !column.name.starts_with('#') && !ty.is_scalar() {
 					return Err(error!(operation::sort_key_not_orderable(key.column.clone(), ty)));
 				}
 				Ok(OrderKey {
 					slot: column.slot,
-					key_type: ty.inner_type().clone(),
+					key_type: ty,
 					direction: key.direction.clone(),
 					sumtype: column.field_type.sumtype,
 				})
@@ -107,10 +107,6 @@ impl OrderKeys {
 		}
 		Ok(encoded.finish())
 	}
-}
-
-pub(crate) fn column_type(field_type: &FieldType) -> ValueType {
-	field_type.value_type.clone().unwrap_or_else(|| ValueType::Option(Box::new(ValueType::Any)))
 }
 
 pub(crate) fn resolve_layout_column(layout: &RowLayout, name: &str) -> Option<usize> {

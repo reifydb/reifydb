@@ -28,7 +28,7 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use uuid::Uuid;
@@ -58,7 +58,7 @@ fn optional(ty: ValueType, values: Vec<Option<Value>>) -> Column {
 	let holds_none = values.iter().any(Option::is_none);
 	let values = values.into_iter().map(|value| value.unwrap_or_else(|| Value::none_of(ty.clone()))).collect();
 	match holds_none {
-		true => column(option_of(ty), values),
+		true => optional_column(ty, values),
 		false => column(ty, values),
 	}
 }
@@ -69,7 +69,7 @@ fn masked(ty: ValueType, values: Vec<Value>, defined: Vec<bool>) -> Column {
 }
 
 fn none_typed(ty: ValueType, len: usize) -> Column {
-	column(option_of(ty.clone()), vec![Value::none_of(ty); len])
+	optional_column(ty.clone(), vec![Value::none_of(ty); len])
 }
 
 fn any(value: Value) -> Value {
@@ -112,7 +112,7 @@ fn round_trip_all(label: &str, columns: &[Column]) -> Vec<Restored> {
 	let mut schema = Vec::new();
 	let mut chunks = Vec::new();
 	for (name, field_type, column) in system_columns(rows).iter().chain(columns) {
-		let ty = field_type.value_type.clone().unwrap_or(ValueType::Any);
+		let ty = field_type.value_type.clone();
 		let mut writer = ColumnWriter::new(field_type);
 		for value in column {
 			writer.append_value(value.clone()).unwrap_or_else(|err| panic!("{label}: write failed: {err}"));
@@ -214,8 +214,15 @@ fn digest_column() -> Column {
 	optional(digest_type(), vec![Some(digest_value(&[1.0, 2.5, -4.0])), None])
 }
 
-fn option_of(ty: ValueType) -> ValueType {
-	ValueType::Option(Box::new(ty))
+fn optional_column(ty: ValueType, values: Vec<Value>) -> Column {
+	(
+		"c".to_string(),
+		FieldType {
+			optional: true,
+			..FieldType::from(ty)
+		},
+		values,
+	)
 }
 
 fn placeholder_int32() -> Column {
@@ -354,7 +361,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"any_typed_list",
 			column(
-				ValueType::List(Box::new(ValueType::Int32)),
+				ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))),
 				vec![Value::List(vec![Value::Int32(1), Value::Int32(2)]), Value::List(vec![])],
 			),
 		),
@@ -368,7 +375,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 }
 
 fn zero_none_fixtures() -> Vec<(&'static str, Column)> {
-	vec![("zero_rows_int32_from_builder", column(option_of(ValueType::Int32), vec![]))]
+	vec![("zero_rows_int32_from_builder", optional_column(ValueType::Int32, vec![]))]
 }
 
 fn all_none_fixtures() -> Vec<(&'static str, Column)> {
@@ -519,14 +526,14 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"option_tuple",
 			optional(
-				ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
+				ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]),
 				vec![Some(Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())])), None],
 			),
 		),
 		(
 			"option_typed_list",
 			optional(
-				ValueType::List(Box::new(ValueType::Int32)),
+				ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))),
 				vec![Some(Value::List(vec![Value::Int32(1), Value::Int32(2)])), None],
 			),
 		),
@@ -648,8 +655,8 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 			"record_typed_any_with_placeholder",
 			column(
 				ValueType::Record(vec![
-					("a".to_string(), ValueType::Int32),
-					("b".to_string(), ValueType::Utf8),
+					("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+					("b".to_string(), TypeSpec::bare(ValueType::Utf8)),
 				]),
 				vec![
 					Value::Record(vec![
@@ -663,7 +670,7 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"tuple_column",
 			column(
-				ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
+				ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]),
 				vec![Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())])],
 			),
 		),
@@ -682,8 +689,8 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				),
 			),
 		),
-		("none_typed_list", none_typed(ValueType::List(Box::new(ValueType::Int32)), 2)),
-		("none_typed_record", none_typed(ValueType::Record(vec![("a".to_string(), ValueType::Int32)]), 1)),
+		("none_typed_list", none_typed(ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))), 2)),
+		("none_typed_record", none_typed(ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]), 1)),
 		("none_typed_decimal", none_typed(ValueType::DECIMAL, 2)),
 		("none_typed_digest", none_typed(digest_type(), 2)),
 		(
@@ -739,9 +746,11 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 
 fn nullable_column(ty: ValueType, bytes_max: Option<FieldBytes>, values: Vec<Value>) -> Column {
 	let field_type = FieldType {
-		value_type: Some(option_of(ty)),
+		value_type: ty,
+		optional: true,
 		bytes_max,
-		..FieldType::default()
+		dictionary_id: None,
+		sumtype: None,
 	};
 	("a".to_string(), field_type, values)
 }

@@ -49,7 +49,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -114,11 +114,11 @@ fn sink(view: &View) -> TableSink {
 
 fn positions_layout() -> RowLayout {
 	layout_of(&[
-		("sym", ValueType::Utf8),
-		("qty", ValueType::Int64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		("sym", TypeSpec::bare(ValueType::Utf8)),
+		("qty", TypeSpec::bare(ValueType::Int64)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 

@@ -71,6 +71,7 @@ fn cast(inner: Expression, ty: ValueType) -> Expression {
 		to: TypeExpression {
 			fragment: Fragment::internal("ty"),
 			ty,
+			optional: false,
 			constraint: None,
 		},
 	})
@@ -144,6 +145,16 @@ fn prunes_int64() {
 		extract_partition(&condition, &columns, &by(&["tenant"])),
 		Some(Partition::of(&[Value::Int64(9_000_000_000)]))
 	);
+}
+
+#[test]
+fn prunes_optional_int32_as_its_bare_type() {
+	// none rows never equal 5, so pruning an optional column to the partition of Int32(5) must not lose a match.
+	let mut tenant = col("tenant", ValueType::Int32);
+	tenant.constraint = TypeConstraint::optional(ValueType::Int32);
+	let columns = vec![tenant];
+	let condition = eq(column_ref("tenant"), number("5"));
+	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(5)])));
 }
 
 #[test]

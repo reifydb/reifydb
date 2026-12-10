@@ -4,7 +4,7 @@
 use crate::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 impl From<&Value> for ValueType {
@@ -12,7 +12,7 @@ impl From<&Value> for ValueType {
 		match value {
 			Value::None {
 				inner,
-			} => ValueType::Option(Box::new(inner.clone())),
+			} => inner.clone(),
 			Value::Bool(_) => ValueType::Bool,
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
@@ -41,13 +41,34 @@ impl From<&Value> for ValueType {
 			Value::DictionaryId(_) => ValueType::DictionaryId,
 			Value::Type(t) => t.clone(),
 			Value::List(items) => {
-				let element_type = items.first().map(ValueType::from).unwrap_or(ValueType::Any);
-				ValueType::list_of(element_type)
+				let value_type = items.first().map(ValueType::from).unwrap_or(ValueType::Any);
+				let optional = items.iter().any(Value::is_none);
+				ValueType::List(Box::new(TypeSpec {
+					value_type,
+					optional,
+				}))
 			}
-			Value::Record(fields) => {
-				ValueType::Record(fields.iter().map(|(k, v)| (k.clone(), ValueType::from(v))).collect())
-			}
-			Value::Tuple(items) => ValueType::Tuple(items.iter().map(ValueType::from).collect()),
+			Value::Record(fields) => ValueType::Record(
+				fields.iter()
+					.map(|(k, v)| {
+						(
+							k.clone(),
+							TypeSpec {
+								value_type: ValueType::from(v),
+								optional: v.is_none(),
+							},
+						)
+					})
+					.collect(),
+			),
+			Value::Tuple(items) => ValueType::Tuple(
+				items.iter()
+					.map(|v| TypeSpec {
+						value_type: ValueType::from(v),
+						optional: v.is_none(),
+					})
+					.collect(),
+			),
 			Value::Digest(digest) => ValueType::Digest {
 				inner: Box::new(digest.inner().clone()),
 				accuracy: digest.accuracy(),

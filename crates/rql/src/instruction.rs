@@ -3,7 +3,11 @@
 
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, constraint::TypeConstraint, value_type::ValueType},
+	value::{
+		Value,
+		constraint::TypeConstraint,
+		value_type::type_spec::TypeSpec,
+	},
 };
 
 use crate::{
@@ -101,7 +105,7 @@ pub enum Instruction {
 	MakeRecord {
 		fields: Vec<String>,
 	},
-	Cast(ValueType),
+	Cast(TypeSpec),
 
 	Jump(Addr),
 	JumpIfFalsePop(Addr),

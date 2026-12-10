@@ -8,7 +8,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::value_type::{ValueType, field::FieldType},
+	value::value_type::field::FieldType,
 };
 
 pub mod accumulator;
@@ -18,16 +18,14 @@ pub mod surfaces;
 
 pub(crate) fn surface_layout(columns: &[UserVTableColumn]) -> Result<RowLayout, ValueError> {
 	RowLayout::overlay(columns.iter().map(|column| {
-		let value_type = if column.undefined {
-			ValueType::Option(Box::new(column.data_type.clone()))
-		} else {
-			column.data_type.clone()
-		};
 		(
 			column.name.clone(),
 			FieldType {
-				value_type: Some(value_type),
-				..FieldType::default()
+				value_type: column.data_type.clone(),
+				optional: column.undefined,
+				bytes_max: None,
+				dictionary_id: None,
+				sumtype: None,
 			},
 		)
 	}))

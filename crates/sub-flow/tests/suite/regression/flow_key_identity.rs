@@ -28,7 +28,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	digest::Digest,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 const DISTINCT_OPERATOR: OperatorId = OperatorId(10);
@@ -36,14 +36,14 @@ const LEFT_OPERATOR: OperatorId = OperatorId(21);
 const RIGHT_OPERATOR: OperatorId = OperatorId(22);
 const JOIN_OPERATOR: OperatorId = OperatorId(23);
 
-fn columns(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<Row>) {
+fn columns(user: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<Row>) {
 	let at = DateTime::from_millis(1_000_000);
-	let mut spec: Vec<(&str, ValueType)> = user.to_vec();
+	let mut spec: Vec<(&str, TypeSpec)> = user.to_vec();
 	spec.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let cells = rows
 		.into_iter()
@@ -81,7 +81,7 @@ fn digest_value(values: &[f64]) -> Value {
 
 fn digest_buffer(name: &str, rows: &[&[f64]]) -> (String, FieldType) {
 	let (field_type, _) = typed_column(
-		Some(digest_type()),
+		Some(TypeSpec::bare(digest_type())),
 		rows.iter().map(|values| digest_value(values)).collect(),
 		|row, expected, found| panic!("{name} row {row} holds a {found} value, the column is {expected}"),
 	)
@@ -157,7 +157,7 @@ fn flow_distinct_keeps_rows_whose_text_only_matches_when_concatenated() {
 	// Joining rendered values without a boundary makes ("ab", "c") and ("a", "bc") one row.
 	let engine = TestEngine::new();
 	let (layout, input) = columns(
-		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
+		&[("x", TypeSpec::bare(ValueType::Utf8)), ("y", TypeSpec::bare(ValueType::Utf8))],
 		vec![
 			vec![Value::Utf8("ab".to_string()), Value::Utf8("c".to_string())],
 			vec![Value::Utf8("a".to_string()), Value::Utf8("bc".to_string())],
@@ -181,7 +181,7 @@ fn flow_distinct_keeps_a_none_apart_from_the_text_none() {
 	// A missing value and the four letters "none" render alike but are different values.
 	let engine = TestEngine::new();
 	let (layout, input) = columns(
-		&[("x", ValueType::Option(Box::new(ValueType::Utf8)))],
+		&[("x", TypeSpec::optional(ValueType::Utf8))],
 		vec![
 			vec![Value::None {
 				inner: ValueType::Utf8,
@@ -207,7 +207,7 @@ fn flow_distinct_on_a_digest_column_is_an_error() {
 	// Two digests with equal counts render alike, so keying on the rendering merges different distributions.
 	let engine = TestEngine::new();
 	let (layout, input) = columns(
-		&[("d", digest_type())],
+		&[("d", TypeSpec::bare(digest_type()))],
 		vec![vec![digest_value(&[1.0, 2.0])], vec![digest_value(&[3.0, 4.0])]],
 	);
 	let mut operator = distinct(&engine, &layout);
@@ -228,7 +228,7 @@ fn flow_join_on_a_digest_key_is_an_error() {
 	let schema = RowLayout::overlay([digest_buffer("k", &[&[1.0]])]).unwrap();
 	let mut operator = join(&engine, schema.clone(), schema);
 	let mut txn = engine.flow_txn().deferred();
-	let (_, left) = columns(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);
+	let (_, left) = columns(&[("k", TypeSpec::bare(digest_type()))], vec![vec![digest_value(&[1.0])]]);
 
 	let result = operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),

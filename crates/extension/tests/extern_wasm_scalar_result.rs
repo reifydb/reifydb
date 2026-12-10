@@ -13,7 +13,7 @@ use reifydb_value::{
 		Value,
 		identity::IdentityId,
 		uuid::{Uuid4, Uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use uuid::Uuid;
@@ -55,7 +55,7 @@ fn scalar_result(result: Value) -> Result<Value, RoutineError> {
 	let statement = StatementContext {
 		time: runtime_context.clock.now(),
 	};
-	let input_types = [ValueType::Int32];
+	let input_types = [TypeSpec::bare(ValueType::Int32)];
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("f"),
 		identity: IdentityId::default(),

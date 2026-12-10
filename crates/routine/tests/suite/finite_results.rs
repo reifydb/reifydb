@@ -32,13 +32,17 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{
+		Value,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 const NOT_A_NUMBER: &str = "result is not a number";
 const INFINITE: &str = "result is infinite";
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -52,24 +56,22 @@ fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	}
 }
 
-fn column_type(values: &[Value]) -> ValueType {
-	let defined = values.iter().find(|value| !matches!(value, Value::None { .. })).unwrap_or(&values[0]);
-	let value_type = defined.get_type();
-	if values.iter().any(|value| matches!(value, Value::None { .. })) && !value_type.is_option() {
-		ValueType::Option(Box::new(value_type))
-	} else {
-		value_type
+fn column_type(values: &[Value]) -> TypeSpec {
+	let defined = values.iter().find(|value| !value.is_none()).unwrap_or(&values[0]);
+	TypeSpec {
+		value_type: defined.get_type(),
+		optional: values.iter().any(Value::is_none),
 	}
 }
 
-fn call(function: &dyn Function, args: Vec<Vec<Value>>) -> Result<(ValueType, Vec<Value>), RoutineError> {
-	let input_types: Vec<ValueType> = args.iter().map(|column| column_type(column)).collect();
-	let declared = result_type(function, &input_types);
+fn call(function: &dyn Function, args: Vec<Vec<Value>>) -> Result<(TypeSpec, Vec<Value>), RoutineError> {
+	let specs: Vec<TypeSpec> = args.iter().map(|column| column_type(column)).collect();
+	let declared = result_type(function, &specs);
 	let row_count = args.first().map_or(0, Vec::len);
 	let mut out = Vec::with_capacity(row_count);
 	for row in 0..row_count {
 		let values: Vec<Value> = args.iter().map(|column| column[row].clone()).collect();
-		out.push(call_value(function, &mut ctx(&input_types), &values, None, &declared)?);
+		out.push(call_value(function, &mut ctx(&specs), &values, None, &declared)?);
 	}
 	Ok((declared, out))
 }
@@ -95,7 +97,7 @@ fn none_in_the_middle(_placeholder: f64) -> Vec<Value> {
 	vec![Value::float64(0.5), Value::none_of(ValueType::Float64), Value::float64(0.25)]
 }
 
-fn reason_of(result: Result<(ValueType, Vec<Value>), RoutineError>) -> String {
+fn reason_of(result: Result<(TypeSpec, Vec<Value>), RoutineError>) -> String {
 	match result {
 		Err(RoutineError::FunctionExecutionFailed {
 			reason,
@@ -177,7 +179,7 @@ fn a_finite_result_next_to_the_domain_edge_is_not_an_error() {
 fn zero_over_zero_follows_the_none_policy() {
 	// Otherwise div_none answers a NaN on 0.0 / 0.0 while every other zero divisor answers none.
 	let (declared, out) = call(&DivNone::new(), vec![f64s([0.0, 6.0]), f64s([0.0, 3.0])]).unwrap();
-	assert!(declared.is_option());
+	assert!(declared.optional);
 	assert!(matches!(out[0], Value::None { .. }), "0.0 / 0.0 must be none, got {out:?}");
 	assert_eq!(out[1], Value::float64(2.0));
 }
@@ -206,7 +208,7 @@ fn a_none_row_over_an_out_of_domain_placeholder_stays_none() {
 	];
 	for (name, function, args) in cases {
 		let (declared, out) = call(function.as_ref(), args).unwrap_or_else(|err| panic!("{name}: {err:?}"));
-		assert!(declared.is_option(), "{name}");
+		assert!(declared.optional, "{name}");
 		let defined = |row: usize| !matches!(out[row], Value::None { .. });
 		assert_eq!((defined(0), defined(1), defined(2)), (true, false, true), "{name}: got {out:?}");
 	}
@@ -222,12 +224,12 @@ fn an_out_of_domain_row_next_to_a_none_row_is_still_an_error() {
 #[test]
 fn uuid_parsers_declare_an_option_for_an_optional_input() {
 	// A none input row answers none, so a bare declared type would not match the column the routine returns.
-	let optional = [(ValueType::Utf8, true)];
-	let required = [(ValueType::Utf8, false)];
-	assert_eq!(UuidV4::new().return_type_of(&optional), ValueType::Option(Box::new(ValueType::Uuid4)));
-	assert_eq!(UuidV4::new().return_type_of(&required), ValueType::Uuid4);
-	assert_eq!(UuidV7::new().return_type_of(&optional), ValueType::Option(Box::new(ValueType::Uuid7)));
-	assert_eq!(UuidV7::new().return_type_of(&required), ValueType::Uuid7);
+	let optional = [TypeSpec::optional(ValueType::Utf8)];
+	let required = [TypeSpec::bare(ValueType::Utf8)];
+	assert_eq!(UuidV4::new().return_type_of(&optional), TypeSpec::optional(ValueType::Uuid4));
+	assert_eq!(UuidV4::new().return_type_of(&required), TypeSpec::bare(ValueType::Uuid4));
+	assert_eq!(UuidV7::new().return_type_of(&optional), TypeSpec::optional(ValueType::Uuid7));
+	assert_eq!(UuidV7::new().return_type_of(&required), TypeSpec::bare(ValueType::Uuid7));
 }
 
 #[test]

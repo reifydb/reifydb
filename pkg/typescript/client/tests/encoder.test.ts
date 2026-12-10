@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {encodeValue, encodeParams} from '../src/encoder';
 import {
-    NONE_VALUE, NoneValue, Int32Value, BoolValue, Utf8Value, Float64Value, Option, noneMarker
+    NONE_VALUE, NoneValue, Int32Value, BoolValue, Utf8Value, Float64Value, Option
 } from '@reifydb/core';
 
 describe('encodeValue', () => {
@@ -21,10 +21,6 @@ describe('encodeValue', () => {
         expect(result.value).toBe(NONE_VALUE);
     });
 
-    it('should reject a NoneValue without an inner type naming the parameter', () => {
-        expect(() => encodeValue(new NoneValue())).toThrow('parameter $1 is a NoneValue without an inner type, use Option.none(inner)');
-    });
-
     it('should encode Option.some over base types with the type wrapped in one Option layer', () => {
         expect(encodeValue(Option.some(new Int32Value(42)))).toEqual({type: {Option: 'Int32'}, value: '42'});
         expect(encodeValue(Option.some(new Utf8Value('hello')))).toEqual({type: {Option: 'Utf8'}, value: 'hello'});
@@ -35,12 +31,6 @@ describe('encodeValue', () => {
     it('should encode Option.none as the Option of the inner type with the bare none marker', () => {
         expect(encodeValue(Option.none('Int32'))).toEqual({type: {Option: 'Int32'}, value: NONE_VALUE});
         expect(encodeValue(Option.none('Utf8'))).toEqual({type: {Option: 'Utf8'}, value: NONE_VALUE});
-    });
-
-    it('should encode nested Options with one Option layer per level and the none marker at its depth', () => {
-        expect(encodeValue(Option.some(Option.some(new Int32Value(1))))).toEqual({type: {Option: {Option: 'Int32'}}, value: '1'});
-        expect(encodeValue(Option.some(Option.none('Int32')))).toEqual({type: {Option: {Option: 'Int32'}}, value: noneMarker(1)});
-        expect(encodeValue(Option.none({Option: 'Int32'}))).toEqual({type: {Option: {Option: 'Int32'}}, value: NONE_VALUE});
     });
 
     it('should encode a none Int32 as an option carrying NONE_VALUE', () => {
@@ -132,7 +122,6 @@ describe('encodeParams', () => {
     it('should reject null and undefined in an array naming the index', () => {
         expect(() => encodeParams([42, null])).toThrow('parameter $2 is null or undefined, use Option.none(inner)');
         expect(() => encodeParams([undefined])).toThrow('parameter $1 is null or undefined, use Option.none(inner)');
-        expect(() => encodeParams([42, 'hello', new NoneValue()])).toThrow('parameter $3 is a NoneValue without an inner type, use Option.none(inner)');
     });
 
     it('should reject null and undefined in named params naming the parameter', () => {
@@ -141,11 +130,9 @@ describe('encodeParams', () => {
     });
 
     it('should encode ordinal Option params', () => {
-        expect(encodeParams([Option.some(new Int32Value(42)), Option.none('Utf8'), Option.some(Option.none('Int32')), Option.none({Option: 'Int32'})])).toEqual([
+        expect(encodeParams([Option.some(new Int32Value(42)), Option.none('Utf8')])).toEqual([
             {type: {id: 'Option', underlying: {id: 'Int32'}}, value: '42'},
             {type: {id: 'Option', underlying: {id: 'Utf8'}}, value: NONE_VALUE},
-            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: noneMarker(1)},
-            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: NONE_VALUE},
         ]);
     });
 
@@ -153,13 +140,9 @@ describe('encodeParams', () => {
         expect(encodeParams({
             count: Option.some(new Int32Value(42)),
             name: Option.none('Utf8'),
-            inner: Option.some(Option.some(new Int32Value(1))),
-            outer: Option.none({Option: 'Int32'}),
         })).toEqual({
             count: {type: {id: 'Option', underlying: {id: 'Int32'}}, value: '42'},
             name: {type: {id: 'Option', underlying: {id: 'Utf8'}}, value: NONE_VALUE},
-            inner: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: '1'},
-            outer: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: NONE_VALUE},
         });
     });
 

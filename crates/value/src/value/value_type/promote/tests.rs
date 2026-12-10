@@ -343,8 +343,6 @@ fn test_promote_any_is_absorbing() {
 			ty
 		);
 	}
-	assert_eq!(ValueType::promote(ValueType::Any, ValueType::Option(Box::new(ValueType::Int32))), ValueType::Any);
-	assert_eq!(ValueType::promote(ValueType::Option(Box::new(ValueType::Int32)), ValueType::Any), ValueType::Any);
 }
 
 #[test]

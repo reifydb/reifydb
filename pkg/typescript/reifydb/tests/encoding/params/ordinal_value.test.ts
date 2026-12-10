@@ -261,7 +261,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')],
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -511,7 +511,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')],
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));
@@ -761,7 +761,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')],
-                [Shape.object({result: Shape.noneValue()})]
+                []
             );
 
             expectSingleValueResult(frames, new NoneValue('Int32'));

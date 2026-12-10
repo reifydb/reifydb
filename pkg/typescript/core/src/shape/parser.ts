@@ -6,7 +6,7 @@ import {
     Int8Value, Int16Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
     Uint8Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
-    NoneValue, Utf8Value,
+    Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType, isOption
 } from '../value';
@@ -62,8 +62,6 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
             return new DecimalValue(value) as PrimitiveToValue<T>;
         case 'IdentityId':
             return new IdentityIdValue(value) as PrimitiveToValue<T>;
-        case 'None':
-            return new NoneValue() as PrimitiveToValue<T>;
         default:
             throw new Error(`Unknown type: ${type}`);
     }

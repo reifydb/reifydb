@@ -21,9 +21,9 @@ describe('typeToWire', () => {
         expect(typeToWire({Option: 'Int32'})).toEqual({id: 'Option', underlying: {id: 'Int32'}});
     });
 
-    it('nests one level per Option layer so the none depth stays readable', () => {
-        expect(typeToWire({Option: {Option: 'Utf8'}}))
-            .toEqual({id: 'Option', underlying: {id: 'Option', underlying: {id: 'Utf8'}}});
+    it('refuses an optional inside an optional', () => {
+        // the server refuses a nested Option, so it must never be rendered
+        expect(() => typeToWire({Option: {Option: 'Utf8'}} as any)).toThrow('`Option` cannot hold an optional type');
     });
 });
 
@@ -36,10 +36,10 @@ describe('typeFromWire', () => {
         expect(typeFromWire({id: 'Option', underlying: {id: 'Utf8'}})).toEqual({Option: 'Utf8'});
     });
 
-    it('round trips every option depth the client can build', () => {
-        for (const type of ['Int32', {Option: 'Int32'}, {Option: {Option: 'Utf8'}}, {Option: {Option: {Option: 'Bool'}}}] as const) {
-            expect(typeFromWire(typeToWire(type as any))).toEqual(type);
-        }
+    it('refuses an Option descriptor holding another Option', () => {
+        // a nested descriptor must fail loud, not decode as a depth the client cannot hold
+        expect(() => typeFromWire({id: 'Option', underlying: {id: 'Option', underlying: {id: 'Utf8'}}}))
+            .toThrow('`Option` cannot hold an optional type');
     });
 
     it('rejects the old bare-string spelling rather than letting two spellings live', () => {

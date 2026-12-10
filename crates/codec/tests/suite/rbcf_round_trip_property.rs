@@ -9,7 +9,12 @@ use reifydb_codec::{
 };
 use reifydb_runtime::context::rng::Rng;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::{Value, blob::Blob, date::Date, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	blob::Blob,
+	date::Date,
+	value_type::{ValueType, field::FieldType},
+};
 use smallvec::SmallVec;
 
 const SEEDS: u64 = 512;
@@ -85,7 +90,14 @@ fn scalar(draw: &Draw, value_type: &ValueType, row: usize) -> Value {
 	}
 }
 
-fn column(draw: &Draw, rows: usize) -> (ValueType, Vec<Value>) {
+fn optional(value_type: ValueType) -> FieldType {
+	FieldType {
+		optional: true,
+		..FieldType::from(value_type)
+	}
+}
+
+fn column(draw: &Draw, rows: usize) -> (FieldType, Vec<Value>) {
 	let base = SCALARS[draw.below(SCALARS.len())].clone();
 	let shape = match draw.below(6) {
 		0 => Shape::Plain(base),
@@ -96,14 +108,17 @@ fn column(draw: &Draw, rows: usize) -> (ValueType, Vec<Value>) {
 		_ => Shape::OptionalAny,
 	};
 	let none_percent = draw.below(101);
+	let present_any = |row: usize| Value::Any(Box::new(scalar(draw, &SCALARS[draw.below(SCALARS.len())], row)));
 	let any_cell = |row: usize| match draw.chance(none_percent) {
 		true => Value::none_of(ValueType::Any),
-		false => Value::Any(Box::new(scalar(draw, &SCALARS[draw.below(SCALARS.len())], row))),
+		false => present_any(row),
 	};
 	match shape {
-		Shape::Plain(base) => (base.clone(), (0..rows).map(|row| scalar(draw, &base, row)).collect()),
+		Shape::Plain(base) => {
+			(FieldType::from(base.clone()), (0..rows).map(|row| scalar(draw, &base, row)).collect())
+		}
 		Shape::Optional(base) => (
-			ValueType::Option(Box::new(base.clone())),
+			optional(base.clone()),
 			(0..rows)
 				.map(|row| match draw.chance(none_percent) {
 					true => Value::none_of(base.clone()),
@@ -111,13 +126,14 @@ fn column(draw: &Draw, rows: usize) -> (ValueType, Vec<Value>) {
 				})
 				.collect(),
 		),
-		Shape::AllNone(base) => (
-			ValueType::Option(Box::new(base.clone())),
-			(0..rows).map(|_| Value::none_of(base.clone())).collect(),
-		),
-		Shape::Any => (ValueType::Any, (0..rows).map(any_cell).collect()),
-		Shape::AnyAllNone => (ValueType::Any, (0..rows).map(|_| Value::none_of(ValueType::Any)).collect()),
-		Shape::OptionalAny => (ValueType::Option(Box::new(ValueType::Any)), (0..rows).map(any_cell).collect()),
+		Shape::AllNone(base) => {
+			(optional(base.clone()), (0..rows).map(|_| Value::none_of(base.clone())).collect())
+		}
+		Shape::Any => (FieldType::from(ValueType::Any), (0..rows).map(present_any).collect()),
+		Shape::AnyAllNone => {
+			(optional(ValueType::Any), (0..rows).map(|_| Value::none_of(ValueType::Any)).collect())
+		}
+		Shape::OptionalAny => (optional(ValueType::Any), (0..rows).map(any_cell).collect()),
 	}
 }
 
@@ -131,13 +147,13 @@ fn random_frame(draw: &Draw) -> Frame {
 		0 => draw.below(4),
 		_ => 1 + draw.below(4),
 	};
-	let columns: Vec<(ValueType, Vec<Value>)> = (0..width).map(|_| column(draw, rows)).collect();
+	let columns: Vec<(FieldType, Vec<Value>)> = (0..width).map(|_| column(draw, rows)).collect();
 	Frame {
 		layout: Arc::new(
 			RowLayout::overlay(
 				columns.iter()
 					.enumerate()
-					.map(|(i, (value_type, _))| (format!("c{i}"), value_type.clone().into())),
+					.map(|(i, (field_type, _))| (format!("c{i}"), field_type.clone())),
 			)
 			.unwrap(),
 		),
@@ -217,15 +233,15 @@ fn random_frames_round_trip_with_stable_bytes() {
 
 #[test]
 fn generator_reaches_any_columns_holding_none() {
-	// Without frames whose Any column holds a none the round trip cannot catch a missing option layer.
+	// Without frames whose optional Any column holds a none the round trip cannot catch a dropped mask.
 	let hits = (0..SEEDS)
 		.filter(|seed| {
 			let frame = random_frame(&Draw::new(*seed));
-			typed_columns(&frame.layout, &frame.rows).iter().any(|(_, value_type, values)| {
-				*value_type == ValueType::Any
-					&& values.iter().any(|value| matches!(value, Value::None { .. }))
+			typed_columns(&frame.layout, &frame.rows).iter().any(|(_, field_type, values)| {
+				field_type.value_type == ValueType::Any
+					&& field_type.optional && values.iter().any(|value| matches!(value, Value::None { .. }))
 			})
 		})
 		.count();
-	assert!(hits >= 50, "only {hits} of {SEEDS} seeds hold a none in an Any column");
+	assert!(hits >= 50, "only {hits} of {SEEDS} seeds hold a none in an optional Any column");
 }

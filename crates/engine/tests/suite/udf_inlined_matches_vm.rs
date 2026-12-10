@@ -4,7 +4,7 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::field::FieldType;
 
 const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
 
@@ -18,7 +18,7 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn column(t: &TestEngine, udfs: &str, call: &str) -> (ValueType, Vec<String>) {
+fn column(t: &TestEngine, udfs: &str, call: &str) -> (FieldType, Vec<String>) {
 	let frames: Vec<Frame> = t.query(&format!("{udfs}FROM test::t | sort {{ id: ASC }} | map {{ v: {call} }}"));
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
 	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
@@ -28,7 +28,7 @@ fn column(t: &TestEngine, udfs: &str, call: &str) -> (ValueType, Vec<String>) {
 	(value_type, values.iter().map(|value| value.to_string()).collect())
 }
 
-fn inlined_and_on_the_vm(t: &TestEngine, name: &str, body: &str, before: &str) -> [(ValueType, Vec<String>); 2] {
+fn inlined_and_on_the_vm(t: &TestEngine, name: &str, body: &str, before: &str) -> [(FieldType, Vec<String>); 2] {
 	let inlined = format!("{before}UDF {name} ($x) {{ {body} }}; ");
 	let on_the_vm = format!("{before}UDF {name} ($x) {{ {LOOP} {body} }}; ");
 	[column(t, &inlined, &format!("{name}(a)")), column(t, &on_the_vm, &format!("{name}(a)"))]

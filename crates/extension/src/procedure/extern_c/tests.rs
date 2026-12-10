@@ -9,7 +9,10 @@ use reifydb_codec::row::{
 };
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_sdk::common::extern_c::wire::status::EXTERN_C_OK;
-use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
+use reifydb_value::{
+	fragment::Fragment,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use super::{collect_output, procedure_host_callbacks};
 use crate::procedure::callbacks::extern_c::rows::with_row_sink;
@@ -62,7 +65,10 @@ fn a_guest_answering_no_rows_keeps_its_columns() {
 
 	assert_eq!(
 		output.columns,
-		vec![("count".to_string(), ValueType::Int8), ("label".to_string(), ValueType::Utf8)]
+		vec![
+			("count".to_string(), TypeSpec::bare(ValueType::Int8)),
+			("label".to_string(), TypeSpec::bare(ValueType::Utf8))
+		]
 	);
 	assert!(output.rows.is_empty());
 }

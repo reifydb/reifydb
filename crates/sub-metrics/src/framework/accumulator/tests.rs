@@ -173,7 +173,7 @@ fn an_optional_dimension_publishes_one_type_whatever_order_its_rows_arrive_in() 
 		}
 	}
 
-	let declared = ValueType::Option(Box::new(ValueType::Utf8));
+	let declared = ValueType::Utf8;
 	for rows in [
 		vec![lifecycle_row("a", Some("x")), lifecycle_row("b", Some("y"))],
 		vec![lifecycle_row("a", Some("x")), lifecycle_row("b", None)],
@@ -185,8 +185,8 @@ fn an_optional_dimension_publishes_one_type_whatever_order_its_rows_arrive_in() 
 		let columns = surface(&published, MetricsDomain::Lifecycle, Surface::Current);
 		let position = columns.layout.position("binding").unwrap();
 		assert_eq!(
-			columns.layout.columns()[position].field_type.value_type,
-			Some(declared.clone()),
+			(columns.layout.columns()[position].field_type.value_type.clone(), columns.layout.columns()[position].field_type.optional),
+			(declared.clone(), true),
 			"binding must publish Option(Utf8) regardless of which row lands first"
 		);
 		assert_eq!(column_values(columns, "binding").len(), 2);

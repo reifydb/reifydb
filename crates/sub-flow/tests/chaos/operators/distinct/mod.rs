@@ -7,7 +7,6 @@ pub mod workload;
 use std::sync::Arc;
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::distinct::operator::DistinctOperator;
 use reifydb_rql::expression::parse_expression;
@@ -20,9 +19,10 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 
 use crate::{
-	framework::harness::Harness,
+	framework::{generator, harness::Harness},
 	operators::{
 		distinct::{
 			oracle::DistinctOracle,
@@ -34,7 +34,7 @@ use crate::{
 
 pub fn build(runtime: RuntimeContext) -> DistinctOperator {
 	DistinctOperator::new(
-		Some(RowLayout::empty()),
+		Some(row_layout(&generator::shape()).unwrap()),
 		DISTINCT_OPERATOR,
 		parse_expression(KEY_COLUMN).expect("the distinct key parses"),
 		routines(),

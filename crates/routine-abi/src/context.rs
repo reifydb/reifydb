@@ -9,7 +9,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
 use super::{Context, internal, output::ProcedureOutput, registry::Routines};
@@ -19,7 +19,7 @@ pub struct FunctionContext<'a> {
 	pub identity: IdentityId,
 	pub runtime_context: &'a RuntimeContext,
 	pub statement: &'a StatementContext,
-	pub input_types: &'a [ValueType],
+	pub input_types: &'a [TypeSpec],
 }
 
 impl internal::Internal for FunctionContext<'_> {}
@@ -33,7 +33,7 @@ pub struct GeneratorContext<'a> {
 	pub identity: IdentityId,
 	pub runtime_context: &'a RuntimeContext,
 	pub statement: &'a StatementContext,
-	pub input_types: &'a [ValueType],
+	pub input_types: &'a [TypeSpec],
 }
 
 impl internal::Internal for GeneratorContext<'_> {}

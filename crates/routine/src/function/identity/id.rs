@@ -4,7 +4,7 @@
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::{ValueType, type_spec::TypeSpec}};
 
 pub struct Id {
 	info: RoutineInfo,
@@ -30,7 +30,11 @@ impl<'a> Routine<FunctionContext<'a>> for Id {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Option(Box::new(ValueType::IdentityId))
+		ValueType::IdentityId
+	}
+
+	fn return_type_of(&self, _args: &[TypeSpec]) -> TypeSpec {
+		TypeSpec::optional(ValueType::IdentityId)
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {

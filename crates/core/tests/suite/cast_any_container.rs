@@ -5,7 +5,10 @@ use reifydb_core::value::cast::{cast_scalar, convert::TargetConvert};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 fn cast_any(value: Value, target: ValueType) -> Result<Value, ValueError> {
@@ -31,7 +34,6 @@ fn scalar_targets() -> Vec<ValueType> {
 		ValueType::Duration,
 		ValueType::Uuid4,
 		ValueType::IdentityId,
-		ValueType::Option(Box::new(ValueType::Utf8)),
 	]
 }
 
@@ -79,8 +81,8 @@ fn a_container_value_cast_to_a_container_target_returns() {
 	];
 	let targets = [
 		ValueType::list_of(ValueType::Int32),
-		ValueType::Record(vec![("a".to_string(), ValueType::Int32)]),
-		ValueType::Tuple(vec![ValueType::Int32]),
+		ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
+		ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32)]),
 	];
 	for value in &values {
 		for target in &targets {

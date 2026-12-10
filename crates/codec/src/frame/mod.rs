@@ -29,7 +29,7 @@ use reifydb_value::{
 		Value,
 		diff_type::DiffType,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -71,11 +71,11 @@ impl Frame {
 			columns.push(LayoutColumn {
 				name: column.name.clone(),
 				field_type: FieldType {
-					value_type: Some(match holds_nones {
-						true => ValueType::Option(Box::new(system.ty())),
-						false => system.ty(),
-					}),
-					..FieldType::default()
+					value_type: system.ty(),
+					optional: holds_nones,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
 				},
 				slot: column.slot,
 			});
@@ -106,22 +106,10 @@ impl Frame {
 	}
 }
 
-pub(crate) fn base_type(field_type: &FieldType) -> ValueType {
-	match field_type.value_type.as_ref().map(ValueType::inner_type) {
-		None => ValueType::Any,
-		Some(ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)) => {
-			field_type.declared_type.clone().unwrap_or(ValueType::Any)
-		}
-		Some(value_type) => value_type.clone(),
-	}
-}
-
-pub fn column_type(field_type: &FieldType) -> ValueType {
-	let base = base_type(field_type);
-	match field_type.value_type {
-		_ if base == ValueType::Any => base,
-		None | Some(ValueType::Option(_)) => ValueType::Option(Box::new(base)),
-		Some(_) => base,
+pub fn column_type(field_type: &FieldType) -> TypeSpec {
+	TypeSpec {
+		value_type: field_type.value_type.clone(),
+		optional: field_type.optional,
 	}
 }
 
@@ -131,13 +119,16 @@ fn is_none(value: &Value) -> bool {
 
 fn user_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, ValueError> {
 	let declared = &column.field_type;
-	let field_type = match declared.value_type.as_ref().map(ValueType::inner_type) {
-		None | Some(ValueType::Any) => resolved_field(column, rows)?,
-		Some(ValueType::Enum(_)) => FieldType {
+	let field_type = match &declared.value_type {
+		ValueType::Any => resolved_field(column, rows)?,
+		ValueType::Enum(_) => FieldType {
 			value_type: declared.value_type.clone(),
-			..FieldType::default()
+			optional: declared.optional,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 		},
-		Some(_) => declared.clone(),
+		_ => declared.clone(),
 	};
 	let holds_nones = rows.iter().any(|row| is_none(&row.value(column.slot)));
 	Ok(match holds_nones {
@@ -171,15 +162,12 @@ fn resolved_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, Valu
 			}
 		}
 	}
-	Ok(found.map(FieldType::from).unwrap_or_default())
+	Ok(found.map(FieldType::from).unwrap_or_else(FieldType::optional_any))
 }
 
 fn optional_field(field_type: FieldType) -> FieldType {
 	FieldType {
-		value_type: field_type.value_type.clone().map(|value_type| match value_type {
-			ValueType::Option(_) | ValueType::Any => value_type,
-			bare => ValueType::Option(Box::new(bare)),
-		}),
+		optional: true,
 		..field_type
 	}
 }

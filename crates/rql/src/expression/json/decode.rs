@@ -29,7 +29,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::expression::json::{
 	JsonExpression,
-	types::{parse_cast_type, parse_type},
+	types::parse_cast_type,
 };
 
 fn joined_call_fragment(func: &IdentExpression, args: &[Expression]) -> Fragment {
@@ -246,12 +246,13 @@ impl TryFrom<JsonExpression> for Expression {
 				expression,
 				to,
 			} => {
-				let (ty, constraint) = parse_cast_type(&to)?;
+				let (ty, optional, constraint) = parse_cast_type(&to)?;
 				Expression::Cast(CastExpression {
 					expression: Box::new((*expression).try_into()?),
 					to: TypeExpression {
 						ty,
 						fragment: internal_fragment(&to),
+						optional,
 						constraint,
 					},
 					fragment: Fragment::None,
@@ -398,11 +399,12 @@ impl TryFrom<JsonExpression> for Expression {
 			JsonExpression::Type {
 				ty,
 			} => {
-				let parsed_ty = parse_type(&ty)?;
+				let (parsed_ty, optional, constraint) = parse_cast_type(&ty)?;
 				Expression::Type(TypeExpression {
 					ty: parsed_ty,
 					fragment: internal_fragment(&ty),
-					constraint: None,
+					optional,
+					constraint,
 				})
 			}
 			JsonExpression::FieldAccess {

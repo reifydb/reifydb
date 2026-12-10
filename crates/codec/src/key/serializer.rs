@@ -273,8 +273,7 @@ impl KeySerializer {
 						),
 					}));
 				}
-				let tag = TypeTag::of_type(inner)
-					.expect("option nesting in a key none inner exceeds the supported depth");
+				let tag = TypeTag::of_type(inner);
 				self.buffer.push(tag.byte());
 			}
 			Value::Bool(b) => {

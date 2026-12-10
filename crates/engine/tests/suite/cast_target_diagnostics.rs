@@ -27,8 +27,8 @@ fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 			.find(|(column, _, _)| column == "value")
 			.unwrap_or_else(|| panic!("{rql}: no value column"));
 		assert_eq!(
-			(value_type, values[0].clone()),
-			(ValueType::Option(Box::new(ValueType::Int32)), expected),
+			(value_type.value_type, value_type.optional, values[0].clone()),
+			(ValueType::Int32, true, expected),
 			"{rql}"
 		);
 	}

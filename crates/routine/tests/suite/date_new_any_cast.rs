@@ -12,10 +12,17 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
-fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
+fn spec_of(value: &Value) -> TypeSpec {
+	TypeSpec {
+		value_type: value.get_type(),
+		optional: value.is_none(),
+	}
+}
+
+fn ctx(input_types: &[TypeSpec]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -31,11 +38,11 @@ fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 
 fn both(args: &[Value]) -> Result<Value, String> {
 	let routine = DateNew::new();
-	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-	let declared = result_type(&routine, &input_types);
-	let per_call = call_value(&routine, &mut ctx(&input_types), args, None, &declared)
+	let specs: Vec<TypeSpec> = args.iter().map(spec_of).collect();
+	let declared = result_type(&routine, &specs);
+	let per_call = call_value(&routine, &mut ctx(&specs), args, None, &declared)
 		.map_err(|error| format!("{error:?}"));
-	let per_value = routine.execute(&mut ctx(&input_types), args).map_err(|error| format!("{error:?}"));
+	let per_value = routine.execute(&mut ctx(&specs), args).map_err(|error| format!("{error:?}"));
 	assert_eq!(per_value, per_call, "date::new differs between the two forms for {args:?}");
 	per_value
 }

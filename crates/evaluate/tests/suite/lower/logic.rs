@@ -54,9 +54,9 @@ fn not_keeps_none_and_flips_the_rest() {
 fn the_lowered_truth_tables_match_the_old_path_row_for_row() {
 	// Any row where the two paths disagree is a filter result that changes under the new path.
 	let mut recorded = Recorded::inline(&[
-		"\"l and r\" FieldType { value_type: Some(Option(Bool)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"false\", \"none\", \"false\", \"false\", \"false\", \"none\", \"false\", \"none\"]",
-		"\"l or r\" FieldType { value_type: Some(Option(Bool)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"true\", \"true\", \"true\", \"false\", \"none\", \"true\", \"none\", \"none\"]",
-		"\"not l\" FieldType { value_type: Some(Option(Bool)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"false\", \"false\", \"false\", \"true\", \"true\", \"true\", \"none\", \"none\", \"none\"]",
+		"\"l and r\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"false\", \"none\", \"false\", \"false\", \"false\", \"none\", \"false\", \"none\"]",
+		"\"l or r\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\", \"true\", \"true\", \"false\", \"none\", \"true\", \"none\", \"none\"]",
+		"\"not l\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"false\", \"false\", \"false\", \"true\", \"true\", \"true\", \"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
 

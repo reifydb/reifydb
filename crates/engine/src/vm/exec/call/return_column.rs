@@ -37,10 +37,10 @@ pub(crate) fn cast_value_to_parameter_type(
 	};
 	let target = declared.get_type();
 	let source = match &argument_type.value_type {
-		None | Some(ValueType::Any) => None,
-		Some(value_type) => Some(value_type.inner_type()),
+		ValueType::Any => None,
+		value_type => Some(value_type),
 	};
-	if !matches!(value, Value::None { .. }) && source == Some(target.inner_type()) {
+	if !matches!(value, Value::None { .. }) && source == Some(&target) {
 		return Ok(value);
 	}
 	let fragment = Fragment::internal(strip_dollar_prefix(parameter.name.text()));
