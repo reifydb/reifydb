@@ -7,10 +7,6 @@ import {widen} from './widen';
 import {DurationValue, NoneValue, Option, TimeValue, noneDepth} from '../value';
 import {FrameResults} from '../types';
 
-function snakeToCamel(key: string): string {
-    return key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
-}
-
 export function transformFrames<const S extends readonly ShapeNode[]>(
     frames: any[][],
     shapes: S
@@ -30,13 +26,12 @@ export function transformResult(row: any, resultShape: any): any {
         const transformedRow: any = {};
         for (const [key, value] of Object.entries(row)) {
             const propertyShape = resultShape.properties[key];
-            const outputKey = snakeToCamel(key);
             if (propertyShape && propertyShape.kind === 'primitive') {
-                transformedRow[outputKey] = toPrimitive(value, propertyShape.type);
+                transformedRow[key] = toPrimitive(value, propertyShape.type);
             } else if (propertyShape && propertyShape.kind === 'value') {
-                transformedRow[outputKey] = widen(value, propertyShape.type);
+                transformedRow[key] = widen(value, propertyShape.type);
             } else {
-                transformedRow[outputKey] = propertyShape ? transformResult(value, propertyShape) : value;
+                transformedRow[key] = propertyShape ? transformResult(value, propertyShape) : value;
             }
         }
         return transformedRow;

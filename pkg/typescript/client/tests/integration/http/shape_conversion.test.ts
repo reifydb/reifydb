@@ -82,19 +82,18 @@ describe.each([
 
             const row = result[0][0];
 
-            // A shape declares each property by the column name the wire uses; the transform hands the
-            // row back with camelCase keys, so the assertions read the transformed name.
-            expect(typeof row.strVal).toBe('string');
-            expect(row.strVal).toBe('test');
+            // Row keys must stay exactly the column names the shape declares, never a renamed form.
+            expect(typeof row.str_val).toBe('string');
+            expect(row.str_val).toBe('test');
 
-            expect(typeof row.intVal).toBe('number');
-            expect(row.intVal).toBe(42);
+            expect(typeof row.int_val).toBe('number');
+            expect(row.int_val).toBe(42);
 
-            expect(typeof row.boolVal).toBe('boolean');
-            expect(row.boolVal).toBe(true);
+            expect(typeof row.bool_val).toBe('boolean');
+            expect(row.bool_val).toBe(true);
 
-            expect(typeof row.floatVal).toBe('number');
-            expect(row.floatVal).toBeCloseTo(3.14);
+            expect(typeof row.float_val).toBe('number');
+            expect(row.float_val).toBeCloseTo(3.14);
         }, 5000);
 
         it('should handle bigint types correctly', async () => {
@@ -115,11 +114,11 @@ describe.each([
             const row = result[0][0];
 
             // Verify bigint types
-            expect(typeof row.bigVal).toBe('bigint');
-            expect(row.bigVal).toBe(BigInt("9223372036854775807"));
+            expect(typeof row.big_val).toBe('bigint');
+            expect(row.big_val).toBe(BigInt("9223372036854775807"));
 
-            expect(typeof row.anotherVal).toBe('bigint');
-            expect(row.anotherVal).toBe(BigInt(1));
+            expect(typeof row.another_val).toBe('bigint');
+            expect(row.another_val).toBe(BigInt(1));
         }, 5000);
     });
 
