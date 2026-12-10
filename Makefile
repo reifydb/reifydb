@@ -166,6 +166,7 @@ all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci tes
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE)
+	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory push-siblings
 	@$(MAKE) --no-print-directory push
 else

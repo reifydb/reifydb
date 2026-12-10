@@ -6,6 +6,8 @@ set -u
 
 make_command=${1:?usage: run-lanes.sh <make command>}
 
+export SWEEP_SKIP=1
+
 log=$(mktemp)
 one=""
 two=""
