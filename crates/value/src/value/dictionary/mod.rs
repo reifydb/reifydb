@@ -19,11 +19,11 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DictionaryEntryId {
-	U1(u8),
-	U2(u16),
-	U4(u32),
-	U8(u64),
-	U16(u128),
+	U8(u8),
+	U16(u16),
+	U32(u32),
+	U64(u64),
+	U128(u128),
 }
 
 impl DictionaryEntryId {
@@ -38,7 +38,7 @@ impl DictionaryEntryId {
 					}
 					.into());
 				}
-				Ok(Self::U1(value as u8))
+				Ok(Self::U8(value as u8))
 			}
 			ValueType::Uint16 => {
 				if value > u16::MAX as u128 {
@@ -49,7 +49,7 @@ impl DictionaryEntryId {
 					}
 					.into());
 				}
-				Ok(Self::U2(value as u16))
+				Ok(Self::U16(value as u16))
 			}
 			ValueType::Uint32 => {
 				if value > u32::MAX as u128 {
@@ -60,7 +60,7 @@ impl DictionaryEntryId {
 					}
 					.into());
 				}
-				Ok(Self::U4(value as u32))
+				Ok(Self::U32(value as u32))
 			}
 			ValueType::Uint64 => {
 				if value > u64::MAX as u128 {
@@ -71,9 +71,9 @@ impl DictionaryEntryId {
 					}
 					.into());
 				}
-				Ok(Self::U8(value as u64))
+				Ok(Self::U64(value as u64))
 			}
-			ValueType::Uint128 => Ok(Self::U16(value)),
+			ValueType::Uint128 => Ok(Self::U128(value)),
 			// FIXME replace me with error
 			_ => unimplemented!(
 				"Invalid dictionary id_type: {:?}. Must be Uint8, Uint16, Uint32, Uint64, or Uint128",
@@ -84,21 +84,21 @@ impl DictionaryEntryId {
 
 	pub fn to_u128(&self) -> u128 {
 		match self {
-			Self::U1(v) => *v as u128,
-			Self::U2(v) => *v as u128,
-			Self::U4(v) => *v as u128,
 			Self::U8(v) => *v as u128,
-			Self::U16(v) => *v,
+			Self::U16(v) => *v as u128,
+			Self::U32(v) => *v as u128,
+			Self::U64(v) => *v as u128,
+			Self::U128(v) => *v,
 		}
 	}
 
 	pub fn id_type(&self) -> ValueType {
 		match self {
-			Self::U1(_) => ValueType::Uint8,
-			Self::U2(_) => ValueType::Uint16,
-			Self::U4(_) => ValueType::Uint32,
-			Self::U8(_) => ValueType::Uint64,
-			Self::U16(_) => ValueType::Uint128,
+			Self::U8(_) => ValueType::Uint8,
+			Self::U16(_) => ValueType::Uint16,
+			Self::U32(_) => ValueType::Uint32,
+			Self::U64(_) => ValueType::Uint64,
+			Self::U128(_) => ValueType::Uint128,
 		}
 	}
 
@@ -109,11 +109,11 @@ impl DictionaryEntryId {
 	pub fn from_value(value: &Value) -> Option<Self> {
 		match value {
 			Value::DictionaryId(id) => Some(*id),
-			Value::Uint8(v) => Some(Self::U1(*v)),
-			Value::Uint16(v) => Some(Self::U2(*v)),
-			Value::Uint32(v) => Some(Self::U4(*v)),
-			Value::Uint64(v) => Some(Self::U8(*v)),
-			Value::Uint128(v) => Some(Self::U16(*v)),
+			Value::Uint8(v) => Some(Self::U8(*v)),
+			Value::Uint16(v) => Some(Self::U16(*v)),
+			Value::Uint32(v) => Some(Self::U32(*v)),
+			Value::Uint64(v) => Some(Self::U64(*v)),
+			Value::Uint128(v) => Some(Self::U128(*v)),
 			_ => None,
 		}
 	}
@@ -129,11 +129,11 @@ impl Ord for DictionaryEntryId {
 	fn cmp(&self, other: &Self) -> cmp::Ordering {
 		fn width(id: &DictionaryEntryId) -> u8 {
 			match id {
-				DictionaryEntryId::U1(_) => 1,
-				DictionaryEntryId::U2(_) => 2,
-				DictionaryEntryId::U4(_) => 4,
-				DictionaryEntryId::U8(_) => 8,
-				DictionaryEntryId::U16(_) => 16,
+				DictionaryEntryId::U8(_) => 1,
+				DictionaryEntryId::U16(_) => 2,
+				DictionaryEntryId::U32(_) => 4,
+				DictionaryEntryId::U64(_) => 8,
+				DictionaryEntryId::U128(_) => 16,
 			}
 		}
 		width(self).cmp(&width(other)).then_with(|| self.to_u128().cmp(&other.to_u128()))
@@ -142,18 +142,18 @@ impl Ord for DictionaryEntryId {
 
 impl Default for DictionaryEntryId {
 	fn default() -> Self {
-		Self::U1(0)
+		Self::U8(0)
 	}
 }
 
 impl fmt::Display for DictionaryEntryId {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::U1(v) => write!(f, "{}", v),
-			Self::U2(v) => write!(f, "{}", v),
-			Self::U4(v) => write!(f, "{}", v),
 			Self::U8(v) => write!(f, "{}", v),
 			Self::U16(v) => write!(f, "{}", v),
+			Self::U32(v) => write!(f, "{}", v),
+			Self::U64(v) => write!(f, "{}", v),
+			Self::U128(v) => write!(f, "{}", v),
 		}
 	}
 }

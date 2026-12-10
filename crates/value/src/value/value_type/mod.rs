@@ -195,11 +195,11 @@ impl ValueType {
 
 	pub fn none(&self) -> DictionaryEntryId {
 		match self {
-			ValueType::Uint8 => DictionaryEntryId::U1(0),
-			ValueType::Uint16 => DictionaryEntryId::U2(0),
-			ValueType::Uint32 => DictionaryEntryId::U4(0),
-			ValueType::Uint64 => DictionaryEntryId::U8(0),
-			ValueType::Uint128 => DictionaryEntryId::U16(0),
+			ValueType::Uint8 => DictionaryEntryId::U8(0),
+			ValueType::Uint16 => DictionaryEntryId::U16(0),
+			ValueType::Uint32 => DictionaryEntryId::U32(0),
+			ValueType::Uint64 => DictionaryEntryId::U64(0),
+			ValueType::Uint128 => DictionaryEntryId::U128(0),
 			_ => unimplemented!(
 				"Invalid dictionary id_type: {:?}. Must be Uint8, Uint16, Uint32, Uint64, or Uint128",
 				self

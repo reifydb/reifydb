@@ -173,21 +173,23 @@ pub(crate) fn insert_dictionary(
 
 fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Result<Value, ValueError> {
 	let display = value.to_string();
-	check_digest_write_type(&value.get_type(), &TypeSpec::bare(target_type.clone()), || Fragment::internal(&display))?;
+	check_digest_write_type(&value.get_type(), &TypeSpec::bare(target_type.clone()), || {
+		Fragment::internal(&display)
+	})?;
 	cast_value(value, target_type)
 }
 
 fn id_value(id: &DictionaryEntryId, id_type: &ValueType) -> Value {
 	match (id_type, id) {
-		(ValueType::Uint8, DictionaryEntryId::U1(n)) => Value::Uint8(*n),
+		(ValueType::Uint8, DictionaryEntryId::U8(n)) => Value::Uint8(*n),
 		(ValueType::Uint8, _) => Value::Uint8(0),
-		(ValueType::Uint16, DictionaryEntryId::U2(n)) => Value::Uint16(*n),
+		(ValueType::Uint16, DictionaryEntryId::U16(n)) => Value::Uint16(*n),
 		(ValueType::Uint16, _) => Value::Uint16(0),
-		(ValueType::Uint32, DictionaryEntryId::U4(n)) => Value::Uint32(*n),
+		(ValueType::Uint32, DictionaryEntryId::U32(n)) => Value::Uint32(*n),
 		(ValueType::Uint32, _) => Value::Uint32(0),
-		(ValueType::Uint128, DictionaryEntryId::U16(n)) => Value::Uint128(*n),
+		(ValueType::Uint128, DictionaryEntryId::U128(n)) => Value::Uint128(*n),
 		(ValueType::Uint128, _) => Value::Uint128(0),
-		(_, DictionaryEntryId::U8(n)) => Value::Uint64(*n),
+		(_, DictionaryEntryId::U64(n)) => Value::Uint64(*n),
 		(_, _) => Value::Uint64(0),
 	}
 }

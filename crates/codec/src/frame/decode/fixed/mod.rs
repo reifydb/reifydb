@@ -228,11 +228,11 @@ fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<Cells, DecodeE
 	for i in 0..row_count {
 		let slot = fixed_slot(rows, i, width)?;
 		values.push(match disc {
-			1 => DictionaryEntryId::U1(u8::read_le(slot)),
-			2 => DictionaryEntryId::U2(u16::read_le(slot)),
-			4 => DictionaryEntryId::U4(u32::read_le(slot)),
-			8 => DictionaryEntryId::U8(u64::read_le(slot)),
-			_ => DictionaryEntryId::U16(u128::read_le(slot)),
+			1 => DictionaryEntryId::U8(u8::read_le(slot)),
+			2 => DictionaryEntryId::U16(u16::read_le(slot)),
+			4 => DictionaryEntryId::U32(u32::read_le(slot)),
+			8 => DictionaryEntryId::U64(u64::read_le(slot)),
+			_ => DictionaryEntryId::U128(u128::read_le(slot)),
 		});
 	}
 	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry))).collect())

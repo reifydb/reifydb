@@ -25,7 +25,7 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 
 #[test]
 fn a_dictionary_partition_column_hashes_its_entry_id() {
-	let id = DictionaryEntryId::U4(7).to_value();
+	let id = DictionaryEntryId::U32(7).to_value();
 	let partition = partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], from_ref(&id));
 	assert_eq!(partition, Partition::of(&[id]));
 }

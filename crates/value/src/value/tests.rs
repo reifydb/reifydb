@@ -29,7 +29,8 @@ use crate::value::{
 
 #[test]
 fn a_plain_none_adopts_the_slot_type() {
-	// A plain none entering a typed slot must become a none of that type, or the slot holds a none it does not declare.
+	// A plain none entering a typed slot must become a none of that type, or the slot holds a none it does not
+	// declare.
 	assert_eq!(Value::none().adopt(&ValueType::Int32), Value::none_of(ValueType::Int32));
 }
 
@@ -313,7 +314,7 @@ fn test_value_every_arm_round_trips() {
 		Value::Blob(Blob::new(vec![1, 2, 3])),
 		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
-		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
+		Value::DictionaryId(DictionaryEntryId::U128(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), TypeSpec::bare(ValueType::Int32))])),
 		Value::List(vec![Value::Int32(1), Value::Utf8("x".to_string())]),
 		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
@@ -333,9 +334,9 @@ fn test_value_every_arm_round_trips() {
 #[test]
 fn dictionary_ids_order_by_number_then_width_consistent_with_equality() {
 	let id = |entry| Value::DictionaryId(entry);
-	assert_eq!(id(DictionaryEntryId::U8(1)).cmp(&id(DictionaryEntryId::U1(5))), Ordering::Less);
-	assert_eq!(id(DictionaryEntryId::U2(300)).cmp(&id(DictionaryEntryId::U4(1))), Ordering::Greater);
-	assert_ne!(id(DictionaryEntryId::U1(1)), id(DictionaryEntryId::U4(1)));
-	assert_eq!(id(DictionaryEntryId::U1(1)).cmp(&id(DictionaryEntryId::U4(1))), Ordering::Less);
-	assert_eq!(id(DictionaryEntryId::U4(1)).cmp(&id(DictionaryEntryId::U4(1))), Ordering::Equal);
+	assert_eq!(id(DictionaryEntryId::U64(1)).cmp(&id(DictionaryEntryId::U8(5))), Ordering::Less);
+	assert_eq!(id(DictionaryEntryId::U16(300)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Greater);
+	assert_ne!(id(DictionaryEntryId::U8(1)), id(DictionaryEntryId::U32(1)));
+	assert_eq!(id(DictionaryEntryId::U8(1)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Less);
+	assert_eq!(id(DictionaryEntryId::U32(1)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Equal);
 }

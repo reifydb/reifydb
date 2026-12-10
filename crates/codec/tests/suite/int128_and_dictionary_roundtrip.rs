@@ -183,11 +183,11 @@ fn uint128_width_boundaries_round_trip_through_every_encoding() {
 fn dictionary_ids_round_trip_each_width_at_zero_and_its_max() {
 	// Writing a row at the wrong width would truncate the max or change the variant on the way back.
 	let columns = [
-		vec![DictionaryEntryId::U1(0), DictionaryEntryId::U1(u8::MAX)],
-		vec![DictionaryEntryId::U2(0), DictionaryEntryId::U2(u16::MAX)],
-		vec![DictionaryEntryId::U4(0), DictionaryEntryId::U4(u32::MAX)],
-		vec![DictionaryEntryId::U8(0), DictionaryEntryId::U8(u64::MAX)],
-		vec![DictionaryEntryId::U16(0), DictionaryEntryId::U16(u128::MAX)],
+		vec![DictionaryEntryId::U8(0), DictionaryEntryId::U8(u8::MAX)],
+		vec![DictionaryEntryId::U16(0), DictionaryEntryId::U16(u16::MAX)],
+		vec![DictionaryEntryId::U32(0), DictionaryEntryId::U32(u32::MAX)],
+		vec![DictionaryEntryId::U64(0), DictionaryEntryId::U64(u64::MAX)],
+		vec![DictionaryEntryId::U128(0), DictionaryEntryId::U128(u128::MAX)],
 	];
 	for entries in columns {
 		let decoded = round_trip(&dictionary_column(dictionary_values(entries.clone())), Encoding::Plain);
@@ -198,22 +198,22 @@ fn dictionary_ids_round_trip_each_width_at_zero_and_its_max() {
 #[test]
 fn mixed_width_dictionary_ids_keep_every_value_at_the_widest_width() {
 	// A row written at its own width inside a column read at the widest width would shift every later row.
-	let up_to_u4 = [DictionaryEntryId::U1(u8::MAX), DictionaryEntryId::U4(u32::MAX), DictionaryEntryId::U2(0)];
+	let up_to_u4 = [DictionaryEntryId::U8(u8::MAX), DictionaryEntryId::U32(u32::MAX), DictionaryEntryId::U16(0)];
 	let decoded = round_trip(&dictionary_column(dictionary_values(up_to_u4)), Encoding::Plain);
 	assert_eq!(
 		dictionary_entries(&decoded),
-		[DictionaryEntryId::U4(u8::MAX as u32), DictionaryEntryId::U4(u32::MAX), DictionaryEntryId::U4(0)]
+		[DictionaryEntryId::U32(u8::MAX as u32), DictionaryEntryId::U32(u32::MAX), DictionaryEntryId::U32(0)]
 	);
 	let up_to_u16 = [
-		DictionaryEntryId::U1(u8::MAX),
-		DictionaryEntryId::U16(u128::MAX),
-		DictionaryEntryId::U2(0),
-		DictionaryEntryId::U8(u64::MAX),
-		DictionaryEntryId::U4(u32::MAX),
-		DictionaryEntryId::U1(0),
+		DictionaryEntryId::U8(u8::MAX),
+		DictionaryEntryId::U128(u128::MAX),
+		DictionaryEntryId::U16(0),
+		DictionaryEntryId::U64(u64::MAX),
+		DictionaryEntryId::U32(u32::MAX),
+		DictionaryEntryId::U8(0),
 	];
 	let widened: Vec<DictionaryEntryId> =
-		up_to_u16.iter().map(|entry| DictionaryEntryId::U16(entry.to_u128())).collect();
+		up_to_u16.iter().map(|entry| DictionaryEntryId::U128(entry.to_u128())).collect();
 	let decoded = round_trip(&dictionary_column(dictionary_values(up_to_u16)), Encoding::Plain);
 	assert_eq!(dictionary_entries(&decoded), widened);
 }
@@ -233,7 +233,7 @@ fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 			assert_eq!(row_values(&decoded), row_values(&column), "{encoding:?}");
 		}
 	}
-	let entries = [DictionaryEntryId::U4(0), DictionaryEntryId::U4(7), DictionaryEntryId::U4(u32::MAX)];
+	let entries = [DictionaryEntryId::U32(0), DictionaryEntryId::U32(7), DictionaryEntryId::U32(u32::MAX)];
 	let column = with_none_at_row_one(ValueType::DictionaryId, dictionary_values(entries));
 	let decoded = round_trip(&column, Encoding::Plain);
 	assert_eq!(row_values(&decoded), row_values(&column));

@@ -914,7 +914,7 @@ fn test_roundtrip_decimal() {
 
 #[test]
 fn test_roundtrip_dictionary_id_u1() {
-	let value = Value::DictionaryId(DictionaryEntryId::U1(42));
+	let value = Value::DictionaryId(DictionaryEntryId::U8(42));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -925,7 +925,7 @@ fn test_roundtrip_dictionary_id_u1() {
 
 #[test]
 fn test_roundtrip_dictionary_id_u2() {
-	let value = Value::DictionaryId(DictionaryEntryId::U2(1000));
+	let value = Value::DictionaryId(DictionaryEntryId::U16(1000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -936,7 +936,7 @@ fn test_roundtrip_dictionary_id_u2() {
 
 #[test]
 fn test_roundtrip_dictionary_id_u4() {
-	let value = Value::DictionaryId(DictionaryEntryId::U4(100_000));
+	let value = Value::DictionaryId(DictionaryEntryId::U32(100_000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -947,7 +947,7 @@ fn test_roundtrip_dictionary_id_u4() {
 
 #[test]
 fn test_roundtrip_dictionary_id_u8() {
-	let value = Value::DictionaryId(DictionaryEntryId::U8(10_000_000_000));
+	let value = Value::DictionaryId(DictionaryEntryId::U64(10_000_000_000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -958,7 +958,7 @@ fn test_roundtrip_dictionary_id_u8() {
 
 #[test]
 fn test_roundtrip_dictionary_id_u16() {
-	let value = Value::DictionaryId(DictionaryEntryId::U16(u128::MAX));
+	let value = Value::DictionaryId(DictionaryEntryId::U128(u128::MAX));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -997,7 +997,7 @@ fn test_roundtrip_all() {
 		Value::Uuid7(Uuid7::generate(&clock, &rng)),
 		Value::Blob(Blob::from(vec![0x01, 0x02, 0x03])),
 		Value::Decimal(Decimal::from_str("3.14").unwrap()),
-		Value::DictionaryId(DictionaryEntryId::U8(42)),
+		Value::DictionaryId(DictionaryEntryId::U64(42)),
 	];
 
 	let mut ser = KeySerializer::new();

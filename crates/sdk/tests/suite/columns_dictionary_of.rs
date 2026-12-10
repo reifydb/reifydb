@@ -33,8 +33,8 @@ const MINTS: DictionaryId = DictionaryId(7);
 fn batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
 		.with_values(vec![
-			Value::DictionaryId(DictionaryEntryId::U4(3)),
-			Value::DictionaryId(DictionaryEntryId::U4(4)),
+			Value::DictionaryId(DictionaryEntryId::U32(3)),
+			Value::DictionaryId(DictionaryEntryId::U32(4)),
 			Value::float64(1.5),
 		])
 		.with_fields(vec![

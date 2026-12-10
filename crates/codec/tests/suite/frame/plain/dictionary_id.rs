@@ -11,18 +11,18 @@ fn make(v: Vec<DictionaryEntryId>) -> ColumnData {
 
 crate::plain_tests! {
 	typical: vec![
-		DictionaryEntryId::U16(1),
-		DictionaryEntryId::U16(1000),
-		DictionaryEntryId::U16(1_000_000),
-		DictionaryEntryId::U16(1_000_000_000_000),
+		DictionaryEntryId::U128(1),
+		DictionaryEntryId::U128(1000),
+		DictionaryEntryId::U128(1_000_000),
+		DictionaryEntryId::U128(1_000_000_000_000),
 	],
 	boundary: vec![
-		DictionaryEntryId::U16(0),
-		DictionaryEntryId::U16(u8::MAX as u128),
-		DictionaryEntryId::U16(u16::MAX as u128),
-		DictionaryEntryId::U16(u32::MAX as u128),
-		DictionaryEntryId::U16(u64::MAX as u128),
-		DictionaryEntryId::U16(u128::MAX),
+		DictionaryEntryId::U128(0),
+		DictionaryEntryId::U128(u8::MAX as u128),
+		DictionaryEntryId::U128(u16::MAX as u128),
+		DictionaryEntryId::U128(u32::MAX as u128),
+		DictionaryEntryId::U128(u64::MAX as u128),
+		DictionaryEntryId::U128(u128::MAX),
 	],
-	single: DictionaryEntryId::U16(1),
+	single: DictionaryEntryId::U128(1),
 }

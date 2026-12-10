@@ -1851,8 +1851,16 @@ chaos_test!(source_table_chaos, |seed| {
 	operators::source::drive(seed, operators::source::params(operators::source::Kind::Table));
 });
 
-chaos_test!(source_view_chaos, |seed| {
-	operators::source::drive(seed, operators::source::params(operators::source::Kind::View));
+chaos_test!(source_view_table_chaos, |seed| {
+	operators::source::drive(seed, operators::source::params(operators::source::Kind::ViewTable));
+});
+
+chaos_test!(source_view_ringbuffer_chaos, |seed| {
+	operators::source::drive(seed, operators::source::params(operators::source::Kind::ViewRingBuffer));
+});
+
+chaos_test!(source_view_series_chaos, |seed| {
+	operators::source::drive(seed, operators::source::params(operators::source::Kind::ViewSeries));
 });
 
 chaos_test!(source_ringbuffer_chaos, |seed| {

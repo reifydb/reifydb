@@ -125,11 +125,15 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 		"buffer with push_none must build a column carrying nones"
 	);
 
-	let column =
-		chunks(ValueType::Int32, true, FieldType {
+	let column = chunks(
+		ValueType::Int32,
+		true,
+		FieldType {
 			optional: true,
 			..FieldType::from(ValueType::Int32)
-		}, built);
+		},
+		built,
+	);
 	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, true)]);
 	let data = BlockData::new(schema, vec![column]);
 
@@ -189,9 +193,9 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 				..optional(ValueType::DictionaryId)
 			},
 			vec![
-				Value::DictionaryId(DictionaryEntryId::U4(1)),
+				Value::DictionaryId(DictionaryEntryId::U32(1)),
 				Value::none_of(ValueType::DictionaryId),
-				Value::DictionaryId(DictionaryEntryId::U4(3)),
+				Value::DictionaryId(DictionaryEntryId::U32(3)),
 			],
 		),
 	];

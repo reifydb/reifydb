@@ -76,23 +76,23 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		}
 		Value::Any(inner) => encode_value_into(inner, buf)?,
 		Value::DictionaryId(id) => match id {
-			DictionaryEntryId::U1(v) => {
+			DictionaryEntryId::U8(v) => {
 				buf.push(1);
 				buf.extend_from_slice(&v.to_le_bytes());
 			}
-			DictionaryEntryId::U2(v) => {
+			DictionaryEntryId::U16(v) => {
 				buf.push(2);
 				buf.extend_from_slice(&v.to_le_bytes());
 			}
-			DictionaryEntryId::U4(v) => {
+			DictionaryEntryId::U32(v) => {
 				buf.push(4);
 				buf.extend_from_slice(&v.to_le_bytes());
 			}
-			DictionaryEntryId::U8(v) => {
+			DictionaryEntryId::U64(v) => {
 				buf.push(8);
 				buf.extend_from_slice(&v.to_le_bytes());
 			}
-			DictionaryEntryId::U16(v) => {
+			DictionaryEntryId::U128(v) => {
 				buf.push(16);
 				buf.extend_from_slice(&v.to_le_bytes());
 			}
@@ -193,11 +193,11 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::DictionaryId => {
 			let width = r.u8()?;
 			let id = match width {
-				1 => DictionaryEntryId::U1(r.u8()?),
-				2 => DictionaryEntryId::U2(r.u16()?),
-				4 => DictionaryEntryId::U4(r.u32()?),
-				8 => DictionaryEntryId::U8(r.u64()?),
-				16 => DictionaryEntryId::U16(r.u128()?),
+				1 => DictionaryEntryId::U8(r.u8()?),
+				2 => DictionaryEntryId::U16(r.u16()?),
+				4 => DictionaryEntryId::U32(r.u32()?),
+				8 => DictionaryEntryId::U64(r.u64()?),
+				16 => DictionaryEntryId::U128(r.u128()?),
 				other => {
 					return Err(DecodeError::InvalidData(format!(
 						"invalid dictionary id width: {other}"

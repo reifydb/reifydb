@@ -191,7 +191,7 @@ fn a_read_dictionary_column_keeps_its_dictionary_id() {
 		..field_type(ValueType::DictionaryId, false)
 	};
 	let mut writer = ColumnWriter::new(&d_field_type);
-	for entry in [DictionaryEntryId::U4(1), DictionaryEntryId::U4(2), DictionaryEntryId::U4(3)] {
+	for entry in [DictionaryEntryId::U32(1), DictionaryEntryId::U32(2), DictionaryEntryId::U32(3)] {
 		writer.append_value(Value::DictionaryId(entry)).unwrap();
 	}
 	let d_col = ColumnChunks::single(ValueType::DictionaryId, false, d_field_type, writer.finish());
@@ -211,7 +211,7 @@ fn a_read_dictionary_column_keeps_its_dictionary_id() {
 	assert_eq!(batch.len(), 3);
 	let d_column = layout.columns().iter().find(|column| column.name == "d").unwrap();
 	assert_eq!(d_column.field_type.dictionary_id, Some(DictionaryId(42)));
-	assert_eq!(cell(&layout, &batch[0], "d"), Value::DictionaryId(DictionaryEntryId::U4(1)));
-	assert_eq!(cell(&layout, &batch[2], "d"), Value::DictionaryId(DictionaryEntryId::U4(3)));
+	assert_eq!(cell(&layout, &batch[0], "d"), Value::DictionaryId(DictionaryEntryId::U32(1)));
+	assert_eq!(cell(&layout, &batch[2], "d"), Value::DictionaryId(DictionaryEntryId::U32(3)));
 	assert!(reader.next().is_none());
 }

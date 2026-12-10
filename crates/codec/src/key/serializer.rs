@@ -409,23 +409,23 @@ impl KeySerializer {
 			Value::DictionaryId(id) => {
 				self.buffer.push(ValueKind::DictionaryId.byte());
 				match id {
-					DictionaryEntryId::U1(v) => {
+					DictionaryEntryId::U8(v) => {
 						self.buffer.push(0x00);
 						self.extend_u8(*v);
 					}
-					DictionaryEntryId::U2(v) => {
+					DictionaryEntryId::U16(v) => {
 						self.buffer.push(0x01);
 						self.extend_u16(*v);
 					}
-					DictionaryEntryId::U4(v) => {
+					DictionaryEntryId::U32(v) => {
 						self.buffer.push(0x02);
 						self.extend_u32(*v);
 					}
-					DictionaryEntryId::U8(v) => {
+					DictionaryEntryId::U64(v) => {
 						self.buffer.push(0x03);
 						self.extend_u64(*v);
 					}
-					DictionaryEntryId::U16(v) => {
+					DictionaryEntryId::U128(v) => {
 						self.buffer.push(0x04);
 						self.extend_u128(*v);
 					}

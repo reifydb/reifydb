@@ -10,7 +10,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{shape::RowFamily, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -21,7 +21,11 @@ use reifydb_core::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
-use reifydb_value::value::{Value, datetime::DateTime, dictionary::DictionaryEntryId, row_number::RowNumber};
+use reifydb_value::value::{
+	Value, datetime::DateTime, dictionary::DictionaryEntryId, row_number::RowNumber, system_columns::SystemColumn,
+};
+
+pub const SYMBOL_COLUMN: &str = "sym";
 
 pub const VALUE_COLUMN: &str = "v";
 
@@ -53,6 +57,7 @@ pub struct SourceWorkload {
 	pub dictionary: Dictionary,
 	pub registry: DictionaryAllocatorRegistry,
 	pub interned: Arc<Mutex<BTreeMap<&'static str, DictionaryEntryId>>>,
+	pub family: RowFamily,
 }
 
 impl SourceWorkload {
@@ -71,14 +76,30 @@ impl SourceWorkload {
 		rows.iter()
 			.map(|row| {
 				let at = Value::DateTime(row.at());
-				let values = vec![
+				let mut values = vec![
 					self.entry_id(row.symbol).to_value(),
 					Value::Int64(row.value),
 					Value::Uint64(row.number.0),
-					at.clone(),
-					at.clone(),
-					at,
 				];
+				for column in SystemColumn::ALL {
+					match column {
+						SystemColumn::RowNumbers | SystemColumn::Partitions => {}
+						SystemColumn::CommitVersion => values.push(Value::Uint64(0)),
+						SystemColumn::CreatedAt
+						| SystemColumn::UpdatedAt
+						| SystemColumn::Time
+							if self.family.system_columns().contains(&column) =>
+						{
+							values.push(at.clone())
+						}
+						SystemColumn::Sequence
+							if self.family.system_columns().contains(&column) =>
+						{
+							values.push(Value::Uint64(row.number.0))
+						}
+						_ => {}
+					}
+				}
 				Row::new(Default::default(), values.into())
 			})
 			.collect()

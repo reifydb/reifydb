@@ -458,11 +458,11 @@ impl<'a> KeyDeserializer<'a> {
 			ValueKind::DictionaryId => {
 				let sub = self.read_exact(1)?[0];
 				match sub {
-					0x00 => Ok(Value::DictionaryId(DictionaryEntryId::U1(self.read_u8()?))),
-					0x01 => Ok(Value::DictionaryId(DictionaryEntryId::U2(self.read_u16()?))),
-					0x02 => Ok(Value::DictionaryId(DictionaryEntryId::U4(self.read_u32()?))),
-					0x03 => Ok(Value::DictionaryId(DictionaryEntryId::U8(self.read_u64()?))),
-					0x04 => Ok(Value::DictionaryId(DictionaryEntryId::U16(self.read_u128()?))),
+					0x00 => Ok(Value::DictionaryId(DictionaryEntryId::U8(self.read_u8()?))),
+					0x01 => Ok(Value::DictionaryId(DictionaryEntryId::U16(self.read_u16()?))),
+					0x02 => Ok(Value::DictionaryId(DictionaryEntryId::U32(self.read_u32()?))),
+					0x03 => Ok(Value::DictionaryId(DictionaryEntryId::U64(self.read_u64()?))),
+					0x04 => Ok(Value::DictionaryId(DictionaryEntryId::U128(self.read_u128()?))),
 					_ => Err(ValueError::from(TypeError::SerdeKeycode {
 						message: format!(
 							"unknown DictionaryEntryId sub-marker 0x{:02x} at offset {}",

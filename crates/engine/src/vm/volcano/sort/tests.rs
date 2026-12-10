@@ -58,9 +58,12 @@ impl QueryNode for RowsNode {
 fn source(data: (ValueType, Vec<Value>)) -> Box<dyn QueryNode> {
 	// Each row carries its input position in i, so the node output reads back as input indices.
 	let row_count = data.1.len() as i32;
-	let (field_type, values) = typed_column(Some(TypeSpec::bare(data.0)), data.1, &|| Fragment::internal("none"), |row, expected, found| {
-		panic!("key row {row} holds a {found} value, the column is {expected}")
-	})
+	let (field_type, values) = typed_column(
+		Some(TypeSpec::bare(data.0)),
+		data.1,
+		&|| Fragment::internal("none"),
+		|row, expected, found| panic!("key row {row} holds a {found} value, the column is {expected}"),
+	)
 	.expect("a key column");
 	let (layout, rows) = typed_rows(vec![
 		("k".to_string(), field_type, values),
@@ -117,7 +120,7 @@ fn top(data: (ValueType, Vec<Value>), direction: SortDirection, limit: usize) ->
 fn a_dictionary_id_key_ranks_widest_first_then_by_its_number() {
 	let data = (
 		ValueType::DictionaryId,
-		[DictionaryEntryId::U2(256), DictionaryEntryId::U1(5), DictionaryEntryId::U8(1)]
+		[DictionaryEntryId::U16(256), DictionaryEntryId::U8(5), DictionaryEntryId::U64(1)]
 			.map(Value::DictionaryId)
 			.to_vec(),
 	);
@@ -154,9 +157,12 @@ fn a_limit_keeps_the_earliest_rows_among_ties() {
 }
 
 fn column_of(ty: ValueType, values: Vec<Value>) -> (ValueType, Vec<Value>) {
-	let (_, values) = typed_column(Some(TypeSpec::optional(ty.clone())), values, &|| Fragment::internal("none"), |row, expected, found| {
-		panic!("key row {row} holds a {found} value, the column is {expected}")
-	})
+	let (_, values) = typed_column(
+		Some(TypeSpec::optional(ty.clone())),
+		values,
+		&|| Fragment::internal("none"),
+		|row, expected, found| panic!("key row {row} holds a {found} value, the column is {expected}"),
+	)
 	.expect("a key column");
 	(ty, values)
 }
@@ -201,12 +207,12 @@ fn a_dictionary_id_column_sorts_in_stored_key_order_widest_first_with_nones_last
 	let data = column_of(
 		ValueType::DictionaryId,
 		vec![
-			Value::DictionaryId(DictionaryEntryId::U2(256)),
-			Value::DictionaryId(DictionaryEntryId::U1(5)),
+			Value::DictionaryId(DictionaryEntryId::U16(256)),
+			Value::DictionaryId(DictionaryEntryId::U8(5)),
 			none(ValueType::DictionaryId),
-			Value::DictionaryId(DictionaryEntryId::U8(1)),
-			Value::DictionaryId(DictionaryEntryId::U1(5)),
-			Value::DictionaryId(DictionaryEntryId::U4(70_000)),
+			Value::DictionaryId(DictionaryEntryId::U64(1)),
+			Value::DictionaryId(DictionaryEntryId::U8(5)),
+			Value::DictionaryId(DictionaryEntryId::U32(70_000)),
 		],
 	);
 

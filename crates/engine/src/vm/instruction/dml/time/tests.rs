@@ -314,7 +314,8 @@ fn datetime(nanos: i64) -> Value {
 fn the_row_resolver_answers_every_populator_case() {
 	// pins #time per row for every populator case; a wrong field, a swallowed none or a dictionary id read as a
 	// time fails it
-	let none_text = "`trades.block_time` is the declared #time populator but holds None { inner: DateTime } on this row";
+	let none_text =
+		"`trades.block_time` is the declared #time populator but holds None { inner: DateTime } on this row";
 	for family in [RowFamily::Table, RowFamily::RingBuffer, RowFamily::Queue] {
 		let shape = RowShape::new(
 			family,
@@ -390,7 +391,7 @@ fn the_row_resolver_answers_every_populator_case() {
 		RowFamily::Table,
 		vec![RowShapeField::new("at", TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32))],
 	);
-	let ids = [DictionaryEntryId::U4(1), DictionaryEntryId::U4(2)];
+	let ids = [DictionaryEntryId::U32(1), DictionaryEntryId::U32(2)];
 	let rows: Vec<Vec<Value>> = ids.iter().map(|id| vec![id.to_value()]).collect();
 	let found = ids.map(|id| {
 		format!("`trades.at` is the declared #time populator but holds {:?} on this row", id.to_value())

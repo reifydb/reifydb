@@ -271,7 +271,12 @@ fn specs() -> Vec<Spec> {
 				Value::Blob(Blob::new(vec![2, 3, 4])),
 			],
 		),
-		spec("m", TypeSpec::bare(decimal(10, 4)), TypeSpec::bare(decimal(12, 2)), vec![dec("1.5"), dec("2.25"), dec("3"), dec("-0.5")]),
+		spec(
+			"m",
+			TypeSpec::bare(decimal(10, 4)),
+			TypeSpec::bare(decimal(12, 2)),
+			vec![dec("1.5"), dec("2.25"), dec("3"), dec("-0.5")],
+		),
 		spec(
 			"om",
 			option(decimal(12, 2)),
@@ -286,10 +291,30 @@ fn specs() -> Vec<Spec> {
 			vec![Value::DateTime(at), none(ValueType::DateTime), Value::DateTime(at), Value::DateTime(at)],
 		),
 		spec("t", TypeSpec::bare(ValueType::Time), TypeSpec::bare(ValueType::Time), vec![Value::Time(time); 4]),
-		spec("du", TypeSpec::bare(ValueType::Duration), option(ValueType::Duration), vec![Value::Duration(duration); 4]),
-		spec("u4", TypeSpec::bare(ValueType::Uuid4), TypeSpec::bare(ValueType::Uuid4), vec![Value::Uuid4(uuid); 4]),
-		spec("u7", TypeSpec::bare(ValueType::Uuid7), option(ValueType::Uuid7), vec![Value::Uuid7(identity.value()); 4]),
-		spec("id7", TypeSpec::bare(ValueType::IdentityId), TypeSpec::bare(ValueType::IdentityId), vec![Value::IdentityId(identity); 4]),
+		spec(
+			"du",
+			TypeSpec::bare(ValueType::Duration),
+			option(ValueType::Duration),
+			vec![Value::Duration(duration); 4],
+		),
+		spec(
+			"u4",
+			TypeSpec::bare(ValueType::Uuid4),
+			TypeSpec::bare(ValueType::Uuid4),
+			vec![Value::Uuid4(uuid); 4],
+		),
+		spec(
+			"u7",
+			TypeSpec::bare(ValueType::Uuid7),
+			option(ValueType::Uuid7),
+			vec![Value::Uuid7(identity.value()); 4],
+		),
+		spec(
+			"id7",
+			TypeSpec::bare(ValueType::IdentityId),
+			TypeSpec::bare(ValueType::IdentityId),
+			vec![Value::IdentityId(identity); 4],
+		),
 		spec(
 			"txt",
 			TypeSpec::bare(ValueType::Utf8),
@@ -593,7 +618,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 		vec![(
 			"d",
 			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32),
-			[7, 8, 7, 9, 8].into_iter().map(|id| DictionaryEntryId::U4(id).to_value()).collect(),
+			[7, 8, 7, 9, 8].into_iter().map(|id| DictionaryEntryId::U32(id).to_value()).collect(),
 		)],
 		vec![("f", plain(ValueType::Float64), [-0.0, 0.0, 1.5].into_iter().map(Value::float64).collect())],
 		vec![

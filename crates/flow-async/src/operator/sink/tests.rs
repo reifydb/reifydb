@@ -175,7 +175,7 @@ fn a_dictionary_column_whose_dictionary_is_gone_fails_the_decode() {
 	let registry = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(system_ctx(), single)));
 	let mut txn = flow_txn(&engine, &registry);
 
-	let (layout, rows) = dictionary_column_with_id(DictionaryId(9999), DictionaryEntryId::U2(1));
+	let (layout, rows) = dictionary_column_with_id(DictionaryId(9999), DictionaryEntryId::U16(1));
 	let change = insert(rows);
 	let err = decode_change(&mut TxnHostContext::new(&mut txn, OperatorId(1)), &layout, change)
 		.expect_err("a dictionary missing from the catalog must fail the decode");

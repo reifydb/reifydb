@@ -547,12 +547,12 @@ fn test_dictionary_id_roundtrip_u4() {
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
 	let mut row = shape.allocate_table();
-	let entry = DictionaryEntryId::U4(7);
+	let entry = DictionaryEntryId::U32(7);
 	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U4(7)));
+	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U32(7)));
 }
 
 #[test]
@@ -561,12 +561,12 @@ fn test_dictionary_id_roundtrip_u2() {
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("category", constraint)]);
 
 	let mut row = shape.allocate_table();
-	let entry = DictionaryEntryId::U2(500);
+	let entry = DictionaryEntryId::U16(500);
 	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U2(500)));
+	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U16(500)));
 }
 
 #[test]
@@ -575,12 +575,12 @@ fn test_dictionary_id_roundtrip_u8() {
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("tag", constraint)]);
 
 	let mut row = shape.allocate_table();
-	let entry = DictionaryEntryId::U8(123456789);
+	let entry = DictionaryEntryId::U64(123456789);
 	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U8(123456789)));
+	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U64(123456789)));
 }
 
 #[test]
@@ -618,8 +618,11 @@ fn test_dictionary_id_mixed_with_other_types() {
 	);
 
 	let mut row = shape.allocate_table();
-	let values =
-		vec![Value::Int32(100), Value::DictionaryId(DictionaryEntryId::U4(3)), Value::Utf8("test".to_string())];
+	let values = vec![
+		Value::Int32(100),
+		Value::DictionaryId(DictionaryEntryId::U32(3)),
+		Value::Utf8("test".to_string()),
+	];
 	shape.set_values(&mut row, &values);
 
 	let retrieved: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();
@@ -704,7 +707,8 @@ fn test_nan_float_reads_back_as_none() {
 
 #[test]
 fn test_undefined_and_nan_cells_read_as_none_of_their_column_type() {
-	// A none read from a typed column must carry that type, otherwise it disagrees with the row view and wire decode.
+	// A none read from a typed column must carry that type, otherwise it disagrees with the row view and wire
+	// decode.
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[ValueType::Int32, ValueType::Utf8, ValueType::Float32, ValueType::Float64, ValueType::Any],

@@ -40,7 +40,7 @@ fn the_first_interned_value_gets_id_one() {
 	let value = Value::Utf8("hello".to_string());
 
 	let id = txn.intern_values(&dict, vec![value.clone()]).unwrap()[0];
-	assert_eq!(id, DictionaryEntryId::U8(1));
+	assert_eq!(id, DictionaryEntryId::U64(1));
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn test_insert_duplicate_value() {
 	let id2 = txn.intern_values(&dict, vec![value.clone()]).unwrap()[0];
 
 	assert_eq!(id1, id2);
-	assert_eq!(id1, DictionaryEntryId::U8(1));
+	assert_eq!(id1, DictionaryEntryId::U64(1));
 }
 
 #[test]
@@ -65,9 +65,9 @@ fn test_insert_multiple_values() {
 	let id2 = txn.intern_values(&dict, vec![Value::Utf8("world".to_string())]).unwrap()[0];
 	let id3 = txn.intern_values(&dict, vec![Value::Utf8("foo".to_string())]).unwrap()[0];
 
-	assert_eq!(id1, DictionaryEntryId::U8(1));
-	assert_eq!(id2, DictionaryEntryId::U8(2));
-	assert_eq!(id3, DictionaryEntryId::U8(3));
+	assert_eq!(id1, DictionaryEntryId::U64(1));
+	assert_eq!(id2, DictionaryEntryId::U64(2));
+	assert_eq!(id3, DictionaryEntryId::U64(3));
 }
 
 #[test]
@@ -87,7 +87,8 @@ fn test_get_nonexistent_id() {
 	let mut txn = create_test_admin_transaction();
 	let dict = test_dictionary();
 
-	let retrieved = Transaction::Admin(&mut txn).get_from_dictionary(&dict, &[DictionaryEntryId::U8(999)]).unwrap();
+	let retrieved =
+		Transaction::Admin(&mut txn).get_from_dictionary(&dict, &[DictionaryEntryId::U64(999)]).unwrap();
 	assert_eq!(retrieved, vec![None]);
 }
 
@@ -125,7 +126,7 @@ fn test_dictionary_with_uint8_id() {
 	};
 
 	let id = txn.intern_values(&dict, vec![Value::Utf8("test".to_string())]).unwrap()[0];
-	assert_eq!(id, DictionaryEntryId::U1(1));
+	assert_eq!(id, DictionaryEntryId::U8(1));
 	assert_eq!(id.id_type(), ValueType::Uint8);
 }
 
@@ -141,7 +142,7 @@ fn test_dictionary_with_uint16_id() {
 	};
 
 	let id = txn.intern_values(&dict, vec![Value::Utf8("test".to_string())]).unwrap()[0];
-	assert_eq!(id, DictionaryEntryId::U2(1));
+	assert_eq!(id, DictionaryEntryId::U16(1));
 	assert_eq!(id.id_type(), ValueType::Uint16);
 }
 
@@ -157,7 +158,7 @@ fn test_dictionary_with_uint32_id() {
 	};
 
 	let id = txn.intern_values(&dict, vec![Value::Utf8("test".to_string())]).unwrap()[0];
-	assert_eq!(id, DictionaryEntryId::U4(1));
+	assert_eq!(id, DictionaryEntryId::U32(1));
 	assert_eq!(id.id_type(), ValueType::Uint32);
 }
 
@@ -203,7 +204,7 @@ fn test_get_from_dictionary_on_a_query_reads_what_an_admin_reads() {
 	let mut txn = create_test_admin_transaction();
 	let dict = test_dictionary();
 	let ids = txn.intern_values(&dict, vec![Value::Utf8("a".to_string()), Value::Utf8("b".to_string())]).unwrap();
-	let probe = [ids[1], ids[0], ids[1], DictionaryEntryId::U8(99)];
+	let probe = [ids[1], ids[0], ids[1], DictionaryEntryId::U64(99)];
 	let expected = Transaction::Admin(&mut txn).get_from_dictionary(&dict, &probe).unwrap();
 	let mut query = QueryTransaction::new(
 		txn.multi.begin_query(txn.multi.generate_transaction_id()).unwrap(),

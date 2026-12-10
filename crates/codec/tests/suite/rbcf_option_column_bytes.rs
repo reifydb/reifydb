@@ -194,9 +194,9 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 				(
 					ValueType::DictionaryId,
 					vec![
-						Value::DictionaryId(DictionaryEntryId::U1(3)),
-						Value::DictionaryId(DictionaryEntryId::U1(0)),
-						Value::DictionaryId(DictionaryEntryId::U1(9)),
+						Value::DictionaryId(DictionaryEntryId::U8(3)),
+						Value::DictionaryId(DictionaryEntryId::U8(0)),
+						Value::DictionaryId(DictionaryEntryId::U8(9)),
 					],
 				),
 				&[true, false, true],

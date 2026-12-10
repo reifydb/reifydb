@@ -131,11 +131,11 @@ fn encode_dictionary_ids(cells: &[Option<DictionaryEntryId>]) -> PlainEncoded {
 		let mut disc = 1u8;
 		for id in cells.iter().flatten() {
 			let d = match id {
-				DictionaryEntryId::U1(_) => 1u8,
-				DictionaryEntryId::U2(_) => 2u8,
-				DictionaryEntryId::U4(_) => 4u8,
-				DictionaryEntryId::U8(_) => 8u8,
-				DictionaryEntryId::U16(_) => 16u8,
+				DictionaryEntryId::U8(_) => 1u8,
+				DictionaryEntryId::U16(_) => 2u8,
+				DictionaryEntryId::U32(_) => 4u8,
+				DictionaryEntryId::U64(_) => 8u8,
+				DictionaryEntryId::U128(_) => 16u8,
 			};
 			if d > disc {
 				disc = d;

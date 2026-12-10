@@ -22,15 +22,17 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::{
 		catalog::{
+			column::{Column, ColumnIndex},
 			flow::OperatorId,
 			id::{
 				buffer::RingBufferId,
+				column::ColumnId,
 				object::{NamespaceId, TableId, ViewId},
 			},
 			ringbuffer::RingBuffer,
 			series::SeriesKey,
 			table::Table,
-			view::{SeriesView, View, ViewKind},
+			view::{RingBufferView, SeriesView, TableView, View, ViewKind},
 		},
 		change::Change,
 		flow::OperatorCapability,
@@ -47,13 +49,16 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
-use reifydb_value::error::ValueError;
+use reifydb_value::{
+	error::ValueError,
+	value::{constraint::TypeConstraint, dictionary::DictionaryId, value_type::ValueType},
+};
 
 use crate::{
 	framework::harness::Harness,
 	operators::source::{
 		oracle::SourceOracle,
-		workload::{SourceWorkload, VALUE_COLUMN},
+		workload::{SYMBOL_COLUMN, SourceWorkload, VALUE_COLUMN},
 	},
 };
 
@@ -62,14 +67,39 @@ pub const SOURCE: OperatorId = OperatorId(0);
 const NAMESPACE: &str = "chaos";
 const DICTIONARY: &str = "syms";
 
-pub const MATRIX: [Kind; 4] = [Kind::Series, Kind::Table, Kind::View, Kind::RingBuffer];
+pub const MATRIX: [Kind; 6] =
+	[Kind::Series, Kind::Table, Kind::ViewTable, Kind::ViewRingBuffer, Kind::ViewSeries, Kind::RingBuffer];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
 	Series,
 	Table,
-	View,
+	ViewTable,
+	ViewRingBuffer,
+	ViewSeries,
 	RingBuffer,
+}
+
+impl Kind {
+	fn view(self, dictionary: DictionaryId) -> Option<View> {
+		match self {
+			Kind::ViewTable => Some(table_view(dictionary)),
+			Kind::ViewRingBuffer => Some(ringbuffer_view(dictionary)),
+			Kind::ViewSeries => Some(series_view(dictionary)),
+			Kind::Series | Kind::Table | Kind::RingBuffer => None,
+		}
+	}
+
+	pub fn family(self, dictionary: DictionaryId) -> RowFamily {
+		match self {
+			Kind::Series => RowFamily::Series,
+			Kind::Table => RowFamily::Table,
+			Kind::RingBuffer => RowFamily::RingBuffer,
+			Kind::ViewTable | Kind::ViewRingBuffer | Kind::ViewSeries => {
+				self.view(dictionary).expect("a view kind builds a view").storage_kind().row_family()
+			}
+		}
+	}
 }
 
 /// United here because `Harness` is generic over a concrete `HostOperator`.
@@ -120,13 +150,63 @@ impl HostOperator for SourceOp {
 
 // The defs only have to name the two columns; a source reads its column list for `output_layout`
 // and never consults it while decoding.
-fn series_view() -> View {
+fn columns(dictionary: DictionaryId) -> Vec<Column> {
+	vec![
+		Column {
+			id: ColumnId(1),
+			name: SYMBOL_COLUMN.to_string(),
+			constraint: TypeConstraint::unconstrained(ValueType::DictionaryId),
+			properties: vec![],
+			index: ColumnIndex(0),
+			auto_increment: false,
+			dictionary_id: Some(dictionary),
+		},
+		Column {
+			id: ColumnId(2),
+			name: VALUE_COLUMN.to_string(),
+			constraint: TypeConstraint::unconstrained(ValueType::Int64),
+			properties: vec![],
+			index: ColumnIndex(1),
+			auto_increment: false,
+			dictionary_id: None,
+		},
+	]
+}
+
+fn table_view(dictionary: DictionaryId) -> View {
+	View::Table(TableView {
+		id: ViewId(43),
+		namespace: NamespaceId(1),
+		name: "src".to_string(),
+		kind: ViewKind::Deferred,
+		columns: columns(dictionary),
+		primary_key: None,
+		partition_by: vec![],
+		sort: vec![],
+	})
+}
+
+fn ringbuffer_view(dictionary: DictionaryId) -> View {
+	View::RingBuffer(RingBufferView {
+		id: ViewId(44),
+		namespace: NamespaceId(1),
+		name: "src".to_string(),
+		kind: ViewKind::Deferred,
+		columns: columns(dictionary),
+		primary_key: None,
+		partition_by: vec![],
+		capacity: 64,
+		sort: vec![],
+	})
+}
+
+fn series_view(dictionary: DictionaryId) -> View {
 	View::Series(SeriesView {
 		id: ViewId(42),
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
 		kind: ViewKind::Deferred,
-		columns: vec![],
+		columns: columns(dictionary),
 		primary_key: None,
 		partition_by: vec![],
 		key: SeriesKey::Integer {
@@ -137,24 +217,24 @@ fn series_view() -> View {
 	})
 }
 
-fn table() -> Table {
+fn table(dictionary: DictionaryId) -> Table {
 	Table {
 		id: TableId(7),
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
-		columns: vec![],
+		columns: columns(dictionary),
 		primary_key: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,
 	}
 }
 
-fn ringbuffer() -> RingBuffer {
+fn ringbuffer(dictionary: DictionaryId) -> RingBuffer {
 	RingBuffer {
 		id: RingBufferId(11),
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
-		columns: vec![],
+		columns: columns(dictionary),
 		primary_key: None,
 		capacity: 64,
 		partition_by: vec![],
@@ -162,17 +242,24 @@ fn ringbuffer() -> RingBuffer {
 	}
 }
 
-pub fn build(kind: Kind) -> SourceOp {
+pub fn build(kind: Kind, dictionary: DictionaryId) -> SourceOp {
 	match kind {
-		Kind::Series => SourceOp::Series(SourceOperator::from_columns(SOURCE, &[], RowFamily::Series).unwrap()),
+		Kind::Series => SourceOp::Series(
+			SourceOperator::from_columns(SOURCE, &columns(dictionary), RowFamily::Series).unwrap(),
+		),
 		Kind::Table => SourceOp::Table(
-			SourceOperator::from_columns(SOURCE, &table().columns, RowFamily::Table).unwrap(),
+			SourceOperator::from_columns(SOURCE, &table(dictionary).columns, RowFamily::Table).unwrap(),
 		),
-		Kind::View => SourceOp::View(
-			SourceOperator::from_columns(SOURCE, series_view().columns(), RowFamily::Series).unwrap(),
-		),
+		Kind::ViewTable | Kind::ViewRingBuffer | Kind::ViewSeries => {
+			let view = kind.view(dictionary).expect("a view kind builds a view");
+			SourceOp::View(
+				SourceOperator::from_columns(SOURCE, view.columns(), view.storage_kind().row_family())
+					.unwrap(),
+			)
+		}
 		Kind::RingBuffer => SourceOp::RingBuffer(
-			SourceOperator::from_columns(SOURCE, &ringbuffer().columns, RowFamily::RingBuffer).unwrap(),
+			SourceOperator::from_columns(SOURCE, &ringbuffer(dictionary).columns, RowFamily::RingBuffer)
+				.unwrap(),
 		),
 	}
 }
@@ -195,7 +282,12 @@ pub struct Params {
 pub fn drive(seed: u64, params: Params) -> Corpus {
 	let mut harness = Harness::with_engine(|engine, _| {
 		declare(engine);
-		build(params.kind)
+		let catalog = engine.inner().catalog();
+		let cache = catalog.cache();
+		let namespace = cache.find_namespace_by_name(NAMESPACE).expect("the namespace was declared");
+		let dictionary =
+			cache.find_dictionary_by_name(namespace.id(), DICTIONARY).expect("the dictionary was declared");
+		build(params.kind, dictionary.id)
 	})
 	.with_dictionaries();
 
@@ -207,6 +299,7 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 		.expect("the dictionary was declared");
 
 	let workload = SourceWorkload {
+		family: params.kind.family(dictionary.id),
 		dictionary,
 		registry: harness.dictionary_registry(),
 		interned: Default::default(),

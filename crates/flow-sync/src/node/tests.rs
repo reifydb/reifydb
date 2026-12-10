@@ -187,7 +187,7 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 #[test]
 fn a_sort_forwards_every_diff_untouched_under_its_own_origin() {
 	let mut txn = TestingTx::default();
-	let entry = DictionaryEntryId::U2(0);
+	let entry = DictionaryEntryId::U16(0);
 	let diffs = vec![
 		Diff::insert(trades(&[(1, 10, entry), (2, 20, entry)])),
 		Diff::update(trades(&[(3, 30, entry)]), trades(&[(3, 31, entry)])),

@@ -87,7 +87,7 @@ fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 		dictionary_id: Some(DictionaryId(dictionary)),
 		sumtype: None,
 	};
-	let values = entries.into_iter().map(|entry| Value::DictionaryId(DictionaryEntryId::U4(entry))).collect();
+	let values = entries.into_iter().map(|entry| Value::DictionaryId(DictionaryEntryId::U32(entry))).collect();
 	(name.to_string(), field, values)
 }
 
@@ -394,9 +394,12 @@ fn a_bare_name_resolves_to_the_system_column_first() {
 fn a_plain_none_parameter_outside_the_symbol_table_is_untyped() {
 	// A plain none must be untyped on every read path, or it fails to take the other side's type here alone.
 	let env = Env::with_params(Params::from(HashMap::from([("p".to_string(), Value::none())])));
-	let (_, field, values) =
-		evaluate(&env.ctx(), &common::rows(1), &arith("+", variable("$p"), cast(number("1"), ValueType::Int32)))
-			.unwrap();
+	let (_, field, values) = evaluate(
+		&env.ctx(),
+		&common::rows(1),
+		&arith("+", variable("$p"), cast(number("1"), ValueType::Int32)),
+	)
+	.unwrap();
 	assert_eq!(field.value_type, ValueType::Int32);
 	assert!(field.optional);
 	assert_eq!(values, vec![Value::none_of(ValueType::Int32)]);

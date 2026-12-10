@@ -11,11 +11,11 @@ fn make(v: Vec<DictionaryEntryId>) -> ColumnData {
 
 crate::nones_tests! {
 	values: vec![
-		DictionaryEntryId::U16(1),
-		DictionaryEntryId::U16(1000),
-		DictionaryEntryId::U16(1_000_000),
-		DictionaryEntryId::U16(0),
-		DictionaryEntryId::U16(u16::MAX as u128),
+		DictionaryEntryId::U128(1),
+		DictionaryEntryId::U128(1000),
+		DictionaryEntryId::U128(1_000_000),
+		DictionaryEntryId::U128(0),
+		DictionaryEntryId::U128(u16::MAX as u128),
 	],
 	inner_type: ValueType::DictionaryId,
 }
