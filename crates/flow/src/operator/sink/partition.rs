@@ -91,3 +91,13 @@ pub fn resolve_partitions_flow<T: FlowGet + FlowBatch + ?Sized>(
 	}
 	Ok(())
 }
+
+pub fn forget_partition<T: FlowBatch + ?Sized>(
+	txn: &mut T,
+	object: ObjectId,
+	partition: Partition,
+	verified: &mut HashMap<Partition, Vec<Value>>,
+) -> Result<(), ValueError> {
+	verified.remove(&partition);
+	txn.remove(vec![PartitionKey::encoded(object, partition)])
+}

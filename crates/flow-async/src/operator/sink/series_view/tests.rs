@@ -14,11 +14,18 @@ use reifydb_core::{
 				object::{NamespaceId, ViewId},
 			},
 			namespace::Namespace,
+			object::ObjectId,
+			ringbuffer::EvictionVisibility,
 			view::{SeriesView, ViewKind},
 		},
 		resolved::ResolvedNamespace,
 	},
-	value::{batch::batch, column::factory::int32_optional},
+	key::partition::PartitionKey,
+	state::timer::TimerKind,
+	value::{
+		batch::batch,
+		column::factory::{int32_optional, utf8},
+	},
 };
 use reifydb_flow::txn::FlowGet;
 use reifydb_runtime::context::{
@@ -30,7 +37,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		constraint::TypeConstraint, container::temporal_array::datetime_array, datetime::DateTime,
-		system_columns::with_system_column,
+		duration::Duration, system_columns::with_system_column,
 	},
 };
 
@@ -127,4 +134,93 @@ fn a_series_view_update_that_moves_the_key_removes_the_old_row_and_keeps_the_new
 	let key = |key: u64| sink.row_address(None, key, 1).encoded();
 	assert_eq!(txn.get(&[key(1)]).unwrap(), vec![None]);
 	assert!(txn.get(&[key(2)]).unwrap()[0].is_some());
+}
+
+const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
+
+fn region_sink_with_ttl() -> SinkSeriesViewOperator {
+	let key = SeriesKey::Integer {
+		column: "k".to_string(),
+	};
+	let column = |id: u64, name: &str, ty: ValueType| Column {
+		id: ColumnId(id),
+		name: name.to_string(),
+		constraint: TypeConstraint::unconstrained(ty),
+		properties: vec![],
+		index: ColumnIndex(id as u8 - 1),
+		auto_increment: false,
+		dictionary_id: None,
+	};
+	let def = View::Series(SeriesView {
+		id: ViewId(1),
+		namespace: NamespaceId(1),
+		name: "s".to_string(),
+		kind: ViewKind::Deferred,
+		columns: vec![column(1, "region", ValueType::Utf8), column(2, "k", ValueType::Int32)],
+		primary_key: None,
+		partition_by: vec!["region".to_string()],
+		key: key.clone(),
+		tag: None,
+		sort: vec![],
+	});
+	let namespace = Namespace::Local {
+		id: NamespaceId(1),
+		name: "n".to_string(),
+		local_name: "n".to_string(),
+		parent_id: NamespaceId::ROOT,
+	};
+	let resolved = ResolvedView::new(
+		Fragment::internal("s"),
+		ResolvedNamespace::new(Fragment::internal("n"), namespace),
+		def,
+	);
+	SinkSeriesViewOperator::new(
+		OperatorId(1),
+		resolved,
+		key,
+		vec!["region".to_string()],
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	)
+	.with_row_ttl(RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true))
+}
+
+fn region_row(region: &str, key: i32, row: u64, time: i64) -> RecordBatch {
+	let user = batch(vec![utf8("region", vec![region.to_string()]), int32_optional("k", [Some(key)])]).unwrap();
+	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(time)])) };
+	let system: [(SystemColumn, ArrayRef); 4] = [
+		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row]))),
+		(SystemColumn::CreatedAt, stamp()),
+		(SystemColumn::UpdatedAt, stamp()),
+		(SystemColumn::Time, stamp()),
+	];
+	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+}
+
+#[test]
+fn a_series_view_partition_whose_last_row_expires_loses_its_registry_row_until_it_is_written_again() {
+	let engine = TestEngine::new();
+	let mut sink = region_sink_with_ttl();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	DurableSink::apply(&mut sink, &mut txn, change(Diff::insert(region_row("us", 1, 1, 0)))).unwrap();
+	let partition = *sink.verified_partitions.keys().next().expect("a written partition must be verified");
+	let registry = PartitionKey::encoded(ObjectId::from(sink.storage), partition);
+	assert!(txn.get(&[registry.clone()]).unwrap()[0].is_some(), "a written partition must be registered");
+
+	let timer = Timer {
+		due: DateTime::from_nanos(HOUR_NANOS),
+		kind: TimerKind::RowTtl,
+		key: sink.row_ttl.as_ref().unwrap().timer_key(Some(partition)),
+	};
+	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
+
+	assert!(cut.is_some(), "the expired row must be cut");
+	assert_eq!(
+		txn.get(&[registry.clone()]).unwrap(),
+		vec![None],
+		"an emptied partition must lose its registry row"
+	);
+	assert!(sink.verified_partitions.is_empty(), "an emptied partition must leave the verified cache");
+
+	DurableSink::apply(&mut sink, &mut txn, change(Diff::insert(region_row("us", 2, 2, HOUR_NANOS)))).unwrap();
+	assert!(txn.get(&[registry]).unwrap()[0].is_some(), "the next write must register the partition again");
 }

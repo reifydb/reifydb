@@ -76,7 +76,7 @@ fn row_reads_stay_pinned_to_requested_version() {
 	let row_value = make_value("own_row").into_bytes();
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.disable_conflict_tracking().unwrap();
+	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(
 		QueueDeduplicationKey::new(QueueId(1), b"warmup".iter().map(|b| !b).collect::<Vec<u8>>()).into(),
 		make_value("w").into_bytes(),
@@ -85,7 +85,7 @@ fn row_reads_stay_pinned_to_requested_version() {
 	let low_version = cmd.commit_unchecked().unwrap().version;
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.disable_conflict_tracking().unwrap();
+	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(row.clone().into(), row_value)]).unwrap();
 	let committed_at = cmd.commit_unchecked().unwrap().version;
 	assert!(low_version < committed_at);

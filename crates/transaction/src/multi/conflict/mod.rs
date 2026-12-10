@@ -164,7 +164,7 @@ impl<T: Ord + Clone> RangeSet<T> {
 pub enum ConflictMode {
 	#[default]
 	Tracking,
-	Disabled,
+	WritesOnly,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -188,20 +188,13 @@ impl ConflictManager {
 		Self::default()
 	}
 
-	pub fn disabled() -> Self {
-		Self {
-			mode: ConflictMode::Disabled,
-			..Self::default()
-		}
-	}
-
-	pub fn set_disabled(&mut self) {
-		self.mode = ConflictMode::Disabled;
+	pub fn set_writes_only(&mut self) {
+		self.mode = ConflictMode::WritesOnly;
 	}
 
 	#[instrument(name = "transaction::conflict::mark_read", level = "trace", skip(self, key))]
 	pub fn mark_read(&mut self, key: &TaggedKey) {
-		if self.mode == ConflictMode::Disabled {
+		if self.mode == ConflictMode::WritesOnly {
 			return;
 		}
 		self.read_keys.insert(key.clone());
@@ -209,24 +202,24 @@ impl ConflictManager {
 
 	#[instrument(name = "transaction::conflict::mark_write", level = "trace", skip(self, key))]
 	pub fn mark_write(&mut self, key: &TaggedKey) {
-		if self.mode == ConflictMode::Disabled {
-			return;
-		}
 		if let TaggedKey::PartitionedRow(row) = key {
 			self.member_writes.insert((row.storage, row.partition));
+		}
+		if self.mode == ConflictMode::WritesOnly {
+			return;
 		}
 		self.write_keys.insert(key.clone());
 	}
 
 	pub fn mark_member_read(&mut self, storage: StorageId, partition: Partition) {
-		if self.mode == ConflictMode::Disabled {
+		if self.mode == ConflictMode::WritesOnly {
 			return;
 		}
 		self.member_reads.insert((storage, partition));
 	}
 
 	pub fn reserve_writes(&mut self, additional: usize) {
-		if self.mode == ConflictMode::Disabled {
+		if self.mode == ConflictMode::WritesOnly {
 			return;
 		}
 		self.write_keys.reserve(additional);
@@ -248,7 +241,7 @@ impl ConflictManager {
 	}
 
 	fn accepts_range(&self) -> bool {
-		self.mode != ConflictMode::Disabled && !self.read_all
+		self.mode != ConflictMode::WritesOnly && !self.read_all
 	}
 
 	fn escalate_to_read_all(&mut self) {

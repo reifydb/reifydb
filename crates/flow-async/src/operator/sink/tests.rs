@@ -325,11 +325,20 @@ fn a_view_sink_keeps_ids_only_for_the_column_of_the_same_name_and_dictionary() {
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::{id::object::TableId, object::ObjectId};
-use reifydb_flow::operator::sink::partition::resolve_partitions_flow;
-use reifydb_value::value::partition::Partition;
+use reifydb_core::{
+	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
+	key::partition::PartitionKey,
+	state::timer::TimerKind,
+	value::column::factory::utf8,
+};
+use reifydb_flow::{
+	operator::sink::partition::{forget_partition, resolve_partitions_flow},
+	txn::FlowGet,
+};
+use reifydb_value::value::{duration::Duration, partition::Partition};
 
-use crate::transaction::tests::FlowTxn;
+use super::{row_ttl::RowTtl, view::SinkTableViewOperator};
+use crate::{timer::Timer, transaction::tests::FlowTxn};
 
 fn txn() -> DeferredTransaction {
 	let engine = TestEngine::new();
@@ -350,4 +359,106 @@ fn a_verified_partition_still_detects_hash_collisions() {
 	let colliding = vec![Value::Utf8("usdc".to_string())];
 	let err = resolve_partitions_flow(&mut txn, object, &[(partition, colliding.clone())], &mut verified);
 	assert!(err.is_err(), "different values under a verified partition hash must be a hard error");
+}
+
+fn registered(txn: &mut DeferredTransaction, object: ObjectId, partition: Partition) -> bool {
+	txn.get(&[PartitionKey::encoded(object, partition)]).unwrap().pop().flatten().is_some()
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn a_forgotten_partition_loses_its_registry_row_and_is_registered_again_by_the_next_write() {
+	let mut txn = txn();
+	let mut verified: HashMap<Partition, Vec<Value>> = HashMap::new();
+	let object = ObjectId::table(TableId(1));
+	let values = vec![Value::Utf8("sol".to_string())];
+	let partition = Partition::of(&values);
+	let other_values = vec![Value::Utf8("usdc".to_string())];
+	let other = Partition::of(&other_values);
+	resolve_partitions_flow(
+		&mut txn,
+		object,
+		&[(partition, values.clone()), (other, other_values.clone())],
+		&mut verified,
+	)
+	.unwrap();
+	assert!(registered(&mut txn, object, partition));
+
+	forget_partition(&mut txn, object, partition, &mut verified).unwrap();
+
+	assert!(!registered(&mut txn, object, partition), "a forgotten partition must lose its registry row");
+	assert!(!verified.contains_key(&partition), "a forgotten partition must leave the verified cache");
+	assert!(registered(&mut txn, object, other), "another partition must keep its registry row");
+	assert!(verified.contains_key(&other), "another partition must stay verified");
+
+	resolve_partitions_flow(&mut txn, object, &[(partition, values)], &mut verified).unwrap();
+	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");
+}
+
+const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
+
+fn hour_row_ttl() -> RowTtl {
+	RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)
+}
+
+fn region_view_sink() -> SinkTableViewOperator {
+	let view = View::Table(TableView {
+		id: ViewId(1),
+		namespace: NamespaceId(1),
+		name: "v".to_string(),
+		kind: ViewKind::Deferred,
+		columns: vec![Column {
+			id: ColumnId(1),
+			name: "region".to_string(),
+			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			properties: vec![],
+			index: ColumnIndex(0),
+			auto_increment: false,
+			dictionary_id: None,
+		}],
+		primary_key: None,
+		partition_by: vec!["region".to_string()],
+		sort: vec![],
+	});
+	let sink = TableSink::new(
+		OperatorId(1),
+		view,
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	);
+	SinkTableViewOperator::new(sink, hour_row_ttl())
+}
+
+fn region_row(region: &str, row: u64, time: i64) -> RecordBatch {
+	let user = batch(vec![utf8("region", vec![region.to_string()])]).unwrap();
+	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(time)])) };
+	let system: [(SystemColumn, ArrayRef); 4] = [
+		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row]))),
+		(SystemColumn::CreatedAt, stamp()),
+		(SystemColumn::UpdatedAt, stamp()),
+		(SystemColumn::Time, stamp()),
+	];
+	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+}
+
+#[test]
+fn a_table_view_partition_whose_last_row_expires_loses_its_registry_row_until_it_is_written_again() {
+	let mut txn = txn();
+	let mut sink = region_view_sink();
+	let object = ObjectId::view(ViewId(1));
+	let partition = Partition::of(&[Value::Utf8("us".to_string())]);
+	DurableSink::apply(&mut sink, &mut txn, insert(region_row("us", 1, 0))).unwrap();
+	assert!(registered(&mut txn, object, partition), "a written partition must be registered");
+
+	let timer = Timer {
+		due: DateTime::from_nanos(HOUR_NANOS),
+		kind: TimerKind::RowTtl,
+		key: hour_row_ttl().timer_key(Some(partition)),
+	};
+	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
+
+	assert!(cut.is_some(), "the expired row must be cut");
+	assert!(!registered(&mut txn, object, partition), "an emptied partition must lose its registry row");
+
+	DurableSink::apply(&mut sink, &mut txn, insert(region_row("us", 2, HOUR_NANOS))).unwrap();
+	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");
 }

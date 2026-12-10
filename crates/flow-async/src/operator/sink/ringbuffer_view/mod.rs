@@ -40,11 +40,12 @@ use reifydb_core::{
 		typed::direction::Asc,
 	},
 	partition::partition_col_indices,
-	ring::{Evicted, Ring},
+	ring::{Evicted, MetadataWrite, Ring},
 	row::row_shape_from_columns,
 	state::typed::typed_key,
 };
 use reifydb_flow::{
+	operator::sink::partition::forget_partition,
 	txn::{FlowBatch, FlowGet},
 	writer::ring::{RingMetadata, ring_row_encoded},
 };
@@ -278,8 +279,14 @@ impl SinkRingBufferViewOperator {
 		Ok(())
 	}
 
-	fn save_ring(&self, txn: &mut DeferredTransaction, ring: &Ring) -> Result<(), ValueError> {
-		RingMetadata::new(txn, self.storage).save(self, ring)
+	fn save_ring(&mut self, txn: &mut DeferredTransaction, ring: &Ring) -> Result<(), ValueError> {
+		RingMetadata::new(txn, self.storage).save(self, ring)?;
+		for write in ring.writes() {
+			if let MetadataWrite::Remove(Some(partition)) = write {
+				forget_partition(txn, self.storage.into(), partition, &mut self.verified_partitions)?;
+			}
+		}
+		Ok(())
 	}
 
 	fn next_row_key(&self) -> GroupStateKey {

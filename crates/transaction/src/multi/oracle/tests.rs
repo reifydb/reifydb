@@ -590,12 +590,12 @@ fn stop_joins_the_sequencer_thread_cleanly() {
 }
 
 #[test]
-fn test_disabled_then_new_commit_skips_conflict_registration() {
+fn test_writes_only_then_new_commit_skips_conflict_registration() {
 	let oracle = create_test_oracle(1);
 	let key = create_test_key("shared");
 
 	let mut cm1 = ConflictManager::new();
-	cm1.set_disabled();
+	cm1.set_writes_only();
 	cm1.rollback();
 	cm1.mark_write(&key);
 	assert!(
@@ -757,7 +757,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 	}]);
 
 	let (result, _) = oracle
-		.advance_unchecked(deltas, None)
+		.advance_unchecked(deltas, None, ConflictManager::new())
 		.expect("a wal off commit must never be rejected for a record the log does not keep");
 	let CreateCommitResult::Success {
 		version,
@@ -798,7 +798,9 @@ fn an_unchecked_commit_marks_the_oracle_and_a_flow_commit_does_not() {
 		}])
 	};
 
-	let (result, _) = oracle.advance_unchecked(set("unchecked"), None).expect("the unchecked commit lands");
+	let (result, _) = oracle
+		.advance_unchecked(set("unchecked"), None, ConflictManager::new())
+		.expect("the unchecked commit lands");
 	let CreateCommitResult::Success {
 		version: unchecked,
 		..

@@ -159,9 +159,9 @@ fn test_sweep_line_no_conflict() {
 }
 
 #[test]
-fn test_disabled_marks_are_noop() {
+fn test_writes_only_drops_reads_and_plain_key_writes() {
 	let mut cm = ConflictManager::new();
-	cm.set_disabled();
+	cm.set_writes_only();
 
 	cm.reserve_writes(10_000);
 

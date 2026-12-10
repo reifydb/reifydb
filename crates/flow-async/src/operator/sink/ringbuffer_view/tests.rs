@@ -17,6 +17,7 @@ use reifydb_core::{
 				object::{NamespaceId, ViewId},
 			},
 			namespace::Namespace,
+			object::ObjectId,
 			view::{RingBufferView, ViewKind},
 		},
 		change::{Change, Diff},
@@ -26,6 +27,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		operator::state::group_key::GroupStateRange,
+		partition::PartitionKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	state::timer::TimerKind,
@@ -964,4 +966,40 @@ fn a_silent_ttl_expiry_stays_unobserved() {
 		)),
 		"a silent ttl expiry must keep every remove unobserved: {removes:?}"
 	);
+}
+
+fn registered(engine: &TestEngine, values: &[Value]) -> bool {
+	let mut txn = deferred_txn(engine);
+	let partition = partition_of_values(values).expect("a partitioned view hashes its values");
+	txn.get(&[PartitionKey::encoded(ObjectId::from(RB), partition)]).unwrap().pop().flatten().is_some()
+}
+
+#[test]
+fn an_expired_partition_loses_its_registry_row_and_a_new_row_registers_it_again() {
+	let engine = TestEngine::new();
+	let mut op = build_op(true, Some(hour_ttl()));
+	insert_at(&engine, &mut op, true, &[("us", 1), ("us", 2)], 1, T0);
+	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
+	assert!(registered(&engine, &base("us")), "a written partition must be registered");
+
+	fire(&engine, &mut op, &base("us"), AFTER);
+
+	assert!(!registered(&engine, &base("us")), "the fully expired partition must lose its registry row");
+	assert!(registered(&engine, &base("eu")), "the live partition must keep its registry row");
+
+	insert_at(&engine, &mut op, true, &[("us", 5)], 5, AFTER);
+	assert!(registered(&engine, &base("us")), "a new row must register the partition again");
+}
+
+#[test]
+fn a_partially_expired_partition_keeps_its_registry_row() {
+	let engine = TestEngine::new();
+	let mut op = build_op(true, Some(hour_ttl()));
+	insert_at(&engine, &mut op, true, &[("us", 1)], 1, T0);
+	insert_at(&engine, &mut op, true, &[("us", 2)], 2, AFTER);
+
+	fire(&engine, &mut op, &base("us"), AFTER);
+
+	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 1, "one row must survive");
+	assert!(registered(&engine, &base("us")), "a partition that still holds a row must stay registered");
 }

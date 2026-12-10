@@ -19,6 +19,7 @@ use reifydb_core::{
 		catalog::{
 			flow::FlowId,
 			id::{buffer::RingBufferId, object::ViewId},
+			object::ObjectId,
 			ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
 			series::SeriesPartitionMetadata,
 			view::View,
@@ -26,6 +27,7 @@ use reifydb_core::{
 		store::MultiVersionRow,
 	},
 	key::{
+		partition::PartitionKey,
 		ringbuffer::RingBufferMetadataKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
@@ -1364,4 +1366,45 @@ fn a_table_backlog_still_yields_next_to_handed_off_views() {
 
 	assert_eq!(progress, Progress::Yielded, "a table over budget must still yield for catch-up");
 	drop(test);
+}
+
+fn ringbuffer_partition_registered(engine: &StandardEngine, name: &str, value: &str) -> bool {
+	let ringbuffer = ringbuffer_by_name(engine, name);
+	let key = PartitionKey::new(
+		ObjectId::ringbuffer(ringbuffer.id),
+		Partition::of(&[Value::Utf8(value.to_string())]),
+	);
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
+	txn.rollback().unwrap();
+	registered
+}
+
+#[test]
+fn a_fully_expired_ringbuffer_partition_loses_its_registry_row_until_it_is_written_again() {
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin(
+		"CREATE RINGBUFFER test::rb { a: utf8, v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
+	);
+	test.command("INSERT test::rb [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }]");
+	test.command("INSERT test::rb [{ a: \"eu\", v: 10 }]");
+	assert!(ringbuffer_partition_registered(&test, "rb", "us"), "a written partition must be registered");
+	age_past_ttl(&test);
+	test.command("INSERT test::rb [{ a: \"eu\", v: 20 }]");
+
+	let mut state = EvictorState::default();
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	assert!(
+		!ringbuffer_partition_registered(&test, "rb", "us"),
+		"the fully expired partition must lose its registry row"
+	);
+	assert!(
+		ringbuffer_partition_registered(&test, "rb", "eu"),
+		"a partition that still holds a row must stay registered"
+	);
+
+	test.command("INSERT test::rb [{ a: \"us\", v: 3 }]");
+	assert!(ringbuffer_partition_registered(&test, "rb", "us"), "the next write must register the partition again");
 }

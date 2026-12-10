@@ -229,8 +229,8 @@ impl MultiWriteTransaction {
 		self.conflicts.reserve_writes(additional);
 	}
 
-	pub(crate) fn disable_conflict_tracking(&mut self) {
-		self.conflicts.set_disabled();
+	pub(crate) fn track_partition_writes_only(&mut self) {
+		self.conflicts.set_writes_only();
 	}
 }
 
