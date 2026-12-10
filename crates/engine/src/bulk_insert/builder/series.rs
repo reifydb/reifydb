@@ -43,7 +43,7 @@ use crate::{
 		storage::series::PendingSeriesInsert,
 		validation::coerce_columns,
 	},
-	partition::resolve_partitions,
+	partition::register,
 	transaction::operation::series::{SeriesRows, write_series_rows},
 	vm::instruction::dml::{
 		columns::{CastColumns, intern_dictionary_columns, sumtype_variant_tags},
@@ -199,12 +199,9 @@ fn insert_series_rows(
 	);
 
 	let batch = series_batch_partitions(series, &cast, Some(&views[0]))?;
-	resolve_partitions(
-		&mut Transaction::Command(txn),
-		ObjectId::Series(series.id),
-		&batch.distinct,
-		&mut HashMap::new(),
-	)?;
+	for (partition, values) in &batch.distinct {
+		register(&mut Transaction::Command(txn), ObjectId::Series(series.id), *partition, values)?;
+	}
 	let assigned = assign_series_keys(
 		catalog,
 		&mut Transaction::Command(txn),

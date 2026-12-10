@@ -202,8 +202,14 @@ impl ConflictManager {
 
 	#[instrument(name = "transaction::conflict::mark_write", level = "trace", skip(self, key))]
 	pub fn mark_write(&mut self, key: &TaggedKey) {
-		if let TaggedKey::PartitionedRow(row) = key {
-			self.member_writes.insert((row.storage, row.partition));
+		match key {
+			TaggedKey::PartitionedRow(row) => {
+				self.member_writes.insert((row.storage, row.partition));
+			}
+			TaggedKey::PartitionedSeriesRow(row) => {
+				self.member_writes.insert((row.storage, row.partition));
+			}
+			_ => {}
 		}
 		if self.mode == ConflictMode::WritesOnly {
 			return;

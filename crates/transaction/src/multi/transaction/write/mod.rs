@@ -221,6 +221,10 @@ impl MultiWriteTransaction {
 		self.conflicts.mark_range(range);
 	}
 
+	pub fn mark_partition_read(&mut self, storage: StorageId, partition: Partition) {
+		self.conflicts.mark_member_read(storage, partition);
+	}
+
 	pub fn mark_write(&mut self, k: &TaggedKey) {
 		self.conflicts.mark_write(k);
 	}

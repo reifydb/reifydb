@@ -12,7 +12,10 @@ use reifydb_core::{
 	},
 	lifecycle::class::InstantFloor,
 };
-use reifydb_engine::vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key};
+use reifydb_engine::{
+	partition::forget_empty_partitions,
+	vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
+};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use tracing::{instrument, warn};
@@ -101,6 +104,14 @@ impl Evictor {
 		let rows = expired.len() as u64;
 		self.remove_primary_key_entries(&mut txn, storage, eviction, &expired)?;
 		remove_expired(&mut txn, &expired, eviction)?;
+		forget_empty_partitions(
+			&mut Transaction::Command(&mut txn),
+			storage,
+			expired.iter().filter_map(|key| match key {
+				TaggedKey::PartitionedRow(row) => Some(row.partition),
+				_ => None,
+			}),
+		)?;
 		txn.commit()?;
 		Ok((rows, drained))
 	}

@@ -20,7 +20,7 @@ use reifydb_core::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 };
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 #[cfg(feature = "testing")]
 use crate::counting::OpCounts;
@@ -179,6 +179,13 @@ impl AdminTransaction {
 	pub fn mark_range(&mut self, range: TaggedKeyBoundRange) -> Result<(), ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().mark_range(range);
+		Ok(())
+	}
+
+	#[inline]
+	pub fn mark_partition_read(&mut self, storage: StorageId, partition: Partition) -> Result<(), ValueError> {
+		self.check_active()?;
+		self.cmd.as_mut().unwrap().mark_partition_read(storage, partition);
 		Ok(())
 	}
 }

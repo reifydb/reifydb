@@ -14,7 +14,8 @@ use std::{
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	default,
-	interface::{operator::OperatorSection, store::MultiVersionGet},
+	interface::{catalog::storage::StorageId, operator::OperatorSection, store::MultiVersionGet},
+	key::row::partitioned::PartitionedRowKey,
 	testing::ProfileConfig,
 	util::bloom::hash_item,
 	wal::{CommitRecord, WalRecord},
@@ -23,7 +24,7 @@ use reifydb_runtime::{actor::system::ActorSystem, context::clock::MockClock};
 use reifydb_store_multi::MultiStore;
 use reifydb_value::{
 	byte_size::ByteSize,
-	value::{Value, duration::Duration},
+	value::{Value, duration::Duration, partition::Partition, row_number::RowNumber},
 };
 
 use super::*;
@@ -939,4 +940,85 @@ impl ModifiedKeyIndex {
 	pub(crate) fn capacity(&self) -> usize {
 		self.hashes.capacity()
 	}
+}
+
+fn partition_writer(storage: StorageId, partition: Partition) -> ConflictManager {
+	let mut writer = ConflictManager::new();
+	writer.set_writes_only();
+	writer.mark_write(&TaggedKey::PartitionedRow(PartitionedRowKey::new(storage, partition, RowNumber(1))));
+	writer
+}
+
+fn one_set(name: &str) -> CowVec<Delta> {
+	CowVec::new(vec![Delta::Set {
+		key: create_test_key(name),
+		bytes: EncodedBytes(CowVec::new(vec![1])),
+		pre: SetPre::Absent,
+	}])
+}
+
+#[test]
+fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of_that_partition() {
+	let oracle = create_test_oracle(1);
+	let storage = StorageId::table(TableId(1));
+	let partition = Partition(7);
+
+	oracle.advance_unchecked(one_set("row"), None, partition_writer(storage, partition))
+		.expect("the unchecked commit lands");
+
+	let mut reader = ConflictManager::new();
+	reader.mark_member_read(storage, partition);
+	reader.mark_write(&create_test_key("registry"));
+	let (result, _) = oracle.new_commit(CommitVersion(1), reader, no_deltas(), None).unwrap();
+	assert!(
+		matches!(result, CreateCommitResult::Conflict(_)),
+		"a commit that read the whole partition before the unchecked write must conflict, got variant {:?}",
+		discriminant(&result)
+	);
+
+	let mut elsewhere = ConflictManager::new();
+	elsewhere.mark_member_read(storage, Partition(8));
+	elsewhere.mark_write(&create_test_key("other"));
+	let (result, _) = oracle.new_commit(CommitVersion(1), elsewhere, no_deltas(), None).unwrap();
+	assert!(
+		matches!(result, CreateCommitResult::Success { .. }),
+		"a reader of another partition must commit, got variant {:?}",
+		discriminant(&result)
+	);
+}
+
+#[test]
+fn an_unchecked_commit_that_wrote_no_partition_adds_no_window() {
+	let oracle = create_test_oracle(1);
+
+	oracle.advance_unchecked(one_set("plain"), None, ConflictManager::new()).expect("the unchecked commit lands");
+
+	assert!(
+		oracle.inner.read().time_windows.is_empty(),
+		"an unchecked commit without a partition write must not grow the windows"
+	);
+}
+
+#[test]
+fn unchecked_partition_commits_evict_the_windows_no_reader_can_still_need() {
+	let oracle = create_windowed_oracle(1);
+	let storage = StorageId::table(TableId(1));
+
+	for round in 0..(PINNED_WINDOW_SIZE * 4) {
+		let (result, _) = oracle
+			.advance_unchecked(one_set("row"), None, partition_writer(storage, Partition(round as u128)))
+			.expect("the unchecked commit lands");
+		let CreateCommitResult::Success {
+			version,
+			..
+		} = result
+		else {
+			panic!("an unchecked commit must succeed");
+		};
+		oracle.done_query(version);
+		oracle.done_commit(version);
+	}
+
+	let windows = oracle.inner.read().time_windows.len();
+	assert!(windows <= 2, "windows nobody can still read must be evicted, {windows} are held");
 }

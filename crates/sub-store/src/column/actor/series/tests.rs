@@ -132,3 +132,134 @@ fn a_delete_inside_the_dirty_range_after_the_scan_keeps_the_dirty_mark() {
 fn a_partition_untouched_since_the_scan_clears_its_dirty_mark() {
 	assert!(unchanged_since_scan(&scanned(), &scanned()));
 }
+
+fn partitioned_series() -> (TestEngine, SeriesMaterializationActor, Series) {
+	let test = TestEngine::new();
+	test.admin("CREATE NAMESPACE test");
+	test.admin(
+		"CREATE SERIES test::p { k: int64, region: utf8, v: int32 } WITH { key: k, partition: { by: { region } } }",
+	);
+	let engine = test.inner().clone();
+	let store = ColumnStore::memory().unwrap();
+	let compressor = Compressor::new(store.session().clone());
+	let actor = SeriesMaterializationActor::new(
+		engine.clone(),
+		store,
+		compressor,
+		BlockEncodings::empty(),
+		Duration::from_milliseconds(50).unwrap(),
+		1_000,
+		Duration::from_milliseconds(0).unwrap(),
+		1,
+		Duration::from_seconds(60).unwrap(),
+	);
+	let series = {
+		let catalog = engine.catalog();
+		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+		let mut tx = Transaction::Command(&mut txn);
+		let namespace = catalog.find_namespace_by_name(&mut tx, "test").unwrap().unwrap();
+		let series = catalog.find_series_by_name(&mut tx, namespace.id(), "p").unwrap().unwrap();
+		txn.rollback().unwrap();
+		series
+	};
+	(test, actor, series)
+}
+
+fn region(name: &str) -> Partition {
+	Partition::of(&[Value::Utf8(name.to_string())])
+}
+
+fn region_registered(engine: &StandardEngine, series: &Series, name: &str) -> bool {
+	let key = PartitionKey::new(ObjectId::Series(series.id), region(name));
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
+	txn.rollback().unwrap();
+	registered
+}
+
+fn region_metadata(engine: &StandardEngine, series: &Series, name: &str) -> Option<SeriesPartitionMetadata> {
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let found = engine
+		.catalog()
+		.find_series_metadata(&mut Transaction::Command(&mut txn), series.id, &[region(name)])
+		.unwrap()
+		.pop()
+		.flatten();
+	txn.rollback().unwrap();
+	found
+}
+
+#[test]
+fn an_emptied_series_partition_loses_its_registry_row_and_keeps_its_row_counter() {
+	let (test, actor, series) = partitioned_series();
+	let engine = test.inner().clone();
+	test.command(
+		"INSERT test::p [{ k: 1, region: \"us\", v: 1 }, { k: 2, region: \"us\", v: 2 }, { k: 1, region: \"eu\", v: 10 }]",
+	);
+	assert!(region_registered(&engine, &series, "us"), "a written partition must be registered");
+	test.command("DELETE test::p FILTER { region == \"us\" }");
+
+	actor.drop_partition_blocks(&series, region("us")).unwrap();
+
+	assert!(!region_registered(&engine, &series, "us"), "an emptied partition must lose its registry row");
+	let kept = region_metadata(&engine, &series, "us").expect("the metadata row must stay");
+	assert_eq!(kept.sequence_counter, 2, "the row counter must survive, otherwise a later row reuses a row number");
+
+	test.command("INSERT test::p [{ k: 3, region: \"us\", v: 3 }]");
+	assert!(region_registered(&engine, &series, "us"), "the next write must register the partition again");
+	let after = region_metadata(&engine, &series, "us").unwrap();
+	assert_eq!(after.sequence_counter, 3, "the new row must be numbered after every earlier row");
+}
+
+#[test]
+fn a_series_partition_that_still_holds_a_row_keeps_its_registry_row() {
+	let (test, actor, series) = partitioned_series();
+	let engine = test.inner().clone();
+	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }, { k: 2, region: \"us\", v: 2 }]");
+	test.command("DELETE test::p FILTER { k == 1 }");
+
+	actor.forget_empty_partition(&series, region("us")).unwrap();
+
+	assert!(region_registered(&engine, &series, "us"), "a partition with a live row must stay registered");
+}
+
+#[test]
+fn a_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_series_partition() {
+	let (test, _actor, series) = partitioned_series();
+	let engine = test.inner().clone();
+	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }]");
+	test.command("DELETE test::p FILTER { region == \"us\" }");
+
+	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
+	admin.mark_partition_read(StorageId::Series(series.id), region("us")).unwrap();
+	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	builder.series("test::p").rows([params! { k: 9i64, region: "us", v: 9 }]).done();
+	builder.execute().expect("the unchecked bulk commits");
+	Transaction::Admin(&mut admin)
+		.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), region("us")).into(), None)])
+		.unwrap();
+
+	let error = admin.commit().expect_err("a removal that read the partition empty must not land over the bulk");
+
+	assert!(is_conflict(&error), "the removal must fail as a conflict so the tick skips it, got {error:?}");
+	assert!(region_registered(&engine, &series, "us"), "the partition the bulk wrote into must stay registered");
+}
+
+#[test]
+fn a_registry_removal_commits_beside_an_unchecked_bulk_into_another_series_partition() {
+	let (test, _actor, series) = partitioned_series();
+	let engine = test.inner().clone();
+	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }]");
+	test.command("DELETE test::p FILTER { region == \"us\" }");
+
+	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
+	admin.mark_partition_read(StorageId::Series(series.id), region("us")).unwrap();
+	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	builder.series("test::p").rows([params! { k: 9i64, region: "eu", v: 9 }]).done();
+	builder.execute().expect("the unchecked bulk commits");
+	Transaction::Admin(&mut admin)
+		.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), region("us")).into(), None)])
+		.unwrap();
+
+	admin.commit().expect("a write into another partition must not block the removal");
+}

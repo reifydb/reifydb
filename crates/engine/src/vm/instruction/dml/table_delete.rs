@@ -13,6 +13,7 @@ use reifydb_core::{
 			namespace::Namespace,
 			object::ObjectId,
 			policy::{DataOp, PolicyTargetType},
+			storage::StorageId,
 			table::Table,
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
@@ -46,7 +47,7 @@ use super::{
 };
 use crate::{
 	error::EngineError,
-	partition::row_key_from_partition,
+	partition::{forget_empty_partitions, row_key_from_partition},
 	policy::PolicyEvaluator,
 	transaction::operation::table::TableOperations,
 	vm::{
@@ -218,6 +219,7 @@ fn run_table_delete_with_input(
 		&filtered_partitions,
 		&filtered_rows,
 	)?;
+	forget_empty_partitions(txn, StorageId::Table(target.table.id), filtered_partitions.iter().copied())?;
 	let deleted_count = removed.len() as u64;
 	let returned_rows: Vec<(RowNumber, EncodedBytes)> = if has_returning {
 		removed
@@ -307,6 +309,7 @@ fn run_table_delete_all(
 	}
 	let removed =
 		txn.remove_from_table(&services.catalog, table, &filtered_ids, &filtered_partitions, &filtered_rows)?;
+	forget_empty_partitions(txn, StorageId::Table(table.id), filtered_partitions.iter().copied())?;
 	let deleted_count = removed.len() as u64;
 	let returned_rows: Vec<(RowNumber, EncodedBytes)> = if has_returning {
 		removed

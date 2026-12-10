@@ -118,6 +118,7 @@ mod system_catalog_names;
 mod system_column_reserved;
 mod system_columns_named_or_needed;
 mod system_reserved_ids;
+mod table_partition_registry;
 mod take;
 mod testing_dictionary_changed;
 mod time_column_undeclared;
