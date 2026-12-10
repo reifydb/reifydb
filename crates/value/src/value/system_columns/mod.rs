@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use crate::value::{datetime::DateTime, value_type::ValueType};
+use crate::value::{datetime::DateTime, row_number::RowNumber, value_type::ValueType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SystemColumn {
@@ -62,19 +62,23 @@ impl Display for SystemColumn {
 	}
 }
 
+pub type RowTimes<'a> = SystemCells<'a, DateTime>;
+
+pub type RowNumbers<'a> = SystemCells<'a, RowNumber>;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RowTimes<'a> {
-	values: &'a [DateTime],
+pub struct SystemCells<'a, T> {
+	values: &'a [T],
 	defined: Option<(&'a [u8], usize)>,
 }
 
-impl<'a> RowTimes<'a> {
+impl<'a, T: Copy> SystemCells<'a, T> {
 	pub const EMPTY: Self = Self {
 		values: &[],
 		defined: None,
 	};
 
-	pub fn new(values: &'a [DateTime], defined: Option<(&'a [u8], usize)>) -> Self {
+	pub fn new(values: &'a [T], defined: Option<(&'a [u8], usize)>) -> Self {
 		Self {
 			values,
 			defined,
@@ -89,7 +93,7 @@ impl<'a> RowTimes<'a> {
 		self.values.is_empty()
 	}
 
-	pub fn get(&self, index: usize) -> Option<DateTime> {
+	pub fn get(&self, index: usize) -> Option<T> {
 		let value = *self.values.get(index)?;
 		match self.defined {
 			Some((bits, offset)) => {
@@ -100,11 +104,11 @@ impl<'a> RowTimes<'a> {
 		}
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = Option<DateTime>> + '_ {
+	pub fn iter(&self) -> impl Iterator<Item = Option<T>> + '_ {
 		(0..self.len()).map(|index| self.get(index))
 	}
 
-	pub fn values(&self) -> &'a [DateTime] {
+	pub fn values(&self) -> &'a [T] {
 		self.values
 	}
 

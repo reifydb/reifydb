@@ -60,7 +60,7 @@ fn columns<A: WindowedOperator>(
 	let mut contributions = Vec::with_capacity(extracted.len());
 	for (row, coord, group, contribution) in extracted {
 		index.push(row);
-		rows.push(numbers.get(row).copied());
+		rows.push(numbers.get(row));
 		groups.push(group);
 		coords.push(Some(coord));
 		contributions.push(contribution);
@@ -80,7 +80,7 @@ fn retracts<A: WindowedOperator>(
 	let mut groups = Vec::with_capacity(extracted.len());
 	for (row, extracted) in all.into_iter().zip(extracted) {
 		if let Some((group, _)) = extracted {
-			rows.push(numbers.get(row).copied());
+			rows.push(numbers.get(row));
 			groups.push(group);
 		}
 	}

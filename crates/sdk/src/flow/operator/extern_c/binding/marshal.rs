@@ -153,6 +153,10 @@ pub fn field_constraint(
 	})
 }
 
+fn corrupt_system_cell(column: SystemColumn, found: &Value) -> ValueError {
+	SdkError::InvalidInput(format!("system column {} cannot hold {found:?}", column.name())).into()
+}
+
 fn encode_error(err: impl Display) -> ValueError {
 	SdkError::Other(err.to_string()).into()
 }
@@ -271,9 +275,18 @@ impl Arena {
 			Some(slot) => {
 				let out = self.alloc(count * size_of::<u64>()) as *mut u64;
 				for (index, row) in rows.iter().enumerate() {
+					let number = match row.value(slot) {
+						Value::Uint64(number) => number,
+						other => {
+							return Err(corrupt_system_cell(
+								SystemColumn::RowNumbers,
+								&other,
+							));
+						}
+					};
 					// SAFETY: `alloc` reserved `count` u64 slots at alignment 8 and `index <
 					// count`.
-					unsafe { out.add(index).write(row.u64(slot).unwrap_or(0)) };
+					unsafe { out.add(index).write(number) };
 				}
 				out as *const u64
 			}
@@ -285,7 +298,13 @@ impl Arena {
 				let mut defined = vec![0u8; count.div_ceil(8)];
 				let mut all_defined = true;
 				for (index, row) in rows.iter().enumerate() {
-					let time = row.datetime(slot);
+					let time = match row.value(slot) {
+						Value::DateTime(time) => Some(time),
+						Value::None {
+							..
+						} => None,
+						other => return Err(corrupt_system_cell(SystemColumn::Time, &other)),
+					};
 					all_defined &= time.is_some();
 					if time.is_some() {
 						defined[index / 8] |= 1 << (index % 8);

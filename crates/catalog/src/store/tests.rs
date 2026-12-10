@@ -149,7 +149,7 @@ fn pinned() -> Vec<Pin> {
 		(
 			"column_block::column_block",
 			&*COLUMN_BLOCK_SHAPE,
-			0xbffe6445d29d3e7c,
+			0xe11acff9d3d53a5c,
 			&[
 				"id",
 				"namespace",
@@ -159,10 +159,9 @@ fn pinned() -> Vec<Pin> {
 				"end",
 				"partition_hi",
 				"partition_lo",
-				"read_version",
 				"row_count",
 				"partition_values",
-				"stats",
+				"newest_updated_at",
 			],
 		),
 		("config::config", &*CONFIG_SHAPE, 0x100afb9034c112f2, &["value"]),

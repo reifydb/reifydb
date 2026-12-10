@@ -21,7 +21,7 @@ use crate::{
 			row::Row,
 			sink::{
 				ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push,
-				passed_column,
+				pass_kind, passed_column,
 			},
 		},
 		view::{ColumnCursor, ColumnsView, CursorValue},
@@ -365,6 +365,7 @@ impl RowSink for ExternCRowSink {
 				mask.len()
 			)));
 		}
+		pass_kind(col, self.columns[col].1, input, name)?;
 		match self.columns[col].1 {
 			ValueKind::Uint8 => {
 				self.copy::<u8>(col, input, name, mask, |s, c, v| push_cell(s, c, v.as_ref()))?

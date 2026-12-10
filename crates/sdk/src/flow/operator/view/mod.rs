@@ -5,6 +5,7 @@ pub mod in_process;
 
 use std::borrow::Cow;
 
+use reifydb_codec::tag::ValueKind;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -16,7 +17,7 @@ use reifydb_value::{
 		diff_type::DiffType,
 		duration::Duration,
 		row_number::RowNumber,
-		system_columns::RowTimes,
+		system_columns::{RowNumbers, RowTimes},
 		time::Time,
 	},
 };
@@ -102,7 +103,8 @@ pub trait ColumnsView {
 		name: &str,
 	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError>;
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError>;
-	fn row_numbers(&self) -> &[RowNumber];
+	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError>;
+	fn row_numbers(&self) -> RowNumbers<'_>;
 	fn times(&self) -> RowTimes<'_>;
 }
 

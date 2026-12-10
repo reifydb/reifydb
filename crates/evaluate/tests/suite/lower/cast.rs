@@ -45,9 +45,9 @@ fn a_cast_lowers_to_the_field_and_array_of_the_old_path() {
 fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 	// The old path returns such a constant untouched, so casting it anyway could retype a none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"none\", data_type: Null, nullable: true } [\"none\"]",
-		"Field { name: \"cast(true, type)\", data_type: Boolean } [\"true\", \"true\"]",
-		"Field { name: \"cast(none, type)\", data_type: Null, nullable: true } [\"none\", \"none\"]",
+		"\"none\" FieldType { value_type: None, bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\"]",
+		"\"cast(true, type)\" FieldType { value_type: Some(Bool), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"true\", \"true\"]",
+		"\"cast(none, type)\" FieldType { value_type: None, bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let none_type = recorded.old(&env, &none(), rows(1)).unwrap().2[0].get_type();
@@ -77,7 +77,7 @@ fn a_failed_cast_keeps_the_old_error_code_and_fragment() {
 fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	// The target column rides inside the lowered cast, so its none policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: Int8, nullable: true } [\"1\", \"none\"]",
+		"\"cast(a, type)\" FieldType { value_type: Some(Option(Int8)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int8);
@@ -102,9 +102,9 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 fn a_cast_of_all_none_matches_the_old_path() {
 	// An all-none input skips the kernel and answers a typed none, which the declared field must match.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: LargeUtf8, nullable: true } [\"none\", \"none\", \"none\"]",
-		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"none\", \"none\", \"none\"]",
-		"Field { name: \"cast(a, type)\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, type)\" FieldType { value_type: Some(Option(Utf8)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, type)\" FieldType { value_type: Some(Option(Int64)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, type)\" FieldType { value_type: Some(Option(Bool)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(0); 3]), vec![false; 3])]);

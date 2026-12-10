@@ -27,7 +27,8 @@ use crate::{
 	error::SdkError,
 	flow::operator::{
 		column::sink::{
-			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push, passed_column,
+			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push, pass_kind,
+			passed_column,
 		},
 		context::check_emit_count,
 		view::{ColumnCursor, ColumnsView, CursorValue},
@@ -292,6 +293,7 @@ impl RowSink for InProcessRowSink {
 				mask.len()
 			)));
 		}
+		pass_kind(col, self.columns[col].1, input, name)?;
 		match self.columns[col].1 {
 			ValueKind::Uint8 => self.copy::<u8>(col, input, name, mask, Value::Uint8)?,
 			ValueKind::Uint16 => self.copy::<u16>(col, input, name, mask, Value::Uint16)?,

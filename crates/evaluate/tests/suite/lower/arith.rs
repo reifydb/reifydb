@@ -93,7 +93,7 @@ fn a_division_by_zero_errors_like_the_old_path() {
 fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	// The target column rides inside the lowered call, so its policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"l + r\", data_type: FixedSizeBinary(16), nullable: true, metadata: {\"ARROW:extension:name\": \"reifydb.int128\"} } [\"none\"]",
+		"\"l + r\" FieldType { value_type: Some(Option(Int128)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![
@@ -121,8 +121,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 fn text_plus_a_number_concatenates_like_the_old_path() {
 	// Plus on text is ours, not DataFusion's, so it must keep concatenating.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"\\\"a\\\" + 1\", data_type: LargeUtf8 } [\"a1\"]",
-		"Field { name: \"1 + \\\"a\\\"\", data_type: LargeUtf8 } [\"1a\"]",
+		"\"\\\"a\\\" + 1\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"a1\"]",
+		"\"1 + \\\"a\\\"\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1a\"]",
 	]);
 	let env = Env::new();
 

@@ -102,6 +102,21 @@ pub(crate) fn passed_column(col: usize) -> SdkError {
 	SdkError::InvalidInput(format!("column {col} was passed through and takes no other write"))
 }
 
+pub(crate) fn pass_kind(col: usize, declared: ValueKind, input: &impl ColumnsView, name: &str) -> Result<(), SdkError> {
+	match input.kind_of(name)? {
+		Some(source)
+			if source != declared
+				&& source != ValueKind::None && !(declared == ValueKind::Utf8
+				&& source == ValueKind::DictionaryId) =>
+		{
+			Err(SdkError::InvalidInput(format!(
+				"column {col} is {declared:?}, cannot pass through a {source:?} column"
+			)))
+		}
+		_ => Ok(()),
+	}
+}
+
 pub(crate) fn pass_after_push(col: usize) -> SdkError {
 	SdkError::InvalidInput(format!("column {col} already holds pushed cells, so it cannot be passed through"))
 }

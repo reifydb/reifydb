@@ -3,9 +3,12 @@
 
 use std::{any::type_name, borrow::Cow, collections::HashMap, marker::PhantomData, rc::Rc};
 
-use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
-	view::{Row, RowSlot},
+use reifydb_codec::{
+	row::{
+		layout::{LayoutColumn, RowLayout},
+		view::{Row, RowSlot},
+	},
+	tag::ValueKind,
 };
 use reifydb_core::interface::change::{Change, Diff};
 use reifydb_value::{
@@ -19,7 +22,7 @@ use reifydb_value::{
 		diff_type::DiffType,
 		duration::Duration,
 		row_number::RowNumber,
-		system_columns::{RowTimes, SystemColumn},
+		system_columns::{RowNumbers, RowTimes, SystemColumn},
 		time::Time,
 		value_type::ValueType,
 	},
@@ -55,14 +58,16 @@ impl<'a> RowColumns<'a> {
 			}
 		}
 		let row_numbers = match layout.position(SystemColumn::RowNumbers.name()) {
-			Some(position) => rows
-				.iter()
-				.map(|row| match cell(row, &layout.columns()[position], position)?.value() {
-					Ok(Some(Value::Uint64(number))) => Ok(RowNumber(*number)),
-					Ok(None) => Ok(RowNumber(0)),
-					_ => Err(system_read(SystemColumn::RowNumbers)),
-				})
-				.collect::<Result<Vec<_>, SdkError>>()?,
+			Some(position) => {
+				let mut numbers = Vec::with_capacity(rows.len());
+				for row in rows {
+					match cell(row, &layout.columns()[position], position)?.value() {
+						Ok(Some(Value::Uint64(number))) => numbers.push(RowNumber(*number)),
+						_ => return Err(system_read(SystemColumn::RowNumbers)),
+					}
+				}
+				numbers
+			}
 			None => Vec::new(),
 		};
 		let (times, times_defined) = match layout.position(SystemColumn::Time.name()) {
@@ -114,6 +119,13 @@ impl<'a> RowColumns<'a> {
 			}
 			None => Ok(None),
 		}
+	}
+
+	fn row_numbers(&self) -> RowNumbers<'_> {
+		if self.row_numbers.is_empty() {
+			return RowNumbers::EMPTY;
+		}
+		RowNumbers::new(&self.row_numbers, None)
 	}
 
 	fn times(&self) -> RowTimes<'_> {
@@ -460,7 +472,7 @@ impl<'a> RowView for InProcessRowView<'a> {
 	}
 
 	fn row_number(&self) -> Option<RowNumber> {
-		self.columns.row_numbers.get(self.index).copied()
+		self.columns.row_numbers().get(self.index)
 	}
 
 	fn row_time(&self) -> Option<DateTime> {
@@ -534,8 +546,14 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 		Ok(self.columns.column(name).and_then(|(_, column)| column.field_type.dictionary_id))
 	}
 
-	fn row_numbers(&self) -> &[RowNumber] {
-		&self.columns.row_numbers
+	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError> {
+		Ok(self.columns.column(name).map(|(_, column)| {
+			column.field_type.value_type.as_ref().map_or(ValueKind::Any, ValueKind::of_type)
+		}))
+	}
+
+	fn row_numbers(&self) -> RowNumbers<'_> {
+		self.columns.row_numbers()
 	}
 
 	fn times(&self) -> RowTimes<'_> {

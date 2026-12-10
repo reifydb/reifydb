@@ -5,6 +5,7 @@ mod cell;
 
 use std::{any::type_name, collections::HashMap, marker::PhantomData, rc::Rc};
 
+use reifydb_codec::tag::ValueKind;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -16,7 +17,7 @@ use reifydb_value::{
 		diff_type::DiffType,
 		duration::Duration,
 		row_number::RowNumber,
-		system_columns::RowTimes,
+		system_columns::{RowNumbers, RowTimes},
 		time::Time,
 		try_from::{FromValueError, TryFromValue},
 	},
@@ -207,7 +208,7 @@ impl<'a> RowView for ExternCRowView<'a> {
 	}
 
 	fn row_number(&self) -> Option<RowNumber> {
-		self.names.columns.row_numbers().get(self.index).copied()
+		self.names.columns.row_numbers().get(self.index)
 	}
 
 	fn row_time(&self) -> Option<DateTime> {
@@ -298,7 +299,11 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 		Ok(self.names.column(name).and_then(|(col, _)| col.dictionary()))
 	}
 
-	fn row_numbers(&self) -> &[RowNumber] {
+	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError> {
+		Ok(self.names.column(name).map(|(col, _)| ValueKind::of_type(&col.field_type())))
+	}
+
+	fn row_numbers(&self) -> RowNumbers<'_> {
 		self.names.columns.row_numbers()
 	}
 
@@ -331,7 +336,11 @@ impl<'a> ColumnsView for BorrowedColumns<'a> {
 		Ok(BorrowedColumns::column(self, name).and_then(|col| col.dictionary()))
 	}
 
-	fn row_numbers(&self) -> &[RowNumber] {
+	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError> {
+		Ok(BorrowedColumns::column(self, name).map(|col| ValueKind::of_type(&col.field_type())))
+	}
+
+	fn row_numbers(&self) -> RowNumbers<'_> {
 		BorrowedColumns::row_numbers(self)
 	}
 

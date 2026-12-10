@@ -141,8 +141,8 @@ fn an_undefined_variable_fails_with_variable_not_found_at_its_fragment() {
 fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 	// The value must come from row zero under the field's own name, otherwise the filter reads another value.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"a\", data_type: Int32 } [\"7\", \"7\", \"7\"]",
-		"Field { name: \"b\", data_type: LargeUtf8 } [\"abc\", \"abc\", \"abc\"]",
+		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"7\", \"7\"]",
+		"\"b\" FieldType { value_type: Some(Utf8), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"abc\", \"abc\", \"abc\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
@@ -189,7 +189,7 @@ fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_ava
 	// A one-cell frame is rows, not a scalar, so its field read must give the cell, while a closure still has no
 	// fields.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"a\", data_type: Int32 } [\"7\", \"7\", \"7\"]",
+		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"7\", \"7\"]",
 		"RUNTIME_009 \"\" Field 'a' not found on variable 'c' []",
 	]);
 	let env = Env::with_symbols(symbols(vec![
@@ -217,8 +217,8 @@ fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_ava
 fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 	// A record without rows or with none at row zero must give none, never a panic or a default value.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"a\", data_type: Int32, nullable: true } [\"none\", \"none\", \"none\"]",
-		"Field { name: \"a\", data_type: Int32, nullable: true } [\"none\", \"none\", \"none\"]",
+		"\"a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
 		("e", frame(&[("a", ValueType::Int32), ("b", ValueType::Int32)], vec![])),

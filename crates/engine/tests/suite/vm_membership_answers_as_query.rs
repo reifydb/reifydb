@@ -80,7 +80,11 @@ fn in_and_not_in_with_the_same_count_in_one_script_each_keep_their_own_answer() 
 	t.admin("CREATE TABLE test::t { id: int32, a: int32 }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 5 }]");
 	let script = "LET $a = 2; LET $r = $a in [1, 2]; LET $s = $a not in [1, 2]; map { v: [$r, $s] }";
-	assert_eq!(run(&t, script), Answer::Column("List(Bool)".to_string(), vec!["[true, false]".to_string()]), "{script}");
+	assert_eq!(
+		run(&t, script),
+		Answer::Column("List(Bool)".to_string(), vec!["[true, false]".to_string()]),
+		"{script}"
+	);
 	let body = "UDF m ($x) { LET $r = $x in [1, 2]; LET $s = $x not in [1, 2]; RETURN $r and not $s };";
 	assert_eq!(
 		run(&t, &format!("{body} FROM test::t | sort {{ id: ASC }} | map {{ v: m(a) }}")),

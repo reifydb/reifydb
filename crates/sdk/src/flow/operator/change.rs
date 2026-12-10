@@ -14,7 +14,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		diff_type::DiffType,
 		row_number::RowNumber,
-		system_columns::RowTimes,
+		system_columns::{RowNumbers, RowTimes},
 		value_type::ValueType,
 	},
 };
@@ -140,6 +140,7 @@ impl<'a> BorrowedDiff<'a> {
 			extern_c: &self.extern_c.pre,
 			shape: self.shape.clone(),
 			dictionaries: self.dictionaries,
+			present: self.kind() != DiffType::Insert,
 		}
 	}
 
@@ -148,6 +149,7 @@ impl<'a> BorrowedDiff<'a> {
 			extern_c: &self.extern_c.post,
 			shape: self.shape.clone(),
 			dictionaries: self.dictionaries,
+			present: self.kind() != DiffType::Remove,
 		}
 	}
 }
@@ -157,6 +159,7 @@ pub struct BorrowedColumns<'a> {
 	extern_c: &'a ExternCRows,
 	shape: RowShape,
 	dictionaries: &'a [u64],
+	present: bool,
 }
 
 impl<'a> BorrowedColumns<'a> {
@@ -165,26 +168,26 @@ impl<'a> BorrowedColumns<'a> {
 	}
 
 	pub fn column_count(&self) -> usize {
-		self.shape.field_count()
+		match self.present {
+			true => self.shape.field_count(),
+			false => 0,
+		}
 	}
 
 	pub fn is_empty(&self) -> bool {
 		self.extern_c.row_count == 0
 	}
 
-	pub fn row_numbers(&self) -> &'a [RowNumber] {
+	pub fn row_numbers(&self) -> RowNumbers<'a> {
 		if self.extern_c.row_numbers.is_null() || self.extern_c.row_count == 0 {
-			&[]
-		} else {
-			// SAFETY: `row_numbers` is non-null here and the host marshal writes exactly `row_count`
-			// entries; `RowNumber` is `repr(transparent)` over `u64`.
-			unsafe {
-				slice::from_raw_parts(
-					self.extern_c.row_numbers.cast::<RowNumber>(),
-					self.extern_c.row_count,
-				)
-			}
+			return RowNumbers::EMPTY;
 		}
+		// SAFETY: `row_numbers` is non-null here and the host marshal writes exactly `row_count`
+		// entries; `RowNumber` is `repr(transparent)` over `u64`.
+		let values = unsafe {
+			slice::from_raw_parts(self.extern_c.row_numbers.cast::<RowNumber>(), self.extern_c.row_count)
+		};
+		RowNumbers::new(values, None)
 	}
 
 	pub fn times(&self) -> RowTimes<'a> {
@@ -255,14 +258,14 @@ impl<'a> BorrowedColumns<'a> {
 	}
 
 	pub fn columns(&self) -> impl Iterator<Item = BorrowedColumn<'a>> + '_ {
-		(0..self.shape.field_count()).map(move |index| BorrowedColumn {
+		(0..self.column_count()).map(move |index| BorrowedColumn {
 			rows: self.clone(),
 			index,
 		})
 	}
 
 	pub fn column(&self, name: &str) -> Option<BorrowedColumn<'a>> {
-		self.shape.find_field_index(name).map(|index| BorrowedColumn {
+		self.shape.find_field_index(name).filter(|_| self.present).map(|index| BorrowedColumn {
 			rows: self.clone(),
 			index,
 		})

@@ -136,7 +136,8 @@ fn try_encode_with(
 	scratch: &Scratch,
 	desired: Encoding,
 ) -> Result<EncodedColumn, EncodeError> {
-	let has_nones = matches!(field_type.value_type, None | Some(ValueType::Option(_)));
+	let has_nones = matches!(field_type.value_type, None | Some(ValueType::Option(_)))
+		|| (*base_type == ValueType::Any && scratch.defined.iter().any(|defined| !defined));
 	let row_count = scratch.len() as u32;
 
 	let result = match desired {

@@ -447,7 +447,11 @@ pub fn assert_option_round_trip(col: ColumnData, expected_inner_type: ValueType,
 		ValueType::Any => ValueType::Any,
 		ref inner => ValueType::Option(Box::new(inner.clone())),
 	};
-	assert_eq!(decoded_col.get_type(), expected_type, "decoded column type should be Option(inner), or Any for Any");
+	assert_eq!(
+		decoded_col.get_type(),
+		expected_type,
+		"decoded column type should be Option(inner), or Any for Any"
+	);
 	assert_eq!(decoded_col.len(), expected_defined.len(), "length mismatch");
 
 	for (i, &is_def) in expected_defined.iter().enumerate() {

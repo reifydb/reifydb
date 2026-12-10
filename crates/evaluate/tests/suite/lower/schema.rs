@@ -10,7 +10,9 @@ use crate::lower::common::{Env, Recorded, access, batch, col, column, frag, fram
 #[test]
 fn a_duplicate_column_name_reads_the_first_match() {
 	// Reading a later duplicate would silently filter on the wrong column after a join or extend.
-	let mut recorded = Recorded::inline(&["Field { name: \"a\", data_type: Int32 } [\"1\", \"2\"]"]);
+	let mut recorded = Recorded::inline(&[
+		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"1\", \"2\"]",
+	]);
 	let env = Env::new();
 	let input = batch(vec![
 		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]),
@@ -27,7 +29,9 @@ fn a_duplicate_column_name_reads_the_first_match() {
 #[test]
 fn a_system_column_named_without_its_hash_reads_the_system_column() {
 	// Without the system column rule, rownum would resolve to a user column or not resolve at all.
-	let mut recorded = Recorded::inline(&["Field { name: \"rownum\", data_type: UInt64 } [\"7\", \"8\"]"]);
+	let mut recorded = Recorded::inline(&[
+		"\"rownum\" FieldType { value_type: Some(Uint64), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"7\", \"8\"]",
+	]);
 	let env = Env::new();
 	let input = batch(vec![
 		col("#rownum", ValueType::Uint64, vec![Value::Uint64(7), Value::Uint64(8)]),
@@ -82,7 +86,9 @@ fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
 #[test]
 fn a_qualified_access_reads_the_dotted_name_or_the_bare_name() {
 	// The bare name rule is what lets t.a find a column the scan named plain a.
-	let mut recorded = Recorded::inline(&["Field { name: \"a\", data_type: Int32 } [\"6\"]"]);
+	let mut recorded = Recorded::inline(&[
+		"\"a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"6\"]",
+	]);
 	let env = Env::new();
 	let qualified = || ColumnObject::Qualified {
 		namespace: frag("ns"),
@@ -107,7 +113,9 @@ fn a_qualified_access_reads_the_dotted_name_or_the_bare_name() {
 #[test]
 fn a_qualified_access_skips_system_columns_but_keeps_their_index() {
 	// The index must count the system columns it skips, or the lowered column points one slot early.
-	let mut recorded = Recorded::inline(&["Field { name: \"t.a\", data_type: Int32 } [\"3\"]"]);
+	let mut recorded = Recorded::inline(&[
+		"\"t.a\" FieldType { value_type: Some(Int32), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"3\"]",
+	]);
 	let env = Env::new();
 	let input = batch(vec![
 		col("#rownum", ValueType::Uint64, vec![Value::Uint64(9)]),

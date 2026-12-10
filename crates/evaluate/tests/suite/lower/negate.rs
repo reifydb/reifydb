@@ -94,8 +94,8 @@ fn an_unsigned_value_beyond_the_signed_range_errors_like_the_old_path() {
 fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 	// A none must stay none per row, and a bare none must not turn into a typed zero.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"-a\", data_type: Int32, nullable: true } [\"-1\", \"none\", \"3\"]",
-		"Field { name: \"-none\", data_type: Null, nullable: true } [\"none\", \"none\"]",
+		"\"-a\" FieldType { value_type: Some(Option(Int32)), bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"-1\", \"none\", \"3\"]",
+		"\"-none\" FieldType { value_type: None, bytes_max: None, dictionary_id: None, declared_type: None, sumtype: None } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![masked(

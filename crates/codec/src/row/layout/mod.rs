@@ -3,7 +3,11 @@
 
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
+	value::{
+		Value,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 use smallvec::SmallVec;
 
@@ -30,7 +34,13 @@ impl RowLayout {
 
 	pub fn new(columns: Vec<LayoutColumn>) -> Self {
 		Self {
-			columns,
+			columns: columns
+				.into_iter()
+				.map(|column| LayoutColumn {
+					field_type: optional_any_is_any(column.field_type),
+					..column
+				})
+				.collect(),
 		}
 	}
 
@@ -41,7 +51,7 @@ impl RowLayout {
 			.map(|(index, (name, field_type))| {
 				Ok(LayoutColumn {
 					name,
-					field_type,
+					field_type: optional_any_is_any(field_type),
 					slot: RowSlot::Overlay(RowOverlayIndex::try_from(index)?),
 				})
 			})
@@ -101,3 +111,13 @@ impl RowLayout {
 
 #[cfg(test)]
 mod tests;
+
+fn optional_any_is_any(field_type: FieldType) -> FieldType {
+	match field_type.value_type {
+		Some(ValueType::Option(inner)) if *inner == ValueType::Any => FieldType {
+			value_type: Some(ValueType::Any),
+			..field_type
+		},
+		_ => field_type,
+	}
+}
