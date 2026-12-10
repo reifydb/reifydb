@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::{
+	Arc,
+	atomic::{AtomicBool, Ordering},
+};
+
+use reifydb_core::{interface::catalog::object::ObjectId, key::partition::PartitionKey};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{params, value::frame::frame::Frame};
+use reifydb_transaction::{
+	interceptor::{interceptors::Interceptors, series_row::series_row_pre_insert},
+	transaction::Transaction,
+};
+use reifydb_value::{
+	params,
+	value::{Value, frame::frame::Frame, identity::IdentityId, partition::Partition},
+};
 
 fn collect_n(frames: &[Frame]) -> Vec<i32> {
 	let mut out: Vec<i32> =
@@ -91,4 +104,65 @@ fn bulk_inserted_unpartitioned_series_rows_stay_reachable() {
 
 	assert_eq!(collect_n(&t.query("FROM test::s")), vec![1, 2]);
 	assert_eq!(collect_n(&t.query("FROM test::s FILTER ts >= 20")), vec![2]);
+}
+
+fn region(name: &str) -> Partition {
+	Partition::of(&[Value::Utf8(name.to_string())])
+}
+
+fn region_registered(t: &TestEngine, name: &str) -> bool {
+	let catalog = t.inner().catalog();
+	let mut query_txn = t.inner().begin_query(TestEngine::identity()).unwrap();
+	let mut txn = Transaction::Query(&mut query_txn);
+	let namespace = catalog.find_namespace_by_name(&mut txn, "test").unwrap().unwrap();
+	let series = catalog.find_series_by_name(&mut txn, namespace.id(), "s").unwrap().unwrap();
+	let key = PartitionKey::new(ObjectId::Series(series.id), region(name));
+	txn.get(&[key.into()]).unwrap().pop().flatten().is_some()
+}
+
+#[test]
+fn a_bulk_insert_registers_its_partition_even_when_the_registry_row_is_removed_while_it_runs() {
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	t.admin(
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int32 } WITH { key: ts, partition: { by: { region } } }",
+	);
+	t.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
+	t.command("DELETE test::s FILTER { region == \"us\" }");
+	assert!(region_registered(&t, "us"), "precondition: the emptied partition is still registered");
+
+	let engine = t.inner().clone();
+	let armed = Arc::new(AtomicBool::new(false));
+	let trigger = armed.clone();
+	t.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+		let engine = engine.clone();
+		let armed = armed.clone();
+		interceptors.series_row_pre_insert.add(Arc::new(series_row_pre_insert(move |ctx| {
+			if armed.swap(false, Ordering::SeqCst) {
+				let mut admin = engine.begin_admin(IdentityId::system())?;
+				Transaction::Admin(&mut admin).remove(vec![(
+					PartitionKey::new(ObjectId::Series(ctx.series.id), region("us")).into(),
+					None,
+				)])?;
+				admin.commit()?;
+			}
+			Ok(())
+		})));
+	}));
+
+	trigger.store(true, Ordering::SeqCst);
+	let mut builder = t.bulk_insert_unchecked(TestEngine::identity());
+	builder.series("test::s").row(params! { ts: 9, region: "us", n: 9 }).done();
+	builder.execute().expect("the unchecked bulk commits");
+
+	assert!(!trigger.load(Ordering::SeqCst), "precondition: the removal ran inside the bulk transaction");
+	assert!(
+		region_registered(&t, "us"),
+		"the bulk wrote a row into the partition, so its registry row must exist or column scans skip the partition"
+	);
+	assert_eq!(
+		collect_n(&t.query("FROM test::s FILTER region == \"us\"")),
+		vec![9],
+		"the bulk row must be readable"
+	);
 }

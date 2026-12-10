@@ -1450,3 +1450,48 @@ fn a_fully_expired_table_partition_loses_its_registry_row_until_it_is_written_ag
 	test.command("INSERT test::pt [{ a: \"us\", v: 3 }]");
 	assert!(table_partition_registered(&test, "pt", "us"), "the next write must register the partition again");
 }
+
+#[test]
+fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition() {
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin(
+		"create table test::pt { a: utf8, v: int32 } with { time: processing, row: { ttl: 1h }, partition: { by: { a } } }",
+	);
+	test.command("INSERT test::pt [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }]");
+	let engine = test.inner().clone();
+	let storage = {
+		let catalog = engine.catalog();
+		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+		let namespace =
+			catalog.find_namespace_by_name(&mut Transaction::Command(&mut txn), "test").unwrap().unwrap();
+		let table = catalog
+			.find_table_by_name(&mut Transaction::Command(&mut txn), namespace.id(), "pt")
+			.unwrap()
+			.unwrap();
+		txn.rollback().unwrap();
+		StorageId::Table(table.id)
+	};
+	let partition = Partition::of(&[Value::Utf8("us".to_string())]);
+	let expired: Vec<TaggedKey> = {
+		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+		let keys = Transaction::Command(&mut txn)
+			.range(PartitionedRowKey::partition_range(storage, partition), RangeScope::All, 1024)
+			.unwrap()
+			.map(|entry| entry.unwrap().key)
+			.collect();
+		txn.rollback().unwrap();
+		keys
+	};
+	assert_eq!(expired.len(), 2, "precondition: both rows of the partition are found");
+
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	remove_expired(&mut txn, &expired, EvictionVisibility::Visible).unwrap();
+	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	builder.table("test::pt").row(params! { a: "us", v: 9i32 }).done();
+	builder.execute().expect("the unchecked bulk commits");
+
+	txn.commit().expect("row expiry must not lose its deletes to ingest into the same partition");
+
+	assert_eq!(row_count(&test, "FROM test::pt"), 1, "only the row the bulk wrote may be left");
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeSet;
+
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	interface::catalog::{ringbuffer::EvictionVisibility, storage::StorageId},
@@ -11,19 +13,32 @@ use reifydb_core::{
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 	lifecycle::class::InstantFloor,
+	retry::is_conflict,
 };
 use reifydb_engine::{
 	partition::forget_empty_partitions,
 	vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	value::{identity::IdentityId, partition::Partition},
+};
 use tracing::{instrument, warn};
 
 use crate::expire::{
 	evictor::{Evictor, EvictorState, TickStats, remove_expired},
 	scan,
 };
+
+const FORGET_ATTEMPTS: u32 = 3;
+
+fn partition_of(key: &TaggedKey) -> Option<Partition> {
+	match key {
+		TaggedKey::PartitionedRow(row) => Some(row.partition),
+		_ => None,
+	}
+}
 
 impl Evictor {
 	#[allow(clippy::too_many_arguments)]
@@ -104,16 +119,25 @@ impl Evictor {
 		let rows = expired.len() as u64;
 		self.remove_primary_key_entries(&mut txn, storage, eviction, &expired)?;
 		remove_expired(&mut txn, &expired, eviction)?;
-		forget_empty_partitions(
-			&mut Transaction::Command(&mut txn),
-			storage,
-			expired.iter().filter_map(|key| match key {
-				TaggedKey::PartitionedRow(row) => Some(row.partition),
-				_ => None,
-			}),
-		)?;
 		txn.commit()?;
+		self.forget_emptied_partitions(storage, &expired)?;
 		Ok((rows, drained))
+	}
+
+	fn forget_emptied_partitions(&self, storage: StorageId, expired: &[TaggedKey]) -> Result<(), ValueError> {
+		let touched: BTreeSet<Partition> = expired.iter().filter_map(partition_of).collect();
+		if touched.is_empty() {
+			return Ok(());
+		}
+		for _ in 0..FORGET_ATTEMPTS {
+			let mut txn = self.engine.begin_command(IdentityId::system())?;
+			forget_empty_partitions(&mut Transaction::Command(&mut txn), storage, touched.iter().copied())?;
+			match txn.commit() {
+				Err(error) if is_conflict(&error) => continue,
+				other => return other.map(|_| ()),
+			}
+		}
+		Ok(())
 	}
 
 	fn remove_primary_key_entries(

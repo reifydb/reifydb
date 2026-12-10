@@ -210,15 +210,27 @@ impl SeriesMaterializationActor {
 			return Ok(());
 		}
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		admin.mark_partition_read(StorageId::Series(series.id), partition)?;
-		let catalog = self.engine.catalog();
-		let mut tx = Transaction::Admin(&mut admin);
-		let found = catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten();
-		if found.is_none_or(|metadata| metadata.row_count != 0) {
+		if !self.stage_partition_removal(&mut admin, series, partition)? {
 			return Ok(());
 		}
-		tx.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), partition).into(), None)])?;
 		commit_admin(admin)
+	}
+
+	fn stage_partition_removal(
+		&self,
+		admin: &mut AdminTransaction,
+		series: &Series,
+		partition: Partition,
+	) -> Result<bool, ValueError> {
+		admin.mark_partition_read(StorageId::Series(series.id), partition)?;
+		let catalog = self.engine.catalog();
+		let mut tx = Transaction::Admin(admin);
+		let found = catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten();
+		if found.is_none_or(|metadata| metadata.row_count != 0) {
+			return Ok(false);
+		}
+		tx.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), partition).into(), None)])?;
+		Ok(true)
 	}
 
 	fn drop_blocks_outside(

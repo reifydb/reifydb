@@ -224,20 +224,18 @@ fn a_series_partition_that_still_holds_a_row_keeps_its_registry_row() {
 }
 
 #[test]
-fn a_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_series_partition() {
-	let (test, _actor, series) = partitioned_series();
+fn a_staged_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_series_partition() {
+	let (test, actor, series) = partitioned_series();
 	let engine = test.inner().clone();
 	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }]");
 	test.command("DELETE test::p FILTER { region == \"us\" }");
 
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
-	admin.mark_partition_read(StorageId::Series(series.id), region("us")).unwrap();
+	let staged = actor.stage_partition_removal(&mut admin, &series, region("us")).unwrap();
+	assert!(staged, "precondition: an empty partition must have its removal staged");
 	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
 	builder.series("test::p").rows([params! { k: 9i64, region: "us", v: 9 }]).done();
 	builder.execute().expect("the unchecked bulk commits");
-	Transaction::Admin(&mut admin)
-		.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), region("us")).into(), None)])
-		.unwrap();
 
 	let error = admin.commit().expect_err("a removal that read the partition empty must not land over the bulk");
 
