@@ -32,45 +32,40 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_update(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: Option<MaybeQualifiedTableIdentifier<'bump>>,
+		target: MaybeQualifiedTableIdentifier<'bump>,
 		returning: Option<Vec<Expression>>,
 		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let input = self.bump_box(input);
 
-		let target = if let Some(table_id) = target {
-			let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
-			let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
-				let ns_name = ns_segments.join("::");
-				let fragment = table_id
-					.namespace
-					.first()
-					.map(|n| self.interner.intern_fragment(n))
-					.unwrap_or_else(|| Fragment::internal(&ns_name));
-				return_error!(namespace_not_found(fragment, &ns_name));
-			};
-			let Some(table_def) =
-				self.catalog.find_table_by_name(rx, namespace.id(), table_id.name.text())?
-			else {
-				return Err(self.view_or_table_not_found(rx, &namespace, &table_id.name, "UPDATE")?);
-			};
-
-			let namespace_id = if let Some(n) = table_id.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
-				interned.with_text(namespace.name())
-			} else {
-				Fragment::internal(namespace.name())
-			};
-			let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
-			Some(ResolvedTable::new(
-				self.interner.intern_fragment(&table_id.name),
-				resolved_namespace,
-				table_def,
-			))
-		} else {
-			None
+		let table_id = target;
+		let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
+		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
+			let ns_name = ns_segments.join("::");
+			let fragment = table_id
+				.namespace
+				.first()
+				.map(|n| self.interner.intern_fragment(n))
+				.unwrap_or_else(|| Fragment::internal(&ns_name));
+			return_error!(namespace_not_found(fragment, &ns_name));
 		};
+		let Some(table_def) = self.catalog.find_table_by_name(rx, namespace.id(), table_id.name.text())? else {
+			return Err(self.view_or_table_not_found(rx, &namespace, &table_id.name, "UPDATE")?);
+		};
+
+		let namespace_id = if let Some(n) = table_id.namespace.first() {
+			let interned = self.interner.intern_fragment(n);
+			interned.with_text(namespace.name())
+		} else {
+			Fragment::internal(namespace.name())
+		};
+		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
+		let target = ResolvedTable::new(
+			self.interner.intern_fragment(&table_id.name),
+			resolved_namespace,
+			table_def,
+		);
 
 		return Ok(PhysicalPlan::Update(UpdateTableNode {
 			input,

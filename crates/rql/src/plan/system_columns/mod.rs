@@ -246,10 +246,7 @@ fn visit(plan: &PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError> {
 		}
 		PhysicalPlan::Update(node) => {
 			let found = visit(&node.input, scope.fresh())?;
-			match &node.target {
-				Some(target) => returning(found, Source::Table(target), &node.returning, &scope),
-				None => Ok(found),
-			}
+			returning(found, Source::Table(&node.target), &node.returning, &scope)
 		}
 		PhysicalPlan::UpdateRingBuffer(node) => {
 			let found = visit(&node.input, scope.fresh())?;

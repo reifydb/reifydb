@@ -142,21 +142,9 @@ impl LogicalWalker {
 			}
 			LogicalPlan::DeleteTable(node) => self.walk(&node.input, depth, parent),
 			LogicalPlan::DeleteRingBuffer(node) => self.walk(&node.input, depth, parent),
-			LogicalPlan::Update(node) => {
-				if let Some(input) = &node.input {
-					self.walk(input, depth, parent);
-				}
-			}
-			LogicalPlan::UpdateRingBuffer(node) => {
-				if let Some(input) = &node.input {
-					self.walk(input, depth, parent);
-				}
-			}
-			LogicalPlan::UpdateSeries(node) => {
-				if let Some(input) = &node.input {
-					self.walk(input, depth, parent);
-				}
-			}
+			LogicalPlan::Update(node) => self.walk(&node.input, depth, parent),
+			LogicalPlan::UpdateRingBuffer(node) => self.walk(&node.input, depth, parent),
+			LogicalPlan::UpdateSeries(node) => self.walk(&node.input, depth, parent),
 			LogicalPlan::Conditional(node) => {
 				let branches = [&node.then_branch]
 					.into_iter()

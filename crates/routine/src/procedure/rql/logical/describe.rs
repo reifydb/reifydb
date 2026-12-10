@@ -148,15 +148,8 @@ pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 			("UpdateSeries", format!("target={}::{}", ns, node.target.name.text()))
 		}
 		LogicalPlan::Update(node) => {
-			let target = node
-				.target
-				.as_ref()
-				.map(|t| {
-					let ns = t.namespace.first().map(|n| n.text()).unwrap_or("default");
-					format!("{}::{}", ns, t.name.text())
-				})
-				.unwrap_or_else(|| "<inferred>".to_string());
-			("Update", format!("target={}", target))
+			let ns = node.target.namespace.first().map(|n| n.text()).unwrap_or("default");
+			("Update", format!("target={}::{}", ns, node.target.name.text()))
 		}
 		LogicalPlan::UpdateRingBuffer(node) => {
 			let ns = node.target.namespace.first().map(|n| n.text()).unwrap_or("default");

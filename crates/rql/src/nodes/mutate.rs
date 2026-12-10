@@ -51,7 +51,7 @@ pub struct InsertDictionaryNode {
 #[derive(Debug, Clone)]
 pub struct UpdateTableNode {
 	pub input: Box<QueryPlan>,
-	pub target: Option<ResolvedTable>,
+	pub target: ResolvedTable,
 	pub returning: Option<Vec<Expression>>,
 }
 

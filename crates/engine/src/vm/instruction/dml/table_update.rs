@@ -99,7 +99,6 @@ pub(crate) fn update_table(
 		target,
 		returning,
 	} = plan;
-	let target = target.expect("Cannot infer target table from pipeline - no table found");
 	let (namespace, table) = resolve_update_table_target(services, txn, &target)?;
 	reject_event_time_assignment("table", &namespace, &table.name, &table.time, &input)?;
 	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;

@@ -73,7 +73,7 @@ pub struct DeleteSeriesNode<'bump> {
 #[derive(Debug)]
 pub struct UpdateTableNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub target: Option<ResolvedTable>,
+	pub target: ResolvedTable,
 	pub returning: Option<Vec<Expression>>,
 }
 
