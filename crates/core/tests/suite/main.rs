@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod a_leading_untyped_none_takes_the_declared_type;
+mod a_missing_dictionary_entry_is_an_error;
 mod arith_overflow_policy;
 mod cast_any_container;
 mod cast_supported;

@@ -13,6 +13,7 @@ use reifydb_core::{
 	error::CoreError,
 	interface::catalog::{column::Column, dictionary::Dictionary},
 	internal_error,
+	value::rows::resolved_values,
 };
 use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_transaction::transaction::Transaction;
@@ -61,7 +62,6 @@ struct DictionaryRead {
 	index: u16,
 	id: DictionaryId,
 	dictionary: Option<Dictionary>,
-	target: ValueType,
 	optional: bool,
 }
 
@@ -139,7 +139,6 @@ impl StoredRows {
 								index,
 								id,
 								dictionary,
-								target: declared.clone(),
 								optional,
 							});
 							(
@@ -276,21 +275,7 @@ impl StoredRows {
 				true => Vec::new(),
 				false => rx.get_from_dictionary(&dictionary, &distinct)?,
 			};
-			if found.len() != distinct.len() {
-				return Err(internal_error!(
-					"a dictionary get answered {} values for {} ids",
-					found.len(),
-					distinct.len()
-				));
-			}
-			let none = Value::none_of(read.target.clone());
-			decoded.push(picks
-				.into_iter()
-				.map(|pick| match pick.and_then(|position| found[position].clone()) {
-					Some(value) => value,
-					None => none.clone(),
-				})
-				.collect());
+			decoded.push(resolved_values(&dictionary, &distinct, picks, found)?);
 		}
 		Ok(decoded)
 	}

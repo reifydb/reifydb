@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod common;
+mod decode_ids;
 #[cfg(feature = "runtime")]
 mod extend;
 #[cfg(feature = "runtime")]

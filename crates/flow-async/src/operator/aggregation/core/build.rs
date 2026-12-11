@@ -124,7 +124,7 @@ impl Aggregation {
 					dictionary_id: None,
 					sumtype: None,
 				},
-				_ => FieldType::from(ValueType::Any),
+				_ => FieldType::optional_any(),
 			};
 			(name.clone(), field_type)
 		});

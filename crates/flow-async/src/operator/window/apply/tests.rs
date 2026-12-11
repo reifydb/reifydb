@@ -541,3 +541,59 @@ fn a_window_row_with_event_time_is_admitted_and_writes_state() {
 	result.expect("a row with a real #time must be admitted");
 	assert!(!scan_operator(&mut txn, id).is_empty(), "an admitted row must write window state");
 }
+
+fn sum_of(column: &str) -> Expression {
+	Expression::Call(CallExpression {
+		func: IdentExpression(Fragment::internal("math::sum")),
+		args: vec![Expression::Column(ColumnExpression(ColumnIdentifier {
+			object: ColumnObject::Alias(Fragment::internal(column)),
+			name: Fragment::internal(column),
+		}))],
+		fragment: Fragment::internal("math::sum"),
+		full_fragment: Fragment::internal("math::sum"),
+	})
+}
+
+fn untyped_summing_window(operator: u64) -> WindowOperator {
+	WindowOperator::new(WindowConfig {
+		parent_layout: None,
+		operator: OperatorId(operator),
+		kind: WindowKind::Tumbling {
+			size: WindowSize::Duration(Duration::from_seconds(10).unwrap()),
+		},
+		group_by: Vec::new(),
+		aggregations: vec![sum_of("k")],
+		runtime_context: RuntimeContext::testing(0, 1),
+		routines: in_process_functions_default(Routines::builder()).configure(),
+		drop: None,
+		immutable: None,
+		ctx: Arc::new(FlowContext::default()),
+	})
+	.expect("the untyped summing window must build")
+}
+
+fn aggregate_fields(operator: &WindowOperator) -> Vec<reifydb_value::value::value_type::field::FieldType> {
+	HostOperator::output_layout(operator)
+		.unwrap()
+		.expect("a window declares its output")
+		.user_columns()
+		.map(|column| column.field_type.clone())
+		.collect()
+}
+
+#[test]
+fn an_aggregate_whose_type_is_unknown_is_declared_optional_any() {
+	// An aggregate can emit none; declaring its unknown-typed output non-optional puts a none into a slot that refuses it.
+	assert_eq!(
+		aggregate_fields(&untyped_summing_window(1)),
+		vec![reifydb_value::value::value_type::field::FieldType::optional_any()]
+	);
+}
+
+#[test]
+fn an_aggregate_whose_type_is_known_is_declared_optional_of_that_type() {
+	// The twin of the untyped case: a typed aggregate keeps its type and is optional as well.
+	let fields = aggregate_fields(&counting_window(1));
+	assert_eq!(fields.len(), 1);
+	assert!(fields[0].optional && fields[0].value_type != ValueType::Any, "{:?}", fields[0]);
+}

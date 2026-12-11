@@ -25,6 +25,7 @@ use reifydb_core::{
 		identifier::ColumnIdentifier,
 	},
 	internal_error,
+	value::rows::resolved_values,
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
@@ -230,19 +231,7 @@ pub fn decode_ids<T: Resolve + ?Sized>(
 		true => Vec::new(),
 		false => txn.resolve(dictionary, &distinct)?,
 	};
-	if found.len() != distinct.len() {
-		return Err(internal_error!(
-			"a dictionary batch get answered {} values for {} ids",
-			found.len(),
-			distinct.len()
-		));
-	}
-	Ok(picks.into_iter()
-		.map(|pick| {
-			pick.and_then(|index| found[index].clone())
-				.unwrap_or_else(|| Value::none_of(dictionary.value_type.clone()))
-		})
-		.collect())
+	resolved_values(dictionary, &distinct, picks, found)
 }
 
 pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {

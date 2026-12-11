@@ -8,15 +8,47 @@ use reifydb_value::{
 	value::{
 		Value,
 		decimal::widen::{integer_digits, widened_decimal},
+		dictionary::DictionaryEntryId,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use smallvec::SmallVec;
 
 use crate::{
+	interface::catalog::dictionary::Dictionary,
 	internal_error,
 	value::cast::{cast_none, cast_value},
 };
+
+pub fn resolved_values(
+	dictionary: &Dictionary,
+	distinct: &[DictionaryEntryId],
+	picks: Vec<Option<usize>>,
+	found: Vec<Option<Value>>,
+) -> Result<Vec<Value>, ValueError> {
+	if found.len() != distinct.len() {
+		return Err(internal_error!(
+			"a dictionary get answered {} values for {} ids",
+			found.len(),
+			distinct.len()
+		));
+	}
+	picks.into_iter()
+		.map(|pick| match pick {
+			None => Ok(Value::none_of(dictionary.value_type.clone())),
+			Some(index) => match (found[index].clone(), distinct[index].to_u128()) {
+				(Some(value), _) => Ok(value),
+				(None, 0) => Ok(Value::none_of(dictionary.value_type.clone())),
+				(None, id) => Err(internal_error!(
+					"dictionary {} ({:?}) has no entry for id {}",
+					dictionary.name,
+					dictionary.id,
+					id
+				)),
+			},
+		})
+		.collect()
+}
 
 pub fn typed_rows(columns: Vec<(String, FieldType, Vec<Value>)>) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
