@@ -3,9 +3,13 @@
 
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::metrics::sample::MetricKind;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{params::Params, value::value_type::ValueType};
+use reifydb_value::{
+	params::Params,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 const GROUP: &str = "create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::events window rolling { c: math::count(id) } }";
 
@@ -16,7 +20,7 @@ struct PlainTable;
 
 impl UserVTable for PlainTable {
 	fn vtable(&self) -> Vec<UserVTableColumn> {
-		vec![UserVTableColumn::new("id", ValueType::Int32)]
+		vec![UserVTableColumn::new("id", TypeSpec::bare(ValueType::Int32), MetricKind::Dimension)]
 	}
 
 	fn get(&self) -> (RowLayout, Vec<Row>) {

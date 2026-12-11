@@ -253,10 +253,11 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let optional = create(
 		"optional",
 		1,
-		TypeConstraint::optional(ValueType::Digest {
+		TypeConstraint::unconstrained(ValueType::Digest {
 			inner: Box::new(ValueType::Uint128),
 			accuracy: 100_000,
-		}),
+		})
+		.optional_if(true),
 	);
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));

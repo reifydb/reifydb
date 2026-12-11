@@ -5,7 +5,10 @@ use reifydb_catalog::error::CatalogError;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::{ValueType, type_spec::TypeSpec},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -171,7 +174,7 @@ pub enum RoutineError {
 		procedure: Fragment,
 		argument_index: usize,
 		expected: Vec<ValueType>,
-		actual: TypeSpec,
+		actual: ArgumentType,
 	},
 
 	#[error("procedure {} execution failed: {reason}", procedure.text())]
@@ -185,6 +188,32 @@ pub enum RoutineError {
 
 	#[error(transparent)]
 	Wrapped(Box<ValueError>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArgumentType {
+	None,
+	Type(ValueType),
+}
+
+impl ArgumentType {
+	pub fn of(value: &Value) -> Self {
+		match value {
+			Value::None {
+				..
+			} => ArgumentType::None,
+			other => ArgumentType::Type(other.get_type()),
+		}
+	}
+}
+
+impl std::fmt::Display for ArgumentType {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			ArgumentType::None => write!(f, "none"),
+			ArgumentType::Type(value_type) => write!(f, "{}", value_type),
+		}
+	}
 }
 
 impl From<ValueError> for RoutineError {

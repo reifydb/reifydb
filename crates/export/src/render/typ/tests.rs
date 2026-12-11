@@ -21,7 +21,7 @@ fn plain_types_render_lowercase() {
 #[test]
 fn option_wraps_inner() {
 	let r = NameResolver::empty();
-	let tc = TypeConstraint::optional(ValueType::Int32);
+	let tc = TypeConstraint::unconstrained(ValueType::Int32).optional_if(true);
 	assert_eq!(render_column_type(&tc, &r, "s").unwrap().type_text, "option(int32)");
 }
 
@@ -42,7 +42,8 @@ fn constrained_option_keeps_the_limit_inside_the_option() {
 		.optional_if(true);
 	assert_eq!(render_column_type(&utf8, &r, "s").unwrap().type_text, "option(utf8(255))");
 
-	let dec = TypeConstraint::optional(ValueType::decimal(Precision::new(10), Scale::new(2)));
+	let dec =
+		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))).optional_if(true);
 	assert_eq!(render_column_type(&dec, &r, "s").unwrap().type_text, "option(decimal(10,2))");
 }
 

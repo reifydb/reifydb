@@ -9,7 +9,10 @@ use reifydb_catalog::{
 };
 use reifydb_core::interface::catalog::{id::object::NamespaceId, object::ObjectId};
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -83,7 +86,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for StorageAdvanceProcedure {
 					procedure: Fragment::internal(NAME),
 					argument_index: 1,
 					expected: vec![ValueType::DateTime],
-					actual: TypeSpec::bare(other.get_type()),
+					actual: ArgumentType::of(&other),
 				});
 			}
 		};
@@ -125,7 +128,7 @@ fn identifiers(objects: &Value) -> Result<Vec<String>, RoutineError> {
 							procedure: Fragment::internal(NAME),
 							argument_index: 0,
 							expected: vec![ValueType::Utf8],
-							actual: TypeSpec::bare(other.get_type()),
+							actual: ArgumentType::of(other),
 						});
 					}
 				}
@@ -136,7 +139,7 @@ fn identifiers(objects: &Value) -> Result<Vec<String>, RoutineError> {
 				procedure: Fragment::internal(NAME),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: TypeSpec::bare(other.get_type()),
+				actual: ArgumentType::of(other),
 			});
 		}
 	}

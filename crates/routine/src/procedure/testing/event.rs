@@ -17,7 +17,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
+use crate::procedure::{named_columns, overlay_row, testing::declared_type};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("testing::events::dispatched"));
 
@@ -113,6 +113,11 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 		}
 	}
 
+	let types = field_names
+		.iter()
+		.map(|name| declared_type(events.iter().map(|event| &event.layout), name))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+
 	let mut field_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(events.len()); field_names.len()];
 
 	for event in &events {
@@ -121,7 +126,7 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 			let val = event
 				.layout
 				.position(field_name)
-				.map_or(Value::none(), |position| values[position].clone());
+				.map_or(Value::none_of(types[i].clone()), |position| values[position].clone());
 			field_columns[i].push(val);
 		}
 	}
@@ -133,8 +138,8 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 		("variant", TypeSpec::bare(ValueType::Utf8)),
 		("depth", TypeSpec::bare(ValueType::Uint8)),
 	]);
-	for (name, values) in field_names.iter().zip(&field_columns) {
-		columns.push((name.clone(), first_defined_type(values)));
+	for (name, declared) in field_names.iter().zip(&types) {
+		columns.push((name.clone(), TypeSpec::optional(declared.clone())));
 	}
 
 	let rows = events

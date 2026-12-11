@@ -365,7 +365,7 @@ impl OperatorMetadata for EmitOpOptU64 {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "v",
-		type_constraint: TypeConstraint::optional(ValueType::Uint64),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
 		description: "v",
 		dictionary_of: None,
 	}];
@@ -435,7 +435,7 @@ impl OperatorMetadata for EmitOpOptStr {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "s",
-		type_constraint: TypeConstraint::optional(ValueType::Utf8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
 		description: "s",
 		dictionary_of: None,
 	}];
@@ -505,7 +505,7 @@ impl OperatorMetadata for EmitOpOptBlob {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "b",
-		type_constraint: TypeConstraint::optional(ValueType::Blob),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Blob).optional_if(true),
 		description: "b",
 		dictionary_of: None,
 	}];

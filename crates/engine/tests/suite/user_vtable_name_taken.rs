@@ -3,17 +3,20 @@
 
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_core::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{params::Params, value::value_type::ValueType};
+use reifydb_value::{
+	params::Params,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 #[derive(Clone)]
 struct PlainTable;
 
 impl UserVTable for PlainTable {
 	fn vtable(&self) -> Vec<UserVTableColumn> {
-		vec![UserVTableColumn::new("id", ValueType::Int32)]
+		vec![UserVTableColumn::new("id", TypeSpec::bare(ValueType::Int32), MetricKind::Dimension)]
 	}
 
 	fn get(&self) -> (RowLayout, Vec<Row>) {

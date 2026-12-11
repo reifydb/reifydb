@@ -12,7 +12,10 @@ use reifydb_core::{
 	value::cast::cast_value,
 };
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -79,7 +82,7 @@ pub(crate) fn resolve_identity(
 				procedure: Fragment::internal(procedure),
 				argument_index: 0,
 				expected: vec![ValueType::IdentityId, ValueType::Utf8],
-				actual: TypeSpec::bare(other.get_type()),
+				actual: ArgumentType::of(other),
 			});
 		}
 	};
@@ -109,7 +112,7 @@ pub(crate) fn extract_utf8_arg(
 			procedure: Fragment::internal(procedure),
 			argument_index,
 			expected: vec![ValueType::Utf8],
-			actual: TypeSpec::bare(other.get_type()),
+			actual: ArgumentType::of(other),
 		}),
 	}
 }
@@ -206,7 +209,7 @@ pub(crate) fn coerce_to_declared_type(
 			procedure: Fragment::internal(procedure),
 			argument_index,
 			expected: vec![expected.clone()],
-			actual: TypeSpec::bare(value.get_type()),
+			actual: ArgumentType::of(&value),
 		});
 	}
 	Ok(cast_value(value, expected)?)

@@ -124,7 +124,7 @@ fn a_column_of_another_type_is_still_cast_to_the_target() {
 
 fn optional_target(name: &str, ty: ValueType) -> CatalogColumn {
 	CatalogColumn {
-		constraint: TypeConstraint::optional(ty.clone()),
+		constraint: TypeConstraint::unconstrained(ty.clone()).optional_if(true),
 		..target(name, ty)
 	}
 }

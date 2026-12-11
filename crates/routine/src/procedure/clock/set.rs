@@ -4,7 +4,10 @@
 use std::sync::LazyLock;
 
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
@@ -117,7 +120,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 								procedure: Fragment::internal("clock::set"),
 								argument_index: 0,
 								expected: EXPECTED_SET_TYPES.to_vec(),
-								actual: TypeSpec::bare(other.get_type()),
+								actual: ArgumentType::of(other),
 							}
 						})?;
 						mock.set_millis(millis);

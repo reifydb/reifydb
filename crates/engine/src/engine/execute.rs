@@ -25,12 +25,7 @@ use reifydb_core::{
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
 use reifydb_value::{
-	error,
-	error::ValueError,
-	fragment::Fragment,
-	params::Params,
-	reifydb_assertions,
-	value::{constraint::TypeConstraint, identity::IdentityId},
+	error, error::ValueError, fragment::Fragment, params::Params, reifydb_assertions, value::identity::IdentityId,
 };
 use tracing::instrument;
 
@@ -236,7 +231,7 @@ fn convert_vtable_user_columns_to_columns(columns: &[UserVTableColumn]) -> Vec<C
 	columns.iter()
 		.enumerate()
 		.map(|(idx, col)| {
-			let constraint = TypeConstraint::unconstrained(col.data_type.clone());
+			let constraint = col.type_constraint();
 			Column {
 				id: ColumnId(idx as u64),
 				name: col.name.clone(),

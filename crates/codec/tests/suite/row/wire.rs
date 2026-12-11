@@ -34,7 +34,7 @@ fn table_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("name", ValueType::Utf8),
-			RowShapeField::new("maybe", TypeConstraint::optional(ValueType::Int64)),
+			RowShapeField::new("maybe", TypeConstraint::unconstrained(ValueType::Int64).optional_if(true)),
 			RowShapeField::unconstrained("blob", ValueType::Blob),
 			RowShapeField::unconstrained("amount", ValueType::DECIMAL),
 			RowShapeField::unconstrained("at", ValueType::DateTime),

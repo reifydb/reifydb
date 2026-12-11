@@ -126,11 +126,14 @@ impl DomainSpec {
 	}
 
 	fn wide_columns(&self, surface: Surface) -> Vec<UserVTableColumn> {
-		let mut columns = vec![UserVTableColumn::new("ts", ValueType::DateTime)];
+		let mut columns =
+			vec![UserVTableColumn::new("ts", TypeSpec::bare(ValueType::DateTime), MetricKind::Dimension)];
 		for dimension in &self.dimensions {
-			let mut column = UserVTableColumn::new(dimension.name, dimension.data_type.clone());
-			column.undefined = dimension.optional;
-			columns.push(column);
+			columns.push(UserVTableColumn::new(
+				dimension.name,
+				dimension.buffer_type(),
+				MetricKind::Dimension,
+			));
 		}
 		for measure in self.surface_measures(surface) {
 			let column_kind = if surface == Surface::Current && measure.kind == MetricKind::Counter {
@@ -138,10 +141,7 @@ impl DomainSpec {
 			} else {
 				measure.kind
 			};
-			let mut column =
-				UserVTableColumn::measure(measure.name, measure.data_type.clone(), column_kind);
-			column.undefined = measure.optional;
-			columns.push(column);
+			columns.push(UserVTableColumn::new(measure.name, measure.buffer_type(), column_kind));
 		}
 		columns
 	}
@@ -149,12 +149,12 @@ impl DomainSpec {
 
 fn long_columns() -> Vec<UserVTableColumn> {
 	vec![
-		UserVTableColumn::new("ts", ValueType::DateTime),
-		UserVTableColumn::new("scope", ValueType::Utf8),
-		UserVTableColumn::new("metric", ValueType::Utf8),
-		UserVTableColumn::measure("value", ValueType::Float64, MetricKind::Level),
-		UserVTableColumn::new("unit", ValueType::Utf8),
-		UserVTableColumn::new("kind", ValueType::Utf8),
+		UserVTableColumn::new("ts", TypeSpec::bare(ValueType::DateTime), MetricKind::Dimension),
+		UserVTableColumn::new("scope", TypeSpec::bare(ValueType::Utf8), MetricKind::Dimension),
+		UserVTableColumn::new("metric", TypeSpec::bare(ValueType::Utf8), MetricKind::Dimension),
+		UserVTableColumn::new("value", TypeSpec::bare(ValueType::Float64), MetricKind::Level),
+		UserVTableColumn::new("unit", TypeSpec::bare(ValueType::Utf8), MetricKind::Dimension),
+		UserVTableColumn::new("kind", TypeSpec::bare(ValueType::Utf8), MetricKind::Dimension),
 	]
 }
 

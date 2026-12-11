@@ -48,13 +48,21 @@ fn test_digest_column_type_round_trips() {
 		accuracy: 12_500,
 	};
 	create_test_column(&mut txn, "plain", TypeConstraint::unconstrained(plain.clone()), vec![]);
-	create_test_column(&mut txn, "optional", TypeConstraint::optional(optional.clone()), vec![]);
+	create_test_column(
+		&mut txn,
+		"optional",
+		TypeConstraint::unconstrained(optional.clone()).optional_if(true),
+		vec![],
+	);
 
 	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId(1)).unwrap();
 
 	let types: Vec<_> = columns.iter().map(|c| (c.name.as_str(), c.constraint.clone())).collect();
 	assert_eq!(
 		types,
-		vec![("plain", TypeConstraint::unconstrained(plain)), ("optional", TypeConstraint::optional(optional))]
+		vec![
+			("plain", TypeConstraint::unconstrained(plain)),
+			("optional", TypeConstraint::unconstrained(optional).optional_if(true))
+		]
 	);
 }

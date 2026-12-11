@@ -6,7 +6,10 @@ use reifydb_routine::procedure::identity::{
 	remove_attribute::RemoveIdentityAttribute, set_attribute::SetIdentityAttribute,
 };
 use reifydb_routine_abi::{
-	Routine, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Routine,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 	value_call::assert_declared_columns,
 };
 use reifydb_test_harness::engine::TestEngine;
@@ -14,12 +17,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{
-		Value,
-		identity::IdentityId,
-		system_columns::SystemColumn,
-		value_type::{ValueType, type_spec::TypeSpec},
-	},
+	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
 };
 
 fn run_set(
@@ -182,7 +180,7 @@ fn set_with_non_identity_user_arg_is_type_error() {
 		} => {
 			assert_eq!(argument_index, 0);
 			assert_eq!(expected, vec![ValueType::IdentityId, ValueType::Utf8]);
-			assert_eq!(actual, TypeSpec::bare(ValueType::Int32));
+			assert_eq!(actual, ArgumentType::Type(ValueType::Int32));
 		}
 		other => panic!("expected invalid argument type, got {other:?}"),
 	}
@@ -272,14 +270,17 @@ fn set_with_none_value_arg_is_type_error() {
 		vec![utf8("rp_alice_q"), utf8("rp_org_q"), Value::none()],
 	)
 	.unwrap_err();
+	assert!(err.to_string().ends_with("got none"), "unexpected message: {err}");
 	match err {
 		RoutineError::ProcedureInvalidArgumentType {
 			argument_index,
 			expected,
+			actual,
 			..
 		} => {
 			assert_eq!(argument_index, 2);
 			assert_eq!(expected, vec![ValueType::Utf8]);
+			assert_eq!(actual, ArgumentType::None);
 		}
 		other => panic!("expected invalid argument type for none, got {other:?}"),
 	}

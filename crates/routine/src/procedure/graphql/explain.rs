@@ -6,7 +6,10 @@ use std::sync::LazyLock;
 use bumpalo::Bump;
 use reifydb_core::common::JoinType;
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_rql_frontend::ast::ast::{
 	Ast, AstInline,
@@ -69,7 +72,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 						procedure: Fragment::internal("graphql::explain"),
 						argument_index: 0,
 						expected: vec![ValueType::Utf8],
-						actual: TypeSpec::bare(other.get_type()),
+						actual: ArgumentType::of(other),
 					});
 				}
 			},

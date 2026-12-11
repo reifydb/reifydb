@@ -10,11 +10,10 @@ use std::sync::Arc;
 use changed::TestingChanged;
 use event::TestingEventsDispatched;
 use handler::TestingHandlersInvoked;
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_core::{internal_err, internal_error};
 use reifydb_routine_abi::registry::RoutinesConfigurator;
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
-};
+use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 pub fn register_testing_native_procedures(builder: RoutinesConfigurator) -> RoutinesConfigurator {
 	builder.register_builtin_procedure(Arc::new(TestingEventsDispatched::new()))
@@ -26,8 +25,25 @@ pub fn register_testing_native_procedures(builder: RoutinesConfigurator) -> Rout
 		.register_builtin_procedure(Arc::new(TestingChanged::new("dictionaries")))
 }
 
-fn first_defined_type(values: &[Value]) -> TypeSpec {
-	values.iter()
-		.find(|value| !value.is_none())
-		.map_or(TypeSpec::optional(ValueType::Any), |value| TypeSpec::bare(value.get_type()))
+fn declared_type<'a>(layouts: impl Iterator<Item = &'a RowLayout>, name: &str) -> Result<ValueType, ValueError> {
+	let mut found: Option<ValueType> = None;
+	for layout in layouts {
+		let Some(column) = layout.user_columns().find(|column| column.name == name) else {
+			continue;
+		};
+		let declared = &column.field_type.value_type;
+		match &found {
+			None => found = Some(declared.clone()),
+			Some(seen) if seen != declared => {
+				return internal_err!(
+					"column {} is declared as both {:?} and {:?}",
+					name,
+					seen,
+					declared
+				);
+			}
+			Some(_) => {}
+		}
+	}
+	found.ok_or_else(|| internal_error!("column {} has no declared type", name))
 }

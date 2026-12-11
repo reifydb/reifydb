@@ -34,7 +34,10 @@ use reifydb_core::{
 	},
 };
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{queue::scheduling::partition_counters_page, single::SingleTransaction};
@@ -170,7 +173,7 @@ fn positive_count(value: &Value, argument_index: usize) -> Result<ClaimCount, Ro
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
 				expected: vec![ValueType::Int32, ValueType::Int64, ValueType::Uint64],
-				actual: TypeSpec::bare(other.get_type()),
+				actual: ArgumentType::of(other),
 			});
 		}
 	};
@@ -196,7 +199,7 @@ fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, R
 			procedure: Fragment::internal(PROCEDURE),
 			argument_index,
 			expected: vec![ValueType::Duration],
-			actual: TypeSpec::bare(other.get_type()),
+			actual: ArgumentType::of(other),
 		}),
 	}
 }

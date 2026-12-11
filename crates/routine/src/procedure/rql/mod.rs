@@ -6,14 +6,11 @@ pub mod explain;
 pub mod logical;
 pub mod tokenize;
 
-use reifydb_routine_abi::error::RoutineError;
+use reifydb_routine_abi::error::{ArgumentType, RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{
-		Value,
-		value_type::{ValueType, type_spec::TypeSpec},
-	},
+	value::{Value, value_type::ValueType},
 };
 
 fn extract_query(params: &Params, procedure: &'static str) -> Result<String, RoutineError> {
@@ -24,7 +21,7 @@ fn extract_query(params: &Params, procedure: &'static str) -> Result<String, Rou
 				procedure: Fragment::internal(procedure),
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
-				actual: TypeSpec::bare(other.get_type()),
+				actual: ArgumentType::of(other),
 			}),
 		},
 		Params::Ordinal(args) => Err(RoutineError::ProcedureArityMismatch {

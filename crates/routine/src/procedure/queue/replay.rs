@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
-	error::{QueueError, RoutineError},
+	error::{ArgumentType, QueueError, RoutineError},
 	output::ProcedureOutput,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
@@ -154,7 +154,7 @@ fn row_number_arg(value: &Value, argument_index: usize) -> Result<RowNumber, Rou
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
 				expected: vec![ValueType::Int32, ValueType::Int64, ValueType::Uint64],
-				actual: TypeSpec::bare(other.get_type()),
+				actual: ArgumentType::of(other),
 			});
 		}
 	};

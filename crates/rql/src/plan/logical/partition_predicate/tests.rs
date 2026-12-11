@@ -151,7 +151,7 @@ fn prunes_int64() {
 fn prunes_optional_int32_as_its_bare_type() {
 	// none rows never equal 5, so pruning an optional column to the partition of Int32(5) must not lose a match.
 	let mut tenant = col("tenant", ValueType::Int32);
-	tenant.constraint = TypeConstraint::optional(ValueType::Int32);
+	tenant.constraint = TypeConstraint::unconstrained(ValueType::Int32).optional_if(true);
 	let columns = vec![tenant];
 	let condition = eq(column_ref("tenant"), number("5"));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(5)])));

@@ -106,7 +106,10 @@ fn typeinfo_rejects_params_no_layout_can_hold() {
 fn a_family_type_constraint_round_trips_including_options() {
 	// An optional family column must keep the params, or it decodes at the defaults.
 	for base in family_types() {
-		for tc in [TypeConstraint::unconstrained(base.clone()), TypeConstraint::optional(base.clone())] {
+		for tc in [
+			TypeConstraint::unconstrained(base.clone()),
+			TypeConstraint::unconstrained(base.clone()).optional_if(true),
+		] {
 			let mut bytes = Vec::new();
 			encode_type_constraint_info(&tc, &mut bytes).unwrap();
 			let decoded = decode_type_constraint_info(&mut Reader::new(&bytes)).unwrap();

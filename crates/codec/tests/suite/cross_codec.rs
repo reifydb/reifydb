@@ -140,7 +140,7 @@ fn constraint_extern_c_round_trips_base_types() {
 		TypeConstraint::unconstrained(ValueType::Bool),
 		TypeConstraint::unconstrained(ValueType::Int32),
 		TypeConstraint::unconstrained(ValueType::Utf8),
-		TypeConstraint::optional(ValueType::Duration),
+		TypeConstraint::unconstrained(ValueType::Duration).optional_if(true),
 	];
 	for tc in constraints {
 		let mut extern_c = Vec::new();

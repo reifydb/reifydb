@@ -1095,7 +1095,7 @@ fn sampled_type(none_values: bool, ty: ValueType) -> TypeConstraint {
 	// A sampler that yields none must feed a column declared optional, or the declared-optional guard refuses the
 	// row.
 	match none_values {
-		true => TypeConstraint::optional(ty),
+		true => TypeConstraint::unconstrained(ty).optional_if(true),
 		false => TypeConstraint::unconstrained(ty),
 	}
 }

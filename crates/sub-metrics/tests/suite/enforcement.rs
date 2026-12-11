@@ -11,7 +11,7 @@ use reifydb_catalog::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
 #[derive(Clone)]
 struct CounterTable;
@@ -19,8 +19,8 @@ struct CounterTable;
 impl UserVTable for CounterTable {
 	fn vtable(&self) -> Vec<UserVTableColumn> {
 		vec![
-			UserVTableColumn::new("ts", ValueType::DateTime),
-			UserVTableColumn::measure("evictions", ValueType::Uint64, MetricKind::Counter),
+			UserVTableColumn::new("ts", TypeSpec::bare(ValueType::DateTime), MetricKind::Dimension),
+			UserVTableColumn::new("evictions", TypeSpec::bare(ValueType::Uint64), MetricKind::Counter),
 		]
 	}
 

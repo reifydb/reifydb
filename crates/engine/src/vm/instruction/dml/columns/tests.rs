@@ -391,7 +391,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 			name: Fragment::internal(spec.name),
 			fragment: Fragment::internal(spec.name),
 			constraint: match spec.target.optional {
-				true => TypeConstraint::optional(spec.target.value_type.clone()),
+				true => TypeConstraint::unconstrained(spec.target.value_type.clone()).optional_if(true),
 				false => TypeConstraint::unconstrained(spec.target.value_type.clone()),
 			},
 			properties: vec![],
@@ -602,7 +602,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 	let optional_int = || -> PartitionColumn {
 		(
 			"o",
-			TypeConstraint::optional(ValueType::Int32),
+			TypeConstraint::unconstrained(ValueType::Int32).optional_if(true),
 			vec![Value::Int32(1), Value::none(), Value::Int32(1), Value::none(), Value::Int32(2)],
 		)
 	};
@@ -612,7 +612,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 		vec![optional_int()],
 		vec![(
 			"u",
-			TypeConstraint::optional(ValueType::Utf8),
+			TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
 			vec![Value::none(), Value::utf8("x"), Value::none(), Value::utf8("y"), Value::utf8("x")],
 		)],
 		vec![(

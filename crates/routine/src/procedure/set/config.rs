@@ -6,7 +6,10 @@ use std::{str::FromStr, sync::LazyLock};
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::{interface::catalog::config::ConfigKey, value::cast::cast_value};
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo,
+	context::ProcedureContext,
+	error::{ArgumentType, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -85,7 +88,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetConfigProcedure {
 					procedure: Fragment::internal("system::config::set"),
 					argument_index: 0,
 					expected: vec![ValueType::Utf8],
-					actual: TypeSpec::bare(key.get_type()),
+					actual: ArgumentType::of(&key),
 				});
 			}
 		};

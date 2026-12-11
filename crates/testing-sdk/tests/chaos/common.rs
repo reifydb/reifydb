@@ -45,13 +45,13 @@ impl OperatorMetadata for PassthroughOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::optional(ValueType::Uint64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::optional(ValueType::Float64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
 			description: "v",
 			dictionary_of: None,
 		},
@@ -90,13 +90,13 @@ impl OperatorMetadata for DoubleInsertOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::optional(ValueType::Uint64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::optional(ValueType::Float64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
 			description: "v",
 			dictionary_of: None,
 		},
@@ -137,13 +137,13 @@ impl OperatorMetadata for SwallowsRemoveOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::optional(ValueType::Uint64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::optional(ValueType::Float64),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
 			description: "v",
 			dictionary_of: None,
 		},

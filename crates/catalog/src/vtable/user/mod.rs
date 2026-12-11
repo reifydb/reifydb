@@ -5,35 +5,37 @@ pub mod registry;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::metrics::sample::MetricKind;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{
+	constraint::TypeConstraint,
+	value_type::{field::FieldType, type_spec::TypeSpec},
+};
 
 #[derive(Debug, Clone)]
 pub struct UserVTableColumn {
 	pub name: String,
 
-	pub data_type: ValueType,
-
-	pub undefined: bool,
+	pub type_spec: TypeSpec,
 
 	pub kind: MetricKind,
 }
 
 impl UserVTableColumn {
-	pub fn new(name: impl Into<String>, data_type: ValueType) -> Self {
+	pub fn new(name: impl Into<String>, type_spec: TypeSpec, kind: MetricKind) -> Self {
 		Self {
 			name: name.into(),
-			data_type,
-			undefined: false,
-			kind: MetricKind::Dimension,
+			type_spec,
+			kind,
 		}
 	}
 
-	pub fn measure(name: impl Into<String>, data_type: ValueType, kind: MetricKind) -> Self {
-		Self {
-			name: name.into(),
-			data_type,
-			undefined: false,
-			kind,
+	pub fn type_constraint(&self) -> TypeConstraint {
+		TypeConstraint::unconstrained(self.type_spec.value_type.clone()).optional_if(self.type_spec.optional)
+	}
+
+	pub fn field_type(&self) -> FieldType {
+		FieldType {
+			optional: self.type_spec.optional,
+			..FieldType::from(self.type_spec.value_type.clone())
 		}
 	}
 }

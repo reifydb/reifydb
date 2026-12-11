@@ -104,7 +104,8 @@ pub(crate) fn expand_sumtype_columns<C: SumTypeExpandable>(
 						expanded.push(C::expanded(
 							format!("{col_name}_{}_{}", variant.name, field.name),
 							col.fragment().clone(),
-							TypeConstraint::optional(field.field_type.get_type()),
+							TypeConstraint::unconstrained(field.field_type.get_type())
+								.optional_if(true),
 						));
 					}
 				}

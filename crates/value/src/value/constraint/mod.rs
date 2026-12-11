@@ -42,14 +42,6 @@ impl TypeConstraint {
 		}
 	}
 
-	pub const fn optional(ty: ValueType) -> Self {
-		Self {
-			base_type: ty,
-			optional: true,
-			constraint: None,
-		}
-	}
-
 	pub fn constrained(ty: ValueType, constraint: Option<Constraint>) -> Self {
 		Self {
 			base_type: ty,
@@ -58,7 +50,7 @@ impl TypeConstraint {
 		}
 	}
 
-	pub fn optional_if(mut self, optional: bool) -> Self {
+	pub const fn optional_if(mut self, optional: bool) -> Self {
 		self.optional = optional;
 		self
 	}

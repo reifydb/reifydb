@@ -11,7 +11,7 @@ use reifydb_core::{
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
-	error::{QueueError, RoutineError},
+	error::{ArgumentType, QueueError, RoutineError},
 	output::ProcedureOutput,
 };
 use reifydb_value::{
@@ -148,7 +148,7 @@ fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, R
 			procedure: Fragment::internal(PROCEDURE),
 			argument_index,
 			expected: vec![ValueType::Duration],
-			actual: TypeSpec::bare(other.get_type()),
+			actual: ArgumentType::of(other),
 		}),
 	}
 }

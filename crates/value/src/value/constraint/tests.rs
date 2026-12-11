@@ -64,7 +64,7 @@ fn test_validate_none_rejected_for_non_option() {
 
 #[test]
 fn test_validate_none_accepted_for_option() {
-	let tc = TypeConstraint::optional(ValueType::Utf8);
+	let tc = TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true);
 	let mut value = Value::none();
 	assert!(tc.coerce(&mut value).is_ok());
 }
@@ -98,7 +98,7 @@ fn a_decimal_write_is_rescaled_to_the_column_scale_never_rounded() {
 	assert_eq!(coerce_decimal(decimal_10_2(), "1.2300").unwrap().to_string(), "1.23");
 	assert_eq!(coerce_decimal(decimal_10_2(), "1.235").unwrap_err().code, "CONSTRAINT_006");
 	assert_eq!(coerce_decimal(decimal_10_2(), "-0.001").unwrap_err().code, "CONSTRAINT_006");
-	let optional = TypeConstraint::optional(decimal_10_2());
+	let optional = TypeConstraint::unconstrained(decimal_10_2()).optional_if(true);
 	let mut seven = Value::Decimal(Decimal::from_str("7").unwrap());
 	optional.coerce(&mut seven).unwrap();
 	assert_eq!(seven.to_string(), "7.00");

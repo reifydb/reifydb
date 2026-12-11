@@ -17,7 +17,7 @@ fn optional_utf8_vtable() -> VTable {
 		columns: vec![Column {
 			id: ColumnId(0),
 			name: "name".to_string(),
-			constraint: TypeConstraint::optional(ValueType::Utf8),
+			constraint: TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

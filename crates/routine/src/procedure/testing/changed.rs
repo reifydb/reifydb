@@ -30,7 +30,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
+use crate::procedure::{named_columns, overlay_row, testing::declared_type};
 
 pub struct TestingChanged {
 	pub object_type: &'static str,
@@ -244,6 +244,11 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 		}
 	}
 
+	let types = field_names
+		.iter()
+		.map(|name| declared_type(entries.iter().map(|entry| &entry.layout), name))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+
 	let mut old_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(entries.len()); field_names.len()];
 	let mut new_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(entries.len()); field_names.len()];
 
@@ -273,15 +278,15 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 			targets.push(entry.target.as_str());
 
 			for (i, field_name) in field_names.iter().enumerate() {
-				old_columns[i].push(row_value(&old_layout, old_rows, row_idx, field_name));
-				new_columns[i].push(row_value(&new_layout, new_rows, row_idx, field_name));
+				old_columns[i].push(row_value(&old_layout, old_rows, row_idx, field_name, &types[i]));
+				new_columns[i].push(row_value(&new_layout, new_rows, row_idx, field_name, &types[i]));
 			}
 		}
 	}
 
 	for (i, name) in field_names.iter().enumerate() {
-		columns.push((format!("old_{}", name), first_defined_type(&old_columns[i])));
-		columns.push((format!("new_{}", name), first_defined_type(&new_columns[i])));
+		columns.push((format!("old_{}", name), TypeSpec::optional(types[i].clone())));
+		columns.push((format!("new_{}", name), TypeSpec::optional(types[i].clone())));
 	}
 
 	let rows =
@@ -305,9 +310,41 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 	})
 }
 
-fn row_value(layout: &RowLayout, rows: &[Row], index: usize, name: &str) -> Value {
+fn row_value(layout: &RowLayout, rows: &[Row], index: usize, name: &str, declared: &ValueType) -> Value {
 	match (rows.get(index), layout.columns().iter().find(|column| column.name == name)) {
 		(Some(row), Some(column)) => row.value(column.slot),
-		_ => Value::none(),
+		_ => Value::none_of(declared.clone()),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use reifydb_core::interface::change::Diff;
+	use reifydb_testing_flow::rows::{layout_of, rows_of};
+	use reifydb_value::value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	};
+
+	use super::{MutationEntry, build_output_columns};
+
+	#[test]
+	fn a_delete_types_its_new_columns_from_the_layout_not_from_its_none_cells() {
+		// A delete has no new row; typing new_ from its values gives Any, so no compare binds.
+		let layout = layout_of(&[("id", TypeSpec::bare(ValueType::Int32))]);
+		let pre = rows_of(&layout, vec![vec![("id", Value::Int32(1))]]);
+		let entry = MutationEntry {
+			target: "test::t".to_string(),
+			layout,
+			diff: Diff::remove(pre),
+		};
+
+		let output = build_output_columns(&[entry]).unwrap();
+
+		let typed = |name: &str| {
+			output.columns.iter().find(|(column, _)| column == name).map(|(_, spec)| spec.clone())
+		};
+		assert_eq!(typed("old_id"), Some(TypeSpec::optional(ValueType::Int32)));
+		assert_eq!(typed("new_id"), Some(TypeSpec::optional(ValueType::Int32)));
 	}
 }

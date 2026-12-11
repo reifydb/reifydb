@@ -19,7 +19,7 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 }
 
 fn option(ty: ValueType) -> TypeConstraint {
-	TypeConstraint::optional(ty)
+	TypeConstraint::unconstrained(ty).optional_if(true)
 }
 
 fn bare(ty: ValueType) -> TypeConstraint {
