@@ -23,6 +23,7 @@ use reifydb_runtime::{
 	context::{clock::Clock, transaction::TransactionContext},
 };
 use reifydb_value::error::ValueError;
+use reifydb_wal::sync::WalMode;
 use write::{KeyWriteLock, SingleWriteTransaction};
 
 #[cfg(feature = "testing")]
@@ -77,6 +78,20 @@ impl SingleTransaction {
 	#[cfg(feature = "testing")]
 	pub(crate) fn range_call(&self) {
 		self.inner.op_counts.lock().unwrap().range_call();
+	}
+
+	pub fn commit_log_enabled(&self) -> bool {
+		self.inner.wal.mode() != WalMode::Off
+	}
+
+	pub fn sync_commit_log(&self) {
+		if let WalMode::Async {
+			..
+		}
+		| WalMode::CheckpointSync = self.inner.wal.mode()
+		{
+			self.inner.wal.sync().unwrap_or_else(|err| panic!("single commit log failed to sync: {err}"));
+		}
 	}
 
 	pub fn read_store(&self) -> SingleStore {

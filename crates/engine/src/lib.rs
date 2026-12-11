@@ -23,6 +23,7 @@ pub mod query_floor;
 pub mod queue;
 #[cfg(not(reifydb_single_threaded))]
 pub mod remote;
+pub mod row_sequence;
 pub mod run_tests;
 pub mod session;
 pub mod transaction;

@@ -15,7 +15,6 @@ use reifydb_core::{
 		catalog::{index::PrimaryKeyKey, object::ColumnPropertyKey},
 		column::{ColumnKey, ColumnSequenceKey, ColumnsKey},
 		partition::PartitionKey,
-		row::meta::RowSequenceKey,
 	},
 	return_internal_error,
 };
@@ -77,8 +76,6 @@ pub(crate) fn drop_object_catalog_metadata(
 		)?;
 		txn.remove(vec![(PrimaryKeyKey::new(pk_id).into(), None)])?;
 	}
-
-	txn.remove(vec![(RowSequenceKey::new(storage).into(), None)])?;
 
 	Ok(())
 }

@@ -33,6 +33,7 @@ use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
 	queue::{interceptor::QueueSchedulingInterceptor, wake::QueueWakeRegistry},
+	row_sequence::interceptor::RowSequenceDropInterceptor,
 	transaction::operation::completeness::CompletenessWriterImpl,
 	vm::{executor::Executor, plan_cache::PlanCacheListener, services::EngineConfig},
 };
@@ -144,6 +145,17 @@ impl StandardEngine {
 				single_for_interceptor.clone(),
 				wake_for_interceptor.clone(),
 				clock_for_interceptor.clone(),
+			)));
+		}));
+
+		let catalog_for_row_sequences = catalog.clone();
+		let single_for_row_sequences = single.clone();
+		let ctx_for_row_sequences = Arc::new(TransactionContext::system(config.runtime_context.clone()));
+		interceptors.add_late(Arc::new(move |interceptors: &mut Interceptors| {
+			interceptors.post_commit.add(Arc::new(RowSequenceDropInterceptor::new(
+				catalog_for_row_sequences.clone(),
+				single_for_row_sequences.clone(),
+				ctx_for_row_sequences.clone(),
 			)));
 		}));
 
