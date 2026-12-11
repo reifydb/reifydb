@@ -10,10 +10,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
 	interface::catalog::{config::ConfigKey, id::object::NamespaceId, namespace::Namespace},
-	key::{
-		config::ConfigStorageKey,
-		system::{SystemVersion, SystemVersionKey},
-	},
+	key::config::ConfigStorageKey,
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::{MultiVersionScope, store::CommitStore};
@@ -35,6 +32,7 @@ use reifydb_value::{
 use tracing::{info, warn};
 
 use crate::{
+	CatalogStore,
 	cache::{
 		CatalogCache,
 		load::{CatalogCacheLoader, config::load_configs},
@@ -95,18 +93,6 @@ pub fn bootstrap_root_namespaces(
 	eventbus: &EventBus,
 	runtime: &RuntimeContext,
 ) -> Result<(), ValueError> {
-	let version_key = SystemVersionKey {
-		version: SystemVersion::Storage,
-	}
-	.encode();
-	let mut version_txn =
-		single.begin_query(&Arc::new(TransactionContext::system(runtime.clone())), [&version_key])?;
-	let initialized = version_txn.get(&[version_key.clone()])?.remove(0).is_some();
-	drop(version_txn);
-	if initialized {
-		return Ok(());
-	}
-
 	let catalog_api = Catalog::new(catalog.clone());
 	let mut admin = AdminTransaction::new(
 		multi.begin_command(multi.generate_transaction_id())?,
@@ -115,6 +101,10 @@ pub fn bootstrap_root_namespaces(
 		Interceptors::default(),
 		Arc::new(TransactionContext::system(runtime.clone())),
 	);
+	if CatalogStore::find_namespace(&mut Transaction::Admin(&mut admin), NamespaceId::SYSTEM)?.is_some() {
+		admin.rollback()?;
+		return Ok(());
+	}
 	for namespace in [Namespace::system(), Namespace::default()] {
 		catalog_api.create_namespace_with_id(
 			&mut admin,
