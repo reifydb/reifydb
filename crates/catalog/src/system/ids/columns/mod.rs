@@ -191,6 +191,8 @@ pub mod relationships;
 
 pub mod queue_partitions;
 
+pub mod row_sequences;
+
 pub mod ringbuffers;
 
 pub mod primary_key_columns {

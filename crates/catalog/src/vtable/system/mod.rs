@@ -48,6 +48,7 @@ pub mod queues;
 pub mod relationships;
 pub mod ringbuffers;
 pub mod roles;
+pub mod row_sequences;
 pub mod row_shape_fields;
 pub mod row_shapes;
 pub mod sequences;

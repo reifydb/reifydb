@@ -115,6 +115,7 @@ impl VTableRegistry {
 	pub fn find_vtable(_rx: &mut Transaction<'_>, id: VTableId) -> Result<Option<Arc<VTable>>, ValueError> {
 		Ok(match id {
 			SEQUENCES => Some(SystemCatalog::get_system_sequences_table()),
+			ROW_SEQUENCES => Some(SystemCatalog::get_system_row_sequences_table()),
 			NAMESPACES => Some(SystemCatalog::get_system_namespaces_table()),
 			TABLES => Some(SystemCatalog::get_system_tables_table()),
 			VIEWS => Some(SystemCatalog::get_system_views_table()),
@@ -170,6 +171,7 @@ impl VTableRegistry {
 	pub fn list_vtables(_rx: &mut Transaction<'_>) -> Result<Vec<Arc<VTable>>, ValueError> {
 		Ok(vec![
 			SystemCatalog::get_system_sequences_table(),
+			SystemCatalog::get_system_row_sequences_table(),
 			SystemCatalog::get_system_namespaces_table(),
 			SystemCatalog::get_system_tables_table(),
 			SystemCatalog::get_system_views_table(),

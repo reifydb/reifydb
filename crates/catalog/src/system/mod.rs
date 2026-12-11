@@ -45,6 +45,7 @@ pub mod queues;
 pub mod relationships;
 pub mod ringbuffers;
 pub mod roles;
+pub mod row_sequences;
 pub mod row_shape_fields;
 pub mod row_shapes;
 pub mod sequence;
@@ -98,6 +99,7 @@ use procedures::{
 };
 use relationships::relationships;
 use roles::roles;
+use row_sequences::row_sequences;
 use row_shape_fields::row_shape_fields;
 use row_shapes::row_shapes;
 use sequence::sequences;
@@ -247,6 +249,10 @@ impl SystemCatalog {
 
 	pub fn get_system_queue_partitions_table() -> Arc<VTable> {
 		queue_partitions()
+	}
+
+	pub fn get_system_row_sequences_table() -> Arc<VTable> {
+		row_sequences()
 	}
 
 	pub fn get_system_row_shapes_table() -> Arc<VTable> {
