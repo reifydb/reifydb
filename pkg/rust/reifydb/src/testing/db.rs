@@ -149,7 +149,8 @@ impl TestDb {
 			if got >= want || Clock::Real.instant() >= deadline {
 				return got;
 			}
-			sleep(ValueDuration::from_milliseconds_const(20).to_std());
+			sleep(POLL_STEP.to_std());
+			advance_mock(&self.db);
 		}
 	}
 
@@ -158,10 +159,7 @@ impl TestDb {
 	}
 
 	pub fn await_all_flows(&self, timeout: impl Into<ValueDuration>) -> bool {
-		let progress = self.db.progress();
-		let target = progress.tx().current().expect("current commit version");
-		progress.reader()
-			.wait_for_flow_caught_up(target, timeout.into())
+		await_flows_caught_up(&self.db, timeout)
 			.unwrap_or_else(|e| panic!("awaiting deferred flows failed: {e}"))
 	}
 
@@ -284,6 +282,29 @@ impl AsEngine for TestDb {
 impl AsEngine for Database {
 	fn engine(&self) -> &StandardEngine {
 		self.engine()
+	}
+}
+
+const POLL_STEP: ValueDuration = ValueDuration::from_milliseconds_const(20);
+
+fn advance_mock(db: &Database) {
+	if let Some(mock) = db.engine().clock().as_mock() {
+		mock.advance_millis(POLL_STEP.to_std().as_millis() as u64);
+	}
+}
+
+pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -> Result<bool, ValueError> {
+	let progress = db.progress();
+	let target = progress.tx().current()?;
+	let deadline = Clock::Real.instant() + timeout.into();
+	loop {
+		if progress.reader().wait_for_flow_caught_up(target, POLL_STEP)? {
+			return Ok(true);
+		}
+		if Clock::Real.instant() >= deadline {
+			return Ok(false);
+		}
+		advance_mock(db);
 	}
 }
 

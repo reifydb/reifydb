@@ -3,7 +3,9 @@
 
 use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
-use reifydb::{Database, Params, RuntimeConfig, WithSubsystem, embedded as db_embedded};
+use reifydb::{
+	Database, Params, RuntimeConfig, WithSubsystem, embedded as db_embedded, testing::db::await_flows_caught_up,
+};
 use reifydb_testing::{testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
 use test_each_file::test_each_path;
@@ -63,10 +65,8 @@ impl testscript::runner::Runner for Runner {
 				}
 			}
 			"await" => {
-				let progress = self.instance.progress();
-				let target = progress.tx().current()?;
-				if !progress.reader().wait_for_flow_caught_up(
-					target,
+				if !await_flows_caught_up(
+					&self.instance,
 					ValueDuration::from_nanos_infallible(10_000_000_000),
 				)? {
 					return Err("flows did not catch up".into());

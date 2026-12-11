@@ -3,7 +3,9 @@
 
 use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
-use reifydb::{Database, RuntimeConfig, WithSubsystem, core::util::retry::retry, server};
+use reifydb::{
+	Database, RuntimeConfig, WithSubsystem, core::util::retry::retry, server, testing::db::await_flows_caught_up,
+};
 use reifydb_client::{GrpcClient, WireFormat};
 use reifydb_testing::{testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
@@ -77,10 +79,8 @@ impl testscript::runner::Runner for GrpcRunner {
 			}
 			"await" => {
 				let instance = self.instance.as_ref().ok_or("No instance available")?;
-				let progress = instance.progress();
-				let target = progress.tx().current()?;
-				if !progress.reader().wait_for_flow_caught_up(
-					target,
+				if !await_flows_caught_up(
+					instance,
 					ValueDuration::from_nanos_infallible(10_000_000_000),
 				)? {
 					return Err("flows did not catch up".into());

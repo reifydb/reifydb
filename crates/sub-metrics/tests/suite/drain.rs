@@ -89,11 +89,14 @@ fn executed_requests_drain_into_both_ringbuffers() {
 	));
 
 	// Poll, never a fixed sleep: under load the drain tick can land past any fixed wait.
+	// The flush timer runs on the engine mock clock, so without advancing it the drain never fires.
+	let mock_clock = test_engine.mock_clock();
 	let deadline = Instant::now() + StdDuration::from_secs(10);
 	while Instant::now() < deadline
 		&& (TestEngine::row_count(&test_engine.query("from system::metric::request_history")) < 1
 			|| TestEngine::row_count(&test_engine.query("from system::metric::statement_stats")) < 1)
 	{
+		mock_clock.advance_millis(10);
 		thread::sleep(StdDuration::from_millis(10));
 	}
 
