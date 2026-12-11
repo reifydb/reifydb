@@ -102,6 +102,7 @@ use reifydb_value::{
 use crate::{
 	cache::{binding::ProcedureBindings, column_block::SeriesBlocks},
 	error::CatalogError,
+	row_sequence::RowSequenceBlocks,
 };
 
 pub type MultiVersionBinding = MultiVersionContainer<Binding>;
@@ -276,6 +277,8 @@ pub struct CatalogCacheInner {
 	pub(crate) column_blocks: SkipMap<ColumnBlockId, MultiVersionColumnBlock>,
 	pub(crate) column_blocks_for_series: SkipMap<SeriesId, SeriesBlocks>,
 
+	pub(crate) row_sequences: RowSequenceBlocks,
+
 	pub(crate) write_lock: Mutex<()>,
 }
 
@@ -368,10 +371,15 @@ impl CatalogCache {
 			row_shapes: SkipMap::new(),
 			column_blocks: SkipMap::new(),
 			column_blocks_for_series: SkipMap::new(),
+			row_sequences: RowSequenceBlocks::new(),
 			write_lock: Mutex::new(()),
 		};
 
 		Self(Arc::new(inner))
+	}
+
+	pub fn row_sequences(&self) -> &RowSequenceBlocks {
+		&self.0.row_sequences
 	}
 
 	pub fn get_config_at(&self, key: ConfigKey, version: CommitVersion) -> Value {

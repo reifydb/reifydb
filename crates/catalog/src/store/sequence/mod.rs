@@ -7,7 +7,6 @@ pub mod flow;
 pub mod generator;
 pub mod get;
 pub mod list;
-pub mod row;
 pub mod sink;
 pub mod source;
 pub mod system;

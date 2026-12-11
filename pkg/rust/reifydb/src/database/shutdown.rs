@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
 #[cfg(all(feature = "sub_flow", not(reifydb_single_threaded)))]
 use std::thread::sleep;
 
-use reifydb_runtime::shutdown::{Shutdown, ShutdownErrors};
+use reifydb_runtime::{
+	context::transaction::TransactionContext,
+	shutdown::{Shutdown, ShutdownErrors},
+};
 use reifydb_store_multi::MultiStore;
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
@@ -53,6 +57,12 @@ impl Database {
 	fn flush_stores(&self, errors: &mut ShutdownErrors) {
 		self.settle_stopped_actors();
 		errors.step("commits", self.engine.multi().stop_commits().map(|_| ()));
+
+		let ctx = Arc::new(TransactionContext::system(self.engine.runtime_context().clone()));
+		errors.step(
+			"row sequences",
+			self.engine.catalog().write_back_row_sequences(self.engine.single(), &ctx),
+		);
 
 		if let Some(multi_store) = self.engine.ioc().try_resolve::<MultiStore>() {
 			match self.engine.saved_lookup_floor() {

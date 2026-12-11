@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::interface::catalog::{
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
@@ -9,8 +11,10 @@ use reifydb_core::interface::catalog::{
 		object::TableId,
 	},
 	object::ObjectId,
+	storage::StorageId,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, row_number::RowNumber},
@@ -20,7 +24,8 @@ use tracing::instrument;
 use crate::{
 	CatalogStore,
 	catalog::Catalog,
-	store::sequence::{Sequence, column::ColumnSequence, generator::SequenceTransaction, row::RowSequence},
+	row_sequence::storage::{SingleRowSequenceStorage, TxnRowSequenceStorage},
+	store::sequence::{Sequence, column::ColumnSequence, generator::SequenceTransaction},
 };
 
 impl Catalog {
@@ -36,7 +41,7 @@ impl Catalog {
 		table: TableId,
 		count: u64,
 	) -> Result<Vec<RowNumber>, ValueError> {
-		RowSequence::next_row_number_batch(txn, table, count)
+		self.reserve_row_number_batch(txn, StorageId::from(table), count)
 	}
 
 	#[instrument(name = "catalog::sequence::reserve_ringbuffer_row_numbers", level = "trace", skip(self, txn))]
@@ -46,7 +51,7 @@ impl Catalog {
 		ringbuffer: RingBufferId,
 		count: u64,
 	) -> Result<RowNumber, ValueError> {
-		RowSequence::reserve_ringbuffer_row_numbers(txn, ringbuffer, count)
+		self.reserve_row_numbers(txn, StorageId::from(ringbuffer), count).map(RowNumber)
 	}
 
 	#[instrument(name = "catalog::sequence::reserve_series_row_numbers", level = "trace", skip(self, txn))]
@@ -56,7 +61,7 @@ impl Catalog {
 		series: SeriesId,
 		count: u64,
 	) -> Result<RowNumber, ValueError> {
-		RowSequence::reserve_series_row_numbers(txn, series, count)
+		self.reserve_row_numbers(txn, StorageId::series(series), count).map(RowNumber)
 	}
 
 	#[instrument(name = "catalog::sequence::next_row_number_batch_for_queue", level = "trace", skip(self, txn))]
@@ -66,7 +71,45 @@ impl Catalog {
 		queue: QueueId,
 		count: u64,
 	) -> Result<Vec<RowNumber>, ValueError> {
-		RowSequence::next_row_number_batch_for_queue(txn, queue, count)
+		self.reserve_row_number_batch(txn, StorageId::from(queue), count)
+	}
+
+	#[instrument(name = "catalog::sequence::write_back_row_sequences", level = "debug", skip_all)]
+	pub fn write_back_row_sequences(
+		&self,
+		single: &SingleTransaction,
+		ctx: &Arc<TransactionContext>,
+	) -> Result<(), ValueError> {
+		self.cache.row_sequences.write_back(&mut SingleRowSequenceStorage::new(single, ctx))
+	}
+
+	#[instrument(name = "catalog::sequence::forget_row_sequence", level = "debug", skip(self, single))]
+	pub fn forget_row_sequence(
+		&self,
+		single: Option<(&SingleTransaction, &Arc<TransactionContext>)>,
+		storage: StorageId,
+	) -> Result<(), ValueError> {
+		let mut store = single.map(|(single, ctx)| SingleRowSequenceStorage::new(single, ctx));
+		self.cache.row_sequences.forget(store.as_mut(), storage)
+	}
+
+	fn reserve_row_numbers(
+		&self,
+		txn: &mut impl SequenceTransaction,
+		storage: StorageId,
+		count: u64,
+	) -> Result<u64, ValueError> {
+		self.cache.row_sequences.reserve(&mut TxnRowSequenceStorage(txn), storage, count)
+	}
+
+	fn reserve_row_number_batch(
+		&self,
+		txn: &mut impl SequenceTransaction,
+		storage: StorageId,
+		count: u64,
+	) -> Result<Vec<RowNumber>, ValueError> {
+		let first = self.reserve_row_numbers(txn, storage, count)?;
+		Ok((0..count).map(|offset| RowNumber(first + offset)).collect())
 	}
 
 	#[instrument(name = "catalog::sequence::column_sequence_next_values", level = "trace", skip(self, txn, object))]
