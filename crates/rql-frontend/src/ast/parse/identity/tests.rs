@@ -288,8 +288,8 @@ fn test_create_user_attribute() {
 		panic!("expected CreateIdentityAttribute")
 	};
 	assert_eq!(attribute.name.text(), "org_id");
-	let AstType::Unconstrained(ty) = &attribute.value_type else {
-		panic!("expected unconstrained type")
+	let AstType::Named(ty) = &attribute.value_type else {
+		panic!("expected named type")
 	};
 	assert_eq!(ty.text(), "utf8");
 }
@@ -310,8 +310,8 @@ fn test_create_user_attribute_lowercase() {
 		panic!("expected CreateIdentityAttribute")
 	};
 	assert_eq!(attribute.name.text(), "org_id");
-	let AstType::Unconstrained(ty) = &attribute.value_type else {
-		panic!("expected unconstrained type")
+	let AstType::Named(ty) = &attribute.value_type else {
+		panic!("expected named type")
 	};
 	assert_eq!(ty.text(), "int32");
 }

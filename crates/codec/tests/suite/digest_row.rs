@@ -19,11 +19,11 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 }
 
 fn option(ty: ValueType) -> TypeConstraint {
-	TypeConstraint::unconstrained(ty).optional_if(true)
+	TypeConstraint::optional_of(ty)
 }
 
 fn bare(ty: ValueType) -> TypeConstraint {
-	TypeConstraint::unconstrained(ty)
+	TypeConstraint::of(ty)
 }
 
 fn digest_of(inner: ValueType, accuracy: u32, values: impl IntoIterator<Item = Value>) -> Digest {

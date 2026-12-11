@@ -14,7 +14,7 @@ use reifydb_value::{
 };
 
 fn ts_fields() -> Vec<RowShapeField> {
-	vec![RowShapeField::unconstrained("timestamp", ValueType::Int64)]
+	vec![RowShapeField::of("timestamp", ValueType::Int64)]
 }
 
 pub fn window_layout() -> Result<RowLayout, ValueError> {

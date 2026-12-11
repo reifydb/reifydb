@@ -108,7 +108,7 @@ fn column(name: &str, ty: ValueType) -> Column {
 	Column {
 		id: ColumnId(1),
 		name: name.into(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		index: ColumnIndex(0),
 		auto_increment: false,

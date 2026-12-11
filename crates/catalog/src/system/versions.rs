@@ -24,7 +24,7 @@ pub fn versions() -> Arc<VTable> {
 				Column {
 					id: NAME,
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn versions() -> Arc<VTable> {
 				Column {
 					id: VERSION,
 					name: "version".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn versions() -> Arc<VTable> {
 				Column {
 					id: DESCRIPTION,
 					name: "description".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn versions() -> Arc<VTable> {
 				Column {
 					id: KIND,
 					name: "kind".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,

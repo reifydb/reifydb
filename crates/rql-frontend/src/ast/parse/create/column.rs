@@ -194,12 +194,12 @@ impl<'bump> Parser<'bump> {
 		}
 
 		if !self.is_eof() && self.current()?.is_operator(Operator::OpenParen) {
-			Ok(AstType::Constrained {
+			Ok(AstType::Parameterized {
 				name: ty_token.fragment,
 				params: self.parse_type_parameters()?,
 			})
 		} else {
-			Ok(AstType::Unconstrained(ty_token.fragment))
+			Ok(AstType::Named(ty_token.fragment))
 		}
 	}
 
@@ -266,12 +266,12 @@ impl<'bump> Parser<'bump> {
 				name: name_token.fragment,
 			}
 		} else if !self.is_eof() && self.current()?.is_operator(Operator::OpenParen) {
-			AstType::Constrained {
+			AstType::Parameterized {
 				name: ty_token.fragment,
 				params: self.parse_type_parameters()?,
 			}
 		} else {
-			AstType::Unconstrained(ty_token.fragment)
+			AstType::Named(ty_token.fragment)
 		};
 
 		let properties = if !self.is_eof() && self.current()?.is_keyword(Keyword::With) {

@@ -81,7 +81,7 @@ fn column(ordinal: u8, name: &str, constraint: TypeConstraint, dictionary_id: Op
 }
 
 fn plain_symbol() -> Column {
-	column(0, "sym", TypeConstraint::unconstrained(ValueType::Utf8), None)
+	column(0, "sym", TypeConstraint::of(ValueType::Utf8), None)
 }
 
 fn view(symbol: Column, sort: Vec<ViewSortKey>, partition_by: &[&str]) -> View {
@@ -90,7 +90,7 @@ fn view(symbol: Column, sort: Vec<ViewSortKey>, partition_by: &[&str]) -> View {
 		namespace: NamespaceId(1),
 		name: "positions".to_string(),
 		kind: ViewKind::Transactional,
-		columns: vec![symbol, column(1, "qty", TypeConstraint::unconstrained(ValueType::Int64), None)],
+		columns: vec![symbol, column(1, "qty", TypeConstraint::of(ValueType::Int64), None)],
 		primary_key: None,
 		partition_by: partition_by.iter().map(|name| name.to_string()).collect(),
 		sort,

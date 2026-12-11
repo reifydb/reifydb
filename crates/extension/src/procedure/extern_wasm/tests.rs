@@ -23,10 +23,7 @@ use super::{checked_output, decoded_output};
 fn guest_bytes() -> Vec<u8> {
 	let shape = RowShape::new(
 		RowFamily::Pod,
-		vec![
-			RowShapeField::unconstrained("n", ValueType::Int32),
-			RowShapeField::unconstrained("s", ValueType::Utf8),
-		],
+		vec![RowShapeField::of("n", ValueType::Int32), RowShapeField::of("s", ValueType::Utf8)],
 	);
 	let rows: Vec<Row> = (0..2)
 		.map(|i| {
@@ -107,7 +104,7 @@ fn versioned(fill: u8, version: u8) -> Uuid {
 }
 
 fn one_column_bytes(value_type: ValueType, values: Vec<Value>) -> Vec<u8> {
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("u", value_type)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("u", value_type)]);
 	let rows: Vec<Row> =
 		values.into_iter().map(|value| Row::new(Default::default(), [value].into_iter().collect())).collect();
 	encode_rows(&shape, &rows).unwrap()

@@ -7,10 +7,7 @@ use reifydb_value::value::value_type::ValueType;
 use super::*;
 
 fn shape(fields: &[(&str, ValueType)]) -> RowShape {
-	RowShape::new(
-		RowFamily::Table,
-		fields.iter().map(|(n, t)| RowShapeField::unconstrained(*n, t.clone())).collect(),
-	)
+	RowShape::new(RowFamily::Table, fields.iter().map(|(n, t)| RowShapeField::of(*n, t.clone())).collect())
 }
 
 fn content(values: &[(&str, Value)]) -> RowContent {

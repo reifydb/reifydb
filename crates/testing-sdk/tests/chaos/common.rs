@@ -45,13 +45,13 @@ impl OperatorMetadata for PassthroughOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
 		},
@@ -90,13 +90,13 @@ impl OperatorMetadata for DoubleInsertOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
 		},
@@ -137,13 +137,13 @@ impl OperatorMetadata for SwallowsRemoveOperator {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Uint64),
 			description: "k",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64).optional_if(true),
+			type_constraint: TypeConstraint::optional_of(ValueType::Float64),
 			description: "v",
 			dictionary_of: None,
 		},
@@ -203,10 +203,7 @@ fn emit_remove(ctx: &mut impl GuestEmitContext, diff: &impl DiffView) -> Result<
 pub fn simple_kv_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
-		vec![
-			RowShapeField::unconstrained("k", ValueType::Uint64),
-			RowShapeField::unconstrained("v", ValueType::Float64),
-		],
+		vec![RowShapeField::of("k", ValueType::Uint64), RowShapeField::of("v", ValueType::Float64)],
 	)
 }
 
@@ -214,11 +211,11 @@ pub fn wide_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("base", ValueType::Utf8),
-			RowShapeField::unconstrained("quote", ValueType::Utf8),
-			RowShapeField::unconstrained("slot", ValueType::Uint64),
-			RowShapeField::unconstrained("vol", ValueType::Float64),
-			RowShapeField::unconstrained("price", ValueType::Float64),
+			RowShapeField::of("base", ValueType::Utf8),
+			RowShapeField::of("quote", ValueType::Utf8),
+			RowShapeField::of("slot", ValueType::Uint64),
+			RowShapeField::of("vol", ValueType::Float64),
+			RowShapeField::of("price", ValueType::Float64),
 		],
 	)
 }

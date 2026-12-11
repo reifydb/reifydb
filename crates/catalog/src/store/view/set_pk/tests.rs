@@ -27,7 +27,7 @@ fn test_set_view_primary_key() {
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("id"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+				constraint: TypeConstraint::of(ValueType::Uint64),
 				dictionary_id: None,
 			}],
 			storage: ViewStorage::default(),

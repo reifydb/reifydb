@@ -24,7 +24,7 @@ pub fn bindings_grpc() -> Arc<VTable> {
 			Column {
 				id: RPC_NAME,
 				name: "rpc_name".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				index: ColumnIndex(4),
 				auto_increment: false,
@@ -33,7 +33,7 @@ pub fn bindings_grpc() -> Arc<VTable> {
 			Column {
 				id: FORMAT,
 				name: "format".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				index: ColumnIndex(5),
 				auto_increment: false,

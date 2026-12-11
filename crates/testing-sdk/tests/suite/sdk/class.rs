@@ -239,7 +239,7 @@ fn an_unmanaged_operator_accepts_a_drop_and_refuses_a_forget_next_to_it() {
 }
 
 fn input_fields() -> Vec<RowShapeField> {
-	vec![RowShapeField::unconstrained("k", ValueType::Int32)]
+	vec![RowShapeField::of("k", ValueType::Int32)]
 }
 
 fn timed_row(number: u64) -> Vec<Row> {

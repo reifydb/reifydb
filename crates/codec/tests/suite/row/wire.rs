@@ -13,8 +13,7 @@ use reifydb_codec::{
 	},
 };
 use reifydb_value::value::{
-	Value, blob::Blob, constraint::TypeConstraint, datetime::DateTime, decimal::Decimal, uuid::Uuid7,
-	value_type::ValueType,
+	Value, blob::Blob, datetime::DateTime, decimal::Decimal, uuid::Uuid7, value_type::ValueType,
 };
 use smallvec::SmallVec;
 use uuid::Uuid;
@@ -22,10 +21,7 @@ use uuid::Uuid;
 fn pod_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Pod,
-		vec![
-			RowShapeField::unconstrained("x", ValueType::Int32),
-			RowShapeField::unconstrained("y", ValueType::Int32),
-		],
+		vec![RowShapeField::of("x", ValueType::Int32), RowShapeField::of("y", ValueType::Int32)],
 	)
 }
 
@@ -33,12 +29,12 @@ fn table_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("name", ValueType::Utf8),
-			RowShapeField::new("maybe", TypeConstraint::unconstrained(ValueType::Int64).optional_if(true)),
-			RowShapeField::unconstrained("blob", ValueType::Blob),
-			RowShapeField::unconstrained("amount", ValueType::DECIMAL),
-			RowShapeField::unconstrained("at", ValueType::DateTime),
-			RowShapeField::unconstrained("id", ValueType::Uuid7),
+			RowShapeField::of("name", ValueType::Utf8),
+			RowShapeField::optional_of("maybe", ValueType::Int64),
+			RowShapeField::of("blob", ValueType::Blob),
+			RowShapeField::of("amount", ValueType::DECIMAL),
+			RowShapeField::of("at", ValueType::DateTime),
+			RowShapeField::of("id", ValueType::Uuid7),
 		],
 	)
 }
@@ -156,7 +152,7 @@ fn decoded_shape_keeps_the_fingerprint_of_n_fields() {
 	// A fingerprint recomputed or dropped on decode would no longer match the shape the rows were written with.
 	for count in [1usize, 8, 9, 40] {
 		let fields: Vec<RowShapeField> =
-			(0..count).map(|i| RowShapeField::unconstrained(format!("f{i}"), ValueType::Int64)).collect();
+			(0..count).map(|i| RowShapeField::of(format!("f{i}"), ValueType::Int64)).collect();
 		let shape = RowShape::new(RowFamily::Pod, fields);
 		let rows = vec![row((0..count).map(|i| Value::Int64(i as i64)).collect())];
 		let (decoded, decoded_rows) = decode_rows(&encode_rows(&shape, &rows).unwrap()).unwrap();

@@ -18,7 +18,7 @@ use crate::row::{
 fn shape(field_count: usize) -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
-		(0..field_count).map(|i| RowShapeField::unconstrained(format!("f{i}"), ValueType::Uint64)).collect(),
+		(0..field_count).map(|i| RowShapeField::of(format!("f{i}"), ValueType::Uint64)).collect(),
 	)
 }
 

@@ -107,10 +107,7 @@ impl Model<GuestRow> for RecordingModel {
 }
 
 fn shape(fields: &[(&str, ValueType)]) -> RowShape {
-	RowShape::new(
-		RowFamily::Table,
-		fields.iter().map(|(n, t)| RowShapeField::unconstrained(*n, t.clone())).collect(),
-	)
+	RowShape::new(RowFamily::Table, fields.iter().map(|(n, t)| RowShapeField::of(*n, t.clone())).collect())
 }
 
 fn schema_with(key_strategy: KeyStrategy) -> Arc<ChaosSchema> {

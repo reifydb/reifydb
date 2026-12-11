@@ -242,7 +242,7 @@ fn get_row_shape_loads_from_state_when_cache_is_cold() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(21);
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
 
 	let writer = Store::new(JoinSide::Left, Vec::new());
 	writer.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
@@ -260,7 +260,7 @@ fn each_side_keeps_its_own_shape_under_one_root_group_keyspace() {
 	let left = Store::new(JoinSide::Left, Vec::new());
 	let right = Store::new(JoinSide::Right, Vec::new());
 
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
 	left.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
 
 	let cold_right = Store::new(JoinSide::Right, Vec::new());
@@ -283,7 +283,7 @@ fn one_operator_writing_a_shape_does_not_stand_in_for_another_operators_write() 
 	let second = OperatorId(61);
 	let store = Store::new(JoinSide::Left, Vec::new());
 
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
 	store.set_row_shape(&mut b(&mut txn, first), &shape).unwrap();
 	store.set_row_shape(&mut b(&mut txn, second), &shape).unwrap();
 
@@ -394,13 +394,10 @@ fn set_row_shape_second_distinct_shape_survives_a_cold_instance() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(24);
-	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
+	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
 	let wide = RowShape::new(
 		RowFamily::Pod,
-		vec![
-			RowShapeField::unconstrained("f0", ValueType::Int32),
-			RowShapeField::unconstrained("f1", ValueType::Utf8),
-		],
+		vec![RowShapeField::of("f0", ValueType::Int32), RowShapeField::of("f1", ValueType::Utf8)],
 	);
 
 	let writer = Store::new(JoinSide::Right, Vec::new());

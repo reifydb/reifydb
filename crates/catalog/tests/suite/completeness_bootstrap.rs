@@ -31,7 +31,7 @@ fn column(name: &str, ty: ValueType) -> TableColumnToCreate {
 	TableColumnToCreate {
 		name: Fragment::internal(name),
 		fragment: Fragment::internal(name),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		auto_increment: false,
 		dictionary_id: None,

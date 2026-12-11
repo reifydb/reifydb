@@ -206,7 +206,7 @@ pub fn bootstrap_system_procedures(
 
 	let rql_query_param = || ProcedureParam {
 		name: "query".to_string(),
-		param_type: TypeConstraint::unconstrained(ValueType::Utf8),
+		param_type: TypeConstraint::of(ValueType::Utf8),
 	};
 
 	let graphql_namespace = ensure_namespace(
@@ -232,11 +232,11 @@ pub fn bootstrap_system_procedures(
 			params: vec![
 				ProcedureParam {
 					name: "key".to_string(),
-					param_type: TypeConstraint::unconstrained(ValueType::Utf8),
+					param_type: TypeConstraint::of(ValueType::Utf8),
 				},
 				ProcedureParam {
 					name: "value".to_string(),
-					param_type: TypeConstraint::unconstrained(ValueType::Any),
+					param_type: TypeConstraint::of(ValueType::Any),
 				},
 			],
 			return_type: None,
@@ -255,11 +255,11 @@ pub fn bootstrap_system_procedures(
 			params: vec![
 				ProcedureParam {
 					name: "objects".to_string(),
-					param_type: TypeConstraint::unconstrained(ValueType::Any),
+					param_type: TypeConstraint::of(ValueType::Any),
 				},
 				ProcedureParam {
 					name: "complete_through".to_string(),
-					param_type: TypeConstraint::unconstrained(ValueType::DateTime),
+					param_type: TypeConstraint::of(ValueType::DateTime),
 				},
 			],
 			return_type: None,
@@ -298,7 +298,7 @@ pub fn bootstrap_system_procedures(
 			name: "explain".to_string(),
 			params: vec![ProcedureParam {
 				name: "query".to_string(),
-				param_type: TypeConstraint::unconstrained(ValueType::Utf8),
+				param_type: TypeConstraint::of(ValueType::Utf8),
 			}],
 			return_type: None,
 			handler_name: "graphql::explain".to_string(),

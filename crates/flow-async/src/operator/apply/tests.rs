@@ -541,9 +541,9 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
 }
 
 fn declared() -> Option<RowLayout> {
-	let id = TypeConstraint::unconstrained(ValueType::DictionaryId);
-	let maybe = TypeConstraint::unconstrained(ValueType::DictionaryId).optional_if(true);
-	let n = TypeConstraint::unconstrained(ValueType::Uint64);
+	let id = TypeConstraint::of(ValueType::DictionaryId);
+	let maybe = TypeConstraint::optional_of(ValueType::DictionaryId);
+	let n = TypeConstraint::of(ValueType::Uint64);
 	declared_layout([("base", &id), ("quote", &maybe), ("n", &n)]).unwrap()
 }
 

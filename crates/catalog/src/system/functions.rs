@@ -24,7 +24,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: NAME,
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: NAMESPACE,
 					name: "namespace".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: KIND,
 					name: "kind".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: ARGS_MIN,
 					name: "min_args".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: ARGS_MAX,
 					name: "max_args".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -69,7 +69,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: DESCRIPTION,
 					name: "description".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,
@@ -78,7 +78,7 @@ pub fn functions() -> Arc<VTable> {
 				Column {
 					id: ALIAS_OF,
 					name: "alias_of".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,

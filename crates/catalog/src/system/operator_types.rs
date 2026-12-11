@@ -24,7 +24,7 @@ pub fn operator_types() -> Arc<VTable> {
 				Column {
 					id: ColumnId(1),
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::of(ValueType::Uint8),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn operator_types() -> Arc<VTable> {
 				Column {
 					id: ColumnId(2),
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

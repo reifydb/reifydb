@@ -22,10 +22,7 @@ use super::*;
 use crate::builders::{TestOperatorRowBuilder, row_layout};
 
 fn fields() -> Vec<RowShapeField> {
-	vec![
-		RowShapeField::unconstrained("k", ValueType::Uint64),
-		RowShapeField::unconstrained("v", ValueType::Float64),
-	]
+	vec![RowShapeField::of("k", ValueType::Uint64), RowShapeField::of("v", ValueType::Float64)]
 }
 
 fn build_row(rn: u64, k: u64, v: f64) -> Row {
@@ -106,9 +103,9 @@ fn empty_history_yields_empty_table() {
 #[test]
 fn multi_column_output_key() {
 	let s = vec![
-		RowShapeField::unconstrained("base", ValueType::Uint64),
-		RowShapeField::unconstrained("quote", ValueType::Uint64),
-		RowShapeField::unconstrained("v", ValueType::Float64),
+		RowShapeField::of("base", ValueType::Uint64),
+		RowShapeField::of("quote", ValueType::Uint64),
+		RowShapeField::of("v", ValueType::Float64),
 	];
 	fn r(s: &[RowShapeField], rn: u64, base: u64, quote: u64, v: f64) -> Row {
 		TestOperatorRowBuilder::new(RowNumber(rn))
@@ -169,9 +166,9 @@ fn materialize_batches_inserts_updates_removes() {
 #[test]
 fn datetime_and_duration_columns_survive_materialization() {
 	let s = vec![
-		RowShapeField::unconstrained("window_start", ValueType::DateTime),
-		RowShapeField::unconstrained("window_duration", ValueType::Duration),
-		RowShapeField::unconstrained("v", ValueType::Float64),
+		RowShapeField::of("window_start", ValueType::DateTime),
+		RowShapeField::of("window_duration", ValueType::Duration),
+		RowShapeField::of("v", ValueType::Float64),
 	];
 	let window_start = DateTime::from_epoch_secs(1_700_000_000).unwrap();
 	let window_duration = Duration::from_seconds(60).unwrap();
@@ -202,9 +199,9 @@ fn datetime_and_duration_columns_survive_materialization() {
 #[test]
 fn date_and_time_columns_survive_materialization() {
 	let s = vec![
-		RowShapeField::unconstrained("window_date", ValueType::Date),
-		RowShapeField::unconstrained("window_time", ValueType::Time),
-		RowShapeField::unconstrained("v", ValueType::Float64),
+		RowShapeField::of("window_date", ValueType::Date),
+		RowShapeField::of("window_time", ValueType::Time),
+		RowShapeField::of("v", ValueType::Float64),
 	];
 	let window_date = Date::new(2024, 3, 15).unwrap();
 	let window_time = Time::new(14, 30, 45, 0).unwrap();

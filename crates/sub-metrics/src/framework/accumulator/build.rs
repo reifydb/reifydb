@@ -209,7 +209,7 @@ fn same_family(value: &Value, declared: &ValueType) -> bool {
 
 fn coerced(mut value: Value, declared: &ValueType) -> Result<Value, ValueError> {
 	if same_family(&value, declared) {
-		TypeConstraint::unconstrained(declared.clone()).coerce(&mut value)?;
+		TypeConstraint::of(declared.clone()).coerce(&mut value)?;
 	}
 	Ok(value)
 }

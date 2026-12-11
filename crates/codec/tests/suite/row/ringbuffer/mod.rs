@@ -11,10 +11,7 @@ use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::RingBuffer,
-		vec![
-			RowShapeField::unconstrained("id", ValueType::Int32),
-			RowShapeField::unconstrained("payload", ValueType::Int32),
-		],
+		vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
 	)
 }
 
@@ -141,6 +138,5 @@ fn thawing_a_stored_row_moves_updated_at_and_leaves_created_at_alone() {
 #[should_panic(expected = "allocate_ringbuffer on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_ringbuffer_row() {
 	// A table shape is the same width and the same layout, so the row would differ only in its fingerprint.
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("id", ValueType::Int32)])
-		.allocate_ringbuffer();
+	RowShape::new(RowFamily::Table, vec![RowShapeField::of("id", ValueType::Int32)]).allocate_ringbuffer();
 }

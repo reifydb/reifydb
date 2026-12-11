@@ -24,7 +24,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: SHAPE_FINGERPRINT,
 					name: "fingerprint".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: FIELD_INDEX,
 					name: "field_index".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
+					constraint: TypeConstraint::of(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: NAME,
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: TYPE,
 					name: "type".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: OFFSET,
 					name: "offset".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+					constraint: TypeConstraint::of(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -69,7 +69,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: SIZE,
 					name: "size".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+					constraint: TypeConstraint::of(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,

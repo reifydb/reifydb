@@ -53,7 +53,7 @@ fn refuse_lost_scale(mut value: Value, target: &ValueType, fragment: &impl LazyF
 	if !loses_scale(&value, target) {
 		return Ok(());
 	}
-	let exact = TypeConstraint::unconstrained(ValueType::decimal(Precision::MAX, *scale));
+	let exact = TypeConstraint::of(ValueType::decimal(Precision::MAX, *scale));
 	exact.coerce(&mut value).map_err(|mut e| {
 		e.0.fragment = fragment.fragment();
 		e

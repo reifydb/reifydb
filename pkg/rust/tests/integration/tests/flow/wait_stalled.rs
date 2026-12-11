@@ -108,7 +108,7 @@ impl OperatorMetadata for Wedged {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "id",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
+		type_constraint: TypeConstraint::of(ValueType::Int32),
 		description: "Never emitted",
 		dictionary_of: None,
 	}];

@@ -39,8 +39,8 @@ fn batch() -> LaidRows {
 		])
 		.with_fields(vec![
 			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
-			RowShapeField::unconstrained("loose", ValueType::DictionaryId),
-			RowShapeField::unconstrained("price", ValueType::Float64),
+			RowShapeField::of("loose", ValueType::DictionaryId),
+			RowShapeField::of("price", ValueType::Float64),
 		])
 		.build();
 	row_batch(&row).unwrap()
@@ -55,7 +55,7 @@ fn bound_batch() -> LaidRows {
 		.with_values(vec![Value::DictionaryId(DictionaryEntryId::U32(3)), Value::float64(1.5)])
 		.with_fields(vec![
 			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
-			RowShapeField::unconstrained("price", ValueType::Float64),
+			RowShapeField::of("price", ValueType::Float64),
 		])
 		.build();
 	row_batch(&row).unwrap()

@@ -288,14 +288,11 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
 		let procedure = catalog.find_procedure_by_name(ns, "p").unwrap();
-		assert_eq!(
-			procedure.params()[0].param_type,
-			TypeConstraint::unconstrained(digest(ValueType::Float64, 10_000))
-		);
+		assert_eq!(procedure.params()[0].param_type, TypeConstraint::of(digest(ValueType::Float64, 10_000)));
 		for (sumtype, expected) in [
-			("e", TypeConstraint::unconstrained(digest(ValueType::Int32, 20_000))),
-			("ev", TypeConstraint::unconstrained(digest(ValueType::Uint64, 30_000))),
-			("tg", TypeConstraint::unconstrained(digest(ValueType::Duration, 40_000)).optional_if(true)),
+			("e", TypeConstraint::of(digest(ValueType::Int32, 20_000))),
+			("ev", TypeConstraint::of(digest(ValueType::Uint64, 30_000))),
+			("tg", TypeConstraint::optional_of(digest(ValueType::Duration, 40_000))),
 		] {
 			let found = catalog.find_sumtype_by_name(ns, sumtype).unwrap();
 			assert_eq!(found.variants[0].fields[0].field_type, expected);

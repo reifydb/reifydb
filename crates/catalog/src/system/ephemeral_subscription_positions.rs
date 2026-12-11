@@ -24,7 +24,7 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 				Column {
 					id: EPHEMERAL_SUBSCRIPTION_ID,
 					name: "ephemeral_subscription_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 				Column {
 					id: OBJECT_ID,
 					name: "object_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 				Column {
 					id: LAG,
 					name: "lag".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,

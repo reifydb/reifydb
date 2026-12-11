@@ -391,8 +391,8 @@ fn fixture(specs: &[Spec]) -> Fixture {
 			name: Fragment::internal(spec.name),
 			fragment: Fragment::internal(spec.name),
 			constraint: match spec.target.optional {
-				true => TypeConstraint::unconstrained(spec.target.value_type.clone()).optional_if(true),
-				false => TypeConstraint::unconstrained(spec.target.value_type.clone()),
+				true => TypeConstraint::optional_of(spec.target.value_type.clone()),
+				false => TypeConstraint::of(spec.target.value_type.clone()),
 			},
 			properties: vec![],
 			auto_increment: spec.auto_increment,
@@ -595,14 +595,14 @@ fn stored_partitions(columns: &[PartitionColumn]) -> Vec<Partition> {
 }
 
 fn partition_cases() -> Vec<Vec<PartitionColumn>> {
-	let plain = TypeConstraint::unconstrained;
+	let plain = TypeConstraint::of;
 	let utf8 = || -> PartitionColumn {
 		("s", plain(ValueType::Utf8), ["a", "b", "a", "c", "b"].into_iter().map(Value::utf8).collect())
 	};
 	let optional_int = || -> PartitionColumn {
 		(
 			"o",
-			TypeConstraint::unconstrained(ValueType::Int32).optional_if(true),
+			TypeConstraint::optional_of(ValueType::Int32),
 			vec![Value::Int32(1), Value::none(), Value::Int32(1), Value::none(), Value::Int32(2)],
 		)
 	};
@@ -612,7 +612,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 		vec![optional_int()],
 		vec![(
 			"u",
-			TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
+			TypeConstraint::optional_of(ValueType::Utf8),
 			vec![Value::none(), Value::utf8("x"), Value::none(), Value::utf8("y"), Value::utf8("x")],
 		)],
 		vec![(
@@ -657,7 +657,7 @@ fn each_distinct_partition_is_listed_once_in_first_seen_order() {
 	// a repeated or reordered distinct partition costs a registry read per row and misreports collisions.
 	let columns: [PartitionColumn; 1] = [(
 		"s",
-		TypeConstraint::unconstrained(ValueType::Utf8),
+		TypeConstraint::of(ValueType::Utf8),
 		["b", "a", "b", "c", "a"].into_iter().map(Value::utf8).collect(),
 	)];
 	let of = |s: &str| Partition::of(&[Value::utf8(s)]);

@@ -22,7 +22,7 @@ use crate::{
 };
 
 static REGISTRY_SHAPE: LazyLock<RowShape> =
-	LazyLock::new(|| RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("values", ValueType::Blob)]));
+	LazyLock::new(|| RowShape::new(RowFamily::Pod, vec![RowShapeField::of("values", ValueType::Blob)]));
 
 #[derive(Debug, Default)]
 pub struct BatchPartitions {

@@ -51,7 +51,7 @@ fn columns() -> Vec<Column> {
 	vec![Column {
 		id: ColumnId(1),
 		name: "v".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		constraint: TypeConstraint::of(ValueType::Int64),
 		properties: Vec::new(),
 		index: ColumnIndex(0),
 		auto_increment: false,

@@ -83,7 +83,7 @@ fn value_codec_and_rbcf_any_column_round_trip_identically() {
 fn value_codec_and_row_any_field_round_trip_identically() {
 	use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 
-	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("v", ValueType::Any)]);
+	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::of("v", ValueType::Any)]);
 	for value in cross_codec_values() {
 		let mut row = shape.allocate_table();
 		let wrapped = Value::Any(Box::new(value.clone()));
@@ -137,10 +137,10 @@ fn constraint_extern_c_round_trips_base_types() {
 	};
 
 	let constraints = [
-		TypeConstraint::unconstrained(ValueType::Bool),
-		TypeConstraint::unconstrained(ValueType::Int32),
-		TypeConstraint::unconstrained(ValueType::Utf8),
-		TypeConstraint::unconstrained(ValueType::Duration).optional_if(true),
+		TypeConstraint::of(ValueType::Bool),
+		TypeConstraint::of(ValueType::Int32),
+		TypeConstraint::of(ValueType::Utf8),
+		TypeConstraint::optional_of(ValueType::Duration),
 	];
 	for tc in constraints {
 		let mut extern_c = Vec::new();

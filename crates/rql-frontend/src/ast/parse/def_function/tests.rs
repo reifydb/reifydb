@@ -63,14 +63,14 @@ fn test_function_with_typed_params() {
 
 	assert_eq!(def.parameters[0].variable.name(), "a");
 	match &def.parameters[0].type_annotation {
-		Some(AstType::Unconstrained(ty)) => assert_eq!(ty.text(), "int32"),
-		_ => panic!("Expected unconstrained type"),
+		Some(AstType::Named(ty)) => assert_eq!(ty.text(), "int32"),
+		_ => panic!("Expected named type"),
 	}
 
 	assert_eq!(def.parameters[1].variable.name(), "b");
 	match &def.parameters[1].type_annotation {
-		Some(AstType::Unconstrained(ty)) => assert_eq!(ty.text(), "int32"),
-		_ => panic!("Expected unconstrained type"),
+		Some(AstType::Named(ty)) => assert_eq!(ty.text(), "int32"),
+		_ => panic!("Expected named type"),
 	}
 }
 
@@ -88,8 +88,8 @@ fn test_function_with_return_type() {
 
 	assert_eq!(def.name.text(), "add");
 	match &def.return_type {
-		Some(AstType::Unconstrained(ty)) => assert_eq!(ty.text(), "int32"),
-		_ => panic!("Expected unconstrained return type"),
+		Some(AstType::Named(ty)) => assert_eq!(ty.text(), "int32"),
+		_ => panic!("Expected named return type"),
 	}
 }
 

@@ -13,9 +13,9 @@ fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Catalog,
 		vec![
-			RowShapeField::unconstrained("name", ValueType::Utf8),
-			RowShapeField::unconstrained("time_domain", ValueType::Uint8),
-			RowShapeField::unconstrained("ts", ValueType::Utf8),
+			RowShapeField::of("name", ValueType::Utf8),
+			RowShapeField::of("time_domain", ValueType::Uint8),
+			RowShapeField::of("ts", ValueType::Utf8),
 		],
 	)
 }

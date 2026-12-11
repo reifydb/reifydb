@@ -17,8 +17,8 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AstType<'bump> {
-	Unconstrained(BumpFragment<'bump>),
-	Constrained {
+	Named(BumpFragment<'bump>),
+	Parameterized {
 		name: BumpFragment<'bump>,
 		params: Vec<AstTypeParameter<'bump>>,
 	},
@@ -47,8 +47,8 @@ impl<'bump> AstTypeParameter<'bump> {
 impl<'bump> AstType<'bump> {
 	pub fn name_fragment(&self) -> &BumpFragment<'bump> {
 		match self {
-			AstType::Unconstrained(fragment) => fragment,
-			AstType::Constrained {
+			AstType::Named(fragment) => fragment,
+			AstType::Parameterized {
 				name,
 				..
 			} => name,

@@ -18,10 +18,7 @@ use reifydb_testing_sdk::{
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 fn fields() -> Vec<RowShapeField> {
-	vec![
-		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("price", ValueType::Float64),
-	]
+	vec![RowShapeField::of("group", ValueType::Utf8), RowShapeField::of("price", ValueType::Float64)]
 }
 
 fn decoded(row: &Row) -> LaidRows {

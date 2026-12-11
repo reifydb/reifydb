@@ -118,8 +118,8 @@ fn completeness_batch(objects: &[u64]) -> Arc<[Row]> {
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("object_id", ValueType::Uint64),
-			RowShapeField::unconstrained("complete_through", ValueType::DateTime),
+			RowShapeField::of("object_id", ValueType::Uint64),
+			RowShapeField::of("complete_through", ValueType::DateTime),
 		],
 	);
 	let change = objects

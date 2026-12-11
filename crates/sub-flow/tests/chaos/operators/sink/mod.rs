@@ -129,7 +129,7 @@ fn column(id: u64, name: &str, ty: ValueType, index: u8) -> Column {
 	Column {
 		id: ColumnId(id),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		index: ColumnIndex(index),
 		auto_increment: false,

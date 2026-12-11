@@ -24,7 +24,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: NAMESPACE_ID,
 					name: "namespace_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: NAME,
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: PARTITION_BY,
 					name: "partition_by".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: ORDERED_BY,
 					name: "ordered_by".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -69,7 +69,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: DEDUPLICATE_BY,
 					name: "deduplicate_by".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,
@@ -78,7 +78,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: DEDUPLICATE_TTL,
 					name: "deduplicate_ttl".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Duration),
+					constraint: TypeConstraint::of(ValueType::Duration),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,
@@ -87,7 +87,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: TIME_DOMAIN,
 					name: "time_domain".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(7),
 					auto_increment: false,
@@ -96,7 +96,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: TIME_COLUMN,
 					name: "time_column".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(8),
 					auto_increment: false,
@@ -105,7 +105,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: DEPTH,
 					name: "depth".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(9),
 					auto_increment: false,
@@ -114,7 +114,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: IN_FLIGHT,
 					name: "in_flight".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(10),
 					auto_increment: false,
@@ -123,7 +123,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: BLOCKED_KEYS,
 					name: "blocked_keys".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(11),
 					auto_increment: false,
@@ -132,7 +132,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: OLDEST_DUE_AT,
 					name: "oldest_due_at".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::DateTime),
+					constraint: TypeConstraint::of(ValueType::DateTime),
 					properties: vec![],
 					index: ColumnIndex(12),
 					auto_increment: false,

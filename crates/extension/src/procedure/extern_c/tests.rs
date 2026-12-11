@@ -20,10 +20,7 @@ use crate::procedure::callbacks::extern_c::rows::with_row_sink;
 fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Pod,
-		vec![
-			RowShapeField::unconstrained("count", ValueType::Int8),
-			RowShapeField::unconstrained("label", ValueType::Utf8),
-		],
+		vec![RowShapeField::of("count", ValueType::Int8), RowShapeField::of("label", ValueType::Utf8)],
 	)
 }
 

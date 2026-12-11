@@ -56,7 +56,7 @@ fn test_drop_ringbuffer_cleans_up_metadata() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("col_a"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Int32),
+				constraint: TypeConstraint::of(ValueType::Int32),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,
@@ -64,7 +64,7 @@ fn test_drop_ringbuffer_cleans_up_metadata() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("col_b"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,
@@ -97,7 +97,7 @@ fn test_drop_ringbuffer_removes_all_partition_metadata() {
 			columns: vec![RingBufferColumnToCreate {
 				name: Fragment::internal("region"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,

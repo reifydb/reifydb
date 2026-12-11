@@ -29,7 +29,7 @@ impl UserVTableColumn {
 	}
 
 	pub fn type_constraint(&self) -> TypeConstraint {
-		TypeConstraint::unconstrained(self.type_spec.value_type.clone()).optional_if(self.type_spec.optional)
+		TypeConstraint::of(self.type_spec.value_type.clone()).optional_if(self.type_spec.optional)
 	}
 
 	pub fn field_type(&self) -> FieldType {

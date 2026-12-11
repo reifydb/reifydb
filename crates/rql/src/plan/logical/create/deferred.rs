@@ -54,7 +54,7 @@ fn change_column() -> ViewColumnToCreate {
 	ViewColumnToCreate {
 		name: Fragment::internal(QueueView::CHANGE_COLUMN),
 		fragment: Fragment::internal(QueueView::CHANGE_COLUMN),
-		constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		constraint: TypeConstraint::of(ValueType::Utf8),
 		dictionary_id: None,
 	}
 }

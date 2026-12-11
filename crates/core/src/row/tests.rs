@@ -19,7 +19,7 @@ mod from_column {
 		Column {
 			id: ColumnId(id),
 			name: name.to_string(),
-			constraint: TypeConstraint::unconstrained(ty),
+			constraint: TypeConstraint::of(ty),
 			properties: vec![],
 			index: ColumnIndex(index),
 			auto_increment: false,
@@ -89,11 +89,11 @@ mod from_column {
 		let shape_direct = RowShape::new(
 			RowFamily::Table,
 			vec![
-				RowShapeField::unconstrained("f0", ValueType::Uint8),
-				RowShapeField::unconstrained("f1", ValueType::Uint16),
-				RowShapeField::unconstrained("f2", ValueType::Uint32),
-				RowShapeField::unconstrained("f3", ValueType::Uint64),
-				RowShapeField::unconstrained("f4", ValueType::Uint128),
+				RowShapeField::of("f0", ValueType::Uint8),
+				RowShapeField::of("f1", ValueType::Uint16),
+				RowShapeField::of("f2", ValueType::Uint32),
+				RowShapeField::of("f3", ValueType::Uint64),
+				RowShapeField::of("f4", ValueType::Uint128),
 			],
 		);
 

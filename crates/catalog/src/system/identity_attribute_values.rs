@@ -27,7 +27,7 @@ pub fn identity_attribute_values() -> Arc<VTable> {
 				Column {
 					id: IDENTITY_ID,
 					name: "identity_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::IdentityId),
+					constraint: TypeConstraint::of(ValueType::IdentityId),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -36,7 +36,7 @@ pub fn identity_attribute_values() -> Arc<VTable> {
 				Column {
 					id: ATTRIBUTE_ID,
 					name: "attribute_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -45,7 +45,7 @@ pub fn identity_attribute_values() -> Arc<VTable> {
 				Column {
 					id: ATTRIBUTE,
 					name: "attribute".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -54,7 +54,7 @@ pub fn identity_attribute_values() -> Arc<VTable> {
 				Column {
 					id: VALUE,
 					name: "value".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Any),
+					constraint: TypeConstraint::of(ValueType::Any),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,

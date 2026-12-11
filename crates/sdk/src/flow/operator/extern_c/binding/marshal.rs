@@ -135,7 +135,7 @@ pub fn field_constraint(
 ) -> Result<TypeConstraint, ValueError> {
 	let optional = field_type.optional;
 	Ok(match field_type.value_type.clone() {
-		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8).optional_if(optional),
+		ValueType::Enum(_) => TypeConstraint::of(ValueType::Utf8).optional_if(optional),
 		ValueType::DictionaryId => {
 			let dictionary = field_type.dictionary_id.ok_or_else(|| {
 				internal_error!("column {} is a dictionary id with no dictionary", name)
@@ -151,7 +151,7 @@ pub fn field_constraint(
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, field_type.value_type.clone()))),
-		value_type => TypeConstraint::unconstrained(value_type).optional_if(optional),
+		value_type => TypeConstraint::of(value_type).optional_if(optional),
 	})
 }
 

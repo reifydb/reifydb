@@ -148,7 +148,7 @@ pub(crate) fn stored_type(column: &LayoutColumn, rows: &[Row]) -> Result<TypeSpe
 }
 
 pub(crate) fn stored_constraint(stored: &TypeSpec) -> TypeConstraint {
-	TypeConstraint::unconstrained(stored.value_type.clone()).optional_if(stored.optional)
+	TypeConstraint::of(stored.value_type.clone()).optional_if(stored.optional)
 }
 
 pub(crate) fn stored_value(value: Value) -> Value {

@@ -34,12 +34,16 @@ pub enum Constraint {
 }
 
 impl TypeConstraint {
-	pub const fn unconstrained(ty: ValueType) -> Self {
+	pub const fn of(ty: ValueType) -> Self {
 		Self {
 			base_type: ty,
 			optional: false,
 			constraint: None,
 		}
+	}
+
+	pub const fn optional_of(ty: ValueType) -> Self {
+		Self::of(ty).optional_if(true)
 	}
 
 	pub fn constrained(ty: ValueType, constraint: Option<Constraint>) -> Self {
@@ -209,10 +213,6 @@ impl TypeConstraint {
 		}
 
 		Ok(())
-	}
-
-	pub fn is_unconstrained(&self) -> bool {
-		self.constraint.is_none()
 	}
 
 	#[allow(clippy::inherent_to_string)]

@@ -17,7 +17,7 @@ pub(crate) fn common_columns() -> Vec<Column> {
 		Column {
 			id: ColumnId(1),
 			name: "id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -26,7 +26,7 @@ pub(crate) fn common_columns() -> Vec<Column> {
 		Column {
 			id: ColumnId(2),
 			name: "namespace_id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,
@@ -35,7 +35,7 @@ pub(crate) fn common_columns() -> Vec<Column> {
 		Column {
 			id: ColumnId(3),
 			name: "procedure_id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(2),
 			auto_increment: false,
@@ -44,7 +44,7 @@ pub(crate) fn common_columns() -> Vec<Column> {
 		Column {
 			id: ColumnId(4),
 			name: "name".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(3),
 			auto_increment: false,

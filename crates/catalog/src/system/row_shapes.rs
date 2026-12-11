@@ -24,7 +24,7 @@ pub fn row_shapes() -> Arc<VTable> {
 				Column {
 					id: FINGERPRINT,
 					name: "fingerprint".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn row_shapes() -> Arc<VTable> {
 				Column {
 					id: FIELD_COUNT,
 					name: "field_count".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
+					constraint: TypeConstraint::of(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

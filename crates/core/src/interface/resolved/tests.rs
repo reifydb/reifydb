@@ -40,7 +40,7 @@ fn test_table() -> Table {
 			Column {
 				id: ColumnId(1),
 				name: "id".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Int64),
+				constraint: TypeConstraint::of(ValueType::Int64),
 				properties: vec![],
 				index: ColumnIndex(0),
 				auto_increment: false,
@@ -49,7 +49,7 @@ fn test_table() -> Table {
 			Column {
 				id: ColumnId(2),
 				name: "name".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				index: ColumnIndex(1),
 				auto_increment: false,
@@ -116,7 +116,7 @@ fn test_resolved_column() {
 	let column = Column {
 		id: ColumnId(1),
 		name: "id".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		constraint: TypeConstraint::of(ValueType::Int64),
 		properties: vec![],
 		index: ColumnIndex(0),
 		auto_increment: false,
@@ -126,7 +126,7 @@ fn test_resolved_column() {
 	let column = ResolvedColumn::new(column_ident, object, column);
 
 	assert_eq!(column.name(), "id");
-	assert_eq!(column.type_constraint(), &TypeConstraint::unconstrained(ValueType::Int64));
+	assert_eq!(column.type_constraint(), &TypeConstraint::of(ValueType::Int64));
 	assert!(!column.is_auto_increment());
 	assert_eq!(column.qualified_name(), "public::users.id");
 }

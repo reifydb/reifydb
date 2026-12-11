@@ -26,7 +26,7 @@ fn test_create_simple_ringbuffer() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("symbol"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,
@@ -34,7 +34,7 @@ fn test_create_simple_ringbuffer() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("price"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Float64),
+				constraint: TypeConstraint::of(ValueType::Float64),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,
@@ -224,7 +224,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 		RingBufferColumnToCreate {
 			fragment: Fragment::None,
 			name: Fragment::internal("first"),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,
@@ -232,7 +232,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 		RingBufferColumnToCreate {
 			fragment: Fragment::None,
 			name: Fragment::internal("second"),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint128),
+			constraint: TypeConstraint::of(ValueType::Uint128),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,
@@ -240,7 +240,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 		RingBufferColumnToCreate {
 			fragment: Fragment::None,
 			name: Fragment::internal("third"),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			constraint: TypeConstraint::of(ValueType::Uint32),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,

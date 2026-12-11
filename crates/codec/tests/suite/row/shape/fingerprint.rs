@@ -10,7 +10,7 @@ use reifydb_value::value::{
 fn make_field(name: &str, field_type: ValueType) -> RowShapeField {
 	RowShapeField {
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(field_type),
+		constraint: TypeConstraint::of(field_type),
 		offset: 0,
 		size: 0,
 	}
@@ -68,17 +68,17 @@ fn test_fingerprint_empty_shape() {
 }
 
 #[test]
-fn test_fingerprint_utf8_constrained_vs_unconstrained() {
-	let unconstrained = vec![make_field("text", ValueType::Utf8)];
+fn test_fingerprint_utf8_with_vs_without_constraint() {
+	let without_constraint = vec![make_field("text", ValueType::Utf8)];
 	let constrained = vec![make_constrained_field(
 		"text",
 		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 	)];
 
 	assert_ne!(
-		compute_fingerprint(RowFamily::Table, &unconstrained),
+		compute_fingerprint(RowFamily::Table, &without_constraint),
 		compute_fingerprint(RowFamily::Table, &constrained),
-		"Utf8 unconstrained should differ from Utf8(255)"
+		"Utf8 without a constraint should differ from Utf8(255)"
 	);
 }
 
@@ -119,17 +119,17 @@ fn test_fingerprint_utf8_different_bytes_max() {
 }
 
 #[test]
-fn test_fingerprint_blob_constrained_vs_unconstrained() {
-	let unconstrained = vec![make_field("data", ValueType::Blob)];
+fn test_fingerprint_blob_with_vs_without_constraint() {
+	let without_constraint = vec![make_field("data", ValueType::Blob)];
 	let constrained = vec![make_constrained_field(
 		"data",
 		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1024))),
 	)];
 
 	assert_ne!(
-		compute_fingerprint(RowFamily::Table, &unconstrained),
+		compute_fingerprint(RowFamily::Table, &without_constraint),
 		compute_fingerprint(RowFamily::Table, &constrained),
-		"Blob unconstrained should differ from Blob(1024)"
+		"Blob without a constraint should differ from Blob(1024)"
 	);
 }
 
@@ -170,17 +170,17 @@ fn test_fingerprint_blob_different_bytes_max() {
 }
 
 #[test]
-fn test_fingerprint_decimal_constrained_vs_unconstrained() {
-	let unconstrained = vec![make_field("amount", ValueType::DECIMAL)];
+fn test_fingerprint_decimal_with_vs_without_constraint() {
+	let without_constraint = vec![make_field("amount", ValueType::DECIMAL)];
 	let constrained = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(2))),
 	)];
 
 	assert_ne!(
-		compute_fingerprint(RowFamily::Table, &unconstrained),
+		compute_fingerprint(RowFamily::Table, &without_constraint),
 		compute_fingerprint(RowFamily::Table, &constrained),
-		"Decimal unconstrained should differ from Decimal(10,2)"
+		"Decimal without a constraint should differ from Decimal(10,2)"
 	);
 }
 
@@ -188,11 +188,11 @@ fn test_fingerprint_decimal_constrained_vs_unconstrained() {
 fn test_fingerprint_decimal_same_constraint_deterministic() {
 	let fields1 = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(18), Scale::new(6))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(18), Scale::new(6))),
 	)];
 	let fields2 = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(18), Scale::new(6))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(18), Scale::new(6))),
 	)];
 
 	assert_eq!(
@@ -206,11 +206,11 @@ fn test_fingerprint_decimal_same_constraint_deterministic() {
 fn test_fingerprint_decimal_different_precision() {
 	let low_precision = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(5), Scale::new(2))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(5), Scale::new(2))),
 	)];
 	let high_precision = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(38), Scale::new(2))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(38), Scale::new(2))),
 	)];
 
 	assert_ne!(
@@ -224,11 +224,11 @@ fn test_fingerprint_decimal_different_precision() {
 fn test_fingerprint_decimal_different_scale() {
 	let low_scale = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(0))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(0))),
 	)];
 	let high_scale = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(8))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(8))),
 	)];
 
 	assert_ne!(
@@ -242,11 +242,11 @@ fn test_fingerprint_decimal_different_scale() {
 fn test_fingerprint_decimal_different_precision_and_scale() {
 	let fields1 = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(2))),
 	)];
 	let fields2 = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(15), Scale::new(4))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(15), Scale::new(4))),
 	)];
 
 	assert_ne!(
@@ -269,7 +269,7 @@ fn test_fingerprint_different_types_same_bytes_max() {
 	)];
 	let decimal = vec![make_constrained_field(
 		"field",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(38), Scale::new(0))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(38), Scale::new(0))),
 	)];
 
 	let fp_utf8 = compute_fingerprint(RowFamily::Table, &utf8);
@@ -290,7 +290,7 @@ fn test_fingerprint_multiple_constrained_fields() {
 		),
 		make_constrained_field(
 			"price",
-			TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))),
+			TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(2))),
 		),
 		make_constrained_field(
 			"data",
@@ -305,7 +305,7 @@ fn test_fingerprint_multiple_constrained_fields() {
 		),
 		make_constrained_field(
 			"price",
-			TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))),
+			TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(2))),
 		),
 		make_constrained_field(
 			"data",
@@ -329,7 +329,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 		),
 		make_constrained_field(
 			"price",
-			TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2))),
+			TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(2))),
 		),
 	];
 
@@ -340,7 +340,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 		),
 		make_constrained_field(
 			"price",
-			TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(4))),
+			TypeConstraint::of(ValueType::decimal(Precision::new(10), Scale::new(4))),
 		),
 	];
 
@@ -352,7 +352,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 }
 
 #[test]
-fn test_fingerprint_mixed_constrained_and_unconstrained() {
+fn test_fingerprint_mixed_with_and_without_constraint() {
 	let fields1 = vec![
 		make_field("id", ValueType::Int64),
 		make_constrained_field(
@@ -364,14 +364,14 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 
 	let fields2 = vec![
 		make_field("id", ValueType::Int64),
-		make_field("name", ValueType::Utf8), // Unconstrained
+		make_field("name", ValueType::Utf8), // without a constraint
 		make_field("active", ValueType::Bool),
 	];
 
 	assert_ne!(
 		compute_fingerprint(RowFamily::Table, &fields1),
 		compute_fingerprint(RowFamily::Table, &fields2),
-		"Mixed constrained/unconstrained should differ from all unconstrained"
+		"Mixed with/without constraint should differ from all without constraint"
 	);
 }
 
@@ -397,11 +397,11 @@ fn test_fingerprint_bytes_max_edge_values() {
 fn test_fingerprint_decimal_edge_precision_scale() {
 	let precision_min = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(1), Scale::new(0))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(1), Scale::new(0))),
 	)];
 	let precision_max = vec![make_constrained_field(
 		"amount",
-		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(76), Scale::new(76))),
+		TypeConstraint::of(ValueType::decimal(Precision::new(76), Scale::new(76))),
 	)];
 
 	assert_ne!(

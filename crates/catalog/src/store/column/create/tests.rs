@@ -33,7 +33,7 @@ fn test_create_column() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -50,7 +50,7 @@ fn test_create_column() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_2".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int16),
+			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,
@@ -87,7 +87,7 @@ fn test_create_column_with_auto_increment() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -117,7 +117,7 @@ fn test_auto_increment_invalid_type() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "name".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -138,7 +138,7 @@ fn test_auto_increment_invalid_type() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "is_active".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -157,7 +157,7 @@ fn test_auto_increment_invalid_type() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "price".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			constraint: TypeConstraint::of(ValueType::Float64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -182,7 +182,7 @@ fn test_column_already_exists() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -199,7 +199,7 @@ fn test_column_already_exists() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,
@@ -245,7 +245,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let plain = create(
 		"plain",
 		0,
-		TypeConstraint::unconstrained(ValueType::Digest {
+		TypeConstraint::of(ValueType::Digest {
 			inner: Box::new(ValueType::Duration),
 			accuracy: 10_000,
 		}),
@@ -253,11 +253,10 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let optional = create(
 		"optional",
 		1,
-		TypeConstraint::unconstrained(ValueType::Digest {
+		TypeConstraint::optional_of(ValueType::Digest {
 			inner: Box::new(ValueType::Uint128),
 			accuracy: 100_000,
-		})
-		.optional_if(true),
+		}),
 	);
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));
@@ -280,7 +279,7 @@ fn a_created_column_reports_exactly_the_properties_stored_for_it() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "saturating".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int16),
+			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error)],
 			index: ColumnIndex(0),
 			auto_increment: false,

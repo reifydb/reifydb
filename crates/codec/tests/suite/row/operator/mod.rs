@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 fn timed_shape() -> RowShape {
-	RowShape::new(RowFamily::Operator, vec![RowShapeField::unconstrained("v", ValueType::Int32)])
+	RowShape::new(RowFamily::Operator, vec![RowShapeField::of("v", ValueType::Int32)])
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn reading_updated_at_off_an_operator_row_panics() {
 #[test]
 #[should_panic(expected = "allocate_operator on a shape of another family")]
 fn allocating_an_operator_row_from_a_pod_shape_panics() {
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("v", ValueType::Int32)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("v", ValueType::Int32)]);
 	let _ = shape.allocate_operator();
 }
 
@@ -143,6 +143,5 @@ fn allocating_an_operator_row_from_a_pod_shape_panics() {
 #[should_panic(expected = "allocate_operator on a shape of another family")]
 fn test_a_shape_of_another_family_cannot_allocate_an_operator_row() {
 	// A table shape stamps a fingerprint over bytes 0..8, which is exactly where operator keeps created_at.
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("state", ValueType::Blob)])
-		.allocate_operator();
+	RowShape::new(RowFamily::Table, vec![RowShapeField::of("state", ValueType::Blob)]).allocate_operator();
 }

@@ -10,11 +10,10 @@ use crate::value::{
 };
 
 #[test]
-fn test_unconstrained_type() {
-	let tc = TypeConstraint::unconstrained(ValueType::Utf8);
+fn test_of_type_has_no_constraint() {
+	let tc = TypeConstraint::of(ValueType::Utf8);
 	assert_eq!(tc.base_type, ValueType::Utf8);
 	assert_eq!(tc.constraint, None);
-	assert!(tc.is_unconstrained());
 }
 
 #[test]
@@ -22,12 +21,11 @@ fn test_constrained_utf8() {
 	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)));
 	assert_eq!(tc.base_type, ValueType::Utf8);
 	assert_eq!(tc.constraint, Some(Constraint::BytesMax(FieldBytes::new(50))));
-	assert!(!tc.is_unconstrained());
 }
 
 #[test]
 fn test_constrained_decimal() {
-	let tc = TypeConstraint::unconstrained(decimal_10_2());
+	let tc = TypeConstraint::of(decimal_10_2());
 	assert_eq!(tc.base_type, ValueType::decimal(Precision::new(10), Scale::new(2)));
 	assert_eq!(tc.base_type.precision(), Some(Precision::new(10)));
 	assert_eq!(tc.base_type.scale(), Some(Scale::new(2)));
@@ -49,8 +47,8 @@ fn test_validate_utf8_exceeds_limit() {
 }
 
 #[test]
-fn test_validate_unconstrained() {
-	let tc = TypeConstraint::unconstrained(ValueType::Utf8);
+fn test_validate_without_constraint() {
+	let tc = TypeConstraint::of(ValueType::Utf8);
 	let mut value = Value::Utf8("any length string is fine here".to_string());
 	assert!(tc.coerce(&mut value).is_ok());
 }
@@ -64,20 +62,20 @@ fn test_validate_none_rejected_for_non_option() {
 
 #[test]
 fn test_validate_none_accepted_for_option() {
-	let tc = TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true);
+	let tc = TypeConstraint::optional_of(ValueType::Utf8);
 	let mut value = Value::none();
 	assert!(tc.coerce(&mut value).is_ok());
 }
 
 #[test]
 fn test_to_string() {
-	let tc1 = TypeConstraint::unconstrained(ValueType::Utf8);
+	let tc1 = TypeConstraint::of(ValueType::Utf8);
 	assert_eq!(tc1.to_string(), "Utf8");
 
 	let tc2 = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)));
 	assert_eq!(tc2.to_string(), "Utf8(50)");
 
-	let tc3 = TypeConstraint::unconstrained(decimal_10_2());
+	let tc3 = TypeConstraint::of(decimal_10_2());
 	assert_eq!(tc3.to_string(), "Decimal(10, 2)");
 }
 
@@ -87,7 +85,7 @@ fn decimal_10_2() -> ValueType {
 
 fn coerce_decimal(column: ValueType, text: &str) -> Result<Value, ValueError> {
 	let mut value = Value::Decimal(Decimal::from_str(text).unwrap());
-	TypeConstraint::unconstrained(column).coerce(&mut value)?;
+	TypeConstraint::of(column).coerce(&mut value)?;
 	Ok(value)
 }
 
@@ -98,7 +96,7 @@ fn a_decimal_write_is_rescaled_to_the_column_scale_never_rounded() {
 	assert_eq!(coerce_decimal(decimal_10_2(), "1.2300").unwrap().to_string(), "1.23");
 	assert_eq!(coerce_decimal(decimal_10_2(), "1.235").unwrap_err().code, "CONSTRAINT_006");
 	assert_eq!(coerce_decimal(decimal_10_2(), "-0.001").unwrap_err().code, "CONSTRAINT_006");
-	let optional = TypeConstraint::unconstrained(decimal_10_2()).optional_if(true);
+	let optional = TypeConstraint::optional_of(decimal_10_2());
 	let mut seven = Value::Decimal(Decimal::from_str("7").unwrap());
 	optional.coerce(&mut seven).unwrap();
 	assert_eq!(seven.to_string(), "7.00");

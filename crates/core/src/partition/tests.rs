@@ -15,7 +15,7 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 	vec![Column {
 		id: ColumnId(1),
 		name: "pool".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		constraint: TypeConstraint::of(ValueType::Utf8),
 		properties: vec![],
 		index: ColumnIndex(0),
 		auto_increment: false,

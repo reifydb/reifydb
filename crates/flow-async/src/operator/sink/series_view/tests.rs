@@ -53,7 +53,7 @@ fn sink() -> SinkSeriesViewOperator {
 		columns: vec![Column {
 			id: ColumnId(1),
 			name: "k".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int32),
+			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -156,7 +156,7 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 	let column = |id: u64, name: &str, ty: ValueType| Column {
 		id: ColumnId(id),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		index: ColumnIndex(id as u8 - 1),
 		auto_increment: false,

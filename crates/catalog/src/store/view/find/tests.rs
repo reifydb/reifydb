@@ -98,7 +98,7 @@ fn create(txn: &mut AdminTransaction, name: &str, storage: ViewStorage) -> View 
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("k"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Int64),
+				constraint: TypeConstraint::of(ValueType::Int64),
 				dictionary_id: None,
 			}],
 			storage,
@@ -186,7 +186,7 @@ fn test_a_queue_view_row_keeps_its_queue_link_and_partition_through_the_store() 
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("k"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				dictionary_id: None,
 			}],
 			storage: ViewStorage::Queue {

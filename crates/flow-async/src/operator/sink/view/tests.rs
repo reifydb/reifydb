@@ -62,7 +62,7 @@ fn test_view_def() -> View {
 		columns: vec![CatalogColumn {
 			id: ColumnId(1),
 			name: "v".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			constraint: TypeConstraint::of(ValueType::Float64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

@@ -77,7 +77,7 @@ impl TableBuilder {
 		self.columns.push(TableColumnToCreate {
 			name: Fragment::internal(name),
 			fragment: Fragment::None,
-			constraint: TypeConstraint::unconstrained(value_type),
+			constraint: TypeConstraint::of(value_type),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,
@@ -124,7 +124,7 @@ impl ViewBuilder {
 		self.columns.push(ViewColumnToCreate {
 			name: Fragment::internal(name),
 			fragment: Fragment::None,
-			constraint: TypeConstraint::unconstrained(value_type),
+			constraint: TypeConstraint::of(value_type),
 			dictionary_id: None,
 		});
 		self

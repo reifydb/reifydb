@@ -109,25 +109,25 @@ pub fn catalog_shape(input: TokenStream) -> TokenStream {
 			let wire = wire_name(&f.name);
 			match &f.kind {
 				FieldKind::Row(ty) => quote! {
-					::reifydb_codec::row::shape::RowShapeField::unconstrained(
+					::reifydb_codec::row::shape::RowShapeField::of(
 						#wire,
 						<#ty as ::reifydb_value::encoding::RowField>::VALUE_TYPE,
 					)
 				},
 				FieldKind::Utf8 => quote! {
-					::reifydb_codec::row::shape::RowShapeField::unconstrained(
+					::reifydb_codec::row::shape::RowShapeField::of(
 						#wire,
 						::reifydb_value::value::value_type::ValueType::Utf8,
 					)
 				},
 				FieldKind::Blob => quote! {
-					::reifydb_codec::row::shape::RowShapeField::unconstrained(
+					::reifydb_codec::row::shape::RowShapeField::of(
 						#wire,
 						::reifydb_value::value::value_type::ValueType::Blob,
 					)
 				},
 				FieldKind::Any => quote! {
-					::reifydb_codec::row::shape::RowShapeField::unconstrained(
+					::reifydb_codec::row::shape::RowShapeField::of(
 						#wire,
 						::reifydb_value::value::value_type::ValueType::Any,
 					)

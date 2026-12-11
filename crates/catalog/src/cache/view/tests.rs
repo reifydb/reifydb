@@ -20,7 +20,7 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 			Column {
 				id: ColumnId(1),
 				name: "id".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Int8),
+				constraint: TypeConstraint::of(ValueType::Int8),
 				properties: vec![],
 				index: ColumnIndex(0),
 				auto_increment: false,
@@ -29,7 +29,7 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 			Column {
 				id: ColumnId(2),
 				name: "name".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				index: ColumnIndex(1),
 				auto_increment: false,

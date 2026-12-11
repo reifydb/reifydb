@@ -11,10 +11,7 @@ use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
-		vec![
-			RowShapeField::unconstrained("id", ValueType::Int32),
-			RowShapeField::unconstrained("payload", ValueType::Int32),
-		],
+		vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
 	)
 }
 
@@ -149,5 +146,5 @@ fn thawing_one_handle_to_a_shared_row_must_not_mutate_the_other() {
 #[should_panic(expected = "allocate_table on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_table_row() {
 	// Series lays out byte for byte as table, so only this guard keeps the two fingerprints from being swapped.
-	RowShape::new(RowFamily::Series, vec![RowShapeField::unconstrained("id", ValueType::Int32)]).allocate_table();
+	RowShape::new(RowFamily::Series, vec![RowShapeField::of("id", ValueType::Int32)]).allocate_table();
 }

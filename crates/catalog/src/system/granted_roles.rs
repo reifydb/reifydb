@@ -24,7 +24,7 @@ pub fn granted_roles() -> Arc<VTable> {
 				Column {
 					id: IDENTITY_ID,
 					name: "identity_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::IdentityId),
+					constraint: TypeConstraint::of(ValueType::IdentityId),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn granted_roles() -> Arc<VTable> {
 				Column {
 					id: ROLE_ID,
 					name: "role_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

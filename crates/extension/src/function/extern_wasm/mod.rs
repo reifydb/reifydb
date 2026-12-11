@@ -120,7 +120,7 @@ fn args_shape(input_types: &[TypeSpec]) -> Result<RowShape, String> {
 			| ValueType::Digest {
 				..
 			} => Err(format!("argument {index} of type {value_type:?} cannot be passed to a WASM function")),
-			_ => Ok(RowShapeField::unconstrained(format!("arg{index}"), value_type.clone())),
+			_ => Ok(RowShapeField::of(format!("arg{index}"), value_type.clone())),
 		})
 		.collect::<Result<Vec<_>, String>>()?;
 	Ok(RowShape::new(RowFamily::Pod, fields))

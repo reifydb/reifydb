@@ -24,7 +24,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: KEY,
 					name: "key".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: VALUE,
 					name: "value".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: VALUE_DEFAULT,
 					name: "default_value".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: DESCRIPTION,
 					name: "description".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: REQUIRES_RESTART,
 					name: "requires_restart".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Bool),
+					constraint: TypeConstraint::of(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

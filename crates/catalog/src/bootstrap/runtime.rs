@@ -125,7 +125,7 @@ fn runtime_col(name: &str, ty: ValueType) -> SeriesColumnToCreate {
 	SeriesColumnToCreate {
 		name: Fragment::internal(name),
 		fragment: Fragment::internal(name),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		dictionary_id: None,
 	}

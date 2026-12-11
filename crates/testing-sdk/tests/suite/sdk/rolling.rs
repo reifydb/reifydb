@@ -117,19 +117,19 @@ impl OperatorMetadata for TestRollingSum {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "windows",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			type_constraint: TypeConstraint::of(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
 		},
@@ -204,9 +204,9 @@ impl Emit for TestRollingSum {
 
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
-		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("window_start", ValueType::Uint64),
-		RowShapeField::unconstrained("value", ValueType::Float64),
+		RowShapeField::of("group", ValueType::Utf8),
+		RowShapeField::of("window_start", ValueType::Uint64),
+		RowShapeField::of("value", ValueType::Float64),
 	]
 }
 
@@ -410,19 +410,19 @@ impl OperatorMetadata for SealedRollingSum {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "windows",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			type_constraint: TypeConstraint::of(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
 		},
@@ -554,19 +554,19 @@ impl OperatorMetadata for CarriedRollingSum {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "rolling_sum",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "rolling_sum",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "windows",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			type_constraint: TypeConstraint::of(ValueType::Uint32),
 			description: "windows",
 			dictionary_of: None,
 		},

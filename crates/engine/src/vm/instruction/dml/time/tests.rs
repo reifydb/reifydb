@@ -27,8 +27,8 @@ fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("signature", ValueType::Utf8),
-			RowShapeField::unconstrained("block_time", ValueType::DateTime),
+			RowShapeField::of("signature", ValueType::Utf8),
+			RowShapeField::of("block_time", ValueType::DateTime),
 		],
 	)
 }
@@ -98,8 +98,8 @@ fn the_populator_is_resolved_by_name_not_by_index() {
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("block_time", ValueType::DateTime),
-			RowShapeField::unconstrained("recorded_at", ValueType::DateTime),
+			RowShapeField::of("block_time", ValueType::DateTime),
+			RowShapeField::of("recorded_at", ValueType::DateTime),
 		],
 	);
 
@@ -320,8 +320,8 @@ fn the_row_resolver_answers_every_populator_case() {
 		let shape = RowShape::new(
 			family,
 			vec![
-				RowShapeField::unconstrained("signature", ValueType::Utf8),
-				RowShapeField::unconstrained("block_time", ValueType::DateTime),
+				RowShapeField::of("signature", ValueType::Utf8),
+				RowShapeField::of("block_time", ValueType::DateTime),
 			],
 		);
 		let rows = vec![
@@ -354,9 +354,9 @@ fn the_row_resolver_answers_every_populator_case() {
 	let declared_before_key = RowShape::new(
 		RowFamily::Series,
 		vec![
-			RowShapeField::unconstrained("k", ValueType::Int64),
-			RowShapeField::unconstrained("at", ValueType::DateTime),
-			RowShapeField::unconstrained("v", ValueType::Int32),
+			RowShapeField::of("k", ValueType::Int64),
+			RowShapeField::of("at", ValueType::DateTime),
+			RowShapeField::of("v", ValueType::Int32),
 		],
 	);
 	let rows = vec![
@@ -373,10 +373,7 @@ fn the_row_resolver_answers_every_populator_case() {
 
 	let key_is_populator = RowShape::new(
 		RowFamily::Series,
-		vec![
-			RowShapeField::unconstrained("ts", ValueType::DateTime),
-			RowShapeField::unconstrained("v", ValueType::Int32),
-		],
+		vec![RowShapeField::of("ts", ValueType::DateTime), RowShapeField::of("v", ValueType::Int32)],
 	);
 	let rows = vec![vec![datetime(BLOCK_TIME), Value::Int32(7)], vec![datetime(CORRECTED_TIME), Value::Int32(8)]];
 	let ts = TimeSource::Event {

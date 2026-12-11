@@ -70,7 +70,7 @@ fn trades_table() -> Table {
 		namespace: NamespaceId(1),
 		name: "trades".to_string(),
 		columns: vec![
-			column(0, "qty", TypeConstraint::unconstrained(ValueType::Int64), None),
+			column(0, "qty", TypeConstraint::of(ValueType::Int64), None),
 			column(1, "symbol", TypeConstraint::dictionary(SYMBOLS, ValueType::Uint16), Some(SYMBOLS)),
 		],
 		primary_key: None,

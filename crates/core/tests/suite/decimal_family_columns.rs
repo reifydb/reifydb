@@ -11,7 +11,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		constraint::{TypeConstraint, precision::Precision, scale::Scale},
+		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		row_number::RowNumber,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
@@ -27,11 +27,7 @@ fn decimal(text: &str) -> Decimal {
 fn decoding_a_stored_row_keeps_precision_and_scale() {
 	// Columns built from a stored row must carry the shape's declared type, not the default precision.
 	let types = [ValueType::decimal(Precision::new(12), Scale::new(3))];
-	let fields = ["d"]
-		.iter()
-		.zip(&types)
-		.map(|(name, ty)| RowShapeField::new(*name, TypeConstraint::unconstrained(ty.clone())))
-		.collect();
+	let fields = ["d"].iter().zip(&types).map(|(name, ty)| RowShapeField::of(*name, ty.clone())).collect();
 	let shape = RowShape::new(RowFamily::Table, fields);
 	let mut encoded = shape.allocate_table();
 	shape.set_values(&mut encoded, &[Value::Decimal(decimal("1.25"))]);

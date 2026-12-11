@@ -275,9 +275,9 @@ mod attempt_shape {
 		RowShape::new(
 			RowFamily::QueueAttempt,
 			vec![
-				RowShapeField::unconstrained("worker", ValueType::Utf8),
-				RowShapeField::unconstrained("response", ValueType::Utf8),
-				RowShapeField::unconstrained("anomaly", ValueType::Utf8),
+				RowShapeField::of("worker", ValueType::Utf8),
+				RowShapeField::of("response", ValueType::Utf8),
+				RowShapeField::of("anomaly", ValueType::Utf8),
 			],
 		)
 	});
@@ -351,13 +351,13 @@ mod item_state_shape {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![
-				RowShapeField::unconstrained("status", ValueType::Uint8),
-				RowShapeField::unconstrained("attempt", ValueType::Uint32),
-				RowShapeField::unconstrained("budget_base", ValueType::Uint32),
-				RowShapeField::unconstrained("key_hash", ValueType::Uint64),
-				RowShapeField::unconstrained("not_before", ValueType::DateTime),
-				RowShapeField::unconstrained("lease_deadline", ValueType::DateTime),
-				RowShapeField::unconstrained("backoff_until", ValueType::DateTime),
+				RowShapeField::of("status", ValueType::Uint8),
+				RowShapeField::of("attempt", ValueType::Uint32),
+				RowShapeField::of("budget_base", ValueType::Uint32),
+				RowShapeField::of("key_hash", ValueType::Uint64),
+				RowShapeField::of("not_before", ValueType::DateTime),
+				RowShapeField::of("lease_deadline", ValueType::DateTime),
+				RowShapeField::of("backoff_until", ValueType::DateTime),
 			],
 		)
 	});
@@ -374,9 +374,9 @@ mod partition_counters_shape {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![
-				RowShapeField::unconstrained("depth", ValueType::Uint64),
-				RowShapeField::unconstrained("in_flight", ValueType::Uint64),
-				RowShapeField::unconstrained("blocked_keys", ValueType::Uint64),
+				RowShapeField::of("depth", ValueType::Uint64),
+				RowShapeField::of("in_flight", ValueType::Uint64),
+				RowShapeField::of("blocked_keys", ValueType::Uint64),
 			],
 		)
 	});

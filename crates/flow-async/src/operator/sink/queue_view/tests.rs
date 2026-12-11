@@ -48,7 +48,7 @@ fn column(index: u8, name: &str, ty: ValueType) -> Column {
 	Column {
 		id: ColumnId(index as u64 + 1),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		index: ColumnIndex(index),
 		auto_increment: false,

@@ -145,37 +145,37 @@ macro_rules! volume_operator {
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 				OperatorColumn {
 					name: "group",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					type_constraint: TypeConstraint::of(ValueType::Utf8),
 					description: "group",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "rank",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+					type_constraint: TypeConstraint::of(ValueType::Uint32),
 					description: "rank",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "trader",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					type_constraint: TypeConstraint::of(ValueType::Uint64),
 					description: "trader",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "volume",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+					type_constraint: TypeConstraint::of(ValueType::Float64),
 					description: "volume",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "start",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					type_constraint: TypeConstraint::of(ValueType::Uint64),
 					description: "start",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "end",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					type_constraint: TypeConstraint::of(ValueType::Uint64),
 					description: "end",
 					dictionary_of: None,
 				},
@@ -274,9 +274,9 @@ volume_operator!(LeaderVolume, TopOut, |group: &String, span: WindowSpan<ByDateT
 
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
-		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("trader", ValueType::Uint64),
-		RowShapeField::unconstrained("volume", ValueType::Float64),
+		RowShapeField::of("group", ValueType::Utf8),
+		RowShapeField::of("trader", ValueType::Uint64),
+		RowShapeField::of("volume", ValueType::Float64),
 	]
 }
 

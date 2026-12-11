@@ -77,7 +77,7 @@ fn view_def(partitioned: bool) -> View {
 		columns.push(CatalogColumn {
 			id: ColumnId(1),
 			name: "base".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -87,7 +87,7 @@ fn view_def(partitioned: bool) -> View {
 	columns.push(CatalogColumn {
 		id: ColumnId(2),
 		name: "n".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int32),
+		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
 		index: ColumnIndex(if partitioned {
 			1

@@ -48,7 +48,7 @@ fn describe_query() {
 				panic!("not number")
 			};
 			assert_eq!(expression_number.value(), "9924");
-			assert!(matches!(ty, AstType::Unconstrained(name) if name.text() == "int64"));
+			assert!(matches!(ty, AstType::Named(name) if name.text() == "int64"));
 		}
 	};
 }

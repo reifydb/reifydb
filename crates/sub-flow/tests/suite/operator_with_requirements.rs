@@ -42,7 +42,7 @@ use reifydb_value::{
 
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
+	type_constraint: TypeConstraint::of(ValueType::Int32),
 	description: "group key",
 	dictionary_of: None,
 }];

@@ -53,31 +53,31 @@ row!(Bar {
 const BAR_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "mint",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		type_constraint: TypeConstraint::of(ValueType::Utf8),
 		description: "mint",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "timestamp",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+		type_constraint: TypeConstraint::of(ValueType::Uint64),
 		description: "timestamp",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "price",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+		type_constraint: TypeConstraint::of(ValueType::Float64),
 		description: "price",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "is_open",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+		type_constraint: TypeConstraint::of(ValueType::Bool),
 		description: "is_open",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "count",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+		type_constraint: TypeConstraint::of(ValueType::Uint32),
 		description: "count",
 		dictionary_of: None,
 	},
@@ -365,7 +365,7 @@ impl OperatorMetadata for EmitOpOptU64 {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "v",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64).optional_if(true),
+		type_constraint: TypeConstraint::optional_of(ValueType::Uint64),
 		description: "v",
 		dictionary_of: None,
 	}];
@@ -435,7 +435,7 @@ impl OperatorMetadata for EmitOpOptStr {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "s",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
+		type_constraint: TypeConstraint::optional_of(ValueType::Utf8),
 		description: "s",
 		dictionary_of: None,
 	}];
@@ -505,7 +505,7 @@ impl OperatorMetadata for EmitOpOptBlob {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "b",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Blob).optional_if(true),
+		type_constraint: TypeConstraint::optional_of(ValueType::Blob),
 		description: "b",
 		dictionary_of: None,
 	}];

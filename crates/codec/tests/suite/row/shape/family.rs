@@ -22,10 +22,7 @@ const SOURCE_FAMILIES: [RowFamily; 6] = [
 ];
 
 fn fields() -> Vec<RowShapeField> {
-	vec![
-		RowShapeField::unconstrained("id", ValueType::Uint64),
-		RowShapeField::unconstrained("name", ValueType::Utf8),
-	]
+	vec![RowShapeField::of("id", ValueType::Uint64), RowShapeField::of("name", ValueType::Utf8)]
 }
 
 #[test]

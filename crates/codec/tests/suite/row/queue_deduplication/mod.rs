@@ -154,6 +154,6 @@ fn thawing_a_claim_extends_its_expiry_without_moving_the_row_number() {
 #[should_panic(expected = "allocate_queue_deduplication on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_deduplication_row() {
 	// Allocating across families must panic, otherwise the declared shape and the layout disagree.
-	RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("key", ValueType::Utf8)])
+	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("key", ValueType::Utf8)])
 		.allocate_queue_deduplication();
 }

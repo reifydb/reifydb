@@ -8,7 +8,7 @@ use super::*;
 use crate::store::row_shape::create::create_row_shape;
 
 fn fields() -> Vec<RowShapeField> {
-	vec![RowShapeField::unconstrained("id", ValueType::Uint64)]
+	vec![RowShapeField::of("id", ValueType::Uint64)]
 }
 
 #[test]

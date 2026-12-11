@@ -28,20 +28,20 @@ pub const WINDOW_SIZE: i64 = 100;
 
 const WINDOW_INPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "timestamp",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+	type_constraint: TypeConstraint::of(ValueType::Int64),
 	description: "Event timestamp",
 	dictionary_of: None,
 }];
 const WINDOW_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "window_start",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		type_constraint: TypeConstraint::of(ValueType::Int64),
 		description: "Window start time",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "count",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		type_constraint: TypeConstraint::of(ValueType::Int64),
 		description: "Event count in window",
 		dictionary_of: None,
 	},
@@ -49,13 +49,13 @@ const WINDOW_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 const PROBE_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "row_number",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		type_constraint: TypeConstraint::of(ValueType::Int64),
 		description: "Allocated row number for the fixed key",
 		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "is_new",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+		type_constraint: TypeConstraint::of(ValueType::Int64),
 		description: "1 if the key was freshly allocated on this apply",
 		dictionary_of: None,
 	},

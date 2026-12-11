@@ -588,10 +588,7 @@ fn test_dictionary_id_with_undefined() {
 	let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint32);
 	let shape = RowShape::new(
 		RowFamily::Table,
-		vec![
-			RowShapeField::new("dict_col", constraint),
-			RowShapeField::unconstrained("int_col", ValueType::Int32),
-		],
+		vec![RowShapeField::new("dict_col", constraint), RowShapeField::of("int_col", ValueType::Int32)],
 	);
 
 	let mut row = shape.allocate_table();
@@ -611,9 +608,9 @@ fn test_dictionary_id_mixed_with_other_types() {
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("id", ValueType::Int32),
+			RowShapeField::of("id", ValueType::Int32),
 			RowShapeField::new("status", dict_constraint),
-			RowShapeField::unconstrained("name", ValueType::Utf8),
+			RowShapeField::of("name", ValueType::Utf8),
 		],
 	);
 

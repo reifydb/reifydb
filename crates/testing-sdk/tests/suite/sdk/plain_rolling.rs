@@ -108,25 +108,25 @@ macro_rules! sum_operator {
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 				OperatorColumn {
 					name: "group",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					type_constraint: TypeConstraint::of(ValueType::Utf8),
 					description: "group",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "sum",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+					type_constraint: TypeConstraint::of(ValueType::Float64),
 					description: "sum",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "start",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					type_constraint: TypeConstraint::of(ValueType::Uint64),
 					description: "start",
 					dictionary_of: None,
 				},
 				OperatorColumn {
 					name: "end",
-					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					type_constraint: TypeConstraint::of(ValueType::Uint64),
 					description: "end",
 					dictionary_of: None,
 				},
@@ -216,9 +216,9 @@ sum_operator!(SumTumblingOnly, NoRolling);
 
 pub(crate) fn input_fields() -> Vec<RowShapeField> {
 	vec![
-		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("ts", ValueType::Uint64),
-		RowShapeField::unconstrained("value", ValueType::Float64),
+		RowShapeField::of("group", ValueType::Utf8),
+		RowShapeField::of("ts", ValueType::Uint64),
+		RowShapeField::of("value", ValueType::Float64),
 	]
 }
 

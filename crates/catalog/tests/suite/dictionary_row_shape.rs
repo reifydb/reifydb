@@ -49,13 +49,8 @@ fn an_optional_dictionary_column_has_an_optional_row_shape() {
 		namespace: ns_id,
 		name: "t".to_string(),
 		columns: vec![
-			dictionary_column(
-				0,
-				"optional",
-				TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true),
-				dict.id,
-			),
-			dictionary_column(1, "bare", TypeConstraint::unconstrained(ValueType::Utf8), dict.id),
+			dictionary_column(0, "optional", TypeConstraint::optional_of(ValueType::Utf8), dict.id),
+			dictionary_column(1, "bare", TypeConstraint::of(ValueType::Utf8), dict.id),
 		],
 		primary_key: None,
 		partition_by: vec![],

@@ -68,19 +68,19 @@ pub(crate) fn convert_data_type(ast: &BumpFragment<'_>) -> Result<ValueType, Val
 
 pub(crate) fn convert_data_type_with_constraints(ast: &AstType) -> Result<TypeConstraint, ValueError> {
 	match ast {
-		AstType::Unconstrained(name) if is_digest(name) => Err(AstError::DigestAccuracyMissing {
+		AstType::Named(name) if is_digest(name) => Err(AstError::DigestAccuracyMissing {
 			fragment: name.to_owned(),
 		}
 		.into()),
-		AstType::Unconstrained(name) => {
+		AstType::Named(name) => {
 			let base_type = convert_data_type(name)?;
-			Ok(TypeConstraint::unconstrained(base_type))
+			Ok(TypeConstraint::of(base_type))
 		}
-		AstType::Constrained {
+		AstType::Parameterized {
 			name,
 			params,
-		} if is_digest(name) => Ok(TypeConstraint::unconstrained(convert_digest_type(name, params)?)),
-		AstType::Constrained {
+		} if is_digest(name) => Ok(TypeConstraint::of(convert_digest_type(name, params)?)),
+		AstType::Parameterized {
 			name,
 			params,
 		} => {
@@ -109,7 +109,7 @@ pub(crate) fn convert_data_type_with_constraints(ast: &AstType) -> Result<TypeCo
 						parse_type_parameter(s.value())?,
 						precision,
 					)?;
-					TypeConstraint::unconstrained(ValueType::decimal(precision, scale))
+					TypeConstraint::of(ValueType::decimal(precision, scale))
 				}
 				_ => {
 					return Err(AstError::UnsupportedTypeParameters {
@@ -154,14 +154,14 @@ fn parse_precision(s: &str) -> Result<Precision, ValueError> {
 
 pub(crate) fn convert_procedure_param_type(ast: &AstType) -> Result<TypeConstraint, ValueError> {
 	match ast {
-		AstType::Unconstrained(name) if is_list(name) => Err(AstError::ListItemMissing {
+		AstType::Named(name) if is_list(name) => Err(AstError::ListItemMissing {
 			fragment: name.to_owned(),
 		}
 		.into()),
-		AstType::Constrained {
+		AstType::Parameterized {
 			name,
 			params,
-		} if is_list(name) => Ok(TypeConstraint::unconstrained(convert_list_type(name, params)?)),
+		} if is_list(name) => Ok(TypeConstraint::of(convert_list_type(name, params)?)),
 		_ => convert_data_type_with_constraints(ast),
 	}
 }

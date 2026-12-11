@@ -417,7 +417,7 @@ fn test_create_series() {
 
 			assert_eq!(columns[0].name.text(), "ts");
 			match &columns[0].ty {
-				AstType::Unconstrained(ident) => {
+				AstType::Named(ident) => {
 					assert_eq!(ident.text(), "datetime")
 				}
 				_ => panic!("Expected simple type"),
@@ -425,7 +425,7 @@ fn test_create_series() {
 
 			assert_eq!(columns[1].name.text(), "value");
 			match &columns[1].ty {
-				AstType::Unconstrained(ident) => {
+				AstType::Named(ident) => {
 					assert_eq!(ident.text(), "Int16")
 				}
 				_ => panic!("Expected simple type"),
@@ -470,7 +470,7 @@ fn test_create_table() {
 				let col = &columns[0];
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "int16")
 					}
 					_ => panic!("Expected simple type"),
@@ -482,7 +482,7 @@ fn test_create_table() {
 				let col = &columns[1];
 				assert_eq!(col.name.text(), "name");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "utf8")
 					}
 					_ => panic!("Expected simple type"),
@@ -494,7 +494,7 @@ fn test_create_table() {
 				let col = &columns[2];
 				assert_eq!(col.name.text(), "is_premium");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "bool")
 					}
 					_ => panic!("Expected simple type"),
@@ -537,7 +537,7 @@ fn test_create_table_with_auto_increment() {
 				let col = &columns[0];
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
@@ -550,7 +550,7 @@ fn test_create_table_with_auto_increment() {
 				let col = &columns[1];
 				assert_eq!(col.name.text(), "name");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "utf8")
 					}
 					_ => panic!("Expected simple type"),
@@ -592,7 +592,7 @@ fn test_create_deferred_view() {
 			let col = &columns[0];
 			assert_eq!(col.name.text(), "field");
 			match &col.ty {
-				AstType::Unconstrained(ident) => {
+				AstType::Named(ident) => {
 					assert_eq!(ident.text(), "int16")
 				}
 				_ => panic!("Expected simple type"),
@@ -662,7 +662,7 @@ fn test_create_transactional_view() {
 				let col = &columns[0];
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
@@ -674,7 +674,7 @@ fn test_create_transactional_view() {
 				let col = &columns[1];
 				assert_eq!(col.name.text(), "name");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "utf8")
 					}
 					_ => panic!("Expected simple type"),
@@ -719,7 +719,7 @@ fn test_create_ringbuffer() {
 				let col = &columns[0];
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
@@ -730,7 +730,7 @@ fn test_create_ringbuffer() {
 				let col = &columns[1];
 				assert_eq!(col.name.text(), "data");
 				match &col.ty {
-					AstType::Unconstrained(ident) => {
+					AstType::Named(ident) => {
 						assert_eq!(ident.text(), "utf8")
 					}
 					_ => panic!("Expected simple type"),
@@ -800,12 +800,12 @@ fn test_create_dictionary_basic() {
 			assert!(dict.dictionary.namespace.is_empty());
 			assert_eq!(dict.dictionary.name.text(), "token_mints");
 			match &dict.value_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Utf8"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Utf8"),
+				_ => panic!("Expected named type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint16"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Uint16"),
+				_ => panic!("Expected named type"),
 			}
 		}
 		_ => unreachable!("Expected Dictionary create"),
@@ -832,12 +832,12 @@ fn test_create_dictionary_qualified() {
 			assert_eq!(dict.dictionary.namespace[0].text(), "analytics");
 			assert_eq!(dict.dictionary.name.text(), "token_mints");
 			match &dict.value_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Utf8"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Utf8"),
+				_ => panic!("Expected named type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint32"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Uint32"),
+				_ => panic!("Expected named type"),
 			}
 		}
 		_ => unreachable!("Expected Dictionary create"),
@@ -863,12 +863,12 @@ fn test_create_dictionary_blob_value() {
 		AstCreate::Dictionary(dict) => {
 			assert_eq!(dict.dictionary.name.text(), "hashes");
 			match &dict.value_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Blob"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Blob"),
+				_ => panic!("Expected named type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint64"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Uint64"),
+				_ => panic!("Expected named type"),
 			}
 		}
 		_ => unreachable!("Expected Dictionary create"),
@@ -896,12 +896,12 @@ fn test_create_dictionary_if_not_exists() {
 			assert!(dict.dictionary.namespace.is_empty());
 			assert_eq!(dict.dictionary.name.text(), "token_mints");
 			match &dict.value_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Utf8"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Utf8"),
+				_ => panic!("Expected named type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint32"),
-				_ => panic!("Expected unconstrained type"),
+				AstType::Named(ty) => assert_eq!(ty.text(), "Uint32"),
+				_ => panic!("Expected named type"),
 			}
 		}
 		_ => unreachable!("Expected Dictionary create"),

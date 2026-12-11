@@ -13,7 +13,7 @@ use reifydb_transaction::interceptor::{
 	series_row::{series_row_pre_insert, series_row_pre_update},
 	table_row::{table_row_pre_insert, table_row_pre_update},
 };
-use reifydb_value::value::{Value, constraint::TypeConstraint, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 const MUTATED_VALUE: i64 = 999;
 
@@ -126,10 +126,7 @@ fn test_dictionary_row_pre_insert_mutates_value() {
 fn series_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
-		vec![
-			RowShapeField::new("ts", TypeConstraint::unconstrained(ValueType::Int64)),
-			RowShapeField::new("val", TypeConstraint::unconstrained(ValueType::Int64)),
-		],
+		vec![RowShapeField::of("ts", ValueType::Int64), RowShapeField::of("val", ValueType::Int64)],
 	)
 }
 
@@ -228,9 +225,9 @@ fn partitioned_series_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::new("ts", TypeConstraint::unconstrained(ValueType::Int64)),
-			RowShapeField::new("region", TypeConstraint::unconstrained(ValueType::Utf8)),
-			RowShapeField::new("n", TypeConstraint::unconstrained(ValueType::Int64)),
+			RowShapeField::of("ts", ValueType::Int64),
+			RowShapeField::of("region", ValueType::Utf8),
+			RowShapeField::of("n", ValueType::Int64),
 		],
 	)
 }

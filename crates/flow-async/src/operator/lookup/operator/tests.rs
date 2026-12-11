@@ -366,7 +366,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		Column {
 			id: ColumnId(902),
 			name: "v".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int32),
+			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,

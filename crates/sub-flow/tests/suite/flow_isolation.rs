@@ -35,7 +35,7 @@ const SLOW_APPLY: Duration = Duration::from_seconds_const(5);
 
 const COUNT_OUTPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "seen",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
+	type_constraint: TypeConstraint::of(ValueType::Int64),
 	description: "Rows seen so far (emitted only after a deliberate delay)",
 	dictionary_of: None,
 }];

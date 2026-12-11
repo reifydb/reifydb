@@ -15,8 +15,8 @@ pub fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("g".to_string(), ValueType::Int32),
-			RowShapeField::unconstrained("v".to_string(), ValueType::Int64),
+			RowShapeField::of("g".to_string(), ValueType::Int32),
+			RowShapeField::of("v".to_string(), ValueType::Int64),
 		],
 	)
 }

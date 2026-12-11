@@ -15,9 +15,9 @@ fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::QueueAttempt,
 		vec![
-			RowShapeField::unconstrained("worker", ValueType::Utf8),
-			RowShapeField::unconstrained("response", ValueType::Utf8),
-			RowShapeField::unconstrained("anomaly", ValueType::Utf8),
+			RowShapeField::of("worker", ValueType::Utf8),
+			RowShapeField::of("response", ValueType::Utf8),
+			RowShapeField::of("anomaly", ValueType::Utf8),
 		],
 	)
 }
@@ -186,6 +186,6 @@ fn thawing_an_open_attempt_closes_it_without_rewriting_the_body() {
 #[should_panic(expected = "allocate_queue_attempt on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_an_attempt_row() {
 	// Allocating across families must panic, otherwise the declared shape and the layout disagree.
-	RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("worker", ValueType::Utf8)])
+	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("worker", ValueType::Utf8)])
 		.allocate_queue_attempt();
 }

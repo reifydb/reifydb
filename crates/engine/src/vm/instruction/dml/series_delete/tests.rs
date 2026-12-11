@@ -26,7 +26,7 @@ fn series() -> Series {
 	let column = |index: u8, name: &str| Column {
 		id: ColumnId(index as u64 + 1),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int32),
+		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
 		index: ColumnIndex(index),
 		auto_increment: false,

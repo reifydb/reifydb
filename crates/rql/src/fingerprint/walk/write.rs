@@ -143,11 +143,11 @@ pub(crate) fn write_column_defs(buf: &mut FingerprintBuffer, columns: &[AstColum
 
 pub(crate) fn write_ast_type(buf: &mut FingerprintBuffer, ty: &AstType<'_>) {
 	match ty {
-		AstType::Unconstrained(frag) => {
+		AstType::Named(frag) => {
 			buf.write_u8(0x01);
 			buf.write_str(frag.text());
 		}
-		AstType::Constrained {
+		AstType::Parameterized {
 			name,
 			..
 		} => {

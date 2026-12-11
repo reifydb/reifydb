@@ -12,9 +12,9 @@ use reifydb_value::value::value_type::ValueType;
 #[test]
 fn test_shape_creation() {
 	let fields = vec![
-		RowShapeField::unconstrained("id", ValueType::Int64),
-		RowShapeField::unconstrained("name", ValueType::Utf8),
-		RowShapeField::unconstrained("active", ValueType::Bool),
+		RowShapeField::of("id", ValueType::Int64),
+		RowShapeField::of("name", ValueType::Utf8),
+		RowShapeField::of("active", ValueType::Bool),
 	];
 
 	let shape = RowShape::new(RowFamily::Table, fields);
@@ -27,15 +27,9 @@ fn test_shape_creation() {
 
 #[test]
 fn test_shape_fingerprint_deterministic() {
-	let fields1 = vec![
-		RowShapeField::unconstrained("a", ValueType::Int32),
-		RowShapeField::unconstrained("b", ValueType::Utf8),
-	];
+	let fields1 = vec![RowShapeField::of("a", ValueType::Int32), RowShapeField::of("b", ValueType::Utf8)];
 
-	let fields2 = vec![
-		RowShapeField::unconstrained("a", ValueType::Int32),
-		RowShapeField::unconstrained("b", ValueType::Utf8),
-	];
+	let fields2 = vec![RowShapeField::of("a", ValueType::Int32), RowShapeField::of("b", ValueType::Utf8)];
 
 	let shape1 = RowShape::new(RowFamily::Table, fields1);
 	let shape2 = RowShape::new(RowFamily::Table, fields2);
@@ -45,8 +39,8 @@ fn test_shape_fingerprint_deterministic() {
 
 #[test]
 fn test_shape_fingerprint_different_for_different_shapes() {
-	let fields1 = vec![RowShapeField::unconstrained("a", ValueType::Int32)];
-	let fields2 = vec![RowShapeField::unconstrained("a", ValueType::Int64)];
+	let fields1 = vec![RowShapeField::of("a", ValueType::Int32)];
+	let fields2 = vec![RowShapeField::of("a", ValueType::Int64)];
 
 	let shape1 = RowShape::new(RowFamily::Table, fields1);
 	let shape2 = RowShape::new(RowFamily::Table, fields2);

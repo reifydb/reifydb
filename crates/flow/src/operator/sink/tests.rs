@@ -15,7 +15,7 @@ use reifydb_value::value::{
 use super::*;
 
 fn single_field_shape() -> RowShape {
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("n".to_string(), ValueType::Int32)])
+	RowShape::new(RowFamily::Table, vec![RowShapeField::of("n".to_string(), ValueType::Int32)])
 }
 
 fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, time: i64) -> (RowLayout, Vec<Row>) {
@@ -87,7 +87,7 @@ fn target(name: &str, ty: ValueType) -> CatalogColumn {
 	CatalogColumn {
 		id: ColumnId(1),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: vec![],
 		index: ColumnIndex(0),
 		auto_increment: false,
@@ -124,7 +124,7 @@ fn a_column_of_another_type_is_still_cast_to_the_target() {
 
 fn optional_target(name: &str, ty: ValueType) -> CatalogColumn {
 	CatalogColumn {
-		constraint: TypeConstraint::unconstrained(ty.clone()).optional_if(true),
+		constraint: TypeConstraint::optional_of(ty.clone()),
 		..target(name, ty)
 	}
 }

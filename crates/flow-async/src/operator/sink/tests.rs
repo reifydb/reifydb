@@ -413,7 +413,7 @@ fn region_view_sink() -> SinkTableViewOperator {
 		columns: vec![Column {
 			id: ColumnId(1),
 			name: "region".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

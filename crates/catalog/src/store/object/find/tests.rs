@@ -62,7 +62,7 @@ fn test_find_object_view() {
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("id"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+				constraint: TypeConstraint::of(ValueType::Uint64),
 				dictionary_id: None,
 			}],
 			storage: ViewStorage::default(),

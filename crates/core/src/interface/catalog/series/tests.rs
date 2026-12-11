@@ -107,10 +107,10 @@ fn test_encoding_user_fields_keep_extension_tags() {
 	let data = [
 		("label", TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)))),
 		("region", TypeConstraint::dictionary(DictionaryId(3), ValueType::Uint32)),
-		("id", TypeConstraint::unconstrained(ValueType::Uuid7)),
-		("maybe", TypeConstraint::unconstrained(ValueType::Int32).optional_if(true)),
+		("id", TypeConstraint::of(ValueType::Uuid7)),
+		("maybe", TypeConstraint::optional_of(ValueType::Int32)),
 	];
-	let mut columns = vec![column(0, "ts", TypeConstraint::unconstrained(ValueType::Int64), None)];
+	let mut columns = vec![column(0, "ts", TypeConstraint::of(ValueType::Int64), None)];
 	for (i, (name, constraint)) in data.iter().enumerate() {
 		let dictionary = (*name == "region").then_some(DictionaryId(3));
 		columns.push(column(i as u8 + 1, name, constraint.clone(), dictionary));

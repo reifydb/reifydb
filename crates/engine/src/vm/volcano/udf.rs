@@ -356,7 +356,7 @@ fn return_type_of(
 			&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
 		)
 	})?;
-	Ok(TypeConstraint::unconstrained(inferred.value_type).optional_if(inferred.optional))
+	Ok(TypeConstraint::of(inferred.value_type).optional_if(inferred.optional))
 }
 
 fn body_fits(

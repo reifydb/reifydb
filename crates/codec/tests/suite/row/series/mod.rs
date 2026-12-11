@@ -11,10 +11,7 @@ use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Series,
-		vec![
-			RowShapeField::unconstrained("key", ValueType::Int64),
-			RowShapeField::unconstrained("value", ValueType::Int32),
-		],
+		vec![RowShapeField::of("key", ValueType::Int64), RowShapeField::of("value", ValueType::Int32)],
 	)
 }
 
@@ -115,6 +112,5 @@ fn thawing_a_row_refreshes_updated_at_without_re_stamping_the_event_instant() {
 #[should_panic(expected = "allocate_series on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_series_row() {
 	// A ring buffer shape is the same width and the same layout, so no size check could ever catch this.
-	RowShape::new(RowFamily::RingBuffer, vec![RowShapeField::unconstrained("key", ValueType::Int64)])
-		.allocate_series();
+	RowShape::new(RowFamily::RingBuffer, vec![RowShapeField::of("key", ValueType::Int64)]).allocate_series();
 }

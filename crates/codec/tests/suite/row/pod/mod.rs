@@ -102,5 +102,5 @@ fn thawing_a_frozen_entry_is_the_only_way_to_change_its_length() {
 #[should_panic(expected = "allocate_pod on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_pod_row() {
 	// A table shape stamps a fingerprint at offset zero, which a pod entry hands back as its first payload bytes.
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("value", ValueType::Blob)]).allocate_pod();
+	RowShape::new(RowFamily::Table, vec![RowShapeField::of("value", ValueType::Blob)]).allocate_pod();
 }

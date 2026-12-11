@@ -27,7 +27,7 @@ fn queue_to_create(name: &str) -> QueueToCreate {
 		columns: vec![QueueColumnToCreate {
 			name: Fragment::internal("payload"),
 			fragment: Fragment::None,
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,

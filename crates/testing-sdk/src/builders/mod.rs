@@ -145,7 +145,7 @@ impl TestOperatorRowBuilder {
 pub fn value_fields(types: impl IntoIterator<Item = ValueType>) -> Vec<RowShapeField> {
 	types.into_iter()
 		.enumerate()
-		.map(|(i, value_type)| RowShapeField::unconstrained(format!("field{}", i), value_type))
+		.map(|(i, value_type)| RowShapeField::of(format!("field{}", i), value_type))
 		.collect()
 }
 

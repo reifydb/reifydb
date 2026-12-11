@@ -26,7 +26,7 @@ fn plain(names: &[&str]) -> Vec<Column> {
 		.map(|(i, n)| Column {
 			id: ColumnId(i as u64),
 			name: n.to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(i as u8),
 			auto_increment: false,

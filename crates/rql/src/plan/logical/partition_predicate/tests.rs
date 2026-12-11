@@ -31,7 +31,7 @@ fn col(name: &str, ty: ValueType) -> Column {
 	Column {
 		id: ColumnId(1),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ty),
+		constraint: TypeConstraint::of(ty),
 		properties: Vec::new(),
 		index: ColumnIndex(0),
 		auto_increment: false,
@@ -151,7 +151,7 @@ fn prunes_int64() {
 fn prunes_optional_int32_as_its_bare_type() {
 	// none rows never equal 5, so pruning an optional column to the partition of Int32(5) must not lose a match.
 	let mut tenant = col("tenant", ValueType::Int32);
-	tenant.constraint = TypeConstraint::unconstrained(ValueType::Int32).optional_if(true);
+	tenant.constraint = TypeConstraint::optional_of(ValueType::Int32);
 	let columns = vec![tenant];
 	let condition = eq(column_ref("tenant"), number("5"));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(5)])));

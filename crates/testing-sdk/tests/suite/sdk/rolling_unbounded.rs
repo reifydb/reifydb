@@ -92,19 +92,19 @@ impl OperatorMetadata for EntryMapPlain {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "key",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			type_constraint: TypeConstraint::of(ValueType::Uint64),
 			description: "key",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "price",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "price",
 			dictionary_of: None,
 		},
@@ -167,19 +167,19 @@ impl OperatorMetadata for EntryMapTopK {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "key",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			type_constraint: TypeConstraint::of(ValueType::Uint64),
 			description: "key",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "price",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "price",
 			dictionary_of: None,
 		},

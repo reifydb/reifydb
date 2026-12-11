@@ -136,19 +136,19 @@ impl OperatorMetadata for TestVolume {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "window_start",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			type_constraint: TypeConstraint::of(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "volume",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
 		},
@@ -234,19 +234,19 @@ impl OperatorMetadata for SealedVolume {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "window_start",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			type_constraint: TypeConstraint::of(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "volume",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "volume",
 			dictionary_of: None,
 		},
@@ -358,19 +358,19 @@ impl OperatorMetadata for TestMin {
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "group",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			type_constraint: TypeConstraint::of(ValueType::Utf8),
 			description: "group",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "window_start",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			type_constraint: TypeConstraint::of(ValueType::Uint64),
 			description: "window_start",
 			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "min",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			type_constraint: TypeConstraint::of(ValueType::Float64),
 			description: "min",
 			dictionary_of: None,
 		},
@@ -447,9 +447,9 @@ impl Emit for TestMin {
 
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
-		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("slot", ValueType::Uint64),
-		RowShapeField::unconstrained("size", ValueType::Float64),
+		RowShapeField::of("group", ValueType::Utf8),
+		RowShapeField::of("slot", ValueType::Uint64),
+		RowShapeField::of("size", ValueType::Float64),
 	]
 }
 

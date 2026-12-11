@@ -24,7 +24,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: NAME,
 					name: "name".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: TTL,
 					name: "ttl".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Duration),
+					constraint: TypeConstraint::of(ValueType::Duration),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: PROMOTE_GUEST,
 					name: "promote_guest".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Bool),
+					constraint: TypeConstraint::of(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: PROPERTIES,
 					name: "properties".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

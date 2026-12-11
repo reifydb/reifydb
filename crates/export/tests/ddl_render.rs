@@ -119,7 +119,7 @@ fn table_with_plain_and_constrained_columns() {
 	let t = table(
 		"orders",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(
 				1,
 				"name",
@@ -128,7 +128,7 @@ fn table_with_plain_and_constrained_columns() {
 					Constraint::BytesMax(FieldBytes::new(50)),
 				),
 			),
-			column(2, "note", TypeConstraint::unconstrained(ValueType::Utf8).optional_if(true)),
+			column(2, "note", TypeConstraint::optional_of(ValueType::Utf8)),
 		],
 	);
 	assert_eq!(
@@ -152,7 +152,7 @@ fn table_with_dictionary_column_via_constraint() {
 
 #[test]
 fn table_with_dictionary_column_via_dictionary_id_field() {
-	let mut col = column(0, "code", TypeConstraint::unconstrained(ValueType::Utf8));
+	let mut col = column(0, "code", TypeConstraint::of(ValueType::Utf8));
 	col.dictionary_id = Some(DictionaryId(DICT));
 	assert_eq!(
 		render_table(&table("t", vec![col]), None, &resolver(), false).unwrap(),
@@ -176,8 +176,8 @@ fn ring_buffer_with_partition_by() {
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
-			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
+			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
 		capacity: 1000,
 		primary_key: None,
@@ -197,8 +197,8 @@ fn series_datetime_key_with_precision_and_tag() {
 		namespace: NamespaceId(NS),
 		name: "metrics".to_string(),
 		columns: vec![
-			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
+			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
 		tag: Some(SumTypeId(SUM)),
 		key: SeriesKey::DateTime {
@@ -223,8 +223,8 @@ fn series_integer_key_has_no_precision() {
 		namespace: NamespaceId(NS),
 		name: "seq".to_string(),
 		columns: vec![
-			column(0, "k", TypeConstraint::unconstrained(ValueType::Int64)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "k", TypeConstraint::of(ValueType::Int64)),
+			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::Integer {
@@ -253,7 +253,7 @@ fn one_hour_ttl(persistent: bool) -> RowSettings {
 #[test]
 fn table_with_processing_time_and_row_ttl() {
 	// A table without other WITH keys must still gain a WITH block, else time and ttl are lost on re-import.
-	let mut t = table("t", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int32))]);
+	let mut t = table("t", vec![column(0, "id", TypeConstraint::of(ValueType::Int32))]);
 	t.time = TimeSource::Processing;
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver(), false).unwrap(),
@@ -269,8 +269,8 @@ fn ring_buffer_with_partition_time_and_row_ttl() {
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
-			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
+			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
 		capacity: 1000,
 		primary_key: None,
@@ -291,8 +291,8 @@ fn series_with_event_time_and_full_row_settings() {
 		namespace: NamespaceId(NS),
 		name: "metrics".to_string(),
 		columns: vec![
-			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
+			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {
@@ -321,8 +321,8 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 		namespace: NamespaceId(NS),
 		name: "metrics".to_string(),
 		columns: vec![
-			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
+			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {
@@ -393,7 +393,7 @@ fn enum_plain_and_with_fields() {
 			name: "Circle".to_string(),
 			fields: vec![Field {
 				name: "radius".to_string(),
-				field_type: TypeConstraint::unconstrained(ValueType::Float64),
+				field_type: TypeConstraint::of(ValueType::Float64),
 			}],
 		}],
 		kind: SumTypeKind::Enum,
@@ -423,7 +423,7 @@ fn enum_unit_column_collapses_tag_to_logical() {
 	let t = table(
 		"t",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(1, "state_tag", TypeConstraint::sumtype(SumTypeId(SUM))),
 		],
 	);
@@ -438,11 +438,11 @@ fn enum_structured_column_absorbs_field_columns() {
 	// A structured-variant enum column expands to a `_tag` column plus one Option column per
 	// variant field (`shape_circle_radius`, ...); export must absorb the field columns and emit
 	// only the single logical `shape: sales::shape`.
-	let opt_f8 = || TypeConstraint::unconstrained(ValueType::Float64).optional_if(true);
+	let opt_f8 = || TypeConstraint::optional_of(ValueType::Float64);
 	let t = table(
 		"t",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(1, "shape_tag", TypeConstraint::sumtype(SumTypeId(SUM2))),
 			column(2, "shape_circle_radius", opt_f8()),
 			column(3, "shape_rectangle_width", opt_f8()),
@@ -461,8 +461,8 @@ fn queue(done: QueueDone, retry: QueueRetry, partition_by: &[&str], ordered_by: 
 		namespace: NamespaceId(NS),
 		name: "jobs".to_string(),
 		columns: vec![
-			column(1, "id", TypeConstraint::unconstrained(ValueType::Int32)),
-			column(2, "kind", TypeConstraint::unconstrained(ValueType::Utf8)),
+			column(1, "id", TypeConstraint::of(ValueType::Int32)),
+			column(2, "kind", TypeConstraint::of(ValueType::Utf8)),
 		],
 		partition_by: partition_by.iter().map(|s| s.to_string()).collect(),
 		dispatch: QueueDispatch::Fifo {
@@ -527,8 +527,8 @@ fn ring_buffer_with_visible_ttl_eviction_keeps_partition_before_and_time_and_row
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
-			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
+			column(0, "id", TypeConstraint::of(ValueType::Int32)),
+			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
 		capacity: 1000,
 		primary_key: None,
@@ -555,7 +555,7 @@ fn resolver_with_visible_ttl(storage: StorageId) -> NameResolver {
 #[test]
 fn table_with_visible_ttl_eviction() {
 	// Dropping the key on export would re-import the table with silent expiry and stop downstream retractions.
-	let t = table("orders", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int32))]);
+	let t = table("orders", vec![column(0, "id", TypeConstraint::of(ValueType::Int32))]);
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver_with_visible_ttl(StorageId::Table(t.id)), false)
 			.unwrap(),
@@ -576,8 +576,8 @@ fn series_with_visible_ttl_eviction() {
 		namespace: NamespaceId(NS),
 		name: "metrics".to_string(),
 		columns: vec![
-			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
+			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
+			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {

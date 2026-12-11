@@ -16,7 +16,7 @@ fn create_test_primary_key(id: PrimaryKeyId) -> PrimaryKey {
 		columns: vec![Column {
 			id: ColumnId(1),
 			name: "id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int32),
+			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -55,7 +55,7 @@ fn test_primary_key_update() {
 	pk_v2.columns.push(Column {
 		id: ColumnId(2),
 		name: "name".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		constraint: TypeConstraint::of(ValueType::Utf8),
 		properties: vec![],
 		index: ColumnIndex(1),
 		auto_increment: false,
@@ -94,7 +94,7 @@ fn test_primary_key_versioning() {
 	let mut pk_v2 = pk_v1.clone();
 	pk_v2.columns[0].name = "pk_id".to_string();
 	let mut pk_v3 = pk_v2.clone();
-	pk_v3.columns[0].constraint = TypeConstraint::unconstrained(ValueType::Int64);
+	pk_v3.columns[0].constraint = TypeConstraint::of(ValueType::Int64);
 
 	catalog.set_primary_key(pk_id, CommitVersion(10), Some(pk_v1.clone()));
 	catalog.set_primary_key(pk_id, CommitVersion(20), Some(pk_v2.clone()));

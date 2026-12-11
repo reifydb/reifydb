@@ -111,7 +111,7 @@ impl<'bump> Compiler<'bump> {
 			let column_def = Column {
 				id: ColumnId(1),
 				name: col.name.text().to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
 				index: ColumnIndex(0),
 				auto_increment: false,

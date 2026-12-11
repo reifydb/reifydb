@@ -122,8 +122,12 @@ impl RowShapeField {
 		}
 	}
 
-	pub fn unconstrained(name: impl Into<String>, field_type: ValueType) -> Self {
-		Self::new(name, TypeConstraint::unconstrained(field_type))
+	pub fn of(name: impl Into<String>, field_type: ValueType) -> Self {
+		Self::new(name, TypeConstraint::of(field_type))
+	}
+
+	pub fn optional_of(name: impl Into<String>, field_type: ValueType) -> Self {
+		Self::new(name, TypeConstraint::optional_of(field_type))
 	}
 }
 
@@ -431,7 +435,7 @@ impl RowShape {
 			family,
 			types.iter()
 				.enumerate()
-				.map(|(i, t)| RowShapeField::unconstrained(format!("f{}", i), t.clone()))
+				.map(|(i, t)| RowShapeField::of(format!("f{}", i), t.clone()))
 				.collect(),
 		)
 	}
