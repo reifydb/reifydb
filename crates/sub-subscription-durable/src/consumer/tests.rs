@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::future::pending;
+
 use reifydb_subscription::delivery::DurableConsumerId;
-use reifydb_value::value::{datetime::DateTime, duration::Duration, queue::claim_count::ClaimCount};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, duration::Duration, queue::claim_count::ClaimCount},
+};
+use tokio::{
+	runtime::Builder,
+	spawn,
+	time::{Duration as StdDuration, timeout},
+};
 
 use super::{
 	connect::{Limits, resolve_options},
+	joined,
 	limit::DurableConsumers,
 	request::{Acknowledgement, ConsumeOptions},
 	run::{idle_cap, idle_wait},
@@ -235,4 +246,17 @@ fn the_lease_timeout_interval_never_raises_the_idle_cap() {
 	let cap = idle_cap(Duration::from_seconds_const(2), 1, Duration::from_seconds_const(5));
 
 	assert_eq!(cap, Duration::from_seconds_const(2));
+}
+
+#[test]
+fn a_blocking_task_cancelled_by_runtime_shutdown_never_resolves_to_an_error() {
+	let runtime = Builder::new_current_thread().enable_time().build().unwrap();
+
+	let outcome = runtime.block_on(async {
+		let handle = spawn(pending::<Result<(), ValueError>>());
+		handle.abort();
+		timeout(StdDuration::from_millis(50), joined("test", handle)).await
+	});
+
+	assert!(outcome.is_err(), "a cancelled join must stay pending, got {outcome:?}");
 }

@@ -10,7 +10,7 @@ mod state;
 pub mod limit;
 pub mod request;
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, future::pending, sync::Arc};
 
 use reifydb_core::{
 	error::diagnostic::durable_subscription::{consumer_taken_over, identity_changed, over_limit},
@@ -29,7 +29,7 @@ use reifydb_value::{
 use tokio::{
 	spawn,
 	sync::{Notify, watch},
-	task::spawn_blocking,
+	task::{JoinHandle, spawn_blocking},
 };
 
 use self::{
@@ -63,7 +63,18 @@ where
 	T: Send + 'static,
 	F: FnOnce() -> Result<T, ValueError> + Send + 'static,
 {
-	spawn_blocking(f).await.map_err(|error| internal_error!("{}: blocking task error: {:?}", operation, error))?
+	joined(operation, spawn_blocking(f)).await
+}
+
+pub(crate) async fn joined<T>(
+	operation: &'static str,
+	handle: JoinHandle<Result<T, ValueError>>,
+) -> Result<T, ValueError> {
+	match handle.await {
+		Ok(result) => result,
+		Err(error) if error.is_cancelled() => pending().await,
+		Err(error) => Err(internal_error!("{}: blocking task error: {:?}", operation, error)),
+	}
 }
 
 impl DurableSubscriptionConsumers {

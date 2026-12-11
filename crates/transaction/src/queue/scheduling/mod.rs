@@ -436,8 +436,9 @@ pub fn remove_item_states(
 	let lock_key = QueuePartitionKey::new(queue, partition);
 	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
 
-	let keys: Vec<_> = rows.iter().map(|row| QueueItemStateKey::new(queue, partition, *row)).collect();
-	tx.get(&keys)?;
+	let mut keys: Vec<_> = rows.iter().map(|row| QueueItemStateKey::new(queue, partition, *row).into()).collect();
+	keys.push(lock_key.clone().into());
+	tx.get::<TaggedKey>(&keys)?;
 
 	let mut dead = 0u64;
 	let mut done = 0u64;
