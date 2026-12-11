@@ -360,6 +360,16 @@ pub(crate) fn series_col(name: &str, ty: ValueType) -> SeriesColumnToCreate {
 	}
 }
 
+pub(crate) fn series_col_optional(name: &str, ty: ValueType) -> SeriesColumnToCreate {
+	SeriesColumnToCreate {
+		name: Fragment::internal(name),
+		fragment: Fragment::internal(name),
+		constraint: TypeConstraint::optional_of(ty),
+		properties: vec![],
+		dictionary_id: None,
+	}
+}
+
 pub(crate) fn table_col(name: &str, ty: ValueType) -> TableColumnToCreate {
 	TableColumnToCreate {
 		name: Fragment::internal(name),

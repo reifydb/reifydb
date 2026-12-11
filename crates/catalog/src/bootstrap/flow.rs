@@ -15,7 +15,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
-use super::{ensure_namespace, metric::ensure_snapshot_series, series_col};
+use super::{ensure_namespace, metric::ensure_snapshot_series, series_col, series_col_optional};
 use crate::{
 	cache::CatalogCache,
 	catalog::{Catalog, series::SeriesColumnToCreate},
@@ -112,8 +112,8 @@ fn flow_state_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 	vec![
 		series_col("ts", ValueType::DateTime),
 		series_col("operator_id", ValueType::Uint64),
-		series_col("name", ValueType::Utf8),
-		series_col("unmanaged_because", ValueType::Utf8),
+		series_col_optional("name", ValueType::Utf8),
+		series_col_optional("unmanaged_because", ValueType::Utf8),
 		series_col("keyspace", ValueType::Utf8),
 		series_col("phase", ValueType::Utf8),
 		series_col("keys", ValueType::Uint64),
@@ -129,13 +129,13 @@ fn flow_latency_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("view_id", ValueType::Uint64),
 		series_col("name", ValueType::Utf8),
 		series_col("samples", ValueType::Uint64),
-		series_col("p50", ValueType::Duration),
-		series_col("p90", ValueType::Duration),
-		series_col("p100", ValueType::Duration),
+		series_col_optional("p50", ValueType::Duration),
+		series_col_optional("p90", ValueType::Duration),
+		series_col_optional("p100", ValueType::Duration),
 		series_col("digest", latency_digest_type()),
-		series_col("hop_p50", ValueType::Duration),
-		series_col("hop_p90", ValueType::Duration),
-		series_col("hop_p100", ValueType::Duration),
+		series_col_optional("hop_p50", ValueType::Duration),
+		series_col_optional("hop_p90", ValueType::Duration),
+		series_col_optional("hop_p100", ValueType::Duration),
 		series_col("hop_digest", latency_digest_type()),
 	]
 }

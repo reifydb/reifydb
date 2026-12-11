@@ -14,7 +14,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
-use super::{ensure_namespace, metric::ensure_snapshot_series, series_col};
+use super::{ensure_namespace, metric::ensure_snapshot_series, series_col, series_col_optional};
 use crate::{
 	cache::CatalogCache,
 	catalog::{Catalog, series::SeriesColumnToCreate},
@@ -62,7 +62,7 @@ fn lifecycle_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 	vec![
 		series_col("ts", ValueType::DateTime),
 		series_col("class", ValueType::Utf8),
-		series_col("binding", ValueType::Utf8),
+		series_col_optional("binding", ValueType::Utf8),
 		series_col("floor_version", ValueType::Uint64),
 		series_col("backlog_hint", ValueType::Uint64),
 		series_col("work_done", ValueType::Uint64),

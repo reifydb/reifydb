@@ -21,7 +21,7 @@ use reifydb_transaction::{
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 use tracing::info;
 
-use super::{ensure_namespace, metric::ensure_snapshot_ttl, series_col};
+use super::{ensure_namespace, metric::ensure_snapshot_ttl, series_col, series_col_optional};
 use crate::{
 	cache::CatalogCache,
 	catalog::{
@@ -117,8 +117,8 @@ fn spans_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("ts", ValueType::DateTime),
 		series_col("category", ValueType::Utf8),
 		series_col("span_name", ValueType::Utf8),
-		series_col("dimension_1", ValueType::Utf8),
-		series_col("dimension_2", ValueType::Utf8),
+		series_col_optional("dimension_1", ValueType::Utf8),
+		series_col_optional("dimension_2", ValueType::Utf8),
 		series_col("calls", ValueType::Uint64),
 		series_col("total", ValueType::Duration),
 		series_col("p50", ValueType::Duration),
