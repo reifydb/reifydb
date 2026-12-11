@@ -43,11 +43,8 @@ pub(crate) fn build_shape(host: &mut dyn HostContext, rows: &SideRows) -> Result
 						column: column.name.clone(),
 					})
 				})?;
-				if column.field_type.optional {
-					TypeConstraint::optional_dictionary(id, dictionary.id_type)
-				} else {
-					TypeConstraint::dictionary(id, dictionary.id_type)
-				}
+				TypeConstraint::dictionary(id, dictionary.id_type)
+					.optional_if(column.field_type.optional)
 			}
 			None => stored_constraint(&stored_type(column, rows.rows())?),
 		};

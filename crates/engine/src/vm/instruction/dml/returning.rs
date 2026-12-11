@@ -186,7 +186,9 @@ pub(crate) fn image_rows(
 	let mut decoded: Vec<Option<(&Dictionary, Decoded)>> = Vec::with_capacity(fields.len());
 	for (index, field) in fields.iter().enumerate() {
 		decoded.push(match &field.dictionary {
-			Some(dictionary) => Some((dictionary, decode_entries(txn, dictionary, index, posts.iter().chain(pres))?)),
+			Some(dictionary) => {
+				Some((dictionary, decode_entries(txn, dictionary, index, posts.iter().chain(pres))?))
+			}
 			None => None,
 		});
 	}
@@ -516,7 +518,7 @@ mod tests {
 			RowFamily::Table,
 			vec![RowShapeField::new(
 				"sym",
-				TypeConstraint::optional_dictionary(DictionaryId(1), ValueType::Uint64),
+				TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint64).optional_if(true),
 			)],
 		);
 		let mut row = shape.allocate_table();
@@ -537,12 +539,16 @@ mod tests {
 
 	#[test]
 	fn returning_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
-		// A defined id with no entry is corruption; returning it as none would hand a client a value that was never written.
+		// A defined id with no entry is corruption; returning it as none would hand a client a value that was
+		// never written.
 		let image = image(&Value::DictionaryId(DictionaryEntryId::U64(5)));
 
 		let result = entry_value(&symbols(), &Decoded::new(), &image, 0, &field_type());
 
 		let err = format!("{:?}", result.expect_err("a missing entry must fail the returning row"));
-		assert!(err.contains("symbols") && err.contains('5'), "the error must name the dictionary and the id: {err}");
+		assert!(
+			err.contains("symbols") && err.contains('5'),
+			"the error must name the dictionary and the id: {err}"
+		);
 	}
 }

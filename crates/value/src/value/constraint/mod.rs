@@ -50,6 +50,19 @@ impl TypeConstraint {
 		}
 	}
 
+	pub fn constrained(ty: ValueType, constraint: Option<Constraint>) -> Self {
+		Self {
+			base_type: ty,
+			optional: false,
+			constraint,
+		}
+	}
+
+	pub fn optional_if(mut self, optional: bool) -> Self {
+		self.optional = optional;
+		self
+	}
+
 	pub fn with_constraint(ty: ValueType, constraint: Constraint) -> Self {
 		Self {
 			base_type: ty,
@@ -70,30 +83,6 @@ impl TypeConstraint {
 		Self {
 			base_type: ValueType::Uint8,
 			optional: false,
-			constraint: Some(Constraint::SumType(id)),
-		}
-	}
-
-	pub fn optional_with_constraint(ty: ValueType, constraint: Constraint) -> Self {
-		Self {
-			base_type: ty,
-			optional: true,
-			constraint: Some(constraint),
-		}
-	}
-
-	pub fn optional_dictionary(dictionary_id: DictionaryId, id_type: ValueType) -> Self {
-		Self {
-			base_type: ValueType::DictionaryId,
-			optional: true,
-			constraint: Some(Constraint::Dictionary(dictionary_id, id_type)),
-		}
-	}
-
-	pub fn optional_sumtype(id: SumTypeId) -> Self {
-		Self {
-			base_type: ValueType::Uint8,
-			optional: true,
 			constraint: Some(Constraint::SumType(id)),
 		}
 	}

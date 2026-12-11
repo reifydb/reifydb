@@ -258,7 +258,8 @@ fn interned(engine: &TestEngine, dictionary: &Dictionary, values: &[&str]) -> Ve
 }
 
 #[test]
-fn a_view_sink_stores_entry_ids_of_its_own_dictionary_without_a_dictionary_read() {
+fn a_view_sink_stores_entry_ids_of_its_own_dictionary_after_one_existence_read() {
+	// An id must be checked once per batch, never re-interned and never read once per row.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE test");
 	let dictionary = syms(&engine, "syms");
@@ -271,7 +272,7 @@ fn a_view_sink_stores_entry_ids_of_its_own_dictionary_without_a_dictionary_read(
 	let before = store.read_count();
 	DurableSink::apply(&mut dictionary_sink(&dictionary, &layout), &mut txn, insert(rows)).unwrap();
 
-	assert_eq!(store.read_count() - before, 0, "an id of the column's own dictionary is stored as it came");
+	assert_eq!(store.read_count() - before, 1, "one existence read per column per batch");
 	assert_eq!(stored(&txn).len(), 1, "the row is stored");
 }
 

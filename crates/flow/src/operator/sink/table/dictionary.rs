@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashSet;
+
 use reifydb_codec::key::{serializer::KeySerializer, value::extend_value_with_direction};
 use reifydb_core::{
 	interface::catalog::{column::Column, dictionary::Dictionary, view::ViewSortKey},
@@ -45,6 +47,7 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	}
 	let mut encoded = values.to_vec();
 	for (col_pos, dictionary) in &dict_columns {
+		known_ids(txn, dictionary, values.iter().map(|row| &row[*col_pos]))?;
 		let mut fresh: Vec<Value> = Vec::new();
 		for row in values {
 			if entry_id(&row[*col_pos], dictionary)?.is_none() {
@@ -97,6 +100,38 @@ fn found_ids<T: Intern + ?Sized>(
 			})
 		})
 		.collect()
+}
+
+fn known_ids<'a, T: Intern + ?Sized>(
+	txn: &mut T,
+	dictionary: &Dictionary,
+	cells: impl Iterator<Item = &'a Value>,
+) -> Result<(), ValueError> {
+	let mut seen: HashSet<u128> = HashSet::new();
+	let mut ids: Vec<DictionaryEntryId> = Vec::new();
+	for cell in cells {
+		if let Value::DictionaryId(id) = cell
+			&& seen.insert(id.to_u128())
+		{
+			ids.push(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?);
+		}
+	}
+	if ids.is_empty() {
+		return Ok(());
+	}
+	let found = txn.resolve(dictionary, &ids)?;
+	if found.len() != ids.len() {
+		return internal_err!("a dictionary get answered {} values for {} ids", found.len(), ids.len());
+	}
+	match found.iter().position(Option::is_none) {
+		Some(at) => internal_err!(
+			"dictionary {} ({:?}) has no entry for id {}",
+			dictionary.name,
+			dictionary.id,
+			ids[at].to_u128()
+		),
+		None => Ok(()),
+	}
 }
 
 fn entry_id(value: &Value, dictionary: &Dictionary) -> Result<Option<Value>, ValueError> {

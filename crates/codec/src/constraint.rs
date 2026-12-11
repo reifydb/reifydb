@@ -27,12 +27,7 @@ pub fn encode_type_constraint_info(tc: &TypeConstraint, buf: &mut Vec<u8>) -> Re
 
 pub fn decode_type_constraint_info(r: &mut Reader) -> Result<TypeConstraint, DecodeError> {
 	let item = decode_type_spec(r)?;
-	Ok(match (decode_constraint_info(r)?, item.optional) {
-		(Some(constraint), false) => TypeConstraint::with_constraint(item.value_type, constraint),
-		(Some(constraint), true) => TypeConstraint::optional_with_constraint(item.value_type, constraint),
-		(None, false) => TypeConstraint::unconstrained(item.value_type),
-		(None, true) => TypeConstraint::optional(item.value_type),
-	})
+	Ok(TypeConstraint::constrained(item.value_type, decode_constraint_info(r)?).optional_if(item.optional))
 }
 
 pub fn encode_constraint_info(constraint: Option<&Constraint>, buf: &mut Vec<u8>) -> Result<(), EncodeError> {

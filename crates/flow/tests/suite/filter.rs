@@ -178,9 +178,41 @@ impl Find for Symbols {
 		Ok(values
 			.iter()
 			.map(|value| {
-				self.0.iter().find(|(_, entry)| *entry == value).map(|(id, _)| DictionaryEntryId::U32(*id))
+				self.0.iter()
+					.find(|(_, entry)| *entry == value)
+					.map(|(id, _)| DictionaryEntryId::U32(*id))
 			})
 			.collect())
+	}
+}
+
+struct Counted {
+	symbols: Symbols,
+	resolves: usize,
+}
+
+impl Resolve for Counted {
+	fn dictionary(&mut self, id: DictionaryId) -> Result<Option<Dictionary>, ValueError> {
+		self.symbols.dictionary(id)
+	}
+
+	fn resolve(
+		&mut self,
+		dictionary: &Dictionary,
+		ids: &[DictionaryEntryId],
+	) -> Result<Vec<Option<Value>>, ValueError> {
+		self.resolves += 1;
+		self.symbols.resolve(dictionary, ids)
+	}
+}
+
+impl Find for Counted {
+	fn find(
+		&mut self,
+		dictionary: &Dictionary,
+		values: &[Value],
+	) -> Result<Vec<Option<DictionaryEntryId>>, ValueError> {
+		self.symbols.find(dictionary, values)
 	}
 }
 
@@ -270,14 +302,19 @@ fn a_literal_interned_between_batches_matches_in_the_later_batch() {
 	// A binding cached while the literal was absent must never answer for the batch where it exists.
 	let layout = symbol_layout();
 	let mut operator = filter(&layout, "sym == 'MSFT'");
-	let mut dictionary = Symbols(HashMap::from([(1, Value::Utf8("AAPL".to_string()))]));
+	let mut dictionary = Counted {
+		symbols: Symbols(HashMap::from([(1, Value::Utf8("AAPL".to_string()))])),
+		resolves: 0,
+	};
 
 	let first_rows = symbol_rows(&layout, vec![symbol(1), Value::none_of(ValueType::DictionaryId)]);
 	let first = operator.apply(&mut dictionary, insert(first_rows)).unwrap();
-	dictionary.0.insert(2, Value::Utf8("MSFT".to_string()));
+	dictionary.symbols.0.insert(2, Value::Utf8("MSFT".to_string()));
+	let before = dictionary.resolves;
 	let second_rows = symbol_rows(&layout, vec![symbol(1), symbol(2)]);
 	let second = operator.apply(&mut dictionary, insert(second_rows)).unwrap();
 
 	assert_eq!(passed(&layout, &first), Vec::<Value>::new());
 	assert_eq!(passed(&layout, &second), vec![symbol(2)]);
+	assert_eq!(dictionary.resolves - before, 0, "a bound compare must not decode rows");
 }

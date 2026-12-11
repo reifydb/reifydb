@@ -178,21 +178,12 @@ impl DictionaryAllocatorRegistry {
 					position
 				));
 			}
-			let found_type = value.get_type();
-			let same = match (&found_type, &dictionary.value_type) {
-				(ValueType::Decimal {
-					..
-				}, ValueType::Decimal {
-					..
-				}) => true,
-				(found, declared) => found == declared,
-			};
-			if !same {
+			if !value.fits(&dictionary.value_type) {
 				return Err(internal_error!(
 					"dictionary {} ({:?}) cannot intern a {} at {}",
 					dictionary.name,
 					dictionary.id,
-					found_type,
+					value.get_type(),
 					position
 				));
 			}

@@ -128,22 +128,11 @@ impl<'bump> Compiler<'bump> {
 
 						dictionary_id = Some(dictionary.id);
 
-						constraint = match constraint.is_optional() {
-							true => TypeConstraint::optional_with_constraint(
-								constraint.get_type(),
-								Constraint::Dictionary(
-									dictionary.id,
-									dictionary.id_type,
-								),
-							),
-							false => TypeConstraint::with_constraint(
-								constraint.get_type(),
-								Constraint::Dictionary(
-									dictionary.id,
-									dictionary.id_type,
-								),
-							),
-						};
+						constraint = TypeConstraint::with_constraint(
+							constraint.get_type(),
+							Constraint::Dictionary(dictionary.id, dictionary.id_type),
+						)
+						.optional_if(constraint.is_optional());
 					}
 					AstColumnProperty::Saturation(value) => {
 						properties.push(column_saturation_property(value)?)
@@ -235,9 +224,6 @@ impl<'bump> Compiler<'bump> {
 			.into());
 		};
 
-		Ok(match optional {
-			true => TypeConstraint::optional_sumtype(def.id),
-			false => TypeConstraint::sumtype(def.id),
-		})
+		Ok(TypeConstraint::sumtype(def.id).optional_if(optional))
 	}
 }

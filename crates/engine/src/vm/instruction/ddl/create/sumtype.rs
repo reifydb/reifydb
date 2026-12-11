@@ -92,16 +92,11 @@ pub(crate) fn expand_sumtype_columns<C: SumTypeExpandable>(
 				expanded.push(C::expanded(
 					format!("{col_name}_tag"),
 					col.fragment().clone(),
-					match col.constraint().is_optional() {
-						true => TypeConstraint::optional_with_constraint(
-							col.constraint().get_type(),
-							Constraint::SumType(*id),
-						),
-						false => TypeConstraint::with_constraint(
-							col.constraint().get_type(),
-							Constraint::SumType(*id),
-						),
-					},
+					TypeConstraint::with_constraint(
+						col.constraint().get_type(),
+						Constraint::SumType(*id),
+					)
+					.optional_if(col.constraint().is_optional()),
 				));
 
 				for variant in &def.variants {

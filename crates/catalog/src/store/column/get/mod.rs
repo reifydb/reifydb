@@ -45,20 +45,14 @@ impl CatalogStore {
 
 		let item = decode_type_spec(&mut Reader::new(column::get_value_type(&bytes).as_bytes()))
 			.unwrap_or_else(|error| panic!("invalid persisted type of column {id:?}: {error}"));
-		let constraint = match (
+		let constraint = TypeConstraint::constrained(
+			item.value_type,
 			decode_constraint_info(&mut Reader::new(column::get_constraint(&bytes).as_bytes()))
 				.unwrap_or_else(|error| {
 					panic!("invalid persisted constraint of column {id:?}: {error}")
 				}),
-			item.optional,
-		) {
-			(Some(constraint), false) => TypeConstraint::with_constraint(item.value_type, constraint),
-			(Some(constraint), true) => {
-				TypeConstraint::optional_with_constraint(item.value_type, constraint)
-			}
-			(None, false) => TypeConstraint::unconstrained(item.value_type),
-			(None, true) => TypeConstraint::optional(item.value_type),
-		};
+		)
+		.optional_if(item.optional);
 
 		let properties = Self::list_column_properties(rx, id)?;
 

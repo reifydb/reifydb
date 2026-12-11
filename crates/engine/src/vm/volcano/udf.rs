@@ -356,10 +356,7 @@ fn return_type_of(
 			&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
 		)
 	})?;
-	Ok(match inferred.optional {
-		true => TypeConstraint::optional(inferred.value_type),
-		false => TypeConstraint::unconstrained(inferred.value_type),
-	})
+	Ok(TypeConstraint::unconstrained(inferred.value_type).optional_if(inferred.optional))
 }
 
 fn body_fits(

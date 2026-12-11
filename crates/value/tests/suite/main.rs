@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod a_value_fits_its_declared_type;
 mod digest_json;
 mod duration_field_order;
 mod ordered_float_canonical;

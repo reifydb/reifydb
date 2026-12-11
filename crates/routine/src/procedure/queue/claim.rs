@@ -456,11 +456,12 @@ fn claimed_columns(
 
 	for ((column, payload), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
 		let values = match dictionary {
-			Some(dictionary) => {
-				resolve_dictionary(dictionary, payload, constraint_type_spec(&column.constraint), |ids| {
-					ctx.tx.get_from_dictionary(dictionary, ids)
-				})?
-			}
+			Some(dictionary) => resolve_dictionary(
+				dictionary,
+				payload,
+				constraint_type_spec(&column.constraint),
+				|ids| ctx.tx.get_from_dictionary(dictionary, ids),
+			)?,
 			None => payload.finish().1,
 		};
 		payload_values.push(values);
@@ -824,7 +825,8 @@ mod tests {
 
 	#[test]
 	fn claim_of_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
-		// A defined id with no entry is corruption; claiming it as none would hand a consumer a value that was never written.
+		// A defined id with no entry is corruption; claiming it as none would hand a consumer a value that was
+		// never written.
 		let symbols = Dictionary {
 			id: DictionaryId(1),
 			namespace: NamespaceId::SYSTEM,
@@ -835,9 +837,13 @@ mod tests {
 		let mut payload = Payload::new(TypeSpec::bare(ValueType::DictionaryId), 1);
 		payload.push_value(Value::DictionaryId(DictionaryEntryId::U64(5)));
 
-		let result = resolve_dictionary(&symbols, payload, TypeSpec::optional(ValueType::Utf8), |_| Ok(vec![None]));
+		let result =
+			resolve_dictionary(&symbols, payload, TypeSpec::optional(ValueType::Utf8), |_| Ok(vec![None]));
 
 		let err = format!("{:?}", result.expect_err("a missing entry must fail the claim"));
-		assert!(err.contains("symbols") && err.contains('5'), "the error must name the dictionary and the id: {err}");
+		assert!(
+			err.contains("symbols") && err.contains('5'),
+			"the error must name the dictionary and the id: {err}"
+		);
 	}
 }

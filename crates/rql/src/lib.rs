@@ -128,12 +128,7 @@ pub(crate) fn convert_data_type_with_constraints(ast: &AstType) -> Result<TypeCo
 			}
 			let inner_tc = convert_data_type_with_constraints(inner)?;
 			let base_type = inner_tc.get_type();
-			Ok(match inner_tc.constraint() {
-				Some(constraint) => {
-					TypeConstraint::optional_with_constraint(base_type, constraint.clone())
-				}
-				None => TypeConstraint::optional(base_type),
-			})
+			Ok(TypeConstraint::constrained(base_type, inner_tc.constraint().clone()).optional_if(true))
 		}
 		AstType::Qualified {
 			name,

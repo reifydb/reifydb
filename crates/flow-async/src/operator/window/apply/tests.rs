@@ -71,10 +71,10 @@ use reifydb_core::{
 		reference::{CallExpression, ColumnExpression, IdentExpression},
 	},
 	interface::{
+		catalog::flow::OperatorId,
 		change::{Change, Diff},
 		identifier::{ColumnIdentifier, ColumnObject},
 	},
-	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, group::GroupId},
 	metrics::heap::DropCounts,
 };
@@ -511,10 +511,18 @@ fn apply_one_row(time: Value) -> (DeferredTransaction, OperatorId, Result<Change
 	let id = operator.core.operator;
 	let rows = rows_of(
 		&timed_layout(),
-		vec![vec![("k", Value::Int32(1)), (SystemColumn::RowNumbers.name(), Value::Uint64(1)), (SystemColumn::Time.name(), time)]],
+		vec![vec![
+			("k", Value::Int32(1)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::Time.name(), time),
+		]],
 	);
-	let change =
-		Change::from_flow(id, ChangeVersion::from(CommitVersion(1)), vec![Diff::insert(rows)], at_millis(5_000));
+	let change = Change::from_flow(
+		id,
+		ChangeVersion::from(CommitVersion(1)),
+		vec![Diff::insert(rows)],
+		at_millis(5_000),
+	);
 	let mut txn = txn_at(&engine, 1);
 	let result = operator.apply(&mut TxnHostContext::new(&mut txn, id), change);
 	(txn, id, result)
@@ -583,7 +591,8 @@ fn aggregate_fields(operator: &WindowOperator) -> Vec<reifydb_value::value::valu
 
 #[test]
 fn an_aggregate_whose_type_is_unknown_is_declared_optional_any() {
-	// An aggregate can emit none; declaring its unknown-typed output non-optional puts a none into a slot that refuses it.
+	// An aggregate can emit none; declaring its unknown-typed output non-optional puts a none into a slot that
+	// refuses it.
 	assert_eq!(
 		aggregate_fields(&untyped_summing_window(1)),
 		vec![reifydb_value::value::value_type::field::FieldType::optional_any()]

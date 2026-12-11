@@ -125,16 +125,11 @@ impl CatalogStore {
 			return Ok(column_to_create.constraint.clone());
 		}
 		Ok(match Self::find_dictionary(&mut Transaction::Admin(&mut *txn), dict_id)? {
-			Some(dictionary) if column_to_create.constraint.is_optional() => {
-				TypeConstraint::optional_with_constraint(
-					column_to_create.constraint.get_type(),
-					Constraint::Dictionary(dict_id, dictionary.id_type),
-				)
-			}
 			Some(dictionary) => TypeConstraint::with_constraint(
 				column_to_create.constraint.get_type(),
 				Constraint::Dictionary(dict_id, dictionary.id_type),
-			),
+			)
+			.optional_if(column_to_create.constraint.is_optional()),
 			None => column_to_create.constraint.clone(),
 		})
 	}

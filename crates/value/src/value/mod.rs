@@ -347,6 +347,38 @@ impl Value {
 }
 
 impl Value {
+	pub fn fits(&self, declared: &ValueType) -> bool {
+		match (self, declared) {
+			(
+				Value::Decimal(_),
+				ValueType::Decimal {
+					..
+				},
+			) => true,
+			(Value::List(items), ValueType::List(spec)) => items.iter().all(|item| item.fits_spec(spec)),
+			(Value::Record(fields), ValueType::Record(specs)) => {
+				fields.len() == specs.len()
+					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
+						name == declared_name && value.fits_spec(spec)
+					})
+			}
+			(Value::Tuple(items), ValueType::Tuple(specs)) => {
+				items.len() == specs.len()
+					&& items.iter().zip(specs).all(|(item, spec)| item.fits_spec(spec))
+			}
+			_ => self.get_type() == *declared,
+		}
+	}
+
+	fn fits_spec(&self, spec: &TypeSpec) -> bool {
+		match self {
+			Value::None {
+				..
+			} => spec.optional,
+			value => value.fits(&spec.value_type),
+		}
+	}
+
 	pub fn get_type(&self) -> ValueType {
 		match self {
 			Value::None {

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
-	blob::Blob, date::Date, datetime::DateTime, duration::Duration, time::Time, value_type::ValueType,
+	blob::Blob, date::Date, datetime::DateTime, dictionary::DictionaryEntryId, duration::Duration, time::Time,
+	value_type::ValueType,
 };
 
 use super::*;
@@ -75,5 +76,8 @@ fn blob_renders_as_hex_constructor() {
 #[test]
 fn dictionary_id_value_is_rejected_since_scans_decode() {
 	let _ = ValueType::DictionaryId;
-	assert!(matches!(render_value(&Value::DictionaryId(Default::default())), Err(RenderError::Unsupported(_))));
+	assert!(matches!(
+		render_value(&Value::DictionaryId(DictionaryEntryId::U8(1))),
+		Err(RenderError::Unsupported(_))
+	));
 }

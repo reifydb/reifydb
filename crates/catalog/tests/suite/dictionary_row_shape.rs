@@ -32,18 +32,16 @@ fn dictionary_column(id: u64, name: &str, constraint: TypeConstraint, dictionary
 
 #[test]
 fn an_optional_dictionary_column_has_an_optional_row_shape() {
-	// A none dictionary cell is stored with its defined bit off, so an optional column's shape field must stay optional.
+	// A none dictionary cell is stored with its defined bit off, so an optional column's shape field must stay
+	// optional.
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dict_shape");
 	t.admin("CREATE DICTIONARY dict_shape::d FOR utf8 AS uint16");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let ns_id = catalog
-		.find_namespace_by_name(&mut Transaction::Admin(&mut txn), "dict_shape")
-		.unwrap()
-		.unwrap()
-		.id();
+	let ns_id =
+		catalog.find_namespace_by_name(&mut Transaction::Admin(&mut txn), "dict_shape").unwrap().unwrap().id();
 	let dict = catalog.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d").unwrap().unwrap();
 
 	let table = Table {

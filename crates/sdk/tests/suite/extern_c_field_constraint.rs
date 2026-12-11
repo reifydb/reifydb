@@ -44,5 +44,6 @@ fn a_dictionary_id_column_with_no_dictionary_fails_the_extern_c_shape() {
 	// A dictionary id column must name a known dictionary, never fall back to a made up dictionary or id type.
 	let id_types = HashMap::from([(MINTS, ValueType::Uint32)]);
 	assert!(field_constraint("c", &field(ValueType::DictionaryId, false, None), &id_types).is_err());
-	assert!(field_constraint("c", &field(ValueType::DictionaryId, false, Some(DictionaryId(8))), &id_types).is_err());
+	assert!(field_constraint("c", &field(ValueType::DictionaryId, false, Some(DictionaryId(8))), &id_types)
+		.is_err());
 }
