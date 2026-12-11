@@ -42,6 +42,7 @@ impl Tree {
 	}
 }
 
+#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 pub(crate) fn assert_declared_type(
 	what: &str,
 	fragment: &Fragment,

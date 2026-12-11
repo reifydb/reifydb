@@ -111,6 +111,7 @@ impl SinkSeriesViewOperator {
 		}
 	}
 
+	#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 	fn series_keys(&self, view: &View, layout: &RowLayout, rows: &SinkRows) -> Vec<Option<u64>> {
 		let key_column = self.key.column();
 		if key_column.is_empty() {

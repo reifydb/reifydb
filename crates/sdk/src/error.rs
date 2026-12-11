@@ -37,6 +37,8 @@ pub enum SdkError {
 
 	NotImplemented(String),
 
+	Internal(String),
+
 	Other(String),
 
 	Engine(ValueError),
@@ -64,6 +66,7 @@ impl fmt::Display for SdkError {
 			SdkError::MemoryError(msg) => write!(f, "Memory error: {}", msg),
 			SdkError::Timeout => write!(f, "Operation timeout"),
 			SdkError::NotImplemented(msg) => write!(f, "Not implemented: {}", msg),
+			SdkError::Internal(msg) => write!(f, "Internal error: {}", msg),
 			SdkError::Other(msg) => write!(f, "{}", msg),
 			SdkError::Engine(err) => write!(f, "{}", err),
 		}

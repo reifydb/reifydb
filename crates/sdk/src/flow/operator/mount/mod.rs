@@ -138,6 +138,25 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 	Ok(())
 }
 
+fn check_inputs<C: OperatorMetadata>(layout: &RowLayout) -> Result<(), SdkError> {
+	for column in C::INPUT_COLUMNS {
+		let declared_optional = column.type_constraint.is_optional();
+		let arrives_optional = layout
+			.columns()
+			.iter()
+			.any(|arriving| arriving.name == column.name && arriving.field_type.optional);
+		if arrives_optional && !declared_optional {
+			return Err(SdkError::OperatorError(format!(
+				"{} receives {} with optional true but declares {} with optional false",
+				C::NAME,
+				column.name,
+				column.name
+			)));
+		}
+	}
+	Ok(())
+}
+
 fn diff_side(diff: &Diff, post: bool) -> Option<&[Row]> {
 	match post {
 		true => diff.post().map(|rows| &**rows),
@@ -192,6 +211,9 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 	}
 
 	fn bind_layouts(&mut self, input: Option<RowLayout>, _output: Option<RowLayout>) -> Result<(), ValueError> {
+		if let Some(layout) = input.as_ref() {
+			check_inputs::<C>(layout)?;
+		}
 		self.input = input;
 		Ok(())
 	}

@@ -96,6 +96,12 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 					return Err(with_row_note(error, checks.name, row));
 				}
 			}
+		} else {
+			for (index, column) in checks.columns.iter().enumerate() {
+				if violates_slot(column, &values[index], filled.contains(&index)) {
+					return Err(constraint_error(column, values[index].clone(), checks.name, row));
+				}
+			}
 		}
 		if let (Some(series), Some(index)) = (checks.series, key_index) {
 			let column = &checks.columns[index];
@@ -130,6 +136,10 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 		keys,
 		tags,
 	})
+}
+
+fn violates_slot(column: &Column, value: &Value, filled: bool) -> bool {
+	matches!(value, Value::None { .. }) && !column.constraint.is_optional() && !filled
 }
 
 fn violates_constraint(column: &Column, value: &Value, filled: bool) -> bool {

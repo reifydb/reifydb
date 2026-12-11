@@ -4,9 +4,11 @@
 #[cfg(reifydb_assertions)]
 use std::mem::discriminant;
 
+#[cfg(reifydb_assertions)]
+use reifydb_codec::row::view::RowOverlayIndex;
 use reifydb_codec::row::{
 	layout::RowLayout,
-	view::{Row, RowOverlayIndex, RowSlot},
+	view::{Row, RowSlot},
 };
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::value_type::ValueType;

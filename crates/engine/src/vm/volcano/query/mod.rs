@@ -67,6 +67,7 @@ impl QueryNode for Box<dyn QueryNode> {
 		(**self).layout()
 	}
 
+	#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		let result = (**self).next(rx, ctx)?;
 		if let Some(ref row) = result {
