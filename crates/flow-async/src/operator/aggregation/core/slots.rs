@@ -85,7 +85,7 @@ impl BoundInput {
 				Value::DateTime(time) => Ok(time),
 				Value::None {
 					..
-				} => Ok(DateTime::default()),
+				} => internal_err!("window row has no event time, system column #time is none"),
 				other => internal_err!("system column #time holds {:?}", other),
 			})
 			.collect()

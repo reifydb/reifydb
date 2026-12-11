@@ -57,6 +57,7 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-routine = { workspace = true }
 reifydb-test-harness = { workspace = true, features = ["operator"] }
 reifydb-sdk = { workspace = true }
 reifydb-testing-flow = { workspace = true }

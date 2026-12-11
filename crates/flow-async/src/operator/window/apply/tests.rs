@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{factory::time::at_millis, value::duration::Duration};
+use reifydb_value::{
+	factory::time::at_millis,
+	fragment::Fragment,
+	value::{
+		Value,
+		duration::Duration,
+		system_columns::SystemColumn,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
+};
 
 use crate::{
 	operator::state::seal::rule::{SealRule, is_sealed, output_watermark},
@@ -56,15 +65,25 @@ use std::sync::Arc;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	common::{CommitVersion, WindowKind, WindowSize},
+	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
+	expression::{
+		Expression,
+		reference::{CallExpression, ColumnExpression, IdentExpression},
+	},
+	interface::{
+		change::{Change, Diff},
+		identifier::{ColumnIdentifier, ColumnObject},
+	},
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, group::GroupId},
 	metrics::heap::DropCounts,
 };
 use reifydb_flow::context::FlowContext;
+use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::datetime::DateTime;
 
 use super::*;
@@ -72,7 +91,10 @@ use crate::{
 	operator::{
 		HostOperator,
 		host::TxnHostContext,
-		state::{forget_pass::enqueue, tests::whole_keyspace},
+		state::{
+			forget_pass::enqueue,
+			tests::{scan_operator, whole_keyspace},
+		},
 		window::operator::{WindowConfig, WindowOperator},
 	},
 	timer::Timer,
@@ -443,4 +465,79 @@ fn a_window_that_nets_to_empty_in_one_batch_is_still_forgotten_once_it_seals() {
 	}
 
 	assert_eq!(accumulators(&mut txn, id, group), 0, "a sealed window must not keep its accumulator");
+}
+
+fn count_of(column: &str) -> Expression {
+	Expression::Call(CallExpression {
+		func: IdentExpression(Fragment::internal("math::count")),
+		args: vec![Expression::Column(ColumnExpression(ColumnIdentifier {
+			object: ColumnObject::Alias(Fragment::internal(column)),
+			name: Fragment::internal(column),
+		}))],
+		fragment: Fragment::internal("math::count"),
+		full_fragment: Fragment::internal("math::count"),
+	})
+}
+
+fn timed_layout() -> RowLayout {
+	layout_of(&[
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::optional(ValueType::DateTime)),
+	])
+}
+
+fn counting_window(operator: u64) -> WindowOperator {
+	WindowOperator::new(WindowConfig {
+		parent_layout: Some(timed_layout()),
+		operator: OperatorId(operator),
+		kind: WindowKind::Tumbling {
+			size: WindowSize::Duration(Duration::from_seconds(10).unwrap()),
+		},
+		group_by: Vec::new(),
+		aggregations: vec![count_of("k")],
+		runtime_context: RuntimeContext::testing(0, 1),
+		routines: in_process_functions_default(Routines::builder()).configure(),
+		drop: None,
+		immutable: None,
+		ctx: Arc::new(FlowContext::default()),
+	})
+	.expect("the counting window must build")
+}
+
+fn apply_one_row(time: Value) -> (DeferredTransaction, OperatorId, Result<Change, ValueError>) {
+	let engine = TestEngine::new();
+	let mut operator = counting_window(1);
+	let id = operator.core.operator;
+	let rows = rows_of(
+		&timed_layout(),
+		vec![vec![("k", Value::Int32(1)), (SystemColumn::RowNumbers.name(), Value::Uint64(1)), (SystemColumn::Time.name(), time)]],
+	);
+	let change =
+		Change::from_flow(id, ChangeVersion::from(CommitVersion(1)), vec![Diff::insert(rows)], at_millis(5_000));
+	let mut txn = txn_at(&engine, 1);
+	let result = operator.apply(&mut TxnHostContext::new(&mut txn, id), change);
+	(txn, id, result)
+}
+
+#[test]
+fn a_window_row_without_event_time_is_refused_and_writes_no_state() {
+	// Without the refusal the row is silently counted into a 1970 window that never existed.
+	let (mut txn, id, result) = apply_one_row(Value::none());
+
+	let error = result.expect_err("a none #time must be refused, never defaulted to the epoch");
+	assert!(
+		error.to_string().contains("window row has no event time"),
+		"the refusal must name the missing event time, got: {error}"
+	);
+	assert!(scan_operator(&mut txn, id).is_empty(), "a refused row must leave no operator state behind");
+}
+
+#[test]
+fn a_window_row_with_event_time_is_admitted_and_writes_state() {
+	// Twin of the refusal: proves the refusal is about the none, not about the window setup.
+	let (mut txn, id, result) = apply_one_row(Value::DateTime(at_millis(5_000)));
+
+	result.expect("a row with a real #time must be admitted");
+	assert!(!scan_operator(&mut txn, id).is_empty(), "an admitted row must write window state");
 }
