@@ -120,7 +120,7 @@ fn test_dictionary_with_uint8_id() {
 	let dict = Dictionary {
 		id: DictionaryId(2),
 		namespace: NamespaceId::SYSTEM,
-		name: "dict_u1".to_string(),
+		name: "dict_u8".to_string(),
 		value_type: ValueType::Utf8,
 		id_type: ValueType::Uint8,
 	};
@@ -136,7 +136,7 @@ fn test_dictionary_with_uint16_id() {
 	let dict = Dictionary {
 		id: DictionaryId(3),
 		namespace: NamespaceId::SYSTEM,
-		name: "dict_u2".to_string(),
+		name: "dict_u16".to_string(),
 		value_type: ValueType::Utf8,
 		id_type: ValueType::Uint16,
 	};
@@ -152,7 +152,7 @@ fn test_dictionary_with_uint32_id() {
 	let dict = Dictionary {
 		id: DictionaryId(4),
 		namespace: NamespaceId::SYSTEM,
-		name: "dict_u4".to_string(),
+		name: "dict_u32".to_string(),
 		value_type: ValueType::Utf8,
 		id_type: ValueType::Uint32,
 	};

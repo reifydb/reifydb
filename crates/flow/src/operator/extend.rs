@@ -128,13 +128,13 @@ impl ExtendOperator {
 			take: None,
 		};
 		self.expressions.bind(txn, literals, &layout, &session)?;
-		let bound =
-			self.expressions.rows(txn, literals.as_ref().expect("the literals were bound above"), rows)?;
+		let literals = literals.as_ref().expect("the literals were bound above");
+		let bound = self.expressions.rows(txn, literals, rows)?;
 		project_rows(
 			&layout,
 			rows,
 			&bound,
-			self.expressions.exprs(),
+			self.expressions.exprs(literals),
 			true,
 			&forwarded(&self.input_system),
 			statement,

@@ -84,7 +84,7 @@ describe("RBCF golden vectors", () => {
         ["decimal_pi.bin", "3.14159"],
         ["any_int32.bin", "5"],
         ["any_none_duration.bin", NONE_VALUE],
-        ["dictionary_id_u2.bin", "300"],
+        ["dictionary_id_u16.bin", "300"],
         ["list_mixed.bin", `[1, two, ${NONE_VALUE}]`],
         ["record.bin", "{k: false}"],
         ["tuple.bin", "(1, 2)"],

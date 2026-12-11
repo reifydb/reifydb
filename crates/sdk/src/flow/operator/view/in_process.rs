@@ -10,7 +10,10 @@ use reifydb_codec::{
 	},
 	tag::ValueKind,
 };
-use reifydb_core::interface::change::{Change, Diff};
+use reifydb_core::{
+	interface::change::{Change, Diff},
+	internal_error,
+};
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -237,12 +240,16 @@ fn read_cell<'r, T: ViewCell<'r>>(
 			None => RowCell::None,
 			Some(Value::DictionaryId(id)) => match entries.get(id) {
 				Some(value) => RowCell::Value(Cow::Borrowed(value)),
-				None => RowCell::None,
+				None => return Err(missing_entry(column, id)),
 			},
 			Some(_) => return Err(column_read::<T>(column, ColumnReadReason::WrongType)),
 		},
 	};
 	T::read_cell(resolved).map_err(|reason| column_read::<T>(column, reason))
+}
+
+fn missing_entry(column: &LayoutColumn, id: &DictionaryEntryId) -> SdkError {
+	SdkError::Engine(internal_error!("column {} has no dictionary entry for id {}", column.name, id.to_u128()))
 }
 
 impl<'a> ViewCell<'a> for &'a str {
@@ -382,7 +389,9 @@ impl<'a> RowView for InProcessRowView<'a> {
 					..
 				},
 			) => false,
-			(Some(entries), Value::DictionaryId(id)) => entries.contains_key(id),
+			(Some(entries), Value::DictionaryId(id)) if !entries.contains_key(id) => {
+				return Err(missing_entry(column, id));
+			}
 			_ => true,
 		})
 	}

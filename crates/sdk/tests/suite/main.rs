@@ -3,3 +3,5 @@
 
 mod carry_driver;
 mod columns_dictionary_of;
+mod extern_c_field_constraint;
+mod missing_dictionary_entry;

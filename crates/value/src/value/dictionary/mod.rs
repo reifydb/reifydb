@@ -140,12 +140,6 @@ impl Ord for DictionaryEntryId {
 	}
 }
 
-impl Default for DictionaryEntryId {
-	fn default() -> Self {
-		Self::U8(0)
-	}
-}
-
 impl fmt::Display for DictionaryEntryId {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {

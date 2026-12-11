@@ -141,7 +141,13 @@ impl Catalog {
 		for col in columns {
 			let constraint = match col.dictionary_id {
 				Some(dict_id) => match self.find_dictionary(txn, dict_id)? {
-					Some(dict) => TypeConstraint::dictionary(dict_id, dict.id_type),
+					Some(dict) => {
+						if col.constraint.is_optional() {
+							TypeConstraint::optional_dictionary(dict_id, dict.id_type)
+						} else {
+							TypeConstraint::dictionary(dict_id, dict.id_type)
+						}
+					}
 					None => col.constraint.clone(),
 				},
 				None => col.constraint.clone(),

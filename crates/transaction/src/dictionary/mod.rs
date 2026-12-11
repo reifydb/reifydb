@@ -20,6 +20,7 @@ use postcard::to_stdvec;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::dictionary::Dictionary,
+	internal_error,
 	key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey},
 };
 use reifydb_runtime::sync::mutex::Mutex;
@@ -165,6 +166,37 @@ impl DictionaryAllocatorRegistry {
 		dictionary: &Dictionary,
 		values: &[Value],
 	) -> Result<Vec<InternOutcome>, ValueError> {
+		for (position, value) in values.iter().enumerate() {
+			if let Value::None {
+				..
+			} = value
+			{
+				return Err(internal_error!(
+					"dictionary {} ({:?}) cannot intern a none at {}",
+					dictionary.name,
+					dictionary.id,
+					position
+				));
+			}
+			let found_type = value.get_type();
+			let same = match (&found_type, &dictionary.value_type) {
+				(ValueType::Decimal {
+					..
+				}, ValueType::Decimal {
+					..
+				}) => true,
+				(found, declared) => found == declared,
+			};
+			if !same {
+				return Err(internal_error!(
+					"dictionary {} ({:?}) cannot intern a {} at {}",
+					dictionary.name,
+					dictionary.id,
+					found_type,
+					position
+				));
+			}
+		}
 		let serialized = serialize_values(dictionary, values)?;
 		let hashes: Vec<[u8; 16]> = serialized.iter().map(|bytes| xxh3_128(bytes).0.to_be_bytes()).collect();
 

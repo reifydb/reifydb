@@ -457,7 +457,7 @@ fn claimed_columns(
 	for ((column, payload), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
 		let values = match dictionary {
 			Some(dictionary) => {
-				resolve_dictionary(payload, constraint_type_spec(&column.constraint), |ids| {
+				resolve_dictionary(dictionary, payload, constraint_type_spec(&column.constraint), |ids| {
 					ctx.tx.get_from_dictionary(dictionary, ids)
 				})?
 			}
@@ -526,6 +526,7 @@ fn push_payload(
 }
 
 fn resolve_dictionary(
+	dictionary: &Dictionary,
 	payload: Payload,
 	target: TypeSpec,
 	resolve: impl FnOnce(&[DictionaryEntryId]) -> Result<Vec<Option<Value>>, ValueError>,
@@ -568,12 +569,24 @@ fn resolve_dictionary(
 	let none = Value::None {
 		inner: base,
 	};
-	Ok(rows.into_iter()
-		.map(|row| match row.and_then(|index| slots[index]) {
-			Some(slot) => decoded[slot].clone(),
-			None => none.clone(),
-		})
-		.collect())
+	let mut out = Vec::with_capacity(rows.len());
+	for row in rows {
+		let Some(index) = row else {
+			out.push(none.clone());
+			continue;
+		};
+		let Some(slot) = slots[index] else {
+			return Err(internal_error!(
+				"dictionary {} ({:?}) has no entry for id {}",
+				dictionary.name,
+				dictionary.id,
+				distinct[index].to_u128()
+			)
+			.into());
+		};
+		out.push(decoded[slot].clone());
+	}
+	Ok(out)
 }
 
 enum Cell {
@@ -795,5 +808,36 @@ fn decodes(base: &ValueType, field: &ValueType) -> bool {
 			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_),
 		) => true,
 		_ => base == field,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
+	use reifydb_value::value::{
+		Value,
+		dictionary::{DictionaryEntryId, DictionaryId},
+		value_type::{ValueType, type_spec::TypeSpec},
+	};
+
+	use super::{Payload, resolve_dictionary};
+
+	#[test]
+	fn claim_of_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
+		// A defined id with no entry is corruption; claiming it as none would hand a consumer a value that was never written.
+		let symbols = Dictionary {
+			id: DictionaryId(1),
+			namespace: NamespaceId::SYSTEM,
+			name: "symbols".to_string(),
+			value_type: ValueType::Utf8,
+			id_type: ValueType::Uint64,
+		};
+		let mut payload = Payload::new(TypeSpec::bare(ValueType::DictionaryId), 1);
+		payload.push_value(Value::DictionaryId(DictionaryEntryId::U64(5)));
+
+		let result = resolve_dictionary(&symbols, payload, TypeSpec::optional(ValueType::Utf8), |_| Ok(vec![None]));
+
+		let err = format!("{:?}", result.expect_err("a missing entry must fail the claim"));
+		assert!(err.contains("symbols") && err.contains('5'), "the error must name the dictionary and the id: {err}");
 	}
 }

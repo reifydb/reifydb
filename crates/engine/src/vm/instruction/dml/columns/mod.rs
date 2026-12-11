@@ -161,7 +161,6 @@ pub(crate) fn intern_dictionary_columns(
 			)
 		})?;
 
-		let none = dictionary.id_type.none().to_value();
 		let mut values = Vec::new();
 		for row in &cast.rows {
 			for &index in &indices {
@@ -174,8 +173,8 @@ pub(crate) fn intern_dictionary_columns(
 		let mut ids = txn.intern_values(&dictionary, values)?.into_iter();
 		for row in cast.rows.iter_mut() {
 			for &index in &indices {
-				row[index] = match row[index] {
-					Value::None {
+				row[index] = match &row[index] {
+					none @ Value::None {
 						..
 					} => none.clone(),
 					_ => ids.next()

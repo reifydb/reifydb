@@ -15,6 +15,7 @@ use reifydb_core::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin, Diff},
 	},
+	internal_error,
 };
 use reifydb_value::{
 	error,
@@ -132,14 +133,22 @@ pub fn field_constraint(
 	field_type: &FieldType,
 	id_types: &HashMap<DictionaryId, ValueType>,
 ) -> Result<TypeConstraint, ValueError> {
+	let optional = field_type.optional;
 	Ok(match field_type.value_type.clone() {
+		ValueType::Enum(_) if optional => TypeConstraint::optional(ValueType::Utf8),
 		ValueType::Enum(_) => TypeConstraint::unconstrained(ValueType::Utf8),
 		ValueType::DictionaryId => {
-			let dictionary = field_type.dictionary_id.unwrap_or(DictionaryId(0));
-			TypeConstraint::dictionary(
-				dictionary,
-				id_types.get(&dictionary).cloned().unwrap_or(ValueType::Uint128),
-			)
+			let dictionary = field_type.dictionary_id.ok_or_else(|| {
+				internal_error!("column {} is a dictionary id with no dictionary", name)
+			})?;
+			let id_type = id_types.get(&dictionary).cloned().ok_or_else(|| {
+				internal_error!("dictionary {:?} of column {} has no id type", dictionary, name)
+			})?;
+			if optional {
+				TypeConstraint::optional_dictionary(dictionary, id_type)
+			} else {
+				TypeConstraint::dictionary(dictionary, id_type)
+			}
 		}
 		ValueType::Digest {
 			..
@@ -147,6 +156,7 @@ pub fn field_constraint(
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_) => return Err(error!(extern_column_type_unsupported(name, field_type.value_type.clone()))),
+		value_type if optional => TypeConstraint::optional(value_type),
 		value_type => TypeConstraint::unconstrained(value_type),
 	})
 }

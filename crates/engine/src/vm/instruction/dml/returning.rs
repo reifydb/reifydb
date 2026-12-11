@@ -183,10 +183,10 @@ pub(crate) fn image_rows(
 		PreImage::Stored(pres) => pres,
 		PreImage::Omitted | PreImage::Absent | PreImage::Same => &[],
 	};
-	let mut decoded: Vec<Option<Decoded>> = Vec::with_capacity(fields.len());
+	let mut decoded: Vec<Option<(&Dictionary, Decoded)>> = Vec::with_capacity(fields.len());
 	for (index, field) in fields.iter().enumerate() {
 		decoded.push(match &field.dictionary {
-			Some(dictionary) => Some(decode_entries(txn, dictionary, index, posts.iter().chain(pres))?),
+			Some(dictionary) => Some((dictionary, decode_entries(txn, dictionary, index, posts.iter().chain(pres))?)),
 			None => None,
 		});
 	}
@@ -264,15 +264,15 @@ pub(crate) fn image_rows(
 			overlay.push(system_value(*column, &post));
 		}
 		for (index, field) in fields.iter().enumerate() {
-			if let Some(entries) = &decoded[index] {
-				overlay.push(entry_value(entries, &post, index, &field.field_type));
+			if let Some((dictionary, entries)) = &decoded[index] {
+				overlay.push(entry_value(dictionary, entries, &post, index, &field.field_type)?);
 			}
 		}
 		let pre = pres.get_mut(row).and_then(Option::take);
 		if let Some(pre) = &pre {
 			for (index, field) in fields.iter().enumerate() {
-				if let Some(entries) = &decoded[index] {
-					overlay.push(entry_value(entries, pre, index, &field.field_type));
+				if let Some((dictionary, entries)) = &decoded[index] {
+					overlay.push(entry_value(dictionary, entries, pre, index, &field.field_type)?);
 				}
 			}
 		} else if absent {
@@ -369,10 +369,24 @@ fn entry_id(image: &Image, index: usize) -> Option<DictionaryEntryId> {
 		.then(|| image.shape.get_dictionary_id(&image.bytes, index))
 }
 
-fn entry_value(entries: &Decoded, image: &Image, index: usize, field_type: &FieldType) -> Value {
-	entry_id(image, index)
-		.and_then(|id| entries.get(&id.to_u128()).cloned().flatten())
-		.unwrap_or_else(|| none_of(field_type))
+fn entry_value(
+	dictionary: &Dictionary,
+	entries: &Decoded,
+	image: &Image,
+	index: usize,
+	field_type: &FieldType,
+) -> Result<Value, ValueError> {
+	let Some(id) = entry_id(image, index) else {
+		return Ok(none_of(field_type));
+	};
+	entries.get(&id.to_u128()).cloned().flatten().ok_or_else(|| {
+		internal_error!(
+			"dictionary {} ({:?}) has no entry for id {}",
+			dictionary.name,
+			dictionary.id,
+			id.to_u128()
+		)
+	})
 }
 
 fn none_of(field_type: &FieldType) -> Value {
@@ -468,4 +482,67 @@ fn column_passthrough(exprs: &[Expression], layout: &RowLayout) -> Option<Vec<La
 		columns.push(layout.user_columns().find(|input| input.name == name)?.clone());
 	}
 	Some(columns)
+}
+
+#[cfg(test)]
+mod tests {
+	use reifydb_codec::row::{
+		bytes::EncodedBytes,
+		shape::{RowFamily, RowShape, RowShapeField},
+	};
+	use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
+	use reifydb_value::value::{
+		Value,
+		constraint::TypeConstraint,
+		dictionary::{DictionaryEntryId, DictionaryId},
+		row_number::RowNumber,
+		value_type::{ValueType, field::FieldType},
+	};
+
+	use super::{Decoded, Image, entry_value};
+
+	fn symbols() -> Dictionary {
+		Dictionary {
+			id: DictionaryId(1),
+			namespace: NamespaceId::SYSTEM,
+			name: "symbols".to_string(),
+			value_type: ValueType::Utf8,
+			id_type: ValueType::Uint64,
+		}
+	}
+
+	fn image(cell: &Value) -> Image {
+		let shape = RowShape::new(
+			RowFamily::Table,
+			vec![RowShapeField::new(
+				"sym",
+				TypeConstraint::optional_dictionary(DictionaryId(1), ValueType::Uint64),
+			)],
+		);
+		let mut row = shape.allocate_table();
+		shape.set_value(&mut row, 0, cell);
+		Image {
+			row_number: RowNumber(1),
+			bytes: EncodedBytes::from(row.freeze()),
+			shape,
+		}
+	}
+
+	fn field_type() -> FieldType {
+		FieldType {
+			optional: true,
+			..FieldType::from(ValueType::Utf8)
+		}
+	}
+
+	#[test]
+	fn returning_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
+		// A defined id with no entry is corruption; returning it as none would hand a client a value that was never written.
+		let image = image(&Value::DictionaryId(DictionaryEntryId::U64(5)));
+
+		let result = entry_value(&symbols(), &Decoded::new(), &image, 0, &field_type());
+
+		let err = format!("{:?}", result.expect_err("a missing entry must fail the returning row"));
+		assert!(err.contains("symbols") && err.contains('5'), "the error must name the dictionary and the id: {err}");
+	}
 }

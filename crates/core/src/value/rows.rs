@@ -38,7 +38,6 @@ pub fn resolved_values(
 			None => Ok(Value::none_of(dictionary.value_type.clone())),
 			Some(index) => match (found[index].clone(), distinct[index].to_u128()) {
 				(Some(value), _) => Ok(value),
-				(None, 0) => Ok(Value::none_of(dictionary.value_type.clone())),
 				(None, id) => Err(internal_error!(
 					"dictionary {} ({:?}) has no entry for id {}",
 					dictionary.name,

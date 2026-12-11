@@ -913,7 +913,7 @@ fn test_roundtrip_decimal() {
 }
 
 #[test]
-fn test_roundtrip_dictionary_id_u1() {
+fn test_roundtrip_dictionary_id_u8() {
 	let value = Value::DictionaryId(DictionaryEntryId::U8(42));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
@@ -924,7 +924,7 @@ fn test_roundtrip_dictionary_id_u1() {
 }
 
 #[test]
-fn test_roundtrip_dictionary_id_u2() {
+fn test_roundtrip_dictionary_id_u16() {
 	let value = Value::DictionaryId(DictionaryEntryId::U16(1000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
@@ -935,7 +935,7 @@ fn test_roundtrip_dictionary_id_u2() {
 }
 
 #[test]
-fn test_roundtrip_dictionary_id_u4() {
+fn test_roundtrip_dictionary_id_u32() {
 	let value = Value::DictionaryId(DictionaryEntryId::U32(100_000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
@@ -946,7 +946,7 @@ fn test_roundtrip_dictionary_id_u4() {
 }
 
 #[test]
-fn test_roundtrip_dictionary_id_u8() {
+fn test_roundtrip_dictionary_id_u64() {
 	let value = Value::DictionaryId(DictionaryEntryId::U64(10_000_000_000));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
@@ -957,7 +957,7 @@ fn test_roundtrip_dictionary_id_u8() {
 }
 
 #[test]
-fn test_roundtrip_dictionary_id_u16() {
+fn test_roundtrip_dictionary_id_u128() {
 	let value = Value::DictionaryId(DictionaryEntryId::U128(u128::MAX));
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);

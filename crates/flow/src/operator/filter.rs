@@ -81,11 +81,11 @@ impl FilterOperator {
 			take: None,
 		};
 		self.conditions.bind(txn, literals, &layout, &session)?;
-		let bound =
-			self.conditions.rows(txn, literals.as_ref().expect("the literals were bound above"), rows)?;
+		let literals = literals.as_ref().expect("the literals were bound above");
+		let bound = self.conditions.rows(txn, literals, rows)?;
 
 		let mut mask = vec![true; rows.len()];
-		for condition in self.conditions.exprs() {
+		for condition in self.conditions.exprs(literals) {
 			for (row, mask_val) in bound.iter().zip(mask.iter_mut()) {
 				if *mask_val {
 					match condition.eval(row, statement)? {

@@ -552,7 +552,7 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 				values(
 					[
 						DictionaryEntryId::U32(7),
-						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(0),
 						DictionaryEntryId::U64(9),
 					],
 					Value::DictionaryId,
@@ -580,13 +580,13 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 				DictionaryId(42),
 			),
 		),
-		("dictionary_id_u1_rows", dictionary_ids([DictionaryEntryId::U8(1), DictionaryEntryId::U8(u8::MAX)])),
+		("dictionary_id_u8_rows", dictionary_ids([DictionaryEntryId::U8(1), DictionaryEntryId::U8(u8::MAX)])),
 		(
-			"dictionary_id_u2_rows",
+			"dictionary_id_u16_rows",
 			dictionary_ids([DictionaryEntryId::U16(1), DictionaryEntryId::U16(u16::MAX)]),
 		),
 		(
-			"dictionary_id_u8_rows",
+			"dictionary_id_u64_rows",
 			dictionary_ids([DictionaryEntryId::U64(1), DictionaryEntryId::U64(u64::MAX)]),
 		),
 		(
@@ -599,7 +599,7 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 			]),
 		),
 		(
-			"dictionary_id_u1_zero_placeholder_rows",
+			"dictionary_id_u8_zero_placeholder_rows",
 			dictionary_ids([DictionaryEntryId::U8(0), DictionaryEntryId::U8(0), DictionaryEntryId::U8(0)]),
 		),
 		(
@@ -621,7 +621,7 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 				values(
 					[
 						DictionaryEntryId::U32(7),
-						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(0),
 						DictionaryEntryId::U64(9),
 					],
 					Value::DictionaryId,

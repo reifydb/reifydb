@@ -63,12 +63,12 @@ fn an_answer_of_the_wrong_length_is_an_error() {
 }
 
 #[test]
-fn id_0_is_the_stored_none_and_reads_as_a_none_of_the_value_type() {
-	// A none dictionary cell is stored as id 0, which never has an entry; refusing it would fail every read of a none.
+fn id_0_is_refused_like_any_id_without_an_entry() {
+	// A stored id 0 can only be corruption; reading it as none would hide it.
 	let distinct = [DictionaryEntryId::U32(0), DictionaryEntryId::U32(1)];
 	let found = vec![None, Some(Value::Utf8("sol".to_string()))];
 
-	let values = resolved_values(&symbols(), &distinct, vec![Some(0), Some(1)], found).unwrap();
+	let result = resolved_values(&symbols(), &distinct, vec![Some(0), Some(1)], found);
 
-	assert_eq!(values, vec![Value::none_of(ValueType::Utf8), Value::Utf8("sol".to_string())]);
+	assert!(result.is_err());
 }

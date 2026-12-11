@@ -481,9 +481,9 @@ fn per_cell_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 						.unwrap()
 						.unwrap();
 					match value {
-						Value::None {
+						none @ Value::None {
 							..
-						} => dictionary.id_type.none().to_value(),
+						} => none,
 						value => txn.intern_values(&dictionary, vec![value]).unwrap()[0]
 							.to_value(),
 					}

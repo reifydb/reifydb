@@ -542,7 +542,7 @@ fn test_all_types_comprehensive() {
 }
 
 #[test]
-fn test_dictionary_id_roundtrip_u4() {
+fn test_dictionary_id_roundtrip_u32() {
 	let constraint = TypeConstraint::dictionary(DictionaryId::from(42u64), ValueType::Uint32);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
@@ -556,7 +556,7 @@ fn test_dictionary_id_roundtrip_u4() {
 }
 
 #[test]
-fn test_dictionary_id_roundtrip_u2() {
+fn test_dictionary_id_roundtrip_u16() {
 	let constraint = TypeConstraint::dictionary(DictionaryId::from(10u64), ValueType::Uint16);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("category", constraint)]);
 
@@ -570,7 +570,7 @@ fn test_dictionary_id_roundtrip_u2() {
 }
 
 #[test]
-fn test_dictionary_id_roundtrip_u8() {
+fn test_dictionary_id_roundtrip_u64() {
 	let constraint = TypeConstraint::dictionary(DictionaryId::from(99u64), ValueType::Uint64);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("tag", constraint)]);
 

@@ -6,6 +6,7 @@ mod cell;
 use std::{any::type_name, collections::HashMap, marker::PhantomData, rc::Rc};
 
 use reifydb_codec::tag::ValueKind;
+use reifydb_core::internal_error;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -67,10 +68,17 @@ fn read_cell<'a, T: BorrowedCell<'a>>(
 	let Some(entries) = entries.filter(|_| !T::READS_ENTRY_ID) else {
 		return T::read_borrowed(col, index);
 	};
-	match col.dictionary_id_at(index)?.and_then(|id| entries.get(&id)) {
+	let Some(id) = col.dictionary_id_at(index)? else {
+		return Ok(None);
+	};
+	match entries.get(&id) {
 		Some(value) => T::read_value(value, col),
-		None => Ok(None),
+		None => Err(missing_entry(col, id)),
 	}
+}
+
+fn missing_entry(col: &BorrowedColumn<'_>, id: DictionaryEntryId) -> SdkError {
+	SdkError::Engine(internal_error!("column {} has no dictionary entry for id {}", col.name(), id.to_u128()))
 }
 
 fn value_cell<T: TryFromValue>(value: &Value, col: &BorrowedColumn<'_>) -> Result<Option<T>, SdkError> {
@@ -118,11 +126,13 @@ impl<'a> RowView for ExternCRowView<'a> {
 		if !col.defined_at(self.index)? {
 			return Ok(false);
 		}
-		match entries {
-			Some(entries) => {
-				Ok(col.dictionary_id_at(self.index)?.is_some_and(|id| entries.contains_key(&id)))
-			}
-			None => Ok(true),
+		let Some(entries) = entries else {
+			return Ok(true);
+		};
+		match col.dictionary_id_at(self.index)? {
+			Some(id) if !entries.contains_key(&id) => Err(missing_entry(&col, id)),
+			Some(_) => Ok(true),
+			None => Ok(false),
 		}
 	}
 

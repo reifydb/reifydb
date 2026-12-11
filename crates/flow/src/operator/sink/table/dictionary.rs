@@ -106,7 +106,7 @@ fn entry_id(value: &Value, dictionary: &Dictionary) -> Result<Option<Value>, Val
 		}
 		Value::None {
 			..
-		} => Ok(Some(dictionary.id_type.none().to_value())),
+		} => Ok(Some(value.clone())),
 		_ => Ok(None),
 	}
 }

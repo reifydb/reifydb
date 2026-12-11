@@ -21,7 +21,6 @@ use crate::{
 		constraint::{precision::Precision, scale::Scale},
 		date::Date,
 		datetime::DateTime,
-		dictionary::DictionaryEntryId,
 		duration::Duration,
 		identity::IdentityId,
 		time::Time,
@@ -191,20 +190,6 @@ impl ValueType {
 
 	pub fn is_blob(&self) -> bool {
 		matches!(self, ValueType::Blob)
-	}
-
-	pub fn none(&self) -> DictionaryEntryId {
-		match self {
-			ValueType::Uint8 => DictionaryEntryId::U8(0),
-			ValueType::Uint16 => DictionaryEntryId::U16(0),
-			ValueType::Uint32 => DictionaryEntryId::U32(0),
-			ValueType::Uint64 => DictionaryEntryId::U64(0),
-			ValueType::Uint128 => DictionaryEntryId::U128(0),
-			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint8, Uint16, Uint32, Uint64, or Uint128",
-				self
-			),
-		}
 	}
 }
 

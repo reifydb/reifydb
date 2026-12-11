@@ -45,10 +45,17 @@ pub(crate) struct DictionaryBinding {
 	expressions: Vec<Expression>,
 	ids: Vec<usize>,
 	literals: Vec<(usize, Value)>,
+	absent: Vec<bool>,
 	decoded: Vec<usize>,
 }
 
 struct Bound {
+	canonical: DictionaryBinding,
+	dictionaries: HashMap<usize, Dictionary>,
+	bindings: HashMap<Vec<bool>, Binding>,
+}
+
+struct Binding {
 	binding: DictionaryBinding,
 	dictionaries: HashMap<usize, Dictionary>,
 	exprs: Vec<RowExpr>,
@@ -80,8 +87,29 @@ impl BoundExpressions {
 		layout: &RowLayout,
 		ctx: &EvalContext,
 	) -> Result<(), ValueError> {
-		if !self.bound.as_ref().is_some_and(|bound| bound.binding.layout == *layout) {
-			let binding = DictionaryBinding::new(layout, &self.expressions, self.passing)?;
+		if !self.bound.as_ref().is_some_and(|bound| bound.canonical.layout == *layout) {
+			let canonical = DictionaryBinding::new(layout, &self.expressions, self.passing, &[], &[])?;
+			let dictionaries = canonical.dictionaries(txn)?;
+			self.bound = Some(Bound {
+				canonical,
+				dictionaries,
+				bindings: HashMap::new(),
+			});
+			*literals = None;
+		}
+		let bound = self.bound.as_mut().expect("the binding was set above");
+		if literals.is_none() {
+			*literals = Some(bound.canonical.bind_literals(txn, &bound.dictionaries)?);
+		}
+		let absent = &literals.as_ref().expect("the literals were bound above").absent;
+		if !bound.bindings.contains_key(absent) {
+			let binding = DictionaryBinding::new(
+				layout,
+				&self.expressions,
+				self.passing,
+				&bound.canonical.literals,
+				absent,
+			)?;
 			let dictionaries = binding.dictionaries(txn)?;
 			let extended = binding.extended_layout(&dictionaries)?;
 			let exprs = binding
@@ -89,22 +117,24 @@ impl BoundExpressions {
 				.iter()
 				.map(|expression| RowExpr::bind(expression, &extended, ctx))
 				.collect::<Result<Vec<_>, ValueError>>()?;
-			self.bound = Some(Bound {
-				binding,
-				dictionaries,
-				exprs,
-			});
-			*literals = None;
-		}
-		let bound = self.bound.as_ref().expect("the binding was set above");
-		if literals.is_none() {
-			*literals = Some(bound.binding.bind_literals(txn, &bound.dictionaries)?);
+			bound.bindings.insert(
+				absent.clone(),
+				Binding {
+					binding,
+					dictionaries,
+					exprs,
+				},
+			);
 		}
 		Ok(())
 	}
 
-	pub(crate) fn exprs(&self) -> &[RowExpr] {
-		self.bound.as_ref().map(|bound| bound.exprs.as_slice()).unwrap_or_default()
+	pub(crate) fn exprs(&self, literals: &BoundLiterals) -> &[RowExpr] {
+		self.bound
+			.as_ref()
+			.and_then(|bound| bound.bindings.get(&literals.absent))
+			.map(|binding| binding.exprs.as_slice())
+			.unwrap_or_default()
 	}
 
 	pub(crate) fn rows<T: Resolve + ?Sized>(
@@ -113,17 +143,28 @@ impl BoundExpressions {
 		literals: &BoundLiterals,
 		rows: &[Row],
 	) -> Result<Vec<Row>, ValueError> {
-		let bound = self.bound.as_ref().expect("rows are extended after bind");
-		bound.binding.rows(txn, &bound.dictionaries, literals, rows)
+		let binding = self
+			.bound
+			.as_ref()
+			.and_then(|bound| bound.bindings.get(&literals.absent))
+			.expect("rows are extended after bind");
+		binding.binding.rows(txn, &binding.dictionaries, literals, rows)
 	}
 }
 
 pub(crate) struct BoundLiterals {
-	ids: Vec<DictionaryEntryId>,
+	ids: Vec<Option<DictionaryEntryId>>,
+	absent: Vec<bool>,
 }
 
 impl DictionaryBinding {
-	pub(crate) fn new(layout: &RowLayout, expressions: &[Expression], passing: bool) -> Result<Self, ValueError> {
+	pub(crate) fn new(
+		layout: &RowLayout,
+		expressions: &[Expression],
+		passing: bool,
+		literals: &[(usize, Value)],
+		absent: &[bool],
+	) -> Result<Self, ValueError> {
 		let mut dictionary_columns = HashMap::new();
 		for (index, column) in layout.columns().iter().enumerate() {
 			if let Some(dictionary) = dictionary_column(&column.field_type) {
@@ -135,7 +176,8 @@ impl DictionaryBinding {
 			columns: &columns,
 			dictionary_columns: &dictionary_columns,
 			ids: Vec::new(),
-			literals: Vec::new(),
+			literals: literals.to_vec(),
+			absent,
 		};
 		let expressions: Vec<Expression> =
 			expressions.iter().map(|expression| binder.top(expression, passing)).collect();
@@ -154,6 +196,7 @@ impl DictionaryBinding {
 			expressions,
 			ids,
 			literals,
+			absent: absent.to_vec(),
 			decoded,
 		})
 	}
@@ -209,7 +252,7 @@ impl DictionaryBinding {
 				name: literal_name(slot),
 				field_type: FieldType {
 					value_type: ValueType::DictionaryId,
-					optional: false,
+					optional: self.absent.get(slot) == Some(&true),
 					bytes_max: None,
 					dictionary_id: Some(dictionaries[index].id),
 					sumtype: None,
@@ -237,16 +280,10 @@ impl DictionaryBinding {
 				ids[*slot] = found;
 			}
 		}
-		let ids = ids
-			.into_iter()
-			.zip(&self.literals)
-			.map(|(found, (index, _))| match found {
-				Some(id) => Ok(id),
-				None => DictionaryEntryId::from_u128(0, dictionaries[index].id_type.clone()),
-			})
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let absent = ids.iter().map(Option::is_none).collect();
 		Ok(BoundLiterals {
 			ids,
+			absent,
 		})
 	}
 
@@ -273,7 +310,10 @@ impl DictionaryBinding {
 				let (bases, mut overlay) = row.clone().into_parts();
 				overlay.resize(free, Value::none());
 				overlay.extend(decoded.iter().map(|values| values[at].clone()));
-				overlay.extend(literals.ids.iter().map(|id| Value::DictionaryId(*id)));
+				overlay.extend(literals.ids.iter().map(|id| match id {
+					Some(id) => Value::DictionaryId(*id),
+					None => Value::none_of(ValueType::DictionaryId),
+				}));
 				Row::new(bases, overlay)
 			})
 			.collect())
@@ -297,6 +337,7 @@ struct Binder<'a> {
 	dictionary_columns: &'a HashMap<usize, DictionaryId>,
 	ids: Vec<usize>,
 	literals: Vec<(usize, Value)>,
+	absent: &'a [bool],
 }
 
 impl Binder<'_> {
@@ -380,10 +421,16 @@ impl Binder<'_> {
 			(Some((l, ld)), Some((r, rd))) if ld == rd => Some((self.id(l), self.id(r))),
 			(Some((index, _)), None) => {
 				let text = text_constant(right)?;
+				if self.absent(index, &text) {
+					return None;
+				}
 				Some((self.id(index), self.literal(index, text)))
 			}
 			(None, Some((index, _))) => {
 				let text = text_constant(left)?;
+				if self.absent(index, &text) {
+					return None;
+				}
 				Some((self.literal(index, text), self.id(index)))
 			}
 			_ => None,
@@ -398,6 +445,9 @@ impl Binder<'_> {
 			single => slice::from_ref(single),
 		};
 		let texts: Vec<Value> = items.iter().map(text_constant).collect::<Option<_>>()?;
+		if texts.iter().any(|text| self.absent(index, text)) {
+			return None;
+		}
 		let bound: Vec<Expression> = texts.into_iter().map(|text| self.literal(index, text)).collect();
 		let list = match list {
 			Expression::Tuple(tuple) => Expression::Tuple(TupleExpression {
@@ -430,6 +480,13 @@ impl Binder<'_> {
 			}
 		};
 		synthetic(id_name(slot))
+	}
+
+	fn absent(&self, index: usize, text: &Value) -> bool {
+		self.literals
+			.iter()
+			.position(|(p, v)| *p == index && v == text)
+			.is_some_and(|slot| self.absent.get(slot) == Some(&true))
 	}
 
 	fn literal(&mut self, index: usize, text: Value) -> Expression {

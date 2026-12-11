@@ -4,11 +4,7 @@
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		constraint::{Constraint, TypeConstraint},
-		datetime::TIME_COLUMN_NAME,
-		duration::Duration,
-	},
+	value::{datetime::TIME_COLUMN_NAME, duration::Duration},
 };
 use serde::{Deserialize, Serialize};
 
@@ -68,18 +64,7 @@ impl JoinPick {
 
 pub fn row_shape_from_columns(family: RowFamily, value: &[Column]) -> RowShape {
 	{
-		let fields = value
-			.iter()
-			.map(|col| {
-				let constraint = match col.constraint.constraint() {
-					Some(Constraint::Dictionary(dict_id, id_type)) => {
-						TypeConstraint::dictionary(*dict_id, id_type.clone())
-					}
-					_ => col.constraint.clone(),
-				};
-				RowShapeField::new(col.name.clone(), constraint)
-			})
-			.collect();
+		let fields = value.iter().map(|col| RowShapeField::new(col.name.clone(), col.constraint.clone())).collect();
 		RowShape::new(family, fields)
 	}
 }
