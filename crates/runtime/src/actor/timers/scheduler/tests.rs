@@ -8,7 +8,7 @@ use crate::sync::mutex::Mutex;
 
 #[test]
 fn test_schedule_once() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
 	scheduler.schedule_once(Duration::from_millis(10), move || {
@@ -21,7 +21,7 @@ fn test_schedule_once() {
 
 #[test]
 fn test_schedule_once_zero_delay() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
 	scheduler.schedule_once(Duration::ZERO, move || {
@@ -34,7 +34,7 @@ fn test_schedule_once_zero_delay() {
 
 #[test]
 fn test_schedule_repeat() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let counter = Arc::new(AtomicUsize::new(0));
 	let counter_clone = counter.clone();
@@ -58,7 +58,7 @@ fn test_schedule_repeat() {
 
 #[test]
 fn test_schedule_repeat_stops_on_cancel() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let counter = Arc::new(AtomicUsize::new(0));
 	let counter_clone = counter.clone();
@@ -82,7 +82,7 @@ fn test_schedule_repeat_stops_on_cancel() {
 
 #[test]
 fn test_cancel_before_fire() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
 	let handle = scheduler.schedule_once(Duration::from_millis(50), move || {
@@ -98,7 +98,7 @@ fn test_cancel_before_fire() {
 
 #[test]
 fn test_multiple_timers() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let results = Arc::new(Mutex::new(Vec::new()));
 
@@ -121,7 +121,7 @@ fn test_multiple_timers() {
 
 #[test]
 fn test_callback_runs_on_scheduler_thread() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
 	scheduler.schedule_once(Duration::from_millis(5), move || {
@@ -136,9 +136,9 @@ fn test_callback_runs_on_scheduler_thread() {
 
 #[test]
 fn a_scope_shutdown_drops_its_timers_at_once_not_at_their_deadline() {
-	let scheduler = SchedulerHandle::new();
+	let scheduler = SchedulerHandle::new(Clock::Real);
 	let scope = CancellationToken::new();
-	let scoped = scheduler.shared(scope.clone());
+	let scoped = scheduler.shared(scope.clone(), Clock::Real);
 
 	let stopped = Arc::new(());
 	let in_stopped = Arc::clone(&stopped);
@@ -167,8 +167,8 @@ fn a_scope_shutdown_drops_its_timers_at_once_not_at_their_deadline() {
 
 #[test]
 fn test_reentrant_schedule_from_callback() {
-	let scheduler = SchedulerHandle::new();
-	let shared = scheduler.shared(CancellationToken::new());
+	let scheduler = SchedulerHandle::new(Clock::Real);
+	let shared = scheduler.shared(CancellationToken::new(), Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
 	scheduler.schedule_once(Duration::from_millis(5), move || {
@@ -183,7 +183,7 @@ fn test_reentrant_schedule_from_callback() {
 
 #[test]
 fn test_drop_from_callback_detaches_instead_of_self_joining() {
-	let owner = Arc::new(Mutex::new(Some(SchedulerHandle::new())));
+	let owner = Arc::new(Mutex::new(Some(SchedulerHandle::new(Clock::Real))));
 	let (tx, rx) = mpsc::channel();
 
 	let callback_owner = Arc::clone(&owner);

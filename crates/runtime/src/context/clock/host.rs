@@ -139,6 +139,10 @@ impl MockClock {
 	}
 
 	fn fire_due(&self, now_nanos: u64) {
+		while self.fire_due_once(now_nanos) {}
+	}
+
+	fn fire_due_once(&self, now_nanos: u64) -> bool {
 		let due = {
 			let mut timers = self.inner.timers.lock();
 			let mut due: Vec<Arc<dyn TimerWake>> = Vec::new();
@@ -152,9 +156,11 @@ impl MockClock {
 			due
 		};
 
+		let fired = !due.is_empty();
 		for wake in due {
 			wake.wake();
 		}
+		fired
 	}
 
 	pub fn set_micros(&self, micros: u64) {

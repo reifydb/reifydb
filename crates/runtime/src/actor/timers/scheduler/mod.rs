@@ -7,9 +7,10 @@
 use std::{
 	cmp::Ordering as CmpOrdering,
 	collections::BinaryHeap,
+	fmt,
 	ops::ControlFlow,
 	sync::{
-		Arc,
+		Arc, Weak,
 		atomic::{AtomicBool, Ordering},
 	},
 	thread::{self, JoinHandle},
@@ -20,7 +21,11 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, unbounded};
 use reifydb_value::reifydb_assertions;
 
 use super::{Repeat, TimerHandle, next_timer_id};
-use crate::{actor::context::CancellationToken, sync::mutex::Mutex};
+use crate::{
+	actor::context::CancellationToken,
+	context::clock::{Clock, MockClock, TimerWake},
+	sync::mutex::Mutex,
+};
 
 struct TimerEntry {
 	id: u64,
@@ -92,10 +97,69 @@ pub struct SchedulerHandle {
 	command_tx: Sender<SchedulerCommand>,
 	join_handle: Mutex<Option<JoinHandle<()>>>,
 	scope: CancellationToken,
+	clock: Clock,
+}
+
+struct MockOnce {
+	callback: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+	cancelled: Arc<AtomicBool>,
+	scope: CancellationToken,
+}
+
+impl fmt::Debug for MockOnce {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.write_str("MockOnce")
+	}
+}
+
+impl TimerWake for MockOnce {
+	fn wake(&self) {
+		if self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled() {
+			return;
+		}
+		if let Some(callback) = self.callback.lock().take() {
+			callback();
+		}
+	}
+}
+
+struct MockRepeat {
+	clock: MockClock,
+	interval_nanos: u64,
+	callback: Arc<dyn Fn() -> Repeat + Send + Sync>,
+	cancelled: Arc<AtomicBool>,
+	scope: CancellationToken,
+	me: Mutex<Weak<MockRepeat>>,
+}
+
+impl fmt::Debug for MockRepeat {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.write_str("MockRepeat")
+	}
+}
+
+impl TimerWake for MockRepeat {
+	fn wake(&self) {
+		if self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled() {
+			return;
+		}
+		if (self.callback)() == Repeat::Cancel {
+			self.cancelled.store(true, Ordering::SeqCst);
+			return;
+		}
+		let next = mock_now(&self.clock) + self.interval_nanos;
+		if let Some(me) = self.me.lock().upgrade() {
+			self.clock.register_timer(next, me);
+		}
+	}
+}
+
+fn mock_now(clock: &MockClock) -> u64 {
+	u64::try_from(clock.now().to_nanos()).expect("mock clock is never before the Unix epoch")
 }
 
 impl SchedulerHandle {
-	pub fn new() -> Self {
+	pub fn new(clock: Clock) -> Self {
 		let (command_tx, command_rx) = unbounded();
 
 		let join_handle = thread::Builder::new()
@@ -109,6 +173,7 @@ impl SchedulerHandle {
 			command_tx,
 			join_handle: Mutex::new(Some(join_handle)),
 			scope: CancellationToken::new(),
+			clock,
 		}
 	}
 
@@ -119,6 +184,19 @@ impl SchedulerHandle {
 		let id = next_timer_id();
 		let handle = TimerHandle::new(id);
 		let cancelled = handle.cancelled_flag();
+
+		if let Clock::Mock(clock) = &self.clock {
+			let deadline = mock_now(clock) + delay.as_nanos() as u64;
+			clock.register_timer(
+				deadline,
+				Arc::new(MockOnce {
+					callback: Mutex::new(Some(Box::new(callback))),
+					cancelled,
+					scope: self.scope.clone(),
+				}),
+			);
+			return handle;
+		}
 
 		let _ = self.command_tx.send(SchedulerCommand::ScheduleOnce {
 			id,
@@ -139,6 +217,22 @@ impl SchedulerHandle {
 		let handle = TimerHandle::new(id);
 		let cancelled = handle.cancelled_flag();
 
+		if let Clock::Mock(clock) = &self.clock {
+			let interval_nanos = (interval.as_nanos() as u64).max(1);
+			let deadline = mock_now(clock) + interval_nanos;
+			let timer = Arc::new(MockRepeat {
+				clock: clock.clone(),
+				interval_nanos,
+				callback: Arc::new(callback),
+				cancelled,
+				scope: self.scope.clone(),
+				me: Mutex::new(Weak::new()),
+			});
+			*timer.me.lock() = Arc::downgrade(&timer);
+			clock.register_timer(deadline, timer);
+			return handle;
+		}
+
 		let _ = self.command_tx.send(SchedulerCommand::ScheduleRepeat {
 			id,
 			deadline: Instant::now() + interval,
@@ -151,11 +245,12 @@ impl SchedulerHandle {
 		handle
 	}
 
-	pub fn shared(&self, scope: CancellationToken) -> Self {
+	pub fn shared(&self, scope: CancellationToken, clock: Clock) -> Self {
 		Self {
 			command_tx: self.command_tx.clone(),
 			join_handle: Mutex::new(None),
 			scope,
+			clock,
 		}
 	}
 
@@ -172,12 +267,6 @@ impl SchedulerHandle {
 		}
 
 		let _ = handle.join();
-	}
-}
-
-impl Default for SchedulerHandle {
-	fn default() -> Self {
-		Self::new()
 	}
 }
 

@@ -51,7 +51,7 @@ pub struct ActorSystem {
 
 impl ActorSystem {
 	pub fn new(pools: Pools, clock: Clock) -> Self {
-		let scheduler = SchedulerHandle::new();
+		let scheduler = SchedulerHandle::new(clock.clone());
 
 		Self {
 			inner: Arc::new(ActorSystemInner {
@@ -80,7 +80,7 @@ impl ActorSystem {
 		let cancel = self.inner.cancel.child_token();
 		let child = Self {
 			inner: Arc::new(ActorSystemInner {
-				scheduler: self.inner.scheduler.shared(cancel.clone()),
+				scheduler: self.inner.scheduler.shared(cancel.clone(), clock.clone()),
 				cancel,
 				clock,
 				pools: self.inner.pools.clone(),
