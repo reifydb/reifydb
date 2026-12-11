@@ -8,6 +8,7 @@ use reifydb_core::{
 	delta::SetPre,
 	interface::store::{SingleVersionGet, SingleVersionRow},
 	key::any::TaggedKey,
+	return_internal_error,
 	wal::SingleRecord,
 };
 use reifydb_runtime::sync::rwlock::{ArcRwLock, OwnedRwLockWriteGuard};
@@ -16,7 +17,7 @@ use reifydb_value::{
 	reifydb_assertions,
 	util::{cowvec::CowVec, hex::encode},
 };
-use reifydb_wal::sync::WalMode;
+use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
 use crate::{error::TransactionError, wal::check_record_size};
@@ -182,13 +183,49 @@ impl<'a> SingleWriteTransaction<'a> {
 		Ok(())
 	}
 
+	pub fn commit_durable(&mut self) -> Result<(), ValueError> {
+		let deltas = self.drain_pending();
+		if deltas.is_empty() {
+			self.completed = true;
+			return Ok(());
+		}
+		let lsn = self.commit_deltas(deltas)?;
+		self.completed = true;
+		match self.inner.wal.mode() {
+			WalMode::Sync => {}
+			WalMode::Async {
+				..
+			}
+			| WalMode::CheckpointSync => {
+				if self.inner.wal.durable() < Some(lsn) {
+					self.inner.wal.sync().unwrap_or_else(|err| {
+						panic!(
+							"durable single commit at lsn {} failed to flush the commit log: {err}",
+							lsn.as_u64()
+						)
+					});
+				}
+			}
+			WalMode::Off => {
+				let store = self.inner.store.read().clone();
+				if !store.flush_pending_blocking() {
+					return_internal_error!(
+						"durable single commit at lsn {} did not reach the single store",
+						lsn.as_u64()
+					);
+				}
+			}
+		}
+		Ok(())
+	}
+
 	#[inline]
 	fn drain_pending(&mut self) -> Vec<Delta> {
 		take(&mut self.pending).into_iter().map(|(_, delta)| delta).collect()
 	}
 
 	#[inline]
-	fn commit_deltas(&self, deltas: Vec<Delta>) -> Result<(), ValueError> {
+	fn commit_deltas(&self, deltas: Vec<Delta>) -> Result<Lsn, ValueError> {
 		reifydb_assertions! {
 			let count = deltas.len();
 			assert!(
@@ -224,7 +261,7 @@ impl<'a> SingleWriteTransaction<'a> {
 				panic!("single commit at lsn {} failed to flush the commit log: {err}", lsn.as_u64())
 			});
 		}
-		Ok(())
+		Ok(lsn)
 	}
 
 	pub fn rollback(&mut self) -> Result<(), ValueError> {

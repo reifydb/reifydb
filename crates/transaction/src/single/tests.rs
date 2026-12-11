@@ -613,3 +613,23 @@ fn test_locks_released_on_drop() {
 	assert!(result.is_some());
 	assert_eq!(result.unwrap().bytes, make_value("success"));
 }
+
+#[test]
+fn a_durable_commit_leaves_the_commit_log_durable_through_its_record() {
+	let svl = create_test_svl();
+	let key = make_key("durable");
+
+	{
+		let mut tx = svl.begin_command(&system_ctx(), vec![&key.encode()]).unwrap();
+		tx.set(vec![(key.clone(), make_value("plain"))]).unwrap();
+		tx.commit().unwrap();
+	}
+	assert_eq!(svl.inner.wal.durable(), None);
+
+	{
+		let mut tx = svl.begin_command(&system_ctx(), vec![&key.encode()]).unwrap();
+		tx.set(vec![(key.clone(), make_value("durable"))]).unwrap();
+		tx.commit_durable().unwrap();
+	}
+	assert!(svl.inner.wal.durable().is_some(), "a durable commit must move the durable mark");
+}
