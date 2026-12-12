@@ -47,6 +47,8 @@ a.call.chip.on, a.call.chip:hover { background:var(--ann); color:#fff; }
 .sec > .sh .file { color:var(--mute); font-weight:400; font-size:11px; }
 .sec > .sh .tag { font:600 10px system-ui; color:#946200; background:#fff9db; border-radius:4px; padding:0 6px; }
 .sec > .sh .sp { flex:1; }
-.gap { margin:6px 0; text-align:center; color:var(--mute); font:12px ui-monospace,monospace; border:1px dashed var(--line); border-radius:6px; cursor:pointer; }
-.gap:hover { color:var(--ann); border-color:var(--ann); }
-.gapcode { margin-top:8px; opacity:.85; }
+.jump { margin-left:2px; padding:0 3px; border-radius:3px; color:var(--ann); font-weight:700; cursor:pointer; user-select:none; }
+.jump:hover { background:var(--ann); color:#fff; }
+.span-hl { position:absolute; background:#7048e81f; border-radius:3px; pointer-events:none; outline:1px solid #7048e855; }
+.jump.up::after { content:'\2191'; }
+.jump.down::after { content:'\2193'; }

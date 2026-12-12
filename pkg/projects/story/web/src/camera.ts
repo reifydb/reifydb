@@ -4,7 +4,7 @@
 export type Rect = {x: number, y: number, w: number, h: number}
 export type View = {tx: number, ty: number, z: number}
 
-const MIN = 0.03, MAX = 2, SPEED = 900, FAST = 3, ZOOM = 1.6
+const MIN = 0.03, MAX = 2, SPEED = 900, FAST = 3, ZOOM = 1.6, GLIDE = 250, READ_Z = 1, MARGIN = 60
 
 export function createCamera(host: HTMLElement, onChange: () => void) {
     const c: View = {tx: 40, ty: 40, z: 1}
@@ -66,8 +66,28 @@ export function createCamera(host: HTMLElement, onChange: () => void) {
         drag = [e.clientX, e.clientY]
     })
     host.addEventListener('pointerup', () => { drag = null })
+    let tween = 0
+    function glide(tx: number, ty: number, z: number) {
+        const from = {...c}, start = performance.now(), mine = ++tween
+        const tick = (now: number) => {
+            if (mine !== tween) return
+            const t = Math.min(1, (now - start) / GLIDE), k = 1 - (1 - t) ** 3
+            set(from.tx + (tx - from.tx) * k, from.ty + (ty - from.ty) * k, from.z + (z - from.z) * k)
+            if (t < 1) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+    }
+    function focus(r: {x: number, y: number, w: number}) {
+        const W = host.clientWidth, z = READ_Z
+        const left = r.w * z <= W - 2 * MARGIN ? (W - r.w * z) / 2 : MARGIN
+        glide(left - r.x * z, MARGIN - r.y * z, z)
+    }
+    const stop = () => { tween++ }
+    host.addEventListener('wheel', stop, {capture: true})
+    host.addEventListener('pointerdown', stop, {capture: true})
+    window.addEventListener('keydown', stop, {capture: true})
     const view = (): Rect => ({x: -c.tx / c.z, y: -c.ty / c.z, w: host.clientWidth / c.z, h: host.clientHeight / c.z})
-    return {c, set, zoomAt, view}
+    return {c, set, zoomAt, view, focus}
 }
 
 export type Camera = ReturnType<typeof createCamera>

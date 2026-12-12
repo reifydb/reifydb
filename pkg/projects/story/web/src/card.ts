@@ -15,16 +15,59 @@ export type CardOpts = {
     open: Nested,
     stack: string[],
     controls: string,
+    local?: Map<string, number>,
 }
 
 export const nestKey = (path: string, line: number, to: string) => `${path}|${line}>${to}`
 
-const link = (to: string, path: string, line: number, cls: string, inner: string) =>
-    `<a class="call${cls}" data-to="${esc(to)}" data-path="${esc(path)}" data-line="${line}">${inner}</a>`
+const link = (to: string, path: string, line: number, cls: string, inner: string, span = '') =>
+    `<a class="call${cls}" data-to="${esc(to)}" data-path="${esc(path)}" data-line="${line}"${span}>${inner}</a>`
 
-function line(segs: Segment[], calls: Call[], path: string, open: Nested): string {
+const IDENT = /[A-Za-z0-9_]/
+const PAIRS: Record<string, string> = {')': '(', ']': '[', '>': '<'}
+
+function back(text: string, i: number): number {
+    const close = text[i - 1]!, open = PAIRS[close]!
+    let depth = 0
+    for (let j = i - 1; j >= 0; j--) {
+        if (text[j] === close) depth++
+        else if (text[j] === open && --depth === 0) return j
+    }
+    return i
+}
+
+function forward(text: string, i: number, open: string, close: string): number {
+    let depth = 0
+    for (let j = i; j < text.length; j++) {
+        if (text[j] === open) depth++
+        else if (text[j] === close && --depth === 0) return j + 1
+    }
+    return text.length
+}
+
+export function callSpan(text: string, start: number, len: number): [number, number] {
+    let s = start
+    for (;;) {
+        const sep = text[s - 1] === '.' ? 1 : text.slice(s - 2, s) === '::' ? 2 : 0
+        if (!sep) break
+        let j = s - sep
+        while (text[j - 1] === '?') j--
+        while (text[j - 1] === ')' || text[j - 1] === ']' || text[j - 1] === '>') j = back(text, j)
+        let k = j
+        while (k > 0 && IDENT.test(text[k - 1]!)) k--
+        if (k === j && j === s - sep) break
+        s = k
+    }
+    let e = start + len
+    if (text.startsWith('::<', e)) e = forward(text, e + 2, '<', '>')
+    if (text[e] === '(') e = forward(text, e, '(', ')')
+    return [s, e]
+}
+
+function line(segs: Segment[], calls: Call[], path: string, open: Nested, local: Map<string, number> | undefined, ln: number): string {
     let html = '', col = 0, next = 0
     const sorted = [...calls].sort((a, b) => a[2] - b[2])
+    const full = segs.map(x => x[0]).join('')
     for (const [text, cls] of segs) {
         let rest = text
         while (rest.length) {
@@ -32,9 +75,14 @@ function line(segs: Segment[], calls: Call[], path: string, open: Nested): strin
             if (call && col >= call[2] && col < call[2] + call[3]) {
                 const take = Math.min(rest.length, call[2] + call[3] - col)
                 const on = open.has(nestKey(path, call[1], call[0])) ? ' on' : ''
-                html += link(call[0], path, call[1], on, `<span class="${cls}">${esc(rest.slice(0, take))}</span>`)
+                const [ss, se] = callSpan(full, call[2], call[3])
+                html += link(call[0], path, call[1], on, `<span class="${cls}">${esc(rest.slice(0, take))}</span>`, ` data-s="${ss}" data-e="${se}"`)
                 rest = rest.slice(take); col += take
-                if (col >= call[2] + call[3]) next++
+                if (col >= call[2] + call[3]) {
+                    next++
+                    const at = local?.get(call[0])
+                    if (at !== undefined) html += `<span class="jump ${at < ln ? 'up' : 'down'}" data-jump="${esc(call[0])}" title="in this card"></span>`
+                }
                 continue
             }
             const stop = call && call[2] > col ? Math.min(rest.length, call[2] - col) : rest.length
@@ -67,7 +115,7 @@ function rowsHtml(body: string[], first: number, calls: Call[], o: CardOpts, sta
         const ln = first + k
         const here = calls.filter(c => c[1] === ln && c[3] > 0)
         const shifted = here.map(c => [c[0], c[1], at(c[2] - indent), at(c[2] - indent + c[3]) - at(c[2] - indent)] as Call)
-        let out = `<div class="cl"><span class="ln">${ln}</span><span class="tx">${line(segs, shifted, o.path, o.open)}</span><span class="ln rn">${ln}</span></div>`
+        let out = `<div class="cl"><span class="ln">${ln}</span><span class="tx">${line(segs, shifted, o.path, o.open, o.local, ln)}</span><span class="ln rn">${ln}</span></div>`
         out += nests(here.map(c => c[0]), ln, o, stack)
         return out
     }).join('')
@@ -88,26 +136,17 @@ export function card(l: Loaded, o: CardOpts): string {
 
 export type FileCard = {
     file: string,
-    lines: string[],
     sections: Loaded[],
     open: Nested,
-    revealed: Set<string>,
     controls: (id: string) => string,
 }
 
 export function fileCard(f: FileCard): string {
     const secs = [...f.sections].sort((a, b) => a.fn[4] - b.fn[4])
     let h = `<div class="fh file-h"><span class="nm">${esc(f.file)}</span><span class="file">${secs.length} fn${secs.length === 1 ? '' : 's'}</span></div>`
-    const o: CardOpts = {path: '', open: f.open, stack: [], controls: ''}
-    secs.forEach((l, k) => {
+    const o: CardOpts = {path: '', open: f.open, stack: [], controls: '', local: new Map(secs.map(l => [l.fn[0], l.fn[4]]))}
+    secs.forEach(l => {
         const [id, , , , first, last, isTest] = l.fn
-        const prev = secs[k - 1]
-        if (prev && first > prev.fn[5] + 1) {
-            const a = prev.fn[5] + 1, b = first - 1, key = `${a}-${b}`
-            h += f.revealed.has(key)
-                ? `<div class="code gapcode" data-gap="${key}">${rowsHtml(f.lines.slice(a - 1, b), a, [], o, [])}</div>`
-                : `<div class="gap" data-gap="${key}">&#8943; ${b - a + 1} line${b === a ? '' : 's'} &#8943;</div>`
-        }
         h += `<div class="sec" data-fn="${esc(id)}"><div class="sh"><span class="nm">${esc(label(id))}</span>${isTest ? '<span class="tag">test</span>' : ''}<span class="file">${first}-${last}</span><span class="sp"></span>${f.controls(id)}</div>${fnBody(l, o)}</div>`
     })
     return h

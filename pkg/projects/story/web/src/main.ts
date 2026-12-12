@@ -11,7 +11,7 @@ import {createScene} from './scene'
 
 type Caller = {from: string, line: number, isTest: boolean}
 type Section = {loaded: Loaded, callers: Caller[]}
-type Node = {file: string, lane: number, rect: Rect, gone: boolean, lines: string[], sections: Map<string, Section>, open: Nested, revealed: Set<string>}
+type Node = {file: string, lane: number, rect: Rect, gone: boolean, sections: Map<string, Section>, open: Nested}
 type Link = {from: number, to: number, dy: number, dyTo: number, path: string, line: number, toFn: string}
 
 const host = document.getElementById('host')!
@@ -50,7 +50,7 @@ async function start() {
 
     const render = (i: number) => {
         const n = nodes[i]!
-        return fileCard({file: n.file, lines: n.lines, sections: [...n.sections.values()].map(s => s.loaded), open: n.open, revealed: n.revealed, controls: id => controls(i, id)})
+        return fileCard({file: n.file, sections: [...n.sections.values()].map(s => s.loaded), open: n.open, controls: id => controls(i, id)})
     }
 
     const linkEl = (el: HTMLElement, l: Link) =>
@@ -89,6 +89,13 @@ async function start() {
 
     const refreshAll = () => nodes.forEach((n, i) => { if (!n.gone) near.refresh(i) })
 
+    function focusSection(i: number, fnId: string) {
+        const el = near.live.get(i), r = rects[i]!
+        const sec = el?.querySelector<HTMLElement>(`.sec[data-fn="${CSS.escape(fnId)}"]`)
+        const dy = el && sec ? (sec.getBoundingClientRect().top - el.getBoundingClientRect().top) / cam.c.z : 0
+        cam.focus({x: r.x, y: r.y + dy, w: r.w})
+    }
+
     function reveal(i: number) {
         const r = rects[i]!, v = cam.view()
         if (r.x >= v.x && r.x + Math.min(r.w, v.w) <= v.x + v.w && r.y >= v.y && r.y + 40 <= v.y + v.h) return
@@ -104,7 +111,7 @@ async function start() {
             return have
         }
         const rect = {x: 0, y, w: 640, h: 70 + (loaded.fn[5] - loaded.fn[4] + 1) * 19}
-        nodes.push({file: loaded.file, lane, rect, gone: false, lines: loaded.lines, sections: new Map([[fnId, {loaded, callers}]]), open: new Map(), revealed: new Set()})
+        nodes.push({file: loaded.file, lane, rect, gone: false, sections: new Map([[fnId, {loaded, callers}]]), open: new Map()})
         rects.push(rect)
         const i = nodes.length - 1
         scene.add(i, loaded.file.split('/').slice(-2).join('/'))
@@ -152,8 +159,8 @@ async function start() {
         const cardEl = t.closest<HTMLElement>('#layer > .card')
         if (!cardEl) return
         const i = Number(cardEl.dataset.id), n = nodes[i]!
-        const gap = t.closest<HTMLElement>('.gap')
-        if (gap) { n.revealed.add(gap.dataset.gap!); near.refresh(i); return }
+        const jump = t.closest<HTMLElement>('[data-jump]')
+        if (jump) { focusSection(i, jump.dataset.jump!); return }
         const btn = t.closest<HTMLElement>('[data-callers],[data-tests],[data-close]')
         if (btn) {
             if (btn.dataset.close) closeSection(i, btn.dataset.close)
@@ -166,6 +173,14 @@ async function start() {
         if (e.ctrlKey || e.metaKey) {
             const z = cam.c.z, dy = (a.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / z
             void (async () => {
+                const target = await data.fn(to)
+                if (target.file === n.file) {
+                    await open(to, n.lane, rects[i]!.y)
+                    refreshAll()
+                    relayout()
+                    requestAnimationFrame(() => focusSection(i, to))
+                    return
+                }
                 const already = nodeOf(to)
                 const k = already >= 0 && nodes[already]!.lane === n.lane + 1 ? already : await open(to, n.lane + 1, rects[i]!.y + dy - 20)
                 connect({from: i, to: k, path, line, toFn: to})
@@ -185,6 +200,43 @@ async function start() {
     })
 
     const cam = createCamera(host, req)
+    let hover: HTMLElement[] = []
+    const clearHover = () => { for (const h of hover) h.remove(); hover = [] }
+    layer.addEventListener('mouseover', e => {
+        const a = (e.target as HTMLElement).closest<HTMLElement>('a.call[data-s]')
+        clearHover()
+        if (!a) return
+        const tx = a.closest<HTMLElement>('.tx'), cardEl = a.closest<HTMLElement>('#layer > .card')
+        if (!tx || !cardEl) return
+        const range = textRange(tx, Number(a.dataset.s), Number(a.dataset.e))
+        if (!range) return
+        const box = cardEl.getBoundingClientRect(), z = cam.c.z
+        for (const r of [range.getBoundingClientRect()]) {
+            const d = document.createElement('div')
+            d.className = 'span-hl'
+            Object.assign(d.style, {left: `${(r.left - box.left) / z}px`, top: `${(r.top - box.top) / z}px`, width: `${r.width / z}px`, height: `${r.height / z}px`})
+            cardEl.appendChild(d)
+            hover.push(d)
+        }
+    })
+    layer.addEventListener('mouseleave', clearHover)
+    host.addEventListener('dblclick', e => {
+        const t = e.target as HTMLElement
+        window.getSelection()?.removeAllRanges()
+        const cardEl = t.closest<HTMLElement>('#layer > .card')
+        if (cardEl) {
+            const r = rects[Number(cardEl.dataset.id)]!
+            const sec = t.closest<HTMLElement>('.sec')
+            const dy = sec ? (sec.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / cam.c.z : 0
+            cam.focus({x: r.x, y: r.y + dy, w: r.w})
+            return
+        }
+        const box = host.getBoundingClientRect(), z = cam.c.z
+        const wx = (e.clientX - box.left - cam.c.tx) / z, wy = (e.clientY - box.top - cam.c.ty) / z
+        const hit = [...cull.query({x: wx, y: wy, w: 1, h: 1}, rects)].filter(i => !nodes[i]!.gone)
+        const i = hit[hit.length - 1]
+        if (i !== undefined) cam.focus(rects[i]!)
+    })
     function frame() {
         queued = false
         const {tx, ty, z} = cam.c
@@ -198,6 +250,19 @@ async function start() {
     await open(rootId, 0, 0)
     relayout()
     cam.set(40, 40, 1)
+}
+
+function textRange(el: HTMLElement, from: number, to: number): Range | null {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    let at = 0, started = false
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const len = n.textContent?.length ?? 0
+        if (!started && from <= at + len) { range.setStart(n, from - at); started = true }
+        if (started && to <= at + len) { range.setEnd(n, to - at); return range }
+        at += len
+    }
+    return null
 }
 
 function fail(e: unknown) {
