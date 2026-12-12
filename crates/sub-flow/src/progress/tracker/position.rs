@@ -232,6 +232,12 @@ impl FlowPositionTracker {
 		}
 	}
 
+	pub fn tick_flows_now(&self, flow_ids: impl IntoIterator<Item = FlowId>) {
+		for waker in self.wakers_of(flow_ids) {
+			waker.tick_now();
+		}
+	}
+
 	pub fn set_source_count(&self, flow_id: FlowId, count: usize) {
 		self.inner.write().source_counts.insert(flow_id, count);
 	}

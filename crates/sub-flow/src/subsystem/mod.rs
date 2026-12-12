@@ -32,7 +32,7 @@ use reifydb_core::{
 	interface::{
 		WithEventBus,
 		catalog::config::{ConfigKey, GetConfig},
-		flow::{FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler},
+		flow::{FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler, FlowWakeTrigger},
 		version::{ComponentType, HasVersion, SystemVersion},
 	},
 	lifecycle::floor::ConsumerPositions,
@@ -195,6 +195,7 @@ impl FlowSubsystem {
 		Self::register_position_sampler(ioc, &engine, &object_tracker, &flow_tracker, &materialization);
 		Self::register_unit_sampler(ioc, &flow_tracker);
 		Self::register_tick_sampler(ioc, &flow_tracker);
+		Self::register_wake_trigger(ioc, &flow_tracker);
 
 		let poisoned_engine = engine.clone();
 		let stalled_health = health.clone();
@@ -297,6 +298,16 @@ impl FlowSubsystem {
 	fn register_tick_sampler(ioc: &IocContainer, flow_tracker: &FlowPositionTracker) {
 		let flow_tracker = flow_tracker.clone();
 		ioc.register_service::<FlowTickSampler>(FlowTickSampler::new(move || flow_tracker.ticks()));
+	}
+
+	#[inline]
+	fn register_wake_trigger(ioc: &IocContainer, flow_tracker: &FlowPositionTracker) {
+		let wake_tracker = flow_tracker.clone();
+		let tick_tracker = flow_tracker.clone();
+		ioc.register_service::<FlowWakeTrigger>(FlowWakeTrigger::new(
+			move || wake_tracker.wake_flows_now(wake_tracker.registered_flows()),
+			move || tick_tracker.tick_flows_now(tick_tracker.registered_flows()),
+		));
 	}
 
 	#[inline]

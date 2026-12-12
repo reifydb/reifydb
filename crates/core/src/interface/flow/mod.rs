@@ -93,6 +93,33 @@ impl FlowTickSampler {
 	}
 }
 
+#[derive(Clone)]
+pub struct FlowWakeTrigger {
+	wake: Arc<dyn Fn() + Send + Sync>,
+	tick: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl FlowWakeTrigger {
+	pub fn new<W, T>(wake: W, tick: T) -> Self
+	where
+		W: Fn() + Send + Sync + 'static,
+		T: Fn() + Send + Sync + 'static,
+	{
+		Self {
+			wake: Arc::new(wake),
+			tick: Arc::new(tick),
+		}
+	}
+
+	pub fn wake_all(&self) {
+		(self.wake)()
+	}
+
+	pub fn tick_all(&self) {
+		(self.tick)()
+	}
+}
+
 #[derive(Debug, Clone)]
 pub struct FlowUnitRow {
 	pub flow_id: FlowId,

@@ -28,7 +28,7 @@ use crate::{
 
 impl FlowActor {
 	#[instrument(name = "flow::actor::on_tick", level = "trace", skip_all)]
-	pub(crate) fn on_tick(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>) {
+	pub(crate) fn on_tick(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>, rearm: bool) {
 		let mut retrying = false;
 		if self.ticks_enabled && !state.poisoned && !state.committing && !state.backfilling {
 			let ticked =
@@ -56,7 +56,9 @@ impl FlowActor {
 			}
 		}
 
-		ctx.schedule_once(self.tick_interval(), || FlowActorMessage::Tick);
+		if rearm {
+			ctx.schedule_once(self.tick_interval(), || FlowActorMessage::Tick);
+		}
 
 		if !retrying && !state.poisoned && !state.committing {
 			let _ = ctx.self_ref().send(FlowActorMessage::Drain);

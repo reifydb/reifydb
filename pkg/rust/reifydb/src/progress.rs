@@ -9,7 +9,8 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::FlowId,
 		ephemeral_subscription::{EphemeralSubscriptionPositionRow, EphemeralSubscriptionPositionSampler},
-		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler},
+		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler, FlowWakeTrigger},
+		lifecycle::LifecycleTrigger,
 	},
 };
 use reifydb_runtime::context::clock::Clock;
@@ -44,11 +45,17 @@ impl<'a> Progress<'a> {
 	pub fn flow(&self) -> Option<FlowPositions<'a>> {
 		let source = self.db.engine().ioc().resolve::<FlowPositionSampler>().ok()?;
 		let ticks = self.db.engine().ioc().resolve::<FlowTickSampler>().ok()?;
+		let wake = self.db.engine().ioc().resolve::<FlowWakeTrigger>().ok()?;
 		Some(FlowPositions {
 			source,
 			ticks,
+			wake,
 			_marker: PhantomData,
 		})
+	}
+
+	pub fn lifecycle(&self) -> Option<LifecycleTrigger> {
+		self.db.engine().ioc().resolve::<LifecycleTrigger>().ok()
 	}
 
 	pub fn ephemeral_subscription(&self) -> Option<EphemeralSubscriptionPositions<'a>> {
@@ -170,6 +177,7 @@ impl ReaderProgress<'_> {
 pub struct FlowPositions<'a> {
 	source: FlowPositionSampler,
 	ticks: FlowTickSampler,
+	wake: FlowWakeTrigger,
 	_marker: PhantomData<&'a Database>,
 }
 
@@ -180,6 +188,14 @@ impl FlowPositions<'_> {
 
 	pub fn ticks(&self) -> Vec<(FlowId, u64)> {
 		self.ticks.all()
+	}
+
+	pub fn wake_all(&self) {
+		self.wake.wake_all()
+	}
+
+	pub fn tick_all(&self) {
+		self.wake.tick_all()
 	}
 }
 

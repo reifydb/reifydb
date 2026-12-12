@@ -32,6 +32,9 @@ pub(crate) fn message_kind(message: &FlowActorMessage) -> &'static str {
 		FlowActorMessage::Tick {
 			..
 		} => "tick",
+		FlowActorMessage::TickNow {
+			..
+		} => "tick_now",
 		FlowActorMessage::Sample {
 			..
 		} => "sample",

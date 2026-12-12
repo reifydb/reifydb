@@ -133,7 +133,11 @@ impl Actor for FlowActor {
 				Directive::Continue
 			}
 			FlowActorMessage::Tick => {
-				self.on_tick(state, ctx);
+				self.on_tick(state, ctx, true);
+				Directive::Continue
+			}
+			FlowActorMessage::TickNow => {
+				self.on_tick(state, ctx, false);
 				Directive::Continue
 			}
 			FlowActorMessage::Sample => {

@@ -37,6 +37,8 @@ pub enum FlowActorMessage {
 
 	Tick,
 
+	TickNow,
+
 	Sample,
 
 	PublishRestoredOutputWatermarks,

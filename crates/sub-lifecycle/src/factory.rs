@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	default,
-	interface::catalog::config::{ConfigKey, GetConfig},
+	interface::{
+		catalog::config::{ConfigKey, GetConfig},
+		lifecycle::LifecycleTrigger,
+	},
 	lifecycle::{
 		class::LifecycleClass,
 		coverage::LifecycleCoverage,
@@ -18,18 +21,19 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
-	actor::system::ActorSpawner,
+	actor::{mailbox::ActorRef, system::ActorSpawner},
+	sync::waiter::WaiterHandle,
 	version_epoch::{BUCKET_WIDTH, EpochSampling, EpochSpan},
 };
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::info;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use crate::store::flush::PersistentFlushTask;
 use crate::{
-	actor::LifecycleActor,
+	actor::{LifecycleActor, LifecycleMessage},
 	expire::evictor::ExpireTask,
 	gc::{
 		epoch::durable::{EpochLogTask, hydrate},
@@ -42,6 +46,29 @@ use crate::{
 };
 
 const NO_FLUSH_ENGINE: &str = "store has no flush engine";
+
+const RUN_ALL_TIMEOUT: Duration = Duration::from_seconds_const(30);
+
+fn run_all(actor_refs: &[ActorRef<LifecycleMessage>]) {
+	let waiters: Vec<Arc<WaiterHandle>> = actor_refs
+		.iter()
+		.filter_map(|actor_ref| {
+			let waiter = Arc::new(WaiterHandle::new());
+			actor_ref
+				.send_blocking(LifecycleMessage::RunToExhaustion {
+					waiter: waiter.clone(),
+				})
+				.ok()
+				.map(|_| waiter)
+		})
+		.collect();
+	for waiter in waiters {
+		assert!(
+			waiter.wait_timeout(RUN_ALL_TIMEOUT),
+			"a lifecycle task did not drain within {RUN_ALL_TIMEOUT:?}"
+		);
+	}
+}
 
 pub struct LifecycleSubsystemFactory;
 
@@ -161,13 +188,16 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 				coverage.cover(*class, task.name());
 			}
 		}
-		let handles = tasks
+		let handles: Vec<_> = tasks
 			.into_iter()
 			.map(|task| {
 				let name = format!("lifecycle-{}", task.name());
 				LifecycleActor::spawn(&spawner, &name, task)
 			})
 			.collect();
+		let actor_refs: Vec<ActorRef<LifecycleMessage>> =
+			handles.iter().map(|handle| handle.actor_ref().clone()).collect();
+		ioc.register_service::<LifecycleTrigger>(LifecycleTrigger::new(move || run_all(&actor_refs)));
 
 		Ok(Box::new(LifecycleSubsystem::new(handles, task_names, coverage, plane)))
 	}

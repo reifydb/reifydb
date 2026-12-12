@@ -222,6 +222,10 @@ impl FlowWaker {
 		self.send();
 	}
 
+	pub fn tick_now(&self) {
+		let _ = self.actor.send(FlowActorMessage::TickNow);
+	}
+
 	fn send(&self) {
 		if self.pending.swap(true, Ordering::SeqCst) {
 			return;
