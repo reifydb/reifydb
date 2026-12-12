@@ -64,3 +64,12 @@ a.call.chip.on, a.call.chip:hover { background:var(--ann); color:#fff; }
 .card { transition:opacity .15s; }
 .cl.linked > span { background:color-mix(in srgb, var(--lc) 16%, transparent); }
 .cl.linked > .ln { color:var(--lc); font-weight:600; }
+#trail.map-b { flex-direction:column; align-items:flex-start; gap:2px; max-height:60vh; overflow:auto; }
+#trail.map-b .row { display:flex; align-items:center; gap:4px; }
+#trail.map-c { padding:6px; }
+#trail.map-c text { font-family:ui-monospace,monospace; fill:#495057; pointer-events:none; }
+body.side { --side:300px; }
+body.side #host { left:var(--side); }
+body.side #trail.map-b { left:0; top:0; bottom:0; width:var(--side); max-width:none; max-height:none; box-sizing:border-box; border-radius:0; border:0; border-right:1px solid var(--line); background:#fff; padding:12px 8px; overflow:auto; flex-wrap:nowrap; }
+#grip { position:fixed; top:0; bottom:0; left:calc(var(--side) - 3px); width:6px; cursor:col-resize; z-index:11; }
+#grip:hover, #grip:active { background:#e8590c55; }

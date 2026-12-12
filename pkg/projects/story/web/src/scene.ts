@@ -11,6 +11,7 @@ export type Look = {trail: Map<Edge, number>, focus: number | null, bright: Set<
 export async function createScene(host: HTMLElement, rects: Rect[]) {
     const app = new Application()
     await app.init({resizeTo: host, background: '#fafaf8', antialias: true, resolution: devicePixelRatio, autoDensity: true, autoStart: false, preference: 'webgl'})
+    new ResizeObserver(() => app.resize()).observe(host)
     app.ticker.stop()
     Object.assign(app.canvas.style, {position: 'absolute', left: '0', top: '0'})
     host.prepend(app.canvas)
