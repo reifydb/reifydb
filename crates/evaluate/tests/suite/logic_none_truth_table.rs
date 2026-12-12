@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[allow(dead_code)]
-#[path = "lower/common.rs"]
-mod common;
-
-use common::{Column, Env, Output, and, batch, col, column, not, or, strings, xor};
 use reifydb_core::expression::Expression;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, field::FieldType},
 };
+
+use crate::lower::common::{Column, Env, Output, and, batch, col, column, not, or, strings, xor};
 
 fn bools(name: &str, values: &[bool]) -> Column {
 	col(name, ValueType::Bool, values.iter().map(|v| Value::Bool(*v)).collect())

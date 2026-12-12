@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[allow(dead_code)]
-#[path = "lower/common.rs"]
-mod common;
-
-use common::{Column, Env, Output, arith, batch, col, column, compare, frag, prefix};
 use reifydb_core::expression::compound::PrefixOperator;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::lower::common::{Column, Env, Output, arith, batch, col, column, compare, frag, prefix};
 
 const TWO_POW_64: u128 = 1 << 64;
 

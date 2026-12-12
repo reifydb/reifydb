@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[allow(dead_code)]
-#[path = "lower/common.rs"]
-mod common;
-
 use std::str::FromStr;
 
-use common::{Column, Env, Output, arith, batch, cast, col, column, compare, frag, number, prefix, rows, strings};
 use reifydb_core::expression::{Expression, compound::PrefixOperator, constant::ConstantExpression};
 use reifydb_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
 use reifydb_value::{
@@ -19,6 +14,10 @@ use reifydb_value::{
 		decimal::Decimal,
 		value_type::{ValueType, field::FieldType},
 	},
+};
+
+use crate::lower::common::{
+	Column, Env, Output, arith, batch, cast, col, column, compare, frag, number, prefix, rows, strings,
 };
 
 fn compared(op: &str, left: Column, right: Column) -> Vec<Option<bool>> {

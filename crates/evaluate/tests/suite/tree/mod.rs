@@ -3,16 +3,9 @@
 
 use std::collections::HashMap;
 
-#[allow(dead_code)]
-#[path = "../lower/common.rs"]
-mod common;
 mod differential;
 mod membership;
 
-use common::{
-	Column, Env, Input, alias, and, arith, batch, between, bind, cast, col, column, compare, conditional, evaluate,
-	in_list, list, masked, none, not, number, or, run, strings, symbols, text, tuple, variable,
-};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{Expression, binary::InExpression},
@@ -42,6 +35,11 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
+};
+
+use crate::lower::common::{
+	self, Column, Env, Input, alias, and, arith, batch, between, bind, cast, col, column, compare, conditional,
+	evaluate, in_list, list, masked, none, not, number, or, run, strings, symbols, text, tuple, variable,
 };
 
 fn numbers() -> Input {
