@@ -35,14 +35,6 @@ impl Pools {
 		1
 	}
 
-	pub fn coordination_thread_count(&self) -> usize {
-		1
-	}
-
-	pub fn flow_thread_count(&self) -> usize {
-		1
-	}
-
 	pub fn subscription_thread_count(&self) -> usize {
 		1
 	}

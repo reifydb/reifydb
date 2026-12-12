@@ -139,14 +139,6 @@ impl Pools {
 		self.inner.compute.thread_count()
 	}
 
-	pub fn coordination_thread_count(&self) -> usize {
-		self.inner.actors.coordination().thread_count()
-	}
-
-	pub fn flow_thread_count(&self) -> usize {
-		self.inner.actors.flow().thread_count()
-	}
-
 	pub fn subscription_thread_count(&self) -> usize {
 		self.inner.actors.subscription().thread_count()
 	}
