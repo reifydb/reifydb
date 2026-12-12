@@ -17,7 +17,7 @@ fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
 		db.command("insert test::t [{ n: 1 }, { n: 2 }, { n: 3 }]");
 		assert_eq!(db.row_count("from test::t"), 3);
 
-		age_past_ttl();
+		age_past_ttl(&db);
 		await_evicted(&db, "from test::t", 0);
 		db.stop();
 	}
@@ -39,7 +39,7 @@ fn rows_inside_the_ttl_are_not_evicted() {
 	db.admin("create table test::live { n: int32 } with { time: processing, row: { ttl: 1h } }");
 	db.command("insert test::live [{ n: 1 }, { n: 2 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	assert_eq!(db.row_count("from test::live"), 2, "a 1h ttl must survive a tick that runs seconds later");
 	db.stop();
 }
@@ -54,7 +54,7 @@ fn only_the_aged_rows_are_evicted_when_writes_straddle_the_ttl() {
 	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 10s } }");
 	db.command("insert test::t [{ n: 1 }, { n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::t [{ n: 3 }]");
 
 	await_survivor(&db, "from test::t", 1);

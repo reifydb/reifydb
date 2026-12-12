@@ -19,7 +19,7 @@ fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
 		db.command("insert test::s [{ ts: 1, n: 1 }, { ts: 2, n: 2 }, { ts: 3, n: 3 }]");
 		assert_eq!(db.row_count("from test::s"), 3);
 
-		age_past_ttl();
+		age_past_ttl(&db);
 		await_evicted(&db, "from test::s", 0);
 		db.stop();
 	}
@@ -43,7 +43,7 @@ fn rows_inside_the_ttl_are_not_evicted() {
 	);
 	db.command("insert test::live [{ ts: 1, n: 1 }, { ts: 2, n: 2 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	assert_eq!(db.row_count("from test::live"), 2, "a 1h ttl must survive a tick seconds later");
 	db.stop();
 }
@@ -58,7 +58,7 @@ fn writes_after_an_eviction_are_readable() {
 	db.admin(DDL);
 	db.command("insert test::s [{ ts: 1, n: 1 }, { ts: 2, n: 2 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::s", 0);
 
 	db.command("insert test::s [{ ts: 10, n: 10 }]");

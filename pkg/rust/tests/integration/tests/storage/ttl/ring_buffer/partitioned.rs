@@ -21,7 +21,7 @@ fn expired_rows_are_evicted_from_every_partition_and_stay_gone_after_reopen() {
 		);
 		assert_eq!(db.row_count("from test::rb"), 3);
 
-		age_past_ttl();
+		age_past_ttl(&db);
 		await_evicted(&db, "from test::rb", 0);
 		db.stop();
 	}
@@ -49,7 +49,7 @@ fn a_partition_written_after_the_cutoff_survives_while_the_older_one_is_evicted(
 	);
 	db.command("insert test::rb [{ region: \"old\", n: 1 }, { region: \"old\", n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ region: \"new\", n: 3 }]");
 
 	await_survivor(&db, "from test::rb", 1);
@@ -72,7 +72,7 @@ fn writes_after_an_eviction_are_readable_in_every_partition() {
 	db.admin(DDL);
 	db.command("insert test::rb [{ region: \"us\", n: 1 }, { region: \"eu\", n: 2 }, { region: \"us\", n: 3 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::rb", 0);
 
 	db.command("insert test::rb [{ region: \"us\", n: 10 }, { region: \"eu\", n: 11 }]");
@@ -93,7 +93,7 @@ fn a_partition_left_untouched_keeps_its_rows_when_another_is_evicted() {
 	);
 	db.command("insert test::rb [{ region: \"aged\", n: 1 }, { region: \"aged\", n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ region: \"fresh\", n: 3 }, { region: \"fresh\", n: 4 }]");
 
 	await_survivor(&db, "from test::rb", 2);

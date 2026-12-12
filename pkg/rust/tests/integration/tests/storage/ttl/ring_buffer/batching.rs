@@ -18,7 +18,7 @@ fn a_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	db.command(&backlog("test::rb", ""));
 	assert_eq!(db.row_count("from test::rb"), BACKLOG_ROWS);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	assert!(
 		db.row_count("from test::rb") >= 4,
 		"a one row tick budget must not clear an eight row backlog in a single pass"
@@ -38,7 +38,7 @@ fn a_buffer_drained_one_row_at_a_time_still_accepts_writes() {
 	db.admin(DDL);
 	db.command(&backlog("test::rb", ""));
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_drained(&db, "from test::rb", 0);
 
 	db.command("insert test::rb [{ n: 99 }]");
@@ -59,7 +59,7 @@ fn a_partitioned_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	db.command("insert test::rb [{ p: \"a\", n: 1 }, { p: \"a\", n: 2 }, { p: \"b\", n: 3 }, { p: \"b\", n: 4 }]");
 	assert_eq!(db.row_count("from test::rb"), 4);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_drained(&db, "from test::rb", 0);
 
 	db.command("insert test::rb [{ p: \"a\", n: 5 }, { p: \"b\", n: 6 }]");

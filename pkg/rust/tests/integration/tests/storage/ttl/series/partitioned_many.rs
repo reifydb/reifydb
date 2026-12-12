@@ -41,7 +41,7 @@ fn many_partitions_drain_completely_once_every_row_expires() {
 	db.command(&spread("test::s", "ts: 1, ", "p", PARTITIONS, 0));
 	assert_eq!(db.row_count("from test::s"), PARTITIONS * 2);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::s", 0);
 	db.stop();
 }
@@ -56,7 +56,7 @@ fn many_partitions_evict_only_the_aged_half() {
 	db.admin(&ddl("10"));
 	db.command(&spread("test::s", "ts: 1, ", "old", 32, 0));
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command(&spread("test::s", "ts: 2, ", "new", 32, 1000));
 
 	await_survivor(&db, "from test::s", 64);

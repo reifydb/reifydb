@@ -31,7 +31,7 @@ fn a_wrapped_buffer_drains_completely_once_every_row_expires() {
 	db.command("insert test::rb [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }, { n: 5 }, { n: 6 }]");
 	assert_eq!(db.row_count("from test::rb"), 4);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::rb", 0);
 
 	db.command("insert test::rb [{ n: 10 }]");
@@ -49,7 +49,7 @@ fn capacity_eviction_of_already_expired_rows_keeps_the_newest_writes() {
 	db.admin("create ringbuffer test::rb { n: int32 } with { time: processing, capacity: 3, row: { ttl: 10s } }");
 	db.command("insert test::rb [{ n: 1 }, { n: 2 }, { n: 3 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ n: 100 }, { n: 101 }, { n: 102 }, { n: 103 }, { n: 104 }]");
 
 	await_survivor(&db, "from test::rb", 3);
@@ -86,7 +86,7 @@ fn a_wrapped_partition_drains_without_touching_a_younger_one() {
 	);
 	db.command("insert test::rb [{ p: \"old\", n: 1 }, { p: \"old\", n: 2 }, { p: \"old\", n: 3 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ p: \"new\", n: 100 }]");
 
 	await_survivor(&db, "from test::rb", 1);

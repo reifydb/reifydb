@@ -21,7 +21,7 @@ fn expired_rows_are_evicted_from_every_partition_and_stay_gone_after_reopen() {
 		);
 		assert_eq!(db.row_count("from test::s"), 3);
 
-		age_past_ttl();
+		age_past_ttl(&db);
 		await_evicted(&db, "from test::s", 0);
 		db.stop();
 	}
@@ -43,7 +43,7 @@ fn a_partition_written_after_the_cutoff_survives_while_the_older_one_is_evicted(
 	db.admin("create series test::s { ts: int64, region: utf8, n: int32 } with { time: processing, key: ts, row: { ttl: 10s }, partition: { by: { region } } }");
 	db.command("insert test::s [{ ts: 1, region: \"old\", n: 1 }, { ts: 2, region: \"old\", n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::s [{ ts: 3, region: \"new\", n: 3 }]");
 
 	await_survivor(&db, "from test::s", 1);
@@ -66,7 +66,7 @@ fn writes_after_an_eviction_are_readable_in_every_partition() {
 	db.admin(DDL);
 	db.command("insert test::s [{ ts: 1, region: \"us\", n: 1 }, { ts: 2, region: \"eu\", n: 2 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::s", 0);
 
 	db.command("insert test::s [{ ts: 10, region: \"us\", n: 10 }, { ts: 11, region: \"eu\", n: 11 }]");

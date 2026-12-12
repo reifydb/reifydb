@@ -21,7 +21,7 @@ fn expired_rows_are_evicted_from_every_partition_and_stay_gone_after_reopen() {
 		);
 		assert_eq!(db.row_count("from test::t"), 3);
 
-		age_past_ttl();
+		age_past_ttl(&db);
 		await_evicted(&db, "from test::t", 0);
 		db.stop();
 	}
@@ -43,7 +43,7 @@ fn a_partition_written_after_the_cutoff_survives_while_the_older_one_is_evicted(
 	db.admin("create table test::t { region: utf8, n: int32 } with { time: processing, row: { ttl: 10s }, partition: { by: { region } } }");
 	db.command("insert test::t [{ region: \"old\", n: 1 }, { region: \"old\", n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::t [{ region: \"new\", n: 3 }]");
 
 	await_survivor(&db, "from test::t", 1);
@@ -68,7 +68,7 @@ fn rows_inside_the_ttl_are_not_evicted_from_any_partition() {
 	);
 	db.command("insert test::live [{ region: \"us\", n: 1 }, { region: \"eu\", n: 2 }]");
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	assert_eq!(db.row_count("from test::live"), 2, "a 1h ttl must outlive a tick that runs seconds later");
 	db.stop();
 }

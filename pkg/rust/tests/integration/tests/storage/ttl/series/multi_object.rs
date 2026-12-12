@@ -31,7 +31,7 @@ fn every_series_drains_when_one_tick_reaches_only_one_of_them() {
 		db.command(&rows(&format!("test::{name}"), 3));
 	}
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	for name in ["a", "b", "c"] {
 		await_drained(&db, &format!("from test::{name}"), 0);
 	}
@@ -50,7 +50,7 @@ fn a_small_series_is_not_starved_by_a_large_one() {
 	db.command(&rows("test::big", 20));
 	db.command(&rows("test::small", 2));
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_drained(&db, "from test::small", 0);
 	await_drained(&db, "from test::big", 0);
 	db.stop();
@@ -68,7 +68,7 @@ fn a_series_without_a_ttl_is_never_touched() {
 	db.command(&rows("test::timed", 3));
 	db.command(&rows("test::untimed", 3));
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_drained(&db, "from test::timed", 0);
 	assert_eq!(db.row_count("from test::untimed"), 3, "a series with no ttl must keep every row");
 	db.stop();

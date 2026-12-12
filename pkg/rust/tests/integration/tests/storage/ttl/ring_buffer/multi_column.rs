@@ -45,7 +45,7 @@ fn two_column_partitions_drain_completely_once_every_row_expires() {
 	db.command(TWO_COL_ROWS);
 	assert_eq!(db.row_count("from test::rb"), 3);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::rb", 0);
 	db.stop();
 }
@@ -60,7 +60,7 @@ fn two_column_partitions_evict_only_the_aged_partition() {
 	db.admin(&ddl(TWO_COL, "10"));
 	db.command("insert test::rb [{ a: \"old\", b: \"1\", n: 1 }, { a: \"old\", b: \"2\", n: 2 }]");
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ a: \"new\", b: \"1\", n: 3 }]");
 
 	await_survivor(&db, "from test::rb", 1);
@@ -79,7 +79,7 @@ fn two_column_partitions_accept_writes_after_a_partial_eviction() {
 	db.admin(&ddl(TWO_COL, "1"));
 	db.command(TWO_COL_ROWS);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::rb", 0);
 
 	db.command("insert test::rb [{ a: \"x\", b: \"1\", n: 10 }, { a: \"y\", b: \"1\", n: 11 }]");
@@ -112,7 +112,7 @@ fn four_column_partitions_drain_completely_once_every_row_expires() {
 	db.command(FOUR_COL_ROWS);
 	assert_eq!(db.row_count("from test::rb"), 3);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_evicted(&db, "from test::rb", 0);
 	db.stop();
 }
@@ -129,7 +129,7 @@ fn four_column_partitions_evict_only_the_aged_partition() {
 		"insert test::rb [{ a: \"old\", b: \"1\", c: \"p\", d: \"q\", n: 1 }, { a: \"old\", b: \"2\", c: \"p\", d: \"q\", n: 2 }]",
 	);
 
-	age_past(STRADDLE_TTL_SECS);
+	age_past(&db, STRADDLE_TTL_SECS);
 	db.command("insert test::rb [{ a: \"new\", b: \"1\", c: \"r\", d: \"s\", n: 3 }]");
 
 	await_survivor(&db, "from test::rb", 1);

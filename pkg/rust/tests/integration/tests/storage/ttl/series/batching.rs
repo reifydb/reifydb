@@ -16,7 +16,7 @@ fn a_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	db.command(&backlog("test::s", "ts: 1, "));
 	assert_eq!(db.row_count("from test::s"), BACKLOG_ROWS);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	assert!(
 		db.row_count("from test::s") >= 4,
 		"a one row tick budget must not clear an eight row backlog in a single pass"
@@ -41,7 +41,7 @@ fn a_partitioned_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	);
 	assert_eq!(db.row_count("from test::s"), 4);
 
-	age_past_ttl();
+	age_past_ttl(&db);
 	await_drained(&db, "from test::s", 0);
 	db.stop();
 }
