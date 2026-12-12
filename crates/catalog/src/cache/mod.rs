@@ -195,8 +195,6 @@ pub struct CatalogCacheInner {
 
 	pub(crate) relationships_by_name: SkipMap<(NamespaceId, TableId, String), RelationshipId>,
 
-	pub(crate) relationships_by_source: SkipMap<TableId, MultiVersionContainer<Vec<RelationshipId>>>,
-
 	pub(crate) dictionaries: SkipMap<DictionaryId, MultiVersionDictionary>,
 
 	pub(crate) dictionaries_by_name: SkipMap<(NamespaceId, String), DictionaryId>,
@@ -220,8 +218,6 @@ pub struct CatalogCacheInner {
 	pub(crate) handlers: SkipMap<HandlerId, MultiVersionHandler>,
 
 	pub(crate) handlers_by_name: SkipMap<(NamespaceId, String), MultiVersionContainer<HandlerId>>,
-
-	pub(crate) handlers_by_variant: SkipMap<VariantRef, MultiVersionContainer<Vec<HandlerId>>>,
 
 	pub(crate) identities: SkipMap<IdentityId, MultiVersionIdentity>,
 
@@ -330,7 +326,6 @@ impl CatalogCache {
 			primary_keys_by_object: SkipMap::new(),
 			relationships: SkipMap::new(),
 			relationships_by_name: SkipMap::new(),
-			relationships_by_source: SkipMap::new(),
 			row_settings: SkipMap::new(),
 			dictionaries: SkipMap::new(),
 			dictionaries_by_name: SkipMap::new(),
@@ -344,7 +339,6 @@ impl CatalogCache {
 			series_by_name: SkipMap::new(),
 			handlers: SkipMap::new(),
 			handlers_by_name: SkipMap::new(),
-			handlers_by_variant: SkipMap::new(),
 			identities: SkipMap::new(),
 			identities_by_name: SkipMap::new(),
 			roles: SkipMap::new(),

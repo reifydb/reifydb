@@ -25,10 +25,6 @@ impl CatalogCache {
 		self.column_blocks.get(&id).and_then(|entry| entry.value().get(version))
 	}
 
-	pub fn find_column_block(&self, id: ColumnBlockId) -> Option<ColumnBlock> {
-		self.column_blocks.get(&id).and_then(|entry| entry.value().get_latest())
-	}
-
 	pub fn list_column_blocks_for_series_at(
 		&self,
 		series_id: SeriesId,

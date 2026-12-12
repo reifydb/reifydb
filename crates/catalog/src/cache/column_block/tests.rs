@@ -166,6 +166,6 @@ fn find_returns_latest_matching_version() {
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(v1));
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(2), Some(v2));
 
-	let latest = cat.find_column_block(ColumnBlockId(1)).expect("present");
+	let latest = cat.find_column_block_at(ColumnBlockId(1), CommitVersion(2)).expect("present");
 	assert_eq!(latest.row_count, 99);
 }

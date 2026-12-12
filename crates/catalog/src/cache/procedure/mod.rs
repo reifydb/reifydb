@@ -40,13 +40,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_procedure_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Procedure> {
-		self.procedures_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let procedure_id = entry.value().get_latest()?;
-			self.find_procedure(procedure_id)
-		})
-	}
-
 	pub fn list_procedures_for_variant_at(&self, variant: VariantRef, version: CommitVersion) -> Vec<Procedure> {
 		if let Some(entry) = self.procedures_by_variant.get(&variant) {
 			let ids = entry.value().get(version).unwrap_or_default();
@@ -103,3 +96,6 @@ impl CatalogCache {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

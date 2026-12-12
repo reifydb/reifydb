@@ -155,50 +155,6 @@ impl Catalog {
 		}
 	}
 
-	#[instrument(name = "catalog::handler::list_for_variant", level = "trace", skip(self, txn))]
-	pub fn list_handlers_for_variant(
-		&self,
-		txn: &mut Transaction<'_>,
-		variant: VariantRef,
-	) -> Result<Vec<Handler>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				Ok(self.cache.list_handlers_for_variant_at(variant, cmd.version()))
-			}
-			Transaction::Admin(admin) => {
-				let mut handlers = self.cache.list_handlers_for_variant_at(variant, admin.version());
-
-				for change in &admin.changes.handler {
-					if let Some(h) = &change.post
-						&& h.variant == variant && !handlers
-						.iter()
-						.any(|existing| existing.id == h.id)
-					{
-						handlers.push(h.clone());
-					}
-				}
-
-				Ok(handlers)
-			}
-			Transaction::Query(qry) => Ok(self.cache.list_handlers_for_variant_at(variant, qry.version())),
-			Transaction::Test(t) => {
-				let mut handlers = self.cache.list_handlers_for_variant_at(variant, t.inner.version());
-
-				for change in &t.inner.changes.handler {
-					if let Some(h) = &change.post
-						&& h.variant == variant && !handlers
-						.iter()
-						.any(|existing| existing.id == h.id)
-					{
-						handlers.push(h.clone());
-					}
-				}
-
-				Ok(handlers)
-			}
-		}
-	}
-
 	#[instrument(name = "catalog::handler::drop", level = "info", skip(self, txn))]
 	pub fn drop_handler(&self, txn: &mut AdminTransaction, id: HandlerId) -> Result<(), ValueError> {
 		if let Some(handler) = self.find_handler_by_id(&mut Transaction::Admin(&mut *txn), id)? {

@@ -4,7 +4,7 @@
 use reifydb_catalog::{
 	bootstrap::load_catalog_cache, cache::CatalogCache, catalog::relationship::RelationshipToCreate,
 };
-use reifydb_core::interface::catalog::relationship::RelationshipCardinality;
+use reifydb_core::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -29,11 +29,6 @@ fn uncommitted_create_is_visible_within_txn() {
 		.find_relationship_by_name(&mut Transaction::Admin(&mut txn), f.namespace, f.source_table, "owns")
 		.unwrap();
 	assert_eq!(by_name.as_ref().map(|r| r.id), Some(rel.id));
-
-	// list_relationships_from sees the pending create
-	let listed = catalog.list_relationships_from(&mut Transaction::Admin(&mut txn), f.source_table).unwrap();
-	assert_eq!(listed.len(), 1);
-	assert_eq!(listed[0].id, rel.id);
 }
 
 #[test]
@@ -74,7 +69,7 @@ fn committed_create_is_visible_via_materialized_in_new_txn() {
 	// Materialized cache holds the entry directly (not via storage fallback).
 	let mat = catalog
 		.cache()
-		.find_relationship_by_name(f.namespace, f.source_table, "owns")
+		.find_relationship_by_name_at(f.namespace, f.source_table, "owns", CommitVersion(u64::MAX))
 		.expect("relationship missing in catalog cache after commit");
 	assert_eq!(mat.id, rel.id);
 }
@@ -121,7 +116,7 @@ fn restart_recovery_repopulates_materialized_catalog() {
 		.unwrap();
 
 	let by_name = fresh
-		.find_relationship_by_name(f.namespace, f.source_table, "owns")
+		.find_relationship_by_name_at(f.namespace, f.source_table, "owns", CommitVersion(u64::MAX))
 		.expect("relationship missing in rebuilt CatalogCache");
 	assert_eq!(by_name.id, rel.id);
 }

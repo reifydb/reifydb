@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
-use reifydb_core::interface::catalog::relationship::RelationshipCardinality;
+use reifydb_core::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -19,7 +19,10 @@ fn admin_txn_find_short_circuits_on_pending_create() {
 	let rel = catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).unwrap();
 
 	// Materialized cache is empty until commit.
-	assert!(catalog.cache().find_relationship_by_name(f.namespace, f.source_table, "owns").is_none());
+	assert!(catalog
+		.cache()
+		.find_relationship_by_name_at(f.namespace, f.source_table, "owns", CommitVersion(u64::MAX))
+		.is_none());
 
 	// But the txn-local lookup sees the pending entry.
 	let found = catalog
@@ -41,7 +44,10 @@ fn admin_txn_find_returns_none_after_pending_drop_even_if_materialized_has_it() 
 	}
 
 	// Cache has it.
-	assert!(catalog.cache().find_relationship_by_name(f.namespace, f.source_table, "owns").is_some());
+	assert!(catalog
+		.cache()
+		.find_relationship_by_name_at(f.namespace, f.source_table, "owns", CommitVersion(u64::MAX))
+		.is_some());
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	catalog.drop_relationship(&mut txn, f.namespace, f.source_table, "owns").unwrap();
@@ -77,6 +83,53 @@ fn query_txn_does_not_see_uncommitted_create() {
 		.find_relationship_by_name(&mut Transaction::Query(&mut reader2), f.namespace, f.source_table, "owns")
 		.unwrap();
 	assert!(found.is_some());
+}
+
+#[test]
+fn one_txn_finds_its_pending_create_and_not_its_pending_drop() {
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let f = SourceFixture::new(&t, "rel_find_create_and_drop");
+
+	{
+		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+		catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).unwrap();
+		txn.commit().unwrap();
+	}
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	catalog.create_relationship(&mut txn, mk_rel(&f, "manages")).unwrap();
+	catalog.drop_relationship(&mut txn, f.namespace, f.source_table, "owns").unwrap();
+
+	let mut found = |name| {
+		catalog.find_relationship_by_name(&mut Transaction::Admin(&mut txn), f.namespace, f.source_table, name)
+			.unwrap()
+			.map(|relationship| relationship.name)
+	};
+	assert_eq!(found("manages").as_deref(), Some("manages"));
+	assert_eq!(found("owns"), None);
+}
+
+#[test]
+fn query_txn_finds_every_relationship_of_one_table() {
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let f = SourceFixture::new(&t, "rel_find_two");
+
+	{
+		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+		catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).unwrap();
+		catalog.create_relationship(&mut txn, mk_rel(&f, "manages")).unwrap();
+		txn.commit().unwrap();
+	}
+
+	let mut q = t.begin_query(IdentityId::system()).unwrap();
+	for name in ["owns", "manages"] {
+		let found = catalog
+			.find_relationship_by_name(&mut Transaction::Query(&mut q), f.namespace, f.source_table, name)
+			.unwrap();
+		assert_eq!(found.map(|relationship| relationship.name).as_deref(), Some(name));
+	}
 }
 
 fn mk_rel(f: &SourceFixture, name: &str) -> RelationshipToCreate {

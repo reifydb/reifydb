@@ -19,11 +19,11 @@ fn ephemeral_id_is_stable_when_a_descriptor_is_inserted_ahead() {
 	let ns = NamespaceId(9001);
 
 	load_ephemeral_procedures(&catalog, vec![descriptor(ns, "refund")], CommitVersion(1)).unwrap();
-	let before = catalog.find_procedure_by_name(ns, "refund").unwrap().id();
+	let before = catalog.find_procedure_by_name_at(ns, "refund", CommitVersion(u64::MAX)).unwrap().id();
 
 	load_ephemeral_procedures(&catalog, vec![descriptor(ns, "audit"), descriptor(ns, "refund")], CommitVersion(2))
 		.unwrap();
-	let after = catalog.find_procedure_by_name(ns, "refund").unwrap().id();
+	let after = catalog.find_procedure_by_name_at(ns, "refund", CommitVersion(u64::MAX)).unwrap().id();
 
 	assert_eq!(
 		before, after,
@@ -39,11 +39,17 @@ fn ephemeral_ids_are_stable_across_a_reordered_load() {
 
 	load_ephemeral_procedures(&catalog, names.iter().map(|n| descriptor(ns, n)).collect(), CommitVersion(1))
 		.unwrap();
-	let before: Vec<_> = names.iter().map(|n| catalog.find_procedure_by_name(ns, n).unwrap().id()).collect();
+	let before: Vec<_> = names
+		.iter()
+		.map(|n| catalog.find_procedure_by_name_at(ns, n, CommitVersion(u64::MAX)).unwrap().id())
+		.collect();
 
 	load_ephemeral_procedures(&catalog, names.iter().rev().map(|n| descriptor(ns, n)).collect(), CommitVersion(2))
 		.unwrap();
-	let after: Vec<_> = names.iter().map(|n| catalog.find_procedure_by_name(ns, n).unwrap().id()).collect();
+	let after: Vec<_> = names
+		.iter()
+		.map(|n| catalog.find_procedure_by_name_at(ns, n, CommitVersion(u64::MAX)).unwrap().id())
+		.collect();
 
 	assert_eq!(before, after, "registration order must not decide an id that outlives the process");
 }
@@ -55,7 +61,7 @@ fn a_descriptor_dropped_from_the_load_stops_resolving() {
 
 	load_ephemeral_procedures(&catalog, vec![descriptor(ns, "refund"), descriptor(ns, "audit")], CommitVersion(1))
 		.unwrap();
-	let refund = catalog.find_procedure_by_name(ns, "refund").unwrap().id();
+	let refund = catalog.find_procedure_by_name_at(ns, "refund", CommitVersion(u64::MAX)).unwrap().id();
 
 	load_ephemeral_procedures(&catalog, vec![descriptor(ns, "audit")], CommitVersion(2)).unwrap();
 
@@ -64,7 +70,7 @@ fn a_descriptor_dropped_from_the_load_stops_resolving() {
 		"a binding whose procedure is gone must fail to resolve, never land on the survivor"
 	);
 	assert_ne!(
-		catalog.find_procedure_by_name(ns, "audit").unwrap().id(),
+		catalog.find_procedure_by_name_at(ns, "audit", CommitVersion(u64::MAX)).unwrap().id(),
 		refund,
 		"the surviving procedure must not inherit the removed id"
 	);
@@ -77,10 +83,10 @@ fn reloading_the_same_descriptors_is_idempotent() {
 	let load = || vec![descriptor(ns, "refund"), descriptor(ns, "audit")];
 
 	load_ephemeral_procedures(&catalog, load(), CommitVersion(1)).unwrap();
-	let first = catalog.find_procedure_by_name(ns, "refund").unwrap();
+	let first = catalog.find_procedure_by_name_at(ns, "refund", CommitVersion(u64::MAX)).unwrap();
 
 	load_ephemeral_procedures(&catalog, load(), CommitVersion(2)).unwrap();
-	let second = catalog.find_procedure_by_name(ns, "refund").unwrap();
+	let second = catalog.find_procedure_by_name_at(ns, "refund", CommitVersion(u64::MAX)).unwrap();
 
 	assert_eq!(first, second, "an unchanged registration set must not churn the cache on reload");
 }

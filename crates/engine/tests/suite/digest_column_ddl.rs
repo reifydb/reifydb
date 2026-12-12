@@ -5,7 +5,10 @@ use std::collections::HashMap;
 
 use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::{column::Column, id::object::NamespaceId};
+use reifydb_core::{
+	common::CommitVersion,
+	interface::catalog::{column::Column, id::object::NamespaceId},
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -284,7 +287,7 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
-		let procedure = catalog.find_procedure_by_name(ns, "p").unwrap();
+		let procedure = catalog.find_procedure_by_name_at(ns, "p", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(procedure.params()[0].param_type, TypeConstraint::of(digest(ValueType::Float64, 10_000)));
 		for (sumtype, expected) in [
 			("e", TypeConstraint::of(digest(ValueType::Int32, 20_000))),

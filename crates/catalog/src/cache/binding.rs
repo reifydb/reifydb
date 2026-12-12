@@ -44,13 +44,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_binding_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Binding> {
-		self.bindings_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let id = *entry.value();
-			self.find_binding(id)
-		})
-	}
-
 	pub fn list_bindings_for_procedure_at(
 		&self,
 		procedure_id: ProcedureId,

@@ -9,7 +9,6 @@ use reifydb_core::{
 	},
 	util::multi::MultiVersionContainer,
 };
-use reifydb_value::value::sumtype::VariantRef;
 
 use crate::cache::{CatalogCache, MultiVersionHandler};
 
@@ -33,15 +32,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn list_handlers_for_variant_at(&self, variant: VariantRef, version: CommitVersion) -> Vec<Handler> {
-		if let Some(entry) = self.handlers_by_variant.get(&variant) {
-			let ids = entry.value().get(version).unwrap_or_default();
-			ids.into_iter().filter_map(|id| self.find_handler_at(id, version)).collect()
-		} else {
-			vec![]
-		}
-	}
-
 	pub fn set_handler(&self, id: HandlerId, version: CommitVersion, handler: Option<Handler>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.handlers.get(&id)
@@ -49,12 +39,6 @@ impl CatalogCache {
 		{
 			if let Some(name_entry) = self.handlers_by_name.get(&(pre.namespace, pre.name.clone())) {
 				name_entry.value().remove(version);
-			}
-
-			if let Some(ids_entry) = self.handlers_by_variant.get(&pre.variant) {
-				let mut ids = ids_entry.value().get_latest().unwrap_or_default();
-				ids.retain(|existing| *existing != id);
-				ids_entry.value().insert(version, ids);
 			}
 		}
 
@@ -65,20 +49,9 @@ impl CatalogCache {
 				.value()
 				.insert(version, id);
 
-			let entry =
-				self.handlers_by_variant.get_or_insert_with(new.variant, MultiVersionContainer::new);
-			let mut ids = entry.value().get_latest().unwrap_or_default();
-			if !ids.contains(&id) {
-				ids.push(id);
-			}
-			entry.value().insert(version, ids);
-
 			multi.value().insert(version, new);
 		} else {
 			multi.value().remove(version);
 		}
 	}
 }
-
-#[cfg(test)]
-mod tests;

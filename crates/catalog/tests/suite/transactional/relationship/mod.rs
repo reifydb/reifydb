@@ -6,5 +6,4 @@ mod create;
 mod drop;
 mod errors;
 mod find;
-mod list;
 mod versioning;

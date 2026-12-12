@@ -6,24 +6,30 @@ use std::{
 	thread,
 };
 
+use reifydb_core::interface::catalog::procedure::{RqlTrigger, RunAs};
 use reifydb_value::value::sumtype::SumTypeId;
 
 use super::*;
 
 const ROUNDS: usize = 1000;
 
-fn handler(id: u64, namespace: u64, variant: VariantRef) -> Handler {
-	Handler {
-		id: HandlerId(id),
+fn procedure(id: u64, namespace: u64, variant: VariantRef) -> Procedure {
+	Procedure::Rql {
+		id: ProcedureId::from_raw(id),
 		namespace: NamespaceId(namespace),
-		name: format!("handler_{id}"),
-		variant,
-		body_source: String::new(),
+		name: format!("procedure_{id}"),
+		params: Vec::new(),
+		return_type: None,
+		body: String::new(),
+		trigger: RqlTrigger::Event {
+			variant,
+		},
+		run_as: RunAs::default(),
 	}
 }
 
 #[test]
-fn concurrently_registered_handlers_on_one_variant_are_all_indexed() {
+fn concurrently_registered_procedures_on_one_event_are_all_indexed() {
 	let variant = VariantRef {
 		sumtype_id: SumTypeId(1),
 		variant_tag: 0,
@@ -40,10 +46,10 @@ fn concurrently_registered_handlers_on_one_variant_are_all_indexed() {
 				let barrier = Arc::clone(&barrier);
 				thread::spawn(move || {
 					barrier.wait();
-					cache.set_handler(
-						HandlerId(id),
+					cache.set_procedure(
+						ProcedureId::from_raw(id),
 						CommitVersion(1),
-						Some(handler(id, id, variant)),
+						Some(procedure(id, id, variant)),
 					);
 				})
 			})
@@ -53,15 +59,15 @@ fn concurrently_registered_handlers_on_one_variant_are_all_indexed() {
 			thread.join().unwrap();
 		}
 
-		let indexed = cache.list_handlers_for_variant_at(variant, CommitVersion(1));
+		let indexed = cache.list_procedures_for_variant_at(variant, CommitVersion(1));
 		assert_eq!(
 			indexed.len(),
 			2,
-			"round {round}: two handlers were registered on the same event variant but {} is \
+			"round {round}: two procedures were registered on the same event variant but {} is \
 			 indexed. Each writer read the variant's id list, appended its own id to a clone, and \
 			 wrote the whole list back with no lock spanning the read and the write, so the slower \
-			 one erased the other. list_handlers_for_variant reads only this index and never falls \
-			 back to the store, so the erased handler silently stops firing - and nothing rebuilds \
+			 one erased the other. DISPATCH reads only this index and never falls \
+			 back to the store, so the erased procedure silently stops firing - and nothing rebuilds \
 			 the index, not even a restart",
 			indexed.len()
 		);

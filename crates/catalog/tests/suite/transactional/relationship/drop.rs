@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
-use reifydb_core::interface::catalog::relationship::RelationshipCardinality;
+use reifydb_core::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{change::TransactionalRelationshipChanges, transaction::Transaction};
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -37,10 +37,6 @@ fn uncommitted_drop_is_reflected_within_txn() {
 		f.source_table,
 		"owns",
 	));
-
-	// list_relationships_from must omit it.
-	let listed = catalog.list_relationships_from(&mut Transaction::Admin(&mut txn), f.source_table).unwrap();
-	assert!(listed.is_empty(), "list still contains pending-deleted relationship");
 }
 
 #[test]
@@ -89,7 +85,10 @@ fn committed_drop_is_invisible_in_new_txn() {
 		.find_relationship_by_name(&mut Transaction::Admin(&mut probe), f.namespace, f.source_table, "owns")
 		.unwrap();
 	assert!(found.is_none());
-	assert!(catalog.cache().find_relationship_by_name(f.namespace, f.source_table, "owns").is_none());
+	assert!(catalog
+		.cache()
+		.find_relationship_by_name_at(f.namespace, f.source_table, "owns", CommitVersion(u64::MAX))
+		.is_none());
 }
 
 fn mk_rel(f: &SourceFixture, name: &str) -> RelationshipToCreate {
