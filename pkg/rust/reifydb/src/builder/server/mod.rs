@@ -65,6 +65,7 @@ type PoolConfigSources = (
 	u32,
 	ResidentLimits,
 	Duration,
+	Duration,
 	CommitWal,
 	Recovery,
 );
@@ -98,6 +99,7 @@ fn pool_config_from_sources(
 		resolved.operator_wal_autocheckpoint,
 		resolved.operator_resident,
 		resolved.operator_flush_interval,
+		resolved.single_flush_interval,
 		wal,
 		recovery,
 	))

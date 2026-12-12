@@ -36,6 +36,7 @@ const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::OperatorResidentBytes,
 	ConfigKey::OperatorDirtyBytes,
 	ConfigKey::OperatorResidentFlushEvery,
+	ConfigKey::SingleFlushEvery,
 	ConfigKey::MultiFlushSliceBytes,
 ];
 
@@ -48,6 +49,7 @@ pub(crate) struct StartupConfig {
 	pub operator_wal_autocheckpoint: u32,
 	pub operator_resident: ResidentLimits,
 	pub operator_flush_interval: Duration,
+	pub single_flush_interval: Duration,
 }
 
 pub(crate) fn resolve_startup_configs(
@@ -163,6 +165,7 @@ pub(crate) fn resolve_startup_configs(
 			..ResidentLimits::default()
 		},
 		operator_flush_interval: duration(ConfigKey::OperatorResidentFlushEvery),
+		single_flush_interval: duration(ConfigKey::SingleFlushEvery),
 	})
 }
 

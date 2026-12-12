@@ -89,6 +89,7 @@ impl ServerBuilder {
 			operator_wal_autocheckpoint,
 			operator_resident,
 			operator_flush_interval,
+			single_flush_interval,
 			wal,
 			recovery,
 		) = pool_config_from_sources(
@@ -119,6 +120,7 @@ impl ServerBuilder {
 				operator_wal_autocheckpoint,
 				operator_resident,
 				operator_flush_interval,
+				single_flush_interval,
 				None,
 				&wal,
 				wal_config.mode != WalMode::Off,

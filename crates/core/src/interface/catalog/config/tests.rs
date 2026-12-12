@@ -107,6 +107,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::OperatorDirtyBytes));
 	assert!(all.contains(&ConfigKey::OperatorResidentFlushEvery));
 	assert!(all.contains(&ConfigKey::OperatorWalAutocheckpoint));
+	assert!(all.contains(&ConfigKey::SingleFlushEvery));
 	assert!(all.contains(&ConfigKey::EphemeralSubscriptionWaitTimeout));
 	assert!(all.contains(&ConfigKey::FlowJoinProbeBlockSize));
 	assert!(all.contains(&ConfigKey::MinHistoryHorizon));

@@ -122,6 +122,12 @@ impl ConfigKey {
 				 I/O; lower values keep the WAL small at the cost of more frequent checkpoints. Read \
 				 once at boot; changing it requires a restart."
 			}
+			ConfigKey::SingleFlushEvery => {
+				"How often the single store flush actor writes buffered single-version state into its \
+				 SQLite tier. Under checkpoint sync each flush also syncs the commit log, so this bounds \
+				 how long an acknowledged write can stay unsynced. Read once at boot; changing it \
+				 requires a restart."
+			}
 			ConfigKey::FlowTick => "How often each deferred flow actor wakes up to dispatch due flows.",
 			ConfigKey::FlowSampleInterval => {
 				"How often each flow actor samples its operators' approximate memory into the \
@@ -289,6 +295,7 @@ impl ConfigKey {
 			ConfigKey::OperatorDirtyBytes => true,
 			ConfigKey::OperatorResidentFlushEvery => true,
 			ConfigKey::OperatorWalAutocheckpoint => true,
+			ConfigKey::SingleFlushEvery => true,
 			ConfigKey::FlowTick => false,
 			ConfigKey::FlowSampleInterval => false,
 			ConfigKey::FlowWakeCoalesce => true,
@@ -349,6 +356,7 @@ impl ConfigKey {
 			ConfigKey::OperatorDirtyBytes => &[ValueType::Uint64],
 			ConfigKey::OperatorResidentFlushEvery => &[ValueType::Duration],
 			ConfigKey::OperatorWalAutocheckpoint => &[ValueType::Uint64],
+			ConfigKey::SingleFlushEvery => &[ValueType::Duration],
 			ConfigKey::FlowTick => &[ValueType::Duration],
 			ConfigKey::FlowSampleInterval => &[ValueType::Duration],
 			ConfigKey::FlowWakeCoalesce => &[ValueType::Duration],
@@ -409,6 +417,7 @@ impl ConfigKey {
 			ConfigKey::OperatorDirtyBytes => false,
 			ConfigKey::OperatorResidentFlushEvery => false,
 			ConfigKey::OperatorWalAutocheckpoint => false,
+			ConfigKey::SingleFlushEvery => false,
 			ConfigKey::FlowTick => false,
 			ConfigKey::FlowSampleInterval => true,
 			ConfigKey::FlowWakeCoalesce => false,

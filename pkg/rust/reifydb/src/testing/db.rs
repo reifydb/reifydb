@@ -14,7 +14,10 @@ use std::{
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
 	common::CommitVersion,
-	interface::commit::{CommitEntry, CommitLog},
+	interface::{
+		catalog::config::ConfigKey,
+		commit::{CommitEntry, CommitLog},
+	},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
@@ -29,7 +32,7 @@ use reifydb_transaction::wal::{WalCommitLog, WalConfigurator};
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
-	value::{datetime::DateTime, duration::Duration as ValueDuration},
+	value::{Value, datetime::DateTime, duration::Duration as ValueDuration},
 };
 use reifydb_wal::lsn::Lsn;
 
@@ -172,6 +175,7 @@ pub struct TestDbBuilder {
 	mock_at: Option<DateTime>,
 	wal_configurator: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator + Send + 'static>>,
 	flow_configurator: Option<Box<dyn FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static>>,
+	configs: Vec<(ConfigKey, Value)>,
 }
 
 impl TestDbBuilder {
@@ -180,11 +184,17 @@ impl TestDbBuilder {
 			mock_at: None,
 			wal_configurator: None,
 			flow_configurator: None,
+			configs: Vec::new(),
 		}
 	}
 
 	pub fn mock_time(mut self, at: DateTime) -> Self {
 		self.mock_at = Some(at);
+		self
+	}
+
+	pub fn with_config(mut self, key: ConfigKey, value: Value) -> Self {
+		self.configs.push((key, value));
 		self
 	}
 
@@ -215,7 +225,8 @@ impl TestDbBuilder {
 	}
 
 	pub fn memory(self) -> TestDb {
-		let mut builder = embedded::memory().with_runtime_config(self.runtime_config());
+		let mut builder =
+			embedded::memory().with_runtime_config(self.runtime_config()).with_configs(self.configs);
 		if let Some(configurator) = self.wal_configurator {
 			builder = builder.with_wal(configurator);
 		}
@@ -226,7 +237,8 @@ impl TestDbBuilder {
 	}
 
 	pub fn sqlite(self, config: SqliteConfig) -> TestDb {
-		let mut builder = embedded::sqlite(config).with_runtime_config(self.runtime_config());
+		let mut builder =
+			embedded::sqlite(config).with_runtime_config(self.runtime_config()).with_configs(self.configs);
 		if let Some(configurator) = self.wal_configurator {
 			builder = builder.with_wal(configurator);
 		}
@@ -242,7 +254,8 @@ impl TestDbBuilder {
 
 	pub fn sqlite_memory(self) -> TestDb {
 		let (config, guard) = SqliteConfig::in_memory();
-		let mut builder = embedded::sqlite(config).with_runtime_config(self.runtime_config());
+		let mut builder =
+			embedded::sqlite(config).with_runtime_config(self.runtime_config()).with_configs(self.configs);
 		if let Some(configurator) = self.wal_configurator {
 			builder = builder.with_wal(configurator);
 		}

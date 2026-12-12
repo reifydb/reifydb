@@ -48,6 +48,7 @@ type PoolConfigSources = (
 	u32,
 	ResidentLimits,
 	Duration,
+	Duration,
 	CommitWal,
 	Recovery,
 );
@@ -82,6 +83,7 @@ fn pool_config_from_sources(
 		resolved.operator_wal_autocheckpoint,
 		resolved.operator_resident,
 		resolved.operator_flush_interval,
+		resolved.single_flush_interval,
 		wal,
 		recovery,
 	))
@@ -306,6 +308,7 @@ impl EmbeddedBuilder {
 			operator_wal_autocheckpoint,
 			operator_resident,
 			operator_flush_interval,
+			single_flush_interval,
 			wal,
 			recovery,
 		) = pool_config_from_sources(
@@ -341,6 +344,7 @@ impl EmbeddedBuilder {
 				operator_wal_autocheckpoint,
 				operator_resident,
 				operator_flush_interval,
+				single_flush_interval,
 				self.operator_persistent,
 				&wal,
 				wal_config.mode != WalMode::Off,

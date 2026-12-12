@@ -30,6 +30,19 @@ fn the_flush_interval_resolves_from_the_catalog() {
 }
 
 #[test]
+fn the_single_flush_interval_resolves_from_the_catalog() {
+	// This interval bounds how long a write stays unsynced, so an override must reach the store.
+	let buffer = CommitStore::new();
+
+	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &[]).unwrap();
+	assert_eq!(resolved.single_flush_interval, default::store::SINGLE_FLUSH_EVERY_TESTING);
+
+	let lengthened = [(ConfigKey::SingleFlushEvery, Value::duration_seconds(7200))];
+	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &lengthened).unwrap();
+	assert_eq!(resolved.single_flush_interval, Duration::from_seconds_const(7200));
+}
+
+#[test]
 fn a_total_below_the_shard_count_is_rejected() {
 	// A total smaller than the shard count leaves every shard a zero-byte cache that silently caches
 	// nothing.

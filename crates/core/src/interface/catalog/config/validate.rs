@@ -136,6 +136,11 @@ impl ConfigKey {
 				}
 				_ => Ok(()),
 			},
+			ConfigKey::SingleFlushEvery => match value {
+				Value::Duration(d) if d.is_positive() => Ok(()),
+				Value::Duration(_) => Err("SINGLE_FLUSH_EVERY must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::HistoricalGcBatchSize => match value {
 				Value::Uint64(0) => {
 					Err("HISTORICAL_GC_BATCH_SIZE must be greater than zero".to_string())

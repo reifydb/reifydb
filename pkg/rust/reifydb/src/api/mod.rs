@@ -82,6 +82,7 @@ impl StorageFactory {
 		operator_wal_autocheckpoint: u32,
 		operator_resident: ResidentLimits,
 		operator_flush_interval: Duration,
+		single_flush_interval: Duration,
 		operator_persistent: Option<PersistentTier>,
 		wal: &CommitWal,
 		wal_enabled: bool,
@@ -108,6 +109,7 @@ impl StorageFactory {
 				operator_wal_autocheckpoint,
 				operator_resident,
 				operator_flush_interval,
+				single_flush_interval,
 				operator_persistent,
 				config.clone(),
 				wal,
@@ -270,6 +272,7 @@ fn create_sqlite_store_with(
 	operator_wal_autocheckpoint: u32,
 	operator_resident: ResidentLimits,
 	operator_flush_interval: Duration,
+	single_flush_interval: Duration,
 	operator_persistent: Option<PersistentTier>,
 	config: SqliteConfig,
 	wal: &CommitWal,
@@ -299,7 +302,8 @@ fn create_sqlite_store_with(
 		persistent: Some(SinglePersistentConfig::sqlite(
 			single_config,
 			floor_checkpoint(wal, CheckpointedStore::Single),
-		)),
+		)
+		.flush_interval(single_flush_interval)),
 		spawner: spawner.clone(),
 		clock: Clock::Real,
 	});

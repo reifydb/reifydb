@@ -34,6 +34,7 @@ impl ConfigKey {
 			ConfigKey::OperatorDirtyBytes,
 			ConfigKey::OperatorResidentFlushEvery,
 			ConfigKey::OperatorWalAutocheckpoint,
+			ConfigKey::SingleFlushEvery,
 			ConfigKey::FlowTick,
 			ConfigKey::FlowSampleInterval,
 			ConfigKey::FlowWakeCoalesce,
@@ -128,6 +129,7 @@ impl ConfigKey {
 			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint64(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES)
 			}
+			ConfigKey::SingleFlushEvery => Value::Duration(default::store::SINGLE_FLUSH_EVERY),
 			ConfigKey::FlowTick => Value::Duration(default::flow::TICK),
 			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL),
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE),
@@ -230,6 +232,7 @@ impl ConfigKey {
 			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint64(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES_TESTING)
 			}
+			ConfigKey::SingleFlushEvery => Value::Duration(default::store::SINGLE_FLUSH_EVERY_TESTING),
 			ConfigKey::FlowTick => Value::Duration(default::flow::TICK_TESTING),
 			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL_TESTING),
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE_TESTING),
