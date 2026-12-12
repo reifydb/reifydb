@@ -89,6 +89,10 @@ reifydb-console-protocol = { workspace = true }
 tokio-util = { workspace = true }
 yamux = { workspace = true }
 
+[[test]]
+name = "wal_disabled"
+path = "tests/wal_disabled.rs"
+
 [build-dependencies]
 reifydb-build = { workspace = true }
 
