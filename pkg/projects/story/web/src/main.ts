@@ -15,14 +15,14 @@ type Node = {file: string, lane: number, rect: Rect, gone: boolean, sections: Ma
 type Link = {from: number, to: number, dy: number, dyTo: number, color: number, path: string, line: number, toFn: string}
 const PALETTE = [0x7048e8, 0x1c7ed6, 0x0ca678, 0xd6336c, 0xae3ec9, 0x1098ad, 0x37b24d, 0x4263eb]
 const TRAIL = 0xe8590c
-type Step = {node: number, fn: string, parent: number, t: number}
+type Step = {node: number, fn: string, parent: number}
 type At = {node: number, fn: string}
-const MAP = new URLSearchParams(location.search).get('map') ?? 'b'
 
 const host = document.getElementById('host')!
 const layer = document.getElementById('layer')!
 const hud = document.getElementById('hud')!
 const crumbs = document.getElementById('trail')!
+const grip = document.getElementById('grip')!
 
 async function start() {
     const rootId = decodeURIComponent(location.hash.replace(/^#fn\//, ''))
@@ -45,16 +45,14 @@ async function start() {
     let lookBright = new Set<number>()
     let trailSet = new Set<Edge>()
 
-    let tick = 0
     function record(node: number, fn: string, from?: At) {
         const at = steps.findIndex(x => x.node === node && x.fn === fn)
         if (at >= 0) cursor = at
         else {
             const parent = from ? steps.findIndex(x => x.node === from.node && x.fn === from.fn) : -1
-            steps.push({node, fn, parent, t: 0})
+            steps.push({node, fn, parent})
             cursor = steps.length - 1
         }
-        steps[cursor]!.t = ++tick
         focus = node
         restyle()
     }
@@ -62,29 +60,10 @@ async function start() {
     const origin = (i: number, el: HTMLElement): At =>
         ({node: i, fn: el.closest<HTMLElement>('.sec')?.dataset.fn ?? [...nodes[i]!.sections.keys()][0]!})
 
-    function pathTo(k: number): number[] {
-        const out: number[] = []
-        for (let j = k; j >= 0; j = steps[j]!.parent) out.unshift(j)
-        return out
-    }
-
-    function back() {
-        if (MAP === 'a') go(steps[cursor]?.parent ?? -1)
-        else go(cursor - 1)
-    }
-
-    function forward() {
-        if (MAP !== 'a') { go(cursor + 1); return }
-        let best = -1
-        steps.forEach((x, k) => { if (x.parent === cursor && (best < 0 || x.t > steps[best]!.t)) best = k })
-        go(best)
-    }
-
     function go(k: number) {
         const st = steps[k]
         if (!st) return
         cursor = k
-        st.t = ++tick
         focus = st.node
         follow(st.node, st.fn)
         restyle()
@@ -92,8 +71,7 @@ async function start() {
 
     function restyle() {
         const trail = new Map<Edge, number>()
-        const numbered = MAP === 'a' ? pathTo(cursor) : steps.map((_, k) => k)
-        for (const k of numbered) {
+        for (let k = 0; k < steps.length; k++) {
             const b = steps[k]!, a = steps[b.parent]
             if (!a) continue
             const l = links.find(x => x.from === a.node && x.to === b.node && x.toFn === b.fn)
@@ -116,46 +94,18 @@ async function start() {
         req()
     }
 
-    const crumb = (k: number, extra = '') =>
-        `<span class="crumb${k === cursor ? ' at' : ''}" data-step="${k}"${extra}><b>${k}</b>${esc(label(steps[k]!.fn))}</span>`
+    const crumb = (k: number) =>
+        `<span class="crumb${k === cursor ? ' at' : ''}" data-step="${k}"><b>${k}</b>${esc(label(steps[k]!.fn))}</span>`
 
     function drawMap() {
-        crumbs.className = 'map-' + MAP
-        if (MAP === 'a') {
-            const kids = steps.filter(x => x.parent === cursor).length
-            crumbs.innerHTML = pathTo(cursor).map(k => crumb(k)).join('<span class="arr">&#8250;</span>') + (kids ? `<span class="arr">&#9656; ${kids}</span>` : '')
-        } else if (MAP === 'b') {
-            const rows: string[] = []
-            const walk = (p: number, d: number) => steps.forEach((x, k) => {
-                if (x.parent !== p) return
-                rows.push(`<div class="row" style="padding-left:${d * 16}px">${d ? '<span class="arr">&#9492;</span>' : ''}${crumb(k)}</div>`)
-                walk(k, d + 1)
-            })
-            walk(-1, 0)
-            crumbs.innerHTML = rows.join('')
-        } else crumbs.innerHTML = miniGraph()
-    }
-
-    function miniGraph(): string {
-        const ids = nodes.map((_, i) => i).filter(i => !nodes[i]!.gone)
-        if (!ids.length) return ''
-        const x0 = Math.min(...ids.map(i => rects[i]!.x)), y0 = Math.min(...ids.map(i => rects[i]!.y))
-        const x1 = Math.max(...ids.map(i => rects[i]!.x + rects[i]!.w)), y1 = Math.max(...ids.map(i => rects[i]!.y + rects[i]!.h))
-        const W = 280, H = 200, k = Math.min(W / (x1 - x0), H / (y1 - y0))
-        const X = (v: number) => (v - x0) * k, Y = (v: number) => (v - y0) * k
-        const hex = (c: number) => '#' + c.toString(16).padStart(6, '0')
-        const lines = links.filter(l => !nodes[l.from]!.gone && !nodes[l.to]!.gone).map(l => {
-            const a = rects[l.from]!, b = rects[l.to]!
-            const ax = X(a.x + a.w), ay = Y(a.y + l.dy), bx = X(b.x), by = Y(b.y + l.dyTo), m = (ax + bx) / 2
-            const on = trailSet.has(l)
-            return `<path d="M${ax},${ay} C${m},${ay} ${m},${by} ${bx},${by}" fill="none" stroke="${on ? hex(TRAIL) : hex(l.color)}" stroke-width="${on ? 2.5 : 1.2}"/>`
-        }).join('')
-        const boxes = ids.map(i => {
-            const r = rects[i]!, at = steps[cursor]?.node === i
-            const name = label([...nodes[i]!.sections.keys()][0]!).split('::').pop()!
-            return `<g data-node="${i}" style="cursor:pointer"><rect x="${X(r.x)}" y="${Y(r.y)}" width="${Math.max(2, r.w * k)}" height="${Math.max(2, r.h * k)}" rx="2" fill="${at ? '#fff4e6' : '#fff'}" stroke="${at ? hex(TRAIL) : '#adb5bd'}"/><text x="${X(r.x) + 3}" y="${Y(r.y) + 9}" font-size="8">${esc(name)}</text></g>`
-        }).join('')
-        return `<svg width="${W}" height="${H}">${lines}${boxes}</svg>`
+        const rows: string[] = []
+        const walk = (p: number, d: number) => steps.forEach((x, k) => {
+            if (x.parent !== p) return
+            rows.push(`<div class="row" style="padding-left:${d * 16}px">${d ? '<span class="arr">&#9492;</span>' : ''}${crumb(k)}</div>`)
+            walk(k, d + 1)
+        })
+        walk(-1, 0)
+        crumbs.innerHTML = rows.join('')
     }
 
     function prune() {
@@ -236,7 +186,6 @@ async function start() {
         laneXs(nodes)
         cull.build(rects)
         near.reposition()
-        if (MAP === 'c') drawMap()
         nodes.forEach((n, i) => { if (!n.gone) scene.changed(i) })
         scene.setEdges(links)
         req()
@@ -414,28 +363,20 @@ async function start() {
         }
     })
     new ResizeObserver(req).observe(host)
-    if (MAP === 'b') {
-        document.body.classList.add('side')
-        const grip = document.body.appendChild(document.createElement('div'))
-        grip.id = 'grip'
-        grip.addEventListener('pointerdown', e => grip.setPointerCapture(e.pointerId))
-        grip.addEventListener('pointermove', e => {
-            if (!grip.hasPointerCapture(e.pointerId)) return
-            document.body.style.setProperty('--side', Math.min(innerWidth * 0.7, Math.max(160, e.clientX)) + 'px')
-            req()
-        })
-    }
+    grip.addEventListener('pointerdown', e => grip.setPointerCapture(e.pointerId))
+    grip.addEventListener('pointermove', e => {
+        if (!grip.hasPointerCapture(e.pointerId)) return
+        document.body.style.setProperty('--side', Math.min(innerWidth * 0.7, Math.max(160, e.clientX)) + 'px')
+    })
     crumbs.addEventListener('click', e => {
         const c = (e.target as HTMLElement).closest<HTMLElement>('[data-step]')
-        if (c) { go(Number(c.dataset.step)); return }
-        const g = (e.target as Element).closest<SVGElement>('[data-node]')
-        if (g) { const i = Number(g.dataset.node); focus = i; cam.focus(rects[i]!); restyle() }
+        if (c) go(Number(c.dataset.step))
     })
     window.addEventListener('keydown', e => {
         const t = e.target as HTMLElement
         if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
-        if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Backspace' && !e.altKey)) { e.preventDefault(); back() }
-        else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); forward() }
+        if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Backspace' && !e.altKey)) { e.preventDefault(); go(cursor - 1) }
+        else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); go(cursor + 1) }
         else if (e.key === 'Escape' && focus !== null) { focus = null; restyle() }
     })
     function frame() {
