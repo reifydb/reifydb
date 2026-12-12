@@ -24,7 +24,7 @@ pub fn row_sequences() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn row_sequences() -> Arc<VTable> {
 				Column {
 					id: KIND,
 					name: "kind".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn row_sequences() -> Arc<VTable> {
 				Column {
 					id: PERSISTED,
 					name: "persisted".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::optional_of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn row_sequences() -> Arc<VTable> {
 				Column {
 					id: NEXT,
 					name: "next".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::optional_of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn row_sequences() -> Arc<VTable> {
 				Column {
 					id: END,
 					name: "end".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					constraint: TypeConstraint::optional_of(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

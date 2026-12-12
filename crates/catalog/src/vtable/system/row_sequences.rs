@@ -11,7 +11,6 @@ use reifydb_core::{
 	},
 	key::row::meta::RowSequenceKey,
 	return_internal_error,
-	value::{batch::batch, column::builder::ColumnBuilder},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -111,32 +110,21 @@ impl BaseVTable for SystemRowSequences {
 			states.entry(storage).or_insert_with(RowSequenceState::default).block = block;
 		}
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, states.len());
-		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, states.len());
-		let mut persisted = ColumnBuilder::with_capacity(ValueType::Uint64, states.len());
-		let mut nexts = ColumnBuilder::with_capacity(ValueType::Uint64, states.len());
-		let mut ends = ColumnBuilder::with_capacity(ValueType::Uint64, states.len());
-
-		for (storage, state) in states {
-			ids.push(storage.as_u64());
-			kinds.push(kind(storage));
-			persisted.push_value(optional(state.persisted));
-			nexts.push_value(optional(state.block.map(|(next, _)| next)));
-			ends.push_value(optional(state.block.map(|(_, end)| end)));
-		}
-
-		let columns = vec![
-			ids.finish("id"),
-			kinds.finish("kind"),
-			persisted.finish("persisted"),
-			nexts.finish("next"),
-			ends.finish("end"),
-		];
+		let rows = states
+			.into_iter()
+			.map(|(storage, state)| {
+				vec![
+					Value::uint64(storage.as_u64()),
+					Value::utf8(kind(storage)),
+					optional(state.persisted),
+					optional(state.block.map(|(next, _)| next)),
+					optional(state.block.map(|(_, end)| end)),
+				]
+			})
+			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch {
-			batch: batch(columns)?,
-		}))
+		Ok(Some(Batch::new(&self.vtable, &["id", "kind", "persisted", "next", "end"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {
