@@ -31,24 +31,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_table(&self, table: TableId) -> Option<Table> {
-		self.tables.get(&table).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_table_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Table> {
-		self.tables_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let table_id = *entry.value();
-			self.find_table(table_id)
-		})
-	}
-
-	pub fn list_tables(&self) -> Vec<Table> {
-		self.tables.iter().filter_map(|entry| entry.value().get_latest()).collect()
-	}
-
 	pub fn set_table(&self, id: TableId, version: CommitVersion, table: Option<Table>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.tables.get(&id)

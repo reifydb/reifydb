@@ -36,13 +36,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_dictionary_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Dictionary> {
-		self.dictionaries_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let dictionary_id = *entry.value();
-			self.find_dictionary(dictionary_id)
-		})
-	}
-
 	pub fn set_dictionary(&self, id: DictionaryId, version: CommitVersion, dictionary: Option<Dictionary>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.dictionaries.get(&id)

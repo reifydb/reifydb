@@ -191,6 +191,10 @@ fn test_txn_find_flow_reads_the_cache() {
 		DenyDefault::new(true),
 	);
 
-	let found = catalog.find_flow(&mut Transaction::Test(Box::new(test_txn.reborrow())), cached.id).unwrap();
-	assert_eq!(found, Some(cached), "a Test txn must see a flow held in the cache at its version");
+	let found = catalog.find_flow_dag(&mut Transaction::Test(Box::new(test_txn.reborrow())), cached.id).unwrap();
+	assert_eq!(
+		found.map(|dag| dag.id()),
+		Some(cached.id),
+		"a Test txn must see a flow held in the cache at its version"
+	);
 }

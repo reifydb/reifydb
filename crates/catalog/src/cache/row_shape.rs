@@ -18,8 +18,4 @@ impl CatalogCache {
 	pub fn list_row_shapes(&self) -> Vec<RowShape> {
 		self.0.row_shapes.iter().map(|entry| entry.value().clone()).collect()
 	}
-
-	pub fn row_shape_count(&self) -> usize {
-		self.0.row_shapes.len()
-	}
 }

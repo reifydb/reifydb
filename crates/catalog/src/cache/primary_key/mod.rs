@@ -16,13 +16,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_primary_key(&self, primary_key_id: PrimaryKeyId) -> Option<PrimaryKey> {
-		self.primary_keys.get(&primary_key_id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
 	pub fn set_primary_key(&self, id: PrimaryKeyId, version: CommitVersion, primary_key: Option<PrimaryKey>) {
 		let _guard = self.write_lock.lock();
 		let multi = self.primary_keys.get_or_insert_with(id, MultiVersionPrimaryKey::new);

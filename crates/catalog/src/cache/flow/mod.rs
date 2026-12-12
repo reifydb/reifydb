@@ -35,13 +35,6 @@ impl CatalogCache {
 		self.flows.get(&flow).and_then(|entry| entry.value().get_latest()).map(|entry| entry.flow)
 	}
 
-	pub fn find_flow_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Flow> {
-		self.flows_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let flow_id = *entry.value();
-			self.find_flow(flow_id)
-		})
-	}
-
 	pub fn list_flow_entries_at(&self, version: CommitVersion) -> Vec<FlowEntry> {
 		self.flows.iter().filter_map(|entry| entry.value().get(version)).collect()
 	}

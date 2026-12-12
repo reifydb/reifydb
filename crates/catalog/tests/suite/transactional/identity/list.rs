@@ -15,9 +15,8 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	txn.rql("CREATE USER idl_new_a", Params::None);
 	txn.rql("DROP USER idl_keep_a", Params::None);
 
-	let all = catalog.list_identities_all(&mut Transaction::Admin(&mut txn)).unwrap();
-	assert!(all.iter().any(|x| x.name == "idl_new_a"));
-	assert!(!all.iter().any(|x| x.name == "idl_keep_a"));
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn), "idl_new_a").unwrap().is_some());
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn), "idl_keep_a").unwrap().is_none());
 }
 
 #[test]
@@ -32,9 +31,8 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	txn.rollback().unwrap();
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
-	let all = catalog.list_identities_all(&mut Transaction::Admin(&mut txn2)).unwrap();
-	assert!(!all.iter().any(|x| x.name == "idl_new_b"));
-	assert!(all.iter().any(|x| x.name == "idl_keep_b"));
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_new_b").unwrap().is_none());
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_keep_b").unwrap().is_some());
 }
 
 #[test]
@@ -49,9 +47,8 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	txn.commit().unwrap();
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
-	let all = catalog.list_identities_all(&mut Transaction::Admin(&mut txn2)).unwrap();
-	assert!(all.iter().any(|x| x.name == "idl_new_c"));
-	assert!(!all.iter().any(|x| x.name == "idl_keep_c"));
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_new_c").unwrap().is_some());
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_keep_c").unwrap().is_none());
 }
 
 #[test]
@@ -65,15 +62,13 @@ fn concurrent_txn_sees_only_committed_state() {
 	txn1.rql("DROP USER idl_keep_d", Params::None);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
-	let all_txn2 = catalog.list_identities_all(&mut Transaction::Admin(&mut txn2)).unwrap();
-	assert!(!all_txn2.iter().any(|x| x.name == "idl_new_d"));
-	assert!(all_txn2.iter().any(|x| x.name == "idl_keep_d"));
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_new_d").unwrap().is_none());
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn2), "idl_keep_d").unwrap().is_some());
 
 	txn1.commit().unwrap();
 	drop(txn2);
 
 	let mut txn3 = t.begin_admin(IdentityId::system()).unwrap();
-	let all_txn3 = catalog.list_identities_all(&mut Transaction::Admin(&mut txn3)).unwrap();
-	assert!(all_txn3.iter().any(|x| x.name == "idl_new_d"));
-	assert!(!all_txn3.iter().any(|x| x.name == "idl_keep_d"));
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn3), "idl_new_d").unwrap().is_some());
+	assert!(catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn3), "idl_keep_d").unwrap().is_none());
 }

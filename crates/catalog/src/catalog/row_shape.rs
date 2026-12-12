@@ -131,10 +131,6 @@ impl Catalog {
 		Ok(Some(shape))
 	}
 
-	pub fn find_row_shape(&self, fingerprint: RowShapeFingerprint) -> Option<RowShape> {
-		self.cache.find_row_shape(fingerprint)
-	}
-
 	pub(crate) fn column_shape_fields<'a>(
 		&self,
 		txn: &mut Transaction<'_>,

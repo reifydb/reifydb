@@ -12,7 +12,7 @@ fn create_procedure_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
 	let proc = mat.find_procedure_by_name_at(ns.id(), "greet", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(proc.name(), "greet");
 	assert_eq!(proc.namespace(), ns.id());

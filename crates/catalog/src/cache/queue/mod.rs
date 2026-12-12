@@ -31,20 +31,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_queue(&self, queue: QueueId) -> Option<Queue> {
-		self.queues.get(&queue).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_queue_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Queue> {
-		self.queues_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let queue_id = *entry.value();
-			self.find_queue(queue_id)
-		})
-	}
-
 	pub fn set_queue(&self, id: QueueId, version: CommitVersion, queue: Option<Queue>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.queues.get(&id)

@@ -9,10 +9,6 @@ use reifydb_core::{
 use crate::cache::{CatalogCache, MultiVersionPolicy};
 
 impl CatalogCache {
-	pub fn list_all_policies(&self) -> Vec<Policy> {
-		self.policies.iter().filter_map(|entry| entry.value().get_latest()).collect()
-	}
-
 	pub fn list_all_policies_at(&self, version: CommitVersion) -> Vec<Policy> {
 		self.policies.iter().filter_map(|entry| entry.value().get(version)).collect()
 	}
@@ -41,13 +37,6 @@ impl CatalogCache {
 		self.policies_by_name.get(name).and_then(|entry| {
 			let policy_id = *entry.value();
 			self.find_policy_at(policy_id, version)
-		})
-	}
-
-	pub fn find_policy(&self, id: PolicyId) -> Option<Policy> {
-		self.policies.get(&id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
 		})
 	}
 

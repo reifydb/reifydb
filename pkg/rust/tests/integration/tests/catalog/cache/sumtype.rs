@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_enum_propagates_to_materialized_cache() {
@@ -12,8 +12,8 @@ fn create_enum_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let st = mat.find_sumtype_by_name(ns.id(), "status").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let st = mat.find_sumtype_by_name_at(ns.id(), "status", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(st.name, "status");
 	assert_eq!(st.namespace, ns.id());
 	let names: Vec<&str> = st.variants.iter().map(|v| v.name.as_str()).collect();

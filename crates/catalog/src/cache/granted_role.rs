@@ -7,18 +7,6 @@ use reifydb_value::value::identity::IdentityId;
 use crate::cache::{CatalogCache, MultiVersionGrantedRole};
 
 impl CatalogCache {
-	pub fn find_granted_role_at(
-		&self,
-		identity: IdentityId,
-		role: u64,
-		version: CommitVersion,
-	) -> Option<GrantedRole> {
-		self.granted_roles.get(&(identity, role)).and_then(|entry| {
-			let multi = entry.value();
-			multi.get(version)
-		})
-	}
-
 	pub fn find_granted_roles_at(&self, identity: IdentityId, version: CommitVersion) -> Vec<GrantedRole> {
 		self.granted_roles
 			.iter()

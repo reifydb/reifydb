@@ -24,19 +24,9 @@ use crate::{
 };
 
 impl Catalog {
-	#[instrument(name = "catalog::sequence::find", level = "trace", skip(self, txn))]
-	pub fn find_sequence(&self, txn: &mut Transaction<'_>, id: SequenceId) -> Result<Option<Sequence>, ValueError> {
-		CatalogStore::find_sequence(txn, id)
-	}
-
 	#[instrument(name = "catalog::sequence::get", level = "trace", skip(self, txn))]
 	pub fn get_sequence(&self, txn: &mut Transaction<'_>, id: SequenceId) -> Result<Sequence, ValueError> {
 		CatalogStore::get_sequence(txn, id)
-	}
-
-	#[instrument(name = "catalog::sequence::list", level = "trace", skip(self, txn))]
-	pub fn list_sequences(&self, txn: &mut Transaction<'_>) -> Result<Vec<Sequence>, ValueError> {
-		CatalogStore::list_sequences(txn)
 	}
 
 	#[instrument(name = "catalog::sequence::next_row_number_batch", level = "trace", skip(self, txn))]

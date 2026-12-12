@@ -169,24 +169,6 @@ impl Catalog {
 		}
 		Ok(())
 	}
-
-	pub fn list_all_authentication_methods(
-		&self,
-		txn: &mut Transaction<'_>,
-	) -> Result<Vec<AuthenticationMethod>, ValueError> {
-		if let Transaction::Test(t) = txn {
-			let mut methods = CatalogStore::list_all_authentication_methods(&mut Transaction::Test(
-				Box::new(t.reborrow()),
-			))?;
-			methods.sort_by_key(|m| m.id);
-			return Ok(methods);
-		}
-		let cached = self.cache.list_all_authentication_methods_at(txn.version());
-		if !cached.is_empty() {
-			return Ok(cached);
-		}
-		CatalogStore::list_all_authentication_methods(txn)
-	}
 }
 
 fn not_found(name: &str) -> ValueError {

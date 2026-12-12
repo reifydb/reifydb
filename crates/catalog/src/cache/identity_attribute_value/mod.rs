@@ -10,18 +10,6 @@ use reifydb_value::value::identity::IdentityId;
 use crate::cache::{CatalogCache, MultiVersionIdentityAttributeValue};
 
 impl CatalogCache {
-	pub fn find_identity_attribute_value_at(
-		&self,
-		identity: IdentityId,
-		attribute: IdentityAttributeId,
-		version: CommitVersion,
-	) -> Option<IdentityAttributeValue> {
-		self.identity_attribute_values.get(&(identity, attribute)).and_then(|entry| {
-			let multi = entry.value();
-			multi.get(version)
-		})
-	}
-
 	pub fn find_identity_attribute_values_at(
 		&self,
 		identity: IdentityId,

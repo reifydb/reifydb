@@ -23,13 +23,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_role(&self, id: RoleId) -> Option<Role> {
-		self.roles.get(&id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
 	pub fn set_role(&self, id: RoleId, version: CommitVersion, role: Option<Role>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.roles.get(&id)

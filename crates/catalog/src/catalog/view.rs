@@ -4,10 +4,7 @@
 use reifydb_core::{
 	interface::catalog::{
 		change::{CatalogTrackQueueChangeOperations, CatalogTrackViewChangeOperations},
-		id::{
-			index::PrimaryKeyId,
-			object::{NamespaceId, ViewId},
-		},
+		id::object::{NamespaceId, ViewId},
 		queue::Queue,
 		view::{View, ViewSortKey},
 	},
@@ -340,14 +337,5 @@ impl Catalog {
 	#[instrument(name = "catalog::view::list_all", level = "trace", skip(self, txn))]
 	pub fn list_views_all(&self, txn: &mut Transaction<'_>) -> Result<Vec<View>, ValueError> {
 		CatalogStore::list_views_all(txn)
-	}
-
-	#[instrument(name = "catalog::view::get_pk_id", level = "trace", skip(self, txn))]
-	pub fn get_view_pk_id(
-		&self,
-		txn: &mut Transaction<'_>,
-		view_id: ViewId,
-	) -> Result<Option<PrimaryKeyId>, ValueError> {
-		CatalogStore::get_view_pk_id(txn, view_id)
 	}
 }

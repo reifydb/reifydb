@@ -9,10 +9,6 @@ use reifydb_core::{
 use crate::cache::{CatalogCache, MultiVersionAuthenticationMethod};
 
 impl CatalogCache {
-	pub fn list_all_authentication_methods_at(&self, version: CommitVersion) -> Vec<AuthenticationMethod> {
-		self.authentication_methods.iter().filter_map(|entry| entry.value().get(version)).collect()
-	}
-
 	pub fn find_authentication_method_at(
 		&self,
 		id: AuthenticationMethodId,

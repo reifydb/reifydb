@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackRingBufferChangeOperations,
-		id::{buffer::RingBufferId, column::ColumnId, index::PrimaryKeyId, object::NamespaceId},
+		id::{buffer::RingBufferId, column::ColumnId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata},
 		storage::StorageId,
@@ -367,14 +367,5 @@ impl Catalog {
 		partitions: &[Option<Partition>],
 	) -> Result<(), ValueError> {
 		CatalogStore::remove_partition_metadata(txn, ringbuffer, partitions)
-	}
-
-	#[instrument(name = "catalog::ringbuffer::get_pk_id", level = "trace", skip(self, txn))]
-	pub fn get_ringbuffer_pk_id(
-		&self,
-		txn: &mut Transaction<'_>,
-		ringbuffer_id: RingBufferId,
-	) -> Result<Option<PrimaryKeyId>, ValueError> {
-		CatalogStore::get_ringbuffer_pk_id(txn, ringbuffer_id)
 	}
 }

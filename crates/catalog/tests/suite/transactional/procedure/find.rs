@@ -12,19 +12,14 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	t.admin("CREATE NAMESPACE pns_find_a");
 	t.admin("CREATE PROCEDURE pns_find_a::keep AS { \"k\" }");
 
-	let (ns_id, keep_id) = {
+	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
 		let ns = catalog
 			.find_namespace_by_name(&mut Transaction::Admin(&mut probe), "pns_find_a")
 			.unwrap()
 			.unwrap();
-		let keep = catalog
-			.find_procedure_by_name(&mut Transaction::Admin(&mut probe), ns.id(), "keep")
-			.unwrap()
-			.unwrap();
-		let ids = (ns.id(), keep.id());
-		drop(probe);
-		ids
+		catalog.find_procedure_by_name(&mut Transaction::Admin(&mut probe), ns.id(), "keep").unwrap().unwrap();
+		ns.id()
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -33,24 +28,13 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let r = txn.rql("DROP PROCEDURE pns_find_a::keep", Params::None);
 	assert!(r.error.is_none(), "drop failed: {:?}", r.error);
 
-	let new_proc = catalog
-		.find_procedure_by_name(&mut Transaction::Admin(&mut txn), ns_id, "new")
+	catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn), ns_id, "new")
 		.unwrap()
 		.expect("within-txn created procedure must be findable by name");
-
-	let new_id = new_proc.id();
-	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn), new_id).unwrap().is_some(),
-		"within-txn created procedure must be findable by id"
-	);
 
 	assert!(
 		catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn), ns_id, "keep").unwrap().is_none(),
 		"within-txn dropped procedure must not be findable by name"
-	);
-	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn), keep_id).unwrap().is_none(),
-		"within-txn dropped procedure must not be findable by id"
 	);
 }
 
@@ -85,7 +69,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "new").unwrap().is_none());
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "keep").unwrap().is_some());
 	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn2), keep_id).unwrap().is_some(),
+		catalog.cache().find_procedure_at(keep_id, txn2.version()).is_some(),
 		"rolled-back drop must leave procedure findable by id"
 	);
 }
@@ -124,12 +108,12 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 		.expect("committed create must be findable by name");
 	let new_id = new_proc.id();
 	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn2), new_id).unwrap().is_some(),
+		catalog.cache().find_procedure_at(new_id, txn2.version()).is_some(),
 		"committed create must be findable by id"
 	);
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "keep").unwrap().is_none());
 	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn2), keep_id).unwrap().is_none(),
+		catalog.cache().find_procedure_at(keep_id, txn2.version()).is_none(),
 		"committed drop must not be findable by id"
 	);
 }
@@ -164,7 +148,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "new").unwrap().is_none());
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "keep").unwrap().is_some());
 	assert!(
-		catalog.find_procedure(&mut Transaction::Admin(&mut txn2), keep_id).unwrap().is_some(),
+		catalog.cache().find_procedure_at(keep_id, txn2.version()).is_some(),
 		"txn2 must see keep by id while txn1 is uncommitted"
 	);
 
@@ -177,7 +161,7 @@ fn concurrent_txn_sees_only_committed_state() {
 		.unwrap()
 		.expect("after commit, new procedure must be findable by name");
 	let new_id = new_proc.id();
-	assert!(catalog.find_procedure(&mut Transaction::Admin(&mut txn3), new_id).unwrap().is_some());
+	assert!(catalog.cache().find_procedure_at(new_id, txn3.version()).is_some());
 	assert!(catalog.find_procedure_by_name(&mut Transaction::Admin(&mut txn3), ns_id, "keep").unwrap().is_none());
-	assert!(catalog.find_procedure(&mut Transaction::Admin(&mut txn3), keep_id).unwrap().is_none());
+	assert!(catalog.cache().find_procedure_at(keep_id, txn3.version()).is_none());
 }

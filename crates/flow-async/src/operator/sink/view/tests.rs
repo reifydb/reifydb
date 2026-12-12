@@ -225,8 +225,12 @@ fn a_cold_registry_seeds_past_every_durable_id_and_never_clobbers() {
 
 	let engine = t.inner();
 	let catalog = engine.catalog();
-	let namespace = catalog.cache().find_namespace_by_name("test").expect("namespace test");
-	let dictionary = catalog.cache().find_dictionary_by_name(namespace.id(), "syms").expect("dictionary syms");
+	let namespace =
+		catalog.cache().find_namespace_by_name_at("test", CommitVersion(u64::MAX)).expect("namespace test");
+	let dictionary = catalog
+		.cache()
+		.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+		.expect("dictionary syms");
 
 	let intern = |value: &str| -> u128 {
 		let registry = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(

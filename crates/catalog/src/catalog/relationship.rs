@@ -5,7 +5,7 @@ use reifydb_core::interface::catalog::{
 	change::CatalogTrackRelationshipChangeOperations,
 	id::{
 		column::ColumnId,
-		object::{NamespaceId, RelationshipId, TableId},
+		object::{NamespaceId, TableId},
 	},
 	relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
 };
@@ -91,73 +91,6 @@ impl Catalog {
 		CatalogStore::drop_relationship(txn, rel.id)?;
 		txn.track_relationship_deleted(rel)?;
 		Ok(())
-	}
-
-	#[instrument(name = "catalog::relationship::find", level = "trace", skip(self, txn))]
-	pub fn find_relationship(
-		&self,
-		txn: &mut Transaction<'_>,
-		id: RelationshipId,
-	) -> Result<Option<Relationship>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(rel) = self.cache.find_relationship_at(id, cmd.version()) {
-					return Ok(Some(rel));
-				}
-				if let Some(rel) =
-					CatalogStore::find_relationship(&mut Transaction::Command(&mut *cmd), id)?
-				{
-					warn!("Relationship with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(rel));
-				}
-				Ok(None)
-			}
-			Transaction::Admin(admin) => {
-				if let Some(rel) = TransactionalRelationshipChanges::find_relationship(admin, id) {
-					return Ok(Some(rel.clone()));
-				}
-				if TransactionalRelationshipChanges::is_relationship_deleted(admin, id) {
-					return Ok(None);
-				}
-				if let Some(rel) = self.cache.find_relationship_at(id, admin.version()) {
-					return Ok(Some(rel));
-				}
-				if let Some(rel) =
-					CatalogStore::find_relationship(&mut Transaction::Admin(&mut *admin), id)?
-				{
-					warn!("Relationship with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(rel));
-				}
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(rel) = self.cache.find_relationship_at(id, qry.version()) {
-					return Ok(Some(rel));
-				}
-				if let Some(rel) =
-					CatalogStore::find_relationship(&mut Transaction::Query(&mut *qry), id)?
-				{
-					warn!("Relationship with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(rel));
-				}
-				Ok(None)
-			}
-			Transaction::Test(mut t) => {
-				if let Some(rel) = TransactionalRelationshipChanges::find_relationship(t.inner, id) {
-					return Ok(Some(rel.clone()));
-				}
-				if TransactionalRelationshipChanges::is_relationship_deleted(t.inner, id) {
-					return Ok(None);
-				}
-				if let Some(rel) = CatalogStore::find_relationship(
-					&mut Transaction::Test(Box::new(t.reborrow())),
-					id,
-				)? {
-					return Ok(Some(rel));
-				}
-				Ok(None)
-			}
-		}
 	}
 
 	#[instrument(name = "catalog::relationship::find_by_name", level = "trace", skip(self, txn))]
@@ -282,10 +215,5 @@ impl Catalog {
 				Ok(None)
 			}
 		}
-	}
-
-	#[instrument(name = "catalog::relationship::list", level = "debug", skip(self, txn))]
-	pub fn list_relationships(&self, txn: &mut Transaction<'_>) -> Result<Vec<Relationship>, ValueError> {
-		CatalogStore::list_relationships(txn)
 	}
 }

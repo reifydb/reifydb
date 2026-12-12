@@ -31,24 +31,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_series(&self, series: SeriesId) -> Option<Series> {
-		self.series.get(&series).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_series_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Series> {
-		self.series_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let series_id = *entry.value();
-			self.find_series(series_id)
-		})
-	}
-
-	pub fn list_series(&self) -> Vec<Series> {
-		self.series.iter().filter_map(|entry| entry.value().get_latest()).collect()
-	}
-
 	pub fn set_series(&self, id: SeriesId, version: CommitVersion, series: Option<Series>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.series.get(&id)

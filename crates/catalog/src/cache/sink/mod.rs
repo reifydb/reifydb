@@ -26,20 +26,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_sink(&self, sink: SinkId) -> Option<Sink> {
-		self.sinks.get(&sink).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_sink_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Sink> {
-		self.sinks_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let sink_id = *entry.value();
-			self.find_sink(sink_id)
-		})
-	}
-
 	pub fn set_sink(&self, id: SinkId, version: CommitVersion, sink: Option<Sink>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.sinks.get(&id)

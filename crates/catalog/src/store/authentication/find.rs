@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::catalog::authentication::{Authentication, AuthenticationId},
-	key::identity::AuthenticationKey,
-};
+use reifydb_core::{interface::catalog::authentication::Authentication, key::identity::AuthenticationKey};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
@@ -15,13 +12,6 @@ use crate::{
 };
 
 impl CatalogStore {
-	pub(crate) fn find_authentication(
-		rx: &mut Transaction<'_>,
-		id: AuthenticationId,
-	) -> Result<Option<Authentication>, ValueError> {
-		rx.get(&[AuthenticationKey::new(id).into()])?.pop().flatten().map(convert_authentication).transpose()
-	}
-
 	pub(crate) fn find_authentication_by_identity_and_method(
 		rx: &mut Transaction<'_>,
 		identity: IdentityId,

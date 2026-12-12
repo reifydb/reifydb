@@ -379,38 +379,6 @@ impl Catalog {
 		Ok(())
 	}
 
-	#[instrument(name = "catalog::identity::list_all", level = "trace", skip(self, txn))]
-	pub fn list_identities_all(&self, txn: &mut Transaction<'_>) -> Result<Vec<Identity>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => Ok(self.cache.list_all_identities_at(cmd.version())),
-			Transaction::Admin(admin) => {
-				let mut idents = self.cache.list_all_identities_at(admin.version());
-				for change in &admin.changes.identity {
-					if let Some(ident) = &change.post
-						&& !idents.iter().any(|existing| existing.id == ident.id)
-					{
-						idents.push(ident.clone());
-					}
-				}
-				idents.retain(|i| !admin.is_identity_deleted(i.id));
-				Ok(idents)
-			}
-			Transaction::Query(qry) => Ok(self.cache.list_all_identities_at(qry.version())),
-			Transaction::Test(t) => {
-				let mut idents = self.cache.list_all_identities_at(t.inner.version());
-				for change in &t.inner.changes.identity {
-					if let Some(ident) = &change.post
-						&& !idents.iter().any(|existing| existing.id == ident.id)
-					{
-						idents.push(ident.clone());
-					}
-				}
-				idents.retain(|i| !t.inner.is_identity_deleted(i.id));
-				Ok(idents)
-			}
-		}
-	}
-
 	pub fn get_identity_by_name(&self, txn: &mut Transaction<'_>, name: &str) -> Result<Identity, ValueError> {
 		self.find_identity_by_name(txn, name)?.ok_or_else(|| {
 			CatalogError::NotFound {

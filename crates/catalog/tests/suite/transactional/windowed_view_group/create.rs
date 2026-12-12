@@ -4,9 +4,12 @@
 use reifydb_catalog::{
 	bootstrap::load_catalog_cache, cache::CatalogCache, catalog::windowed_view_group::WindowedViewGroupToCreate,
 };
-use reifydb_core::interface::catalog::{
-	flow::FlowId,
-	id::object::{NamespaceId, ViewId},
+use reifydb_core::{
+	common::CommitVersion,
+	interface::catalog::{
+		flow::FlowId,
+		id::object::{NamespaceId, ViewId},
+	},
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
@@ -67,7 +70,7 @@ fn committed_create_is_visible_via_materialized_in_new_txn() {
 
 	let cached = catalog
 		.cache()
-		.find_windowed_view_group_by_name(namespace, "ohlcv")
+		.find_windowed_view_group_by_name_at(namespace, "ohlcv", CommitVersion(u64::MAX))
 		.expect("group missing in catalog cache after commit");
 	assert_eq!(cached.id, group.id);
 	assert_eq!(cached.members, members());
@@ -88,8 +91,9 @@ fn restart_recovery_repopulates_materialized_catalog() {
 	load_catalog_cache(t.inner().multi(), t.inner().single(), &fresh, &t.inner().services().runtime_context)
 		.unwrap();
 
-	let reloaded =
-		fresh.find_windowed_view_group_by_name(namespace, "ohlcv").expect("group missing in rebuilt cache");
+	let reloaded = fresh
+		.find_windowed_view_group_by_name_at(namespace, "ohlcv", CommitVersion(u64::MAX))
+		.expect("group missing in rebuilt cache");
 	assert_eq!(reloaded.id, group.id);
 	assert_eq!(reloaded.flow, FlowId(5));
 	assert_eq!(reloaded.members, members());
@@ -115,7 +119,10 @@ fn dropped_group_is_gone_after_commit() {
 		.find_windowed_view_group_by_name(&mut Transaction::Admin(&mut probe), namespace, "ohlcv")
 		.unwrap();
 	assert!(found.is_none(), "dropped group still visible: {:?}", found);
-	assert!(catalog.cache().find_windowed_view_group_by_name(namespace, "ohlcv").is_none());
+	assert!(catalog
+		.cache()
+		.find_windowed_view_group_by_name_at(namespace, "ohlcv", CommitVersion(u64::MAX))
+		.is_none());
 }
 
 #[test]

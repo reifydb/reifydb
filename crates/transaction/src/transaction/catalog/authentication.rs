@@ -38,21 +38,6 @@ impl CatalogTrackAuthenticationChangeOperations for AdminTransaction {
 }
 
 impl TransactionalAuthenticationChanges for AdminTransaction {
-	fn find_authentication(&self, id: AuthenticationId) -> Option<&Authentication> {
-		for change in self.changes.authentication.iter().rev() {
-			if let Some(auth) = &change.post {
-				if auth.id == id {
-					return Some(auth);
-				}
-			} else if let Some(auth) = &change.pre
-				&& auth.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_authentication_by_identity_and_method(
 		&self,
 		identity: IdentityId,

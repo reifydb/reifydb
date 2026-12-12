@@ -98,14 +98,16 @@ fn right_table(engine: &TestEngine, dictionary: bool) -> Table {
 		engine.admin("CREATE TABLE t::r { k: utf8, v: int32 } WITH { partition: { by: { k } } }");
 	}
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("t").expect("namespace t");
-	catalog.cache().find_table_by_name(namespace.id(), "r").expect("table t::r")
+	let namespace = catalog.cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).expect("namespace t");
+	catalog.cache().find_table_by_name_at(namespace.id(), "r", CommitVersion(u64::MAX)).expect("table t::r")
 }
 
 fn dictionary_of(engine: &TestEngine) -> Dictionary {
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("t").expect("namespace t");
-	catalog.cache().find_dictionary_by_name(namespace.id(), "d").expect("dictionary t::d")
+	let namespace = catalog.cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).expect("namespace t");
+	catalog.cache()
+		.find_dictionary_by_name_at(namespace.id(), "d", CommitVersion(u64::MAX))
+		.expect("dictionary t::d")
 }
 
 fn put_right(engine: &TestEngine, key: &str, value: i32) -> CommitVersion {
@@ -349,7 +351,8 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	);
 
 	let dictionary = dictionary_of(&engine);
-	let namespace = engine.inner().catalog().cache().find_namespace_by_name("t").unwrap();
+	let namespace =
+		engine.inner().catalog().cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).unwrap();
 	let view_columns = vec![
 		Column {
 			id: ColumnId(901),
@@ -547,8 +550,11 @@ fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
 	engine.admin("CREATE NAMESPACE t");
 	engine.admin("CREATE TABLE t::r { k: Option(utf8), v: int32 } WITH { partition: { by: { k } } }");
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("t").expect("namespace t");
-	let table = catalog.cache().find_table_by_name(namespace.id(), "r").expect("table t::r");
+	let namespace = catalog.cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).expect("namespace t");
+	let table = catalog
+		.cache()
+		.find_table_by_name_at(namespace.id(), "r", CommitVersion(u64::MAX))
+		.expect("table t::r");
 	engine.command("INSERT t::r [{ k: none, v: 10 }]");
 	let version = engine.inner().current_version().expect("current version");
 	let stored = stored_partitions(&engine, StorageId::from(table.id));
@@ -767,12 +773,17 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 	let version = put_right(&engine, "a", 10);
 	let dictionary = dictionary_of(&engine);
 	engine.admin("CREATE DICTIONARY t::other FOR UTF8 AS UINT32");
-	let namespace = engine.inner().catalog().cache().find_namespace_by_name("t").expect("namespace t");
+	let namespace = engine
+		.inner()
+		.catalog()
+		.cache()
+		.find_namespace_by_name_at("t", CommitVersion(u64::MAX))
+		.expect("namespace t");
 	let other = engine
 		.inner()
 		.catalog()
 		.cache()
-		.find_dictionary_by_name(namespace.id(), "other")
+		.find_dictionary_by_name_at(namespace.id(), "other", CommitVersion(u64::MAX))
 		.expect("dictionary t::other");
 	let mut txn = txn_at(&engine, version);
 	let id = TxnHostContext::new(&mut txn, OperatorId(OP))
@@ -1535,8 +1546,11 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 		"CREATE RINGBUFFER t::rb { k: utf8 with { dictionary: t::d }, v: int32 } WITH { capacity: 1, partition: { by: { k } } }",
 	);
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("t").expect("namespace t");
-	let ringbuffer = catalog.cache().find_ringbuffer_by_name(namespace.id(), "rb").expect("ring buffer t::rb");
+	let namespace = catalog.cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).expect("namespace t");
+	let ringbuffer = catalog
+		.cache()
+		.find_ringbuffer_by_name_at(namespace.id(), "rb", CommitVersion(u64::MAX))
+		.expect("ring buffer t::rb");
 	let put = |key: &str, value: i32| {
 		engine.command(&format!("INSERT t::rb [{{ k: '{key}', v: {value} }}]"));
 		engine.inner().current_version().expect("current version")
@@ -1569,7 +1583,10 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	assert!(matches!(cell(&op, &missing, "r_v", 0), Value::None { .. }), "a missing partition gives none columns");
 
 	engine.admin("CREATE RINGBUFFER t::wide { k: utf8, v: int32 } WITH { capacity: 2, partition: { by: { k } } }");
-	let wide = catalog.cache().find_ringbuffer_by_name(namespace.id(), "wide").expect("ring buffer t::wide");
+	let wide = catalog
+		.cache()
+		.find_ringbuffer_by_name_at(namespace.id(), "wide", CommitVersion(u64::MAX))
+		.expect("ring buffer t::wide");
 	engine.command("INSERT t::wide [{ k: 'a', v: 10 }]");
 	engine.command("INSERT t::wide [{ k: 'a', v: 20 }]");
 	let both = engine.inner().current_version().expect("current version");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_table_propagates_to_materialized_cache() {
@@ -12,8 +12,8 @@ fn create_table_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let table = mat.find_table_by_name(ns.id(), "t").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let table = mat.find_table_by_name_at(ns.id(), "t", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(table.name, "t");
 	assert_eq!(table.namespace, ns.id());
 }

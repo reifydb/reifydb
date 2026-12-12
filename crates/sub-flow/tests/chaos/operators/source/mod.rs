@@ -19,7 +19,7 @@ use std::sync::Arc;
 use rand::RngExt;
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
-	common::TimeSource,
+	common::{CommitVersion, TimeSource},
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
@@ -284,18 +284,24 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 		declare(engine);
 		let catalog = engine.inner().catalog();
 		let cache = catalog.cache();
-		let namespace = cache.find_namespace_by_name(NAMESPACE).expect("the namespace was declared");
-		let dictionary =
-			cache.find_dictionary_by_name(namespace.id(), DICTIONARY).expect("the dictionary was declared");
+		let namespace = cache
+			.find_namespace_by_name_at(NAMESPACE, CommitVersion(u64::MAX))
+			.expect("the namespace was declared");
+		let dictionary = cache
+			.find_dictionary_by_name_at(namespace.id(), DICTIONARY, CommitVersion(u64::MAX))
+			.expect("the dictionary was declared");
 		build(params.kind, dictionary.id)
 	})
 	.with_dictionaries();
 
 	let catalog = harness.engine().inner().catalog().clone();
-	let namespace = catalog.cache().find_namespace_by_name(NAMESPACE).expect("the namespace was declared");
+	let namespace = catalog
+		.cache()
+		.find_namespace_by_name_at(NAMESPACE, CommitVersion(u64::MAX))
+		.expect("the namespace was declared");
 	let dictionary = catalog
 		.cache()
-		.find_dictionary_by_name(namespace.id(), DICTIONARY)
+		.find_dictionary_by_name_at(namespace.id(), DICTIONARY, CommitVersion(u64::MAX))
 		.expect("the dictionary was declared");
 
 	let workload = SourceWorkload {

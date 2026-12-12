@@ -21,17 +21,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_identity(&self, id: IdentityId) -> Option<Identity> {
-		self.identities.get(&id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn list_all_identities_at(&self, version: CommitVersion) -> Vec<Identity> {
-		self.identities.iter().filter_map(|entry| entry.value().get(version)).collect()
-	}
-
 	pub fn set_identity(&self, id: IdentityId, version: CommitVersion, ident: Option<Identity>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.identities.get(&id)

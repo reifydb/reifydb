@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_ringbuffer_propagates_to_materialized_cache() {
@@ -12,8 +12,8 @@ fn create_ringbuffer_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let rb = mat.find_ringbuffer_by_name(ns.id(), "rb").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let rb = mat.find_ringbuffer_by_name_at(ns.id(), "rb", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(rb.name, "rb");
 	assert_eq!(rb.namespace, ns.id());
 	assert_eq!(rb.capacity, 10);

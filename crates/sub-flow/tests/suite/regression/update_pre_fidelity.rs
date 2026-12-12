@@ -776,9 +776,14 @@ mod source {
 			.with_dictionaries();
 
 			let catalog = harness.engine().inner().catalog().clone();
-			let namespace = catalog.cache().find_namespace_by_name("chaos").expect("namespace");
-			let dictionary =
-				catalog.cache().find_dictionary_by_name(namespace.id(), "syms").expect("dictionary");
+			let namespace = catalog
+				.cache()
+				.find_namespace_by_name_at("chaos", CommitVersion(u64::MAX))
+				.expect("namespace");
+			let dictionary = catalog
+				.cache()
+				.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+				.expect("dictionary");
 			let registry = harness.dictionary_registry();
 			let intern = |symbol: &str| {
 				registry.intern_batch(&dictionary, &[Value::Utf8(symbol.to_string())])
@@ -848,9 +853,14 @@ mod source {
 			.with_dictionaries();
 
 			let catalog = harness.engine().inner().catalog().clone();
-			let namespace = catalog.cache().find_namespace_by_name("chaos").expect("namespace");
-			let dictionary =
-				catalog.cache().find_dictionary_by_name(namespace.id(), "syms").expect("dictionary");
+			let namespace = catalog
+				.cache()
+				.find_namespace_by_name_at("chaos", CommitVersion(u64::MAX))
+				.expect("namespace");
+			let dictionary = catalog
+				.cache()
+				.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+				.expect("dictionary");
 			let entry = harness
 				.dictionary_registry()
 				.intern_batch(&dictionary, &[Value::Utf8(BEFORE.to_string())])

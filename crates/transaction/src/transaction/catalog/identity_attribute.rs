@@ -42,21 +42,6 @@ impl CatalogTrackIdentityAttributeChangeOperations for AdminTransaction {
 }
 
 impl TransactionalIdentityAttributeChanges for AdminTransaction {
-	fn find_identity_attribute(&self, id: IdentityAttributeId) -> Option<&IdentityAttribute> {
-		for change in self.changes.identity_attribute.iter().rev() {
-			if let Some(attribute) = &change.post {
-				if attribute.id == id {
-					return Some(attribute);
-				}
-			} else if let Some(attribute) = &change.pre
-				&& attribute.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_identity_attribute_by_name(&self, name: &str) -> Option<&IdentityAttribute> {
 		for change in self.changes.identity_attribute.iter().rev() {
 			if let Some(attribute) = &change.post {

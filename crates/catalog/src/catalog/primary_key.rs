@@ -61,17 +61,4 @@ impl Catalog {
 		}
 		Ok(None)
 	}
-
-	#[instrument(name = "catalog::primary_key::list", level = "trace", skip(self, txn))]
-	pub fn list_primary_keys(&self, txn: &mut Transaction<'_>) -> Result<Vec<PrimaryKey>, ValueError> {
-		Ok(CatalogStore::list_primary_keys(txn)?.into_iter().map(|info| info.def).collect())
-	}
-
-	#[instrument(name = "catalog::primary_key::list_columns", level = "trace", skip(self, txn))]
-	pub fn list_primary_key_columns(
-		&self,
-		txn: &mut Transaction<'_>,
-	) -> Result<Vec<(u64, u64, usize)>, ValueError> {
-		CatalogStore::list_primary_key_columns(txn)
-	}
 }

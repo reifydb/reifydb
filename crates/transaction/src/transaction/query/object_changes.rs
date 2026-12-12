@@ -12,7 +12,7 @@ use reifydb_core::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::ColumnBlockId,
 			connector::{BindingId, SinkId, SourceId},
-			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 		migration::Migration,
@@ -113,10 +113,6 @@ impl TransactionalNamespaceChanges for QueryTransaction {
 }
 
 impl TransactionalProcedureChanges for QueryTransaction {
-	fn find_procedure(&self, _id: ProcedureId) -> Option<&Procedure> {
-		None
-	}
-
 	fn find_procedure_by_name(&self, _namespace: NamespaceId, _name: &str) -> Option<&Procedure> {
 		None
 	}
@@ -221,10 +217,6 @@ impl TransactionalTableChanges for QueryTransaction {
 }
 
 impl TransactionalRelationshipChanges for QueryTransaction {
-	fn find_relationship(&self, _id: RelationshipId) -> Option<&Relationship> {
-		None
-	}
-
 	fn find_relationship_by_name(
 		&self,
 		_namespace: NamespaceId,
@@ -232,10 +224,6 @@ impl TransactionalRelationshipChanges for QueryTransaction {
 		_name: &str,
 	) -> Option<&Relationship> {
 		None
-	}
-
-	fn is_relationship_deleted(&self, _id: RelationshipId) -> bool {
-		false
 	}
 
 	fn is_relationship_deleted_by_name(

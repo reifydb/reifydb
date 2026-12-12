@@ -20,10 +20,6 @@ fn uncommitted_create_is_visible_within_txn() {
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let rel = catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).expect("create_relationship failed");
 
-	// Visible by id within the same txn
-	let by_id = catalog.find_relationship(&mut Transaction::Admin(&mut txn), rel.id).unwrap();
-	assert_eq!(by_id.as_ref().map(|r| r.id), Some(rel.id));
-
 	// Visible by name within the same txn
 	let by_name = catalog
 		.find_relationship_by_name(&mut Transaction::Admin(&mut txn), f.namespace, f.source_table, "owns")

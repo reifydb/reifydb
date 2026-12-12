@@ -56,73 +56,6 @@ impl From<FlowToCreate> for StoreFlowToCreate {
 }
 
 impl Catalog {
-	#[instrument(name = "catalog::flow::find", level = "trace", skip(self, txn))]
-	pub fn find_flow(&self, txn: &mut Transaction<'_>, id: FlowId) -> Result<Option<Flow>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(flow) = self.cache.find_flow_at(id, cmd.version()) {
-					return Ok(Some(flow));
-				}
-
-				if let Some(flow) = CatalogStore::find_flow(&mut Transaction::Command(&mut *cmd), id)? {
-					warn!("Flow with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(flow));
-				}
-
-				Ok(None)
-			}
-			Transaction::Admin(admin) => {
-				if let Some(entry) = TransactionalFlowChanges::find_flow(admin, id) {
-					return Ok(Some(entry.flow.clone()));
-				}
-
-				if TransactionalFlowChanges::is_flow_deleted(admin, id) {
-					return Ok(None);
-				}
-
-				if let Some(flow) = self.cache.find_flow_at(id, admin.version()) {
-					return Ok(Some(flow));
-				}
-
-				if let Some(flow) = CatalogStore::find_flow(&mut Transaction::Admin(&mut *admin), id)? {
-					warn!("Flow with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(flow));
-				}
-
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(flow) = self.cache.find_flow_at(id, qry.version()) {
-					return Ok(Some(flow));
-				}
-
-				if let Some(flow) = CatalogStore::find_flow(&mut Transaction::Query(&mut *qry), id)? {
-					warn!("Flow with ID {:?} found in storage but not in CatalogCache", id);
-					return Ok(Some(flow));
-				}
-
-				Ok(None)
-			}
-			Transaction::Test(mut t) => {
-				if let Some(entry) = TransactionalFlowChanges::find_flow(t.inner, id) {
-					return Ok(Some(entry.flow.clone()));
-				}
-				if TransactionalFlowChanges::is_flow_deleted(t.inner, id) {
-					return Ok(None);
-				}
-				if let Some(flow) = self.cache.find_flow_at(id, t.inner.version()) {
-					return Ok(Some(flow));
-				}
-				if let Some(flow) =
-					CatalogStore::find_flow(&mut Transaction::Test(Box::new(t.reborrow())), id)?
-				{
-					return Ok(Some(flow));
-				}
-				Ok(None)
-			}
-		}
-	}
-
 	#[instrument(name = "catalog::flow::find_by_name", level = "trace", skip(self, txn, name))]
 	pub fn find_flow_by_name(
 		&self,
@@ -216,16 +149,6 @@ impl Catalog {
 				Ok(None)
 			}
 		}
-	}
-
-	#[instrument(name = "catalog::flow::get", level = "trace", skip(self, txn))]
-	pub fn get_flow(&self, txn: &mut Transaction<'_>, id: FlowId) -> Result<Flow, ValueError> {
-		self.find_flow(txn, id)?.ok_or_else(|| {
-			error!(internal!(
-				"Flow with ID {:?} not found in catalog. This indicates a critical catalog inconsistency.",
-				id
-			))
-		})
 	}
 
 	#[instrument(name = "catalog::flow::find_dag", level = "trace", skip(self, txn))]

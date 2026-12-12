@@ -29,20 +29,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_sumtype(&self, id: SumTypeId) -> Option<SumType> {
-		self.sumtypes.get(&id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_sumtype_by_name(&self, namespace: NamespaceId, name: &str) -> Option<SumType> {
-		self.sumtypes_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let id = *entry.value();
-			self.find_sumtype(id)
-		})
-	}
-
 	pub fn set_sumtype(&self, id: SumTypeId, version: CommitVersion, def: Option<SumType>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.sumtypes.get(&id)

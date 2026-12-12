@@ -4,8 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_core::interface::catalog::{
-	authentication::{Authentication, AuthenticationId},
-	change::CatalogTrackAuthenticationChangeOperations,
+	authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations,
 };
 use reifydb_transaction::{
 	change::TransactionalAuthenticationChanges,
@@ -36,89 +35,6 @@ impl Catalog {
 		let auth = CatalogStore::create_authentication(txn, identity, method, properties)?;
 		txn.track_authentication_created(auth.clone())?;
 		Ok(auth)
-	}
-
-	#[instrument(name = "catalog::authentication::find", level = "trace", skip(self, txn))]
-	pub fn find_authentication(
-		&self,
-		txn: &mut Transaction<'_>,
-		id: AuthenticationId,
-	) -> Result<Option<Authentication>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(auth) = self.cache.find_authentication_at(id, cmd.version()) {
-					return Ok(Some(auth));
-				}
-
-				if let Some(auth) =
-					CatalogStore::find_authentication(&mut Transaction::Command(&mut *cmd), id)?
-				{
-					warn!("Authentication '{}' found in storage but not in CatalogCache", id);
-					return Ok(Some(auth));
-				}
-
-				Ok(None)
-			}
-			Transaction::Admin(admin) => {
-				if let Some(auth) = TransactionalAuthenticationChanges::find_authentication(admin, id) {
-					return Ok(Some(auth.clone()));
-				}
-
-				if TransactionalAuthenticationChanges::is_authentication_deleted(admin, id) {
-					return Ok(None);
-				}
-
-				if let Some(auth) = self.cache.find_authentication_at(id, admin.version()) {
-					return Ok(Some(auth));
-				}
-
-				if let Some(auth) =
-					CatalogStore::find_authentication(&mut Transaction::Admin(&mut *admin), id)?
-				{
-					warn!("Authentication '{}' found in storage but not in CatalogCache", id);
-					return Ok(Some(auth));
-				}
-
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(auth) = self.cache.find_authentication_at(id, qry.version()) {
-					return Ok(Some(auth));
-				}
-
-				if let Some(auth) =
-					CatalogStore::find_authentication(&mut Transaction::Query(&mut *qry), id)?
-				{
-					warn!("Authentication '{}' found in storage but not in CatalogCache", id);
-					return Ok(Some(auth));
-				}
-
-				Ok(None)
-			}
-			Transaction::Test(t) => {
-				if let Some(auth) = TransactionalAuthenticationChanges::find_authentication(t.inner, id)
-				{
-					return Ok(Some(auth.clone()));
-				}
-
-				if TransactionalAuthenticationChanges::is_authentication_deleted(t.inner, id) {
-					return Ok(None);
-				}
-
-				if let Some(auth) = self.cache.find_authentication_at(id, t.inner.version()) {
-					return Ok(Some(auth));
-				}
-
-				if let Some(auth) =
-					CatalogStore::find_authentication(&mut Transaction::Admin(&mut *t.inner), id)?
-				{
-					warn!("Authentication '{}' found in storage but not in CatalogCache", id);
-					return Ok(Some(auth));
-				}
-
-				Ok(None)
-			}
-		}
 	}
 
 	#[instrument(name = "catalog::authentication::find_by_identity_and_method", level = "trace", skip(self, txn))]

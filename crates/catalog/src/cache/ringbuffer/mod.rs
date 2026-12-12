@@ -31,20 +31,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_ringbuffer(&self, ringbuffer: RingBufferId) -> Option<RingBuffer> {
-		self.ringbuffers.get(&ringbuffer).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_ringbuffer_by_name(&self, namespace: NamespaceId, name: &str) -> Option<RingBuffer> {
-		self.ringbuffers_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let ringbuffer_id = *entry.value();
-			self.find_ringbuffer(ringbuffer_id)
-		})
-	}
-
 	pub fn set_ringbuffer(&self, id: RingBufferId, version: CommitVersion, ringbuffer: Option<RingBuffer>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.ringbuffers.get(&id)

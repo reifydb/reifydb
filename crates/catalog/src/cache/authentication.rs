@@ -29,13 +29,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_authentication(&self, id: AuthenticationId) -> Option<Authentication> {
-		self.authentications.get(&id).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
 	pub fn list_authentications_by_method_at(&self, method: &str, version: CommitVersion) -> Vec<Authentication> {
 		self.authentications
 			.iter()

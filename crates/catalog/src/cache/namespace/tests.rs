@@ -161,7 +161,7 @@ fn test_find_latest_namespace_by_name() {
 	let catalog = CatalogCache::new();
 	let namespace_id = NamespaceId::SYSTEM;
 
-	assert_eq!(catalog.find_namespace_by_name("test_namespace"), None);
+	assert_eq!(catalog.find_namespace_by_name_at("test_namespace", CommitVersion(u64::MAX)), None);
 
 	let namespace_v1 = create_test_namespace(namespace_id, "test_namespace");
 	let namespace_v2 = create_test_namespace(namespace_id, "renamed_namespace");
@@ -169,7 +169,7 @@ fn test_find_latest_namespace_by_name() {
 	catalog.set_namespace(namespace_id, CommitVersion(10), Some(namespace_v1));
 	catalog.set_namespace(namespace_id, CommitVersion(20), Some(namespace_v2.clone()));
 
-	assert_eq!(catalog.find_namespace_by_name("test_namespace"), None);
+	assert_eq!(catalog.find_namespace_by_name_at("test_namespace", CommitVersion(u64::MAX)), None);
 
-	assert_eq!(catalog.find_namespace_by_name("renamed_namespace"), Some(namespace_v2));
+	assert_eq!(catalog.find_namespace_by_name_at("renamed_namespace", CommitVersion(u64::MAX)), Some(namespace_v2));
 }

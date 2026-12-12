@@ -36,21 +36,6 @@ impl CatalogTrackProcedureChangeOperations for AdminTransaction {
 }
 
 impl TransactionalProcedureChanges for AdminTransaction {
-	fn find_procedure(&self, id: ProcedureId) -> Option<&Procedure> {
-		for change in self.changes.procedure.iter().rev() {
-			if let Some(procedure) = &change.post {
-				if procedure.id() == id {
-					return Some(procedure);
-				}
-			} else if let Some(procedure) = &change.pre
-				&& procedure.id() == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_procedure_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Procedure> {
 		for change in self.changes.procedure.iter().rev() {
 			if let Some(procedure) = &change.post {

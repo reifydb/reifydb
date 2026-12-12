@@ -11,9 +11,7 @@ use crate::interface::catalog::{
 		buffer::{QueueId, RingBufferId, SeriesId},
 		object::{TableId, ViewId},
 	},
-	table::Table,
-	view::View,
-	vtable::{VTable, VTableId},
+	vtable::VTableId,
 };
 
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash, Serialize, Deserialize)]
@@ -283,23 +281,6 @@ impl ObjectId {
 			ObjectId::Dictionary(dictionary) => ObjectId::dictionary(dictionary.0.wrapping_sub(1)),
 			ObjectId::Series(series) => ObjectId::series(series.0.wrapping_sub(1)),
 			ObjectId::Queue(queue) => ObjectId::queue(queue.0.wrapping_sub(1)),
-		}
-	}
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Object {
-	Table(Table),
-	View(View),
-	TableVirtual(VTable),
-}
-
-impl Object {
-	pub fn id(&self) -> ObjectId {
-		match self {
-			Object::Table(table) => table.id.into(),
-			Object::View(view) => view.id().into(),
-			Object::TableVirtual(vtable) => vtable.id.into(),
 		}
 	}
 }

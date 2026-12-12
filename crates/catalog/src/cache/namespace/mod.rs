@@ -30,13 +30,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_namespace_by_name(&self, namespace: &str) -> Option<Namespace> {
-		self.namespaces_by_name.get(namespace).and_then(|entry| {
-			let namespace_id = *entry.value();
-			self.find_namespace(namespace_id)
-		})
-	}
-
 	pub fn find_child_namespace_at(
 		&self,
 		parent_id: NamespaceId,
@@ -45,17 +38,6 @@ impl CatalogCache {
 	) -> Option<Namespace> {
 		self.namespaces.iter().find_map(|entry| {
 			let ns = entry.value().get(version)?;
-			if ns.local_name() == name && ns.parent_id() == parent_id {
-				Some(ns)
-			} else {
-				None
-			}
-		})
-	}
-
-	pub fn find_child_namespace(&self, parent_id: NamespaceId, name: &str) -> Option<Namespace> {
-		self.namespaces.iter().find_map(|entry| {
-			let ns = entry.value().get_latest()?;
 			if ns.local_name() == name && ns.parent_id() == parent_id {
 				Some(ns)
 			} else {

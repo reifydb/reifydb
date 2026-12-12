@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_series_propagates_to_materialized_cache() {
@@ -12,8 +12,8 @@ fn create_series_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let series = mat.find_series_by_name(ns.id(), "s").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let series = mat.find_series_by_name_at(ns.id(), "s", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(series.name, "s");
 	assert_eq!(series.namespace, ns.id());
 	assert_eq!(series.key.column(), "ts");

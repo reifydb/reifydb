@@ -25,10 +25,6 @@ impl Catalog {
 		Ok(None)
 	}
 
-	pub fn find_row_settings_latest(&self, storage: StorageId) -> Option<RowSettings> {
-		self.cache.find_row_settings(storage)
-	}
-
 	pub fn list_row_settings(&self) -> Vec<(StorageId, RowSettings)> {
 		self.cache
 			.row_settings

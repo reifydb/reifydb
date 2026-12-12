@@ -35,24 +35,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_windowed_view_group(&self, group: WindowedViewGroupId) -> Option<WindowedViewGroup> {
-		self.windowed_view_groups.get(&group).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_windowed_view_group_by_name(
-		&self,
-		namespace: NamespaceId,
-		name: &str,
-	) -> Option<WindowedViewGroup> {
-		self.windowed_view_groups_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let group_id = *entry.value();
-			self.find_windowed_view_group(group_id)
-		})
-	}
-
 	pub fn set_windowed_view_group(
 		&self,
 		id: WindowedViewGroupId,

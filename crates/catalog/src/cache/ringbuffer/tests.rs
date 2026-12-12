@@ -133,7 +133,7 @@ fn test_find_latest_ringbuffer() {
 	let rb_id = RingBufferId(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
-	assert_eq!(catalog.find_ringbuffer(rb_id), None);
+	assert_eq!(catalog.find_ringbuffer_at(rb_id, CommitVersion(u64::MAX)), None);
 
 	let rb_v1 = create_test_ringbuffer(rb_id, namespace_id, "rb_v1");
 	let mut rb_v2 = rb_v1.clone();
@@ -142,7 +142,7 @@ fn test_find_latest_ringbuffer() {
 	catalog.set_ringbuffer(rb_id, CommitVersion(10), Some(rb_v1));
 	catalog.set_ringbuffer(rb_id, CommitVersion(20), Some(rb_v2.clone()));
 
-	assert_eq!(catalog.find_ringbuffer(rb_id), Some(rb_v2));
+	assert_eq!(catalog.find_ringbuffer_at(rb_id, CommitVersion(u64::MAX)), Some(rb_v2));
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn test_find_latest_ringbuffer_by_name() {
 	let namespace_id = NamespaceId::SYSTEM;
 	let rb_id = RingBufferId(1);
 
-	assert_eq!(catalog.find_ringbuffer_by_name(namespace_id, "test_rb"), None);
+	assert_eq!(catalog.find_ringbuffer_by_name_at(namespace_id, "test_rb", CommitVersion(u64::MAX)), None);
 
 	let rb_v1 = create_test_ringbuffer(rb_id, namespace_id, "test_rb");
 	let mut rb_v2 = rb_v1.clone();
@@ -160,7 +160,10 @@ fn test_find_latest_ringbuffer_by_name() {
 	catalog.set_ringbuffer(rb_id, CommitVersion(10), Some(rb_v1));
 	catalog.set_ringbuffer(rb_id, CommitVersion(20), Some(rb_v2.clone()));
 
-	assert_eq!(catalog.find_ringbuffer_by_name(namespace_id, "test_rb"), None);
+	assert_eq!(catalog.find_ringbuffer_by_name_at(namespace_id, "test_rb", CommitVersion(u64::MAX)), None);
 
-	assert_eq!(catalog.find_ringbuffer_by_name(namespace_id, "renamed_rb"), Some(rb_v2));
+	assert_eq!(
+		catalog.find_ringbuffer_by_name_at(namespace_id, "renamed_rb", CommitVersion(u64::MAX)),
+		Some(rb_v2)
+	);
 }

@@ -31,20 +31,6 @@ impl CatalogCache {
 		})
 	}
 
-	pub fn find_source(&self, source: SourceId) -> Option<Source> {
-		self.sources.get(&source).and_then(|entry| {
-			let multi = entry.value();
-			multi.get_latest()
-		})
-	}
-
-	pub fn find_source_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Source> {
-		self.sources_by_name.get(&(namespace, name.to_string())).and_then(|entry| {
-			let object_id = *entry.value();
-			self.find_source(object_id)
-		})
-	}
-
 	pub fn set_source(&self, id: SourceId, version: CommitVersion, source: Option<Source>) {
 		let _guard = self.write_lock.lock();
 		if let Some(entry) = self.sources.get(&id)

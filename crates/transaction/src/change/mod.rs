@@ -16,7 +16,7 @@ use reifydb_core::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::ColumnBlockId,
 			connector::{BindingId, SinkId, SourceId},
-			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 		identity::{
@@ -150,8 +150,6 @@ pub trait TransactionalTableChanges {
 }
 
 pub trait TransactionalProcedureChanges {
-	fn find_procedure(&self, id: ProcedureId) -> Option<&Procedure>;
-
 	fn find_procedure_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Procedure>;
 
 	fn is_procedure_deleted(&self, id: ProcedureId) -> bool;
@@ -180,16 +178,12 @@ pub trait TransactionalQueueChanges {
 }
 
 pub trait TransactionalRelationshipChanges {
-	fn find_relationship(&self, id: RelationshipId) -> Option<&Relationship>;
-
 	fn find_relationship_by_name(
 		&self,
 		namespace: NamespaceId,
 		source_table: TableId,
 		name: &str,
 	) -> Option<&Relationship>;
-
-	fn is_relationship_deleted(&self, id: RelationshipId) -> bool;
 
 	fn is_relationship_deleted_by_name(&self, namespace: NamespaceId, source_table: TableId, name: &str) -> bool;
 }
@@ -265,8 +259,6 @@ pub trait TransactionalRoleChanges {
 }
 
 pub trait TransactionalAuthenticationChanges {
-	fn find_authentication(&self, id: AuthenticationId) -> Option<&Authentication>;
-
 	fn find_authentication_by_identity_and_method(
 		&self,
 		identity: IdentityId,
@@ -293,8 +285,6 @@ pub trait TransactionalGrantedRoleChanges {
 }
 
 pub trait TransactionalIdentityAttributeChanges {
-	fn find_identity_attribute(&self, id: IdentityAttributeId) -> Option<&IdentityAttribute>;
-
 	fn find_identity_attribute_by_name(&self, name: &str) -> Option<&IdentityAttribute>;
 
 	fn is_identity_attribute_deleted(&self, id: IdentityAttributeId) -> bool;

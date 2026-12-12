@@ -68,10 +68,6 @@ impl TransactionalGrantedRoleChanges for QueryTransaction {
 }
 
 impl TransactionalIdentityAttributeChanges for QueryTransaction {
-	fn find_identity_attribute(&self, _id: IdentityAttributeId) -> Option<&IdentityAttribute> {
-		None
-	}
-
 	fn find_identity_attribute_by_name(&self, _name: &str) -> Option<&IdentityAttribute> {
 		None
 	}
@@ -139,10 +135,6 @@ impl TransactionalAuthenticationMethodChanges for QueryTransaction {
 }
 
 impl TransactionalAuthenticationChanges for QueryTransaction {
-	fn find_authentication(&self, _id: AuthenticationId) -> Option<&Authentication> {
-		None
-	}
-
 	fn find_authentication_by_identity_and_method(
 		&self,
 		_identity: IdentityId,

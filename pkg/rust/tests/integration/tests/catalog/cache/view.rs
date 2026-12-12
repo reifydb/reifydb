@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_view_propagates_to_materialized_cache() {
@@ -13,8 +13,8 @@ fn create_view_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let view = mat.find_view_by_name(ns.id(), "v").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let view = mat.find_view_by_name_at(ns.id(), "v", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(view.name(), "v");
 	assert_eq!(view.namespace(), ns.id());
 }

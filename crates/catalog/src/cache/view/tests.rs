@@ -228,7 +228,7 @@ fn test_find_latest_view_by_name() {
 	let namespace_id = NamespaceId::SYSTEM;
 	let view_id = ViewId(1);
 
-	assert_eq!(catalog.find_view_by_name(namespace_id, "test_view"), None);
+	assert_eq!(catalog.find_view_by_name_at(namespace_id, "test_view", CommitVersion(u64::MAX)), None);
 
 	let view_v1 = create_test_view(view_id, namespace_id, "test_view");
 	let mut view_v2 = view_v1.clone();
@@ -237,7 +237,7 @@ fn test_find_latest_view_by_name() {
 	catalog.set_view(view_id, CommitVersion(10), Some(view_v1));
 	catalog.set_view(view_id, CommitVersion(20), Some(view_v2.clone()));
 
-	assert_eq!(catalog.find_view_by_name(namespace_id, "test_view"), None);
+	assert_eq!(catalog.find_view_by_name_at(namespace_id, "test_view", CommitVersion(u64::MAX)), None);
 
-	assert_eq!(catalog.find_view_by_name(namespace_id, "renamed_view"), Some(view_v2));
+	assert_eq!(catalog.find_view_by_name_at(namespace_id, "renamed_view", CommitVersion(u64::MAX)), Some(view_v2));
 }

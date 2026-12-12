@@ -125,8 +125,11 @@ fn dictionary_decode_is_served_from_the_cache_across_transactions() {
 	engine.admin("CREATE NAMESPACE test");
 	engine.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("test").expect("namespace");
-	let dictionary = catalog.cache().find_dictionary_by_name(namespace.id(), "syms").expect("dictionary syms");
+	let namespace = catalog.cache().find_namespace_by_name_at("test", CommitVersion(u64::MAX)).expect("namespace");
+	let dictionary = catalog
+		.cache()
+		.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+		.expect("dictionary syms");
 
 	let single = engine.begin_admin(IdentityId::system()).unwrap().single.clone();
 
@@ -250,8 +253,8 @@ fn stored(txn: &DeferredTransaction) -> Vec<EncodedBytes> {
 fn syms(engine: &TestEngine, name: &str) -> Dictionary {
 	engine.admin(&format!("CREATE DICTIONARY test::{name} FOR utf8 AS uint16"));
 	let catalog = engine.inner().catalog();
-	let namespace = catalog.cache().find_namespace_by_name("test").expect("namespace");
-	catalog.cache().find_dictionary_by_name(namespace.id(), name).expect("dictionary")
+	let namespace = catalog.cache().find_namespace_by_name_at("test", CommitVersion(u64::MAX)).expect("namespace");
+	catalog.cache().find_dictionary_by_name_at(namespace.id(), name, CommitVersion(u64::MAX)).expect("dictionary")
 }
 
 fn interned(engine: &TestEngine, dictionary: &Dictionary, values: &[&str]) -> Vec<DictionaryEntryId> {

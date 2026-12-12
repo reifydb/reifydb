@@ -88,58 +88,6 @@ impl ProcedureToCreate {
 }
 
 impl Catalog {
-	#[instrument(name = "catalog::procedure::find", level = "trace", skip(self, txn))]
-	pub fn find_procedure(
-		&self,
-		txn: &mut Transaction<'_>,
-		id: ProcedureId,
-	) -> Result<Option<Procedure>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(procedure) = self.cache.find_procedure_at(id, cmd.version()) {
-					return Ok(Some(procedure));
-				}
-				Ok(None)
-			}
-			Transaction::Admin(admin) => {
-				if let Some(procedure) = TransactionalProcedureChanges::find_procedure(admin, id) {
-					return Ok(Some(procedure.clone()));
-				}
-
-				if TransactionalProcedureChanges::is_procedure_deleted(admin, id) {
-					return Ok(None);
-				}
-
-				if let Some(procedure) = self.cache.find_procedure_at(id, admin.version()) {
-					return Ok(Some(procedure));
-				}
-
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(procedure) = self.cache.find_procedure_at(id, qry.version()) {
-					return Ok(Some(procedure));
-				}
-				Ok(None)
-			}
-			Transaction::Test(t) => {
-				if let Some(procedure) = TransactionalProcedureChanges::find_procedure(t.inner, id) {
-					return Ok(Some(procedure.clone()));
-				}
-
-				if TransactionalProcedureChanges::is_procedure_deleted(t.inner, id) {
-					return Ok(None);
-				}
-
-				if let Some(procedure) = self.cache.find_procedure_at(id, t.inner.version()) {
-					return Ok(Some(procedure));
-				}
-
-				Ok(None)
-			}
-		}
-	}
-
 	#[instrument(name = "catalog::procedure::find_by_name", level = "trace", skip(self, txn, name))]
 	pub fn find_procedure_by_name(
 		&self,

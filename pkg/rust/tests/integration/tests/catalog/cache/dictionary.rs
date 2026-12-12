@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{testing::db::TestDb, value::value::value_type::ValueType};
+use reifydb::{core::common::CommitVersion, testing::db::TestDb, value::value::value_type::ValueType};
 
 #[test]
 fn create_dictionary_propagates_to_materialized_cache() {
@@ -12,8 +12,8 @@ fn create_dictionary_propagates_to_materialized_cache() {
 
 	let cat = db.catalog();
 	let mat = cat.cache();
-	let ns = mat.find_namespace_by_name("demo").unwrap();
-	let dict = mat.find_dictionary_by_name(ns.id(), "d").unwrap();
+	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
+	let dict = mat.find_dictionary_by_name_at(ns.id(), "d", CommitVersion(u64::MAX)).unwrap();
 	assert_eq!(dict.name, "d");
 	assert_eq!(dict.namespace, ns.id());
 	assert_eq!(dict.value_type, ValueType::Utf8);

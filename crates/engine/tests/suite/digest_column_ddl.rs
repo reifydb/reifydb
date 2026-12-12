@@ -60,11 +60,15 @@ fn optional(inner: ValueType) -> TypeSpec {
 }
 
 fn test_namespace(catalog: &CatalogCache) -> NamespaceId {
-	catalog.find_namespace_by_name("test").expect("namespace test is in the catalog").id()
+	catalog.find_namespace_by_name_at("test", CommitVersion(u64::MAX))
+		.expect("namespace test is in the catalog")
+		.id()
 }
 
 fn table_types(catalog: &CatalogCache, table: &str) -> Vec<(String, TypeSpec)> {
-	let table = catalog.find_table_by_name(test_namespace(catalog), table).expect("table is in the catalog");
+	let table = catalog
+		.find_table_by_name_at(test_namespace(catalog), table, CommitVersion(u64::MAX))
+		.expect("table is in the catalog");
 	table.columns.iter().map(|c| (c.name.clone(), constraint_type(&c.constraint))).collect()
 }
 
@@ -256,16 +260,16 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
-		let table = catalog.find_table_by_name(ns, "src").unwrap();
+		let table = catalog.find_table_by_name_at(ns, "src", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(&table.columns, "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
 		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint16, 1_000)));
-		let view = catalog.find_view_by_name(ns, "dv").unwrap();
+		let view = catalog.find_view_by_name_at(ns, "dv", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(view.columns(), "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
-		let ringbuffer = catalog.find_ringbuffer_by_name(ns, "rb").unwrap();
+		let ringbuffer = catalog.find_ringbuffer_by_name_at(ns, "rb", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(&ringbuffer.columns, "lat"), TypeSpec::bare(digest(ValueType::Int64, 50_000)));
-		let series = catalog.find_series_by_name(ns, "s").unwrap();
+		let series = catalog.find_series_by_name_at(ns, "s", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(&series.columns, "lat"), TypeSpec::bare(digest(ValueType::Duration, 100_000)));
-		let queue = catalog.find_queue_by_name(ns, "q").unwrap();
+		let queue = catalog.find_queue_by_name_at(ns, "q", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(&queue.columns, "lat"), TypeSpec::bare(digest(ValueType::Float32, 20_000)));
 	}
 }
@@ -294,7 +298,7 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 			("ev", TypeConstraint::of(digest(ValueType::Uint64, 30_000))),
 			("tg", TypeConstraint::optional_of(digest(ValueType::Duration, 40_000))),
 		] {
-			let found = catalog.find_sumtype_by_name(ns, sumtype).unwrap();
+			let found = catalog.find_sumtype_by_name_at(ns, sumtype, CommitVersion(u64::MAX)).unwrap();
 			assert_eq!(found.variants[0].fields[0].field_type, expected);
 		}
 	}
