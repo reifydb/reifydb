@@ -7,7 +7,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_profiler::record::AggregateRecord;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, duration::Duration},
+	value::{Value, datetime::DateTime, duration::Duration, value_type::ValueType},
 };
 
 use crate::framework::{
@@ -34,8 +34,12 @@ pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<(
 				Value::DateTime(now),
 				Value::utf8(record.category.name()),
 				Value::utf8(record.span_name.as_str()),
-				record.dimensions.first().map_or(Value::none(), |value| Value::utf8(value.as_str())),
-				record.dimensions.get(1).map_or(Value::none(), |value| Value::utf8(value.as_str())),
+				record.dimensions
+					.first()
+					.map_or(Value::none_of(ValueType::Utf8), |value| Value::utf8(value.as_str())),
+				record.dimensions
+					.get(1)
+					.map_or(Value::none_of(ValueType::Utf8), |value| Value::utf8(value.as_str())),
 				Value::uint64(record.calls),
 				Value::Duration(record.total()),
 				Value::Duration(percentiles.p50),

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Reverse, collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use reifydb_profiler::{
-	category::ProfilerCategory,
 	intern::DimInterner,
 	percentile::PercentileHistogram,
 	record::{AggregateRecord, SpanIdent, extras::Extras},
@@ -59,13 +58,6 @@ impl ProfilerAccumulator {
 		self.instruments.accumulator_size.set(self.records.len() as f64);
 	}
 
-	pub fn top_n(&self, category: ProfilerCategory, n: usize) -> Vec<AggregateRecord> {
-		let mut filtered: Vec<&AggregateRecord> =
-			self.records.values().filter(|r| r.category == category).collect();
-		filtered.sort_by_key(|r| Reverse(r.total_us));
-		filtered.into_iter().take(n).cloned().collect()
-	}
-
 	pub fn all(&self) -> Vec<AggregateRecord> {
 		self.records.values().cloned().collect()
 	}
@@ -92,14 +84,6 @@ impl ProfilerAccumulator {
 		}
 		self.records.insert(ident, record);
 		self.instruments.accumulator_size.set(self.records.len() as f64);
-	}
-
-	pub fn len(&self) -> usize {
-		self.records.len()
-	}
-
-	pub fn is_empty(&self) -> bool {
-		self.records.is_empty()
 	}
 
 	fn evict_lfu(&mut self) {
