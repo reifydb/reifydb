@@ -186,7 +186,9 @@ impl SeriesMaterializationActor {
 						deferred = true;
 						continue;
 					}
-					self.materialize_bucket(series, scope, &bucket)?;
+					if !self.materialize_bucket(series, scope, &bucket, now)? {
+						deferred = true;
+					}
 				}
 			}
 			if !deferred {

@@ -26,7 +26,7 @@ use reifydb_engine::vm::volcano::{
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_store_column::{
 	block::BlockData,
-	bucket::Bucket,
+	bucket::{Bucket, is_closed},
 	device::BlockFileKey,
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
 };
@@ -63,14 +63,18 @@ impl SeriesMaterializationActor {
 		series: &Series,
 		scope: PartitionScope<'_>,
 		bucket: &Bucket,
-	) -> Result<(), ValueError> {
+		now: DateTime,
+	) -> Result<bool, ValueError> {
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
+		if !self.is_still_closed(series, scope.partition, bucket, now)? {
+			return Ok(false);
+		}
 		let resolved_series = self.resolve_series_target(&mut Transaction::Admin(&mut admin), series)?;
 		let tags = self.bucket_scan_tags(&mut Transaction::Admin(&mut admin), series)?;
 		let Some((columns, newest_updated_at)) =
 			self.scan_bucket_columns(&mut admin, resolved_series, scope.partition, series, bucket, &tags)?
 		else {
-			return Ok(());
+			return Ok(true);
 		};
 
 		let storage = StorageId::series(series.id);
@@ -122,7 +126,26 @@ impl SeriesMaterializationActor {
 			Arc::new(data),
 			newest_updated_at,
 		)?;
-		commit_admin(admin)
+		commit_admin(admin)?;
+		Ok(true)
+	}
+
+	#[inline]
+	fn is_still_closed(
+		&self,
+		series: &Series,
+		partition: Partition,
+		bucket: &Bucket,
+		now: DateTime,
+	) -> Result<bool, ValueError> {
+		let mut query = self.engine.begin_query(IdentityId::system())?;
+		let latest = self
+			.engine
+			.catalog()
+			.find_series_metadata(&mut Transaction::Query(&mut query), series.id, &[partition])?
+			.pop()
+			.flatten();
+		Ok(latest.is_some_and(|metadata| is_closed(bucket, series, &metadata, now, self.seal_delay)))
 	}
 
 	#[inline]
