@@ -62,3 +62,5 @@ a.call.chip.on, a.call.chip:hover { background:var(--ann); color:#fff; }
 .arr { color:var(--mute); }
 .card.dim { opacity:.3; transition:opacity .15s; }
 .card { transition:opacity .15s; }
+.cl.linked > span { background:color-mix(in srgb, var(--lc) 16%, transparent); }
+.cl.linked > .ln { color:var(--lc); font-weight:600; }

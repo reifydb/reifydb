@@ -5,7 +5,7 @@ import {Application, BitmapFont, BitmapText, Container, Graphics} from 'pixi.js'
 import type {Camera, Rect} from './camera'
 
 type Card = {c: Container, box: Graphics, name: BitmapText, w: number, h: number}
-export type Edge = {from: number, to: number, dy: number, dyTo: number}
+export type Edge = {from: number, to: number, dy: number, dyTo: number, color: number}
 export type Look = {trail: Map<Edge, number>, focus: number | null, bright: Set<number>}
 
 export async function createScene(host: HTMLElement, rects: Rect[]) {
@@ -56,9 +56,9 @@ export async function createScene(host: HTMLElement, rects: Rect[]) {
         const step = look.trail.get(e)
         const touch = look.focus !== null && (e.from === look.focus || e.to === look.focus)
         const stroke = step !== undefined ? {width: 3.5, color: 0xe8590c, alpha: 1}
-            : touch ? {width: 2.5, color: 0x7048e8, alpha: 1}
-            : look.focus !== null ? {width: 1.5, color: 0x7048e8, alpha: 0.12}
-            : {width: 1.5, color: 0x7048e8, alpha: 0.6}
+            : touch ? {width: 2.5, color: e.color, alpha: 1}
+            : look.focus !== null ? {width: 1.5, color: e.color, alpha: 0.12}
+            : {width: 1.5, color: e.color, alpha: 0.8}
         g.clear().moveTo(x1, y1).bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2).stroke(stroke)
     }
     function drawLabels() {

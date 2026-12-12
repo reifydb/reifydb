@@ -12,7 +12,9 @@ import {createScene, type Edge} from './scene'
 type Caller = {from: string, line: number, isTest: boolean}
 type Section = {loaded: Loaded, callers: Caller[]}
 type Node = {file: string, lane: number, rect: Rect, gone: boolean, sections: Map<string, Section>, open: Nested}
-type Link = {from: number, to: number, dy: number, dyTo: number, path: string, line: number, toFn: string}
+type Link = {from: number, to: number, dy: number, dyTo: number, color: number, path: string, line: number, toFn: string}
+const PALETTE = [0x7048e8, 0x1c7ed6, 0x0ca678, 0xd6336c, 0xae3ec9, 0x1098ad, 0x37b24d, 0x4263eb]
+const TRAIL = 0xe8590c
 type Step = {node: number, fn: string}
 
 const host = document.getElementById('host')!
@@ -39,6 +41,7 @@ async function start() {
     let cursor = -1
     let focus: number | null = null
     let lookBright = new Set<number>()
+    let trailSet = new Set<Edge>()
 
     function record(node: number, fn: string) {
         steps.splice(cursor + 1)
@@ -74,6 +77,8 @@ async function start() {
             }
         }
         lookBright = bright
+        trailSet = new Set(trail.keys())
+        for (const [id, el] of near.live) paintRows(id, el)
         scene.setLook({trail, focus, bright})
         for (const [id, el] of near.live) el.classList.toggle('dim', focus !== null && !bright.has(id))
         crumbs.innerHTML = steps.map((st, k) =>
@@ -113,7 +118,19 @@ async function start() {
     const linkEl = (el: HTMLElement, l: Link) =>
         el.querySelector<HTMLElement>(`a.call[data-path="${CSS.escape(l.path)}"][data-line="${l.line}"][data-to="${CSS.escape(l.toFn)}"]`)
 
+    function paintRows(i: number, el: HTMLElement) {
+        for (const r of el.querySelectorAll<HTMLElement>('.cl.linked')) { r.classList.remove('linked'); r.style.removeProperty('--lc') }
+        for (const l of links) {
+            if (l.from !== i) continue
+            const row = linkEl(el, l)?.closest<HTMLElement>('.cl')
+            if (!row) continue
+            row.classList.add('linked')
+            row.style.setProperty('--lc', '#' + (trailSet.has(l) ? TRAIL : l.color).toString(16).padStart(6, '0'))
+        }
+    }
+
     function measure(i: number, el: HTMLElement) {
+        paintRows(i, el)
         const r = rects[i]!, z = cam.c.z, box = el.getBoundingClientRect()
         let moved = Math.abs(r.w - el.offsetWidth) >= 1 || Math.abs(r.h - el.offsetHeight) >= 1
         r.w = el.offsetWidth; r.h = el.offsetHeight
@@ -181,10 +198,11 @@ async function start() {
         return i
     }
 
-    function connect(l: Omit<Link, 'dy' | 'dyTo'>) {
+    let hue = 0
+    function connect(l: Omit<Link, 'dy' | 'dyTo' | 'color'>) {
         if (l.from === l.to) return
         if (links.some(x => x.from === l.from && x.to === l.to && x.line === l.line && x.path === l.path && x.toFn === l.toFn)) return
-        links.push({...l, dy: 20, dyTo: 20})
+        links.push({...l, dy: 20, dyTo: 20, color: PALETTE[hue++ % PALETTE.length]!})
     }
 
     function closeSection(i: number, fnId: string) {
@@ -238,7 +256,7 @@ async function start() {
             return
         }
         const to = a.dataset.to!, path = a.dataset.path!, line = Number(a.dataset.line)
-        if (e.ctrlKey || e.metaKey) {
+        if ((e.ctrlKey || e.metaKey) && !a.closest('.nest')) {
             const there = nodeOf(to)
             if (there >= 0) { follow(there, to); record(there, to); return }
             const z = cam.c.z, dy = (a.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / z
