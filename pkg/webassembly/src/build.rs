@@ -77,6 +77,7 @@ impl WasmDB {
 			PoolConfig {
 				coordination_threads: 1,
 				flow_threads: 1,
+				subscription_threads: 1,
 				maintenance_threads: 1,
 				task_threads: 1,
 				compute_threads: 1,

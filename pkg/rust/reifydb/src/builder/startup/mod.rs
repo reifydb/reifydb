@@ -22,6 +22,7 @@ const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::ThreadsAsync,
 	ConfigKey::ThreadsCoordination,
 	ConfigKey::ThreadsFlow,
+	ConfigKey::ThreadsSubscription,
 	ConfigKey::ThreadsTask,
 	ConfigKey::ThreadsCompute,
 	ConfigKey::ThreadsMaintenance,
@@ -107,6 +108,7 @@ pub(crate) fn resolve_startup_configs(
 	let pools = PoolConfig {
 		coordination_threads: threads(ConfigKey::ThreadsCoordination),
 		flow_threads: threads(ConfigKey::ThreadsFlow),
+		subscription_threads: threads(ConfigKey::ThreadsSubscription),
 		maintenance_threads: threads(ConfigKey::ThreadsMaintenance),
 		task_threads: threads(ConfigKey::ThreadsTask),
 		compute_threads: threads(ConfigKey::ThreadsCompute),

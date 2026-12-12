@@ -27,6 +27,8 @@ pub struct PoolConfig {
 
 	pub flow_threads: usize,
 
+	pub subscription_threads: usize,
+
 	pub maintenance_threads: usize,
 
 	pub task_threads: usize,
@@ -41,6 +43,7 @@ impl Default for PoolConfig {
 		Self {
 			coordination_threads: 2,
 			flow_threads: 2,
+			subscription_threads: 2,
 			maintenance_threads: 1,
 			task_threads: 2,
 			compute_threads: 2,
@@ -54,6 +57,7 @@ impl PoolConfig {
 		Self {
 			coordination_threads: 1,
 			flow_threads: 1,
+			subscription_threads: 1,
 			maintenance_threads: 1,
 			task_threads: 1,
 			compute_threads: 1,

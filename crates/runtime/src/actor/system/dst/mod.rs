@@ -310,6 +310,10 @@ impl ActorSystem {
 		self.spawn_coordination(name, actor)
 	}
 
+	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_coordination(name, actor)
+	}
+
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
 		self.spawn_coordination(name, actor)
 	}

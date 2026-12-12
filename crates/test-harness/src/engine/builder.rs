@@ -203,6 +203,7 @@ fn make_test_runtime(mock_clock: &MockClock) -> Runtime {
 	let pools = PoolConfig {
 		coordination_threads: 2,
 		flow_threads: 2,
+		subscription_threads: 2,
 		maintenance_threads: 1,
 		task_threads: 2,
 		compute_threads: 2,

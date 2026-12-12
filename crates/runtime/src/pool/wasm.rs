@@ -42,6 +42,10 @@ impl Pools {
 	pub fn flow_thread_count(&self) -> usize {
 		1
 	}
+
+	pub fn subscription_thread_count(&self) -> usize {
+		1
+	}
 }
 
 #[derive(Clone)]

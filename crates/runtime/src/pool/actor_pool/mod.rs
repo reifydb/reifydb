@@ -20,6 +20,7 @@ use crate::sync::{condvar::Condvar, mutex::Mutex};
 
 pub(crate) const COORDINATION_BATCH_SIZE: usize = 64;
 pub(crate) const FLOW_BATCH_SIZE: usize = 8;
+pub(crate) const SUBSCRIPTION_BATCH_SIZE: usize = 8;
 #[cfg(not(reifydb_loom))]
 pub(crate) const EPHEMERAL_BATCH_SIZE: usize = 64;
 
@@ -193,14 +194,21 @@ impl WorkerGroup {
 pub(crate) struct ActorPool {
 	coordination: WorkerGroup,
 	flow: WorkerGroup,
+	subscription: WorkerGroup,
 	maintenance: WorkerGroup,
 }
 
 impl ActorPool {
-	pub(crate) fn new(coordination_threads: usize, flow_threads: usize, maintenance_threads: usize) -> Self {
+	pub(crate) fn new(
+		coordination_threads: usize,
+		flow_threads: usize,
+		subscription_threads: usize,
+		maintenance_threads: usize,
+	) -> Self {
 		Self {
 			coordination: WorkerGroup::new(coordination_threads, "coordination", COORDINATION_BATCH_SIZE),
 			flow: WorkerGroup::new(flow_threads, "flow", FLOW_BATCH_SIZE),
+			subscription: WorkerGroup::new(subscription_threads, "subscription", SUBSCRIPTION_BATCH_SIZE),
 			maintenance: WorkerGroup::new(
 				maintenance_threads.max(1),
 				"maintenance",
@@ -217,6 +225,10 @@ impl ActorPool {
 		&self.flow
 	}
 
+	pub(crate) fn subscription(&self) -> &WorkerGroup {
+		&self.subscription
+	}
+
 	pub(crate) fn maintenance(&self) -> &WorkerGroup {
 		&self.maintenance
 	}
@@ -224,6 +236,7 @@ impl ActorPool {
 	pub(crate) fn shutdown(&self) {
 		self.coordination.shutdown_and_join();
 		self.flow.shutdown_and_join();
+		self.subscription.shutdown_and_join();
 		self.maintenance.shutdown_and_join();
 	}
 }

@@ -204,6 +204,11 @@ impl ConfigKey {
 				 materialized-view flow execution); pinned dispatch. \
 				 Must be >= 1. Changes require restart."
 			}
+			ConfigKey::ThreadsSubscription => {
+				"Number of worker threads for the subscription group (long-lived actors that load, \
+				 read and fan out committed changes to ephemeral subscriptions); pinned dispatch. \
+				 Must be >= 1. Changes require restart."
+			}
 			ConfigKey::ThreadsTask => {
 				"Number of worker threads for the task pool (short-lived work: per-request \
 				 actors and one-shot jobs). Must be >= 1. Changes require restart."
@@ -219,7 +224,7 @@ impl ConfigKey {
 			}
 			ConfigKey::EphemeralSubscriptionWorkerThreads => {
 				"Number of subscription worker actors that fan out committed changes to ephemeral \
-				 ephemeral_subscriptions in parallel. 0 means auto (size to the system thread pool). Higher values \
+				 ephemeral_subscriptions in parallel. 0 means auto (size to the subscription thread pool). Higher values \
 				 raise fan-out parallelism for many concurrent subscriptions. Changes require restart."
 			}
 			ConfigKey::MetricsFlushInterval => {
@@ -301,6 +306,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsAsync => true,
 			ConfigKey::ThreadsCoordination => true,
 			ConfigKey::ThreadsFlow => true,
+			ConfigKey::ThreadsSubscription => true,
 			ConfigKey::ThreadsTask => true,
 			ConfigKey::ThreadsCompute => true,
 			ConfigKey::ThreadsMaintenance => true,
@@ -360,6 +366,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsAsync => &[ValueType::Uint16],
 			ConfigKey::ThreadsCoordination => &[ValueType::Uint16],
 			ConfigKey::ThreadsFlow => &[ValueType::Uint16],
+			ConfigKey::ThreadsSubscription => &[ValueType::Uint16],
 			ConfigKey::ThreadsTask => &[ValueType::Uint16],
 			ConfigKey::ThreadsCompute => &[ValueType::Uint16],
 			ConfigKey::ThreadsMaintenance => &[ValueType::Uint16],
@@ -419,6 +426,7 @@ impl ConfigKey {
 			ConfigKey::ThreadsAsync => false,
 			ConfigKey::ThreadsCoordination => false,
 			ConfigKey::ThreadsFlow => false,
+			ConfigKey::ThreadsSubscription => false,
 			ConfigKey::ThreadsTask => false,
 			ConfigKey::ThreadsCompute => false,
 			ConfigKey::ThreadsMaintenance => false,

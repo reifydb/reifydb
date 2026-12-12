@@ -154,6 +154,7 @@ fn turn_order(batch: Option<usize>) -> Vec<&'static str> {
 	let system = ActorSystem::new(
 		Pools::new(PoolConfig {
 			flow_threads: 1,
+			subscription_threads: 1,
 			..PoolConfig::default()
 		}),
 		Clock::Real,

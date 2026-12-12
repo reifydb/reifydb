@@ -137,7 +137,7 @@ impl EphemeralSubscriptionSubsystem {
 		let start = engine.current_version()?;
 		let wal = engine.multi().wal().clone();
 		let start_lsn = released_lsn(&wal);
-		let loader_handle = spawner.spawn_coordination(
+		let loader_handle = spawner.spawn_subscription(
 			"sub-subscription-ephemeral-loader",
 			CommitLoader::new(
 				Arc::new(WalCommitLog::new(wal, EPHEMERAL_SUBSCRIPTION_READER)),
@@ -161,7 +161,7 @@ impl EphemeralSubscriptionSubsystem {
 			start_lsn,
 			loader_handle.actor_ref().clone(),
 		);
-		let handle = spawner.spawn_coordination("sub-subscription-ephemeral-reader", reader);
+		let handle = spawner.spawn_subscription("sub-subscription-ephemeral-reader", reader);
 		let _ = reader_ref.set(handle.actor_ref().clone());
 
 		Ok(Self {
@@ -192,7 +192,7 @@ impl EphemeralSubscriptionSubsystem {
 		}
 		let configured = catalog.get_config_uint16(ConfigKey::EphemeralSubscriptionWorkerThreads) as usize;
 		if configured == 0 {
-			spawner.pools().coordination_thread_count()
+			spawner.pools().subscription_thread_count()
 		} else {
 			configured
 		}
@@ -241,7 +241,7 @@ impl EphemeralSubscriptionSubsystem {
 				store.clone(),
 				delivery.clone(),
 			);
-			let handle = spawner.spawn_coordination(&worker_name(i), worker);
+			let handle = spawner.spawn_subscription(&worker_name(i), worker);
 			workers.push(handle.actor_ref().clone());
 			worker_handles.push(handle);
 		}

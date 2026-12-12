@@ -55,6 +55,10 @@ impl ActorSpawner {
 		self.system().spawn_flow(name, actor)
 	}
 
+	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.system().spawn_subscription(name, actor)
+	}
+
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
 		self.system().spawn_maintenance(name, actor)
 	}

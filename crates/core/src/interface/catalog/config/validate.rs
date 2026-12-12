@@ -231,6 +231,10 @@ impl ConfigKey {
 				Value::Uint16(0) => Err("THREADS_FLOW must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
+			ConfigKey::ThreadsSubscription => match value {
+				Value::Uint16(0) => Err("THREADS_SUBSCRIPTION must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::ThreadsTask => match value {
 				Value::Uint16(0) => Err("THREADS_TASK must be greater than zero".to_string()),
 				_ => Ok(()),

@@ -170,6 +170,9 @@ pub mod threads {
 	pub const FLOW: u16 = 2;
 	pub const FLOW_TESTING: u16 = 2;
 
+	pub const SUBSCRIPTION: u16 = 2;
+	pub const SUBSCRIPTION_TESTING: u16 = 2;
+
 	pub const TASK: u16 = 2;
 	pub const TASK_TESTING: u16 = 1;
 

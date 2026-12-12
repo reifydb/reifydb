@@ -91,7 +91,7 @@ fn test_query_memory_limit_requires_restart_and_optional() {
 #[test]
 fn test_all_contains_every_compact_key_and_has_expected_len() {
 	let all = ConfigKey::all();
-	assert_eq!(all.len(), 54);
+	assert_eq!(all.len(), 55);
 	assert!(all.contains(&ConfigKey::FlowLookupTrackerEntries));
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
@@ -122,6 +122,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::ThreadsAsync));
 	assert!(all.contains(&ConfigKey::ThreadsCoordination));
 	assert!(all.contains(&ConfigKey::ThreadsFlow));
+	assert!(all.contains(&ConfigKey::ThreadsSubscription));
 	assert!(all.contains(&ConfigKey::ThreadsTask));
 	assert!(all.contains(&ConfigKey::ThreadsCompute));
 	assert!(all.contains(&ConfigKey::ThreadsMaintenance));
@@ -302,12 +303,14 @@ fn test_threads_keys_round_trip() {
 	assert_eq!("THREADS_ASYNC".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsAsync);
 	assert_eq!("THREADS_COORDINATION".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsCoordination);
 	assert_eq!("THREADS_FLOW".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsFlow);
+	assert_eq!("THREADS_SUBSCRIPTION".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsSubscription);
 	assert_eq!("THREADS_TASK".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsTask);
 	assert_eq!("THREADS_COMPUTE".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsCompute);
 	assert_eq!("THREADS_MAINTENANCE".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsMaintenance);
 	assert_eq!(format!("{}", ConfigKey::ThreadsAsync), "THREADS_ASYNC");
 	assert_eq!(format!("{}", ConfigKey::ThreadsCoordination), "THREADS_COORDINATION");
 	assert_eq!(format!("{}", ConfigKey::ThreadsFlow), "THREADS_FLOW");
+	assert_eq!(format!("{}", ConfigKey::ThreadsSubscription), "THREADS_SUBSCRIPTION");
 	assert_eq!(format!("{}", ConfigKey::ThreadsTask), "THREADS_TASK");
 	assert_eq!(format!("{}", ConfigKey::ThreadsCompute), "THREADS_COMPUTE");
 	assert_eq!(format!("{}", ConfigKey::ThreadsMaintenance), "THREADS_MAINTENANCE");
@@ -318,6 +321,7 @@ fn test_threads_defaults() {
 	assert_eq!(ConfigKey::ThreadsAsync.production_value(), Value::Uint16(1));
 	assert_eq!(ConfigKey::ThreadsCoordination.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsFlow.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsSubscription.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsTask.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsCompute.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsMaintenance.production_value(), Value::Uint16(1));
@@ -329,6 +333,7 @@ fn test_threads_reject_zero() {
 		ConfigKey::ThreadsAsync,
 		ConfigKey::ThreadsCoordination,
 		ConfigKey::ThreadsFlow,
+		ConfigKey::ThreadsSubscription,
 		ConfigKey::ThreadsTask,
 		ConfigKey::ThreadsCompute,
 		ConfigKey::ThreadsMaintenance,
@@ -347,6 +352,7 @@ fn test_threads_accept_positive() {
 	assert_eq!(ConfigKey::ThreadsAsync.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
 	assert_eq!(ConfigKey::ThreadsCoordination.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
 	assert_eq!(ConfigKey::ThreadsFlow.accept(Value::Uint16(16)).unwrap(), Value::Uint16(16));
+	assert_eq!(ConfigKey::ThreadsSubscription.accept(Value::Uint16(16)).unwrap(), Value::Uint16(16));
 	assert_eq!(ConfigKey::ThreadsTask.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
 	assert_eq!(ConfigKey::ThreadsCompute.accept(Value::Uint16(2)).unwrap(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsMaintenance.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
@@ -362,6 +368,7 @@ fn test_threads_require_restart() {
 	assert!(ConfigKey::ThreadsAsync.requires_restart());
 	assert!(ConfigKey::ThreadsCoordination.requires_restart());
 	assert!(ConfigKey::ThreadsFlow.requires_restart());
+	assert!(ConfigKey::ThreadsSubscription.requires_restart());
 	assert!(ConfigKey::ThreadsTask.requires_restart());
 	assert!(ConfigKey::ThreadsCompute.requires_restart());
 	assert!(ConfigKey::ThreadsMaintenance.requires_restart());

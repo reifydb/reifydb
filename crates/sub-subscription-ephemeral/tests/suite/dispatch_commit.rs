@@ -16,6 +16,7 @@ use reifydb::{
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
+	config::ConfigKey,
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
@@ -123,7 +124,11 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		latch: latch.clone(),
 	});
 	let db = TestDb::from(
-		embedded::memory().with_routines(move |routines| routines.register_function(function)).build().unwrap(),
+		embedded::memory()
+			.with_routines(move |routines| routines.register_function(function))
+			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(1))
+			.build()
+			.unwrap(),
 	);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
@@ -131,9 +136,9 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 	let held = ephemeral_subscribe(&db, "from app::t filter { latch::pass(v) > 0 }");
 	let free = ephemeral_subscribe(&db, "from app::t");
 	assert_eq!(
-		db.engine().spawner().pools().coordination_thread_count(),
+		db.engine().spawner().pools().subscription_thread_count(),
 		1,
-		"both workers must share one coordination thread so the free worker's dispatch runs to completion first"
+		"both workers must share one subscription thread so the free worker's dispatch runs to completion first"
 	);
 	assert!(
 		held.0 % 2 == 1 && free.0.is_multiple_of(2),

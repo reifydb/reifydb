@@ -38,6 +38,7 @@ fn runtime(coordination: usize, flow: usize, task: usize) -> Runtime {
 		PoolConfig {
 			coordination_threads: coordination,
 			flow_threads: flow,
+			subscription_threads: 2,
 			maintenance_threads: 1,
 			task_threads: task,
 			compute_threads: 1,
@@ -176,6 +177,46 @@ fn group_isolation() {
 
 	assert!(rtt < Duration::from_millis(150), "coordination RTT {rtt:?} while flow group saturated");
 	assert!(wait_until(Duration::from_secs(5), || done.load(Ordering::SeqCst) == 4));
+}
+
+#[test]
+fn saturated_subscription_group_does_not_delay_coordination_or_flow() {
+	// Coordination carries the event bus that wakes the flows, so subscriptions must never hold its threads or
+	// the flow threads, otherwise slow subscribers show up as flow latency.
+	let rt = runtime(1, 1, 1);
+	let threads = rt.spawner().pools().subscription_thread_count();
+	let done = Arc::new(AtomicUsize::new(0));
+
+	let mut subscription_handles = Vec::new();
+	for i in 0..threads {
+		subscription_handles.push(rt.spawner().spawn_subscription(
+			&format!("busy-subscription-{i}"),
+			SleepActor {
+				millis: 300,
+				done: done.clone(),
+			},
+		));
+	}
+	for handle in &subscription_handles {
+		handle.actor_ref().send(()).unwrap();
+		handle.actor_ref().send(()).unwrap();
+	}
+
+	let coordination = rt.spawner().spawn_coordination("coordination-echo", EchoActor);
+	let flow = rt.spawner().spawn_flow("flow-echo", EchoActor);
+	thread::sleep(Duration::from_millis(50));
+
+	for (group, echo) in [("coordination", &coordination), ("flow", &flow)] {
+		let (tx, rx) = mpsc::channel();
+		let start = Instant::now();
+		echo.actor_ref().send(tx).unwrap();
+		rx.recv_timeout(Duration::from_secs(1))
+			.unwrap_or_else(|e| panic!("{group} actor starved by subscription group: {e}"));
+		let rtt = start.elapsed();
+		assert!(rtt < Duration::from_millis(100), "{group} RTT {rtt:?} while subscription group saturated");
+	}
+	assert_eq!(done.load(Ordering::SeqCst), 0, "the subscription group must still be busy while the others answer");
+	assert!(wait_until(Duration::from_secs(5), || done.load(Ordering::SeqCst) == threads * 2));
 }
 
 struct SequenceActor {

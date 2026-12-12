@@ -162,7 +162,7 @@ fn run_stall_child() -> ! {
 	let db = TestDb::from(
 		embedded::memory()
 			.with_routines(move |routines| routines.register_function(function))
-			.with_config(ConfigKey::ThreadsCoordination, Value::Uint16(2))
+			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(2))
 			.with_config(ConfigKey::EphemeralSubscriptionWorkerThreads, Value::Uint16(WORKERS as u16))
 			.with_config(
 				ConfigKey::EphemeralSubscriptionWaitTimeout,
@@ -172,9 +172,9 @@ fn run_stall_child() -> ! {
 			.unwrap(),
 	);
 	assert_eq!(
-		db.engine().spawner().pools().coordination_thread_count(),
+		db.engine().spawner().pools().subscription_thread_count(),
 		2,
-		"the poll actor needs a coordination thread the held worker does not occupy"
+		"the poll actor needs a subscription thread the held worker does not occupy"
 	);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
