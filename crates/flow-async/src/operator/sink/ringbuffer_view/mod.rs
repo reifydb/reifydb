@@ -62,7 +62,7 @@ use crate::{
 	transaction::deferred::DeferredTransaction,
 };
 
-mod apply;
+pub(crate) mod apply;
 pub(crate) mod codec;
 mod counters;
 mod expiry;

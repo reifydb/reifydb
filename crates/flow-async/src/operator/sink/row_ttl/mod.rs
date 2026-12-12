@@ -12,7 +12,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::{
-		catalog::{flow::OperatorId, ringbuffer::EvictionVisibility},
+		catalog::{flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility},
 		change::Diffs,
 	},
 	key::operator::state::GroupStateKey,
@@ -27,7 +27,7 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
 	error::FlowAsyncError,
-	operator::TimedOutput,
+	operator::{TimedOutput, sink::announce::announce_removed},
 	timer::{Timer, extension::TimerExtension},
 	transaction::{FlowTransaction, deferred::DeferredTransaction, state::StateExtension},
 };
@@ -41,6 +41,7 @@ type RowId = (Option<Partition>, RowNumber);
 
 pub struct RowTtl {
 	operator: OperatorId,
+	view: ViewId,
 	ttl: Duration,
 	eviction: EvictionVisibility,
 	partitioned: bool,
@@ -58,9 +59,16 @@ pub(crate) struct DueEntry {
 }
 
 impl RowTtl {
-	pub fn new(operator: OperatorId, ttl: Duration, eviction: EvictionVisibility, partitioned: bool) -> Self {
+	pub fn new(
+		operator: OperatorId,
+		view: ViewId,
+		ttl: Duration,
+		eviction: EvictionVisibility,
+		partitioned: bool,
+	) -> Self {
 		Self {
 			operator,
+			view,
 			ttl,
 			eviction,
 			partitioned,
@@ -144,6 +152,7 @@ impl RowTtl {
 		let mut removes = Vec::with_capacity(due.len() * 2);
 		let mut sets = Vec::new();
 		let mut keys = Vec::new();
+		let mut cut_rows = Vec::new();
 		for entry in due {
 			removes.push(self.entry_key(partition, entry.due, entry.row));
 			if !handled.insert(entry.row) {
@@ -153,6 +162,7 @@ impl RowTtl {
 				None => {}
 				Some(at) if at <= timer.due => {
 					removes.push(self.forward_key(partition, entry.row));
+					cut_rows.push(entry.row);
 					keys.push(entry.key);
 				}
 				Some(at) => sets.push((
@@ -169,7 +179,10 @@ impl RowTtl {
 		}
 		let cut = !keys.is_empty();
 		match self.eviction {
-			EvictionVisibility::Visible if cut => txn.pending_mut().remove(keys),
+			EvictionVisibility::Visible if cut => {
+				announce_removed(txn, self.view, &keys, &cut_rows)?;
+				txn.pending_mut().remove(keys);
+			}
 			EvictionVisibility::Visible => {}
 			EvictionVisibility::Silent => {
 				for key in keys {

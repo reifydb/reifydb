@@ -53,7 +53,12 @@ use crate::{
 	transaction::deferred::DeferredTransaction,
 };
 
-fn stored_rows(layout: &RowLayout, shape: &RowShape, row_numbers: &[RowNumber], bytes: &[EncodedBytes]) -> Vec<Row> {
+pub(crate) fn stored_rows(
+	layout: &RowLayout,
+	shape: &RowShape,
+	row_numbers: &[RowNumber],
+	bytes: &[EncodedBytes],
+) -> Vec<Row> {
 	let mut overlay: Vec<(usize, Option<ValueType>)> = layout
 		.columns()
 		.iter()

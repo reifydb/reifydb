@@ -29,7 +29,7 @@ const P1: Partition = Partition(1);
 const P2: Partition = Partition(2);
 
 fn row_ttl(eviction: EvictionVisibility) -> RowTtl {
-	RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), eviction, false)
+	RowTtl::new(OperatorId(1), ViewId(1), Duration::from_hours(1).unwrap(), eviction, false)
 }
 
 fn written(row: u64, time: i64) -> RowWrites {
@@ -308,7 +308,7 @@ fn rewriting_the_armed_row_with_the_same_time_keeps_the_timer() {
 }
 
 fn partitioned_row_ttl() -> RowTtl {
-	RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)
+	RowTtl::new(OperatorId(1), ViewId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)
 }
 
 fn written_in(partition: Partition, row: u64, time: i64) -> RowWrites {

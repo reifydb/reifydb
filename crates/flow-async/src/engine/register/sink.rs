@@ -65,7 +65,7 @@ impl FlowEngineInner {
 			return Ok(None);
 		};
 		let eviction = self.catalog.find_ttl_eviction(&mut txn.reborrow(), StorageId::View(view))?;
-		Ok(Some(RowTtl::new(operator_id, ttl.duration, eviction, partitioned)))
+		Ok(Some(RowTtl::new(operator_id, view, ttl.duration, eviction, partitioned)))
 	}
 
 	#[inline]

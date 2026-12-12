@@ -193,7 +193,13 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(region_layout()))
-	.with_row_ttl(RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true))
+	.with_row_ttl(RowTtl::new(
+		OperatorId(1),
+		ViewId(1),
+		Duration::from_hours(1).unwrap(),
+		EvictionVisibility::Visible,
+		true,
+	))
 }
 
 fn region_layout() -> RowLayout {
