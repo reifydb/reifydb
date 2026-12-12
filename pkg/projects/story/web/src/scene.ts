@@ -5,7 +5,7 @@ import {Application, BitmapFont, BitmapText, Container, Graphics} from 'pixi.js'
 import type {Camera, Rect} from './camera'
 
 type Card = {c: Container, box: Graphics, name: BitmapText, w: number, h: number}
-export type Edge = {from: number, to: number, dy: number}
+export type Edge = {from: number, to: number, dy: number, dyTo: number}
 
 export async function createScene(host: HTMLElement, rects: Rect[]) {
     const app = new Application()
@@ -45,7 +45,7 @@ export async function createScene(host: HTMLElement, rects: Rect[]) {
     }
     function drawEdge(e: Edge, g: Graphics) {
         const a = rects[e.from]!, b = rects[e.to]!
-        const x1 = a.x + a.w, y1 = a.y + e.dy, x2 = b.x, y2 = b.y + 20
+        const x1 = a.x + a.w, y1 = a.y + e.dy, x2 = b.x, y2 = b.y + e.dyTo
         const dx = Math.max(60, Math.abs(x2 - x1) / 2)
         g.clear().moveTo(x1, y1).bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2).stroke({width: 1.5, color: 0x7048e8, alpha: 0.6})
     }

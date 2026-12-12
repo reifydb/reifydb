@@ -57,14 +57,11 @@ function relations(l: Loaded, path: string, open: Nested): string {
     return ''
 }
 
-export function card(l: Loaded, o: CardOpts): string {
-    const [id, , , , first, last, isTest, calls] = l.fn
-    const body = l.lines.slice(first - 1, last)
+function rowsHtml(body: string[], first: number, calls: Call[], o: CardOpts, stack: string[]): string {
     const indent = Math.min(...body.filter(s => s.trim()).map(s => s.length - s.trimStart().length))
     const code = body.map(s => s.slice(indent).replace(/\t/g, '    ')).join('\n')
     const rows = highlight(code)
-    const stack = [...o.stack, id]
-    const html = rows.map((segs, k) => {
+    return rows.map((segs, k) => {
         const raw = body[k]!.slice(indent)
         const at = (i: number) => raw.slice(0, i).replace(/\t/g, '    ').length
         const ln = first + k
@@ -74,9 +71,46 @@ export function card(l: Loaded, o: CardOpts): string {
         out += nests(here.map(c => c[0]), ln, o, stack)
         return out
     }).join('')
+}
+
+function fnBody(l: Loaded, o: CardOpts): string {
+    const [id, , , , first, last, , calls] = l.fn
+    const stack = [...o.stack, id]
     const rel = relations(l, o.path, o.open)
     const relNests = nests([...(l.fn[8] || []), ...(l.fn[9] ? [l.fn[9]] : [])], first, o, stack)
-    return `<div class="fh"><span class="nm">${esc(label(id))}</span>${isTest ? '<span class="tag">test</span>' : ''}<span class="file">${esc(l.file)}:${first}</span><span class="sp"></span>${o.controls}</div>${rel}${relNests}<div class="code">${html}</div>`
+    return `${rel}${relNests}<div class="code">${rowsHtml(l.lines.slice(first - 1, last), first, calls, o, stack)}</div>`
+}
+
+export function card(l: Loaded, o: CardOpts): string {
+    const [id, , , , first, , isTest] = l.fn
+    return `<div class="fh"><span class="nm">${esc(label(id))}</span>${isTest ? '<span class="tag">test</span>' : ''}<span class="file">${esc(l.file)}:${first}</span><span class="sp"></span>${o.controls}</div>${fnBody(l, o)}`
+}
+
+export type FileCard = {
+    file: string,
+    lines: string[],
+    sections: Loaded[],
+    open: Nested,
+    revealed: Set<string>,
+    controls: (id: string) => string,
+}
+
+export function fileCard(f: FileCard): string {
+    const secs = [...f.sections].sort((a, b) => a.fn[4] - b.fn[4])
+    let h = `<div class="fh file-h"><span class="nm">${esc(f.file)}</span><span class="file">${secs.length} fn${secs.length === 1 ? '' : 's'}</span></div>`
+    const o: CardOpts = {path: '', open: f.open, stack: [], controls: ''}
+    secs.forEach((l, k) => {
+        const [id, , , , first, last, isTest] = l.fn
+        const prev = secs[k - 1]
+        if (prev && first > prev.fn[5] + 1) {
+            const a = prev.fn[5] + 1, b = first - 1, key = `${a}-${b}`
+            h += f.revealed.has(key)
+                ? `<div class="code gapcode" data-gap="${key}">${rowsHtml(f.lines.slice(a - 1, b), a, [], o, [])}</div>`
+                : `<div class="gap" data-gap="${key}">&#8943; ${b - a + 1} line${b === a ? '' : 's'} &#8943;</div>`
+        }
+        h += `<div class="sec" data-fn="${esc(id)}"><div class="sh"><span class="nm">${esc(label(id))}</span>${isTest ? '<span class="tag">test</span>' : ''}<span class="file">${first}-${last}</span><span class="sp"></span>${f.controls(id)}</div>${fnBody(l, o)}</div>`
+    })
+    return h
 }
 
 function nests(targets: string[], ln: number, o: CardOpts, stack: string[]): string {
