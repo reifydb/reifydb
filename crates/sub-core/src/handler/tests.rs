@@ -48,12 +48,6 @@ fn only_item_errors_name_an_index() {
 			Some(4),
 		),
 		(
-			EphemeralSubscribeError::InvalidRemoteId {
-				index: 5,
-			},
-			Some(5),
-		),
-		(
 			EphemeralSubscribeError::LeaseFailed {
 				code: "TXN_012",
 				message: "evicted".to_string(),

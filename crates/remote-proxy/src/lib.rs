@@ -33,13 +33,6 @@ impl fmt::Display for RemoteEphemeralSubscriptionError {
 
 pub struct RemoteEphemeralSubscription {
 	inner: GrpcEphemeralSubscription,
-	ephemeral_subscription_id: String,
-}
-
-impl RemoteEphemeralSubscription {
-	pub fn ephemeral_subscription_id(&self) -> &str {
-		&self.ephemeral_subscription_id
-	}
 }
 
 pub async fn connect_remote(
@@ -73,10 +66,8 @@ pub async fn connect_remote(
 				"remote acknowledged no subscription".to_string(),
 			)
 		})?;
-	let ephemeral_subscription_id = sub.ephemeral_subscription_id().to_string();
 	Ok(RemoteEphemeralSubscription {
 		inner: sub,
-		ephemeral_subscription_id,
 	})
 }
 

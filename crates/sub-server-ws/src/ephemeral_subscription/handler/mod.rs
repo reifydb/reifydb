@@ -192,13 +192,6 @@ fn ephemeral_subscribe_error_response(request_id: &str, err: EphemeralSubscribeE
 			message,
 			..
 		} => Response::internal_error(request_id, "REMOTE_EPHEMERAL_SUBSCRIBE_FAILED", message),
-		EphemeralSubscribeError::InvalidRemoteId {
-			..
-		} => Response::internal_error(
-			request_id,
-			"REMOTE_EPHEMERAL_SUBSCRIBE_FAILED",
-			"Invalid remote subscription ID format",
-		),
 		EphemeralSubscribeError::LeaseFailed {
 			code,
 			message,

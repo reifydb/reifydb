@@ -377,9 +377,6 @@ fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError
 			message,
 			..
 		} => Status::unavailable(message),
-		EphemeralSubscribeError::InvalidRemoteId {
-			..
-		} => Status::internal("Invalid remote subscription ID format"),
 		EphemeralSubscribeError::LeaseFailed {
 			code,
 			message,

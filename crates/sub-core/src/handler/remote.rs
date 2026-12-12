@@ -39,7 +39,7 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	_throttle: Option<Duration>,
 	_linger: Option<Duration>,
 	_format: S::Format,
-) -> Result<(EphemeralSubscriptionId, RemoteEphemeralSubscription), EphemeralSubscribeError<E>> {
+) -> Result<RemoteEphemeralSubscription, EphemeralSubscribeError<E>> {
 	Err(EphemeralSubscribeError::RemoteConnect {
 		index,
 		message: "Remote subscriptions require a threaded runtime".to_string(),
@@ -58,7 +58,7 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	throttle: Option<Duration>,
 	linger: Option<Duration>,
 	format: S::Format,
-) -> Result<(EphemeralSubscriptionId, RemoteEphemeralSubscription), EphemeralSubscribeError<E>> {
+) -> Result<RemoteEphemeralSubscription, EphemeralSubscribeError<E>> {
 	let client_format = S::client_wire_format(format);
 	let config = ClientEphemeralSubscriptionConfig {
 		hydration: ClientHydrationConfig {
@@ -68,20 +68,12 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 		throttle: throttle.map(ClientThrottle::new),
 		linger: linger.map(ClientLinger::new),
 	};
-	let remote_sub =
-		connect_remote(&address, &body, config, ns_token.as_deref(), client_format).await.map_err(|e| {
-			EphemeralSubscribeError::RemoteConnect {
-				index,
-				message: e.to_string(),
-			}
-		})?;
-	let remote_id = remote_sub.ephemeral_subscription_id().to_string();
-	let ephemeral_subscription_id = EphemeralSubscriptionId(remote_id.parse::<u64>().map_err(|_| {
-		EphemeralSubscribeError::InvalidRemoteId {
+	connect_remote(&address, &body, config, ns_token.as_deref(), client_format).await.map_err(|e| {
+		EphemeralSubscribeError::RemoteConnect {
 			index,
+			message: e.to_string(),
 		}
-	})?);
-	Ok((ephemeral_subscription_id, remote_sub))
+	})
 }
 
 #[cfg(reifydb_single_threaded)]

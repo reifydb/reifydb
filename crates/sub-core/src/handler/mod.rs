@@ -7,7 +7,10 @@ use reifydb_core::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::HydrateError};
+use reifydb_engine::{
+	engine::StandardEngine,
+	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError},
+};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -66,9 +69,6 @@ pub enum EphemeralSubscribeError<E> {
 		index: usize,
 		message: String,
 	},
-	InvalidRemoteId {
-		index: usize,
-	},
 	LeaseFailed {
 		code: &'static str,
 		message: String,
@@ -93,9 +93,6 @@ impl<E> EphemeralSubscribeError<E> {
 			| EphemeralSubscribeError::RemoteConnect {
 				index,
 				..
-			}
-			| EphemeralSubscribeError::InvalidRemoteId {
-				index,
 			}
 			| EphemeralSubscribeError::HydrationFailed {
 				index,
@@ -314,21 +311,21 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 				throttle,
 				linger,
 			}) => {
-				let (ephemeral_subscription_id, remote_sub) =
-					match connect_remote_ephemeral_subscription::<S, H::Error>(
-						index, address, body, ns_token, hydration, throttle, linger, format,
-					)
-					.await
-					{
-						Ok(connected) => connected,
-						Err(e) => {
-							rollback_resolved(ctx.engine(), &resolved).await?;
-							return Ok(Err(e));
-						}
-					};
+				let service = ctx.engine().ioc().resolve::<EphemeralSubscriptionServiceRef>()?;
+				let remote_sub = match connect_remote_ephemeral_subscription::<S, H::Error>(
+					index, address, body, ns_token, hydration, throttle, linger, format,
+				)
+				.await
+				{
+					Ok(connected) => connected,
+					Err(e) => {
+						rollback_resolved(ctx.engine(), &resolved).await?;
+						return Ok(Err(e));
+					}
+				};
 				resolved.push(ResolvedEphemeralSubscription::Remote {
 					index,
-					ephemeral_subscription_id,
+					ephemeral_subscription_id: service.next_id(),
 					remote_sub: Box::new(remote_sub),
 				});
 			}

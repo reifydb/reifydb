@@ -29,12 +29,6 @@ mod disabled {
 
 	pub enum RemoteEphemeralSubscription {}
 
-	impl RemoteEphemeralSubscription {
-		pub fn ephemeral_subscription_id(&self) -> &str {
-			match *self {}
-		}
-	}
-
 	pub async fn connect_remote(
 		_address: &str,
 		_body: &str,
