@@ -3,7 +3,10 @@
 
 use reifydb::testing::db::TempDbPath;
 
-use crate::storage::ttl::{STRADDLE_TTL_SECS, age_past, age_past_ttl, await_evicted, await_survivor, ttl_db};
+use crate::storage::ttl::{
+	STRADDLE_TTL_SECS, age_past, age_past_ttl, assert_evictor_ran, await_evicted, await_survivor, seed_canary,
+	ttl_db,
+};
 
 #[test]
 fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
@@ -36,10 +39,12 @@ fn rows_inside_the_ttl_are_not_evicted() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
+	seed_canary(&db);
 	db.admin("create table test::live { n: int32 } with { time: processing, row: { ttl: 1h } }");
 	db.command("insert test::live [{ n: 1 }, { n: 2 }]");
 
 	age_past_ttl(&db);
+	assert_evictor_ran(&db);
 	assert_eq!(db.row_count("from test::live"), 2, "a 1h ttl must survive a tick that runs seconds later");
 	db.stop();
 }

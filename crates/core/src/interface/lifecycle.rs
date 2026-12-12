@@ -6,19 +6,26 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct LifecycleTrigger {
 	run: Arc<dyn Fn() + Send + Sync>,
+	settle: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl LifecycleTrigger {
-	pub fn new<F>(run: F) -> Self
+	pub fn new<R, S>(run: R, settle: S) -> Self
 	where
-		F: Fn() + Send + Sync + 'static,
+		R: Fn() + Send + Sync + 'static,
+		S: Fn() + Send + Sync + 'static,
 	{
 		Self {
 			run: Arc::new(run),
+			settle: Arc::new(settle),
 		}
 	}
 
 	pub fn run_all(&self) {
 		(self.run)()
+	}
+
+	pub fn settle(&self) {
+		(self.settle)()
 	}
 }

@@ -3,7 +3,9 @@
 
 use reifydb::testing::db::TempDbPath;
 
-use crate::storage::ttl::{BACKLOG_ROWS, age_past_ttl, await_drained, backlog, one_row_per_tick, ttl_db};
+use crate::storage::ttl::{
+	BACKLOG_ROWS, age_past_ttl, await_drained, backlog, flush_to_disk, one_row_per_tick, settle, ttl_db,
+};
 
 const DDL: &str = "create ringbuffer test::rb { n: int32 } with { time: processing, capacity: 100, row: { ttl: 1s } }";
 
@@ -17,11 +19,14 @@ fn a_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	db.admin(DDL);
 	db.command(&backlog("test::rb", ""));
 	assert_eq!(db.row_count("from test::rb"), BACKLOG_ROWS);
+	flush_to_disk(&db);
 
 	age_past_ttl(&db);
-	assert!(
-		db.row_count("from test::rb") >= 4,
-		"a one row tick budget must not clear an eight row backlog in a single pass"
+	settle(&db);
+	assert_eq!(
+		db.row_count("from test::rb"),
+		BACKLOG_ROWS - 1,
+		"a one row tick budget must evict exactly one row per tick"
 	);
 
 	await_drained(&db, "from test::rb", 0);

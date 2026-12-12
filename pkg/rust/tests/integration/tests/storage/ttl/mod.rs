@@ -25,8 +25,6 @@ const START_MILLIS: u64 = 1_700_000_000_000;
 
 const TICK_MILLIS: u64 = 1_000;
 
-const SETTLE: Duration = Duration::from_milliseconds_const(50);
-
 pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item = (ConfigKey, Value)>) -> TestDb {
 	// Without the production evict budget a drain needs 1024x the ticks; overrides must replace, not repeat.
 	let overrides: Vec<(ConfigKey, Value)> = extra.into_iter().collect();
@@ -70,14 +68,25 @@ pub fn spread(target: &str, prefix: &str, tag: &str, partitions: usize, base: us
 
 fn await_ticked(db: &TestDb, rql: &str, want: usize, budget: Duration) -> usize {
 	// One mock second fires exactly one expire tick, so a drain still pays its per-tick budget.
+	let lifecycle = db.progress().lifecycle().expect("ttl tests need the lifecycle subsystem");
+	lifecycle.settle();
 	for _ in 0..budget.to_std().as_secs() {
-		let got = db.await_exact_row_count(rql, want, SETTLE);
+		let got = db.row_count(rql);
 		if got == want {
 			return got;
 		}
 		db.mock_clock().advance_millis(TICK_MILLIS);
+		lifecycle.settle();
 	}
-	db.await_exact_row_count(rql, want, SETTLE)
+	db.row_count(rql)
+}
+
+pub fn flush_to_disk(db: &TestDb) {
+	db.engine().multi().store().flush_pending_blocking();
+}
+
+pub fn settle(db: &TestDb) {
+	db.progress().lifecycle().expect("ttl tests need the lifecycle subsystem").settle();
 }
 
 pub fn await_drained(db: &TestDb, rql: &str, want: usize) {

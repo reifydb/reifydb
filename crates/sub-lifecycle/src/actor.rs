@@ -36,6 +36,10 @@ pub enum LifecycleMessage {
 		waiter: Arc<WaiterHandle>,
 	},
 
+	Settle {
+		waiter: Arc<WaiterHandle>,
+	},
+
 	SetInterval {
 		interval: Duration,
 	},
@@ -106,6 +110,9 @@ impl Actor for LifecycleActor {
 				drain(&mut state.task);
 				waiter.notify();
 			}
+			LifecycleMessage::Settle {
+				waiter,
+			} => waiter.notify(),
 			LifecycleMessage::SetInterval {
 				interval,
 			} => {

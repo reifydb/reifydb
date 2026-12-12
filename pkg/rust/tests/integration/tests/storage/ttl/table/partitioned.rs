@@ -3,7 +3,10 @@
 
 use reifydb::testing::db::TempDbPath;
 
-use crate::storage::ttl::{STRADDLE_TTL_SECS, age_past, age_past_ttl, await_evicted, await_survivor, ttl_db};
+use crate::storage::ttl::{
+	STRADDLE_TTL_SECS, age_past, age_past_ttl, assert_evictor_ran, await_evicted, await_survivor, seed_canary,
+	ttl_db,
+};
 
 const DDL: &str = "create table test::t { region: utf8, n: int32 } with { time: processing, row: { ttl: 1s }, partition: { by: { region } } }";
 
@@ -63,12 +66,14 @@ fn rows_inside_the_ttl_are_not_evicted_from_any_partition() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
+	seed_canary(&db);
 	db.admin(
 		"create table test::live { region: utf8, n: int32 } with { time: processing, row: { ttl: 1h }, partition: { by: { region } } }",
 	);
 	db.command("insert test::live [{ region: \"us\", n: 1 }, { region: \"eu\", n: 2 }]");
 
 	age_past_ttl(&db);
+	assert_evictor_ran(&db);
 	assert_eq!(db.row_count("from test::live"), 2, "a 1h ttl must outlive a tick that runs seconds later");
 	db.stop();
 }

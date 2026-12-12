@@ -49,25 +49,32 @@ const NO_FLUSH_ENGINE: &str = "store has no flush engine";
 
 const RUN_ALL_TIMEOUT: Duration = Duration::from_seconds_const(30);
 
-fn run_all(actor_refs: &[ActorRef<LifecycleMessage>]) {
+fn wait_all(actor_refs: &[ActorRef<LifecycleMessage>], message: fn(Arc<WaiterHandle>) -> LifecycleMessage) {
 	let waiters: Vec<Arc<WaiterHandle>> = actor_refs
 		.iter()
 		.filter_map(|actor_ref| {
 			let waiter = Arc::new(WaiterHandle::new());
-			actor_ref
-				.send_blocking(LifecycleMessage::RunToExhaustion {
-					waiter: waiter.clone(),
-				})
-				.ok()
-				.map(|_| waiter)
+			actor_ref.send_blocking(message(waiter.clone())).ok().map(|_| waiter)
 		})
 		.collect();
 	for waiter in waiters {
 		assert!(
 			waiter.wait_timeout(RUN_ALL_TIMEOUT),
-			"a lifecycle task did not drain within {RUN_ALL_TIMEOUT:?}"
+			"a lifecycle task did not answer within {RUN_ALL_TIMEOUT:?}"
 		);
 	}
+}
+
+fn run_all(actor_refs: &[ActorRef<LifecycleMessage>]) {
+	wait_all(actor_refs, |waiter| LifecycleMessage::RunToExhaustion {
+		waiter,
+	});
+}
+
+fn settle(actor_refs: &[ActorRef<LifecycleMessage>]) {
+	wait_all(actor_refs, |waiter| LifecycleMessage::Settle {
+		waiter,
+	});
 }
 
 pub struct LifecycleSubsystemFactory;
@@ -197,7 +204,11 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			.collect();
 		let actor_refs: Vec<ActorRef<LifecycleMessage>> =
 			handles.iter().map(|handle| handle.actor_ref().clone()).collect();
-		ioc.register_service::<LifecycleTrigger>(LifecycleTrigger::new(move || run_all(&actor_refs)));
+		let settle_refs = actor_refs.clone();
+		ioc.register_service::<LifecycleTrigger>(LifecycleTrigger::new(
+			move || run_all(&actor_refs),
+			move || settle(&settle_refs),
+		));
 
 		Ok(Box::new(LifecycleSubsystem::new(handles, task_names, coverage, plane)))
 	}
