@@ -96,6 +96,12 @@ async function start() {
         cam.focus({x: r.x, y: r.y + dy, w: r.w})
     }
 
+    function follow(i: number, fnId: string) {
+        if (near.live.has(i)) { focusSection(i, fnId); return }
+        cam.focus(rects[i]!)
+        setTimeout(() => focusSection(i, fnId), 300)
+    }
+
     function reveal(i: number) {
         const r = rects[i]!, v = cam.view()
         if (r.x >= v.x && r.x + Math.min(r.w, v.w) <= v.x + v.w && r.y >= v.y && r.y + 40 <= v.y + v.h) return
@@ -171,6 +177,8 @@ async function start() {
         if (!a) return
         const to = a.dataset.to!, path = a.dataset.path!, line = Number(a.dataset.line)
         if (e.ctrlKey || e.metaKey) {
+            const there = nodeOf(to)
+            if (there >= 0) { follow(there, to); return }
             const z = cam.c.z, dy = (a.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / z
             void (async () => {
                 const target = await data.fn(to)
@@ -181,8 +189,7 @@ async function start() {
                     requestAnimationFrame(() => focusSection(i, to))
                     return
                 }
-                const already = nodeOf(to)
-                const k = already >= 0 && nodes[already]!.lane === n.lane + 1 ? already : await open(to, n.lane + 1, rects[i]!.y + dy - 20)
+                const k = await open(to, n.lane + 1, rects[i]!.y + dy - 20)
                 connect({from: i, to: k, path, line, toFn: to})
                 refreshAll()
                 relayout()
