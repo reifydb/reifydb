@@ -93,12 +93,11 @@ use reifydb_value::{
 		Value,
 		dictionary::DictionaryId,
 		identity::IdentityId,
-		partition::Partition,
 		sumtype::{SumTypeId, VariantRef},
 	},
 };
 
-use crate::error::CatalogError;
+use crate::{cache::column_block::SeriesBlocks, error::CatalogError};
 
 pub type MultiVersionBinding = MultiVersionContainer<Binding>;
 pub type MultiVersionNamespace = MultiVersionContainer<Namespace>;
@@ -275,7 +274,7 @@ pub struct CatalogCacheInner {
 
 	pub(crate) row_shapes: SkipMap<RowShapeFingerprint, RowShape>,
 	pub(crate) column_blocks: SkipMap<ColumnBlockId, MultiVersionColumnBlock>,
-	pub(crate) column_blocks_for_series: SkipMap<SeriesId, BTreeSet<(u64, Option<Partition>, ColumnBlockId)>>,
+	pub(crate) column_blocks_for_series: SkipMap<SeriesId, SeriesBlocks>,
 
 	pub(crate) write_lock: Mutex<()>,
 }

@@ -96,8 +96,8 @@ impl Catalog {
 		};
 		if let Some(version) = version_opt {
 			let cached = self.cache.list_column_blocks_for_series_at(series_id, version);
-			if !cached.is_empty() {
-				return Ok(cached);
+			if let Some(blocks) = cached.filter(|blocks| !blocks.is_empty()) {
+				return Ok(blocks);
 			}
 		}
 		CatalogStore::list_column_blocks_for_series(txn, series_id)
@@ -119,8 +119,8 @@ impl Catalog {
 		if let Some(version) = version_opt {
 			let cached =
 				self.cache.list_column_blocks_for_series_partition_at(series_id, partition, version);
-			if !cached.is_empty() {
-				return Ok(cached);
+			if let Some(blocks) = cached.filter(|blocks| !blocks.is_empty()) {
+				return Ok(blocks);
 			}
 		}
 		CatalogStore::list_column_blocks_for_series_partition(txn, series_id, partition)

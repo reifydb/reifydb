@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeSet;
+
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
@@ -11,6 +13,12 @@ use reifydb_core::{
 use reifydb_value::value::partition::Partition;
 
 use crate::cache::{CatalogCache, MultiVersionColumnBlock};
+
+#[derive(Debug, Clone)]
+pub(crate) struct SeriesBlocks {
+	ids: BTreeSet<(u64, Option<Partition>, ColumnBlockId)>,
+	removed_at: CommitVersion,
+}
 
 impl CatalogCache {
 	pub fn find_column_block_at(&self, id: ColumnBlockId, version: CommitVersion) -> Option<ColumnBlock> {
@@ -25,18 +33,19 @@ impl CatalogCache {
 		&self,
 		series_id: SeriesId,
 		version: CommitVersion,
-	) -> Vec<ColumnBlock> {
-		let Some(entry) = self.column_blocks_for_series.get(&series_id) else {
-			return Vec::new();
-		};
-		let buckets = entry.value();
-		let mut out = Vec::with_capacity(buckets.len());
-		for (_bs, _p, block_id) in buckets.iter() {
+	) -> Option<Vec<ColumnBlock>> {
+		let entry = self.column_blocks_for_series.get(&series_id)?;
+		let blocks = entry.value();
+		if version < blocks.removed_at {
+			return None;
+		}
+		let mut out = Vec::with_capacity(blocks.ids.len());
+		for (_bs, _p, block_id) in blocks.ids.iter() {
 			if let Some(block) = self.find_column_block_at(*block_id, version) {
 				out.push(block);
 			}
 		}
-		out
+		Some(out)
 	}
 
 	pub fn list_column_blocks_for_series_partition_at(
@@ -44,20 +53,21 @@ impl CatalogCache {
 		series_id: SeriesId,
 		partition: Partition,
 		version: CommitVersion,
-	) -> Vec<ColumnBlock> {
-		let Some(entry) = self.column_blocks_for_series.get(&series_id) else {
-			return Vec::new();
-		};
-		let buckets = entry.value();
+	) -> Option<Vec<ColumnBlock>> {
+		let entry = self.column_blocks_for_series.get(&series_id)?;
+		let blocks = entry.value();
+		if version < blocks.removed_at {
+			return None;
+		}
 		let mut out = Vec::new();
-		for (_bs, p, block_id) in buckets.iter() {
+		for (_bs, p, block_id) in blocks.ids.iter() {
 			if p.unwrap_or_default() == partition
 				&& let Some(block) = self.find_column_block_at(*block_id, version)
 			{
 				out.push(block);
 			}
 		}
-		out
+		Some(out)
 	}
 
 	pub fn set_column_block(&self, id: ColumnBlockId, version: CommitVersion, block: Option<ColumnBlock>) {
@@ -65,7 +75,7 @@ impl CatalogCache {
 		if let Some(entry) = self.column_blocks.get(&id)
 			&& let Some(prev) = entry.value().get_latest()
 		{
-			self.remove_secondary_index_entry(&prev);
+			self.remove_secondary_index_entry(&prev, version);
 		}
 
 		let multi = self.column_blocks.get_or_insert_with(id, MultiVersionColumnBlock::new);
@@ -87,13 +97,18 @@ impl CatalogCache {
 			partition,
 			..
 		} = &block.source;
-		let mut existing =
-			self.column_blocks_for_series.get(series_id).map(|e| e.value().clone()).unwrap_or_default();
-		existing.insert((*start, *partition, block.id));
+		let mut existing = match self.column_blocks_for_series.get(series_id) {
+			Some(entry) => entry.value().clone(),
+			None => SeriesBlocks {
+				ids: BTreeSet::new(),
+				removed_at: CommitVersion(0),
+			},
+		};
+		existing.ids.insert((*start, *partition, block.id));
 		self.column_blocks_for_series.insert(*series_id, existing);
 	}
 
-	fn remove_secondary_index_entry(&self, block: &ColumnBlock) {
+	fn remove_secondary_index_entry(&self, block: &ColumnBlock, version: CommitVersion) {
 		let ColumnBlockSource::Series {
 			series_id,
 			start,
@@ -102,12 +117,9 @@ impl CatalogCache {
 		} = &block.source;
 		if let Some(entry) = self.column_blocks_for_series.get(series_id) {
 			let mut updated = entry.value().clone();
-			updated.remove(&(*start, *partition, block.id));
-			if updated.is_empty() {
-				self.column_blocks_for_series.remove(series_id);
-			} else {
-				self.column_blocks_for_series.insert(*series_id, updated);
-			}
+			updated.ids.remove(&(*start, *partition, block.id));
+			updated.removed_at = updated.removed_at.max(version);
+			self.column_blocks_for_series.insert(*series_id, updated);
 		}
 	}
 }
