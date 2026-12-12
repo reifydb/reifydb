@@ -54,16 +54,6 @@ impl CatalogCache {
 		}
 	}
 
-	pub fn list_relationships_from(&self, source_table: TableId) -> Vec<Relationship> {
-		match self.relationships_by_source.get(&source_table) {
-			Some(entry) => {
-				let ids = entry.value().get_latest().unwrap_or_default();
-				ids.into_iter().filter_map(|id| self.find_relationship(id)).collect()
-			}
-			None => Vec::new(),
-		}
-	}
-
 	pub fn set_relationship(&self, id: RelationshipId, version: CommitVersion, relationship: Option<Relationship>) {
 		if let Some(entry) = self.relationships.get(&id)
 			&& let Some(prior) = entry.value().get_latest()
