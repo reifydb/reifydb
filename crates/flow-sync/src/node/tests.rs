@@ -33,7 +33,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::ValueType,
+		value_type::{ValueType, interned::TypeRef, type_spec::TypeSpec},
 	},
 };
 
@@ -71,7 +71,12 @@ fn trades_table() -> Table {
 		name: "trades".to_string(),
 		columns: vec![
 			column(0, "qty", TypeConstraint::of(ValueType::Int64), None),
-			column(1, "symbol", TypeConstraint::dictionary(SYMBOLS, ValueType::Uint16), Some(SYMBOLS)),
+			column(
+				1,
+				"symbol",
+				TypeConstraint::dictionary(SYMBOLS, ValueType::Uint16, TypeSpec::bare(ValueType::Utf8)),
+				Some(SYMBOLS),
+			),
 		],
 		primary_key: None,
 		partition_by: Vec::new(),
@@ -87,7 +92,7 @@ fn trades(rows: &[(u64, i64, DictionaryEntryId)]) -> Vec<Row> {
 		.map(|(row, qty, entry)| {
 			vec![
 				("qty", Value::Int64(*qty)),
-				("symbol", entry.to_value()),
+				("symbol", entry.to_value(TypeRef::UTF8)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
 				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
 				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
@@ -146,7 +151,10 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the insert must stay an insert: {:?}", out.diffs[0]);
 	};
-	assert_eq!(values(&output, post, 1), vec![Value::DictionaryId(sol), Value::DictionaryId(eth)]);
+	assert_eq!(
+		values(&output, post, 1),
+		vec![Value::DictionaryId(sol, TypeRef::UTF8), Value::DictionaryId(eth, TypeRef::UTF8)]
+	);
 	assert_eq!(row_values(&output, post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
 	assert_eq!(
 		row_values(&output, post, SystemColumn::RowNumbers.name())
@@ -166,8 +174,8 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the update must stay an update: {:?}", out.diffs[1]);
 	};
-	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(sol)]);
-	assert_eq!(values(&output, post, 1), vec![Value::DictionaryId(eth)]);
+	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(sol, TypeRef::UTF8)]);
+	assert_eq!(values(&output, post, 1), vec![Value::DictionaryId(eth, TypeRef::UTF8)]);
 	let Diff::Remove {
 		pre,
 		..
@@ -175,7 +183,7 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the remove must stay a remove: {:?}", out.diffs[2]);
 	};
-	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(eth)]);
+	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(eth, TypeRef::UTF8)]);
 	let schema = source
 		.output_layout()
 		.unwrap()

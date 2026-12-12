@@ -125,7 +125,7 @@ export function decode(pair: TypeValuePair): Value {
         case "IdentityId":
             return IdentityIdValue.parse(value);
         default:
-            throw new Error(`Unsupported type: ${pair.type}`);
+            throw new Error(`Unsupported type: ${describeType(pair.type)}`);
     }
 }
 

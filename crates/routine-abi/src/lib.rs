@@ -163,6 +163,7 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 
 	fn accumulator_output(
 		&self,
+		_call: &Fragment,
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {

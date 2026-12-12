@@ -73,11 +73,14 @@ pub(crate) fn fitted(value_type: &ValueType, value: Value) -> Value {
 		) => Value::none_of(value_type.clone()),
 		(
 			ValueType::Decimal {
+				precision,
 				scale,
-				..
 			},
 			Value::Decimal(value),
-		) => Value::Decimal(stored(scale.value(), value)),
+		) => Value::Decimal(match value.fits(precision.value(), scale.value()) {
+			Some(fitted) => fitted,
+			None => stored(scale.value(), value),
+		}),
 		(_, value) => value,
 	}
 }

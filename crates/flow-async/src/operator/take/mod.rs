@@ -153,15 +153,15 @@ pub(crate) fn stored_constraint(stored: &TypeSpec) -> TypeConstraint {
 
 pub(crate) fn stored_value(value: Value) -> Value {
 	match value {
-		Value::Enum(variant) => Value::Utf8(variant.variant),
+		Value::Enum(variant, _) => Value::Utf8(variant.variant),
 		other => other,
 	}
 }
 
 pub(crate) fn enum_value(value: Value, value_type: Option<&ValueType>) -> Value {
 	match (value, value_type) {
-		(Value::Utf8(variant), Some(ValueType::Enum(name))) => {
-			Value::Enum(EnumVariant::new(name.clone(), variant))
+		(Value::Utf8(variant), Some(ValueType::Enum(r#enum))) => {
+			Value::Enum(EnumVariant::new(r#enum.name(), variant), *r#enum)
 		}
 		(
 			Value::None {

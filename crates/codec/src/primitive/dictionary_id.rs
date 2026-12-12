@@ -20,7 +20,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(field.constraint.get_type(), ValueType::DictionaryId);
+			assert!(matches!(field.constraint.get_type(), ValueType::DictionaryId(_)));
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
@@ -62,7 +62,7 @@ impl RowShape {
 				row.len(),
 				self.total_static_size()
 			);
-			assert_eq!(field.constraint.get_type(), ValueType::DictionaryId);
+			assert!(matches!(field.constraint.get_type(), ValueType::DictionaryId(_)));
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
@@ -85,7 +85,8 @@ impl RowShape {
 	}
 
 	pub fn try_get_dictionary_id(&self, row: &[u8], index: usize) -> Option<DictionaryEntryId> {
-		if self.is_defined(row, index) && self.fields()[index].constraint.get_type() == ValueType::DictionaryId
+		if self.is_defined(row, index)
+			&& matches!(self.fields()[index].constraint.get_type(), ValueType::DictionaryId(_))
 		{
 			Some(self.get_dictionary_id(row, index))
 		} else {

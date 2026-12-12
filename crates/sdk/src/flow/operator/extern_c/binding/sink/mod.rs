@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{marker::PhantomData, mem::discriminant};
+use std::marker::PhantomData;
 
 use reifydb_codec::{
 	row::{
@@ -20,8 +20,8 @@ use crate::{
 		column::{
 			row::Row,
 			sink::{
-				ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push,
-				pass_kind, passed_column,
+				ColumnWriter, NoneOnNan, RowSink, column_mismatch, pass_after_push, pass_kind,
+				passed_column,
 			},
 		},
 		view::{ColumnCursor, ColumnsView, CursorValue},
@@ -134,7 +134,7 @@ fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind, bool)]) -> Resul
 	}
 	for ((name, kind, _), field) in columns.iter().zip(fields) {
 		let declared = field.constraint.get_type();
-		if *name != field.name || discriminant(&column_type(*kind)?) != discriminant(&declared) {
+		if *name != field.name || *kind != ValueKind::of_type(&declared) {
 			return Err(SdkError::InvalidInput(format!(
 				"emit column {name} of {kind:?} does not match output field {} of {declared}",
 				field.name

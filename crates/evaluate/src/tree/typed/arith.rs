@@ -2,16 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::{
-	expression::compound::PrefixOperator,
-	internal_error,
-	value::arith::{ArithOp, context::ArithContext},
-};
+use reifydb_core::{expression::compound::PrefixOperator, internal_error, value::arith::context::ArithContext};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		decimal::Decimal,
+		decimal::{Decimal, arith::ArithOp},
 		is::IsNumber,
 		number::{
 			promote::Promote,

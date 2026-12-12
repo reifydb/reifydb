@@ -10,7 +10,7 @@ use reifydb_value::value::{
 	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 };
 
-use crate::function::math::value::declared_value_type;
+use crate::function::math::value::rounded_value_type;
 
 pub struct Floor {
 	info: RoutineInfo,
@@ -44,10 +44,13 @@ impl<'a> Routine<FunctionContext<'a>> for Floor {
 			Value::Float32(value) => Ok(Value::float32(value.value().floor())),
 			Value::Float64(value) => Ok(Value::float64(value.value().floor())),
 			Value::Decimal(value) => {
-				let declared = declared_value_type(ctx, 0, &args[0]);
+				let declared = rounded_value_type(ctx, 0, &args[0]);
 				let fitted = match (declared.precision(), declared.scale()) {
-					(Some(precision), Some(scale)) => Decimal::from_parts(value.floor(), 0)
-						.and_then(|rounded| rounded.fits(precision.value(), scale.value())),
+					(Some(precision), Some(scale)) => {
+						Decimal::from_parts(value.floor(), 0, precision).and_then(|rounded| {
+							rounded.fits(precision.value(), scale.value())
+						})
+					}
 					_ => None,
 				};
 				fitted.map(Value::Decimal).ok_or_else(|| RoutineError::FunctionExecutionFailed {

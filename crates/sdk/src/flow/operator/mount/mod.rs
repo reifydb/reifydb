@@ -38,7 +38,7 @@ use crate::{
 		MountedOperator, OperatorMetadata,
 		column::{
 			operator::{OperatorColumn, reads_entry_ids},
-			sink::column_type,
+			sink::emitted_types,
 		},
 		mount::context::InProcessContext,
 		timer::Timer as SdkTimer,
@@ -76,7 +76,7 @@ fn dictionary_values(
 		return Ok(values);
 	};
 	for (position, column) in layout.columns().iter().enumerate() {
-		let is_dictionary = column.field_type.value_type == ValueType::DictionaryId;
+		let is_dictionary = matches!(column.field_type.value_type, ValueType::DictionaryId(_));
 		let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_dictionary) else {
 			continue;
 		};
@@ -109,10 +109,10 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 				declared.len()
 			)));
 		}
-		for ((name, kind, optional), column) in columns.iter().zip(declared) {
-			let emitted_type = Some(column_type(*kind)?);
+		let emitted_types = emitted_types(columns, declared)?;
+		for (((name, _, optional), emitted_type), column) in columns.iter().zip(emitted_types).zip(declared) {
 			let declared_type = column.type_constraint.get_type();
-			if *name != column.name || emitted_type.as_ref() != Some(&declared_type) {
+			if *name != column.name || emitted_type != declared_type {
 				return Err(SdkError::OperatorError(format!(
 					"{} emits {} of {:?} but declares {} of {:?}",
 					C::NAME,
@@ -238,7 +238,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let view = InProcessChangeView::new(&change, layout, &values)?;
-		let mut ctx = InProcessContext::new(host, self.operator);
+		let mut ctx = InProcessContext::new(host, self.operator, self.output_columns);
 		{
 			let logic = &mut self.logic;
 			run_or_abort(self.operator, "apply", || logic.apply(&mut ctx, view));
@@ -250,7 +250,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
 		let due = timer.due;
-		let mut ctx = InProcessContext::new(host, self.operator);
+		let mut ctx = InProcessContext::new(host, self.operator, self.output_columns);
 		{
 			let logic = &mut self.logic;
 			run_or_abort(self.operator, "on_timer", || {

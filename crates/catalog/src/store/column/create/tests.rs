@@ -242,22 +242,9 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 		.unwrap()
 		.id
 	};
-	let plain = create(
-		"plain",
-		0,
-		TypeConstraint::of(ValueType::Digest {
-			inner: Box::new(ValueType::Duration),
-			accuracy: 10_000,
-		}),
-	);
-	let optional = create(
-		"optional",
-		1,
-		TypeConstraint::optional_of(ValueType::Digest {
-			inner: Box::new(ValueType::Uint128),
-			accuracy: 100_000,
-		}),
-	);
+	let plain = create("plain", 0, TypeConstraint::of(ValueType::digest(ValueType::Duration, 10_000)));
+	let optional =
+		create("optional", 1, TypeConstraint::optional_of(ValueType::digest(ValueType::Uint128, 100_000)));
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));
 	assert_eq!(

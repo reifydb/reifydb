@@ -29,10 +29,7 @@ fn frame(name: &str, value_type: ValueType, value: Value) -> Frame {
 fn digest_frame() -> Frame {
 	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	digest.add_value(&Value::float64(1.0)).unwrap();
-	let value_type = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	};
+	let value_type = ValueType::digest(ValueType::Float64, 10_000);
 	frame("d", value_type, Value::Digest(Box::new(digest)))
 }
 

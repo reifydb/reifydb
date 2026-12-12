@@ -80,6 +80,7 @@ impl Function for Min {
 
 	fn accumulator_output(
 		&self,
+		_call: &Fragment,
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {

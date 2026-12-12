@@ -4,10 +4,7 @@
 use std::cmp::Ordering;
 
 use reifydb_core::{
-	error::CoreError,
-	expression::compound::PrefixOperator,
-	internal_error,
-	value::arith::{ArithOp, arith_target, context::ArithContext},
+	error::CoreError, expression::compound::PrefixOperator, internal_error, value::arith::context::ArithContext,
 };
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
@@ -15,7 +12,10 @@ use reifydb_value::{
 	util::float_format::{format_f32, format_f64},
 	value::{
 		Value,
-		decimal::Decimal,
+		decimal::{
+			Decimal,
+			arith::{ArithOp, arith_target},
+		},
 		is::IsNumber,
 		number::{
 			promote::Promote,
@@ -357,18 +357,25 @@ pub(crate) fn arith_type(
 	}
 }
 
-fn text_of(value: &Value, declared: &ValueType) -> String {
+fn text_of(value: &Value, declared: &ValueType) -> Result<String, ValueError> {
 	match (value, declared) {
-		(Value::Float32(value), _) => format_f32(value.value()),
-		(Value::Float64(value), _) => format_f64(value.value()),
+		(Value::Float32(value), _) => Ok(format_f32(value.value())),
+		(Value::Float64(value), _) => Ok(format_f64(value.value())),
 		(
 			Value::Decimal(value),
 			ValueType::Decimal {
 				precision,
 				scale,
 			},
-		) => value.fits(precision.value(), scale.value()).unwrap_or_else(|| value.clone()).to_string(),
-		(value, _) => value.to_string(),
+		) => value.fits(precision.value(), scale.value()).map(|value| value.to_string()).ok_or_else(|| {
+			TypeError::NumberOutOfRange {
+				target: *declared,
+				fragment: Fragment::None,
+				descriptor: None,
+			}
+			.into()
+		}),
+		(value, _) => Ok(value.to_string()),
 	}
 }
 
@@ -445,7 +452,7 @@ impl Arith {
 			Arith::Concat {
 				left: left_type,
 				right: right_type,
-			} => Ok(Value::Utf8(format!("{}{}", text_of(left, left_type), text_of(right, right_type)))),
+			} => Ok(Value::Utf8(format!("{}{}", text_of(left, left_type)?, text_of(right, right_type)?))),
 		}
 	}
 }
@@ -541,7 +548,7 @@ pub(crate) fn prefix_type(
 		ValueType::Uuid4 => Err(refuse(Some(OperandCategory::Uuid), "uuid4")),
 		ValueType::Uuid7 => Err(refuse(Some(OperandCategory::Uuid), "uuid7")),
 		ValueType::Blob => Err(refuse(None, "BLOB")),
-		ValueType::DictionaryId => Err(refuse(None, "DictionaryId type")),
+		ValueType::DictionaryId(_) => Err(refuse(None, "DictionaryId type")),
 		ValueType::Digest {
 			..
 		} => Err(refuse(None, "Digest type")),

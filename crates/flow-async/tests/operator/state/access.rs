@@ -138,14 +138,14 @@ fn test_set_and_get() {
 	};
 
 	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 	set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
 
 	// Nothing buffers the write, so the value must be in host storage the moment set returns.
 	assert_eq!(host.snapshot_state().len(), 1);
 
 	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 	let retrieved = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
 	assert_eq!(retrieved, Some(value));
 }
@@ -161,14 +161,14 @@ fn test_set_persists_to_host_storage_on_the_set_itself() {
 
 	// Set is the sole point at which state reaches host storage; a guest that never sets writes nothing.
 	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 	set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
 	let persisted = host.snapshot_state();
 	assert_eq!(persisted.len(), 1, "Set must write through to host storage");
 
 	// A later context must observe the same bytes, or the write only reached the guest side.
 	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 	assert_eq!(
 		get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0),
 		Some(value),
@@ -183,7 +183,7 @@ fn test_multiple_keys() {
 
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		for i in 0..5 {
 			let key = TestKey::new(&format!("sum_{}", i));
 			let value = SumState {
@@ -198,7 +198,7 @@ fn test_multiple_keys() {
 
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		for i in 0..5 {
 			let key = TestKey::new(&format!("sum_{}", i));
 			let result: Option<SumState> =
@@ -228,7 +228,7 @@ fn test_tuple_keys() {
 
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		set(&mut GuestAsHost(&mut ctx), vec![(key1.clone(), value1.clone())]).expect("Set failed");
 		set(&mut GuestAsHost(&mut ctx), vec![(key2.clone(), value2.clone())]).expect("Set failed");
 	}
@@ -238,7 +238,7 @@ fn test_tuple_keys() {
 
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		let result1 = get(&mut GuestAsHost(&mut ctx), from_ref(&key1)).expect("Get failed").remove(0);
 		let result2 = get(&mut GuestAsHost(&mut ctx), from_ref(&key2)).expect("Get failed").remove(0);
 		assert_eq!(result1, Some(value1));
@@ -257,14 +257,14 @@ fn test_get_reloads_from_host_storage() {
 
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
 	}
 
 	// A reader that never saw the write can only answer from host storage, never from an in-process copy.
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		let result = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
 		assert_eq!(result, Some(value.clone()));
 	}
@@ -272,7 +272,7 @@ fn test_get_reloads_from_host_storage() {
 	// A get must never consume the row, otherwise the next read of the same key strands the operator.
 	{
 		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR);
+		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
 		let result = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
 		assert_eq!(result, Some(value));
 	}

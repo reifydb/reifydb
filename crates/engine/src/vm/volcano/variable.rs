@@ -78,8 +78,8 @@ fn scalar_rows(
 	while let Value::Any(inner) = unwrapped {
 		unwrapped = inner;
 	}
-	if let Value::List(items) = unwrapped
-		&& items.iter().all(|item| matches!(item, Value::Record(_)))
+	if let Value::List(items, _) = unwrapped
+		&& items.iter().all(|item| matches!(item, Value::Record(..)))
 	{
 		let (layout, rows) = records_rows(name, items)?;
 		return Ok((Arc::new(layout), Arc::new(rows)));

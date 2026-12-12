@@ -109,7 +109,7 @@ pub fn rows_layout(layout: &RowLayout, rows: &[Row]) -> Result<RowLayout, ValueE
 
 pub fn storage_value(value: Value) -> Value {
 	match value {
-		Value::Enum(variant) => Value::Utf8(variant.variant),
+		Value::Enum(variant, _) => Value::Utf8(variant.variant),
 		other => other,
 	}
 }

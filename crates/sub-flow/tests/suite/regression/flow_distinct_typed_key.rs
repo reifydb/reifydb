@@ -82,10 +82,7 @@ fn row_batch(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> (RowLayout, V
 }
 
 fn digest_type() -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	}
+	ValueType::digest(ValueType::Float64, 10_000)
 }
 
 fn digest_value(values: &[f64]) -> Value {
@@ -286,8 +283,8 @@ fn flow_distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 	let tuples = any(
 		"t",
 		vec![
-			Value::Tuple(vec![Value::Utf8("ab".to_string()), Value::Utf8("c".to_string())]),
-			Value::Tuple(vec![Value::Utf8("a".to_string()), Value::Utf8("bc".to_string())]),
+			Value::tuple_literal(vec![Value::Utf8("ab".to_string()), Value::Utf8("c".to_string())]),
+			Value::tuple_literal(vec![Value::Utf8("a".to_string()), Value::Utf8("bc".to_string())]),
 		],
 	);
 	let (layout, input) = columns(vec![tuples]);
@@ -338,10 +335,7 @@ fn flow_join_on_a_digest_key_reports_the_batch_code_on_either_side() {
 fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 	// Batch refuses the key by its type, so a digest column holding only nones must not join silently in flow.
 	let engine = TestEngine::new();
-	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	};
+	let ty = ValueType::digest(ValueType::Float64, 10_000);
 	let schema = schema(none_typed("k", ty.clone(), 1));
 	let mut operator = join(&engine, schema.clone());
 	let mut txn = engine.flow_txn().deferred();

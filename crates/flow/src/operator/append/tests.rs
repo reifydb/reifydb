@@ -456,8 +456,8 @@ fn lane(columns: &[(&str, TypeSpec, Option<DictionaryId>)]) -> RowLayout {
 #[test]
 fn append_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
 	let (syms, other) = (Some(DictionaryId(1)), Some(DictionaryId(2)));
-	let ids = TypeSpec::bare(ValueType::DictionaryId);
-	let optional_ids = TypeSpec::optional(ValueType::DictionaryId);
+	let ids = TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let optional_ids = TypeSpec::optional(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
 
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", ids.clone(), syms)])).is_ok());
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", optional_ids, syms)])).is_ok());
@@ -470,7 +470,7 @@ fn append_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
 	.is_ok());
 
 	for (second, found) in [
-		(lane(&[("m", ids.clone(), other)]), "DictionaryId of dictionary 2"),
+		(lane(&[("m", ids.clone(), other)]), "DictionaryId(Utf8) of dictionary 2"),
 		(lane(&[("m", TypeSpec::bare(ValueType::Utf8), None)]), "Utf8"),
 	] {
 		let err = check_lanes(&lane(&[("m", ids.clone(), syms)]), &second).unwrap_err();

@@ -229,7 +229,7 @@ fn parse_list_of_records(s: &str) -> Value {
 	let serde_json::Value::Array(items) = json else {
 		panic!("list-of-records param literal must be a JSON array, got: {s}");
 	};
-	Value::List(items.into_iter().map(json_object_to_record).collect())
+	Value::list_literal(items.into_iter().map(json_object_to_record).collect())
 }
 
 #[allow(dead_code)]
@@ -237,7 +237,7 @@ fn json_object_to_record(json: serde_json::Value) -> Value {
 	let serde_json::Value::Object(fields) = json else {
 		panic!("list-of-records element must be a JSON object, got: {json}");
 	};
-	Value::Record(fields.into_iter().map(|(name, value)| (name, json_scalar_to_value(value))).collect())
+	Value::record_literal(fields.into_iter().map(|(name, value)| (name, json_scalar_to_value(value))).collect())
 }
 
 #[allow(dead_code)]

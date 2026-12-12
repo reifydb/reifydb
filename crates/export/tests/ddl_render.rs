@@ -33,7 +33,7 @@ use reifydb_value::value::{
 	dictionary::DictionaryId,
 	duration::Duration,
 	sumtype::SumTypeId,
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 const NS: u64 = 100;
@@ -143,7 +143,18 @@ fn table_with_plain_and_constrained_columns() {
 
 #[test]
 fn table_with_dictionary_column_via_constraint() {
-	let t = table("t", vec![column(0, "code", TypeConstraint::dictionary(DictionaryId(DICT), ValueType::Uint32))]);
+	let t = table(
+		"t",
+		vec![column(
+			0,
+			"code",
+			TypeConstraint::dictionary(
+				DictionaryId(DICT),
+				ValueType::Uint32,
+				TypeSpec::bare(ValueType::Utf8),
+			),
+		)],
+	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
 		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } };"

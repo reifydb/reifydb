@@ -94,12 +94,15 @@ fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (R
 				name.to_string(),
 				FieldType {
 					dictionary_id: Some(dictionary),
-					..typed(ValueType::DictionaryId)
+					..typed(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
 				},
 			)
 		})
 		.collect();
-	let mut values: Vec<Value> = columns.iter().map(|&(_, _, entry_id)| entry_id.to_value()).collect();
+	let mut values: Vec<Value> = columns
+		.iter()
+		.map(|&(_, _, entry_id)| Value::dictionary_id(entry_id, TypeSpec::bare(ValueType::Utf8)))
+		.collect();
 	for (system, value_type, value) in [
 		(SystemColumn::RowNumbers, ValueType::Uint64, Value::Uint64(1)),
 		(SystemColumn::CreatedAt, ValueType::DateTime, stamp.clone()),
@@ -217,6 +220,7 @@ fn dictionary_sink_of(columns: &[(&str, &Dictionary)], input: &RowLayout) -> Tab
 	TableSink::new(
 		OperatorId(1),
 		view,
+		"ns::view".to_string(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(input.clone()))
@@ -426,6 +430,7 @@ fn region_view_sink() -> SinkTableViewOperator {
 	let sink = TableSink::new(
 		OperatorId(1),
 		view,
+		"ns::view".to_string(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(region_layout()));

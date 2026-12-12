@@ -84,3 +84,27 @@ fn intern_accepts_a_decimal_whatever_scale_it_was_written_with() {
 	assert_eq!(outcomes.len(), 1);
 	assert!(outcomes[0].created);
 }
+
+#[test]
+fn equal_decimals_at_different_precisions_share_one_id_and_read_back_at_the_dictionary_precision() {
+	// Without adopting to the dictionary type, the value's own precision lands in the canonical bytes and splits
+	// one value into two ids.
+	let registry = registry();
+	let prices = dictionary(ValueType::decimal(Precision::new(10), Scale::new(4)));
+	let narrow = Value::Decimal(Decimal::from_str("1.5").unwrap().fits(5, 1).unwrap());
+	let wide = Value::Decimal(Decimal::from_str("1.5").unwrap().fits(20, 3).unwrap());
+	assert_ne!(narrow.get_type(), wide.get_type());
+
+	let outcomes = registry.intern_batch(&prices, &[narrow]).unwrap();
+	let again = registry.intern_batch(&prices, &[wide.clone()]).unwrap();
+	let found = registry.find(&prices, &[wide]).unwrap();
+
+	assert!(outcomes[0].created);
+	assert!(!again[0].created);
+	assert_eq!(again[0].id, outcomes[0].id);
+	assert_eq!(found[0], Some(outcomes[0].id));
+	let bytes = registry.get_batch(&prices, &[outcomes[0].id.to_u128()]).unwrap();
+	let read_back: Value = postcard::from_bytes(bytes[0].as_ref().unwrap()).unwrap();
+	assert_eq!(read_back.get_type(), prices.value_type);
+	assert_eq!(read_back, Value::Decimal(Decimal::from_str("1.5").unwrap().fits(10, 4).unwrap()));
+}

@@ -12,5 +12,7 @@ pub struct OperatorColumn {
 }
 
 pub(crate) fn reads_entry_ids(columns: &[OperatorColumn], name: &str) -> bool {
-	columns.iter().any(|column| column.name == name && column.type_constraint.get_type() == ValueType::DictionaryId)
+	columns.iter().any(|column| {
+		column.name == name && matches!(column.type_constraint.get_type(), ValueType::DictionaryId(_))
+	})
 }

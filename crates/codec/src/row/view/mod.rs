@@ -501,13 +501,13 @@ fn value_heap_size(value: &Value) -> usize {
 	match value {
 		Value::Utf8(text) => text.len(),
 		Value::Blob(blob) => blob.len(),
-		Value::Enum(variant) => variant.r#enum.len() + variant.variant.len(),
+		Value::Enum(variant, _) => variant.r#enum.len() + variant.variant.len(),
 		Value::Any(inner) => size_of::<Value>() + value_heap_size(inner),
 		Value::Digest(_) => size_of::<Digest>(),
-		Value::List(items) | Value::Tuple(items) => {
+		Value::List(items, _) | Value::Tuple(items, _) => {
 			items.len() * size_of::<Value>() + items.iter().map(value_heap_size).sum::<usize>()
 		}
-		Value::Record(fields) => fields
+		Value::Record(fields, _) => fields
 			.iter()
 			.map(|(name, field)| size_of::<(String, Value)>() + name.len() + value_heap_size(field))
 			.sum(),
@@ -552,11 +552,11 @@ fn overlay_blob(slot: RowSlot, value: &Value) -> Option<&[u8]> {
 
 fn overlay_dictionary_id(slot: RowSlot, value: &Value) -> Option<DictionaryEntryId> {
 	match value {
-		Value::DictionaryId(id) => Some(*id),
+		Value::DictionaryId(id, _) => Some(*id),
 		Value::None {
 			..
 		} => None,
-		other => panic!("{slot:?} holds a {} value, read as {}", other.get_type(), ValueType::DictionaryId),
+		other => panic!("{slot:?} holds a {} value, read as a dictionary id", other.get_type()),
 	}
 }
 

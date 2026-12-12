@@ -5,21 +5,18 @@ use std::collections::{BTreeMap, HashMap};
 
 use reifydb::{
 	Value,
-	value::{
-		params::Params,
-		value::value_type::{ValueType, type_spec::TypeSpec},
-	},
+	value::{params::Params, value::value_type::ValueType},
 };
 
 use crate::{CANVAS, COLORS, TILE, encode_edit, sprite_size::SpriteSize};
 
 pub(crate) fn edit_list_type() -> ValueType {
-	ValueType::List(Box::new(TypeSpec::bare(ValueType::Blob)))
+	ValueType::list_of(ValueType::Blob)
 }
 
 pub(crate) fn texts(value: &Value) -> Result<Vec<String>, String> {
 	match value {
-		Value::List(items) => items.iter().map(text).collect(),
+		Value::List(items, _) => items.iter().map(text).collect(),
 		Value::Any(inner) => texts(inner),
 		other => Err(format!("expected a list of text, got {:?}", other.get_type())),
 	}
@@ -143,7 +140,7 @@ fn tile_edits(pixels: Vec<(u32, u32, u8)>) -> Vec<Vec<u8>> {
 
 pub(crate) fn edit_list(value: &Value) -> Result<Vec<Vec<u8>>, String> {
 	let items = match value {
-		Value::List(items) => items,
+		Value::List(items, _) => items,
 		Value::Any(inner) => return edit_list(inner),
 		other => return Err(format!("expected a list of tile edits, got {:?}", other.get_type())),
 	};

@@ -40,7 +40,7 @@ fn every_constructor_shape_matches_the_old_path() {
 fn an_empty_list_matches_the_old_path_on_one_row() {
 	// The old path built one row for an empty list whatever the batch, so only a one-row batch can compare.
 	let mut recorded = Recorded::inline(&[
-		"\"[..]\" FieldType { value_type: Any, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"[]\"]",
+		"\"[..]\" FieldType { value_type: List(TypeSpec { value_type: Any, optional: false }), optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"[]\"]",
 	]);
 	let env = Env::new();
 	let one = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(1)])]);

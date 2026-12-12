@@ -19,7 +19,7 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
@@ -543,49 +543,65 @@ fn test_all_types_comprehensive() {
 
 #[test]
 fn test_dictionary_id_roundtrip_u32() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(42u64), ValueType::Uint32);
+	let constraint = TypeConstraint::dictionary(
+		DictionaryId::from(42u64),
+		ValueType::Uint32,
+		TypeSpec::bare(ValueType::Utf8),
+	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U32(7);
-	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U32(7)));
+	assert_eq!(retrieved, Value::dictionary_id(DictionaryEntryId::U32(7), TypeSpec::bare(ValueType::Utf8)));
 }
 
 #[test]
 fn test_dictionary_id_roundtrip_u16() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(10u64), ValueType::Uint16);
+	let constraint = TypeConstraint::dictionary(
+		DictionaryId::from(10u64),
+		ValueType::Uint16,
+		TypeSpec::bare(ValueType::Utf8),
+	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("category", constraint)]);
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U16(500);
-	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U16(500)));
+	assert_eq!(retrieved, Value::dictionary_id(DictionaryEntryId::U16(500), TypeSpec::bare(ValueType::Utf8)));
 }
 
 #[test]
 fn test_dictionary_id_roundtrip_u64() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(99u64), ValueType::Uint64);
+	let constraint = TypeConstraint::dictionary(
+		DictionaryId::from(99u64),
+		ValueType::Uint64,
+		TypeSpec::bare(ValueType::Utf8),
+	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("tag", constraint)]);
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U64(123456789);
-	shape.set_value(&mut row, 0, &Value::DictionaryId(entry));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
-	assert_eq!(retrieved, Value::DictionaryId(DictionaryEntryId::U64(123456789)));
+	assert_eq!(retrieved, Value::dictionary_id(DictionaryEntryId::U64(123456789), TypeSpec::bare(ValueType::Utf8)));
 }
 
 #[test]
 fn test_dictionary_id_with_undefined() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint32);
+	let constraint = TypeConstraint::dictionary(
+		DictionaryId::from(1u64),
+		ValueType::Uint32,
+		TypeSpec::bare(ValueType::Utf8),
+	);
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![RowShapeField::new("dict_col", constraint), RowShapeField::of("int_col", ValueType::Int32)],
@@ -598,13 +614,17 @@ fn test_dictionary_id_with_undefined() {
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
 
-	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::DictionaryId));
+	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(42));
 }
 
 #[test]
 fn test_dictionary_id_mixed_with_other_types() {
-	let dict_constraint = TypeConstraint::dictionary(DictionaryId::from(5u64), ValueType::Uint32);
+	let dict_constraint = TypeConstraint::dictionary(
+		DictionaryId::from(5u64),
+		ValueType::Uint32,
+		TypeSpec::bare(ValueType::Utf8),
+	);
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
@@ -617,7 +637,7 @@ fn test_dictionary_id_mixed_with_other_types() {
 	let mut row = shape.allocate_table();
 	let values = vec![
 		Value::Int32(100),
-		Value::DictionaryId(DictionaryEntryId::U32(3)),
+		Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
 		Value::Utf8("test".to_string()),
 	];
 	shape.set_values(&mut row, &values);

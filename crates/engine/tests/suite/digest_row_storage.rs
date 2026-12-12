@@ -71,10 +71,7 @@ fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 }
 
 fn digest_type() -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	}
+	ValueType::digest(ValueType::Float64, 10_000)
 }
 
 #[test]

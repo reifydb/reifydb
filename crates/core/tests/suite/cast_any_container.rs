@@ -49,19 +49,22 @@ fn assert_unsupported_for_every_scalar_target(value: Value) {
 #[test]
 fn a_list_in_an_any_column_is_an_unsupported_cast_for_every_scalar_target() {
 	// A list re-wraps into an Any column, so the cast must refuse instead of recursing until the stack overflows.
-	assert_unsupported_for_every_scalar_target(Value::List(vec![Value::Int32(1), Value::Int32(2)]));
+	assert_unsupported_for_every_scalar_target(Value::list_literal(vec![Value::Int32(1), Value::Int32(2)]));
 }
 
 #[test]
 fn a_record_in_an_any_column_is_an_unsupported_cast_for_every_scalar_target() {
 	// A record re-wraps into an Any column exactly like a list, so it must never re-enter the Any cast.
-	assert_unsupported_for_every_scalar_target(Value::Record(vec![("a".to_string(), Value::Int32(1))]));
+	assert_unsupported_for_every_scalar_target(Value::record_literal(vec![("a".to_string(), Value::Int32(1))]));
 }
 
 #[test]
 fn a_tuple_in_an_any_column_is_an_unsupported_cast_for_every_scalar_target() {
 	// A tuple re-wraps into an Any column exactly like a list, so it must never re-enter the Any cast.
-	assert_unsupported_for_every_scalar_target(Value::Tuple(vec![Value::Int32(1), Value::Utf8("a".to_string())]));
+	assert_unsupported_for_every_scalar_target(Value::tuple_literal(vec![
+		Value::Int32(1),
+		Value::Utf8("a".to_string()),
+	]));
 }
 
 #[test]
@@ -74,15 +77,15 @@ fn a_type_value_in_an_any_column_is_an_unsupported_cast_for_every_scalar_target(
 fn a_container_value_cast_to_a_container_target_returns() {
 	// Container targets also route through the Any cast, so every pair must return rather than recurse.
 	let values = [
-		Value::List(vec![Value::Int32(1)]),
-		Value::Record(vec![("a".to_string(), Value::Int32(1))]),
-		Value::Tuple(vec![Value::Int32(1)]),
+		Value::list_literal(vec![Value::Int32(1)]),
+		Value::record_literal(vec![("a".to_string(), Value::Int32(1))]),
+		Value::tuple_literal(vec![Value::Int32(1)]),
 		Value::Type(ValueType::Int32),
 	];
 	let targets = [
 		ValueType::list_of(ValueType::Int32),
-		ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
-		ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32)]),
+		ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
+		ValueType::tuple(vec![TypeSpec::bare(ValueType::Int32)]),
 	];
 	for value in &values {
 		for target in &targets {
@@ -94,7 +97,7 @@ fn a_container_value_cast_to_a_container_target_returns() {
 #[test]
 fn a_list_nested_in_any_is_refused_like_a_bare_list() {
 	// An Any wrapper around a list must not hide the list from the refusal and restart the recursion.
-	assert_unsupported_for_every_scalar_target(Value::Any(Box::new(Value::List(vec![Value::Int32(1)]))));
+	assert_unsupported_for_every_scalar_target(Value::Any(Box::new(Value::list_literal(vec![Value::Int32(1)]))));
 }
 
 #[test]

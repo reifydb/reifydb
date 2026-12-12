@@ -7,7 +7,10 @@ use reifydb_core::common::{OperatorClass, WindowRequirements, WindowSizeDomain};
 use reifydb_extension::operator::extern_c::loader::check_operator_abi_tag;
 use reifydb_sdk::flow::operator::extern_c::wire::types::OPERATOR_ABI_TAG;
 
-use super::{EXTERN_RUST_ABI_TAG, ExternRustOperatorDescriptor, check_extern_rust_abi_tag, loaded_info};
+use super::{
+	EXTERN_RUST_ABI_TAG, ExternRustOperatorDescriptor, assert_type_table_installed, check_extern_rust_abi_tag,
+	loaded_info,
+};
 
 #[test]
 fn extern_rust_abi_tag_accepts_match_rejects_mismatch() {
@@ -54,4 +57,11 @@ fn the_loaded_info_carries_the_descriptor_class_window_and_reason() {
 	assert_eq!(info.class, OperatorClass::Unmanaged);
 	assert_eq!(info.window, window);
 	assert_eq!(info.unmanaged_because, Some("frees its own rows"));
+}
+
+#[test]
+#[should_panic(expected = "before the host installed its type table")]
+fn a_library_entered_before_the_host_installs_its_type_table_panics() {
+	// Without the check a library would intern into its own table and hand the host ids that name other types.
+	assert_type_table_installed();
 }

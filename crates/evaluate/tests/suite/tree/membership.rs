@@ -72,7 +72,10 @@ fn one_equal_per_item(input: &Column, items: &[Value], negated: bool) -> Vec<Str
 
 fn assert_parity(label: &str, input: Column, lists: Vec<Vec<Value>>) {
 	for items in lists {
-		let env = Env::with_symbols(symbols(vec![("items", Variable::scalar(Value::List(items.clone())))]));
+		let env = Env::with_symbols(symbols(vec![(
+			"items",
+			Variable::scalar(Value::list_literal(items.clone())),
+		)]));
 		for negated in [false, true] {
 			let answer = env.lowered(&member(negated), batch(vec![input.clone()])).unwrap();
 			assert_eq!(
@@ -221,7 +224,7 @@ fn a_large_list_costs_one_lookup_per_row() {
 	// A per item scan per row turns 20,000 rows against 20,000 items into minutes, as the canvas key filter did.
 	let count = 20_000;
 	let items = (0..count).map(|i| Value::Int32(i * 2)).collect::<Vec<_>>();
-	let env = Env::with_symbols(symbols(vec![("items", Variable::scalar(Value::List(items)))]));
+	let env = Env::with_symbols(symbols(vec![("items", Variable::scalar(Value::list_literal(items)))]));
 	let input = batch(vec![col("v", ValueType::Int32, (0..count).map(Value::Int32).collect())]);
 
 	let started = Instant::now();

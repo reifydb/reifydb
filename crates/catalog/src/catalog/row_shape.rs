@@ -15,7 +15,10 @@ use reifydb_core::{
 	key::row::meta::{RowShapeFieldKey, RowShapeKey},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::constraint::TypeConstraint};
+use reifydb_value::{
+	error::ValueError,
+	value::{constraint::TypeConstraint, value_type::type_spec::TypeSpec},
+};
 use tracing::{Span, field, instrument};
 
 use crate::{
@@ -141,8 +144,12 @@ impl Catalog {
 		for col in columns {
 			let constraint = match col.dictionary_id {
 				Some(dict_id) => match self.find_dictionary(txn, dict_id)? {
-					Some(dict) => TypeConstraint::dictionary(dict_id, dict.id_type)
-						.optional_if(col.constraint.is_optional()),
+					Some(dict) => TypeConstraint::dictionary(
+						dict_id,
+						dict.id_type,
+						TypeSpec::bare(col.constraint.get_type()),
+					)
+					.optional_if(col.constraint.is_optional()),
 					None => col.constraint.clone(),
 				},
 				None => col.constraint.clone(),

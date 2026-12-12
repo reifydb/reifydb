@@ -33,7 +33,7 @@ fn output_type(input: &ValueType) -> ValueType {
 		ValueType::Digest {
 			inner,
 			..
-		} if **inner == ValueType::Duration => ValueType::Duration,
+		} if inner.spec().value_type == ValueType::Duration => ValueType::Duration,
 		_ => ValueType::Float64,
 	}
 }

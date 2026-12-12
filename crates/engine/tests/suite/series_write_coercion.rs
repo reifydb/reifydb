@@ -93,6 +93,21 @@ fn inserting_a_row_without_a_non_optional_column_is_constraint_007_naming_it_in_
 }
 
 #[test]
+fn a_none_refused_by_an_insert_names_the_target_and_column_in_every_target() {
+	// A refused none must say which object and column it hit, otherwise a multi-table load cannot find it.
+	let t = engine();
+
+	for target in TARGETS {
+		let err = command_err(
+			&t,
+			&format!("INSERT {target} [{{ ts: cast('2024-01-01T00:00:00Z', datetime), val: none }}]"),
+		);
+		assert_eq!(err.code, "CONSTRAINT_007", "{target}: {err:?}");
+		assert!(err.message.contains(&format!("{target}.val")), "{target}: {}", err.message);
+	}
+}
+
+#[test]
 fn inserting_from_a_query_without_a_non_optional_column_is_constraint_007_in_every_target() {
 	// A query that lacks val must fail loud in every target instead of panicking or storing 0.
 	let t = engine();

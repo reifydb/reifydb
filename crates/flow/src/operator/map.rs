@@ -28,7 +28,7 @@ use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forwarded, layout_context, parent_input_layout, project_rows,
+		forwarded, layout_context, parent_input_layout, project_rows, typing_layout,
 	},
 	txn::Find,
 };
@@ -84,7 +84,7 @@ impl MapOperator {
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		let parent = self.parent_layout.as_ref();
-		let typing = self.decoded_layout.as_ref().or(parent);
+		let typing = typing_layout(self.decoded_layout.as_ref(), parent, &self.input_system)?;
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),
 		};
@@ -93,7 +93,7 @@ impl MapOperator {
 			.expressions
 			.expressions()
 			.iter()
-			.map(|expr| layout_column(parent, typing, expr, &ctx))
+			.map(|expr| layout_column(parent, typing.as_ref(), expr, &ctx))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Some(RowLayout::overlay(columns)?.with_system_columns(forwarded(&self.input_system))?))
 	}
@@ -167,12 +167,10 @@ pub fn layout_column(
 		}
 		_ => (None, false),
 	};
-	let field_type = match parent_field {
-		Some(field_type) => Some(field_type),
-		None => RowExpr::bind(expression, typing.unwrap_or(&RowLayout::empty()), ctx)
-			.ok()
-			.map(|expr| expr.field_type())
-			.transpose()?,
+	let field_type = match (parent_field, typing) {
+		(Some(field_type), _) => Some(field_type),
+		(None, Some(typing)) => Some(RowExpr::bind(expression, typing, ctx)?.field_type()?),
+		(None, None) => bind_without_layout(expression, ctx)?,
 	};
 	Ok(match field_type {
 		Some(field_type) => {
@@ -184,6 +182,14 @@ pub fn layout_column(
 		}
 		None => (label.text().to_string(), FieldType::from(ValueType::Any)),
 	})
+}
+
+pub fn bind_without_layout(expression: &Expression, ctx: &EvalContext) -> Result<Option<FieldType>, ValueError> {
+	match RowExpr::bind(expression, &RowLayout::empty(), ctx) {
+		Ok(bound) => bound.field_type().map(Some),
+		Err(err) if err.0.code == "QUERY_001" => Ok(None),
+		Err(err) => Err(err),
+	}
 }
 
 impl MapOperator {

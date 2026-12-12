@@ -34,6 +34,7 @@ export {Uuid7Value} from './uuid7';
 export {IdentityIdValue} from './identityid';
 export {ListValue} from './list';
 export {RecordValue} from './record';
+export {describeType} from './describe-type';
 export type {WireType} from './wire-type';
 export {typeToWire, typeFromWire, columnsFromWire, framesFromWire, envelopeToColumns, envelopesToFrames} from './wire-type';
 
@@ -64,7 +65,9 @@ export interface RecordField { name: string; type: Type }
 export interface ListType { List: Type }
 export interface RecordType { Record: RecordField[] }
 export interface EnumType { Enum: string }
-export type Type = BaseType | OptionType | DigestType | FixedPointType | ListType | RecordType | EnumType;
+export interface TupleType { Tuple: Type[] }
+export interface DictionaryIdType { DictionaryId: Type }
+export type Type = BaseType | OptionType | DigestType | FixedPointType | ListType | RecordType | EnumType | TupleType | DictionaryIdType;
 
 export function isEnumType(t: Type): t is EnumType {
     return typeof t === 'object' && t !== null && 'Enum' in t;
@@ -84,6 +87,14 @@ export function isListType(t: Type): t is ListType {
 
 export function isRecordType(t: Type): t is RecordType {
     return typeof t === 'object' && t !== null && 'Record' in t;
+}
+
+export function isTupleType(t: Type): t is TupleType {
+    return typeof t === 'object' && t !== null && 'Tuple' in t;
+}
+
+export function isDictionaryIdType(t: Type): t is DictionaryIdType {
+    return typeof t === 'object' && t !== null && 'DictionaryId' in t;
 }
 
 export function innerOfOption(t: OptionType): Type {

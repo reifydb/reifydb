@@ -37,11 +37,16 @@ pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>,
 	Ok(shared)
 }
 
-pub(super) fn dictionary_field(name: &str, dictionary: DictionaryId, nullable: bool) -> (String, FieldType) {
+pub(super) fn dictionary_field(
+	name: &str,
+	value_type: ValueType,
+	dictionary: DictionaryId,
+	nullable: bool,
+) -> (String, FieldType) {
 	(
 		name.to_string(),
 		FieldType {
-			value_type: ValueType::DictionaryId,
+			value_type,
 			optional: nullable,
 			bytes_max: None,
 			dictionary_id: Some(dictionary),
@@ -197,8 +202,8 @@ impl Binder<'_, '_> {
 		let nullable =
 			otherwise.is_none() || shaped.iter().chain(otherwise.as_deref()).any(|node| node.is_nullable());
 		let field = match dictionary {
-			Some(dictionary) if target == ValueType::DictionaryId => {
-				dictionary_field(&name, dictionary, nullable)
+			Some(dictionary) if matches!(target, ValueType::DictionaryId(_)) => {
+				dictionary_field(&name, target, dictionary, nullable)
 			}
 			_ => typed_field(&name, target, nullable),
 		};

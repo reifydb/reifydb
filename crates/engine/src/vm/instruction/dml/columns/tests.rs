@@ -47,7 +47,12 @@ use reifydb_value::{
 		partition::Partition,
 		time::Time,
 		uuid::Uuid4,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{
+			ValueType,
+			field::FieldType,
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
 	},
 };
 
@@ -485,7 +490,9 @@ fn per_cell_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 							..
 						} => none,
 						value => txn.intern_values(&dictionary, vec![value]).unwrap()[0]
-							.to_value(),
+							.to_value(TypeRef::of(TypeEntry::Spec(TypeSpec::bare(
+								column.constraint.get_type(),
+							)))),
 					}
 				}
 				None => value,
@@ -617,8 +624,11 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 		)],
 		vec![(
 			"d",
-			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32),
-			[7, 8, 7, 9, 8].into_iter().map(|id| DictionaryEntryId::U32(id).to_value()).collect(),
+			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+			[7, 8, 7, 9, 8]
+				.into_iter()
+				.map(|id| DictionaryEntryId::U32(id).to_value(TypeRef::UTF8))
+				.collect(),
 		)],
 		vec![("f", plain(ValueType::Float64), [-0.0, 0.0, 1.5].into_iter().map(Value::float64).collect())],
 		vec![

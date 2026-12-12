@@ -63,10 +63,10 @@ fn scalar_id(ty: &ValueType) -> Option<&'static str> {
 		ValueType::Uuid7 => "Uuid7",
 		ValueType::Blob => "Blob",
 		ValueType::Any => "Any",
-		ValueType::DictionaryId => "DictionaryId",
 		ValueType::Decimal {
 			..
 		}
+		| ValueType::DictionaryId(_)
 		| ValueType::Enum(_)
 		| ValueType::List(_)
 		| ValueType::Record(_)
@@ -104,7 +104,6 @@ fn scalar_from_id(id: &str) -> Option<ValueType> {
 		"Uuid7" => ValueType::Uuid7,
 		"Blob" => ValueType::Blob,
 		"Any" => ValueType::Any,
-		"DictionaryId" => ValueType::DictionaryId,
 		_ => return None,
 	})
 }
@@ -166,15 +165,17 @@ fn value_type_json(ty: &ValueType) -> JsonValue {
 		ValueType::Enum(name) => {
 			let mut object = Map::new();
 			object.insert(ID.to_string(), JsonValue::String("Enum".to_string()));
-			object.insert(ENUM.to_string(), JsonValue::String(name.clone()));
+			object.insert(ENUM.to_string(), JsonValue::String(name.name().to_string()));
 			JsonValue::Object(object)
 		}
-		ValueType::List(inner) => descriptor("List", Some(to_json(inner))),
+		ValueType::List(inner) => descriptor("List", Some(to_json(&inner.spec()))),
+		ValueType::DictionaryId(decoded) => descriptor("DictionaryId", Some(to_json(&decoded.spec()))),
 		ValueType::Tuple(members) => {
-			descriptor("Tuple", Some(JsonValue::Array(members.iter().map(to_json).collect())))
+			descriptor("Tuple", Some(JsonValue::Array(members.elements().iter().map(to_json).collect())))
 		}
 		ValueType::Record(fields) => {
 			let entries = fields
+				.fields()
 				.iter()
 				.map(|(name, ty)| {
 					let mut field = Map::new();
@@ -189,7 +190,7 @@ fn value_type_json(ty: &ValueType) -> JsonValue {
 			inner,
 			accuracy,
 		} => {
-			let mut object = descriptor("Digest", Some(value_type_json(inner)));
+			let mut object = descriptor("Digest", Some(value_type_json(&inner.spec().value_type)));
 			if let JsonValue::Object(fields) = &mut object {
 				fields.insert(ACCURACY.to_string(), JsonValue::from(*accuracy));
 			}
@@ -228,7 +229,7 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 		"Enum" => object
 			.get(ENUM)
 			.and_then(JsonValue::as_str)
-			.map(|name| ValueType::Enum(name.to_string()))
+			.map(ValueType::enum_named)
 			.ok_or_else(|| format!("`Enum` needs a string `{ENUM}`: {value}"))?,
 		"Decimal" => {
 			let precision = family_precision(
@@ -243,12 +244,13 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 			ValueType::decimal(precision, scale)
 		}
 		"Option" => return Ok(TypeSpec::optional(bare_child()?)),
-		"List" => ValueType::List(Box::new(child()?)),
+		"List" => ValueType::list(child()?),
+		"DictionaryId" => ValueType::dictionary_id(child()?),
 		"Tuple" => {
 			let members = underlying
 				.and_then(JsonValue::as_array)
 				.ok_or_else(|| format!("`Tuple` needs an `{UNDERLYING}` array: {value}"))?;
-			members.iter().map(from_json).collect::<Result<Vec<_>, _>>().map(ValueType::Tuple)?
+			members.iter().map(from_json).collect::<Result<Vec<_>, _>>().map(ValueType::tuple)?
 		}
 		"Record" => {
 			let fields = underlying
@@ -266,7 +268,7 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 					Ok((name.to_string(), from_json(ty)?))
 				})
 				.collect::<Result<Vec<_>, String>>()
-				.map(ValueType::Record)?
+				.map(ValueType::record)?
 		}
 		"Digest" => {
 			let inner = bare_child()?;
@@ -275,12 +277,8 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 				.and_then(JsonValue::as_u64)
 				.and_then(|accuracy| u32::try_from(accuracy).ok())
 				.ok_or_else(|| format!("`Digest` needs an unsigned 32-bit `{ACCURACY}`: {value}"))?;
-			Digest::new(inner.clone(), accuracy)
-				.map_err(|error| format!("invalid `Digest` type: {error}"))?;
-			ValueType::Digest {
-				inner: Box::new(inner),
-				accuracy,
-			}
+			Digest::new(inner, accuracy).map_err(|error| format!("invalid `Digest` type: {error}"))?;
+			ValueType::digest(inner, accuracy)
 		}
 		unknown => return Err(format!("unknown type id `{unknown}`")),
 	};

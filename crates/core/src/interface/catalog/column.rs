@@ -14,7 +14,7 @@ use reifydb_value::{
 		constraint::{Constraint, TypeConstraint},
 		dictionary::DictionaryId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -100,7 +100,7 @@ pub fn source_layout(
 		let declared = column.constraint.get_type();
 		let field_type = match column.dictionary_id {
 			Some(id) => FieldType {
-				value_type: ValueType::DictionaryId,
+				value_type: ValueType::dictionary_id(TypeSpec::bare(declared)),
 				optional: column.constraint.is_optional(),
 				bytes_max: None,
 				dictionary_id: Some(id),

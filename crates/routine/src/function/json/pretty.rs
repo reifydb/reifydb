@@ -28,7 +28,7 @@ fn to_json_pretty(value: &Value, indent: usize) -> String {
 		Value::Uint128(u) => u.to_string(),
 		Value::Decimal(d) => d.to_string(),
 		Value::Utf8(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
-		Value::Enum(v) => format!("\"{}\"", v.variant.replace('\\', "\\\\").replace('"', "\\\"")),
+		Value::Enum(v, _) => format!("\"{}\"", v.variant.replace('\\', "\\\\").replace('"', "\\\"")),
 		Value::Uuid4(u) => format!("\"{}\"", u),
 		Value::Uuid7(u) => format!("\"{}\"", u),
 		Value::IdentityId(id) => format!("\"{}\"", id),
@@ -37,11 +37,11 @@ fn to_json_pretty(value: &Value, indent: usize) -> String {
 		Value::Time(t) => format!("\"{}\"", t),
 		Value::Duration(d) => format!("\"{}\"", d.to_iso_string()),
 		Value::Blob(b) => format!("\"{}\"", b),
-		Value::DictionaryId(id) => format!("\"{}\"", id),
+		Value::DictionaryId(id, _) => format!("\"{}\"", id),
 		Value::Type(t) => format!("\"{}\"", t),
 		Value::Digest(_) => format!("\"{}\"", value),
 		Value::Any(v) => to_json_pretty(v, indent),
-		Value::List(items) | Value::Tuple(items) => {
+		Value::List(items, _) | Value::Tuple(items, _) => {
 			if items.is_empty() {
 				return "[]".to_string();
 			}
@@ -51,7 +51,7 @@ fn to_json_pretty(value: &Value, indent: usize) -> String {
 				.collect();
 			format!("[\n{}\n{}]", inner.join(",\n"), pad)
 		}
-		Value::Record(fields) => {
+		Value::Record(fields, _) => {
 			if fields.is_empty() {
 				return "{}".to_string();
 			}

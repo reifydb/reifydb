@@ -7,12 +7,12 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{params::Params, value::Value};
 
 fn regions() -> Value {
-	Value::List(vec![
-		Value::Record(vec![
+	Value::list_literal(vec![
+		Value::record_literal(vec![
 			("id".to_string(), Value::Utf8("us".to_string())),
 			("label".to_string(), Value::Utf8("US".to_string())),
 		]),
-		Value::Record(vec![
+		Value::record_literal(vec![
 			("id".to_string(), Value::Utf8("eu".to_string())),
 			("label".to_string(), Value::Utf8("EU".to_string())),
 		]),
@@ -50,7 +50,7 @@ fn an_empty_list_of_records_param_inserts_no_rows() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::monitor_regions { id: utf8, label: utf8 }");
 
-	t.command_with_params("INSERT test::monitor_regions $regions", named("regions", Value::List(vec![])));
+	t.command_with_params("INSERT test::monitor_regions $regions", named("regions", Value::list_literal(vec![])));
 
 	let frames = t.query("FROM test::monitor_regions");
 	assert_eq!(TestEngine::row_count(&frames), 0);
@@ -63,12 +63,12 @@ fn a_list_of_records_param_with_mismatched_row_shape_errors() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::monitor_regions { id: utf8, label: utf8 }");
 
-	let mismatched = Value::List(vec![
-		Value::Record(vec![
+	let mismatched = Value::list_literal(vec![
+		Value::record_literal(vec![
 			("id".to_string(), Value::Utf8("us".to_string())),
 			("label".to_string(), Value::Utf8("US".to_string())),
 		]),
-		Value::Record(vec![("id".to_string(), Value::Utf8("eu".to_string()))]),
+		Value::record_literal(vec![("id".to_string(), Value::Utf8("eu".to_string()))]),
 	]);
 
 	t.command_with_params_err("INSERT test::monitor_regions $regions", named("regions", mismatched));

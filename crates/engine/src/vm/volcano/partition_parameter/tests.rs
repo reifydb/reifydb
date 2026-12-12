@@ -123,7 +123,7 @@ fn a_stored_dictionary_key_hashes_as_its_id_like_the_writer() {
 	let symbols = symbols(vec![("pool", utf8("pool-a"))]);
 	let mut txn = Transaction::Admin(&mut admin);
 
-	let expected = ScanPartitions::One(Partition::of(&[Value::DictionaryId(id)]));
+	let expected = ScanPartitions::One(Partition::of(&[id.to_value(TypeRef::UTF8)]));
 	assert_eq!(choose_partition(&constant, &catalog, &mut txn, &symbols).unwrap(), expected);
 	assert_eq!(choose_partition(&variable, &catalog, &mut txn, &symbols).unwrap(), expected);
 	assert_ne!(expected, ScanPartitions::One(Partition::of(&[utf8("pool-a")])));
@@ -170,8 +170,7 @@ fn a_dictionary_in_list_keeps_its_hits_and_drops_its_misses() {
 	let none_found = [through(&dictionary, PartitionKey::In(vec![PartitionKey::Constant(utf8("never"))]))];
 	let mut txn = Transaction::Admin(&mut admin);
 
-	let mut expected: Vec<Partition> =
-		ids.iter().map(|id| Partition::of(&[Value::DictionaryId(id.clone())])).collect();
+	let mut expected: Vec<Partition> = ids.iter().map(|id| Partition::of(&[id.to_value(TypeRef::UTF8)])).collect();
 	expected.sort_unstable_by(|a, b| b.cmp(a));
 	assert_eq!(
 		choose_partitions(&some, &catalog, &mut txn, &symbols(vec![])).unwrap(),

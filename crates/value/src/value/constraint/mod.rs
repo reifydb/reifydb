@@ -7,8 +7,11 @@ use crate::{
 	error::{ConstraintKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
-		Value, constraint::bytes::FieldBytes, dictionary::DictionaryId, sumtype::SumTypeId,
-		value_type::ValueType,
+		Value,
+		constraint::bytes::FieldBytes,
+		dictionary::DictionaryId,
+		sumtype::SumTypeId,
+		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 
@@ -67,9 +70,9 @@ impl TypeConstraint {
 		}
 	}
 
-	pub fn dictionary(dictionary_id: DictionaryId, id_type: ValueType) -> Self {
+	pub fn dictionary(dictionary_id: DictionaryId, id_type: ValueType, decoded: TypeSpec) -> Self {
 		Self {
-			base_type: ValueType::DictionaryId,
+			base_type: ValueType::dictionary_id(decoded),
 			optional: false,
 			constraint: Some(Constraint::Dictionary(dictionary_id, id_type)),
 		}
@@ -89,7 +92,7 @@ impl TypeConstraint {
 
 	pub fn storage_type(&self) -> ValueType {
 		match (&self.base_type, &self.constraint) {
-			(ValueType::DictionaryId, Some(Constraint::Dictionary(_, id_type))) => id_type.clone(),
+			(ValueType::DictionaryId(_), Some(Constraint::Dictionary(_, id_type))) => *id_type,
 			_ => self.base_type.clone(),
 		}
 	}

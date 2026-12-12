@@ -5,7 +5,8 @@ use std::mem::discriminant;
 
 use reifydb_core::internal_error;
 use reifydb_value::{
-	error::ValueError,
+	error::{TypeError, ValueError},
+	fragment::Fragment,
 	value::{
 		Value,
 		value_type::{ValueType, field::FieldType},
@@ -25,9 +26,7 @@ impl Shape {
 		let inner = field_type.value_type.clone();
 		match inner {
 			ValueType::Enum(_) => Shape::Enum(inner),
-			ValueType::Any | ValueType::Tuple(_) | ValueType::List(_) | ValueType::Record(_) => {
-				Shape::Any(inner)
-			}
+			ValueType::Any => Shape::Any(inner),
 			_ => Shape::Typed(inner),
 		}
 	}
@@ -58,7 +57,7 @@ pub(crate) fn conforms(shape: &Shape, value: &Value) -> Result<(), ValueError> {
 			},
 		)
 		| (Shape::Any(_), _)
-		| (Shape::Enum(_), Value::Enum(_) | Value::Utf8(_)) => Ok(()),
+		| (Shape::Enum(_), Value::Enum(..) | Value::Utf8(_)) => Ok(()),
 		(Shape::Untyped, value) => {
 			Err(internal_error!("an untyped none expression answered a value of type {}", value.get_type()))
 		}
@@ -76,15 +75,23 @@ pub(crate) fn conforms(shape: &Shape, value: &Value) -> Result<(), ValueError> {
 	}
 }
 
-pub(crate) fn refit(value: Value, shape: &Shape) -> Value {
+pub(crate) fn refit(value: Value, shape: &Shape) -> Result<Value, ValueError> {
 	match (value, shape) {
 		(
 			Value::Decimal(value),
-			Shape::Typed(ValueType::Decimal {
-				precision,
-				scale,
-			}),
-		) => Value::Decimal(value.fits(precision.value(), scale.value()).unwrap_or(value)),
-		(value, _) => value,
+			Shape::Typed(
+				target @ ValueType::Decimal {
+					precision,
+					scale,
+				},
+			),
+		) => Ok(Value::Decimal(value.fits(precision.value(), scale.value()).ok_or_else(|| {
+			ValueError::from(TypeError::NumberOutOfRange {
+				target: *target,
+				fragment: Fragment::None,
+				descriptor: None,
+			})
+		})?)),
+		(value, _) => Ok(value),
 	}
 }

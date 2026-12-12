@@ -15,7 +15,7 @@ use crate::flow::operator::context::Windowed;
 fn the_byte_accessors_refuse_a_key_that_frames_no_known_keyspace() {
 	let mut txn = TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0)));
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(1));
-	let mut ctx = InProcessContext::new(&mut host, OperatorId(1));
+	let mut ctx = InProcessContext::new(&mut host, OperatorId(1), &[]);
 	let mut state = GuestContext::<Windowed>::window_state(&mut ctx);
 
 	let unframed = GroupStateKey::bound_unchecked(EncodedKey::new(vec![0xFF, 0xFF, 0xFF]));

@@ -60,6 +60,19 @@ pub(crate) fn parent_input_layout(
 	parent.map(|layout| layout.clone().with_system_columns(system.iter().copied())).transpose()
 }
 
+pub(crate) fn typing_layout(
+	decoded: Option<&RowLayout>,
+	parent: Option<&RowLayout>,
+	system: &[SystemColumn],
+) -> Result<Option<RowLayout>, ValueError> {
+	let decoded = match (decoded, parent) {
+		(Some(decoded), _) => Some(decoded.clone()),
+		(None, Some(parent)) => Some(source::decoded_types(parent)?),
+		(None, None) => None,
+	};
+	parent_input_layout(decoded.as_ref(), system)
+}
+
 pub(crate) fn forwarded(system: &[SystemColumn]) -> Vec<SystemColumn> {
 	system.iter().copied().filter(|column| FORWARDED_SYSTEM_COLUMNS.contains(column)).collect()
 }

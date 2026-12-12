@@ -9,13 +9,13 @@ use reifydb_core::{
 		name::display_label,
 	},
 	interface::catalog::property::ColumnSaturationStrategy,
-	value::arith::ArithOp,
 };
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
+		decimal::arith::ArithOp,
 		value_type::{ValueType, field::FieldType},
 	},
 };

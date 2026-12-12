@@ -40,13 +40,13 @@ impl PartialEq for Value {
 			(Value::Blob(l), Value::Blob(r)) => l == r,
 			(Value::Decimal(l), Value::Decimal(r)) => l == r,
 			(Value::Any(l), Value::Any(r)) => l == r,
-			(Value::DictionaryId(l), Value::DictionaryId(r)) => l == r,
+			(Value::DictionaryId(l, _), Value::DictionaryId(r, _)) => l == r,
 			(Value::Type(l), Value::Type(r)) => l == r,
-			(Value::List(l), Value::List(r)) => l == r,
-			(Value::Record(l), Value::Record(r)) => l == r,
-			(Value::Tuple(l), Value::Tuple(r)) => l == r,
+			(Value::List(l, _), Value::List(r, _)) => l == r,
+			(Value::Record(l, _), Value::Record(r, _)) => l == r,
+			(Value::Tuple(l, _), Value::Tuple(r, _)) => l == r,
 			(Value::Digest(l), Value::Digest(r)) => l == r,
-			(Value::Enum(l), Value::Enum(r)) => l == r,
+			(Value::Enum(l, _), Value::Enum(r, _)) => l == r,
 			_ => false,
 		}
 	}
@@ -85,18 +85,18 @@ impl hash::Hash for Value {
 			Value::Blob(v) => v.hash(state),
 			Value::Decimal(v) => v.hash(state),
 			Value::Any(v) => v.hash(state),
-			Value::DictionaryId(v) => v.hash(state),
+			Value::DictionaryId(v, _) => v.hash(state),
 			Value::Type(v) => v.hash(state),
-			Value::List(v) => v.hash(state),
-			Value::Record(fields) => {
+			Value::List(v, _) => v.hash(state),
+			Value::Record(fields, _) => {
 				for (k, v) in fields {
 					k.hash(state);
 					v.hash(state);
 				}
 			}
-			Value::Tuple(v) => v.hash(state),
+			Value::Tuple(v, _) => v.hash(state),
 			Value::Digest(v) => v.hash(state),
-			Value::Enum(v) => v.hash(state),
+			Value::Enum(v, _) => v.hash(state),
 		}
 	}
 }
@@ -153,16 +153,16 @@ impl Ord for Value {
 			(Value::Uuid7(l), Value::Uuid7(r)) => l.cmp(r),
 			(Value::Blob(l), Value::Blob(r)) => l.cmp(r),
 			(Value::Decimal(l), Value::Decimal(r)) => l.cmp(r),
-			(Value::DictionaryId(l), Value::DictionaryId(r)) => {
+			(Value::DictionaryId(l, _), Value::DictionaryId(r, _)) => {
 				l.to_u128().cmp(&r.to_u128()).then_with(|| l.cmp(r))
 			}
 			(Value::Type(l), Value::Type(r)) => l.cmp(r),
-			(Value::List(_), Value::List(_)) => unreachable!("List values are not orderable"),
-			(Value::Record(_), Value::Record(_)) => unreachable!("Record values are not orderable"),
-			(Value::Tuple(_), Value::Tuple(_)) => unreachable!("Tuple values are not orderable"),
+			(Value::List(_, _), Value::List(_, _)) => unreachable!("List values are not orderable"),
+			(Value::Record(_, _), Value::Record(_, _)) => unreachable!("Record values are not orderable"),
+			(Value::Tuple(_, _), Value::Tuple(_, _)) => unreachable!("Tuple values are not orderable"),
 			(Value::Any(_), Value::Any(_)) => unreachable!("Any values are not orderable"),
 			(Value::Digest(l), Value::Digest(r)) => l.encode().cmp(&r.encode()),
-			(Value::Enum(l), Value::Enum(r)) => l.cmp(r),
+			(Value::Enum(l, _), Value::Enum(r, _)) => l.cmp(r),
 			_ => unimplemented!(),
 		}
 	}

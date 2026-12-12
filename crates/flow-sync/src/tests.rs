@@ -49,7 +49,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, interned::TypeRef, type_spec::TypeSpec},
 	},
 };
 
@@ -109,7 +109,7 @@ fn runtime_context() -> RuntimeContext {
 }
 
 fn sink(view: &View) -> TableSink {
-	TableSink::new(OperatorId(1), view.clone(), runtime_context())
+	TableSink::new(OperatorId(1), view.clone(), "ns::view".to_string(), runtime_context())
 }
 
 fn positions_layout() -> RowLayout {
@@ -391,8 +391,8 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id(
 	let eth = txn.intern(&symbols(), &[utf8("eth")]).unwrap()[0];
 	assert_ne!(sol, eth);
 	assert_eq!(txn.dictionary_values[&SYMBOLS], vec![utf8("eth"), utf8("sol")]);
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(1)))[0], sol.to_value());
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(2)))[0], eth.to_value());
+	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(1)))[0], sol.to_value(TypeRef::UTF8));
+	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(2)))[0], eth.to_value(TypeRef::UTF8));
 	let (
 		_,
 		Diff::Insert {
@@ -403,5 +403,5 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id(
 	else {
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
-	assert_eq!(emitted(&view, post, "sym"), vec![sol.to_value(), eth.to_value()]);
+	assert_eq!(emitted(&view, post, "sym"), vec![sol.to_value(TypeRef::UTF8), eth.to_value(TypeRef::UTF8)]);
 }

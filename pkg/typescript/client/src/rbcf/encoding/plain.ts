@@ -8,7 +8,7 @@ import {
     readF32, readF64, readI8, readI16, readI32, readI64, readI128, readI256,
     readU16, readU32, readU64, readU128,
 } from "../reader";
-import { DIGEST_PARAMS_SIZE, decodeDigestParams, decodeTypeInfo } from "../typeinfo";
+import { DIGEST_PARAMS_SIZE, decodeDigestParams, decodeTypeChildren, decodeTypeInfo } from "../typeinfo";
 import {
     formatBlob, formatDate, formatDateTime, formatDuration, formatF32, formatF64,
     digitCount, formatFixedPoint, formatTime, formatUuid,
@@ -239,10 +239,18 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             return { value: formatBlob(data.subarray(pos + 4, pos + 4 + len)), nextPos: pos + 4 + len };
         }
         case TYPE_CODE.Decimal: {
-            if (pos >= data.length) throw new Error("RBCF: Decimal value truncated");
-            const scale = data[pos];
-            if (scale > FIXED_POINT_MAX_PRECISION) throw new Error(`RBCF: Decimal scale ${scale} exceeds ${FIXED_POINT_MAX_PRECISION}`);
-            return { value: formatFixedPoint(readI256Checked(data, pos + 1), scale), nextPos: pos + 33 };
+            if (pos + 2 > data.length) throw new Error("RBCF: Decimal value truncated");
+            const precision = data[pos];
+            const scale = data[pos + 1];
+            if (precision < 1 || precision > FIXED_POINT_MAX_PRECISION) {
+                throw new Error(`RBCF: invalid Decimal precision ${precision}`);
+            }
+            if (scale > precision) throw new Error(`RBCF: Decimal scale ${scale} exceeds precision ${precision}`);
+            const unscaled = readI256Checked(data, pos + 2);
+            if (digitCount(unscaled) > precision) {
+                throw new Error(`RBCF: Decimal ${unscaled} at scale ${scale} exceeds precision ${precision}`);
+            }
+            return { value: formatFixedPoint(unscaled, scale), nextPos: pos + 34 };
         }
         case TYPE_CODE.Any:
             return decodeAnyValue(data, pos);
@@ -253,6 +261,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             return { value: digest.toString(), nextPos: pos + 4 + len };
         }
         case TYPE_CODE.DictionaryId: {
+            pos = decodeTypeChildren(tag, data, pos).nextPos;
             const width = data[pos];
             pos += 1;
             let v: bigint | number;
@@ -272,6 +281,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
         }
         case TYPE_CODE.List:
         case TYPE_CODE.Tuple: {
+            pos = decodeTypeChildren(tag, data, pos).nextPos;
             const count = readU32(data, pos);
             pos += 4;
             const items = new Array<string>(count);
@@ -285,6 +295,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             return { value: `${open}${items.join(", ")}${close}`, nextPos: pos };
         }
         case TYPE_CODE.Record: {
+            pos = decodeTypeChildren(tag, data, pos).nextPos;
             const count = readU32(data, pos);
             pos += 4;
             const fields = new Array<string>(count);

@@ -9,6 +9,7 @@ use reifydb_value::{
 	error::TypeError,
 	value::{
 		Value,
+		constraint::precision::Precision,
 		decimal::{Decimal, unscaled},
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
@@ -51,14 +52,18 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
 		if input_types.len() >= 2 {
-			promote_pair(input_types[0].clone(), input_types[1].clone())
+			capacity(promote_pair(input_types[0].clone(), input_types[1].clone()))
 		} else {
 			ValueType::Float64
 		}
 	}
 
 	fn return_type_of(&self, args: &[TypeSpec]) -> TypeSpec {
-		promoted_return_type(&args[..args.len().min(2)])
+		let promoted = promoted_return_type(&args[..args.len().min(2)]);
+		TypeSpec {
+			value_type: capacity(promoted.value_type),
+			optional: promoted.optional,
+		}
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
@@ -76,6 +81,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				actual: TypeSpec::bare(ValueType::Any),
 			});
 		}
+		let result = capacity(promoted.clone());
 		let mut cast = Vec::with_capacity(2);
 		for value in &args[..2] {
 			cast.push(match value {
@@ -86,7 +92,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 			});
 		}
 		let (Some(base), Some(exponent)) = (&cast[0], &cast[1]) else {
-			return Ok(Value::none_of(promoted));
+			return Ok(Value::none_of(result));
 		};
 		macro_rules! signed_power {
 			($variant:ident, $base:expr, $exponent:expr) => {
@@ -130,18 +136,20 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				let ValueType::Decimal {
 					precision,
 					scale,
-				} = &promoted
+				} = &result
 				else {
 					unreachable!("math::power cast two decimals to {promoted:?}")
 				};
 				match exponent.rescale(0) {
-					Some(whole) => exact_decimal_power(base, whole.unscaled(), scale.value()),
+					Some(whole) => {
+						exact_decimal_power(base, whole.unscaled(), *precision, scale.value())
+					}
 					None => Decimal::from_f64(base.to_f64().powf(exponent.to_f64()))
 						.and_then(|value| value.round_to_scale(scale.value())),
 				}
 				.and_then(|value| value.fits(precision.value(), scale.value()))
 				.map(Value::Decimal)
-				.ok_or_else(|| out_of_range(ctx, &promoted))
+				.ok_or_else(|| out_of_range(ctx, &result))
 			}
 			(
 				Value::None {
@@ -154,9 +162,22 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				Value::None {
 					..
 				},
-			) => Ok(Value::none_of(promoted)),
+			) => Ok(Value::none_of(result)),
 			(base, exponent) => unreachable!("math::power cast {base:?} and {exponent:?} to {promoted:?}"),
 		}
+	}
+}
+
+fn capacity(promoted: ValueType) -> ValueType {
+	match promoted {
+		ValueType::Decimal {
+			scale,
+			..
+		} => ValueType::Decimal {
+			precision: Precision::MAX,
+			scale,
+		},
+		other => other,
 	}
 }
 
@@ -174,10 +195,12 @@ fn rounds_to_zero(base: &Decimal, exponent: i128, scale: u8) -> bool {
 	magnitude < 0.5f64.log10() - f64::from(scale) - 1.0
 }
 
-fn exact_decimal_power(base: &Decimal, exponent: I256, scale: u8) -> Option<Decimal> {
+fn exact_decimal_power(base: &Decimal, exponent: I256, precision: Precision, scale: u8) -> Option<Decimal> {
 	let exponent = i128::try_from(exponent).ok()?;
 	let Some(magnitude) = base.checked_pow(u32::try_from(exponent.unsigned_abs()).ok()?) else {
-		return rounds_to_zero(base, exponent, scale).then(|| Decimal::from_parts(I256::ZERO, scale)).flatten();
+		return rounds_to_zero(base, exponent, scale)
+			.then(|| Decimal::from_parts(I256::ZERO, scale, precision))
+			.flatten();
 	};
 	if exponent >= 0 {
 		return magnitude.round_to_scale(scale);
@@ -189,7 +212,7 @@ fn exact_decimal_power(base: &Decimal, exponent: I256, scale: u8) -> Option<Deci
 	} else {
 		reciprocal
 	};
-	Decimal::from_parts(signed, scale)
+	Decimal::from_parts(signed, scale, precision)
 }
 
 impl Function for Power {

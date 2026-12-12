@@ -78,7 +78,7 @@ fn fixed_max(value: ValueType) -> &'static str {
 			..
 		} => unreachable!(),
 		ValueType::Any => unreachable!(),
-		ValueType::DictionaryId => unreachable!(),
+		ValueType::DictionaryId(_) => unreachable!(),
 		ValueType::List(_) => unreachable!(),
 		ValueType::Record(_) => unreachable!(),
 		ValueType::Tuple(_) => unreachable!(),
@@ -118,7 +118,7 @@ fn fixed_range(value: ValueType) -> &'static str {
 			..
 		} => unreachable!(),
 		ValueType::Any => unreachable!(),
-		ValueType::DictionaryId => unreachable!(),
+		ValueType::DictionaryId(_) => unreachable!(),
 		ValueType::List(_) => unreachable!(),
 		ValueType::Record(_) => unreachable!(),
 		ValueType::Tuple(_) => unreachable!(),

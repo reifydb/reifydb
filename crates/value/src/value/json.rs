@@ -40,7 +40,7 @@ impl Value {
 				}
 			}
 			Value::Utf8(s) => JsonValue::String(s.clone()),
-			Value::Enum(value) => JsonValue::String(value.variant.clone()),
+			Value::Enum(value, _) => JsonValue::String(value.variant.clone()),
 			Value::Decimal(d) => JsonValue::String(d.to_string()),
 			Value::Uuid4(u) => JsonValue::String(u.to_string()),
 			Value::Uuid7(u) => JsonValue::String(u.to_string()),
@@ -50,16 +50,16 @@ impl Value {
 			Value::Time(t) => JsonValue::String(t.to_string()),
 			Value::Duration(d) => JsonValue::String(d.to_iso_string()),
 			Value::Blob(b) => JsonValue::String(b.to_string()),
-			Value::DictionaryId(id) => JsonValue::String(id.to_string()),
+			Value::DictionaryId(id, _) => JsonValue::String(id.to_string()),
 			Value::Type(t) => JsonValue::String(t.to_string()),
 			Value::Any(v) => v.to_json_value(),
-			Value::List(items) => JsonValue::Array(items.iter().map(|v| v.to_json_value()).collect()),
-			Value::Record(fields) => {
+			Value::List(items, _) => JsonValue::Array(items.iter().map(|v| v.to_json_value()).collect()),
+			Value::Record(fields, _) => {
 				let map: Map<String, JsonValue> =
 					fields.iter().map(|(k, v)| (k.clone(), v.to_json_value())).collect();
 				JsonValue::Object(map)
 			}
-			Value::Tuple(items) => JsonValue::Array(items.iter().map(|v| v.to_json_value()).collect()),
+			Value::Tuple(items, _) => JsonValue::Array(items.iter().map(|v| v.to_json_value()).collect()),
 			Value::Digest(digest) => JsonValue::String(format!("0x{}", encode(&digest.encode()))),
 		}
 	}

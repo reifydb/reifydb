@@ -6,7 +6,7 @@ use reifydb_value::value::{Value, number::safe::div::SafeDiv};
 use crate::{
 	operator::aggregation::accumulator::{
 		AggregateSlot,
-		numeric::{accumulate_pair, finalize_compensated},
+		numeric::{accumulate_pair, declared, finalize_compensated},
 	},
 	window::accumulator::MergeAccumulator,
 };
@@ -213,15 +213,17 @@ impl AggregateSlot {
 				compensation,
 				seen_negative,
 				..
-			} => finalize_compensated(accumulator, *compensation, *seen_negative),
+			} => declared(finalize_compensated(accumulator, *compensation, *seen_negative)),
 			AggregateSlot::Avg {
 				sum,
 				n,
 				compensation,
 				seen_negative,
-			} => finalize_compensated(sum, *compensation, *seen_negative)
-				.checked_div(&Value::Int64(*n))
-				.unwrap_or_else(Value::none),
+			} => declared(
+				finalize_compensated(sum, *compensation, *seen_negative)
+					.checked_div(&Value::Int64(*n))
+					.unwrap_or_else(Value::none),
+			),
 			AggregateSlot::Min(set) => set.min().cloned().unwrap_or_else(Value::none),
 			AggregateSlot::Max(set) => set.max().cloned().unwrap_or_else(Value::none),
 			AggregateSlot::MinImmutable(s) => s.min().unwrap_or_else(Value::none),

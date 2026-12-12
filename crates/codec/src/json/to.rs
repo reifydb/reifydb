@@ -20,8 +20,6 @@ use crate::{
 	},
 };
 
-static ANY_ITEM: TypeSpec = TypeSpec::bare(ValueType::Any);
-
 pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 	match value {
 		Value::None {
@@ -37,18 +35,12 @@ pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 		{
 			value_to_json(inner, declared)
 		}
-		Value::List(items) => {
-			let elem_ty = match &declared.value_type {
-				ValueType::List(inner) => inner.as_ref(),
-				_ => &ANY_ITEM,
-			};
-			JsonValue::Array(items.iter().map(|item| value_to_json(item, elem_ty)).collect())
+		Value::List(items, element) => {
+			let element = element.spec();
+			JsonValue::Array(items.iter().map(|item| value_to_json(item, &element)).collect())
 		}
-		Value::Record(fields) => {
-			let field_types: &[(String, TypeSpec)] = match &declared.value_type {
-				ValueType::Record(f) => f.as_slice(),
-				_ => &[],
-			};
+		Value::Record(fields, types) => {
+			let field_types = types.fields();
 			JsonValue::Object(
 				fields.iter()
 					.map(|(name, item)| {
@@ -56,7 +48,9 @@ pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 							.iter()
 							.find(|(n, _)| n == name)
 							.map(|(_, t)| t)
-							.unwrap_or(&ANY_ITEM);
+							.unwrap_or_else(|| {
+								panic!("record field {name} is not in its own type")
+							});
 						(name.clone(), value_to_json(item, field_ty))
 					})
 					.collect(),

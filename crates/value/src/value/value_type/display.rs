@@ -20,7 +20,7 @@ impl Display for ValueType {
 			ValueType::Int64 => f.write_str("Int64"),
 			ValueType::Int128 => f.write_str("Int128"),
 			ValueType::Utf8 => f.write_str("Utf8"),
-			ValueType::Enum(name) => write!(f, "Enum({name})"),
+			ValueType::Enum(name) => write!(f, "Enum({})", name.name()),
 			ValueType::Uint8 => f.write_str("Uint8"),
 			ValueType::Uint16 => f.write_str("Uint16"),
 			ValueType::Uint32 => f.write_str("Uint32"),
@@ -42,11 +42,11 @@ impl Display for ValueType {
 				scale,
 			} => write!(f, "Decimal({precision}, {scale})"),
 			ValueType::Any => f.write_str("Any"),
-			ValueType::DictionaryId => f.write_str("DictionaryId"),
-			ValueType::List(inner) => write!(f, "List({inner})"),
+			ValueType::DictionaryId(decoded) => write!(f, "DictionaryId({})", decoded.spec()),
+			ValueType::List(element) => write!(f, "List({})", element.spec()),
 			ValueType::Record(fields) => {
 				f.write_str("Record(")?;
-				for (i, (name, ty)) in fields.iter().enumerate() {
+				for (i, (name, ty)) in fields.fields().iter().enumerate() {
 					if i > 0 {
 						f.write_str(", ")?;
 					}
@@ -56,7 +56,7 @@ impl Display for ValueType {
 			}
 			ValueType::Tuple(types) => {
 				f.write_str("Tuple(")?;
-				for (i, ty) in types.iter().enumerate() {
+				for (i, ty) in types.elements().iter().enumerate() {
 					if i > 0 {
 						f.write_str(", ")?;
 					}
@@ -68,6 +68,7 @@ impl Display for ValueType {
 				inner,
 				accuracy,
 			} => {
+				let inner = inner.spec().value_type;
 				let whole = accuracy / 1_000_000;
 				let fraction = accuracy % 1_000_000;
 				if fraction == 0 {

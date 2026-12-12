@@ -63,10 +63,10 @@ fn regions() -> Value {
 }
 
 fn regions_type() -> TypeSpec {
-	TypeSpec::bare(ValueType::List(Box::new(TypeSpec::bare(ValueType::Record(vec![
+	TypeSpec::bare(ValueType::list(TypeSpec::bare(ValueType::record(vec![
 		("id".to_string(), TypeSpec::bare(ValueType::Utf8)),
 		("label".to_string(), TypeSpec::bare(ValueType::Utf8)),
-	])))))
+	]))))
 }
 
 #[test]

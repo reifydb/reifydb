@@ -3,10 +3,7 @@
 
 use reifydb_core::{
 	internal_error,
-	value::arith::{
-		ArithOp, arith_target,
-		context::{ArithContext, Overflow},
-	},
+	value::arith::context::{ArithContext, Overflow},
 };
 use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
@@ -14,7 +11,10 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		decimal::Decimal,
+		decimal::{
+			Decimal,
+			arith::{ArithOp, arith_target},
+		},
 		is::IsNumber,
 		number::{
 			promote::Promote,

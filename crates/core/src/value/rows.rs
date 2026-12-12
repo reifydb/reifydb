@@ -90,7 +90,6 @@ pub fn typed_column(
 	};
 	column = match column {
 		ValueType::Enum(_) => return Err(internal_error!("an inline row column can not be an enum")),
-		ValueType::Tuple(_) => ValueType::Any,
 		other => other,
 	};
 
@@ -107,9 +106,12 @@ pub fn typed_column(
 		}
 		let any_value = matches!(
 			value,
-			Value::Any(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) | Value::Type(_)
+			Value::Any(_) | Value::List(_, _) | Value::Record(_, _) | Value::Tuple(_, _) | Value::Type(_)
 		);
-		let any_column = matches!(column, ValueType::Any | ValueType::List(_) | ValueType::Record(_));
+		let any_column = matches!(
+			column,
+			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
+		);
 		let cell = match (value, &mut column) {
 			(value, column) if any_value != any_column => {
 				return Err(mismatch(row, column, &value.get_type()));

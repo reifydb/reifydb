@@ -9,7 +9,7 @@ use std::{fs, path::PathBuf, str::FromStr, sync::Arc};
 
 use reifydb_codec::{
 	frame::{Frame, encode::encode_frames, options::EncodeOptions},
-	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
+	key::serializer::KeySerializer,
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::{decode_value, encode_value},
@@ -68,7 +68,7 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 		("value/none_duration.bin", Value::none_of(ValueType::Duration)),
 		(
 			"value/none_record.bin",
-			Value::none_of(ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))])),
+			Value::none_of(ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))])),
 		),
 		("value/boolean_true.bin", Value::Bool(true)),
 		("value/float32.bin", Value::Float32(OrderedF32::try_from(3.5f32).unwrap())),
@@ -95,17 +95,20 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 		("value/decimal_pi.bin", Value::Decimal(Decimal::from_str("3.14159").unwrap())),
 		("value/any_int32.bin", Value::Any(Box::new(Value::Int32(5)))),
 		("value/any_none_duration.bin", Value::Any(Box::new(Value::none_of(ValueType::Duration)))),
-		("value/dictionary_id_u16.bin", Value::DictionaryId(DictionaryEntryId::U16(300))),
+		(
+			"value/dictionary_id_u16.bin",
+			Value::dictionary_id(DictionaryEntryId::U16(300), TypeSpec::bare(ValueType::Utf8)),
+		),
 		(
 			"value/list_mixed.bin",
-			Value::List(vec![
+			Value::list_literal(vec![
 				Value::Int32(1),
 				Value::Utf8("two".to_string()),
 				Value::none_of(ValueType::Int32),
 			]),
 		),
-		("value/record.bin", Value::Record(vec![("k".to_string(), Value::Bool(false))])),
-		("value/tuple.bin", Value::Tuple(vec![Value::Int8(1), Value::Uint8(2)])),
+		("value/record.bin", Value::record_literal(vec![("k".to_string(), Value::Bool(false))])),
+		("value/tuple.bin", Value::tuple_literal(vec![Value::Int8(1), Value::Uint8(2)])),
 	]
 }
 
@@ -130,7 +133,10 @@ fn golden_key_codec() {
 		("key/utf8_escaped.bin", Value::Utf8("a\u{00}b".to_string())),
 		("key/blob_ff.bin", Value::Blob(Blob::new(vec![0xff, 0x00, 0xff]))),
 		("key/date.bin", Value::Date(Date::from_days_since_epoch(19_000).unwrap())),
-		("key/dictionary_id_u32.bin", Value::DictionaryId(DictionaryEntryId::U32(70_000))),
+		(
+			"key/dictionary_id_u32.bin",
+			Value::dictionary_id(DictionaryEntryId::U32(70_000), TypeSpec::bare(ValueType::Utf8)),
+		),
 	];
 	for (path, value) in cases {
 		let mut ser = KeySerializer::new();
@@ -205,34 +211,6 @@ fn golden_tag_kinds_json() {
 		panic!("missing golden fixture tag/kinds.json ({e}); run with REIFYDB_GOLDEN_WRITE=1 to create")
 	});
 	assert_eq!(expected, json, "the ValueKind numbering changed");
-}
-
-#[test]
-fn golden_key_codec_decodes() {
-	// The write pin proves bytes out only; without this the read path could drift and no fixture would notice.
-	let cases: Vec<(&str, Value)> = vec![
-		("key/none_any.bin", Value::none()),
-		("key/boolean_true.bin", Value::Bool(true)),
-		("key/int32_positive.bin", Value::Int32(42)),
-		("key/int32_negative.bin", Value::Int32(-42)),
-		("key/int64_min.bin", Value::Int64(i64::MIN)),
-		("key/uint64_max.bin", Value::Uint64(u64::MAX)),
-		("key/float64_negative.bin", Value::Float64(OrderedF64::try_from(-1.5).unwrap())),
-		("key/utf8_escaped.bin", Value::Utf8("a\u{00}b".to_string())),
-		("key/blob_ff.bin", Value::Blob(Blob::new(vec![0xff, 0x00, 0xff]))),
-		("key/date.bin", Value::Date(Date::from_days_since_epoch(19_000).unwrap())),
-		("key/dictionary_id_u32.bin", Value::DictionaryId(DictionaryEntryId::U32(70_000))),
-	];
-	for (path, value) in cases {
-		let bytes = fs::read(golden_dir().join(path))
-			.unwrap_or_else(|e| panic!("missing golden fixture {path} ({e})"));
-
-		let mut de = KeyDeserializer::from_bytes(&bytes);
-		let decoded = de.read_value().unwrap_or_else(|e| panic!("golden fixture {path} must decode: {e:?}"));
-
-		assert_eq!(decoded, value, "golden fixture {path} must decode back to the value it was written from");
-		assert!(de.is_empty(), "golden fixture {path} must be consumed exactly, with no trailing bytes");
-	}
 }
 
 #[test]

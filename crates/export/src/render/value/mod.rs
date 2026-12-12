@@ -54,14 +54,14 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 		Value::Uuid4(u) => Ok(format!("'{}'", u)),
 		Value::Uuid7(u) => Ok(format!("'{}'", u)),
 		Value::IdentityId(id) => Ok(format!("'{}'", id)),
-		Value::DictionaryId(_) => Err(RenderError::Unsupported("DictionaryId")),
+		Value::DictionaryId(..) => Err(RenderError::Unsupported("DictionaryId")),
 		Value::Any(_) => Err(RenderError::Unsupported("Any")),
 		Value::Type(_) => Err(RenderError::Unsupported("Type")),
-		Value::List(_) => Err(RenderError::Unsupported("List")),
-		Value::Record(_) => Err(RenderError::Unsupported("Record")),
-		Value::Tuple(_) => Err(RenderError::Unsupported("Tuple")),
+		Value::List(..) => Err(RenderError::Unsupported("List")),
+		Value::Record(..) => Err(RenderError::Unsupported("Record")),
+		Value::Tuple(..) => Err(RenderError::Unsupported("Tuple")),
 		Value::Digest(_) => Err(RenderError::Unsupported("Digest")),
-		Value::Enum(_) => Err(RenderError::Unsupported("Enum")),
+		Value::Enum(..) => Err(RenderError::Unsupported("Enum")),
 	}
 }
 

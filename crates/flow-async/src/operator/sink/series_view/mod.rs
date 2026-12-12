@@ -268,7 +268,13 @@ impl SinkSeriesViewOperator {
 		if post.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			post,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &rows.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
 		let row_count = source.len();
@@ -310,8 +316,20 @@ impl SinkSeriesViewOperator {
 		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let rows_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
-		let rows_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			pre,
+			view.columns(),
+			&self.runtime_context,
+		)?;
+		let rows_post = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			post,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_pre = if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,
@@ -414,7 +432,13 @@ impl SinkSeriesViewOperator {
 		if pre.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			pre,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &rows.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
 		let row_count = rows.len();

@@ -44,10 +44,7 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 		engine.executor().runtime_context.clone(),
 	)
 	.expect("the aggregate operator must build");
-	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	};
+	let ty = ValueType::digest(ValueType::Float64, 10_000);
 	let at = DateTime::from_millis(1_000_000);
 	let layout = layout_of(&[
 		("k", TypeSpec::bare(ValueType::Int32)),

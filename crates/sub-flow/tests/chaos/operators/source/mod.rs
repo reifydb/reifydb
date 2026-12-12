@@ -155,7 +155,7 @@ fn columns(dictionary: DictionaryId) -> Vec<Column> {
 		Column {
 			id: ColumnId(1),
 			name: SYMBOL_COLUMN.to_string(),
-			constraint: TypeConstraint::of(ValueType::DictionaryId),
+			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

@@ -78,6 +78,7 @@ fn test_sink() -> TableSink {
 	TableSink::new(
 		OperatorId(1),
 		test_view_def(),
+		"ns::view".to_string(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 }

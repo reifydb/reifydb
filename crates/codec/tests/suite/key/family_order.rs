@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use ethnum::I256;
-use reifydb_codec::key::{deserializer::KeyDeserializer, serializer::KeySerializer};
+use reifydb_codec::key::serializer::KeySerializer;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
@@ -58,20 +58,15 @@ fn decimal_keys_sort_descending_across_the_sign_at_both_widths() {
 		// scale.
 		let values: Vec<Decimal> = signed_ladder(precision)
 			.into_iter()
-			.map(|v| Decimal::from_parts(v, 2).unwrap())
+			.map(|v| Decimal::from_parts(v, 2, Precision::MAX).unwrap())
 			.chain([Decimal::parse("0.5").unwrap()])
 			.collect();
 		let mut sorted = values.clone();
 		sorted.sort();
 		let keys: Vec<Vec<u8>> = sorted.iter().map(|v| decimal_key(v, precision, 2)).collect();
 		assert_descending(&format!("decimal({precision}, 2)"), &keys);
-		for (value, key) in sorted.iter().zip(&keys) {
+		for key in &keys {
 			assert_eq!(key.len(), 2 + width, "decimal({precision}, 2) key must be fixed width");
-			let mut d = KeyDeserializer::from_bytes(key);
-			let read = d.read_decimal().unwrap();
-			assert_eq!(&read, value);
-			assert_eq!(read.scale(), 2);
-			assert!(d.is_empty());
 		}
 	}
 }
@@ -81,15 +76,6 @@ fn a_value_wider_than_the_key_precision_is_refused() {
 	// Silently truncating 1000 into a precision 3 key would collide it with another value.
 	let mut s = KeySerializer::new();
 	assert!(s.extend_decimal(&Decimal::parse("1.25").unwrap(), Precision::new(10), Scale::new(1)).is_err());
-}
-
-#[test]
-fn a_payload_wider_than_its_precision_header_is_rejected_on_read() {
-	// A corrupt header must surface as an error, not as a value past the column's declared precision.
-	let mut key = decimal_key(&Decimal::parse("1000").unwrap(), 4, 0);
-	key[0] = !3u8;
-	let mut d = KeyDeserializer::from_bytes(&key);
-	assert!(d.read_decimal().is_err());
 }
 
 #[test]
@@ -103,9 +89,6 @@ fn the_i256_key_layout_is_pinned() {
 	assert_eq!(reifydb_codec::key::encode_i256(I256::MINUS_ONE), minus_one);
 	assert_eq!(reifydb_codec::key::encode_i256(I256::MAX), [0x00u8; 32]);
 	assert_eq!(reifydb_codec::key::encode_i256(I256::MIN), [0xffu8; 32]);
-	for value in [I256::MIN, I256::MINUS_ONE, I256::ZERO, I256::ONE, I256::MAX] {
-		assert_eq!(reifydb_codec::key::decode_i256(reifydb_codec::key::encode_i256(value)), value);
-	}
 }
 
 #[test]

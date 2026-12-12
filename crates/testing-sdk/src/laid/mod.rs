@@ -8,16 +8,19 @@ use reifydb_codec::{
 		layout::RowLayout,
 		view::{Row, RowSlot},
 	},
-	tag::{TypeTag, ValueKind},
+	tag::ValueKind,
 };
 use reifydb_core::{
 	common::ChangeVersion,
 	interface::change::{Change, ChangeOrigin, Diff},
 };
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_sdk::{
-	error::SdkError,
-	flow::operator::{column::sink::in_process::EMIT_SYSTEM_COLUMNS, view::in_process::InProcessColumnsView},
+use reifydb_sdk::flow::operator::{
+	column::{
+		operator::OperatorColumn,
+		sink::{emitted_types, in_process::EMIT_SYSTEM_COLUMNS},
+	},
+	view::in_process::InProcessColumnsView,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -207,12 +210,12 @@ fn holds_slot(row: &Row, slot: RowSlot) -> bool {
 	}
 }
 
-pub fn sink_layout(columns: &[(&str, ValueKind, bool)]) -> Result<RowLayout, ValueError> {
+pub fn sink_layout(columns: &[(&str, ValueKind, bool)], declared: &[OperatorColumn]) -> Result<RowLayout, ValueError> {
 	let user = columns
 		.iter()
-		.map(|(name, kind, optional)| {
-			let value_type = TypeTag::new(*kind, false).to_type().map_err(tag_error)?;
-			Ok((
+		.zip(emitted_types(columns, declared)?)
+		.map(|((name, _, optional), value_type)| {
+			(
 				name.to_string(),
 				FieldType {
 					value_type,
@@ -221,12 +224,8 @@ pub fn sink_layout(columns: &[(&str, ValueKind, bool)]) -> Result<RowLayout, Val
 					dictionary_id: None,
 					sumtype: None,
 				},
-			))
+			)
 		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
+		.collect::<Vec<_>>();
 	RowLayout::overlay(user)?.with_system_columns(EMIT_SYSTEM_COLUMNS)
-}
-
-fn tag_error(err: impl ToString) -> ValueError {
-	SdkError::Other(err.to_string()).into()
 }

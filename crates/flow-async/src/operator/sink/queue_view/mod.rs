@@ -127,7 +127,13 @@ impl SinkQueueViewOperator {
 		if rows.is_empty() {
 			return Ok(());
 		}
-		let mut items = sink_rows(layout, rows, &self.user_columns, &self.runtime_context)?;
+		let mut items = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			rows,
+			&self.user_columns,
+			&self.runtime_context,
+		)?;
 		for values in items.values.iter_mut() {
 			values.push(Value::Utf8(change.to_string()));
 		}

@@ -54,7 +54,7 @@ pub(crate) fn create_primary_key(
 			let sumtype = services.catalog.get_sumtype(&mut Transaction::Admin(txn), *id)?;
 			let namespace =
 				services.catalog.get_namespace(&mut Transaction::Admin(txn), sumtype.namespace)?;
-			let ty = ValueType::Enum(format!("{}::{}", namespace.name(), sumtype.name));
+			let ty = ValueType::enum_named(format!("{}::{}", namespace.name(), sumtype.name));
 			return_error!(primary_key_invalid_type(pk_column.column.clone(), column_name, ty));
 		}
 

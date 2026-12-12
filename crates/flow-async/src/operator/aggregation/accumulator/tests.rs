@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
 use reifydb_codec::row::operator::state::{OperatorState, decode, encode};
-use reifydb_value::value::{datetime::DateTime, number::safe::div::SafeDiv, value_type::ValueType};
+use reifydb_value::value::{
+	constraint::{precision::Precision, scale::Scale},
+	datetime::DateTime,
+	decimal::Decimal,
+	number::safe::div::SafeDiv,
+	value_type::ValueType,
+};
 
 use super::*;
 use crate::{
 	operator::{
 		aggregation::{
-			accumulator::numeric::finalize_compensated,
+			accumulator::numeric::{avg_type, finalize_compensated, sum_type},
 			core::{
 				SlotColumn, SlotColumns,
 				tests::{slot_column, slot_row},
@@ -28,6 +34,11 @@ use crate::{
 };
 
 const PPM: u32 = 10_000;
+
+const DECIMAL_5_2: ValueType = ValueType::Decimal {
+	precision: Precision::new(5),
+	scale: Scale::new(2),
+};
 
 fn i4(v: i32) -> Option<Value> {
 	Some(Value::Int32(v))
@@ -341,6 +352,24 @@ fn avg_is_decimal_and_inverts() {
 	assert_eq!(got[0], expected);
 	remove(&mut a, 1, vec![i4(3)]);
 	assert_eq!(a.finalize().unwrap()[0], Value::Int128(2).checked_div(&Value::Int64(1)).unwrap());
+}
+
+#[test]
+fn sum_and_avg_publish_exactly_the_type_the_slot_declares() {
+	// A total published at its computed precision (avg Decimal(7,6)) lands outside the declared column type.
+	for (input, value) in [
+		(ValueType::Int8, Value::Int8(7)),
+		(ValueType::Int32, Value::Int32(7)),
+		(ValueType::Int128, Value::Int128(7)),
+		(DECIMAL_5_2, Value::Decimal(Decimal::from_str("7.25").unwrap()).adopt(&DECIMAL_5_2).unwrap()),
+	] {
+		let mut a = accumulator(&[SlotKind::Sum, SlotKind::Avg]);
+		add(&mut a, 0, vec![Some(value.clone()), Some(value.clone())]);
+		add(&mut a, 1, vec![Some(value.clone()), Some(value)]);
+		let got = a.finalize().unwrap();
+		assert_eq!(got[0].get_type(), sum_type(&input).unwrap(), "{input:?} sum type");
+		assert_eq!(got[1].get_type(), avg_type(&input).unwrap(), "{input:?} avg type");
+	}
 }
 
 #[test]

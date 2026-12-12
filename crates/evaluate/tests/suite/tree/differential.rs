@@ -130,8 +130,9 @@ fn answer_of(result: Result<Value, ValueError>) -> String {
 fn a_decimal_cell_at_another_scale_is_read_at_the_declared_scale() {
 	// A row cell at a lower scale than its column must be rescaled first, otherwise division rounds differently.
 	let env = Env::new();
-	let off_scale =
-		|unscaled: i128, scale: u8| Value::Decimal(Decimal::from_parts(I256::new(unscaled), scale).unwrap());
+	let off_scale = |unscaled: i128, scale: u8| {
+		Value::Decimal(Decimal::from_parts(I256::new(unscaled), scale, Precision::MAX).unwrap())
+	};
 	let cells = [
 		off_scale(1, 0),
 		off_scale(3, 0),

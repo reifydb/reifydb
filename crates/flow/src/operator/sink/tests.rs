@@ -39,7 +39,7 @@ fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, t
 
 fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Vec<EncodedBytes> {
 	let columns = [target("n", ValueType::Int32)];
-	let sink = sink_rows(layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
+	let sink = sink_rows("ns::v", layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
 	encode_rows(shape, &columns, &sink.values, &sink, None).unwrap()
 }
 
@@ -111,7 +111,8 @@ fn n_rows_with_an_extra_pool_column() -> (RowLayout, Vec<Row>) {
 fn a_column_of_another_type_is_still_cast_to_the_target() {
 	let (layout, rows) = n_rows_with_an_extra_pool_column();
 	let coerced =
-		sink_rows(&layout, &rows, &[target("n", ValueType::Int64)], &RuntimeContext::testing(0, 0)).unwrap();
+		sink_rows("ns::v", &layout, &rows, &[target("n", ValueType::Int64)], &RuntimeContext::testing(0, 0))
+			.unwrap();
 
 	let n: Vec<Value> = coerced.values.iter().map(|values| values[0].clone()).collect();
 	assert!(
@@ -137,9 +138,14 @@ fn one_value_rows(declared: TypeSpec, value: Value) -> (RowLayout, Vec<Row>) {
 fn a_typed_none_into_an_any_column_keeps_its_inner_type() {
 	// An Any view column has no narrower type to give, so the none must keep its own inner type.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none_of(ValueType::Int32));
-	let coerced =
-		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Any)], &RuntimeContext::testing(0, 0))
-			.unwrap();
+	let coerced = sink_rows(
+		"ns::v",
+		&layout,
+		&rows,
+		&[optional_target("v", ValueType::Any)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.unwrap();
 	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
 }
 
@@ -147,9 +153,15 @@ fn a_typed_none_into_an_any_column_keeps_its_inner_type() {
 fn a_none_of_an_uncastable_type_into_a_view_column_is_refused() {
 	// A view must refuse a none of blob in a date column, exactly like an INSERT into a table does.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Blob), Value::none_of(ValueType::Blob));
-	let err = sink_rows(&layout, &rows, &[optional_target("v", ValueType::Date)], &RuntimeContext::testing(0, 0))
-		.err()
-		.expect("a none of blob must not land in a date column");
+	let err = sink_rows(
+		"ns::v",
+		&layout,
+		&rows,
+		&[optional_target("v", ValueType::Date)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.err()
+	.expect("a none of blob must not land in a date column");
 	assert_eq!(err.0.code, "CAST_001", "{err:?}");
 }
 
@@ -157,9 +169,14 @@ fn a_none_of_an_uncastable_type_into_a_view_column_is_refused() {
 fn a_plain_none_into_a_typed_view_column_takes_its_type() {
 	// A plain none written to a typed column must become a none of that type.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none());
-	let coerced =
-		sink_rows(&layout, &rows, &[optional_target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
-			.unwrap();
+	let coerced = sink_rows(
+		"ns::v",
+		&layout,
+		&rows,
+		&[optional_target("v", ValueType::Int32)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.unwrap();
 	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
 }
 
@@ -167,7 +184,7 @@ fn a_plain_none_into_a_typed_view_column_takes_its_type() {
 fn a_none_of_the_column_type_into_a_non_optional_view_column_is_refused() {
 	// A typed none of the exact column type must not slip past the type match into a non-optional column.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Int32), Value::none_of(ValueType::Int32));
-	let err = sink_rows(&layout, &rows, &[target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
+	let err = sink_rows("ns::v", &layout, &rows, &[target("v", ValueType::Int32)], &RuntimeContext::testing(0, 0))
 		.err()
 		.expect("a none must not land in a non-optional view column");
 	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
@@ -177,7 +194,7 @@ fn a_none_of_the_column_type_into_a_non_optional_view_column_is_refused() {
 fn a_plain_none_into_a_non_optional_view_column_is_refused() {
 	// A view must refuse a none in a non-optional column, exactly like an INSERT into a table does.
 	let (layout, rows) = one_value_rows(TypeSpec::optional(ValueType::Any), Value::none());
-	let err = sink_rows(&layout, &rows, &[target("v", ValueType::Utf8)], &RuntimeContext::testing(0, 0))
+	let err = sink_rows("ns::v", &layout, &rows, &[target("v", ValueType::Utf8)], &RuntimeContext::testing(0, 0))
 		.err()
 		.expect("a none must not land in a non-optional view column");
 	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
@@ -187,10 +204,33 @@ fn a_plain_none_into_a_non_optional_view_column_is_refused() {
 fn a_non_optional_view_column_the_query_does_not_produce_is_refused() {
 	// A declared column missing from the query output would otherwise be filled with a none it cannot hold.
 	let (layout, rows) = n_rows_with_an_extra_pool_column();
-	let err = sink_rows(&layout, &rows, &[target("score", ValueType::Int32)], &RuntimeContext::testing(0, 0))
-		.err()
-		.expect("a missing non-optional view column must not be filled with none");
+	let err = sink_rows(
+		"ns::v",
+		&layout,
+		&rows,
+		&[target("score", ValueType::Int32)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.err()
+	.expect("a missing non-optional view column must not be filled with none");
 	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+}
+
+#[test]
+fn a_none_refused_by_a_view_names_the_view_and_column() {
+	// A refused none must say which view and column it hit, otherwise a flow with many views cannot be debugged.
+	let (layout, rows) = n_rows_with_an_extra_pool_column();
+	let err = sink_rows(
+		"ns::scores",
+		&layout,
+		&rows,
+		&[target("score", ValueType::Int32)],
+		&RuntimeContext::testing(0, 0),
+	)
+	.err()
+	.expect("a missing non-optional view column must not be filled with none");
+	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+	assert!(err.0.message.contains("ns::scores.score"), "{}", err.0.message);
 }
 
 #[test]
@@ -198,6 +238,7 @@ fn an_optional_view_column_the_query_does_not_produce_is_filled_with_a_typed_non
 	// The refusal must hit only non-optional columns; an optional one still takes a none of its type.
 	let (layout, rows) = n_rows_with_an_extra_pool_column();
 	let coerced = sink_rows(
+		"ns::v",
 		&layout,
 		&rows,
 		&[optional_target("score", ValueType::Int32)],

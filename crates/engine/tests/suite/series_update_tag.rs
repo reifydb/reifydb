@@ -47,7 +47,7 @@ fn assert_tag_update_refused(t: &TestEngine, rql: &str, value: &str) {
 	assert_eq!(err.fragment.text(), value, "{rql}: the error must point at the assigned value");
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))],
+		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))],
 		"{rql}"
 	);
 	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int32(1)], "{rql}");
@@ -96,6 +96,6 @@ fn updating_another_column_of_a_tagged_series_updates_the_row_and_keeps_its_tag(
 	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int32(5)]);
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))]
+		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))]
 	);
 }

@@ -11,7 +11,14 @@ use reifydb_core::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, dictionary::DictionaryEntryId},
+	value::{
+		Value,
+		dictionary::DictionaryEntryId,
+		value_type::{
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
+	},
 };
 
 use crate::{error::FlowSinkError, operator::source::decode_ids, txn::Intern};
@@ -47,10 +54,12 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	}
 	let mut encoded = values.to_vec();
 	for (col_pos, dictionary) in &dict_columns {
+		let column = &columns[*col_pos];
+		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
 		known_ids(txn, dictionary, values.iter().map(|row| &row[*col_pos]))?;
 		let mut fresh: Vec<Value> = Vec::new();
 		for row in values {
-			if entry_id(&row[*col_pos], dictionary)?.is_none() {
+			if entry_id(&row[*col_pos], dictionary, decoded)?.is_none() {
 				fresh.push(row[*col_pos].clone());
 			}
 		}
@@ -68,10 +77,10 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 		}
 		let mut ids = ids.into_iter();
 		for row in encoded.iter_mut() {
-			row[*col_pos] = match entry_id(&row[*col_pos], dictionary)? {
+			row[*col_pos] = match entry_id(&row[*col_pos], dictionary, decoded)? {
 				Some(id) => id,
 				None => match ids.next() {
-					Some(id) => id.to_value(),
+					Some(id) => id.to_value(decoded),
 					None => {
 						return internal_err!("a dictionary answered fewer ids than values");
 					}
@@ -110,7 +119,7 @@ fn known_ids<'a, T: Intern + ?Sized>(
 	let mut seen: HashSet<u128> = HashSet::new();
 	let mut ids: Vec<DictionaryEntryId> = Vec::new();
 	for cell in cells {
-		if let Value::DictionaryId(id) = cell
+		if let Value::DictionaryId(id, _) = cell
 			&& seen.insert(id.to_u128())
 		{
 			ids.push(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?);
@@ -134,10 +143,10 @@ fn known_ids<'a, T: Intern + ?Sized>(
 	}
 }
 
-fn entry_id(value: &Value, dictionary: &Dictionary) -> Result<Option<Value>, ValueError> {
+fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<Option<Value>, ValueError> {
 	match value {
-		Value::DictionaryId(id) => {
-			Ok(Some(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?.to_value()))
+		Value::DictionaryId(id, _) => {
+			Ok(Some(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type)?.to_value(decoded)))
 		}
 		Value::None {
 			..
@@ -161,7 +170,7 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 		let column = &columns[index];
 		let mut keys: Vec<Value> = values.iter().map(|row| row[index].clone()).collect();
 		if let Some(id) = column.dictionary_id
-			&& keys.iter().any(|value| matches!(value, Value::DictionaryId(_)))
+			&& keys.iter().any(|value| matches!(value, Value::DictionaryId(..)))
 		{
 			let dictionary = txn.dictionary(id)?.ok_or_else(|| {
 				ValueError::from(FlowSinkError::DictionaryNotFound {
@@ -172,8 +181,13 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 			keys = decode_ids(txn, &dictionary, &keys)?;
 		}
 		let key_type = column.constraint.get_type();
-		for (row, value) in rows.iter_mut().zip(&keys) {
-			extend_value_with_direction(row, value, &key_type, key.direction.clone().into())?;
+		for (row, value) in rows.iter_mut().zip(keys) {
+			extend_value_with_direction(
+				row,
+				&value.adopt(&key_type)?,
+				&key_type,
+				key.direction.clone().into(),
+			)?;
 		}
 	}
 	Ok(rows.into_iter().map(|row| SortRun::from_encoded(row.to_encoded_key())).collect())

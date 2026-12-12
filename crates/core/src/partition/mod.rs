@@ -89,7 +89,7 @@ pub fn partition_of(columns: &[Column], partition_by: &[String], values: &[Value
 				.find(|c| c.name == *name)
 				.expect("partition column must exist (validated during planning)");
 			assert!(
-				column.dictionary_id.is_none() || matches!(value, Value::DictionaryId(_) | Value::None { .. }),
+				column.dictionary_id.is_none() || matches!(value, Value::DictionaryId(_, _) | Value::None { .. }),
 				"partition column '{}' is dictionary-encoded but was hashed from {:?}: stored rows hash the \
 				 entry id, so a plain value lands in a different partition",
 				name,

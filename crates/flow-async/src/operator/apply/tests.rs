@@ -520,9 +520,13 @@ use reifydb_value::value::{
 	value_type::{field::FieldType, type_spec::TypeSpec},
 };
 
+fn mint_ids() -> ValueType {
+	ValueType::dictionary_id_bare(ValueType::Utf8)
+}
+
 fn dictionary_field(dictionary: DictionaryId) -> FieldType {
 	FieldType {
-		value_type: ValueType::DictionaryId,
+		value_type: mint_ids(),
 		optional: false,
 		bytes_max: None,
 		dictionary_id: Some(dictionary),
@@ -541,8 +545,8 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<RowLayout> {
 }
 
 fn declared() -> Option<RowLayout> {
-	let id = TypeConstraint::of(ValueType::DictionaryId);
-	let maybe = TypeConstraint::optional_of(ValueType::DictionaryId);
+	let id = TypeConstraint::of(mint_ids());
+	let maybe = TypeConstraint::optional_of(mint_ids());
 	let n = TypeConstraint::of(ValueType::Uint64);
 	declared_layout([("base", &id), ("quote", &maybe), ("n", &n)]).unwrap()
 }
@@ -581,11 +585,7 @@ fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
 		.collect();
 	assert_eq!(
 		types,
-		vec![
-			TypeSpec::bare(ValueType::DictionaryId),
-			TypeSpec::optional(ValueType::DictionaryId),
-			TypeSpec::bare(ValueType::Uint64)
-		],
+		vec![TypeSpec::bare(mint_ids()), TypeSpec::optional(mint_ids()), TypeSpec::bare(ValueType::Uint64)],
 		"the declared types, optionality included, are what the apply emits"
 	);
 }
@@ -625,6 +625,16 @@ fn a_declared_id_that_names_a_missing_or_untagged_input_is_an_error() {
 	let untagged = [("base".to_string(), "amount".to_string())];
 	assert!(output_layout_of(parent(&[MINTS]), declared(), &untagged).is_err());
 	assert!(output_layout_of(None, declared(), &missing).is_err());
+}
+
+#[test]
+fn a_declared_id_whose_decoded_type_differs_from_its_bound_dictionary_is_an_error() {
+	// Binding int64 ids to a utf8 dictionary would make every emitted id decode as the wrong type.
+	let id = TypeConstraint::of(ValueType::dictionary_id_bare(ValueType::Int64));
+	let declared = declared_layout([("base", &id)]).unwrap();
+	assert!(output_layout_of(parent(&[MINTS]), declared.clone(), &[]).is_err(), "the single-dictionary fallback");
+	let sources = [("base".to_string(), "in0".to_string())];
+	assert!(output_layout_of(parent(&[MINTS]), declared, &sources).is_err(), "the named input");
 }
 
 use std::sync::Mutex;

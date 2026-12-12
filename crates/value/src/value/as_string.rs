@@ -22,7 +22,7 @@ impl AsString for Value {
 			Value::Int64(i) => i.to_string(),
 			Value::Int128(i) => i.to_string(),
 			Value::Utf8(s) => s.clone(),
-			Value::Enum(value) => value.variant.clone(),
+			Value::Enum(value, _) => value.variant.clone(),
 			Value::Uint8(u) => u.to_string(),
 			Value::Uint16(u) => u.to_string(),
 			Value::Uint32(u) => u.to_string(),
@@ -37,18 +37,18 @@ impl AsString for Value {
 			Value::Uuid7(u) => u.to_string(),
 			Value::Blob(b) => b.to_string(),
 			Value::Decimal(bd) => bd.to_string(),
-			Value::DictionaryId(id) => id.to_string(),
+			Value::DictionaryId(id, _) => id.to_string(),
 			Value::Type(t) => t.to_string(),
 			Value::Any(v) => v.as_string(),
-			Value::List(items) => {
+			Value::List(items, _) => {
 				let inner: Vec<String> = items.iter().map(|v| v.as_string()).collect();
 				format!("[{}]", inner.join(", "))
 			}
-			Value::Tuple(items) => {
+			Value::Tuple(items, _) => {
 				let inner: Vec<String> = items.iter().map(|v| v.as_string()).collect();
 				format!("({})", inner.join(", "))
 			}
-			Value::Record(fields) => {
+			Value::Record(fields, _) => {
 				let inner: Vec<String> =
 					fields.iter().map(|(k, v)| format!("{}: {}", k, v.as_string())).collect();
 				format!("{{{}}}", inner.join(", "))

@@ -12,9 +12,9 @@ fn waiting_on_a_poisoned_flow_fails_fast_naming_the_cause() {
 	// timeout.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().unwrap());
 	db.admin("create namespace test");
-	db.admin("create table test::src { id: int32 }");
-	db.admin("create deferred view test::broken { v: int32 } as { from test::src map { v: missing } }");
-	db.command("insert test::src [{ id: 1 }]");
+	db.admin("create table test::src { id: int32, s: utf8 }");
+	db.admin("create deferred view test::broken { v: int32 } as { from test::src map { v: cast(s, int32) } }");
+	db.command("insert test::src [{ id: 1, s: 'abc' }]");
 	let target = db.progress().tx().current().unwrap();
 	let started = Clock::Real.instant();
 	let result = db.progress().reader().wait_for_flow_caught_up(target, ValueDuration::from_seconds(30).unwrap());
@@ -25,5 +25,5 @@ fn waiting_on_a_poisoned_flow_fails_fast_naming_the_cause() {
 		"the wait must fail soon after the poison, took {elapsed:?}"
 	);
 	let message = format!("{err}");
-	assert!(message.contains("QUERY_001"), "the error must carry the flow failure cause, got: {message}");
+	assert!(message.contains("CAST_002"), "the error must carry the flow failure cause, got: {message}");
 }

@@ -44,6 +44,7 @@ use crate::{
 };
 
 pub(crate) struct Checks<'a> {
+	pub(crate) namespace: &'a str,
 	pub(crate) name: &'a str,
 	pub(crate) columns: &'a [Column],
 	pub(crate) auto_increment: bool,
@@ -90,7 +91,7 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 		if V::VALIDATED {
 			for (index, column) in checks.columns.iter().enumerate() {
 				if violates_constraint(column, &values[index], filled.contains(&index)) {
-					return Err(constraint_error(column, values[index].clone(), checks.name, row));
+					return Err(constraint_error(checks, column, values[index].clone(), row));
 				}
 				if let Some(error) = tag_failure(column, &values[index], checks.variant_tags)? {
 					return Err(with_row_note(error, checks.name, row));
@@ -99,7 +100,7 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 		} else {
 			for (index, column) in checks.columns.iter().enumerate() {
 				if violates_slot(column, &values[index], filled.contains(&index)) {
-					return Err(constraint_error(column, values[index].clone(), checks.name, row));
+					return Err(constraint_error(checks, column, values[index].clone(), row));
 				}
 			}
 		}
@@ -107,7 +108,7 @@ pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: Coerce
 			let column = &checks.columns[index];
 			let value = &values[index];
 			if matches!(value, Value::None { .. }) {
-				return Err(constraint_error(column, value.clone(), checks.name, row));
+				return Err(constraint_error(checks, column, value.clone(), row));
 			}
 			match series.key.key_to_u64(value.clone()) {
 				Some(key) if column.dictionary_id.is_none() => keys.push(key),
@@ -180,13 +181,21 @@ fn tag_failure(
 	})
 }
 
-fn constraint_error(column: &Column, mut value: Value, name: &str, row: usize) -> ValueError {
+fn constraint_error(checks: &Checks<'_>, column: &Column, mut value: Value, row: usize) -> ValueError {
+	if matches!(value, Value::None { .. }) && !column.constraint.is_optional() {
+		let error = EngineError::NoneNotAllowed {
+			fragment: Fragment::internal(&column.name),
+			column: format!("{}::{}.{}", checks.namespace, checks.name, column.name),
+			column_type: column.constraint.get_type(),
+		};
+		return with_row_note(error.into(), checks.name, row);
+	}
 	let mut error = match column.constraint.coerce(&mut value) {
 		Err(error) => error,
 		Ok(()) => internal_error!("bulk column {} passed the constraint its scan refused", column.name),
 	};
 	error.0.fragment = Fragment::internal(&column.name);
-	with_row_note(error, name, row)
+	with_row_note(error, checks.name, row)
 }
 
 pub(crate) fn key_column_index(series: &Series) -> Result<usize, ValueError> {

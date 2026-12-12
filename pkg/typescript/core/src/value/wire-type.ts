@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {NONE_VALUE, ROW_NUMBER_KEY} from '../constant';
-import {BaseType, Type, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType} from '.';
+import {
+    BaseType, Type, WireCellValue, isDictionaryIdType, isDigestType, isEnumType, isListType, isOptionType, isRecordType,
+    isTupleType,
+} from '.';
 import {digestType} from './digest';
 import {
     DECIMAL_DEFAULT_SCALE, FIXED_POINT_MAX_PRECISION, decimalType, fixedPointKind, fixedPointPrecision,
@@ -26,7 +29,7 @@ export interface WireRecordField {
 
 export interface WireType {
     id: string;
-    underlying?: WireType | WireRecordField[];
+    underlying?: WireType | WireType[] | WireRecordField[];
     accuracy?: number;
     precision?: number;
     scale?: number;
@@ -51,6 +54,12 @@ export function typeToWire(type: Type): WireType {
     }
     if (isListType(type)) {
         return {id: 'List', underlying: typeToWire(type.List)};
+    }
+    if (isDictionaryIdType(type)) {
+        return {id: 'DictionaryId', underlying: typeToWire(type.DictionaryId)};
+    }
+    if (isTupleType(type)) {
+        return {id: 'Tuple', underlying: type.Tuple.map(typeToWire)};
     }
     if (isRecordType(type)) {
         return {id: 'Record', underlying: type.Record.map(field => ({name: field.name, type: typeToWire(field.type)}))};
@@ -98,11 +107,23 @@ export function typeFromWire(wire: WireType): Type {
         }
         return {List: typeFromWire(wire.underlying)};
     }
+    if (wire.id === 'DictionaryId') {
+        if (!wire.underlying || Array.isArray(wire.underlying)) {
+            throw new Error('DictionaryId type descriptor is missing its underlying type');
+        }
+        return {DictionaryId: typeFromWire(wire.underlying)};
+    }
+    if (wire.id === 'Tuple') {
+        if (!Array.isArray(wire.underlying)) {
+            throw new Error('Tuple type descriptor needs an underlying array of types');
+        }
+        return {Tuple: (wire.underlying as WireType[]).map(typeFromWire)};
+    }
     if (wire.id === 'Record') {
         if (!Array.isArray(wire.underlying)) {
             throw new Error('Record type descriptor needs an underlying array of fields');
         }
-        return {Record: wire.underlying.map(field => ({name: field.name, type: typeFromWire(field.type)}))};
+        return {Record: (wire.underlying as WireRecordField[]).map(field => ({name: field.name, type: typeFromWire(field.type)}))};
     }
     return wire.id as BaseType;
 }

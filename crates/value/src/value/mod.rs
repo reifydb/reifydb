@@ -2,6 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use serde::{Deserialize, Serialize};
+
+use crate::{
+	error::{TypeError, ValueError},
+	fragment::Fragment,
+};
 pub mod as_string;
 pub mod blob;
 pub mod boolean;
@@ -38,10 +43,11 @@ pub mod value_type;
 
 mod any_cell;
 mod display;
+mod literal;
 mod ordering;
 
 use blob::Blob;
-use constraint::{precision::Precision, scale::Scale};
+use constraint::scale::Scale;
 use date::Date;
 use datetime::DateTime;
 use decimal::Decimal;
@@ -55,7 +61,11 @@ use ordered_f32::OrderedF32;
 use ordered_f64::OrderedF64;
 use time::Time;
 use uuid::{Uuid4, Uuid7};
-use value_type::{ValueType, type_spec::TypeSpec};
+use value_type::{
+	ValueType,
+	interned::{TypeEntry, TypeRef},
+	type_spec::TypeSpec,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Value {
@@ -111,19 +121,19 @@ pub enum Value {
 
 	Any(Box<Value>),
 
-	DictionaryId(DictionaryEntryId),
+	DictionaryId(DictionaryEntryId, #[serde(with = "value_type::interned::spec_wire")] TypeRef),
 
 	Type(ValueType),
 
-	List(Vec<Value>),
+	List(Vec<Value>, #[serde(with = "value_type::interned::spec_wire")] TypeRef),
 
-	Record(Vec<(String, Value)>),
+	Record(Vec<(String, Value)>, #[serde(with = "value_type::interned::fields_wire")] TypeRef),
 
-	Tuple(Vec<Value>),
+	Tuple(Vec<Value>, #[serde(with = "value_type::interned::elements_wire")] TypeRef),
 
 	Digest(Box<Digest>),
 
-	Enum(EnumVariant),
+	Enum(EnumVariant, #[serde(with = "value_type::interned::name_wire")] TypeRef),
 }
 
 impl Value {
@@ -148,9 +158,9 @@ impl Value {
 			ValueType::Float32 => Value::Float32(OrderedF32::zero()),
 			ValueType::Float64 => Value::Float64(OrderedF64::zero()),
 			ValueType::Decimal {
+				precision,
 				scale,
-				..
-			} => Value::Decimal(Decimal::from_parts(I256::ZERO, scale.value())?),
+			} => Value::Decimal(Decimal::from_parts(I256::ZERO, scale.value(), *precision)?),
 			_ => return None,
 		})
 	}
@@ -161,12 +171,82 @@ impl Value {
 		}
 	}
 
-	pub fn adopt(self, slot: &ValueType) -> Value {
-		match self {
-			Value::None {
-				inner: ValueType::Any,
-			} => Value::none_of(slot.clone()),
-			value => value,
+	pub fn adopt(self, slot: &ValueType) -> Result<Value, ValueError> {
+		Ok(match (self, slot) {
+			(
+				Value::None {
+					inner: ValueType::Any,
+				},
+				_,
+			) => Value::none_of(*slot),
+			(value @ (Value::List(..) | Value::Record(..) | Value::Tuple(..)), _)
+				if !value.adoptable(slot) =>
+			{
+				value
+			}
+			(Value::List(items, _), ValueType::List(slot_element)) => {
+				let element = slot_element.spec().value_type;
+				Value::List(
+					items.into_iter().map(|item| item.adopt(&element)).collect::<Result<_, _>>()?,
+					*slot_element,
+				)
+			}
+			(Value::Record(fields, _), ValueType::Record(slot_fields)) => Value::Record(
+				fields.into_iter()
+					.zip(slot_fields.fields())
+					.map(|((name, value), (_, spec))| Ok((name, value.adopt(&spec.value_type)?)))
+					.collect::<Result<_, ValueError>>()?,
+				*slot_fields,
+			),
+			(Value::Tuple(items, _), ValueType::Tuple(slot_elements)) => Value::Tuple(
+				items.into_iter()
+					.zip(slot_elements.elements())
+					.map(|(item, spec)| item.adopt(&spec.value_type))
+					.collect::<Result<_, _>>()?,
+				*slot_elements,
+			),
+			(
+				Value::Decimal(decimal),
+				ValueType::Decimal {
+					precision,
+					scale,
+				},
+			) => Value::Decimal(decimal.fits(precision.value(), scale.value()).ok_or_else(|| {
+				ValueError::from(TypeError::NumberOutOfRange {
+					target: *slot,
+					fragment: Fragment::None,
+					descriptor: None,
+				})
+			})?),
+			(value, _) => value,
+		})
+	}
+
+	fn adoptable(&self, slot: &ValueType) -> bool {
+		match (self, slot) {
+			(
+				Value::None {
+					inner: ValueType::Any,
+				},
+				_,
+			) => true,
+			(Value::List(items, _), ValueType::List(element)) => {
+				let element = element.spec().value_type;
+				items.iter().all(|item| item.adoptable(&element))
+			}
+			(Value::Record(fields, _), ValueType::Record(specs)) => {
+				let specs = specs.fields();
+				fields.len() == specs.len()
+					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
+						name == declared_name && value.adoptable(&spec.value_type)
+					})
+			}
+			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
+				let specs = specs.elements();
+				items.len() == specs.len()
+					&& items.iter().zip(specs).all(|(item, spec)| item.adoptable(&spec.value_type))
+			}
+			(value, slot) => value.fits(slot),
 		}
 	}
 
@@ -290,12 +370,25 @@ impl Value {
 		Value::Any(Box::new(v.into()))
 	}
 
-	pub fn list(items: Vec<Value>) -> Self {
-		Value::List(items)
+	pub fn list(items: Vec<Value>, element: TypeSpec) -> Self {
+		Value::List(items, TypeRef::of(TypeEntry::Spec(element)))
 	}
 
-	pub fn record(fields: Vec<(String, Value)>) -> Self {
-		Value::Record(fields)
+	pub fn record(fields: Vec<(String, Value)>, types: Vec<(String, TypeSpec)>) -> Self {
+		Value::Record(fields, TypeRef::of(TypeEntry::Fields(types)))
+	}
+
+	pub fn tuple(items: Vec<Value>, types: Vec<TypeSpec>) -> Self {
+		Value::Tuple(items, TypeRef::of(TypeEntry::Elements(types)))
+	}
+
+	pub fn enum_variant(variant: EnumVariant) -> Self {
+		let r#enum = TypeRef::of(TypeEntry::Name(variant.r#enum.clone()));
+		Value::Enum(variant, r#enum)
+	}
+
+	pub fn dictionary_id(entry: impl Into<DictionaryEntryId>, decoded: TypeSpec) -> Self {
+		Value::DictionaryId(entry.into(), TypeRef::of(TypeEntry::Spec(decoded)))
 	}
 
 	pub fn to_usize(&self) -> Option<usize> {
@@ -355,14 +448,19 @@ impl Value {
 					..
 				},
 			) => true,
-			(Value::List(items), ValueType::List(spec)) => items.iter().all(|item| item.fits_spec(spec)),
-			(Value::Record(fields), ValueType::Record(specs)) => {
+			(Value::List(items, _), ValueType::List(spec)) => {
+				let spec = spec.spec();
+				items.iter().all(|item| item.fits_spec(&spec))
+			}
+			(Value::Record(fields, _), ValueType::Record(specs)) => {
+				let specs = specs.fields();
 				fields.len() == specs.len()
 					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
 						name == declared_name && value.fits_spec(spec)
 					})
 			}
-			(Value::Tuple(items), ValueType::Tuple(specs)) => {
+			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
+				let specs = specs.elements();
 				items.len() == specs.len()
 					&& items.iter().zip(specs).all(|(item, spec)| item.fits_spec(spec))
 			}
@@ -383,7 +481,7 @@ impl Value {
 		match self {
 			Value::None {
 				inner,
-			} => inner.clone(),
+			} => *inner,
 			Value::Bool(_) => ValueType::Bool,
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
@@ -406,44 +504,15 @@ impl Value {
 			Value::Uuid4(_) => ValueType::Uuid4,
 			Value::Uuid7(_) => ValueType::Uuid7,
 			Value::Blob(_) => ValueType::Blob,
-			Value::Decimal(v) => ValueType::decimal(Precision::MAX, Scale::new(v.scale())),
+			Value::Decimal(v) => ValueType::decimal(v.precision(), Scale::new(v.scale())),
 			Value::Any(_) => ValueType::Any,
-			Value::DictionaryId(_) => ValueType::DictionaryId,
-			Value::Type(t) => t.clone(),
-			Value::List(items) => {
-				let value_type = items.first().map(|v| v.get_type()).unwrap_or(ValueType::Any);
-				let optional = items.iter().any(Value::is_none);
-				ValueType::List(Box::new(TypeSpec {
-					value_type,
-					optional,
-				}))
-			}
-			Value::Record(fields) => ValueType::Record(
-				fields.iter()
-					.map(|(k, v)| {
-						(
-							k.clone(),
-							TypeSpec {
-								value_type: v.get_type(),
-								optional: v.is_none(),
-							},
-						)
-					})
-					.collect(),
-			),
-			Value::Tuple(items) => ValueType::Tuple(
-				items.iter()
-					.map(|v| TypeSpec {
-						value_type: v.get_type(),
-						optional: v.is_none(),
-					})
-					.collect(),
-			),
-			Value::Digest(digest) => ValueType::Digest {
-				inner: Box::new(digest.inner().clone()),
-				accuracy: digest.accuracy(),
-			},
-			Value::Enum(value) => ValueType::Enum(value.r#enum.clone()),
+			Value::DictionaryId(_, decoded) => ValueType::DictionaryId(*decoded),
+			Value::Type(t) => *t,
+			Value::List(_, element) => ValueType::List(*element),
+			Value::Record(_, fields) => ValueType::Record(*fields),
+			Value::Tuple(_, elements) => ValueType::Tuple(*elements),
+			Value::Digest(digest) => digest.value_type(),
+			Value::Enum(_, r#enum) => ValueType::Enum(*r#enum),
 		}
 	}
 

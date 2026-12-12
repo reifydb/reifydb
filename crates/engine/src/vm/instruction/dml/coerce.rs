@@ -86,6 +86,7 @@ pub(crate) fn coerce_value_to_column_type(
 		} else {
 			Err(EngineError::NoneNotAllowed {
 				fragment: column.identifier().clone(),
+				column: column.qualified_name(),
 				column_type: target,
 			}
 			.into())

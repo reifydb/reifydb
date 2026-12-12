@@ -207,7 +207,7 @@ fn bind_slot(
 			reason: format!("Function {} is not an aggregate", slot.function.info().name),
 		})
 	})?;
-	let output = slot.function.accumulator_output(&input, &slot.literals)?;
+	let output = slot.function.accumulator_output(&slot.name, &input, &slot.literals)?;
 	Ok(BoundSlot {
 		read,
 		accumulator,

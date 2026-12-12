@@ -105,7 +105,7 @@ fn a_view_digest_emits_an_all_none_group_with_a_none_digest_exactly_as_a_batch_q
 	// A digest slot that stays none must still keep its group, otherwise the view loses a group the query shows.
 	let (view, batch) = view_matches_batch(
 		"stats::digest(latency, 0.01)",
-		"Option(float64)",
+		"Option(digest(float64, 0.01))",
 		"{ id: 1, g: 1, latency: none, weight: 1.0 }, { id: 2, g: 3, latency: none, weight: 1.0 }",
 	);
 	assert_eq!(batch, vec![("1".to_string(), "none".to_string()), ("3".to_string(), "none".to_string())]);
@@ -117,7 +117,7 @@ fn retracting_every_row_of_an_all_none_group_removes_the_group_from_the_view() {
 	// Keeping all-none groups must not keep a group whose rows are gone, otherwise deletes leave ghosts.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int32, s: Option(float64), n: int64, d: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(latency), n: math::count(latency), d: stats::digest(latency, 0.01) } by { g } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, s: Option(float64), n: int64, d: Option(digest(float64, 0.01)) } AS { FROM app::t | aggregate { s: math::sum(latency), n: math::count(latency), d: stats::digest(latency, 0.01) } by { g } }",
 	);
 	db.command(
 		"INSERT app::t [{ id: 1, g: 1, latency: none, weight: 1.0 }, { id: 2, g: 1, latency: none, weight: 1.0 }, { id: 3, g: 2, latency: none, weight: 1.0 }]",

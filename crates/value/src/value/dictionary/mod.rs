@@ -11,7 +11,10 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
-use super::{Value, value_type::ValueType};
+use super::{
+	Value,
+	value_type::{ValueType, interned::TypeRef},
+};
 use crate::{
 	error::{TypeError, ValueError},
 	value::dictionary::capacity::DictionaryCapacity,
@@ -102,13 +105,13 @@ impl DictionaryEntryId {
 		}
 	}
 
-	pub fn to_value(self) -> Value {
-		Value::DictionaryId(self)
+	pub fn to_value(self, decoded: TypeRef) -> Value {
+		Value::DictionaryId(self, decoded)
 	}
 
 	pub fn from_value(value: &Value) -> Option<Self> {
 		match value {
-			Value::DictionaryId(id) => Some(*id),
+			Value::DictionaryId(id, _) => Some(*id),
 			Value::Uint8(v) => Some(Self::U8(*v)),
 			Value::Uint16(v) => Some(Self::U16(*v)),
 			Value::Uint32(v) => Some(Self::U32(*v)),

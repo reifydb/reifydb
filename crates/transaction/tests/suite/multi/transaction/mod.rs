@@ -26,7 +26,7 @@ use reifydb_core::{
 	value::index::encoded::EncodedIndexKey,
 };
 use reifydb_transaction::multi::transaction::MultiTransaction;
-use reifydb_value::util::cowvec::CowVec;
+use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 
 pub fn test_multi() -> MultiTransaction {
 	MultiTransaction::testing()
@@ -129,6 +129,17 @@ impl IntoKey for &str {
 		let mut ser = KeySerializer::new();
 		ser.extend_str(self);
 		synthetic_key(ser.finish())
+	}
+}
+
+trait ReadI32 {
+	fn read_i32(&mut self) -> Result<i32, ValueError>;
+}
+
+impl ReadI32 for KeyDeserializer<'_> {
+	fn read_i32(&mut self) -> Result<i32, ValueError> {
+		let bytes: [u8; 4] = self.read_raw(4)?.try_into()?;
+		Ok((!u32::from_be_bytes(bytes) ^ 0x8000_0000) as i32)
 	}
 }
 

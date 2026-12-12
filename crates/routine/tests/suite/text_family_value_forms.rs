@@ -598,8 +598,8 @@ fn json_routines_answer_like_the_column_form() {
 	// A json value built without its any wrapper has another type than the routine declares.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"Ok(Any(List([Int32(1), Utf8(\"a\")])))",
-		"Ok(Any(Record([(\"a\", Int32(1)), (\"b\", Utf8(\"x\"))])))",
+		"Ok(Any(List([Int32(1), Utf8(\"a\")], TypeSpec { value_type: Any, optional: false })))",
+		"Ok(Any(Record([(\"a\", Int32(1)), (\"b\", Utf8(\"x\"))], [(\"a\", TypeSpec { value_type: Int32, optional: false }), (\"b\", TypeSpec { value_type: Utf8, optional: false })])))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"json::object requires an even number of arguments (key-value pairs)\\\" }\")",
 		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: TypeSpec { value_type: Int32, optional: false } }\")",
 		"Ok(Utf8(\"{\\\"a\\\\\\\"b\\\": [1, null], \\\"c\\\": \\\"x\\\\\\\\y\\\"}\"))",
@@ -611,20 +611,29 @@ fn json_routines_answer_like_the_column_form() {
 		"Ok(Utf8(\"7\"))",
 	]);
 	let array = JsonArray::new();
-	assert_eq!(value_form(&array, IdentityId::root(), &[]), Ok(Value::Any(Box::new(Value::List(vec![])))));
+	assert_eq!(
+		value_form(&array, IdentityId::root(), &[]),
+		Ok(Value::Any(Box::new(Value::list(vec![], TypeSpec::bare(ValueType::Any)))))
+	);
 	assert_eq!(
 		same(&array, &[Value::Int32(1), text("a")]),
-		Ok(Value::Any(Box::new(Value::List(vec![Value::Int32(1), text("a")]))))
+		Ok(Value::Any(Box::new(Value::list(vec![Value::Int32(1), text("a")], TypeSpec::bare(ValueType::Any)))))
 	);
 
 	let object = JsonObject::new();
-	assert_eq!(value_form(&object, IdentityId::root(), &[]), Ok(Value::Any(Box::new(Value::Record(vec![])))));
+	assert_eq!(
+		value_form(&object, IdentityId::root(), &[]),
+		Ok(Value::Any(Box::new(Value::record(vec![], vec![]))))
+	);
 	assert_eq!(
 		same(&object, &[text("a"), Value::Int32(1), text("b"), text("x")]),
-		Ok(Value::Any(Box::new(Value::Record(vec![
-			("a".to_string(), Value::Int32(1)),
-			("b".to_string(), text("x"))
-		]))))
+		Ok(Value::Any(Box::new(Value::record(
+			vec![("a".to_string(), Value::Int32(1)), ("b".to_string(), text("x"))],
+			vec![
+				("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+				("b".to_string(), TypeSpec::bare(ValueType::Utf8))
+			]
+		))))
 	);
 	let odd = same(&object, &[text("a")]).expect_err("an odd argument count is refused");
 	assert!(odd.contains("even number of arguments"), "{odd}");
@@ -632,8 +641,8 @@ fn json_routines_answer_like_the_column_form() {
 		.expect_err("a number is not a key");
 	assert!(key.contains("argument_index: 2"), "the second key is named: {key}");
 
-	let record = Value::Record(vec![
-		("a\"b".to_string(), Value::List(vec![Value::Int32(1), Value::none()])),
+	let record = Value::record_literal(vec![
+		("a\"b".to_string(), Value::list_literal(vec![Value::Int32(1), Value::none()])),
 		("c".to_string(), text("x\\y")),
 	]);
 	for function in [&JsonSerialize::new() as &dyn Function, &JsonPretty::new()] {

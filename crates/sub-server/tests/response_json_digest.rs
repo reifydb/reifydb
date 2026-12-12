@@ -33,10 +33,7 @@ fn hex_of(digest: &Digest) -> JsonValue {
 }
 
 fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
-	let digest_type = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: ACCURACY,
-	};
+	let digest_type = ValueType::digest(ValueType::Float64, ACCURACY);
 	let optional = rows.iter().any(Option::is_none);
 	let layout = RowLayout::overlay([(
 		"d".to_string(),

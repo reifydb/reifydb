@@ -3,7 +3,12 @@
 
 use std::iter;
 
-use crate::value::value_type::ValueType;
+use crate::value::{
+	Value,
+	constraint::{precision::Precision, scale::Scale},
+	ordered_f64::OrderedF64,
+	value_type::{ValueType, type_spec::TypeSpec},
+};
 
 #[test]
 fn empty_input_returns_any() {
@@ -35,7 +40,7 @@ fn single_element_passes_through_for_all_representative_types() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::IdentityId,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 		ValueType::DECIMAL,
 		ValueType::Any,
 	];
@@ -273,7 +278,7 @@ fn non_numeric_pass_through() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::IdentityId,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 		ValueType::DECIMAL,
 	];
 	for ty in cases {
@@ -316,4 +321,17 @@ fn any_is_absorbing() {
 fn large_input_stable() {
 	let input: Vec<ValueType> = iter::repeat_n(ValueType::Int8, 1000).collect();
 	assert_eq!(ValueType::super_type_of(input), ValueType::Int128);
+}
+
+#[test]
+fn a_mixed_list_literal_takes_the_super_type_of_its_items() {
+	// An element type taken from the first item would mistype every later item of a wider type.
+	let mixed = Value::list_literal(vec![Value::Int8(1), Value::Float64(OrderedF64::try_from(2.5).unwrap())]);
+	let super_type = ValueType::super_type_of([ValueType::Int8, ValueType::Float64]);
+	assert_eq!(mixed.get_type(), ValueType::list_of(super_type));
+	assert_eq!(ValueType::list_element_of([ValueType::Int32, ValueType::Int32]), ValueType::Int32);
+	assert_eq!(ValueType::list_element_of([ValueType::Int32, ValueType::Utf8]), ValueType::Any);
+	let narrow = ValueType::decimal(Precision::new(4), Scale::new(2));
+	let wide = ValueType::decimal(Precision::new(5), Scale::new(1));
+	assert_eq!(ValueType::list_element_of([narrow, wide]), ValueType::decimal(Precision::new(6), Scale::new(2)));
 }

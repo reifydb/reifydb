@@ -27,7 +27,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		time::Time,
 		uuid::parse::{parse_identity_id, parse_uuid4, parse_uuid7},
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
 	},
 };
 
@@ -119,9 +119,9 @@ fn top(data: (ValueType, Vec<Value>), direction: SortDirection, limit: usize) ->
 #[test]
 fn a_dictionary_id_key_ranks_widest_first_then_by_its_number() {
 	let data = (
-		ValueType::DictionaryId,
+		ValueType::dictionary_id_bare(ValueType::Utf8),
 		[DictionaryEntryId::U16(256), DictionaryEntryId::U8(5), DictionaryEntryId::U64(1)]
-			.map(Value::DictionaryId)
+			.map(|id| id.to_value(TypeRef::UTF8))
 			.to_vec(),
 	);
 
@@ -205,14 +205,14 @@ fn a_limit_keeps_the_best_rows_of_the_whole_input_in_key_order() {
 fn a_dictionary_id_column_sorts_in_stored_key_order_widest_first_with_nones_last_ascending() {
 	let none = Value::none_of;
 	let data = column_of(
-		ValueType::DictionaryId,
+		ValueType::dictionary_id_bare(ValueType::Utf8),
 		vec![
-			Value::DictionaryId(DictionaryEntryId::U16(256)),
-			Value::DictionaryId(DictionaryEntryId::U8(5)),
-			none(ValueType::DictionaryId),
-			Value::DictionaryId(DictionaryEntryId::U64(1)),
-			Value::DictionaryId(DictionaryEntryId::U8(5)),
-			Value::DictionaryId(DictionaryEntryId::U32(70_000)),
+			DictionaryEntryId::U16(256).to_value(TypeRef::UTF8),
+			DictionaryEntryId::U8(5).to_value(TypeRef::UTF8),
+			none(ValueType::dictionary_id_bare(ValueType::Utf8)),
+			DictionaryEntryId::U64(1).to_value(TypeRef::UTF8),
+			DictionaryEntryId::U8(5).to_value(TypeRef::UTF8),
+			DictionaryEntryId::U32(70_000).to_value(TypeRef::UTF8),
 		],
 	);
 

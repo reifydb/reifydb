@@ -423,7 +423,12 @@ fn claimed_columns(
 		.zip(&dictionaries)
 		.map(|(column, dictionary)| {
 			let stored = match dictionary {
-				Some(_) => TypeSpec::bare(ValueType::DictionaryId),
+				Some(_) => TypeSpec {
+					value_type: ValueType::dictionary_id(TypeSpec::bare(
+						column.constraint.get_type(),
+					)),
+					optional: column.constraint.is_optional(),
+				},
 				None => constraint_type_spec(&column.constraint),
 			};
 			Payload::new(stored, leases.len())
@@ -539,7 +544,7 @@ fn resolve_dictionary(
 	let mut indexes: HashMap<u128, usize> = HashMap::new();
 	let mut rows: Vec<Option<usize>> = Vec::with_capacity(payload.cells.len());
 	for cell in &payload.cells {
-		let Cell::Value(Value::DictionaryId(id)) = cell else {
+		let Cell::Value(Value::DictionaryId(id, _)) = cell else {
 			rows.push(None);
 			continue;
 		};
@@ -609,7 +614,6 @@ impl Payload {
 	fn new(stored: TypeSpec, capacity: usize) -> Self {
 		let base = match &stored.value_type {
 			ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
-			ValueType::Any | ValueType::Tuple(_) => ValueType::Any,
 			other => other.clone(),
 		};
 		Self {
@@ -664,25 +668,15 @@ impl Payload {
 				_ => panic!("a Decimal value does not fit the {} column it is pushed into", self.base),
 			},
 			Value::Any(inner) => self.push_any(*inner),
-			any @ (Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) => {
+			any @ (Value::Type(_) | Value::List(..) | Value::Record(..) | Value::Tuple(..)) => {
 				self.push_any(any)
 			}
 			Value::Digest(digest) => {
-				let ValueType::Digest {
-					inner,
-					accuracy,
-				} = &self.base
-				else {
+				if digest.value_type() != self.base {
 					panic!(
-						"a Digest value does not fit the {} column it is pushed into",
+						"a {} value does not fit the {} column it is pushed into",
+						digest.value_type(),
 						self.base
-					);
-				};
-				if digest.inner() != inner.as_ref() || digest.accuracy() != *accuracy {
-					panic!(
-						"cannot push a Digest({}, {}) into a Digest({inner}, {accuracy}) column",
-						digest.inner(),
-						digest.accuracy()
 					);
 				}
 				let row = digest.encode();
@@ -723,7 +717,7 @@ impl Payload {
 					Cell::Decimal(unscaled) => *unscaled,
 					_ => I256::ZERO,
 				};
-				Decimal::from_parts(unscaled, scale.value())
+				Decimal::from_parts(unscaled, scale.value(), precision)
 					.expect("a decimal builder holds only valid decimals")
 			})
 			.collect();
@@ -743,7 +737,10 @@ impl Payload {
 	}
 
 	fn push_any(&mut self, inner: Value) {
-		if !matches!(self.base, ValueType::Any | ValueType::List(_) | ValueType::Record(_)) {
+		if !matches!(
+			self.base,
+			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
+		) {
 			unreachable!("Cannot push Any value to non-Any column");
 		}
 		if let Value::None {
@@ -764,12 +761,12 @@ impl Payload {
 	}
 
 	fn finish(self) -> (ValueType, Vec<Value>) {
-		let scale = match &self.base {
+		let decimal = match self.base {
 			ValueType::Decimal {
+				precision,
 				scale,
-				..
-			} => scale.value(),
-			_ => 0,
+			} => Some((precision, scale.value())),
+			_ => None,
 		};
 		let none = Value::None {
 			inner: self.base.clone(),
@@ -780,10 +777,14 @@ impl Payload {
 			.map(|cell| match cell {
 				Cell::None => none.clone(),
 				Cell::Value(value) => value,
-				Cell::Decimal(unscaled) => Value::Decimal(
-					Decimal::from_parts(unscaled, scale)
-						.expect("a decimal array holds only valid decimals"),
-				),
+				Cell::Decimal(unscaled) => {
+					let (precision, scale) =
+						decimal.expect("decimal cells only go to a decimal column");
+					Value::Decimal(
+						Decimal::from_parts(unscaled, scale, precision)
+							.expect("a decimal array holds only valid decimals"),
+					)
+				}
 			})
 			.collect();
 		(self.base, values)
@@ -808,7 +809,7 @@ fn decodes(base: &ValueType, field: &ValueType) -> bool {
 			},
 		) => true,
 		(
-			ValueType::Any | ValueType::List(_) | ValueType::Record(_),
+			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_),
 			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_),
 		) => true,
 		_ => base == field,
@@ -837,8 +838,9 @@ mod tests {
 			value_type: ValueType::Utf8,
 			id_type: ValueType::Uint64,
 		};
-		let mut payload = Payload::new(TypeSpec::bare(ValueType::DictionaryId), 1);
-		payload.push_value(Value::DictionaryId(DictionaryEntryId::U64(5)));
+		let mut payload =
+			Payload::new(TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))), 1);
+		payload.push_value(Value::dictionary_id(DictionaryEntryId::U64(5), TypeSpec::bare(ValueType::Utf8)));
 
 		let result =
 			resolve_dictionary(&symbols, payload, TypeSpec::optional(ValueType::Utf8), |_| Ok(vec![None]));

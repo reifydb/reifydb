@@ -18,7 +18,7 @@ fn engine() -> TestEngine {
 }
 
 fn params(ks: Vec<Value>) -> Params {
-	Params::from(HashMap::from([("ks".to_string(), Value::List(ks))]))
+	Params::from(HashMap::from([("ks".to_string(), Value::list_literal(ks))]))
 }
 
 fn keys(t: &TestEngine, rql: &str, ks: Vec<Value>) -> Vec<u16> {

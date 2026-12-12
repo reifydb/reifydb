@@ -75,7 +75,6 @@ impl FromStr for ValueType {
 			"BLOB" => Ok(ValueType::Blob),
 			"DECIMAL" => Ok(ValueType::DECIMAL),
 			"ANY" => Ok(ValueType::Any),
-			"DICTIONARYID" | "DICTIONARY_ID" => Ok(ValueType::DictionaryId),
 			_ => Err(()),
 		}
 	}
@@ -83,16 +82,17 @@ impl FromStr for ValueType {
 
 fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 	match (name.to_uppercase().as_str(), args) {
-		("LIST", [inner]) => Ok(ValueType::List(Box::new(parse_item(inner)?))),
+		("LIST", [inner]) => Ok(ValueType::list(parse_item(inner)?)),
+		("DICTIONARYID" | "DICTIONARY_ID", [inner]) => Ok(ValueType::dictionary_id(parse_item(inner)?)),
 		("DECIMAL", [precision, scale]) => {
 			let precision = Precision::try_new(precision.parse().map_err(|_| ())?).map_err(|_| ())?;
 			let scale = Scale::try_new_with_precision(scale.parse().map_err(|_| ())?, precision)
 				.map_err(|_| ())?;
 			Ok(ValueType::decimal(precision, scale))
 		}
-		("ENUM", [name]) => Ok(ValueType::Enum(name.to_string())),
+		("ENUM", [name]) => Ok(ValueType::enum_named(*name)),
 		("TUPLE", types) => {
-			types.iter().map(|ty| parse_item(ty)).collect::<Result<_, _>>().map(ValueType::Tuple)
+			types.iter().map(|ty| parse_item(ty)).collect::<Result<_, _>>().map(ValueType::tuple)
 		}
 		("RECORD", fields) => fields
 			.iter()
@@ -101,11 +101,10 @@ fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 				Ok((name.trim().to_string(), parse_item(ty.trim())?))
 			})
 			.collect::<Result<_, _>>()
-			.map(ValueType::Record),
-		("DIGEST", [inner, accuracy]) => Ok(ValueType::Digest {
-			inner: Box::new(ValueType::from_str(inner)?),
-			accuracy: parse_accuracy(accuracy)?,
-		}),
+			.map(ValueType::record),
+		("DIGEST", [inner, accuracy]) => {
+			Ok(ValueType::digest(ValueType::from_str(inner)?, parse_accuracy(accuracy)?))
+		}
 		_ => Err(()),
 	}
 }

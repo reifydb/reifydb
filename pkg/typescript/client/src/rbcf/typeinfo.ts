@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { digestType, digestTypeName, fixedPointType, fixedPointTypeName, type DigestType } from "@reifydb/core";
+import {
+    describeType, digestType, fixedPointType, isOptionType,
+    type DigestType, type OptionType, type RecordField, type Type,
+} from "@reifydb/core";
 
 import {
     RESERVED_KIND, TAG_FREE_BIT, TAG_KIND_MASK, TAG_OPTIONAL_BIT,
@@ -17,86 +20,85 @@ export interface DecodedTypeInfo {
     nextPos: number;
 }
 
-export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
-    const item = decodeItemTypeInfo(data, pos);
-    if ((data[pos] & TAG_OPTIONAL_BIT) !== 0) {
-        throw new Error(`RBCF: type ${item.name} is optional where a bare type is expected`);
-    }
-    return item;
+export interface DecodedType<T extends Type = Type> {
+    type: T;
+    nextPos: number;
 }
 
-function decodeItemTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
+export function decodeTypeInfo(data: Uint8Array, pos: number): DecodedTypeInfo {
+    const item = decodeTypeSpec(data, pos);
+    if (isOptionType(item.type)) {
+        throw new Error(`RBCF: type ${describeType(item.type)} is optional where a bare type is expected`);
+    }
+    return { name: describeType(item.type), nextPos: item.nextPos };
+}
+
+function decodeTypeSpec(data: Uint8Array, pos: number): DecodedType {
     if (pos >= data.length) throw new Error("RBCF: typeinfo truncated");
     const first = data[pos];
-    pos += 1;
     const kind = first & TAG_KIND_MASK;
-    const optional = (first & TAG_OPTIONAL_BIT) !== 0;
     if (kind === RESERVED_KIND) throw new Error(`RBCF: reserved typeinfo tag 0x${first.toString(16)}`);
     if ((first & TAG_FREE_BIT) !== 0) throw new Error(`RBCF: unknown typeinfo tag 0x${first.toString(16)}`);
-    const kindName = typeNameFromCode(kind);
+    const base = decodeTypeChildren(kind, data, pos + 1);
+    return (first & TAG_OPTIONAL_BIT) !== 0 ? { type: { Option: base.type }, nextPos: base.nextPos } : base;
+}
 
-    let base: string;
+export function decodeTypeChildren(kind: number, data: Uint8Array, pos: number): DecodedType<Exclude<Type, OptionType>> {
+    const kindName = typeNameFromCode(kind);
     switch (kind) {
         case TYPE_CODE.None:
         case TYPE_CODE.Type:
             throw new Error(`RBCF: kind ${kindName} has no standalone value type`);
         case TYPE_CODE.List: {
-            const element = decodeItemTypeInfo(data, pos);
-            base = `List(${element.name})`;
-            pos = element.nextPos;
-            break;
+            const element = decodeTypeSpec(data, pos);
+            return { type: { List: element.type }, nextPos: element.nextPos };
+        }
+        case TYPE_CODE.DictionaryId: {
+            const decoded = decodeTypeSpec(data, pos);
+            return { type: { DictionaryId: decoded.type }, nextPos: decoded.nextPos };
         }
         case TYPE_CODE.Record: {
             const count = readU16(data, pos);
             pos += 2;
-            const fields: string[] = [];
+            const fields: RecordField[] = [];
             for (let i = 0; i < count; i++) {
                 const nameLen = readU16(data, pos);
                 pos += 2;
+                if (pos + nameLen > data.length) throw new Error("RBCF: Record field name truncated");
                 const name = new TextDecoder("utf-8").decode(data.subarray(pos, pos + nameLen));
                 pos += nameLen;
-                const field = decodeItemTypeInfo(data, pos);
+                const field = decodeTypeSpec(data, pos);
                 pos = field.nextPos;
-                fields.push(`${name}: ${field.name}`);
+                fields.push({ name, type: field.type });
             }
-            base = `Record(${fields.join(", ")})`;
-            break;
+            return { type: { Record: fields }, nextPos: pos };
         }
         case TYPE_CODE.Tuple: {
             const count = readU16(data, pos);
             pos += 2;
-            const elements: string[] = [];
+            const elements: Type[] = [];
             for (let i = 0; i < count; i++) {
-                const element = decodeItemTypeInfo(data, pos);
+                const element = decodeTypeSpec(data, pos);
                 pos = element.nextPos;
-                elements.push(element.name);
+                elements.push(element.type);
             }
-            base = `Tuple(${elements.join(", ")})`;
-            break;
+            return { type: { Tuple: elements }, nextPos: pos };
         }
-        case TYPE_CODE.Digest: {
-            base = digestTypeName(decodeDigestParams(data, pos));
-            pos += DIGEST_PARAMS_SIZE;
-            break;
-        }
+        case TYPE_CODE.Digest:
+            return { type: decodeDigestParams(data, pos), nextPos: pos + DIGEST_PARAMS_SIZE };
         case TYPE_CODE.Decimal: {
             if (pos + 2 > data.length) throw new Error("RBCF: Decimal precision and scale truncated");
-            base = fixedPointTypeName(fixedPointType("Decimal", data[pos], data[pos + 1]));
-            pos += 2;
-            break;
+            return { type: fixedPointType("Decimal", data[pos], data[pos + 1]), nextPos: pos + 2 };
         }
         case TYPE_CODE.Enum: {
             const len = readU16(data, pos);
             pos += 2;
             if (pos + len > data.length) throw new Error("RBCF: Enum name truncated");
-            base = `Enum(${new TextDecoder("utf-8").decode(data.subarray(pos, pos + len))})`;
-            pos += len;
-            break;
+            return { type: { Enum: new TextDecoder("utf-8").decode(data.subarray(pos, pos + len)) }, nextPos: pos + len };
         }
         default:
-            base = kindName;
+            return { type: kindName as Exclude<Type, OptionType>, nextPos: pos };
     }
-    return { name: optional ? `Option(${base})` : base, nextPos: pos };
 }
 
 export function decodeDigestParams(data: Uint8Array, pos: number): DigestType {

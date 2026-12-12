@@ -211,7 +211,7 @@ fn convert_list_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>]) -
 		}
 		.into());
 	}
-	Ok(ValueType::List(Box::new(item)))
+	Ok(ValueType::list(item))
 }
 
 fn is_digest(name: &BumpFragment<'_>) -> bool {
@@ -295,10 +295,7 @@ fn convert_digest_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>])
 		other => internal_error!("digest type check failed: {}", other),
 	})?;
 
-	Ok(ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	})
+	Ok(ValueType::digest(inner, accuracy))
 }
 
 use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};

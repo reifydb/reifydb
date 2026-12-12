@@ -99,7 +99,13 @@ impl SinkRingBufferViewOperator {
 		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let coerced = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			post,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &coerced.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;
@@ -208,8 +214,20 @@ impl SinkRingBufferViewOperator {
 		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
-		let coerced_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let coerced_pre = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			pre,
+			view.columns(),
+			&self.runtime_context,
+		)?;
+		let coerced_post = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			post,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,
@@ -295,8 +313,20 @@ impl SinkRingBufferViewOperator {
 		if !self.is_partitioned() || post.is_empty() {
 			return Ok(Vec::new());
 		}
-		let coerced_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
-		let coerced_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let coerced_pre = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			pre,
+			view.columns(),
+			&self.runtime_context,
+		)?;
+		let coerced_post = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			post,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_pre = dictionary_lookup_partition_columns(
 			txn,
 			view.columns(),
@@ -331,7 +361,13 @@ impl SinkRingBufferViewOperator {
 		if pre.is_empty() {
 			return Ok(());
 		}
-		let coerced = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let coerced = sink_rows(
+			&self.view.fully_qualified_name(),
+			layout,
+			pre,
+			view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &coerced.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;

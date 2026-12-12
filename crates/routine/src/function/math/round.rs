@@ -13,7 +13,7 @@ use reifydb_value::value::{
 };
 
 use crate::function::{
-	math::value::{declared_value_type, integer_to_i32, is_none},
+	math::value::{integer_to_i32, is_none, rounded_value_type},
 	support::{
 		numeric::{finite, finite_f32},
 		options::optional_return_type,
@@ -51,7 +51,7 @@ fn round_decimal(value: &Decimal, digits: i32, precision: Precision, scale: Scal
 	} else {
 		unscaled::upscale(rounded, drop)?
 	};
-	Decimal::from_parts(unscaled, scale)?.fits(precision.value(), scale)
+	Decimal::from_parts(unscaled, scale, precision)?.fits(precision.value(), scale)
 }
 
 impl<'a> Routine<FunctionContext<'a>> for Round {
@@ -74,7 +74,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		if args.iter().any(is_none) {
-			return Ok(Value::none_of(declared_value_type(ctx, 0, &args[0])));
+			return Ok(Value::none_of(rounded_value_type(ctx, 0, &args[0])));
 		}
 		if let Some(digits) = args.get(1)
 			&& !digits.get_type().is_integer()
@@ -115,7 +115,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 					.map(Value::float64)
 			}
 			Value::Decimal(value) => {
-				let declared = declared_value_type(ctx, 0, &args[0]);
+				let declared = rounded_value_type(ctx, 0, &args[0]);
 				let rounded = match (declared.precision(), declared.scale()) {
 					(Some(precision), Some(scale)) => {
 						round_decimal(value, digits(ctx)?, precision, scale)

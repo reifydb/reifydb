@@ -453,7 +453,8 @@ fn serialize_values(dictionary: &Dictionary, values: &[Value]) -> Result<Vec<Vec
 					})?)
 				}
 				_ => value.clone(),
-			};
+			}
+			.adopt(&dictionary.value_type)?;
 			Ok(to_stdvec(&canonical).expect("failed to serialize dictionary value"))
 		})
 		.collect()

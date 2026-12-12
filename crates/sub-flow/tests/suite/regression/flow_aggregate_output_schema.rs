@@ -88,9 +88,9 @@ fn a_flow_aggregate_output_schema_is_its_group_keys_then_its_outputs_never_its_i
 		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
 			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
-			("n".to_string(), TypeSpec::optional(ValueType::Any)),
-			("p".to_string(), TypeSpec::optional(ValueType::Any)),
-			("sum99".to_string(), TypeSpec::optional(ValueType::Any)),
+			("n".to_string(), TypeSpec::optional(ValueType::Int64)),
+			("p".to_string(), TypeSpec::optional(ValueType::Float64)),
+			("sum99".to_string(), TypeSpec::optional(ValueType::Float64)),
 		]
 	);
 }
@@ -125,11 +125,11 @@ fn a_flow_window_output_schema_is_its_group_keys_then_its_outputs_including_the_
 		described(HostOperator::output_layout(&operator).unwrap().map(|layout| layout.user_layout().unwrap())),
 		vec![
 			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
-			("n".to_string(), TypeSpec::optional(ValueType::Any)),
-			("p".to_string(), TypeSpec::optional(ValueType::Any)),
-			("sum99".to_string(), TypeSpec::optional(ValueType::Any)),
-			("opened".to_string(), TypeSpec::optional(ValueType::Any)),
-			("closed".to_string(), TypeSpec::optional(ValueType::Any)),
+			("n".to_string(), TypeSpec::optional(ValueType::Int64)),
+			("p".to_string(), TypeSpec::optional(ValueType::Float64)),
+			("sum99".to_string(), TypeSpec::optional(ValueType::Float64)),
+			("opened".to_string(), TypeSpec::optional(ValueType::DateTime)),
+			("closed".to_string(), TypeSpec::optional(ValueType::DateTime)),
 		]
 	);
 }

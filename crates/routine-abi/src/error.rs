@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::fmt::{self, Display, Formatter};
+
 use reifydb_catalog::error::CatalogError;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, TypeError, ValueError},
@@ -207,8 +209,8 @@ impl ArgumentType {
 	}
 }
 
-impl std::fmt::Display for ArgumentType {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for ArgumentType {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
 			ArgumentType::None => write!(f, "none"),
 			ArgumentType::Type(value_type) => write!(f, "{}", value_type),

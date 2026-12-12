@@ -36,12 +36,12 @@ use crate::vm::{exec::bound::VmOp, services::Services, vm::Vm};
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_make_list(&mut self, count: usize) -> Result<(), ValueError> {
 		let items = self.pop_scalars(count)?;
-		self.exec_push_const(&Value::List(items))
+		self.exec_push_const(&Value::list_literal(items))
 	}
 
 	pub(crate) fn exec_make_record(&mut self, fields: &[String]) -> Result<(), ValueError> {
 		let values = self.pop_scalars(fields.len())?;
-		self.exec_push_const(&Value::Record(fields.iter().cloned().zip(values).collect()))
+		self.exec_push_const(&Value::record_literal(fields.iter().cloned().zip(values).collect()))
 	}
 
 	fn pop_scalars(&mut self, count: usize) -> Result<Vec<Value>, ValueError> {
@@ -390,14 +390,15 @@ fn appended(existing: RowSet, incoming: RowSet) -> Result<RowSet, ValueError> {
 	)?;
 	let mut rows = Vec::with_capacity(existing.1.len() + incoming.1.len());
 	for (side, side_rows) in [(&existing.0, &existing.1), (&incoming.0, &incoming.1)] {
-		rows.extend(side_rows.iter().map(|row| {
-			overlay_row(
+		for row in side_rows.iter() {
+			rows.push(overlay_row(
 				side.values(row)
 					.into_iter()
 					.zip(layout.columns())
-					.map(|(value, column)| value.adopt(&column.field_type.value_type)),
-			)
-		}));
+					.map(|(value, column)| value.adopt(&column.field_type.value_type))
+					.collect::<Result<Vec<_>, ValueError>>()?,
+			));
+		}
 	}
 	reifydb_assertions! {
 		layout.assert_rows(&rows);

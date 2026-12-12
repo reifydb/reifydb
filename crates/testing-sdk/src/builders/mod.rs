@@ -295,7 +295,7 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 		let optional = field.constraint.is_optional();
 		let field_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(dictionary, _)) => FieldType {
-				value_type: ValueType::DictionaryId,
+				value_type: field.constraint.get_type(),
 				optional,
 				bytes_max: None,
 				dictionary_id: Some(*dictionary),

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::tag::value_type_from_tag_byte;
+use reifydb_codec::tag::ValueKind;
 use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
@@ -46,13 +46,9 @@ impl BaseVTable for SystemTypes {
 			return Ok(None);
 		}
 
-		let rows = (1..=TYPE_COUNT as u8)
-			.map(|i| {
-				vec![
-					Value::uint8(i),
-					Value::utf8(value_type_from_tag_byte(i).to_string().to_lowercase()),
-				]
-			})
+		let rows = ValueKind::ALL[1..=TYPE_COUNT]
+			.iter()
+			.map(|kind| vec![Value::uint8(kind.byte()), Value::utf8(format!("{kind:?}").to_lowercase())])
 			.collect();
 
 		self.exhausted = true;

@@ -14,9 +14,13 @@ use ethnum::I256;
 use crate::{
 	error::{TypeError, ValueError},
 	fragment::Fragment,
-	value::{constraint::scale::Scale, value_type::ValueType},
+	value::{
+		constraint::{precision::Precision, scale::Scale},
+		value_type::ValueType,
+	},
 };
 
+pub mod arith;
 pub mod parse;
 pub mod unscaled;
 pub mod widen;
@@ -24,32 +28,40 @@ pub mod widen;
 mod from_primitive;
 mod serialize;
 
+use arith::{ArithOp, decimal_arith_target};
 use unscaled::{ParseError, Parsed};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Decimal {
 	unscaled: I256,
 	scale: u8,
+	precision: u8,
+}
+
+impl Default for Decimal {
+	fn default() -> Self {
+		Self::zero()
+	}
 }
 
 impl Decimal {
-	pub fn from_parts(unscaled: I256, scale: u8) -> Option<Self> {
-		(scale <= Scale::MAX.value() && unscaled::in_range(unscaled)).then_some(Self {
-			unscaled,
-			scale,
-		})
+	pub fn from_parts(unscaled: I256, scale: u8, precision: Precision) -> Option<Self> {
+		let precision = precision.value();
+		(scale <= precision && unscaled::in_range(unscaled) && unscaled::digits(unscaled) <= precision)
+			.then_some(Self {
+				unscaled,
+				scale,
+				precision,
+			})
 	}
 
 	pub fn parse(text: &str) -> Result<Self, ParseError> {
 		let (unscaled, scale) = Parsed::parse(text)?.to_decimal()?;
-		Ok(Self {
-			unscaled,
-			scale,
-		})
+		Ok(Self::fitted(unscaled, scale))
 	}
 
 	pub fn zero() -> Self {
-		Self::default()
+		Self::integer(I256::ZERO)
 	}
 
 	pub fn one() -> Self {
@@ -90,6 +102,7 @@ impl Decimal {
 				unscaled::MAX
 			},
 			scale: scale.min(Scale::MAX.value()),
+			precision: Precision::MAX.value(),
 		}
 	}
 
@@ -99,6 +112,10 @@ impl Decimal {
 
 	pub fn scale(&self) -> u8 {
 		self.scale
+	}
+
+	pub fn precision(&self) -> Precision {
+		Precision::new(self.precision)
 	}
 
 	pub fn digits(&self) -> u8 {
@@ -117,6 +134,7 @@ impl Decimal {
 		Self {
 			unscaled: self.unscaled.wrapping_neg(),
 			scale: self.scale,
+			precision: self.precision,
 		}
 	}
 
@@ -124,6 +142,7 @@ impl Decimal {
 		Self {
 			unscaled: self.unscaled.wrapping_abs(),
 			scale: self.scale,
+			precision: self.precision,
 		}
 	}
 
@@ -163,53 +182,68 @@ impl Decimal {
 	pub fn rescale(&self, scale: u8) -> Option<Self> {
 		if scale >= self.scale {
 			let unscaled = unscaled::upscale(self.unscaled, scale - self.scale)?;
-			return Self::from_parts(unscaled, scale);
+			return self.rescaled(unscaled, scale);
 		}
 		let divisor = unscaled::pow10(self.scale - scale)?;
 		if self.unscaled.wrapping_rem(divisor) != I256::ZERO {
 			return None;
 		}
-		Self::from_parts(self.unscaled.wrapping_div(divisor), scale)
+		self.rescaled(self.unscaled.wrapping_div(divisor), scale)
 	}
 
 	pub fn round_to_scale(&self, scale: u8) -> Option<Self> {
 		if scale >= self.scale {
 			return self.rescale(scale);
 		}
-		Self::from_parts(unscaled::round_half_up(self.unscaled, self.scale - scale), scale)
+		self.rescaled(unscaled::round_half_up(self.unscaled, self.scale - scale), scale)
 	}
 
 	pub fn fits(&self, precision: u8, scale: u8) -> Option<Self> {
 		let rescaled = self.rescale(scale)?;
-		(rescaled.digits() <= precision).then_some(rescaled)
+		Self::from_parts(rescaled.unscaled, scale, Precision::try_new(precision).ok()?)
 	}
 
 	pub fn checked_add(&self, other: &Self) -> Option<Self> {
 		let scale = self.scale.max(other.scale);
 		let left = unscaled::upscale(self.unscaled, scale - self.scale)?;
 		let right = unscaled::upscale(other.unscaled, scale - other.scale)?;
-		Self::from_parts(left.checked_add(right)?, scale)
+		self.arith_result(ArithOp::Add, other, left.checked_add(right)?, scale)
 	}
 
 	pub fn checked_sub(&self, other: &Self) -> Option<Self> {
-		self.checked_add(&other.negate())
+		let scale = self.scale.max(other.scale);
+		let left = unscaled::upscale(self.unscaled, scale - self.scale)?;
+		let right = unscaled::upscale(other.unscaled, scale - other.scale)?;
+		self.arith_result(ArithOp::Sub, other, left.checked_sub(right)?, scale)
 	}
 
 	pub fn checked_mul(&self, other: &Self) -> Option<Self> {
 		let scale = self.scale.checked_add(other.scale)?;
-		if let Some(product) =
-			self.unscaled.checked_mul(other.unscaled).and_then(|unscaled| Self::from_parts(unscaled, scale))
+		if let Some(product) = self
+			.unscaled
+			.checked_mul(other.unscaled)
+			.and_then(|unscaled| self.arith_result(ArithOp::Mul, other, unscaled, scale))
 		{
 			return Some(product);
 		}
 		let ((left, left_scale), (right, right_scale)) = (self.normalized(), other.normalized());
-		Self::from_parts(left.checked_mul(right)?, left_scale + right_scale)
+		self.arith_result(ArithOp::Mul, other, left.checked_mul(right)?, left_scale + right_scale)
 	}
 
 	pub fn checked_pow(&self, exp: u32) -> Option<Self> {
 		let (unscaled, scale) = self.normalized();
 		let scale = u8::try_from(u32::from(scale).checked_mul(exp)?).ok()?;
-		Self::from_parts(unscaled.checked_pow(exp)?, scale)
+		let unscaled = unscaled.checked_pow(exp)?;
+		if exp == 0 {
+			return Self::from_parts(unscaled, scale, Precision::MIN);
+		}
+		let factor = self.digits_and_scale();
+		let mut target = factor;
+		for _ in 1..exp.min(u32::from(Precision::MAX.value()) + 1) {
+			let (precision, scale) = decimal_arith_target(ArithOp::Mul, target, factor);
+			target = (precision.value() - scale.value(), scale.value());
+		}
+		Self::from_parts(unscaled, scale, Self::floor_precision(target.0 + target.1, unscaled, scale))
 	}
 
 	pub fn checked_div(&self, other: &Self) -> Option<Self> {
@@ -225,7 +259,7 @@ impl Decimal {
 		} else {
 			magnitude
 		};
-		Self::from_parts(unscaled, scale)
+		self.arith_result(ArithOp::Div, other, unscaled, scale)
 	}
 
 	pub fn checked_rem(&self, other: &Self) -> Option<Self> {
@@ -245,7 +279,7 @@ impl Decimal {
 		} else {
 			magnitude
 		};
-		Self::from_parts(unscaled, scale)
+		self.arith_result(ArithOp::Rem, other, unscaled, scale)
 	}
 
 	pub fn saturating_add(&self, other: &Self) -> Self {
@@ -269,6 +303,7 @@ impl Decimal {
 			return Self {
 				unscaled: unscaled::round_half_up(product, drop),
 				scale: Scale::MAX.value(),
+				precision: Precision::MAX.value(),
 			};
 		}
 		Self::saturated(
@@ -280,10 +315,9 @@ impl Decimal {
 	pub fn saturating_div(&self, other: &Self) -> Self {
 		let scale = self.scale.max(other.scale).max(6);
 		if other.is_zero() {
-			return Self {
-				unscaled: I256::ZERO,
-				scale,
-			};
+			return self
+				.arith_result(ArithOp::Div, other, I256::ZERO, scale)
+				.expect("a zero quotient fits the division target");
 		}
 		self.checked_div(other)
 			.unwrap_or_else(|| Self::saturated(self.is_negative() != other.is_negative(), scale))
@@ -291,22 +325,53 @@ impl Decimal {
 
 	pub fn saturating_rem(&self, other: &Self) -> Self {
 		if other.is_zero() {
-			return Self::zero();
+			return self
+				.arith_result(ArithOp::Rem, other, I256::ZERO, 0)
+				.expect("a zero remainder fits the remainder target");
 		}
 		self.checked_rem(other)
 			.unwrap_or_else(|| Self::saturated(self.is_negative(), self.scale.max(other.scale)))
 	}
 
 	fn integer(unscaled: I256) -> Self {
+		Self::fitted(unscaled, 0)
+	}
+
+	fn fitted(unscaled: I256, scale: u8) -> Self {
 		Self {
 			unscaled,
-			scale: 0,
+			scale,
+			precision: unscaled::digits(unscaled).max(scale).max(1),
 		}
 	}
 
 	fn from_float_text(text: &str) -> Option<Self> {
 		let (unscaled, scale) = Parsed::parse(text).ok()?.to_rounded_decimal().ok()?;
-		Self::from_parts(unscaled, scale)
+		(scale <= Scale::MAX.value() && unscaled::in_range(unscaled)).then(|| Self::fitted(unscaled, scale))
+	}
+
+	fn digits_and_scale(&self) -> (u8, u8) {
+		(self.precision - self.scale, self.scale)
+	}
+
+	fn floor_precision(precision: u8, unscaled: I256, scale: u8) -> Precision {
+		Precision::new(precision.max(unscaled::digits(unscaled)).max(scale).clamp(1, Precision::MAX.value()))
+	}
+
+	fn rescaled(&self, unscaled: I256, scale: u8) -> Option<Self> {
+		let precision = (self.precision - self.scale).saturating_add(scale);
+		if !unscaled::in_range(unscaled) {
+			return None;
+		}
+		Self::from_parts(unscaled, scale, Self::floor_precision(precision, unscaled, scale))
+	}
+
+	fn arith_result(&self, op: ArithOp, other: &Self, unscaled: I256, scale: u8) -> Option<Self> {
+		if scale > Scale::MAX.value() || !unscaled::in_range(unscaled) {
+			return None;
+		}
+		let (precision, _) = decimal_arith_target(op, self.digits_and_scale(), other.digits_and_scale());
+		Self::from_parts(unscaled, scale, Self::floor_precision(precision.value(), unscaled, scale))
 	}
 
 	fn exponent_text(&self) -> String {
@@ -329,6 +394,7 @@ impl Decimal {
 		Self {
 			unscaled,
 			scale,
+			precision: self.precision,
 		}
 	}
 }

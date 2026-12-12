@@ -77,6 +77,7 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 		let variant_tags = sumtype_variant_tags(catalog, &mut Transaction::Command(txn), &series.columns)?;
 		let checked = check_rows::<V>(
 			&Checks {
+				namespace: namespace.name(),
 				name: &series.name,
 				columns: &series.columns,
 				auto_increment: false,

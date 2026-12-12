@@ -228,3 +228,25 @@ fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
 		"an avg over int32 is a decimal at scale 6"
 	);
 }
+
+#[test]
+fn equal_decimals_of_different_precision_land_in_one_group() {
+	// Decimal equality ignores precision, so a precision in the group hash would split one stored group in two.
+	let core = grouped(&TestEngine::new(), "d", "n: math::count(d)");
+	let hash = |precision: u8| {
+		let value = Decimal::from_str("1.5").unwrap().fits(precision, 1).unwrap();
+		let (field_type, values) = typed_column(
+			Some(TypeSpec::bare(ValueType::decimal(Precision::new(precision), Scale::new(1)))),
+			vec![Value::Decimal(value)],
+			&|| Fragment::internal("none"),
+			|row, expected, found| panic!("d row {row} holds a {found} value, the column is {expected}"),
+		)
+		.unwrap();
+		let (layout, rows) =
+			typed_rows(vec![("d".to_string(), field_type, values)]).expect("the rows form a batch");
+		let input = core.bind_input(&layout).expect("the by binds to the rows");
+		let groups = core.compute_groups(&input, &rows).expect("the by keys every row");
+		u128::from(groups.hashes[0])
+	};
+	assert_eq!(hash(2), hash(20));
+}

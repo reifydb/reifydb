@@ -56,9 +56,12 @@ pub fn cast_scalar(
 		inner,
 	} = value
 	{
-		return cast_none(inner, &none_type(target), lazy_fragment);
+		return cast_none(inner, &target, lazy_fragment);
 	}
-	if matches!(value, Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) {
+	if matches!(
+		value,
+		Value::Any(_) | Value::Type(_) | Value::List(_, _) | Value::Record(_, _) | Value::Tuple(_, _)
+	) {
 		if target == ValueType::Any {
 			return Ok(Value::Any(Box::new(value)));
 		}
@@ -113,6 +116,7 @@ pub fn cast_none(inner: ValueType, target: &ValueType, fragment: &impl LazyFragm
 		_ if *target == ValueType::Any => Ok(Value::none_of(inner)),
 		ValueType::Any => Ok(Value::none_of(target.clone())),
 		inner if inner == *target => Ok(Value::none_of(inner)),
+		ValueType::DictionaryId(decoded) => cast_none(decoded.spec().value_type, target, fragment),
 		inner if cast_supported(&inner, target) => Ok(Value::none_of(target.clone())),
 		inner => Err(TypeError::UnsupportedCast {
 			from: inner,
@@ -120,12 +124,5 @@ pub fn cast_none(inner: ValueType, target: &ValueType, fragment: &impl LazyFragm
 			fragment: fragment.fragment(),
 		}
 		.into()),
-	}
-}
-
-fn none_type(target: ValueType) -> ValueType {
-	match target {
-		ValueType::Tuple(_) => ValueType::Any,
-		other => other,
 	}
 }

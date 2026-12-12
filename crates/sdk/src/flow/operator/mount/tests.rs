@@ -75,7 +75,7 @@ fn a_dylib_batch_read_hands_back_the_key_the_guest_wrote() {
 	assert_eq!(from_range, vec![written.clone()], "a group sweep must return the key that was written");
 
 	let mut visited = Vec::new();
-	let mut guest = InProcessContext::new(&mut host, NODE);
+	let mut guest = InProcessContext::new(&mut host, NODE, &[]);
 	GuestContext::<Windowed>::window_state(&mut guest)
 		.get_bytes(from_ref(&written), &mut |key, _| {
 			visited.push(key);
@@ -90,7 +90,7 @@ fn an_in_process_guest_cannot_arm_or_disarm_the_forget_pass_timer() {
 	let mut txn = TestFlowTransaction::new(CommitVersion(7), Clock::Mock(MockClock::new(0)));
 	txn.set_batch_time(Some(DateTime::from_millis(0)));
 	let mut host = TxnHostContext::new(&mut txn, NODE);
-	let mut ctx = InProcessContext::new(&mut host, NODE);
+	let mut ctx = InProcessContext::new(&mut host, NODE, &[]);
 	let due = DateTime::from_millis(5_000);
 
 	let armed = ctx.arm_timer(due, TimerKind::ForgetPass, &key("r")).expect_err("arming ForgetPass must fail");
@@ -108,7 +108,7 @@ fn an_in_process_guest_arms_a_tick_one_at_a_time_and_never_in_a_batch() {
 	let mut txn = TestFlowTransaction::new(CommitVersion(7), Clock::Mock(MockClock::new(0)));
 	txn.set_batch_time(Some(DateTime::from_millis(0)));
 	let mut host = TxnHostContext::new(&mut txn, NODE);
-	let mut ctx = InProcessContext::new(&mut host, NODE);
+	let mut ctx = InProcessContext::new(&mut host, NODE, &[]);
 	let due = DateTime::from_millis(5_000);
 
 	ctx.arm_timer(due, TimerKind::Tick, &key("t")).expect("a guest Tick must arm");

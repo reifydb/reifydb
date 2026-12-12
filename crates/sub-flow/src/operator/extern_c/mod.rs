@@ -448,7 +448,7 @@ impl ExternCOperatorHandle {
 		};
 		let mut id_types = HashMap::new();
 		for column in input.iter().chain(output.iter()).flat_map(|layout| layout.user_columns()) {
-			let is_id = column.field_type.value_type == ValueType::DictionaryId;
+			let is_id = matches!(column.field_type.value_type, ValueType::DictionaryId(_));
 			let Some(dictionary) = column.field_type.dictionary_id.filter(|_| is_id) else {
 				continue;
 			};

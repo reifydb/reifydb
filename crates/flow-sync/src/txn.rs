@@ -5,7 +5,8 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
-			id::object::{TableId, ViewId},
+			id::object::{NamespaceId, TableId, ViewId},
+			namespace::Namespace,
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,
@@ -31,6 +32,8 @@ pub trait Lookup {
 	fn transactional_flows(&mut self) -> Result<Vec<FlowDag>, ValueError>;
 
 	fn view(&mut self, id: ViewId) -> Result<View, ValueError>;
+
+	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError>;
 
 	fn table(&mut self, id: TableId) -> Result<Table, ValueError>;
 

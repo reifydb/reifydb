@@ -32,8 +32,10 @@ use crate::{
 			RBCF_MAGIC, RBCF_VERSION, dict_index_width_from_flags,
 		},
 	},
+	reader::Reader,
 	row::{layout::RowLayout, view::Row},
 	tag::{TypeTag, ValueKind},
+	typeinfo::decode_type_children,
 };
 
 pub fn decode_frames(data: &[u8]) -> Result<Vec<Frame>, DecodeError> {
@@ -260,16 +262,36 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 			}
 			false => (None, base_code, extra_bytes),
 		};
-		let (value_type, cells) = decode_column_dispatch(
-			base_code,
-			encoding,
-			flags,
-			row_count,
-			data_bytes,
-			offsets_bytes,
-			extra_bytes,
-			mask.as_deref(),
-		)?;
+		let (declared, extra_bytes) = declared_composite(base_code, extra_bytes)?;
+		let (value_type, cells) = match declared {
+			Some(ValueType::DictionaryId(decoded)) => (
+				ValueType::DictionaryId(decoded),
+				fixed::decode_dictionary_column(encoding, row_count, data_bytes, decoded)?,
+			),
+			Some(declared) => {
+				let (_, cells) = decode_column_dispatch(
+					ValueKind::Any.byte(),
+					encoding,
+					flags,
+					row_count,
+					data_bytes,
+					offsets_bytes,
+					extra_bytes,
+					mask.as_deref(),
+				)?;
+				(declared, cells)
+			}
+			None => decode_column_dispatch(
+				base_code,
+				encoding,
+				flags,
+				row_count,
+				data_bytes,
+				offsets_bytes,
+				extra_bytes,
+				mask.as_deref(),
+			)?,
+		};
 
 		let column = decoded_column(&name, value_type, cells, mask, enum_name)?;
 		Ok((column, pos))
@@ -283,6 +305,17 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 	Ok(result)
 }
 
+fn declared_composite(base_code: u8, extra: &[u8]) -> Result<(Option<ValueType>, &[u8]), DecodeError> {
+	match ValueKind::from_byte(base_code) {
+		Some(ValueKind::DictionaryId | ValueKind::List | ValueKind::Record | ValueKind::Tuple) => {
+			let mut reader = Reader::new(extra);
+			let declared = decode_type_children(TypeTag::from_byte(base_code)?, &mut reader)?;
+			Ok((Some(declared), &extra[reader.offset()..]))
+		}
+		_ => Ok((None, extra)),
+	}
+}
+
 pub(crate) fn decoded_column(
 	name: &str,
 	value_type: ValueType,
@@ -291,7 +324,7 @@ pub(crate) fn decoded_column(
 	enum_name: Option<String>,
 ) -> Result<(String, FieldType, Vec<Value>), DecodeError> {
 	let value_type = match enum_name {
-		Some(name) => ValueType::Enum(name),
+		Some(name) => ValueType::enum_named(name),
 		None => value_type,
 	};
 	let declared_type = matches!(value_type, ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))
@@ -317,7 +350,7 @@ pub(crate) fn decoded_column(
 	};
 	let present = |value: Value| match (value, &value_type) {
 		(Value::Utf8(variant), ValueType::Enum(r#enum)) => {
-			Value::Enum(EnumVariant::new(r#enum.clone(), variant))
+			Value::Enum(EnumVariant::new(r#enum.name(), variant), *r#enum)
 		}
 		(value @ Value::Any(_), _) if any_cells => reloaded_any_cell(&value),
 		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),

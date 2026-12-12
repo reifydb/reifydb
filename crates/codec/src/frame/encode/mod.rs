@@ -25,7 +25,7 @@ use crate::{
 	},
 	row::{layout::LayoutColumn, view::Row},
 	tag::ValueKind,
-	typeinfo::encode_digest_params,
+	typeinfo::{encode_digest_params, encode_type_children},
 	unscaled::params,
 };
 
@@ -162,7 +162,7 @@ fn try_encode_with(
 				accuracy,
 			} = base_type
 			{
-				encode_digest_params(digest_inner, *accuracy, &mut extra)?;
+				encode_digest_params(&digest_inner.spec().value_type, *accuracy, &mut extra)?;
 			}
 			EncodedColumn {
 				type_code: plain.type_code,
@@ -186,7 +186,13 @@ fn try_encode_with(
 		enc.flags |= COL_FLAG_HAS_NONES;
 	}
 	if let ValueType::Enum(name) = base_type {
-		mark_enum(&mut enc, name)?;
+		mark_enum(&mut enc, name.name())?;
+	}
+	if matches!(
+		base_type,
+		ValueType::DictionaryId(_) | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
+	) {
+		mark_composite(&mut enc, base_type)?;
 	}
 	enc.row_count = row_count;
 	Ok(enc)
@@ -201,6 +207,15 @@ fn mark_enum(enc: &mut EncodedColumn, name: &str) -> Result<(), EncodeError> {
 	extra.append(&mut enc.extra);
 	enc.extra = extra;
 	enc.type_code = ValueKind::Enum.byte();
+	Ok(())
+}
+
+fn mark_composite(enc: &mut EncodedColumn, base_type: &ValueType) -> Result<(), EncodeError> {
+	let mut extra = Vec::new();
+	encode_type_children(base_type, &mut extra)?;
+	extra.append(&mut enc.extra);
+	enc.extra = extra;
+	enc.type_code = ValueKind::of_type(base_type).byte();
 	Ok(())
 }
 

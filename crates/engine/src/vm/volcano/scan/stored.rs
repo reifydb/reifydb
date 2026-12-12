@@ -27,7 +27,7 @@ use reifydb_value::{
 		partition::Partition,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use smallvec::SmallVec;
@@ -63,6 +63,7 @@ struct DictionaryRead {
 	id: DictionaryId,
 	dictionary: Option<Dictionary>,
 	optional: bool,
+	storage: ValueType,
 }
 
 pub(crate) struct StoredRows {
@@ -134,15 +135,18 @@ impl StoredRows {
 							let slot = RowSlot::Overlay(RowOverlayIndex::try_from(
 								stamp_count + dictionaries.len(),
 							)?);
+							let storage =
+								ValueType::dictionary_id(TypeSpec::bare(declared));
 							dictionaries.push(DictionaryRead {
 								position: columns.len(),
 								index,
 								id,
 								dictionary,
 								optional,
+								storage,
 							});
 							(
-								ValueType::DictionaryId,
+								storage,
 								FieldType {
 									value_type: declared,
 									optional,
@@ -184,7 +188,7 @@ impl StoredRows {
 		let mut columns = self.layout.columns().to_vec();
 		for read in self.dictionaries.drain(..) {
 			columns[read.position].field_type = FieldType {
-				value_type: ValueType::DictionaryId,
+				value_type: read.storage,
 				optional: read.optional,
 				bytes_max: None,
 				dictionary_id: Some(read.id),
@@ -470,17 +474,27 @@ pub(crate) fn split_against(
 		.collect::<Result<Vec<RowSlot>, ValueError>>()?;
 	let rows = rows
 		.into_iter()
-		.map(|row| match (in_order, adopted.is_empty()) {
-			(true, true) => row,
-			(_, true) => overlay_row(slots.iter().map(|slot| row.value(*slot))),
-			(_, false) => overlay_row(slots.iter().enumerate().map(|(index, slot)| {
-				match adopted.iter().find(|(adopted_index, _)| *adopted_index == index) {
-					Some((_, expected)) => row.value(*slot).adopt(expected),
-					None => row.value(*slot),
-				}
-			})),
+		.map(|row| {
+			Ok(match (in_order, adopted.is_empty()) {
+				(true, true) => row,
+				(_, true) => overlay_row(slots.iter().map(|slot| row.value(*slot))),
+				(_, false) => overlay_row(
+					slots.iter()
+						.enumerate()
+						.map(|(index, slot)| {
+							match adopted
+								.iter()
+								.find(|(adopted_index, _)| *adopted_index == index)
+							{
+								Some((_, expected)) => row.value(*slot).adopt(expected),
+								None => Ok(row.value(*slot)),
+							}
+						})
+						.collect::<Result<Vec<_>, ValueError>>()?,
+				),
+			})
 		})
-		.collect::<Vec<_>>();
+		.collect::<Result<Vec<_>, ValueError>>()?;
 	reifydb_assertions! {
 		layout.assert_rows(&rows);
 	}

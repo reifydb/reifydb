@@ -46,10 +46,7 @@ const SUPPORTED_INNER: [ValueType; 13] = [
 ];
 
 fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	}
+	ValueType::digest(inner, accuracy)
 }
 
 fn float_digest(values: &[f64]) -> Digest {
@@ -346,6 +343,6 @@ fn key_serializer_returns_an_error_for_a_digest_instead_of_panicking() {
 	assert_eq!(err.diagnostic().code, "SERDE_003");
 
 	let mut serializer = KeySerializer::new();
-	let nested = Value::List(vec![Value::Int32(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
+	let nested = Value::list_literal(vec![Value::Int32(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
 	assert!(serializer.try_extend_value(&nested).is_err(), "a digest inside a list reached the key");
 }

@@ -87,7 +87,7 @@ fn tagged_series_insert_with_a_numeric_tag_stores_that_tag() {
 
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))]
+		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))]
 	);
 }
 
@@ -110,7 +110,7 @@ fn tagged_series_insert_with_a_variant_name_stores_that_variant_tag() {
 
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))]
+		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))]
 	);
 }
 

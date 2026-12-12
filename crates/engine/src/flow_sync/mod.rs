@@ -13,7 +13,8 @@ use reifydb_core::{
 			config::{ConfigKey, GetConfig},
 			dictionary::Dictionary,
 			flow::OperatorId,
-			id::object::{TableId, ViewId},
+			id::object::{NamespaceId, TableId, ViewId},
+			namespace::Namespace,
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,
@@ -209,6 +210,10 @@ impl Lookup for FlowTransaction<'_> {
 
 	fn view(&mut self, id: ViewId) -> Result<View, ValueError> {
 		self.catalog.get_view(&mut self.tx, id)
+	}
+
+	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {
+		self.catalog.get_namespace(&mut self.tx, id)
 	}
 
 	fn table(&mut self, id: TableId) -> Result<Table, ValueError> {

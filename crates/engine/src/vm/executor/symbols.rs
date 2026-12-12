@@ -7,7 +7,11 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, identity::IdentityKind, value_type::ValueType},
+	value::{
+		Value,
+		identity::IdentityKind,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::vm::instruction::result::result_rows;
@@ -45,7 +49,7 @@ pub(crate) fn populate_identity(
 		let mut fields = vec![
 			("id".to_string(), Value::IdentityId(identity)),
 			("name".to_string(), name),
-			("roles".to_string(), Value::List(vec![])),
+			("roles".to_string(), Value::list(vec![], TypeSpec::bare(ValueType::Utf8))),
 			("kind".to_string(), Value::Utf8(kind.as_str().to_string())),
 		];
 		for attribute in &attributes {
@@ -62,7 +66,7 @@ pub(crate) fn populate_identity(
 		let mut fields = vec![
 			("id".to_string(), Value::IdentityId(identity)),
 			("name".to_string(), Value::Utf8(user.name)),
-			("roles".to_string(), Value::List(role_values)),
+			("roles".to_string(), Value::list(role_values, TypeSpec::bare(ValueType::Utf8))),
 			("kind".to_string(), Value::Utf8(kind.as_str().to_string())),
 		];
 		for attribute in &attributes {

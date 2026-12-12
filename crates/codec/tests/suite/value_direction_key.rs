@@ -8,8 +8,8 @@ fn enum_key(name: &str, direction: SortOrder) -> Vec<u8> {
 	let mut row = KeySerializer::new();
 	extend_value_with_direction(
 		&mut row,
-		&Value::Enum(EnumVariant::new("color", name)),
-		&ValueType::Enum("color".to_string()),
+		&Value::enum_variant(EnumVariant::new("color", name)),
+		&ValueType::enum_named("color"),
 		direction,
 	)
 	.unwrap();

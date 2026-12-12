@@ -16,10 +16,7 @@ use reifydb_value::{
 const ACCURACY: u32 = 10_000;
 
 fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	}
+	ValueType::digest(inner, accuracy)
 }
 
 fn float_digest(values: impl IntoIterator<Item = f64>) -> Digest {

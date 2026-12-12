@@ -47,10 +47,7 @@ fn ctx() -> FunctionContext<'static> {
 }
 
 fn digest_type(inner: ValueType) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy: ACCURACY,
-	}
+	ValueType::digest(inner, ACCURACY)
 }
 
 fn digest_of(inner: ValueType, values: impl IntoIterator<Item = Value>) -> Digest {

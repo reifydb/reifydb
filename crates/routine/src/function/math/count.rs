@@ -11,9 +11,12 @@ use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	},
 };
 
 pub struct Count {
@@ -64,6 +67,7 @@ impl Function for Count {
 
 	fn accumulator_output(
 		&self,
+		_call: &Fragment,
 		_input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {

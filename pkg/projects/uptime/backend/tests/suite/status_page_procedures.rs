@@ -7,7 +7,13 @@ use reifydb::{
 	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7},
+		value::{
+			duration::Duration,
+			identity::IdentityKind,
+			into::IntoValue,
+			uuid::Uuid7,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_uptime::migration_path;
@@ -164,7 +170,13 @@ fn page_params(id: Uuid7, slug: &str, title: &str) -> Params {
 fn member_params(page: Uuid7, monitor_ids: &[Uuid7]) -> Params {
 	params(&[
 		("status_page_id", page.into_value()),
-		("monitor_ids", Value::List(monitor_ids.iter().map(|m| m.into_value()).collect())),
+		(
+			"monitor_ids",
+			Value::list(
+				monitor_ids.iter().map(|m| m.into_value()).collect(),
+				TypeSpec::bare(ValueType::Uuid7),
+			),
+		),
 	])
 }
 
@@ -715,7 +727,13 @@ fn a_page_edit_in_one_command_replaces_members_or_changes_nothing() {
 			("id", page.into_value()),
 			("slug", text("renamed")),
 			("title", text("Renamed")),
-			("monitor_ids", Value::List(vec![second.into_value(), m1.into_value()])),
+			(
+				"monitor_ids",
+				Value::list(
+					vec![second.into_value(), m1.into_value()],
+					TypeSpec::bare(ValueType::Uuid7),
+				),
+			),
 		])
 	};
 

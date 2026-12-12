@@ -365,7 +365,7 @@ fn zero_value(target: &ValueType) -> Result<Value, ValueError> {
 			inner,
 			accuracy,
 		} => {
-			let empty = Digest::new(inner.as_ref().clone(), *accuracy)
+			let empty = Digest::new(inner.spec().value_type, *accuracy)
 				.map_err(|cause| internal_error!("an empty {} has no zero: {}", target, cause))?;
 			Value::Digest(Box::new(empty))
 		}

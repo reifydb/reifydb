@@ -310,7 +310,7 @@ impl<'a> BorrowedColumn<'a> {
 
 	pub fn dictionary(&self) -> Option<DictionaryId> {
 		match (self.field_type(), self.rows.dictionaries.get(self.index)) {
-			(ValueType::DictionaryId, Some(&id)) if id != 0 => Some(DictionaryId(id)),
+			(ValueType::DictionaryId(_), Some(&id)) if id != 0 => Some(DictionaryId(id)),
 			_ => None,
 		}
 	}

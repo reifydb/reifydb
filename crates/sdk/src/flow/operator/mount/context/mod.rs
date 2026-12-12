@@ -34,7 +34,7 @@ use reifydb_value::{
 use crate::{
 	error::SdkError,
 	flow::operator::{
-		column::{row::Row, sink::in_process::InProcessRowSink},
+		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
 			ClassState, CustomClass, GuestBound, GuestContext, GuestEmit, GuestEmitContext, GuestState,
 			GuestUpdateEmit, WindowClass, check_class_batch, check_row_number_keys, class_framed,
@@ -82,11 +82,16 @@ pub struct InProcessContext<'a> {
 	batch_time: DateTime,
 	diffs: Vec<Diff>,
 	emitted: Vec<&'static [(&'static str, ValueKind, bool)]>,
+	output_columns: &'static [OperatorColumn],
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
 }
 
 impl<'a> InProcessContext<'a> {
-	pub fn new(host: &'a mut (dyn HostContext + 'a), operator: OperatorId) -> Self {
+	pub fn new(
+		host: &'a mut (dyn HostContext + 'a),
+		operator: OperatorId,
+		output_columns: &'static [OperatorColumn],
+	) -> Self {
 		let batch_time = host.batch_time();
 		Self {
 			host: host as *mut (dyn HostContext + 'a),
@@ -94,6 +99,7 @@ impl<'a> InProcessContext<'a> {
 			batch_time,
 			diffs: Vec::new(),
 			emitted: Vec::new(),
+			output_columns,
 			_marker: PhantomData,
 		}
 	}
@@ -436,22 +442,22 @@ impl GuestEmitContext for InProcessContext<'_> {
 	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessInsertEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessInsertEmit {
-			sink: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
+			sink: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
 			diffs: &mut self.diffs,
 		})
 	}
 	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessUpdateEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessUpdateEmit {
-			pre: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
-			post: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
+			pre: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
+			post: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
 			diffs: &mut self.diffs,
 		})
 	}
 	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessRemoveEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessRemoveEmit {
-			sink: InProcessRowSink::new(R::COLUMNS, row_capacity)?,
+			sink: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
 			diffs: &mut self.diffs,
 		})
 	}

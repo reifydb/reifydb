@@ -14,6 +14,26 @@ impl ValueType {
 			None => ValueType::Any,
 		}
 	}
+
+	pub fn list_element_of<I>(iter: I) -> ValueType
+	where
+		I: IntoIterator<Item = ValueType>,
+	{
+		let mut types: Vec<ValueType> = Vec::new();
+		for item in iter {
+			if !types.contains(&item) {
+				types.push(item);
+			}
+		}
+		match types.as_slice() {
+			[] => ValueType::Any,
+			[single] => *single,
+			mixed if mixed.iter().all(ValueType::is_number) => {
+				ValueType::super_type_of(mixed.iter().copied())
+			}
+			_ => ValueType::Any,
+		}
+	}
 }
 
 #[cfg(test)]

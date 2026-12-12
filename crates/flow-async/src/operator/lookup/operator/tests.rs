@@ -392,7 +392,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
-	let mut sink = TableSink::new(OperatorId(OP + 1), view, RuntimeContext::testing(0, 1))
+	let mut sink = TableSink::new(OperatorId(OP + 1), view, "ns::view".to_string(), RuntimeContext::testing(0, 1))
 		.with_input_layout(Some(input_layout.clone()));
 	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
 	let input = rows_of(
@@ -711,14 +711,18 @@ fn id_rows(dictionary: DictionaryId, id: DictionaryEntryId, number: u64, at: Dat
 			"lk".to_string(),
 			FieldType {
 				dictionary_id: Some(dictionary),
-				..typed(ValueType::DictionaryId)
+				..typed(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
 			},
 		),
 		(SystemColumn::RowNumbers.name().to_string(), typed(ValueType::Uint64)),
 		(SystemColumn::Time.name().to_string(), typed(ValueType::DateTime)),
 	])
 	.unwrap();
-	let values = vec![id.to_value(), Value::Uint64(number), Value::DateTime(at)];
+	let values = vec![
+		Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)),
+		Value::Uint64(number),
+		Value::DateTime(at),
+	];
 	(layout, vec![Row::new(Default::default(), values.into())])
 }
 
@@ -744,7 +748,11 @@ fn a_left_key_in_the_right_dictionary_stays_an_id_and_still_finds_its_row() {
 
 	let out = only_insert(&run(&mut op, &mut txn, version, Diff::insert(left)));
 
-	assert_eq!(cell(&op, &out, "lk", 0), id.to_value(), "the left key must reach the output as its id");
+	assert_eq!(
+		cell(&op, &out, "lk", 0),
+		Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)),
+		"the left key must reach the output as its id"
+	);
 	assert_eq!(
 		cell(&op, &out, "r_v", 0),
 		Value::Int32(10),
@@ -782,7 +790,11 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 
 	let keys = partitions.keys(&mut host, &mut memo, &[column], 1).unwrap();
 
-	let hashed_as_stored = partition_of(&table.columns, &table.partition_by, &[id.to_value()]);
+	let hashed_as_stored = partition_of(
+		&table.columns,
+		&table.partition_by,
+		&[Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))],
+	);
 	assert!(
 		!matches!(keys[0], RowKey::Found(partition) if partition == hashed_as_stored),
 		"an id from another dictionary must not hash as if it were this dictionary's id"

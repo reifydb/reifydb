@@ -74,6 +74,7 @@ impl Function for StatsDigest {
 
 	fn accumulator_output(
 		&self,
+		call: &Fragment,
 		input: &FieldType,
 		literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
@@ -88,9 +89,12 @@ impl Function for StatsDigest {
 					accuracy,
 				},
 				_,
-			) => digest_type(inner.as_ref().clone(), *accuracy),
-			(inner, Some(accuracy)) => digest_type(inner.clone(), accuracy),
-			(_, None) => return Ok(FieldType::optional_any()),
+			) => digest_type(inner.spec().value_type, *accuracy),
+			(inner, Some(accuracy)) => digest_type(*inner, accuracy),
+			(_, None) => {
+				return Err(error!(operation::aggregate_accuracy_required(call.clone(), call.text()))
+					.into());
+			}
 		};
 		Ok(FieldType {
 			optional: input.optional,
@@ -118,7 +122,7 @@ impl Function for StatsDigest {
 			Some(ValueType::Digest {
 				inner,
 				accuracy,
-			}) => Some((inner.as_ref().clone(), *accuracy)),
+			}) => Some((inner.spec().value_type, *accuracy)),
 			_ => None,
 		};
 		Ok(Some(Box::new(DigestAccumulator {
@@ -194,10 +198,7 @@ fn input_error(function: &Fragment, failure: DigestError) -> RoutineError {
 }
 
 fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	}
+	ValueType::digest(inner, accuracy)
 }
 
 struct DigestAccumulator {
@@ -264,7 +265,7 @@ impl Accumulator for DigestAccumulator {
 			},
 		} = value && self.seen.is_none()
 		{
-			self.seen = Some((inner.as_ref().clone(), *accuracy));
+			self.seen = Some((inner.spec().value_type, *accuracy));
 		}
 		let mut slot = self.digests.remove(gid).flatten();
 		match value {
@@ -284,9 +285,11 @@ impl Accumulator for DigestAccumulator {
 			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
 			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
 			(None, None) => {
-				let values: Vec<(GroupId, Value)> =
-					digests.into_iter().map(|(group, _)| (group, Value::none())).collect();
-				return Ok((TypeSpec::optional(ValueType::Any), values));
+				return Err(error!(operation::aggregate_accuracy_required(
+					self.function.clone(),
+					self.function.text()
+				))
+				.into());
 			}
 		};
 		let values: Vec<(GroupId, Value)> = digests

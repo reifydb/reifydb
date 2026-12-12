@@ -28,7 +28,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		constraint::{TypeConstraint, precision::Precision, scale::Scale},
+		constraint::TypeConstraint,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
@@ -388,10 +388,9 @@ impl<'c, 'a> Infer<'c, 'a> {
 					items.push(value_type_of(&state.pop()?)?);
 				}
 				items.reverse();
-				let element = items.first().cloned().unwrap_or(ValueType::Any);
 				state.stack.push(Typed::Column(typed_field(
 					"value",
-					ValueType::List(Box::new(TypeSpec::bare(element))),
+					ValueType::list(TypeSpec::bare(ValueType::list_element_of(items))),
 				)));
 			}
 			Instruction::MakeRecord {
@@ -402,7 +401,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					items.push(value_type_of(&state.pop()?)?);
 				}
 				items.reverse();
-				let record = ValueType::Record(
+				let record = ValueType::record(
 					fields.iter().cloned().zip(items.into_iter().map(TypeSpec::bare)).collect(),
 				);
 				state.stack.push(Typed::Column(typed_field("value", record)));
@@ -993,13 +992,8 @@ fn constant(value: &Value) -> Result<Typed, ValueError> {
 		Value::None {
 			inner,
 		} => TypeSpec::optional(inner.clone()),
-		Value::Decimal(decimal) => {
-			TypeSpec::bare(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())))
-		}
 		Value::Any(inner) if inner.is_none() => TypeSpec::optional(ValueType::Any),
-		Value::Type(_) | Value::Any(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => {
-			TypeSpec::bare(ValueType::Any)
-		}
+		Value::Type(_) | Value::Any(_) => TypeSpec::bare(ValueType::Any),
 		other => TypeSpec::bare(other.get_type()),
 	};
 	Ok(Typed::Column(spec_field("value", type_spec)))
@@ -1042,7 +1036,7 @@ fn column_of(typed: &Typed) -> Result<NamedType, ValueError> {
 fn is_record_list(field: &NamedType) -> Result<bool, ValueError> {
 	Ok(matches!(
 		&field.field_type.value_type,
-		ValueType::List(element) if matches!(element.value_type, ValueType::Record(_))
+		ValueType::List(element) if matches!(element.spec().value_type, ValueType::Record(_))
 	))
 }
 
@@ -1057,9 +1051,10 @@ fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, Valu
 		Typed::Column(field) if field.name == name => Some(field.clone()),
 		Typed::Column(field) => match &field.field_type.value_type {
 			ValueType::Record(fields) => fields
+				.fields()
 				.iter()
 				.find(|(key, _)| key == name)
-				.map(|(_, type_spec)| spec_field(name, type_spec.clone())),
+				.map(|(_, type_spec)| spec_field(name, *type_spec)),
 			_ => None,
 		},
 		_ => None,
@@ -1070,7 +1065,7 @@ fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, Valu
 fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	match typed {
 		Typed::Column(field) => match &field.field_type.value_type {
-			ValueType::List(element) => Ok(Typed::Column(spec_field(&field.name, *element.clone()))),
+			ValueType::List(element) => Ok(Typed::Column(spec_field(&field.name, element.spec()))),
 			_ => Ok(Typed::Column(field.clone())),
 		},
 		Typed::Frame(schema) => {

@@ -15,7 +15,7 @@ use reifydb_core::{
 	error::diagnostic::query::column_not_found,
 	expression::{Expression, compound::PrefixOperator, constant::AccessObjectExpression},
 	interface::{evaluate::TargetColumn, identifier::ColumnObject},
-	value::arith::{ArithOp, context::ArithContext},
+	value::arith::context::ArithContext,
 };
 use reifydb_routine_abi::{Function, Prepared};
 use reifydb_runtime::context::RuntimeContext;
@@ -26,6 +26,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::{Constraint, precision::Precision, scale::Scale},
+		decimal::arith::ArithOp,
 		identity::IdentityId,
 		system_columns::SystemColumn,
 		value_type::{
@@ -272,6 +273,7 @@ pub(crate) enum Kind {
 	Construct {
 		shape: Construct,
 		items: Vec<Node>,
+		built: ValueType,
 	},
 	Projection(Vec<Node>),
 	FieldAccess {

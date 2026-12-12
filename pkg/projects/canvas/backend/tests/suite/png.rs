@@ -8,7 +8,10 @@ use reifydb::{
 	Clock, Database, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{blob::Blob, value_type::ValueType},
+		value::{
+			blob::Blob,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_canvas::{TILE, TILE_BYTES, encode_tile, migration_path, routines, tile_key};
@@ -38,7 +41,10 @@ fn put_tile(db: &Database, tx: u8, ty: u8, pixels: &[u8]) {
 }
 
 fn png_of(db: &Database, tiles: &[(u8, u8)], scale: &str) -> Result<Vec<u8>, String> {
-	let keys = Value::List(tiles.iter().map(|&(tx, ty)| Value::Uint16(tile_key(tx, ty))).collect());
+	let keys = Value::list(
+		tiles.iter().map(|&(tx, ty)| Value::Uint16(tile_key(tx, ty))).collect(),
+		TypeSpec::bare(ValueType::Uint16),
+	);
 	let mut map = HashMap::new();
 	map.insert("keys".to_string(), keys);
 	let rql = format!(

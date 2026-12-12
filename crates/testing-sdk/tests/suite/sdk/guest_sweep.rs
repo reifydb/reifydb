@@ -71,7 +71,7 @@ fn a_guest_group_sweep_returns_what_a_single_scan_over_the_group_would() {
 	// that forgets the same keys twice and misses others.
 	let mut txn = seeded_transaction(seeded_state());
 	let mut host = TxnHostContext::new(&mut txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut host, OPERATOR, &[]);
 
 	let swept = GuestAsHost(&mut ctx).group_sweep(&[group()], usize::MAX, KeyspaceMask::all()).expect("sweep").rows;
 	let swept: Vec<EncodedKey> = swept.into_iter().map(|(key, _)| key.into_encoded()).collect();
@@ -85,7 +85,7 @@ fn a_data_only_guest_group_sweep_leaves_the_identity_keyspaces_alone() {
 	// ignored the flag would delete the row number mappings the group is still addressed by.
 	let mut txn = seeded_transaction(seeded_state());
 	let mut host = TxnHostContext::new(&mut txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut host, OPERATOR, &[]);
 
 	let swept =
 		GuestAsHost(&mut ctx).group_sweep(&[group()], usize::MAX, KeyspaceMask::data()).expect("sweep").rows;
@@ -105,7 +105,7 @@ fn a_guest_group_sweep_spends_one_budget_across_every_keyspace() {
 	// the forget pass's budget, and the forget pass's "is there more" probe asks for exactly budget + 1.
 	let mut txn = seeded_transaction(seeded_state());
 	let mut host = TxnHostContext::new(&mut txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut host, OPERATOR);
+	let mut ctx = InProcessContext::new(&mut host, OPERATOR, &[]);
 
 	for budget in 0..=SEEDED.len() {
 		let mut store = GuestAsHost(&mut ctx);

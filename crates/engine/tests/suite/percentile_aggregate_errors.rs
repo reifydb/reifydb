@@ -227,18 +227,18 @@ fn a_digest_input_with_accuracy_fails_on_the_first_value() {
 }
 
 #[test]
-fn type_errors_do_not_fire_on_an_empty_table_until_the_typed_plan_pass_exists() {
-	// These queries must fail once types are known at plan time; a passing run here means P has not landed yet.
+fn a_missing_accuracy_fails_on_an_empty_table_while_other_type_errors_wait_for_the_typed_plan_pass() {
+	// A missing accuracy is known at plan time, so an empty table must not hide it behind an empty result.
 	let t = empty_engine();
 
 	let datetime = t.query("FROM test::t | aggregate { p: stats::approx_percentile(ts, 0.99, 0.01) } by { g }");
-	let no_accuracy = t.query("FROM test::t | aggregate { p: stats::approx_percentile(f, 0.99) } by { g }");
+	let no_accuracy = t.query_err("FROM test::t | aggregate { p: stats::approx_percentile(f, 0.99) } by { g }");
 	let digest_with_accuracy = t.query(
 		"FROM test::t | aggregate { lat: stats::digest(d, 0.01) } by { g } | aggregate { p: stats::approx_percentile(lat, 0.99, 0.01) } by { g }",
 	);
 
 	assert_eq!(row_count(&datetime), 0, "a grouped aggregate over no rows must give no row");
-	assert_eq!(row_count(&no_accuracy), 0, "a grouped aggregate over no rows must give no row");
+	assert!(no_accuracy.contains("code: \"AGGREGATE_014\""), "expected AGGREGATE_014, got: {no_accuracy}");
 	assert_eq!(row_count(&digest_with_accuracy), 0, "a grouped aggregate over no rows must give no row");
 }
 

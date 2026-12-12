@@ -63,7 +63,7 @@ pub(crate) fn assert_declared_type(
 
 pub(crate) fn enum_text(value: &Value) -> Option<String> {
 	match value {
-		Value::Enum(value) => Some(value.variant.to_lowercase()),
+		Value::Enum(value, _) => Some(value.variant.to_lowercase()),
 		Value::Utf8(value) => Some(value.to_lowercase()),
 		_ => None,
 	}
@@ -221,8 +221,8 @@ impl Node {
 							Some(answer) => Ok(Value::Bool(answer)),
 							None => Ok(Value::Bool(compare_widened(
 								op,
-								refit(left_value, &left.shape),
-								refit(right_value, &right.shape),
+								refit(left_value, &left.shape)?,
+								refit(right_value, &right.shape)?,
 								target,
 							)?)),
 						}
@@ -235,9 +235,9 @@ impl Node {
 				upper,
 				targets: (lower_target, upper_target),
 			} => {
-				let evaluated = refit(value.eval(row, statement)?, &value.shape);
-				let low = refit(lower.eval(row, statement)?, &lower.shape);
-				let high = refit(upper.eval(row, statement)?, &upper.shape);
+				let evaluated = refit(value.eval(row, statement)?, &value.shape)?;
+				let low = refit(lower.eval(row, statement)?, &lower.shape)?;
+				let high = refit(upper.eval(row, statement)?, &upper.shape)?;
 				let ge = bound(&BinaryOp::GreaterThanEqual, &evaluated, low, lower_target)?;
 				let le = bound(&BinaryOp::LessThanEqual, &evaluated, high, upper_target)?;
 				Ok(match (ge, le) {
@@ -326,7 +326,7 @@ impl Node {
 							true => None,
 							false => {
 								let key = decimal_unscaled(
-									&refit(evaluated, &value.shape),
+									&refit(evaluated, &value.shape)?,
 									*precision,
 									*scale,
 								)?;
@@ -343,7 +343,7 @@ impl Node {
 							true => None,
 							false => {
 								let key = widen_value(
-									refit(evaluated, &value.shape),
+									refit(evaluated, &value.shape)?,
 									target,
 								)?;
 								match (is_none(&key), items.contains(&key)) {
@@ -370,7 +370,7 @@ impl Node {
 				let list = value.eval(row, statement)?;
 				let mut contained = true;
 				for item in items {
-					let element = refit(item.eval(row, statement)?, &item.shape);
+					let element = refit(item.eval(row, statement)?, &item.shape)?;
 					contained &= list_contains(&list, &element);
 				}
 				Ok(Value::Bool(contained))
@@ -378,12 +378,13 @@ impl Node {
 			Kind::Construct {
 				shape,
 				items,
+				built,
 			} => {
 				let mut values = Vec::with_capacity(items.len());
 				for item in items {
 					values.push(item.eval(row, statement)?);
 				}
-				Ok(shape.value(values))
+				Ok(shape.value(values, *built))
 			}
 			Kind::Projection(columns) => {
 				for column in columns {

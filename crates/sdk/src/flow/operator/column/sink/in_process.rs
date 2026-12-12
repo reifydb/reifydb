@@ -19,16 +19,19 @@ use reifydb_value::value::{
 	row_number::RowNumber,
 	system_columns::SystemColumn,
 	time::Time,
-	value_type::ValueType,
+	value_type::{ValueType, interned::TypeRef},
 };
 
 use crate::{
 	common::family::family_params_default,
 	error::SdkError,
 	flow::operator::{
-		column::sink::{
-			ColumnWriter, NoneOnNan, RowSink, column_mismatch, column_type, pass_after_push, pass_kind,
-			passed_column,
+		column::{
+			operator::OperatorColumn,
+			sink::{
+				ColumnWriter, NoneOnNan, RowSink, column_mismatch, emitted_types, pass_after_push,
+				pass_kind, passed_column,
+			},
 		},
 		context::check_emit_count,
 		view::{ColumnCursor, ColumnsView, CursorValue},
@@ -46,9 +49,12 @@ pub struct InProcessRowSink {
 }
 
 impl InProcessRowSink {
-	pub fn new(columns: &'static [(&'static str, ValueKind, bool)], row_capacity: usize) -> Result<Self, SdkError> {
-		let types =
-			columns.iter().map(|(_, kind, _)| column_type(*kind)).collect::<Result<Vec<_>, SdkError>>()?;
+	pub fn new(
+		columns: &'static [(&'static str, ValueKind, bool)],
+		declared: &[OperatorColumn],
+		row_capacity: usize,
+	) -> Result<Self, SdkError> {
+		let types = emitted_types(columns, declared)?;
 		Ok(Self {
 			columns,
 			types,
@@ -99,13 +105,13 @@ impl InProcessRowSink {
 	}
 
 	#[inline]
-	fn cell<T: ?Sized>(
+	fn cell<T: ?Sized, F: Fn(&T) -> Value>(
 		&mut self,
 		col: usize,
 		kind: ValueKind,
 		cell: &str,
-		value: fn(&T) -> Value,
-	) -> Result<Cell<'_, T>, SdkError> {
+		value: F,
+	) -> Result<Cell<'_, T, F>, SdkError> {
 		self.open(col)?;
 		let declared = self.columns[col].1;
 		if declared != kind {
@@ -114,12 +120,21 @@ impl InProcessRowSink {
 		let (column, _, optional) = self.columns[col];
 		Ok(Cell {
 			cells: &mut self.cols[col],
-			none: self.types[col].clone(),
+			none: self.types[col],
 			column,
 			optional,
 			value,
 			_t: PhantomData,
 		})
+	}
+
+	fn decoded(&self, col: usize) -> Result<TypeRef, SdkError> {
+		match self.types.get(col) {
+			Some(ValueType::DictionaryId(decoded)) => Ok(*decoded),
+			other => Err(SdkError::InvalidInput(format!(
+				"column {col} is {other:?}, not a dictionary id column"
+			))),
+		}
 	}
 
 	fn copy<'c, T: CursorValue<'c> + 'c>(
@@ -147,16 +162,16 @@ impl InProcessRowSink {
 	}
 }
 
-struct Cell<'s, T: ?Sized> {
+struct Cell<'s, T: ?Sized, F> {
 	cells: &'s mut Vec<Value>,
 	none: ValueType,
 	column: &'static str,
 	optional: bool,
-	value: fn(&T) -> Value,
+	value: F,
 	_t: PhantomData<fn(&T)>,
 }
 
-impl<T: ?Sized> ColumnWriter<T> for Cell<'_, T> {
+impl<T: ?Sized, F: Fn(&T) -> Value> ColumnWriter<T> for Cell<'_, T, F> {
 	#[inline]
 	fn push(&mut self, value: &T) -> Result<(), SdkError> {
 		let cell = (self.value)(value);
@@ -167,7 +182,7 @@ impl<T: ?Sized> ColumnWriter<T> for Cell<'_, T> {
 
 	#[inline]
 	fn push_none(&mut self) -> Result<(), SdkError> {
-		let cell = Value::none_of(self.none.clone());
+		let cell = Value::none_of(self.none);
 		check_optional(self.column, self.optional, &cell)?;
 		self.cells.push(cell);
 		Ok(())
@@ -182,14 +197,14 @@ fn check_optional(column: &str, optional: bool, cell: &Value) -> Result<(), SdkE
 	Ok(())
 }
 
-struct Fitted<'s> {
-	cell: Cell<'s, Decimal>,
+struct Fitted<'s, F> {
+	cell: Cell<'s, Decimal, F>,
 	col: usize,
 	precision: Precision,
 	scale: Scale,
 }
 
-impl ColumnWriter<Decimal> for Fitted<'_> {
+impl<F: Fn(&Decimal) -> Value> ColumnWriter<Decimal> for Fitted<'_, F> {
 	#[inline]
 	fn push(&mut self, value: &Decimal) -> Result<(), SdkError> {
 		let fitted = value.fits(self.precision.value(), self.scale.value()).ok_or_else(|| {
@@ -216,75 +231,77 @@ fn decimal_params() -> Result<(Precision, Scale), SdkError> {
 
 impl RowSink for InProcessRowSink {
 	fn u8_column(&mut self, col: usize) -> Result<impl ColumnWriter<u8> + '_, SdkError> {
-		self.cell::<u8>(col, ValueKind::Uint8, "u8", |v| Value::Uint8(*v))
+		self.cell::<u8, _>(col, ValueKind::Uint8, "u8", |v| Value::Uint8(*v))
 	}
 	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError> {
-		self.cell::<u16>(col, ValueKind::Uint16, "u16", |v| Value::Uint16(*v))
+		self.cell::<u16, _>(col, ValueKind::Uint16, "u16", |v| Value::Uint16(*v))
 	}
 	fn u32_column(&mut self, col: usize) -> Result<impl ColumnWriter<u32> + '_, SdkError> {
-		self.cell::<u32>(col, ValueKind::Uint32, "u32", |v| Value::Uint32(*v))
+		self.cell::<u32, _>(col, ValueKind::Uint32, "u32", |v| Value::Uint32(*v))
 	}
 	fn u64_column(&mut self, col: usize) -> Result<impl ColumnWriter<u64> + '_, SdkError> {
-		self.cell::<u64>(col, ValueKind::Uint64, "u64", |v| Value::Uint64(*v))
+		self.cell::<u64, _>(col, ValueKind::Uint64, "u64", |v| Value::Uint64(*v))
 	}
 	fn u128_column(&mut self, col: usize) -> Result<impl ColumnWriter<u128> + '_, SdkError> {
-		self.cell::<u128>(col, ValueKind::Uint128, "u128", |v| Value::Uint128(*v))
+		self.cell::<u128, _>(col, ValueKind::Uint128, "u128", |v| Value::Uint128(*v))
 	}
 	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError> {
-		self.cell::<i8>(col, ValueKind::Int8, "i8", |v| Value::Int8(*v))
+		self.cell::<i8, _>(col, ValueKind::Int8, "i8", |v| Value::Int8(*v))
 	}
 	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError> {
-		self.cell::<i16>(col, ValueKind::Int16, "i16", |v| Value::Int16(*v))
+		self.cell::<i16, _>(col, ValueKind::Int16, "i16", |v| Value::Int16(*v))
 	}
 	fn i32_column(&mut self, col: usize) -> Result<impl ColumnWriter<i32> + '_, SdkError> {
-		self.cell::<i32>(col, ValueKind::Int32, "i32", |v| Value::Int32(*v))
+		self.cell::<i32, _>(col, ValueKind::Int32, "i32", |v| Value::Int32(*v))
 	}
 	fn i64_column(&mut self, col: usize) -> Result<impl ColumnWriter<i64> + '_, SdkError> {
-		self.cell::<i64>(col, ValueKind::Int64, "i64", |v| Value::Int64(*v))
+		self.cell::<i64, _>(col, ValueKind::Int64, "i64", |v| Value::Int64(*v))
 	}
 	fn i128_column(&mut self, col: usize) -> Result<impl ColumnWriter<i128> + '_, SdkError> {
-		self.cell::<i128>(col, ValueKind::Int128, "i128", |v| Value::Int128(*v))
+		self.cell::<i128, _>(col, ValueKind::Int128, "i128", |v| Value::Int128(*v))
 	}
 	fn f32_column(&mut self, col: usize) -> Result<impl ColumnWriter<f32> + '_, SdkError> {
-		Ok(NoneOnNan(self.cell::<f32>(col, ValueKind::Float32, "f32", |v| Value::float32(*v))?))
+		Ok(NoneOnNan(self.cell::<f32, _>(col, ValueKind::Float32, "f32", |v| Value::float32(*v))?))
 	}
 	fn f64_column(&mut self, col: usize) -> Result<impl ColumnWriter<f64> + '_, SdkError> {
-		Ok(NoneOnNan(self.cell::<f64>(col, ValueKind::Float64, "f64", |v| Value::float64(*v))?))
+		Ok(NoneOnNan(self.cell::<f64, _>(col, ValueKind::Float64, "f64", |v| Value::float64(*v))?))
 	}
 	fn date_column(&mut self, col: usize) -> Result<impl ColumnWriter<Date> + '_, SdkError> {
-		self.cell::<Date>(col, ValueKind::Date, "date", |v| Value::Date(*v))
+		self.cell::<Date, _>(col, ValueKind::Date, "date", |v| Value::Date(*v))
 	}
 	fn datetime_column(&mut self, col: usize) -> Result<impl ColumnWriter<DateTime> + '_, SdkError> {
-		self.cell::<DateTime>(col, ValueKind::DateTime, "datetime", |v| Value::DateTime(*v))
+		self.cell::<DateTime, _>(col, ValueKind::DateTime, "datetime", |v| Value::DateTime(*v))
 	}
 	fn time_column(&mut self, col: usize) -> Result<impl ColumnWriter<Time> + '_, SdkError> {
-		self.cell::<Time>(col, ValueKind::Time, "time", |v| Value::Time(*v))
+		self.cell::<Time, _>(col, ValueKind::Time, "time", |v| Value::Time(*v))
 	}
 	fn duration_column(&mut self, col: usize) -> Result<impl ColumnWriter<Duration> + '_, SdkError> {
-		self.cell::<Duration>(col, ValueKind::Duration, "duration", |v| Value::Duration(*v))
+		self.cell::<Duration, _>(col, ValueKind::Duration, "duration", |v| Value::Duration(*v))
 	}
 	fn bool_column(&mut self, col: usize) -> Result<impl ColumnWriter<bool> + '_, SdkError> {
-		self.cell::<bool>(col, ValueKind::Bool, "bool", |v| Value::Bool(*v))
+		self.cell::<bool, _>(col, ValueKind::Bool, "bool", |v| Value::Bool(*v))
 	}
 	fn utf8_column(&mut self, col: usize) -> Result<impl ColumnWriter<str> + '_, SdkError> {
-		self.cell::<str>(col, ValueKind::Utf8, "utf8", |v: &str| Value::Utf8(v.to_string()))
+		self.cell::<str, _>(col, ValueKind::Utf8, "utf8", |v: &str| Value::Utf8(v.to_string()))
 	}
 	fn blob_column(&mut self, col: usize) -> Result<impl ColumnWriter<[u8]> + '_, SdkError> {
-		self.cell::<[u8]>(col, ValueKind::Blob, "blob", |v: &[u8]| Value::Blob(Blob::new(v.to_vec())))
+		self.cell::<[u8], _>(col, ValueKind::Blob, "blob", |v: &[u8]| Value::Blob(Blob::new(v.to_vec())))
 	}
 	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError> {
 		let (precision, scale) = decimal_params()?;
 		Ok(Fitted {
-			cell: self
-				.cell::<Decimal>(col, ValueKind::Decimal, "decimal", |v| Value::Decimal(v.clone()))?,
+			cell: self.cell::<Decimal, _>(col, ValueKind::Decimal, "decimal", |v| {
+				Value::Decimal(v.clone())
+			})?,
 			col,
 			precision,
 			scale,
 		})
 	}
 	fn dictionary_id_column(&mut self, col: usize) -> Result<impl ColumnWriter<DictionaryEntryId> + '_, SdkError> {
-		self.cell::<DictionaryEntryId>(col, ValueKind::DictionaryId, "dictionary id", |v| {
-			Value::DictionaryId(*v)
+		let decoded = self.decoded(col)?;
+		self.cell::<DictionaryEntryId, _>(col, ValueKind::DictionaryId, "dictionary id", move |id| {
+			id.to_value(decoded)
 		})
 	}
 
@@ -335,7 +352,8 @@ impl RowSink for InProcessRowSink {
 			ValueKind::Time => self.copy::<Time>(col, input, name, mask, Value::Time)?,
 			ValueKind::Duration => self.copy::<Duration>(col, input, name, mask, Value::Duration)?,
 			ValueKind::DictionaryId => {
-				self.copy::<DictionaryEntryId>(col, input, name, mask, Value::DictionaryId)?
+				let decoded = self.decoded(col)?;
+				self.copy::<DictionaryEntryId>(col, input, name, mask, |id| id.to_value(decoded))?
 			}
 			ValueKind::Utf8 => {
 				self.copy::<&str>(col, input, name, mask, |text| Value::Utf8(text.to_string()))?

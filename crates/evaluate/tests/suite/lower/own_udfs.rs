@@ -83,8 +83,8 @@ fn contains_matches_the_old_path_on_list_rows() {
 		"l",
 		ValueType::Any,
 		vec![
-			Value::List(vec![Value::Int32(1), Value::Int32(2)]),
-			Value::List(vec![Value::Int32(2)]),
+			Value::list_literal(vec![Value::Int32(1), Value::Int32(2)]),
+			Value::list_literal(vec![Value::Int32(2)]),
 			Value::Int32(1),
 		],
 	)]);
@@ -132,7 +132,7 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 		masked(col("n", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0)]), vec![true, false]),
 		col("b", ValueType::Bool, vec![Value::Bool(true), Value::Bool(false)]),
 		col("shape_tag", ValueType::Uint8, vec![Value::Uint8(0), Value::Uint8(1)]),
-		col("l", ValueType::Any, vec![Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
+		col("l", ValueType::Any, vec![Value::list_literal(vec![Value::Int32(1)]), Value::list_literal(vec![])]),
 	]);
 	let guard = || between(column("n"), number("0"), number("10"));
 	for kind in [xor(column("b"), bool("true")), contains(column("l"), vec![number("1")]), is_variant("shape", 0)] {

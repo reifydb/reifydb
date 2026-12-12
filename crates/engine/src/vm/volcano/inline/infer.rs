@@ -22,6 +22,7 @@ use reifydb_value::{
 	return_error,
 	value::{
 		Value,
+		decimal::arith::family_digits,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
@@ -54,6 +55,13 @@ impl InlineRows {
 			[only] => only.clone(),
 			[.., second, widest] => ValueType::promote(widest.clone(), second.clone()),
 			[] => ValueType::Int8,
+		}
+	}
+
+	fn wider_integer(wide: ValueType, other: ValueType) -> ValueType {
+		match (family_digits(&wide), family_digits(&other)) {
+			(Some((wide_digits, _)), Some((other_digits, _))) if other_digits > wide_digits => other,
+			_ => wide,
 		}
 	}
 
@@ -139,8 +147,10 @@ impl InlineRows {
 		let wide_type = if !integers.is_empty() && integers.iter().all(|ty| ty.is_integer()) {
 			Some(Self::shared_integer_type(integers))
 		} else {
+			let has_decimal = integers.iter().any(|ty| matches!(ty, ValueType::Decimal { .. }));
 			first_value_type.map(|fvt| {
 				let first = match fvt {
+					_ if fvt.is_integer() && has_decimal => fvt,
 					_ if fvt.is_integer() => ValueType::Int128,
 					_ if fvt.is_floating_point() => ValueType::Float64,
 					_ => fvt,
@@ -157,6 +167,9 @@ impl InlineRows {
 						ValueType::Decimal {
 							..
 						} => Self::widen_numeric(wide, ty),
+						_ if ty.is_integer() && wide.is_integer() && has_decimal => {
+							Self::wider_integer(wide, ty)
+						}
 						_ if ty.is_integer() => wide,
 						_ => Self::widen_numeric(wide, ty),
 					})
@@ -176,10 +189,7 @@ impl InlineRows {
 					all_values.iter().map(|_| Value::none()).collect(),
 				));
 			};
-			let mut base = none_type;
-			if let ValueType::Tuple(_) = base {
-				base = ValueType::Any;
-			}
+			let base = none_type;
 			return Ok((
 				FieldType {
 					optional: true,

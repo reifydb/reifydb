@@ -17,6 +17,7 @@ use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{
 	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
 	context::FlowContext,
+	operator::map::bind_without_layout,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -225,22 +226,32 @@ fn declared_slot_type(
 	parent_layout: Option<&RowLayout>,
 	args: &[Expression],
 	layout_ctx: &EvalContext,
-) -> Option<ValueType> {
-	match kind {
+) -> Result<Option<ValueType>, ValueError> {
+	let input_type = || slot_input_type(input, parent_layout, args, layout_ctx);
+	Ok(match kind {
 		SlotKind::Count {
 			..
 		} => Some(ValueType::Int64),
 		SlotKind::WindowStart | SlotKind::WindowEnd | SlotKind::WindowLast => Some(ValueType::DateTime),
 		SlotKind::WindowDuration => Some(ValueType::Duration),
-		SlotKind::Min | SlotKind::Max | SlotKind::First | SlotKind::Last => {
-			slot_input_type(input, parent_layout, args, layout_ctx)
-		}
-		SlotKind::Sum => sum_type(&slot_input_type(input, parent_layout, args, layout_ctx)?),
-		SlotKind::Avg => avg_type(&slot_input_type(input, parent_layout, args, layout_ctx)?),
+		SlotKind::Min | SlotKind::Max | SlotKind::First | SlotKind::Last => input_type()?,
+		SlotKind::Sum => input_type()?.as_ref().and_then(sum_type),
+		SlotKind::Avg => input_type()?.as_ref().and_then(avg_type),
 		SlotKind::Digest {
-			..
-		} => None,
-	}
+			accuracy,
+		} => match (input_type()?, accuracy) {
+			(
+				Some(
+					digest @ ValueType::Digest {
+						..
+					},
+				),
+				_,
+			) => Some(digest),
+			(Some(inner), Some(accuracy)) => Some(ValueType::digest(inner, accuracy)),
+			_ => None,
+		},
+	})
 }
 
 fn slot_input_type(
@@ -248,18 +259,25 @@ fn slot_input_type(
 	parent_layout: Option<&RowLayout>,
 	args: &[Expression],
 	layout_ctx: &EvalContext,
-) -> Option<ValueType> {
-	match input {
-		SlotInput::Column(name) => known_inner_type(
-			&parent_layout?.columns().iter().find(|column| column.name == *name)?.field_type,
-		),
+) -> Result<Option<ValueType>, ValueError> {
+	Ok(match input {
+		SlotInput::Column(name) => parent_layout
+			.and_then(|parent_layout| parent_layout.columns().iter().find(|column| column.name == *name))
+			.and_then(|column| known_inner_type(&column.field_type)),
 		SlotInput::Expr(index) => {
-			let typing = parent_layout.cloned().unwrap_or_default();
-			let expr = RowExpr::bind(args.get(*index)?, &typing, layout_ctx).ok()?;
-			known_inner_type(&expr.field_type().ok()?)
+			let Some(arg) = args.get(*index) else {
+				return internal_err!("aggregation slot reads argument {} of {}", index, args.len());
+			};
+			let field_type = match parent_layout {
+				Some(parent_layout) => {
+					Some(RowExpr::bind(arg, parent_layout, layout_ctx)?.field_type()?)
+				}
+				None => bind_without_layout(arg, layout_ctx)?,
+			};
+			field_type.as_ref().and_then(known_inner_type)
 		}
 		_ => None,
-	}
+	})
 }
 
 fn known_inner_type(field_type: &FieldType) -> Option<ValueType> {

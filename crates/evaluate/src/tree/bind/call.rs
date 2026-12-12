@@ -35,16 +35,6 @@ fn variant_column(e: &IsVariantExpression) -> String {
 	}
 }
 
-fn list_item_type(items: &[Node]) -> Option<ValueType> {
-	let first = items.first()?.field.1.clone();
-	if first.value_type == ValueType::Any || first.optional {
-		return None;
-	}
-	items.iter()
-		.all(|item| !item.field.1.optional && item.field.1.value_type == first.value_type)
-		.then_some(first.value_type)
-}
-
 fn argument_types(args: &[Node]) -> Vec<TypeSpec> {
 	args.iter()
 		.map(|node| TypeSpec {
@@ -70,28 +60,21 @@ impl Binder<'_, '_> {
 		}
 		let name = fragment.text();
 		if items.is_empty() {
-			return Ok(constant_of(name, shape.value(vec![]))?);
+			let built = shape.built(&[]);
+			return Ok(constant_of(name, shape.value(vec![], built))?);
 		}
 		let mut nodes = Vec::with_capacity(items.len());
 		for item in items {
 			nodes.push(self.node(item)?);
 		}
-		let item_type = match shape {
-			Construct::List => list_item_type(&nodes),
-			_ => None,
-		};
-		let field = match item_type {
-			Some(item) => {
-				(name.to_string(), FieldType::from(ValueType::List(Box::new(TypeSpec::bare(item)))))
-			}
-			None => (name.to_string(), FieldType::from(ValueType::Any)),
-		};
+		let built = shape.built(&nodes);
 		Ok(Node::new(
 			Kind::Construct {
 				shape,
 				items: nodes,
+				built,
 			},
-			field,
+			(name.to_string(), FieldType::from(built)),
 		)?)
 	}
 
@@ -245,12 +228,39 @@ fn enum_as_text(node: Node) -> Result<Node, ValueError> {
 	)
 }
 
+fn node_spec(node: &Node) -> TypeSpec {
+	TypeSpec {
+		value_type: node.field.1.value_type,
+		optional: node.is_nullable(),
+	}
+}
+
 impl Construct {
-	pub(crate) fn value(&self, items: Vec<Value>) -> Value {
+	fn built(&self, items: &[Node]) -> ValueType {
 		match self {
-			Construct::Tuple => Value::Tuple(items),
-			Construct::List => Value::List(items),
-			Construct::Record(names) => Value::Record(names.iter().cloned().zip(items).collect()),
+			Construct::List => ValueType::list(TypeSpec {
+				value_type: ValueType::list_element_of(
+					items.iter()
+						.filter(|item| !item.is_untyped())
+						.map(|item| item.field.1.value_type),
+				),
+				optional: items.iter().any(|item| item.is_nullable() || item.is_untyped()),
+			}),
+			Construct::Tuple => ValueType::tuple(items.iter().map(node_spec).collect()),
+			Construct::Record(names) => {
+				ValueType::record(names.iter().cloned().zip(items.iter().map(node_spec)).collect())
+			}
+		}
+	}
+
+	pub(crate) fn value(&self, items: Vec<Value>, built: ValueType) -> Value {
+		match (self, built) {
+			(Construct::Tuple, ValueType::Tuple(types)) => Value::Tuple(items, types),
+			(Construct::List, ValueType::List(element)) => Value::List(items, element),
+			(Construct::Record(names), ValueType::Record(fields)) => {
+				Value::Record(names.iter().cloned().zip(items).collect(), fields)
+			}
+			(_, built) => unreachable!("a construct builds its own composite type, not {built:?}"),
 		}
 	}
 }

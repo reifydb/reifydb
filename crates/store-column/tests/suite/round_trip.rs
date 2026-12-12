@@ -192,10 +192,7 @@ fn uuid7_bits(i: u128) -> Uuid {
 }
 
 fn digest_type() -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	}
+	ValueType::digest(ValueType::Float64, 10_000)
 }
 
 fn digest_of(values: &[f64]) -> Digest {
@@ -256,8 +253,23 @@ fn decimal_value(text: &str) -> Value {
 	Value::Decimal(text.parse::<Decimal>().unwrap())
 }
 
+fn dictionary_type() -> ValueType {
+	ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))
+}
+
+fn dictionary_value(entry: DictionaryEntryId) -> Value {
+	Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))
+}
+
 fn dictionary_ids(entries: impl IntoIterator<Item = DictionaryEntryId>) -> Column {
-	column(ValueType::DictionaryId, values(entries, Value::DictionaryId))
+	column(dictionary_type(), values(entries, dictionary_value))
+}
+
+fn int32_utf8_tuple() -> Value {
+	Value::tuple(
+		vec![Value::Int32(1), Value::Utf8("y".to_string())],
+		vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)],
+	)
 }
 
 fn utf8s<'a>(data: impl IntoIterator<Item = &'a str>) -> Vec<Value> {
@@ -361,8 +373,14 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"any_typed_list",
 			column(
-				ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))),
-				vec![Value::List(vec![Value::Int32(1), Value::Int32(2)]), Value::List(vec![])],
+				ValueType::list(TypeSpec::bare(ValueType::Int32)),
+				vec![
+					Value::list(
+						vec![Value::Int32(1), Value::Int32(2)],
+						TypeSpec::bare(ValueType::Int32),
+					),
+					Value::list(vec![], TypeSpec::bare(ValueType::Int32)),
+				],
 			),
 		),
 		("dictionary_id", dictionary_ids([DictionaryEntryId::U32(1), DictionaryEntryId::U32(u32::MAX)])),
@@ -526,18 +544,24 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"option_tuple",
 			optional(
-				ValueType::Tuple(vec![
+				ValueType::tuple(vec![
 					TypeSpec::bare(ValueType::Int32),
 					TypeSpec::bare(ValueType::Utf8),
 				]),
-				vec![Some(Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())])), None],
+				vec![Some(int32_utf8_tuple()), None],
 			),
 		),
 		(
 			"option_typed_list",
 			optional(
-				ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))),
-				vec![Some(Value::List(vec![Value::Int32(1), Value::Int32(2)])), None],
+				ValueType::list(TypeSpec::bare(ValueType::Int32)),
+				vec![
+					Some(Value::list(
+						vec![Value::Int32(1), Value::Int32(2)],
+						TypeSpec::bare(ValueType::Int32),
+					)),
+					None,
+				],
 			),
 		),
 	]
@@ -548,14 +572,14 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 		"option_dictionary_id_with_dictionary",
 		with_dictionary_id(
 			masked(
-				ValueType::DictionaryId,
+				dictionary_type(),
 				values(
 					[
 						DictionaryEntryId::U32(7),
 						DictionaryEntryId::U8(0),
 						DictionaryEntryId::U64(9),
 					],
-					Value::DictionaryId,
+					dictionary_value,
 				),
 				vec![true, false, true],
 			),
@@ -617,14 +641,14 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"option_dictionary_id_with_none_row",
 			masked(
-				ValueType::DictionaryId,
+				dictionary_type(),
 				values(
 					[
 						DictionaryEntryId::U32(7),
 						DictionaryEntryId::U8(0),
 						DictionaryEntryId::U64(9),
 					],
-					Value::DictionaryId,
+					dictionary_value,
 				),
 				vec![true, false, true],
 			),
@@ -663,27 +687,33 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"record_typed_any_with_placeholder",
 			column(
-				ValueType::Record(vec![
+				ValueType::record(vec![
 					("a".to_string(), TypeSpec::bare(ValueType::Int32)),
 					("b".to_string(), TypeSpec::bare(ValueType::Utf8)),
 				]),
 				vec![
-					Value::Record(vec![
-						("a".to_string(), Value::Int32(1)),
-						("b".to_string(), Value::Utf8("x".to_string())),
-					]),
-					Value::Record(vec![]),
+					Value::record(
+						vec![
+							("a".to_string(), Value::Int32(1)),
+							("b".to_string(), Value::Utf8("x".to_string())),
+						],
+						vec![
+							("a".to_string(), TypeSpec::bare(ValueType::Int32)),
+							("b".to_string(), TypeSpec::bare(ValueType::Utf8)),
+						],
+					),
+					Value::record(vec![], vec![]),
 				],
 			),
 		),
 		(
 			"tuple_column",
 			column(
-				ValueType::Tuple(vec![
+				ValueType::tuple(vec![
 					TypeSpec::bare(ValueType::Int32),
 					TypeSpec::bare(ValueType::Utf8),
 				]),
-				vec![Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())])],
+				vec![int32_utf8_tuple()],
 			),
 		),
 		(
@@ -692,7 +722,10 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				ValueType::Any,
 				values(
 					[
-						Value::List(vec![Value::Int32(1), Value::none_of(ValueType::Int32)]),
+						Value::list(
+							vec![Value::Int32(1), Value::none_of(ValueType::Int32)],
+							TypeSpec::optional(ValueType::Int32),
+						),
 						decimal_value("1.50"),
 						Value::Type(ValueType::Int32),
 						digest_value(&[1.0, 2.5, -4.0]),
@@ -701,10 +734,10 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				),
 			),
 		),
-		("none_typed_list", none_typed(ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))), 2)),
+		("none_typed_list", none_typed(ValueType::list(TypeSpec::bare(ValueType::Int32)), 2)),
 		(
 			"none_typed_record",
-			none_typed(ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]), 1),
+			none_typed(ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]), 1),
 		),
 		("none_typed_decimal", none_typed(ValueType::DECIMAL, 2)),
 		("none_typed_digest", none_typed(digest_type(), 2)),
@@ -714,7 +747,10 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				ValueType::Any,
 				values(
 					[
-						Value::List(vec![Value::none_of(ValueType::Utf8)]),
+						Value::list(
+							vec![Value::none_of(ValueType::Utf8)],
+							TypeSpec::optional(ValueType::Utf8),
+						),
 						Value::Bool(true),
 						Value::float32(1.5f32),
 						Value::float64(-0.0),
@@ -745,11 +781,23 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 						Value::Blob(Blob::new(vec![0, 255, 7])),
 						decimal_value("-123.4500"),
 						Value::Any(Box::new(Value::Int32(5))),
-						Value::DictionaryId(DictionaryEntryId::U32(3)),
+						dictionary_value(DictionaryEntryId::U32(3)),
 						Value::Type(ValueType::DECIMAL),
-						Value::List(vec![Value::Int32(1), Value::Utf8("z".to_string())]),
-						Value::Record(vec![("f".to_string(), Value::Bool(false))]),
-						Value::Tuple(vec![Value::Int32(1), Value::Bool(true)]),
+						Value::list(
+							vec![Value::Int32(1), Value::Utf8("z".to_string())],
+							TypeSpec::bare(ValueType::Any),
+						),
+						Value::record(
+							vec![("f".to_string(), Value::Bool(false))],
+							vec![("f".to_string(), TypeSpec::bare(ValueType::Bool))],
+						),
+						Value::tuple(
+							vec![Value::Int32(1), Value::Bool(true)],
+							vec![
+								TypeSpec::bare(ValueType::Int32),
+								TypeSpec::bare(ValueType::Bool),
+							],
+						),
 						digest_value(&[1.0, 2.5, -4.0]),
 					],
 					any,

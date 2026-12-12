@@ -20,6 +20,8 @@ use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
+	dictionary::DictionaryId,
+	system_columns::SystemColumn,
 	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
@@ -173,6 +175,23 @@ fn output_type(operator: &MapOperator, name: &str) -> TypeSpec {
 }
 
 #[test]
+fn without_a_parent_layout_a_constant_keeps_its_exact_type_and_a_column_is_unknown() {
+	// Typing a constant as Any without a parent layout loses the type a downstream sink checks against.
+	let engine = TestEngine::new();
+	let operator = MapOperator::new(
+		None,
+		OperatorId(1),
+		["x: 1", "y: a"].iter().flat_map(|expression| parse_expression(expression).unwrap()).collect(),
+		engine.executor().routines.clone(),
+		engine.executor().runtime_context.clone(),
+		Arc::new(FlowContext::default()),
+	)
+	.unwrap();
+	assert_ne!(output_type(&operator, "x").value_type, ValueType::Any);
+	assert_eq!(output_type(&operator, "y").value_type, ValueType::Any);
+}
+
+#[test]
 fn a_plain_column_keeps_its_exact_parent_field() {
 	// Existing views and sinks read a bare column's field as is, so its name, type and metadata must never change.
 	let engine = TestEngine::new();
@@ -224,6 +243,65 @@ fn an_if_with_a_none_branch_is_optional_and_an_optional_condition_is_not() {
 fn an_untypable_expression_stays_any() {
 	// Guessing a type where none can be known would let a lookup register on a wrong type and match the wrong rows.
 	let engine = TestEngine::new();
+	let operator = MapOperator::new(
+		None,
+		OperatorId(1),
+		parse_expression("k: a").unwrap(),
+		engine.executor().routines.clone(),
+		engine.executor().runtime_context.clone(),
+		Arc::new(FlowContext::default()),
+	)
+	.unwrap();
 
-	assert_eq!(output_type(&typed_map(&engine, &["k: (a, b)"]), "k"), TypeSpec::bare(ValueType::Any));
+	assert_eq!(output_type(&operator, "k"), TypeSpec::bare(ValueType::Any));
+}
+
+#[test]
+fn a_system_column_the_map_names_is_typed_from_the_input_system_columns() {
+	// A system column missing from the typing layout refuses `map { #commit_version }` at create with column not
+	// found.
+	let engine = TestEngine::new();
+	let operator = typed_map(&engine, &["id: n", "v: #commit_version"])
+		.with_input_system(vec![SystemColumn::CommitVersion]);
+
+	assert_eq!(output_type(&operator, "v"), TypeSpec::bare(ValueType::Uint64));
+}
+
+fn dictionary_parent() -> RowLayout {
+	RowLayout::overlay([(
+		"sym".to_string(),
+		FieldType {
+			value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+			optional: false,
+			bytes_max: None,
+			dictionary_id: Some(DictionaryId(7)),
+			sumtype: None,
+		},
+	)])
+	.unwrap()
+}
+
+#[test]
+fn a_computed_use_of_a_dictionary_id_column_is_typed_through_its_decoded_type() {
+	// The evaluator compares decoded text, so typing the id itself refuses `sym < 'sol'` at create.
+	let engine = TestEngine::new();
+	let operator = MapOperator::new(
+		Some(dictionary_parent()),
+		OperatorId(1),
+		["sym", "lt: sym < 'sol'", "up: text::upper(sym)"]
+			.iter()
+			.flat_map(|expression| parse_expression(expression).unwrap())
+			.collect(),
+		engine.executor().routines.clone(),
+		engine.executor().runtime_context.clone(),
+		Arc::new(FlowContext::default()),
+	)
+	.unwrap();
+
+	assert_eq!(
+		output_type(&operator, "sym"),
+		TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
+	);
+	assert_eq!(output_type(&operator, "lt"), TypeSpec::bare(ValueType::Bool));
+	assert_eq!(output_type(&operator, "up"), TypeSpec::bare(ValueType::Utf8));
 }

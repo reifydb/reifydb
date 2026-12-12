@@ -226,10 +226,12 @@ impl RowShape {
 					..
 				},
 			) => self.set_none(row, index),
-			(ValueType::DictionaryId, Value::DictionaryId(id)) => self.set_dictionary_id(row, index, id),
+			(ValueType::DictionaryId(_), Value::DictionaryId(id, _)) => {
+				self.set_dictionary_id(row, index, id)
+			}
 
 			(
-				ValueType::DictionaryId,
+				ValueType::DictionaryId(_),
 				Value::None {
 					..
 				},
@@ -317,7 +319,9 @@ impl RowShape {
 			ValueType::Decimal {
 				..
 			} => Value::Decimal(self.get_decimal(row, index)),
-			ValueType::DictionaryId => Value::DictionaryId(self.get_dictionary_id(row, index)),
+			ValueType::DictionaryId(decoded) => {
+				Value::DictionaryId(self.get_dictionary_id(row, index), decoded)
+			}
 			ValueType::Any => self.get_any(row, index),
 			ValueType::List(_) => unreachable!("List type cannot be stored in database"),
 			ValueType::Record(_) => unreachable!("Record type cannot be stored in database"),

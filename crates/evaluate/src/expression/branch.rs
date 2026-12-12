@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::{arith::is_family, group::common_key_type};
+use reifydb_core::value::group::common_key_type;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::{decimal::arith::is_family, value_type::ValueType},
 };
 
 pub struct BranchLayout {

@@ -136,14 +136,14 @@ pub fn field_constraint(
 	let optional = field_type.optional;
 	Ok(match field_type.value_type.clone() {
 		ValueType::Enum(_) => TypeConstraint::of(ValueType::Utf8).optional_if(optional),
-		ValueType::DictionaryId => {
+		ValueType::DictionaryId(decoded) => {
 			let dictionary = field_type.dictionary_id.ok_or_else(|| {
 				internal_error!("column {} is a dictionary id with no dictionary", name)
 			})?;
 			let id_type = id_types.get(&dictionary).cloned().ok_or_else(|| {
 				internal_error!("dictionary {:?} of column {} has no id type", dictionary, name)
 			})?;
-			TypeConstraint::dictionary(dictionary, id_type).optional_if(optional)
+			TypeConstraint::dictionary(dictionary, id_type, decoded.spec()).optional_if(optional)
 		}
 		ValueType::Digest {
 			..
@@ -368,7 +368,7 @@ fn user_values(row: &Row, shapes: &InputShapes, layout: &RowLayout) -> Vec<Value
 					},
 					_,
 				) => value,
-				(Value::Enum(variant), _) => Value::Utf8(variant.variant),
+				(Value::Enum(variant, _), _) => Value::Utf8(variant.variant),
 				(value @ Value::Any(_), ValueType::Any) => value,
 				(value, ValueType::Any) => Value::Any(Box::new(value)),
 				(value, _) => value,

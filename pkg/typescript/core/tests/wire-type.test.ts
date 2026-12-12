@@ -51,6 +51,43 @@ describe('typeFromWire', () => {
     });
 });
 
+describe('nested kind descriptors', () => {
+    it('reads a DictionaryId descriptor with its decoded value type', () => {
+        // Without the child a dictionary column would lose the type its ids decode to.
+        expect(typeFromWire({id: 'DictionaryId', underlying: {id: 'Utf8'}})).toEqual({DictionaryId: 'Utf8'});
+    });
+
+    it('reads an optional DictionaryId child as an Option inside the DictionaryId', () => {
+        // The option belongs to the decoded value, so it must not move to the outer column type.
+        expect(typeFromWire({id: 'DictionaryId', underlying: {id: 'Option', underlying: {id: 'Int64'}}}))
+            .toEqual({DictionaryId: {Option: 'Int64'}});
+    });
+
+    it('rejects a DictionaryId descriptor with no child instead of inventing one', () => {
+        expect(() => typeFromWire({id: 'DictionaryId'})).toThrow('DictionaryId type descriptor is missing its underlying type');
+    });
+
+    it('reads a Tuple descriptor as its element types in order', () => {
+        // Element order is the tuple shape; a reordering would swap the meaning of every position.
+        expect(typeFromWire({id: 'Tuple', underlying: [{id: 'Int8'}, {id: 'Option', underlying: {id: 'Utf8'}}]}))
+            .toEqual({Tuple: ['Int8', {Option: 'Utf8'}]});
+    });
+
+    it('rejects a Tuple descriptor without an element array', () => {
+        expect(() => typeFromWire({id: 'Tuple', underlying: {id: 'Int8'}})).toThrow('Tuple type descriptor needs an underlying array of types');
+    });
+
+    it('round trips nested DictionaryId, Tuple, List and Record through the wire', () => {
+        // typeToWire and typeFromWire must stay exact inverses for every nested kind.
+        const type = {Record: [{name: 'a', type: {List: {Tuple: ['Int8', {DictionaryId: 'Utf8'}]}}}]} as const;
+        expect(typeToWire(type as any)).toEqual({
+            id: 'Record',
+            underlying: [{name: 'a', type: {id: 'List', underlying: {id: 'Tuple', underlying: [{id: 'Int8'}, {id: 'DictionaryId', underlying: {id: 'Utf8'}}]}}}],
+        });
+        expect(typeFromWire(typeToWire(type as any))).toEqual(type);
+    });
+});
+
 describe('framesFromWire', () => {
     it('converts every column type and leaves the payload and the other frame keys alone', () => {
         const frames = [{

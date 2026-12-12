@@ -231,11 +231,11 @@ impl<'a> Routine<FunctionContext<'a>> for ListOfKeys {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16)))
+		ValueType::list(TypeSpec::bare(ValueType::Uint16))
 	}
 
 	fn execute(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
-		Ok(Value::List(vec![Value::Uint16(1), Value::Uint16(7)]))
+		Ok(Value::list_literal(vec![Value::Uint16(1), Value::Uint16(7)]))
 	}
 }
 
@@ -265,7 +265,7 @@ fn a_routine_returning_a_typed_list_plans_and_keeps_its_list_type() {
 	assert_eq!(array.len(), 3);
 	assert_eq!(
 		(field.value_type.clone(), field.optional),
-		(ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16))), false)
+		(ValueType::list(TypeSpec::bare(ValueType::Uint16)), false)
 	);
 }
 

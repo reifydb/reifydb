@@ -6,7 +6,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	Value,
-	constraint::{precision::Precision, scale::Scale},
+	constraint::scale::Scale,
 	decimal::Decimal,
 	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 };
@@ -43,8 +43,8 @@ impl<'a> Routine<FunctionContext<'a>> for Truncate {
 			Value::Float32(value) => Ok(Value::float32(value.value().trunc())),
 			Value::Float64(value) => Ok(Value::float64(value.value().trunc())),
 			Value::Decimal(value) => {
-				let (precision, scale) = (Precision::MAX, Scale::new(value.scale()));
-				Decimal::from_parts(value.trunc(), 0)
+				let (precision, scale) = (value.precision(), Scale::new(value.scale()));
+				Decimal::from_parts(value.trunc(), 0, precision)
 					.and_then(|rounded| rounded.fits(precision.value(), scale.value()))
 					.map(Value::Decimal)
 					.ok_or_else(|| RoutineError::FunctionExecutionFailed {

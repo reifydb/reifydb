@@ -73,7 +73,7 @@ pub(crate) type FlatFields = HashMap<String, Vec<AliasExpression>>;
 
 pub(crate) fn param_enum(ctx: &QueryContext, expression: &Expression) -> Result<Option<String>, ValueError> {
 	match operand_scalar(ctx, expression)? {
-		Some(Value::Enum(value)) => Ok(Some(value.r#enum)),
+		Some(Value::Enum(value, _)) => Ok(Some(value.r#enum)),
 		_ => Ok(None),
 	}
 }
@@ -88,7 +88,7 @@ pub(crate) fn enum_operand(ctx: &QueryContext, expression: &Expression) -> Resul
 	let fragment = expression.full_fragment_owned();
 	Ok(match operand_scalar(ctx, expression)? {
 		Some(Value::Utf8(name)) => EnumOperand::Name(fragment.with_text(name), None),
-		Some(Value::Enum(value)) => EnumOperand::Name(fragment.with_text(value.variant), Some(value.r#enum)),
+		Some(Value::Enum(value, _)) => EnumOperand::Name(fragment.with_text(value.variant), Some(value.r#enum)),
 		Some(Value::None {
 			..
 		}) => EnumOperand::None(fragment),
@@ -106,7 +106,7 @@ pub(crate) fn enum_name(ctx: &QueryContext, expression: &Expression) -> Result<O
 	}
 	match operand_scalar(ctx, expression)? {
 		Some(Value::Utf8(name)) => Ok(Some(expression.full_fragment_owned().with_text(name))),
-		Some(Value::Enum(value)) => Ok(Some(expression.full_fragment_owned().with_text(value.variant))),
+		Some(Value::Enum(value, _)) => Ok(Some(expression.full_fragment_owned().with_text(value.variant))),
 		_ => Ok(None),
 	}
 }

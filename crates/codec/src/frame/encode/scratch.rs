@@ -110,7 +110,7 @@ impl Scratch {
 			ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_) => {
 				Cells::Any(Vec::with_capacity(capacity))
 			}
-			ValueType::DictionaryId => Cells::DictionaryId(Vec::with_capacity(capacity)),
+			ValueType::DictionaryId(_) => Cells::DictionaryId(Vec::with_capacity(capacity)),
 			ValueType::Digest {
 				..
 			} => Cells::Digest(Vec::with_capacity(capacity)),
@@ -191,8 +191,8 @@ impl Scratch {
 				Value::Uuid7(value),
 			) => bytes.extend_from_slice(&LeBytes::to_le_bytes(&value)),
 			(Cells::Utf8(cells), Value::Utf8(value)) => cells.push(value),
-			(Cells::Utf8(cells), Value::Enum(value)) => cells.push(value.variant),
-			(Cells::Enum(cells), Value::Enum(value)) => cells.push(value.variant),
+			(Cells::Utf8(cells), Value::Enum(value, _)) => cells.push(value.variant),
+			(Cells::Enum(cells), Value::Enum(value, _)) => cells.push(value.variant),
 			(Cells::Enum(cells), Value::Utf8(value)) => cells.push(value),
 			(Cells::Blob(cells), Value::Blob(value)) => cells.push(value.as_bytes().to_vec()),
 			(
@@ -228,7 +228,7 @@ impl Scratch {
 				values.push(unscaled);
 			}
 			(Cells::Any(cells), value) => cells.push(value),
-			(Cells::DictionaryId(cells), Value::DictionaryId(value)) => cells.push(Some(value)),
+			(Cells::DictionaryId(cells), Value::DictionaryId(value, _)) => cells.push(Some(value)),
 			(Cells::Digest(cells), Value::Digest(value)) => cells.push(value.encode()),
 			(_, value) => {
 				return Err(EncodeError::UnsupportedType(format!(

@@ -3,7 +3,7 @@
 
 use std::str::FromStr;
 
-use reifydb_codec::key::{deserializer::KeyDeserializer, encode_bytes, serializer::KeySerializer};
+use reifydb_codec::key::{encode_bytes, serializer::KeySerializer};
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -74,19 +74,6 @@ fn decimal_sorts_by_value_not_by_text() {
 	assert!(enc_dec("0") < enc_dec("-0.1"));
 	assert!(enc_dec("-1") < enc_dec("-10"));
 	assert!(enc_dec("100") < enc_dec("99.9"), "must hold across a digit-count boundary");
-}
-
-#[test]
-fn int_uint_decimal_round_trip_the_awkward_cases() {
-	// ordering rewrites are worthless if a negative or a trailing-zero scale cannot be read back.
-	for s in ["0", "0.00", "1.0", "1.00", "-3.14159", "1e10", "-0.0001"] {
-		let b = enc_dec(s);
-		let mut d = KeyDeserializer::from_bytes(&b);
-		let want = Decimal::from_str(s).unwrap().fits(KEY_PRECISION.value(), KEY_SCALE.value()).unwrap();
-		let read = d.read_decimal().unwrap();
-		assert_eq!(read.scale(), KEY_SCALE.value(), "decimal {s}");
-		assert_eq!(read.to_string(), want.to_string(), "decimal {s}");
-	}
 }
 
 fn versioned_uuid(n: u128, version: u128) -> Uuid {
@@ -220,18 +207,6 @@ fn every_value_type_encodes_descending() {
 				pair[1],
 				pair[0]
 			);
-		}
-	}
-}
-
-#[test]
-fn every_value_type_round_trips() {
-	// an ordering rewrite that cannot be read back loses data rather than mis-sorting it.
-	for (label, values) in ascending_samples() {
-		for value in &values {
-			let bytes = enc_value(value);
-			let mut d = KeyDeserializer::from_bytes(&bytes);
-			assert_eq!(&d.read_value().unwrap(), value, "{label}");
 		}
 	}
 }

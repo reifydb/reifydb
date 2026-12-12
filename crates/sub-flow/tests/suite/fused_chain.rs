@@ -246,7 +246,7 @@ impl OperatorMetadata for SymIds {
 		},
 		OperatorColumn {
 			name: "sym",
-			type_constraint: TypeConstraint::of(ValueType::DictionaryId),
+			type_constraint: TypeConstraint::of(ValueType::dictionary_id_bare(ValueType::Utf8)),
 			description: "the symbol as its dictionary entry id",
 			dictionary_of: None,
 		},

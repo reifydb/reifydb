@@ -105,7 +105,7 @@ fn a_list_argument_with_a_bad_item_fails_the_cast_and_inserts_nothing() {
 	let err = command(
 		&t,
 		"CALL app::add_all($ids)",
-		named(vec![("ids", Value::List(vec![Value::Int32(1), Value::Utf8("abc".to_string())]))]),
+		named(vec![("ids", Value::list_literal(vec![Value::Int32(1), Value::Utf8("abc".to_string())]))]),
 	)
 	.expect_err("utf8 item into list(int32) must fail");
 
@@ -132,7 +132,7 @@ fn a_for_loop_over_a_list_of_plain_values_runs_once_per_item() {
 	let frames = command(
 		&t,
 		"let $n = 0; for $v in $ids { $n = $n + 1 }; map { n: $n }",
-		named(vec![("ids", Value::List(vec![Value::Int32(10), Value::Int32(20), Value::Int32(30)]))]),
+		named(vec![("ids", Value::list_literal(vec![Value::Int32(10), Value::Int32(20), Value::Int32(30)]))]),
 	)
 	.expect("a loop over a list param must run");
 

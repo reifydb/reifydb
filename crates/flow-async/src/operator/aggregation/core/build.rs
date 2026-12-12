@@ -8,8 +8,11 @@ use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
 };
+use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::{
-	aggregate::{AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates},
+	aggregate::{
+		AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates, synthetic_aggregate_column_name,
+	},
 	compiler::operator::aggregate_validation::aggregate_call_diagnostic,
 	context::FlowContext,
 	operator::{layout_context, map::layout_column},
@@ -110,12 +113,42 @@ impl Aggregation {
 						&layout_ctx,
 					)
 				})
-				.collect(),
+				.collect::<Result<_, ValueError>>()?,
 			None => Vec::new(),
 		};
+		let output_types = match (&slot_kinds, slot_types.iter().cloned().collect::<Option<Vec<_>>>()) {
+			(Some(_), Some(types)) => {
+				let slot_layout =
+					RowLayout::overlay(types.into_iter().enumerate().map(|(slot, value_type)| {
+						(
+							synthetic_aggregate_column_name(slot),
+							FieldType {
+								value_type,
+								optional: true,
+								bytes_max: None,
+								dictionary_id: None,
+								sumtype: None,
+							},
+						)
+					}))?;
+				Some(outputs
+					.iter()
+					.map(|output| {
+						Ok(RowExpr::bind(output, &slot_layout, &layout_ctx)?
+							.field_type()?
+							.value_type)
+					})
+					.collect::<Result<Vec<_>, ValueError>>()?)
+			}
+			_ => None,
+		};
 		let aggregate_fields = aggregate_output_names.iter().enumerate().map(|(index, name)| {
-			let declared =
-				bare_outputs.as_ref().and_then(|bare| slot_types.get(bare[index]).cloned().flatten());
+			let declared = match &output_types {
+				Some(types) => types.get(index).cloned(),
+				None => bare_outputs
+					.as_ref()
+					.and_then(|bare| slot_types.get(bare[index]).cloned().flatten()),
+			};
 			let field_type = match declared {
 				Some(value_type) if value_type != ValueType::Any => FieldType {
 					value_type,

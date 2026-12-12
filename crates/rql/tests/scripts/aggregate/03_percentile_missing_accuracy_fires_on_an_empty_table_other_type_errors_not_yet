@@ -1,4 +1,4 @@
-# The same type errors pass on an empty table today; once the typed plan pass exists these must fail instead.
+# A missing accuracy is known at plan time, so it fails on an empty table; the other type errors wait for the typed plan pass.
 
 admin 'create table test::none_yet { g: int32, f: Option(float64), d: Option(duration), ts: Option(datetime) }'
 ---
@@ -17,13 +17,9 @@ query 'from test::none_yet aggregate { p: stats::approx_percentile(ts, 0.99, 0.0
 > +-----+-----+
 >
 
-query 'from test::none_yet aggregate { p: stats::approx_percentile(f, 0.99) } by { g }'
+query_fails 'from test::none_yet aggregate { p: stats::approx_percentile(f, 0.99) } by { g }'
 ---
-> +-----+-----+
-> |  g  |  p  |
-> +-----+-----+
-> +-----+-----+
->
+Error AGGREGATE_014
 
 query 'from test::none_yet aggregate { lat: stats::digest(d, 0.01) } by { g } aggregate { p: stats::approx_percentile(lat, 0.99, 0.01) } by { g }'
 ---

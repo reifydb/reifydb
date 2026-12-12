@@ -53,18 +53,18 @@ impl Batch {
 		let rows = rows
 			.into_iter()
 			.map(|values| {
-				Row::new(
+				Ok(Row::new(
 					Default::default(),
 					values.into_iter()
 						.enumerate()
 						.map(|(index, value)| match columns.get(index) {
 							Some((_, field_type)) => value.adopt(&field_type.value_type),
-							None => value,
+							None => Ok(value),
 						})
-						.collect(),
-				)
+						.collect::<Result<_, ValueError>>()?,
+				))
 			})
-			.collect::<Vec<_>>();
+			.collect::<Result<Vec<_>, ValueError>>()?;
 		let layout = RowLayout::overlay(columns)?;
 		reifydb_assertions! {
 			layout.assert_rows(&rows);

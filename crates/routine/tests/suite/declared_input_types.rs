@@ -128,9 +128,22 @@ fn ceil_floor_and_round_per_value_raise_when_the_result_outgrows_the_declared_pr
 }
 
 #[test]
-fn ceil_per_value_without_declared_types_keeps_the_value_precision() {
-	// A fallback that raised here would break every caller that does not fill the declared types yet.
-	assert_eq!(value_form(&Ceil::new(), &[], &[decimal("9.99")]), Ok(decimal("10.00")));
+fn ceil_floor_and_round_per_value_without_declared_types_widen_by_one_digit_for_the_carry() {
+	// An inferred precision is no user contract, so the carry must widen it by one digit instead of raising.
+	let cases: [(&dyn Function, &str, &str); 3] =
+		[(&Ceil::new(), "9.99", "10.00"), (&Floor::new(), "-9.99", "-10.00"), (&Round::new(), "9.99", "10.00")];
+	for (function, input, expected) in cases {
+		let answer = value_form(function, &[], &[decimal(input)]).expect("the carry fits one more digit");
+		assert_eq!(answer, decimal(expected), "{input}");
+		assert_eq!(answer.get_type(), decimal_type(4, 2), "{input}");
+	}
+	let none_digits = [decimal("9.99"), Value::none_of(ValueType::Int32)];
+	let answer = value_form(&Round::new(), &[], &none_digits).expect("a none digit count answers a none");
+	assert_eq!(
+		format!("{answer:?}"),
+		format!("{:?}", Value::none_of(decimal_type(4, 2))),
+		"a none digit count widens like a value"
+	);
 }
 
 #[test]
@@ -160,7 +173,7 @@ fn a_decimal_multiply_per_value_has_the_result_type_of_the_column_form() {
 fn a_decimal_multiply_per_value_computes_the_value_of_the_column_form() {
 	// A native kernel that skipped the fit to the result type would answer other digits than the column form.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
-	let _column = column_answers(&["Ok(Decimal(Decimal { unscaled: 3375, scale: 3 }))"]);
+	let _column = column_answers(&["Ok(Decimal(Decimal { unscaled: 3375, scale: 3, precision: 7 }))"]);
 	let declared = [bare(decimal_type(3, 1)), bare(decimal_type(4, 2))];
 	let args = [decimal("1.5"), decimal("2.25")];
 	let answered = value_form(&Mul::new(), &declared, &args).expect("the product fits");
@@ -205,8 +218,8 @@ fn min_and_max_per_row_finalize_with_the_declared_decimal_precision() {
 	// Without the declared type the first value sets the type, and a decimal value reports the widest precision.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 }))])",
-		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 325, scale: 2 }))])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2, precision: 10 }))])",
+		"(TypeSpec { value_type: Decimal { precision: Precision(10), scale: Scale(2) }, optional: false }, [(GroupId(0), Decimal(Decimal { unscaled: 325, scale: 2, precision: 10 }))])",
 	]);
 	let declared = bare(decimal_type(10, 2));
 	let values = [decimal("3.25"), decimal("1.50"), decimal("2.75")];
@@ -248,7 +261,7 @@ fn accumulators_per_row_without_declared_types_keep_the_type_of_no_input() {
 	// A caller that does not fill the declared types yet must keep the answers it has today.
 	assert_eq!(per_row(&Min::new(), &[], &[]).0, bare(ValueType::Float64));
 	assert_eq!(per_row(&Sum::new(), &[], &[]).0, bare(ValueType::Int128));
-	assert_eq!(per_row(&Min::new(), &[], &[decimal("1.50")]).0, bare(decimal_type(Precision::MAX.value(), 2)));
+	assert_eq!(per_row(&Min::new(), &[], &[decimal("1.50")]).0, bare(decimal_type(3, 2)));
 }
 
 #[test]
@@ -257,16 +270,12 @@ fn stats_digest_per_row_finalizes_with_the_declared_digest_type_when_no_row_arri
 	// type.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"(TypeSpec { value_type: Digest { inner: Duration, accuracy: 30000 }, optional: false }, [])",
+		"(TypeSpec { value_type: Digest { inner: TypeSpec { value_type: Duration, optional: false }, accuracy: 30000 }, optional: false }, [])",
 	]);
-	let declared = bare(ValueType::Digest {
-		inner: Box::new(ValueType::Duration),
-		accuracy: 30000,
-	});
+	let declared = bare(ValueType::digest(ValueType::Duration, 30000));
 	let finalized = per_row(&StatsDigest::new(), slice::from_ref(&declared), &[]);
 	assert_eq!(finalized, (declared.clone(), Vec::new()));
 	assert_eq!(format!("{finalized:?}"), column_answer());
-	assert_eq!(per_row(&StatsDigest::new(), &[], &[]).0, optional(ValueType::Any));
 }
 
 #[test]

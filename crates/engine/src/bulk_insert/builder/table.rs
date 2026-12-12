@@ -56,6 +56,7 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 		..
 	} = check_rows::<V>(
 		&Checks {
+			namespace: namespace.name(),
 			name: &table.name,
 			columns: &table.columns,
 			auto_increment: true,

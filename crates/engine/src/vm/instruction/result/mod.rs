@@ -9,7 +9,10 @@ use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, value_type::field::FieldType},
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Variable, ValueError> {
@@ -20,8 +23,15 @@ pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Varia
 		(0..names.len()).map(|index| column_type(rows.iter().map(|row| &row[index]))).collect();
 	let rows = rows
 		.into_iter()
-		.map(|row| overlay_row(row.into_iter().zip(&types).map(|(value, ty)| value.adopt(&ty.value_type))))
-		.collect::<Vec<_>>();
+		.map(|row| {
+			Ok(overlay_row(
+				row.into_iter()
+					.zip(&types)
+					.map(|(value, ty)| value.adopt(&ty.value_type))
+					.collect::<Result<Vec<_>, ValueError>>()?,
+			))
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
 	let layout = RowLayout::overlay(names.iter().map(|name| name.to_string()).zip(types))?;
 	reifydb_assertions! {
 		layout.assert_rows(&rows);
@@ -40,7 +50,16 @@ fn column_type<'a>(values: impl Iterator<Item = &'a Value>) -> FieldType {
 				none_of.get_or_insert_with(|| inner.clone());
 			}
 			other => {
-				found.get_or_insert_with(|| other.get_type());
+				let value_type = other.get_type();
+				found = Some(match found {
+					Some(
+						widest @ ValueType::Decimal {
+							..
+						},
+					) if matches!(value_type, ValueType::Decimal { .. }) => ValueType::promote(widest, value_type),
+					Some(first) => first,
+					None => value_type,
+				});
 			}
 		}
 	}

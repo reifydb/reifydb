@@ -99,7 +99,7 @@ pub fn render_value_type(ty: &ValueType, object: &str) -> Result<String, ExportE
 			scale,
 		} => format!("decimal({},{})", precision, scale),
 		ValueType::Any
-		| ValueType::DictionaryId
+		| ValueType::DictionaryId(_)
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_)

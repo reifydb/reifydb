@@ -27,10 +27,10 @@ pub fn named_as(name: &str, value: Value) -> Params {
 }
 
 pub fn list_of_records(rows: Vec<Vec<(&str, Value)>>) -> Value {
-	Value::List(
+	Value::list_literal(
 		rows.into_iter()
 			.map(|fields| {
-				Value::Record(
+				Value::record_literal(
 					fields.into_iter().map(|(name, value)| (name.to_string(), value)).collect(),
 				)
 			})

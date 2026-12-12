@@ -58,7 +58,7 @@ fn a_list_carries_its_element_type_as_a_single_underlying_object() {
 
 #[test]
 fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
-	let ty = bare(ValueType::Tuple(vec![bare(ValueType::Int32), bare(ValueType::Utf8), option(ValueType::Bool)]));
+	let ty = bare(ValueType::tuple(vec![bare(ValueType::Int32), bare(ValueType::Utf8), option(ValueType::Bool)]));
 	assert_eq!(
 		to_json(&ty),
 		json!({
@@ -74,7 +74,7 @@ fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
 
 #[test]
 fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
-	let ty = bare(ValueType::Record(vec![
+	let ty = bare(ValueType::record(vec![
 		("id".to_string(), bare(ValueType::Int32)),
 		("label".to_string(), option(ValueType::Utf8)),
 	]));
@@ -119,7 +119,7 @@ fn every_type_the_wire_can_carry_survives_a_round_trip() {
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::decimal(Precision::new(76), Scale::new(76)),
 		ValueType::Any,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 	] {
 		round_trip(bare(ty));
 	}
@@ -128,9 +128,9 @@ fn every_type_the_wire_can_carry_survives_a_round_trip() {
 #[test]
 fn the_wrapping_types_survive_a_round_trip_including_nested_ones() {
 	round_trip(option(ValueType::Int32));
-	round_trip(bare(ValueType::List(Box::new(option(ValueType::Int32)))));
-	round_trip(bare(ValueType::Tuple(vec![bare(ValueType::Int32), option(ValueType::Utf8)])));
-	round_trip(bare(ValueType::Record(vec![
+	round_trip(bare(ValueType::list(option(ValueType::Int32))));
+	round_trip(bare(ValueType::tuple(vec![bare(ValueType::Int32), option(ValueType::Utf8)])));
+	round_trip(bare(ValueType::record(vec![
 		("a".to_string(), bare(ValueType::Int32)),
 		("b".to_string(), bare(ValueType::list_of(ValueType::Utf8))),
 	])));

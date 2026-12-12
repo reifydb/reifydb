@@ -39,14 +39,8 @@ fn test_not_found() {
 #[test]
 fn test_digest_column_type_round_trips() {
 	let mut txn = create_test_admin_transaction();
-	let plain = ValueType::Digest {
-		inner: Box::new(ValueType::Duration),
-		accuracy: 10_000,
-	};
-	let optional = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 12_500,
-	};
+	let plain = ValueType::digest(ValueType::Duration, 10_000);
+	let optional = ValueType::digest(ValueType::Float64, 12_500);
 	create_test_column(&mut txn, "plain", TypeConstraint::of(plain.clone()), vec![]);
 	create_test_column(&mut txn, "optional", TypeConstraint::optional_of(optional.clone()), vec![]);
 

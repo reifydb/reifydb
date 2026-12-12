@@ -104,6 +104,7 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 		..
 	} = check_rows::<V>(
 		&Checks {
+			namespace: namespace.name(),
 			name: &ringbuffer.name,
 			columns: &ringbuffer.columns,
 			auto_increment: false,

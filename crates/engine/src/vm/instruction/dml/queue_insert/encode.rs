@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use postcard::to_stdvec;
 use reifydb_codec::{
 	key::serializer::KeySerializer,
 	row::{
@@ -25,7 +24,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	partition::{QueuePlacement, partition_value},
-	value::key::{extend_stored_key, stored_key_base_type},
+	value::key::extend_stored_key,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
@@ -34,7 +33,12 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	reifydb_assertions, return_error,
-	value::{Value, datetime::DateTime, partition::Partition, value_type::ValueType},
+	value::{
+		Value,
+		datetime::DateTime,
+		partition::{Partition, extend_hash_key},
+		value_type::ValueType,
+	},
 };
 
 use crate::{
@@ -207,7 +211,7 @@ fn statement_key_bytes(layout: &RowLayout, input: &[Row]) -> Result<Vec<Vec<u8>>
 		.user_columns()
 		.find(|column| column.name == QUEUE_DEDUPLICATION_KEY_FIELD)
 		.ok_or_else(|| internal_error!("queue insert reads no {} column", QUEUE_DEDUPLICATION_KEY_FIELD))?;
-	let base_type = stored_key_base_type(&column.field_type.value_type);
+	let base_type = column.field_type.value_type;
 	let postcard = matches!(
 		base_type,
 		ValueType::Digest { .. } | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)
@@ -218,9 +222,7 @@ fn statement_key_bytes(layout: &RowLayout, input: &[Row]) -> Result<Vec<Vec<u8>>
 			let mut key = KeySerializer::new();
 			match postcard {
 				true => {
-					key.extend_bytes(
-						to_stdvec(&value).expect("postcard serialization of a Value is total"),
-					);
+					key.extend_bytes(extend_hash_key(&value, Vec::new()));
 				}
 				false => extend_stored_key(&mut key, &value, &base_type)?,
 			}

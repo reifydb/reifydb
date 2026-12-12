@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	dictionary::{DictionaryEntryId, DictionaryId},
 	row_number::RowNumber,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use vortex_array::ArrayRef as VortexArrayRef;
 
@@ -188,16 +188,23 @@ fn a_read_dictionary_column_keeps_its_dictionary_id() {
 	// A layout that drops the dictionary id would leave readers unable to resolve the entries back to values.
 	let d_field_type = FieldType {
 		dictionary_id: Some(DictionaryId(42)),
-		..field_type(ValueType::DictionaryId, false)
+		..field_type(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)), false)
 	};
 	let mut writer = ColumnWriter::new(&d_field_type);
 	for entry in [DictionaryEntryId::U32(1), DictionaryEntryId::U32(2), DictionaryEntryId::U32(3)] {
-		writer.append_value(Value::DictionaryId(entry)).unwrap();
+		writer.append_value(Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))).unwrap();
 	}
-	let d_col = ColumnChunks::single(ValueType::DictionaryId, false, d_field_type, writer.finish());
+	let d_col = ColumnChunks::single(
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		false,
+		d_field_type,
+		writer.finish(),
+	);
 	let a_col = single(ValueType::Int32, int32s(&[0, 1, 2]));
-	let mut schema_entries: Vec<(String, ValueType, bool)> =
-		vec![("a".to_string(), ValueType::Int32, false), ("d".to_string(), ValueType::DictionaryId, false)];
+	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![
+		("a".to_string(), ValueType::Int32, false),
+		("d".to_string(), ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)), false),
+	];
 	let mut block_chunks: Vec<ColumnChunks> = vec![a_col, d_col];
 	for (entry, chunk) in system_chunked(3) {
 		schema_entries.push(entry);
@@ -211,7 +218,13 @@ fn a_read_dictionary_column_keeps_its_dictionary_id() {
 	assert_eq!(batch.len(), 3);
 	let d_column = layout.columns().iter().find(|column| column.name == "d").unwrap();
 	assert_eq!(d_column.field_type.dictionary_id, Some(DictionaryId(42)));
-	assert_eq!(cell(&layout, &batch[0], "d"), Value::DictionaryId(DictionaryEntryId::U32(1)));
-	assert_eq!(cell(&layout, &batch[2], "d"), Value::DictionaryId(DictionaryEntryId::U32(3)));
+	assert_eq!(
+		cell(&layout, &batch[0], "d"),
+		Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8))
+	);
+	assert_eq!(
+		cell(&layout, &batch[2], "d"),
+		Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8))
+	);
 	assert!(reader.next().is_none());
 }

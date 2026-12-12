@@ -26,7 +26,7 @@ fn to_json(value: &Value) -> String {
 		Value::Uint128(u) => u.to_string(),
 		Value::Decimal(d) => d.to_string(),
 		Value::Utf8(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
-		Value::Enum(v) => format!("\"{}\"", v.variant.replace('\\', "\\\\").replace('"', "\\\"")),
+		Value::Enum(v, _) => format!("\"{}\"", v.variant.replace('\\', "\\\\").replace('"', "\\\"")),
 		Value::Uuid4(u) => format!("\"{}\"", u),
 		Value::Uuid7(u) => format!("\"{}\"", u),
 		Value::IdentityId(id) => format!("\"{}\"", id),
@@ -35,19 +35,19 @@ fn to_json(value: &Value) -> String {
 		Value::Time(t) => format!("\"{}\"", t),
 		Value::Duration(d) => format!("\"{}\"", d.to_iso_string()),
 		Value::Blob(b) => format!("\"{}\"", b),
-		Value::DictionaryId(id) => format!("\"{}\"", id),
+		Value::DictionaryId(id, _) => format!("\"{}\"", id),
 		Value::Type(t) => format!("\"{}\"", t),
 		Value::Digest(_) => format!("\"{}\"", value),
 		Value::Any(v) => to_json(v),
-		Value::List(items) => {
+		Value::List(items, _) => {
 			let inner: Vec<String> = items.iter().map(to_json).collect();
 			format!("[{}]", inner.join(", "))
 		}
-		Value::Tuple(items) => {
+		Value::Tuple(items, _) => {
 			let inner: Vec<String> = items.iter().map(to_json).collect();
 			format!("[{}]", inner.join(", "))
 		}
-		Value::Record(fields) => {
+		Value::Record(fields, _) => {
 			let inner: Vec<String> = fields
 				.iter()
 				.map(|(k, v)| {

@@ -46,7 +46,7 @@ fn is_record_list(value: &Value) -> bool {
 	while let Value::Any(inner) = value {
 		value = inner;
 	}
-	matches!(value, Value::List(items) if items.iter().all(|item| matches!(item, Value::Record(_))))
+	matches!(value, Value::List(items, _) if items.iter().all(|item| matches!(item, Value::Record(..))))
 }
 
 fn row_scalar(answered: Variable) -> Result<Variable, ValueError> {

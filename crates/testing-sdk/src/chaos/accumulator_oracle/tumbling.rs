@@ -16,7 +16,7 @@ use reifydb_flow_async::window::{
 	span::WindowSpan,
 };
 use reifydb_sdk::flow::operator::{
-	column::{row::Row, sink::in_process::InProcessRowSink},
+	column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 	view::in_process::InProcessColumnsView,
 	windowed::operator::{Contribution, Contributions, WindowedOperator},
 };
@@ -101,10 +101,11 @@ where
 
 pub(crate) fn materialize_outputs<O: Row>(
 	outputs: impl Iterator<Item = O>,
+	declared: &[OperatorColumn],
 	now: DateTime,
 	output_key_columns: &[String],
 ) -> MaterializedView {
-	let mut sink = InProcessRowSink::new(<O as Row>::COLUMNS, 0).expect("output sink");
+	let mut sink = InProcessRowSink::new(<O as Row>::COLUMNS, declared, 0).expect("output sink");
 	let mut row_numbers: Vec<RowNumber> = Vec::new();
 	let mut count = 0u64;
 	for output in outputs {
@@ -117,7 +118,7 @@ pub(crate) fn materialize_outputs<O: Row>(
 	}
 	let times = vec![now; row_numbers.len()];
 	let rows = sink.finish(row_numbers, &times).expect("finish sink");
-	let layout = sink_layout(<O as Row>::COLUMNS).expect("sink layout");
+	let layout = sink_layout(<O as Row>::COLUMNS, declared).expect("sink layout");
 	let change =
 		Change::from_flow(OperatorId(0), ChangeVersion::from(CommitVersion(0)), vec![Diff::insert(rows)], now);
 	materialize_history(&[change], Some(&layout), output_key_columns)

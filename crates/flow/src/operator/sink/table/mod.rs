@@ -57,6 +57,7 @@ const CREATED_AT_CACHE_CAPACITY: usize = 16_384;
 pub struct TableSink {
 	operator: OperatorId,
 	view: View,
+	object: String,
 	storage: StorageId,
 	shape: RowShape,
 	sort: Vec<ViewSortKey>,
@@ -69,7 +70,7 @@ pub struct TableSink {
 }
 
 impl TableSink {
-	pub fn new(operator: OperatorId, view: View, runtime_context: RuntimeContext) -> Self {
+	pub fn new(operator: OperatorId, view: View, object: String, runtime_context: RuntimeContext) -> Self {
 		let storage = view.storage_id();
 		let shape = row_shape_from_columns(RowFamily::Table, view.columns());
 		let sort = view.sort().to_vec();
@@ -77,6 +78,7 @@ impl TableSink {
 		Self {
 			operator,
 			view,
+			object,
 			storage,
 			shape,
 			sort,
@@ -190,7 +192,7 @@ impl TableSink {
 		if post.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(layout, post, self.view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(&self.object, layout, post, self.view.columns(), &self.runtime_context)?;
 		let dict_encoded = dictionary_encode_view_columns(txn, self.view.columns(), &rows.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
 		let row_count = source.len();
@@ -231,8 +233,8 @@ impl TableSink {
 		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let rows_pre = sink_rows(layout, pre, self.view.columns(), &self.runtime_context)?;
-		let rows_post = sink_rows(layout, post, self.view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(&self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows_post = sink_rows(&self.object, layout, post, self.view.columns(), &self.runtime_context)?;
 		let dict_pre = if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,
@@ -365,7 +367,7 @@ impl TableSink {
 		if pre.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(&self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
 		let dict_encoded = dictionary_lookup_view_columns(txn, self.view.columns(), &rows.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
 		let row_count = source.len();

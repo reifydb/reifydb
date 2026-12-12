@@ -6,6 +6,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::LazyFragment,
 	value::{
+		constraint::precision::Precision,
 		decimal::{Decimal, unscaled},
 		number::safe::convert::SafeConvert,
 		value_type::{ValueType, get::GetType},
@@ -49,8 +50,7 @@ impl<T: GetType> GetType for Fit<T> {
 
 impl SafeConvert<Decimal> for Fit<Decimal> {
 	fn checked_convert(self) -> Option<Decimal> {
-		let rounded = self.value.round_to_scale(self.scale)?;
-		(rounded.digits() <= self.precision).then_some(rounded)
+		self.value.round_to_scale(self.scale)?.fits(self.precision, self.scale)
 	}
 
 	fn saturating_convert(self) -> Decimal {
@@ -60,7 +60,8 @@ impl SafeConvert<Decimal> for Fit<Decimal> {
 			None if self.value.is_negative() => bound.wrapping_neg(),
 			None => bound,
 		};
-		Decimal::from_parts(unscaled, self.scale).expect("a clamped value is a decimal")
+		Decimal::from_parts(unscaled, self.scale, Precision::new(self.precision))
+			.expect("a clamped value is a decimal")
 	}
 
 	fn wrapping_convert(self) -> Decimal {

@@ -7,6 +7,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
+		constraint::precision::Precision,
 		value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 	},
 };
@@ -29,6 +30,23 @@ pub(crate) fn declared_value_type(ctx: &FunctionContext, argument_index: usize, 
 			},
 		) => declared.clone(),
 		_ => own,
+	}
+}
+
+pub(crate) fn rounded_value_type(ctx: &FunctionContext, argument_index: usize, value: &Value) -> ValueType {
+	let declared = matches!(
+		ctx.input_types.get(argument_index).map(|spec| &spec.value_type),
+		Some(ValueType::Decimal { .. })
+	);
+	match declared_value_type(ctx, argument_index, value) {
+		ValueType::Decimal {
+			precision,
+			scale,
+		} if !declared => ValueType::Decimal {
+			precision: Precision::new(precision.value().saturating_add(1).min(Precision::MAX.value())),
+			scale,
+		},
+		other => other,
 	}
 }
 

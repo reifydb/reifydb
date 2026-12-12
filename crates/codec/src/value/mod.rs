@@ -10,6 +10,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		blob::Blob,
+		constraint::precision::Precision,
 		date::Date,
 		datetime::DateTime,
 		decimal::Decimal,
@@ -22,14 +23,15 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
+		value_type::{ValueType, interned::TypeRef},
 	},
 };
 
 use crate::{
 	error::{DecodeError, EncodeError},
 	reader::Reader,
-	tag::ValueKind,
-	typeinfo::{decode_value_type, encode_value_type},
+	tag::{TypeTag, ValueKind},
+	typeinfo::{decode_type_children, decode_value_type, encode_type_children, encode_value_type},
 };
 
 pub fn encode_value(value: &Value) -> Result<Vec<u8>, EncodeError> {
@@ -53,7 +55,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Int64(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int128(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Utf8(s) => encode_len_prefixed(s.as_bytes(), buf),
-		Value::Enum(value) => {
+		Value::Enum(value, _) => {
 			encode_len_prefixed(value.r#enum.as_bytes(), buf);
 			encode_len_prefixed(value.variant.as_bytes(), buf);
 		}
@@ -71,40 +73,46 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Uuid7(u) => buf.extend_from_slice(u.to_le_bytes().as_ref()),
 		Value::Blob(b) => encode_len_prefixed(b.as_bytes(), buf),
 		Value::Decimal(v) => {
+			buf.push(v.precision().value());
 			buf.push(v.scale());
 			buf.extend_from_slice(&v.unscaled().to_le_bytes());
 		}
 		Value::Any(inner) => encode_value_into(inner, buf)?,
-		Value::DictionaryId(id) => match id {
-			DictionaryEntryId::U8(v) => {
-				buf.push(1);
-				buf.extend_from_slice(&v.to_le_bytes());
+		Value::DictionaryId(id, decoded) => {
+			encode_type_children(&ValueType::DictionaryId(*decoded), buf)?;
+			match id {
+				DictionaryEntryId::U8(v) => {
+					buf.push(1);
+					buf.extend_from_slice(&v.to_le_bytes());
+				}
+				DictionaryEntryId::U16(v) => {
+					buf.push(2);
+					buf.extend_from_slice(&v.to_le_bytes());
+				}
+				DictionaryEntryId::U32(v) => {
+					buf.push(4);
+					buf.extend_from_slice(&v.to_le_bytes());
+				}
+				DictionaryEntryId::U64(v) => {
+					buf.push(8);
+					buf.extend_from_slice(&v.to_le_bytes());
+				}
+				DictionaryEntryId::U128(v) => {
+					buf.push(16);
+					buf.extend_from_slice(&v.to_le_bytes());
+				}
 			}
-			DictionaryEntryId::U16(v) => {
-				buf.push(2);
-				buf.extend_from_slice(&v.to_le_bytes());
-			}
-			DictionaryEntryId::U32(v) => {
-				buf.push(4);
-				buf.extend_from_slice(&v.to_le_bytes());
-			}
-			DictionaryEntryId::U64(v) => {
-				buf.push(8);
-				buf.extend_from_slice(&v.to_le_bytes());
-			}
-			DictionaryEntryId::U128(v) => {
-				buf.push(16);
-				buf.extend_from_slice(&v.to_le_bytes());
-			}
-		},
+		}
 		Value::Type(ty) => encode_value_type(ty, buf)?,
-		Value::List(items) | Value::Tuple(items) => {
+		Value::List(items, _) | Value::Tuple(items, _) => {
+			encode_type_children(&value.get_type(), buf)?;
 			buf.extend_from_slice(&(items.len() as u32).to_le_bytes());
 			for item in items {
 				encode_value_into(item, buf)?;
 			}
 		}
-		Value::Record(fields) => {
+		Value::Record(fields, types) => {
+			encode_type_children(&ValueType::Record(*types), buf)?;
 			buf.extend_from_slice(&(fields.len() as u32).to_le_bytes());
 			for (key, field_value) in fields {
 				encode_len_prefixed(key.as_bytes(), buf);
@@ -181,16 +189,21 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Uuid7 => Ok(Value::Uuid7(Uuid7::read_le(r.take(Uuid7::ENCODED_SIZE)?))),
 		ValueKind::Blob => Ok(Value::Blob(Blob::new(decode_len_prefixed_bytes(r)?.to_vec()))),
 		ValueKind::Decimal => {
+			let precision = r.u8()?;
 			let scale = r.u8()?;
 			let unscaled = decode_i256(r)?;
-			Decimal::from_parts(unscaled, scale).map(Value::Decimal).ok_or_else(|| {
+			let checked = Precision::try_new(precision).map_err(|error| {
+				DecodeError::InvalidData(format!("invalid precision {precision}: {error}"))
+			})?;
+			Decimal::from_parts(unscaled, scale, checked).map(Value::Decimal).ok_or_else(|| {
 				DecodeError::InvalidData(format!(
-					"decimal {unscaled} at scale {scale} exceeds 76 digits"
+					"decimal {unscaled} at scale {scale} exceeds precision {precision}"
 				))
 			})
 		}
 		ValueKind::Any => Ok(Value::Any(Box::new(decode_value_from(r)?))),
 		ValueKind::DictionaryId => {
+			let decoded = decode_composite_type(kind, r)?;
 			let width = r.u8()?;
 			let id = match width {
 				1 => DictionaryEntryId::U8(r.u8()?),
@@ -204,23 +217,30 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 					)));
 				}
 			};
-			Ok(Value::DictionaryId(id))
+			Ok(Value::DictionaryId(id, decoded))
 		}
 		ValueKind::Type => Ok(Value::Type(decode_value_type(r)?)),
-		ValueKind::List => Ok(Value::List(decode_value_sequence(r)?)),
-		ValueKind::Tuple => Ok(Value::Tuple(decode_value_sequence(r)?)),
+		ValueKind::List => {
+			let element = decode_composite_type(kind, r)?;
+			Ok(Value::List(decode_value_sequence(r)?, element))
+		}
+		ValueKind::Tuple => {
+			let elements = decode_composite_type(kind, r)?;
+			Ok(Value::Tuple(decode_value_sequence(r)?, elements))
+		}
 		ValueKind::Record => {
+			let types = decode_composite_type(kind, r)?;
 			let count = r.u32()?;
 			let mut fields = Vec::with_capacity((count as usize).min(4096));
 			for _ in 0..count {
 				let key = decode_len_prefixed_str(r)?.to_string();
 				fields.push((key, decode_value_from(r)?));
 			}
-			Ok(Value::Record(fields))
+			Ok(Value::Record(fields, types))
 		}
 		ValueKind::Enum => {
 			let r#enum = decode_len_prefixed_str(r)?.to_string();
-			Ok(Value::Enum(EnumVariant::new(r#enum, decode_len_prefixed_str(r)?)))
+			Ok(Value::enum_variant(EnumVariant::new(r#enum, decode_len_prefixed_str(r)?)))
 		}
 		ValueKind::Digest => Digest::decode(decode_len_prefixed_bytes(r)?)
 			.map(|digest| Value::Digest(Box::new(digest)))
@@ -232,6 +252,16 @@ fn decode_i256(r: &mut Reader) -> Result<I256, DecodeError> {
 	let mut bytes = [0u8; 32];
 	bytes.copy_from_slice(r.take(32)?);
 	Ok(I256::from_le_bytes(bytes))
+}
+
+fn decode_composite_type(kind: ValueKind, r: &mut Reader) -> Result<TypeRef, DecodeError> {
+	match decode_type_children(TypeTag::new(kind, false), r)? {
+		ValueType::DictionaryId(inner)
+		| ValueType::List(inner)
+		| ValueType::Record(inner)
+		| ValueType::Tuple(inner) => Ok(inner),
+		other => panic!("kind {kind:?} decoded as the non-composite type {other}"),
+	}
 }
 
 fn decode_value_sequence(r: &mut Reader) -> Result<Vec<Value>, DecodeError> {

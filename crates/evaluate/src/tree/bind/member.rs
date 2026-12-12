@@ -92,9 +92,9 @@ impl Binder<'_, '_> {
 			},
 		};
 		Ok(match value {
-			Value::List(items) => Some(items),
+			Value::List(items, _) => Some(items),
 			Value::Any(inner) => match *inner {
-				Value::List(items) => Some(items),
+				Value::List(items, _) => Some(items),
 				_ => None,
 			},
 			_ => None,
@@ -181,7 +181,7 @@ impl Binder<'_, '_> {
 				let mut items = Vec::with_capacity(columns.len());
 				for node in &columns {
 					items.push(decimal_unscaled(
-						&refit(constant_value(node)?, &node.shape),
+						&refit(constant_value(node)?, &node.shape)?,
 						precision,
 						scale,
 					)?);
@@ -195,7 +195,7 @@ impl Binder<'_, '_> {
 			Some(target) => {
 				let mut items = HashSet::with_capacity(columns.len());
 				for node in &columns {
-					items.insert(widen_value(refit(constant_value(node)?, &node.shape), &target)?);
+					items.insert(widen_value(refit(constant_value(node)?, &node.shape)?, &target)?);
 				}
 				Members::Values {
 					target,

@@ -15,6 +15,7 @@ use postcard::{from_bytes, to_allocvec};
 use super::*;
 use crate::value::{
 	blob::Blob,
+	constraint::precision::Precision,
 	date::Date,
 	datetime::DateTime,
 	decimal::Decimal,
@@ -31,25 +32,25 @@ use crate::value::{
 fn a_plain_none_adopts_the_slot_type() {
 	// A plain none entering a typed slot must become a none of that type, or the slot holds a none it does not
 	// declare.
-	assert_eq!(Value::none().adopt(&ValueType::Int32), Value::none_of(ValueType::Int32));
+	assert_eq!(Value::none().adopt(&ValueType::Int32).unwrap(), Value::none_of(ValueType::Int32));
 }
 
 #[test]
 fn a_typed_none_keeps_its_own_inner_type() {
 	// Adoption must never retype a typed none, otherwise a mismatched none silently passes as the slot type.
-	assert_eq!(Value::none_of(ValueType::Utf8).adopt(&ValueType::Int32), Value::none_of(ValueType::Utf8));
+	assert_eq!(Value::none_of(ValueType::Utf8).adopt(&ValueType::Int32).unwrap(), Value::none_of(ValueType::Utf8));
 }
 
 #[test]
 fn a_defined_value_is_left_alone_by_adopt() {
 	// Adoption only touches the plain none, so a defined value of another type must reach the type check unchanged.
-	assert_eq!(Value::Utf8("a".to_string()).adopt(&ValueType::Int32), Value::Utf8("a".to_string()));
+	assert_eq!(Value::Utf8("a".to_string()).adopt(&ValueType::Int32).unwrap(), Value::Utf8("a".to_string()));
 }
 
 #[test]
 fn adopting_into_an_any_slot_keeps_the_plain_none() {
 	// An Any slot has no narrower type to give, so the plain none must stay plain.
-	assert_eq!(Value::none().adopt(&ValueType::Any), Value::none());
+	assert_eq!(Value::none().adopt(&ValueType::Any).unwrap(), Value::none());
 }
 
 #[test]
@@ -312,18 +313,24 @@ fn test_value_every_arm_round_trips() {
 		Value::Uuid4(Uuid4(StdUuid::from_u128(4))),
 		Value::Uuid7(Uuid7(StdUuid::from_u128(77))),
 		Value::Blob(Blob::new(vec![1, 2, 3])),
-		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3).unwrap()),
+		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3, Precision::new(5)).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
-		Value::DictionaryId(DictionaryEntryId::U128(u128::MAX)),
-		Value::Type(ValueType::Record(vec![("k".to_string(), TypeSpec::bare(ValueType::Int32))])),
-		Value::List(vec![Value::Int32(1), Value::Utf8("x".to_string())]),
-		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
-		Value::Tuple(vec![
-			Value::Bool(true),
-			Value::None {
-				inner: ValueType::Any,
-			},
-		]),
+		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), TypeSpec::bare(ValueType::Utf8)),
+		Value::Type(ValueType::record(vec![("k".to_string(), TypeSpec::bare(ValueType::Int32))])),
+		Value::list(vec![Value::Int32(1), Value::Int32(2)], TypeSpec::bare(ValueType::Int32)),
+		Value::record(
+			vec![("k".to_string(), Value::Int64(9))],
+			vec![("k".to_string(), TypeSpec::bare(ValueType::Int64))],
+		),
+		Value::tuple(
+			vec![
+				Value::Bool(true),
+				Value::None {
+					inner: ValueType::Any,
+				},
+			],
+			vec![TypeSpec::bare(ValueType::Bool), TypeSpec::optional(ValueType::Any)],
+		),
 	];
 
 	let bytes = to_allocvec(&values).unwrap();
@@ -333,10 +340,94 @@ fn test_value_every_arm_round_trips() {
 
 #[test]
 fn dictionary_ids_order_by_number_then_width_consistent_with_equality() {
-	let id = |entry| Value::DictionaryId(entry);
+	let id = |entry| Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8));
 	assert_eq!(id(DictionaryEntryId::U64(1)).cmp(&id(DictionaryEntryId::U8(5))), Ordering::Less);
 	assert_eq!(id(DictionaryEntryId::U16(300)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Greater);
 	assert_ne!(id(DictionaryEntryId::U8(1)), id(DictionaryEntryId::U32(1)));
 	assert_eq!(id(DictionaryEntryId::U8(1)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Less);
 	assert_eq!(id(DictionaryEntryId::U32(1)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Equal);
+}
+
+#[test]
+fn an_empty_list_literal_takes_its_slot_element_type() {
+	// An empty list keeping element any would disagree with the list column it lands in.
+	let slot = ValueType::list_of(ValueType::Int64);
+	assert_eq!(Value::list_literal(vec![]).get_type(), ValueType::list_of(ValueType::Any));
+	assert_eq!(Value::list_literal(vec![]).adopt(&slot).unwrap().get_type(), slot);
+	let held = Value::list_literal(vec![Value::Int8(1)]).adopt(&slot).unwrap();
+	assert_eq!(held.get_type(), ValueType::list_of(ValueType::Int8));
+}
+
+#[test]
+fn a_decimal_adopts_the_slot_precision_and_scale() {
+	// A decimal read back from key bytes at max precision must regain its column type, or it disagrees with the
+	// column.
+	let slot = ValueType::decimal(Precision::new(10), Scale::new(2));
+	let read_back = Value::Decimal(Decimal::from_parts(I256::new(15), 1, Precision::MAX).unwrap());
+	let adopted = read_back.adopt(&slot).unwrap();
+	assert_eq!(adopted.get_type(), slot);
+	assert_eq!(adopted, Value::Decimal(Decimal::parse("1.50").unwrap()));
+}
+
+#[test]
+fn a_decimal_wider_than_the_slot_is_refused_by_adopt() {
+	// Adoption must never truncate digits or scale to force a decimal into a narrower slot.
+	let slot = ValueType::decimal(Precision::new(4), Scale::new(2));
+	assert!(Value::Decimal(Decimal::parse("123.4").unwrap()).adopt(&slot).is_err());
+	assert!(Value::Decimal(Decimal::parse("1.234").unwrap()).adopt(&slot).is_err());
+}
+
+#[test]
+fn a_list_record_and_tuple_whose_items_fit_take_the_slot_type() {
+	// A container keeping its literal type in a typed column gets another key type prefix and sorts apart from its
+	// peers.
+	let pair = ValueType::tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]);
+	let list_slot = ValueType::list(TypeSpec::bare(pair));
+	let list = Value::list_literal(vec![Value::none_of(pair)]);
+	assert_ne!(list.get_type(), list_slot);
+	assert_eq!(list.adopt(&list_slot).unwrap().get_type(), list_slot);
+
+	let record_slot = ValueType::record(vec![("a".to_string(), TypeSpec::optional(ValueType::Int32))]);
+	let record = Value::record_literal(vec![("a".to_string(), Value::Int32(1))]);
+	assert_eq!(record.adopt(&record_slot).unwrap().get_type(), record_slot);
+
+	let tuple = Value::tuple_literal(vec![Value::none(), Value::utf8("a")]);
+	let adopted = tuple.adopt(&pair).unwrap();
+	assert_eq!(adopted.get_type(), pair);
+	let Value::Tuple(elements, _) = &adopted else {
+		panic!("adopt must keep a tuple a tuple");
+	};
+	assert_eq!(elements[0].get_type(), ValueType::Int32);
+}
+
+#[test]
+fn a_nested_decimal_takes_the_slot_precision() {
+	// A decimal inside a container must regain its declared precision too, or equal values encode to different
+	// keys.
+	let decimal = ValueType::decimal(Precision::new(10), Scale::new(2));
+	let slot = ValueType::list(TypeSpec::bare(ValueType::tuple(vec![TypeSpec::bare(decimal)])));
+	let read_back = Value::Decimal(Decimal::from_parts(I256::new(15), 1, Precision::MAX).unwrap());
+	let adopted = Value::list_literal(vec![Value::tuple_literal(vec![read_back])]).adopt(&slot).unwrap();
+	assert_eq!(adopted.get_type(), slot);
+	let Value::List(items, _) = adopted else {
+		panic!("adopt must keep a list a list");
+	};
+	let Value::Tuple(elements, _) = &items[0] else {
+		panic!("adopt must keep a tuple a tuple");
+	};
+	assert_eq!(elements[0].get_type(), decimal);
+}
+
+#[test]
+fn a_container_item_that_cannot_take_the_slot_type_is_an_error() {
+	// A nested decimal wider than its slot must fail the write, never be stored truncated or under its own type.
+	let slot = ValueType::list(TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(2))));
+	let wide = Value::list_literal(vec![Value::Decimal(Decimal::parse("123.4").unwrap())]);
+	assert!(wide.adopt(&slot).is_err());
+	let record_slot = ValueType::record(vec![(
+		"a".to_string(),
+		TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(2))),
+	)]);
+	let record = Value::record_literal(vec![("a".to_string(), Value::Decimal(Decimal::parse("1.234").unwrap()))]);
+	assert!(record.adopt(&record_slot).is_err());
 }

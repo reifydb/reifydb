@@ -39,7 +39,7 @@ impl<'a> Vm<'a> {
 
 	pub(crate) fn exec_unary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
 		let operand = self.pop_operand()?;
-		self.exec_bound_op(op, vec![operand, (Value::none(), FieldType::optional_any())], statement)
+		self.exec_bound_op(op, vec![operand], statement)
 	}
 
 	pub(crate) fn exec_bound_op(

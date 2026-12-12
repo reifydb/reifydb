@@ -68,6 +68,7 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
 	expression::{
 		Expression,
+		constant::ConstantExpression,
 		reference::{CallExpression, ColumnExpression, IdentExpression},
 	},
 	interface::{
@@ -84,7 +85,7 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::datetime::DateTime;
+use reifydb_value::value::{datetime::DateTime, value_type::field::FieldType};
 
 use super::*;
 use crate::{
@@ -580,7 +581,7 @@ fn untyped_summing_window(operator: u64) -> WindowOperator {
 	.expect("the untyped summing window must build")
 }
 
-fn aggregate_fields(operator: &WindowOperator) -> Vec<reifydb_value::value::value_type::field::FieldType> {
+fn aggregate_fields(operator: &WindowOperator) -> Vec<FieldType> {
 	HostOperator::output_layout(operator)
 		.unwrap()
 		.expect("a window declares its output")
@@ -593,10 +594,37 @@ fn aggregate_fields(operator: &WindowOperator) -> Vec<reifydb_value::value::valu
 fn an_aggregate_whose_type_is_unknown_is_declared_optional_any() {
 	// An aggregate can emit none; declaring its unknown-typed output non-optional puts a none into a slot that
 	// refuses it.
-	assert_eq!(
-		aggregate_fields(&untyped_summing_window(1)),
-		vec![reifydb_value::value::value_type::field::FieldType::optional_any()]
-	);
+	assert_eq!(aggregate_fields(&untyped_summing_window(1)), vec![FieldType::optional_any()]);
+}
+
+#[test]
+fn an_aggregate_of_a_constant_keeps_its_exact_type_without_a_parent_layout() {
+	// Binding nothing without a parent layout typed sum(1) as Any, so the sink lost the type it checks against.
+	let window = WindowOperator::new(WindowConfig {
+		parent_layout: None,
+		operator: OperatorId(2),
+		kind: WindowKind::Tumbling {
+			size: WindowSize::Duration(Duration::from_seconds(10).unwrap()),
+		},
+		group_by: Vec::new(),
+		aggregations: vec![Expression::Call(CallExpression {
+			func: IdentExpression(Fragment::internal("math::sum")),
+			args: vec![Expression::Constant(ConstantExpression::Number {
+				fragment: Fragment::internal("1"),
+			})],
+			fragment: Fragment::internal("math::sum"),
+			full_fragment: Fragment::internal("math::sum"),
+		})],
+		runtime_context: RuntimeContext::testing(0, 1),
+		routines: in_process_functions_default(Routines::builder()).configure(),
+		drop: None,
+		immutable: None,
+		ctx: Arc::new(FlowContext::default()),
+	})
+	.expect("the constant summing window must build");
+	let fields = aggregate_fields(&window);
+	assert_eq!(fields.len(), 1);
+	assert!(fields[0].optional && fields[0].value_type != ValueType::Any, "{:?}", fields[0]);
 }
 
 #[test]

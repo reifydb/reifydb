@@ -19,7 +19,10 @@ fn engine() -> TestEngine {
 }
 
 fn keys(ks: &[u16]) -> Params {
-	Params::from(HashMap::from([("ks".to_string(), Value::List(ks.iter().copied().map(Value::Uint16).collect()))]))
+	Params::from(HashMap::from([(
+		"ks".to_string(),
+		Value::list_literal(ks.iter().copied().map(Value::Uint16).collect()),
+	)]))
 }
 
 fn open(t: &TestEngine, rql: &str, params: Params) -> CommandTransaction {

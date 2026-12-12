@@ -1,33 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{f32::consts::PI, f64::consts::E};
-
 use reifydb_codec::key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer};
-use reifydb_value::value::{date::Date, datetime::DateTime, duration::Duration, time::Time};
-
-#[test]
-fn test_read_bool() {
-	let mut ser = KeySerializer::new();
-	ser.extend_bool(true).extend_bool(false);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert!(de.read_bool().unwrap());
-	assert!(!de.read_bool().unwrap());
-	assert!(de.is_empty());
-}
+use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 #[test]
 fn test_read_integers() {
 	let mut ser = KeySerializer::new();
-	ser.extend_i8(-42i8).extend_i16(-1000i16).extend_i32(100000i32).extend_i64(-1000000000i64);
+	ser.extend_i64(-1000000000i64);
 	let bytes = ser.finish();
 
 	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.read_i8().unwrap(), -42);
-	assert_eq!(de.read_i16().unwrap(), -1000);
-	assert_eq!(de.read_i32().unwrap(), 100000);
 	assert_eq!(de.read_i64().unwrap(), -1000000000);
 	assert!(de.is_empty());
 }
@@ -43,18 +26,6 @@ fn test_read_unsigned() {
 	assert_eq!(de.read_u16().unwrap(), 65535);
 	assert_eq!(de.read_u32().unwrap(), 4294967295);
 	assert_eq!(de.read_u64().unwrap(), 18446744073709551615);
-	assert!(de.is_empty());
-}
-
-#[test]
-fn test_read_floats() {
-	let mut ser = KeySerializer::new();
-	ser.extend_f32(PI).extend_f64(E);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert!((de.read_f32().unwrap() - PI).abs() < 0.001);
-	assert!((de.read_f64().unwrap() - E).abs() < 0.000001);
 	assert!(de.is_empty());
 }
 
@@ -83,18 +54,6 @@ fn test_read_str() {
 }
 
 #[test]
-fn test_read_date() {
-	let mut ser = KeySerializer::new();
-	let date = Date::from_ymd(2024, 1, 1).unwrap();
-	ser.extend_date(&date);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.read_date().unwrap(), date);
-	assert!(de.is_empty());
-}
-
-#[test]
 fn test_read_datetime() {
 	let mut ser = KeySerializer::new();
 	let datetime = DateTime::from_ymd_hms(2024, 1, 1, 12, 30, 45).unwrap();
@@ -103,42 +62,6 @@ fn test_read_datetime() {
 
 	let mut de = KeyDeserializer::from_bytes(&bytes);
 	assert_eq!(de.read_datetime().unwrap(), datetime);
-	assert!(de.is_empty());
-}
-
-#[test]
-fn test_read_time() {
-	let mut ser = KeySerializer::new();
-	let time = Time::from_hms(12, 30, 45).unwrap();
-	ser.extend_time(&time);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.read_time().unwrap(), time);
-	assert!(de.is_empty());
-}
-
-#[test]
-fn test_read_duration() {
-	let mut ser = KeySerializer::new();
-	let duration = Duration::from_nanoseconds(1000000).unwrap();
-	ser.extend_duration(&duration);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.read_duration().unwrap(), duration);
-	assert!(de.is_empty());
-}
-
-#[test]
-fn test_keycode_roundtrip_with_months_and_days() {
-	let mut ser = KeySerializer::new();
-	let duration = Duration::new(12, 5, 1_000_000_000).unwrap();
-	ser.extend_duration(&duration);
-	let bytes = ser.finish();
-
-	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.read_duration().unwrap(), duration);
 	assert!(de.is_empty());
 }
 
@@ -195,19 +118,15 @@ fn test_offset_tracking() {
 	let bytes = ser.finish();
 
 	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert_eq!(de.offset(), 0);
 	assert_eq!(de.remaining(), 7);
 
 	de.read_u8().unwrap();
-	assert_eq!(de.offset(), 1);
 	assert_eq!(de.remaining(), 6);
 
 	de.read_u16().unwrap();
-	assert_eq!(de.offset(), 3);
 	assert_eq!(de.remaining(), 4);
 
 	de.read_u32().unwrap();
-	assert_eq!(de.offset(), 7);
 	assert_eq!(de.remaining(), 0);
 	assert!(de.is_empty());
 }
@@ -222,12 +141,10 @@ fn test_error_on_insufficient_bytes() {
 #[test]
 fn test_chaining() {
 	let mut ser = KeySerializer::new();
-	ser.extend_bool(true).extend_i32(42i32).extend_str("test").extend_u64(1000u64);
+	ser.extend_str("test").extend_u64(1000u64);
 	let bytes = ser.finish();
 
 	let mut de = KeyDeserializer::from_bytes(&bytes);
-	assert!(de.read_bool().unwrap());
-	assert_eq!(de.read_i32().unwrap(), 42);
 	assert_eq!(de.read_str().unwrap(), "test");
 	assert_eq!(de.read_u64().unwrap(), 1000);
 	assert!(de.is_empty());
@@ -266,20 +183,6 @@ fn test_read_u128_roundtrip_at_boundaries() {
 		let mut de = KeyDeserializer::from_bytes(&bytes);
 		assert_eq!(de.read_u128().unwrap(), value, "u128 {value} must survive a key round trip");
 		assert!(de.is_empty(), "u128 must consume exactly its 16 bytes");
-	}
-}
-
-#[test]
-fn test_read_i128_roundtrip_at_boundaries() {
-	// i128 reads had no coverage, and MIN and -1 are where an off-by-one sign flip surfaces.
-	for value in [i128::MIN, -1i128, 0, 1, i128::MAX] {
-		let mut ser = KeySerializer::new();
-		ser.extend_i128(value);
-		let bytes = ser.finish();
-
-		let mut de = KeyDeserializer::from_bytes(&bytes);
-		assert_eq!(de.read_i128().unwrap(), value, "i128 {value} must survive a key round trip");
-		assert!(de.is_empty(), "i128 must consume exactly its 16 bytes");
 	}
 }
 
@@ -394,25 +297,4 @@ fn test_float_keys_descend_as_values_ascend() {
 		),
 		"f64",
 	);
-}
-
-#[test]
-fn test_float_keys_round_trip_exact_bits() {
-	// A tolerance comparison cannot catch a mantissa, signed-zero, or NaN-payload regression; bits can.
-	for value in [f32::NEG_INFINITY, f32::MIN, -1.5f32, -0.0, 0.0, f32::MIN_POSITIVE, f32::MAX, f32::NAN] {
-		let mut ser = KeySerializer::new();
-		ser.extend_f32(value);
-		let bytes = ser.finish();
-
-		let mut de = KeyDeserializer::from_bytes(&bytes);
-		assert_eq!(de.read_f32().unwrap().to_bits(), value.to_bits(), "f32 key must restore the exact bits");
-	}
-	for value in [f64::NEG_INFINITY, f64::MIN, -1.5f64, -0.0, 0.0, f64::MIN_POSITIVE, f64::MAX, f64::NAN] {
-		let mut ser = KeySerializer::new();
-		ser.extend_f64(value);
-		let bytes = ser.finish();
-
-		let mut de = KeyDeserializer::from_bytes(&bytes);
-		assert_eq!(de.read_f64().unwrap().to_bits(), value.to_bits(), "f64 key must restore the exact bits");
-	}
 }

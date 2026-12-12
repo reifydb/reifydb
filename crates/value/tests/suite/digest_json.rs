@@ -3,7 +3,12 @@
 
 use reifydb_value::{
 	util::hex::encode,
-	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
+	value::{
+		Value,
+		digest::Digest,
+		duration::Duration,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use serde_json::Value as JsonValue;
 
@@ -51,5 +56,6 @@ fn a_digest_inside_a_list_is_written_as_hex_too() {
 	let digest = digest(ValueType::Int32, 50_000, vec![Value::Int32(10), Value::Int32(1_000)]);
 	let expected = JsonValue::Array(vec![hex_of(&digest)]);
 
-	assert_eq!(Value::List(vec![Value::Digest(Box::new(digest))]).to_json_value(), expected);
+	let element = TypeSpec::bare(digest.value_type());
+	assert_eq!(Value::list(vec![Value::Digest(Box::new(digest))], element).to_json_value(), expected);
 }

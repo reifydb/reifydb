@@ -70,13 +70,7 @@ pub(crate) fn decode_digest_plain(
 		}
 		cells.push(Some(Value::Digest(Box::new(digest))));
 	}
-	Ok((
-		ValueType::Digest {
-			inner: Box::new(inner),
-			accuracy,
-		},
-		cells,
-	))
+	Ok((ValueType::digest(inner, accuracy), cells))
 }
 
 fn decode_u32_offsets(offsets: &[u8], row_count: usize) -> Result<Vec<u32>, DecodeError> {

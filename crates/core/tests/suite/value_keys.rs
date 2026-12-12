@@ -89,10 +89,10 @@ fn negative_and_positive_zero_give_one_equality_key_and_nan_keys_as_none() {
 #[test]
 fn an_enum_value_is_keyed_by_its_declared_name() {
 	// a refused enum fails distinct and sort on a computed enum column, which work today.
-	let key_type = ValueType::Enum("color".to_string());
-	let red = Value::Enum(EnumVariant::new("color", "Red"));
-	let lower_red = Value::Enum(EnumVariant::new("color", "red"));
-	let blue = Value::Enum(EnumVariant::new("color", "Blue"));
+	let key_type = ValueType::enum_named("color");
+	let red = Value::enum_variant(EnumVariant::new("color", "Red"));
+	let lower_red = Value::enum_variant(EnumVariant::new("color", "red"));
+	let blue = Value::enum_variant(EnumVariant::new("color", "Blue"));
 	assert_eq!(equality_key(&red, &key_type), equality_key(&red.clone(), &key_type));
 	assert_ne!(equality_key(&red, &key_type), equality_key(&blue, &key_type));
 	assert_ne!(equality_key(&red, &key_type), equality_key(&lower_red, &key_type));
@@ -110,14 +110,14 @@ fn an_any_value_is_refused_as_an_equality_key() {
 #[test]
 fn enum_direction_keys_order_by_declared_name_with_nones_last_ascending() {
 	// a sort on a computed enum column ranks names in plain byte order, no case folding, none last ascending.
-	let key_type = ValueType::Enum("color".to_string());
+	let key_type = ValueType::enum_named("color");
 	let values = [
-		Value::Enum(EnumVariant::new("color", "beta")),
+		Value::enum_variant(EnumVariant::new("color", "beta")),
 		Value::none(),
-		Value::Enum(EnumVariant::new("color", "Zeta")),
-		Value::Enum(EnumVariant::new("color", "alpha")),
-		Value::Enum(EnumVariant::new("color", "Alpha")),
-		Value::Enum(EnumVariant::new("color", "alphabet")),
+		Value::enum_variant(EnumVariant::new("color", "Zeta")),
+		Value::enum_variant(EnumVariant::new("color", "alpha")),
+		Value::enum_variant(EnumVariant::new("color", "Alpha")),
+		Value::enum_variant(EnumVariant::new("color", "alphabet")),
 	];
 	let order = |direction: SortOrder| {
 		let mut keyed: Vec<(Vec<u8>, String)> = values

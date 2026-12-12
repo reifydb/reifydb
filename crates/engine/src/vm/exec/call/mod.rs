@@ -99,12 +99,18 @@ impl<'a> Vm<'a> {
 			(Value::Any(inner), ValueType::List(_)) => {
 				self.coerce_value(*inner, target, fragment, statement)
 			}
-			(Value::List(items), ValueType::List(item)) => Ok(Value::List(
+			(Value::List(items, _), ValueType::List(item)) => Ok(Value::List(
 				items.into_iter()
 					.map(|value| {
-						self.coerce_value(value, &item.value_type, fragment.clone(), statement)
+						self.coerce_value(
+							value,
+							&item.spec().value_type,
+							fragment.clone(),
+							statement,
+						)
 					})
 					.collect::<Result<Vec<_>, ValueError>>()?,
+				*item,
 			)),
 			(value, target) => {
 				let ctx = self.eval_ctx(statement);

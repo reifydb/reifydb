@@ -43,8 +43,8 @@ fn unkeyable_keys() -> Vec<(&'static str, (String, FieldType, Vec<Value>))> {
 			any(
 				"l",
 				vec![
-					Value::List(vec![Value::Int32(1), Value::Int32(2)]),
-					Value::List(vec![Value::Int32(3)]),
+					Value::list_literal(vec![Value::Int32(1), Value::Int32(2)]),
+					Value::list_literal(vec![Value::Int32(3)]),
 				],
 			),
 		),
@@ -53,8 +53,8 @@ fn unkeyable_keys() -> Vec<(&'static str, (String, FieldType, Vec<Value>))> {
 			any(
 				"l",
 				vec![
-					Value::Record(vec![("x".to_string(), Value::Int32(1))]),
-					Value::Record(vec![("x".to_string(), Value::Int32(2))]),
+					Value::record_literal(vec![("x".to_string(), Value::Int32(1))]),
+					Value::record_literal(vec![("x".to_string(), Value::Int32(2))]),
 				],
 			),
 		),
@@ -63,8 +63,8 @@ fn unkeyable_keys() -> Vec<(&'static str, (String, FieldType, Vec<Value>))> {
 			any(
 				"l",
 				vec![
-					Value::Tuple(vec![Value::Int32(1), Value::Int32(2)]),
-					Value::Tuple(vec![Value::Int32(3), Value::Int32(4)]),
+					Value::tuple_literal(vec![Value::Int32(1), Value::Int32(2)]),
+					Value::tuple_literal(vec![Value::Int32(3), Value::Int32(4)]),
 				],
 			),
 		),

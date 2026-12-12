@@ -26,7 +26,11 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, row_number::RowNumber, value_type::ValueType},
+	value::{
+		Value,
+		row_number::RowNumber,
+		value_type::{ValueType, interned::TypeRef},
+	},
 };
 
 use crate::{
@@ -132,7 +136,9 @@ pub(crate) fn execute_alter_table(
 							.find_in_dictionary(&dictionary, slice::from_ref(&value))?
 							.remove(0)
 						{
-							Some(entry_id) => part_values.push(entry_id.to_value()),
+							Some(entry_id) => {
+								part_values.push(entry_id.to_value(TypeRef::UTF8))
+							}
 							None => interned = false,
 						}
 					}

@@ -12,10 +12,7 @@ use reifydb_value::value::{
 };
 
 fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	}
+	ValueType::digest(inner, accuracy)
 }
 
 fn option(ty: ValueType) -> TypeConstraint {

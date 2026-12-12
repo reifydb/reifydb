@@ -3,6 +3,7 @@
 
 use reifydb_value::value::{
 	Value,
+	constraint::precision::Precision,
 	number::safe::{add::SafeAdd, div::SafeDiv, sub::SafeSub},
 	value_type::ValueType,
 };
@@ -12,11 +13,29 @@ pub(crate) fn present(input: Option<&Value>) -> Option<&Value> {
 }
 
 pub(crate) fn sum_type(input: &ValueType) -> Option<ValueType> {
-	Some(widen(&Value::zero_of(input)?).get_type())
+	Some(capacity(widen(&Value::zero_of(input)?).get_type()))
 }
 
 pub(crate) fn avg_type(input: &ValueType) -> Option<ValueType> {
-	Some(widen(&Value::zero_of(input)?).checked_div(&Value::Int64(1))?.get_type())
+	Some(capacity(widen(&Value::zero_of(input)?).checked_div(&Value::Int64(1))?.get_type()))
+}
+
+pub(crate) fn declared(value: Value) -> Value {
+	let slot = capacity(value.get_type());
+	value.adopt(&slot).unwrap_or_else(|err| panic!("aggregate value cannot take its declared type {slot:?}: {err}"))
+}
+
+fn capacity(value_type: ValueType) -> ValueType {
+	match value_type {
+		ValueType::Decimal {
+			scale,
+			..
+		} => ValueType::Decimal {
+			precision: Precision::MAX,
+			scale,
+		},
+		other => other,
+	}
 }
 
 pub(crate) fn widen(v: &Value) -> Value {

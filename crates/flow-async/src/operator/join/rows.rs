@@ -16,7 +16,7 @@ use reifydb_core::{
 use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::{
 	error::FlowSinkError,
-	operator::source::{decode_ids, dictionary_column},
+	operator::source::{decode_ids, decoded_type, dictionary_column},
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
@@ -168,19 +168,25 @@ pub(crate) fn decode_side(
 			row[*index] = value;
 		}
 	}
-	let decoded_layout = RowLayout::overlay(layout.columns().iter().enumerate().map(|(index, column)| {
-		let field_type = match decoded.iter().find(|(at, _)| *at == index) {
-			Some((_, dictionary)) => FieldType {
-				value_type: dictionary.value_type.clone(),
-				optional: column.field_type.optional,
-				bytes_max: None,
-				dictionary_id: None,
-				sumtype: None,
-			},
-			None => column.field_type.clone(),
-		};
-		(column.name.clone(), field_type)
-	}))?;
+	let decoded_columns = layout
+		.columns()
+		.iter()
+		.enumerate()
+		.map(|(index, column)| {
+			let field_type = match decoded.iter().any(|(at, _)| *at == index) {
+				true => FieldType {
+					value_type: decoded_type(column)?.spec().value_type,
+					optional: column.field_type.optional,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
+				},
+				false => column.field_type.clone(),
+			};
+			Ok((column.name.clone(), field_type))
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	let decoded_layout = RowLayout::overlay(decoded_columns)?;
 	let rows: Arc<[Row]> = values.into_iter().map(|values| Row::new(SmallVec::new(), values.into())).collect();
 	SideRows::new(&decoded_layout, rows)
 }

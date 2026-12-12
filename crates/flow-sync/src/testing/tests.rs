@@ -19,6 +19,7 @@ use reifydb_core::{
 			dictionary::Dictionary,
 			flow::FlowId,
 			id::object::{NamespaceId, TableId, ViewId},
+			namespace::Namespace,
 			table::Table,
 			view::{TableView, View, ViewKind},
 		},
@@ -105,6 +106,15 @@ fn trades() -> Table {
 
 fn catalog() -> TestingTx {
 	let mut txn = TestingTx::default();
+	txn.namespaces.insert(
+		NamespaceId(1),
+		Namespace::Local {
+			id: NamespaceId(1),
+			name: "ns".to_string(),
+			local_name: "ns".to_string(),
+			parent_id: NamespaceId::ROOT,
+		},
+	);
 	txn.views.insert(VIEW, positions());
 	txn.tables.insert(TABLE, trades());
 	txn.dictionaries.insert(SYMBOLS, symbols());

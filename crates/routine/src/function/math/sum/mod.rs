@@ -10,15 +10,18 @@ use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	constraint::{precision::Precision, scale::Scale},
-	value_type::{ValueType, field::FieldType},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		constraint::{precision::Precision, scale::Scale},
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::function::math::sum::{
 	accumulator::SumAccumulator,
-	value::{accumulator_field, declared_split_type},
+	value::{accumulator_field, declared_split_type, stored},
 };
 
 pub struct Sum {
@@ -64,6 +67,7 @@ impl Function for Sum {
 
 	fn accumulator_output(
 		&self,
+		_call: &Fragment,
 		input: &FieldType,
 		_literals: &[LiteralArgument],
 	) -> Result<FieldType, RoutineError> {
@@ -117,6 +121,7 @@ fn widen(value: Value) -> Value {
 		Value::Uint16(v) => Value::Uint32(v.into()),
 		Value::Uint32(v) => Value::Uint64(v.into()),
 		Value::Uint64(v) => Value::Uint128(v.into()),
+		Value::Decimal(v) => Value::Decimal(stored(v.scale(), v)),
 		other => other,
 	}
 }

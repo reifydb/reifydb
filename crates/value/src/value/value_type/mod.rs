@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod field;
 pub mod get;
 pub mod input_types;
+pub mod interned;
 pub mod promote;
 pub mod scalar;
 pub mod super_type;
@@ -25,11 +26,14 @@ use crate::{
 		identity::IdentityId,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::type_spec::TypeSpec,
+		value_type::{
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
 	},
 };
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ValueType {
 	Bool,
 
@@ -82,20 +86,26 @@ pub enum ValueType {
 
 	Any,
 
-	DictionaryId,
+	#[serde(with = "interned::spec_wire")]
+	DictionaryId(TypeRef),
 
-	List(Box<TypeSpec>),
+	#[serde(with = "interned::spec_wire")]
+	List(TypeRef),
 
-	Record(Vec<(String, TypeSpec)>),
+	#[serde(with = "interned::fields_wire")]
+	Record(TypeRef),
 
-	Tuple(Vec<TypeSpec>),
+	#[serde(with = "interned::elements_wire")]
+	Tuple(TypeRef),
 
 	Digest {
-		inner: Box<ValueType>,
+		#[serde(with = "interned::bare_wire")]
+		inner: TypeRef,
 		accuracy: u32,
 	},
 
-	Enum(String),
+	#[serde(with = "interned::name_wire")]
+	Enum(TypeRef),
 }
 
 impl ValueType {
@@ -132,7 +142,38 @@ impl ValueType {
 	}
 
 	pub fn list_of(ty: ValueType) -> Self {
-		ValueType::List(Box::new(TypeSpec::bare(ty)))
+		ValueType::list(TypeSpec::bare(ty))
+	}
+
+	pub fn list(element: TypeSpec) -> Self {
+		ValueType::List(TypeRef::of(TypeEntry::Spec(element)))
+	}
+
+	pub fn dictionary_id(decoded: TypeSpec) -> Self {
+		ValueType::DictionaryId(TypeRef::of(TypeEntry::Spec(decoded)))
+	}
+
+	pub const fn dictionary_id_bare(decoded: ValueType) -> Self {
+		ValueType::DictionaryId(TypeRef::bare(decoded))
+	}
+
+	pub fn record(fields: Vec<(String, TypeSpec)>) -> Self {
+		ValueType::Record(TypeRef::of(TypeEntry::Fields(fields)))
+	}
+
+	pub fn tuple(elements: Vec<TypeSpec>) -> Self {
+		ValueType::Tuple(TypeRef::of(TypeEntry::Elements(elements)))
+	}
+
+	pub fn enum_named(name: impl Into<String>) -> Self {
+		ValueType::Enum(TypeRef::of(TypeEntry::Name(name.into())))
+	}
+
+	pub fn digest(inner: ValueType, accuracy: u32) -> Self {
+		ValueType::Digest {
+			inner: TypeRef::of(TypeEntry::Spec(TypeSpec::bare(inner))),
+			accuracy,
+		}
 	}
 
 	pub fn is_number(&self) -> bool {
@@ -232,7 +273,7 @@ impl ValueType {
 			ValueType::List(_) => 8,
 			ValueType::Record(_) => 8,
 			ValueType::Tuple(_) => 8,
-			ValueType::DictionaryId => 16,
+			ValueType::DictionaryId(_) => 16,
 			ValueType::Digest {
 				..
 			} => 8,
@@ -267,7 +308,7 @@ impl ValueType {
 				..
 			} => 16,
 			ValueType::Any => 8,
-			ValueType::DictionaryId => 16,
+			ValueType::DictionaryId(_) => 16,
 			ValueType::List(_) => 8,
 			ValueType::Record(_) => 8,
 			ValueType::Tuple(_) => 8,

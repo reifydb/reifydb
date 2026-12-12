@@ -55,7 +55,7 @@ fn with_oracle_ctx<R>(chaos: &ChaosContext, f: impl FnOnce(&mut InProcessContext
 			.unwrap_or_else(|err| panic!("oracle dictionary seed failed: {err}"));
 	}
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(1));
-	let mut ctx = InProcessContext::new(&mut host, OperatorId(1));
+	let mut ctx = InProcessContext::new(&mut host, OperatorId(1), &[]);
 	f(&mut ctx)
 }
 
@@ -114,7 +114,7 @@ where
 		}
 	}
 
-	materialize_outputs(last_visible.into_values(), ctx.now(), output_key_columns)
+	materialize_outputs(last_visible.into_values(), A::OUTPUT_COLUMNS, ctx.now(), output_key_columns)
 }
 
 type RollingCoord<A> = <A as WindowedOperator>::Coord;
@@ -147,7 +147,7 @@ where
 		.into_iter()
 		.filter_map(|(group, panes)| combine_rolling(aggregate, &settings, pane, &group, &panes))
 		.collect();
-	materialize_outputs(outputs.into_iter(), ctx.now(), output_key_columns)
+	materialize_outputs(outputs.into_iter(), A::OUTPUT_COLUMNS, ctx.now(), output_key_columns)
 }
 
 type CarryCoord<A> = <A as WindowedOperator>::Coord;
@@ -304,7 +304,7 @@ where
 		}
 	}
 
-	materialize_outputs(last_visible.into_values(), ctx.now(), output_key_columns)
+	materialize_outputs(last_visible.into_values(), A::OUTPUT_COLUMNS, ctx.now(), output_key_columns)
 }
 
 pub fn rolling_top_k_accumulator_oracle<A, SK, R>(
@@ -327,5 +327,5 @@ where
 			combine_rolling(aggregate, settings, pane, &group, &panes).unwrap_or_default().into_values()
 		})
 		.collect();
-	materialize_outputs(outputs.into_iter(), ctx.now(), output_key_columns)
+	materialize_outputs(outputs.into_iter(), A::OUTPUT_COLUMNS, ctx.now(), output_key_columns)
 }

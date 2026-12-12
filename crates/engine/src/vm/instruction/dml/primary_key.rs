@@ -167,7 +167,7 @@ impl PrimaryKeyEncoder {
 				| ValueType::Decimal {
 					..
 				}
-				| ValueType::DictionaryId
+				| ValueType::DictionaryId(_)
 				| ValueType::Any
 				| ValueType::List(_)
 				| ValueType::Record(_)

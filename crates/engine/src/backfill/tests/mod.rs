@@ -216,6 +216,7 @@ impl Db {
 		let mut kept = BTreeSet::new();
 		for batch in &current {
 			let sink = sink_rows(
+				&format!("ns::{view}"),
 				&batch.layout,
 				&batch.rows,
 				def.columns(),
@@ -1078,7 +1079,7 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Chunk]) -> Vec<Chunk> {
 				let ids: Vec<DictionaryEntryId> = values
 					.iter()
 					.filter_map(|value| match value {
-						Value::DictionaryId(entry) => Some(*entry),
+						Value::DictionaryId(entry, _) => Some(*entry),
 						_ => None,
 					})
 					.collect();
@@ -1091,7 +1092,7 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Chunk]) -> Vec<Chunk> {
 				let decoded = values
 					.into_iter()
 					.map(|value| match value {
-						Value::DictionaryId(_) => found
+						Value::DictionaryId(..) => found
 							.next()
 							.unwrap()
 							.unwrap_or_else(|| Value::none_of(target.clone())),
@@ -1128,7 +1129,7 @@ fn dictionary_of(changes: &[Chunk], column: &str) -> Vec<Option<DictionaryId>> {
 
 fn dictionary_bound(field_type: &FieldType) -> Option<DictionaryId> {
 	match field_type.value_type {
-		ValueType::DictionaryId => field_type.dictionary_id,
+		ValueType::DictionaryId(_) => field_type.dictionary_id,
 		_ => None,
 	}
 }

@@ -10,14 +10,14 @@ use reifydb_value::{
 };
 
 pub(crate) fn records_rows(param: &str, records: &[Value]) -> Result<(RowLayout, Vec<Row>), ValueError> {
-	let Some(Value::Record(first_fields)) = records.first() else {
+	let Some(Value::Record(first_fields, _)) = records.first() else {
 		return typed_rows(Vec::new());
 	};
 	let names: Vec<String> = first_fields.iter().map(|(name, _)| name.clone()).collect();
 
 	let mut columns: Vec<Vec<Value>> = names.iter().map(|_| Vec::with_capacity(records.len())).collect();
 	for (row, record) in records.iter().enumerate() {
-		let Value::Record(fields) = record else {
+		let Value::Record(fields, _) = record else {
 			return Err(record_shape_error(param, row, "is not a record"));
 		};
 		if let Some((extra, _)) = fields.iter().find(|(name, _)| !names.contains(name)) {

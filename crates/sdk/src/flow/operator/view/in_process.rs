@@ -148,7 +148,7 @@ pub(crate) fn entry_ids(
 	let mut ids = Vec::with_capacity(rows.len());
 	for row in rows {
 		match cell(row, column, position)?.value() {
-			Ok(Some(Value::DictionaryId(id))) => ids.push(*id),
+			Ok(Some(Value::DictionaryId(id, _))) => ids.push(*id),
 			Ok(None) => {}
 			Ok(Some(_)) => {
 				return Err(column_read::<DictionaryEntryId>(column, ColumnReadReason::WrongType));
@@ -238,14 +238,35 @@ fn read_cell<'r, T: ViewCell<'r>>(
 		None => found,
 		Some(entries) => match found.value().map_err(|reason| column_read::<T>(column, reason))? {
 			None => RowCell::None,
-			Some(Value::DictionaryId(id)) => match entries.get(id) {
+			Some(Value::DictionaryId(id, _)) => match entries.get(id) {
 				Some(value) => RowCell::Value(Cow::Borrowed(value)),
 				None => return Err(missing_entry(column, id)),
 			},
 			Some(_) => return Err(column_read::<T>(column, ColumnReadReason::WrongType)),
 		},
 	};
-	T::read_cell(resolved).map_err(|reason| column_read::<T>(column, reason))
+	let declared = declared_decimal(resolved, column).map_err(|reason| column_read::<T>(column, reason))?;
+	T::read_cell(declared).map_err(|reason| column_read::<T>(column, reason))
+}
+
+fn declared_decimal<'r>(cell: RowCell<'r>, column: &LayoutColumn) -> Result<RowCell<'r>, ColumnReadReason> {
+	let ValueType::Decimal {
+		precision,
+		scale,
+	} = column.field_type.value_type
+	else {
+		return Ok(cell);
+	};
+	let adopted = match cell.value()? {
+		Some(Value::Decimal(decimal)) => {
+			Some(decimal.fits(precision.value(), scale.value()).ok_or(ColumnReadReason::DoesNotFit)?)
+		}
+		_ => None,
+	};
+	Ok(match adopted {
+		Some(decimal) => RowCell::Value(Cow::Owned(Value::Decimal(decimal))),
+		None => cell,
+	})
 }
 
 fn missing_entry(column: &LayoutColumn, id: &DictionaryEntryId) -> SdkError {
@@ -258,7 +279,7 @@ impl<'a> ViewCell<'a> for &'a str {
 			RowCell::None => Ok(None),
 			RowCell::Text(text) => Ok(Some(text)),
 			RowCell::Value(Cow::Borrowed(Value::Utf8(text))) => Ok(Some(text.as_str())),
-			RowCell::Value(Cow::Borrowed(Value::Enum(variant))) => Ok(Some(variant.variant.as_str())),
+			RowCell::Value(Cow::Borrowed(Value::Enum(variant, _))) => Ok(Some(variant.variant.as_str())),
 			cell => match cell.value()? {
 				None => Ok(None),
 				Some(_) => Err(ColumnReadReason::WrongType),
@@ -287,7 +308,7 @@ impl<'a> ViewCell<'a> for DictionaryEntryId {
 	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason> {
 		match cell.value()? {
 			None => Ok(None),
-			Some(Value::DictionaryId(id)) => Ok(Some(*id)),
+			Some(Value::DictionaryId(id, _)) => Ok(Some(*id)),
 			Some(_) => Err(ColumnReadReason::WrongType),
 		}
 	}
@@ -389,7 +410,7 @@ impl<'a> RowView for InProcessRowView<'a> {
 					..
 				},
 			) => false,
-			(Some(entries), Value::DictionaryId(id)) if !entries.contains_key(id) => {
+			(Some(entries), Value::DictionaryId(id, _)) if !entries.contains_key(id) => {
 				return Err(missing_entry(column, id));
 			}
 			_ => true,

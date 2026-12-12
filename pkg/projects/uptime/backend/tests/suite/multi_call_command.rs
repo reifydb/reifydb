@@ -7,7 +7,12 @@ use reifydb::{
 	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
+		value::{
+			duration::Duration,
+			into::IntoValue,
+			uuid::Uuid7,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_uptime::migration_path;
@@ -101,7 +106,13 @@ fn create_params(id: Uuid7, region_a: Uuid7, region_b: Uuid7) -> Params {
 		("expected_ip", Value::none()),
 		("failure_threshold", Value::Int16(3)),
 		("enabled", Value::Bool(true)),
-		("region_ids", Value::List(vec![region_a.into_value(), region_b.into_value()])),
+		(
+			"region_ids",
+			Value::list(
+				vec![region_a.into_value(), region_b.into_value()],
+				TypeSpec::bare(ValueType::Uuid7),
+			),
+		),
 	])
 }
 

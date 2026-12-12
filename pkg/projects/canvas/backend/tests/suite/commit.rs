@@ -7,7 +7,13 @@ use reifydb::{
 	Database, Frame, IdentityId, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
-	value::{params::Params, value::blob::Blob},
+	value::{
+		params::Params,
+		value::{
+			blob::Blob,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
+	},
 };
 use reifydb_canvas::{TILE_BYTES, decode_tile, encode_edit, encode_tile, migration_path, routines, tile_key};
 
@@ -121,7 +127,7 @@ fn commit_as(db: &Database, identity: IdentityId, pixels: Vec<(u64, u64, u64)>) 
 
 fn commit_edits_as(db: &Database, identity: IdentityId, tiles: Vec<Value>) -> Result<(), String> {
 	let mut map = HashMap::new();
-	map.insert("tiles".to_string(), Value::List(tiles));
+	map.insert("tiles".to_string(), Value::list(tiles, TypeSpec::bare(ValueType::Blob)));
 	let r = db.engine().command_as(identity, "CALL canvas::commit($tiles)", Params::from(map));
 	match r.error {
 		Some(e) => Err(format!("{} {}", e.code, e.message)),
@@ -327,7 +333,10 @@ fn pixel_count_of_a_constant_tiles_list_answers_every_row() {
 	seed_tile(&db, 1, 0);
 	seed_tile(&db, 2, 0);
 	let mut map = HashMap::new();
-	map.insert("tiles".to_string(), Value::List(edits(&[pack(1, 1, 3), pack(65, 1, 4), pack(66, 1, 5)])));
+	map.insert(
+		"tiles".to_string(),
+		Value::list(edits(&[pack(1, 1, 3), pack(65, 1, 4), pack(66, 1, 5)]), TypeSpec::bare(ValueType::Blob)),
+	);
 	let r = db.engine().query_as(
 		IdentityId::root(),
 		"from canvas::tile map { tile, n: canvas::pixel_count($tiles) }",
@@ -349,7 +358,10 @@ fn tile_keys_of_a_constant_tiles_list_answers_every_row() {
 	seed_tile(&db, 1, 0);
 	seed_tile(&db, 2, 0);
 	let mut map = HashMap::new();
-	map.insert("tiles".to_string(), Value::List(edits(&[pack(1, 1, 3), pack(65, 1, 4)])));
+	map.insert(
+		"tiles".to_string(),
+		Value::list(edits(&[pack(1, 1, 3), pack(65, 1, 4)]), TypeSpec::bare(ValueType::Blob)),
+	);
 	let r = db.engine().query_as(
 		IdentityId::root(),
 		"from canvas::tile map { tile, k: canvas::tile_keys($tiles) }",
@@ -358,7 +370,10 @@ fn tile_keys_of_a_constant_tiles_list_answers_every_row() {
 	if let Some(e) = r.error {
 		panic!("tile keys query failed: {e:?}");
 	}
-	let expected = Value::List(vec![Value::Uint16(tile_key(0, 0)), Value::Uint16(tile_key(1, 0))]);
+	let expected = Value::list(
+		vec![Value::Uint16(tile_key(0, 0)), Value::Uint16(tile_key(1, 0))],
+		TypeSpec::bare(ValueType::Uint16),
+	);
 	let keys: Vec<Value> =
 		r.frames.iter().flat_map(|f| f.rows()).map(|row| row.get::<Value>("k").unwrap().unwrap()).collect();
 	assert_eq!(keys.len(), 3, "one key list per tile row");

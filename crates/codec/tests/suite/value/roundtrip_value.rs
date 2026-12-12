@@ -33,12 +33,12 @@ fn sample_values() -> Vec<Value> {
 	vec![
 		Value::none(),
 		Value::none_of(ValueType::Duration),
-		Value::none_of(ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32)))),
-		Value::none_of(ValueType::Record(vec![
+		Value::none_of(ValueType::list(TypeSpec::bare(ValueType::Int32))),
+		Value::none_of(ValueType::record(vec![
 			("a".to_string(), TypeSpec::bare(ValueType::Int32)),
 			("b".to_string(), TypeSpec::optional(ValueType::Utf8)),
 		])),
-		Value::none_of(ValueType::Tuple(vec![
+		Value::none_of(ValueType::tuple(vec![
 			TypeSpec::bare(ValueType::Bool),
 			TypeSpec::bare(ValueType::Blob),
 		])),
@@ -74,20 +74,24 @@ fn sample_values() -> Vec<Value> {
 		Value::Any(Box::new(Value::Int32(5))),
 		Value::Any(Box::new(Value::Any(Box::new(Value::Utf8("nested".to_string()))))),
 		Value::Any(Box::new(Value::none_of(ValueType::Duration))),
-		Value::DictionaryId(DictionaryEntryId::U8(1)),
-		Value::DictionaryId(DictionaryEntryId::U16(300)),
-		Value::DictionaryId(DictionaryEntryId::U32(70_000)),
-		Value::DictionaryId(DictionaryEntryId::U64(5_000_000_000)),
-		Value::DictionaryId(DictionaryEntryId::U128(u128::MAX)),
+		Value::dictionary_id(DictionaryEntryId::U8(1), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U16(300), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(70_000), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U64(5_000_000_000), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), TypeSpec::bare(ValueType::Utf8)),
 		Value::Type(ValueType::Duration),
-		Value::Type(ValueType::Record(vec![("x".to_string(), TypeSpec::bare(ValueType::Float64))])),
-		Value::List(vec![]),
-		Value::List(vec![Value::Int32(1), Value::Utf8("two".to_string()), Value::none_of(ValueType::Int32)]),
-		Value::Record(vec![
+		Value::Type(ValueType::record(vec![("x".to_string(), TypeSpec::bare(ValueType::Float64))])),
+		Value::list_literal(vec![]),
+		Value::list_literal(vec![
+			Value::Int32(1),
+			Value::Utf8("two".to_string()),
+			Value::none_of(ValueType::Int32),
+		]),
+		Value::record_literal(vec![
 			("name".to_string(), Value::Utf8("reify".to_string())),
 			("count".to_string(), Value::Int64(9)),
 		]),
-		Value::Tuple(vec![Value::Bool(true), Value::Blob(Blob::new(vec![1, 2, 3]))]),
+		Value::tuple_literal(vec![Value::Bool(true), Value::Blob(Blob::new(vec![1, 2, 3]))]),
 	]
 }
 
@@ -149,7 +153,7 @@ fn none_inner_matrix_round_trips() {
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::decimal(Precision::new(76), Scale::new(0)),
 		ValueType::Any,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 	];
 	for inner in scalar_inners {
 		let value = Value::none_of(inner.clone());
@@ -208,7 +212,7 @@ fn a_family_payload_outside_its_type_is_rejected() {
 #[test]
 fn none_of_enum_keeps_its_sumtype_name() {
 	// The enum name is the only thing that tells which sumtype a none belongs to, so it must survive encode.
-	let value = Value::none_of(ValueType::Enum("color".to_string()));
+	let value = Value::none_of(ValueType::enum_named("color"));
 	let decoded = decode_value(&encode_value(&value).unwrap()).unwrap();
 	assert_value_eq(&value, &decoded);
 }
@@ -217,9 +221,9 @@ fn none_of_enum_keeps_its_sumtype_name() {
 fn enum_nested_in_list_and_record_types_round_trips() {
 	// A nested enum name must not be dropped or shift the bytes of the types that follow it.
 	let values = [
-		Value::none_of(ValueType::List(Box::new(TypeSpec::optional(ValueType::Enum("color".to_string()))))),
-		Value::none_of(ValueType::Record(vec![
-			("shade".to_string(), TypeSpec::bare(ValueType::Enum("color".to_string()))),
+		Value::none_of(ValueType::list(TypeSpec::optional(ValueType::enum_named("color")))),
+		Value::none_of(ValueType::record(vec![
+			("shade".to_string(), TypeSpec::bare(ValueType::enum_named("color"))),
 			("size".to_string(), TypeSpec::optional(ValueType::Int32)),
 		])),
 	];
@@ -232,16 +236,16 @@ fn enum_nested_in_list_and_record_types_round_trips() {
 #[test]
 fn enum_name_longer_than_u16_is_refused_at_encode() {
 	// A u16 length prefix would silently truncate a longer name and corrupt every byte after it.
-	let value = Value::none_of(ValueType::Enum("x".repeat(u16::MAX as usize + 1)));
+	let value = Value::none_of(ValueType::enum_named("x".repeat(u16::MAX as usize + 1)));
 	assert!(matches!(encode_value(&value), Err(EncodeError::UnsupportedType(_))));
-	let fits = Value::none_of(ValueType::Enum("x".repeat(u16::MAX as usize)));
+	let fits = Value::none_of(ValueType::enum_named("x".repeat(u16::MAX as usize)));
 	assert_value_eq(&fits, &decode_value(&encode_value(&fits).unwrap()).unwrap());
 }
 
 #[test]
 fn enum_name_with_invalid_utf8_is_refused_at_decode() {
 	// Decode must never build an enum type whose name is not valid UTF-8.
-	let mut encoded = encode_value(&Value::none_of(ValueType::Enum("ab".to_string()))).unwrap();
+	let mut encoded = encode_value(&Value::none_of(ValueType::enum_named("ab"))).unwrap();
 	let len = encoded.len();
 	encoded[len - 2] = 0xFF;
 	encoded[len - 1] = 0xFE;

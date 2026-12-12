@@ -51,7 +51,7 @@ pub fn check_enum(
 	if qualified.eq_ignore_ascii_case(r#enum) {
 		return Ok(());
 	}
-	return_error!(enum_value_expected(fragment.clone(), col_name, &qualified, ValueType::Enum(r#enum.to_string())))
+	return_error!(enum_value_expected(fragment.clone(), col_name, &qualified, ValueType::enum_named(r#enum)))
 }
 
 pub fn declared_sumtype_id(source: &ResolvedObject, col_name: &str) -> Option<SumTypeId> {

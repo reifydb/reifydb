@@ -3,8 +3,8 @@
 
 use super::ExtensionParams;
 use crate::{
-	error::ValueError,
-	value::{Value, dictionary::DictionaryEntryId, try_from::FromValueError, value_type::ValueType},
+	error::{TypeError, ValueError},
+	value::{Value, dictionary::DictionaryEntryId},
 };
 
 impl ExtensionParams {
@@ -15,15 +15,13 @@ impl ExtensionParams {
 				..
 			}) => Ok(None),
 			Some(value) => DictionaryEntryId::from_value(value).map(Some).ok_or_else(|| {
-				self.invalid(
-					key,
-					"a dictionary id",
-					value,
-					FromValueError::TypeMismatch {
-						expected: ValueType::DictionaryId,
-						found: value.get_type(),
-					},
-				)
+				TypeError::ParamTypeMismatch {
+					operator: self.name.clone(),
+					key: key.to_string(),
+					expected: "a dictionary id",
+					found: value.get_type(),
+				}
+				.into()
 			}),
 		}
 	}

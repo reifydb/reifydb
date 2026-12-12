@@ -34,8 +34,13 @@ impl FlowEngineInner {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
-		let sink = TableSink::new(operator_id, resolved.def().clone(), self.runtime_context.clone())
-			.with_input_layout(input_layout);
+		let sink = TableSink::new(
+			operator_id,
+			resolved.def().clone(),
+			resolved.fully_qualified_name(),
+			self.runtime_context.clone(),
+		)
+		.with_input_layout(input_layout);
 		let partitioned = !resolved.def().partition_by().is_empty();
 		let boxed: BoxedDurableSink = match self.row_ttl(txn, view, operator_id, partitioned)? {
 			Some(row_ttl) => Box::new(SinkTableViewOperator::new(sink, row_ttl)),

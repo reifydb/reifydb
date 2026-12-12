@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use reifydb_codec::{
 	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
-	key::{deserializer::KeyDeserializer, serializer::KeySerializer},
+	key::serializer::KeySerializer,
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::encode_value,
@@ -54,7 +54,8 @@ fn kind_byte_is_identical_across_codecs() {
 
 #[test]
 fn value_codec_and_rbcf_any_column_round_trip_identically() {
-	let values: Vec<Value> = cross_codec_values().into_iter().map(|value| Value::List(vec![value])).collect();
+	let values: Vec<Value> =
+		cross_codec_values().into_iter().map(|value| Value::list_literal(vec![value])).collect();
 	let frame = Frame {
 		layout: Arc::new(RowLayout::overlay([("c".to_string(), ValueType::Any.into())]).unwrap()),
 		rows: values
@@ -103,29 +104,6 @@ fn value_codec_and_row_any_field_round_trip_identically() {
 			},
 			_ => panic!("expected any value back, got {read:?}"),
 		}
-	}
-}
-
-#[test]
-fn keycode_round_trips_the_same_values() {
-	for value in cross_codec_values() {
-		let mut ser = KeySerializer::new();
-		ser.extend_value(&value);
-		let key = ser.finish();
-		let mut de = KeyDeserializer::from_bytes(&key);
-		let read = de.read_value().unwrap();
-		match (&value, &read) {
-			(
-				Value::None {
-					inner: l,
-				},
-				Value::None {
-					inner: r,
-				},
-			) => assert_eq!(l, r, "none inner type through keycode"),
-			(l, r) => assert_eq!(l, r),
-		}
-		assert!(de.is_empty());
 	}
 }
 

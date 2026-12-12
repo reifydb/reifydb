@@ -7,7 +7,13 @@ use reifydb::{
 	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{duration::Duration, identity::IdentityKind, into::IntoValue, uuid::Uuid7},
+		value::{
+			duration::Duration,
+			identity::IdentityKind,
+			into::IntoValue,
+			uuid::Uuid7,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_uptime::migration_path;
@@ -186,7 +192,10 @@ fn region(db: &Database, label: &str) -> Uuid7 {
 }
 
 fn region_params(monitor_id: Uuid7, region_id: Uuid7) -> Params {
-	params(&[("monitor_id", monitor_id.into_value()), ("region_ids", Value::List(vec![region_id.into_value()]))])
+	params(&[
+		("monitor_id", monitor_id.into_value()),
+		("region_ids", Value::list(vec![region_id.into_value()], TypeSpec::bare(ValueType::Uuid7))),
+	])
 }
 
 fn id_params(id: Uuid7) -> Params {
@@ -478,7 +487,10 @@ fn owner_deletes_a_monitor_with_its_regions_results_and_page_memberships() {
 			("page", page.into_value()),
 			("slug", text("status")),
 			("title", text("Status")),
-			("monitor_ids", Value::List(vec![id.into_value(), kept.into_value()])),
+			(
+				"monitor_ids",
+				Value::list(vec![id.into_value(), kept.into_value()], TypeSpec::bare(ValueType::Uuid7)),
+			),
 		]),
 	)
 	.expect("page with both monitors");
@@ -835,7 +847,7 @@ fn a_monitor_command_ending_in_the_region_check_rolls_back_without_a_region() {
 	command_as(&db, alice, ADD_REGION, region_params(id, us)).expect("add region");
 	let mut input = with(monitor_input(id), "name", text("renamed"));
 	input.push(("monitor_id", id.into_value()));
-	input.push(("region_ids", Value::List(vec![us.into_value()])));
+	input.push(("region_ids", Value::list(vec![us.into_value()], TypeSpec::bare(ValueType::Uuid7))));
 	expect_error(
 		command_as(&db, alice, &format!("{UPDATE}; {REMOVE_REGION}; {CHECK_REGIONS}"), params(&input)),
 		"ASSERT",

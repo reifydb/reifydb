@@ -144,7 +144,7 @@ fn resolved_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, Valu
 			Value::None {
 				..
 			} => continue,
-			Value::Enum(_) => ValueType::Utf8,
+			Value::Enum(..) => ValueType::Utf8,
 			value => value.get_type(),
 		};
 		match &found {
@@ -179,7 +179,7 @@ pub fn cell_text(value: &Value) -> String {
 		} => "none".to_string(),
 		Value::Float32(value) => format_f32(value.value()),
 		Value::Float64(value) => format_f64(value.value()),
-		Value::Enum(value) => value.variant.clone(),
+		Value::Enum(value, _) => value.variant.clone(),
 		other => other.to_string(),
 	}
 }

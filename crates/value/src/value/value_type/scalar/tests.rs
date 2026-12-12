@@ -11,10 +11,7 @@ fn opt(inner: ValueType) -> FieldType {
 }
 
 fn digest() -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	}
+	ValueType::digest(ValueType::Float64, 10_000)
 }
 
 #[test]
@@ -43,7 +40,7 @@ fn every_scalar_type_and_its_option_is_scalar() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::DECIMAL,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 	];
 	for ty in scalars {
 		assert!(ty.is_scalar(), "{ty:?} must be scalar");
@@ -56,8 +53,8 @@ fn any_list_record_tuple_digest_and_their_options_are_not_scalar() {
 	let composites = [
 		ValueType::Any,
 		ValueType::list_of(ValueType::Int32),
-		ValueType::Record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
-		ValueType::Tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]),
+		ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]),
+		ValueType::tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]),
 		digest(),
 	];
 	for ty in composites {

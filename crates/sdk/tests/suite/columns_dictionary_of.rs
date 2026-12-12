@@ -25,7 +25,7 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 const MINTS: DictionaryId = DictionaryId(7);
@@ -33,13 +33,16 @@ const MINTS: DictionaryId = DictionaryId(7);
 fn batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
 		.with_values(vec![
-			Value::DictionaryId(DictionaryEntryId::U32(3)),
-			Value::DictionaryId(DictionaryEntryId::U32(4)),
+			Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
+			Value::dictionary_id(DictionaryEntryId::U32(4), TypeSpec::bare(ValueType::Utf8)),
 			Value::float64(1.5),
 		])
 		.with_fields(vec![
-			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
-			RowShapeField::of("loose", ValueType::DictionaryId),
+			RowShapeField::new(
+				"quote",
+				TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+			),
+			RowShapeField::of("loose", ValueType::dictionary_id_bare(ValueType::Utf8)),
 			RowShapeField::of("price", ValueType::Float64),
 		])
 		.build();
@@ -52,9 +55,15 @@ fn answers(view: &impl ColumnsView) -> [Option<DictionaryId>; 4] {
 
 fn bound_batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
-		.with_values(vec![Value::DictionaryId(DictionaryEntryId::U32(3)), Value::float64(1.5)])
+		.with_values(vec![
+			Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
+			Value::float64(1.5),
+		])
 		.with_fields(vec![
-			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
+			RowShapeField::new(
+				"quote",
+				TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+			),
 			RowShapeField::of("price", ValueType::Float64),
 		])
 		.build();

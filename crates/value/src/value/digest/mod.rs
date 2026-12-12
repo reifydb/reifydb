@@ -128,6 +128,7 @@ pub enum DigestError {
 pub struct Digest {
 	inner: ValueType,
 	accuracy: u32,
+	value_type: ValueType,
 	negative: BTreeMap<i32, u64>,
 	zero: u64,
 	positive: BTreeMap<i32, u64>,
@@ -156,6 +157,7 @@ impl Digest {
 		Ok(Self {
 			inner,
 			accuracy,
+			value_type: ValueType::digest(inner, accuracy),
 			negative: BTreeMap::new(),
 			zero: 0,
 			positive: BTreeMap::new(),
@@ -170,6 +172,10 @@ impl Digest {
 
 	pub fn accuracy(&self) -> u32 {
 		self.accuracy
+	}
+
+	pub fn value_type(&self) -> ValueType {
+		self.value_type
 	}
 
 	pub fn count(&self) -> u64 {

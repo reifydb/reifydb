@@ -52,13 +52,15 @@ pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> R
 				Value::Any(inner)
 					if matches!(
 						inner.as_ref(),
-						Value::List(items)
-							if items.iter().all(|v| matches!(v, Value::Record(_)))
+						Value::List(items, _)
+							if items.iter().all(|v| matches!(v, Value::Record(..)))
 					) =>
 				{
 					Some(*inner)
 				}
-				Value::Enum(value) if is_param(ctx, variable_name) => Some(Value::Utf8(value.variant)),
+				Value::Enum(value, _) if is_param(ctx, variable_name) => {
+					Some(Value::Utf8(value.variant))
+				}
 				_ => None,
 			};
 			Ok(match read {
@@ -221,9 +223,9 @@ pub(crate) fn variable_field_scalar(
 
 pub(crate) fn list_contains(list: &Value, element: &Value) -> bool {
 	let items = match list {
-		Value::List(items) | Value::Tuple(items) => items,
+		Value::List(items, _) | Value::Tuple(items, _) => items,
 		Value::Any(boxed) => match boxed.as_ref() {
-			Value::List(items) | Value::Tuple(items) => items,
+			Value::List(items, _) | Value::Tuple(items, _) => items,
 			_ => return false,
 		},
 		_ => return false,
@@ -236,7 +238,7 @@ fn equal_widened(item: &Value, element: &Value) -> bool {
 		return false;
 	}
 	match compare_target(&item.get_type(), &element.get_type()) {
-		None | Some(ValueType::DictionaryId) => false,
+		None | Some(ValueType::DictionaryId(_)) => false,
 		Some(target) => {
 			compare_widened(&BinaryOp::Equal, item.clone(), element.clone(), &target).unwrap_or(false)
 		}

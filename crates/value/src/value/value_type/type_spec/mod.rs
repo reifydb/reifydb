@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::value::value_type::ValueType;
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TypeSpec {
 	pub value_type: ValueType,
 	pub optional: bool,

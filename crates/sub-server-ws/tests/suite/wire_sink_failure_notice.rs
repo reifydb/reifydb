@@ -38,10 +38,7 @@ fn deliver(
 
 fn unencodable_digest() -> (RowLayout, Vec<Row>) {
 	// The Utf8 inner is what rbcf refuses, so the one row must be a real digest, not a none.
-	let digest_type = ValueType::Digest {
-		inner: Box::new(ValueType::Utf8),
-		accuracy: 10_000,
-	};
+	let digest_type = ValueType::digest(ValueType::Utf8, 10_000);
 	let layout = RowLayout::overlay([("a".to_string(), FieldType::from(digest_type))]).unwrap();
 	let digest = Value::Digest(Box::new(Digest::new(ValueType::Float64, 10_000).unwrap()));
 	(layout, vec![Row::new(Default::default(), vec![digest].into())])

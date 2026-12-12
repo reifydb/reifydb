@@ -68,10 +68,7 @@ fn columns(user: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<
 }
 
 fn digest_type() -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
-		accuracy: 10_000,
-	}
+	ValueType::digest(ValueType::Float64, 10_000)
 }
 
 fn digest_value(values: &[f64]) -> Value {

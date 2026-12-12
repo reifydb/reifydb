@@ -11,7 +11,10 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::{internal_err, key::operator::state::group::GroupId};
-use reifydb_flow::{error::FlowSinkError, operator::source::dictionary_column};
+use reifydb_flow::{
+	error::FlowSinkError,
+	operator::source::{decoded_type, dictionary_column},
+};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -43,7 +46,7 @@ pub(crate) fn build_shape(host: &mut dyn HostContext, rows: &SideRows) -> Result
 						column: column.name.clone(),
 					})
 				})?;
-				TypeConstraint::dictionary(id, dictionary.id_type)
+				TypeConstraint::dictionary(id, dictionary.id_type, decoded_type(column)?.spec())
 					.optional_if(column.field_type.optional)
 			}
 			None => stored_constraint(&stored_type(column, rows.rows())?),

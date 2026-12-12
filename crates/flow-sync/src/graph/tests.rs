@@ -17,6 +17,7 @@ use reifydb_core::{
 				column::ColumnId,
 				object::{NamespaceId, TableId, ViewId},
 			},
+			namespace::Namespace,
 			object::ObjectId,
 			table::Table,
 			view::{TableView, View, ViewKind},
@@ -71,6 +72,15 @@ fn memory_txn() -> TestingTx {
 			primary_key: None,
 			partition_by: Vec::new(),
 			time: TimeSource::None,
+		},
+	);
+	txn.namespaces.insert(
+		NamespaceId(1),
+		Namespace::Local {
+			id: NamespaceId(1),
+			name: "ns".to_string(),
+			local_name: "ns".to_string(),
+			parent_id: NamespaceId::ROOT,
 		},
 	);
 	txn.views.insert(

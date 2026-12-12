@@ -27,7 +27,9 @@ fn decimal(precision: u8, scale: u8) -> ValueType {
 }
 
 fn output(function: &dyn Function, input: FieldType, literals: &[LiteralArgument]) -> TypeSpec {
-	let field = function.accumulator_output(&input, literals).expect("the output type must be known at compile");
+	let field = function
+		.accumulator_output(&Fragment::internal(function.info().name.as_str()), &input, literals)
+		.expect("the output type must be known at compile");
 	TypeSpec {
 		value_type: field.value_type,
 		optional: field.optional,
@@ -109,10 +111,7 @@ fn avg_types_floats_as_floats_and_everything_else_as_a_wide_decimal() {
 #[test]
 fn digest_types_from_the_input_and_the_accuracy_literal() {
 	// Catches digest typed Any at compile, which loses the Digest type percentile reads.
-	let digest = |inner: ValueType, accuracy: u32| ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	};
+	let digest = ValueType::digest;
 	let digest_type = output(&StatsDigest::new(), plain(bare(ValueType::Float64)), &[accuracy("0.01")]);
 	let TypeSpec {
 		value_type: ValueType::Digest {
@@ -124,7 +123,7 @@ fn digest_types_from_the_input_and_the_accuracy_literal() {
 	else {
 		panic!("a float input with an accuracy literal must give a digest, got {digest_type:?}");
 	};
-	assert_eq!(*inner, ValueType::Float64);
+	assert_eq!(inner.spec().value_type, ValueType::Float64);
 	assert_eq!(
 		output(&StatsDigest::new(), plain(optional(ValueType::Int32)), &[accuracy("0.01")]),
 		optional(digest(ValueType::Int32, ppm))
@@ -135,9 +134,8 @@ fn digest_types_from_the_input_and_the_accuracy_literal() {
 		bare(digest(ValueType::Int64, ppm)),
 		"a digest input keeps its digest type"
 	);
-	assert_eq!(
-		output(&StatsDigest::new(), plain(bare(ValueType::Int32)), &[]),
-		optional(ValueType::Any),
-		"no accuracy and no digest input answers an untyped none, as finalize does"
-	);
+	let missing = StatsDigest::new()
+		.accumulator_output(&Fragment::internal("stats::digest"), &plain(bare(ValueType::Int32)), &[])
+		.expect_err("no accuracy and no digest input has no digest type");
+	assert!(format!("{missing:?}").contains("AGGREGATE_014"), "the accuracy is named as missing: {missing:?}");
 }

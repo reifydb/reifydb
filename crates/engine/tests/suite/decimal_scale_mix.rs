@@ -54,7 +54,7 @@ fn appending_a_finer_decimal_scale_to_a_variable_keeps_every_value() {
 fn a_for_loop_over_decimals_of_mixed_scale_runs_once_per_item() {
 	// Rows are built from the first item's decimal(76, 1), so the second item's 1.25 does not fit and panics.
 	let t = TestEngine::new();
-	let ids = Value::List(vec![
+	let ids = Value::list_literal(vec![
 		Value::Decimal(Decimal::parse("1.5").unwrap()),
 		Value::Decimal(Decimal::parse("1.25").unwrap()),
 	]);

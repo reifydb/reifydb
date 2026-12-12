@@ -62,14 +62,14 @@ impl RowShape {
 			);
 		}
 		let ValueType::Decimal {
+			precision,
 			scale,
-			..
 		} = field.constraint.get_type()
 		else {
 			panic!("get_decimal on field {:?} of type {}", field.name, field.constraint.get_type());
 		};
 		let start = field.offset as usize;
 		let unscaled = read_le(&row[start..start + field.size as usize]);
-		Decimal::from_parts(unscaled, scale.value()).expect("a stored decimal is within 76 digits")
+		Decimal::from_parts(unscaled, scale.value(), precision).expect("a stored decimal is within 76 digits")
 	}
 }

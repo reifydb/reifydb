@@ -36,7 +36,7 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 				Scale::new(normal.scale()),
 			)?;
 		}
-		Value::Enum(variant) => {
+		Value::Enum(variant, _) => {
 			row.extend_kind(ValueKind::Enum).extend_str(&variant.variant);
 		}
 		present => {
@@ -44,13 +44,6 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 		}
 	}
 	Ok(())
-}
-
-pub fn stored_key_base_type(value_type: &ValueType) -> ValueType {
-	match value_type {
-		ValueType::Tuple(_) => ValueType::Any,
-		other => other.clone(),
-	}
 }
 
 pub fn extend_stored_key(row: &mut KeySerializer, value: &Value, base_type: &ValueType) -> Result<(), ValueError> {

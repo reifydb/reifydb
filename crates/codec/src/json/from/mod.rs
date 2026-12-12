@@ -134,21 +134,23 @@ pub fn parse_json_value(ty: &TypeSpec, json: &JsonValue) -> Result<Value, Decode
 		return none_for(ty);
 	}
 	match &ty.value_type {
-		ValueType::List(inner) => {
+		ValueType::List(element) => {
+			let inner = element.spec();
 			let items = json
 				.as_array()
 				.ok_or_else(|| DecodeError::InvalidData(format!("cannot parse '{json}' as {ty}")))?;
 			let values = items
 				.iter()
-				.map(|item| parse_json_value(inner, item))
+				.map(|item| parse_json_value(&inner, item))
 				.collect::<Result<Vec<_>, _>>()?;
-			Ok(Value::List(values))
+			Ok(Value::List(values, *element))
 		}
-		ValueType::Record(fields) => {
+		ValueType::Record(types) => {
 			let obj = json
 				.as_object()
 				.ok_or_else(|| DecodeError::InvalidData(format!("cannot parse '{json}' as {ty}")))?;
-			let values = fields
+			let values = types
+				.fields()
 				.iter()
 				.map(|(name, field_ty)| {
 					let item = obj.get(name).ok_or_else(|| {
@@ -159,7 +161,7 @@ pub fn parse_json_value(ty: &TypeSpec, json: &JsonValue) -> Result<Value, Decode
 					Ok((name.clone(), parse_json_value(field_ty, item)?))
 				})
 				.collect::<Result<Vec<_>, DecodeError>>()?;
-			Ok(Value::Record(values))
+			Ok(Value::Record(values, *types))
 		}
 		_ => {
 			let text = json.as_str().ok_or_else(|| {
@@ -181,7 +183,7 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 		ValueType::Int64 => text.parse().ok().map(Value::Int64),
 		ValueType::Int128 => text.parse().ok().map(Value::Int128),
 		ValueType::Utf8 => Some(Value::Utf8(text.to_string())),
-		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.clone(), text))),
+		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.name(), text), *name)),
 		ValueType::Uint8 => text.parse().ok().map(Value::Uint8),
 		ValueType::Uint16 => text.parse().ok().map(Value::Uint16),
 		ValueType::Uint32 => text.parse().ok().map(Value::Uint32),
@@ -202,9 +204,10 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 		ValueType::Digest {
 			inner,
 			accuracy,
-		} => parse_digest_text(inner, *accuracy, text).map(|digest| Value::Digest(Box::new(digest))),
+		} => parse_digest_text(&inner.spec().value_type, *accuracy, text)
+			.map(|digest| Value::Digest(Box::new(digest))),
 		ValueType::Any
-		| ValueType::DictionaryId
+		| ValueType::DictionaryId(_)
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_) => Some(Value::Utf8(text.to_string())),
@@ -262,7 +265,7 @@ fn parse_digest_text(inner: &ValueType, accuracy: u32, text: &str) -> Option<Dig
 fn parse_decimal_text(text: &str, precision: Precision, scale: Scale) -> Option<Decimal> {
 	let value = parse_decimal(Fragment::internal(text)).ok()?;
 	let unscaled = decimal_unscaled(&value, precision, scale)?;
-	Decimal::from_parts(unscaled, scale.value())
+	Decimal::from_parts(unscaled, scale.value(), precision)
 }
 
 pub fn convert_column_to_data(

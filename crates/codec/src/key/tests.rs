@@ -6,11 +6,10 @@ use std::fmt::Debug;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::key::{
-	decode_bool, decode_f32, decode_f64, decode_fixed, decode_i8, decode_i16, decode_i32, decode_i64, decode_i128,
-	decode_u8, decode_u16, decode_u32, decode_u64, decode_u64_asc, decode_u128, decode_u128_asc,
-	decode_u128_varint, encode_bool, encode_bytes, encode_f32, encode_f64, encode_fixed, encode_i8, encode_i16,
-	encode_i32, encode_i64, encode_i128, encode_u8, encode_u16, encode_u32, encode_u64, encode_u64_asc,
-	encode_u128, encode_u128_asc, encode_u128_varint, serializer::KeySerializer, sort::SortOrder,
+	decode_fixed, decode_i64, decode_u8, decode_u16, decode_u32, decode_u64, decode_u64_asc, decode_u128,
+	decode_u128_asc, decode_u128_varint, encode_bool, encode_bytes, encode_f32, encode_f64, encode_fixed,
+	encode_i8, encode_i16, encode_i32, encode_i64, encode_i128, encode_u8, encode_u16, encode_u32, encode_u64,
+	encode_u64_asc, encode_u128, encode_u128_asc, encode_u128_varint, serializer::KeySerializer, sort::SortOrder,
 	value::extend_value_with_direction,
 };
 
@@ -76,13 +75,6 @@ fn encode_bool_sorts_true_before_false() {
 }
 
 #[test]
-fn encode_bool_round_trips() {
-	assert!(decode_bool(encode_bool(true)).unwrap());
-	assert!(!decode_bool(encode_bool(false)).unwrap());
-	assert!(decode_bool(0x02).is_err(), "only 0x00 and 0x01 are legal bool encodings");
-}
-
-#[test]
 fn unsigned_integer_encoders_are_descending() {
 	assert_descending("encode_u8", &[0u8, 1, 0x7f, 0x80, 0xfe, u8::MAX], |v| vec![encode_u8(v)]);
 	assert_descending("encode_u16", &[0u16, 1, 0x00ff, 0x0100, u16::MAX], |v| encode_u16(v).to_vec());
@@ -123,20 +115,8 @@ fn signed_integer_encoders_are_descending_across_the_sign_boundary() {
 
 #[test]
 fn signed_integer_encoders_round_trip() {
-	for value in [i8::MIN, -1, 0, 1, i8::MAX] {
-		assert_eq!(decode_i8(encode_i8(value)), value);
-	}
-	for value in [i16::MIN, -1, 0, 1, i16::MAX] {
-		assert_eq!(decode_i16(encode_i16(value)), value);
-	}
-	for value in [i32::MIN, -1, 0, 1, i32::MAX] {
-		assert_eq!(decode_i32(encode_i32(value)), value);
-	}
 	for value in [i64::MIN, -1, 0, 1, i64::MAX] {
 		assert_eq!(decode_i64(encode_i64(value)), value);
-	}
-	for value in [i128::MIN, -1, 0, 1, i128::MAX] {
-		assert_eq!(decode_i128(encode_i128(value)), value);
 	}
 }
 
@@ -172,16 +152,6 @@ fn float_encoders_are_descending_across_the_sign_boundary() {
 		],
 		|v| encode_f64(v).to_vec(),
 	);
-}
-
-#[test]
-fn float_encoders_round_trip() {
-	for value in [f32::NEG_INFINITY, -1.0, 0.0, 1.0, f32::INFINITY] {
-		assert_eq!(decode_f32(encode_f32(value)), value);
-	}
-	for value in [f64::NEG_INFINITY, -1.0, 0.0, 1.0, f64::INFINITY] {
-		assert_eq!(decode_f64(encode_f64(value)), value);
-	}
 }
 
 #[test]

@@ -6,6 +6,7 @@ use std::slice::from_ref;
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
+	value_type::interned::TypeRef,
 };
 
 use super::*;
@@ -25,7 +26,7 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 
 #[test]
 fn a_dictionary_partition_column_hashes_its_entry_id() {
-	let id = DictionaryEntryId::U32(7).to_value();
+	let id = DictionaryEntryId::U32(7).to_value(TypeRef::UTF8);
 	let partition = partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], from_ref(&id));
 	assert_eq!(partition, Partition::of(&[id]));
 }

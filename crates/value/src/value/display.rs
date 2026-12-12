@@ -36,9 +36,9 @@ impl Display for Value {
 			Value::Blob(value) => Display::fmt(value, f),
 			Value::Decimal(value) => Display::fmt(value, f),
 			Value::Any(value) => Display::fmt(value, f),
-			Value::DictionaryId(value) => Display::fmt(value, f),
+			Value::DictionaryId(value, _) => Display::fmt(value, f),
 			Value::Type(value) => Display::fmt(value, f),
-			Value::List(items) => {
+			Value::List(items, _) => {
 				f.write_str("[")?;
 				for (i, item) in items.iter().enumerate() {
 					if i > 0 {
@@ -48,7 +48,7 @@ impl Display for Value {
 				}
 				f.write_str("]")
 			}
-			Value::Record(fields) => {
+			Value::Record(fields, _) => {
 				f.write_str("{")?;
 				for (i, (key, value)) in fields.iter().enumerate() {
 					if i > 0 {
@@ -58,7 +58,7 @@ impl Display for Value {
 				}
 				f.write_str("}")
 			}
-			Value::Tuple(items) => {
+			Value::Tuple(items, _) => {
 				f.write_str("(")?;
 				for (i, item) in items.iter().enumerate() {
 					if i > 0 {
@@ -72,7 +72,7 @@ impl Display for Value {
 				..
 			} => f.write_str("none"),
 			Value::Digest(digest) => write!(f, "digest(n: {})", digest.count()),
-			Value::Enum(value) => Display::fmt(value, f),
+			Value::Enum(value, _) => Display::fmt(value, f),
 		}
 	}
 }

@@ -49,10 +49,7 @@ fn create_table_err(column_type: &str) -> Diagnostic {
 }
 
 fn digest(inner: ValueType, accuracy: u32) -> ValueType {
-	ValueType::Digest {
-		inner: Box::new(inner),
-		accuracy,
-	}
+	ValueType::digest(inner, accuracy)
 }
 
 fn optional(inner: ValueType) -> TypeSpec {

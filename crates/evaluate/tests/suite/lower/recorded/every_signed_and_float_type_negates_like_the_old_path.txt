@@ -5,4 +5,4 @@
 "-a" FieldType { value_type: Int128, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["-1", "-2", "none"]
 "-a" FieldType { value_type: Float32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["-1", "-2.5", "none"]
 "-a" FieldType { value_type: Float64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["-1", "-2.5", "none"]
-"-a" FieldType { value_type: Decimal { precision: Precision(76), scale: Scale(0) }, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["-1", "-2", "none"]
+"-a" FieldType { value_type: Decimal { precision: Precision(1), scale: Scale(0) }, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["-1", "-2", "none"]

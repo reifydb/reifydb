@@ -104,6 +104,7 @@ async function resolveProcedureKinds(executor: Executor): Promise<readonly strin
 
 function typeColorClass(typeName: string): string | undefined {
   const base = typeName.replace(/\?$/, '');
+  if (base.startsWith('DictionaryId(')) return 'rdb-catalog__node-type--identity';
   switch (base) {
     case 'Float32': case 'Float64':
     case 'Int8': case 'Int16': case 'Int32': case 'Int64': case 'Int128':
@@ -116,7 +117,7 @@ function typeColorClass(typeName: string): string | undefined {
       return 'rdb-catalog__node-type--boolean';
     case 'Date': case 'DateTime': case 'Time': case 'Duration':
       return 'rdb-catalog__node-type--temporal';
-    case 'IdentityId': case 'Uuid4': case 'Uuid7': case 'DictionaryId':
+    case 'IdentityId': case 'Uuid4': case 'Uuid7':
       return 'rdb-catalog__node-type--identity';
     default:
       return undefined;

@@ -30,9 +30,9 @@ fn query(t: &TestEngine, rql: &str, value: Value) -> Result<Vec<Frame>, Box<Diag
 
 fn composite_keys() -> Vec<(&'static str, Value)> {
 	vec![
-		("list", Value::List(vec![Value::Int32(1), Value::Int32(2)])),
-		("record", Value::Record(vec![("x".to_string(), Value::Int32(1))])),
-		("tuple", Value::Tuple(vec![Value::Int32(1), Value::Utf8("a".to_string())])),
+		("list", Value::list_literal(vec![Value::Int32(1), Value::Int32(2)])),
+		("record", Value::record_literal(vec![("x".to_string(), Value::Int32(1))])),
+		("tuple", Value::tuple_literal(vec![Value::Int32(1), Value::Utf8("a".to_string())])),
 		("any", Value::Any(Box::new(Value::Int32(1)))),
 	]
 }

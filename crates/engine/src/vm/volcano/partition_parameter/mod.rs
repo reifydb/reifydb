@@ -15,7 +15,11 @@ use reifydb_value::{
 		Value,
 		dictionary::DictionaryId,
 		partition::{Partition, ScanPartitions},
-		value_type::ValueType,
+		value_type::{
+			ValueType,
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
 	},
 };
 
@@ -201,15 +205,16 @@ fn lookup(
 	let found = catalog.find_dictionary(txn, dictionary)?.ok_or_else(|| {
 		internal_error!("dictionary {:?} of a partition key is not in the catalog", dictionary)
 	})?;
-	Ok(txn.find_in_dictionary(&found, &values)?.into_iter().map(|id| id.map(Value::DictionaryId)).collect())
+	let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(found.value_type)));
+	Ok(txn.find_in_dictionary(&found, &values)?.into_iter().map(|id| id.map(|id| id.to_value(decoded))).collect())
 }
 
 fn list_items(name: &str, symbols: &SymbolTable) -> Option<Vec<Value>> {
 	let (value, _) = symbols.get(name)?.as_scalar()?;
 	match value.clone() {
-		Value::List(items) => Some(items),
+		Value::List(items, _) => Some(items),
 		Value::Any(inner) => match *inner {
-			Value::List(items) => Some(items),
+			Value::List(items, _) => Some(items),
 			_ => None,
 		},
 		_ => None,

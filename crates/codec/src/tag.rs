@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
-};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::error::DecodeError;
 
@@ -111,7 +108,7 @@ impl ValueKind {
 			Value::Int64(_) => ValueKind::Int64,
 			Value::Int128(_) => ValueKind::Int128,
 			Value::Utf8(_) => ValueKind::Utf8,
-			Value::Enum(_) => ValueKind::Enum,
+			Value::Enum(..) => ValueKind::Enum,
 			Value::Uint8(_) => ValueKind::Uint8,
 			Value::Uint16(_) => ValueKind::Uint16,
 			Value::Uint32(_) => ValueKind::Uint32,
@@ -127,11 +124,11 @@ impl ValueKind {
 			Value::Blob(_) => ValueKind::Blob,
 			Value::Decimal(_) => ValueKind::Decimal,
 			Value::Any(_) => ValueKind::Any,
-			Value::DictionaryId(_) => ValueKind::DictionaryId,
+			Value::DictionaryId(..) => ValueKind::DictionaryId,
 			Value::Type(_) => ValueKind::Type,
-			Value::List(_) => ValueKind::List,
-			Value::Record(_) => ValueKind::Record,
-			Value::Tuple(_) => ValueKind::Tuple,
+			Value::List(..) => ValueKind::List,
+			Value::Record(..) => ValueKind::Record,
+			Value::Tuple(..) => ValueKind::Tuple,
 			Value::Digest(_) => ValueKind::Digest,
 		}
 	}
@@ -165,7 +162,7 @@ impl ValueKind {
 				..
 			} => ValueKind::Decimal,
 			ValueType::Any => ValueKind::Any,
-			ValueType::DictionaryId => ValueKind::DictionaryId,
+			ValueType::DictionaryId(_) => ValueKind::DictionaryId,
 			ValueType::List(_) => ValueKind::List,
 			ValueType::Record(_) => ValueKind::Record,
 			ValueType::Tuple(_) => ValueKind::Tuple,
@@ -243,6 +240,12 @@ impl TypeTag {
 						.to_string(),
 				));
 			}
+			ValueKind::DictionaryId | ValueKind::List | ValueKind::Record | ValueKind::Tuple => {
+				return Err(DecodeError::UnsupportedType(format!(
+					"kind {:?} needs its inner types, which a type tag does not carry",
+					self.kind()
+				)));
+			}
 			ValueKind::Bool => ValueType::Bool,
 			ValueKind::Float32 => ValueType::Float32,
 			ValueKind::Float64 => ValueType::Float64,
@@ -267,15 +270,7 @@ impl TypeTag {
 			ValueKind::Blob => ValueType::Blob,
 			ValueKind::Decimal => ValueType::DECIMAL,
 			ValueKind::Any => ValueType::Any,
-			ValueKind::DictionaryId => ValueType::DictionaryId,
-			ValueKind::List => ValueType::List(Box::new(TypeSpec::bare(ValueType::Any))),
-			ValueKind::Record => ValueType::Record(Vec::new()),
-			ValueKind::Tuple => ValueType::Tuple(Vec::new()),
 		};
 		Ok(base)
 	}
-}
-
-pub fn value_type_from_tag_byte(byte: u8) -> ValueType {
-	TypeTag::from_byte(byte).and_then(TypeTag::to_type).expect("invalid persisted type tag byte")
 }

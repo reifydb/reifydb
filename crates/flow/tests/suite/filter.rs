@@ -230,7 +230,7 @@ fn symbol_layout() -> RowLayout {
 	RowLayout::overlay([(
 		"sym".to_string(),
 		FieldType {
-			value_type: ValueType::DictionaryId,
+			value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 			optional: true,
 			bytes_max: None,
 			dictionary_id: Some(DictionaryId(7)),
@@ -241,7 +241,7 @@ fn symbol_layout() -> RowLayout {
 }
 
 fn symbol(id: u32) -> Value {
-	DictionaryEntryId::U32(id).to_value()
+	Value::dictionary_id(DictionaryEntryId::U32(id), TypeSpec::optional(ValueType::Utf8))
 }
 
 fn symbol_rows(layout: &RowLayout, values: Vec<Value>) -> Vec<Row> {
@@ -266,7 +266,10 @@ fn an_equal_against_a_literal_the_dictionary_lacks_passes_no_row() {
 	// An absent literal must never match a stored id or a none cell, otherwise a row passes on an id no entry owns.
 	let layout = symbol_layout();
 	let mut dictionary = Symbols(HashMap::from([(1, Value::Utf8("AAPL".to_string()))]));
-	let rows = symbol_rows(&layout, vec![symbol(1), Value::none_of(ValueType::DictionaryId)]);
+	let rows = symbol_rows(
+		&layout,
+		vec![symbol(1), Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))],
+	);
 
 	let out = filter(&layout, "sym == 'ZZZ'").apply(&mut dictionary, insert(rows)).unwrap();
 
@@ -278,7 +281,10 @@ fn a_not_equal_against_a_literal_the_dictionary_lacks_passes_only_the_present_ro
 	// A none cell must stay none under an absent literal and drop, while a present entry must pass.
 	let layout = symbol_layout();
 	let mut dictionary = Symbols(HashMap::from([(1, Value::Utf8("AAPL".to_string()))]));
-	let rows = symbol_rows(&layout, vec![symbol(1), Value::none_of(ValueType::DictionaryId)]);
+	let rows = symbol_rows(
+		&layout,
+		vec![symbol(1), Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))],
+	);
 
 	let out = filter(&layout, "sym != 'ZZZ'").apply(&mut dictionary, insert(rows)).unwrap();
 
@@ -290,7 +296,10 @@ fn a_not_in_over_only_absent_literals_passes_only_the_present_row() {
 	// A none cell must stay none under a not in over absent literals and drop, while a present entry must pass.
 	let layout = symbol_layout();
 	let mut dictionary = Symbols(HashMap::from([(1, Value::Utf8("AAPL".to_string()))]));
-	let rows = symbol_rows(&layout, vec![symbol(1), Value::none_of(ValueType::DictionaryId)]);
+	let rows = symbol_rows(
+		&layout,
+		vec![symbol(1), Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))],
+	);
 
 	let out = filter(&layout, "sym not in ['ZZZ']").apply(&mut dictionary, insert(rows)).unwrap();
 
@@ -307,7 +316,10 @@ fn a_literal_interned_between_batches_matches_in_the_later_batch() {
 		resolves: 0,
 	};
 
-	let first_rows = symbol_rows(&layout, vec![symbol(1), Value::none_of(ValueType::DictionaryId)]);
+	let first_rows = symbol_rows(
+		&layout,
+		vec![symbol(1), Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))],
+	);
 	let first = operator.apply(&mut dictionary, insert(first_rows)).unwrap();
 	dictionary.symbols.0.insert(2, Value::Utf8("MSFT".to_string()));
 	let before = dictionary.resolves;

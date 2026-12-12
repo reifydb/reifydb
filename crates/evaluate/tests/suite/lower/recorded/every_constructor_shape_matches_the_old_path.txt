@@ -1,5 +1,5 @@
 "a" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["1", "2"]
-"(..)" FieldType { value_type: Any, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["(1, x)", "(2, y)"]
-"[..]" FieldType { value_type: Any, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["[1, 1]", "[2, 1]"]
+"(..)" FieldType { value_type: Tuple([TypeSpec { value_type: Int32, optional: false }, TypeSpec { value_type: Utf8, optional: false }]), optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["(1, x)", "(2, y)"]
+"[..]" FieldType { value_type: List(TypeSpec { value_type: Int64, optional: false }), optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["[1, 1]", "[2, 1]"]
 "[..]" FieldType { value_type: List(TypeSpec { value_type: Utf8, optional: false }), optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["[x]", "[x]"]
 "s" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["x", "y"]

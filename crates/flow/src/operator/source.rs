@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::once, mem};
 
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{LayoutColumn, RowLayout},
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
@@ -37,7 +37,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		sumtype::SumTypeId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
 	},
 };
 use smallvec::SmallVec;
@@ -169,19 +169,25 @@ pub fn decode_change_keeping<T: Resolve + ?Sized>(
 	if decoded.is_empty() {
 		return Ok((layout.clone(), change));
 	}
-	let decoded_layout = RowLayout::overlay(layout.columns().iter().enumerate().map(|(index, column)| {
-		let field_type = match decoded.iter().find(|(at, _)| *at == index) {
-			Some((_, dictionary)) => FieldType {
-				value_type: dictionary.value_type.clone(),
-				optional: column.field_type.optional,
-				bytes_max: None,
-				dictionary_id: None,
-				sumtype: None,
-			},
-			None => column.field_type.clone(),
-		};
-		(column.name.clone(), field_type)
-	}))?;
+	let decoded_columns = layout
+		.columns()
+		.iter()
+		.enumerate()
+		.map(|(index, column)| {
+			let field_type = match decoded.iter().any(|(at, _)| *at == index) {
+				true => FieldType {
+					value_type: decoded_type(column)?.spec().value_type,
+					optional: column.field_type.optional,
+					bytes_max: None,
+					dictionary_id: None,
+					sumtype: None,
+				},
+				false => column.field_type.clone(),
+			};
+			Ok((column.name.clone(), field_type))
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	let decoded_layout = RowLayout::overlay(decoded_columns)?;
 	let diffs = mem::take(&mut change.diffs);
 	change.diffs = diffs
 		.into_iter()
@@ -217,7 +223,7 @@ pub fn decode_ids<T: Resolve + ?Sized>(
 	let picks: Vec<Option<usize>> = ids
 		.iter()
 		.map(|value| match value {
-			Value::DictionaryId(id) => Ok(Some(*indexes.entry(id.to_u128()).or_insert_with(|| {
+			Value::DictionaryId(id, _) => Ok(Some(*indexes.entry(id.to_u128()).or_insert_with(|| {
 				distinct.push(*id);
 				distinct.len() - 1
 			}))),
@@ -236,8 +242,19 @@ pub fn decode_ids<T: Resolve + ?Sized>(
 
 pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {
 	match field_type.value_type {
-		ValueType::DictionaryId => field_type.dictionary_id,
+		ValueType::DictionaryId(_) => field_type.dictionary_id,
 		_ => None,
+	}
+}
+
+pub fn decoded_type(column: &LayoutColumn) -> Result<TypeRef, ValueError> {
+	match column.field_type.value_type {
+		ValueType::DictionaryId(decoded) => Ok(decoded),
+		other => Err(internal_error!(
+			"dictionary column {} holds {} instead of a dictionary id",
+			column.name,
+			other
+		)),
 	}
 }
 
@@ -245,23 +262,33 @@ pub fn decoded_layout(
 	layout: &RowLayout,
 	mut dictionary: impl FnMut(DictionaryId) -> Result<Option<Dictionary>, ValueError>,
 ) -> Result<RowLayout, ValueError> {
-	let mut columns = Vec::with_capacity(layout.columns().len());
 	for column in layout.columns() {
-		let field_type = &column.field_type;
-		let (ValueType::DictionaryId, Some(id)) = (&field_type.value_type, field_type.dictionary_id) else {
-			columns.push((column.name.clone(), field_type.clone()));
+		let Some(id) = dictionary_column(&column.field_type) else {
 			continue;
 		};
-		let dictionary = dictionary(id)?.ok_or_else(|| {
+		dictionary(id)?.ok_or_else(|| {
 			ValueError::from(FlowSinkError::DictionaryNotFound {
 				dictionary_id: format!("{:?}", id),
 				column: column.name.clone(),
 			})
 		})?;
+	}
+	decoded_types(layout)
+}
+
+pub fn decoded_types(layout: &RowLayout) -> Result<RowLayout, ValueError> {
+	let mut columns = Vec::with_capacity(layout.columns().len());
+	for column in layout.columns() {
+		let field_type = &column.field_type;
+		let (ValueType::DictionaryId(decoded), Some(_)) = (field_type.value_type, field_type.dictionary_id)
+		else {
+			columns.push((column.name.clone(), field_type.clone()));
+			continue;
+		};
 		columns.push((
 			column.name.clone(),
 			FieldType {
-				value_type: dictionary.value_type,
+				value_type: decoded.spec().value_type,
 				optional: field_type.optional,
 				bytes_max: None,
 				dictionary_id: None,
@@ -376,7 +403,7 @@ fn column_field_type(column: &Column) -> FieldType {
 		};
 	};
 	FieldType {
-		value_type: ValueType::DictionaryId,
+		value_type: ValueType::dictionary_id(TypeSpec::bare(column.constraint.get_type())),
 		optional: column.constraint.is_optional(),
 		bytes_max: None,
 		dictionary_id: Some(id),

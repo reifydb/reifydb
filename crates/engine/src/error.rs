@@ -34,9 +34,10 @@ pub enum EngineError {
 		expression: Option<String>,
 	},
 
-	#[error("Cannot insert none into non-optional column of type {column_type}")]
+	#[error("Cannot insert none into non-optional column {column} of type {column_type}")]
 	NoneNotAllowed {
 		fragment: Fragment,
+		column: String,
 		column_type: ValueType,
 	},
 
@@ -218,13 +219,14 @@ impl IntoDiagnostic for EngineError {
 			}
 			EngineError::NoneNotAllowed {
 				fragment,
+				column,
 				column_type,
 			} => Diagnostic {
 				code: "CONSTRAINT_007".to_string(),
 				rql: None,
 				message: format!(
-					"Cannot insert none into non-optional column of type {}. Declare the column as Option({}) to allow none values.",
-					column_type, column_type
+					"Cannot insert none into non-optional column {} of type {}. Declare the column as Option({}) to allow none values.",
+					column, column_type, column_type
 				),
 				column: None,
 				fragment,

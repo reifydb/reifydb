@@ -13,7 +13,12 @@ use reifydb_value::{
 		Value,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		partition::Partition,
-		value_type::{ValueType, field::FieldType},
+		value_type::{
+			ValueType,
+			field::FieldType,
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
 	},
 };
 
@@ -78,6 +83,7 @@ impl DictionaryMemo {
 struct PartitionSlot {
 	target: ValueType,
 	dictionary: Option<DictionaryId>,
+	decoded: TypeRef,
 }
 
 pub struct PartitionLookup<'a> {
@@ -95,6 +101,9 @@ impl<'a> PartitionLookup<'a> {
 				columns.iter().find(|column| column.name == *name).map(|column| PartitionSlot {
 					target: column.constraint.get_type(),
 					dictionary: column.dictionary_id,
+					decoded: TypeRef::of(TypeEntry::Spec(TypeSpec::bare(
+						column.constraint.get_type(),
+					))),
 				})
 			})
 			.collect();
@@ -133,7 +142,7 @@ impl<'a> PartitionLookup<'a> {
 			let value = cast_value(value.clone(), &slot.target)?;
 			match slot.dictionary {
 				Some(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0] {
-					Some(id) => hashed.push(id.to_value()),
+					Some(id) => hashed.push(id.to_value(slot.decoded)),
 					None => return Ok(None),
 				},
 				None => hashed.push(value),
@@ -209,7 +218,7 @@ impl<'a> PartitionLookup<'a> {
 					let ids = memo.find(host, dictionary, &cast, self.intern)?;
 					for ((key, hit), id) in hashed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
-							Some(id) => key.push(id.to_value()),
+							Some(id) => key.push(id.to_value(slot.decoded)),
 							None => *hit = false,
 						}
 					}

@@ -22,6 +22,8 @@ use reifydb_value::{
 	value::{
 		Value,
 		datetime::DateTime,
+		dictionary::DictionaryId,
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
@@ -178,5 +180,44 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 	}
 	assert_eq!(value_type("c"), TypeSpec::bare(ValueType::Utf8));
 	assert_eq!(value_type("i"), TypeSpec::bare(ValueType::Utf8));
-	assert_eq!(value_type("t"), TypeSpec::bare(ValueType::Any), "an untypable column must stay Any");
+	assert_eq!(
+		value_type("t"),
+		TypeSpec::bare(ValueType::tuple(vec![
+			TypeSpec::bare(ValueType::Utf8),
+			TypeSpec::bare(ValueType::Utf8)
+		]))
+	);
+}
+
+#[test]
+fn an_extend_types_system_columns_and_dictionary_ids_like_the_rows_it_evaluates() {
+	// A typing layout without system columns or decoded ids refuses a valid extend at create.
+	let layout = RowLayout::overlay([
+		("n".to_string(), FieldType::from(ValueType::Int32)),
+		(
+			"sym".to_string(),
+			FieldType {
+				value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+				optional: false,
+				bytes_max: None,
+				dictionary_id: Some(DictionaryId(7)),
+				sumtype: None,
+			},
+		),
+	])
+	.unwrap();
+	let operator = extend(&layout, &["v: #commit_version", "lt: sym < 'sol'"])
+		.unwrap()
+		.with_input_system(vec![SystemColumn::CommitVersion]);
+	let output = output(&operator).user_layout().unwrap();
+	let field = |name: &str| {
+		output.columns()
+			.iter()
+			.find(|column| column.name == name)
+			.map(|column| column.field_type.value_type.clone())
+	};
+
+	assert_eq!(field("sym"), Some(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))));
+	assert_eq!(field("v"), Some(ValueType::Uint64));
+	assert_eq!(field("lt"), Some(ValueType::Bool));
 }

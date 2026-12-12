@@ -1,38 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
-use serde::{
-	Deserialize, Deserializer, Serialize, Serializer,
-	de::{self, Visitor},
-};
-
-use crate::value::decimal::Decimal;
+use crate::value::{constraint::precision::Precision, decimal::Decimal};
 
 impl Serialize for Decimal {
 	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
 	where
 		S: Serializer,
 	{
-		serializer.collect_str(self)
-	}
-}
-
-struct DecimalVisitor;
-
-impl<'de> Visitor<'de> for DecimalVisitor {
-	type Value = Decimal;
-
-	fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-		formatter.write_str("a decimal number as a string")
-	}
-
-	fn visit_str<E>(self, value: &str) -> Result<Decimal, E>
-	where
-		E: de::Error,
-	{
-		Decimal::parse(value).map_err(|error| E::custom(format!("invalid decimal {value:?}: {error:?}")))
+		(self.to_string(), self.precision).serialize(serializer)
 	}
 }
 
@@ -41,6 +19,14 @@ impl<'de> Deserialize<'de> for Decimal {
 	where
 		D: Deserializer<'de>,
 	{
-		deserializer.deserialize_str(DecimalVisitor)
+		let (text, precision) = <(String, u8)>::deserialize(deserializer)?;
+		let parsed = Decimal::parse(&text)
+			.map_err(|error| de::Error::custom(format!("invalid decimal {text:?}: {error:?}")))?;
+		let precision = Precision::try_new(precision).map_err(|error| {
+			de::Error::custom(format!("invalid decimal precision {precision}: {error}"))
+		})?;
+		Decimal::from_parts(parsed.unscaled, parsed.scale, precision).ok_or_else(|| {
+			de::Error::custom(format!("decimal {text:?} does not fit precision {}", precision.value()))
+		})
 	}
 }

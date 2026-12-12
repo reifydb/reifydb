@@ -31,7 +31,7 @@ impl<'a> Vm<'a> {
 					unwrapped = inner;
 				}
 				match unwrapped {
-					Value::List(items) => {
+					Value::List(items, _) => {
 						let rows = items.iter().map(|item| vec![item.clone()]).collect();
 						match result_rows(&["value"], rows)? {
 							Variable::Rows {

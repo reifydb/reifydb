@@ -10,7 +10,12 @@ use reifydb::{
 	value::{
 		error::ValueError,
 		params::Params,
-		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
+		value::{
+			duration::Duration,
+			into::IntoValue,
+			uuid::Uuid7,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_uptime::migration_path;
@@ -89,7 +94,7 @@ fn create_page(db: &Database, owner: IdentityId, slug: &str, monitor_id: Uuid7) 
 		params(&[
 			("id", id.into_value()),
 			("slug", Value::Utf8(slug.to_string())),
-			("monitor_ids", Value::List(vec![monitor_id.into_value()])),
+			("monitor_ids", Value::list(vec![monitor_id.into_value()], TypeSpec::bare(ValueType::Uuid7))),
 		]),
 	);
 	id

@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, mem::take, sync::Arc};
 
-use postcard::to_extend;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
@@ -16,7 +15,8 @@ use reifydb_value::{
 	fragment::Fragment,
 	util::hash::{Hash128, xxh3_128},
 	value::{
-		Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+		Value, datetime::DateTime, partition::extend_hash_key, row_number::RowNumber,
+		system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 
@@ -182,7 +182,7 @@ impl Aggregation {
 						present.clone()
 					}
 				};
-				bytes = to_extend(&keyed, take(&mut bytes)).expect("value postcard is total");
+				bytes = extend_hash_key(&keyed, take(&mut bytes));
 				group.push(value);
 			}
 			let hash = xxh3_128(&bytes);

@@ -41,7 +41,7 @@ impl<'a> BorrowedCell<'a> for DictionaryEntryId {
 	const READS_ENTRY_ID: bool = true;
 
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.field_type() != ValueType::DictionaryId {
+		if !matches!(col.field_type(), ValueType::DictionaryId(_)) {
 			return Err(read_error::<DictionaryEntryId>(col, ColumnReadReason::WrongType));
 		}
 		col.dictionary_id_at(index)
@@ -49,7 +49,7 @@ impl<'a> BorrowedCell<'a> for DictionaryEntryId {
 
 	fn read_value(value: &'a Value, col: &BorrowedColumn<'_>) -> Result<Option<Self>, SdkError> {
 		match value {
-			Value::DictionaryId(id) => Ok(Some(*id)),
+			Value::DictionaryId(id, _) => Ok(Some(*id)),
 			Value::None {
 				..
 			} => Ok(None),

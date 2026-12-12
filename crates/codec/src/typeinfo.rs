@@ -25,9 +25,14 @@ pub fn encode_type_spec(item: &TypeSpec, buf: &mut Vec<u8>) -> Result<(), Encode
 
 fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
 	buf.push(TypeTag::new(ValueKind::of_type(ty), optional).byte());
+	encode_type_children(ty, buf)
+}
+
+pub fn encode_type_children(ty: &ValueType, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
 	match ty {
-		ValueType::List(element) => encode_type_spec(element, buf)?,
+		ValueType::List(element) | ValueType::DictionaryId(element) => encode_type_spec(&element.spec(), buf)?,
 		ValueType::Record(fields) => {
+			let fields = fields.fields();
 			buf.extend_from_slice(&(fields.len() as u16).to_le_bytes());
 			for (name, field_ty) in fields {
 				let name_bytes = name.as_bytes();
@@ -37,6 +42,7 @@ fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), 
 			}
 		}
 		ValueType::Tuple(elements) => {
+			let elements = elements.elements();
 			buf.extend_from_slice(&(elements.len() as u16).to_le_bytes());
 			for element in elements {
 				encode_type_spec(element, buf)?;
@@ -45,7 +51,7 @@ fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), 
 		ValueType::Digest {
 			inner,
 			accuracy,
-		} => encode_digest_params(inner, *accuracy, buf)?,
+		} => encode_digest_params(&inner.spec().value_type, *accuracy, buf)?,
 		ValueType::Decimal {
 			precision,
 			scale,
@@ -54,6 +60,7 @@ fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), 
 			buf.push(scale.value());
 		}
 		ValueType::Enum(name) => {
+			let name = name.name();
 			let len = u16::try_from(name.len()).map_err(|_| {
 				EncodeError::UnsupportedType(format!("enum name {name} is longer than 65535 bytes"))
 			})?;
@@ -66,7 +73,7 @@ fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), 
 }
 
 pub fn encode_digest_params(inner: &ValueType, accuracy: u32, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	Digest::new(inner.clone(), accuracy).map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
+	Digest::new(*inner, accuracy).map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
 	buf.push(ValueKind::of_type(inner).byte());
 	buf.extend_from_slice(&accuracy.to_le_bytes());
 	Ok(())
@@ -82,7 +89,7 @@ pub fn decode_digest_params(r: &mut Reader) -> Result<(ValueType, u32), DecodeEr
 	}
 	let inner = tag.to_type()?;
 	let accuracy = r.u32()?;
-	Digest::new(inner.clone(), accuracy)
+	Digest::new(inner, accuracy)
 		.map_err(|error| DecodeError::InvalidData(format!("invalid digest type: {error}")))?;
 	Ok((inner, accuracy))
 }
@@ -98,9 +105,17 @@ pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
 pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 	let first = r.u8()?;
 	let tag = TypeTag::from_byte(first)?;
-	let kind = tag.kind().ok_or(DecodeError::UnknownTypeCode(first))?;
+	Ok(TypeSpec {
+		value_type: decode_type_children(tag, r)?,
+		optional: tag.optional(),
+	})
+}
+
+pub fn decode_type_children(tag: TypeTag, r: &mut Reader) -> Result<ValueType, DecodeError> {
+	let kind = tag.kind().ok_or(DecodeError::UnknownTypeCode(tag.byte()))?;
 	let value_type = match kind {
-		ValueKind::List => ValueType::List(Box::new(decode_type_spec(r)?)),
+		ValueKind::List => ValueType::list(decode_type_spec(r)?),
+		ValueKind::DictionaryId => ValueType::dictionary_id(decode_type_spec(r)?),
 		ValueKind::Record => {
 			let count = r.u16()?;
 			let mut fields = Vec::with_capacity(count as usize);
@@ -115,7 +130,7 @@ pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 					.to_string();
 				fields.push((name, decode_type_spec(r)?));
 			}
-			ValueType::Record(fields)
+			ValueType::record(fields)
 		}
 		ValueKind::Tuple => {
 			let count = r.u16()?;
@@ -123,14 +138,11 @@ pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 			for _ in 0..count {
 				elements.push(decode_type_spec(r)?);
 			}
-			ValueType::Tuple(elements)
+			ValueType::tuple(elements)
 		}
 		ValueKind::Digest => {
 			let (inner, accuracy) = decode_digest_params(r)?;
-			ValueType::Digest {
-				inner: Box::new(inner),
-				accuracy,
-			}
+			ValueType::digest(inner, accuracy)
 		}
 		ValueKind::Decimal => {
 			let precision = r.u8()?;
@@ -142,12 +154,9 @@ pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 			let name = from_utf8(r.take(name_len)?)
 				.map_err(|e| DecodeError::InvalidData(format!("invalid UTF-8 in enum name: {e}")))?
 				.to_string();
-			ValueType::Enum(name)
+			ValueType::enum_named(name)
 		}
 		_ => tag.to_type()?,
 	};
-	Ok(TypeSpec {
-		value_type,
-		optional: tag.optional(),
-	})
+	Ok(value_type)
 }

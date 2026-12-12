@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use postcard::to_stdvec;
 use reifydb_codec::{
 	key::serializer::KeySerializer,
 	row::{bytes::EncodedBytes, queue_deduplication::EncodedQueueDeduplicationRow, shape::RowShape},
@@ -15,7 +14,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, queue::QueueDeduplicationKey, row::RowKey},
 	partition::QueuePlacement,
 	return_internal_error,
-	value::key::{extend_stored_key, stored_key_base_type},
+	value::key::extend_stored_key,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::QUEUE_CREATED_COLUMN;
@@ -27,6 +26,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		duration::Duration,
 		identity::IdentityId,
+		partition::extend_hash_key,
 		row_number::RowNumber,
 		value_type::{ValueType, field::FieldType},
 	},
@@ -204,18 +204,15 @@ pub(crate) fn declared_keys(
 		) {
 			for (key, row) in keys.iter_mut().zip(rows) {
 				let value = shape.get_value(row, index);
-				key.extend_bytes(
-					to_stdvec(&value).expect("postcard serialization of a Value is total"),
-				);
+				key.extend_bytes(extend_hash_key(&value, Vec::new()));
 			}
 		} else {
-			let base_type = stored_key_base_type(&field_type);
 			for (key, row) in keys.iter_mut().zip(rows) {
 				let value = match shape.is_defined(row, index) {
 					true => shape.get_value(row, index),
-					false => Value::none_of(base_type.clone()),
+					false => Value::none_of(field_type),
 				};
-				extend_stored_key(key, &value, &base_type)?;
+				extend_stored_key(key, &value, &field_type)?;
 			}
 		}
 	}

@@ -209,7 +209,7 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				sort: vec![],
 			});
 			SinkOp::Table(
-				TableSink::new(SINK, def, runtime)
+				TableSink::new(SINK, def, "ns::sink_table".to_string(), runtime)
 					.with_input_layout(Some(input_layout(RowFamily::Table))),
 			)
 		}

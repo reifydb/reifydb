@@ -17,7 +17,10 @@ pub(crate) fn any_value_to(
 	lazy_fragment: &impl LazyFragment,
 ) -> Result<Value, ValueError> {
 	let inner = value.unwrap_any();
-	if matches!(inner, Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_)) {
+	if matches!(
+		inner,
+		Value::Any(_) | Value::Type(_) | Value::List(_, _) | Value::Record(_, _) | Value::Tuple(_, _)
+	) {
 		return Err(TypeError::UnsupportedCast {
 			from,
 			to: target,

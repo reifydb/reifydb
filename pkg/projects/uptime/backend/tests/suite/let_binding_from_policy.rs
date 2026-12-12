@@ -7,7 +7,12 @@ use reifydb::{
 	Database, Frame, IdentityId, Value, WithSubsystem, server,
 	value::{
 		params::Params,
-		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
+		value::{
+			duration::Duration,
+			into::IntoValue,
+			uuid::Uuid7,
+			value_type::{ValueType, type_spec::TypeSpec},
+		},
 	},
 };
 use reifydb_uptime::migration_path;
@@ -78,7 +83,7 @@ fn a_let_bound_read_does_not_leak_another_owners_rows() {
 			("p", page.into_value()),
 			("slug", Value::Utf8("status".to_string())),
 			("title", Value::Utf8("Status".to_string())),
-			("monitor_ids", Value::List(vec![monitor.into_value()])),
+			("monitor_ids", Value::list(vec![monitor.into_value()], TypeSpec::bare(ValueType::Uuid7))),
 		]),
 	);
 

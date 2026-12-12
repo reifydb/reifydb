@@ -133,8 +133,10 @@ pub fn build<T: Lookup>(
 				view,
 			} => {
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
+				let view = txn.view(view)?;
+				let object = format!("{}::{}", txn.namespace(view.namespace())?.name(), view.name());
 				Node::Sink(
-					TableSink::new(*operator_id, txn.view(view)?, runtime_context.clone())
+					TableSink::new(*operator_id, view, object, runtime_context.clone())
 						.with_input_layout(parent_layout),
 				)
 			}

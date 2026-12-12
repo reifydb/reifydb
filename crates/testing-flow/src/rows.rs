@@ -106,7 +106,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Val
 	let stored: Vec<Value> = rows
 		.iter()
 		.map(|row| match row.value(column.slot) {
-			Value::Enum(variant) => Value::Utf8(variant.variant),
+			Value::Enum(variant, _) => Value::Utf8(variant.variant),
 			other => other,
 		})
 		.collect();
@@ -165,7 +165,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Val
 		Some(name) => values
 			.into_iter()
 			.map(|value| match value {
-				Value::Utf8(variant) => Value::Enum(EnumVariant::new(name.clone(), variant)),
+				Value::Utf8(variant) => Value::Enum(EnumVariant::new(name.name(), variant), name),
 				_ => Value::none_of(ValueType::Enum(name.clone())),
 			})
 			.collect(),

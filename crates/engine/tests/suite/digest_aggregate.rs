@@ -359,13 +359,7 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 		.unwrap();
 
 	assert_eq!(column_values(&frames, "x"), column_values(&frames, "y"));
-	assert_eq!(
-		column_type(&frames, "y"),
-		TypeSpec::optional(ValueType::Digest {
-			inner: Box::new(ValueType::Float64),
-			accuracy: 10_000
-		})
-	);
+	assert_eq!(column_type(&frames, "y"), TypeSpec::optional(ValueType::digest(ValueType::Float64, 10_000)));
 }
 
 #[test]
@@ -498,10 +492,7 @@ fn an_empty_raw_input_gives_a_digest_of_the_declared_input_type() {
 
 	assert_eq!(column_values(&frames, "d").len(), 1, "one group of none values must give one row");
 	assert!(matches!(column_values(&frames, "d")[0], Value::None { .. }), "an all-none group must give none");
-	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Duration),
-		accuracy: 50_000,
-	};
+	let expected = ValueType::digest(ValueType::Duration, 50_000);
 	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
 		assert!(
 			ty.value_type == expected,
@@ -535,10 +526,7 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 	let frames = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
-	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Int32),
-		accuracy: 20_000,
-	};
+	let expected = ValueType::digest(ValueType::Int32, 20_000);
 	let ty = column_type(&frames, "m");
 	assert!(ty.value_type == expected, "an all-none merge must keep the input digest type, got {ty:?}");
 	assert_eq!(column_values(&frames, "m").len(), 1, "the one group must come back");
@@ -556,10 +544,7 @@ fn a_merge_after_a_filter_that_removes_every_row_keeps_the_input_digest_type() {
 	let frames = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
-	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Duration),
-		accuracy: 30_000,
-	};
+	let expected = ValueType::digest(ValueType::Duration, 30_000);
 	let ty = column_type(&frames, "m");
 	assert!(ty.value_type == expected, "a merge over no rows must keep the input digest type, got {ty:?}");
 	assert!(column_values(&frames, "m").is_empty(), "a merge without by over no rows must give no row");

@@ -16,16 +16,38 @@ use reifydb_core::{
 use reifydb_extension::loader::extern_load::ExternLoad;
 use reifydb_flow_async::operator::BoxedHostOperator;
 use reifydb_runtime::sync::rwlock::RwLock;
-use reifydb_value::{config::ExtensionParams, error::ValueError, value::constraint::TypeConstraint};
+use reifydb_value::{
+	config::ExtensionParams,
+	error::ValueError,
+	value::{
+		constraint::TypeConstraint,
+		value_type::interned::{
+			TypeTableHooks, host_type_table_hooks, install_type_table as install_host_type_table,
+			type_table_installed,
+		},
+	},
+};
 
 use crate::error::SubFlowError;
 
 pub const EXTERN_RUST_OPERATOR_MAGIC: u32 = 0x5244_424E;
 
-pub const EXTERN_RUST_ABI_TAG: u32 = 0x0308;
+pub const EXTERN_RUST_ABI_TAG: u32 = 0x0309;
 
 pub type ExternRustOperatorCreateFn =
 	fn(OperatorId, &ExtensionParams, &ApplyWith) -> Result<BoxedHostOperator, ValueError>;
+
+pub type ExternRustInstallTypeTableFn = extern "C" fn(&'static TypeTableHooks);
+
+pub type ExternRustTypeTableHooks = TypeTableHooks;
+
+pub type ExternRustOperatorId = OperatorId;
+
+pub type ExternRustExtensionParams = ExtensionParams;
+
+pub type ExternRustApplyWith = ApplyWith;
+
+pub type ExternRustOperatorCreateResult = Result<BoxedHostOperator, ValueError>;
 
 pub struct ExternRustOperatorColumn {
 	pub name: String,
@@ -49,6 +71,51 @@ pub struct ExternRustOperatorDescriptor {
 
 pub fn extern_rust_operator_magic() -> u32 {
 	EXTERN_RUST_OPERATOR_MAGIC
+}
+
+pub fn install_type_table(hooks: &'static TypeTableHooks) {
+	install_host_type_table(hooks);
+}
+
+pub fn assert_type_table_installed() {
+	assert!(
+		type_table_installed(),
+		"an extern-Rust operator library was entered before the host installed its type table through reifydb_install_type_table"
+	);
+}
+
+#[macro_export]
+macro_rules! extern_rust_operator_exports {
+	(descriptor: $descriptor:path, create: $create:path $(,)?) => {
+		#[unsafe(no_mangle)]
+		pub extern "C" fn reifydb_extern_rust_operator_magic() -> u32 {
+			$crate::operator::extern_rust::extern_rust_operator_magic()
+		}
+
+		#[unsafe(no_mangle)]
+		pub extern "C" fn reifydb_install_type_table(
+			hooks: &'static $crate::operator::extern_rust::ExternRustTypeTableHooks,
+		) {
+			$crate::operator::extern_rust::install_type_table(hooks);
+		}
+
+		#[unsafe(no_mangle)]
+		pub fn reifydb_extern_rust_operator_descriptor()
+		-> $crate::operator::extern_rust::ExternRustOperatorDescriptor {
+			$crate::operator::extern_rust::assert_type_table_installed();
+			$descriptor()
+		}
+
+		#[unsafe(no_mangle)]
+		pub fn reifydb_extern_rust_operator_create(
+			operator_id: $crate::operator::extern_rust::ExternRustOperatorId,
+			config: &$crate::operator::extern_rust::ExternRustExtensionParams,
+			with: &$crate::operator::extern_rust::ExternRustApplyWith,
+		) -> $crate::operator::extern_rust::ExternRustOperatorCreateResult {
+			$crate::operator::extern_rust::assert_type_table_installed();
+			$create(operator_id, config, with)
+		}
+	};
 }
 
 pub fn check_extern_rust_abi_tag(abi_tag: u32) -> Result<(), ValueError> {
@@ -95,14 +162,41 @@ impl ExternRustOperatorLoader {
 	}
 
 	fn load_library(&mut self, path: &Path) -> Result<bool, ValueError> {
-		self.cache
+		let loaded = self
+			.cache
 			.check_magic(path, b"reifydb_extern_rust_operator_magic\0", EXTERN_RUST_OPERATOR_MAGIC)
 			.map_err(|e| {
 				ValueError::from(SubFlowError::LibraryLoadFailed {
 					path: path.display().to_string(),
 					cause: e.to_string(),
 				})
+			})?;
+		if loaded {
+			self.install_type_table(path)?;
+		}
+		Ok(loaded)
+	}
+
+	fn install_type_table(&self, path: &Path) -> Result<(), ValueError> {
+		let library = self.cache.get(path).ok_or_else(|| {
+			ValueError::from(SubFlowError::LibraryNotLoaded {
+				path: path.display().to_string(),
 			})
+		})?;
+
+		// SAFETY: the magic matched, so the export macro declared this signature; &self keeps it mapped.
+		let install: ExternRustInstallTypeTableFn = unsafe {
+			let install_symbol: Symbol<ExternRustInstallTypeTableFn> =
+				library.get(b"reifydb_install_type_table\0").map_err(|e| {
+					ValueError::from(SubFlowError::SymbolNotFound {
+						symbol: "reifydb_install_type_table",
+						cause: e.to_string(),
+					})
+				})?;
+			*install_symbol
+		};
+		install(host_type_table_hooks());
+		Ok(())
 	}
 
 	fn descriptor(&self, path: &Path) -> Result<ExternRustOperatorDescriptor, ValueError> {

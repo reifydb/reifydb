@@ -46,10 +46,14 @@ fn a_none_parameter_serializes_the_option_layer_as_a_descriptor() {
 
 #[test]
 fn a_list_of_records_parameter_serializes_as_real_json_structure() {
-	let regions = Value::List(vec![
-		Value::Record(vec![("id".to_string(), Value::Utf8("us".to_string()))]),
-		Value::Record(vec![("id".to_string(), Value::Utf8("eu".to_string()))]),
-	]);
+	let region = vec![("id".to_string(), TypeSpec::bare(ValueType::Utf8))];
+	let regions = Value::list(
+		vec![
+			Value::record(vec![("id".to_string(), Value::Utf8("us".to_string()))], region.clone()),
+			Value::record(vec![("id".to_string(), Value::Utf8("eu".to_string()))], region.clone()),
+		],
+		TypeSpec::bare(ValueType::record(region)),
+	);
 	let wire = value_to_wire(regions);
 	assert_eq!(
 		to_value(&wire).unwrap(),

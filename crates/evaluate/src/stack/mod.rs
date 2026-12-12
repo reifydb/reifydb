@@ -22,6 +22,7 @@ use reifydb_value::{
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
+			interned::{TypeEntry, TypeRef},
 			type_spec::TypeSpec,
 		},
 	},
@@ -214,6 +215,7 @@ struct SymbolTableInner {
 #[derive(Debug, Clone)]
 struct EnumNames {
 	name: String,
+	r#enum: TypeRef,
 	variants: HashMap<u8, String>,
 }
 
@@ -221,14 +223,14 @@ impl EnumNames {
 	fn variant(&self, tag: Option<u8>, column: &str) -> Result<Value, ValueError> {
 		let Some(tag) = tag else {
 			return Ok(Value::None {
-				inner: ValueType::Enum(self.name.clone()),
+				inner: ValueType::Enum(self.r#enum),
 			});
 		};
 		let variant = self
 			.variants
 			.get(&tag)
 			.ok_or_else(|| error!(internal!("tag {} of {} is outside its variants", tag, column)))?;
-		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone())))
+		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone()), self.r#enum))
 	}
 }
 
@@ -342,6 +344,7 @@ impl SymbolTable {
 		Arc::make_mut(&mut self.inner).enums.insert(
 			id,
 			EnumNames {
+				r#enum: TypeRef::of(TypeEntry::Name(name.clone())),
 				name,
 				variants,
 			},

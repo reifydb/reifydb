@@ -4,10 +4,7 @@
 use std::cmp::Ordering;
 
 use ethnum::I256;
-use reifydb_core::{
-	internal_error,
-	value::arith::{family_digits, is_family},
-};
+use reifydb_core::internal_error;
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
 	value::{
@@ -15,6 +12,7 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::{
 			Decimal,
+			arith::{family_digits, is_family},
 			unscaled::{self, DECIMAL128_MAX_PRECISION},
 		},
 		into::IntoValue,
@@ -91,7 +89,7 @@ pub(crate) fn compare_target(left: &ValueType, right: &ValueType) -> Option<Valu
 				| ValueType::Date | ValueType::DateTime
 				| ValueType::Time | ValueType::Duration
 				| ValueType::Uuid4 | ValueType::Uuid7
-				| ValueType::IdentityId | ValueType::DictionaryId
+				| ValueType::IdentityId | ValueType::DictionaryId(_)
 		)
 		.then(|| left.clone());
 	}
@@ -112,11 +110,11 @@ pub(crate) fn field_compare_target(
 	equality: bool,
 ) -> Option<ValueType> {
 	let target = compare_target(left_type, right_type);
-	if target != Some(ValueType::DictionaryId) {
+	if !matches!(target, Some(ValueType::DictionaryId(_))) {
 		return target;
 	}
 	let dictionary = left.dictionary_id;
-	(equality && dictionary.is_some() && dictionary == right.dictionary_id).then_some(ValueType::DictionaryId)
+	target.filter(|_| equality && dictionary.is_some() && dictionary == right.dictionary_id)
 }
 
 pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, ValueError> {
@@ -171,7 +169,7 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 		(ValueType::Float64, Value::Decimal(v)) => {
 			unscaled_to_f64(v.unscaled(), 10f64.powi(i32::from(v.scale()))).into_value()
 		}
-		(ValueType::Utf8, Value::Enum(v)) => Value::Utf8(v.variant.clone()),
+		(ValueType::Utf8, Value::Enum(v, _)) => Value::Utf8(v.variant.clone()),
 		(
 			ValueType::Decimal {
 				precision,
@@ -207,7 +205,7 @@ pub(crate) fn decimal_unscaled(value: &Value, precision: Precision, scale: Scale
 
 fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
 	let widened = decimal_unscaled(value, precision, scale)?;
-	Decimal::from_parts(widened, scale.value()).map(Value::Decimal).ok_or_else(|| {
+	Decimal::from_parts(widened, scale.value(), precision).map(Value::Decimal).ok_or_else(|| {
 		internal_error!(
 			"widening {} to {} leaves the decimal family",
 			value,

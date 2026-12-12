@@ -20,7 +20,6 @@ use reifydb_core::{
 		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 		evaluate::TargetColumn,
 	},
-	value::arith::{ArithOp, arith_target},
 };
 use reifydb_evaluate::{
 	stack::Variable,
@@ -33,7 +32,10 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
-		decimal::Decimal,
+		decimal::{
+			Decimal,
+			arith::{ArithOp, arith_target},
+		},
 		dictionary::{DictionaryEntryId, DictionaryId},
 		enum_variant::EnumVariant,
 		ordered_f64::OrderedF64,
@@ -81,13 +83,16 @@ fn decimal_column(name: &str, precision: Precision, scale: Scale, values: Vec<De
 
 fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 	let field = FieldType {
-		value_type: ValueType::DictionaryId,
+		value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 		optional: false,
 		bytes_max: None,
 		dictionary_id: Some(DictionaryId(dictionary)),
 		sumtype: None,
 	};
-	let values = entries.into_iter().map(|entry| Value::DictionaryId(DictionaryEntryId::U32(entry))).collect();
+	let values = entries
+		.into_iter()
+		.map(|entry| Value::dictionary_id(DictionaryEntryId::U32(entry), TypeSpec::bare(ValueType::Utf8)))
+		.collect();
 	(name.to_string(), field, values)
 }
 
@@ -221,7 +226,7 @@ fn in_with_a_none_item_and_no_match_answers_none() {
 	// A none item must turn a miss into none for IN and NOT IN, otherwise a filter keeps or drops unknown rows.
 	let env = Env::with_symbols(symbols(vec![(
 		"items",
-		Variable::scalar(Value::List(vec![Value::Int32(1), Value::none()])),
+		Variable::scalar(Value::list_literal(vec![Value::Int32(1), Value::none()])),
 	)]));
 	let input = batch(vec![masked(
 		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(5), Value::Int32(0)]),
@@ -273,7 +278,7 @@ fn decimal_arithmetic_takes_scale_and_precision_from_its_node() {
 fn enums_dictionaries_and_negative_zero_compare_by_their_bound_target() {
 	// Each compare must use the target bound for its types, otherwise equal rows read as different.
 	let env = Env::new();
-	let active = Value::Enum(EnumVariant::new("status", "Active"));
+	let active = Value::enum_variant(EnumVariant::new("status", "Active"));
 	let status = col("status", active.get_type(), vec![active; 2]);
 	let enums = batch(vec![status]);
 	let same = batch(vec![dictionary_column("l", 7, vec![1, 2]), dictionary_column("r", 7, vec![1, 3])]);

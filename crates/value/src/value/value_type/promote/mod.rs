@@ -5,6 +5,7 @@ use std::cmp::min;
 
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
+	decimal::arith::arith_digits,
 	value_type::ValueType,
 };
 
@@ -23,8 +24,14 @@ impl ValueType {
 		}
 
 		if matches!(left, ValueType::Decimal { .. }) || matches!(right, ValueType::Decimal { .. }) {
-			let scale = left.scale().max(right.scale()).unwrap_or(Scale::MIN);
-			return ValueType::decimal(Precision::MAX, scale);
+			let (digits, scale) = [left, right]
+				.iter()
+				.filter_map(arith_digits)
+				.fold((0u8, 0u8), |(digits, scale), (d, s)| (digits.max(d), scale.max(s)));
+			return ValueType::decimal(
+				Precision::new(digits.saturating_add(scale).clamp(1, Precision::MAX.value())),
+				Scale::new(scale),
+			);
 		}
 
 		if left == ValueType::Float64 || right == ValueType::Float64 {

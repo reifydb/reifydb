@@ -41,11 +41,11 @@ fn any_cell_mixed_concrete_and_none_of_different_types_round_trips() {
 			ValueType::Any,
 			[
 				Value::Int32(1),
-				Value::List(vec![Value::none_of(ValueType::Duration)]),
+				Value::list_literal(vec![Value::none_of(ValueType::Duration)]),
 				Value::Utf8("hello".to_string()),
-				Value::List(vec![Value::none_of(ValueType::Bool)]),
+				Value::list_literal(vec![Value::none_of(ValueType::Bool)]),
 				Value::Blob(Blob::new(vec![1, 2, 3])),
-				Value::List(vec![Value::none()]),
+				Value::list_literal(vec![Value::none()]),
 				Value::Date(Date::from_days_since_epoch(0).unwrap()),
 				Value::Uuid4(Uuid4(uuid::Uuid::nil())),
 			]

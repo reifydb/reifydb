@@ -5,11 +5,7 @@ use reifydb_core::value::cast::cast_scalar;
 use reifydb_value::{
 	error::ValueError,
 	fragment::LazyFragment,
-	value::{
-		Value,
-		constraint::{TypeConstraint, precision::Precision},
-		value_type::ValueType,
-	},
+	value::{Value, constraint::TypeConstraint, value_type::ValueType},
 };
 
 use crate::expression::context::EvalContext;
@@ -43,17 +39,10 @@ fn scale_drops(from: &ValueType, target: &ValueType) -> bool {
 }
 
 fn refuse_lost_scale(mut value: Value, target: &ValueType, fragment: &impl LazyFragment) -> Result<(), ValueError> {
-	let ValueType::Decimal {
-		scale,
-		..
-	} = target
-	else {
-		return Ok(());
-	};
 	if !loses_scale(&value, target) {
 		return Ok(());
 	}
-	let exact = TypeConstraint::of(ValueType::decimal(Precision::MAX, *scale));
+	let exact = TypeConstraint::of(*target);
 	exact.coerce(&mut value).map_err(|mut e| {
 		e.0.fragment = fragment.fragment();
 		e

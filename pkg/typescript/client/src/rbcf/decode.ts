@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import type { FixedPointKind, FixedPointType, OptionType, Type } from "@reifydb/core";
-import { FIXED_POINT_NARROW_PRECISION, NONE_VALUE, fixedPointType } from "@reifydb/core";
+import { FIXED_POINT_NARROW_PRECISION, NONE_VALUE, describeType, fixedPointType } from "@reifydb/core";
 
 import {
     COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, FRAME_HEADER_SIZE,
@@ -11,6 +11,7 @@ import {
 } from "./format";
 import { BinaryReader } from "./reader";
 import { decodeBitvec } from "./nones";
+import { decodeTypeChildren } from "./typeinfo";
 import { digitCount, formatFixedPoint } from "./values";
 import type { WireColumn, WireFrame } from "./types";
 import { decodeAny, decodeDigestPlain, decodePlain, decodePlainFixedPoint } from "./encoding/plain";
@@ -124,10 +125,21 @@ function decodeColumn(r: BinaryReader): WireColumn {
             refuseBareNones(baseName, hasNones, digest.payload.filter((cell) => cell === "").length);
             type = digest.type;
             payload = digest.payload;
-        } else if (kind === TYPE_CODE.Any && (encoding === ColumnEncoding.Plain || encoding === ColumnEncoding.BitPack)) {
-            const any = decodeAny(rowCount, dataBytes);
-            refuseBareNones(baseName, hasNones, any.nones);
-            payload = any.payload;
+        } else if (kind === TYPE_CODE.DictionaryId) {
+            if (encoding !== ColumnEncoding.Plain && encoding !== ColumnEncoding.BitPack) {
+                throw new Error(`${ColumnEncoding[encoding] ?? encoding} encoding not supported for dictionary ids`);
+            }
+            type = decodeTypeChildren(kind, extraBytes, 0).type;
+            payload = decodePlain(baseName, rowCount, dataBytes, offsetsBytes);
+        } else if (kind === TYPE_CODE.List || kind === TYPE_CODE.Record || kind === TYPE_CODE.Tuple) {
+            const declared = decodeTypeChildren(kind, extraBytes, 0);
+            type = declared.type;
+            payload = decodeAnyCells(
+                describeType(type), hasNones, encoding, flags, rowCount, dataBytes, offsetsBytes,
+                extraBytes.subarray(declared.nextPos)
+            );
+        } else if (kind === TYPE_CODE.Any) {
+            payload = decodeAnyCells(baseName, hasNones, encoding, flags, rowCount, dataBytes, offsetsBytes, extraBytes);
         } else if (kind === TYPE_CODE.Decimal) {
             const fixed = decodeFixedPointColumn(baseName as FixedPointKind, encoding, rowCount, dataBytes, extraBytes);
             type = fixed.type;
@@ -148,6 +160,24 @@ function decodeColumn(r: BinaryReader): WireColumn {
     }
 
     return { name, type: hasNones ? { Option: type } : type, payload };
+}
+
+function decodeAnyCells(
+    typeName: string,
+    hasNones: boolean,
+    encoding: ColumnEncoding,
+    flags: number,
+    rowCount: number,
+    data: Uint8Array,
+    offsets: Uint8Array,
+    extra: Uint8Array
+): string[] {
+    if (encoding !== ColumnEncoding.Plain && encoding !== ColumnEncoding.BitPack) {
+        return decodeByStrategy("Any", encoding, flags, rowCount, data, offsets, extra);
+    }
+    const any = decodeAny(rowCount, data);
+    refuseBareNones(typeName, hasNones, any.nones);
+    return any.payload;
 }
 
 function refuseBareNones(typeName: string, hasNones: boolean, nones: number): void {

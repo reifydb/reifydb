@@ -109,15 +109,14 @@ impl FitFamily for Decimal {
 		let (Some(precision), Some(scale)) = (target.precision(), target.scale()) else {
 			return Some(self.clone());
 		};
-		let rounded = self.round_to_scale(scale.value())?;
-		(rounded.digits() <= precision.value()).then_some(rounded)
+		self.round_to_scale(scale.value())?.fits(precision.value(), scale.value())
 	}
 
 	fn clamp_family(&self, target: &ValueType) -> Self {
 		let (Some(precision), Some(scale)) = (target.precision(), target.scale()) else {
 			return self.clone();
 		};
-		Decimal::from_parts(family_bound(precision, self.is_negative()), scale.value())
+		Decimal::from_parts(family_bound(precision, self.is_negative()), scale.value(), precision)
 			.expect("a precision bound is in range")
 	}
 }

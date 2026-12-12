@@ -15,7 +15,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		dictionary::DictionaryId,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -27,7 +27,7 @@ const OTHER: DictionaryId = DictionaryId(2);
 fn side(columns: &[(&str, Option<DictionaryId>)]) -> RowLayout {
 	RowLayout::overlay(columns.iter().map(|(name, dictionary)| {
 		let value_type = match dictionary {
-			Some(_) => ValueType::DictionaryId,
+			Some(_) => ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 			None => ValueType::Utf8,
 		};
 		(

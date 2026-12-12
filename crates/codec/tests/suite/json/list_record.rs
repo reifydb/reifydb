@@ -24,7 +24,7 @@ fn list_int32() -> ValueType {
 }
 
 fn record_region() -> ValueType {
-	ValueType::Record(vec![
+	ValueType::record(vec![
 		("name".to_string(), TypeSpec::bare(ValueType::Utf8)),
 		("interval".to_string(), TypeSpec::bare(ValueType::Int32)),
 	])
@@ -55,7 +55,7 @@ fn first_value(frame: &Frame) -> Value {
 #[test]
 fn a_json_array_parses_as_a_list_of_the_declared_element_type() {
 	let value = parse_json_value(&TypeSpec::bare(list_int32()), &json!(["1", "2", "3"])).unwrap();
-	assert_eq!(value, Value::List(vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]));
+	assert_eq!(value, Value::list_literal(vec![Value::Int32(1), Value::Int32(2), Value::Int32(3)]));
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn a_json_object_parses_as_a_record_of_the_declared_fields() {
 		parse_json_value(&TypeSpec::bare(record_region()), &json!({"name": "eu", "interval": "30"})).unwrap();
 	assert_eq!(
 		value,
-		Value::Record(vec![
+		Value::record_literal(vec![
 			("name".to_string(), Value::Utf8("eu".to_string())),
 			("interval".to_string(), Value::Int32(30)),
 		])
@@ -86,16 +86,17 @@ fn a_scalar_json_string_where_a_list_is_declared_is_a_decode_error() {
 #[test]
 fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() {
 	let regions = vec![
-		Value::Record(vec![
+		Value::record_literal(vec![
 			("name".to_string(), Value::Utf8("eu".to_string())),
 			("interval".to_string(), Value::Int32(30)),
 		]),
-		Value::Record(vec![
+		Value::record_literal(vec![
 			("name".to_string(), Value::Utf8("us".to_string())),
 			("interval".to_string(), Value::Int32(60)),
 		]),
 	];
-	let frame = frame("regions", declared(ValueType::list_of(record_region())), Value::List(regions.clone()));
+	let frame =
+		frame("regions", declared(ValueType::list_of(record_region())), Value::list_literal(regions.clone()));
 
 	let response = convert_frames(&[frame]).unwrap();
 	let payload = &response[0].columns[0].payload[0];
@@ -104,7 +105,7 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 
 	let json = serde_json::to_string(&response).unwrap();
 	let decoded = frames_from_json(&json).unwrap();
-	assert_eq!(first_value(&decoded[0]), Value::List(regions));
+	assert_eq!(first_value(&decoded[0]), Value::list_literal(regions));
 }
 
 #[test]

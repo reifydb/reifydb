@@ -184,6 +184,7 @@ fn stamp_index(column: SystemColumn) -> usize {
 }
 
 pub fn sink_rows(
+	object: &str,
 	layout: &RowLayout,
 	rows: &[Row],
 	columns: &[CatalogColumn],
@@ -221,8 +222,8 @@ pub fn sink_rows(
 			.iter()
 			.zip(&sources)
 			.map(|(column, slot)| match slot {
-				Some(slot) => coerce_value(&mut ctx, row.value(*slot), column),
-				None if !column.constraint.is_optional() => Err(none_not_allowed(column)),
+				Some(slot) => coerce_value(&mut ctx, object, row.value(*slot), column),
+				None if !column.constraint.is_optional() => Err(none_not_allowed(object, column)),
 				None => Ok(Value::none_of(column.constraint.get_type())),
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?);
@@ -241,12 +242,12 @@ pub fn sink_rows(
 	})
 }
 
-fn none_not_allowed(column: &CatalogColumn) -> ValueError {
+fn none_not_allowed(object: &str, column: &CatalogColumn) -> ValueError {
 	let column_type = column.constraint.get_type();
 	TypeError::ConstraintViolation {
 		message: format!(
-			"Cannot insert none into non-optional column {} of type {}. Declare the column as Option({}) to allow none values.",
-			column.name, column_type, column_type
+			"Cannot insert none into non-optional column {}.{} of type {}. Declare the column as Option({}) to allow none values.",
+			object, column.name, column_type, column_type
 		),
 		kind: ConstraintKind::NoneNotAllowed {
 			column_type,
@@ -256,9 +257,14 @@ fn none_not_allowed(column: &CatalogColumn) -> ValueError {
 	.into()
 }
 
-fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn) -> Result<Value, ValueError> {
+fn coerce_value(
+	ctx: &mut EvalContext<'_>,
+	object: &str,
+	value: Value,
+	column: &CatalogColumn,
+) -> Result<Value, ValueError> {
 	if value.is_none() && !column.constraint.is_optional() {
-		return Err(none_not_allowed(column));
+		return Err(none_not_allowed(object, column));
 	}
 	let target = column.constraint.get_type();
 	let actual = value.get_type();
@@ -269,7 +275,7 @@ fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn)
 		Value::None {
 			inner,
 		} => return cast_none(inner, &target, &|| Fragment::internal(&column.name)),
-		Value::DictionaryId(_) if column.dictionary_id.is_some() => return Ok(value),
+		Value::DictionaryId(..) if column.dictionary_id.is_some() => return Ok(value),
 		_ => {}
 	}
 	let fragment = Fragment::internal(&column.name);

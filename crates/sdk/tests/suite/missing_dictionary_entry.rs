@@ -31,7 +31,7 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::ValueType,
+	value_type::{ValueType, type_spec::TypeSpec},
 };
 
 const MINTS: DictionaryId = DictionaryId(7);
@@ -39,12 +39,18 @@ const MINTS: DictionaryId = DictionaryId(7);
 fn batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
 		.with_values(vec![
-			Value::DictionaryId(DictionaryEntryId::U32(4)),
-			Value::DictionaryId(DictionaryEntryId::U32(3)),
+			Value::dictionary_id(DictionaryEntryId::U32(4), TypeSpec::bare(ValueType::Utf8)),
+			Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
 		])
 		.with_fields(vec![
-			RowShapeField::new("known", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
-			RowShapeField::new("orphan", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
+			RowShapeField::new(
+				"known",
+				TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+			),
+			RowShapeField::new(
+				"orphan",
+				TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+			),
 		])
 		.build();
 	row_batch(&row).unwrap()

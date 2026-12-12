@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::arith::{ArithOp as CoreArithOp, arith_target as core_arith_target, family_digits, is_family};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
+	decimal::arith::{ArithOp as CoreArithOp, arith_target as core_arith_target, family_digits, is_family},
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 

@@ -22,6 +22,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		temporal::parse::{date::parse_date, datetime::parse_datetime},
 		uuid::parse::parse_uuid4,
+		value_type::type_spec::TypeSpec,
 	},
 };
 
@@ -251,7 +252,7 @@ fn declines_blob() {
 
 #[test]
 fn declines_dictionary_encoded_column() {
-	let mut column = col("region", ValueType::DictionaryId);
+	let mut column = col("region", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
 	column.dictionary_id = Some(DictionaryId(1));
 	let condition = eq(column_ref("region"), text("east"));
 	assert_eq!(extract_partition(&condition, &[column], &by(&["region"])), None);

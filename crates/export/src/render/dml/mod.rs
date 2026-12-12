@@ -79,7 +79,7 @@ fn render_enum_value(
 		| Some(Value::None {
 			..
 		}) => return Ok(format!("{}: none", column.logical_name)),
-		Some(Value::Enum(value)) => {
+		Some(Value::Enum(value, _)) => {
 			column.variants.iter().find(|v| v.name == value.variant).ok_or_else(|| {
 				ExportError::UnsupportedValue {
 					object: object.to_string(),

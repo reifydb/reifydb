@@ -23,6 +23,7 @@ use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::value::{
 	Value, datetime::DateTime, dictionary::DictionaryEntryId, row_number::RowNumber, system_columns::SystemColumn,
+	value_type::interned::TypeRef,
 };
 
 pub const SYMBOL_COLUMN: &str = "sym";
@@ -77,7 +78,7 @@ impl SourceWorkload {
 			.map(|row| {
 				let at = Value::DateTime(row.at());
 				let mut values = vec![
-					self.entry_id(row.symbol).to_value(),
+					self.entry_id(row.symbol).to_value(TypeRef::UTF8),
 					Value::Int64(row.value),
 					Value::Uint64(row.number.0),
 				];

@@ -11,7 +11,8 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			dictionary::Dictionary,
-			id::object::{TableId, ViewId},
+			id::object::{NamespaceId, TableId, ViewId},
+			namespace::Namespace,
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,
@@ -202,6 +203,10 @@ impl<T: Lookup> Lookup for TestingTxn<T> {
 		}
 	}
 
+	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {
+		self.txn.namespace(id)
+	}
+
 	fn table(&mut self, id: TableId) -> Result<Table, ValueError> {
 		match self.hooks.on_lookup(LookupTarget::Table(id)) {
 			LookupOutcome::Clean => self.txn.table(id),
@@ -280,6 +285,7 @@ pub struct TestingTx {
 	pub emitted: Vec<(ViewId, Diff)>,
 	pub flows: Vec<FlowDag>,
 	pub views: BTreeMap<ViewId, View>,
+	pub namespaces: BTreeMap<NamespaceId, Namespace>,
 	pub tables: BTreeMap<TableId, Table>,
 	pub dictionaries: BTreeMap<DictionaryId, Dictionary>,
 	pub dictionary_values: BTreeMap<DictionaryId, Vec<Value>>,
@@ -296,6 +302,7 @@ impl Default for TestingTx {
 			emitted: Vec::new(),
 			flows: Vec::new(),
 			views: BTreeMap::new(),
+			namespaces: BTreeMap::new(),
 			tables: BTreeMap::new(),
 			dictionaries: BTreeMap::new(),
 			dictionary_values: BTreeMap::new(),
@@ -371,6 +378,13 @@ impl Lookup for TestingTx {
 		Ok(self.views
 			.get(&id)
 			.unwrap_or_else(|| panic!("view {} is not in the memory transaction", id))
+			.clone())
+	}
+
+	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {
+		Ok(self.namespaces
+			.get(&id)
+			.unwrap_or_else(|| panic!("namespace {} is not in the memory transaction", id))
 			.clone())
 	}
 

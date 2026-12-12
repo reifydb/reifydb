@@ -119,7 +119,7 @@ fn identifiers(objects: &Value) -> Result<Vec<String>, RoutineError> {
 	let mut names = Vec::new();
 	match objects.unwrap_any() {
 		Value::Utf8(name) => names.push(name.clone()),
-		Value::List(items) => {
+		Value::List(items, _) => {
 			for item in items {
 				match item.unwrap_any() {
 					Value::Utf8(name) => names.push(name.clone()),

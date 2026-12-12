@@ -3,7 +3,10 @@
 
 use crate::value::{
 	Value,
-	decimal::Decimal,
+	decimal::{
+		Decimal,
+		arith::{ArithOp, arith_target},
+	},
 	is::IsNumber,
 	number::{
 		promote::Promote,
@@ -22,13 +25,13 @@ fn arith_type(v: &Value) -> ValueType {
 	}
 }
 
-fn none_inner(l: &Value, r: &Value) -> Option<ValueType> {
+fn none_inner(op: ArithOp, l: &Value, r: &Value) -> Option<ValueType> {
 	let l_none = matches!(l, Value::None { .. });
 	let r_none = matches!(r, Value::None { .. });
 	if !l_none && !r_none {
 		return None;
 	}
-	Some(ValueType::promote(arith_type(l), arith_type(r)))
+	Some(arith_target(op, arith_type(l), arith_type(r)))
 }
 
 fn value_is_zero(v: &Value) -> bool {
@@ -212,10 +215,10 @@ macro_rules! value_arith_dispatch {
 }
 
 macro_rules! impl_value_safe {
-	($trait:ident, $checked:ident, $sat:ident, $wrap:ident, $hc:ident, $hs:ident, $hw:ident) => {
+	($trait:ident, $op:ident, $checked:ident, $sat:ident, $wrap:ident, $hc:ident, $hs:ident, $hw:ident) => {
 		impl $trait for Value {
 			fn $checked(&self, r: &Self) -> Option<Self> {
-				if let Some(inner) = none_inner(self, r) {
+				if let Some(inner) = none_inner(ArithOp::$op, self, r) {
 					return Some(Value::None {
 						inner,
 					});
@@ -224,7 +227,7 @@ macro_rules! impl_value_safe {
 			}
 
 			fn $sat(&self, r: &Self) -> Self {
-				if let Some(inner) = none_inner(self, r) {
+				if let Some(inner) = none_inner(ArithOp::$op, self, r) {
 					return Value::None {
 						inner,
 					};
@@ -240,7 +243,7 @@ macro_rules! impl_value_safe {
 			}
 
 			fn $wrap(&self, r: &Self) -> Self {
-				if let Some(inner) = none_inner(self, r) {
+				if let Some(inner) = none_inner(ArithOp::$op, self, r) {
 					return Value::None {
 						inner,
 					};
@@ -258,13 +261,13 @@ macro_rules! impl_value_safe {
 	};
 }
 
-impl_value_safe!(SafeAdd, checked_add, saturating_add, wrapping_add, v_checked_add, v_sat_add, v_wrap_add);
-impl_value_safe!(SafeSub, checked_sub, saturating_sub, wrapping_sub, v_checked_sub, v_sat_sub, v_wrap_sub);
-impl_value_safe!(SafeMul, checked_mul, saturating_mul, wrapping_mul, v_checked_mul, v_sat_mul, v_wrap_mul);
+impl_value_safe!(SafeAdd, Add, checked_add, saturating_add, wrapping_add, v_checked_add, v_sat_add, v_wrap_add);
+impl_value_safe!(SafeSub, Sub, checked_sub, saturating_sub, wrapping_sub, v_checked_sub, v_sat_sub, v_wrap_sub);
+impl_value_safe!(SafeMul, Mul, checked_mul, saturating_mul, wrapping_mul, v_checked_mul, v_sat_mul, v_wrap_mul);
 
 impl SafeDiv for Value {
 	fn checked_div(&self, r: &Self) -> Option<Self> {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Div, self, r) {
 			return Some(Value::None {
 				inner,
 			});
@@ -273,7 +276,7 @@ impl SafeDiv for Value {
 	}
 
 	fn saturating_div(&self, r: &Self) -> Self {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Div, self, r) {
 			return Value::None {
 				inner,
 			};
@@ -289,7 +292,7 @@ impl SafeDiv for Value {
 	}
 
 	fn wrapping_div(&self, r: &Self) -> Self {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Div, self, r) {
 			return Value::None {
 				inner,
 			};
@@ -311,7 +314,7 @@ impl SafeDiv for Value {
 
 impl SafeRemainder for Value {
 	fn checked_rem(&self, r: &Self) -> Option<Self> {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Rem, self, r) {
 			return Some(Value::None {
 				inner,
 			});
@@ -320,7 +323,7 @@ impl SafeRemainder for Value {
 	}
 
 	fn saturating_rem(&self, r: &Self) -> Self {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Rem, self, r) {
 			return Value::None {
 				inner,
 			};
@@ -336,7 +339,7 @@ impl SafeRemainder for Value {
 	}
 
 	fn wrapping_rem(&self, r: &Self) -> Self {
-		if let Some(inner) = none_inner(self, r) {
+		if let Some(inner) = none_inner(ArithOp::Rem, self, r) {
 			return Value::None {
 				inner,
 			};

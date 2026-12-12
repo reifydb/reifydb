@@ -68,11 +68,12 @@ pub(crate) fn base_column(
 			inner,
 			accuracy,
 		} => cells(name, base, rows, |text| {
-			parse_digest_text(inner, *accuracy, text).map(|digest| Value::Digest(Box::new(digest)))
+			parse_digest_text(&inner.spec().value_type, *accuracy, text)
+				.map(|digest| Value::Digest(Box::new(digest)))
 		})?,
 		ValueType::Utf8
 		| ValueType::Any
-		| ValueType::DictionaryId
+		| ValueType::DictionaryId(_)
 		| ValueType::List(_)
 		| ValueType::Record(_)
 		| ValueType::Tuple(_) => {

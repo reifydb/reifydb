@@ -19,7 +19,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, interned::TypeRef},
 	},
 };
 
@@ -81,7 +81,6 @@ pub(crate) fn decode_fixed_plain(type_code: u8, row_count: usize, data: &[u8]) -
 		ValueType::IdentityId => decode_le_array::<IdentityId>(data, row_count).map(cells),
 		ValueType::Uuid4 => decode_le_array::<Uuid4>(data, row_count).map(cells),
 		ValueType::Uuid7 => decode_le_array::<Uuid7>(data, row_count).map(cells),
-		ValueType::DictionaryId => decode_dictionary_ids(data, row_count),
 		_ => return None,
 	};
 
@@ -129,7 +128,7 @@ pub(crate) fn decode_unscaled_column(
 		.into_iter()
 		.map(|value| {
 			Some(Value::Decimal(
-				Decimal::from_parts(value, scale.value())
+				Decimal::from_parts(value, scale.value(), precision)
 					.expect("a decimal array holds only valid decimals"),
 			))
 		})
@@ -209,7 +208,19 @@ fn decode_duration_plain(data: &[u8], row_count: usize) -> Result<Cells, DecodeE
 	Ok(cells(values))
 }
 
-fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<Cells, DecodeError> {
+pub(crate) fn decode_dictionary_column(
+	encoding: Encoding,
+	row_count: usize,
+	data: &[u8],
+	decoded: TypeRef,
+) -> Result<Cells, DecodeError> {
+	match encoding {
+		Encoding::Plain | Encoding::BitPack => decode_dictionary_ids(data, row_count, decoded),
+		other => Err(DecodeError::InvalidData(format!("{other:?} encoding not supported for dictionary ids"))),
+	}
+}
+
+fn decode_dictionary_ids(data: &[u8], row_count: usize, decoded: TypeRef) -> Result<Cells, DecodeError> {
 	if row_count == 0 {
 		return Ok(Vec::new());
 	}
@@ -235,5 +246,5 @@ fn decode_dictionary_ids(data: &[u8], row_count: usize) -> Result<Cells, DecodeE
 			_ => DictionaryEntryId::U128(u128::read_le(slot)),
 		});
 	}
-	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry))).collect())
+	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry, decoded))).collect())
 }

@@ -48,10 +48,10 @@ fn samples() -> Vec<Value> {
 		Value::Uuid4(Uuid4(Uuid::from_u128(4))),
 		Value::Uuid7(Uuid7(Uuid::from_u128(7))),
 		Value::IdentityId(IdentityId(Uuid7(Uuid::from_u128(7)))),
-		Value::Enum(EnumVariant::new("color", "red")),
-		Value::List(vec![Value::int32(1i32)]),
-		Value::Record(vec![("a".to_string(), Value::int32(1i32))]),
-		Value::Tuple(vec![Value::int32(1i32)]),
+		Value::enum_variant(EnumVariant::new("color", "red")),
+		Value::list_literal(vec![Value::int32(1i32)]),
+		Value::record_literal(vec![("a".to_string(), Value::int32(1i32))]),
+		Value::tuple_literal(vec![Value::int32(1i32)]),
 	]
 }
 
@@ -59,7 +59,7 @@ fn targets() -> Vec<ValueType> {
 	let mut targets: Vec<ValueType> = samples().iter().map(Value::get_type).collect();
 	targets.push(ValueType::DECIMAL);
 	targets.push(ValueType::Any);
-	targets.push(ValueType::List(Box::new(TypeSpec::bare(ValueType::Int32))));
+	targets.push(ValueType::list(TypeSpec::bare(ValueType::Int32)));
 	targets
 }
 

@@ -109,7 +109,7 @@ pub fn dtype_of(field_type: &FieldType, nullable: bool) -> DType {
 		| ValueType::Uuid4
 		| ValueType::Uuid7
 		| ValueType::IdentityId => fixed_dtype(WIDE_WIDTH, nullability),
-		ValueType::DictionaryId => fixed_dtype(DICTIONARY_ENTRY_WIDTH, nullability),
+		ValueType::DictionaryId(_) => fixed_dtype(DICTIONARY_ENTRY_WIDTH, nullability),
 		ValueType::Utf8
 		| ValueType::Enum(_)
 		| ValueType::Blob
@@ -199,7 +199,7 @@ impl ColumnWriter {
 				width: WIDE_WIDTH,
 				bytes: Vec::new(),
 			},
-			ValueType::DictionaryId => Cells::Fixed {
+			ValueType::DictionaryId(_) => Cells::Fixed {
 				width: DICTIONARY_ENTRY_WIDTH,
 				bytes: Vec::new(),
 			},
@@ -337,7 +337,7 @@ impl ColumnWriter {
 						Value::None {
 							..
 						} => None,
-						Value::Enum(variant) => Some(variant.variant.into_bytes()),
+						Value::Enum(variant, _) => Some(variant.variant.into_bytes()),
 						Value::Utf8(text) => Some(text.into_bytes()),
 						value => return Err(mismatch(&value, &self.declared)),
 					},
@@ -544,7 +544,7 @@ pub fn column_values(
 			let bytes = storage.as_slice::<u8>();
 			cells.collect(|index| Ok(Value::IdentityId(IdentityId(Uuid7(uuid_at(bytes, index)?)))))
 		}
-		ValueType::DictionaryId => {
+		ValueType::DictionaryId(decoded) => {
 			let storage = fixed_bytes(array, DICTIONARY_ENTRY_WIDTH, &mut ctx)?;
 			let bytes = storage.as_slice::<u8>();
 			cells.collect(|index| {
@@ -553,12 +553,12 @@ pub fn column_values(
 						corrupt("a dictionary entry is not 17 bytes".to_string())
 					})?;
 				entry.reverse();
-				Ok(Value::DictionaryId(decode(&entry)))
+				Ok(decode(&entry).to_value(*decoded))
 			})
 		}
 		ValueType::Decimal {
+			precision,
 			scale,
-			..
 		} => {
 			let decimals = array.clone().execute::<DecimalArray>(&mut ctx).map_err(vortex("read"))?;
 			let unscaled = match_each_decimal_value_type!(decimals.values_type(), |T| {
@@ -569,15 +569,20 @@ pub fn column_values(
 			})
 			.ok_or_else(|| corrupt("a decimal does not widen to 256 bits".to_string()))?;
 			cells.collect(|index| {
-				Decimal::from_parts(I256::from_le_bytes(unscaled[index].to_le_bytes()), scale.value())
-					.map(Value::Decimal)
-					.ok_or_else(|| {
-						corrupt(format!(
-							"{} is not a decimal of scale {}",
-							unscaled[index],
-							scale.value()
-						))
-					})
+				Decimal::from_parts(
+					I256::from_le_bytes(unscaled[index].to_le_bytes()),
+					scale.value(),
+					*precision,
+				)
+				.map(Value::Decimal)
+				.ok_or_else(|| {
+					corrupt(format!(
+						"{} is not a decimal({}, {})",
+						unscaled[index],
+						precision.value(),
+						scale.value()
+					))
+				})
 			})
 		}
 		ValueType::Utf8 => {
@@ -586,7 +591,9 @@ pub fn column_values(
 		}
 		ValueType::Enum(name) => {
 			let binary = binary(array, &mut ctx)?;
-			cells.collect(|index| Ok(Value::Enum(EnumVariant::new(name.clone(), text_at(&binary, index)?))))
+			cells.collect(|index| {
+				Ok(Value::Enum(EnumVariant::new(name.name(), text_at(&binary, index)?), *name))
+			})
 		}
 		ValueType::Blob => {
 			let binary = binary(array, &mut ctx)?;

@@ -28,7 +28,8 @@ use super::{
 };
 use crate::{
 	key::{buf::KeyBuf, encoded::EncodedKey},
-	tag::{TypeTag, ValueKind},
+	tag::ValueKind,
+	typeinfo::encode_value_type,
 	unscaled::{NARROW, decimal_unscaled, width},
 };
 
@@ -48,7 +49,7 @@ pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 			| ValueType::Uuid4 | ValueType::Uuid7
 			| ValueType::IdentityId
 			| ValueType::Decimal { .. }
-			| ValueType::DictionaryId
+			| ValueType::DictionaryId(_)
 			| ValueType::Enum(_) | ValueType::List(_)
 			| ValueType::Record(_)
 			| ValueType::Tuple(_)
@@ -273,8 +274,7 @@ impl KeySerializer {
 						),
 					}));
 				}
-				let tag = TypeTag::of_type(inner);
-				self.buffer.push(tag.byte());
+				self.extend_type(inner)?;
 			}
 			Value::Bool(b) => {
 				self.buffer.push(ValueKind::Bool.byte());
@@ -369,22 +369,22 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Decimal.byte());
 				self.extend_decimal(d, Precision::MAX, Scale::new(d.scale()))?;
 			}
-			Value::List(items) => {
-				self.buffer.push(ValueKind::List.byte());
+			Value::List(items, _) => {
+				self.extend_type(&value.get_type())?;
 				for item in items {
 					self.try_extend_value(item)?;
 				}
 				self.buffer.push(CONTAINER_END);
 			}
-			Value::Tuple(items) => {
-				self.buffer.push(ValueKind::Tuple.byte());
+			Value::Tuple(items, _) => {
+				self.extend_type(&value.get_type())?;
 				for item in items {
 					self.try_extend_value(item)?;
 				}
 				self.buffer.push(CONTAINER_END);
 			}
-			Value::Record(fields) => {
-				self.buffer.push(ValueKind::Record.byte());
+			Value::Record(fields, _) => {
+				self.extend_type(&value.get_type())?;
 				for (name, value) in fields {
 					self.extend_bytes(name.as_bytes());
 					self.try_extend_value(value)?;
@@ -401,13 +401,13 @@ impl KeySerializer {
 					message: "a digest value cannot be serialized in a key".to_string(),
 				}));
 			}
-			Value::Enum(_) => {
+			Value::Enum(..) => {
 				return Err(ValueError::from(TypeError::SerdeKeycode {
 					message: "an enum value cannot be serialized in a key".to_string(),
 				}));
 			}
-			Value::DictionaryId(id) => {
-				self.buffer.push(ValueKind::DictionaryId.byte());
+			Value::DictionaryId(id, _) => {
+				self.extend_type(&value.get_type())?;
 				match id {
 					DictionaryEntryId::U8(v) => {
 						self.buffer.push(0x00);
@@ -433,6 +433,14 @@ impl KeySerializer {
 			}
 		}
 		Ok(self)
+	}
+
+	fn extend_type(&mut self, ty: &ValueType) -> Result<(), ValueError> {
+		let mut encoded = Vec::new();
+		encode_value_type(ty, &mut encoded)
+			.map_err(|error| key_error(format!("type {ty} cannot be written in a key: {error}")))?;
+		self.buffer.extend_from_slice(&encoded);
+		Ok(())
 	}
 }
 

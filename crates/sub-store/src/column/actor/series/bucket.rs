@@ -336,7 +336,7 @@ fn resolved_field_type(values: impl Iterator<Item = Value>) -> Result<FieldType,
 				optional = true;
 				continue;
 			}
-			Value::Enum(_) => ValueType::Utf8,
+			Value::Enum(..) => ValueType::Utf8,
 			value => value.get_type(),
 		};
 		match &found {

@@ -16,7 +16,7 @@ use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 use super::*;
@@ -190,12 +190,12 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 			"k",
 			FieldType {
 				dictionary_id: Some(DictionaryId(7)),
-				..optional(ValueType::DictionaryId)
+				..optional(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
 			},
 			vec![
-				Value::DictionaryId(DictionaryEntryId::U32(1)),
-				Value::none_of(ValueType::DictionaryId),
-				Value::DictionaryId(DictionaryEntryId::U32(3)),
+				Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8)),
+				Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))),
+				Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
 			],
 		),
 	];

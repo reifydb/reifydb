@@ -180,7 +180,7 @@ pub(crate) fn constant_value(expr: &Expression) -> Result<Option<Value>, ValueEr
 					None => return Ok(None),
 				}
 			}
-			Ok(Some(Value::List(values)))
+			Ok(Some(Value::list_literal(values)))
 		}
 		Expression::Record(r) => {
 			let mut fields = Vec::with_capacity(r.fields.len());
@@ -190,7 +190,7 @@ pub(crate) fn constant_value(expr: &Expression) -> Result<Option<Value>, ValueEr
 					None => return Ok(None),
 				}
 			}
-			Ok(Some(Value::Record(fields)))
+			Ok(Some(Value::record_literal(fields)))
 		}
 		_ => Ok(None),
 	}

@@ -78,7 +78,7 @@ use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 
 use super::{Series, SeriesKey};
@@ -106,7 +106,7 @@ fn column(index: u8, name: &str, constraint: TypeConstraint, dictionary_id: Opti
 fn test_encoding_user_fields_keep_extension_tags() {
 	let data = [
 		("label", TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)))),
-		("region", TypeConstraint::dictionary(DictionaryId(3), ValueType::Uint32)),
+		("region", TypeConstraint::of(ValueType::Utf8)),
 		("id", TypeConstraint::of(ValueType::Uuid7)),
 		("maybe", TypeConstraint::optional_of(ValueType::Int32)),
 	];
@@ -152,7 +152,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		(
 			"region",
 			FieldType {
-				value_type: ValueType::DictionaryId,
+				value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 				optional: false,
 				bytes_max: None,
 				dictionary_id: Some(DictionaryId(3)),
@@ -187,4 +187,32 @@ fn test_encoding_user_fields_keep_extension_tags() {
 	let is_optional = |name: &str| fields.iter().find(|(n, _)| n == name).unwrap().1.optional;
 	assert!(is_optional("maybe"));
 	assert!(!is_optional("ts"));
+}
+
+#[test]
+fn a_catalog_dictionary_column_lays_out_with_its_declared_type() {
+	// A bare dictionary id layout loses the decoded type, so a none from it can never cast back to utf8.
+	let series = Series {
+		id: SeriesId(1),
+		namespace: NamespaceId(1),
+		name: "s".to_string(),
+		columns: vec![
+			column(0, "ts", TypeConstraint::of(ValueType::Int64), None),
+			column(1, "token", TypeConstraint::optional_of(ValueType::Utf8), Some(DictionaryId(4))),
+		],
+		tag: None,
+		key: SeriesKey::Integer {
+			column: "ts".to_string(),
+		},
+		primary_key: None,
+		partition_by: vec![],
+		time: TimeSource::Processing,
+		encoding: None,
+	};
+
+	let fields = series.encoding_user_fields();
+
+	let (_, token) = fields.iter().find(|(name, _)| name == "token").unwrap();
+	assert_eq!(token.value_type, ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	assert_eq!((token.optional, token.dictionary_id), (true, Some(DictionaryId(4))));
 }

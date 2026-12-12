@@ -35,7 +35,7 @@ pub(crate) fn value_to_text(value: &Value, lazy_fragment: &impl LazyFragment) ->
 		Value::Uuid4(v) => display_text(v),
 		Value::Uuid7(v) => display_text(v),
 		Value::IdentityId(v) => display_text(v),
-		Value::Enum(v) => v.variant.clone(),
+		Value::Enum(v, _) => v.variant.clone(),
 		_ => {
 			return Err(TypeError::UnsupportedCast {
 				from: value.get_type(),

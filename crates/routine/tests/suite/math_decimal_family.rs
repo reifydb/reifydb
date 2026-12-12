@@ -272,3 +272,11 @@ fn power_whose_exact_scale_overflows_falls_back_to_f64() {
 	let view = &out;
 	assert_eq!(view.1[0].as_string(), "0.0");
 }
+
+#[test]
+fn power_of_a_narrow_decimal_holds_the_result_at_full_precision() {
+	// The exponent is a runtime value; typing 9.99 ^ 3 as its operands' decimal(5,2) overflows on 997.00.
+	let out = call(Power::new(), vec![decimal(5, 2, &["9.99"]), decimal(5, 2, &["3.00"])]).unwrap();
+	assert_eq!(out.0, TypeSpec::bare(decimal_type(76, 2)));
+	assert_eq!(out.1[0].as_string(), "997.00");
+}

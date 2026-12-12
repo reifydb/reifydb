@@ -318,8 +318,8 @@ impl HeapSize for Value {
 			Value::Decimal(_) => BIGNUM_APPROX_HEAP,
 			Value::Any(inner) => mem::size_of::<Value>() + inner.heap_size(),
 			Value::Digest(digest) => digest.heap_size(),
-			Value::List(items) | Value::Tuple(items) => items.heap_size(),
-			Value::Record(fields) => {
+			Value::List(items, _) | Value::Tuple(items, _) => items.heap_size(),
+			Value::Record(fields, _) => {
 				fields.capacity() * mem::size_of::<(String, Value)>()
 					+ fields.iter()
 						.map(|(name, value)| name.capacity() + value.heap_size())

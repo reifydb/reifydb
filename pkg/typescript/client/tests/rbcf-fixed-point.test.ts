@@ -236,16 +236,34 @@ describe("RBCF fixed-point typeinfo", () => {
 });
 
 describe("RBCF fixed-point Any values", () => {
-    it("reads a decimal as a scale byte and a 32 byte unscaled value", () => {
-        const bytes = [TYPE_CODE.Decimal, 3, ...le(-1500n, 32)];
-        expect(decodeAnyValue(new Uint8Array(bytes), 0)).toEqual({ value: "-1.500", nextPos: 34 });
+    it("reads a decimal as a precision byte, a scale byte and a 32 byte unscaled value", () => {
+        const bytes = [TYPE_CODE.Decimal, 4, 3, ...le(-1500n, 32)];
+        expect(decodeAnyValue(new Uint8Array(bytes), 0)).toEqual({ value: "-1.500", nextPos: 35 });
     });
 
     it("rejects a value beyond 76 digits", () => {
-        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 0, ...le(MAX76 + 1n, 32)]), 0)).toThrow("76 digits");
+        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 76, 0, ...le(MAX76 + 1n, 32)]), 0)).toThrow("76 digits");
     });
 
     it("rejects a truncated value", () => {
-        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 0, ...le(1n, 16)]), 0)).toThrow("truncated");
+        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 76, 0, ...le(1n, 16)]), 0)).toThrow("truncated");
+    });
+
+    it("rejects a value with more digits than its own precision", () => {
+        // Without the precision check a Decimal(3, 0) value of 1500 would decode as if it fit its type.
+        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 3, 0, ...le(1500n, 32)]), 0))
+            .toThrow("exceeds precision 3");
+    });
+
+    it.each([0, 77])("rejects precision byte %i outside 1..76", (precision) => {
+        // A precision outside the Rust Precision range must fail, never decode as some default width.
+        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, precision, 0, ...le(1n, 32)]), 0))
+            .toThrow(`invalid Decimal precision ${precision}`);
+    });
+
+    it("rejects a scale above the precision", () => {
+        // Rust Decimal::from_parts refuses scale > precision, so the client must refuse the same bytes.
+        expect(() => decodeAnyValue(new Uint8Array([TYPE_CODE.Decimal, 2, 3, ...le(1n, 32)]), 0))
+            .toThrow("scale 3 exceeds precision 2");
     });
 });

@@ -17,14 +17,13 @@ use reifydb_core::{
 		reference::{ColumnExpression, ParameterExpression, VariableExpression},
 	},
 	internal_error,
-	value::arith::ArithOp,
 };
 use reifydb_value::{
 	error,
 	error::{BinaryOp, ValueError},
 	value::{
 		Value,
-		constraint::{precision::Precision, scale::Scale},
+		decimal::arith::ArithOp,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -120,9 +119,6 @@ fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> (String, Fi
 
 fn value_field(value: &Value) -> FieldType {
 	match value {
-		Value::Decimal(decimal) => {
-			FieldType::from(ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())))
-		}
 		Value::None {
 			inner,
 		} => FieldType {
@@ -130,9 +126,7 @@ fn value_field(value: &Value) -> FieldType {
 			..FieldType::from(inner.clone())
 		},
 		Value::Any(inner) if inner.is_none() => FieldType::optional_any(),
-		Value::Any(_) | Value::Type(_) | Value::List(_) | Value::Record(_) | Value::Tuple(_) => {
-			FieldType::from(ValueType::Any)
-		}
+		Value::Any(_) | Value::Type(_) => FieldType::from(ValueType::Any),
 		other => FieldType::from(other.get_type()),
 	}
 }

@@ -46,7 +46,7 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
 		match self.function {
 			TileFunction::TileKey | TileFunction::EditPixels => ValueType::Uint16,
-			TileFunction::TileKeys => ValueType::List(Box::new(TypeSpec::bare(ValueType::Uint16))),
+			TileFunction::TileKeys => ValueType::list_of(ValueType::Uint16),
 			TileFunction::PixelCount => ValueType::Int32,
 			TileFunction::Paint | TileFunction::Pack => ValueType::Blob,
 			TileFunction::ParsePixels | TileFunction::ParseSprite => edit_list_type(),
@@ -63,7 +63,10 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 				let mut keys: Vec<u16> = edits.iter().map(|edit| tile_key(edit.tx, edit.ty)).collect();
 				keys.sort_unstable();
 				keys.dedup();
-				Ok(Value::List(keys.into_iter().map(Value::Uint16).collect()))
+				Ok(Value::list(
+					keys.into_iter().map(Value::Uint16).collect(),
+					TypeSpec::bare(ValueType::Uint16),
+				))
 			}
 			TileFunction::PixelCount => {
 				let edits = decode_edit_values(ctx, tiles)?;
@@ -91,7 +94,10 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 type EditsByTile = HashMap<u16, Vec<(usize, u8)>>;
 
 fn edit_list_value(edits: Vec<Vec<u8>>) -> Value {
-	Value::List(edits.into_iter().map(|edit| Value::Blob(Blob::new(edit))).collect())
+	Value::list(
+		edits.into_iter().map(|edit| Value::Blob(Blob::new(edit))).collect(),
+		TypeSpec::bare(ValueType::Blob),
+	)
 }
 
 fn blob_value<'v>(ctx: &FunctionContext<'_>, index: usize, value: &'v Value) -> Result<&'v Blob, RoutineError> {

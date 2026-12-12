@@ -30,6 +30,7 @@ use reifydb_value::{
 		Value,
 		constraint::TypeConstraint,
 		datetime::DateTime,
+		dictionary::DictionaryId,
 		duration::Duration,
 		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
@@ -327,6 +328,17 @@ pub fn output_layout_of(
 		Some(parent) => dictionary_columns(parent)?,
 		None => HashMap::new(),
 	};
+	let parent_types: HashMap<DictionaryId, ValueType> = match &parent {
+		Some(parent) => parent
+			.columns()
+			.iter()
+			.filter(|column| matches!(column.field_type.value_type, ValueType::DictionaryId(_)))
+			.filter_map(|column| {
+				column.field_type.dictionary_id.map(|id| (id, column.field_type.value_type))
+			})
+			.collect(),
+		None => HashMap::new(),
+	};
 	let distinct: BTreeSet<_> = parent_dictionaries.values().copied().collect();
 	let mut distinct = distinct.into_iter();
 	let single = match (distinct.next(), distinct.next()) {
@@ -338,8 +350,8 @@ pub fn output_layout_of(
 		.iter()
 		.map(|column| {
 			let mut field_type = column.field_type.clone();
-			let untagged_id =
-				field_type.dictionary_id.is_none() && field_type.value_type == ValueType::DictionaryId;
+			let untagged_id = field_type.dictionary_id.is_none()
+				&& matches!(field_type.value_type, ValueType::DictionaryId(_));
 			let dictionary = match sources.iter().find(|(output, _)| *output == column.name) {
 				Some((output, input)) if untagged_id => {
 					Some(*parent_dictionaries.get(input).ok_or_else(|| {
@@ -361,6 +373,16 @@ pub fn output_layout_of(
 				None => None,
 			};
 			if let Some(dictionary) = dictionary {
+				let bound = parent_types.get(&dictionary).copied();
+				if bound != Some(field_type.value_type) {
+					return internal_err!(
+						"output column {} declares {} but binds dictionary {} of {:?}",
+						column.name,
+						field_type.value_type,
+						dictionary.0,
+						bound
+					);
+				}
 				field_type.dictionary_id = Some(dictionary);
 			}
 			Ok((column.name.clone(), field_type))

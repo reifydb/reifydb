@@ -498,7 +498,7 @@ mod tests {
 		constraint::TypeConstraint,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	};
 
 	use super::{Decoded, Image, entry_value};
@@ -518,7 +518,12 @@ mod tests {
 			RowFamily::Table,
 			vec![RowShapeField::new(
 				"sym",
-				TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint64).optional_if(true),
+				TypeConstraint::dictionary(
+					DictionaryId(1),
+					ValueType::Uint64,
+					TypeSpec::bare(ValueType::Utf8),
+				)
+				.optional_if(true),
 			)],
 		);
 		let mut row = shape.allocate_table();
@@ -541,7 +546,7 @@ mod tests {
 	fn returning_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
 		// A defined id with no entry is corruption; returning it as none would hand a client a value that was
 		// never written.
-		let image = image(&Value::DictionaryId(DictionaryEntryId::U64(5)));
+		let image = image(&Value::dictionary_id(DictionaryEntryId::U64(5), TypeSpec::bare(ValueType::Utf8)));
 
 		let result = entry_value(&symbols(), &Decoded::new(), &image, 0, &field_type());
 

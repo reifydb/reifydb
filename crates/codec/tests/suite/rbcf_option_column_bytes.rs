@@ -18,7 +18,7 @@ use reifydb_value::value::{
 	Value,
 	dictionary::DictionaryEntryId,
 	digest::Digest,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::{SmallVec, smallvec};
 
@@ -63,7 +63,7 @@ const PINS: &[Pin] = &[
 	Pin {
 		name: "plain_option_dictionary_id",
 		encoding: Encoding::Plain,
-		bytes: "5242434601000000010000004100000003000000010000003100000019000100010000000300000001000000040000000000000000000000630000000501030009",
+		bytes: "524243460100000001000000420000000300000001000000320000001900010001000000030000000100000004000000000000000100000063000000050103000909",
 	},
 ];
 const REJECTED_PINS: &[(&str, usize, &str)] = &[
@@ -171,16 +171,10 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 			EncodeOptions::none(),
 			option(
 				(
-					ValueType::Digest {
-						inner: Box::new(ValueType::Float64),
-						accuracy: 10_000,
-					},
+					ValueType::digest(ValueType::Float64, 10_000),
 					vec![
 						Value::Digest(Box::new(float_digest(&[1.0, 2.5]))),
-						Value::none_of(ValueType::Digest {
-							inner: Box::new(ValueType::Float64),
-							accuracy: 10_000,
-						}),
+						Value::none_of(ValueType::digest(ValueType::Float64, 10_000)),
 						Value::Digest(Box::new(float_digest(&[-4.0]))),
 					],
 				),
@@ -192,11 +186,20 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 			EncodeOptions::none(),
 			option(
 				(
-					ValueType::DictionaryId,
+					ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 					vec![
-						Value::DictionaryId(DictionaryEntryId::U8(3)),
-						Value::DictionaryId(DictionaryEntryId::U8(0)),
-						Value::DictionaryId(DictionaryEntryId::U8(9)),
+						Value::dictionary_id(
+							DictionaryEntryId::U8(3),
+							TypeSpec::bare(ValueType::Utf8),
+						),
+						Value::dictionary_id(
+							DictionaryEntryId::U8(0),
+							TypeSpec::bare(ValueType::Utf8),
+						),
+						Value::dictionary_id(
+							DictionaryEntryId::U8(9),
+							TypeSpec::bare(ValueType::Utf8),
+						),
 					],
 				),
 				&[true, false, true],

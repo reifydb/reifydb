@@ -20,7 +20,17 @@ use reifydb_core::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, constraint::Constraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId},
+	value::{
+		Value,
+		constraint::Constraint,
+		dictionary::DictionaryId,
+		partition::Partition,
+		sumtype::SumTypeId,
+		value_type::{
+			interned::{TypeEntry, TypeRef},
+			type_spec::TypeSpec,
+		},
+	},
 };
 
 use super::coerce::InputFragments;
@@ -173,6 +183,9 @@ pub(crate) fn intern_dictionary_columns(
 		let mut ids = txn.intern_values(&dictionary, values)?.into_iter();
 		for row in cast.rows.iter_mut() {
 			for &index in &indices {
+				let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(
+					columns[index].constraint.get_type(),
+				)));
 				row[index] = match &row[index] {
 					none @ Value::None {
 						..
@@ -184,7 +197,7 @@ pub(crate) fn intern_dictionary_columns(
 								dictionary_id
 							)
 						})?
-						.to_value(),
+						.to_value(decoded),
 				};
 			}
 		}

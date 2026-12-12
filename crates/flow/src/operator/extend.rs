@@ -27,7 +27,7 @@ use crate::{
 		dictionary::{BoundExpressions, BoundLiterals},
 		forwarded, layout_context,
 		map::layout_column,
-		parent_input_layout, project_rows,
+		parent_input_layout, project_rows, typing_layout,
 	},
 	txn::Find,
 };
@@ -90,13 +90,13 @@ impl ExtendOperator {
 			.iter()
 			.map(|column| (column.name.clone(), column.field_type.clone()))
 			.collect();
-		let typing = self.decoded_layout.as_ref().unwrap_or(parent);
+		let typing = typing_layout(self.decoded_layout.as_ref(), Some(parent), &self.input_system)?;
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),
 		};
 		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
 		for expr in self.expressions.expressions() {
-			columns.push(layout_column(Some(parent), Some(typing), expr, &ctx)?);
+			columns.push(layout_column(Some(parent), typing.as_ref(), expr, &ctx)?);
 		}
 		Ok(Some(RowLayout::overlay(columns)?.with_system_columns(forwarded(&self.input_system))?))
 	}

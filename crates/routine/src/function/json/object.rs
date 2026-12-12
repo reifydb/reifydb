@@ -63,7 +63,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 			}
 		}
 
-		Ok(Value::Any(Box::new(Value::Record(fields))))
+		Ok(Value::Any(Box::new(Value::record_literal(fields))))
 	}
 }
 

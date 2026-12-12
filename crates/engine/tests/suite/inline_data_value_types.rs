@@ -215,8 +215,8 @@ fn digest_values_mixed_with_none_keep_their_type() {
 fn list_values_mixed_with_none_keep_their_type() {
 	// A list arrives as an Any value and must stay one instead of becoming none.
 	assert_values_between_none_rows_keep_type(
-		Value::Any(Box::new(Value::List(vec![Value::int32(1), Value::int32(2)]))),
-		Value::Any(Box::new(Value::List(vec![]))),
+		Value::Any(Box::new(Value::list_literal(vec![Value::int32(1), Value::int32(2)]))),
+		Value::Any(Box::new(Value::list_literal(vec![]))),
 		ValueType::Any,
 	);
 }
@@ -316,7 +316,7 @@ fn integer_then_decimal_rows_widen_to_decimal_and_keep_both_values() {
 	assert_eq!(
 		column_text(&frames, "v"),
 		(
-			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))),
+			TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(1))),
 			vec!["1.0".to_string(), "1.5".to_string()]
 		)
 	);
@@ -330,7 +330,7 @@ fn decimal_then_integer_rows_widen_to_decimal_and_keep_both_values() {
 	assert_eq!(
 		column_text(&frames, "v"),
 		(
-			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))),
+			TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(1))),
 			vec!["1.5".to_string(), "1.0".to_string()]
 		)
 	);
@@ -384,7 +384,7 @@ fn int128_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_dig
 	assert_eq!(
 		column_text(&frames, "v"),
 		(
-			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(1))),
+			TypeSpec::bare(ValueType::decimal(Precision::new(40), Scale::new(1))),
 			vec!["170141183460469231731687303715884105727.0".to_string(), "1.5".to_string()]
 		)
 	);

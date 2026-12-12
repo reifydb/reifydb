@@ -8,7 +8,7 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		sumtype::SumTypeId,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -222,7 +222,9 @@ impl Series {
 				column.name.clone(),
 				match column.dictionary_id {
 					Some(id) => FieldType {
-						value_type: ValueType::DictionaryId,
+						value_type: ValueType::dictionary_id(TypeSpec::bare(
+							column.constraint.get_type(),
+						)),
 						optional,
 						bytes_max: None,
 						dictionary_id: Some(id),
@@ -236,11 +238,7 @@ impl Series {
 	}
 }
 
-fn declared_field(declared: ValueType, optional: bool) -> FieldType {
-	let value_type = match declared {
-		ValueType::Tuple(_) => ValueType::Any,
-		declared => declared,
-	};
+fn declared_field(value_type: ValueType, optional: bool) -> FieldType {
 	FieldType {
 		value_type,
 		optional,

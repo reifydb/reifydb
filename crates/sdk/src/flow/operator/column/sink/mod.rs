@@ -9,7 +9,10 @@ use reifydb_value::value::{
 	time::Time, value_type::ValueType,
 };
 
-use crate::{error::SdkError, flow::operator::view::ColumnsView};
+use crate::{
+	error::SdkError,
+	flow::operator::{column::operator::OperatorColumn, view::ColumnsView},
+};
 
 pub trait ColumnWriter<T: ?Sized> {
 	fn push(&mut self, value: &T) -> Result<(), SdkError>;
@@ -138,9 +141,39 @@ pub(crate) fn column_type(kind: ValueKind) -> Result<ValueType, SdkError> {
 			| ValueKind::Date | ValueKind::DateTime
 			| ValueKind::Time | ValueKind::Duration
 			| ValueKind::Utf8 | ValueKind::Blob
-			| ValueKind::Decimal | ValueKind::DictionaryId
+			| ValueKind::Decimal
 	) {
 		return Err(unsupported_column(kind));
 	}
 	TypeTag::new(kind, false).to_type().map_err(|err| SdkError::Other(err.to_string()))
 }
+
+pub fn emitted_types(
+	columns: &[(&str, ValueKind, bool)],
+	declared: &[OperatorColumn],
+) -> Result<Vec<ValueType>, SdkError> {
+	columns.iter()
+		.enumerate()
+		.map(|(col, (name, kind, _))| match kind {
+			ValueKind::DictionaryId => declared_entry_id_type(declared, col, name),
+			kind => column_type(*kind),
+		})
+		.collect()
+}
+
+fn declared_entry_id_type(declared: &[OperatorColumn], col: usize, name: &str) -> Result<ValueType, SdkError> {
+	match declared.get(col) {
+		Some(column) if column.name == name => match column.type_constraint.get_type() {
+			value_type @ ValueType::DictionaryId(_) => Ok(value_type),
+			other => Err(SdkError::InvalidInput(format!(
+				"column {name} emits dictionary ids but declares {other:?}"
+			))),
+		},
+		_ => Err(SdkError::InvalidInput(format!(
+			"column {name} emits dictionary ids but has no declared output column at position {col}"
+		))),
+	}
+}
+
+#[cfg(test)]
+mod tests;

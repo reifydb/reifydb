@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
+use crate::value::value_type::type_spec::TypeSpec;
 
 const ACCURACIES: [u32; 3] = [1_000, 10_000, 100_000];
 
@@ -128,7 +129,7 @@ fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 		ValueType::Blob,
 		ValueType::DECIMAL,
 		ValueType::Any,
-		ValueType::DictionaryId,
+		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 		ValueType::list_of(ValueType::Float64),
 	];
 	for inner in rejected {

@@ -36,7 +36,7 @@ use reifydb_value::{
 
 use crate::{
 	error::FlowSinkError,
-	operator::source::{decode_ids, dictionary_column},
+	operator::source::{decode_ids, decoded_type, dictionary_column},
 	txn::{Find, Resolve},
 };
 
@@ -237,7 +237,7 @@ impl DictionaryBinding {
 		}
 		for (offset, index) in self.decoded.iter().enumerate() {
 			let column = &mut columns[*index];
-			let value_type = dictionaries[index].value_type.clone();
+			let value_type = decoded_type(column)?.spec().value_type;
 			column.field_type = FieldType {
 				value_type,
 				optional: column.field_type.optional,
@@ -251,7 +251,9 @@ impl DictionaryBinding {
 			columns.push(LayoutColumn {
 				name: literal_name(slot),
 				field_type: FieldType {
-					value_type: ValueType::DictionaryId,
+					value_type: ValueType::DictionaryId(decoded_type(
+						&self.layout.columns()[*index],
+					)?),
 					optional: self.absent.get(slot) == Some(&true),
 					bytes_max: None,
 					dictionary_id: Some(dictionaries[index].id),
@@ -298,6 +300,11 @@ impl DictionaryBinding {
 			return Ok(rows.to_vec());
 		}
 		let free = self.first_free();
+		let literal_types = self
+			.literals
+			.iter()
+			.map(|(index, _)| decoded_type(&self.layout.columns()[*index]))
+			.collect::<Result<Vec<_>, ValueError>>()?;
 		let mut decoded: Vec<Vec<Value>> = Vec::with_capacity(self.decoded.len());
 		for index in &self.decoded {
 			let slot = self.layout.columns()[*index].slot;
@@ -310,9 +317,9 @@ impl DictionaryBinding {
 				let (bases, mut overlay) = row.clone().into_parts();
 				overlay.resize(free, Value::none());
 				overlay.extend(decoded.iter().map(|values| values[at].clone()));
-				overlay.extend(literals.ids.iter().map(|id| match id {
-					Some(id) => Value::DictionaryId(*id),
-					None => Value::none_of(ValueType::DictionaryId),
+				overlay.extend(literals.ids.iter().zip(&literal_types).map(|(id, decoded)| match id {
+					Some(id) => Value::DictionaryId(*id, *decoded),
+					None => Value::none_of(ValueType::DictionaryId(*decoded)),
 				}));
 				Row::new(bases, overlay)
 			})
