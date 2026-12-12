@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright (c) 2026 ReifyDB */
+
+:root { --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc; --ann:#7048e8; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui,sans-serif; }
+#host { position:absolute; inset:0; overflow:hidden; touch-action:none; }
+#layer { position:absolute; left:0; top:0; transform-origin:0 0; }
+#hud { position:fixed; right:16px; top:12px; background:#fffe; border:1px solid var(--line); border-radius:8px; padding:4px 10px; font:12px ui-monospace,monospace; z-index:10; }
+.card { position:absolute; left:0; top:0; min-width:640px; width:max-content; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.fh { display:flex; gap:10px; align-items:baseline; margin-bottom:6px; font:600 13px ui-monospace,monospace; white-space:nowrap; }
+.fh .file { color:var(--mute); font-weight:400; font-size:11px; }
+.fh .tag { font:600 10px system-ui; color:#946200; background:#fff9db; border-radius:4px; padding:0 6px; }
+.code { font:12px/1.55 ui-monospace,monospace; background:#f8f9fa; border:1px solid var(--line); border-radius:6px; padding:3px 0; display:grid; grid-template-columns:44px 1fr 44px; }
+.cl { display:contents; }
+.cl .tx { white-space:pre; padding-right:16px; }
+.cl .ln { color:#adb5bd; text-align:right; padding-right:10px; user-select:none; }
+.cl .rn { text-align:left; padding:0 0 0 10px; border-left:1px solid var(--line); }
+.code > .nest { grid-column:1 / -1; }
+a.call { color:inherit; border-bottom:1px dotted var(--ann); cursor:pointer; }
+a.call:hover { background:#f3f0ff; }
+.tok-keyword, .tok-controlKeyword, .tok-definitionKeyword, .tok-modifier, .tok-self { color:#8250df; }
+.tok-string, .tok-character { color:#0a3069; }
+.tok-number, .tok-bool, .tok-atom { color:#0550ae; }
+.tok-comment, .tok-lineComment, .tok-blockComment { color:#6e7781; font-style:italic; }
+.tok-typeName, .tok-className, .tok-namespace { color:#953800; }
+.tok-macroName { color:#116329; }
+.tok-function, .tok-definition { color:#6639ba; }
+.tok-propertyName { color:#0550ae; }
+.tok-operator, .tok-punctuation { color:#57606a; }
+.tok-meta, .tok-annotation { color:#6e7781; }
+.fh .sp { flex:1; }
+.btn { font:11px system-ui; padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; color:var(--ink); }
+.btn:hover { border-color:var(--ann); color:var(--ann); }
+.x { cursor:pointer; color:var(--mute); padding:0 4px; } .x:hover { color:#c92a2a; }
+a.call.on { background:#f3f0ff; }
+.nest { margin:4px 0 6px 52px; border-left:2px solid var(--ann); padding-left:10px; }
+.nest .fh { margin-top:4px; }
+.cyc { color:#c92a2a; font-size:12px; }
+.rel { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 6px; font-size:12px; }
+.rel .rk { color:var(--mute); font:600 11px system-ui; }
+a.call.chip { border:1px solid var(--ann); border-radius:4px; padding:0 6px; font:600 11px ui-monospace,monospace; color:var(--ann); text-decoration:none; }
+a.call.chip.on, a.call.chip:hover { background:var(--ann); color:#fff; }

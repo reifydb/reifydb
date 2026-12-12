@@ -1,0 +1,23 @@
+{
+  "name": "reifydb-story-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lezer/common": "1.5.7",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/rust": "1.0.3",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.6",
+    "vitest": "2.1.9"
+  }
+}
