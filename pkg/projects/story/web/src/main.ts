@@ -7,16 +7,18 @@ import {createCull} from './cull'
 import {createData, type Loaded} from './data'
 import {flowLane, laneXs} from './layout'
 import {createNear} from './near'
-import {createScene} from './scene'
+import {createScene, type Edge} from './scene'
 
 type Caller = {from: string, line: number, isTest: boolean}
 type Section = {loaded: Loaded, callers: Caller[]}
 type Node = {file: string, lane: number, rect: Rect, gone: boolean, sections: Map<string, Section>, open: Nested}
 type Link = {from: number, to: number, dy: number, dyTo: number, path: string, line: number, toFn: string}
+type Step = {node: number, fn: string}
 
 const host = document.getElementById('host')!
 const layer = document.getElementById('layer')!
 const hud = document.getElementById('hud')!
+const crumbs = document.getElementById('trail')!
 
 async function start() {
     const rootId = decodeURIComponent(location.hash.replace(/^#fn\//, ''))
@@ -32,6 +34,61 @@ async function start() {
     const cull = createCull()
     let queued = false
     const req = () => { if (!queued) { queued = true; requestAnimationFrame(frame) } }
+
+    const steps: Step[] = []
+    let cursor = -1
+    let focus: number | null = null
+    let lookBright = new Set<number>()
+
+    function record(node: number, fn: string) {
+        steps.splice(cursor + 1)
+        const last = steps[steps.length - 1]
+        if (!last || last.node !== node || last.fn !== fn) steps.push({node, fn})
+        cursor = steps.length - 1
+        focus = node
+        restyle()
+    }
+
+    function go(k: number) {
+        const st = steps[k]
+        if (!st) return
+        cursor = k
+        focus = st.node
+        follow(st.node, st.fn)
+        restyle()
+    }
+
+    function restyle() {
+        const trail = new Map<Edge, number>()
+        for (let k = 1; k <= cursor; k++) {
+            const a = steps[k - 1]!, b = steps[k]!
+            const l = links.find(x => x.from === a.node && x.to === b.node && x.toFn === b.fn)
+            if (l) trail.set(l, k)
+        }
+        const bright = new Set<number>()
+        if (focus !== null) {
+            bright.add(focus)
+            for (const l of links) {
+                if (l.from === focus) bright.add(l.to)
+                if (l.to === focus) bright.add(l.from)
+            }
+        }
+        lookBright = bright
+        scene.setLook({trail, focus, bright})
+        for (const [id, el] of near.live) el.classList.toggle('dim', focus !== null && !bright.has(id))
+        crumbs.innerHTML = steps.map((st, k) =>
+            `<span class="crumb${k === cursor ? ' at' : ''}${k > cursor ? ' ahead' : ''}" data-step="${k}"><b>${k}</b>${esc(label(st.fn))}</span>`).join('<span class="arr">&#8594;</span>')
+        req()
+    }
+
+    function prune() {
+        const keep = (st: Step) => !nodes[st.node]!.gone && nodes[st.node]!.sections.has(st.fn)
+        const before = steps.slice(0, cursor + 1).filter(keep).length
+        const rest = steps.filter(keep)
+        steps.splice(0, steps.length, ...rest)
+        cursor = Math.min(steps.length - 1, Math.max(0, before - 1))
+        if (focus !== null && nodes[focus]!.gone) focus = null
+    }
 
     const live = () => nodes.filter(n => !n.gone)
     const openFns = () => new Set(live().flatMap(n => [...n.sections.keys()]))
@@ -144,8 +201,10 @@ async function start() {
             near.unmount(i)
             scene.remove(i)
         }
+        prune()
         refreshAll()
         relayout()
+        restyle()
     }
 
     async function addCallers(i: number, fnId: string, tests: boolean) {
@@ -166,7 +225,7 @@ async function start() {
         if (!cardEl) return
         const i = Number(cardEl.dataset.id), n = nodes[i]!
         const jump = t.closest<HTMLElement>('[data-jump]')
-        if (jump) { focusSection(i, jump.dataset.jump!); return }
+        if (jump) { focusSection(i, jump.dataset.jump!); record(i, jump.dataset.jump!); return }
         const btn = t.closest<HTMLElement>('[data-callers],[data-tests],[data-close]')
         if (btn) {
             if (btn.dataset.close) closeSection(i, btn.dataset.close)
@@ -174,11 +233,14 @@ async function start() {
             return
         }
         const a = t.closest<HTMLElement>('a.call')
-        if (!a) return
+        if (!a) {
+            if (focus !== i) { focus = i; restyle() }
+            return
+        }
         const to = a.dataset.to!, path = a.dataset.path!, line = Number(a.dataset.line)
         if (e.ctrlKey || e.metaKey) {
             const there = nodeOf(to)
-            if (there >= 0) { follow(there, to); return }
+            if (there >= 0) { follow(there, to); record(there, to); return }
             const z = cam.c.z, dy = (a.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / z
             void (async () => {
                 const target = await data.fn(to)
@@ -187,6 +249,7 @@ async function start() {
                     refreshAll()
                     relayout()
                     requestAnimationFrame(() => focusSection(i, to))
+                    record(i, to)
                     return
                 }
                 const k = await open(to, n.lane + 1, rects[i]!.y + dy - 20)
@@ -194,6 +257,7 @@ async function start() {
                 refreshAll()
                 relayout()
                 reveal(k)
+                record(k, to)
             })().catch(fail)
             return
         }
@@ -236,19 +300,36 @@ async function start() {
             const sec = t.closest<HTMLElement>('.sec')
             const dy = sec ? (sec.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / cam.c.z : 0
             cam.focus({x: r.x, y: r.y + dy, w: r.w})
+            const i = Number(cardEl.dataset.id)
+            record(i, sec?.dataset.fn ?? [...nodes[i]!.sections.keys()][0]!)
             return
         }
         const box = host.getBoundingClientRect(), z = cam.c.z
         const wx = (e.clientX - box.left - cam.c.tx) / z, wy = (e.clientY - box.top - cam.c.ty) / z
         const hit = [...cull.query({x: wx, y: wy, w: 1, h: 1}, rects)].filter(i => !nodes[i]!.gone)
         const i = hit[hit.length - 1]
-        if (i !== undefined) cam.focus(rects[i]!)
+        if (i !== undefined) {
+            cam.focus(rects[i]!)
+            record(i, [...nodes[i]!.sections.values()].sort((a, b) => a.loaded.fn[4] - b.loaded.fn[4])[0]!.loaded.fn[0])
+        }
+    })
+    crumbs.addEventListener('click', e => {
+        const c = (e.target as HTMLElement).closest<HTMLElement>('[data-step]')
+        if (c) go(Number(c.dataset.step))
+    })
+    window.addEventListener('keydown', e => {
+        const t = e.target as HTMLElement
+        if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
+        if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Backspace' && !e.altKey)) { e.preventDefault(); go(cursor - 1) }
+        else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); go(cursor + 1) }
+        else if (e.key === 'Escape' && focus !== null) { focus = null; restyle() }
     })
     function frame() {
         queued = false
         const {tx, ty, z} = cam.c
         layer.style.transform = `translate(${tx}px,${ty}px) scale(${z})`
         near.update(cam, cull)
+        for (const [id, el] of near.live) el.classList.toggle('dim', focus !== null && !lookBright.has(id))
         scene.draw(cam)
         if (near.more()) req()
         const ls = live()
@@ -256,6 +337,7 @@ async function start() {
     }
     await open(rootId, 0, 0)
     relayout()
+    record(0, rootId)
     cam.set(40, 40, 1)
 }
 

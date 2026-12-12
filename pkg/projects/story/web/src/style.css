@@ -52,3 +52,13 @@ a.call.chip.on, a.call.chip:hover { background:var(--ann); color:#fff; }
 .span-hl { position:absolute; background:#7048e81f; border-radius:3px; pointer-events:none; outline:1px solid #7048e855; }
 .jump.up::after { content:'\2191'; }
 .jump.down::after { content:'\2193'; }
+#trail { position:fixed; left:16px; top:12px; max-width:calc(100vw - 520px); display:flex; flex-wrap:wrap; gap:4px; align-items:center; background:#fffe; border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:12px ui-monospace,monospace; z-index:10; }
+#trail:empty { display:none; }
+.crumb { cursor:pointer; padding:1px 6px; border-radius:5px; white-space:nowrap; }
+.crumb b { display:inline-block; min-width:16px; margin-right:4px; text-align:center; color:#fff; background:#e8590c; border-radius:8px; font-size:10px; }
+.crumb.at { background:#fff4e6; outline:1px solid #e8590c; }
+.crumb.ahead { opacity:.45; }
+.crumb:hover { background:#fff4e6; }
+.arr { color:var(--mute); }
+.card.dim { opacity:.3; transition:opacity .15s; }
+.card { transition:opacity .15s; }
