@@ -6,21 +6,47 @@ use std::path::PathBuf;
 #[cfg(feature = "column")]
 use std::sync::Arc;
 
+#[cfg(feature = "column")]
+use reifydb_core::interface::store_trigger::StoreTrigger;
 use reifydb_core::util::ioc::IocContainer;
 #[cfg(feature = "column")]
 use reifydb_engine::engine::StandardEngine;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 #[cfg(feature = "column")]
-use reifydb_runtime::actor::system::ActorSpawner;
+use reifydb_runtime::{
+	actor::{mailbox::ActorRef, system::ActorSpawner},
+	sync::waiter::WaiterHandle,
+};
 #[cfg(feature = "column")]
 use reifydb_store_column::{compress::Compressor, store::ColumnStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_value::error::ValueError;
+#[cfg(feature = "column")]
+use reifydb_value::value::duration::Duration;
 
 #[cfg(feature = "column")]
-use crate::column::actor::series::SeriesMaterializationActor;
+use crate::column::actor::{SeriesMessage, series::SeriesMaterializationActor};
 use crate::subsystem::{StorageConfig, StorageSubsystem};
+
+#[cfg(feature = "column")]
+const RUN_TIMEOUT: Duration = Duration::from_seconds_const(30);
+
+#[cfg(feature = "column")]
+fn run(series: &ActorRef<SeriesMessage>) {
+	let waiter = Arc::new(WaiterHandle::new());
+	let sent = series
+		.send_blocking(SeriesMessage::Run {
+			waiter: waiter.clone(),
+		})
+		.is_ok();
+	if sent {
+		assert!(
+			waiter.wait_timeout(RUN_TIMEOUT),
+			"the series materialization actor did not answer within {RUN_TIMEOUT:?}"
+		);
+	}
+}
 
 pub struct StorageSubsystemFactory {
 	#[cfg_attr(not(feature = "column"), allow(dead_code))]
@@ -99,6 +125,8 @@ impl SubsystemFactory for StorageSubsystemFactory {
 			self.config.series_merge_file_delay,
 		);
 		let series = spawner.spawn_coordination("storage-materialize-series", series_actor);
+		let series_ref = series.actor_ref().clone();
+		ioc.register_service::<StoreTrigger>(StoreTrigger::new(move || run(&series_ref)));
 
 		Ok(Box::new(StorageSubsystem::new(block_store, Some(series))))
 	}

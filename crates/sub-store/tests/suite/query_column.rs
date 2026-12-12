@@ -41,6 +41,7 @@ fn series_blocks(db: &TestDb, name: &str) -> Vec<ColumnBlock> {
 fn await_sealed_rows(db: &TestDb, name: &str, want: u64) -> Vec<ColumnBlock> {
 	poll_until(
 		|| {
+			db.progress().store().expect("materialization registers a store trigger").run();
 			let blocks = series_blocks(db, name);
 			(blocks.iter().map(|block| block.row_count).sum::<u64>() == want).then_some(blocks)
 		},
@@ -327,6 +328,22 @@ fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
 	for block in &blocks {
 		assert_eq!(block.partition_values, vec![Value::Utf8("us".to_string())]);
 	}
+}
+
+#[test]
+fn a_store_run_seals_nothing_through_the_delay_while_the_clock_is_still() {
+	// A forced pass must read the still clock, otherwise it seals through the delay.
+	let db = series_db();
+	db.admin(
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
+	);
+	insert_partition_keys(&db, "test::p", "us", 1..=5);
+	let trigger = db.progress().store().expect("materialization registers a store trigger");
+	for _ in 0..3 {
+		trigger.run();
+	}
+	let blocks = series_blocks(&db, "p");
+	assert!(blocks.is_empty(), "a forced pass on a still clock must not seal: {blocks:?}");
 }
 
 #[test]

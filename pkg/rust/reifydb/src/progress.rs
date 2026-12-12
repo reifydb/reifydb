@@ -12,6 +12,7 @@ use reifydb_core::{
 		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler, FlowWakeTrigger},
 		lifecycle::LifecycleTrigger,
 		metrics::MetricsTrigger,
+		store_trigger::StoreTrigger,
 	},
 };
 use reifydb_runtime::context::clock::Clock;
@@ -61,6 +62,10 @@ impl<'a> Progress<'a> {
 
 	pub fn metrics(&self) -> Option<MetricsTrigger> {
 		self.db.engine().ioc().resolve::<MetricsTrigger>().ok()
+	}
+
+	pub fn store(&self) -> Option<StoreTrigger> {
+		self.db.engine().ioc().resolve::<StoreTrigger>().ok()
 	}
 
 	pub fn ephemeral_subscription(&self) -> Option<EphemeralSubscriptionPositions<'a>> {

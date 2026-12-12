@@ -432,6 +432,12 @@ impl Actor for SeriesMaterializationActor {
 		}
 		match msg {
 			SeriesMessage::Tick(now) => self.run_tick(state, now),
+			SeriesMessage::Run {
+				waiter,
+			} => {
+				self.run_tick(state, self.now());
+				waiter.notify();
+			}
 			SeriesMessage::Shutdown => {
 				debug!("SeriesMaterializationActor shutting down");
 				return Directive::Stop;

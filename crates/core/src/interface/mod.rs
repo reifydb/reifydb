@@ -17,6 +17,7 @@ pub mod metrics;
 pub mod operator;
 pub mod resolved;
 pub mod store;
+pub mod store_trigger;
 pub mod version;
 
 pub trait WithEventBus {
