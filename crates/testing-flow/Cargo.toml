@@ -26,7 +26,6 @@ reifydb-rql = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true, features = ["mount"] }
 reifydb-store-operator = { workspace = true }
-reifydb-sub-flow = { workspace = true }
 reifydb-testing-chaos = { workspace = true, features = ["operator"] }
 reifydb-testing-sdk = { workspace = true }
 reifydb-transaction = { workspace = true }
