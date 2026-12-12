@@ -28,6 +28,7 @@ mod lifecycle_coverage;
 mod lower_aggregate;
 mod lower_join_key;
 mod managed_forget_pass;
+mod operator_input_optional_mismatch;
 mod operator_with_requirements;
 mod output_watermark_propagation;
 mod output_watermark_shutdown;

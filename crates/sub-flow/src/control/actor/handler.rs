@@ -31,7 +31,7 @@ impl Actor for FlowActor {
 			Ok(()) => false,
 			Err(e) => {
 				error!(flow_id = self.flow_id.0, error = %e, "failed to register flow, poisoning");
-				self.report_poisoned(ctx, format!("registration failed: {e}"));
+				self.report_poisoned(ctx, format!("registration failed: {}: {}", e.code, e.message));
 				true
 			}
 		};

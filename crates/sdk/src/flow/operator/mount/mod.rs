@@ -102,7 +102,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 	}
 	for columns in emitted {
 		if columns.len() != declared.len() {
-			return Err(SdkError::OperatorError(format!(
+			return Err(SdkError::DeclarationMismatch(format!(
 				"{} emits {} columns but declares {} output columns",
 				C::NAME,
 				columns.len(),
@@ -113,7 +113,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 		for (((name, _, optional), emitted_type), column) in columns.iter().zip(emitted_types).zip(declared) {
 			let declared_type = column.type_constraint.get_type();
 			if *name != column.name || emitted_type != declared_type {
-				return Err(SdkError::OperatorError(format!(
+				return Err(SdkError::DeclarationMismatch(format!(
 					"{} emits {} of {:?} but declares {} of {:?}",
 					C::NAME,
 					name,
@@ -124,7 +124,7 @@ fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) ->
 			}
 			let declared_optional = column.type_constraint.is_optional();
 			if *optional != declared_optional {
-				return Err(SdkError::OperatorError(format!(
+				return Err(SdkError::DeclarationMismatch(format!(
 					"{} emits {} with optional {} but declares {} with optional {}",
 					C::NAME,
 					name,
@@ -146,7 +146,7 @@ fn check_inputs<C: OperatorMetadata>(layout: &RowLayout) -> Result<(), SdkError>
 			.iter()
 			.any(|arriving| arriving.name == column.name && arriving.field_type.optional);
 		if arrives_optional && !declared_optional {
-			return Err(SdkError::OperatorError(format!(
+			return Err(SdkError::DeclarationMismatch(format!(
 				"{} receives {} with optional true but declares {} with optional false",
 				C::NAME,
 				column.name,

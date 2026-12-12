@@ -207,3 +207,12 @@ pub fn flow_operator_timer_kind_not_batched(kind: &str) -> Diagnostic {
 		"Arm or disarm it one timer at a time.",
 	)
 }
+
+pub fn flow_operator_declaration_mismatch(message: String) -> Diagnostic {
+	flow_diagnostic(
+		"FLOW_100",
+		message,
+		"The operator's declared input or output columns do not match the columns it receives or emits. Make the \
+		 operator declaration match the view, or change the view to match the operator.",
+	)
+}

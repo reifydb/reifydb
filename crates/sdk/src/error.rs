@@ -3,7 +3,7 @@
 
 use std::{error, fmt};
 
-use reifydb_core::internal;
+use reifydb_core::{error::diagnostic::flow::operator::flow_operator_declaration_mismatch, internal};
 use reifydb_value::{
 	error::{ColumnReadReason, ValueError},
 	value::value_type::ValueType,
@@ -19,6 +19,8 @@ pub enum SdkError {
 	},
 
 	OperatorError(String),
+
+	DeclarationMismatch(String),
 
 	Serialization(String),
 
@@ -55,6 +57,7 @@ impl fmt::Display for SdkError {
 				write!(f, "{operator} requires '{key}' configuration")
 			}
 			SdkError::OperatorError(msg) => write!(f, "State error: {}", msg),
+			SdkError::DeclarationMismatch(msg) => write!(f, "{}", msg),
 			SdkError::Serialization(msg) => write!(f, "Serialization error: {}", msg),
 			SdkError::InvalidInput(msg) => write!(f, "Invalid input: {}", msg),
 			SdkError::ColumnRead {
@@ -79,6 +82,9 @@ impl From<SdkError> for ValueError {
 	fn from(err: SdkError) -> Self {
 		match err {
 			SdkError::Engine(err) => err,
+			SdkError::DeclarationMismatch(msg) => {
+				ValueError(Box::new(flow_operator_declaration_mismatch(msg)))
+			}
 			other => ValueError(Box::new(internal!(format!("{}", other)))),
 		}
 	}
