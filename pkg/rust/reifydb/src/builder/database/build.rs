@@ -375,7 +375,7 @@ impl DatabaseBuilder {
 			subsystems.add_subsystem(subsystem);
 		}
 
-		{
+		if self.lifecycle {
 			let factory: Box<dyn SubsystemFactory> = Box::new(LifecycleSubsystemFactory);
 			let subsystem = factory.create(&self.ioc)?;
 			all_versions.push(subsystem.version());

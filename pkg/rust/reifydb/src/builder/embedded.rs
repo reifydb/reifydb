@@ -125,6 +125,7 @@ pub struct EmbeddedBuilder {
 	migrations: Option<MigrationSource>,
 	bootstrap_configs: Vec<(ConfigKey, Value)>,
 	fast_shutdown: bool,
+	lifecycle: bool,
 	operator_persistent: Option<PersistentTier>,
 	wal_fs: Option<(Fs, PathBuf)>,
 }
@@ -153,6 +154,7 @@ impl EmbeddedBuilder {
 			migrations: None,
 			bootstrap_configs: Vec::new(),
 			fast_shutdown: false,
+			lifecycle: true,
 			operator_persistent: None,
 			wal_fs: None,
 		}
@@ -160,6 +162,11 @@ impl EmbeddedBuilder {
 
 	pub fn with_fast_shutdown(mut self) -> Self {
 		self.fast_shutdown = true;
+		self
+	}
+
+	pub fn without_lifecycle(mut self) -> Self {
+		self.lifecycle = false;
 		self
 	}
 
@@ -369,6 +376,10 @@ impl EmbeddedBuilder {
 
 		if self.fast_shutdown {
 			builder = builder.with_fast_shutdown();
+		}
+
+		if !self.lifecycle {
+			builder = builder.without_lifecycle();
 		}
 
 		if let Some(configurator) = self.auth_configurator {

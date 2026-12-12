@@ -72,6 +72,7 @@ pub struct DatabaseBuilder {
 	migrations: Vec<MigrationStatement>,
 	bootstrap_configs: Vec<(ConfigKey, Value)>,
 	fast_shutdown: bool,
+	lifecycle: bool,
 	#[cfg(feature = "column")]
 	storage_config: Option<StorageConfig>,
 	#[cfg(feature = "column")]
@@ -126,6 +127,7 @@ impl DatabaseBuilder {
 			migrations: Vec::new(),
 			bootstrap_configs: Vec::new(),
 			fast_shutdown: false,
+			lifecycle: true,
 			#[cfg(feature = "column")]
 			storage_config: None,
 			#[cfg(feature = "column")]
@@ -155,6 +157,11 @@ impl DatabaseBuilder {
 
 	pub fn with_fast_shutdown(mut self) -> Self {
 		self.fast_shutdown = true;
+		self
+	}
+
+	pub fn without_lifecycle(mut self) -> Self {
+		self.lifecycle = false;
 		self
 	}
 

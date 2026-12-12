@@ -10,7 +10,10 @@ use reifydb_core::{
 		lifecycle::VersionEpochSampledEvent,
 		metric::{MultiCommittedEvent, MultiSweptEvent, RequestExecutedEvent},
 	},
-	interface::catalog::config::{ConfigKey, GetConfig},
+	interface::{
+		catalog::config::{ConfigKey, GetConfig},
+		metrics::MetricsTrigger,
+	},
 	internal,
 	lifecycle::metrics::LifecycleMetrics,
 	marker::LatencyConsumer,
@@ -24,12 +27,13 @@ use reifydb_runtime::{
 		system::{ActorHandle, ActorSpawner},
 	},
 	context::{clock::Clock, transaction::TransactionContext},
+	sync::waiter::WaiterHandle,
 };
 use reifydb_store_multi::MultiStore;
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
-use reifydb_value::{error, error::ValueError};
+use reifydb_value::{error, error::ValueError, value::duration::Duration};
 
 use crate::{
 	accumulator::StatementMetricsAccumulator,
@@ -46,6 +50,22 @@ use crate::{
 	sampler::{MetricsSamplerActor, SamplerMessage},
 	subsystem::MetricsSubsystem,
 };
+
+const FLUSH_TIMEOUT: Duration = Duration::from_seconds_const(30);
+
+fn flush(event_bus: &EventBus, actor_ref: &ActorRef<MetricsMessage>) {
+	event_bus.wait_for_completion();
+	let waiter = Arc::new(WaiterHandle::new());
+	if actor_ref
+		.send_blocking(MetricsMessage::Flush {
+			waiter: waiter.clone(),
+		})
+		.is_err()
+	{
+		return;
+	}
+	assert!(waiter.wait_timeout(FLUSH_TIMEOUT), "the metrics flush did not finish within {FLUSH_TIMEOUT:?}");
+}
 
 pub struct MetricsSubsystemFactory;
 
@@ -174,6 +194,9 @@ impl MetricsSubsystemFactory {
 
 		let handle = spawner.spawn_coordination("metrics-flush", actor);
 		ioc.register_service(handle.actor_ref().clone());
+		let flush_ref = handle.actor_ref().clone();
+		let flush_bus = event_bus.clone();
+		ioc.register_service::<MetricsTrigger>(MetricsTrigger::new(move || flush(&flush_bus, &flush_ref)));
 		Self::register_listeners(&event_bus, handle.actor_ref().clone());
 
 		Ok(handle)
