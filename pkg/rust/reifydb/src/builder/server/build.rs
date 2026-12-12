@@ -195,8 +195,13 @@ impl ServerBuilder {
 				cfg.accumulator_capacity,
 				Arc::new(ProfilerInstruments::new()),
 			)));
+			let log_window = Arc::new(RwLock::new(ProfilerAccumulator::new(
+				cfg.accumulator_capacity,
+				Arc::new(ProfilerInstruments::new()),
+			)));
 			let actor = ProfilerCollectorActor::new(
 				Arc::clone(&accumulator),
+				Arc::clone(&log_window),
 				Arc::clone(&interner),
 				Arc::clone(&instruments),
 				cfg.accumulator_capacity,
@@ -215,7 +220,7 @@ impl ServerBuilder {
 			let subsystem = ProfilerSubsystem::new(
 				cfg.categories,
 				interner,
-				accumulator,
+				log_window,
 				instruments,
 				sink,
 				clock.clone(),

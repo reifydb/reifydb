@@ -14,6 +14,7 @@ mod object_metrics;
 mod operator_range_keyspace_domain;
 mod operator_stream;
 mod proc_domain;
+mod profiler_reader;
 mod runtime_domain;
 mod snapshots;
 mod storage;

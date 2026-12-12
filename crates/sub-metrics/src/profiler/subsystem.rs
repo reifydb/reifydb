@@ -68,7 +68,7 @@ pub struct ProfilerSubsystem {
 	running: AtomicBool,
 	categories: CategorySet,
 	interner: Arc<DimInterner>,
-	accumulator: Arc<RwLock<ProfilerAccumulator>>,
+	log_window: Arc<RwLock<ProfilerAccumulator>>,
 	instruments: Arc<ProfilerInstruments>,
 	sink: Arc<dyn ProfilerSink>,
 	clock: Clock,
@@ -80,7 +80,7 @@ impl ProfilerSubsystem {
 	pub fn new(
 		categories: CategorySet,
 		interner: Arc<DimInterner>,
-		accumulator: Arc<RwLock<ProfilerAccumulator>>,
+		log_window: Arc<RwLock<ProfilerAccumulator>>,
 		instruments: Arc<ProfilerInstruments>,
 		sink: Arc<dyn ProfilerSink>,
 		clock: Clock,
@@ -91,7 +91,7 @@ impl ProfilerSubsystem {
 			running: AtomicBool::new(true),
 			categories,
 			interner,
-			accumulator,
+			log_window,
 			instruments,
 			sink,
 			clock,
@@ -117,7 +117,7 @@ impl ProfilerSubsystem {
 	}
 
 	pub fn reader(&self) -> ProfilerReader {
-		ProfilerReader::new(Arc::clone(&self.accumulator))
+		ProfilerReader::new(Arc::clone(&self.log_window))
 	}
 }
 

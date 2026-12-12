@@ -80,6 +80,7 @@ impl ProfilerAccumulator {
 		if let Some(existing) = self.records.get_mut(&ident) {
 			existing.calls = existing.calls.saturating_add(record.calls);
 			existing.total_us = existing.total_us.saturating_add(record.total_us);
+			existing.self_us = existing.self_us.saturating_add(record.self_us);
 			existing.histogram.merge(&record.histogram);
 			for (sum, add) in existing.extras_sum.iter_mut().zip(record.extras_sum) {
 				*sum = sum.saturating_add(add);

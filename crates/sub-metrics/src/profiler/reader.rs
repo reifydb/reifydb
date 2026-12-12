@@ -10,29 +10,29 @@ use super::accumulator::ProfilerAccumulator;
 
 #[derive(Clone)]
 pub struct ProfilerReader {
-	accumulator: Arc<RwLock<ProfilerAccumulator>>,
+	log_window: Arc<RwLock<ProfilerAccumulator>>,
 }
 
 impl ProfilerReader {
-	pub fn new(accumulator: Arc<RwLock<ProfilerAccumulator>>) -> Self {
+	pub fn new(log_window: Arc<RwLock<ProfilerAccumulator>>) -> Self {
 		Self {
-			accumulator,
+			log_window,
 		}
 	}
 
 	pub fn top_n(&self, category: ProfilerCategory, n: usize) -> Vec<AggregateRecord> {
-		self.accumulator.read().top_n(category, n)
+		self.log_window.read().top_n(category, n)
 	}
 
-	pub fn all(&self) -> Vec<AggregateRecord> {
-		self.accumulator.read().all()
+	pub fn take(&self) -> Vec<AggregateRecord> {
+		self.log_window.write().drain().into_iter().map(|(_, record)| record).collect()
 	}
 
 	pub fn len(&self) -> usize {
-		self.accumulator.read().len()
+		self.log_window.read().len()
 	}
 
 	pub fn is_empty(&self) -> bool {
-		self.accumulator.read().is_empty()
+		self.log_window.read().is_empty()
 	}
 }

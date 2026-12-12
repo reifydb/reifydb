@@ -47,6 +47,7 @@ pub enum ProfilerMessage {
 
 pub struct ProfilerCollectorActor {
 	accumulator: Arc<RwLock<ProfilerAccumulator>>,
+	log_window: Arc<RwLock<ProfilerAccumulator>>,
 	interner: Arc<DimInterner>,
 	instruments: Arc<ProfilerInstruments>,
 	total_capacity: usize,
@@ -73,6 +74,7 @@ pub struct ProfilerActorState {
 impl ProfilerCollectorActor {
 	pub fn new(
 		accumulator: Arc<RwLock<ProfilerAccumulator>>,
+		log_window: Arc<RwLock<ProfilerAccumulator>>,
 		interner: Arc<DimInterner>,
 		instruments: Arc<ProfilerInstruments>,
 		total_capacity: usize,
@@ -80,6 +82,7 @@ impl ProfilerCollectorActor {
 	) -> Self {
 		Self {
 			accumulator,
+			log_window,
 			interner,
 			instruments,
 			total_capacity,
@@ -119,9 +122,12 @@ impl ProfilerCollectorActor {
 			state.last_snapshot = Some(now);
 		}
 		targets.current_cache.store(current_layout, current_rows);
+		let mut log_window = self.log_window.write();
 		for (ident, record) in drained {
+			log_window.absorb(ident, record.clone());
 			state.total.absorb(ident, record);
 		}
+		drop(log_window);
 		let mut total_records = state.total.all();
 		let (total_layout, total_rows) = spans_columns(&mut total_records, now)?;
 		targets.total_cache.store(total_layout, total_rows);

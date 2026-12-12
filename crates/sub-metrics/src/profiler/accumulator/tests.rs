@@ -50,3 +50,26 @@ fn top_n_orders_by_total_us() {
 	assert_eq!(top[0].total_us, 500);
 	assert_eq!(top[1].total_us, 200);
 }
+
+#[test]
+fn absorb_merges_every_measure() {
+	// Self time must differ from total time here, otherwise dropping it in the merge would go unnoticed.
+	let interner = DimInterner::new();
+	let ident = make_ident(ProfilerCategory::Flow, 1);
+	let mut merged = ProfilerAccumulator::new(8, Arc::new(ProfilerInstruments::new()));
+	for (duration, own, extra) in [(100, 40, 3), (900, 60, 4)] {
+		let mut window = ProfilerAccumulator::new(8, Arc::new(ProfilerInstruments::new()));
+		window.upsert(ident, "flow::engine::apply", duration, own, &[extra; Extras::MAX.count()], &interner);
+		for (ident, record) in window.drain() {
+			merged.absorb(ident, record);
+		}
+	}
+
+	assert_eq!(merged.len(), 1);
+	let rec = merged.records.get(&ident).unwrap();
+	assert_eq!(rec.calls, 2);
+	assert_eq!(rec.total_us, 1000);
+	assert_eq!(rec.self_us, 100);
+	assert_eq!(rec.histogram.total_count(), 2);
+	assert_eq!(rec.extras_sum, [7; Extras::MAX.count()]);
+}
