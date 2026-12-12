@@ -323,7 +323,10 @@ impl Evictor {
 					state.expiry_cursors.insert(cursor_key.clone(), cursor);
 					false
 				}
-				None => true,
+				None => {
+					state.expiry_cursors.remove(cursor_key);
+					true
+				}
 			};
 			return Ok((scan.expired, drained));
 		}

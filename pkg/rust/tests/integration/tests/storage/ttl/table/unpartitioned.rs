@@ -4,8 +4,8 @@
 use reifydb::testing::db::TempDbPath;
 
 use crate::storage::ttl::{
-	STRADDLE_TTL_SECS, age_past, age_past_ttl, assert_evictor_ran, await_evicted, await_survivor, seed_canary,
-	ttl_db,
+	STRADDLE_TTL_SECS, age_past, age_past_ttl, assert_evictor_ran, await_evicted, await_survivor, flush_to_disk,
+	seed_canary, settle, ttl_db,
 };
 
 #[test]
@@ -68,5 +68,26 @@ fn only_the_aged_rows_are_evicted_when_writes_straddle_the_ttl() {
 		1,
 		"the row written after the cutoff must be the one that survives"
 	);
+	db.stop();
+}
+
+#[test]
+fn a_row_flushed_after_the_scan_passed_its_slot_is_still_evicted() {
+	// The scan cursor must not outlive a drained pass, or an entry flushed behind it is never evicted.
+	let path = TempDbPath::new("ttl_table_late_flush");
+
+	let mut db = ttl_db(&path, []);
+	db.admin("create namespace test");
+	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 1s } }");
+	db.command("insert test::t [{ n: 1 }]");
+	flush_to_disk(&db);
+	db.command("insert test::t [{ n: 2 }]");
+
+	age_past_ttl(&db);
+	settle(&db);
+	assert_eq!(db.row_count("from test::t"), 1, "only the flushed row is in the expiry index on the first pass");
+
+	flush_to_disk(&db);
+	await_evicted(&db, "from test::t", 0);
 	db.stop();
 }
