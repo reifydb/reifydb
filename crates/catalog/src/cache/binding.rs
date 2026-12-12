@@ -11,6 +11,12 @@ use reifydb_core::{
 
 use super::{CatalogCache, MultiVersionBinding};
 
+#[derive(Debug, Clone)]
+pub(crate) struct ProcedureBindings {
+	ids: Vec<BindingId>,
+	removed_at: CommitVersion,
+}
+
 impl CatalogCache {
 	pub fn find_binding_at(&self, id: BindingId, version: CommitVersion) -> Option<Binding> {
 		self.bindings.get(&id).and_then(|entry| {
@@ -49,12 +55,15 @@ impl CatalogCache {
 		&self,
 		procedure_id: ProcedureId,
 		version: CommitVersion,
-	) -> Vec<Binding> {
-		if let Some(entry) = self.bindings_by_procedure.get(&procedure_id) {
-			entry.value().iter().filter_map(|id| self.find_binding_at(*id, version)).collect()
-		} else {
-			vec![]
+	) -> Option<Vec<Binding>> {
+		let Some(entry) = self.bindings_by_procedure.get(&procedure_id) else {
+			return Some(Vec::new());
+		};
+		let bindings = entry.value();
+		if version < bindings.removed_at {
+			return None;
 		}
+		Some(bindings.ids.iter().filter_map(|id| self.find_binding_at(*id, version)).collect())
 	}
 
 	pub fn find_grpc_binding_by_name(&self, name: &str) -> Option<Binding> {
@@ -75,14 +84,11 @@ impl CatalogCache {
 			&& let Some(pre) = entry.value().get_latest()
 		{
 			if let Some(ids_entry) = self.bindings_by_procedure.get(&pre.procedure_id) {
-				let mut ids = ids_entry.value().clone();
-				ids.retain(|existing| *existing != id);
+				let mut bindings = ids_entry.value().clone();
+				bindings.ids.retain(|existing| *existing != id);
+				bindings.removed_at = bindings.removed_at.max(version);
 				drop(ids_entry);
-				if ids.is_empty() {
-					self.bindings_by_procedure.remove(&pre.procedure_id);
-				} else {
-					self.bindings_by_procedure.insert(pre.procedure_id, ids);
-				}
+				self.bindings_by_procedure.insert(pre.procedure_id, bindings);
 			}
 			self.bindings_by_name.remove(&(pre.namespace, pre.name.clone()));
 			match &pre.protocol {
@@ -107,14 +113,20 @@ impl CatalogCache {
 		let multi = self.bindings.get_or_insert_with(id, MultiVersionBinding::new);
 		if let Some(new) = binding {
 			if let Some(entry) = self.bindings_by_procedure.get(&new.procedure_id) {
-				let mut ids = entry.value().clone();
-				if !ids.contains(&id) {
-					ids.push(id);
+				let mut bindings = entry.value().clone();
+				if !bindings.ids.contains(&id) {
+					bindings.ids.push(id);
 				}
 				drop(entry);
-				self.bindings_by_procedure.insert(new.procedure_id, ids);
+				self.bindings_by_procedure.insert(new.procedure_id, bindings);
 			} else {
-				self.bindings_by_procedure.insert(new.procedure_id, vec![id]);
+				self.bindings_by_procedure.insert(
+					new.procedure_id,
+					ProcedureBindings {
+						ids: vec![id],
+						removed_at: CommitVersion(0),
+					},
+				);
 			}
 
 			self.bindings_by_name.insert((new.namespace, new.name.clone()), id);

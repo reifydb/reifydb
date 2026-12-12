@@ -99,7 +99,10 @@ use reifydb_value::{
 	},
 };
 
-use crate::{cache::column_block::SeriesBlocks, error::CatalogError};
+use crate::{
+	cache::{binding::ProcedureBindings, column_block::SeriesBlocks},
+	error::CatalogError,
+};
 
 pub type MultiVersionBinding = MultiVersionContainer<Binding>;
 pub type MultiVersionNamespace = MultiVersionContainer<Namespace>;
@@ -140,7 +143,7 @@ pub struct CatalogCache(Arc<CatalogCacheInner>);
 pub struct CatalogCacheInner {
 	pub(crate) bindings: SkipMap<BindingId, MultiVersionBinding>,
 
-	pub(crate) bindings_by_procedure: SkipMap<ProcedureId, Vec<BindingId>>,
+	pub(crate) bindings_by_procedure: SkipMap<ProcedureId, ProcedureBindings>,
 
 	pub(crate) bindings_by_name: SkipMap<(NamespaceId, String), BindingId>,
 

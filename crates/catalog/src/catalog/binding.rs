@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	binding::{Binding, BindingFormat, BindingProtocol},
-	change::CatalogTrackBindingChangeOperations,
-	id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
+use reifydb_core::{
+	common::CommitVersion,
+	interface::catalog::{
+		binding::{Binding, BindingFormat, BindingProtocol},
+		change::CatalogTrackBindingChangeOperations,
+		id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
+	},
 };
 use reifydb_transaction::{
 	change::TransactionalBindingChanges,
@@ -129,7 +132,7 @@ impl Catalog {
 				{
 					return Ok(Some(binding));
 				}
-				Ok(None)
+				CatalogStore::find_binding_by_name(&mut Transaction::Query(&mut *qry), namespace, name)
 			}
 			Transaction::Test(t) => {
 				if let Some(binding) =
@@ -145,7 +148,11 @@ impl Catalog {
 				{
 					return Ok(Some(binding));
 				}
-				Ok(None)
+				CatalogStore::find_binding_by_name(
+					&mut Transaction::Admin(&mut *t.inner),
+					namespace,
+					name,
+				)
 			}
 		}
 	}
@@ -158,11 +165,20 @@ impl Catalog {
 	) -> Result<Vec<Binding>, ValueError> {
 		match txn.reborrow() {
 			Transaction::Command(cmd) => {
-				Ok(self.cache.list_bindings_for_procedure_at(procedure_id, cmd.version()))
+				let version = cmd.version();
+				self.bindings_for_procedure_at(
+					&mut Transaction::Command(&mut *cmd),
+					procedure_id,
+					version,
+				)
 			}
 			Transaction::Admin(admin) => {
-				let mut bindings =
-					self.cache.list_bindings_for_procedure_at(procedure_id, admin.version());
+				let version = admin.version();
+				let mut bindings = self.bindings_for_procedure_at(
+					&mut Transaction::Admin(&mut *admin),
+					procedure_id,
+					version,
+				)?;
 
 				for change in &admin.changes.binding {
 					if let Some(b) = &change.post
@@ -178,11 +194,20 @@ impl Catalog {
 				Ok(bindings)
 			}
 			Transaction::Query(qry) => {
-				Ok(self.cache.list_bindings_for_procedure_at(procedure_id, qry.version()))
+				let version = qry.version();
+				self.bindings_for_procedure_at(
+					&mut Transaction::Query(&mut *qry),
+					procedure_id,
+					version,
+				)
 			}
 			Transaction::Test(t) => {
-				let mut bindings =
-					self.cache.list_bindings_for_procedure_at(procedure_id, t.inner.version());
+				let version = t.inner.version();
+				let mut bindings = self.bindings_for_procedure_at(
+					&mut Transaction::Admin(&mut *t.inner),
+					procedure_id,
+					version,
+				)?;
 
 				for change in &t.inner.changes.binding {
 					if let Some(b) = &change.post
@@ -198,6 +223,20 @@ impl Catalog {
 				Ok(bindings)
 			}
 		}
+	}
+
+	fn bindings_for_procedure_at(
+		&self,
+		txn: &mut Transaction<'_>,
+		procedure_id: ProcedureId,
+		version: CommitVersion,
+	) -> Result<Vec<Binding>, ValueError> {
+		if let Some(bindings) = self.cache.list_bindings_for_procedure_at(procedure_id, version) {
+			return Ok(bindings);
+		}
+		let mut bindings = CatalogStore::list_bindings_all(txn)?;
+		bindings.retain(|binding| binding.procedure_id == procedure_id);
+		Ok(bindings)
 	}
 
 	pub fn find_binding_by_protocol(
