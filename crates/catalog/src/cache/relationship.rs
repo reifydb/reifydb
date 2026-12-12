@@ -7,6 +7,7 @@ use reifydb_core::{
 		id::object::{NamespaceId, RelationshipId, TableId},
 		relationship::Relationship,
 	},
+	util::multi::MultiVersionContainer,
 };
 
 use crate::cache::{CatalogCache, MultiVersionRelationship};
@@ -46,7 +47,8 @@ impl CatalogCache {
 	pub fn list_relationships_from_at(&self, source_table: TableId, version: CommitVersion) -> Vec<Relationship> {
 		match self.relationships_by_source.get(&source_table) {
 			Some(entry) => {
-				entry.value().iter().filter_map(|id| self.find_relationship_at(*id, version)).collect()
+				let ids = entry.value().get(version).unwrap_or_default();
+				ids.into_iter().filter_map(|id| self.find_relationship_at(id, version)).collect()
 			}
 			None => Vec::new(),
 		}
@@ -54,7 +56,10 @@ impl CatalogCache {
 
 	pub fn list_relationships_from(&self, source_table: TableId) -> Vec<Relationship> {
 		match self.relationships_by_source.get(&source_table) {
-			Some(entry) => entry.value().iter().filter_map(|id| self.find_relationship(*id)).collect(),
+			Some(entry) => {
+				let ids = entry.value().get_latest().unwrap_or_default();
+				ids.into_iter().filter_map(|id| self.find_relationship(id)).collect()
+			}
 			None => Vec::new(),
 		}
 	}
@@ -67,13 +72,9 @@ impl CatalogCache {
 			self.relationships_by_name.remove(&name_key);
 
 			if let Some(src_entry) = self.relationships_by_source.get(&prior.source_table) {
-				let new_list: Vec<RelationshipId> =
-					src_entry.value().iter().copied().filter(|x| *x != id).collect();
-				if new_list.is_empty() {
-					self.relationships_by_source.remove(&prior.source_table);
-				} else {
-					self.relationships_by_source.insert(prior.source_table, new_list);
-				}
+				let mut ids = src_entry.value().get_latest().unwrap_or_default();
+				ids.retain(|existing| *existing != id);
+				src_entry.value().insert(version, ids);
 			}
 		}
 
@@ -87,12 +88,14 @@ impl CatalogCache {
 
 				self.relationships_by_name.insert(name_key, id);
 
-				let src_entry = self.relationships_by_source.get_or_insert_with(source_table, Vec::new);
-				let mut new_list = src_entry.value().clone();
-				if !new_list.contains(&id) {
-					new_list.push(id);
-					self.relationships_by_source.insert(source_table, new_list);
+				let src_entry = self
+					.relationships_by_source
+					.get_or_insert_with(source_table, MultiVersionContainer::new);
+				let mut ids = src_entry.value().get_latest().unwrap_or_default();
+				if !ids.contains(&id) {
+					ids.push(id);
 				}
+				src_entry.value().insert(version, ids);
 			}
 			None => {
 				multi.value().remove(version);

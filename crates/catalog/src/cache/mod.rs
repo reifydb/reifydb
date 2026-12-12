@@ -178,9 +178,9 @@ pub struct CatalogCacheInner {
 
 	pub(crate) procedures: SkipMap<ProcedureId, MultiVersionProcedure>,
 
-	pub(crate) procedures_by_name: SkipMap<(NamespaceId, String), ProcedureId>,
+	pub(crate) procedures_by_name: SkipMap<(NamespaceId, String), MultiVersionContainer<ProcedureId>>,
 
-	pub(crate) procedures_by_variant: SkipMap<VariantRef, Vec<ProcedureId>>,
+	pub(crate) procedures_by_variant: SkipMap<VariantRef, MultiVersionContainer<Vec<ProcedureId>>>,
 
 	pub(crate) tests: SkipMap<TestId, MultiVersionTest>,
 
@@ -196,7 +196,7 @@ pub struct CatalogCacheInner {
 
 	pub(crate) relationships_by_name: SkipMap<(NamespaceId, TableId, String), RelationshipId>,
 
-	pub(crate) relationships_by_source: SkipMap<TableId, Vec<RelationshipId>>,
+	pub(crate) relationships_by_source: SkipMap<TableId, MultiVersionContainer<Vec<RelationshipId>>>,
 
 	pub(crate) dictionaries: SkipMap<DictionaryId, MultiVersionDictionary>,
 
@@ -220,9 +220,9 @@ pub struct CatalogCacheInner {
 
 	pub(crate) handlers: SkipMap<HandlerId, MultiVersionHandler>,
 
-	pub(crate) handlers_by_name: SkipMap<(NamespaceId, String), HandlerId>,
+	pub(crate) handlers_by_name: SkipMap<(NamespaceId, String), MultiVersionContainer<HandlerId>>,
 
-	pub(crate) handlers_by_variant: SkipMap<VariantRef, Vec<HandlerId>>,
+	pub(crate) handlers_by_variant: SkipMap<VariantRef, MultiVersionContainer<Vec<HandlerId>>>,
 
 	pub(crate) identities: SkipMap<IdentityId, MultiVersionIdentity>,
 
