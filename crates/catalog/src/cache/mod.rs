@@ -35,7 +35,9 @@ pub mod view;
 mod vtable_user;
 pub mod windowed_view_group;
 
-use std::{collections::BTreeSet, ops, sync::Arc};
+#[cfg(reifydb_assertions)]
+use std::collections::BTreeSet;
+use std::{ops, sync::Arc};
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_codec::row::shape::{RowShape, fingerprint::RowShapeFingerprint};
