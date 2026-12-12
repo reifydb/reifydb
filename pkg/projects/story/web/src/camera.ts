@@ -4,7 +4,7 @@
 export type Rect = {x: number, y: number, w: number, h: number}
 export type View = {tx: number, ty: number, z: number}
 
-const MIN = 0.03, MAX = 2
+const MIN = 0.03, MAX = 2, SPEED = 900, FAST = 3, ZOOM = 1.6
 
 export function createCamera(host: HTMLElement, onChange: () => void) {
     const c: View = {tx: 40, ty: 40, z: 1}
@@ -19,9 +19,39 @@ export function createCamera(host: HTMLElement, onChange: () => void) {
     host.addEventListener('wheel', e => {
         e.preventDefault()
         const r = host.getBoundingClientRect()
-        if (e.ctrlKey || e.metaKey) zoomAt(e.clientX - r.left, e.clientY - r.top, c.z * Math.exp(-e.deltaY * 0.0025))
-        else set(c.tx - e.deltaX, c.ty - e.deltaY, c.z)
+        zoomAt(e.clientX - r.left, e.clientY - r.top, c.z * Math.exp(-e.deltaY * 0.0025))
     }, {passive: false})
+    const KEYS: Record<string, string> = {w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', q: 'out', e: 'in'}
+    const held = new Set<string>()
+    let fast = false, last = 0, running = false
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+    function step(now: number) {
+        if (!held.size) { running = false; return }
+        const dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        const v = SPEED * (fast ? FAST : 1) * dt
+        const dx = (held.has('left') ? v : 0) - (held.has('right') ? v : 0)
+        const dy = (held.has('up') ? v : 0) - (held.has('down') ? v : 0)
+        const dz = held.has('in') ? Math.exp(ZOOM * dt) : held.has('out') ? Math.exp(-ZOOM * dt) : 1
+        if (dz !== 1) zoomAt(host.clientWidth / 2, host.clientHeight / 2, c.z * dz)
+        if (dx || dy) set(c.tx + dx, c.ty + dy, c.z)
+        requestAnimationFrame(step)
+    }
+    window.addEventListener('keydown', e => {
+        if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+        fast = e.shiftKey
+        const k = KEYS[e.key.toLowerCase()]
+        if (!k) return
+        e.preventDefault()
+        held.add(k)
+        if (!running) { running = true; last = performance.now(); requestAnimationFrame(step) }
+    })
+    window.addEventListener('keyup', e => {
+        fast = e.shiftKey
+        const k = KEYS[e.key.toLowerCase()]
+        if (k) held.delete(k)
+    })
+    window.addEventListener('blur', () => held.clear())
     let drag: [number, number] | null = null
     host.addEventListener('pointerdown', e => {
         const t = e.target as HTMLElement
