@@ -120,7 +120,6 @@ pub type MultiVersionProcedure = MultiVersionContainer<Procedure>;
 pub type MultiVersionQueue = MultiVersionContainer<Queue>;
 pub type MultiVersionRingBuffer = MultiVersionContainer<RingBuffer>;
 pub type MultiVersionSeries = MultiVersionContainer<Series>;
-pub type MultiVersionTest = MultiVersionContainer<Test>;
 pub type MultiVersionSumType = MultiVersionContainer<SumType>;
 pub type MultiVersionIdentity = MultiVersionContainer<Identity>;
 pub type MultiVersionRole = MultiVersionContainer<Role>;
@@ -182,7 +181,7 @@ pub struct CatalogCacheInner {
 
 	pub(crate) procedures_by_variant: SkipMap<VariantRef, MultiVersionContainer<Vec<ProcedureId>>>,
 
-	pub(crate) tests: SkipMap<TestId, MultiVersionTest>,
+	pub(crate) tests: SkipMap<TestId, Test>,
 
 	pub(crate) tests_by_name: SkipMap<(NamespaceId, String), TestId>,
 

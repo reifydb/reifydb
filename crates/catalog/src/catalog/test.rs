@@ -40,12 +40,7 @@ impl Catalog {
 	#[instrument(name = "catalog::test::find", level = "trace", skip(self, txn))]
 	pub fn find_test(&self, txn: &mut Transaction<'_>, id: TestId) -> Result<Option<Test>, ValueError> {
 		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(test) = self.cache.find_test_at(id, cmd.version()) {
-					return Ok(Some(test));
-				}
-				Ok(None)
-			}
+			Transaction::Command(_) | Transaction::Query(_) => Ok(self.cache.find_test(id)),
 			Transaction::Admin(admin) => {
 				if let Some(test) = TransactionalTestChanges::find_test(admin, id) {
 					return Ok(Some(test.clone()));
@@ -53,13 +48,7 @@ impl Catalog {
 				if TransactionalTestChanges::is_test_deleted(admin, id) {
 					return Ok(None);
 				}
-				if let Some(test) = self.cache.find_test_at(id, admin.version()) {
-					return Ok(Some(test));
-				}
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(test) = self.cache.find_test_at(id, qry.version()) {
+				if let Some(test) = self.cache.find_test(id) {
 					return Ok(Some(test));
 				}
 				Ok(None)
@@ -71,7 +60,7 @@ impl Catalog {
 				if TransactionalTestChanges::is_test_deleted(t.inner, id) {
 					return Ok(None);
 				}
-				if let Some(t) = self.cache.find_test_at(id, t.inner.version()) {
+				if let Some(t) = self.cache.find_test(id) {
 					return Ok(Some(t));
 				}
 				Ok(None)
@@ -87,11 +76,8 @@ impl Catalog {
 		name: &str,
 	) -> Result<Option<Test>, ValueError> {
 		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(test) = self.cache.find_test_by_name_at(namespace, name, cmd.version()) {
-					return Ok(Some(test));
-				}
-				Ok(None)
+			Transaction::Command(_) | Transaction::Query(_) => {
+				Ok(self.cache.find_test_by_name(namespace, name))
 			}
 			Transaction::Admin(admin) => {
 				if let Some(test) = TransactionalTestChanges::find_test_by_name(admin, namespace, name)
@@ -101,13 +87,7 @@ impl Catalog {
 				if TransactionalTestChanges::is_test_deleted_by_name(admin, namespace, name) {
 					return Ok(None);
 				}
-				if let Some(test) = self.cache.find_test_by_name_at(namespace, name, admin.version()) {
-					return Ok(Some(test));
-				}
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(test) = self.cache.find_test_by_name_at(namespace, name, qry.version()) {
+				if let Some(test) = self.cache.find_test_by_name(namespace, name) {
 					return Ok(Some(test));
 				}
 				Ok(None)
@@ -119,7 +99,7 @@ impl Catalog {
 				if TransactionalTestChanges::is_test_deleted_by_name(t.inner, namespace, name) {
 					return Ok(None);
 				}
-				if let Some(t) = self.cache.find_test_by_name_at(namespace, name, t.inner.version()) {
+				if let Some(t) = self.cache.find_test_by_name(namespace, name) {
 					return Ok(Some(t));
 				}
 				Ok(None)
@@ -134,11 +114,11 @@ impl Catalog {
 		namespace: NamespaceId,
 	) -> Result<Vec<Test>, ValueError> {
 		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				Ok(self.cache.list_tests_in_namespace_at(namespace, cmd.version()))
+			Transaction::Command(_) | Transaction::Query(_) => {
+				Ok(self.cache.list_tests_in_namespace(namespace))
 			}
 			Transaction::Admin(admin) => {
-				let mut tests = self.cache.list_tests_in_namespace_at(namespace, admin.version());
+				let mut tests = self.cache.list_tests_in_namespace(namespace);
 
 				for change in &admin.changes.test {
 					if let Some(t) = &change.post
@@ -153,9 +133,8 @@ impl Catalog {
 				tests.retain(|t| !admin.is_test_deleted(t.id));
 				Ok(tests)
 			}
-			Transaction::Query(qry) => Ok(self.cache.list_tests_in_namespace_at(namespace, qry.version())),
 			Transaction::Test(t) => {
-				let mut tests = self.cache.list_tests_in_namespace_at(namespace, t.inner.version());
+				let mut tests = self.cache.list_tests_in_namespace(namespace);
 
 				for change in &t.inner.changes.test {
 					if let Some(tst) = &change.post
@@ -176,9 +155,9 @@ impl Catalog {
 	#[instrument(name = "catalog::test::list_all", level = "trace", skip(self, txn))]
 	pub fn list_all_tests(&self, txn: &mut Transaction<'_>) -> Result<Vec<Test>, ValueError> {
 		match txn.reborrow() {
-			Transaction::Command(cmd) => Ok(self.cache.list_all_tests_at(cmd.version())),
+			Transaction::Command(_) | Transaction::Query(_) => Ok(self.cache.list_all_tests()),
 			Transaction::Admin(admin) => {
-				let mut tests = self.cache.list_all_tests_at(admin.version());
+				let mut tests = self.cache.list_all_tests();
 				for change in &admin.changes.test {
 					if let Some(t) = &change.post
 						&& !tests.iter().any(|existing| existing.id == t.id)
@@ -190,9 +169,8 @@ impl Catalog {
 				tests.retain(|t| !admin.is_test_deleted(t.id));
 				Ok(tests)
 			}
-			Transaction::Query(qry) => Ok(self.cache.list_all_tests_at(qry.version())),
 			Transaction::Test(t) => {
-				let mut tests = self.cache.list_all_tests_at(t.inner.version());
+				let mut tests = self.cache.list_all_tests();
 				for change in &t.inner.changes.test {
 					if let Some(tst) = &change.post
 						&& !tests.iter().any(|existing| existing.id == tst.id)

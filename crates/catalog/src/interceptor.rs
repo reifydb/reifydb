@@ -129,7 +129,7 @@ impl PrePublishInterceptor for CatalogCacheInterceptor {
 				.or(change.pre.as_ref())
 				.map(|t| t.id)
 				.expect("Change must have either pre or post state");
-			self.catalog.set_test(id, version, change.post.clone());
+			self.catalog.set_test(id, change.post.clone());
 		}
 
 		for change in &ctx.changes.handler {
