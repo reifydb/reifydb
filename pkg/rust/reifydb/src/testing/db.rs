@@ -42,6 +42,9 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{Database, EmbeddedBuilder, Frame, SqliteConfig, embedded};
 
+const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
+const POLL_STEP: ValueDuration = ValueDuration::from_milliseconds_const(20);
+
 pub struct TestDb {
 	db: Database,
 	_guard: Option<SqliteTempPathGuard>,
@@ -190,8 +193,6 @@ impl TestDb {
 		self.db.stop().unwrap()
 	}
 }
-
-const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 
 enum TestClock {
 	Mock(DateTime),
@@ -366,8 +367,6 @@ impl AsEngine for Database {
 		self.engine()
 	}
 }
-
-const POLL_STEP: ValueDuration = ValueDuration::from_milliseconds_const(20);
 
 fn advance_mock(db: &Database) {
 	if let Some(mock) = db.engine().clock().as_mock() {
