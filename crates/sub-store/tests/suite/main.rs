@@ -9,5 +9,6 @@ mod persist_reload;
 mod query_column;
 mod roundtrip_series;
 mod sealed_dml;
+mod sealed_reads;
 mod sealed_version_and_system_columns;
 mod time_column;
