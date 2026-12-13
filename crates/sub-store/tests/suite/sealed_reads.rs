@@ -86,6 +86,7 @@ fn blocks(db: &TestDb) -> Vec<ColumnBlock> {
 fn await_blocks(db: &TestDb, what: &str, done: impl Fn(&[ColumnBlock]) -> bool) -> Vec<ColumnBlock> {
 	poll_until(
 		|| {
+			db.progress().store().expect("materialization registers a store trigger").run();
 			let found = blocks(db);
 			done(&found).then_some(found)
 		},
@@ -255,7 +256,10 @@ fn later_ticks_never_seal_a_row_again() {
 	let counts = |found: &[ColumnBlock]| found.iter().map(|b| (b.id, b.row_count)).collect::<Vec<_>>();
 	let before = counts(&await_sealed(&db, SEALED + 1));
 
-	let _ = poll_until(|| None::<()>, Duration::from_milliseconds(500).unwrap().to_std());
+	let trigger = db.progress().store().expect("materialization registers a store trigger");
+	for _ in 0..3 {
+		trigger.run();
+	}
 
 	assert_eq!(counts(&blocks(&db)), before);
 	assert_eq!(before.len(), 3, "two closed buckets and the late row");

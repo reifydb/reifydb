@@ -36,8 +36,14 @@ fn plain_db(keys: impl IntoIterator<Item = u64>) -> TestDb {
 }
 
 fn await_sealed(db: &TestDb, want: u64) {
-	poll_until(|| (sealed_rows(db) == want).then_some(()), Duration::from_seconds(5).unwrap().to_std())
-		.unwrap_or_else(|| panic!("test::s never sealed {want} rows, blocks hold {}", sealed_rows(db)));
+	poll_until(
+		|| {
+			db.progress().store().expect("materialization registers a store trigger").run();
+			(sealed_rows(db) == want).then_some(())
+		},
+		Duration::from_seconds(5).unwrap().to_std(),
+	)
+	.unwrap_or_else(|| panic!("test::s never sealed {want} rows, blocks hold {}", sealed_rows(db)));
 }
 
 fn sealed_rows(db: &TestDb) -> u64 {
