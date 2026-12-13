@@ -261,6 +261,7 @@ check-code-quality:
 	@$(MAKE) --no-print-directory check-value-no-features
 	@$(MAKE) --no-print-directory check-flow-async-no-features
 	@$(MAKE) --no-print-directory check-wasm-release
+	@$(MAKE) --no-print-directory check-dst
 	cd $(TEST_SUITE_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_CRATE_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) check-code-quality

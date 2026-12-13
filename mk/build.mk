@@ -51,9 +51,9 @@ check-wasm-release:
 check-dst:
 	MAKEFLAGS= REIFYDB_DST=1 cargo check --profile gate-dst --workspace \
 		--exclude reifydb-node --exclude server --exclude testcontainer \
-		--exclude examples --exclude reifydb-place-backend \
+		--exclude examples --exclude reifydb-canvas-backend \
 		--exclude reifydb-uptime-backend \
-		--exclude reifydb-place-bridge --exclude reifydb-uptime-bridge $(CARGO_OFFLINE)
+		--exclude reifydb-canvas-bridge --exclude reifydb-uptime-bridge $(CARGO_OFFLINE)
 
 # Build pkg/typescript packages
 build-pkg-typescript:
