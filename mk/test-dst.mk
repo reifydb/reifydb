@@ -13,4 +13,5 @@ test-dst: test-dst-workspace
 test-dst-workspace:
 	@echo "🧪 Running DST tests..."
 	MAKEFLAGS= REIFYDB_DST=1 cargo test --profile gate-dst -p reifydb-runtime --no-fail-fast $(CARGO_OFFLINE)
+	MAKEFLAGS= REIFYDB_DST=1 cargo test --profile gate-dst -p reifydb --lib --no-fail-fast $(CARGO_OFFLINE)
 	@$(MAKE) --no-print-directory sweep-auto
