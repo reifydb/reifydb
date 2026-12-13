@@ -183,7 +183,6 @@ pub struct Shared {
 	flusher: Mutex<()>,
 	sinks: OnceLock<OperatorSinks>,
 	budget: Arc<MemoryBudget>,
-	entries: AtomicU64,
 	tombstones: AtomicU64,
 	dirty: AtomicU64,
 	dirty_bytes: AtomicU64,

@@ -31,22 +31,24 @@ fn keys(keyspaces: usize, writes: usize) -> Vec<GroupStateKey> {
 	(0..writes.max(keyspaces)).map(|index| key(index % keyspaces, index / keyspaces)).collect()
 }
 
-fn seeded(keys: &[GroupStateKey]) -> Resident {
-	let resident = Resident::new();
-	let inserts: Vec<OperatorWrite> = keys
-		.iter()
+fn inserts(keys: &[GroupStateKey]) -> Vec<OperatorWrite> {
+	keys.iter()
 		.map(|key| OperatorWrite::Insert {
 			operator: OPERATOR,
 			key: key.clone(),
 			post: EncodedPodRow::new(&[1; ROW_BYTES]),
 		})
-		.collect();
-	resident.apply_batch_with_checkpoints(&inserts, &[], &[], None);
+		.collect()
+}
+
+fn seeded(keys: &[GroupStateKey]) -> Resident {
+	let resident = Resident::new();
+	resident.apply_batch_with_checkpoints(&inserts(keys), &[], &[], None);
 	assert_eq!(resident.resident_entries(), keys.len(), "every seeded key must hold its own row");
 	resident
 }
 
-fn measure(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u64) {
+fn measure_replace(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u64) {
 	let keys = keys(keyspaces, writes);
 	let resident = seeded(&keys);
 	let batch: Vec<OperatorWrite> = keys
@@ -66,7 +68,41 @@ fn measure(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u
 		histogram.record(applied.elapsed().as_nanos() as u64).expect("latency is within bounds");
 	}
 	report.record(
-		&format!("operator_write keyspaces={keyspaces} writes={writes}"),
+		&format!("operator_write phase=replace keyspaces={keyspaces} writes={writes}"),
+		batches,
+		started.elapsed(),
+		&histogram,
+	);
+}
+
+fn measure_churn(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u64) {
+	let keys = keys(keyspaces, writes);
+	let resident = seeded(&keys);
+	let removes: Vec<OperatorWrite> = keys
+		.iter()
+		.take(writes)
+		.map(|key| OperatorWrite::Remove {
+			operator: OPERATOR,
+			key: key.clone(),
+		})
+		.collect();
+	let inserts = inserts(&keys[..writes]);
+	resident.apply_batch_with_checkpoints(&removes, &[], &[], None);
+	assert_eq!(resident.resident_entries(), keys.len() - writes, "a remove that leaves its row measures no churn");
+	resident.apply_batch_with_checkpoints(&inserts, &[], &[], None);
+	let mut histogram = latency_histogram();
+	let started = Clock::Real.instant();
+	for batch in 0..batches {
+		let writes = match batch % 2 {
+			0 => &removes,
+			_ => &inserts,
+		};
+		let applied = Clock::Real.instant();
+		resident.apply_batch_with_checkpoints(black_box(writes), &[], &[], None);
+		histogram.record(applied.elapsed().as_nanos() as u64).expect("latency is within bounds");
+	}
+	report.record(
+		&format!("operator_write phase=churn keyspaces={keyspaces} writes={writes}"),
 		batches,
 		started.elapsed(),
 		&histogram,
@@ -83,7 +119,8 @@ fn main() {
 	for &keyspaces in &keyspaces {
 		assert!((1..=KEYSPACES.len()).contains(&keyspaces), "there are only {} keyspaces", KEYSPACES.len());
 		for &writes in &writes {
-			measure(&mut report, keyspaces, writes, batches);
+			measure_replace(&mut report, keyspaces, writes, batches);
+			measure_churn(&mut report, keyspaces, writes, batches);
 		}
 	}
 	report.save();

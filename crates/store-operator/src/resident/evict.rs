@@ -129,7 +129,6 @@ impl Resident {
 				inner.buckets.evict_clean(&mut local_bytes, &mut local_tombstones)
 			};
 			self.shared.budget.release(released);
-			self.shared.release_entries(count);
 			self.shared
 				.release_tombstones(before_tombstones.saturating_sub(inner.buckets.tombstone_count()));
 			evicted += count;

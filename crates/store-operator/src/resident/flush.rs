@@ -124,9 +124,8 @@ impl Resident {
 			};
 			for chunk in groups.chunks(FORGET_CHUNK_GROUPS) {
 				let mut inner = slot.inner.lock();
-				let (entries, tombstones, freed) = inner.buckets.forget_groups(operator, chunk);
+				let (_, tombstones, freed) = inner.buckets.forget_groups(operator, chunk);
 				self.shared.budget.release(freed);
-				self.shared.release_entries(entries);
 				self.shared.release_tombstones(tombstones);
 			}
 		}
@@ -388,13 +387,6 @@ impl Resident {
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident resident state byte counter drifted: the budget carries {}, the resident set walks to {}",
-				counted, walked
-			);
-			let counted = self.shared.entries.load(Ordering::Relaxed) as usize;
-			let walked = resident.entries;
-			assert_eq!(
-				counted, walked,
-				"store::operator::resident resident state entry counter drifted: the budget carries {}, the resident set walks to {}",
 				counted, walked
 			);
 			let counted = self.shared.tombstones.load(Ordering::Relaxed) as usize;

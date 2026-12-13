@@ -35,7 +35,6 @@ impl Shared {
 			flusher: Mutex::new(()),
 			sinks: OnceLock::new(),
 			budget: Arc::new(MemoryBudget::new(limits.budget)),
-			entries: AtomicU64::new(0),
 			tombstones: AtomicU64::new(0),
 			dirty: AtomicU64::new(0),
 			dirty_bytes: AtomicU64::new(0),
@@ -72,11 +71,6 @@ impl Shared {
 		} else if after.footprint < before.footprint {
 			self.budget.release(before.footprint.saturating_sub(after.footprint));
 		}
-		if after.entries > before.entries {
-			self.charge_entries(after.entries - before.entries);
-		} else if after.entries < before.entries {
-			self.release_entries(before.entries - after.entries);
-		}
 		if after.tombstones > before.tombstones {
 			self.charge_tombstones(after.tombstones - before.tombstones);
 		} else if after.tombstones < before.tombstones {
@@ -91,22 +85,6 @@ impl Shared {
 			self.charge_dirty_bytes(after.dirty_footprint.saturating_sub(before.dirty_footprint));
 		} else if after.dirty_footprint < before.dirty_footprint {
 			self.release_dirty_bytes(before.dirty_footprint.saturating_sub(after.dirty_footprint));
-		}
-	}
-
-	pub(crate) fn charge_entries(&self, count: usize) {
-		self.entries.fetch_add(count as u64, Ordering::Relaxed);
-	}
-
-	pub(crate) fn release_entries(&self, count: usize) {
-		let amount = count as u64;
-		let mut current = self.entries.load(Ordering::Relaxed);
-		loop {
-			let next = current.saturating_sub(amount);
-			match self.entries.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
-				Ok(_) => return,
-				Err(observed) => current = observed,
-			}
 		}
 	}
 
