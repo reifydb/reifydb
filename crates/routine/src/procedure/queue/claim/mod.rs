@@ -747,13 +747,13 @@ impl Payload {
 			..
 		} = inner
 		{
-			panic!("an Any cell can not hold a none, row {} must be a null row", self.cells.len());
+			panic!("an Any cell can not hold a none, row {} must be a none cell", self.cells.len());
 		}
 		let row = to_allocvec(&inner).expect("postcard serialization of a Value is total");
 		let reloaded = match from_bytes(&row) {
 			Ok(Value::None {
 				..
-			}) => panic!("corrupt Any row {row:02x?}: an encoded none, a none is a null row"),
+			}) => panic!("corrupt Any row {row:02x?}: an encoded none, a none is a none cell"),
 			Ok(value) => value,
 			Err(error) => panic!("corrupt Any row {row:02x?}: {error}"),
 		};

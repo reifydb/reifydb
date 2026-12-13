@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb::{Database, EphemeralSubscription, WithSubsystem, embedded};
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_value::params::Params;
-
-use crate::{Database, WithSubsystem, embedded, ephemeral_subscribe::EphemeralSubscription};
 
 const ROUNDS: i32 = 2000;
 

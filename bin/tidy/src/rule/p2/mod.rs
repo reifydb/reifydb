@@ -41,16 +41,13 @@ const FREE_CRATES: [&str; 35] = [
 	"pkg/rust/examples/",
 	"pkg/rust/reifydb-node/",
 ];
-const FREE_PATHS: [&str; 9] = [
+const FREE_PATHS: [&str; 6] = [
 	"rule/p2/",
 	"crates/auth/src/service/",
-	"crates/evaluate/tests/logic_none_truth_table.rs",
-	"crates/evaluate/tests/lower/",
 	"crates/routine/src/function/json/",
 	"crates/routine/tests/",
 	"crates/sub-flow/tests/operator/extern_c/",
-	"crates/sub-server-ws/src/response.rs",
-	"pkg/rust/reifydb-client/tests/ws/subscription/mod.rs",
+	"pkg/rust/reifydb-client/tests/suite/ws/ephemeral_subscription/mod.rs",
 ];
 const JUDGED_PATHS: [&str; 1] = ["crates/core/src/interface/catalog/"];
 

@@ -385,6 +385,3 @@ fn lagged_ephemeral_subscriptions(store: &EphemeralSubscriptionStore) -> Vec<Eph
 
 #[cfg(all(test, reifydb_dst))]
 mod tests;
-
-#[cfg(all(test, not(reifydb_dst)))]
-mod threaded_tests;
