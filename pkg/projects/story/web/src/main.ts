@@ -5,16 +5,17 @@ import {createCamera, type Rect} from './camera'
 import {esc, fileCard, label, nestKey, type Nested} from './card'
 import {createCull} from './cull'
 import {createData, type Loaded} from './data'
-import {flowLane, laneXs} from './layout'
+import {laneXs, settle} from './layout'
 import {createNear} from './near'
 import {createScene, type Edge} from './scene'
 
 type Caller = {from: string, line: number, isTest: boolean}
 type Section = {loaded: Loaded, callers: Caller[]}
-type Node = {file: string, lane: number, rect: Rect, gone: boolean, sections: Map<string, Section>, open: Nested}
-type Link = {from: number, to: number, dy: number, dyTo: number, color: number, path: string, line: number, toFn: string}
+type Node = {file: string, lane: number, rect: Rect, goal: {x: number, y: number}, fresh: boolean, gone: boolean, want: number, sections: Map<string, Section>, open: Nested}
+type Link = {from: number, to: number, opened: number, dy: number, dyTo: number, color: number, path: string, line: number, toFn: string}
 const PALETTE = [0x7048e8, 0x1c7ed6, 0x0ca678, 0xd6336c, 0xae3ec9, 0x1098ad, 0x37b24d, 0x4263eb]
 const TRAIL = 0xe8590c
+const GLIDE = 200
 type Step = {node: number, fn: string, parent: number}
 type At = {node: number, fn: string}
 
@@ -42,6 +43,8 @@ async function start() {
     const steps: Step[] = []
     let cursor = -1
     let focus: number | null = null
+    let anchor = 0
+    let glide: {start: number, from: {x: number, y: number}[]} | null = null
     let lookBright = new Set<number>()
     let trailSet = new Set<Edge>()
 
@@ -181,14 +184,40 @@ async function start() {
 
     const near = createNear(layer, rects, render, measure)
 
-    function relayout() {
-        for (const l of new Set(live().map(n => n.lane))) flowLane(nodes, l)
-        laneXs(nodes)
+    function move(to: (n: Node, i: number) => {x: number, y: number}) {
+        const held = rects[anchor]!, {x, y} = held
+        nodes.forEach((n, i) => {
+            if (n.gone) return
+            const at = to(n, i)
+            n.rect.x = at.x; n.rect.y = at.y
+            scene.changed(i)
+        })
+        if (held.x !== x || held.y !== y) cam.shift((x - held.x) * cam.c.z, (y - held.y) * cam.c.z)
         cull.build(rects)
         near.reposition()
-        nodes.forEach((n, i) => { if (!n.gone) scene.changed(i) })
+    }
+
+    function relayout() {
+        const old = nodes.map(n => ({...n.goal}))
+        settle(nodes, links)
+        laneXs(nodes)
+        if (nodes.some((n, i) => !n.gone && !n.fresh && (n.goal.x !== old[i]!.x || n.goal.y !== old[i]!.y)))
+            glide = {start: performance.now(), from: rects.map(r => ({x: r.x, y: r.y}))}
+        move((n, i) => {
+            if (!n.fresh) return n.rect
+            if (glide) glide.from[i] = {...n.goal}
+            return n.goal
+        })
         scene.setEdges(links)
         req()
+    }
+
+    function glideStep() {
+        if (!glide) return
+        const {start, from} = glide, t = Math.min(1, (performance.now() - start) / GLIDE), k = 1 - (1 - t) ** 3
+        move((n, i) => t === 1 ? n.goal : {x: from[i]!.x + (n.goal.x - from[i]!.x) * k, y: from[i]!.y + (n.goal.y - from[i]!.y) * k})
+        if (t === 1) glide = null
+        else req()
     }
 
     const refreshAll = () => nodes.forEach((n, i) => { if (!n.gone) near.refresh(i) })
@@ -206,12 +235,6 @@ async function start() {
         setTimeout(() => focusSection(i, fnId), 300)
     }
 
-    function reveal(i: number) {
-        const r = rects[i]!, v = cam.view()
-        if (r.x >= v.x && r.x + Math.min(r.w, v.w) <= v.x + v.w && r.y >= v.y && r.y + 40 <= v.y + v.h) return
-        cam.set(host.clientWidth / 2 - (r.x + Math.min(r.w, 700) / 2) * cam.c.z, 60 - r.y * cam.c.z, cam.c.z)
-    }
-
     async function open(fnId: string, lane: number, y: number): Promise<number> {
         const [loaded, callers] = await Promise.all([data.fn(fnId), data.callers(fnId)])
         const have = nodes.findIndex(n => !n.gone && n.lane === lane && n.file === loaded.file)
@@ -221,7 +244,7 @@ async function start() {
             return have
         }
         const rect = {x: 0, y, w: 640, h: 70 + (loaded.fn[5] - loaded.fn[4] + 1) * 19}
-        nodes.push({file: loaded.file, lane, rect, gone: false, sections: new Map([[fnId, {loaded, callers}]]), open: new Map()})
+        nodes.push({file: loaded.file, lane, rect, goal: {x: 0, y}, fresh: true, gone: false, want: y, sections: new Map([[fnId, {loaded, callers}]]), open: new Map()})
         rects.push(rect)
         const i = nodes.length - 1
         scene.add(i, loaded.file.split('/').slice(-2).join('/'))
@@ -257,12 +280,9 @@ async function start() {
 
     async function addCallers(i: number, fnId: string, tests: boolean) {
         const n = nodes[i]!, have = openFns(), s = n.sections.get(fnId)!
-        let y = n.rect.y
-        for (const c of s.callers.filter(c => c.isTest === tests && !have.has(c.from))) {
-            const k = await open(c.from, n.lane - 1, y)
-            connect({from: k, to: i, path: '', line: c.line, toFn: fnId})
-            y = rects[k]!.y + rects[k]!.h
-        }
+        const found: [number, number][] = []
+        for (const c of s.callers.filter(c => c.isTest === tests && !have.has(c.from))) found.push([await open(c.from, n.lane - 1, n.rect.y), c.line])
+        for (const [k, line] of found.reverse()) connect({from: k, to: i, opened: k, path: '', line, toFn: fnId})
         refreshAll()
         relayout()
     }
@@ -272,6 +292,7 @@ async function start() {
         const cardEl = t.closest<HTMLElement>('#layer > .card')
         if (!cardEl) return
         const i = Number(cardEl.dataset.id), n = nodes[i]!
+        anchor = i
         const jump = t.closest<HTMLElement>('[data-jump]')
         if (jump) { focusSection(i, jump.dataset.jump!); record(i, jump.dataset.jump!, origin(i, jump)); return }
         const btn = t.closest<HTMLElement>('[data-callers],[data-tests],[data-close]')
@@ -290,7 +311,6 @@ async function start() {
             const there = nodeOf(to)
             if (there >= 0) { follow(there, to); record(there, to, origin(i, a)); return }
             const from = origin(i, a)
-            const z = cam.c.z, dy = (a.getBoundingClientRect().top - cardEl.getBoundingClientRect().top) / z
             void (async () => {
                 const target = await data.fn(to)
                 if (target.file === n.file) {
@@ -301,11 +321,10 @@ async function start() {
                     record(i, to, from)
                     return
                 }
-                const k = await open(to, n.lane + 1, rects[i]!.y + dy - 20)
-                connect({from: i, to: k, path, line, toFn: to})
+                const k = await open(to, n.lane + 1, rects[i]!.y)
+                connect({from: i, to: k, opened: k, path, line, toFn: to})
                 refreshAll()
                 relayout()
-                reveal(k)
                 record(k, to, from)
             })().catch(fail)
             return
@@ -381,14 +400,17 @@ async function start() {
     })
     function frame() {
         queued = false
-        const {tx, ty, z} = cam.c
-        layer.style.transform = `translate(${tx}px,${ty}px) scale(${z})`
+        glideStep()
+        const place = () => { layer.style.transform = `translate(${cam.c.tx}px,${cam.c.ty}px) scale(${cam.c.z})` }
+        place()
         near.update(cam, cull)
+        place()
+        if (!near.more()) for (const id of near.live.keys()) nodes[id]!.fresh = false
         for (const [id, el] of near.live) el.classList.toggle('dim', focus !== null && !lookBright.has(id))
         scene.draw(cam)
         if (near.more()) req()
         const ls = live()
-        hud.innerHTML = `${esc(label(rootId))} · zoom ${z.toFixed(2)} · cards ${ls.length} · fns ${ls.reduce((a, n) => a + n.sections.size, 0)} · live ${near.live.size} · links ${links.length}`
+        hud.innerHTML = `${esc(label(rootId))} · zoom ${cam.c.z.toFixed(2)} · cards ${ls.length} · fns ${ls.reduce((a, n) => a + n.sections.size, 0)} · live ${near.live.size} · links ${links.length}`
     }
     await open(rootId, 0, 0)
     relayout()
