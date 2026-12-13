@@ -3,10 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::{
-	Clock, MockClock, RuntimeConfig, embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;
@@ -24,15 +21,7 @@ fn series_db(series: &str) -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_storage_config(config)
-			.with_runtime_config(
-				RuntimeConfig::default().clock(Clock::Mock(MockClock::new(1_700_000_000_000_000_000))),
-			)
-			.build()
-			.expect("build"),
-	);
+	let db = TestDb::builder().memory(|builder| builder.with_storage_config(config));
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE ENUM test::status { Active, Inactive }");
 	db.admin(series);

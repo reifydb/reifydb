@@ -4,7 +4,7 @@
 #![cfg(feature = "column")]
 
 use reifydb::{
-	Clock, Frame, MockClock, RuntimeConfig, WithSubsystem, embedded as db_embedded,
+	Frame, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
@@ -64,17 +64,11 @@ fn db(materialize: bool, merge_buckets: u64) -> TestDb {
 		materialize,
 		..StorageConfig::default()
 	};
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_storage_config(config)
-			.with_runtime_config(
-				RuntimeConfig::default().clock(Clock::Mock(MockClock::new(1_700_000_000_000_000_000))),
-			)
+	let db = TestDb::builder().memory(|builder| {
+		builder.with_storage_config(config)
 			.with_block_encodings(|encodings| encodings.register(DELTA, DeltaEncoding::new))
 			.with_flow(|flow| flow)
-			.build()
-			.expect("build"),
-	);
+	});
 	db.admin("CREATE NAMESPACE test");
 	db
 }
