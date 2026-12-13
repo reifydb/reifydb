@@ -528,6 +528,13 @@ impl Harness {
 		})
 	}
 
+	fn await_query_rows_stepping(&self, rql: &str, want: usize, timeout: Duration) -> Option<usize> {
+		self.poll_until(timeout, || {
+			self.te.mock_clock().advance_nanos(FLOW_WAKE_COALESCE_NANOS.unsigned_abs());
+			Some(self.te.query(rql).first().map(|f| f.row_count()).unwrap_or(0)).filter(|got| *got >= want)
+		})
+	}
+
 	fn pull_behinds(&self) -> Reading {
 		let mut samples = Vec::new();
 		self.queue.collect(&mut samples);
@@ -737,7 +744,7 @@ fn a_gated_reader_held_below_its_safe_bound_wakes_its_lagging_producer() {
 		"the held reader must wake its producer, or the producer stays at v0 until a full wake that never comes"
 	);
 	assert_eq!(
-		h.await_query_rows("FROM app::w", 1, seconds(2)),
+		h.await_query_rows_stepping("FROM app::w", 1, seconds(2)),
 		Some(1),
 		"the producer's confirmed position must release the reader, so the row reaches app::w"
 	);
