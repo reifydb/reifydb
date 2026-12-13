@@ -19,6 +19,11 @@ use reifydb_runtime::sync::mutex::MutexGuard;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
 use tracing::instrument;
 
+#[cfg(reifydb_assertions)]
+use crate::resident::{
+	bucket::BucketTotals,
+	slot::{Slot, SlotInner},
+};
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Enumerate, Persistent},
@@ -118,10 +123,8 @@ impl Resident {
 				continue;
 			};
 			for chunk in groups.chunks(FORGET_CHUNK_GROUPS) {
-				let _accounting = self.shared.accounting.read();
 				let mut inner = slot.inner.lock();
 				let (entries, tombstones, freed) = inner.buckets.forget_groups(operator, chunk);
-				drop(inner);
 				self.shared.budget.release(freed);
 				self.shared.release_entries(entries);
 				self.shared.release_tombstones(tombstones);
@@ -362,37 +365,54 @@ impl Resident {
 		}
 
 		reifydb_assertions! {
-			let _accounting = self.shared.accounting.write();
+			let slots: Vec<Arc<Slot>> =
+				self.shared.operators().into_iter().filter_map(|operator| self.shared.slot(operator)).collect();
+			let held: Vec<MutexGuard<'_, SlotInner>> = slots.iter().map(|slot| slot.inner.lock()).collect();
+			assert_eq!(
+				self.shared.operator_count(),
+				self.shared.slots.len() as u64,
+				"store::operator::resident operator count drifted from its slots, so every operator's share of the budget is wrong"
+			);
+			let mut resident = BucketTotals::default();
+			for inner in &held {
+				let walked = inner.buckets.walked_totals();
+				assert_eq!(
+					inner.buckets.totals(), walked,
+					"store::operator::resident running totals of operator {} drifted from its buckets",
+					inner.operator.0
+				);
+				resident.shift(BucketTotals::default(), walked);
+			}
 			let counted = self.shared.budget.used();
-			let walked = self.resident_bytes();
+			let walked = resident.footprint;
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident resident state byte counter drifted: the budget carries {}, the resident set walks to {}",
 				counted, walked
 			);
 			let counted = self.shared.entries.load(Ordering::Relaxed) as usize;
-			let walked = self.resident_entries();
+			let walked = resident.entries;
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident resident state entry counter drifted: the budget carries {}, the resident set walks to {}",
 				counted, walked
 			);
 			let counted = self.shared.tombstones.load(Ordering::Relaxed) as usize;
-			let walked = self.resident_tombstones();
+			let walked = resident.tombstones;
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident tombstone counter drifted: the budget carries {}, the resident set walks to {}",
 				counted, walked
 			);
 			let counted = self.shared.dirty.load(Ordering::Relaxed) as usize;
-			let walked = self.dirty_entries();
+			let walked = resident.dirty;
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident dirty entry counter drifted: the counter carries {}, the resident set walks to {}",
 				counted, walked
 			);
 			let counted = self.shared.dirty_footprint();
-			let walked = self.dirty_bytes();
+			let walked = resident.dirty_footprint;
 			assert_eq!(
 				counted, walked,
 				"store::operator::resident dirty byte counter drifted: the counter carries {}, the resident set walks to {}",

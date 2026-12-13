@@ -13,12 +13,13 @@ use std::{
 use dashmap::DashMap;
 use reifydb_core::{interface::catalog::flow::OperatorId, util::budget::MemoryBudget};
 use reifydb_filter::adaptive::AdaptiveKeyFilter;
-use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
+use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::byte_size::ByteSize;
 
 use crate::{
 	resident::{
-		GlobalInner, OPERATOR_LOCAL_FRACTION, OperatorResidentStateMetrics, ResidentLimits, Shared, slot::Slot,
+		GlobalInner, OPERATOR_LOCAL_FRACTION, OperatorResidentStateMetrics, ResidentLimits, Shared,
+		bucket::BucketTotals, slot::Slot,
 	},
 	types::DropMarker,
 };
@@ -27,11 +28,11 @@ impl Shared {
 	pub(crate) fn new(limits: ResidentLimits) -> Self {
 		Self {
 			slots: DashMap::new(),
+			slot_count: AtomicU64::new(0),
 			global: Mutex::new(GlobalInner::default()),
 			drops_outstanding: AtomicBool::new(false),
 			drain: Mutex::new(()),
 			flusher: Mutex::new(()),
-			accounting: RwLock::new(()),
 			sinks: OnceLock::new(),
 			budget: Arc::new(MemoryBudget::new(limits.budget)),
 			entries: AtomicU64::new(0),
@@ -62,6 +63,34 @@ impl Shared {
 			persist_interlock: Mutex::new(None),
 			#[cfg(test)]
 			stage_interlock: Mutex::new(None),
+		}
+	}
+
+	pub(crate) fn post(&self, before: BucketTotals, after: BucketTotals) {
+		if after.footprint > before.footprint {
+			self.budget.charge(after.footprint.saturating_sub(before.footprint));
+		} else if after.footprint < before.footprint {
+			self.budget.release(before.footprint.saturating_sub(after.footprint));
+		}
+		if after.entries > before.entries {
+			self.charge_entries(after.entries - before.entries);
+		} else if after.entries < before.entries {
+			self.release_entries(before.entries - after.entries);
+		}
+		if after.tombstones > before.tombstones {
+			self.charge_tombstones(after.tombstones - before.tombstones);
+		} else if after.tombstones < before.tombstones {
+			self.release_tombstones(before.tombstones - after.tombstones);
+		}
+		if after.dirty > before.dirty {
+			self.charge_dirty(after.dirty - before.dirty);
+		} else if after.dirty < before.dirty {
+			self.release_dirty(before.dirty - after.dirty);
+		}
+		if after.dirty_footprint > before.dirty_footprint {
+			self.charge_dirty_bytes(after.dirty_footprint.saturating_sub(before.dirty_footprint));
+		} else if after.dirty_footprint < before.dirty_footprint {
+			self.release_dirty_bytes(before.dirty_footprint.saturating_sub(after.dirty_footprint));
 		}
 	}
 
@@ -155,7 +184,15 @@ impl Shared {
 		if let Some(slot) = self.slot(operator) {
 			return slot;
 		}
-		Arc::clone(self.slots.entry(operator).or_insert_with(|| Arc::new(Slot::new(operator))).value())
+		let slot = self.slots.entry(operator).or_insert_with(|| {
+			self.slot_count.fetch_add(1, Ordering::Relaxed);
+			Arc::new(Slot::new(operator))
+		});
+		Arc::clone(slot.value())
+	}
+
+	pub(crate) fn operator_count(&self) -> u64 {
+		self.slot_count.load(Ordering::Relaxed)
 	}
 
 	pub(crate) fn operators(&self) -> Vec<OperatorId> {

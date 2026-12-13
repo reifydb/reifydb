@@ -75,6 +75,10 @@ harness = false
 name = "wal"
 harness = false
 
+[[bench]]
+name = "operator_write"
+harness = false
+
 [build-dependencies]
 reifydb-build = { workspace = true }
 

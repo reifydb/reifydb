@@ -672,3 +672,49 @@ fn a_tombstone_replaced_before_the_flush_is_not_counted_at_settle() {
 
 	assert_eq!(bucket.tombstone_len(), 1);
 }
+
+#[test]
+fn the_running_totals_equal_a_full_walk_after_every_kind_of_change() {
+	// a path that changes a bucket without moving the totals makes the budget bill rows that are gone, or never
+	// bill ones that stay.
+	let mut map = BucketMap::default();
+	let mut state = 0x9E37_79B9_7F4A_7C15u64;
+	let mut roll = |bound: u64| {
+		state ^= state << 13;
+		state ^= state >> 7;
+		state ^= state << 17;
+		state % bound
+	};
+	let mut frozen = None;
+	let (mut erased, mut evicted, mut forgotten) = (0usize, 0usize, 0usize);
+	for step in 0..20_000 {
+		let group = GroupId::hashed(Hash128(roll(6) as u128));
+		let keyspace = [JoinLeft::ID, JoinRight::ID][roll(2) as usize];
+		let key = suffix(roll(12)).to_suffix_bytes();
+		let held = map.get_bytes_ref(OP, keyspace, group, &key).is_some();
+		match roll(100) {
+			0..=34 => {
+				let body = "x".repeat(roll(40) as usize);
+				match held {
+					true => map.record_bytes(OP, keyspace, group, &key, Some(row(&body))),
+					false => map.record_bytes_fresh(OP, keyspace, group, &key, Some(row(&body))),
+				}
+			}
+			35..=54 => map.record_bytes(OP, keyspace, group, &key, None),
+			55..=74 => erased += usize::from(map.erase_bytes(OP, keyspace, group, &key)),
+			75..=84 => match frozen.take() {
+				Some(_) => map.settle_flushing(),
+				None => frozen = Some(map.freeze()),
+			},
+			85..=94 => {
+				let mut bytes = ByteSize::from_bytes(roll(400));
+				let mut tombstones = roll(4) as usize;
+				evicted += map.evict_clean(&mut bytes, &mut tombstones).0;
+			}
+			_ if frozen.is_none() => forgotten += map.forget_groups(OP, &[group]).0,
+			_ => {}
+		}
+		assert_eq!(map.totals(), map.walked_totals(), "the totals drifted from the buckets at step {step}");
+	}
+	assert!(erased > 0 && evicted > 0 && forgotten > 0, "a path that never ran proves nothing about its totals");
+}

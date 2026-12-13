@@ -27,7 +27,7 @@ impl Resident {
 		total
 	}
 
-	#[cfg(any(test, reifydb_assertions))]
+	#[cfg(test)]
 	pub(crate) fn dirty_entries(&self) -> usize {
 		let mut total = 0usize;
 		for operator in self.shared.operators() {
@@ -35,18 +35,6 @@ impl Resident {
 				continue;
 			};
 			total = total.saturating_add(slot.inner.lock().buckets.dirty_count());
-		}
-		total
-	}
-
-	#[cfg(reifydb_assertions)]
-	pub(crate) fn dirty_bytes(&self) -> ByteSize {
-		let mut total = ByteSize::ZERO;
-		for operator in self.shared.operators() {
-			let Some(slot) = self.shared.slot(operator) else {
-				continue;
-			};
-			total = total.saturating_add(slot.inner.lock().buckets.dirty_footprint());
 		}
 		total
 	}

@@ -65,10 +65,13 @@ impl BucketMap {
 				let suffix = <K::Suffix as SuffixBytes>::from_suffix_bytes(self.suffix)
 					.expect("a stored suffix must decode as its own keyspace's suffix type");
 				let bucket = self.map.bucket::<K>(self.operator);
+				let before = bucket.totals();
 				match self.fresh {
 					true => bucket.record_fresh(self.group, suffix, self.post),
 					false => bucket.record(self.group, suffix, self.post),
 				}
+				let after = bucket.totals();
+				self.map.totals.shift(before, after);
 			}
 		}
 
@@ -111,7 +114,12 @@ impl BucketMap {
 				let Some(suffix) = <K::Suffix as SuffixBytes>::from_suffix_bytes(self.suffix) else {
 					return false;
 				};
-				self.map.bucket::<K>(self.operator).erase(self.group, &suffix)
+				let bucket = self.map.bucket::<K>(self.operator);
+				let before = bucket.totals();
+				let erased = bucket.erase(self.group, &suffix);
+				let after = bucket.totals();
+				self.map.totals.shift(before, after);
+				erased
 			}
 		}
 

@@ -37,7 +37,7 @@ use reifydb_core::{
 	util::{bloom::hash_item, budget::MemoryBudget},
 };
 use reifydb_filter::adaptive::{AdaptiveKeyFilter, FilterMetrics};
-use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
+use reifydb_runtime::sync::mutex::Mutex;
 #[cfg(reifydb_assertions)]
 use reifydb_value::reifydb_assertions;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
@@ -176,11 +176,11 @@ impl Drop for OperatorCommitGuard {
 
 pub struct Shared {
 	slots: DashMap<OperatorId, Arc<Slot>>,
+	slot_count: AtomicU64,
 	global: Mutex<GlobalInner>,
 	drops_outstanding: AtomicBool,
 	drain: Mutex<()>,
 	flusher: Mutex<()>,
-	accounting: RwLock<()>,
 	sinks: OnceLock<OperatorSinks>,
 	budget: Arc<MemoryBudget>,
 	entries: AtomicU64,

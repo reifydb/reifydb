@@ -47,7 +47,7 @@ impl Resident {
 	}
 
 	fn park_over_cap(&self, targets: &BTreeSet<OperatorId>) {
-		let (local_budget, local_tombstone_limit) = self.shared.local_caps(self.shared.slots.len() as u64);
+		let (local_budget, local_tombstone_limit) = self.shared.local_caps(self.shared.operator_count());
 		for operator in targets {
 			let Some(slot) = self.shared.slot(*operator) else {
 				continue;
@@ -80,7 +80,6 @@ impl Resident {
 		if operators.is_empty() {
 			return (0, ByteSize::ZERO);
 		}
-		let _accounting = self.shared.accounting.read();
 		let start = self.shared.sweep_cursor.fetch_add(1, Ordering::Relaxed) as usize % operators.len();
 		let (local_budget, local_tombstone_limit) = self.shared.local_caps(operators.len() as u64);
 		let mut evicted = 0usize;

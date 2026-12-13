@@ -17,22 +17,18 @@ use reifydb_core::{
 use reifydb_value::byte_size::ByteSize;
 use tracing::instrument;
 
-use crate::resident::bucket::{BucketMap, FrozenRows, StandardBucket, write::WriteEntry};
+use crate::resident::bucket::{Bucket, BucketMap, FrozenRows, StandardBucket, write::WriteEntry};
 
 impl BucketMap {
 	pub fn dirty_count(&self) -> usize {
-		self.buckets.values().map(|bucket| bucket.dirty_len()).sum()
-	}
-
-	pub fn dirty_footprint(&self) -> ByteSize {
-		self.buckets
-			.values()
-			.fold(ByteSize::ZERO, |total, bucket| total.saturating_add(bucket.dirty_footprint()))
+		self.totals.dirty
 	}
 
 	pub fn settle_flushing(&mut self) {
 		for bucket in self.buckets.values_mut() {
+			let before = bucket.totals();
 			bucket.settle_flushing();
+			self.totals.shift(before, bucket.totals());
 		}
 	}
 
@@ -43,7 +39,9 @@ impl BucketMap {
 			if bytes.as_bytes() == 0 && *tombstones == 0 {
 				break;
 			}
+			let before = bucket.totals();
 			let (count, released) = bucket.evict_clean(bytes, tombstones);
+			self.totals.shift(before, bucket.totals());
 			self.evicted.append(&mut bucket.take_evicted());
 			evicted += count;
 			freed = freed.saturating_add(released);
@@ -59,18 +57,21 @@ impl BucketMap {
 	pub fn forget_groups(&mut self, operator: OperatorId, groups: &[GroupId]) -> (usize, usize, ByteSize) {
 		let (mut entries, mut tombstones, mut freed) = (0usize, 0usize, ByteSize::ZERO);
 		for bucket in self.buckets.values_mut() {
+			let before = bucket.totals();
 			for group in groups {
 				let (e, t, f) = bucket.forget_group(*group);
 				entries += e;
 				tombstones += t;
 				freed = freed.saturating_add(f);
 			}
+			self.totals.shift(before, bucket.totals());
 		}
 		if let Some(queue) = self.buckets.get_mut(&(operator, ForgetPassQueue::ID)) {
 			let queue = queue
 				.as_any_mut()
 				.downcast_mut::<StandardBucket<ForgetPassQueue>>()
 				.expect("a keyspace id must map to exactly one key type");
+			let before = queue.totals();
 			for group in groups {
 				let (e, f) = queue.forget_clean_row(
 					GroupId::ROOT,
@@ -81,6 +82,7 @@ impl BucketMap {
 				entries += e;
 				freed = freed.saturating_add(f);
 			}
+			self.totals.shift(before, queue.totals());
 		}
 		self.buckets.retain(|_, bucket| !bucket.is_empty());
 		(entries, tombstones, freed)
@@ -90,7 +92,9 @@ impl BucketMap {
 	pub fn freeze(&mut self) -> Frozen {
 		let mut frozen = Frozen::default();
 		for ((_, keyspace), bucket) in self.buckets.iter_mut() {
+			let before = bucket.totals();
 			if let Some((rows, count, bytes)) = bucket.freeze() {
+				self.totals.shift(before, bucket.totals());
 				frozen.rows.push((*keyspace, rows));
 				frozen.count += count;
 				frozen.bytes = frozen.bytes.saturating_add(bytes);

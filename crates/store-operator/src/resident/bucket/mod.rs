@@ -43,6 +43,16 @@ pub trait Bucket: Any + Send + Sync {
 
 	fn dirty_footprint(&self) -> ByteSize;
 
+	fn totals(&self) -> BucketTotals {
+		BucketTotals {
+			footprint: self.footprint(),
+			entries: self.len(),
+			tombstones: self.tombstone_len(),
+			dirty: self.dirty_len(),
+			dirty_footprint: self.dirty_footprint(),
+		}
+	}
+
 	fn freeze(&mut self) -> Option<(Box<dyn FrozenRows>, usize, ByteSize)>;
 
 	fn forget_group(&mut self, group: GroupId) -> (usize, usize, ByteSize);
@@ -85,6 +95,7 @@ pub trait Bucket: Any + Send + Sync {
 pub struct BucketMap {
 	buckets: HashMap<(OperatorId, KeyspaceId), Box<dyn Bucket>>,
 	evicted: Vec<WriteEntry>,
+	totals: BucketTotals,
 }
 
 impl BucketMap {
@@ -109,29 +120,28 @@ impl BucketMap {
 	}
 
 	pub fn entry_count(&self) -> usize {
-		self.buckets.values().map(|bucket| bucket.len()).sum()
+		self.totals.entries
 	}
 
 	pub fn tombstone_count(&self) -> usize {
-		self.buckets.values().map(|bucket| bucket.tombstone_len()).sum()
+		self.totals.tombstones
 	}
 
 	pub fn footprint(&self) -> ByteSize {
-		ByteSize::from_bytes(self.buckets.values().map(|bucket| bucket.footprint().as_bytes()).sum())
+		self.totals.footprint
 	}
 
 	pub fn totals(&self) -> BucketTotals {
-		let mut totals = BucketTotals::default();
+		self.totals
+	}
+
+	#[cfg(any(test, reifydb_assertions))]
+	pub fn walked_totals(&self) -> BucketTotals {
+		let mut walked = BucketTotals::default();
 		for bucket in self.buckets.values() {
-			totals.footprint = ByteSize::from_bytes(
-				totals.footprint.as_bytes().saturating_add(bucket.footprint().as_bytes()),
-			);
-			totals.entries += bucket.len();
-			totals.tombstones += bucket.tombstone_len();
-			totals.dirty += bucket.dirty_len();
-			totals.dirty_footprint = totals.dirty_footprint.saturating_add(bucket.dirty_footprint());
+			walked.shift(BucketTotals::default(), bucket.totals());
 		}
-		totals
+		walked
 	}
 }
 
@@ -142,6 +152,19 @@ pub struct BucketTotals {
 	pub tombstones: usize,
 	pub dirty: usize,
 	pub dirty_footprint: ByteSize,
+}
+
+impl BucketTotals {
+	pub fn shift(&mut self, before: Self, after: Self) {
+		self.footprint = self.footprint.saturating_add(after.footprint).saturating_sub(before.footprint);
+		self.entries = self.entries + after.entries - before.entries;
+		self.tombstones = self.tombstones + after.tombstones - before.tombstones;
+		self.dirty = self.dirty + after.dirty - before.dirty;
+		self.dirty_footprint = self
+			.dirty_footprint
+			.saturating_add(after.dirty_footprint)
+			.saturating_sub(before.dirty_footprint);
+	}
 }
 
 #[cfg(test)]
