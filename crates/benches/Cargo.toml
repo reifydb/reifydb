@@ -71,6 +71,10 @@ harness = false
 name = "keyspace_bucket"
 harness = false
 
+[[bench]]
+name = "wal"
+harness = false
+
 [build-dependencies]
 reifydb-build = { workspace = true }
 
