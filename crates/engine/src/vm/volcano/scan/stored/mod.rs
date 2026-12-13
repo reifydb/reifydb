@@ -13,7 +13,6 @@ use reifydb_core::{
 	error::CoreError,
 	interface::catalog::{column::Column, dictionary::Dictionary},
 	internal_error,
-	value::rows::resolved_values,
 };
 use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_transaction::transaction::Transaction;
@@ -23,7 +22,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::Constraint,
-		dictionary::{DictionaryEntryId, DictionaryId},
+		dictionary::DictionaryId,
 		partition::Partition,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
@@ -32,7 +31,9 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::query::QueryContext;
+use crate::vm::volcano::{query::QueryContext, scan::stored::dictionary::DictionaryRead};
+
+mod dictionary;
 
 pub(crate) type Stamps = SmallVec<[Value; OVERLAY_INLINE_CAP]>;
 
@@ -54,15 +55,6 @@ pub(crate) enum ScanEntry {
 struct StoredCheck {
 	name: String,
 	index: u16,
-	storage: ValueType,
-}
-
-struct DictionaryRead {
-	position: usize,
-	index: u16,
-	id: DictionaryId,
-	dictionary: Option<Dictionary>,
-	optional: bool,
 	storage: ValueType,
 }
 
@@ -232,56 +224,6 @@ impl StoredRows {
 				}
 			})
 			.collect())
-	}
-
-	fn decode_dictionaries(
-		&mut self,
-		rx: &mut Transaction<'_>,
-		ctx: &QueryContext,
-		rows: &[Row],
-	) -> Result<Vec<Vec<Value>>, ValueError> {
-		let mut decoded = Vec::with_capacity(self.dictionaries.len());
-		for read in &mut self.dictionaries {
-			let dictionary = match &read.dictionary {
-				Some(dictionary) => dictionary.clone(),
-				None => {
-					let found = ctx.services.catalog.find_dictionary(rx, read.id)?.ok_or_else(
-						|| {
-							internal_error!(
-								"dictionary {:?} of {} is not in the catalog",
-								read.id,
-								self.source
-							)
-						},
-					)?;
-					read.dictionary = Some(found.clone());
-					found
-				}
-			};
-			let slot = RowSlot::Base {
-				base: 0,
-				index: read.index,
-			};
-			let mut distinct: Vec<DictionaryEntryId> = Vec::new();
-			let mut positions: HashMap<u128, usize> = HashMap::new();
-			let picks: Vec<Option<usize>> = rows
-				.iter()
-				.map(|row| {
-					row.dictionary_id(slot).map(|id| {
-						*positions.entry(id.to_u128()).or_insert_with(|| {
-							distinct.push(id);
-							distinct.len() - 1
-						})
-					})
-				})
-				.collect();
-			let found = match distinct.is_empty() {
-				true => Vec::new(),
-				false => rx.get_from_dictionary(&dictionary, &distinct)?,
-			};
-			decoded.push(resolved_values(&dictionary, &distinct, picks, found)?);
-		}
-		Ok(decoded)
 	}
 
 	fn shape(

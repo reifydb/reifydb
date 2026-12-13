@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{ops::Bound, slice, sync::Arc};
+
+use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
+use reifydb_core::{
+	interface::{
+		catalog::queue::{
+			Queue, QueueItemStatus, decode_queue_item_state, decode_queue_partition_counters,
+			encode_queue_item_state, encode_queue_partition_counters,
+		},
+		store::SingleVersionRangeRev,
+	},
+	key::{
+		any::TaggedKey,
+		queue::{QueueDueKey, QueueItemStateKey, QueuePartitionKey},
+		row::RowKey,
+	},
+};
+use reifydb_routine_abi::{context::ProcedureContext, error::RoutineError};
+use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_transaction::{queue::scheduling::partition_counters_page, single::SingleTransaction};
+use reifydb_value::value::{
+	Value, datetime::DateTime, duration::Duration, partition::Partition, queue::claim_count::ClaimCount,
+	row_number::RowNumber,
+};
+use tracing::{debug, instrument};
+
+use crate::procedure::queue::claim::Lease;
+
+const CONTENTION_RETRIES: usize = 3;
+
+pub(crate) fn lease_due_items(
+	ctx: &mut ProcedureContext<'_, '_>,
+	single: &SingleTransaction,
+	queue: &Queue,
+	worker: &str,
+	count_max: ClaimCount,
+	lease_ttl: Duration,
+	now: DateTime,
+) -> Result<Vec<Lease>, RoutineError> {
+	let context = ctx.tx.context().clone();
+	let mut leases = Vec::new();
+	for range in worker_partition_walk(queue, worker) {
+		let mut next = Some(range);
+		while let Some(range) = next {
+			let page = partition_counters_page(&context, single, range)?;
+			for (partition, counters) in page.counters {
+				if leases.len() >= count_max.count() as usize {
+					return Ok(leases);
+				}
+				if counters.depth == 0 {
+					continue;
+				}
+
+				let need = count_max.count() as usize - leases.len();
+				leases.extend(lease_from_partition(
+					ctx, single, queue, partition, need, lease_ttl, now,
+				)?);
+			}
+			next = page.next;
+		}
+	}
+
+	Ok(leases)
+}
+
+fn worker_partition_walk(queue: &Queue, worker: &str) -> [EncodedKeyRange; 2] {
+	#[allow(clippy::disallowed_methods)]
+	let start = Partition::of(&[Value::Utf8(worker.to_string())]);
+	let start_key = QueuePartitionKey::encoded(queue.id, start);
+
+	let mut from_start = QueuePartitionKey::queue_scan(queue.id).encode();
+	let mut wrapped = from_start.clone();
+	from_start.start = Bound::Included(start_key.clone());
+	wrapped.end = Bound::Excluded(start_key);
+	[from_start, wrapped]
+}
+
+fn lease_from_partition(
+	ctx: &mut ProcedureContext<'_, '_>,
+	single: &SingleTransaction,
+	queue: &Queue,
+	partition: Partition,
+	need: usize,
+	lease_ttl: Duration,
+	now: DateTime,
+) -> Result<Vec<Lease>, RoutineError> {
+	let context = ctx.tx.context().clone();
+	for _ in 0..=CONTENTION_RETRIES {
+		let candidates = due_candidates(&context, single, queue, partition, now, need)?;
+		if candidates.is_empty() {
+			return Ok(Vec::new());
+		}
+
+		let readable = readable_candidates(ctx, queue, &candidates)?;
+		if readable.is_empty() {
+			return Ok(Vec::new());
+		}
+
+		let leases = lease_candidates(&context, single, queue, partition, &readable, lease_ttl, now)?;
+		if !leases.is_empty() {
+			return Ok(leases);
+		}
+	}
+
+	Ok(Vec::new())
+}
+
+fn readable_candidates(
+	ctx: &mut ProcedureContext<'_, '_>,
+	queue: &Queue,
+	candidates: &[RowNumber],
+) -> Result<Vec<RowNumber>, RoutineError> {
+	let keys: Vec<TaggedKey> = candidates.iter().map(|row| RowKey::new(queue.id, *row).into()).collect();
+	let stored = ctx.tx.get(&keys)?;
+	let mut readable = Vec::with_capacity(candidates.len());
+	for (row, stored) in candidates.iter().zip(stored) {
+		if stored.is_some() {
+			readable.push(*row);
+		} else {
+			debug!(
+				queue = queue.id.0,
+				item = row.0,
+				"the item row is not visible to this claim yet; leaving it for a later one"
+			);
+		}
+	}
+
+	Ok(readable)
+}
+
+#[instrument(name = "queue::claim::scan", level = "trace", skip_all, fields(queue = queue.id.0, partition = partition.0))]
+fn due_candidates(
+	context: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+	queue: &Queue,
+	partition: Partition,
+	now: DateTime,
+	need: usize,
+) -> Result<Vec<RowNumber>, RoutineError> {
+	let store = single.read_store();
+	let batch = SingleVersionRangeRev::range_rev_batch(
+		&store,
+		context,
+		QueueDueKey::partition_scan(queue.id, partition).encode(),
+		need as u64,
+	)?;
+
+	Ok(batch.items
+		.iter()
+		.filter_map(|item| QueueDueKey::decode(&item.key))
+		.take_while(|due| due.due <= now)
+		.map(|due| due.row)
+		.collect())
+}
+
+fn lease_candidates(
+	context: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+	queue: &Queue,
+	partition: Partition,
+	candidates: &[RowNumber],
+	lease_ttl: Duration,
+	now: DateTime,
+) -> Result<Vec<Lease>, RoutineError> {
+	let lock_key = QueuePartitionKey::new(queue.id, partition);
+	let mut tx = single.begin_command_ranged(
+		context,
+		[&lock_key.encode()],
+		vec![
+			QueueItemStateKey::partition_scan(queue.id, partition).encode(),
+			QueueDueKey::partition_scan(queue.id, partition).encode(),
+		],
+	)?;
+
+	let mut keys: Vec<TaggedKey> =
+		candidates.iter().map(|row| QueueItemStateKey::new(queue.id, partition, *row).into()).collect();
+	keys.push(lock_key.clone().into());
+	tx.get(&keys)?;
+
+	let mut leases = Vec::new();
+	for row in candidates {
+		let state_key = QueueItemStateKey::new(queue.id, partition, *row);
+		let Some(stored) = tx.get(slice::from_ref(&state_key))?.remove(0) else {
+			continue;
+		};
+		let Some(mut state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
+			continue;
+		};
+		if state.status != QueueItemStatus::Ready || state.due() > now {
+			continue;
+		}
+
+		let due = state.due();
+		let deadline = now.add_duration(&lease_ttl)?;
+
+		state.status = QueueItemStatus::Leased;
+		state.attempt += 1;
+		state.lease_deadline = Some(deadline);
+
+		tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
+		tx.remove(slice::from_ref(&QueueDueKey::new(queue.id, partition, due, *row)))?;
+
+		leases.push(Lease {
+			partition,
+			row: *row,
+			attempt: state.attempt,
+			deadline,
+		});
+	}
+
+	if !leases.is_empty() {
+		let mut counters = tx
+			.get(slice::from_ref(&lock_key))?
+			.remove(0)
+			.map(|stored| decode_queue_partition_counters(EncodedPodRow::view(&stored.bytes)))
+			.unwrap_or_default();
+		counters.depth = counters.depth.saturating_sub(leases.len() as u64);
+		counters.in_flight += leases.len() as u64;
+		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
+	}
+
+	tx.commit()?;
+
+	Ok(leases)
+}

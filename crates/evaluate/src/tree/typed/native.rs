@@ -21,7 +21,7 @@ use reifydb_value::{
 };
 
 use crate::tree::{
-	eval::arith::Whole,
+	eval::arith::whole::Whole,
 	typed::{Eval, Typed, compared},
 };
 

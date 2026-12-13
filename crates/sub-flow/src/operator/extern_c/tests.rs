@@ -5,7 +5,7 @@ use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_sdk::flow::operator::extern_c::wire::state::ExternCStateUsage;
 use reifydb_value::value::{Value, value_type::ValueType};
 
-use super::{check_row, sample_from_usage};
+use super::{output::check_row, sample_from_usage};
 
 #[test]
 fn host_sample_decode_keeps_the_row_number_cache_off_the_state_total() {

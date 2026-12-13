@@ -1,61 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::plan::logical::create::node::{
-	CreateDeferredViewNode, CreateDeferredWindowedViewGroupNode, CreateDictionaryNode, CreateEventNode,
-	CreateMigrationNode, CreateNamespaceNode, CreateProcedureNode, CreateQueueNode, CreateRelationshipNode,
-	CreateRemoteNamespaceNode, CreateRingBufferNode, CreateSequenceNode, CreateSeriesNode, CreateSinkNode,
-	CreateSourceNode, CreateSumTypeNode, CreateTableNode, CreateTestNode, CreateTransactionalViewNode,
-};
-pub(crate) mod control;
-
-use crate::plan::logical::{
-	alter::remote_namespace::AlterRemoteNamespaceNode,
-	create::node::CreateBindingNode,
-	drop::node::{
-		DropBindingNode, DropDictionaryNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
-		DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode, DropSinkNode, DropSourceNode,
-		DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode, DropWindowedViewGroupNode,
-	},
-	mutate::node::{
-		DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
-		InsertRingBufferNode, InsertSeriesNode, InsertTableNode, UpdateRingBufferNode, UpdateSeriesNode,
-		UpdateTableNode,
-	},
-	security::{
-		AlterAuthenticationMethodNode, AlterIdentityNode, AlterPolicyNode, CreateAuthenticationMethodNode,
-		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
-		CreateRoleNode, DropAuthenticationMethodNode, DropAuthenticationNode, DropIdentityAttributeNode,
-		DropIdentityNode, DropPolicyNode, DropRoleNode, GrantNode, RevokeNode,
-	},
-};
-pub(crate) mod compile;
-pub(crate) mod security;
-
-pub mod alter;
-pub mod append;
-pub mod authentication_method;
-pub mod create;
-pub mod drop;
-pub mod function;
-pub mod mutate;
-pub mod operator_with;
-pub mod partition_predicate;
-pub mod query;
-pub mod reserved;
-pub mod resolver;
-pub mod row_predicate;
-pub mod scripting;
-pub mod series_predicate;
-pub mod time_domain;
-pub mod tree;
-pub mod variable;
-
-use std::{
-	cell::Cell,
-	fmt,
-	fmt::{Display, Formatter},
-};
+use std::cell::Cell;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use query::window::WindowNode;
@@ -88,11 +34,59 @@ use tracing::instrument;
 use crate::{
 	nodes::TakeLimit,
 	plan::logical::{
-		alter::table::AlterTableNode,
+		alter::{remote_namespace::AlterRemoteNamespaceNode, table::AlterTableNode},
 		control::{AssignNode, ConditionalNode, DeclareNode, DefineClosureNode, ForNode, LoopNode, WhileNode},
-		create::node::{IndexColumn, MigrateNode, PrimaryKeyColumn, RollbackMigrationNode, RunTestsNode},
+		create::node::{
+			CreateBindingNode, CreateDeferredViewNode, CreateDeferredWindowedViewGroupNode,
+			CreateDictionaryNode, CreateEventNode, CreateMigrationNode, CreateNamespaceNode,
+			CreateProcedureNode, CreateQueueNode, CreateRelationshipNode, CreateRemoteNamespaceNode,
+			CreateRingBufferNode, CreateSequenceNode, CreateSeriesNode, CreateSinkNode, CreateSourceNode,
+			CreateSumTypeNode, CreateTableNode, CreateTestNode, CreateTransactionalViewNode, IndexColumn,
+			MigrateNode, PrimaryKeyColumn, RollbackMigrationNode, RunTestsNode,
+		},
+		drop::node::{
+			DropBindingNode, DropDictionaryNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
+			DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode, DropSinkNode,
+			DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
+			DropWindowedViewGroupNode,
+		},
+		mutate::node::{
+			DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
+			InsertRingBufferNode, InsertSeriesNode, InsertTableNode, UpdateRingBufferNode,
+			UpdateSeriesNode, UpdateTableNode,
+		},
+		security::{
+			AlterAuthenticationMethodNode, AlterIdentityNode, AlterPolicyNode,
+			CreateAuthenticationMethodNode, CreateAuthenticationNode, CreateIdentityAttributeNode,
+			CreateIdentityNode, CreatePolicyNode, CreateRoleNode, DropAuthenticationMethodNode,
+			DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode,
+			DropRoleNode, GrantNode, RevokeNode,
+		},
 	},
 };
+
+pub mod alter;
+pub mod append;
+pub mod authentication_method;
+pub(crate) mod compile;
+pub(crate) mod control;
+pub mod create;
+mod display;
+pub mod drop;
+pub mod function;
+pub mod mutate;
+pub mod operator_with;
+pub mod partition_predicate;
+pub mod query;
+pub mod reserved;
+pub mod resolver;
+pub mod row_predicate;
+pub mod scripting;
+pub(crate) mod security;
+pub mod series_predicate;
+pub mod time_domain;
+pub mod tree;
+pub mod variable;
 
 pub(crate) struct Compiler<'bump> {
 	pub catalog: Catalog,
@@ -255,29 +249,10 @@ pub enum LetValue<'bump> {
 	EmptyFrame,
 }
 
-impl<'bump> Display for LetValue<'bump> {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			LetValue::Expression(expr) => write!(f, "{}", expr),
-			LetValue::Statement(plans) => write!(f, "Statement({} plans)", plans.len()),
-			LetValue::EmptyFrame => write!(f, "EmptyFrame"),
-		}
-	}
-}
-
 #[derive(Debug)]
 pub enum AssignValue<'bump> {
 	Expression(Expression),
 	Statement(BumpVec<'bump, LogicalPlan<'bump>>),
-}
-
-impl<'bump> Display for AssignValue<'bump> {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			AssignValue::Expression(expr) => write!(f, "{}", expr),
-			AssignValue::Statement(plans) => write!(f, "Statement({} plans)", plans.len()),
-		}
-	}
 }
 
 #[derive(Debug)]

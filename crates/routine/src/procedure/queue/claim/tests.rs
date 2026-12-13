@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use super::{Payload, resolve_dictionary};
+use super::{columns::resolve_dictionary, payload::Payload};
 
 #[test]
 fn claim_of_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {

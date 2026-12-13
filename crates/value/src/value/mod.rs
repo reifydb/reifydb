@@ -1,51 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use serde::{Deserialize, Serialize};
-
-use crate::{
-	error::{TypeError, ValueError},
-	fragment::Fragment,
-};
-pub mod as_string;
-pub mod blob;
-pub mod boolean;
-pub mod constraint;
-pub mod date;
-pub mod datetime;
-pub mod decimal;
-pub mod dictionary;
-pub mod diff_type;
-pub mod digest;
-pub mod duration;
-pub mod enum_variant;
-pub mod ephemeral_subscription;
-pub mod identity;
-pub mod into;
-pub mod is;
-pub mod iso;
-pub mod json;
-pub mod number;
-pub mod ordered_f32;
-pub mod ordered_f64;
-pub mod partition;
-pub mod queue;
-pub mod row_number;
-pub mod server;
-pub mod sumtype;
-pub mod system_columns;
-pub mod temporal;
-pub mod time;
-pub mod to_value;
-pub mod try_from;
-pub mod uuid;
-pub mod value_type;
-
-mod any_cell;
-mod display;
-mod literal;
-mod ordering;
-
 use blob::Blob;
 use constraint::scale::Scale;
 use date::Date;
@@ -59,6 +14,7 @@ use ethnum::I256;
 use identity::IdentityId;
 use ordered_f32::OrderedF32;
 use ordered_f64::OrderedF64;
+use serde::{Deserialize, Serialize};
 use time::Time;
 use uuid::{Uuid4, Uuid7};
 use value_type::{
@@ -66,6 +22,45 @@ use value_type::{
 	interned::{TypeEntry, TypeRef},
 	type_spec::TypeSpec,
 };
+
+mod any_cell;
+pub mod as_string;
+pub mod blob;
+pub mod boolean;
+pub mod constraint;
+pub mod date;
+pub mod datetime;
+pub mod decimal;
+pub mod dictionary;
+pub mod diff_type;
+pub mod digest;
+mod display;
+pub mod duration;
+pub mod enum_variant;
+pub mod ephemeral_subscription;
+mod fit;
+pub mod identity;
+pub mod into;
+pub mod is;
+pub mod iso;
+pub mod json;
+mod literal;
+pub mod number;
+pub mod ordered_f32;
+pub mod ordered_f64;
+mod ordering;
+pub mod partition;
+pub mod queue;
+pub mod row_number;
+pub mod server;
+pub mod sumtype;
+pub mod system_columns;
+pub mod temporal;
+pub mod time;
+pub mod to_value;
+pub mod try_from;
+pub mod uuid;
+pub mod value_type;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Value {
@@ -168,85 +163,6 @@ impl Value {
 	pub fn none_of(ty: ValueType) -> Self {
 		Value::None {
 			inner: ty,
-		}
-	}
-
-	pub fn adopt(self, slot: &ValueType) -> Result<Value, ValueError> {
-		Ok(match (self, slot) {
-			(
-				Value::None {
-					inner: ValueType::Any,
-				},
-				_,
-			) => Value::none_of(*slot),
-			(value @ (Value::List(..) | Value::Record(..) | Value::Tuple(..)), _)
-				if !value.adoptable(slot) =>
-			{
-				value
-			}
-			(Value::List(items, _), ValueType::List(slot_element)) => {
-				let element = slot_element.spec().value_type;
-				Value::List(
-					items.into_iter().map(|item| item.adopt(&element)).collect::<Result<_, _>>()?,
-					*slot_element,
-				)
-			}
-			(Value::Record(fields, _), ValueType::Record(slot_fields)) => Value::Record(
-				fields.into_iter()
-					.zip(slot_fields.fields())
-					.map(|((name, value), (_, spec))| Ok((name, value.adopt(&spec.value_type)?)))
-					.collect::<Result<_, ValueError>>()?,
-				*slot_fields,
-			),
-			(Value::Tuple(items, _), ValueType::Tuple(slot_elements)) => Value::Tuple(
-				items.into_iter()
-					.zip(slot_elements.elements())
-					.map(|(item, spec)| item.adopt(&spec.value_type))
-					.collect::<Result<_, _>>()?,
-				*slot_elements,
-			),
-			(
-				Value::Decimal(decimal),
-				ValueType::Decimal {
-					precision,
-					scale,
-				},
-			) => Value::Decimal(decimal.fits(precision.value(), scale.value()).ok_or_else(|| {
-				ValueError::from(TypeError::NumberOutOfRange {
-					target: *slot,
-					fragment: Fragment::None,
-					descriptor: None,
-				})
-			})?),
-			(value, _) => value,
-		})
-	}
-
-	fn adoptable(&self, slot: &ValueType) -> bool {
-		match (self, slot) {
-			(
-				Value::None {
-					inner: ValueType::Any,
-				},
-				_,
-			) => true,
-			(Value::List(items, _), ValueType::List(element)) => {
-				let element = element.spec().value_type;
-				items.iter().all(|item| item.adoptable(&element))
-			}
-			(Value::Record(fields, _), ValueType::Record(specs)) => {
-				let specs = specs.fields();
-				fields.len() == specs.len()
-					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
-						name == declared_name && value.adoptable(&spec.value_type)
-					})
-			}
-			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
-				let specs = specs.elements();
-				items.len() == specs.len()
-					&& items.iter().zip(specs).all(|(item, spec)| item.adoptable(&spec.value_type))
-			}
-			(value, slot) => value.fits(slot),
 		}
 	}
 
@@ -440,43 +356,6 @@ impl Value {
 }
 
 impl Value {
-	pub fn fits(&self, declared: &ValueType) -> bool {
-		match (self, declared) {
-			(
-				Value::Decimal(_),
-				ValueType::Decimal {
-					..
-				},
-			) => true,
-			(Value::List(items, _), ValueType::List(spec)) => {
-				let spec = spec.spec();
-				items.iter().all(|item| item.fits_spec(&spec))
-			}
-			(Value::Record(fields, _), ValueType::Record(specs)) => {
-				let specs = specs.fields();
-				fields.len() == specs.len()
-					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
-						name == declared_name && value.fits_spec(spec)
-					})
-			}
-			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
-				let specs = specs.elements();
-				items.len() == specs.len()
-					&& items.iter().zip(specs).all(|(item, spec)| item.fits_spec(spec))
-			}
-			_ => self.get_type() == *declared,
-		}
-	}
-
-	fn fits_spec(&self, spec: &TypeSpec) -> bool {
-		match self {
-			Value::None {
-				..
-			} => spec.optional,
-			value => value.fits(&spec.value_type),
-		}
-	}
-
 	pub fn get_type(&self) -> ValueType {
 		match self {
 			Value::None {

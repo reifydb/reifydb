@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::cmp::Ordering;
-
 use reifydb_core::{
 	error::CoreError, expression::compound::PrefixOperator, internal_error, value::arith::context::ArithContext,
 };
@@ -19,17 +17,23 @@ use reifydb_value::{
 		is::IsNumber,
 		number::{
 			promote::Promote,
-			safe::{
-				add::SafeAdd, convert::SafeConvert, div::SafeDiv, mul::SafeMul,
-				remainder::SafeRemainder, sub::SafeSub,
-			},
+			safe::{add::SafeAdd, div::SafeDiv, mul::SafeMul, remainder::SafeRemainder, sub::SafeSub},
 		},
 		to_value::ToValue,
 		value_type::ValueType,
 	},
 };
 
-use crate::tree::cell::{Shape, conforms};
+use crate::tree::{
+	cell::{Shape, conforms},
+	eval::arith::{
+		operand::{Answer, Operand},
+		whole::Whole,
+	},
+};
+
+mod operand;
+pub(crate) mod whole;
 
 type Run = fn(
 	&ArithContext,
@@ -55,158 +59,6 @@ pub(crate) enum Arith {
 		left: ValueType,
 		right: ValueType,
 	},
-}
-
-trait Operand: Sized {
-	fn of(value: &Value, declared: &ValueType) -> Option<Self>;
-}
-
-macro_rules! impl_operand {
-	($($variant:ident => $native:ty),* $(,)?) => {
-		$(
-			impl Operand for $native {
-				fn of(value: &Value, _declared: &ValueType) -> Option<Self> {
-					match value {
-						Value::$variant(value) => Some(*value),
-						_ => None,
-					}
-				}
-			}
-		)*
-	};
-}
-
-impl_operand!(
-	Int8 => i8,
-	Int16 => i16,
-	Int32 => i32,
-	Int64 => i64,
-	Int128 => i128,
-	Uint8 => u8,
-	Uint16 => u16,
-	Uint32 => u32,
-	Uint64 => u64,
-	Uint128 => u128,
-);
-
-impl Operand for f32 {
-	fn of(value: &Value, _declared: &ValueType) -> Option<Self> {
-		match value {
-			Value::Float32(value) => Some(value.value()),
-			_ => None,
-		}
-	}
-}
-
-impl Operand for f64 {
-	fn of(value: &Value, _declared: &ValueType) -> Option<Self> {
-		match value {
-			Value::Float64(value) => Some(value.value()),
-			_ => None,
-		}
-	}
-}
-
-impl Operand for Decimal {
-	fn of(value: &Value, declared: &ValueType) -> Option<Self> {
-		match (value, declared) {
-			(
-				Value::Decimal(value),
-				ValueType::Decimal {
-					precision,
-					scale,
-				},
-			) => Some(value.fits(precision.value(), scale.value()).unwrap_or_else(|| value.clone())),
-			_ => None,
-		}
-	}
-}
-
-trait Answer: Sized {
-	fn answer(
-		self,
-		arith: &ArithContext,
-		target: &ValueType,
-		fragment: &Fragment,
-	) -> Result<Option<Value>, ValueError>;
-}
-
-macro_rules! impl_wide_answer {
-	($wide:ty, $own:ident, [$($variant:ident => $native:ty),* $(,)?]) => {
-		impl Answer for $wide {
-			fn answer(
-				self,
-				_arith: &ArithContext,
-				target: &ValueType,
-				_fragment: &Fragment,
-			) -> Result<Option<Value>, ValueError> {
-				Ok(match target {
-					ValueType::$own => Some(Value::$own(self)),
-					$(
-						ValueType::$variant => {
-							Some(Value::$variant(<$wide as SafeConvert<$native>>::saturating_convert(self)))
-						}
-					)*
-					_ => None,
-				})
-			}
-		}
-	};
-}
-
-impl_wide_answer!(i128, Int128, [
-	Int8 => i8,
-	Int16 => i16,
-	Int32 => i32,
-	Int64 => i64,
-	Uint8 => u8,
-	Uint16 => u16,
-	Uint32 => u32,
-	Uint64 => u64,
-	Uint128 => u128,
-]);
-
-impl_wide_answer!(u128, Uint128, [
-	Int8 => i8,
-	Int16 => i16,
-	Int32 => i32,
-	Int64 => i64,
-	Int128 => i128,
-	Uint8 => u8,
-	Uint16 => u16,
-	Uint32 => u32,
-	Uint64 => u64,
-]);
-
-impl Answer for f64 {
-	fn answer(
-		self,
-		_arith: &ArithContext,
-		target: &ValueType,
-		_fragment: &Fragment,
-	) -> Result<Option<Value>, ValueError> {
-		Ok(match target {
-			ValueType::Float64 => Some(self.to_value()),
-			_ => None,
-		})
-	}
-}
-
-impl Answer for Decimal {
-	fn answer(
-		self,
-		arith: &ArithContext,
-		target: &ValueType,
-		fragment: &Fragment,
-	) -> Result<Option<Value>, ValueError> {
-		if !matches!(target, ValueType::Decimal { .. }) {
-			return Ok(None);
-		}
-		Ok(Some(match arith.fit_family(self, target, || fragment.clone())? {
-			Some(fitted) => Value::Decimal(fitted),
-			None => Value::none(),
-		}))
-	}
 }
 
 fn operand<T: Operand>((value, declared): (&Value, &ValueType)) -> Option<Option<T>> {
@@ -619,47 +471,6 @@ pub(crate) fn prefix_value(
 		},
 		_ => return Ok(None),
 	}))
-}
-
-pub(crate) enum Whole {
-	Signed(i128),
-	Unsigned(u128),
-}
-
-impl Whole {
-	fn of(value: &Value, shape: &Shape) -> Option<Self> {
-		let Shape::Typed(declared) = shape else {
-			return None;
-		};
-		Some(match (value, declared) {
-			(Value::Int8(value), ValueType::Int8) => Whole::Signed(i128::from(*value)),
-			(Value::Int16(value), ValueType::Int16) => Whole::Signed(i128::from(*value)),
-			(Value::Int32(value), ValueType::Int32) => Whole::Signed(i128::from(*value)),
-			(Value::Int64(value), ValueType::Int64) => Whole::Signed(i128::from(*value)),
-			(Value::Int128(value), ValueType::Int128) => Whole::Signed(*value),
-			(Value::Uint8(value), ValueType::Uint8) => Whole::Unsigned(u128::from(*value)),
-			(Value::Uint16(value), ValueType::Uint16) => Whole::Unsigned(u128::from(*value)),
-			(Value::Uint32(value), ValueType::Uint32) => Whole::Unsigned(u128::from(*value)),
-			(Value::Uint64(value), ValueType::Uint64) => Whole::Unsigned(u128::from(*value)),
-			(Value::Uint128(value), ValueType::Uint128) => Whole::Unsigned(*value),
-			_ => return None,
-		})
-	}
-
-	pub(crate) fn order(&self, other: &Whole) -> Ordering {
-		match (self, other) {
-			(Whole::Signed(left), Whole::Signed(right)) => left.cmp(right),
-			(Whole::Unsigned(left), Whole::Unsigned(right)) => left.cmp(right),
-			(Whole::Signed(left), Whole::Unsigned(right)) => match u128::try_from(*left) {
-				Ok(left) => left.cmp(right),
-				Err(_) => Ordering::Less,
-			},
-			(Whole::Unsigned(left), Whole::Signed(right)) => match u128::try_from(*right) {
-				Ok(right) => left.cmp(&right),
-				Err(_) => Ordering::Greater,
-			},
-		}
-	}
 }
 
 pub(crate) fn compare_whole(
