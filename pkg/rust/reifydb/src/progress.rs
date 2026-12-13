@@ -11,7 +11,6 @@ use reifydb_core::{
 		ephemeral_subscription::{EphemeralSubscriptionPositionRow, EphemeralSubscriptionPositionSampler},
 		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler, FlowWakeTrigger},
 		lifecycle::LifecycleTrigger,
-		metrics::MetricsTrigger,
 		store_trigger::StoreTrigger,
 	},
 };
@@ -58,10 +57,6 @@ impl<'a> Progress<'a> {
 
 	pub fn lifecycle(&self) -> Option<LifecycleTrigger> {
 		self.db.engine().ioc().resolve::<LifecycleTrigger>().ok()
-	}
-
-	pub fn metrics(&self) -> Option<MetricsTrigger> {
-		self.db.engine().ioc().resolve::<MetricsTrigger>().ok()
 	}
 
 	pub fn store(&self) -> Option<StoreTrigger> {

@@ -6,10 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb_core::{
-	event::EventBus,
-	interface::version::{ComponentType, HasVersion, SystemVersion},
-};
+use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod filter;
 pub mod flush;
@@ -89,19 +86,9 @@ impl MultiStore {
 		MultiStore::Standard(StandardMultiStore::testing_memory())
 	}
 
-	pub fn testing_memory_with_eventbus(event_bus: EventBus) -> Self {
-		MultiStore::Standard(StandardMultiStore::testing_memory_with_eventbus(event_bus))
-	}
-
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn testing_memory_with_persistent_sqlite() -> (Self, SqliteTempPathGuard) {
 		let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
-		(MultiStore::Standard(store), guard)
-	}
-
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn testing_memory_with_persistent_sqlite_with_eventbus(event_bus: EventBus) -> (Self, SqliteTempPathGuard) {
-		let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite_with_eventbus(event_bus);
 		(MultiStore::Standard(store), guard)
 	}
 

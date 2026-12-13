@@ -18,7 +18,6 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	event::EventBus,
 	interface::{
 		catalog::{
 			id::{index::IndexId, object::TableId},
@@ -78,7 +77,6 @@ impl Runner {
 			persistent: None,
 			point: None,
 			range: None,
-			event_bus: EventBus::new(&spawner),
 			spawner,
 			clock: Clock::Real,
 		})

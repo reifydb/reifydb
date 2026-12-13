@@ -280,22 +280,15 @@ fn an_unmanaged_operator_refuses_any_window() {
 }
 
 #[test]
-fn only_an_unmanaged_descriptor_carries_a_reason_and_each_carries_its_class() {
-	// A reason dropped or published for another class makes the census name the wrong owner.
+fn each_descriptor_carries_its_own_class() {
+	// A descriptor carrying another class makes the host mount the operator under the wrong state rules.
 	let unmanaged = create_descriptor::<UnmanagedMount<UnmanagedProbe>>();
 	assert_eq!(OperatorClass::from_u8(unmanaged.class), Some(OperatorClass::Unmanaged));
-	assert!(!unmanaged.unmanaged_because.ptr.is_null());
-	// SAFETY: the reason is non-null and points at a `&'static str` of exactly `len` bytes.
-	let reason =
-		unsafe { std::slice::from_raw_parts(unmanaged.unmanaged_because.ptr, unmanaged.unmanaged_because.len) };
-	assert_eq!(reason, b"frees its own rows");
 	assert_eq!((unmanaged.window.takes_window, unmanaged.window.kinds), (0, 0));
 
 	let managed = create_descriptor::<ManagedMount<ManagedProbe>>();
 	assert_eq!(OperatorClass::from_u8(managed.class), Some(OperatorClass::Managed));
-	assert!(managed.unmanaged_because.ptr.is_null());
 
 	let nostate = create_descriptor::<NostateMount<NostateProbe>>();
 	assert_eq!(OperatorClass::from_u8(nostate.class), Some(OperatorClass::Nostate));
-	assert!(nostate.unmanaged_because.ptr.is_null());
 }

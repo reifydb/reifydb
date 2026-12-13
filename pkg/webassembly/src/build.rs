@@ -97,7 +97,6 @@ impl WasmDB {
 			persistent: None,
 			point: None,
 			range: None,
-			event_bus: eventbus.clone(),
 			spawner: spawner.clone(),
 			clock: clock.clone(),
 		});

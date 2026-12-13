@@ -12,7 +12,6 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	event::EventBus,
 	interface::{
 		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet},
@@ -63,7 +62,6 @@ fn partitioned_rows_route_to_partsource_across_tiers() {
 	let actor_system = ActorSystem::new(pools, Clock::Real);
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
-	let event_bus = EventBus::new(&spawner);
 	let (sqlite_config, _guard) = SqliteConfig::in_memory();
 	let store = StandardMultiStore::new(MultiStoreConfig {
 		commit: CommitStoreConfig {
@@ -72,7 +70,6 @@ fn partitioned_rows_route_to_partsource_across_tiers() {
 		point: Some(MultiPointConfig::testing()),
 		range: Some(MultiRangeConfig::testing()),
 		persistent: Some(PersistentConfig::sqlite(sqlite_config)),
-		event_bus,
 		spawner,
 		clock: Clock::Real,
 	})

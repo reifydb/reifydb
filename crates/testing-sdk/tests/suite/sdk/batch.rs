@@ -95,7 +95,6 @@ impl OperatorMetadata for EmitOpInsert {
 impl MountedOperator for EmitOpInsert {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -173,7 +172,6 @@ impl OperatorMetadata for EmitOpEmpty {
 impl MountedOperator for EmitOpEmpty {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -202,7 +200,6 @@ impl OperatorMetadata for EmitOpUpdate {
 impl MountedOperator for EmitOpUpdate {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -265,7 +262,6 @@ impl OperatorMetadata for EmitOpRemove {
 impl MountedOperator for EmitOpRemove {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -316,7 +312,6 @@ impl OperatorMetadata for EmitOpBig {
 impl MountedOperator for EmitOpBig {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -374,7 +369,6 @@ impl OperatorMetadata for EmitOpOptU64 {
 impl MountedOperator for EmitOpOptU64 {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -444,7 +438,6 @@ impl OperatorMetadata for EmitOpOptStr {
 impl MountedOperator for EmitOpOptStr {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
@@ -514,7 +507,6 @@ impl OperatorMetadata for EmitOpOptBlob {
 impl MountedOperator for EmitOpOptBlob {
 	type Class = Windowed;
 	const WINDOW: WindowRequirements = NO_WINDOW;
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Self)
 	}

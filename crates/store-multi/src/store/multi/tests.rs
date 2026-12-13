@@ -1042,9 +1042,7 @@ fn an_idle_flush_tick_frees_ram_that_claims_filled_to_its_limit() {
 use std::collections::HashMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	event::EventBus, interface::store::MultiVersionGetPrevious, key::row::partitioned::PartitionedRowKey,
-};
+use reifydb_core::{interface::store::MultiVersionGetPrevious, key::row::partitioned::PartitionedRowKey};
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store_commit::{TierBatch, store::CommitStore};
@@ -1089,7 +1087,6 @@ fn store_over_populated_persistent() -> (StandardMultiStore, SqliteTempPathGuard
 	let clock = Clock::testing();
 	let actor_system = ActorSystem::testing(clock.clone());
 	let spawner = actor_system.spawner();
-	let event_bus = EventBus::new(&spawner);
 	let store = StandardMultiStore::new(MultiStoreConfig {
 		commit: CommitStoreConfig {
 			storage: CommitStore::new(),
@@ -1097,7 +1094,6 @@ fn store_over_populated_persistent() -> (StandardMultiStore, SqliteTempPathGuard
 		persistent: Some(PersistentConfig::sqlite(sqlite_config)),
 		point: Some(MultiPointConfig::testing()),
 		range: Some(MultiRangeConfig::testing()),
-		event_bus,
 		spawner,
 		clock,
 	})

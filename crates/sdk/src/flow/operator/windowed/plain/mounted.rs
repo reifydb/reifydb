@@ -73,8 +73,6 @@ where
 		needs_pane: <A::Kinds as KindSet<A>>::ROLLING,
 	};
 
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
-
 	fn sample(&self) -> Option<OperatorSample> {
 		let drops = match (&self.rolling, &self.runner) {
 			(Some(mode), _) => mode.runner.drops(),

@@ -42,7 +42,5 @@ define_event! {
 		pub class: OperatorClass,
 
 		pub window: WindowRequirements,
-
-		pub unmanaged_because: Option<String>,
 	}
 }

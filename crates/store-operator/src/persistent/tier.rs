@@ -16,16 +16,14 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::types::{DropMarker, StagedWrite};
+use crate::types::DropMarker;
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{Applied, FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch},
 };
 
 impl Persistent for PersistentTier {
@@ -233,19 +231,6 @@ impl Checkpoint for PersistentTier {
 	}
 }
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-fn written_bytes(batch: &FlushBatch) -> ByteSize {
-	let total: u64 = batch
-		.writes
-		.iter()
-		.filter_map(|(_, key, write)| match write {
-			StagedWrite::Set(row) => Some(key.as_slice().len() as u64 + row.len() as u64),
-			StagedWrite::Remove => None,
-		})
-		.sum();
-	ByteSize::from_bytes(total)
-}
-
 impl PersistentTier {
 	pub fn forgets_groups(&self) -> bool {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -257,20 +242,15 @@ impl PersistentTier {
 }
 
 impl Apply for PersistentTier {
-	fn apply(&self, batch: &FlushBatch) -> Result<Applied, StoreOperatorError> {
+	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(Applied::default()),
+			PersistentTier::Absent => Ok(()),
 			PersistentTier::Memory(memory) => Apply::apply(memory, batch),
 			PersistentTier::Testing(testing) => Apply::apply(testing, batch),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
-				let rows = batch.writes.len();
-				let bytes = written_bytes(batch);
 				storage.flush_batch(batch);
-				Ok(Applied {
-					rows,
-					bytes,
-				})
+				Ok(())
 			}
 		}
 	}

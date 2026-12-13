@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::event::EventBus;
 use reifydb_runtime::{actor::system::ActorSpawner, context::clock::Clock};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
@@ -15,13 +14,12 @@ pub struct MultiStoreConfig {
 	pub persistent: Option<PersistentConfig>,
 	pub point: Option<MultiPointConfig>,
 	pub range: Option<MultiRangeConfig>,
-	pub event_bus: EventBus,
 	pub spawner: ActorSpawner,
 	pub clock: Clock,
 }
 
 impl MultiStoreConfig {
-	pub fn memory(spawner: ActorSpawner, clock: Clock, event_bus: EventBus) -> Self {
+	pub fn memory(spawner: ActorSpawner, clock: Clock) -> Self {
 		Self {
 			commit: CommitStoreConfig {
 				storage: CommitStore::new(),
@@ -29,14 +27,13 @@ impl MultiStoreConfig {
 			persistent: None,
 			point: None,
 			range: None,
-			event_bus,
 			spawner,
 			clock,
 		}
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn sqlite(persistent: PersistentConfig, spawner: ActorSpawner, clock: Clock, event_bus: EventBus) -> Self {
+	pub fn sqlite(persistent: PersistentConfig, spawner: ActorSpawner, clock: Clock) -> Self {
 		Self {
 			commit: CommitStoreConfig {
 				storage: CommitStore::new(),
@@ -44,7 +41,6 @@ impl MultiStoreConfig {
 			persistent: Some(persistent),
 			point: None,
 			range: None,
-			event_bus,
 			spawner,
 			clock,
 		}

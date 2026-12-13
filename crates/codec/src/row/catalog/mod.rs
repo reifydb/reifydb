@@ -4,7 +4,6 @@
 use std::ops::Deref;
 
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::{TypeError, ValueError},
 	util::cowvec::CowVec,
 };
@@ -106,10 +105,6 @@ impl EncodedCatalogRow {
 
 	pub fn is_empty(&self) -> bool {
 		self.body().is_empty()
-	}
-
-	pub fn byte_size(&self) -> ByteSize {
-		ByteSize::from(self.0.len() as u64)
 	}
 
 	pub fn thaw(self) -> EncodedCatalogRowBuilder {

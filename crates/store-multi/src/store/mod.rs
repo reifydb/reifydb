@@ -11,7 +11,6 @@ use std::{
 
 use reifydb_core::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::store::{EntryKind, WalCheckpoint, storage_key_of},
 	key::any::TaggedKey,
 	lifecycle::floor::FlushFloor,
@@ -111,8 +110,6 @@ pub struct StandardMultiStoreInner {
 	#[allow(dead_code)]
 	pub(crate) flush_floor: Arc<RwLock<Option<Arc<dyn FlushFloor>>>>,
 
-	pub(crate) event_bus: EventBus,
-
 	pub(crate) persistent_probes: AtomicU64,
 	pub(crate) persistent_absent: AtomicU64,
 
@@ -164,7 +161,6 @@ impl StandardMultiStore {
 						wal_checkpoint.clone(),
 						flush_floor.clone(),
 						config.clock.clone(),
-						config.event_bus.clone(),
 					)
 					.with_point(point.clone())
 					.with_range(range.clone()),
@@ -193,7 +189,6 @@ impl StandardMultiStore {
 			row_settings_provider,
 			wal_checkpoint,
 			flush_floor,
-			event_bus: config.event_bus,
 			persistent_probes: AtomicU64::new(0),
 			persistent_absent: AtomicU64::new(0),
 			filter,
@@ -256,10 +251,6 @@ impl StandardMultiStore {
 		&self.commit
 	}
 
-	pub fn event_bus(&self) -> &EventBus {
-		&self.event_bus
-	}
-
 	pub fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		let mut collectors: Vec<Arc<dyn MetricsCollector>> = Vec::new();
 		collectors.push(Arc::new(self.commit.clone()));
@@ -312,7 +303,6 @@ impl StandardMultiStore {
 	pub fn flush_pending_blocking(&self) {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		if let Some(engine) = self.flush_engine.as_ref() {
-			self.event_bus.wait_for_completion();
 			engine.flush_pending();
 		}
 	}
@@ -320,7 +310,6 @@ impl StandardMultiStore {
 	pub fn flush_all_blocking(&self) {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		if let Some(engine) = self.flush_engine.as_ref() {
-			self.event_bus.wait_for_completion();
 			engine.flush_all();
 		}
 	}
@@ -329,7 +318,6 @@ impl StandardMultiStore {
 	pub fn flush_below_blocking(&self, cutoff: CommitVersion) {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		if let Some(engine) = self.flush_engine.as_ref() {
-			self.event_bus.wait_for_completion();
 			engine.flush_below(cutoff);
 		}
 	}
@@ -360,7 +348,6 @@ impl StandardMultiStore {
 		let clock = Clock::testing();
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
-		let event_bus = EventBus::new(&spawner);
 		Self::new(MultiStoreConfig {
 			commit: CommitStoreConfig {
 				storage: CommitStore::new(),
@@ -368,25 +355,6 @@ impl StandardMultiStore {
 			persistent: None,
 			point: None,
 			range: None,
-			event_bus,
-			spawner,
-			clock,
-		})
-		.unwrap()
-	}
-
-	pub fn testing_memory_with_eventbus(event_bus: EventBus) -> Self {
-		let clock = Clock::testing();
-		let actor_system = ActorSystem::testing(clock.clone());
-		let spawner = actor_system.spawner();
-		Self::new(MultiStoreConfig {
-			commit: CommitStoreConfig {
-				storage: CommitStore::new(),
-			},
-			persistent: None,
-			point: None,
-			range: None,
-			event_bus,
 			spawner,
 			clock,
 		})
@@ -409,7 +377,6 @@ impl StandardMultiStore {
 		let clock = Clock::testing();
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
-		let event_bus = EventBus::new(&spawner);
 		let (persistent, guard) = PersistentConfig::sqlite_in_memory();
 		let store = Self::new(MultiStoreConfig {
 			commit: CommitStoreConfig {
@@ -418,28 +385,6 @@ impl StandardMultiStore {
 			persistent: Some(persistent),
 			point: Some(point),
 			range: Some(range),
-			event_bus,
-			spawner,
-			clock,
-		})
-		.unwrap();
-		(store, guard)
-	}
-
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn testing_memory_with_persistent_sqlite_with_eventbus(event_bus: EventBus) -> (Self, SqliteTempPathGuard) {
-		let clock = Clock::testing();
-		let actor_system = ActorSystem::testing(clock.clone());
-		let spawner = actor_system.spawner();
-		let (persistent, guard) = PersistentConfig::sqlite_in_memory();
-		let store = Self::new(MultiStoreConfig {
-			commit: CommitStoreConfig {
-				storage: CommitStore::new(),
-			},
-			persistent: Some(persistent),
-			point: Some(MultiPointConfig::testing()),
-			range: Some(MultiRangeConfig::testing()),
-			event_bus,
 			spawner,
 			clock,
 		})

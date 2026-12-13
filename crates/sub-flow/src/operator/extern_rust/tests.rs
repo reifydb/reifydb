@@ -34,7 +34,7 @@ fn extern_rust_and_extern_c_tags_do_not_accept_each_other() {
 }
 
 #[test]
-fn the_loaded_info_carries_the_descriptor_class_window_and_reason() {
+fn the_loaded_info_carries_the_descriptor_class_and_window() {
 	let window = WindowRequirements {
 		takes_window: true,
 		kinds: &["sliding"],
@@ -51,12 +51,10 @@ fn the_loaded_info_carries_the_descriptor_class_window_and_reason() {
 		output_columns: Vec::new(),
 		class: OperatorClass::Unmanaged,
 		window,
-		unmanaged_because: Some("frees its own rows"),
 	};
 	let info = loaded_info(descriptor, Path::new("/probe.so"));
 	assert_eq!(info.class, OperatorClass::Unmanaged);
 	assert_eq!(info.window, window);
-	assert_eq!(info.unmanaged_because, Some("frees its own rows"));
 }
 
 #[test]

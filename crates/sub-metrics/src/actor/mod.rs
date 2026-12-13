@@ -108,12 +108,6 @@ impl Actor for MetricsFlushActor {
 	fn handle(&self, state: &mut Self::State, msg: Self::Message, ctx: &Context<Self::Message>) -> Directive {
 		match msg {
 			MetricsMessage::Tick(_) => self.handle_tick(state, ctx),
-			MetricsMessage::Flush {
-				waiter,
-			} => {
-				self.flush(state);
-				waiter.notify();
-			}
 			MetricsMessage::RequestExecuted(event) => state.pending.push(event),
 			MetricsMessage::VersionEpochSampled(event) => {
 				if let Some(gauge) = &self.epoch_gauge {

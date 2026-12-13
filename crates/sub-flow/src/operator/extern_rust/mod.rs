@@ -32,7 +32,7 @@ use crate::error::SubFlowError;
 
 pub const EXTERN_RUST_OPERATOR_MAGIC: u32 = 0x5244_424E;
 
-pub const EXTERN_RUST_ABI_TAG: u32 = 0x0309;
+pub const EXTERN_RUST_ABI_TAG: u32 = 0x030a;
 
 pub type ExternRustOperatorCreateFn =
 	fn(OperatorId, &ExtensionParams, &ApplyWith) -> Result<BoxedHostOperator, ValueError>;
@@ -66,7 +66,6 @@ pub struct ExternRustOperatorDescriptor {
 	pub output_columns: Vec<ExternRustOperatorColumn>,
 	pub class: OperatorClass,
 	pub window: WindowRequirements,
-	pub unmanaged_because: Option<&'static str>,
 }
 
 pub fn extern_rust_operator_magic() -> u32 {
@@ -139,7 +138,6 @@ pub struct LoadedExternRustOperatorInfo {
 	pub capabilities: u32,
 	pub class: OperatorClass,
 	pub window: WindowRequirements,
-	pub unmanaged_because: Option<&'static str>,
 }
 
 static GLOBAL_EXTERN_RUST_OPERATOR_LOADER: OnceLock<RwLock<ExternRustOperatorLoader>> = OnceLock::new();
@@ -300,7 +298,6 @@ fn loaded_info(descriptor: ExternRustOperatorDescriptor, path: &Path) -> LoadedE
 		capabilities: descriptor.capabilities,
 		class: descriptor.class,
 		window: descriptor.window,
-		unmanaged_because: descriptor.unmanaged_because,
 	}
 }
 

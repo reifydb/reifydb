@@ -71,9 +71,8 @@ fn a_timeless_row_reads_back_as_absent_not_as_a_real_instant() {
 }
 
 #[test]
-fn byte_size_covers_header_and_body() {
+fn len_covers_header_and_body() {
 	let row = EncodedOperatorRow::new(&[1, 2, 3, 4], DateTime::EPOCH);
-	assert_eq!(row.byte_size().as_bytes(), row.len() as u64);
 	assert_eq!(row.len(), OPERATOR_HEADER_SIZE + row.body().len());
 }
 

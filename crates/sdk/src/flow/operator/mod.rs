@@ -90,8 +90,6 @@ pub trait MountedOperator: Send + Sync + Sized {
 
 	const WINDOW: WindowRequirements;
 
-	const UNMANAGED_BECAUSE: Option<&'static str>;
-
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError>;
 
 	fn apply(&mut self, ctx: &mut impl GuestContext<Self::Class>, change: impl ChangeView) -> Result<(), SdkError>;
@@ -131,8 +129,6 @@ impl<T: ManagedOperator> MountedOperator for ManagedMount<T> {
 		domain: WindowSizeDomain::Time,
 		needs_pane: false,
 	};
-
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
 		with.reject_window()?;
@@ -183,8 +179,6 @@ impl<T: UnmanagedOperator> MountedOperator for UnmanagedMount<T> {
 		needs_pane: false,
 	};
 
-	const UNMANAGED_BECAUSE: Option<&'static str> = Some(T::UNMANAGED_BECAUSE);
-
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
 		with.reject_forget()?;
 		Self::WINDOW.check(with)?;
@@ -230,8 +224,6 @@ impl<T: NostateOperator> MountedOperator for NostateMount<T> {
 		domain: WindowSizeDomain::Time,
 		needs_pane: false,
 	};
-
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
 		if *with != ApplyWith::default() {

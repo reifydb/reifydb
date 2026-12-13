@@ -11,7 +11,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::lifecycle::progress::Progress;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::{common::CommitVersion, default, interface::store::EntryKind};
-use reifydb_core::{event::EventBus, interface::store::WalCheckpoint, lifecycle::floor::FlushFloor};
+use reifydb_core::{interface::store::WalCheckpoint, lifecycle::floor::FlushFloor};
 use reifydb_runtime::{
 	context::clock::Clock,
 	sync::{mutex::Mutex, rwlock::RwLock},
@@ -66,7 +66,6 @@ pub struct FlushEngine {
 	point: Option<MultiPointTier>,
 	range: Option<MultiRangeTier>,
 	clock: Clock,
-	event_bus: EventBus,
 	sweep_lock: Mutex<FlushEngineState>,
 }
 
@@ -94,7 +93,6 @@ impl FlushEngine {
 		checkpoint: Arc<OnceLock<Arc<dyn WalCheckpoint>>>,
 		flush_floor: Arc<RwLock<Option<Arc<dyn FlushFloor>>>>,
 		clock: Clock,
-		event_bus: EventBus,
 	) -> Self {
 		Self {
 			commit,
@@ -105,7 +103,6 @@ impl FlushEngine {
 			point: None,
 			range: None,
 			clock,
-			event_bus,
 			sweep_lock: Mutex::new(FlushEngineState::default()),
 		}
 	}

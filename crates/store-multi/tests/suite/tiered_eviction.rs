@@ -11,7 +11,6 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	event::EventBus,
 	interface::{
 		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet},
@@ -53,7 +52,6 @@ fn store_with_fast_flush() -> (StandardMultiStore, impl Drop) {
 	let actor_system = ActorSystem::new(pools, clock.clone());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
-	let event_bus = EventBus::new(&spawner);
 	let (persistent, guard) = PersistentConfig::sqlite_in_memory();
 	let store = StandardMultiStore::new(MultiStoreConfig {
 		commit: CommitStoreConfig {
@@ -62,7 +60,6 @@ fn store_with_fast_flush() -> (StandardMultiStore, impl Drop) {
 		point: Some(MultiPointConfig::testing()),
 		range: Some(MultiRangeConfig::testing()),
 		persistent: Some(persistent),
-		event_bus,
 		spawner,
 		clock,
 	})

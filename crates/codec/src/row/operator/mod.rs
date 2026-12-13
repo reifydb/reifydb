@@ -3,7 +3,7 @@
 
 use std::ops::Deref;
 
-use reifydb_value::{byte_size::ByteSize, encoding::LeBytes, util::cowvec::CowVec, value::datetime::DateTime};
+use reifydb_value::{encoding::LeBytes, util::cowvec::CowVec, value::datetime::DateTime};
 
 use crate::row::bytes::{EncodedBytes, EncodedRowBuilder, RowBuilder, internal::Internal, read_defined_at};
 
@@ -90,10 +90,6 @@ impl EncodedOperatorRow {
 
 	pub fn is_empty(&self) -> bool {
 		self.body().is_empty()
-	}
-
-	pub fn byte_size(&self) -> ByteSize {
-		ByteSize::from(self.0.len() as u64)
 	}
 }
 

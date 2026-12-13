@@ -76,7 +76,7 @@ impl TestEngineBuilder {
 		let rng = runtime.rng().clone();
 
 		let eventbus = EventBus::new(&spawner);
-		let multi_store = MultiStore::testing_memory_with_eventbus(eventbus.clone());
+		let multi_store = MultiStore::testing_memory();
 		let single_store = SingleStore::testing_memory();
 		let (operator_store, operator_guard) = OperatorStore::testing_memory_with_persistent_sqlite();
 		let wal_config =

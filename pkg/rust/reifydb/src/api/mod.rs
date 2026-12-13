@@ -223,7 +223,6 @@ fn create_memory_store_with(
 		persistent: None,
 		point: None,
 		range: None,
-		event_bus: eventbus.clone(),
 		spawner: spawner.clone(),
 		clock: Clock::Real,
 	});
@@ -289,7 +288,6 @@ fn create_sqlite_store_with(
 		persistent: Some(MultiPersistentConfig::opened(multi_persistent)),
 		point: multi_point,
 		range: multi_range,
-		event_bus: eventbus.clone(),
 		spawner: spawner.clone(),
 		clock: Clock::Real,
 	});

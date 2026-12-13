@@ -6,9 +6,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE};
-use reifydb_core::{
-	common::CommitVersion, event::EventBus, interface::store::WalCheckpoint, lifecycle::floor::FlushFloor,
-};
+use reifydb_core::{common::CommitVersion, interface::store::WalCheckpoint, lifecycle::floor::FlushFloor};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::clock::Clock,
@@ -36,9 +34,8 @@ pub fn sync_persistent_store_with_tiers(
 	let actor_system = ActorSystem::new(pools, clock.clone());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
-	let event_bus = EventBus::new(&spawner);
 	let (persistent, guard) = PersistentConfig::sqlite_in_memory();
-	let mut config = MultiStoreConfig::sqlite(persistent, spawner, clock, event_bus);
+	let mut config = MultiStoreConfig::sqlite(persistent, spawner, clock);
 	config.point = Some(point);
 	config.range = Some(range);
 	let store = StandardMultiStore::new(config).unwrap();

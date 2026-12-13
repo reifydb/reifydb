@@ -32,8 +32,6 @@ type EvictableDrop = Vec<(EncodedKey, CommitVersion)>;
 pub struct EvictedVersion {
 	pub key: EncodedKey,
 	pub version: CommitVersion,
-	pub value_bytes: ByteSize,
-	pub current: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

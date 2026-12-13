@@ -1932,7 +1932,6 @@ fn timer_operators() -> CustomOperators {
 				domain: WindowSizeDomain::Time,
 				needs_pane: false,
 			},
-			unmanaged_because: None,
 		},
 	);
 	map.insert(
@@ -1956,7 +1955,6 @@ fn timer_operators() -> CustomOperators {
 				domain: WindowSizeDomain::Time,
 				needs_pane: false,
 			},
-			unmanaged_because: None,
 		},
 	);
 	CustomOperators::new(map)
@@ -1978,7 +1976,6 @@ fn test_entry(factory: Arc<dyn Fn(OperatorId) -> BoxedHostOperator + Send + Sync
 			domain: WindowSizeDomain::Time,
 			needs_pane: false,
 		},
-		unmanaged_because: None,
 	}
 }
 

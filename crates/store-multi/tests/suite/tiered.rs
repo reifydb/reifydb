@@ -3,7 +3,6 @@
 
 use std::path::Path;
 
-use reifydb_core::event::EventBus;
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::clock::Clock,
@@ -31,7 +30,6 @@ fn test_tiered(path: &Path) {
 			let actor_system = ActorSystem::new(pools, Clock::Real);
 			let spawner = actor_system.spawner();
 			std::mem::forget(actor_system);
-			let event_bus = EventBus::new(&spawner);
 			let (sqlite_config, _guard) = SqliteConfig::in_memory();
 			let sqlite_config = sqlite_config.read_pool_size(read_pool_size);
 			let store = StandardMultiStore::new(MultiStoreConfig {
@@ -41,7 +39,6 @@ fn test_tiered(path: &Path) {
 				point: Some(MultiPointConfig::testing()),
 				range: Some(MultiRangeConfig::testing()),
 				persistent: Some(PersistentConfig::sqlite(sqlite_config)),
-				event_bus,
 				spawner,
 				clock: Clock::Real,
 			})

@@ -10,7 +10,7 @@ use std::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
+use reifydb_value::util::cowvec::CowVec;
 
 const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<CommitVersion>() + size_of::<Value>();
 
@@ -22,10 +22,6 @@ pub(crate) fn entry_bytes(key: &EncodedKey, value: &Value) -> u64 {
 
 pub(crate) fn entry_bytes_with(key_heap: usize, value: &Value) -> u64 {
 	(ENTRY_OVERHEAD + key_heap + value.as_ref().map_or(0, |bytes| bytes.len())) as u64
-}
-
-pub(crate) fn value_bytes_of(value: &Value) -> ByteSize {
-	ByteSize::from_bytes(value.as_ref().map(|v| v.len() as u64).unwrap_or(0))
 }
 
 #[derive(Default)]

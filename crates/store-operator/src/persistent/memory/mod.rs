@@ -40,11 +40,6 @@ impl MemoryPersistent {
 	}
 }
 
-#[instrument(name = "store::operator::persistent::memory::row_bytes", level = "trace", skip_all)]
-fn row_bytes(key: &GroupStateKey, row: &EncodedPodRow) -> u64 {
-	key.as_slice().len() as u64 + row.len() as u64
-}
-
 impl Persistent for MemoryPersistent {
 	#[instrument(name = "store::operator::persistent::memory::metrics_collectors", level = "trace", skip_all)]
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {

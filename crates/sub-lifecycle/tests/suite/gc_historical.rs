@@ -18,7 +18,6 @@ use std::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -29,12 +28,7 @@ use reifydb_core::{
 	},
 	lifecycle::{progress::Progress, task::LifecycleTask},
 };
-use reifydb_runtime::{
-	actor::system::ActorSystem,
-	context::clock::Clock,
-	pool::{PoolConfig, Pools},
-	version_epoch::VersionEpoch,
-};
+use reifydb_runtime::{context::clock::Clock, version_epoch::VersionEpoch};
 use reifydb_store_multi::store::StandardMultiStore;
 use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
@@ -87,13 +81,7 @@ fn value(payload: &str) -> CowVec<u8> {
 }
 
 fn store() -> StandardMultiStore {
-	let pools = Pools::new(PoolConfig::sync_only());
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::new(pools, clock);
-	let spawner = actor_system.spawner();
-	std::mem::forget(actor_system);
-	let event_bus = EventBus::new(&spawner);
-	StandardMultiStore::testing_memory_with_eventbus(event_bus)
+	StandardMultiStore::testing_memory()
 }
 
 /// Writes `versions` successive values for one key, so every version below the newest is superseded.

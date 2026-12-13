@@ -5,7 +5,7 @@ use core::ffi::c_void;
 
 pub const OPERATOR_MAGIC: u32 = 231123;
 
-pub const OPERATOR_ABI_TAG: u32 = 0x2810;
+pub const OPERATOR_ABI_TAG: u32 = 0x2811;
 
 pub type ExternCOperatorCreateFn = extern "C" fn(
 	params: *const u8,

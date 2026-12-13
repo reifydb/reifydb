@@ -67,12 +67,11 @@ fn a_declared_capability_reaches_the_host_through_the_descriptor() {
 }
 
 #[test]
-fn a_windowed_driver_descriptor_carries_its_class_and_window_and_no_reason() {
+fn a_windowed_driver_descriptor_carries_its_class_and_window() {
 	// The host reads only these fields: one left at its default makes CREATE check the wrong class or window.
 	let descriptor = create_descriptor::<PlainDriver<TestVolume>>();
 
 	assert_eq!(OperatorClass::from_u8(descriptor.class), Some(OperatorClass::Windowed));
-	assert!(descriptor.unmanaged_because.ptr.is_null());
 	assert_eq!(descriptor.window.takes_window, 1);
 	assert_eq!(
 		WindowRequirements::kinds_from_bitmask(descriptor.window.kinds),

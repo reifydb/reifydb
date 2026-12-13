@@ -27,7 +27,7 @@ use crate::{
 		FILTER_KEYS, FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, invalidate_flushed, staged_hash,
 		staged_write, state_hash,
 	},
-	types::{Applied, FlushBatch},
+	types::FlushBatch,
 };
 
 impl Resident {
@@ -276,7 +276,7 @@ impl Resident {
 	}
 
 	#[instrument(name = "store::operator::resident::persist", level = "debug", skip_all)]
-	fn persist(&self, batch: &Arc<FlushBatch>) -> Result<Applied, StoreOperatorError> {
+	fn persist(&self, batch: &Arc<FlushBatch>) -> Result<(), StoreOperatorError> {
 		#[cfg(test)]
 		{
 			let interlock = self.shared.persist_interlock.lock().take();
@@ -307,7 +307,7 @@ impl Resident {
 					)
 				});
 		}
-		let applied = Apply::apply(&sinks.persistent, batch)?;
+		Apply::apply(&sinks.persistent, batch)?;
 		if let Some(through) = batch.through {
 			self.checkpoint()
 				.expect(
@@ -326,7 +326,7 @@ impl Resident {
 			&batch.writes.iter().map(|(operator, key, _)| staged_hash(*operator, key)).collect::<Vec<_>>(),
 		);
 		invalidate_flushed(&sinks.range, batch);
-		Ok(applied)
+		Ok(())
 	}
 
 	#[instrument(name = "store::operator::resident::settle", level = "debug", skip_all)]

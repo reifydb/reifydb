@@ -142,9 +142,10 @@ fn a_chunked_remove_leaves_the_same_rows_and_tallies_as_one_pass() {
 	chunked_evicted.sort_by(|left, right| left.key.cmp(&right.key));
 	single_evicted.sort_by(|left, right| left.key.cmp(&right.key));
 	assert_eq!(chunked_evicted.len(), single_evicted.len());
-	assert!(chunked_evicted.iter().zip(&single_evicted).all(|(left, right)| left.key == right.key
-		&& left.version == right.version
-		&& left.current == right.current));
+	assert!(chunked_evicted
+		.iter()
+		.zip(&single_evicted)
+		.all(|(left, right)| left.key == right.key && left.version == right.version));
 	assert_eq!(chunked_emptied, single_emptied);
 	assert_eq!(chunked.tallies(), single.tallies(), "chunked removal must leave the same byte and key tallies");
 	assert_eq!(chunked.get(&key(42), CommitVersion(9)), single.get(&key(42), CommitVersion(9)));

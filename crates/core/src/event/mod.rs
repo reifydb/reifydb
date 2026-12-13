@@ -28,9 +28,6 @@ pub mod operator;
 #[macro_use]
 pub mod r#macro;
 pub mod metric;
-pub mod procedure;
-pub mod row;
-pub mod store;
 pub mod transaction;
 
 pub trait Event: Any + Send + Sync + Clone + 'static {

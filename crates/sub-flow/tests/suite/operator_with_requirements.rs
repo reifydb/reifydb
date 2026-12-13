@@ -362,14 +362,14 @@ fn nostate_managed_and_unmanaged_probes_each_publish_takes_window_false() {
 }
 
 #[test]
-fn only_an_unmanaged_operator_reaches_the_library_with_its_reason() {
-	// a reason lost on the way, or one published for another class, makes the census name the wrong owner
+fn each_operator_reaches_the_library_with_its_own_class() {
+	// an operator published under another class makes create check it against the wrong requirements
 	let db = memory();
 	let library = db.engine().operator_store();
-	let published = |name: &str| library.get(name).map(|info| (info.class, info.unmanaged_because));
-	assert_eq!(published("unmanaged_probe"), Some((OperatorClass::Unmanaged, Some("test operator".to_string()))));
-	assert_eq!(published("managed_probe"), Some((OperatorClass::Managed, None)));
-	assert_eq!(published("nostate_probe"), Some((OperatorClass::Nostate, None)));
+	let published = |name: &str| library.get(name).map(|info| info.class);
+	assert_eq!(published("unmanaged_probe"), Some(OperatorClass::Unmanaged));
+	assert_eq!(published("managed_probe"), Some(OperatorClass::Managed));
+	assert_eq!(published("nostate_probe"), Some(OperatorClass::Nostate));
 }
 
 #[reifydb_macro::operator_state]

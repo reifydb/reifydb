@@ -17,7 +17,6 @@ use reifydb_core::{
 };
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_sdk::{
-	common::extern_c::wire::buffer::ExternCBuffer,
 	error::SdkError,
 	flow::{
 		extern_c::wire::schema::ExternCOperatorColumns,
@@ -96,7 +95,6 @@ impl ExternCOperatorLoader {
 				output_columns: (*descriptor_ptr).output_columns,
 				capabilities: (*descriptor_ptr).capabilities,
 				class: (*descriptor_ptr).class,
-				unmanaged_because: (*descriptor_ptr).unmanaged_because,
 				window: (*descriptor_ptr).window,
 				vtable: (*descriptor_ptr).vtable,
 			})
@@ -140,7 +138,6 @@ impl ExternCOperatorLoader {
 				capabilities: descriptor.capabilities,
 				class,
 				window,
-				unmanaged_because: decode_unmanaged_because(&descriptor.unmanaged_because),
 			}
 		};
 
@@ -215,7 +212,6 @@ pub struct LoadedOperatorInfo {
 	pub capabilities: u32,
 	pub class: OperatorClass,
 	pub window: WindowRequirements,
-	pub unmanaged_because: Option<String>,
 }
 
 pub fn decode_class(class: u8) -> Result<OperatorClass, SdkError> {
@@ -236,13 +232,6 @@ pub fn decode_window(window: &ExternCWindowRequirements) -> Result<WindowRequire
 		domain,
 		needs_pane: window.needs_pane != 0,
 	})
-}
-
-/// # Safety
-/// `reason.ptr` must be null, or valid for reads of `reason.len` bytes for the duration of the call.
-pub unsafe fn decode_unmanaged_because(reason: &ExternCBuffer) -> Option<String> {
-	// SAFETY: a non-null pointer is valid for `reason.len` bytes by this function's contract.
-	(!reason.ptr.is_null()).then(|| unsafe { buffer_to_string(reason) })
 }
 
 #[derive(Debug, Clone)]

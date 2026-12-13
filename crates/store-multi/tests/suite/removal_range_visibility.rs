@@ -48,7 +48,6 @@ fn memory_store() -> StandardMultiStore {
 		persistent: None,
 		point: None,
 		range: None,
-		event_bus: reifydb_core::event::EventBus::new(&spawner),
 		spawner,
 		clock: Clock::Real,
 	})

@@ -28,7 +28,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, memory::MemoryPersistent},
-	types::{Applied, FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -296,7 +296,7 @@ impl Checkpoint for TestingPersistent {
 }
 
 impl Apply for TestingPersistent {
-	fn apply(&self, batch: &FlushBatch) -> Result<Applied, StoreOperatorError> {
+	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError> {
 		self.call();
 		let applied = match self.0.hooks.on_apply(batch) {
 			ApplyOutcome::Land => self.0.durable.apply(batch),
@@ -309,15 +309,9 @@ impl Apply for TestingPersistent {
 					bytes: batch.bytes,
 					through: None,
 				};
-				self.0.durable.apply(&torn).map(|_| Applied {
-					rows: batch.writes.len(),
-					bytes: batch.bytes,
-				})
+				self.0.durable.apply(&torn)
 			}
-			ApplyOutcome::Lost => Ok(Applied {
-				rows: batch.writes.len(),
-				bytes: batch.bytes,
-			}),
+			ApplyOutcome::Lost => Ok(()),
 			ApplyOutcome::Err(error) => Err(error),
 		};
 		self.0.hooks.during_apply(batch);

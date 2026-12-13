@@ -39,7 +39,7 @@ use crate::{
 		memory::MemoryPersistent,
 		testing::{PersistentHooks, TestingPersistent},
 	},
-	types::{Applied, FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch},
 };
 
 #[derive(Clone)]
@@ -208,7 +208,7 @@ pub trait Checkpoint: Persistent {
 }
 
 pub trait Apply: Persistent {
-	fn apply(&self, batch: &FlushBatch) -> Result<Applied, StoreOperatorError>;
+	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError>;
 
 	fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError>;
 }

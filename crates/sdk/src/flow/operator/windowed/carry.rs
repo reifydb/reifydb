@@ -249,8 +249,6 @@ where
 		needs_pane: false,
 	};
 
-	const UNMANAGED_BECAUSE: Option<&'static str> = None;
-
 	fn sample(&self) -> Option<OperatorSample> {
 		Some(OperatorSample::default().with_drops(self.runner.drops()))
 	}

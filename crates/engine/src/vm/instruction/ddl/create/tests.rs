@@ -33,7 +33,6 @@ fn managed_library() -> OperatorLibrary {
 			domain: WindowSizeDomain::Time,
 			needs_pane: false,
 		},
-		unmanaged_because: None,
 	});
 	library
 }

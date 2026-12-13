@@ -13,7 +13,6 @@ pub mod evaluate;
 pub mod flow;
 pub mod identifier;
 pub mod lifecycle;
-pub mod metrics;
 pub mod operator;
 pub mod resolved;
 pub mod store;

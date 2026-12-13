@@ -19,7 +19,7 @@ use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVe
 use tracing::instrument;
 
 use crate::{
-	entry::{Value, entry_bytes, entry_bytes_with, value_bytes_of},
+	entry::{Value, entry_bytes, entry_bytes_with},
 	rows::{ActiveRows, ClosedRows, MergedRows, Removed, RowMap, Versions, lookup, tier},
 	storage::{Read, Remove, RowStats, RowTallies, Rows, Write},
 	store::EvictedVersion,
@@ -327,7 +327,7 @@ impl MemoryRows {
 		let _merging = self.merging.lock();
 		let mut active = self.active_write();
 		let mut closed = self.closed.write();
-		let newest: HashMap<&EncodedKey, (CommitVersion, u64)> = dropped
+		let newest: HashMap<&EncodedKey, u64> = dropped
 			.keys()
 			.filter_map(|key| {
 				lookup(
@@ -335,14 +335,12 @@ impl MemoryRows {
 					key,
 					CommitVersion(u64::MAX),
 				)
-				.map(|(version, value)| (key, (version, entry_bytes(key, value))))
+				.map(|(_, value)| (key, entry_bytes(key, value)))
 			})
 			.collect();
 		let record = |removed: &Removed| EvictedVersion {
 			key: removed.key.clone(),
 			version: removed.version,
-			value_bytes: value_bytes_of(&removed.value),
-			current: newest.get(&removed.key).map(|(version, _)| version) == Some(&removed.version),
 		};
 
 		let mut removed = Vec::new();
@@ -361,7 +359,7 @@ impl MemoryRows {
 		let mut emptied = Vec::new();
 		let mut counts = self.counts.lock();
 		for key in dropped.keys() {
-			let before = newest.get(key).map(|(_, bytes)| *bytes);
+			let before = newest.get(key).copied();
 			let after = lookup(
 				iter::once(active.rows()).chain(closed.iter().rev().map(|map| map.rows())),
 				key,

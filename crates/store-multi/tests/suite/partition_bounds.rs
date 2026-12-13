@@ -12,7 +12,6 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	event::EventBus,
 	interface::{
 		catalog::{id::buffer::RingBufferId, storage::StorageId},
 		store::MultiVersionCommit,
@@ -72,7 +71,6 @@ fn flushed_store(partitions: u128, rows: u64) -> (StandardMultiStore, SqliteTemp
 	let actor_system = ActorSystem::new(pools, Clock::Real);
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
-	let event_bus = EventBus::new(&spawner);
 	let (sqlite_config, guard) = SqliteConfig::in_memory();
 	let store = without_wal(
 		StandardMultiStore::new(MultiStoreConfig {
@@ -82,7 +80,6 @@ fn flushed_store(partitions: u128, rows: u64) -> (StandardMultiStore, SqliteTemp
 			point: Some(MultiPointConfig::testing()),
 			range: Some(MultiRangeConfig::testing()),
 			persistent: Some(PersistentConfig::sqlite(sqlite_config)),
-			event_bus,
 			spawner,
 			clock: Clock::Real,
 		})

@@ -12,7 +12,6 @@ use std::{collections::HashMap, slice::from_ref, sync::Arc};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::{
 		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, EntryLayout, MultiVersionGet, classify_key},
@@ -75,7 +74,6 @@ fn store_at(config: SqliteConfig) -> StandardMultiStore {
 	let clock = Clock::testing();
 	let actor_system = ActorSystem::testing(clock.clone());
 	let spawner = actor_system.spawner();
-	let event_bus = EventBus::new(&spawner);
 	std::mem::forget(actor_system);
 	StandardMultiStore::new(MultiStoreConfig {
 		commit: CommitStoreConfig {
@@ -84,7 +82,6 @@ fn store_at(config: SqliteConfig) -> StandardMultiStore {
 		persistent: Some(PersistentConfig::sqlite(config)),
 		point: Some(MultiPointConfig::testing()),
 		range: Some(MultiRangeConfig::testing()),
-		event_bus,
 		spawner,
 		clock,
 	})

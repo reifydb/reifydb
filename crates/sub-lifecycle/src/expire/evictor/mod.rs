@@ -5,9 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowFamily};
 use reifydb_core::{
-	event::row::RowsExpiredEvent,
 	interface::{
-		WithEventBus,
 		catalog::{
 			config::{ConfigKey, GetConfig},
 			ringbuffer::EvictionVisibility,
@@ -205,14 +203,6 @@ impl Evictor {
 				"expire tick completed"
 			);
 		}
-		self.engine.event_bus().emit(RowsExpiredEvent::new(
-			stats.objects_scanned,
-			stats.objects_skipped,
-			stats.rows_expired,
-			0,
-			HashMap::new(),
-			HashMap::new(),
-		));
 		state.running = false;
 
 		if budget_exhausted && (tally.backlog > 0 || unvisited_eligible) {

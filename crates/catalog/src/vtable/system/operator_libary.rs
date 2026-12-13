@@ -27,7 +27,6 @@ pub struct OperatorLibraryInfo {
 	pub output_columns: Vec<OperatorLibraryColumnInfo>,
 	pub class: OperatorClass,
 	pub window: WindowRequirements,
-	pub unmanaged_because: Option<String>,
 }
 
 #[derive(Clone)]
@@ -100,7 +99,6 @@ impl EventListener<OperatorLoadedEvent> for OperatorLibraryEventListener {
 				.collect(),
 			class: *event.class(),
 			window: *event.window(),
-			unmanaged_because: event.unmanaged_because().clone(),
 		});
 	}
 }

@@ -20,7 +20,6 @@ use reifydb_core::{
 	key::row::RowKey,
 };
 use reifydb_runtime::{
-	actor::system::ActorSystem,
 	context::{RuntimeContext, transaction::TransactionContext},
 	shutdown::Shutdown,
 };
@@ -127,7 +126,6 @@ fn build_engine(
 			no_wal_checkpoint(),
 			flush_floor_lock,
 			Clock::Real,
-			testing_event_bus(),
 		),
 		guard,
 	)
@@ -141,15 +139,7 @@ fn build_engine_over(persistent: MultiPersistentTier, flush_floor: Option<Commit
 	if let Some(w) = flush_floor {
 		*flush_floor_lock.write() = Some(Arc::new(StaticFlushFloor(w)));
 	}
-	FlushEngine::new(
-		buffer,
-		persistent,
-		persistence_lock,
-		no_wal_checkpoint(),
-		flush_floor_lock,
-		Clock::Real,
-		testing_event_bus(),
-	)
+	FlushEngine::new(buffer, persistent, persistence_lock, no_wal_checkpoint(), flush_floor_lock, Clock::Real)
 }
 
 struct NoWalCheckpoint;
@@ -186,10 +176,6 @@ fn no_wal_checkpoint() -> Arc<OnceLock<Arc<dyn WalCheckpoint>>> {
 	lock
 }
 
-fn testing_event_bus() -> EventBus {
-	EventBus::new(&ActorSystem::testing(Clock::testing()).spawner())
-}
-
 fn build_engine_with_point(
 	persistence: Arc<dyn ObjectPersistence>,
 	flush_floor: CommitVersion,
@@ -209,7 +195,6 @@ fn build_engine_with_point(
 			no_wal_checkpoint(),
 			flush_floor_lock,
 			Clock::Real,
-			testing_event_bus(),
 		)
 		.with_point(Some(point)),
 		guard,
@@ -645,7 +630,6 @@ fn a_sweep_saves_nothing_past_what_the_log_made_durable() {
 		checkpoint_lock,
 		Arc::new(RwLock::new(None)),
 		Clock::Real,
-		testing_event_bus(),
 	);
 	let kind = EntryKind::Source(StorageId::Table(TableId(34)), EntryLayout::Row);
 	let durable = ek("durable");
@@ -762,7 +746,6 @@ fn a_pass_whose_cutoff_falls_mid_way_never_marks_rows_it_did_not_write_as_saved(
 		no_wal_checkpoint(),
 		Arc::new(RwLock::new(Some(flush_floor))),
 		Clock::Real,
-		testing_event_bus(),
 	);
 	let row_kind = EntryKind::Source(StorageId::Table(TableId(33)), EntryLayout::Row);
 	let dict_kind = EntryKind::Multi;

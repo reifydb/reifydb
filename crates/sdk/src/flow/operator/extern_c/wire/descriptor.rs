@@ -34,8 +34,6 @@ pub struct ExternCOperatorDescriptor {
 
 	pub class: u8,
 
-	pub unmanaged_because: ExternCBuffer,
-
 	pub window: ExternCWindowRequirements,
 
 	pub vtable: ExternCOperatorVTable,

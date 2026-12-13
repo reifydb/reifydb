@@ -91,12 +91,6 @@ pub fn classify_slice(slice: &OperatorSlice, existed: &[bool]) -> Vec<OperatorWr
 		.collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Applied {
-	pub rows: usize,
-	pub bytes: ByteSize,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StagedWrite {
 	Set(EncodedPodRow),

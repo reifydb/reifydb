@@ -98,7 +98,6 @@ pub fn create_descriptor<C: MountedOperator + OperatorMetadata + 'static>() -> E
 		output_columns: columns_to_extern_c(C::OUTPUT_COLUMNS),
 		capabilities: to_bitmask(C::CAPABILITIES),
 		class: <C::Class as ClassValue>::CLASS.to_u8(),
-		unmanaged_because: C::UNMANAGED_BECAUSE.map_or(ExternCBuffer::empty(), str_to_buffer),
 		window: window_to_extern_c(C::NAME, C::WINDOW),
 		vtable: create_vtable::<ExternCOperatorAdapter<C>>(),
 	}
