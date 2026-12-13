@@ -25,9 +25,7 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-use crate::vm::volcano::query::QueryContext;
-
-const MAX_BRANCHES: usize = 64;
+use crate::vm::volcano::{branch_count::BranchCount, query::QueryContext};
 
 #[derive(Clone)]
 struct Path {
@@ -45,7 +43,7 @@ pub(crate) struct Inliner<'c, 'r, 'tx> {
 	rx: &'r mut Transaction<'tx>,
 	fragment: Fragment,
 	active: Vec<String>,
-	branches: usize,
+	branches: BranchCount,
 }
 
 impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
@@ -55,7 +53,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			rx,
 			fragment: fragment.clone(),
 			active: Vec::new(),
-			branches: 0,
+			branches: BranchCount::ZERO,
 		}
 	}
 
@@ -325,8 +323,8 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		condition: Expression,
 		path: Path,
 	) -> Result<Option<End>, ValueError> {
-		self.branches += 1;
-		if self.branches > MAX_BRANCHES {
+		self.branches = self.branches.next();
+		if self.branches > BranchCount::MAX {
 			return Ok(None);
 		}
 		let end = match code.get(target - 1) {

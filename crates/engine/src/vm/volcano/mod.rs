@@ -23,6 +23,7 @@ pub mod aggregate;
 pub mod append;
 pub mod apply;
 pub mod assert;
+pub(crate) mod branch_count;
 pub mod changes;
 pub mod compile;
 pub mod distinct;
