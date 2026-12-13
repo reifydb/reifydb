@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ops::Range};
+use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -19,11 +19,14 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
-use reifydb_runtime::actor::{
-	context::Context,
-	system::ActorConfig,
-	timers::TimerHandle,
-	traits::{Actor, Directive},
+use reifydb_runtime::{
+	actor::{
+		context::Context,
+		system::ActorConfig,
+		timers::TimerHandle,
+		traits::{Actor, Directive},
+	},
+	sync::waiter::WaiterHandle,
 };
 use reifydb_store_column::{
 	bucket::{Bucket, bucket_for, is_closed},
@@ -67,6 +70,7 @@ pub struct SeriesMaterializationActor {
 	seal_delay: Duration,
 	merge_buckets: u64,
 	merge_file_delay: Duration,
+	ready: Arc<WaiterHandle>,
 }
 
 #[derive(Clone, Copy)]
@@ -98,7 +102,12 @@ impl SeriesMaterializationActor {
 			seal_delay,
 			merge_buckets,
 			merge_file_delay,
+			ready: Arc::new(WaiterHandle::new()),
 		}
+	}
+
+	pub(crate) fn ready(&self) -> Arc<WaiterHandle> {
+		self.ready.clone()
 	}
 
 	pub fn block_store(&self) -> &ColumnStore {
@@ -419,6 +428,7 @@ impl Actor for SeriesMaterializationActor {
 		);
 		let handle =
 			ctx.schedule_tick(self.tick_interval, |nanos| SeriesMessage::Tick(DateTime::from_nanos(nanos)));
+		self.ready.notify();
 		SeriesMaterializationState {
 			partitions: HashMap::new(),
 			unnamed_files: HashMap::new(),

@@ -31,6 +31,8 @@ use crate::subsystem::{StorageConfig, StorageSubsystem};
 
 #[cfg(feature = "column")]
 const RUN_TIMEOUT: Duration = Duration::from_seconds_const(30);
+#[cfg(feature = "column")]
+const START_TIMEOUT: Duration = Duration::from_seconds_const(30);
 
 #[cfg(feature = "column")]
 fn run(series: &ActorRef<SeriesMessage>) {
@@ -124,7 +126,12 @@ impl SubsystemFactory for StorageSubsystemFactory {
 			self.config.series_merge_buckets,
 			self.config.series_merge_file_delay,
 		);
+		let ready = series_actor.ready();
 		let series = spawner.spawn_coordination("storage-materialize-series", series_actor);
+		assert!(
+			ready.wait_timeout(START_TIMEOUT),
+			"the series materialization actor did not start within {START_TIMEOUT:?}"
+		);
 		let series_ref = series.actor_ref().clone();
 		ioc.register_service::<StoreTrigger>(StoreTrigger::new(move || run(&series_ref)));
 
