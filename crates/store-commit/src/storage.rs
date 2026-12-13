@@ -60,7 +60,6 @@ pub struct RowStats {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RowTallies {
-	pub current_bytes: ByteSize,
-	pub historical_bytes: ByteSize,
-	pub keys: u64,
+	pub resident_bytes: ByteSize,
+	pub resident_entries: u64,
 }

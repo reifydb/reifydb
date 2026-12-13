@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
+use reifydb_core::common::CommitVersion;
 use reifydb_runtime::sync::{
 	mutex::Mutex,
 	rwlock::{RwLock, RwLockWriteGuard},
@@ -19,7 +19,7 @@ use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVe
 use tracing::instrument;
 
 use crate::{
-	entry::{Value, entry_bytes, entry_bytes_with},
+	entry::{Value, entry_bytes},
 	rows::{ActiveRows, ClosedRows, MergedRows, Removed, RowMap, Versions, lookup, tier},
 	storage::{Read, Remove, RowStats, RowTallies, Rows, Write},
 	store::EvictedVersion,
@@ -38,9 +38,8 @@ pub struct MemoryRows {
 
 #[derive(Default)]
 struct Counts {
-	keys: u64,
-	current_bytes: u64,
-	historical_bytes: u64,
+	resident_bytes: u64,
+	resident_entries: u64,
 }
 
 impl MemoryRows {
@@ -159,9 +158,8 @@ impl Read for MemoryRows {
 	fn tallies(&self) -> RowTallies {
 		let counts = self.counts.lock();
 		RowTallies {
-			current_bytes: ByteSize::from_bytes(counts.current_bytes),
-			historical_bytes: ByteSize::from_bytes(counts.historical_bytes),
-			keys: counts.keys,
+			resident_bytes: ByteSize::from_bytes(counts.resident_bytes),
+			resident_entries: counts.resident_entries,
 		}
 	}
 }
@@ -169,42 +167,14 @@ impl Read for MemoryRows {
 impl Write for MemoryRows {
 	fn insert(&self, version: CommitVersion, rows: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> ByteSize {
 		let mut active = self.active_write();
-		let closed = self.closed.read();
-		let mut counts = self.counts.lock();
+		let (bytes_before, entries_before) = (active.bytes(), active.rows().len());
 		for (key, value) in rows {
-			let key_heap = key.heap_size();
-			let bytes = entry_bytes_with(key_heap, &value);
-			let newest = lookup(
-				iter::once(active.rows()).chain(closed.iter().rev().map(|map| map.rows())),
-				&key,
-				CommitVersion(u64::MAX),
-			)
-			.map(|(found, held)| (found, entry_bytes_with(key_heap, held)));
-			let replaced = active
-				.rows()
-				.versions_for(&key)
-				.and_then(|found| found.exact(version))
-				.map_or(0, |held| entry_bytes_with(key_heap, held));
 			active.insert(key, version, value);
-			match newest {
-				None => {
-					counts.keys = counts.keys.saturating_add(1);
-					counts.current_bytes = counts.current_bytes.saturating_add(bytes);
-				}
-				Some((found, newest_bytes)) if version >= found => {
-					counts.current_bytes =
-						counts.current_bytes.saturating_add(bytes).saturating_sub(newest_bytes);
-					counts.historical_bytes = counts
-						.historical_bytes
-						.saturating_add(newest_bytes)
-						.saturating_sub(replaced);
-				}
-				Some(_) => {
-					counts.historical_bytes =
-						counts.historical_bytes.saturating_add(bytes).saturating_sub(replaced);
-				}
-			}
 		}
+		let mut counts = self.counts.lock();
+		counts.resident_bytes = counts.resident_bytes + active.bytes() - bytes_before;
+		counts.resident_entries = counts.resident_entries + active.rows().len() - entries_before;
+		drop(counts);
 		ByteSize::from_bytes(active.bytes())
 	}
 
@@ -327,17 +297,6 @@ impl MemoryRows {
 		let _merging = self.merging.lock();
 		let mut active = self.active_write();
 		let mut closed = self.closed.write();
-		let newest: HashMap<&EncodedKey, u64> = dropped
-			.keys()
-			.filter_map(|key| {
-				lookup(
-					iter::once(active.rows()).chain(closed.iter().rev().map(|map| map.rows())),
-					key,
-					CommitVersion(u64::MAX),
-				)
-				.map(|(_, value)| (key, entry_bytes(key, value)))
-			})
-			.collect();
 		let record = |removed: &Removed| EvictedVersion {
 			key: removed.key.clone(),
 			version: removed.version,
@@ -356,29 +315,20 @@ impl MemoryRows {
 		closed.retain(|map| !map.rows().is_empty());
 		let evicted: Vec<EvictedVersion> = removed.iter().map(&record).collect();
 
-		let mut emptied = Vec::new();
+		let emptied: Vec<EncodedKey> = dropped
+			.keys()
+			.filter(|key| {
+				iter::once(active.rows())
+					.chain(closed.iter().map(|map| map.rows()))
+					.all(|rows| rows.versions_for(key).is_none())
+			})
+			.cloned()
+			.collect();
 		let mut counts = self.counts.lock();
-		for key in dropped.keys() {
-			let before = newest.get(key).copied();
-			let after = lookup(
-				iter::once(active.rows()).chain(closed.iter().rev().map(|map| map.rows())),
-				key,
-				CommitVersion(u64::MAX),
-			)
-			.map(|(_, value)| entry_bytes(key, value));
-			if after.is_none() {
-				emptied.push(key.clone());
-			}
-			if before.is_some() && after.is_none() {
-				counts.keys = counts.keys.saturating_sub(1);
-			}
-			let (before, after) = (before.unwrap_or(0), after.unwrap_or(0));
-			counts.current_bytes = counts.current_bytes.saturating_add(after).saturating_sub(before);
-			counts.historical_bytes = counts.historical_bytes.saturating_add(before).saturating_sub(after);
-		}
-		counts.historical_bytes = counts
-			.historical_bytes
-			.saturating_sub(removed.iter().map(|removed| entry_bytes(&removed.key, &removed.value)).sum());
+		counts.resident_bytes -=
+			removed.iter().map(|removed| entry_bytes(&removed.key, &removed.value)).sum::<u64>();
+		counts.resident_entries -= removed.len() as u64;
+		drop(counts);
 
 		reifydb_assertions! {
 			for removed in &evicted {

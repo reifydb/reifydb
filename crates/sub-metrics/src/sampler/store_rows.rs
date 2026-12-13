@@ -69,10 +69,9 @@ pub(crate) fn multi_commit_rows(store: &MultiStore) -> Vec<MetricsRow> {
 	vec![MetricsRow {
 		dimensions: Vec::new(),
 		measures: vec![
-			level_bytes("current_bytes", metrics.current_bytes),
-			level_bytes("historical_bytes", metrics.historical_bytes),
+			level_bytes("resident_bytes", metrics.resident_bytes),
 			level_count("table_count", metrics.table_count.as_u64()),
-			level_count("current_entries", metrics.current_entries.as_u64()),
+			level_count("resident_entries", metrics.resident_entries.as_u64()),
 		],
 	}]
 }

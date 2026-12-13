@@ -36,10 +36,9 @@ pub struct EvictedVersion {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MultiCommitMetrics {
-	pub current_bytes: ByteSize,
-	pub historical_bytes: ByteSize,
+	pub resident_bytes: ByteSize,
 	pub table_count: Count,
-	pub current_entries: Count,
+	pub resident_entries: Count,
 	pub queued_bytes: ByteSize,
 }
 
@@ -237,7 +236,7 @@ impl<R: Read> CommitStore<R> {
 	}
 
 	pub fn estimated_current_count(&self, table: EntryKind) -> u64 {
-		self.0.entries.get(&table).map_or(0, |entry| entry.rows.tallies().keys)
+		self.0.entries.get(&table).map_or(0, |entry| entry.rows.tallies().resident_entries)
 	}
 
 	pub fn list_entry_kinds_by_oldest_pending(&self) -> Vec<EntryKind> {
@@ -270,9 +269,9 @@ impl<R: Read> CommitStore<R> {
 				continue;
 			};
 			let tallies = entry.rows.tallies();
-			metrics.current_bytes = metrics.current_bytes.saturating_add(tallies.current_bytes);
-			metrics.historical_bytes = metrics.historical_bytes.saturating_add(tallies.historical_bytes);
-			metrics.current_entries = metrics.current_entries.saturating_add(Count::new(tallies.keys));
+			metrics.resident_bytes = metrics.resident_bytes.saturating_add(tallies.resident_bytes);
+			metrics.resident_entries =
+				metrics.resident_entries.saturating_add(Count::new(tallies.resident_entries));
 			let pending = entry.pending.lock().bytes();
 			let requeued = entry.requeued.lock().bytes();
 			metrics.queued_bytes =
@@ -486,10 +485,9 @@ impl<R: Read + Remove> CommitStore<R> {
 impl<R: Read> MetricsCollector for CommitStore<R> {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
 		let metrics = self.metrics();
-		out.push(MetricsSample::heap("commit_buffer", "current_bytes", metrics.current_bytes));
-		out.push(MetricsSample::heap("commit_buffer", "historical_bytes", metrics.historical_bytes));
+		out.push(MetricsSample::heap("commit_buffer", "resident_bytes", metrics.resident_bytes));
 		out.push(MetricsSample::count("commit_buffer", "table_count", metrics.table_count.as_u64()));
-		out.push(MetricsSample::count("commit_buffer", "current_entries", metrics.current_entries.as_u64()));
+		out.push(MetricsSample::count("commit_buffer", "resident_entries", metrics.resident_entries.as_u64()));
 		out.push(MetricsSample::heap("commit_buffer", "queued_bytes", metrics.queued_bytes));
 	}
 }

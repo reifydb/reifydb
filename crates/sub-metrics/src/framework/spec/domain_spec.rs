@@ -153,10 +153,9 @@ impl MetricsDomain {
 				shape: DomainShape::Wide,
 				dimensions: Vec::new(),
 				measures: vec![
-					level("current_bytes", ValueType::Uint64),
-					level("historical_bytes", ValueType::Uint64),
+					level("resident_bytes", ValueType::Uint64),
 					level("table_count", ValueType::Uint64),
-					level("current_entries", ValueType::Uint64),
+					level("resident_entries", ValueType::Uint64),
 				],
 				has_total: false,
 			},

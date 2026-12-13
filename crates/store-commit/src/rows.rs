@@ -69,13 +69,6 @@ impl Versions {
 		}
 	}
 
-	pub fn exact(&self, version: CommitVersion) -> Option<&Value> {
-		match self {
-			Versions::One(held, value) => (*held == version).then_some(value),
-			Versions::Many(versions) => versions.get(&Reverse(version)),
-		}
-	}
-
 	pub fn iter(&self) -> impl Iterator<Item = (CommitVersion, &Value)> {
 		let (one, many) = match self {
 			Versions::One(held, value) => (Some((*held, value)), None),
@@ -91,6 +84,7 @@ impl Versions {
 pub(crate) struct RowMap {
 	entries: BTreeMap<EncodedKey, Versions>,
 	bytes: u64,
+	len: u64,
 	versions: BTreeMap<CommitVersion, u32>,
 }
 
@@ -108,7 +102,10 @@ impl RowMap {
 		};
 		match replaced {
 			Some(replaced) => self.bytes = self.bytes.saturating_sub(entry_bytes_with(key_heap, &replaced)),
-			None => *self.versions.entry(version).or_insert(0) += 1,
+			None => {
+				*self.versions.entry(version).or_insert(0) += 1;
+				self.len += 1;
+			}
 		}
 		self.bytes = self.bytes.saturating_add(bytes);
 	}
@@ -126,6 +123,7 @@ impl RowMap {
 				};
 				self.bytes = self.bytes.saturating_sub(entry_bytes_with(key_heap, &value));
 				Self::release(&mut self.versions, *version);
+				self.len -= 1;
 				removed.push(Removed {
 					key: key.clone(),
 					version: *version,
@@ -166,6 +164,10 @@ impl RowMap {
 		self.bytes
 	}
 
+	pub fn len(&self) -> u64 {
+		self.len
+	}
+
 	pub fn is_empty(&self) -> bool {
 		self.entries.is_empty()
 	}
@@ -202,6 +204,7 @@ impl RowMap {
 		Self {
 			entries: entries.into_iter().collect(),
 			bytes: maps.iter().map(|rows| rows.bytes).sum(),
+			len: maps.iter().map(|rows| rows.len).sum(),
 			versions,
 		}
 	}

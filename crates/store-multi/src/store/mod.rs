@@ -318,8 +318,7 @@ impl StandardMultiStore {
 			size.memory_bytes = size.memory_bytes.saturating_add(memory);
 		};
 		for (table, tallies) in self.commit.table_tallies() {
-			let memory = tallies.current_bytes.saturating_add(tallies.historical_bytes);
-			size_of(table, Count::default(), ByteSize::default(), memory);
+			size_of(table, Count::default(), ByteSize::default(), tallies.resident_bytes);
 		}
 		if let Some(persistent) = self.persistent.as_ref() {
 			for size in persistent.estimated_table_sizes() {
