@@ -49,7 +49,7 @@ pub(crate) fn announce_removed(
 		encoded.push(bytes);
 	}
 	for (fingerprint, (ids, encoded)) in by_shape {
-		let Some(shape) = txn.catalog().find_row_shape(fingerprint) else {
+		let Some(shape) = txn.catalog().cache().find_row_shape(fingerprint) else {
 			return internal_err!("view {view:?} row shape {fingerprint:?} is not in the catalog cache");
 		};
 		txn.emit(view, Diff::remove(stored_rows(&layout, &shape, &ids, &encoded)))?;
