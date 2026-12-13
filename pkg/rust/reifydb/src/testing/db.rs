@@ -193,7 +193,7 @@ impl TestDbBuilder {
 			seed: None,
 			schedule: None,
 			fatal_armed: false,
-			lifecycle_manual: false,
+			lifecycle_manual: true,
 		}
 	}
 
@@ -227,8 +227,8 @@ impl TestDbBuilder {
 		self
 	}
 
-	pub fn lifecycle_manual(mut self) -> Self {
-		self.lifecycle_manual = true;
+	pub fn lifecycle_auto(mut self) -> Self {
+		self.lifecycle_manual = false;
 		self
 	}
 
