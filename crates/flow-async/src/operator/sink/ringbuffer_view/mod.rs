@@ -17,10 +17,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::OperatorId,
-			ringbuffer::{
-				EvictionVisibility, RingBufferMetadata, decode_ringbuffer_metadata,
-				encode_ringbuffer_metadata,
-			},
+			ringbuffer::{RingBufferMetadata, decode_ringbuffer_metadata, encode_ringbuffer_metadata},
 			storage::StorageId,
 			view::View,
 		},
@@ -30,10 +27,8 @@ use reifydb_core::{
 		operator::{
 			keyspace::ringbuffer::{
 				PartitionedRingbufferEntry, PartitionedRingbufferEntryKey, PartitionedRingbufferMeta,
-				PartitionedRingbufferMetaKey, PartitionedRingbufferTtlArm,
-				PartitionedRingbufferTtlArmKey, RingbufferEntry, RingbufferEntryKey, RingbufferMeta,
-				RingbufferMetaKey, RingbufferNextRow, RingbufferNextRowKey, RingbufferTtlArm,
-				RingbufferTtlArmKey,
+				PartitionedRingbufferMetaKey, RingbufferEntry, RingbufferEntryKey, RingbufferMeta,
+				RingbufferMetaKey, RingbufferNextRow, RingbufferNextRowKey,
 			},
 			state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 		},
@@ -54,11 +49,14 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber},
+	value::{Value, partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
-	operator::sink::ringbuffer_view::codec::{decode_u64, encode_u64},
+	operator::sink::{
+		ringbuffer_view::codec::{decode_u64, encode_u64},
+		row_ttl::RowTtl,
+	},
 	transaction::deferred::DeferredTransaction,
 };
 
@@ -68,16 +66,13 @@ mod counters;
 mod expiry;
 mod sink;
 
-const EXPIRY_WALK: usize = 64;
-
 pub struct SinkRingBufferViewOperator {
 	operator: OperatorId,
 	view: ResolvedView,
 	shape: RowShape,
 	storage: StorageId,
 	capacity: u64,
-	ttl: Option<Duration>,
-	ttl_eviction: EvictionVisibility,
+	row_ttl: Option<RowTtl>,
 	partition_indices: Vec<usize>,
 	verified_partitions: HashMap<Partition, Vec<Value>>,
 	runtime_context: RuntimeContext,
@@ -97,7 +92,6 @@ impl SinkRingBufferViewOperator {
 		operator: OperatorId,
 		view: ResolvedView,
 		capacity: u64,
-		ttl: Option<Duration>,
 		partition_by: Vec<String>,
 		runtime_context: RuntimeContext,
 	) -> Self {
@@ -116,8 +110,7 @@ impl SinkRingBufferViewOperator {
 			shape,
 			storage,
 			capacity,
-			ttl,
-			ttl_eviction: EvictionVisibility::Silent,
+			row_ttl: None,
 			partition_indices,
 			verified_partitions: HashMap::new(),
 			runtime_context,
@@ -130,8 +123,8 @@ impl SinkRingBufferViewOperator {
 		self
 	}
 
-	pub fn with_ttl_eviction(mut self, ttl_eviction: EvictionVisibility) -> Self {
-		self.ttl_eviction = ttl_eviction;
+	pub fn with_row_ttl(mut self, row_ttl: RowTtl) -> Self {
+		self.row_ttl = Some(row_ttl);
 		self
 	}
 
@@ -348,25 +341,6 @@ impl SinkRingBufferViewOperator {
 				},
 			),
 		}
-	}
-
-	fn arm_key(&self, partition: Option<Partition>) -> GroupStateKey {
-		match partition {
-			Some(partition) => typed_key::<PartitionedRingbufferTtlArm>(
-				GroupId::ROOT,
-				&PartitionedRingbufferTtlArmKey {
-					partition: Asc(partition),
-				},
-			),
-			None => typed_key::<RingbufferTtlArm>(GroupId::ROOT, &RingbufferTtlArmKey {}),
-		}
-	}
-
-	fn expires_at(&self, time: Option<DateTime>) -> Option<i64> {
-		let ttl = self.ttl?;
-		let time = time?;
-		let ttl_ms = ttl.milliseconds().ok()?;
-		Some(time.to_millis().saturating_add(ttl_ms))
 	}
 
 	fn row_sources(

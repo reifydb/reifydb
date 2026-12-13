@@ -66,15 +66,20 @@ impl RowWrite {
 	}
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RowChange {
+	Cleared(Option<Partition>, RowNumber),
+	Written(RowWrite),
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RowWrites {
-	pub cleared: Vec<(Option<Partition>, RowNumber)>,
-	pub written: Vec<RowWrite>,
+	pub changes: Vec<RowChange>,
 }
 
 impl RowWrites {
 	pub fn is_empty(&self) -> bool {
-		self.cleared.is_empty() && self.written.is_empty()
+		self.changes.is_empty()
 	}
 }
 static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
@@ -128,6 +133,13 @@ impl SinkRows {
 		let index = stamp_index(SystemColumn::CreatedAt);
 		for (stamps, at) in self.stamps.iter_mut().zip(created) {
 			stamps[index] = Value::DateTime(*at);
+		}
+	}
+
+	pub fn set_row_numbers(&mut self, rows: &[RowNumber]) {
+		let index = stamp_index(SystemColumn::RowNumbers);
+		for (stamps, row) in self.stamps.iter_mut().zip(rows) {
+			stamps[index] = Value::Uint64(row.0);
 		}
 	}
 

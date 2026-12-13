@@ -11,7 +11,7 @@ use reifydb_core::{
 			keyspace::{
 				KEYSPACES,
 				join::{JoinLeft, JoinLeftKey, JoinRight, JoinRightKey},
-				ringbuffer::{RingbufferTtlArm, RingbufferTtlArmKey},
+				ringbuffer::{RingbufferNextRow, RingbufferNextRowKey},
 				timer::TimerWheel,
 			},
 			state::{KeyspaceId, group::GroupId},
@@ -392,18 +392,18 @@ fn a_keyspace_with_no_suffix_columns_still_addresses_one_row_per_group() {
 #[test]
 fn a_keyspace_with_no_key_columns_holds_one_row_per_operator() {
 	let store = open();
-	let key = RingbufferTtlArmKey {};
-	set_one::<RingbufferTtlArm>(&store, OperatorId(1), &key, b"first");
-	set_one::<RingbufferTtlArm>(&store, OperatorId(1), &key, b"second");
-	set_one::<RingbufferTtlArm>(&store, OperatorId(2), &key, b"other");
-	assert_eq!(scan::<RingbufferTtlArm>(&store, OperatorId(1)), vec![(key, b"second".to_vec())]);
+	let key = RingbufferNextRowKey {};
+	set_one::<RingbufferNextRow>(&store, OperatorId(1), &key, b"first");
+	set_one::<RingbufferNextRow>(&store, OperatorId(1), &key, b"second");
+	set_one::<RingbufferNextRow>(&store, OperatorId(2), &key, b"other");
+	assert_eq!(scan::<RingbufferNextRow>(&store, OperatorId(1)), vec![(key, b"second".to_vec())]);
 	assert_eq!(
-		store.get(OperatorId(1), &[&encode::<RingbufferTtlArm>(&key).into_encoded()]).unwrap(),
+		store.get(OperatorId(1), &[&encode::<RingbufferNextRow>(&key).into_encoded()]).unwrap(),
 		vec![Some(EncodedPodRow::new(b"second"))]
 	);
-	remove_one::<RingbufferTtlArm>(&store, OperatorId(1), &key);
-	assert!(scan::<RingbufferTtlArm>(&store, OperatorId(1)).is_empty());
-	assert_eq!(get::<RingbufferTtlArm>(&store, OperatorId(2), &key).as_deref(), Some(b"other".as_slice()));
+	remove_one::<RingbufferNextRow>(&store, OperatorId(1), &key);
+	assert!(scan::<RingbufferNextRow>(&store, OperatorId(1)).is_empty());
+	assert_eq!(get::<RingbufferNextRow>(&store, OperatorId(2), &key).as_deref(), Some(b"other".as_slice()));
 }
 
 fn reprepares(conn: &Connection) -> i32 {

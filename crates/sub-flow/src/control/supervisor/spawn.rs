@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
-	flow::{dag::FlowDag, operator::OperatorDef},
+	flow::dag::FlowDag,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -109,19 +109,8 @@ impl FlowSupervisor {
 		let view_kind = |view_id| self.engine.catalog().cache().find_view(view_id).map(|v| v.kind());
 		let starts: BTreeMap<FlowId, Option<CommitVersion>> =
 			to_spawn.iter().map(|(flow, checkpoint)| (flow.id, checkpoint.map(|at| at.version))).collect();
-		let ringbuffer: BTreeSet<FlowId> = to_spawn
-			.iter()
-			.filter(|(flow, _)| {
-				flow.get_operator_ids().any(|id| {
-					flow.get_operator(&id).is_some_and(|node| {
-						matches!(node.ty, OperatorDef::SinkRingBufferView { .. })
-					})
-				})
-			})
-			.map(|(flow, _)| flow.id)
-			.collect();
 		let candidates: BTreeSet<FlowId> = starts.keys().copied().collect();
-		routing::fused_units(graph, &candidates, &view_kind, &|flow| ringbuffer.contains(&flow))
+		routing::fused_units(graph, &candidates, &view_kind)
 			.into_iter()
 			.filter(|unit| {
 				let head = starts.get(&unit.head).copied().flatten();

@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use indexmap::{IndexMap, IndexSet};
-use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRow};
+use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::{interface::catalog::ringbuffer::RingBufferMetadata, return_internal_error};
@@ -236,42 +236,6 @@ impl Ring {
 		Ok(removals)
 	}
 
-	pub fn expire(
-		&mut self,
-		store: &mut impl RingStore,
-		partition: Option<Partition>,
-		cutoff: DateTime,
-		batch: usize,
-	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
-		let Some(mut metadata) = self.metadata(store, partition)?.filter(|metadata| !metadata.is_empty())
-		else {
-			return Ok(Vec::new());
-		};
-		let window = batch.max(1);
-		let mut expired: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-		let mut after = head_cursor(&metadata);
-		'walk: loop {
-			let rows = self.oldest_live(store, partition, &metadata, after, window)?;
-			let exhausted = rows.len() < window;
-			for (row, bytes) in rows {
-				if !EncodedRingBufferRow::view(&bytes).time().is_some_and(|time| time < cutoff) {
-					break 'walk;
-				}
-				after = Some(row);
-				expired.push((row, bytes));
-			}
-			if exhausted {
-				break;
-			}
-		}
-		if let Some(&(newest_expired, _)) = expired.last() {
-			metadata.head = newest_expired.0 + 1;
-		}
-		metadata.count -= expired.len() as u64;
-		self.set(partition, metadata);
-		Ok(expired)
-	}
-
 	pub fn writes(&self) -> Vec<MetadataWrite> {
 		let mut writes = Vec::new();
 		for (&partition, tracked) in &self.tracked {
@@ -287,21 +251,6 @@ impl Ring {
 		}
 		writes
 	}
-}
-
-pub fn oldest(
-	store: &mut impl RingRead,
-	partitions: &[Option<Partition>],
-) -> Result<Vec<Option<(RowNumber, EncodedBytes)>>, ValueError> {
-	let metadata = store.metadata(partitions)?;
-	let mut oldest = Vec::with_capacity(partitions.len());
-	for (&partition, metadata) in partitions.iter().zip(metadata) {
-		oldest.push(match metadata {
-			Some(metadata) => store.oldest(partition, head_cursor(&metadata), 1)?.pop(),
-			None => None,
-		});
-	}
-	Ok(oldest)
 }
 
 fn distinct(partitions: &[Option<Partition>]) -> bool {

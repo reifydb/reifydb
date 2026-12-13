@@ -18,7 +18,10 @@ use reifydb_core::{
 	key::operator::state::GroupStateKey,
 	state::timer::TimerKind,
 };
-use reifydb_flow::{error::FlowSinkError, operator::sink::RowWrites};
+use reifydb_flow::{
+	error::FlowSinkError,
+	operator::sink::{RowChange, RowWrites},
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber},
@@ -52,6 +55,13 @@ pub struct TimerOutcome {
 	pub emptied: Option<Partition>,
 }
 
+pub struct DueCut {
+	pub partition: Option<Partition>,
+	pub rows: Vec<RowNumber>,
+	pub keys: Vec<EncodedKey>,
+	pub emptied: bool,
+}
+
 pub(crate) struct DueEntry {
 	due: DateTime,
 	row: RowNumber,
@@ -79,18 +89,29 @@ impl RowTtl {
 		if writes.is_empty() {
 			return Ok(());
 		}
-		let mut ids: Vec<RowId> = writes.cleared.clone();
-		ids.extend(writes.written.iter().map(|write| (write.partition, write.row)));
+		let ids: Vec<RowId> = writes
+			.changes
+			.iter()
+			.map(|change| match change {
+				RowChange::Cleared(partition, row) => (*partition, *row),
+				RowChange::Written(write) => (write.partition, write.row),
+			})
+			.collect();
 		let mut current = self.stored_dues(txn, &ids)?;
 		let mut ops: HashMap<GroupStateKey, Option<EncodedPodRow>> = HashMap::new();
 		let mut added: BTreeMap<Option<Partition>, DateTime> = BTreeMap::new();
 
-		for id in writes.cleared {
-			if current.insert(id, None).flatten().is_some() {
-				ops.insert(self.forward_key(id.0, id.1), None);
-			}
-		}
-		for (index, write) in writes.written.into_iter().enumerate() {
+		let mut index = 0;
+		for change in writes.changes {
+			let write = match change {
+				RowChange::Cleared(partition, row) => {
+					if current.insert((partition, row), None).flatten().is_some() {
+						ops.insert(self.forward_key(partition, row), None);
+					}
+					continue;
+				}
+				RowChange::Written(write) => write,
+			};
 			let id = (write.partition, write.row);
 			let Some(time) = write.time else {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
@@ -98,6 +119,7 @@ impl RowTtl {
 					row_idx: index,
 				}));
 			};
+			index += 1;
 			let due = time.saturating_add(self.ttl);
 			let old = current.insert(id, Some(due)).flatten();
 			if old.is_none_or(|old| due < old) {
@@ -134,12 +156,39 @@ impl RowTtl {
 		Ok(())
 	}
 
+	pub fn eviction(&self) -> EvictionVisibility {
+		self.eviction
+	}
+
 	pub fn on_timer(&self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<TimerOutcome, ValueError> {
-		if timer.kind != TimerKind::RowTtl {
+		let Some(cut) = self.due_cut(txn, timer)? else {
 			return Ok(TimerOutcome {
 				output: None,
 				emptied: None,
 			});
+		};
+		let any = !cut.keys.is_empty();
+		match self.eviction {
+			EvictionVisibility::Visible if any => {
+				announce_removed(txn, self.view, &cut.keys, &cut.rows)?;
+				txn.pending_mut().remove(cut.keys);
+			}
+			EvictionVisibility::Visible => {}
+			EvictionVisibility::Silent => {
+				for key in cut.keys {
+					txn.pending_mut().remove_silent(key);
+				}
+			}
+		}
+		Ok(TimerOutcome {
+			output: any.then(|| TimedOutput::new(Diffs::new(), timer.due)),
+			emptied: cut.partition.filter(|_| cut.emptied),
+		})
+	}
+
+	pub fn due_cut(&self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<Option<DueCut>, ValueError> {
+		if timer.kind != TimerKind::RowTtl {
+			return Ok(None);
 		}
 		let partition = self.timer_partition(&timer.key)?;
 		let armed = self.armed_due(txn, partition)?;
@@ -177,19 +226,6 @@ impl RowTtl {
 		if !sets.is_empty() {
 			txn.state_set(self.operator, sets)?;
 		}
-		let cut = !keys.is_empty();
-		match self.eviction {
-			EvictionVisibility::Visible if cut => {
-				announce_removed(txn, self.view, &keys, &cut_rows)?;
-				txn.pending_mut().remove(keys);
-			}
-			EvictionVisibility::Visible => {}
-			EvictionVisibility::Silent => {
-				for key in keys {
-					txn.pending_mut().remove_silent(key);
-				}
-			}
-		}
 		let earliest = match last {
 			Some((due, row)) => self.earliest_after(txn, partition, due, row)?,
 			None => self.earliest_from(txn, partition, from)?,
@@ -199,10 +235,12 @@ impl RowTtl {
 		} else {
 			self.arm(txn, partition, armed, earliest)?;
 		}
-		Ok(TimerOutcome {
-			output: cut.then(|| TimedOutput::new(Diffs::new(), timer.due)),
-			emptied: partition.filter(|_| earliest.is_none()),
-		})
+		Ok(Some(DueCut {
+			partition,
+			rows: cut_rows,
+			keys,
+			emptied: earliest.is_none(),
+		}))
 	}
 }
 

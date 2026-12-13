@@ -3,7 +3,6 @@
 
 use std::collections::HashSet;
 
-use indexmap::IndexSet;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
@@ -26,7 +25,7 @@ use reifydb_core::{
 };
 use reifydb_flow::{
 	operator::sink::{
-		encode_rows,
+		RowChange, RowWrite, RowWrites, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
 		table::{
@@ -99,7 +98,7 @@ impl SinkRingBufferViewOperator {
 		ring: &mut Ring,
 		layout: &RowLayout,
 		post: &[Row],
-		touched: &mut IndexSet<Option<Partition>>,
+		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if post.is_empty() {
 			return Ok(());
@@ -133,7 +132,6 @@ impl SinkRingBufferViewOperator {
 			.collect();
 		let placements = RingMetadata::new(&mut *txn, self.storage).place(&*self, ring, &requests)?;
 		for ((partition, kept), placements) in kept.into_iter().zip(placements) {
-			touched.insert(partition);
 			for (&row_idx, placement) in kept.iter().zip(placements) {
 				placed.push(Placed {
 					row_idx,
@@ -150,6 +148,10 @@ impl SinkRingBufferViewOperator {
 			.collect();
 		let mut removes = Vec::with_capacity(victims.len() * 2);
 		self.release_rows(txn, &victims, &mut removes)?;
+		if self.row_ttl.is_some() {
+			writes.changes
+				.extend(victims.iter().map(|&(partition, row)| RowChange::Cleared(partition, row)));
+		}
 		self.state_remove(txn, &removes)?;
 		if !victims.is_empty() {
 			let victim_keys = victims.iter().map(|&(partition, row)| self.rb_key(row, partition)).collect();
@@ -160,8 +162,11 @@ impl SinkRingBufferViewOperator {
 		let mut row_keys: Vec<EncodedKey> = Vec::with_capacity(placed.len());
 		let mut values: Vec<EncodedBytes> = Vec::with_capacity(placed.len());
 		let mut fresh: Vec<usize> = Vec::new();
+		let mut fresh_rows: Vec<RowNumber> = Vec::new();
 		let mut evicting: Vec<usize> = Vec::new();
+		let mut evicting_rows: Vec<RowNumber> = Vec::new();
 		let mut victim_rows: Vec<RowNumber> = Vec::new();
+		let mut placed_rows: Vec<(Option<Partition>, RowNumber)> = Vec::with_capacity(placed.len());
 		let mut evicted_rows: Vec<EncodedBytes> = Vec::new();
 		for placed in placed {
 			let source_rn = row_numbers[placed.row_idx];
@@ -171,30 +176,49 @@ impl SinkRingBufferViewOperator {
 				encode_u64(source_rn.0, "RingBufferRowEntry")?,
 			));
 			row_keys.push(self.rb_key(placed.row, placed.partition));
+			placed_rows.push((placed.partition, placed.row));
 			values.push(with_sequence(encoded[placed.row_idx].clone(), placed.row.0));
 			match placed.evicted {
 				Some(evicted) => {
 					evicting.push(placed.row_idx);
+					evicting_rows.push(placed.row);
 					victim_rows.push(evicted.row);
 					evicted_rows.push(evicted.bytes);
 				}
-				None => fresh.push(placed.row_idx),
+				None => {
+					fresh.push(placed.row_idx);
+					fresh_rows.push(placed.row);
+				}
 			}
 		}
 		self.state_set(txn, sets)?;
+		if self.row_ttl.is_some() {
+			for (key, (bytes, &(partition, row))) in row_keys.iter().zip(values.iter().zip(&placed_rows)) {
+				writes.changes.push(RowChange::Written(RowWrite::of(
+					partition,
+					row,
+					key.clone(),
+					bytes,
+				)));
+			}
+		}
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
 
 		let coerced = coerced.with_values(dict_encoded);
 		let emit = view_layout(view)?;
 		if !fresh.is_empty() {
-			txn.emit(view.id(), Diff::insert(coerced.retain(&fresh).emitted(view.columns(), &emit)))?;
+			let mut rows = coerced.retain(&fresh);
+			rows.set_row_numbers(&fresh_rows);
+			txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &emit)))?;
 		}
 		if !evicting.is_empty() {
 			txn.emit(
 				view.id(),
 				Diff::remove(stored_rows(&emit, &self.shape, &victim_rows, &evicted_rows)),
 			)?;
-			txn.emit(view.id(), Diff::insert(coerced.retain(&evicting).emitted(view.columns(), &emit)))?;
+			let mut rows = coerced.retain(&evicting);
+			rows.set_row_numbers(&evicting_rows);
+			txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &emit)))?;
 		}
 		Ok(())
 	}
@@ -207,7 +231,7 @@ impl SinkRingBufferViewOperator {
 		layout: &RowLayout,
 		pre: &[Row],
 		post: &[Row],
-		touched: &mut IndexSet<Option<Partition>>,
+		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if pre.len() != post.len() {
 			return internal_err!(
@@ -259,14 +283,15 @@ impl SinkRingBufferViewOperator {
 
 		let mut applied: Vec<usize> = Vec::with_capacity(post.len());
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(post.len());
+		let mut stored_at: Vec<(Option<Partition>, RowNumber)> = Vec::with_capacity(post.len());
 		for (row_idx, forward) in self.forwards(txn, &pre_row_numbers)?.into_iter().enumerate() {
 			let partition = post_partitions.as_ref().map(|partitions| partitions[row_idx]);
-			touched.insert(partition);
 			let Some(storage_rn) = forward else {
 				continue;
 			};
 			keys.push(self.rb_key(storage_rn, partition));
 			applied.push(row_idx);
+			stored_at.push((partition, storage_rn));
 		}
 		let stored = txn.get(&keys)?;
 		let mut created: Vec<_> = (0..coerced_post.len())
@@ -288,6 +313,16 @@ impl SinkRingBufferViewOperator {
 			.zip(sequences)
 			.map(|(&row_idx, sequence)| with_sequence(encoded[row_idx].clone(), sequence))
 			.collect();
+		if self.row_ttl.is_some() {
+			for (key, (bytes, &(partition, row))) in keys.iter().zip(rows.iter().zip(&stored_at)) {
+				writes.changes.push(RowChange::Written(RowWrite::of(
+					partition,
+					row,
+					key.clone(),
+					bytes,
+				)));
+			}
+		}
 		if !keys.is_empty() {
 			FlowRingWriter::new(&mut *txn).update(keys, rows)?;
 		}
@@ -296,11 +331,16 @@ impl SinkRingBufferViewOperator {
 			let coerced_pre = coerced_pre.with_values(ids_pre);
 			let coerced_post = coerced_post.with_values(dict_post);
 			let emit = view_layout(view)?;
+			let stored: Vec<RowNumber> = stored_at.iter().map(|&(_, row)| row).collect();
+			let mut pre_rows = coerced_pre.retain(&applied);
+			pre_rows.set_row_numbers(&stored);
+			let mut post_rows = coerced_post.retain(&applied);
+			post_rows.set_row_numbers(&stored);
 			txn.emit(
 				view.id(),
 				Diff::update(
-					coerced_pre.retain(&applied).emitted(view.columns(), &emit),
-					coerced_post.retain(&applied).emitted(view.columns(), &emit),
+					pre_rows.emitted(view.columns(), &emit),
+					post_rows.emitted(view.columns(), &emit),
 				),
 			)?;
 		}
@@ -361,7 +401,7 @@ impl SinkRingBufferViewOperator {
 		ring: &mut Ring,
 		layout: &RowLayout,
 		pre: &[Row],
-		touched: &mut IndexSet<Option<Partition>>,
+		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if pre.is_empty() {
 			return Ok(());
@@ -393,7 +433,6 @@ impl SinkRingBufferViewOperator {
 				continue;
 			}
 			let partition = partitions.as_ref().map(|partitions| partitions[row_idx]);
-			touched.insert(partition);
 			removes.push(self.forward_key(source_rn));
 			removes.push(self.row_entry_key(partition, storage_rn));
 			found.push((row_idx, storage_rn, partition));
@@ -411,7 +450,7 @@ impl SinkRingBufferViewOperator {
 			.map(|(partition, rows)| (*partition, rows.iter().map(|(_, rn)| *rn).collect()))
 			.collect();
 		let released = RingMetadata::new(&mut *txn, self.storage).release(self, ring, &requests)?;
-		let mut applied: Vec<usize> = Vec::with_capacity(row_numbers.len());
+		let mut applied: Vec<(usize, RowNumber)> = Vec::with_capacity(row_numbers.len());
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_numbers.len());
 		for ((partition, rows), removed) in grouped.into_iter().zip(released) {
 			for ((row_idx, storage_rn), removed) in rows.into_iter().zip(removed) {
@@ -419,7 +458,10 @@ impl SinkRingBufferViewOperator {
 					continue;
 				}
 				keys.push(self.rb_key(storage_rn, partition));
-				applied.push(row_idx);
+				applied.push((row_idx, storage_rn));
+				if self.row_ttl.is_some() {
+					writes.changes.push(RowChange::Cleared(partition, storage_rn));
+				}
 			}
 		}
 		if !keys.is_empty() {
@@ -428,11 +470,10 @@ impl SinkRingBufferViewOperator {
 		applied.sort_unstable();
 		self.state_remove(txn, &removes)?;
 		if !applied.is_empty() {
-			let coerced = coerced.with_values(dict_encoded);
-			txn.emit(
-				view.id(),
-				Diff::remove(coerced.retain(&applied).emitted(view.columns(), &view_layout(view)?)),
-			)?;
+			let (picks, stored): (Vec<usize>, Vec<RowNumber>) = applied.into_iter().unzip();
+			let mut rows = coerced.with_values(dict_encoded).retain(&picks);
+			rows.set_row_numbers(&stored);
+			txn.emit(view.id(), Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))?;
 		}
 		Ok(())
 	}

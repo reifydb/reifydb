@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use indexmap::IndexSet;
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	interface::{
@@ -10,9 +9,9 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	ring::Ring,
-	state::timer::TimerKind,
 };
-use reifydb_value::{error::ValueError, value::partition::Partition};
+use reifydb_flow::operator::sink::RowWrites;
+use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::{
@@ -52,7 +51,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 		let resolved = self.view.clone();
 		let view = resolved.def();
 		let mut ring = Ring::new(self.capacity);
-		let mut touched: IndexSet<Option<Partition>> = IndexSet::new();
+		let mut writes = RowWrites::default();
 		let mut inserts: Vec<Vec<Row>> = Vec::new();
 
 		for diff in change.diffs.iter() {
@@ -66,7 +65,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 					post,
 					..
 				} => {
-					self.flush_inserts(txn, view, &mut ring, &layout, &mut inserts, &mut touched)?;
+					self.flush_inserts(txn, view, &mut ring, &layout, &mut inserts, &mut writes)?;
 					let mut replaced = self.partition_moves(txn, view, &layout, pre, post)?;
 					replaced.sort_unstable();
 					replaced.dedup();
@@ -79,7 +78,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 							&layout,
 							pre,
 							post,
-							&mut touched,
+							&mut writes,
 						)?;
 					} else {
 						self.apply_ringbuffer_update(
@@ -88,7 +87,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 							&layout,
 							&picked(pre, &kept),
 							&picked(post, &kept),
-							&mut touched,
+							&mut writes,
 						)?;
 						self.apply_ringbuffer_remove(
 							txn,
@@ -96,7 +95,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 							&mut ring,
 							&layout,
 							&picked(pre, &replaced),
-							&mut touched,
+							&mut writes,
 						)?;
 						inserts.push(picked(post, &replaced));
 					}
@@ -105,32 +104,31 @@ impl DurableSink for SinkRingBufferViewOperator {
 					pre,
 					..
 				} => {
-					self.flush_inserts(txn, view, &mut ring, &layout, &mut inserts, &mut touched)?;
-					self.apply_ringbuffer_remove(txn, view, &mut ring, &layout, pre, &mut touched)?
+					self.flush_inserts(txn, view, &mut ring, &layout, &mut inserts, &mut writes)?;
+					self.apply_ringbuffer_remove(txn, view, &mut ring, &layout, pre, &mut writes)?
 				}
 			}
 		}
 		for run in sequence_ordered_runs(&layout, &inserts)? {
-			self.apply_ringbuffer_insert(txn, view, &mut ring, &layout, &run, &mut touched)?;
+			self.apply_ringbuffer_insert(txn, view, &mut ring, &layout, &run, &mut writes)?;
 		}
 
 		self.save_ring(txn, &ring)?;
-		let touched: Vec<Option<Partition>> = touched.into_iter().collect();
-		self.sync_row_ttl_timer(txn, &touched)?;
+		if let Some(row_ttl) = &self.row_ttl {
+			row_ttl.track(txn, writes)?;
+		}
 
 		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
 	}
 
 	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		if timer.kind != TimerKind::RowTtl || self.ttl.is_none() {
+		let Some(row_ttl) = &self.row_ttl else {
 			return Ok(None);
-		}
-		let partition = self.timer_partition(&timer.key)?;
-
-		let evicted_any = self.evict_due(txn, partition, timer.due.to_millis())?;
-		self.sync_row_ttl_timer(txn, &[partition])?;
-
-		if evicted_any {
+		};
+		let Some(cut) = row_ttl.due_cut(txn, &timer)? else {
+			return Ok(None);
+		};
+		if self.cut_due(txn, cut)? {
 			return Ok(Some(TimedOutput::new(Diffs::new(), timer.due)));
 		}
 		Ok(None)

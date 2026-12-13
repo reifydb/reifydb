@@ -234,10 +234,6 @@ fn all_deferred(_view_id: ViewId) -> Option<ViewKind> {
 	Some(ViewKind::Deferred)
 }
 
-fn no_ringbuffer(_flow_id: FlowId) -> bool {
-	false
-}
-
 fn all_of(graph: &FlowDependencyGraph) -> BTreeSet<FlowId> {
 	graph.sink_views.values().copied().collect()
 }
@@ -245,7 +241,7 @@ fn all_of(graph: &FlowDependencyGraph) -> BTreeSet<FlowId> {
 #[test]
 fn a_single_parent_chain_of_deferred_views_forms_one_unit_writer_first() {
 	let graph = chain();
-	let units = fused_units(&graph, &all_of(&graph), &all_deferred, &no_ringbuffer);
+	let units = fused_units(&graph, &all_of(&graph), &all_deferred);
 	assert_eq!(
 		units,
 		vec![FusedUnit {
@@ -262,7 +258,7 @@ fn a_fused_child_is_not_routed_its_parents_change_stream() {
 	graph.sink_views.insert(ViewId(8), FlowId(40));
 	graph.lookup_views.insert(ViewId(8), vec![FlowId(30)]);
 	graph.exact_lookup_views.insert(ViewId(8), vec![FlowId(30)]);
-	let unit = fused_units(&graph, &all_of(&graph), &all_deferred, &no_ringbuffer).remove(0);
+	let unit = fused_units(&graph, &all_of(&graph), &all_deferred).remove(0);
 	let upstreams = unit_upstreams(&graph, &unit, &all_deferred);
 	assert!(!upstreams.contains_key(&FlowId(10)), "an in-unit parent stays an upstream");
 	assert!(!upstreams.contains_key(&FlowId(20)), "an in-unit parent stays an upstream");
@@ -276,7 +272,7 @@ fn a_unit_has_readers_only_through_a_flow_outside_it() {
 	graph.source_views.insert(ViewId(7), vec![FlowId(40)]);
 	graph.source_tables.insert(TableId(9), vec![FlowId(40)]);
 	graph.sink_views.insert(ViewId(8), FlowId(40));
-	let units = fused_units(&graph, &all_of(&graph), &all_deferred, &no_ringbuffer);
+	let units = fused_units(&graph, &all_of(&graph), &all_deferred);
 	assert_eq!(units.len(), 1, "the two-source reader must stay outside the unit: {units:?}");
 	let unit = &units[0];
 	let tracker = FlowPositionTracker::new();
@@ -294,7 +290,7 @@ fn a_unit_has_readers_only_through_a_flow_outside_it() {
 fn unit_formation_refuses_a_lookup_of_an_in_unit_producer() {
 	let mut graph = chain();
 	graph.lookup_views.insert(ViewId(5), vec![FlowId(30)]);
-	let units = fused_units(&graph, &all_of(&graph), &all_deferred, &no_ringbuffer);
+	let units = fused_units(&graph, &all_of(&graph), &all_deferred);
 	assert_eq!(
 		units,
 		vec![FusedUnit {
@@ -305,25 +301,11 @@ fn unit_formation_refuses_a_lookup_of_an_in_unit_producer() {
 }
 
 #[test]
-fn unit_formation_refuses_a_ring_buffer_parent() {
-	let graph = chain();
-	let ring = |flow: FlowId| flow == FlowId(10);
-	let units = fused_units(&graph, &all_of(&graph), &all_deferred, &ring);
-	assert_eq!(
-		units,
-		vec![FusedUnit {
-			head: FlowId(20),
-			members: vec![(FlowId(30), ViewId(6))],
-		}]
-	);
-}
-
-#[test]
 fn unit_formation_refuses_a_second_child() {
 	let mut graph = chain();
 	graph.source_views.insert(ViewId(5), vec![FlowId(20), FlowId(50)]);
 	graph.sink_views.insert(ViewId(9), FlowId(50));
-	let units = fused_units(&graph, &all_of(&graph), &all_deferred, &no_ringbuffer);
+	let units = fused_units(&graph, &all_of(&graph), &all_deferred);
 	assert_eq!(
 		units,
 		vec![FusedUnit {
@@ -343,7 +325,7 @@ fn unit_formation_refuses_a_transactional_view_edge() {
 			ViewKind::Deferred
 		})
 	};
-	let units = fused_units(&graph, &all_of(&graph), &kind, &no_ringbuffer);
+	let units = fused_units(&graph, &all_of(&graph), &kind);
 	assert_eq!(
 		units,
 		vec![FusedUnit {

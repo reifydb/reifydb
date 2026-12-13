@@ -83,27 +83,19 @@ impl FlowEngineInner {
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
-		let ttl = self
-			.catalog
-			.find_row_settings(&mut txn.reborrow(), StorageId::View(view))?
-			.and_then(|settings| settings.ttl);
-		let row_ttl = ttl.as_ref().map(|t| t.duration);
-		let ttl_eviction = self.catalog.find_ttl_eviction(&mut txn.reborrow(), StorageId::View(view))?;
-		self.durable_sinks.insert(
-			(flow.id, operator_id),
-			Box::new(
-				SinkRingBufferViewOperator::new(
-					operator_id,
-					resolved,
-					capacity,
-					row_ttl,
-					partition_by,
-					self.runtime_context.clone(),
-				)
-				.with_ttl_eviction(ttl_eviction)
-				.with_input_layout(input_layout),
-			),
-		);
+		let partitioned = !partition_by.is_empty();
+		let mut sink = SinkRingBufferViewOperator::new(
+			operator_id,
+			resolved,
+			capacity,
+			partition_by,
+			self.runtime_context.clone(),
+		)
+		.with_input_layout(input_layout);
+		if let Some(row_ttl) = self.row_ttl(txn, view, operator_id, partitioned)? {
+			sink = sink.with_row_ttl(row_ttl);
+		}
+		self.durable_sinks.insert((flow.id, operator_id), Box::new(sink));
 		Ok(())
 	}
 

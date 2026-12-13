@@ -37,7 +37,7 @@ use tracing::instrument;
 use crate::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowWrite, RowWrites, encode_rows,
+		RowChange, RowWrite, RowWrites, encode_rows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
@@ -207,7 +207,12 @@ impl TableSink {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, row_number).encoded(runs.next());
 			if self.tracks_rows {
-				writes.written.push(RowWrite::of(partition, row_number, key.clone(), &encoded));
+				writes.changes.push(RowChange::Written(RowWrite::of(
+					partition,
+					row_number,
+					key.clone(),
+					&encoded,
+				)));
 			}
 			remember_created_at(&mut self.created_at, row_number, read_created_at(&encoded));
 			keys.push(key);
@@ -278,7 +283,7 @@ impl TableSink {
 				self.row_address(post_partition, post_row_number).encoded(post_runs.next()),
 			));
 			if self.tracks_rows && (pre_partition, pre_row_number) != (post_partition, post_row_number) {
-				writes.cleared.push((pre_partition, pre_row_number));
+				writes.changes.push(RowChange::Cleared(pre_partition, pre_row_number));
 			}
 		}
 
@@ -326,12 +331,12 @@ impl TableSink {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, ((_, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
 				let partition = post_partitions.map(|rows| rows[row_idx]);
-				writes.written.push(RowWrite::of(
+				writes.changes.push(RowChange::Written(RowWrite::of(
 					partition,
 					post_row_numbers[row_idx],
 					post_key.clone(),
 					row,
-				));
+				)));
 			}
 		}
 		FlowTableWriter::new(txn).update(keys
@@ -385,7 +390,7 @@ impl TableSink {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, row_number).encoded(runs.next());
 			if self.tracks_rows {
-				writes.cleared.push((partition, row_number));
+				writes.changes.push(RowChange::Cleared(partition, row_number));
 			}
 			let hit = cached_created_at(&self.created_at, row_number);
 			self.created_at.remove(&row_number);

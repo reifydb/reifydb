@@ -249,15 +249,8 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				sort: vec![],
 			});
 			SinkOp::Ring(
-				SinkRingBufferViewOperator::new(
-					SINK,
-					resolved(def),
-					capacity,
-					None,
-					partition_by,
-					runtime,
-				)
-				.with_input_layout(Some(input_layout(RowFamily::RingBuffer))),
+				SinkRingBufferViewOperator::new(SINK, resolved(def), capacity, partition_by, runtime)
+					.with_input_layout(Some(input_layout(RowFamily::RingBuffer))),
 			)
 		}
 	}

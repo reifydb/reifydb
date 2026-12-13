@@ -6,8 +6,11 @@ use std::{
 	panic::{AssertUnwindSafe, catch_unwind},
 };
 
-use reifydb_codec::row::shape::{RowFamily, RowShape};
-use reifydb_value::value::value_type::ValueType;
+use reifydb_codec::row::{
+	ringbuffer::EncodedRingBufferRow,
+	shape::{RowFamily, RowShape},
+};
+use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
 use super::*;
 
@@ -201,38 +204,13 @@ fn rows_in_distinct_partitions_never_share_a_row_number() {
 }
 
 #[test]
-fn expiry_walks_from_the_oldest_row_and_stops_at_the_first_live_one() {
-	let mut store = MemoryStore::default();
-	let placed = insert(&mut store, 4, None, &[10, 20, 30, 15]);
-	store.reads.clear();
-	let mut ring = Ring::new(4);
-	let expired = ring.expire(&mut store, None, DateTime::from_millis(25), 1).unwrap();
-	let rows: Vec<RowNumber> = expired.iter().map(|(row, _)| *row).collect();
-	assert_eq!(rows, vec![placed[0].row, placed[1].row]);
-	assert_eq!(store.reads.len(), 3, "reads stop at the first live row");
-	assert_eq!(ring.metadata(&mut store, None).unwrap().unwrap().count, 2);
-}
-
-#[test]
-fn expiry_skips_deleted_rows_and_starts_at_the_head_after_an_eviction() {
-	let mut store = MemoryStore::default();
-	let placed = insert(&mut store, 3, None, &[10, 20, 30]);
-	let overflow = insert(&mut store, 3, None, &[40]);
-	delete(&mut store, 3, None, &[placed[1].row]);
-	let mut ring = Ring::new(3);
-	let expired = ring.expire(&mut store, None, DateTime::from_millis(35), 8).unwrap();
-	let rows: Vec<RowNumber> = expired.iter().map(|(row, _)| *row).collect();
-	assert_eq!(rows, vec![placed[2].row], "the evicted and the deleted rows are skipped, and 40 is too new");
-	assert_ne!(rows[0], overflow[0].row);
-}
-
-#[test]
 fn the_oldest_row_is_the_first_live_row_from_the_head_after_an_eviction() {
 	let mut store = MemoryStore::default();
 	let placed = insert(&mut store, 3, None, &[10, 20, 30]);
 	insert(&mut store, 3, None, &[40]);
 	delete(&mut store, 3, None, &[placed[1].row]);
-	let (row, bytes) = oldest(&mut store, &[None]).unwrap().remove(0).unwrap();
+	let after = store.metadata[&None].head.checked_sub(1).map(RowNumber);
+	let (row, bytes) = store.oldest(None, after, 1).unwrap().remove(0);
 	assert_eq!(row, placed[2].row, "the evicted and the deleted rows are skipped");
 	assert_eq!(sequence_of(&bytes), placed[2].row.0);
 }
@@ -277,13 +255,10 @@ fn a_batch_larger_than_the_free_room_evicts_only_the_shortfall_oldest_first() {
 }
 
 #[test]
-fn expiry_makes_room_so_the_next_insert_does_not_evict() {
+fn removing_the_oldest_row_makes_room_so_the_next_insert_does_not_evict() {
 	let mut store = MemoryStore::default();
 	let placed = insert(&mut store, 2, None, &[10, 20]);
-	let mut ring = Ring::new(2);
-	ring.expire(&mut store, None, DateTime::from_millis(15), 8).unwrap();
-	store.rows.remove(&(None, placed[0].row));
-	apply(&mut store, &ring);
+	delete(&mut store, 2, None, &[placed[0].row]);
 	let next = insert(&mut store, 2, None, &[30]);
 	assert!(next[0].evicted.is_none());
 	assert_eq!(store.metadata[&None].count, 2);
@@ -307,8 +282,7 @@ fn a_delete_of_the_head_row_keeps_the_head_a_safe_lower_bound() {
 	let head = store.metadata[&None].head;
 	delete(&mut store, 3, None, &[placed[1].row]);
 	assert_eq!(store.metadata[&None].head, head, "a delete never moves the head");
-	let (row, _) = oldest(&mut store, &[None]).unwrap().remove(0).unwrap();
-	assert_eq!(row, placed[2].row, "the oldest live row is still found from the head");
+	assert_eq!(live_rows(&mut store, None)[0], placed[2].row, "the oldest live row is still found from the head");
 	let next = insert(&mut store, 3, None, &[5]);
 	assert!(next[0].evicted.is_none(), "the delete made room, so nothing is evicted");
 	let overflow = insert(&mut store, 3, None, &[6]);
@@ -372,19 +346,6 @@ fn with_capacity_one_an_insert_after_a_delete_does_not_evict_and_the_next_one_do
 	let evicted = next[0].evicted.as_ref().expect("a full ring of one evicts");
 	assert_eq!(evicted.row, refill[0].row);
 	assert_eq!(store.metadata[&None].count, 1);
-}
-
-#[test]
-fn with_capacity_one_expiry_with_batch_one_expires_the_row_once() {
-	let mut store = MemoryStore::default();
-	let placed = insert(&mut store, 1, None, &[10]);
-	store.reads.clear();
-	let mut ring = Ring::new(1);
-	let expired = ring.expire(&mut store, None, DateTime::from_millis(25), 1).unwrap();
-	let rows: Vec<RowNumber> = expired.iter().map(|(row, _)| *row).collect();
-	assert_eq!(rows, vec![placed[0].row]);
-	assert_eq!(store.reads, vec![(None, placed[0].row)], "the single row is read once");
-	assert_eq!(ring.metadata(&mut store, None).unwrap().unwrap().count, 0);
 }
 
 #[test]
@@ -522,17 +483,17 @@ fn a_remove_naming_one_partition_twice_is_refused() {
 }
 
 #[test]
-fn a_preload_reads_every_partition_in_one_call_and_expiry_reads_no_more_metadata() {
+fn a_preload_reads_every_partition_in_one_call_and_a_remove_reads_no_more_metadata() {
 	let (a, b) = (Some(Partition(1)), Some(Partition(2)));
 	let mut store = MemoryStore::default();
-	insert(&mut store, 2, a, &[10, 20]);
-	insert(&mut store, 2, b, &[10, 20]);
+	let oldest_a = insert(&mut store, 2, a, &[10, 20])[0].row;
+	let oldest_b = insert(&mut store, 2, b, &[10, 20])[0].row;
 	store.metadata_calls = 0;
 	let mut ring = Ring::new(2);
 	ring.preload(&mut store, &[a, b, a]).unwrap();
 	assert_eq!(store.metadata_calls, 1);
-	for partition in [a, b] {
-		assert_eq!(ring.expire(&mut store, partition, DateTime::from_millis(15), 8).unwrap().len(), 1);
+	for (partition, row) in [(a, oldest_a), (b, oldest_b)] {
+		assert!(ring.remove(&mut store, &[(partition, vec![row])]).unwrap()[0][0].is_some());
 	}
 	ring.preload(&mut store, &[a, b]).unwrap();
 	assert_eq!(store.metadata_calls, 1, "tracked partitions are never read again");

@@ -30,9 +30,8 @@ use crate::{
 				},
 				lookup::LookupRead,
 				ringbuffer::{
-					PartitionedRingbufferEntry, PartitionedRingbufferMeta,
-					PartitionedRingbufferTtlArm, RingbufferEntry, RingbufferForward,
-					RingbufferMeta, RingbufferNextRow, RingbufferTtlArm,
+					PartitionedRingbufferEntry, PartitionedRingbufferMeta, RingbufferEntry,
+					RingbufferForward, RingbufferMeta, RingbufferNextRow,
 				},
 				root::{
 					CustomManaged, CustomUnmanaged, GateVisibility, GroupRowMapping,
@@ -163,11 +162,9 @@ catalogue!(
 	JoinRowMapping,
 	RingbufferForward,
 	RingbufferEntry,
-	RingbufferTtlArm,
 	RingbufferMeta,
 	RingbufferNextRow,
 	PartitionedRingbufferEntry,
-	PartitionedRingbufferTtlArm,
 	PartitionedRingbufferMeta,
 	RowTtlEntry,
 	PartitionedRowTtlEntry,
@@ -245,11 +242,9 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::CUSTOM_MANAGED_LATEST
 		| KeyspaceId::RINGBUFFER_FORWARD
 		| KeyspaceId::RINGBUFFER_ENTRY
-		| KeyspaceId::RINGBUFFER_TTL_ARM
 		| KeyspaceId::RINGBUFFER_META
 		| KeyspaceId::RINGBUFFER_NEXT_ROW
 		| KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY
-		| KeyspaceId::PARTITIONED_RINGBUFFER_TTL_ARM
 		| KeyspaceId::PARTITIONED_RINGBUFFER_META
 		| KeyspaceId::ROW_TTL_ENTRY
 		| KeyspaceId::PARTITIONED_ROW_TTL_ENTRY

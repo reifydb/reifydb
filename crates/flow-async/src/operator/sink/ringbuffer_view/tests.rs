@@ -20,6 +20,7 @@ use reifydb_core::{
 			},
 			namespace::Namespace,
 			object::ObjectId,
+			ringbuffer::EvictionVisibility,
 			view::{RingBufferView, ViewKind},
 		},
 		change::{Change, Diff},
@@ -46,6 +47,7 @@ use reifydb_value::{
 	value::{
 		constraint::TypeConstraint,
 		datetime::DateTime,
+		duration::Duration,
 		identity::IdentityId,
 		system_columns::SystemColumn,
 		value_type::{ValueType, type_spec::TypeSpec},
@@ -54,7 +56,10 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	operator::{TimedOutput, sink::DurableSink},
+	operator::{
+		TimedOutput,
+		sink::{DurableSink, row_ttl::RowTtl},
+	},
 	timer::Timer,
 	transaction::{
 		FlowTransaction, deferred::tests::StorageCounts, scope::scoped_key, substrate::tests::persist,
@@ -115,6 +120,10 @@ fn view_def(partitioned: bool) -> View {
 }
 
 fn build_op(partitioned: bool, ttl: Option<Duration>) -> SinkRingBufferViewOperator {
+	build_op_with(partitioned, ttl, EvictionVisibility::Silent)
+}
+
+fn build_op_with(partitioned: bool, ttl: Option<Duration>, eviction: EvictionVisibility) -> SinkRingBufferViewOperator {
 	let view = view_def(partitioned);
 	let resolved = ResolvedView::new(
 		Fragment::internal("rb"),
@@ -126,15 +135,18 @@ fn build_op(partitioned: bool, ttl: Option<Duration>) -> SinkRingBufferViewOpera
 	} else {
 		Vec::new()
 	};
-	SinkRingBufferViewOperator::new(
+	let op = SinkRingBufferViewOperator::new(
 		OperatorId(1),
 		resolved,
 		100,
-		ttl,
 		partition_by,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
-	.with_input_layout(Some(input_layout(partitioned)))
+	.with_input_layout(Some(input_layout(partitioned)));
+	match ttl {
+		Some(ttl) => op.with_row_ttl(RowTtl::new(OperatorId(1), view.id(), ttl, eviction, partitioned)),
+		None => op,
+	}
 }
 
 fn deferred_txn(engine: &TestEngine) -> DeferredTransaction {
@@ -250,7 +262,10 @@ fn fire(
 	at: i64,
 ) -> Option<TimedOutput> {
 	let mut txn = deferred_txn(engine);
-	let key = op.timer_key(partition_of_values(partition_values));
+	let key = op.row_ttl.as_ref().map_or_else(
+		|| EncodedKey::new(Vec::new()),
+		|row_ttl| row_ttl.timer_key(partition_of_values(partition_values)),
+	);
 	let out = op
 		.on_timer(
 			&mut txn,
@@ -308,10 +323,8 @@ fn every_ringbuffer_state_key_lives_in_the_root_group_in_its_own_keyspace() {
 	for (key, expected) in [
 		(op.forward_key(RowNumber(42)), KeyspaceId::RINGBUFFER_FORWARD),
 		(op.row_entry_key(None, RowNumber(42)), KeyspaceId::RINGBUFFER_ENTRY),
-		(op.arm_key(None), KeyspaceId::RINGBUFFER_TTL_ARM),
 		(op.meta_key(None), KeyspaceId::RINGBUFFER_META),
 		(op.row_entry_key(Some(partition), RowNumber(42)), KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY),
-		(op.arm_key(Some(partition)), KeyspaceId::PARTITIONED_RINGBUFFER_TTL_ARM),
 		(op.meta_key(Some(partition)), KeyspaceId::PARTITIONED_RINGBUFFER_META),
 	] {
 		let (group, keyspace, _) = OperatorStateKey::decode_inner(key.as_bytes())
@@ -403,7 +416,7 @@ fn ttl_expiry_forgets_state_but_never_announces_downstream() {
 	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.timer_key(partition_of_values(&base("us")));
+	let key = op.row_ttl.as_ref().unwrap().timer_key(partition_of_values(&base("us")));
 	let out = op
 		.on_timer(
 			&mut txn,
@@ -464,7 +477,6 @@ fn partial_expiry_decrements_count_and_moves_the_head() {
 
 	let after = metadata(&engine, &base("us")).expect("partition still has survivors");
 	assert_eq!(after.count, 2, "the two expired rows must be subtracted");
-	assert_eq!(after.head, before.head + 2, "expiry moves the head past the two expired rows");
 	assert_eq!(row_entry_count(&engine, &op, &base("us")), 2, "only the two fresh row entries remain");
 }
 
@@ -485,7 +497,8 @@ fn non_partitioned_eviction_forgets_state() {
 }
 
 #[test]
-fn an_expired_row_behind_a_live_head_waits_until_the_head_expires() {
+fn an_expired_row_behind_a_live_head_is_cut_at_its_own_due() {
+	// an older row placed behind a younger head must still expire on time, or it leaks until the head ages out
 	let engine = TestEngine::new();
 	let mut op = build_op(true, Some(hour_ttl()));
 
@@ -496,14 +509,9 @@ fn an_expired_row_behind_a_live_head_waits_until_the_head_expires() {
 
 	let out = fire(&engine, &mut op, &base("us"), AFTER);
 
-	assert!(out.is_none(), "the head row is live, so nothing expires");
-	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 2);
-	assert_eq!(row_entry_count(&engine, &op, &base("us")), 2);
-
-	fire(&engine, &mut op, &base("us"), AFTER + HOUR + 1_000_000_000);
-
-	assert!(metadata(&engine, &base("us")).is_none(), "once the head expires both rows are forgotten");
-	assert_eq!(row_entry_count(&engine, &op, &base("us")), 0);
+	assert!(out.is_some(), "the older row is due, so the fire must cut it");
+	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 1, "only the live head remains counted");
+	assert_eq!(row_entry_count(&engine, &op, &base("us")), 1, "only the live head keeps its row entry");
 }
 
 fn build_capped(partitioned: bool, capacity: u64) -> SinkRingBufferViewOperator {
@@ -561,9 +569,9 @@ fn a_ring_view_write_makes_exactly_the_reads_it_has_always_made() {
 		let rows = rows_of(partitioned, 1, 1);
 		counted(&engine, &mut op, Diff::insert(columns_at(partitioned, &rows, 1, T0)))
 	};
-	assert_eq!(fresh(false), counts(1, 3, 1));
-	assert_eq!(eviction_counts(false, 1), counts(0, 4, 2));
-	assert_eq!(update_counts(false, 1), counts(1, 3, 1));
+	assert_eq!(fresh(false), counts(1, 4, 0));
+	assert_eq!(eviction_counts(false, 1), counts(0, 5, 1));
+	assert_eq!(update_counts(false, 1), counts(1, 2, 0));
 }
 
 #[test]
@@ -648,7 +656,7 @@ fn expiry_counts(partitioned: bool, expired: usize) -> StorageCounts {
 	} else {
 		Vec::new()
 	};
-	let key = op.timer_key(partition_of_values(&partition));
+	let key = op.row_ttl.as_ref().unwrap().timer_key(partition_of_values(&partition));
 	op.on_timer(
 		&mut txn,
 		Timer {
@@ -805,7 +813,6 @@ fn build_capped_op(capacity: u64) -> SinkRingBufferViewOperator {
 		OperatorId(1),
 		resolved,
 		capacity,
-		None,
 		Vec::new(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
@@ -925,11 +932,11 @@ fn a_late_remove_of_an_evicted_source_row_leaves_the_new_row() {
 
 fn row_removes_of_a_ttl_expiry(ttl_eviction: EvictionVisibility) -> Vec<PendingWrite> {
 	let engine = TestEngine::new();
-	let mut op = build_op(false, Some(hour_ttl())).with_ttl_eviction(ttl_eviction);
+	let mut op = build_op_with(false, Some(hour_ttl()), ttl_eviction);
 	insert_at(&engine, &mut op, false, &[("us", 1), ("us", 2)], 1, T0);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.timer_key(None);
+	let key = op.row_ttl.as_ref().unwrap().timer_key(None);
 	op.on_timer(
 		&mut txn,
 		Timer {
@@ -1018,4 +1025,170 @@ fn a_partially_expired_partition_keeps_its_registry_row() {
 
 	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 1, "one row must survive");
 	assert!(registered(&engine, &base("us")), "a partition that still holds a row must stay registered");
+}
+
+fn row_ttl_counts(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> (usize, usize) {
+	(
+		keyspace_count(engine, op, KeyspaceId::ROW_TTL_ENTRY, None),
+		keyspace_count(engine, op, KeyspaceId::ROW_TTL_FORWARD, None),
+	)
+}
+
+#[test]
+fn a_capacity_overwrite_clears_the_overwritten_rows_due_entry() {
+	// an overwritten slot that keeps its due entry would leak ttl state for every row ever pushed out
+	let engine = TestEngine::new();
+	let mut op = build_capped(false, 2);
+	insert_at(&engine, &mut op, false, &[("", 1), ("", 2)], 1, T0);
+	insert_at(&engine, &mut op, false, &[("", 3)], 3, AFTER);
+
+	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "precondition: the ring stays full");
+	assert_eq!(row_ttl_counts(&engine, &op).1, 2, "only the two live rows may keep a forward");
+
+	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving T0 row is cut at its due time");
+	assert_eq!(metadata(&engine, &[]).unwrap().count, 1, "the row written at AFTER is still live");
+	assert_eq!(row_ttl_counts(&engine, &op), (1, 1), "the overwritten row's stale entry is dropped by the fire");
+}
+
+#[test]
+fn a_ttl_cut_releases_the_ring_so_the_next_insert_evicts_no_live_row() {
+	// a cut that forgets to release keeps the count full, and the next insert pushes out a live row
+	let engine = TestEngine::new();
+	let mut op = build_capped(false, 2);
+	insert_at(&engine, &mut op, false, &[("", 1)], 1, T0);
+	insert_at(&engine, &mut op, false, &[("", 2)], 2, AFTER);
+
+	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "precondition: the old row is cut");
+	assert_eq!(metadata(&engine, &[]).unwrap().count, 1);
+
+	insert_at(&engine, &mut op, false, &[("", 3)], 3, AFTER);
+
+	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "the cut made room, so the ring holds both live rows");
+	assert_eq!(forward_count(&engine, &op), 2, "the live row inserted at AFTER must survive the next insert");
+	assert_eq!(row_ttl_counts(&engine, &op), (2, 2));
+}
+
+#[test]
+fn an_update_that_moves_a_rows_time_later_moves_its_due_time() {
+	// a due time left at the pre-update time would cut a row that is still young
+	let engine = TestEngine::new();
+	let mut op = build_op(false, Some(hour_ttl()));
+	insert_at(&engine, &mut op, false, &[("", 1)], 1, T0);
+	one_change(
+		&engine,
+		&mut op,
+		vec![Diff::update(columns_at(false, &[("", 1)], 1, T0), columns_at(false, &[("", 2)], 1, AFTER))],
+	);
+
+	assert!(fire(&engine, &mut op, &[], AFTER).is_none(), "the row is an hour younger than its first due time");
+	assert_eq!(metadata(&engine, &[]).unwrap().count, 1);
+
+	assert!(fire(&engine, &mut op, &[], AFTER + HOUR).is_some(), "the row is cut at its moved due time");
+	assert_eq!(row_ttl_counts(&engine, &op), (0, 0));
+}
+
+#[test]
+fn a_remove_before_the_due_time_clears_the_rows_due_entry() {
+	// a removed row that keeps its due entry would be cut again later against a slot that holds nothing
+	let engine = TestEngine::new();
+	let mut op = build_op(false, Some(hour_ttl()));
+	insert_at(&engine, &mut op, false, &[("", 1), ("", 2)], 1, T0);
+	one_change(&engine, &mut op, vec![Diff::remove(columns_at(false, &[("", 1)], 1, T0))]);
+
+	assert_eq!(row_ttl_counts(&engine, &op).1, 1, "only the surviving row keeps a forward");
+
+	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving row is cut at its due time");
+	assert!(metadata(&engine, &[]).is_none_or(|metadata| metadata.count == 0), "no row is left");
+	assert_eq!(row_ttl_counts(&engine, &op), (0, 0), "the removed row's stale entry is dropped by the fire");
+}
+
+#[test]
+fn a_row_inserted_and_removed_in_one_change_leaves_no_ttl_forward() {
+	// the sink must hand row changes over in diff order, or a row removed in the same change keeps a due
+	let engine = TestEngine::new();
+	let mut op = build_op(false, Some(hour_ttl()));
+	one_change(
+		&engine,
+		&mut op,
+		vec![
+			Diff::insert(columns_at(false, &[("", 1)], 1, T0)),
+			Diff::remove(columns_at(false, &[("", 1)], 1, T0)),
+		],
+	);
+
+	assert_eq!(row_ttl_counts(&engine, &op).1, 0, "a row gone by the end of the change must keep no forward");
+}
+
+fn captured(
+	engine: &TestEngine,
+	op: &mut SinkRingBufferViewOperator,
+	diffs: Vec<Diff>,
+) -> Vec<(&'static str, Vec<Value>)> {
+	let mut txn = deferred_txn(engine);
+	txn.capture_emits();
+	op.apply(
+		&mut txn,
+		Change::from_flow(
+			OperatorId(1),
+			ChangeVersion::from(CommitVersion(1)),
+			diffs,
+			DateTime::from_nanos(T0),
+		),
+	)
+	.unwrap();
+	let layout = view_layout(&view_def(false)).unwrap();
+	let emitted = txn
+		.take_emits(ViewId(1))
+		.into_iter()
+		.flat_map(|diff| match diff {
+			Diff::Insert {
+				post,
+				..
+			} => vec![("insert", values_of(&layout, &post, SystemColumn::RowNumbers.name()))],
+			Diff::Remove {
+				pre,
+				..
+			} => vec![("remove", values_of(&layout, &pre, SystemColumn::RowNumbers.name()))],
+			Diff::Update {
+				pre,
+				post,
+				..
+			} => vec![
+				("update pre", values_of(&layout, &pre, SystemColumn::RowNumbers.name())),
+				("update post", values_of(&layout, &post, SystemColumn::RowNumbers.name())),
+			],
+		})
+		.collect();
+	commit_flow_pending(engine, &mut txn);
+	emitted
+}
+
+#[test]
+fn every_emit_names_the_ring_storage_row_the_view_cdc_carries() {
+	// a fused child keys rows by the emitted row number, so an emit under the source row number never matches its
+	// cdc
+	let engine = TestEngine::new();
+	let mut op = build_capped_op(3);
+	insert(&engine, &mut op, false, &[("", 1), ("", 2), ("", 3)], 1000);
+	let rows = |rows: &[u64]| rows.iter().map(|&row| Value::Uint64(row)).collect::<Vec<_>>();
+
+	let pushed = captured(&engine, &mut op, vec![Diff::insert(columns_at(false, &[("", 9)], 2000, T0))]);
+	assert_eq!(pushed, vec![("remove", rows(&[1])), ("insert", rows(&[4]))], "a push-out names storage rows");
+
+	let updated = captured(
+		&engine,
+		&mut op,
+		vec![Diff::update(columns_at(false, &[("", 2)], 1001, T0), columns_at(false, &[("", 20)], 1001, T0))],
+	);
+	assert_eq!(
+		updated,
+		vec![("update pre", rows(&[2])), ("update post", rows(&[2]))],
+		"an update names its storage row"
+	);
+
+	let removed = captured(&engine, &mut op, vec![Diff::remove(columns_at(false, &[("", 3)], 1002, T0))]);
+	assert_eq!(removed, vec![("remove", rows(&[3]))], "a remove names its storage row");
+
+	let fresh = captured(&engine, &mut op, vec![Diff::insert(columns_at(false, &[("", 7)], 3000, T0))]);
+	assert_eq!(fresh, vec![("insert", rows(&[5]))], "a fresh insert names its storage row");
 }

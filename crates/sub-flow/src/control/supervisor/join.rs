@@ -13,7 +13,7 @@ use std::{
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	common::SourceVersion,
-	flow::{dag::FlowDag, operator::OperatorDef},
+	flow::dag::FlowDag,
 	interface::{
 		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 		operator::FlowCheckpoint,
@@ -39,25 +39,12 @@ impl FlowSupervisor {
 		}
 		let graph = state.analyzer.get_dependency_graph();
 		let view_kind = |view_id| self.engine.catalog().cache().find_view(view_id).map(|v| v.kind());
-		let ringbuffer: BTreeSet<FlowId> = state
-			.analyzer
-			.flows()
-			.iter()
-			.filter(|flow| {
-				flow.get_operator_ids().any(|id| {
-					flow.get_operator(&id).is_some_and(|node| {
-						matches!(node.ty, OperatorDef::SinkRingBufferView { .. })
-					})
-				})
-			})
-			.map(|flow| flow.id)
-			.collect();
 		let mut candidates: BTreeSet<FlowId> = state.flows.keys().copied().collect();
 		for unit in state.units.values() {
 			candidates.extend(unit.members.iter().map(|(member, _)| *member));
 		}
 		let operators = self.engine.operator_state();
-		for unit in routing::fused_units(graph, &candidates, &view_kind, &|flow| ringbuffer.contains(&flow)) {
+		for unit in routing::fused_units(graph, &candidates, &view_kind) {
 			if !state.flows.contains_key(&unit.head) {
 				continue;
 			}

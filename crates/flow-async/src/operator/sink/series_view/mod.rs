@@ -25,7 +25,7 @@ use reifydb_core::{
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowWrite, RowWrites, SinkRows, encode_rows,
+		RowChange, RowWrite, RowWrites, SinkRows, encode_rows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
@@ -289,7 +289,12 @@ impl SinkSeriesViewOperator {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, series_keys[row_idx], row_number.0).encoded();
 			if self.row_ttl.is_some() {
-				writes.written.push(RowWrite::of(partition, row_number, key.clone(), &encoded));
+				writes.changes.push(RowChange::Written(RowWrite::of(
+					partition,
+					row_number,
+					key.clone(),
+					&encoded,
+				)));
 			}
 			keys.push(key);
 			encoded_bytes_list.push(encoded);
@@ -376,7 +381,7 @@ impl SinkSeriesViewOperator {
 			if self.row_ttl.is_some()
 				&& (pre_partition, pre_row_number) != (post_partition, post_row_number)
 			{
-				writes.cleared.push((pre_partition, pre_row_number));
+				writes.changes.push(RowChange::Cleared(pre_partition, pre_row_number));
 			}
 			pre_keys.push(pre_key);
 			post_keys.push(post_key);
@@ -399,12 +404,12 @@ impl SinkSeriesViewOperator {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
 				let partition = post_partitions.map(|rows| rows[row_idx]);
-				writes.written.push(RowWrite::of(
+				writes.changes.push(RowChange::Written(RowWrite::of(
 					partition,
 					post_row_numbers[row_idx],
 					post_key.clone(),
 					row,
-				));
+				)));
 			}
 		}
 		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
@@ -455,7 +460,7 @@ impl SinkSeriesViewOperator {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, series_key, row_number.0).encoded();
 			if self.row_ttl.is_some() {
-				writes.cleared.push((partition, row_number));
+				writes.changes.push(RowChange::Cleared(partition, row_number));
 			}
 			keys.push(key);
 		}

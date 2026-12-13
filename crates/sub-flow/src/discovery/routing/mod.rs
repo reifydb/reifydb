@@ -149,7 +149,6 @@ pub fn fused_units(
 	graph: &FlowDependencyGraph,
 	candidates: &BTreeSet<FlowId>,
 	view_kind: &dyn Fn(ViewId) -> Option<ViewKind>,
-	ringbuffer_sink: &dyn Fn(FlowId) -> bool,
 ) -> Vec<FusedUnit> {
 	let mut parent_of: BTreeMap<FlowId, (FlowId, ViewId)> = BTreeMap::new();
 	for child in candidates {
@@ -162,7 +161,7 @@ pub fn fused_units(
 		let Some(parent) = graph.sink_views.get(&view).copied() else {
 			continue;
 		};
-		if parent == *child || !candidates.contains(&parent) || ringbuffer_sink(parent) {
+		if parent == *child || !candidates.contains(&parent) {
 			continue;
 		}
 		if graph.source_views.get(&view).is_none_or(|consumers| consumers.as_slice() != [*child]) {

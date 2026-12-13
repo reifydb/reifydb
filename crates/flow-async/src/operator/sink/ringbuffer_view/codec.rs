@@ -36,24 +36,6 @@ pub(crate) fn decode_u64(row: &EncodedPodRow, state: &'static str) -> Result<u64
 	})
 }
 
-pub(crate) fn encode_i64(value: i64, state: &'static str) -> Result<EncodedPodRow, ValueError> {
-	encode(&value).map_err(|e| {
-		ValueError::from(FlowAsyncError::Encode {
-			state,
-			cause: e.to_string(),
-		})
-	})
-}
-
-pub(crate) fn decode_i64(row: &EncodedPodRow, state: &'static str) -> Result<i64, ValueError> {
-	decode(row).map_err(|e| {
-		ValueError::from(FlowAsyncError::Decode {
-			state,
-			cause: e.to_string(),
-		})
-	})
-}
-
 pub(crate) fn sequence_ordered_runs(layout: &RowLayout, batches: &[Vec<Row>]) -> Result<Vec<Vec<Row>>, ValueError> {
 	let mut by_sequence: Vec<Option<Vec<u64>>> = Vec::with_capacity(batches.len());
 	for rows in batches {
