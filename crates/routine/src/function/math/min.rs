@@ -19,8 +19,14 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::math::sum::value::{
-	accumulator_field, declared_split_type, first_input_type, fitted, not_numeric, optional_if_none,
+use crate::function::{
+	math::{
+		sum::value::{
+			accumulator_field, declared_split_type, first_input_type, fitted, not_numeric, optional_if_none,
+		},
+		value::coerce_value,
+	},
+	support::coerce::promote_all,
 };
 
 pub struct Min {
@@ -47,7 +53,14 @@ impl<'a> Routine<FunctionContext<'a>> for Min {
 	}
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		input_types.first().cloned().unwrap_or(ValueType::Float64)
+		let Some(first) = input_types.first() else {
+			return ValueType::Float64;
+		};
+		let is_mixed = input_types.iter().any(|input_type| input_type != first);
+		if is_mixed && input_types.iter().all(ValueType::is_number) {
+			return promote_all(input_types.iter().cloned());
+		}
+		first.clone()
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
@@ -58,14 +71,17 @@ impl<'a> Routine<FunctionContext<'a>> for Min {
 			}
 		}
 
-		let mut row_min = &args[0];
+		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+		let common = self.return_type(&input_types);
+		let mut row_min = coerce_value(ctx, &args[0], &common)?;
 		for value in &args[1..] {
+			let value = coerce_value(ctx, value, &common)?;
 			if value < row_min {
 				row_min = value;
 			}
 		}
 
-		Ok(fitted(&args[0].get_type(), row_min.clone()))
+		Ok(fitted(&common, row_min))
 	}
 }
 
