@@ -99,6 +99,8 @@ const FILE_RULES: [(&str, FileRule); 29] = [
 	("I4", i4::breaches),
 ];
 
+const FINISHED: [&str; 11] = ["M1", "M2", "M3", "M4", "T2", "T3", "P1", "P2", "V2", "V3", "I4"];
+
 pub(crate) struct Function<'ast> {
 	signature: &'ast Signature,
 	abi: Option<&'ast Abi>,
@@ -160,6 +162,12 @@ impl TestDirectory for Component<'_> {
 	fn is_test_directory(self) -> bool {
 		let name = self.as_os_str();
 		name == "tests" || name == "benches"
+	}
+}
+
+impl Breach {
+	pub(crate) fn is_finished(&self) -> bool {
+		FINISHED.contains(&self.rule)
 	}
 }
 

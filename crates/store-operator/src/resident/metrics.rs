@@ -27,18 +27,6 @@ impl Resident {
 		total
 	}
 
-	#[cfg(test)]
-	pub(crate) fn dirty_entries(&self) -> usize {
-		let mut total = 0usize;
-		for operator in self.shared.operators() {
-			let Some(slot) = self.shared.slot(operator) else {
-				continue;
-			};
-			total = total.saturating_add(slot.inner.lock().buckets.dirty_count());
-		}
-		total
-	}
-
 	pub fn resident_entries(&self) -> usize {
 		let mut total = 0usize;
 		for operator in self.shared.operators() {

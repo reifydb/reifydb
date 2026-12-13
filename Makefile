@@ -256,6 +256,7 @@ check-code-quality:
 		./scripts/check-plan-refs.sh \
 		./scripts/check-bin-test-false.sh
 	@cargo run -q --release -p tidy | tail -n 1
+	@cargo run -q --release -p tidy -- finished
 	@cargo hakari generate --diff
 	@cargo hakari manage-deps --dry-run
 	@$(MAKE) --no-print-directory check-value-no-features

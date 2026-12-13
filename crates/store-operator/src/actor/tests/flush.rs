@@ -57,6 +57,10 @@ use crate::{
 	types::{BufferedState, FlushBatch, OperatorWrite, StagedWrite},
 };
 
+const OP_A: OperatorId = OperatorId(1);
+const OP_B: OperatorId = OperatorId(2);
+const FLOW: FlowId = FlowId(7);
+
 #[derive(Debug)]
 struct FixedSize(u64);
 
@@ -69,10 +73,6 @@ impl FilterSize for FixedSize {
 		None
 	}
 }
-
-const OP_A: OperatorId = OperatorId(1);
-const OP_B: OperatorId = OperatorId(2);
-const FLOW: FlowId = FlowId(7);
 
 fn operators_in(batch: &FlushBatch) -> Vec<OperatorId> {
 	let mut seen: Vec<OperatorId> = batch.writes.iter().map(|(operator, _, _)| *operator).collect();

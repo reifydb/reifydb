@@ -3,7 +3,7 @@
 
 use std::{fs, path::Path};
 
-use super::{Breach, FILE_RULES, RULES, check};
+use super::{Breach, FILE_RULES, FINISHED, RULES, check};
 
 const GUIDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../style.md");
 
@@ -21,6 +21,32 @@ fn the_guide_is_read_entry_by_entry() {
 	let ids: Vec<String> = entries().into_iter().map(|entry| entry.id).collect();
 	assert!(ids.len() >= 11, "found only {ids:?}");
 	assert_eq!(&ids[..3], ["F1", "F2", "F3"]);
+}
+
+#[test]
+fn every_finished_rule_is_a_rule_that_runs() {
+	// A listed name that no rule carries never matches a breach, so the gate would pass without checking it.
+	for finished in FINISHED {
+		let runs = RULES.iter().any(|(rule, _)| *rule == finished)
+			|| FILE_RULES.iter().any(|(rule, _)| *rule == finished);
+		assert!(runs, "{finished} is listed as finished but no rule has that name");
+	}
+}
+
+#[test]
+fn only_a_breach_of_a_finished_rule_counts_as_finished() {
+	// The gate fails on finished rules only, otherwise the rules still being swept would block every build.
+	let text = "pub(super) fn first_value_of(rows: &[u64]) -> u64 {\n\trows[0]\n}\n";
+	let breaches = check(Path::new("source.rs"), text).expect("the source parses");
+	let finished: Vec<&str> =
+		breaches.iter().filter(|breach| breach.is_finished()).map(|breach| breach.rule).collect();
+	assert_eq!(finished, ["M4"]);
+	assert!(!Breach {
+		rule: "F1",
+		line: breaches[0].line,
+		function: None
+	}
+	.is_finished());
 }
 
 #[test]

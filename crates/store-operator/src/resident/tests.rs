@@ -54,6 +54,19 @@ const OP_B: OperatorId = OperatorId(2);
 const FLOW_A: FlowId = FlowId(101);
 const FLOW_B: FlowId = FlowId(102);
 
+impl Resident {
+	fn dirty_entries(&self) -> usize {
+		let mut total = 0usize;
+		for operator in self.shared.operators() {
+			let Some(slot) = self.shared.slot(operator) else {
+				continue;
+			};
+			total = total.saturating_add(slot.inner.lock().buckets.dirty_count());
+		}
+		total
+	}
+}
+
 fn insert(operator: OperatorId, name: &str, value: &str) -> OperatorWrite {
 	OperatorWrite::Insert {
 		operator,

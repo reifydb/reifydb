@@ -68,7 +68,7 @@ pub struct PointKey<D, K> {
 	pub key: K,
 }
 
-struct Entry<D: PointDomain> {
+pub(crate) struct Entry<D: PointDomain> {
 	key: PointKey<D::Dimension, D::Key>,
 	row: D::Row,
 	tick: u64,

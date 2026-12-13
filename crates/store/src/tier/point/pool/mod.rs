@@ -171,7 +171,7 @@ fn accumulate(target: &mut PointMetrics, source: &PointMetrics) {
 	target.evictions += source.evictions;
 }
 
-pub(super) fn entry_bucket<D: PointDomain>(entry: &Entry<D>) -> usize {
+pub(crate) fn entry_bucket<D: PointDomain>(entry: &Entry<D>) -> usize {
 	D::metric_bucket(&entry.key.key).expect("a resident entry carries a bucket, or it was admitted past the guard")
 }
 

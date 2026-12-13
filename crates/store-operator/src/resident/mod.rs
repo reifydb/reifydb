@@ -97,9 +97,9 @@ pub const FILTER_KEYS_MIN: u64 = if default::TESTING {
 	default::store::OPERATOR_FILTER_KEYS_MIN
 };
 
-pub(crate) type FilterCheck = Box<dyn FnOnce() + Send>;
-
 const FORGET_CHUNK_GROUPS: usize = 64;
+
+pub(crate) type FilterCheck = Box<dyn FnOnce() + Send>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ResidentLimits {

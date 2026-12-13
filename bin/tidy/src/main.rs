@@ -24,6 +24,11 @@ type Checked = (usize, Result<Vec<String>, String>);
 
 struct Root(PathBuf);
 
+struct Request {
+	paths: Vec<PathBuf>,
+	reports: fn(&Breach) -> bool,
+}
+
 struct Totals {
 	violations: usize,
 	files: usize,
@@ -33,6 +38,7 @@ struct Totals {
 struct Pool<'run> {
 	root: &'run Root,
 	paths: &'run [PathBuf],
+	reports: fn(&Breach) -> bool,
 	next: &'run AtomicUsize,
 }
 
@@ -54,33 +60,44 @@ fn main() -> ExitCode {
 fn run() -> Result<ExitCode, Box<dyn Error>> {
 	let directory = env::current_dir()?;
 	let root = Root(directory);
-	let Some(paths) = run_paths(&root.0)? else {
+	let Some(request) = run_request(&root.0)? else {
 		return run_usage();
 	};
-	let totals = run_check(&root, &paths)?;
+	let totals = run_check(&root, &request)?;
 	let code = run_summary(&totals);
 	Ok(code)
 }
 
 fn run_usage() -> Result<ExitCode, Box<dyn Error>> {
-	eprintln!("usage: reifydb-tidy [changed]");
+	eprintln!("usage: reifydb-tidy [changed | finished]");
 	Ok(ExitCode::from(2))
 }
 
-fn run_paths(root: &Path) -> Result<Option<Vec<PathBuf>>, Box<dyn Error>> {
+fn run_request(root: &Path) -> Result<Option<Request>, Box<dyn Error>> {
 	match env::args().nth(1).as_deref() {
-		None => Ok(Some(walk::all(root)?)),
-		Some("changed") => Ok(Some(walk::changed(root)?)),
+		None => Ok(Some(Request {
+			paths: walk::all(root)?,
+			reports: |_| true,
+		})),
+		Some("changed") => Ok(Some(Request {
+			paths: walk::changed(root)?,
+			reports: |_| true,
+		})),
+		Some("finished") => Ok(Some(Request {
+			paths: walk::all(root)?,
+			reports: Breach::is_finished,
+		})),
 		Some(_) => Ok(None),
 	}
 }
 
-fn run_check(root: &Root, paths: &[PathBuf]) -> Result<Totals, Box<dyn Error>> {
+fn run_check(root: &Root, request: &Request) -> Result<Totals, Box<dyn Error>> {
 	let workers = thread::available_parallelism()?.get();
 	let next = AtomicUsize::new(0);
 	let pool = Pool {
 		root,
-		paths,
+		paths: &request.paths,
+		reports: request.reports,
 		next: &next,
 	};
 	let (sender, receiver) = mpsc::channel();
@@ -104,9 +121,17 @@ impl Pool<'_> {
 	fn claim(self, sender: &Sender<Checked>) -> Option<()> {
 		let index = self.next.fetch_add(1, Ordering::Relaxed);
 		let path = self.paths.get(index)?;
-		let checked = run_check_worker_file(self.root, path);
+		let checked = self.check_file(path);
 		let sent = sender.send((index, checked));
 		sent.ok()
+	}
+
+	fn check_file(self, path: &Path) -> Result<Vec<String>, String> {
+		let shown = self.root.relative(path);
+		let text = fs::read_to_string(path).map_err(|error| format!("{shown}: {error}"))?;
+		let breaches = rule::check(Path::new(&shown), &text).map_err(|error| format!("{shown}: {error}"))?;
+		let reported = breaches.iter().filter(|breach| (self.reports)(breach));
+		Ok(reported.map(breach_line).collect())
 	}
 
 	fn print(self, receiver: Receiver<Checked>) -> Result<Totals, Box<dyn Error>> {
@@ -129,14 +154,7 @@ impl Pool<'_> {
 	}
 }
 
-fn run_check_worker_file(root: &Root, path: &Path) -> Result<Vec<String>, String> {
-	let shown = root.relative(path);
-	let text = fs::read_to_string(path).map_err(|error| format!("{shown}: {error}"))?;
-	let breaches = rule::check(Path::new(&shown), &text).map_err(|error| format!("{shown}: {error}"))?;
-	Ok(breaches.iter().map(run_check_worker_file_line).collect())
-}
-
-fn run_check_worker_file_line(breach: &Breach) -> String {
+fn breach_line(breach: &Breach) -> String {
 	match &breach.function {
 		Some(function) => format!("  {} :{} {function}", breach.rule, breach.line.number()),
 		None => format!("  {} :{}", breach.rule, breach.line.number()),

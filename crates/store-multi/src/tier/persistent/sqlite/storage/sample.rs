@@ -8,7 +8,7 @@ use crate::tier::persistent::sqlite::entry::{current_table_name, current_table_n
 
 const REMOVED: u64 = u64::MAX;
 
-pub(super) struct MultiSample;
+pub(crate) struct MultiSample;
 
 impl SampleDomain for MultiSample {
 	const TABLE: &'static str = "multi_size_sample";

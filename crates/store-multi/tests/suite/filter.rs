@@ -44,6 +44,8 @@ use reifydb_store_multi::{
 };
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 
+const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+
 #[derive(Debug)]
 struct FixedSize(u64);
 
@@ -56,8 +58,6 @@ impl FilterSize for FixedSize {
 		None
 	}
 }
-
-const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
