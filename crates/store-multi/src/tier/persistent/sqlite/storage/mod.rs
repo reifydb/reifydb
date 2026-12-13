@@ -29,7 +29,7 @@ use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store::{
 	filter::KeyFilter,
 	metrics::PageCacheMetrics,
-	sqlite::{OpenMessages, open, page_cache_metrics, pool::ReadPool},
+	sqlite::{OpenMessages, open, page_cache_metrics, pool::ReadPool, sample::Samples},
 };
 use reifydb_value::{error, error::ValueError};
 use rusqlite::{Connection, Error as SqliteError, Error, Transaction};
@@ -59,7 +59,7 @@ use crate::{
 				},
 				version_from_bytes,
 			},
-			storage::sample::SizeSamples,
+			storage::sample::MultiSample,
 		},
 	},
 };
@@ -100,7 +100,7 @@ struct SqlitePersistentStorageInner {
 	cache_hits: AtomicU64,
 	cache_misses: AtomicU64,
 	filter: KeyFilter<MultiKeys>,
-	samples: Mutex<SizeSamples>,
+	samples: Mutex<Samples<MultiSample>>,
 
 	written_high_water: AtomicU64,
 	opened_high_water: OnceLock<u64>,
@@ -184,7 +184,7 @@ impl SqlitePersistentStorage {
 			KeyFilter::<MultiKeys>::armed(FILTER_KEYS_MIN)
 		};
 
-		let samples = SizeSamples::load(&conn);
+		let samples = Samples::load(&conn);
 
 		Self {
 			inner: Arc::new(SqlitePersistentStorageInner {
@@ -253,7 +253,16 @@ impl SqlitePersistentStorage {
 	}
 
 	pub fn estimated_table_sizes(&self) -> Vec<EstimatedTableSize> {
-		self.inner.samples.lock().estimated_sizes()
+		self.inner
+			.samples
+			.lock()
+			.estimates()
+			.map(|(table, rows, bytes)| EstimatedTableSize {
+				table: *table,
+				rows,
+				bytes,
+			})
+			.collect()
 	}
 
 	pub fn page_cache_metrics(&self) -> PageCacheMetrics {

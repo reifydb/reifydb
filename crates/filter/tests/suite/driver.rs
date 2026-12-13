@@ -7,12 +7,25 @@ use reifydb_filter::{
 	adaptive::AdaptiveKeyFilter,
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
-	size::{FilterSize, StaticFilterSize},
+	size::FilterSize,
 	size_keys::SizeKeys,
 	source::{FilterSlice, KeyFilterSource},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::error::ValueError;
+
+#[derive(Debug)]
+struct FixedSize(u64);
+
+impl FilterSize for FixedSize {
+	fn size_keys(&self) -> SizeKeys {
+		SizeKeys::new(self.0)
+	}
+
+	fn live_keys(&self) -> Option<u64> {
+		None
+	}
+}
 
 #[derive(Default, Debug)]
 struct SourceState {
@@ -88,7 +101,7 @@ fn keys(range: std::ops::Range<u64>) -> Vec<u64> {
 }
 
 fn sized(keys: u64) -> Arc<dyn FilterSize> {
-	Arc::new(StaticFilterSize::new(SizeKeys::new(keys)))
+	Arc::new(FixedSize(keys))
 }
 
 fn never_triggering() -> FilterConfig {

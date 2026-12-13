@@ -17,10 +17,11 @@ use reifydb_filter::adaptive::FilterMetrics;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_filter::{
 	actor::{FilterActor, FilterMessage},
+	adaptive::AdaptiveKeyFilter,
 	config::FilterConfig,
-	size::StaticFilterSize,
-	size_keys::SizeKeys,
 };
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSystem},
 	context::clock::Clock,
@@ -51,10 +52,23 @@ use crate::{
 use crate::{
 	actor::{range_evict::RangeEvictActor, resident_evict::ResidentEvictActor, resident_flush::ResidentFlushActor},
 	config::OperatorPersistentConfig,
-	persistent::{Enumerate, filter::OperatorStateKeySource},
+	persistent::{Enumerate, filter::OperatorStateKeySource, size::EstimatedState},
 	range::OperatorRangeConfig,
-	resident::FILTER_KEYS,
+	resident::FilterCheck,
 };
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+fn filter_check(spawner: &ActorSpawner, filter: Arc<AdaptiveKeyFilter>, persistent: PersistentTier) -> FilterCheck {
+	let actor = FilterActor::spawn(spawner);
+	Box::new(move || {
+		let _ = actor.send(FilterMessage::Register {
+			filter,
+			source: Box::new(OperatorStateKeySource::new(persistent.clone())),
+			size: Arc::new(EstimatedState::new(persistent)),
+			config: FilterConfig::default(),
+		});
+	})
+}
 
 #[repr(u8)]
 #[derive(Clone)]
@@ -98,6 +112,22 @@ impl StandardOperatorStore {
 			.is_some()
 			.then(|| config.range.map(Into::into).and_then(RangeTiers::new))
 			.flatten();
+
+		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+		let filter_check = config.persistent.as_ref().filter(|persistent| !persistent.storage.is_absent()).and_then(
+			|persistent| {
+				let operators = persistent
+					.storage
+					.operators()
+					.expect("operator enumeration must load; a failed one skips the key filter");
+				let start = filter_check(&spawner, resident.filter(), persistent.storage.clone());
+				if operators.is_empty() {
+					resident.attach_filter_check(start);
+					return None;
+				}
+				Some(start)
+			},
+		);
 
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		let (persistent, flush) = {
@@ -148,20 +178,8 @@ impl StandardOperatorStore {
 			resident.attach_flusher(Waker::Spawned(flush.clone()));
 		}
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		let persisted_state = !persistent.is_absent()
-			&& !persistent
-				.operators()
-				.expect("operator enumeration must load; a failed one skips the key filter")
-				.is_empty();
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		if persisted_state {
-			let actor = FilterActor::spawn(&spawner);
-			let _ = actor.send(FilterMessage::Register {
-				filter: resident.filter(),
-				source: Box::new(OperatorStateKeySource::new(persistent.clone())),
-				size: Arc::new(StaticFilterSize::new(SizeKeys::new(FILTER_KEYS))),
-				config: FilterConfig::default(),
-			});
+		if let Some(start) = filter_check {
+			start();
 		}
 		Self(Arc::new(StandardOperatorStoreInner {
 			resident,

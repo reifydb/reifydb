@@ -7,6 +7,7 @@ mod flush;
 pub mod metrics;
 mod registry;
 mod route;
+mod sample;
 pub mod schema;
 pub mod sql;
 mod state;
@@ -24,12 +25,12 @@ use reifydb_runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::sqlite::{OpenMessages, open, pool::ReadPool};
+use reifydb_store::sqlite::{OpenMessages, open, pool::ReadPool, sample::Samples};
 use reifydb_value::error::ValueError;
 use rusqlite::Connection;
 use tracing::instrument;
 
-use crate::persistent::sqlite::{registry::TableRegistry, schema::ensure_schema};
+use crate::persistent::sqlite::{registry::TableRegistry, sample::OperatorSample, schema::ensure_schema};
 
 const OPEN_MESSAGES: OpenMessages = OpenMessages {
 	connect: "operator state database could not be opened",
@@ -54,6 +55,7 @@ pub(crate) struct StoreInner {
 	cache_hits: AtomicU64,
 	cache_misses: AtomicU64,
 	state_written: AtomicBool,
+	samples: Mutex<Samples<OperatorSample>>,
 }
 
 impl SqlitePersistent {
@@ -77,6 +79,7 @@ impl SqlitePersistent {
 		ensure_schema(&conn);
 		let tables = TableRegistry::load(&conn);
 		let state_written = !tables.is_empty();
+		let samples = Samples::load(&conn);
 		let inner = Arc::new(StoreInner {
 			conn: Mutex::new(Some(conn)),
 			readers,
@@ -84,6 +87,7 @@ impl SqlitePersistent {
 			cache_hits: AtomicU64::new(0),
 			cache_misses: AtomicU64::new(0),
 			state_written: AtomicBool::new(state_written),
+			samples: Mutex::new(samples),
 		});
 		Self {
 			collector: metrics::page_cache_collector(inner.clone()),
@@ -104,6 +108,10 @@ impl SqlitePersistent {
 
 	fn mark_state_written(&self) {
 		self.inner.state_written.store(true, Ordering::Release);
+	}
+
+	pub fn estimated_rows(&self) -> u64 {
+		self.inner.samples.lock().estimates().map(|((), rows, _)| rows.as_u64()).sum()
 	}
 
 	pub fn set_checkpoint_threshold(&self, frames: u32) {

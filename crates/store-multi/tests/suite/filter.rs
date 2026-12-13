@@ -22,7 +22,7 @@ use reifydb_core::{
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
-	size::StaticFilterSize,
+	size::FilterSize,
 	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
@@ -43,6 +43,19 @@ use reifydb_store_multi::{
 	},
 };
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
+
+#[derive(Debug)]
+struct FixedSize(u64);
+
+impl FilterSize for FixedSize {
+	fn size_keys(&self) -> SizeKeys {
+		SizeKeys::new(self.0)
+	}
+
+	fn live_keys(&self) -> Option<u64> {
+		None
+	}
+}
 
 const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
 
@@ -105,7 +118,7 @@ fn rebuild(storage: &SqlitePersistentStorage, config: FilterConfig) {
 	let mut driver = RebuildDriver::new(
 		storage.filter().handle(),
 		Box::new(MultiCurrentKeySource::new(storage.clone())),
-		Arc::new(StaticFilterSize::new(SizeKeys::new(4096))),
+		Arc::new(FixedSize(4096)),
 		config,
 	);
 	for _ in 0..10_000 {
@@ -410,7 +423,7 @@ fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_rebuilt_at_the_confi
 	let mut driver = RebuildDriver::new(
 		filter.handle(),
 		Box::new(MultiCurrentKeySource::new(storage.clone())),
-		Arc::new(StaticFilterSize::new(SizeKeys::new(8192))),
+		Arc::new(FixedSize(8192)),
 		FilterConfig::default(),
 	);
 

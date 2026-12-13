@@ -52,6 +52,7 @@ impl Shared {
 			starved_operators: Mutex::new(BTreeSet::new()),
 			filter: Arc::new(AdaptiveKeyFilter::new()),
 			filter_decided: AtomicBool::new(false),
+			filter_check: Mutex::new(None),
 			sweep_cursor: AtomicU64::new(0),
 			in_flight: AtomicUsize::new(0),
 			next_guard: AtomicU64::new(0),

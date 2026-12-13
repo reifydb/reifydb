@@ -29,7 +29,7 @@ use crate::{
 	persistent::{Apply, Enumerate, Persistent},
 	range::RangeSink,
 	resident::{
-		FILTER_KEYS, FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, invalidate_flushed, staged_hash,
+		FILTER_KEYS_MIN, FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, invalidate_flushed, staged_hash,
 		staged_write, state_hash,
 	},
 	types::FlushBatch,
@@ -174,8 +174,11 @@ impl Resident {
 		if self.shared.filter_decided.swap(true, Ordering::AcqRel) || !operators.is_empty() {
 			return;
 		}
-		let handle = self.shared.filter.begin_rebuild(FILTER_KEYS);
+		let handle = self.shared.filter.begin_rebuild(FILTER_KEYS_MIN);
 		self.shared.filter.commit_rebuild(handle);
+		if let Some(start) = self.shared.filter_check.lock().take() {
+			start();
+		}
 	}
 
 	#[instrument(name = "store::operator::resident::swap_pending", level = "debug", skip_all)]

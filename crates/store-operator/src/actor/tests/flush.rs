@@ -26,7 +26,7 @@ use reifydb_core::{
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
-	size::StaticFilterSize,
+	size::FilterSize,
 	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
@@ -52,10 +52,23 @@ use crate::{
 	config::{OperatorPersistentConfig, OperatorStoreConfig},
 	persistent::{PersistentTier, filter::OperatorStateKeySource, sqlite::SqlitePersistent},
 	range::{OperatorRangeConfig, OperatorRangeTier},
-	resident::{FILTER_KEYS, FLUSH_BUDGET_BYTES, FLUSH_INTERVAL, Resident, ResidentLimits},
+	resident::{FILTER_KEYS_MIN, FLUSH_BUDGET_BYTES, FLUSH_INTERVAL, Resident, ResidentLimits},
 	store::{OperatorStore, tests::next_lsn},
 	types::{BufferedState, FlushBatch, OperatorWrite, StagedWrite},
 };
+
+#[derive(Debug)]
+struct FixedSize(u64);
+
+impl FilterSize for FixedSize {
+	fn size_keys(&self) -> SizeKeys {
+		SizeKeys::new(self.0)
+	}
+
+	fn live_keys(&self) -> Option<u64> {
+		None
+	}
+}
 
 const OP_A: OperatorId = OperatorId(1);
 const OP_B: OperatorId = OperatorId(2);
@@ -1061,7 +1074,7 @@ fn a_key_flushed_while_the_filter_is_rebuilding_is_in_the_filter_that_rebuild_co
 	let (buffer, _storage, _guard) = rebuilding_fixture();
 	let filter = buffer.filter();
 
-	let handle = filter.begin_rebuild(FILTER_KEYS);
+	let handle = filter.begin_rebuild(FILTER_KEYS_MIN);
 	assert!(
 		!filter.is_enabled(),
 		"a rebuild over populated state runs with no armed filter behind it, which is the whole window \
@@ -1092,7 +1105,7 @@ fn a_key_staged_before_a_rebuild_and_persisted_after_its_commit_is_in_the_commit
 		let storage = storage.clone();
 		buffer.set_persist_interlock(Box::new(move || {
 			let source = OperatorStateKeySource::new(tier(&storage));
-			let size = Arc::new(StaticFilterSize::new(SizeKeys::new(1_024)));
+			let size = Arc::new(FixedSize(1_024));
 			let mut driver =
 				RebuildDriver::new(filter.clone(), Box::new(source), size, FilterConfig::default());
 			while driver.step().unwrap() != DriverProgress::Committed {}

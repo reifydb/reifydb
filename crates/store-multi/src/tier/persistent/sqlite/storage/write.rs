@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{common::CommitVersion, error::diagnostic::internal::internal, interface::store::EntryKind};
+use reifydb_store::sqlite::sample::{ByKeyHash, SampleChange};
 use reifydb_store_commit::TierBatch;
 use reifydb_value::{error, error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Connection, Error as SqliteError, ToSql, Transaction, TransactionBehavior, params_from_iter};
@@ -16,14 +17,14 @@ use crate::tier::persistent::sqlite::{
 		SqlitePersistentStorage, TableSql, UPSERT_CHUNK,
 		bounds::expiry_stamp,
 		key_params::{push_key_params, read_returned_key},
-		sample::{ByKeyHash, SampleChange},
+		sample::MultiSample,
 		source_storage, write_saved_through,
 	},
 };
 
 struct Accepted<'a> {
 	keys: &'a mut Vec<EncodedKey>,
-	change: &'a mut SampleChange,
+	change: &'a mut SampleChange<MultiSample>,
 }
 
 impl Accepted<'_> {
@@ -201,7 +202,7 @@ impl SqlitePersistentStorage {
 		let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
 			.map_err(|e| error!(internal(format!("Failed to start persistent transaction: {}", e))))?;
 
-		let mut changes: HashMap<EntryKind, SampleChange> = HashMap::new();
+		let mut changes: HashMap<EntryKind, SampleChange<MultiSample>> = HashMap::new();
 		for (table, entries) in batches {
 			let table_sql = self.table_sql(&tx, table)?;
 			Self::create_table_if_needed(&tx, &table_sql.create_sql)
@@ -217,7 +218,7 @@ impl SqlitePersistentStorage {
 					keys: &mut accepted,
 					change: changes
 						.entry(table)
-						.or_insert_with(|| self.inner.samples.lock().change_of(table)),
+						.or_insert_with(|| self.inner.samples.lock().change_of(&table)),
 				},
 			)?;
 		}
@@ -251,7 +252,7 @@ impl SqlitePersistentStorage {
 			.map_err(|e| error!(internal(format!("Failed to start persistent transaction: {}", e))))?;
 
 		let mut ensured: HashSet<EntryKind> = HashSet::new();
-		let mut changes: HashMap<EntryKind, SampleChange> = HashMap::new();
+		let mut changes: HashMap<EntryKind, SampleChange<MultiSample>> = HashMap::new();
 		for (version, batch) in batches {
 			for (table, entries) in batch {
 				let table_sql = self.table_sql(&tx, table)?;
@@ -271,7 +272,7 @@ impl SqlitePersistentStorage {
 						keys: &mut accepted,
 						change: changes
 							.entry(table)
-							.or_insert_with(|| self.inner.samples.lock().change_of(table)),
+							.or_insert_with(|| self.inner.samples.lock().change_of(&table)),
 					},
 				)?;
 			}

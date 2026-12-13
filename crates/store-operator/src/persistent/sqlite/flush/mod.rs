@@ -17,6 +17,7 @@ use crate::{
 		SqlitePersistent,
 		registry::TableRegistry,
 		route,
+		sample::sample_changes,
 		sql::{CHECKPOINT_REMOVE_SQL, CHECKPOINT_SET_SQL, SAVED_LSN_SET_SQL},
 		typed,
 	},
@@ -87,7 +88,16 @@ impl SqlitePersistent {
 				});
 		}
 
+		let mut changes = sample_changes(&self.inner.samples.lock(), batch);
+		let listed = self
+			.inner
+			.samples
+			.lock()
+			.save(&transaction, &mut changes)
+			.expect("operator size sample could not be saved");
+
 		transaction.commit().expect("operator state flush could not commit");
+		self.inner.samples.lock().apply(changes, listed);
 		self.inner.tables.add(&created);
 	}
 }

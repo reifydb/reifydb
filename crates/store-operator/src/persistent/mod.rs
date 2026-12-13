@@ -5,6 +5,8 @@
 pub mod filter;
 pub mod memory;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+pub(crate) mod size;
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 pub mod sqlite;
 pub mod testing;
 mod tier;
@@ -85,6 +87,11 @@ impl PersistentTier {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.saved_lsn(),
 		}
+	}
+
+	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+	pub fn estimated_rows(&self) -> Option<u64> {
+		self.sqlite_storage().map(SqlitePersistent::estimated_rows)
 	}
 
 	pub fn page_cache_metrics(&self) -> Option<PageCacheMetrics> {

@@ -91,11 +91,13 @@ pub const FLUSH_INTERVAL: Duration = if default::TESTING {
 	default::store::OPERATOR_RESIDENT_FLUSH_EVERY
 };
 
-pub const FILTER_KEYS: u64 = if default::TESTING {
-	default::store::OPERATOR_FILTER_KEYS_TESTING
+pub const FILTER_KEYS_MIN: u64 = if default::TESTING {
+	default::store::OPERATOR_FILTER_KEYS_MIN_TESTING
 } else {
-	default::store::OPERATOR_FILTER_KEYS
+	default::store::OPERATOR_FILTER_KEYS_MIN
 };
+
+pub(crate) type FilterCheck = Box<dyn FnOnce() + Send>;
 
 const FORGET_CHUNK_GROUPS: usize = 64;
 
@@ -200,6 +202,7 @@ pub struct Shared {
 	starved_operators: Mutex<BTreeSet<OperatorId>>,
 	filter: Arc<AdaptiveKeyFilter>,
 	filter_decided: AtomicBool,
+	filter_check: Mutex<Option<FilterCheck>>,
 	sweep_cursor: AtomicU64,
 	in_flight: AtomicUsize,
 	next_guard: AtomicU64,
@@ -303,6 +306,11 @@ impl Resident {
 			Some(head) => applied.min(head),
 			None => applied,
 		}
+	}
+
+	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+	pub(crate) fn attach_filter_check(&self, start: FilterCheck) {
+		*self.shared.filter_check.lock() = Some(start);
 	}
 
 	#[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(dead_code))]

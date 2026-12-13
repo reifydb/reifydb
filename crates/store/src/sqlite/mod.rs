@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod pool;
+pub mod sample;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
