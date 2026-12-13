@@ -9,6 +9,9 @@ use crate::wal::{WalCommitFloor, WalFloorCheckpointer};
 
 impl WalFloorCheckpoint for WalFloorCheckpointer {
 	fn make_durable(&self, through: Lsn) -> Result<(), ValueError> {
+		if self.wal.durable() >= Some(through) {
+			return Ok(());
+		}
 		self.wal.sync().unwrap_or_else(|err| {
 			panic!(
 				"commit log failed to flush for the {} checkpoint at lsn {}: {err}",
