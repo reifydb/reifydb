@@ -36,7 +36,7 @@ use rusqlite::{Connection, Error as SqliteError, Error, Transaction};
 use tracing::{instrument, warn};
 
 use crate::{
-	filter::{ARMED_CAPACITY_KEYS, MultiKeys},
+	filter::{FILTER_KEYS_MIN, MultiKeys},
 	tier::persistent::{
 		EstimatedTableSize,
 		sqlite::{
@@ -181,7 +181,7 @@ impl SqlitePersistentStorage {
 		let filter = if any_current_row(&conn) {
 			KeyFilter::<MultiKeys>::new()
 		} else {
-			KeyFilter::<MultiKeys>::armed(ARMED_CAPACITY_KEYS)
+			KeyFilter::<MultiKeys>::armed(FILTER_KEYS_MIN)
 		};
 
 		let samples = SizeSamples::load(&conn);

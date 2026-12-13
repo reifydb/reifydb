@@ -147,9 +147,9 @@ fn eviction_persists_latest_below_w_and_drops_them_from_commit_tier() {
 	commit(&store, &k, 3, "v3");
 
 	let commit_tier = store.commit();
-	let current_before = commit_tier.estimated_current_count(kind);
+	let entries_before = commit_tier.resident_entries(kind);
 	let versions_before = stored_versions(commit_tier, kind, &k, 1..=3);
-	assert_eq!(current_before, 1, "v3 is the current version");
+	assert_eq!(entries_before, 3, "every version of the key is counted");
 	assert_eq!(versions_before, 3, "v1 and v2 are historical behind the current v3");
 
 	sweep_through_store(&store, CommitVersion(2), true);
@@ -166,7 +166,7 @@ fn eviction_persists_latest_below_w_and_drops_them_from_commit_tier() {
 		"v2 must be persisted"
 	);
 
-	assert_eq!(commit_tier.estimated_current_count(kind), 1, "v3 still current");
+	assert_eq!(commit_tier.resident_entries(kind), 1, "only v3 is still counted");
 	assert_eq!(
 		stored_versions(commit_tier, kind, &k, 1..=3),
 		1,

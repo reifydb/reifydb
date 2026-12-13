@@ -13,7 +13,38 @@ use crate::tier::{RangeBatch, RangeCursor, RawEntry, TierBackend, TierStorage};
 
 const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<Option<CowVec<u8>>>();
 
-type MemoryStore = Arc<RwLock<BTreeMap<EncodedKey, Option<CowVec<u8>>>>>;
+type MemoryStore = Arc<RwLock<Rows>>;
+
+#[derive(Default)]
+struct Rows {
+	map: BTreeMap<EncodedKey, Option<CowVec<u8>>>,
+	bytes: usize,
+}
+
+impl Rows {
+	fn insert(&mut self, key: EncodedKey, value: Option<CowVec<u8>>) {
+		let key_bytes = key.heap_size();
+		self.bytes += key_bytes + value_bytes(&value);
+		if let Some(replaced) = self.map.insert(key, value) {
+			self.bytes -= key_bytes + value_bytes(&replaced);
+		}
+	}
+
+	fn remove(&mut self, key: &EncodedKey) {
+		if let Some((key, value)) = self.map.remove_entry(key) {
+			self.bytes -= key.heap_size() + value_bytes(&value);
+		}
+	}
+
+	fn clear(&mut self) {
+		self.map.clear();
+		self.bytes = 0;
+	}
+}
+
+fn value_bytes(value: &Option<CowVec<u8>>) -> usize {
+	value.as_ref().map_or(0, CowVec::len)
+}
 
 #[derive(Clone)]
 pub struct MemoryRowStorage {
@@ -35,29 +66,25 @@ impl MemoryRowStorage {
 	pub fn new() -> Self {
 		Self {
 			inner: Arc::new(MemoryRowStorageInner {
-				data: Arc::new(RwLock::new(BTreeMap::new())),
+				data: Arc::new(RwLock::new(Rows::default())),
 			}),
 		}
 	}
 
 	pub fn memory_usage(&self) -> (usize, usize) {
-		let map = self.inner.data.read();
-		let payload: usize = map
-			.iter()
-			.map(|(key, value)| key.heap_size() + value.as_ref().map(CowVec::len).unwrap_or(0))
-			.sum();
-		(map.len(), map.len() * ENTRY_OVERHEAD + payload)
+		let rows = self.inner.data.read();
+		(rows.map.len(), rows.map.len() * ENTRY_OVERHEAD + rows.bytes)
 	}
 
 	pub fn set_without_tombstones(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
-		let mut map = self.inner.data.write();
+		let mut rows = self.inner.data.write();
 		for (key, value) in entries {
 			match value {
 				Some(value) => {
-					map.insert(key, Some(value));
+					rows.insert(key, Some(value));
 				}
 				None => {
-					map.remove(&key);
+					rows.remove(&key);
 				}
 			}
 		}
@@ -65,9 +92,9 @@ impl MemoryRowStorage {
 	}
 
 	pub fn remove_flushed(&self, keys: &[&EncodedKey]) {
-		let mut map = self.inner.data.write();
+		let mut rows = self.inner.data.write();
 		for key in keys {
-			map.remove(*key);
+			rows.remove(key);
 		}
 	}
 }
@@ -75,8 +102,8 @@ impl MemoryRowStorage {
 impl TierStorage for MemoryRowStorage {
 	#[instrument(name = "store::single::memory::get", level = "trace", skip(self, _ctx, keys), fields(keys = keys.len()))]
 	fn get(&self, _ctx: &TransactionContext, keys: &[&[u8]]) -> Result<Vec<Option<CowVec<u8>>>, ValueError> {
-		let map = self.inner.data.read();
-		Ok(keys.iter().map(|key| map.get(*key).cloned().flatten()).collect())
+		let rows = self.inner.data.read();
+		Ok(keys.iter().map(|key| rows.map.get(*key).cloned().flatten()).collect())
 	}
 
 	#[instrument(name = "store::single::memory::get_with_tombstone", level = "trace", skip(self, _ctx, keys), fields(keys = keys.len()))]
@@ -85,15 +112,15 @@ impl TierStorage for MemoryRowStorage {
 		_ctx: &TransactionContext,
 		keys: &[&[u8]],
 	) -> Result<Vec<Option<Option<CowVec<u8>>>>, ValueError> {
-		let map = self.inner.data.read();
-		Ok(keys.iter().map(|key| map.get(*key).cloned()).collect())
+		let rows = self.inner.data.read();
+		Ok(keys.iter().map(|key| rows.map.get(*key).cloned()).collect())
 	}
 
 	#[instrument(name = "store::single::memory::set", level = "debug", skip(self, entries), fields(entry_count = entries.len()))]
 	fn set(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
-		let mut map = self.inner.data.write();
+		let mut rows = self.inner.data.write();
 		for (key, value) in entries {
-			map.insert(key, value);
+			rows.insert(key, value);
 		}
 		Ok(())
 	}
@@ -111,7 +138,7 @@ impl TierStorage for MemoryRowStorage {
 			return Ok(RangeBatch::empty());
 		}
 
-		let map = self.inner.data.read();
+		let rows = self.inner.data.read();
 
 		let actual_start = if let Some(last_key) = cursor.last_key() {
 			Bound::Excluded(last_key.as_slice())
@@ -119,14 +146,14 @@ impl TierStorage for MemoryRowStorage {
 			start
 		};
 
-		let entries: Vec<RawEntry> = map
-			.range::<[u8], _>((actual_start, end))
-			.take(batch_size)
-			.map(|(k, v)| RawEntry {
-				key: k.clone(),
-				value: v.clone(),
-			})
-			.collect();
+		let entries: Vec<RawEntry> =
+			rows.map.range::<[u8], _>((actual_start, end))
+				.take(batch_size)
+				.map(|(k, v)| RawEntry {
+					key: k.clone(),
+					value: v.clone(),
+				})
+				.collect();
 
 		if let Some(last_entry) = entries.last() {
 			cursor.advance(last_entry.key.clone());
@@ -156,7 +183,7 @@ impl TierStorage for MemoryRowStorage {
 			return Ok(RangeBatch::empty());
 		}
 
-		let map = self.inner.data.read();
+		let rows = self.inner.data.read();
 
 		let actual_end = if let Some(last_key) = cursor.last_key() {
 			Bound::Excluded(last_key.as_slice())
@@ -164,15 +191,15 @@ impl TierStorage for MemoryRowStorage {
 			end
 		};
 
-		let entries: Vec<RawEntry> = map
-			.range::<[u8], _>((start, actual_end))
-			.rev()
-			.take(batch_size)
-			.map(|(k, v)| RawEntry {
-				key: k.clone(),
-				value: v.clone(),
-			})
-			.collect();
+		let entries: Vec<RawEntry> =
+			rows.map.range::<[u8], _>((start, actual_end))
+				.rev()
+				.take(batch_size)
+				.map(|(k, v)| RawEntry {
+					key: k.clone(),
+					value: v.clone(),
+				})
+				.collect();
 
 		if let Some(last_entry) = entries.last() {
 			cursor.advance(last_entry.key.clone());
@@ -196,8 +223,8 @@ impl TierStorage for MemoryRowStorage {
 
 	#[instrument(name = "store::single::memory::clear_table", level = "debug", skip(self))]
 	fn clear_table(&self) -> Result<(), ValueError> {
-		let mut map = self.inner.data.write();
-		map.clear();
+		let mut rows = self.inner.data.write();
+		rows.clear();
 		Ok(())
 	}
 }

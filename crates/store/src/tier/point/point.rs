@@ -5,6 +5,7 @@ use reifydb_value::byte_size::ByteSize;
 
 use crate::tier::point::{
 	Entry, PointDomain, PointKey, PointTier, Shard, account, bucket_hash, entry_footprint, entry_hash, find_slot,
+	pool::entry_bucket,
 };
 
 const OVERWRITE_HOLD_KEYS: usize = 256;
@@ -98,13 +99,18 @@ impl<D: PointDomain> PointTier<D> {
 				let Shard {
 					index,
 					entries,
+					resident: totals,
 					..
 				} = &mut *shard;
 				entries.retain(|entry| {
 					if !victim(&entry.key.dimension) {
 						return true;
 					}
-					released += entry_footprint::<D>(&entry.key, &entry.row);
+					let footprint = entry_footprint::<D>(&entry.key, &entry.row);
+					let total = &mut totals[entry_bucket::<D>(entry)];
+					total.bytes -= footprint as u64;
+					total.entries -= 1;
+					released += footprint;
 					false
 				});
 				index.clear();
@@ -140,6 +146,8 @@ fn insert_entry<D: PointDomain>(shard: &mut Shard<D>, bucket: usize, id: PointKe
 			entry.tick = next;
 			let new = entry_footprint::<D>(&entry.key, &entry.row);
 			account(&shard.budget, old, new);
+			let total = &mut shard.resident[bucket];
+			total.bytes = total.bytes + new as u64 - old as u64;
 		}
 		None => {
 			let new = entry_footprint::<D>(&id, &row);
@@ -157,6 +165,9 @@ fn insert_entry<D: PointDomain>(shard: &mut Shard<D>, bucket: usize, id: PointKe
 			let slot = (entries.len() - 1) as u32;
 			index.insert_unique(hash, slot, |resident| entry_hash::<D>(&entries[*resident as usize]));
 			budget.charge(ByteSize::from_bytes(new as u64));
+			let total = &mut shard.resident[bucket];
+			total.bytes += new as u64;
+			total.entries += 1;
 		}
 	}
 	shard.metrics.insertions += 1;

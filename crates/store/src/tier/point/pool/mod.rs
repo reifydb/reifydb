@@ -17,7 +17,7 @@ use rustc_hash::FxHasher;
 
 use crate::tier::point::{
 	EVICTION_SAMPLE, Entry, PointBucketMetrics, PointConfig, PointDomain, PointMetrics, PointShardMetrics,
-	PointTier, PoolInner, Shard, entry_footprint, entry_hash,
+	PointTier, PoolInner, Resident, Shard, entry_footprint, entry_hash,
 };
 
 impl<D: PointDomain> PointTier<D> {
@@ -57,7 +57,10 @@ impl<D: PointDomain> PointTier<D> {
 	}
 
 	pub fn resident_bytes(&self) -> ByteSize {
-		let total = self.all_shards().map(|shard| shard.lock().budget.used().as_bytes()).sum();
+		let total = self
+			.all_shards()
+			.map(|shard| shard.lock().resident.iter().map(|resident| resident.bytes).sum::<u64>())
+			.sum();
 		ByteSize::from_bytes(total)
 	}
 
@@ -108,10 +111,9 @@ impl<D: PointDomain> PointTier<D> {
 
 		for shard in self.all_shards() {
 			let shard = shard.lock();
-			for entry in &shard.entries {
-				let bucket = entry_bucket::<D>(entry);
-				used[bucket] += entry_footprint::<D>(&entry.key, &entry.row) as u64;
-				entries[bucket] += 1;
+			for (bucket, resident) in shard.resident.iter().enumerate() {
+				used[bucket] += resident.bytes;
+				entries[bucket] += resident.entries;
 			}
 			for (bucket, source) in shard.bucket_metrics.iter().enumerate() {
 				accumulate(&mut counters[bucket], source);
@@ -169,7 +171,7 @@ fn accumulate(target: &mut PointMetrics, source: &PointMetrics) {
 	target.evictions += source.evictions;
 }
 
-fn entry_bucket<D: PointDomain>(entry: &Entry<D>) -> usize {
+pub(super) fn entry_bucket<D: PointDomain>(entry: &Entry<D>) -> usize {
 	D::metric_bucket(&entry.key.key).expect("a resident entry carries a bucket, or it was admitted past the guard")
 }
 
@@ -191,6 +193,7 @@ fn build_shards<D: PointDomain>(config: PointConfig, budgets: &[Arc<MemoryBudget
 				rng: 0x9E37_79B9_7F4A_7C15 ^ (index as u64 + 1),
 				metrics: PointMetrics::default(),
 				bucket_metrics: vec![PointMetrics::default(); D::METRIC_BUCKETS].into_boxed_slice(),
+				resident: vec![Resident::default(); D::METRIC_BUCKETS].into_boxed_slice(),
 			})
 		})
 		.collect::<Vec<_>>()
@@ -231,6 +234,7 @@ impl<D: PointDomain> Shard<D> {
 			index,
 			entries,
 			budget,
+			resident: totals,
 			..
 		} = self;
 		let last = entries.len() - 1;
@@ -244,7 +248,11 @@ impl<D: PointDomain> Shard<D> {
 				*resident = slot as u32;
 			}
 		}
-		budget.release(ByteSize::from_bytes(entry_footprint::<D>(&entry.key, &entry.row) as u64));
+		let released = entry_footprint::<D>(&entry.key, &entry.row) as u64;
+		let total = &mut totals[entry_bucket::<D>(&entry)];
+		total.bytes -= released;
+		total.entries -= 1;
+		budget.release(ByteSize::from_bytes(released));
 	}
 
 	pub(crate) fn evict_to_capacity(&mut self) {

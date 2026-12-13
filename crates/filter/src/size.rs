@@ -7,6 +7,8 @@ use crate::size_keys::SizeKeys;
 
 pub trait FilterSize: Debug + Send + Sync {
 	fn size_keys(&self) -> SizeKeys;
+
+	fn live_keys(&self) -> Option<u64>;
 }
 
 #[derive(Debug)]
@@ -21,5 +23,9 @@ impl StaticFilterSize {
 impl FilterSize for StaticFilterSize {
 	fn size_keys(&self) -> SizeKeys {
 		self.0
+	}
+
+	fn live_keys(&self) -> Option<u64> {
+		None
 	}
 }

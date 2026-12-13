@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	adaptive::{AdaptiveKeyFilter, RebuildHandle},
+	adaptive::{AdaptiveKeyFilter, FilterMetrics, RebuildHandle},
 	config::FilterConfig,
 	size::FilterSize,
 	source::KeyFilterSource,
@@ -48,6 +48,10 @@ impl RebuildDriver {
 		self.source.name()
 	}
 
+	pub fn is_rebuilding(&self) -> bool {
+		self.rebuild.is_some()
+	}
+
 	pub fn step(&mut self) -> Result<DriverProgress, ValueError> {
 		match self.rebuild.take() {
 			Some(handle) => self.scan(handle),
@@ -56,10 +60,18 @@ impl RebuildDriver {
 	}
 
 	fn evaluate(&mut self) -> DriverProgress {
-		if !self.filter.is_enabled() || self.filter.metrics().fill_ratio > self.config.fill_trigger {
+		let metrics = self.filter.metrics();
+		if !metrics.enabled || metrics.fill_ratio > self.config.fill_trigger || self.is_stale(&metrics) {
 			return self.begin();
 		}
 		DriverProgress::Idle
+	}
+
+	fn is_stale(&self, metrics: &FilterMetrics) -> bool {
+		metrics.fill_ratio > self.config.stale_fill
+			&& self.size.live_keys().is_some_and(|live| {
+				metrics.estimated_keys as f64 > live as f64 * self.config.stale_trigger
+			})
 	}
 
 	fn begin(&mut self) -> DriverProgress {

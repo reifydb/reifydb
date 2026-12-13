@@ -142,6 +142,12 @@ pub struct PointBucketMetrics<D: PointDomain> {
 
 type BucketCounters = Box<[PointMetrics]>;
 
+#[derive(Clone, Copy, Debug, Default)]
+struct Resident {
+	bytes: u64,
+	entries: usize,
+}
+
 pub(crate) struct Shard<D: PointDomain> {
 	index: HashTable<u32>,
 	entries: Vec<Entry<D>>,
@@ -150,6 +156,7 @@ pub(crate) struct Shard<D: PointDomain> {
 	rng: u64,
 	metrics: PointMetrics,
 	bucket_metrics: BucketCounters,
+	resident: Box<[Resident]>,
 }
 
 struct PoolInner<D: PointDomain> {

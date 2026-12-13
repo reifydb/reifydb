@@ -113,12 +113,12 @@ impl AdaptiveKeyFilter {
 	}
 
 	pub fn begin_rebuild(&self, size_for_keys: u64) -> RebuildHandle {
+		let filter = Arc::new(BloomFilter::new(size_for_keys as usize));
 		let mut state = self.state.write();
 		assert!(
 			state.building.is_none(),
 			"begin_rebuild called while a rebuild is already in flight for this filter"
 		);
-		let filter = Arc::new(BloomFilter::new(size_for_keys as usize));
 		state.building = Some(filter.clone());
 		RebuildHandle {
 			filter,

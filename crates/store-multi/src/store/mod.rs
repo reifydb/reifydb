@@ -10,6 +10,8 @@ use std::{
 	},
 };
 
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_core::metrics::sample::MetricsSample;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -21,9 +23,7 @@ use reifydb_core::{
 	metrics::collect::MetricsCollector,
 };
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::{default, metrics::sample::MetricsSample};
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_filter::{actor::FilterActor, config::FilterConfig, size::StaticFilterSize, size_keys::SizeKeys};
+use reifydb_filter::{actor::FilterActor, config::FilterConfig};
 use reifydb_filter::{actor::FilterMessage, adaptive::FilterMetrics};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSystem},
@@ -39,7 +39,7 @@ use reifydb_value::{byte_size::ByteSize, count::Count};
 use tracing::instrument;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::filter::source::MultiCurrentKeySource;
+use crate::filter::{size::EstimatedRows, source::MultiCurrentKeySource};
 #[cfg(feature = "testing")]
 use crate::testing::MultiStoreHooks;
 use crate::{
@@ -63,13 +63,6 @@ pub mod multi;
 pub mod router;
 
 use reifydb_value::error::ValueError;
-
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-const FILTER_KEYS: u64 = if default::TESTING {
-	default::store::MULTI_FILTER_KEYS_TESTING
-} else {
-	default::store::MULTI_FILTER_KEYS
-};
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 struct SqlitePageCacheCollector {
@@ -157,8 +150,8 @@ impl StandardMultiStore {
 				let actor = FilterActor::spawn(&config.spawner);
 				actor.send(FilterMessage::Register {
 					filter: storage.filter().handle(),
+					size: Arc::new(EstimatedRows::new(storage.clone())),
 					source: Box::new(MultiCurrentKeySource::new(storage)),
-					size: Arc::new(StaticFilterSize::new(SizeKeys::new(FILTER_KEYS))),
 					config: FilterConfig::default(),
 				})
 				.expect("multi current filter source could not be registered");

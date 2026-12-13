@@ -32,7 +32,9 @@ pub enum FilterMessage {
 		config: FilterConfig,
 	},
 
-	Tick(usize),
+	Check(usize),
+
+	Scan(usize),
 
 	Shutdown,
 }
@@ -64,6 +66,23 @@ impl FilterActor {
 	}
 }
 
+impl FilterActor {
+	fn step(&self, state: &mut FilterActorState, index: usize, ctx: &Context<FilterMessage>) {
+		let driver = &mut state.drivers[index];
+		let progress =
+			driver.step().unwrap_or_else(|err| panic!("filter {} rebuild failed: {err}", driver.name()));
+		match progress {
+			DriverProgress::Started | DriverProgress::Scanning => {
+				ctx.schedule_once(self.catchup, move || FilterMessage::Scan(index));
+			}
+			DriverProgress::Committed => {
+				debug!(filter = driver.name(), "filter rebuild committed");
+			}
+			DriverProgress::Idle => {}
+		}
+	}
+}
+
 impl Actor for FilterActor {
 	type State = FilterActorState;
 	type Message = FilterMessage;
@@ -92,27 +111,17 @@ impl Actor for FilterActor {
 				debug!(filter = driver.name(), "filter rebuild driver registered");
 				state.drivers.push(driver);
 				state.timers.push(Some(
-					ctx.schedule_tick(interval, move |_nanos| FilterMessage::Tick(index))
+					ctx.schedule_tick(interval, move |_nanos| FilterMessage::Check(index))
 				));
-				ctx.schedule_once(self.catchup, move || FilterMessage::Tick(index));
+				ctx.schedule_once(self.catchup, move || FilterMessage::Check(index));
 			}
-			FilterMessage::Tick(index) => {
-				let Some(driver) = state.drivers.get_mut(index) else {
+			FilterMessage::Check(index) => {
+				if state.drivers[index].is_rebuilding() {
 					return Directive::Continue;
-				};
-				let progress = driver
-					.step()
-					.unwrap_or_else(|err| panic!("filter {} rebuild failed: {err}", driver.name()));
-				match progress {
-					DriverProgress::Started | DriverProgress::Scanning => {
-						ctx.schedule_once(self.catchup, move || FilterMessage::Tick(index));
-					}
-					DriverProgress::Committed => {
-						debug!(filter = driver.name(), "filter rebuild committed");
-					}
-					DriverProgress::Idle => {}
 				}
+				self.step(state, index, ctx);
 			}
+			FilterMessage::Scan(index) => self.step(state, index, ctx),
 			FilterMessage::Shutdown => {
 				return Directive::Stop;
 			}

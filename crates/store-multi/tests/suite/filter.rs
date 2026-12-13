@@ -7,7 +7,7 @@
 //! RebuildDriver rather than by waiting on the maintenance actor, because the driver is synchronous and the
 //! actor is not.
 
-use std::{collections::HashMap, slice::from_ref, sync::Arc};
+use std::{collections::HashMap, ops::Range, slice::from_ref, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -35,7 +35,7 @@ use reifydb_store::filter::KeyFilter;
 use reifydb_store_commit::{TierBatch, store::CommitStore};
 use reifydb_store_multi::{
 	config::{CommitStoreConfig, MultiStoreConfig, PersistentConfig},
-	filter::{ARMED_CAPACITY_KEYS, MultiKeys, source::MultiCurrentKeySource},
+	filter::{FILTER_KEYS_MIN, MultiKeys, size::EstimatedRows, source::MultiCurrentKeySource},
 	store::StandardMultiStore,
 	tier::{
 		TierStorage, persistent::sqlite::storage::SqlitePersistentStorage, point::MultiPointConfig,
@@ -395,8 +395,8 @@ fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_rebuilt_at_the_confi
 	// enabled, so evaluate() skips the initial-build branch and stays Idle instead of rebuilding a filter
 	// that is answering correctly. Second, once load pushes it past fill_trigger the driver rebuilds and
 	// sizes the new bloom from the configured size, so size_bits must change: the rebuild size differs from
-	// the armed capacity here, otherwise keeping the armed allocation would pass. A capacity smaller than the real
-	// ARMED_CAPACITY_KEYS is used here only so the trigger can be reached without writing 700k rows.
+	// the armed capacity here, otherwise keeping the armed allocation would pass. A capacity smaller than the
+	// production FILTER_KEYS_MIN is used here only so the trigger can be reached without writing millions of rows.
 	let (storage, _guard) = SqlitePersistentStorage::in_memory();
 	for n in 0..64u64 {
 		storage.set_collecting_accepted(
@@ -456,10 +456,109 @@ fn an_armed_store_filter_is_allocated_for_the_armed_capacity_and_starts_empty() 
 
 	let metrics = storage.filter().metrics();
 	assert!(metrics.enabled);
-	assert_eq!(metrics.size_bits, ARMED_CAPACITY_KEYS * 10, "the armed filter was not sized for its capacity");
+	assert_eq!(metrics.size_bits, FILTER_KEYS_MIN * 10, "the armed filter was not sized for its capacity");
 	assert_eq!(metrics.fill_ratio, 0.0);
 	assert_eq!(metrics.estimated_keys, 0);
 	assert_eq!(metrics.rebuilds, 0, "arming must not be recorded as a rebuild");
+}
+
+fn driver_sized_by_rows(storage: &SqlitePersistentStorage) -> RebuildDriver {
+	RebuildDriver::new(
+		storage.filter().handle(),
+		Box::new(MultiCurrentKeySource::new(storage.clone())),
+		Arc::new(EstimatedRows::new(storage.clone())),
+		FilterConfig::default(),
+	)
+}
+
+fn rebuild_sized_by_rows(storage: &SqlitePersistentStorage) {
+	let mut driver = RebuildDriver::new(
+		storage.filter().handle(),
+		Box::new(MultiCurrentKeySource::new(storage.clone())),
+		Arc::new(EstimatedRows::new(storage.clone())),
+		rebuilding_config(4096),
+	);
+	run_to_commit(&mut driver);
+}
+
+fn run_to_commit(driver: &mut RebuildDriver) {
+	for _ in 0..100 {
+		if driver.step().unwrap() == DriverProgress::Committed {
+			return;
+		}
+	}
+	panic!("the rebuild never committed");
+}
+
+fn write_rows(storage: &SqlitePersistentStorage, version: u64, rows: Range<u64>) {
+	let rows = rows.map(|n| (key(n), Some(body(n)))).collect();
+	storage.set_collecting_accepted(CommitVersion(version), batch(EntryKind::Multi, rows)).unwrap();
+}
+
+#[test]
+fn a_rebuilt_filter_is_sized_for_twice_the_rows_on_disk() {
+	// A size that ignores the real row count either wastes memory or stays too full after every rebuild.
+	let (storage, _guard) = SqlitePersistentStorage::in_memory();
+	let rows = 3_000;
+	assert!(rows * 2 > FILTER_KEYS_MIN, "precondition: the row count, not the minimum, must decide the size");
+	write_rows(&storage, 1, 0..rows);
+
+	rebuild_sized_by_rows(&storage);
+
+	assert_eq!(storage.filter().metrics().size_bits, (rows * 2 * 10).next_multiple_of(64));
+}
+
+#[test]
+fn a_small_store_gets_the_smallest_filter() {
+	// Without the minimum a filter for ten rows fills after a few more writes and rescans the store each time.
+	let (storage, _guard) = SqlitePersistentStorage::in_memory();
+	write_rows(&storage, 1, 0..10);
+
+	rebuild_sized_by_rows(&storage);
+
+	assert_eq!(storage.filter().metrics().size_bits, (FILTER_KEYS_MIN * 10).next_multiple_of(64));
+}
+
+#[test]
+fn a_filter_that_mostly_holds_deleted_keys_is_rebuilt() {
+	// A filter cannot drop a key, so without the stale check deleted keys keep costing disk reads for nothing.
+	let (storage, _guard) = SqlitePersistentStorage::in_memory();
+	write_rows(&storage, 1, 0..3_000);
+	rebuild_sized_by_rows(&storage);
+	write_rows(&storage, 2, 3_000..3_500);
+	let mut driver = driver_sized_by_rows(&storage);
+	assert_eq!(driver.step().unwrap(), DriverProgress::Idle, "a filter holding only live keys must be left alone");
+
+	let removed = (100..3_500).map(|n| (key(n), None)).collect();
+	storage.set_collecting_accepted(CommitVersion(3), batch(EntryKind::Multi, removed)).unwrap();
+	let before = storage.filter().metrics();
+	assert!(before.fill_ratio < FilterConfig::default().fill_trigger, "precondition: the filter is not too full");
+
+	run_to_commit(&mut driver);
+
+	let after = storage.filter().metrics();
+	assert!(after.estimated_keys < 200, "the deleted keys are still in the filter: {}", after.estimated_keys);
+	assert_eq!(after.size_bits, (FILTER_KEYS_MIN * 10).next_multiple_of(64), "the filter must shrink");
+	for n in 0..100 {
+		assert!(storage.filter().may_contain((EntryKind::Multi, &key(n))), "live row {n} was lost");
+	}
+	assert_eq!(driver.step().unwrap(), DriverProgress::Idle, "a fresh filter must not be rebuilt again");
+}
+
+#[test]
+fn a_nearly_empty_filter_is_not_rebuilt_for_its_deleted_keys() {
+	// Without a fill limit a small store with steady deletes must rescan and allocate a new filter at every check.
+	let (storage, _guard) = SqlitePersistentStorage::in_memory();
+	write_rows(&storage, 1, 0..100);
+	rebuild_sized_by_rows(&storage);
+	let mut driver = driver_sized_by_rows(&storage);
+
+	let removed = (10..100).map(|n| (key(n), None)).collect();
+	storage.set_collecting_accepted(CommitVersion(2), batch(EntryKind::Multi, removed)).unwrap();
+	let estimated = storage.filter().metrics().estimated_keys;
+	assert!(estimated > 10 * 2, "precondition: the filter mostly holds deleted keys, it holds {estimated}");
+
+	assert_eq!(driver.step().unwrap(), DriverProgress::Idle);
 }
 
 #[test]

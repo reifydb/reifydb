@@ -82,14 +82,14 @@ fn memory_sweep_drops_only_versions_below_cutoff() {
 	let k = key("k");
 	write_n_versions(&storage, &k, 100);
 
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 100);
 	assert_eq!(stored_versions(&storage, &k, 1..=100), 100, "99 historical versions behind the current v100");
 
 	let dropped = sweep(&storage, object(), CommitVersion(50), 32);
 	// Versions 1..=49 are below the cutoff.
 	assert_eq!(dropped, 49);
 
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 51);
 	assert_eq!(stored_versions(&storage, &k, 1..=100), 51, "v50..=v99 survive as history behind the current v100");
 
 	let cur = storage.get(object(), &k, CommitVersion(100)).value();
@@ -110,13 +110,13 @@ fn sqlite_sweep_drops_only_versions_below_cutoff() {
 	let k = key("k");
 	write_n_versions(&storage, &k, 100);
 
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 100);
 	assert_eq!(stored_versions(&storage, &k, 1..=100), 100, "99 historical versions behind the current v100");
 
 	let dropped = sweep(&storage, object(), CommitVersion(50), 32);
 	assert_eq!(dropped, 49);
 
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 51);
 	assert_eq!(stored_versions(&storage, &k, 1..=100), 51, "v50..=v99 survive as history behind the current v100");
 
 	let cur = storage.get(object(), &k, CommitVersion(100)).value();
@@ -150,7 +150,7 @@ fn sweep_with_cutoff_above_max_drops_all_historical() {
 	// v1..v9 are historical and below the cutoff; the current v10 stays.
 	assert_eq!(dropped, 9);
 	assert_eq!(stored_versions(&storage, &k, 1..=10), 1, "only the current version survives");
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 1);
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn sweep_paginates_across_many_keys() {
 		250,
 		"50 keys of 4 historical versions plus a current one"
 	);
-	assert_eq!(storage.estimated_current_count(object()), 50);
+	assert_eq!(storage.resident_entries(object()), 250);
 
 	// Cutoff = 4 means versions 1..=3 are dropped per key. 50 * 3 = 150.
 	let dropped = sweep(&storage, object(), CommitVersion(4), 17);
@@ -178,7 +178,7 @@ fn sweep_paginates_across_many_keys() {
 		100,
 		"v4 survives as history behind the current v5 on every key"
 	);
-	assert_eq!(storage.estimated_current_count(object()), 50);
+	assert_eq!(storage.resident_entries(object()), 100);
 }
 
 #[test]
@@ -192,13 +192,13 @@ fn sweep_does_not_touch_current_even_below_cutoff() {
 	storage.set(CommitVersion(5), HashMap::from([(object(), vec![(k.clone(), Some(val("v5")))])]));
 	storage.set(CommitVersion(3), HashMap::from([(object(), vec![(k.clone(), Some(val("v3")))])]));
 
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 3);
 	assert_eq!(stored_versions(&storage, &k, [10, 5, 3]), 3, "v3 and v5 sit behind the out-of-order current v10");
 
 	// Cutoff = 11 catches v3 and v5 (both historical) but not v10 (current).
 	let dropped = sweep(&storage, object(), CommitVersion(11), 32);
 	assert_eq!(dropped, 2);
-	assert_eq!(storage.estimated_current_count(object()), 1);
+	assert_eq!(storage.resident_entries(object()), 1);
 	assert_eq!(stored_versions(&storage, &k, [10, 5, 3]), 1, "only the current version survives");
 
 	let cur = storage.get(object(), &k, CommitVersion(10)).value();

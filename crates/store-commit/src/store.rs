@@ -235,7 +235,7 @@ impl<R: Read> CommitStore<R> {
 		has_more
 	}
 
-	pub fn estimated_current_count(&self, table: EntryKind) -> u64 {
+	pub fn resident_entries(&self, table: EntryKind) -> u64 {
 		self.0.entries.get(&table).map_or(0, |entry| entry.rows.tallies().resident_entries)
 	}
 

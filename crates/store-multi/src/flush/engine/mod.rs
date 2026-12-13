@@ -136,7 +136,7 @@ impl FlushEngine {
 	}
 
 	fn buffered_entries(&self) -> u64 {
-		self.commit.list_all_entry_kinds().iter().map(|kind| self.commit.estimated_current_count(*kind)).sum()
+		self.commit.list_all_entry_kinds().iter().map(|kind| self.commit.resident_entries(*kind)).sum()
 	}
 
 	pub fn flush_pending(&self) {
