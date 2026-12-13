@@ -44,8 +44,8 @@ use crate::{
 	sampler::{
 		engine_rows::{epoch_rows, latency_rows, lifecycle_rows, sweep_markers},
 		store_rows::{
-			multi_commit_rows, multi_persistent_rows, multi_point_rows, multi_range_rows,
-			operator_persistent_rows, operator_range_keyspace_rows, single_commit_rows,
+			multi_commit_rows, multi_object_rows, multi_persistent_rows, multi_point_rows,
+			multi_range_rows, operator_persistent_rows, operator_range_keyspace_rows, single_commit_rows,
 			single_persistent_rows,
 		},
 	},
@@ -202,6 +202,11 @@ impl MetricsSamplerActor {
 			MetricsDomain::StoreMultiPersistent,
 			Surface::Current,
 			multi_persistent_rows(&self.multi_store),
+		);
+		accumulator.push(
+			MetricsDomain::StoreMultiObject,
+			Surface::Current,
+			multi_object_rows(&self.multi_store),
 		);
 		accumulator.push(
 			MetricsDomain::StoreSingleCommit,

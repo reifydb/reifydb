@@ -24,6 +24,7 @@ pub enum MetricsDomain {
 	StoreMultiRange,
 	StoreMultiPoint,
 	StoreMultiPersistent,
+	StoreMultiObject,
 	StoreSingleCommit,
 	StoreSinglePersistent,
 	StoreOperatorRangeKeyspace,
@@ -157,7 +158,7 @@ fn long_columns() -> Vec<UserVTableColumn> {
 }
 
 impl MetricsDomain {
-	pub const ALL: [MetricsDomain; 23] = [
+	pub const ALL: [MetricsDomain; 24] = [
 		MetricsDomain::RuntimeMemory,
 		MetricsDomain::RuntimeMvcc,
 		MetricsDomain::RuntimeOperators,
@@ -172,6 +173,7 @@ impl MetricsDomain {
 		MetricsDomain::StoreMultiRange,
 		MetricsDomain::StoreMultiPoint,
 		MetricsDomain::StoreMultiPersistent,
+		MetricsDomain::StoreMultiObject,
 		MetricsDomain::StoreSingleCommit,
 		MetricsDomain::StoreSinglePersistent,
 		MetricsDomain::StoreOperatorRangeKeyspace,
@@ -186,6 +188,7 @@ impl MetricsDomain {
 	pub fn push_kind(self) -> PushKind {
 		match self {
 			MetricsDomain::FlowLatency
+			| MetricsDomain::StoreMultiObject
 			| MetricsDomain::ProcProcessIo
 			| MetricsDomain::ProcProcessMemory
 			| MetricsDomain::ProcProcessSched
@@ -232,6 +235,7 @@ impl MetricsDomain {
 			| MetricsDomain::StoreMultiRange
 			| MetricsDomain::StoreMultiPoint
 			| MetricsDomain::StoreMultiPersistent
+			| MetricsDomain::StoreMultiObject
 			| MetricsDomain::StoreSingleCommit
 			| MetricsDomain::StoreSinglePersistent
 			| MetricsDomain::StoreOperatorRangeKeyspace

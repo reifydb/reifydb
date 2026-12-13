@@ -22,7 +22,7 @@ use crate::{
 	config::Config,
 	entry::{Entry, entry_bytes},
 	memory::MemoryRows,
-	storage::{Read, Remove, Rows, Write},
+	storage::{Read, Remove, RowTallies, Rows, Write},
 };
 
 type EvictablePersist = Vec<(EncodedKey, CommitVersion, Option<CowVec<u8>>)>;
@@ -249,6 +249,14 @@ impl<R: Read> CommitStore<R> {
 				.collect();
 		kinds.sort_by_key(|(_, oldest)| *oldest);
 		kinds.into_iter().map(|(kind, _)| kind).collect()
+	}
+
+	pub fn table_tallies(&self) -> Vec<(EntryKind, RowTallies)> {
+		self.0.entries
+			.keys()
+			.into_iter()
+			.filter_map(|kind| Some((kind, self.0.entries.get(&kind)?.rows.tallies())))
+			.collect()
 	}
 
 	pub fn metrics(&self) -> MultiCommitMetrics {

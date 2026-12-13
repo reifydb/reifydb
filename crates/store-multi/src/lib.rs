@@ -47,7 +47,7 @@ use reifydb_store_commit::{
 	store::{CommitStore, MultiCommitMetrics},
 };
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use store::{MultiPersistentProbeMetrics, StandardMultiStore};
+use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore};
 use tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics};
 
 pub mod memory {}
@@ -155,6 +155,12 @@ impl MultiStore {
 	pub fn commit_metrics(&self) -> MultiCommitMetrics {
 		match self {
 			MultiStore::Standard(store) => store.commit_metrics(),
+		}
+	}
+
+	pub fn object_sizes(&self) -> Vec<MultiObjectSize> {
+		match self {
+			MultiStore::Standard(store) => store.object_sizes(),
 		}
 	}
 

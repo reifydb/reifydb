@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{common::CommitVersion, error::diagnostic::internal::internal, interface::store::EntryKind};
@@ -16,9 +16,24 @@ use crate::tier::persistent::sqlite::{
 		SqlitePersistentStorage, TableSql, UPSERT_CHUNK,
 		bounds::expiry_stamp,
 		key_params::{push_key_params, read_returned_key},
+		sample::{ByKeyHash, SampleChange},
 		source_storage, write_saved_through,
 	},
 };
+
+struct Accepted<'a> {
+	keys: &'a mut Vec<EncodedKey>,
+	change: &'a mut SampleChange,
+}
+
+impl Accepted<'_> {
+	fn accept(&mut self, key: EncodedKey, size: impl FnOnce(u64) -> Option<u64>) {
+		if let Some(hash) = self.change.pick(key.as_slice()) {
+			self.change.record(hash, size(hash));
+		}
+		self.keys.push(key);
+	}
+}
 
 impl SqlitePersistentStorage {
 	fn upsert_entries_collecting_accepted(
@@ -28,7 +43,7 @@ impl SqlitePersistentStorage {
 		table_sql: &TableSql,
 		version: CommitVersion,
 		entries: &[(EncodedKey, Option<CowVec<u8>>)],
-		accepted: &mut Vec<EncodedKey>,
+		writes: &mut Accepted<'_>,
 	) -> Result<(), ValueError> {
 		self.record_written_version(version);
 		let new_version_bytes = version_to_bytes(version);
@@ -56,7 +71,11 @@ impl SqlitePersistentStorage {
 		for chunk in chunks.by_ref() {
 			self.inner.filter.add_many(chunk.iter().map(|(key, _)| (table, key)));
 			let mut boxed: Vec<Box<dyn ToSql>> = Vec::with_capacity(chunk.len() * (key_columns + 3));
+			let mut picked: ByKeyHash<u64> = ByKeyHash::default();
 			for (key, value) in chunk.iter().copied() {
+				if let Some(hash) = writes.change.pick(key.as_slice()) {
+					picked.insert(hash, row_size(key, value.as_ref()));
+				}
 				push_key_params(table_sql.schema, key.as_slice(), &mut boxed)?;
 				boxed.push(Box::new(new_version_bytes.to_vec()));
 				boxed.push(Box::new(value.as_ref().map(|v| v.as_slice().to_vec())));
@@ -75,7 +94,9 @@ impl SqlitePersistentStorage {
 						)))
 					})?
 					.into_encoded_key(storage);
-				accepted.push(key);
+				writes.accept(key, |hash| {
+					Some(*picked.get(&hash).expect("an accepted key was part of its chunk"))
+				});
 			}
 		}
 
@@ -91,11 +112,11 @@ impl SqlitePersistentStorage {
 				.execute(params_from_iter(flat))
 				.map_err(|e| error!(internal(format!("Failed to upsert persistent row: {}", e))))?;
 			if affected > 0 {
-				accepted.push(key.clone());
+				writes.accept(key.clone(), |_| Some(row_size(key, value.as_ref())));
 			}
 		}
 
-		self.delete_entries_collecting_accepted(tx, table, table_sql, &new_version_bytes, &removals, accepted)?;
+		self.delete_entries_collecting_accepted(tx, table, table_sql, &new_version_bytes, &removals, writes)?;
 
 		Ok(())
 	}
@@ -107,7 +128,7 @@ impl SqlitePersistentStorage {
 		table_sql: &TableSql,
 		version_bytes: &[u8],
 		removals: &[&EncodedKey],
-		accepted: &mut Vec<EncodedKey>,
+		writes: &mut Accepted<'_>,
 	) -> Result<(), ValueError> {
 		if removals.is_empty() {
 			return Ok(());
@@ -142,7 +163,7 @@ impl SqlitePersistentStorage {
 						)))
 					})?
 					.into_encoded_key(storage);
-				accepted.push(key);
+				writes.accept(key, |_| None);
 			}
 		}
 
@@ -155,7 +176,7 @@ impl SqlitePersistentStorage {
 				.execute(params_from_iter(flat))
 				.map_err(|e| error!(internal(format!("Failed to delete persistent row: {}", e))))?;
 			if affected > 0 {
-				accepted.push((*key).clone());
+				writes.accept((*key).clone(), |_| None);
 			}
 		}
 
@@ -180,6 +201,7 @@ impl SqlitePersistentStorage {
 		let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
 			.map_err(|e| error!(internal(format!("Failed to start persistent transaction: {}", e))))?;
 
+		let mut changes: HashMap<EntryKind, SampleChange> = HashMap::new();
 		for (table, entries) in batches {
 			let table_sql = self.table_sql(&tx, table)?;
 			Self::create_table_if_needed(&tx, &table_sql.create_sql)
@@ -191,11 +213,18 @@ impl SqlitePersistentStorage {
 				&table_sql,
 				version,
 				&entries,
-				&mut accepted,
+				&mut Accepted {
+					keys: &mut accepted,
+					change: changes
+						.entry(table)
+						.or_insert_with(|| self.inner.samples.lock().change_of(table)),
+				},
 			)?;
 		}
+		let listed = self.inner.samples.lock().save(&tx, &mut changes)?;
 
 		tx.commit().map_err(|e| error!(internal(format!("Failed to commit persistent transaction: {}", e))))?;
+		self.inner.samples.lock().apply(changes, listed);
 		Ok(accepted)
 	}
 
@@ -222,6 +251,7 @@ impl SqlitePersistentStorage {
 			.map_err(|e| error!(internal(format!("Failed to start persistent transaction: {}", e))))?;
 
 		let mut ensured: HashSet<EntryKind> = HashSet::new();
+		let mut changes: HashMap<EntryKind, SampleChange> = HashMap::new();
 		for (version, batch) in batches {
 			for (table, entries) in batch {
 				let table_sql = self.table_sql(&tx, table)?;
@@ -237,15 +267,22 @@ impl SqlitePersistentStorage {
 					&table_sql,
 					version,
 					&entries,
-					&mut accepted,
+					&mut Accepted {
+						keys: &mut accepted,
+						change: changes
+							.entry(table)
+							.or_insert_with(|| self.inner.samples.lock().change_of(table)),
+					},
 				)?;
 			}
 		}
+		let listed = self.inner.samples.lock().save(&tx, &mut changes)?;
 		if let Some(version) = saved_through {
 			write_saved_through(&tx, version)?;
 		}
 
 		tx.commit().map_err(|e| error!(internal(format!("Failed to commit persistent transaction: {}", e))))?;
+		self.inner.samples.lock().apply(changes, listed);
 		Ok(accepted)
 	}
 
@@ -253,4 +290,8 @@ impl SqlitePersistentStorage {
 		conn.execute_batch(create_sql)?;
 		Ok(())
 	}
+}
+
+fn row_size(key: &EncodedKey, value: Option<&CowVec<u8>>) -> u64 {
+	(key.as_slice().len() + value.map_or(0, |value| value.len())) as u64
 }

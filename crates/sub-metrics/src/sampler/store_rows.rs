@@ -3,11 +3,12 @@
 
 use reifydb_store_multi::{
 	MultiStore,
+	store::MultiObjectSize,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
 use reifydb_store_operator::{range::tiers::RangeKeyspaceMetrics, store::OperatorStore};
 use reifydb_store_single::SingleStore;
-use reifydb_value::value::Value;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::{
 	framework::accumulator::MetricsRow,
@@ -138,6 +139,28 @@ pub(crate) fn multi_persistent_rows(store: &MultiStore) -> Vec<MetricsRow> {
 			level_count("filter_rebuilds", filter.rebuilds),
 		],
 	}]
+}
+
+pub(crate) fn multi_object_rows(store: &MultiStore) -> Vec<MetricsRow> {
+	store.object_sizes().iter().map(multi_object_row).collect()
+}
+
+fn multi_object_row(size: &MultiObjectSize) -> MetricsRow {
+	let object = match size.object {
+		Some(storage) => Value::Uint64(storage.as_u64()),
+		None => Value::none_of(ValueType::Uint64),
+	};
+	let mut measures = vec![level_bytes("memory_bytes", size.memory_bytes)];
+	if let Some(rows) = size.estimated_rows {
+		measures.push(level_count("estimated_rows", rows.as_u64()));
+	}
+	if let Some(bytes) = size.estimated_disk_bytes {
+		measures.push(level_bytes("estimated_disk_bytes", bytes));
+	}
+	MetricsRow {
+		dimensions: vec![object],
+		measures,
+	}
 }
 
 pub(crate) fn single_persistent_rows(store: &SingleStore) -> Vec<MetricsRow> {

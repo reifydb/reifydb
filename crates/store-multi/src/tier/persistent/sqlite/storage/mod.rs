@@ -6,6 +6,7 @@ mod key_params;
 mod range_chunk;
 mod range_row;
 mod range_series;
+mod sample;
 mod scan;
 mod tier;
 mod write;
@@ -36,23 +37,29 @@ use tracing::{instrument, warn};
 
 use crate::{
 	filter::{ARMED_CAPACITY_KEYS, MultiKeys},
-	tier::persistent::sqlite::{
-		entry::{
-			SqliteSchema, current_table_name, current_table_name_to_entry, narrow_series_schema,
-			series_schema_from_columns, sqlite_schema,
-		},
-		query::{
-			build_chunked_upsert_sql, build_chunked_upsert_sql_partitioned, build_chunked_upsert_sql_row,
-			build_create_current_sql, build_create_current_sql_partitioned,
-			build_create_current_sql_partitioned_series, build_create_current_sql_row,
-			build_create_current_sql_series, build_current_exists_sql, build_delete_current_sql,
-			build_delete_current_sql_partitioned, build_delete_current_sql_row, build_max_version_sql,
-			build_upsert_current_sql, build_upsert_current_sql_partitioned, build_upsert_current_sql_row,
-			keyed::{
-				build_chunked_upsert_sql_keyed, build_delete_current_sql_keyed,
-				build_upsert_current_sql_keyed,
+	tier::persistent::{
+		EstimatedTableSize,
+		sqlite::{
+			entry::{
+				SqliteSchema, current_table_name, current_table_name_to_entry, narrow_series_schema,
+				series_schema_from_columns, sqlite_schema,
 			},
-			version_from_bytes,
+			query::{
+				build_chunked_upsert_sql, build_chunked_upsert_sql_partitioned,
+				build_chunked_upsert_sql_row, build_create_current_sql,
+				build_create_current_sql_partitioned, build_create_current_sql_partitioned_series,
+				build_create_current_sql_row, build_create_current_sql_series,
+				build_current_exists_sql, build_delete_current_sql,
+				build_delete_current_sql_partitioned, build_delete_current_sql_row,
+				build_max_version_sql, build_upsert_current_sql, build_upsert_current_sql_partitioned,
+				build_upsert_current_sql_row,
+				keyed::{
+					build_chunked_upsert_sql_keyed, build_delete_current_sql_keyed,
+					build_upsert_current_sql_keyed,
+				},
+				version_from_bytes,
+			},
+			storage::sample::SizeSamples,
 		},
 	},
 };
@@ -93,6 +100,7 @@ struct SqlitePersistentStorageInner {
 	cache_hits: AtomicU64,
 	cache_misses: AtomicU64,
 	filter: KeyFilter<MultiKeys>,
+	samples: Mutex<SizeSamples>,
 
 	written_high_water: AtomicU64,
 	opened_high_water: OnceLock<u64>,
@@ -176,6 +184,8 @@ impl SqlitePersistentStorage {
 			KeyFilter::<MultiKeys>::armed(ARMED_CAPACITY_KEYS)
 		};
 
+		let samples = SizeSamples::load(&conn);
+
 		Self {
 			inner: Arc::new(SqlitePersistentStorageInner {
 				conn: Mutex::new(Some(conn)),
@@ -184,6 +194,7 @@ impl SqlitePersistentStorage {
 				cache_hits: AtomicU64::new(0),
 				cache_misses: AtomicU64::new(0),
 				filter,
+				samples: Mutex::new(samples),
 				written_high_water: AtomicU64::new(0),
 				opened_high_water: OnceLock::new(),
 			}),
@@ -239,6 +250,10 @@ impl SqlitePersistentStorage {
 
 	pub fn filter(&self) -> &KeyFilter<MultiKeys> {
 		&self.inner.filter
+	}
+
+	pub fn estimated_table_sizes(&self) -> Vec<EstimatedTableSize> {
+		self.inner.samples.lock().estimated_sizes()
 	}
 
 	pub fn page_cache_metrics(&self) -> PageCacheMetrics {

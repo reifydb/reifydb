@@ -17,7 +17,7 @@ use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdo
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store::{coverage::cursor::Cursor, filter::KeyFilter, metrics::PageCacheMetrics};
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RangeStop, TierBatch, VersionedGetResult};
-use reifydb_value::value::datetime::DateTime;
+use reifydb_value::{byte_size::ByteSize, count::Count, value::datetime::DateTime};
 
 use crate::{
 	filter::MultiKeys,
@@ -38,6 +38,13 @@ pub struct NarrowRangeRequest<'a, K> {
 	pub scope: MultiVersionScope,
 	pub batch_size: usize,
 	pub descending: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EstimatedTableSize {
+	pub table: EntryKind,
+	pub rows: Count,
+	pub bytes: ByteSize,
 }
 
 #[derive(Clone)]
@@ -226,6 +233,12 @@ impl MultiPersistentTier {
 		}
 	}
 
+	pub fn estimated_table_sizes(&self) -> Vec<EstimatedTableSize> {
+		match self {
+			MultiPersistentTier::Sqlite(storage) => storage.estimated_table_sizes(),
+		}
+	}
+
 	pub fn set_checkpoint_threshold(&self, frames: u32) {
 		match self {
 			MultiPersistentTier::Sqlite(s) => s.set_checkpoint_threshold(frames),
@@ -296,6 +309,10 @@ impl MultiPersistentTier {
 	}
 
 	pub fn page_cache_metrics(&self) -> PageCacheMetrics {
+		match *self {}
+	}
+
+	pub fn estimated_table_sizes(&self) -> Vec<EstimatedTableSize> {
 		match *self {}
 	}
 

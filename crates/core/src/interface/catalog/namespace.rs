@@ -53,6 +53,7 @@ impl NamespaceId {
 	pub const SYSTEM_METRIC_STORE_OPERATOR_RANGE_KEYSPACE: NamespaceId = NamespaceId(47);
 	pub const SYSTEM_METRIC_STORE_MULTI_RANGE: NamespaceId = NamespaceId(52);
 	pub const SYSTEM_METRIC_STORE_MULTI_POINT: NamespaceId = NamespaceId(53);
+	pub const SYSTEM_METRIC_STORE_MULTI_OBJECT: NamespaceId = NamespaceId(61);
 	pub const SYSTEM_FLOW: NamespaceId = NamespaceId(54);
 	pub const GRAPHQL: NamespaceId = NamespaceId(55);
 	pub const SYSTEM_FLOW_OPERATOR: NamespaceId = NamespaceId(56);

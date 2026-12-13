@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	collections::HashMap,
 	ops::Deref,
 	sync::{
 		Arc, OnceLock,
@@ -11,7 +12,10 @@ use std::{
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::store::{EntryKind, WalCheckpoint, storage_key_of},
+	interface::{
+		catalog::storage::StorageId,
+		store::{EntryKind, WalCheckpoint, storage_key_of},
+	},
 	key::any::TaggedKey,
 	lifecycle::floor::FlushFloor,
 	metrics::collect::MetricsCollector,
@@ -31,7 +35,7 @@ use reifydb_runtime::{
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_store_commit::store::{CommitStore, MultiCommitMetrics};
-use reifydb_value::count::Count;
+use reifydb_value::{byte_size::ByteSize, count::Count};
 use tracing::instrument;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -91,6 +95,14 @@ impl MetricsCollector for SqlitePageCacheCollector {
 pub struct MultiPersistentProbeMetrics {
 	pub persistent_probes: Count,
 	pub persistent_absent: Count,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MultiObjectSize {
+	pub object: Option<StorageId>,
+	pub estimated_rows: Option<Count>,
+	pub estimated_disk_bytes: Option<ByteSize>,
+	pub memory_bytes: ByteSize,
 }
 
 #[derive(Clone)]
@@ -283,6 +295,38 @@ impl StandardMultiStore {
 
 	pub fn commit_metrics(&self) -> MultiCommitMetrics {
 		self.commit.metrics()
+	}
+
+	pub fn object_sizes(&self) -> Vec<MultiObjectSize> {
+		let on_disk = self.persistent.is_some();
+		let mut sizes: HashMap<Option<StorageId>, MultiObjectSize> = HashMap::new();
+		let mut size_of = |table: EntryKind, rows: Count, disk: ByteSize, memory: ByteSize| {
+			let object = match table {
+				EntryKind::Multi => None,
+				EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => {
+					Some(storage)
+				}
+			};
+			let size = sizes.entry(object).or_insert_with(|| MultiObjectSize {
+				object,
+				estimated_rows: on_disk.then(Count::default),
+				estimated_disk_bytes: on_disk.then(ByteSize::default),
+				memory_bytes: ByteSize::default(),
+			});
+			size.estimated_rows = size.estimated_rows.map(|total| total.saturating_add(rows));
+			size.estimated_disk_bytes = size.estimated_disk_bytes.map(|total| total.saturating_add(disk));
+			size.memory_bytes = size.memory_bytes.saturating_add(memory);
+		};
+		for (table, tallies) in self.commit.table_tallies() {
+			let memory = tallies.current_bytes.saturating_add(tallies.historical_bytes);
+			size_of(table, Count::default(), ByteSize::default(), memory);
+		}
+		if let Some(persistent) = self.persistent.as_ref() {
+			for size in persistent.estimated_table_sizes() {
+				size_of(size.table, size.rows, size.bytes, ByteSize::default());
+			}
+		}
+		sizes.into_values().collect()
 	}
 
 	pub fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {

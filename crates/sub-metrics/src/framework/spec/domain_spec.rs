@@ -224,6 +224,18 @@ impl MetricsDomain {
 				],
 				has_total: true,
 			},
+			MetricsDomain::StoreMultiObject => DomainSpec {
+				domain: self,
+				namespace: NamespaceId::SYSTEM_METRIC_STORE_MULTI_OBJECT,
+				shape: DomainShape::Wide,
+				dimensions: vec![dim_optional("object_id", ValueType::Uint64)],
+				measures: vec![
+					level_optional("estimated_rows", ValueType::Uint64),
+					level_optional("estimated_disk_bytes", ValueType::Uint64),
+					level("memory_bytes", ValueType::Uint64),
+				],
+				has_total: false,
+			},
 			MetricsDomain::StoreSingleCommit => DomainSpec {
 				domain: self,
 				namespace: NamespaceId::SYSTEM_METRIC_STORE_SINGLE_COMMIT,
