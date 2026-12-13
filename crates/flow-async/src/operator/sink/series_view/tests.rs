@@ -41,6 +41,8 @@ use reifydb_value::{
 use super::*;
 use crate::transaction::{deferred::tests::StorageCounts, tests::FlowTxn};
 
+const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
+
 fn sink() -> SinkSeriesViewOperator {
 	let key = SeriesKey::Integer {
 		column: "k".to_string(),
@@ -146,8 +148,6 @@ fn a_series_view_update_that_moves_the_key_removes_the_old_row_and_keeps_the_new
 	assert_eq!(txn.get(&[key(1)]).unwrap(), vec![None]);
 	assert!(txn.get(&[key(2)]).unwrap()[0].is_some());
 }
-
-const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
 
 fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 	let key = SeriesKey::Integer {

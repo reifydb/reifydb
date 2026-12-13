@@ -38,6 +38,46 @@ const BURN_WAT: &str = r#"
     (local.get $out)))
 "#;
 
+const COUNTED_HEAP_WAT: &str = r#"
+(module
+  (memory (export "memory") 1)
+  (global $heap (mut i32) (i32.const 1024))
+  (global $live (mut i32) (i32.const 0))
+
+  (func $alloc (export "alloc") (param $size i32) (result i32)
+    (local $ptr i32) (local $end i32) (local $have i32)
+    (if (i32.eqz (global.get $live)) (then (global.set $heap (i32.const 1024))))
+    (local.set $ptr (global.get $heap))
+    (local.set $end (i32.add (local.get $ptr) (local.get $size)))
+    (local.set $have (i32.mul (memory.size) (i32.const 65536)))
+    (if (i32.gt_u (local.get $end) (local.get $have))
+      (then
+        (if (i32.eq
+              (memory.grow (i32.add (i32.shr_u (i32.sub (local.get $end) (local.get $have)) (i32.const 16)) (i32.const 1)))
+              (i32.const -1))
+          (then unreachable))))
+    (global.set $heap (local.get $end))
+    (global.set $live (i32.add (global.get $live) (local.get $size)))
+    (local.get $ptr))
+
+  (func (export "dealloc") (param $ptr i32) (param $size i32)
+    (global.set $live (i32.sub (global.get $live) (local.get $size))))
+
+  (func (export "echo") (param $ptr i32) (param $len i32) (result i32)
+    (local $out i32)
+    (local.set $out (call $alloc (i32.add (local.get $len) (i32.const 4))))
+    (i32.store (local.get $out) (local.get $len))
+    (memory.copy (i32.add (local.get $out) (i32.const 4)) (local.get $ptr) (local.get $len))
+    (local.get $out))
+
+  (func (export "pages") (param $ptr i32) (param $len i32) (result i32)
+    (local $out i32)
+    (local.set $out (call $alloc (i32.const 8)))
+    (i32.store (local.get $out) (i32.const 4))
+    (i32.store (i32.add (local.get $out) (i32.const 4)) (memory.size))
+    (local.get $out)))
+"#;
+
 fn burn_module() -> ExternWasmModule {
 	let bytes = wat::parse_str(BURN_WAT).expect("burn module must parse");
 	ExternWasmModule::load(&bytes, "WASM test 'burn'").expect("burn module must load")
@@ -127,46 +167,6 @@ fn a_wasm_module_without_the_abi_tag_or_with_a_wrong_one_fails_to_load_with_the_
 		assert!(missing.contains(&expects), "must name the host tag: {missing}");
 	}
 }
-
-const COUNTED_HEAP_WAT: &str = r#"
-(module
-  (memory (export "memory") 1)
-  (global $heap (mut i32) (i32.const 1024))
-  (global $live (mut i32) (i32.const 0))
-
-  (func $alloc (export "alloc") (param $size i32) (result i32)
-    (local $ptr i32) (local $end i32) (local $have i32)
-    (if (i32.eqz (global.get $live)) (then (global.set $heap (i32.const 1024))))
-    (local.set $ptr (global.get $heap))
-    (local.set $end (i32.add (local.get $ptr) (local.get $size)))
-    (local.set $have (i32.mul (memory.size) (i32.const 65536)))
-    (if (i32.gt_u (local.get $end) (local.get $have))
-      (then
-        (if (i32.eq
-              (memory.grow (i32.add (i32.shr_u (i32.sub (local.get $end) (local.get $have)) (i32.const 16)) (i32.const 1)))
-              (i32.const -1))
-          (then unreachable))))
-    (global.set $heap (local.get $end))
-    (global.set $live (i32.add (global.get $live) (local.get $size)))
-    (local.get $ptr))
-
-  (func (export "dealloc") (param $ptr i32) (param $size i32)
-    (global.set $live (i32.sub (global.get $live) (local.get $size))))
-
-  (func (export "echo") (param $ptr i32) (param $len i32) (result i32)
-    (local $out i32)
-    (local.set $out (call $alloc (i32.add (local.get $len) (i32.const 4))))
-    (i32.store (local.get $out) (local.get $len))
-    (memory.copy (i32.add (local.get $out) (i32.const 4)) (local.get $ptr) (local.get $len))
-    (local.get $out))
-
-  (func (export "pages") (param $ptr i32) (param $len i32) (result i32)
-    (local $out i32)
-    (local.set $out (call $alloc (i32.const 8)))
-    (i32.store (local.get $out) (i32.const 4))
-    (i32.store (i32.add (local.get $out) (i32.const 4)) (memory.size))
-    (local.get $out)))
-"#;
 
 #[test]
 fn ten_thousand_calls_on_one_instance_keep_guest_memory_flat() {

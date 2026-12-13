@@ -6,6 +6,8 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
+pub const TYPING_CYCLE: &str = "CALLABLE_004";
+
 #[derive(Debug, thiserror::Error)]
 pub enum EvaluateError {
 	#[error("Unknown function: {name}")]
@@ -29,8 +31,6 @@ pub enum EvaluateError {
 		name: String,
 	},
 }
-
-pub const TYPING_CYCLE: &str = "CALLABLE_004";
 
 pub fn typing_cycle_of(error: &ValueError) -> Option<&str> {
 	match error.0.code == TYPING_CYCLE {

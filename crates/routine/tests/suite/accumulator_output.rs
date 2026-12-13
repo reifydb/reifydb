@@ -72,7 +72,7 @@ fn sum_widens_integers_keeps_the_decimal_scale_and_follows_the_input_option() {
 }
 
 #[test]
-fn min_and_max_keep_the_input_type_and_follow_the_input_option() {
+fn minimum_and_maximum_keep_the_input_type_and_follow_the_input_option() {
 	// Catches min or max typed non-optional over an optional input, where an all-none group yields none.
 	for function in [&Min::new() as &dyn Function, &Max::new()] {
 		assert_eq!(output(function, plain(bare(ValueType::Int16)), &[]), bare(ValueType::Int16));

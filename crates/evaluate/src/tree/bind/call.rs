@@ -49,7 +49,7 @@ fn routine_field(name: &str, declared: &TypeSpec) -> (String, FieldType) {
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn construct(
+	pub(crate) fn construct(
 		&mut self,
 		shape: Construct,
 		items: Vec<&Expression>,
@@ -78,7 +78,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn projection(&mut self, expressions: &[Expression]) -> Result<Node, ValueError> {
+	pub(crate) fn projection(&mut self, expressions: &[Expression]) -> Result<Node, ValueError> {
 		if expressions.len() == 1 {
 			return self.node(&expressions[0]);
 		}
@@ -96,7 +96,7 @@ impl Binder<'_, '_> {
 		}
 	}
 
-	pub(super) fn field_access(
+	pub(crate) fn field_access(
 		&mut self,
 		expression: &Expression,
 		access: &FieldAccessExpression,
@@ -114,7 +114,7 @@ impl Binder<'_, '_> {
 		}
 	}
 
-	pub(super) fn is_variant(&mut self, e: &IsVariantExpression) -> Result<Node, ValueError> {
+	pub(crate) fn is_variant(&mut self, e: &IsVariantExpression) -> Result<Node, ValueError> {
 		let column = variant_column(e);
 		let name = e.fragment.text();
 		let tag_column = self
@@ -143,7 +143,7 @@ impl Binder<'_, '_> {
 		)
 	}
 
-	pub(super) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {
+	pub(crate) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {
 		let name = call.func.0.text();
 		assert!(
 			self.ctx.symbols.get_function(name).is_none(),

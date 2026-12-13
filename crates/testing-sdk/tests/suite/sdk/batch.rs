@@ -34,22 +34,6 @@ const NO_WINDOW: WindowRequirements = WindowRequirements {
 	needs_pane: false,
 };
 
-struct Bar {
-	mint: String,
-	timestamp: u64,
-	price: f64,
-	is_open: bool,
-	count: u32,
-}
-
-row!(Bar {
-	mint: String,
-	timestamp: u64,
-	price: f64,
-	is_open: bool,
-	count: u32
-});
-
 const BAR_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "mint",
@@ -82,6 +66,22 @@ const BAR_COLUMNS: &[OperatorColumn] = &[
 		dictionary_of: None,
 	},
 ];
+
+struct Bar {
+	mint: String,
+	timestamp: u64,
+	price: f64,
+	is_open: bool,
+	count: u32,
+}
+
+row!(Bar {
+	mint: String,
+	timestamp: u64,
+	price: f64,
+	is_open: bool,
+	count: u32
+});
 
 struct EmitOpInsert;
 impl OperatorMetadata for EmitOpInsert {

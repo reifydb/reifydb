@@ -20,6 +20,35 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::value::value_type::{ValueType, type_spec::TypeSpec};
 
+const SEEDED: [ValueType; 23] = [
+	ValueType::Bool,
+	ValueType::Float32,
+	ValueType::Float64,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Int32,
+	ValueType::Int64,
+	ValueType::Int128,
+	ValueType::Uint8,
+	ValueType::Uint16,
+	ValueType::Uint32,
+	ValueType::Uint64,
+	ValueType::Uint128,
+	ValueType::Utf8,
+	ValueType::Date,
+	ValueType::DateTime,
+	ValueType::Time,
+	ValueType::Duration,
+	ValueType::IdentityId,
+	ValueType::Uuid4,
+	ValueType::Uuid7,
+	ValueType::Blob,
+	ValueType::Any,
+];
+
+const BASE_BITS: u32 = 6;
+const CHUNKS: usize = 27;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TypeEntry {
 	Spec(TypeSpec),
@@ -293,35 +322,6 @@ extern "C" fn host_intern(bytes: *const u8, len: usize) -> u32 {
 extern "C" fn host_get(id: u32) -> *const TypeEntry {
 	HOST_TABLE.get(id)
 }
-
-const SEEDED: [ValueType; 23] = [
-	ValueType::Bool,
-	ValueType::Float32,
-	ValueType::Float64,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Int32,
-	ValueType::Int64,
-	ValueType::Int128,
-	ValueType::Uint8,
-	ValueType::Uint16,
-	ValueType::Uint32,
-	ValueType::Uint64,
-	ValueType::Uint128,
-	ValueType::Utf8,
-	ValueType::Date,
-	ValueType::DateTime,
-	ValueType::Time,
-	ValueType::Duration,
-	ValueType::IdentityId,
-	ValueType::Uuid4,
-	ValueType::Uuid7,
-	ValueType::Blob,
-	ValueType::Any,
-];
-
-const BASE_BITS: u32 = 6;
-const CHUNKS: usize = 27;
 
 struct TypeTable {
 	chunks: [AtomicPtr<MaybeUninit<TypeEntry>>; CHUNKS],

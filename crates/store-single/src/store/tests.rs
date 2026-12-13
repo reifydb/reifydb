@@ -20,6 +20,8 @@ use crate::{SingleVersionRange, SingleVersionRangeRev, config::PersistentConfig}
 
 const KEYS: usize = 3_000;
 
+const WRITES: usize = 20_000;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -634,7 +636,6 @@ fn a_read_racing_flushes_never_sees_an_older_value_of_a_rewritten_key() {
 	let (store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
 	let k = key("counter");
 	let written = AtomicUsize::new(0);
-	const WRITES: usize = 20_000;
 	thread::scope(|threads| {
 		let mut writer = store.clone();
 		let flusher = store.clone();

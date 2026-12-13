@@ -214,7 +214,7 @@ fn meta_type_per_value_without_declared_types_names_the_value_type() {
 }
 
 #[test]
-fn min_and_max_per_row_finalize_with_the_declared_decimal_precision() {
+fn minimum_and_maximum_per_row_finalize_with_the_declared_decimal_precision() {
 	// Without the declared type the first value sets the type, and a decimal value reports the widest precision.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[

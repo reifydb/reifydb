@@ -3,7 +3,7 @@
 
 const WIDTH: usize = 16;
 
-pub(super) trait WideInt {
+pub(crate) trait WideInt {
 	fn to_ordered(self, row: &mut [u8]);
 
 	fn from_ordered(row: &[u8]) -> Self;

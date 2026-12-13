@@ -20,8 +20,6 @@ use reifydb_value::{
 
 use crate::tree::common::{ARITH_OPS, Env, arith, batch, col, column};
 
-type Answers = [[&'static str; 6]; 6];
-
 const SUMS: Answers = [
 	["2", "4", "-6", "2.5", "3.5", "1"],
 	["4", "6", "-4", "4.5", "5.5", "3"],
@@ -96,6 +94,8 @@ const REMAINDERS: Answers = [
 	["0.5", "2.5", "2.5", "1", "0", "by zero"],
 	["0", "0", "0", "0", "0", "by zero"],
 ];
+
+type Answers = [[&'static str; 6]; 6];
 
 fn decimal_type(precision: u8, scale: u8) -> ValueType {
 	ValueType::decimal(Precision::new(precision), Scale::new(scale))

@@ -250,7 +250,7 @@ macro_rules! pick_pair {
 	};
 }
 
-pub(super) fn arith(
+pub(crate) fn arith(
 	op: ArithOp,
 	scalar: &Scalar,
 	operands: (&Node, &Node),
@@ -344,7 +344,7 @@ macro_rules! negate {
 	};
 }
 
-pub(super) fn prefix(
+pub(crate) fn prefix(
 	operator: &PrefixOperator,
 	inner: &Node,
 	out: &ValueType,

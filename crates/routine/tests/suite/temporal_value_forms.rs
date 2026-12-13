@@ -49,10 +49,10 @@ use reifydb_value::{
 	},
 };
 
+const CLOCK_MILLIS: u64 = 1_700_000_000_123;
+
 type Subject = Box<dyn Routine<FunctionContext<'static>>>;
 type Answer = Result<(ValueType, Value), String>;
-
-const CLOCK_MILLIS: u64 = 1_700_000_000_123;
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(CLOCK_MILLIS, 0));

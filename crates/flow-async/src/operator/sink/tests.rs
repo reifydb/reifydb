@@ -51,6 +51,8 @@ use crate::{
 	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
 
+const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -404,8 +406,6 @@ fn a_forgotten_partition_loses_its_registry_row_and_is_registered_again_by_the_n
 	resolve_partitions_flow(&mut txn, object, &[(partition, values)], &mut verified).unwrap();
 	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");
 }
-
-const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
 
 fn hour_row_ttl() -> RowTtl {
 	RowTtl::new(OperatorId(1), ViewId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)

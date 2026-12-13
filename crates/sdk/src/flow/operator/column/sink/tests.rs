@@ -15,16 +15,6 @@ use crate::{
 	row,
 };
 
-struct Picked {
-	mint: DictionaryEntryId,
-	quote: Option<DictionaryEntryId>,
-}
-
-row!(Picked {
-	mint: DictionaryEntryId,
-	quote: Option<DictionaryEntryId>
-});
-
 const MINT_IDS: ValueType = ValueType::dictionary_id_bare(ValueType::Utf8);
 
 const DECLARED: &[OperatorColumn] = &[
@@ -41,6 +31,16 @@ const DECLARED: &[OperatorColumn] = &[
 		dictionary_of: None,
 	},
 ];
+
+struct Picked {
+	mint: DictionaryEntryId,
+	quote: Option<DictionaryEntryId>,
+}
+
+row!(Picked {
+	mint: DictionaryEntryId,
+	quote: Option<DictionaryEntryId>
+});
 
 #[test]
 fn an_emitted_dictionary_id_and_its_none_carry_the_declared_decoded_type() {

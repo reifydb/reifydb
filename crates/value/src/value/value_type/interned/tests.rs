@@ -7,6 +7,8 @@ use serde_json::{from_str, to_string};
 use super::*;
 use crate::value::value_type::ValueType;
 
+const IDS: ValueType = ValueType::dictionary_id_bare(ValueType::Utf8);
+
 #[test]
 fn a_type_interned_twice_gets_one_id() {
 	// Without dedupe, equal types get two ids and `==` on ValueType, which compares ids, says they differ.
@@ -129,7 +131,6 @@ fn every_seeded_scalar_resolves_to_its_bare_spec_and_dedupes_to_its_fixed_id() {
 #[test]
 fn a_seeded_constant_resolves_and_dedupes_through_the_hooks() {
 	// A library resolves seeded ids through the host hooks, so the host must seed before it answers any id.
-	const IDS: ValueType = ValueType::dictionary_id_bare(ValueType::Utf8);
 	let hooks = host_type_table_hooks();
 	// SAFETY: the host hook returns a pointer into the host table, whose entries never move or get freed.
 	let entry = unsafe { (hooks.get)(TypeRef::UTF8.0).as_ref() }.unwrap();

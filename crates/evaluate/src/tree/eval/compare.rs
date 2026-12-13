@@ -9,7 +9,7 @@ use reifydb_value::{
 
 use crate::expression::compare::compare_widened;
 
-pub(super) fn bound(
+pub(crate) fn bound(
 	op: &BinaryOp,
 	value: &Value,
 	bound: Value,
@@ -35,7 +35,7 @@ pub(super) fn bound(
 	}
 }
 
-pub(super) fn compare_values(op: &BinaryOp, left: &Value, right: &Value) -> Result<bool, ValueError> {
+pub(crate) fn compare_values(op: &BinaryOp, left: &Value, right: &Value) -> Result<bool, ValueError> {
 	Ok(match op {
 		BinaryOp::Equal => left == right,
 		BinaryOp::NotEqual => left != right,
@@ -47,7 +47,7 @@ pub(super) fn compare_values(op: &BinaryOp, left: &Value, right: &Value) -> Resu
 	})
 }
 
-pub(super) fn compare_texts(op: &BinaryOp, left: &str, right: &str) -> Result<bool, ValueError> {
+pub(crate) fn compare_texts(op: &BinaryOp, left: &str, right: &str) -> Result<bool, ValueError> {
 	match op {
 		BinaryOp::Equal => Ok(left == right),
 		BinaryOp::NotEqual => Ok(left != right),

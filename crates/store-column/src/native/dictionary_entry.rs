@@ -3,9 +3,9 @@
 
 use reifydb_value::value::dictionary::DictionaryEntryId;
 
-pub(super) const DICTIONARY_ENTRY_WIDTH: usize = 17;
+pub(crate) const DICTIONARY_ENTRY_WIDTH: usize = 17;
 
-pub(super) fn encode(entry: DictionaryEntryId) -> [u8; DICTIONARY_ENTRY_WIDTH] {
+pub(crate) fn encode(entry: DictionaryEntryId) -> [u8; DICTIONARY_ENTRY_WIDTH] {
 	let (tag, value) = match entry {
 		DictionaryEntryId::U8(v) => (0u8, v as u128),
 		DictionaryEntryId::U16(v) => (1u8, v as u128),
@@ -19,7 +19,7 @@ pub(super) fn encode(entry: DictionaryEntryId) -> [u8; DICTIONARY_ENTRY_WIDTH] {
 	row
 }
 
-pub(super) fn decode(row: &[u8; DICTIONARY_ENTRY_WIDTH]) -> DictionaryEntryId {
+pub(crate) fn decode(row: &[u8; DICTIONARY_ENTRY_WIDTH]) -> DictionaryEntryId {
 	let [tag, value @ ..] = *row;
 	let value = u128::from_le_bytes(value);
 	match tag {

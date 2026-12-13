@@ -23,7 +23,7 @@ use crate::{
 	},
 };
 
-pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>, ValueError> {
+fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>, ValueError> {
 	let mut shared = None;
 	for node in nodes {
 		let Some(dictionary) = node.field.1.dictionary_id else {
@@ -37,7 +37,7 @@ pub(super) fn shared_dictionary(nodes: &[&Node]) -> Result<Option<DictionaryId>,
 	Ok(shared)
 }
 
-pub(super) fn dictionary_field(
+fn dictionary_field(
 	name: &str,
 	value_type: ValueType,
 	dictionary: DictionaryId,
@@ -96,7 +96,7 @@ fn branch_layout(
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn cast_field(&self, name: &str, to: &TypeSpec, input: &Node) -> (String, FieldType) {
+	fn cast_field(&self, name: &str, to: &TypeSpec, input: &Node) -> (String, FieldType) {
 		let drops_to_none = matches!(
 			TargetConvert {
 				target: self.ctx.target.as_ref(),
@@ -107,7 +107,7 @@ impl Binder<'_, '_> {
 		typed_field(name, to.value_type.clone(), to.optional || input.is_nullable() || drops_to_none)
 	}
 
-	pub(super) fn cast(&mut self, expression: &Expression, cast: &CastExpression) -> Result<Node, ValueError> {
+	pub(crate) fn cast(&mut self, expression: &Expression, cast: &CastExpression) -> Result<Node, ValueError> {
 		let inner = self.node(&cast.expression)?;
 		let label = display_label(expression);
 		let to = cast.to.ty.clone();
@@ -134,7 +134,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn cast_branch(&self, node: Node, to: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
+	fn cast_branch(&self, node: Node, to: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
 		let field = self.cast_field(&node.field.0.clone(), &TypeSpec::bare(to.clone()), &node);
 		Node::new(
 			Kind::Cast {
@@ -148,7 +148,7 @@ impl Binder<'_, '_> {
 		)
 	}
 
-	pub(super) fn conditional(&mut self, e: &IfExpression) -> Result<Node, ValueError> {
+	pub(crate) fn conditional(&mut self, e: &IfExpression) -> Result<Node, ValueError> {
 		let mut conditions = vec![self.node(&e.condition)?];
 		let mut branches = vec![self.node(&e.then_expr)?];
 		for else_if in &e.else_ifs {
@@ -216,19 +216,14 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn shape_branch(
-		&self,
-		node: Node,
-		target: &ValueType,
-		fragment: &Fragment,
-	) -> Result<Node, ValueError> {
+	fn shape_branch(&self, node: Node, target: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
 		if !node.is_untyped() && node.inner_type()? == *target {
 			return Ok(node);
 		}
 		self.cast_branch(node, target, fragment)
 	}
 
-	pub(super) fn branch_columns(
+	fn branch_columns(
 		&mut self,
 		expression: &Expression,
 		node: &Node,

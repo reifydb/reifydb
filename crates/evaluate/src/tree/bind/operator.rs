@@ -29,11 +29,11 @@ use crate::{
 	},
 };
 
-pub(super) fn is_enum(value_type: &ValueType) -> bool {
+pub(crate) fn is_enum(value_type: &ValueType) -> bool {
 	matches!(value_type, ValueType::Enum(_))
 }
 
-pub(super) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
+pub(crate) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
 	match (left, right) {
 		(ValueType::Enum(left), ValueType::Enum(right)) => left == right,
 		(ValueType::Enum(_), ValueType::Utf8) | (ValueType::Utf8, ValueType::Enum(_)) => true,
@@ -41,7 +41,7 @@ pub(super) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
 	}
 }
 
-pub(super) fn not_applicable(operator: BinaryOp, left: ValueType, right: ValueType, fragment: Fragment) -> ValueError {
+pub(crate) fn not_applicable(operator: BinaryOp, left: ValueType, right: ValueType, fragment: Fragment) -> ValueError {
 	TypeError::BinaryOperatorNotApplicable {
 		operator,
 		left,
@@ -80,7 +80,7 @@ fn logic_type(left: &Node, right: &Node, fragment: &Fragment, logical_op: Logica
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn logical(
+	pub(crate) fn logical(
 		&mut self,
 		expression: &Expression,
 		(left, right): (&Expression, &Expression),
@@ -105,7 +105,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn xor(&mut self, expression: &Expression, xor: &XorExpression) -> Result<Node, ValueError> {
+	pub(crate) fn xor(&mut self, expression: &Expression, xor: &XorExpression) -> Result<Node, ValueError> {
 		let left = self.node(&xor.left)?;
 		let right = self.node(&xor.right)?;
 		let fragment = xor.full_fragment_owned();
@@ -120,7 +120,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn not(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, ValueError> {
+	pub(crate) fn not(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, ValueError> {
 		let inner = self.node(&prefix.expression)?;
 		if !inner.is_untyped() {
 			prefix_type(&prefix.operator, &inner.inner_type()?, &prefix.full_fragment_owned())?;
@@ -129,7 +129,7 @@ impl Binder<'_, '_> {
 		Ok(Node::new(Kind::Not(Box::new(inner)), bool_field(display_label(expression).text(), nullable))?)
 	}
 
-	pub(super) fn prefix(
+	pub(crate) fn prefix(
 		&mut self,
 		expression: &Expression,
 		prefix: &PrefixExpression,
@@ -155,7 +155,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn arith(
+	pub(crate) fn arith(
 		&mut self,
 		expression: &Expression,
 		(left, right): (&Expression, &Expression),
@@ -197,7 +197,7 @@ impl Binder<'_, '_> {
 		}
 	}
 
-	pub(super) fn compare(
+	pub(crate) fn compare(
 		&mut self,
 		expression: &Expression,
 		(left, right): (&Expression, &Expression),
@@ -247,7 +247,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn between(
+	pub(crate) fn between(
 		&mut self,
 		expression: &Expression,
 		between: &BetweenExpression,

@@ -51,10 +51,10 @@ pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) 
 	})
 }
 
-pub(super) struct Binder<'c, 'a> {
-	pub(super) ctx: &'c EvalContext<'a>,
-	pub(super) layout: &'c Layout,
-	pub(super) reads: Vec<usize>,
+struct Binder<'c, 'a> {
+	ctx: &'c EvalContext<'a>,
+	layout: &'c Layout,
+	reads: Vec<usize>,
 }
 
 impl Node {
@@ -150,7 +150,7 @@ fn none_bool(name: &str) -> Result<Node, ValueError> {
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn slot(&mut self, index: usize) -> Result<RowSlot, ValueError> {
+	fn slot(&mut self, index: usize) -> Result<RowSlot, ValueError> {
 		let position = match self.reads.iter().position(|read| *read == index) {
 			Some(position) => position,
 			None => {
@@ -161,7 +161,7 @@ impl Binder<'_, '_> {
 		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(position)?))
 	}
 
-	pub(super) fn node(&mut self, expression: &Expression) -> Result<Node, ValueError> {
+	fn node(&mut self, expression: &Expression) -> Result<Node, ValueError> {
 		match expression {
 			Expression::Column(column) => Ok(self.column(column)?),
 			Expression::AccessSource(access) => Ok(self.access(access)?),
@@ -263,7 +263,7 @@ impl Binder<'_, '_> {
 		}
 	}
 
-	pub(super) fn column(&mut self, column: &ColumnExpression) -> Result<Node, ValueError> {
+	fn column(&mut self, column: &ColumnExpression) -> Result<Node, ValueError> {
 		let name = column.0.name.text();
 		if let Some(index) = self.layout.resolve(name) {
 			let (column_name, field_type) = self.layout.field(index);
@@ -282,18 +282,18 @@ impl Binder<'_, '_> {
 		Err(error!(column_not_found(column.0.name.clone())))
 	}
 
-	pub(super) fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
+	fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
 		let index = self.layout.access(access)?;
 		let field = self.layout.field(index);
 		Node::new(Kind::Slot(self.slot(index)?), field)
 	}
 
-	pub(super) fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {
+	fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {
 		let (value, field_type) = variable_scalar(self.ctx, variable)?;
 		scalar_constant(variable.name(), value, &field_type)
 	}
 
-	pub(super) fn parameter(&mut self, parameter: &ParameterExpression) -> Result<Node, ValueError> {
+	fn parameter(&mut self, parameter: &ParameterExpression) -> Result<Node, ValueError> {
 		let fragment = match parameter {
 			ParameterExpression::Ordinal {
 				fragment,

@@ -76,6 +76,10 @@ pub mod take;
 pub mod window;
 
 #[cfg(feature = "runtime")]
+pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 4] =
+	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
+
+#[cfg(feature = "runtime")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputOrder {
 	Declared,
@@ -171,10 +175,6 @@ pub trait HostOperator: Send {
 
 #[cfg(feature = "runtime")]
 pub type BoxedHostOperator = Box<dyn HostOperator>;
-
-#[cfg(feature = "runtime")]
-pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 4] =
-	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
 
 #[cfg(feature = "runtime")]
 pub fn latest_row_time<'a>(

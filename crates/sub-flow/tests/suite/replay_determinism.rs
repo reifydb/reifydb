@@ -355,6 +355,9 @@ mod join {
 	const LEFT: OperatorId = OperatorId(10);
 	const RIGHT: OperatorId = OperatorId(11);
 	const JOIN: OperatorId = OperatorId(12);
+	const ALL: &[usize] = &[12];
+	const ONE_BY_ONE: &[usize] = &[1; 12];
+	const UNEVEN: &[usize] = &[2, 1, 4, 3, 2];
 
 	static LEFT_COLUMNS: [(&str, TypeSpec); 3] = [
 		("lid", TypeSpec::bare(ValueType::Int64)),
@@ -366,10 +369,6 @@ mod join {
 		("k", TypeSpec::bare(ValueType::Int32)),
 		("rv", TypeSpec::bare(ValueType::Int64)),
 	];
-
-	const ALL: &[usize] = &[12];
-	const ONE_BY_ONE: &[usize] = &[1; 12];
-	const UNEVEN: &[usize] = &[2, 1, 4, 3, 2];
 
 	#[derive(Clone, Copy)]
 	enum Side {
