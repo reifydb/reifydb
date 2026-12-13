@@ -31,7 +31,6 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::ValueError,
 	value::{
 		Value,
@@ -91,8 +90,8 @@ impl<T: FlowTransaction> StateStore for CountingHost<'_, T> {
 		self.inner.state_get(keys)
 	}
 
-	fn state_classify(&mut self, key: &GroupStateKey, pre: Option<ByteSize>) {
-		self.inner.state_classify(key, pre)
+	fn state_classify(&mut self, key: &GroupStateKey, exists: bool) {
+		self.inner.state_classify(key, exists)
 	}
 
 	fn state_remove(&mut self, keys: &[GroupStateKey]) -> Result<(), ValueError> {

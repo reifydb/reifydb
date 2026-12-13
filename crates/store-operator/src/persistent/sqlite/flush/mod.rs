@@ -21,7 +21,7 @@ use crate::{
 		typed,
 	},
 	resident::bucket::{Bucket, BucketMap, write::StandardBucket},
-	types::{DropMarker, FlushBatch, ForgottenRows, StagedWrite},
+	types::{DropMarker, FlushBatch, StagedWrite},
 };
 
 impl SqlitePersistent {
@@ -30,7 +30,7 @@ impl SqlitePersistent {
 		state_count = batch.writes.len(),
 		checkpoint_count = batch.checkpoints.len()
 	))]
-	pub fn flush_batch(&self, batch: &FlushBatch) -> Vec<ForgottenRows> {
+	pub fn flush_batch(&self, batch: &FlushBatch) {
 		if !batch.writes.is_empty() {
 			self.mark_state_written();
 		}
@@ -48,7 +48,6 @@ impl SqlitePersistent {
 
 		let created = write_state(&state_of(batch), &transaction, &self.inner.tables);
 
-		let mut forgotten = Vec::new();
 		for (operator, group) in &batch.forgotten {
 			let mut mask = self.inner.tables.mask(*operator).held();
 			for (made, keyspace) in &created {
@@ -56,7 +55,7 @@ impl SqlitePersistent {
 					mask.push(*keyspace);
 				}
 			}
-			route::forget_group(&transaction, *operator, *group, &mask, &mut forgotten);
+			route::forget_group(&transaction, *operator, *group, &mask);
 		}
 
 		for (flow, entry) in &batch.checkpoints {
@@ -90,7 +89,6 @@ impl SqlitePersistent {
 
 		transaction.commit().expect("operator state flush could not commit");
 		self.inner.tables.add(&created);
-		forgotten
 	}
 }
 

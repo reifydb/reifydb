@@ -8,10 +8,13 @@ use reifydb_core::{
 	commit::tracker::WriteTracker,
 	common::TimeDomain,
 	flow::operator::{FlowNode, OperatorDef},
-	interface::catalog::id::{buffer::SeriesId, object::ViewId},
+	interface::{
+		catalog::id::{buffer::SeriesId, object::ViewId},
+		store::WalkStep,
+	},
 	key::operator::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
-		state::{KeyspaceId, group::GroupId, range::unmanaged_key},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, range::unmanaged_key},
 	},
 };
 use reifydb_flow::operator::source::SourceOperator;
@@ -19,7 +22,6 @@ use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_store_operator::{store::OperatorStore, types::OperatorWrite};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
-	byte_size::ByteSize,
 	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
@@ -33,15 +35,15 @@ use crate::{
 	},
 };
 
+fn held(store: &OperatorStore, operator: OperatorId) -> Vec<(GroupStateKey, EncodedPodRow)> {
+	store.walk(OperatorStateKey::node_range(operator), WalkStep::of(64)).map(Result::unwrap).collect()
+}
+
 fn occupied_keyspaces(store: &OperatorStore, operator: OperatorId) -> Vec<KeyspaceId> {
-	let mut keyspaces: Vec<KeyspaceId> = store
-		.census()
-		.unwrap()
-		.into_iter()
-		.filter(|entry| entry.operator == operator && entry.keys > 0)
-		.map(|entry| entry.keyspace)
-		.collect();
+	let mut keyspaces: Vec<KeyspaceId> =
+		held(store, operator).iter().map(|(key, _)| key.keyspace().unwrap()).collect();
 	keyspaces.sort_by_key(|keyspace| keyspace.0);
+	keyspaces.dedup();
 	keyspaces
 }
 
@@ -108,15 +110,14 @@ fn removing_a_flow_drops_its_operators_state() {
 		Some(next_lsn()),
 	)
 	.unwrap();
-	assert!(store.bytes(operator).unwrap() > ByteSize::ZERO, "precondition: the operator's state is resident");
+	assert!(!held(&store, operator).is_empty(), "precondition: the operator's state is resident");
 
 	inner.remove_flow(FlowId(1));
 
-	assert_eq!(store.bytes(operator).unwrap(), ByteSize::ZERO, "the retired operator's state must be dropped");
-	assert_eq!(
-		store.total_bytes().unwrap(),
-		ByteSize::ZERO,
-		"and its bytes must leave the process-wide accounting"
+	assert_eq!(held(&store, operator), Vec::new(), "the retired operator's state must be dropped");
+	assert!(
+		store.stored_operators().unwrap().into_iter().all(|left| held(&store, left).is_empty()),
+		"and no other operator may be left holding its rows"
 	);
 }
 
@@ -189,15 +190,10 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 		Vec::new(),
 		"the retired operator must be left holding neither keyspace"
 	);
-	assert_eq!(
-		store.bytes(operator).unwrap(),
-		ByteSize::ZERO,
-		"the retired operator's join forget entries must be dropped"
-	);
-	assert_eq!(
-		store.total_bytes().unwrap(),
-		ByteSize::ZERO,
-		"and their bytes must leave the process-wide accounting"
+	assert_eq!(held(&store, operator), Vec::new(), "the retired operator's join forget entries must be dropped");
+	assert!(
+		store.stored_operators().unwrap().into_iter().all(|left| held(&store, left).is_empty()),
+		"and no other operator may be left holding its rows"
 	);
 }
 
@@ -258,8 +254,8 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 		Some(next_lsn()),
 	)
 	.unwrap();
-	let durable_bytes = store.bytes(operator).unwrap();
-	assert!(durable_bytes > ByteSize::ZERO, "precondition: the durable operator's state is resident");
+	let durable = held(&store, operator);
+	assert!(!durable.is_empty(), "precondition: the durable operator's state is resident");
 
 	let mut inner = FlowEngineInner::new(
 		engine.catalog(),
@@ -289,8 +285,8 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 	inner.remove_flow(FlowId(1));
 
 	assert_eq!(
-		store.bytes(operator).unwrap(),
-		durable_bytes,
+		held(&store, operator),
+		durable,
 		"the durable operator's state must survive an unrelated flow retiring under its id"
 	);
 }

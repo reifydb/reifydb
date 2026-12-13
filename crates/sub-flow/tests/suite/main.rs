@@ -7,7 +7,6 @@ mod apply_row_numbers;
 mod apply_unknown_operator_view;
 mod apply_unknown_operator_view_create;
 mod call_argument_named_like_a_type;
-mod census_owner;
 mod custom_operator_timer;
 mod deferred_backfill;
 mod deferred_over_transactional;

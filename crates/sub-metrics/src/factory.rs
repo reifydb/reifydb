@@ -5,11 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	actors::metrics::MetricsMessage,
-	event::{
-		EventBus,
-		lifecycle::VersionEpochSampledEvent,
-		metric::{MultiCommittedEvent, MultiSweptEvent, RequestExecutedEvent},
-	},
+	event::{EventBus, lifecycle::VersionEpochSampledEvent, metric::RequestExecutedEvent},
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
 		metrics::MetricsTrigger,
@@ -26,7 +22,7 @@ use reifydb_runtime::{
 		mailbox::ActorRef,
 		system::{ActorHandle, ActorSpawner},
 	},
-	context::{clock::Clock, transaction::TransactionContext},
+	context::clock::Clock,
 	sync::waiter::WaiterHandle,
 };
 use reifydb_store_multi::MultiStore;
@@ -44,9 +40,7 @@ use crate::{
 		store::StoreReader,
 	},
 	framework::{spec::MetricsDomain, surfaces::MetricsSurfaces},
-	listener::{
-		MultiCommittedListener, MultiSweptListener, RequestMetricsEventListener, VersionEpochSampledListener,
-	},
+	listener::{RequestMetricsEventListener, VersionEpochSampledListener},
 	sampler::{MetricsSamplerActor, SamplerMessage},
 	subsystem::MetricsSubsystem,
 };
@@ -113,7 +107,7 @@ impl SubsystemFactory for MetricsSubsystemFactory {
 			epoch_gauge.clone(),
 		)?;
 		ioc.register_service(sampler.actor_ref().clone());
-		let flush = Self::wire_accounting(ioc, &engine, &scope, epoch_gauge, sampler.actor_ref().clone())?;
+		let flush = Self::wire_accounting(ioc, &engine, &scope, epoch_gauge)?;
 
 		let store_reader = StoreReader::new(multi_store, single_store, operator_store);
 
@@ -169,28 +163,17 @@ impl MetricsSubsystemFactory {
 		engine: &StandardEngine,
 		spawner: &ActorSpawner,
 		epoch_gauge: Arc<EpochGauge>,
-		sampler: ActorRef<SamplerMessage>,
 	) -> Result<ActorHandle<MetricsMessage>, ValueError> {
 		let accumulator = ioc
 			.try_resolve::<Arc<StatementMetricsAccumulator>>()
 			.unwrap_or_else(|| Arc::new(StatementMetricsAccumulator::new()));
 
 		let event_bus = ioc.resolve::<EventBus>()?;
-		let single_store = ioc.resolve::<SingleStore>()?;
-		let multi_store = ioc.resolve::<MultiStore>()?;
-
 		let clock = ioc.resolve::<Clock>()?;
-		let actor = MetricsFlushActor::new(
-			Arc::new(TransactionContext::system(engine.runtime_context().clone())),
-			accumulator,
-			event_bus.clone(),
-			single_store,
-			multi_store,
-		)
-		.with_drain(engine.clone(), clock)
-		.with_config(Arc::new(engine.catalog()) as Arc<dyn GetConfig>)
-		.with_epoch_gauge(epoch_gauge)
-		.with_sampler(sampler);
+		let actor = MetricsFlushActor::new(accumulator)
+			.with_drain(engine.clone(), clock)
+			.with_config(Arc::new(engine.catalog()) as Arc<dyn GetConfig>)
+			.with_epoch_gauge(epoch_gauge);
 
 		let handle = spawner.spawn_coordination("metrics-flush", actor);
 		ioc.register_service(handle.actor_ref().clone());
@@ -205,8 +188,6 @@ impl MetricsSubsystemFactory {
 	#[inline]
 	fn register_listeners(event_bus: &EventBus, actor_ref: ActorRef<MetricsMessage>) {
 		event_bus.register::<RequestExecutedEvent, _>(RequestMetricsEventListener::new(actor_ref.clone()));
-		event_bus.register::<MultiCommittedEvent, _>(MultiCommittedListener::new(actor_ref.clone()));
-		event_bus.register::<MultiSweptEvent, _>(MultiSweptListener::new(actor_ref.clone()));
 		event_bus.register::<VersionEpochSampledEvent, _>(VersionEpochSampledListener::new(actor_ref));
 	}
 }

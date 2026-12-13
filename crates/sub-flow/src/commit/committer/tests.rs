@@ -24,7 +24,7 @@ use reifydb_core::{
 		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId, storage::StorageId},
 		commit::CommitEntry,
 		operator::OperatorStateWrite,
-		store::WalFloorCheckpoint,
+		store::{WalFloorCheckpoint, WalkStep},
 	},
 	internal_error,
 	key::{
@@ -503,6 +503,16 @@ fn a_slice_committing_after_its_queue_was_dropped_leaves_nothing_behind() {
 	assert!(txn.get(&[other]).unwrap()[0].is_some(), "the slice's other writes must still land");
 }
 
+fn held_rows(store: &OperatorStore) -> usize {
+	store.stored_operators()
+		.unwrap()
+		.into_iter()
+		.map(|operator| {
+			store.walk(OperatorStateKey::node_range(operator), WalkStep::of(64)).map(Result::unwrap).count()
+		})
+		.sum()
+}
+
 fn state_inner(suffix: &[u8]) -> GroupStateKey {
 	unmanaged_key(suffix).expect("a fixture name must fit the keyspace's id width").into()
 }
@@ -513,7 +523,7 @@ fn state_slice(entries: &[(OperatorId, &GroupStateKey, u8)]) -> FlowSlice {
 		let (group, keyspace, suffix) = OperatorStateKey::decode_inner(inner.as_slice())
 			.expect("test fixture group-state key must decode");
 		let key = OperatorStateKey::encoded(*operator, group, keyspace, suffix);
-		combined.classify(key.clone(), None);
+		combined.classify(key.clone(), false);
 		combined.insert(vec![key], vec![EncodedPodRow::new(&[*tag; 4]).into_bytes()]);
 	}
 	let mut slice = FlowSlice::empty();
@@ -556,11 +566,7 @@ fn a_failed_commit_leaves_the_operator_state_untouched() {
 		None,
 		"a failed commit must not leak its operator-state writes into the store"
 	);
-	assert_eq!(
-		store.total_bytes().unwrap(),
-		ByteSize::ZERO,
-		"the operator state store must be byte-for-byte untouched"
-	);
+	assert_eq!(held_rows(&store), 0, "the operator state store must be left without a single row");
 }
 
 #[test]
@@ -577,8 +583,8 @@ fn operator_state_becomes_visible_only_with_the_commit() {
 	let slice = state_slice(&[(op_a, &inner_a, 1), (op_b, &inner_b, 2)]);
 
 	assert_eq!(
-		store.total_bytes().unwrap(),
-		ByteSize::ZERO,
+		held_rows(&store),
+		0,
 		"precondition: the store must be empty before the slice is submitted, or the post-commit read proves nothing"
 	);
 

@@ -20,8 +20,7 @@ use keys::Keys;
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_core::{
 	common::CommitVersion,
-	delta::{Delta, SetPre},
-	event::metric::{MultiDelete, MultiWrite, PriorSize},
+	delta::Delta,
 	interface::{
 		catalog::storage::StorageId,
 		store::{
@@ -50,60 +49,24 @@ use crate::{
 
 const TIER_SCAN_CHUNK_SIZE: usize = 32;
 
-pub struct ClassifiedDeltas {
-	pub(crate) writes: Vec<MultiWrite>,
-	pub(crate) deletes: Vec<MultiDelete>,
-	pub batches: TierBatch,
-}
-
 #[inline]
-pub fn classify_deltas(deltas: &CowVec<Delta>) -> ClassifiedDeltas {
-	let mut writes: Vec<MultiWrite> = Vec::new();
-	let mut deletes: Vec<MultiDelete> = Vec::new();
+pub fn classify_deltas(deltas: &CowVec<Delta>) -> TierBatch {
 	let mut batches: TierBatch = HashMap::new();
-
 	for delta in deltas.iter() {
 		let table = classify_key_of(delta.key());
 		let encoded = delta.key().encode();
-
-		match delta {
+		let bytes = match delta {
 			Delta::Set {
 				bytes,
-				pre,
 				..
-			} => {
-				writes.push(MultiWrite {
-					key: encoded.clone(),
-					value_bytes: bytes.len() as u64,
-					pre: match pre {
-						SetPre::Absent => PriorSize::Known(None),
-						SetPre::Present(prior) => PriorSize::Known(Some(prior.len() as u64)),
-						SetPre::Unknown => PriorSize::Unknown,
-					},
-				});
-				batches.entry(table).or_default().push((encoded, Some(bytes.0.clone())));
-			}
+			} => Some(bytes.0.clone()),
 			Delta::Remove {
-				announce,
 				..
-			} => {
-				deletes.push(MultiDelete {
-					key: encoded.clone(),
-					pre: match announce.pre() {
-						Some(prior) => PriorSize::Known(Some(prior.len() as u64)),
-						None => PriorSize::Unknown,
-					},
-				});
-				batches.entry(table).or_default().push((encoded, None));
-			}
-		}
+			} => None,
+		};
+		batches.entry(table).or_default().push((encoded, bytes));
 	}
-
-	ClassifiedDeltas {
-		writes,
-		deletes,
-		batches,
-	}
+	batches
 }
 
 #[derive(Debug, Clone, Default)]

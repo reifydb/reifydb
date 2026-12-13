@@ -229,75 +229,68 @@ fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 
 #[test]
 fn a_census_drops_rows_that_stop_being_reported() {
-	let mut acc = MetricsAccumulator::new([MetricsDomain::Storage.spec()]);
-	let storage_row = |id: u64, bytes: u64| MetricsRow {
-		dimensions: vec![
-			Value::Utf8("table".to_string()),
-			Value::Uint64(id),
-			Value::Uint64(1),
-			Value::Utf8("buffer".to_string()),
-		],
+	let mut acc = MetricsAccumulator::new([MetricsDomain::ProcCgroupIo.spec()]);
+	let device_row = |device: &str, bytes: u64| MetricsRow {
+		dimensions: vec![Value::Utf8(device.to_string())],
 		measures: vec![Measure {
-			metric: "estimated_live_bytes",
+			metric: "read_bytes",
 			reading: Reading::Bytes(ByteSize::from_bytes(bytes)),
-			kind: MetricKind::Level,
+			kind: MetricKind::Cumulative,
 		}],
 	};
 
-	acc.push(MetricsDomain::Storage, Surface::Current, vec![storage_row(1, 100), storage_row(2, 200)]);
+	acc.push(MetricsDomain::ProcCgroupIo, Surface::Current, vec![device_row("8:0", 100), device_row("8:16", 200)]);
 	let published = acc.roll(now(1_000)).unwrap();
-	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
-	assert_eq!(column_values(current, "object_id"), vec![Value::Uint64(1), Value::Uint64(2)]);
-	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint64(100), Value::Uint64(200)]);
-
-	acc.push(MetricsDomain::Storage, Surface::Current, vec![storage_row(2, 200)]);
-	let published = acc.roll(now(2_000)).unwrap();
-	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
+	let current = surface(&published, MetricsDomain::ProcCgroupIo, Surface::Current);
 	assert_eq!(
-		column_values(current, "object_id"),
-		vec![Value::Uint64(2)],
+		column_values(current, "device"),
+		vec![Value::Utf8("8:0".to_string()), Value::Utf8("8:16".to_string())]
+	);
+	assert_eq!(column_values(current, "read_bytes"), vec![Value::Uint64(100), Value::Uint64(200)]);
+
+	acc.push(MetricsDomain::ProcCgroupIo, Surface::Current, vec![device_row("8:16", 200)]);
+	let published = acc.roll(now(2_000)).unwrap();
+	let current = surface(&published, MetricsDomain::ProcCgroupIo, Surface::Current);
+	assert_eq!(
+		column_values(current, "device"),
+		vec![Value::Utf8("8:16".to_string())],
 		"a gauge row that stops being reported must not survive the next push"
 	);
 }
 
 #[test]
 fn a_surviving_census_row_keeps_measures_the_new_push_omits() {
-	let mut acc = MetricsAccumulator::new([MetricsDomain::Storage.spec()]);
-	let dimensions = vec![
-		Value::Utf8("table".to_string()),
-		Value::Uint64(1),
-		Value::Uint64(1),
-		Value::Utf8("buffer".to_string()),
-	];
+	let mut acc = MetricsAccumulator::new([MetricsDomain::ProcCgroupIo.spec()]);
+	let dimensions = vec![Value::Utf8("8:0".to_string())];
 	let measure = |metric: &'static str, bytes: u64| Measure {
 		metric,
 		reading: Reading::Bytes(ByteSize::from_bytes(bytes)),
-		kind: MetricKind::Level,
+		kind: MetricKind::Cumulative,
 	};
 
 	acc.push(
-		MetricsDomain::Storage,
+		MetricsDomain::ProcCgroupIo,
 		Surface::Current,
 		vec![MetricsRow {
 			dimensions: dimensions.clone(),
-			measures: vec![measure("estimated_live_bytes", 100), measure("estimated_total_bytes", 300)],
+			measures: vec![measure("read_bytes", 100), measure("write_bytes", 300)],
 		}],
 	);
 	acc.roll(now(1_000)).unwrap();
 
 	acc.push(
-		MetricsDomain::Storage,
+		MetricsDomain::ProcCgroupIo,
 		Surface::Current,
 		vec![MetricsRow {
 			dimensions,
-			measures: vec![measure("estimated_live_bytes", 150)],
+			measures: vec![measure("read_bytes", 150)],
 		}],
 	);
 	let published = acc.roll(now(2_000)).unwrap();
-	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
-	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint64(150)]);
+	let current = surface(&published, MetricsDomain::ProcCgroupIo, Surface::Current);
+	assert_eq!(column_values(current, "read_bytes"), vec![Value::Uint64(150)]);
 	assert_eq!(
-		column_values(current, "estimated_total_bytes"),
+		column_values(current, "write_bytes"),
 		vec![Value::Uint64(300)],
 		"a wipe would republish this as zero; only per-row eviction keeps it"
 	);

@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-const DECLARED_KINDS: usize = 93;
+const DECLARED_KINDS: usize = 92;
 
 #[test]
 fn test_table_columns() {
@@ -262,10 +262,7 @@ fn test_namespace_sumtype_key() {
 	assert_eq!(decoded.sumtype, 999_999);
 }
 
-use reifydb_codec::{
-	key::{encoded::EncodedKey, serializer::KeySerializer},
-	row::shape::fingerprint::RowShapeFingerprint,
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::shape::fingerprint::RowShapeFingerprint};
 use reifydb_runtime::version_epoch::EpochSeconds;
 use reifydb_value::value::{datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition};
 
@@ -325,12 +322,6 @@ use crate::{
 	},
 	value::index::encoded::EncodedIndexKey,
 };
-
-fn bare(kind: KeyTag) -> EncodedKey {
-	let mut serializer = KeySerializer::with_capacity(1);
-	serializer.extend_u8(kind as u8);
-	serializer.to_encoded_key()
-}
 
 fn representative(kind: KeyTag) -> EncodedKey {
 	match kind {
@@ -484,7 +475,6 @@ fn representative(kind: KeyTag) -> EncodedKey {
 			dictionary: DictionaryId(1),
 		}
 		.encode(),
-		KeyTag::Metric => bare(kind),
 		KeyTag::FlowVersion => FlowVersionKey {
 			flow: FlowId(1),
 		}

@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	common::CommitVersion,
-	event::metric::{MultiEviction, MultiSweptEvent},
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
 		store::EntryKind,
@@ -81,17 +80,7 @@ impl Actor {
 			return (0, remaining);
 		}
 
-		let count = removed.len() as u64;
-		let evictions = removed
-			.into_iter()
-			.map(|entry| MultiEviction {
-				key: entry.key,
-				value_bytes: entry.value_bytes,
-				current: entry.current,
-			})
-			.collect();
-		self.store.event_bus().emit(MultiSweptEvent::new(evictions, vec![], cutoff));
-		(count, remaining)
+		(removed.len() as u64, remaining)
 	}
 
 	#[instrument(name = "lifecycle::gc::historical::sweep", level = "debug", skip_all)]

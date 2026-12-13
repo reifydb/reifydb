@@ -18,20 +18,12 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				columns_width,
 				due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
 				join::{JoinLeft, JoinRight},
 			},
-			state::{
-				GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask,
-				range::KEYSPACE_INNER_PREFIX_LEN,
-			},
-			traits::Keyspace,
+			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 		},
-		typed::{
-			direction::{Asc, Desc},
-			layout::KeyLayout,
-		},
+		typed::direction::{Asc, Desc},
 	},
 	state::typed::typed_key,
 };
@@ -54,7 +46,7 @@ use crate::{
 	range::{OperatorRangeTier, RangeSink, tiers::RangeKeyspaceMetrics},
 	resident::{Resident, ResidentLimits, invalidate_flushed},
 	store::tests::next_lsn,
-	types::{BufferedState, DropMarker, FlushBatch, LayeredPre, OperatorStateCensus, OperatorWrite, StagedWrite},
+	types::{BufferedState, DropMarker, FlushBatch, OperatorWrite, StagedWrite},
 };
 
 const OP_A: OperatorId = OperatorId(1);
@@ -105,13 +97,6 @@ fn state_key(tail: &str) -> EncodedKey {
 	key_in(9, tail)
 }
 
-fn state_key_bytes() -> ByteSize {
-	ByteSize::from_bytes(
-		(KEYSPACE_INNER_PREFIX_LEN + columns_width(<<JoinLeft as Keyspace>::Suffix as KeyLayout>::COLUMNS))
-			as u64,
-	)
-}
-
 fn row(body: &str) -> EncodedPodRow {
 	EncodedPodRow::new(body.as_bytes())
 }
@@ -121,7 +106,6 @@ fn set(buffer: &Resident, operator: OperatorId, key: EncodedKey, row: EncodedPod
 		&[OperatorWrite::Replace {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
-			pre_value_bytes: ByteSize::ZERO,
 			post: row,
 		}],
 		&[],
@@ -135,7 +119,6 @@ fn remove(buffer: &Resident, operator: OperatorId, key: EncodedKey) {
 		&[OperatorWrite::Remove {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
-			pre: LayeredPre::Absent,
 		}],
 		&[],
 		&[],
@@ -181,6 +164,14 @@ fn dirty_entries_of(buffer: &Resident, operator: OperatorId) -> usize {
 
 fn flushing(buffer: &Resident) -> bool {
 	buffer.shared().global.lock().flushing
+}
+
+fn live_rows(buffer: &Resident, operator: OperatorId) -> Vec<(EncodedKey, String)> {
+	buffer.state_page_shadowed(operator, Bound::Unbounded, Bound::Unbounded, 64)
+		.items
+		.into_iter()
+		.filter_map(|(key, row)| row.map(|row| (key.into_encoded(), row_body(&row))))
+		.collect()
 }
 
 fn any_in_flight(buffer: &Resident) -> bool {
@@ -510,7 +501,6 @@ fn apply_batch_maps_every_write_variant_onto_its_entry() {
 			OperatorWrite::Remove {
 				operator: OP_A,
 				key: GroupStateKey::bound_unchecked(key("removed")),
-				pre: LayeredPre::Absent,
 			},
 		],
 		&[],
@@ -717,44 +707,33 @@ fn a_key_rewritten_during_its_flush_flushes_as_the_later_value() {
 }
 
 #[test]
-fn a_key_rewritten_while_its_flush_is_in_flight_is_counted_once() {
+fn a_key_rewritten_while_its_flush_is_in_flight_is_read_once() {
 	let buffer = Resident::new();
 	let k = state_key("a");
 	set(&buffer, OP_A, k.clone(), row("v1"));
 	buffer.take_for_flush().expect("the seeded batch must be takeable");
 	set(&buffer, OP_A, k.clone(), row("rewritten"));
 
-	let census = buffer.census();
-	assert_eq!(census.len(), 1, "one key in one keyspace is one bucket");
-	assert_eq!(census[0].keys, 1, "the key is one key, however many batches happen to hold a copy of it");
 	assert_eq!(
-		census[0].key_bytes,
-		state_key_bytes(),
-		"the key is billed once, not once per resident batch, and only for what its keyspace stores"
+		live_rows(&buffer, OP_A),
+		vec![(k, "rewritten".to_string())],
+		"the key must be read once, holding the rewrite, however many batches hold a copy of it"
 	);
-	assert_eq!(
-		census[0].value_bytes,
-		ByteSize::from_bytes(row("rewritten").bytes().len() as u64),
-		"the live rewrite is the row that stands, so its size is the one billed"
-	);
-	assert_eq!(
-		buffer.total_bytes(),
-		state_key_bytes() + ByteSize::from_bytes(row("rewritten").bytes().len() as u64),
-		"total bytes must agree with the census it is derived from"
-	);
-	assert_eq!(buffer.bytes(OP_A), buffer.total_bytes(), "one operator holds everything here");
 }
 
 #[test]
-fn a_key_removed_while_its_flush_is_in_flight_is_not_counted_at_all() {
+fn a_key_removed_while_its_flush_is_in_flight_is_not_read_at_all() {
 	let buffer = Resident::new();
 	let k = state_key("a");
 	set(&buffer, OP_A, k.clone(), row("v1"));
 	buffer.take_for_flush().expect("the seeded batch must be takeable");
 	remove(&buffer, OP_A, k.clone());
 
-	assert!(buffer.census().is_empty(), "a key the newest batch tombstones is gone, not merely shadowed");
-	assert_eq!(buffer.total_bytes(), ByteSize::ZERO, "and it bills nothing");
+	assert_eq!(
+		live_rows(&buffer, OP_A),
+		Vec::new(),
+		"a key the newest batch tombstones is gone, so the in-flight value must never be read"
+	);
 }
 
 #[test]
@@ -895,7 +874,7 @@ fn a_selected_slice_stays_resident_across_the_settle() {
 }
 
 #[test]
-fn a_full_mutation_sequence_leaves_only_the_untouched_operator_in_the_census() {
+fn a_full_mutation_sequence_leaves_only_the_untouched_operators_rows() {
 	let buffer = Resident::new();
 	let first = state_key("k1");
 	let second = state_key("k2");
@@ -921,16 +900,11 @@ fn a_full_mutation_sequence_leaves_only_the_untouched_operator_in_the_census() {
 
 	buffer.record_drop(DropMarker::OperatorState(OP_A));
 
+	assert_eq!(live_rows(&buffer, OP_A), Vec::new(), "no row of the dropped operator may survive the drop");
 	assert_eq!(
-		buffer.census(),
-		vec![OperatorStateCensus {
-			operator: OP_B,
-			keyspace: KeyspaceId::JOIN_LEFT,
-			keys: 1,
-			key_bytes: state_key_bytes(),
-			value_bytes: ByteSize::from_bytes(row("v5").bytes().len() as u64),
-		}],
-		"only the untouched operator's key may survive the drop"
+		live_rows(&buffer, OP_B),
+		vec![(neighbour, "v5".to_string())],
+		"the untouched operator must keep its row"
 	);
 }
 

@@ -6,10 +6,7 @@ use std::{borrow::Cow, cmp::Ordering};
 use reifydb_codec::key::{encode_bytes, encode_u128_varint};
 use smallvec::SmallVec;
 
-use crate::key::{
-	any::{MetricKey, TaggedKey},
-	row::sorted::encode_sort_run,
-};
+use crate::key::{any::TaggedKey, row::sorted::encode_sort_run};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Width {
 	U8,
@@ -114,14 +111,6 @@ pub trait KeyFields {
 	fn fields(&self) -> SmallVec<[Field<'_>; 6]>;
 }
 
-impl KeyFields for MetricKey {
-	fn fields(&self) -> SmallVec<[Field<'_>; 6]> {
-		match self {
-			MetricKey::Storage(key) => key.fields(),
-		}
-	}
-}
-
 impl KeyFields for TaggedKey {
 	fn fields(&self) -> SmallVec<[Field<'_>; 6]> {
 		match self {
@@ -158,7 +147,6 @@ impl KeyFields for TaggedKey {
 			TaggedKey::DictionaryEntry(key) => key.fields(),
 			TaggedKey::DictionaryEntryIndex(key) => key.fields(),
 			TaggedKey::NamespaceDictionary(key) => key.fields(),
-			TaggedKey::Metric(key) => key.fields(),
 			TaggedKey::FlowVersion(key) => key.fields(),
 			TaggedKey::RowShape(key) => key.fields(),
 			TaggedKey::RowShapeField(key) => key.fields(),

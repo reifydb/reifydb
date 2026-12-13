@@ -6,7 +6,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use crate::{
 	interface::catalog::storage::StorageId,
 	key::{
-		any::{MetricKey, TaggedKey},
+		any::TaggedKey,
 		catalog::{
 			dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
 			handler::{BindingKey, HandlerKey, VariantHandlerKey},
@@ -24,7 +24,6 @@ use crate::{
 			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey,
 			TokenKey,
 		},
-		metric::MetricStorageKey,
 		namespace::{
 			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
 			NamespaceKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey,
@@ -93,7 +92,6 @@ impl TaggedKey {
 			TaggedKey::DictionaryEntry(_) => KeyTag::DictionaryEntry,
 			TaggedKey::DictionaryEntryIndex(_) => KeyTag::DictionaryEntryIndex,
 			TaggedKey::NamespaceDictionary(_) => KeyTag::NamespaceDictionary,
-			TaggedKey::Metric(_) => KeyTag::Metric,
 			TaggedKey::FlowVersion(_) => KeyTag::FlowVersion,
 			TaggedKey::RowShape(_) => KeyTag::RowShape,
 			TaggedKey::RowShapeField(_) => KeyTag::RowShapeField,
@@ -206,7 +204,6 @@ impl TaggedKey {
 			TaggedKey::DictionaryEntry(key) => key.encode(),
 			TaggedKey::DictionaryEntryIndex(key) => key.encode(),
 			TaggedKey::NamespaceDictionary(key) => key.encode(),
-			TaggedKey::Metric(MetricKey::Storage(key)) => key.encode(),
 			TaggedKey::FlowVersion(key) => key.encode(),
 			TaggedKey::RowShape(key) => key.encode(),
 			TaggedKey::RowShapeField(key) => key.encode(),
@@ -312,7 +309,6 @@ impl TaggedKey {
 			KeyTag::NamespaceDictionary => {
 				NamespaceDictionaryKey::decode(key).map(TaggedKey::NamespaceDictionary)
 			}
-			KeyTag::Metric => decode_metric(key),
 			KeyTag::FlowVersion => FlowVersionKey::decode(key).map(TaggedKey::FlowVersion),
 			KeyTag::RowShape => RowShapeKey::decode(key).map(TaggedKey::RowShape),
 			KeyTag::RowShapeField => RowShapeFieldKey::decode(key).map(TaggedKey::RowShapeField),
@@ -398,8 +394,4 @@ impl TaggedKey {
 			}
 		}
 	}
-}
-
-fn decode_metric(key: &EncodedKey) -> Option<TaggedKey> {
-	MetricStorageKey::decode(key).map(MetricKey::Storage).map(TaggedKey::Metric)
 }

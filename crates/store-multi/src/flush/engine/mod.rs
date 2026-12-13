@@ -8,8 +8,6 @@ use std::sync::{Arc, OnceLock};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_codec::key::encoded::EncodedKey;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::event::metric::{MultiEviction, MultiPersist, MultiSweptEvent};
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::lifecycle::progress::Progress;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::{common::CommitVersion, default, interface::store::EntryKind};
@@ -288,9 +286,6 @@ impl FlushEngine {
 		let persisted = accepted.len();
 
 		let accepted_keys: HashSet<&[u8]> = accepted.iter().map(|k| k.as_slice()).collect();
-		let mut evictions: Vec<MultiEviction> = Vec::new();
-		let mut persists: Vec<MultiPersist> = Vec::new();
-
 		let mut dropped = 0usize;
 		for (kind, persistent_object, (to_persist, to_drop), next) in plan {
 			match next {
@@ -298,34 +293,10 @@ impl FlushEngine {
 				None => state.resume_keys.remove(&kind),
 			};
 			self.refresh_read_tier(kind, persistent_object, &to_persist, &to_drop, &accepted_keys);
-			if persistent_object {
-				for (key, _, value) in &to_persist {
-					if accepted_keys.contains(key.as_slice()) {
-						persists.push(MultiPersist {
-							key: key.clone(),
-							value_bytes: ByteSize::from_bytes(
-								value.as_ref().map(|v| v.len() as u64).unwrap_or(0),
-							),
-						});
-					}
-				}
-			}
-			let removed = self.drop_from_commit(kind, to_drop);
-			dropped += removed.len();
-			for evicted in removed {
-				evictions.push(MultiEviction {
-					key: evicted.key,
-					value_bytes: evicted.value_bytes,
-					current: evicted.current,
-				});
-			}
+			dropped += self.drop_from_commit(kind, to_drop).len();
 		}
 		if let Some(range) = &self.range {
 			range.relieve();
-		}
-
-		if !evictions.is_empty() || !persists.is_empty() {
-			self.event_bus.emit(MultiSweptEvent::new(evictions, persists, cutoff));
 		}
 
 		if persisted > 0 || dropped > 0 {

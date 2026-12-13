@@ -96,11 +96,12 @@ fn raw(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<i64, ValueE
 		return Ok(cached);
 	}
 	let key = source_watermark_key();
-	let (value, pre) = match txn.state_get(source, from_ref(&key))?.pop().flatten() {
-		Some(row) => (decode_payload::<i64>(&row)?, Some(row.byte_size())),
-		None => (0, None),
+	let stored = txn.state_get(source, from_ref(&key))?.pop().flatten();
+	txn.state_classify(source, &key, stored.is_some());
+	let value = match stored {
+		Some(row) => decode_payload::<i64>(&row)?,
+		None => 0,
 	};
-	txn.state_classify(source, &key, pre);
 	txn.source_watermark_cache().insert(source, value);
 	Ok(value)
 }

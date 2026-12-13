@@ -38,7 +38,7 @@ use reifydb_transaction::{
 	interceptor::interceptors::Interceptors,
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
 };
-use reifydb_value::{byte_size::ByteSize, value::datetime::DateTime};
+use reifydb_value::value::datetime::DateTime;
 
 pub mod deferred;
 pub mod dictionary;
@@ -312,8 +312,8 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		Ok(())
 	}
 
-	fn classify(&mut self, key: &EncodedKey, pre: Option<ByteSize>) {
-		self.pending_mut().classify(key.clone(), pre);
+	fn classify(&mut self, key: &EncodedKey, exists: bool) {
+		self.pending_mut().classify(key.clone(), exists);
 	}
 
 	#[inline]

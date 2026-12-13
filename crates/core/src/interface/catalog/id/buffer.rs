@@ -214,8 +214,6 @@ impl SeriesId {
 	pub const INSTRUMENTS_SNAPSHOTS: SeriesId = SeriesId(1028);
 	pub const EPOCH_SNAPSHOTS: SeriesId = SeriesId(1030);
 	pub const LIFECYCLE_SNAPSHOTS: SeriesId = SeriesId(1031);
-	pub const STORAGE_SNAPSHOTS: SeriesId = SeriesId(1032);
-	pub const FLOW_STATE_SNAPSHOTS: SeriesId = SeriesId(1035);
 	pub const FLOW_LATENCY_SNAPSHOTS: SeriesId = SeriesId(1036);
 
 	#[inline]

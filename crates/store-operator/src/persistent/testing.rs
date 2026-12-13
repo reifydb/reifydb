@@ -23,13 +23,12 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
-use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, memory::MemoryPersistent},
-	types::{Applied, FlushBatch, OperatorBatch, OperatorStateCensus},
+	types::{Applied, FlushBatch, OperatorBatch},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -231,29 +230,18 @@ impl Page for TestingPersistent {
 }
 
 impl Measure for TestingPersistent {
-	fn state_sizes<Q: Borrow<GroupStateKey>>(
+	fn state_exists<Q: Borrow<GroupStateKey>>(
 		&self,
 		operator: OperatorId,
 		keys: &[Q],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
+	) -> Result<Vec<bool>, StoreOperatorError> {
 		self.call();
 		self.0.hooks.on_measure(operator)?;
-		self.0.durable.state_sizes(operator, keys)
-	}
-
-	fn bytes(&self, operator: OperatorId) -> Result<ByteSize, StoreOperatorError> {
-		self.call();
-		self.0.durable.bytes(operator)
+		self.0.durable.state_exists(operator, keys)
 	}
 }
 
 impl Enumerate for TestingPersistent {
-	fn census(&self) -> Result<Vec<OperatorStateCensus>, StoreOperatorError> {
-		self.call();
-		self.0.hooks.on_enumerate()?;
-		self.0.durable.census()
-	}
-
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		self.call();
 		self.0.hooks.on_enumerate()?;
@@ -324,13 +312,11 @@ impl Apply for TestingPersistent {
 				self.0.durable.apply(&torn).map(|_| Applied {
 					rows: batch.writes.len(),
 					bytes: batch.bytes,
-					forgotten: Vec::new(),
 				})
 			}
 			ApplyOutcome::Lost => Ok(Applied {
 				rows: batch.writes.len(),
 				bytes: batch.bytes,
-				forgotten: Vec::new(),
 			}),
 			ApplyOutcome::Err(error) => Err(error),
 		};

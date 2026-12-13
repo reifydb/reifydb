@@ -14,8 +14,6 @@ pub struct FilterSlice {
 pub trait KeyFilterSource: Send + Debug {
 	fn name(&self) -> &'static str;
 
-	fn estimated_len(&self) -> u64;
-
 	fn restart(&mut self);
 
 	fn next_slice(&mut self, budget: usize) -> Result<FilterSlice, ValueError>;

@@ -16,7 +16,7 @@ use reifydb_value::{
 	value::{Value, duration::Duration, identity::IdentityId},
 };
 
-use crate::state_keys::{keyspace_keys, setup_with_metrics};
+use crate::state_keys::keyspace_keys;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
@@ -157,7 +157,7 @@ fn a_sliding_window_seals_size_plus_drop_after_its_start() {
 #[test]
 fn a_time_sliding_row_leaves_no_row_index_once_its_windows_seal() {
 	// a time sliding row must leave no row index once its windows seal, otherwise every row ever seen leaks one.
-	let db = setup_with_metrics();
+	let db = setup();
 	sliding_window(&db, "1m", "15s", "0s");
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);

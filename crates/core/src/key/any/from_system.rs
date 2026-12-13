@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use crate::key::{
-	any::{MetricKey, TaggedKey},
+	any::TaggedKey,
 	catalog::{
 		handler::BindingKey,
 		object::{RelationshipKey, SinkKey, SourceKey, WindowedViewGroupKey},
@@ -13,7 +13,6 @@ use crate::key::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
 		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey, TokenKey,
 	},
-	metric::MetricStorageKey,
 	namespace::{
 		NamespaceBindingKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceSinkKey, NamespaceSourceKey,
 		NamespaceWindowedViewGroupKey,
@@ -293,17 +292,5 @@ impl From<SortedViewRowKey> for TaggedKey {
 impl From<PartitionedSortedViewRowKey> for TaggedKey {
 	fn from(key: PartitionedSortedViewRowKey) -> Self {
 		TaggedKey::PartitionedSortedViewRow(key)
-	}
-}
-
-impl From<MetricKey> for TaggedKey {
-	fn from(key: MetricKey) -> Self {
-		TaggedKey::Metric(key)
-	}
-}
-
-impl From<MetricStorageKey> for TaggedKey {
-	fn from(key: MetricStorageKey) -> Self {
-		TaggedKey::Metric(MetricKey::Storage(key))
 	}
 }

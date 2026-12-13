@@ -9,8 +9,6 @@ use std::{
 	},
 };
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::metrics::sample::MetricsSample;
 use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
@@ -20,7 +18,9 @@ use reifydb_core::{
 	metrics::collect::MetricsCollector,
 };
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_filter::{actor::FilterActor, config::FilterConfig};
+use reifydb_core::{default, metrics::sample::MetricsSample};
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_filter::{actor::FilterActor, config::FilterConfig, size::StaticFilterSize, size_keys::SizeKeys};
 use reifydb_filter::{actor::FilterMessage, adaptive::FilterMetrics};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSystem},
@@ -60,6 +60,13 @@ pub mod multi;
 pub mod router;
 
 use reifydb_value::error::ValueError;
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+const FILTER_KEYS: u64 = if default::TESTING {
+	default::store::MULTI_FILTER_KEYS_TESTING
+} else {
+	default::store::MULTI_FILTER_KEYS
+};
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 struct SqlitePageCacheCollector {
@@ -142,6 +149,7 @@ impl StandardMultiStore {
 				actor.send(FilterMessage::Register {
 					filter: storage.filter().handle(),
 					source: Box::new(MultiCurrentKeySource::new(storage)),
+					size: Arc::new(StaticFilterSize::new(SizeKeys::new(FILTER_KEYS))),
 					config: FilterConfig::default(),
 				})
 				.expect("multi current filter source could not be registered");

@@ -29,7 +29,7 @@ use reifydb_core::{
 		},
 		flow::OperatorCapability,
 	},
-	key::operator::state::{group::GroupId, range::managed_key_in},
+	key::operator::state::{KeyspaceId, group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 };
 use reifydb_engine::{engine::StandardEngine, lift::entry_changed_objects};
@@ -80,7 +80,6 @@ const START_NANOS: u64 = 1_767_225_600_000_000_000;
 const SNAPSHOT_JOIN_COLUMNS: &str = "id: int32, g: int32, v: int32, rv: int32";
 const SNAPSHOT_PAIRS: [&str; 4] =
 	["g=1,id=1,rv=100,v=60", "g=2,id=2,rv=201,v=80", "g=3,id=5,rv=500,v=70", "g=3,id=7,rv=700,v=25"];
-const MANAGED_KEYS: &str = "FROM system::metric::flow::state::current FILTER { keyspace == 'CUSTOM_MANAGED' }";
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
 	type_constraint: TypeConstraint::of(ValueType::Int32),
@@ -343,13 +342,8 @@ fn operators(db: &TestDb, flow: FlowId) -> Vec<OperatorId> {
 	operators
 }
 
-fn state_bytes(db: &TestDb, operators: &[OperatorId]) -> u64 {
-	operators
-		.iter()
-		.map(|operator| {
-			db.engine().operator_state().bytes(*operator).expect("the operator state size").as_bytes()
-		})
-		.sum()
+fn state_rows(db: &TestDb, operators: &[OperatorId]) -> u64 {
+	operators.iter().map(|operator| db.state_keys(*operator, None)).sum()
 }
 
 fn refused() -> ValueError {
@@ -1625,13 +1619,13 @@ fn crash_image(tag: &str, create: &str, stale: &[String], image: Image, offline:
 		if image == Image::StateAndCheckpointLost {
 			let operators = operators(&db, flow);
 			assert!(
-				state_bytes(&db, &operators) > 0,
+				state_rows(&db, &operators) > 0,
 				"precondition: the first backfill must leave operator state to lose"
 			);
 			for operator in &operators {
 				db.engine().operator_state().drop_operator(*operator).expect("drop the operator state");
 			}
-			assert_eq!(state_bytes(&db, &operators), 0, "precondition: the operator state must be gone");
+			assert_eq!(state_rows(&db, &operators), 0, "precondition: the operator state must be gone");
 		}
 		db.engine().operator_state().checkpoint_remove(flow).expect("remove the checkpoint");
 		assert_eq!(checkpoint(&db, flow), None, "precondition: the checkpoint must be gone");
@@ -1643,7 +1637,7 @@ fn crash_image(tag: &str, create: &str, stale: &[String], image: Image, offline:
 		assert_eq!(checkpoint(&db, flow), None, "precondition: the crash image must hold no checkpoint");
 		if image == Image::StateAndCheckpointLost {
 			assert_eq!(
-				state_bytes(&db, &operators(&db, flow)),
+				state_rows(&db, &operators(&db, flow)),
 				0,
 				"precondition: the crash image must hold no operator state"
 			);
@@ -2140,7 +2134,7 @@ impl ManagedOperator for Tally {
 	}
 
 	fn apply(&mut self, ctx: &mut impl GuestContext<Managed>, change: impl ChangeView) -> Result<(), SdkError> {
-		// A ROOT key no group owns must survive every sweep, so the census minimum is exactly one key.
+		// A ROOT key no group owns must survive every sweep, so the lowest count is exactly one key.
 		ctx.state()
 			.set(&[(managed_key_in(GroupId::ROOT, &[]).expect("an empty id fits the keyspace"), 1i64)])?;
 		for i in 0..change.diff_count() {
@@ -2185,8 +2179,6 @@ impl ManagedTwins {
 fn managed_memory(batch: u16) -> TestDb {
 	let db = TestDb::builder().real_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
 	});
 	timed(&db);
@@ -2196,8 +2188,6 @@ fn managed_memory(batch: u16) -> TestDb {
 fn managed_sqlite(path: &TempDbPath) -> TestDb {
 	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
 	})
 }
@@ -2214,19 +2204,7 @@ fn tally(name: &str) -> String {
 }
 
 fn managed_keys(db: &TestDb, operators: &[OperatorId]) -> u64 {
-	db.query(MANAGED_KEYS)
-		.iter()
-		.flat_map(|frame| frame.rows())
-		.filter_map(|row| {
-			let operator = row
-				.get::<u64>("operator_id")
-				.expect("the operator column reads")
-				.expect("an operator id");
-			operators
-				.contains(&OperatorId(operator))
-				.then(|| row.get::<u64>("keys").expect("the keys column reads").expect("a key count"))
-		})
-		.sum()
+	operators.iter().map(|operator| db.state_keys(*operator, Some(KeyspaceId::CUSTOM_MANAGED))).sum()
 }
 
 fn managed_twins(db: &TestDb, past: &[&str], fed_live: u64) -> ManagedTwins {

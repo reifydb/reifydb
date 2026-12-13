@@ -113,28 +113,6 @@ fn a_state_row_that_cannot_be_read_stops_instead_of_reading_as_a_missing_key() {
 }
 
 #[test]
-#[should_panic(expected = "operator state payload is not a blob")]
-fn a_payload_that_is_not_a_blob_stops_the_sizes_read_instead_of_counting_its_text() {
-	let store = open();
-	let key = left(7, 1);
-	set_one::<JoinLeft>(&store, OperatorId(1), &key, b"payload");
-	with_conn(&store, |conn| conn.execute(r#"UPDATE "operator_join_left_1" SET "bytes" = 12345"#, []).unwrap());
-
-	store.state_sizes(OperatorId(1), &[encode::<JoinLeft>(&key).as_encoded()]).unwrap();
-}
-
-#[test]
-#[should_panic(expected = "operator state payload is not a blob")]
-fn a_payload_that_is_not_a_blob_stops_the_census_instead_of_counting_its_text() {
-	let store = open();
-	let key = left(7, 1);
-	set_one::<JoinLeft>(&store, OperatorId(1), &key, b"payload");
-	with_conn(&store, |conn| conn.execute(r#"UPDATE "operator_join_left_1" SET "bytes" = 12345"#, []).unwrap());
-
-	store.census().unwrap();
-}
-
-#[test]
 fn a_typed_key_survives_a_write_and_a_read_back() {
 	let store = open();
 	let key = left(u128::MAX - 7, 41);
@@ -304,15 +282,6 @@ fn the_census_counts_each_operators_rows_and_payload_bytes() {
 	let mut counted = census::<JoinLeft>(&store);
 	counted.sort_by_key(|(operator, _, _)| operator.0);
 	assert_eq!(counted, vec![(OperatorId(1), 2, 5), (OperatorId(2), 1, 1)]);
-}
-
-#[test]
-fn a_removed_key_leaves_the_census() {
-	let store = open();
-	set_one::<JoinLeft>(&store, OperatorId(1), &left(1, 1), b"aaa");
-	set_one::<JoinLeft>(&store, OperatorId(1), &left(1, 2), b"bb");
-	remove_one::<JoinLeft>(&store, OperatorId(1), &left(1, 1));
-	assert_eq!(census::<JoinLeft>(&store), vec![(OperatorId(1), 1, 2)]);
 }
 
 #[test]

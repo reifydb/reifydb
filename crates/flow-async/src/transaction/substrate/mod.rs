@@ -13,7 +13,7 @@ use reifydb_core::{
 };
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
-use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
@@ -63,10 +63,10 @@ pub fn operator_section(
 	pending: &Pending,
 	checkpoints: &[(FlowId, FlowCheckpoint)],
 	deletes: &[FlowId],
-) -> Result<(OperatorSlice, Vec<Option<ByteSize>>), ValueError> {
+) -> Result<(OperatorSlice, Vec<bool>), ValueError> {
 	let mut writes = Vec::new();
-	let mut sizes = Vec::new();
-	let mut unsized_at = Vec::new();
+	let mut existed = Vec::new();
+	let mut unknown_at = Vec::new();
 	let mut probes = Vec::new();
 	for (key, write) in pending.state_sorted() {
 		let Some(OperatorScope {
@@ -81,11 +81,11 @@ pub fn operator_section(
 		};
 		let state_key = GroupStateKey::bound_unchecked(inner);
 		match pending.pre_at(key) {
-			Some(size) => sizes.push(size),
+			Some(exists) => existed.push(exists),
 			None => {
-				unsized_at.push(sizes.len());
+				unknown_at.push(existed.len());
 				probes.push((operator, state_key.clone()));
-				sizes.push(None);
+				existed.push(false);
 			}
 		}
 		writes.push((
@@ -100,8 +100,8 @@ pub fn operator_section(
 		));
 	}
 	if !probes.is_empty() {
-		for (index, size) in unsized_at.into_iter().zip(store.state_sizes(&probes)?) {
-			sizes[index] = size;
+		for (index, exists) in unknown_at.into_iter().zip(store.state_exists(&probes)?) {
+			existed[index] = exists;
 		}
 	}
 	Ok((
@@ -110,7 +110,7 @@ pub fn operator_section(
 			checkpoints: checkpoints.to_vec(),
 			deletes: deletes.to_vec(),
 		},
-		sizes,
+		existed,
 	))
 }
 

@@ -4,56 +4,17 @@
 use std::cmp::Ordering;
 
 use crate::{
-	interface::{
-		catalog::{id::index::IndexId, metrics::MetricsId, object::ObjectId},
-		store::Tier,
-	},
-	key::any::{MetricKey, TaggedKey, field::KeyFields},
+	interface::catalog::id::index::IndexId,
+	key::any::{TaggedKey, field::KeyFields},
 };
+
 fn desc<T: Ord + ?Sized>(left: &T, right: &T) -> Ordering {
 	right.cmp(left)
-}
-
-fn object_cmp(left: &ObjectId, right: &ObjectId) -> Ordering {
-	left.type_tag().cmp(&right.type_tag()).then_with(|| right.as_u64().cmp(&left.as_u64()))
 }
 
 pub(crate) fn index_tag(index: &IndexId) -> u8 {
 	match index {
 		IndexId::Primary(_) => 0x01,
-	}
-}
-
-fn tier_byte(tier: Tier) -> u8 {
-	match tier {
-		Tier::Buffer => 0x00,
-		Tier::Persistent => 0x01,
-	}
-}
-
-fn metrics_id_cmp(left: &MetricsId, right: &MetricsId) -> Ordering {
-	match (left, right) {
-		(MetricsId::System, MetricsId::System) => Ordering::Equal,
-		(MetricsId::System, MetricsId::Object(_)) => Ordering::Less,
-		(MetricsId::Object(_), MetricsId::System) => Ordering::Greater,
-		(MetricsId::Object(left), MetricsId::Object(right)) => object_cmp(left, right),
-	}
-}
-
-impl Ord for MetricKey {
-	fn cmp(&self, other: &Self) -> Ordering {
-		match (self, other) {
-			(MetricKey::Storage(left), MetricKey::Storage(right)) => {
-				desc(&tier_byte(left.tier), &tier_byte(right.tier))
-					.then_with(|| metrics_id_cmp(&left.id, &right.id))
-			}
-		}
-	}
-}
-
-impl PartialOrd for MetricKey {
-	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-		Some(self.cmp(other))
 	}
 }
 
@@ -103,7 +64,6 @@ impl Ord for TaggedKey {
 			(TaggedKey::NamespaceDictionary(left), TaggedKey::NamespaceDictionary(right)) => {
 				left.cmp_fields(right)
 			}
-			(TaggedKey::Metric(left), TaggedKey::Metric(right)) => left.cmp(right),
 			(TaggedKey::FlowVersion(left), TaggedKey::FlowVersion(right)) => left.cmp_fields(right),
 			(TaggedKey::RowShape(left), TaggedKey::RowShape(right)) => left.cmp_fields(right),
 			(TaggedKey::RowShapeField(left), TaggedKey::RowShapeField(right)) => left.cmp_fields(right),

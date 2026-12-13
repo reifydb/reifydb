@@ -14,10 +14,9 @@ pub(crate) enum Statement {
 	Set(usize),
 	Remove(usize),
 	GetBatch(usize),
-	Sizes(usize),
+	Exists(usize),
 	Bounded(Bound<()>, Bound<()>, &'static str),
 	KeysAfter(Bound<()>),
-	Census,
 	Clear,
 	Occupied,
 }
@@ -45,13 +44,9 @@ impl Template {
 				format!("SELECT {}\"bytes\" FROM \"", K::key_columns()),
 				format!("\"{}", K::key_in(rows)),
 			),
-			Statement::Sizes(rows) => (
-				format!(
-					"SELECT {}CASE typeof(\"bytes\") WHEN 'blob' THEN length(\"bytes\") END FROM \"",
-					K::key_columns()
-				),
-				format!("\"{}", K::key_in(rows)),
-			),
+			Statement::Exists(rows) => {
+				(format!("SELECT {}1 FROM \"", K::key_columns()), format!("\"{}", K::key_in(rows)))
+			}
 			Statement::Bounded(start, end, order) => {
 				let mut at = 1;
 				let start_clause = bound_clause::<K>(start, ">=", ">", at);
@@ -83,10 +78,6 @@ impl Template {
 					),
 				)
 			}
-			Statement::Census => (
-				"SELECT COUNT(*), COALESCE(SUM(LENGTH(\"bytes\")), 0), COUNT(CASE typeof(\"bytes\") WHEN 'blob' THEN NULL ELSE 1 END) FROM \"".to_string(),
-				"\"".to_string(),
-			),
 			Statement::Clear => ("DELETE FROM \"".to_string(), "\"".to_string()),
 			Statement::Occupied => ("SELECT EXISTS (SELECT 1 FROM \"".to_string(), "\")".to_string()),
 		};

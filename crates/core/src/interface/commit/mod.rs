@@ -40,7 +40,7 @@ pub fn is_commit_excluded(kind: KeyTag) -> bool {
 	matches!(
 		kind,
 		KeyTag::OperatorState
-			| KeyTag::Metric | KeyTag::SystemSequence
+			| KeyTag::SystemSequence
 			| KeyTag::RowSequence | KeyTag::ColumnSequence
 			| KeyTag::SystemVersion
 			| KeyTag::FlowVersion | KeyTag::RingBufferMetadata

@@ -90,7 +90,7 @@ impl CommitterActor {
 		owned_queues: Arc<BTreeSet<QueueId>>,
 		reply: TickCommitReply,
 	) {
-		let (operator, sizes) = match operator_section(&self.committer.operators, &pending, &[], &[]) {
+		let (operator, existed) = match operator_section(&self.committer.operators, &pending, &[], &[]) {
 			Ok(section) => section,
 			Err(e) => return (reply)(Err(e)),
 		};
@@ -99,7 +99,7 @@ impl CommitterActor {
 		let result = self.committer.commit_tick(&pending, source, operator.clone(), &owned_queues);
 		match result {
 			Ok(committed) => {
-				self.committer.apply_operator_slice(&operator, &sizes, committed);
+				self.committer.apply_operator_slice(&operator, &existed, committed);
 				let version = committed.version;
 				self.committer.materialization.record_output(version);
 				self.committer.flow_tracker.record_commit(flow_id, version);

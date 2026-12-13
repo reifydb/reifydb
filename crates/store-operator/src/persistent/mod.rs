@@ -28,7 +28,7 @@ use reifydb_runtime::shutdown::Shutdown;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store::metrics::PageCacheMetrics;
-use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -39,7 +39,7 @@ use crate::{
 		memory::MemoryPersistent,
 		testing::{PersistentHooks, TestingPersistent},
 	},
-	types::{Applied, FlushBatch, OperatorBatch, OperatorStateCensus},
+	types::{Applied, FlushBatch, OperatorBatch},
 };
 
 #[derive(Clone)]
@@ -180,18 +180,14 @@ pub trait Page: Persistent {
 }
 
 pub trait Measure: Persistent {
-	fn state_sizes<Q: Borrow<GroupStateKey>>(
+	fn state_exists<Q: Borrow<GroupStateKey>>(
 		&self,
 		operator: OperatorId,
 		keys: &[Q],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError>;
-
-	fn bytes(&self, operator: OperatorId) -> Result<ByteSize, StoreOperatorError>;
+	) -> Result<Vec<bool>, StoreOperatorError>;
 }
 
 pub trait Enumerate: Persistent {
-	fn census(&self) -> Result<Vec<OperatorStateCensus>, StoreOperatorError>;
-
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError>;
 
 	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError>;

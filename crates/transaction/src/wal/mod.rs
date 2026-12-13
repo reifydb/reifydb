@@ -297,7 +297,7 @@ pub fn replay(
 		}
 		last = last.max(version);
 		if version > saved_through {
-			store.set(version, classify_deltas(&CowVec::new(record.deltas)).batches);
+			store.set(version, classify_deltas(&CowVec::new(record.deltas)));
 			note_lsn(&mut lsns, version, replayed.lsn, ORACLE_LSN_STEP);
 		}
 	}
@@ -390,14 +390,14 @@ pub fn replay_operator(wal: &CommitWal, store: &OperatorStore, saved_lsn: Option
 		for slice in &record.operator.slices {
 			let probes: Vec<(OperatorId, GroupStateKey)> =
 				slice.writes.iter().map(|(operator, key, _)| (*operator, key.clone())).collect();
-			let sizes = store.state_sizes(&probes).unwrap_or_else(|err| {
+			let existed = store.state_exists(&probes).unwrap_or_else(|err| {
 				panic!(
-					"operator state sizes for lsn {} could not be probed at boot: {err}",
+					"operator state existence for lsn {} could not be probed at boot: {err}",
 					replayed.lsn.as_u64()
 				)
 			});
 			store.apply_batch_with_checkpoints(
-				&classify_slice(slice, &sizes),
+				&classify_slice(slice, &existed),
 				&slice.checkpoints,
 				&slice.deletes,
 				Some(replayed.lsn),

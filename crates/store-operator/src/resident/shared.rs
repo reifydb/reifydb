@@ -33,7 +33,6 @@ impl Shared {
 			flusher: Mutex::new(()),
 			accounting: RwLock::new(()),
 			sinks: OnceLock::new(),
-			census: OnceLock::new(),
 			budget: Arc::new(MemoryBudget::new(limits.budget)),
 			entries: AtomicU64::new(0),
 			tombstones: AtomicU64::new(0),

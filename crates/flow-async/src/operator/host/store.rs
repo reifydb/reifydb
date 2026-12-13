@@ -17,7 +17,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
@@ -78,8 +77,8 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		self.txn.state_get(self.operator, keys)
 	}
 
-	fn state_classify(&mut self, key: &GroupStateKey, pre: Option<ByteSize>) {
-		self.txn.state_classify(self.operator, key, pre);
+	fn state_classify(&mut self, key: &GroupStateKey, exists: bool) {
+		self.txn.state_classify(self.operator, key, exists);
 	}
 
 	fn state_remove(&mut self, keys: &[GroupStateKey]) -> Result<(), ValueError> {

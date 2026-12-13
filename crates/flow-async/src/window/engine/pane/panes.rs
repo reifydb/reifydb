@@ -131,7 +131,7 @@ where
 			if self.overlay.contains_key(&pane) {
 				continue;
 			}
-			self.store.state_classify(&key, Some(row.byte_size()));
+			self.store.state_classify(&key, true);
 			self.loaded.insert(pane);
 			out.insert(pane, decode::<RollingPane<A>>(&row)?);
 		}
@@ -183,7 +183,7 @@ where
 			match row {
 				Some(row) => {
 					if !loaded.contains(&pane) {
-						store.state_classify(&key, None);
+						store.state_classify(&key, false);
 					}
 					sets.push((key, row.encode_state()?));
 				}

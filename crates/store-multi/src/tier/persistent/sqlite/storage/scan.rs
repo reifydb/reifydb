@@ -96,20 +96,6 @@ impl SqlitePersistentStorage {
 }
 
 impl SqlitePersistentStorage {
-	pub fn count_current(&self, table: EntryKind) -> Result<u64, ValueError> {
-		let guard = self.inner.readers.acquire();
-		let Some(conn) = guard.as_ref() else {
-			return Ok(0);
-		};
-		let table_sql = self.table_sql(conn, table)?;
-		let sql = format!("SELECT COUNT(*) FROM \"{}\"", table_sql.table_name);
-		match conn.query_row(&sql, [], |row| row.get::<_, i64>(0)) {
-			Ok(c) => Ok(c as u64),
-			Err(e) if e.to_string().contains("no such table") => Ok(0),
-			Err(e) => Err(error!(internal(format!("Failed to count persistent current: {}", e)))),
-		}
-	}
-
 	pub fn list_current_entries(&self) -> Result<Vec<EntryKind>, ValueError> {
 		let guard = self.lock_conn();
 		let Some(conn) = guard.as_ref() else {

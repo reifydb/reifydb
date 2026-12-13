@@ -71,7 +71,7 @@ impl TakePlan {
 			let Some(found) = found else {
 				return internal_err!("a take row its index names has no stored bytes");
 			};
-			host.state_classify(key, Some(found.byte_size()));
+			host.state_classify(key, true);
 			loaded.insert(row, found.into_bytes());
 		}
 		Ok(loaded)
@@ -90,7 +90,7 @@ impl TakePlan {
 			}
 			let key = Self::row_key(row);
 			if !rows.stored.contains(&row) {
-				host.state_classify(&key, None);
+				host.state_classify(&key, false);
 			}
 			sets.push((key, EncodedPodRow::from(encoded)));
 		}

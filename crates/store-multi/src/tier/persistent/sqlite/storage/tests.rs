@@ -72,6 +72,13 @@ fn at(nanos: i64) -> DateTime {
 	DateTime::from_nanos(nanos)
 }
 
+fn stored_rows(s: &SqlitePersistentStorage, kind: EntryKind) -> i64 {
+	// Counts the table itself, otherwise a dead row that every read path hides would go unnoticed.
+	let guard = s.inner.conn.lock();
+	let conn = guard.as_ref().expect("write connection is present");
+	conn.query_row(&format!("SELECT COUNT(*) FROM \"{}\"", current_table_name(kind)), [], |row| row.get(0)).unwrap()
+}
+
 fn expired_at(s: &SqlitePersistentStorage, kind: EntryKind, floor: i64) -> Vec<u64> {
 	s.expired_keys(kind, at(floor), None, 100)
 		.unwrap()
@@ -111,7 +118,7 @@ fn a_range_does_not_fetch_deleted_rows_because_the_delete_removed_them() {
 	s.set(CommitVersion(2), HashMap::from([(table(), deletes)])).unwrap();
 	s.set(CommitVersion(3), HashMap::from([(table(), vec![(key(200), Some(row(b"alive")))])])).unwrap();
 	assert_eq!(
-		s.count_current(table()).unwrap(),
+		stored_rows(&s, table()),
 		1,
 		"the 50 removals must delete their rows outright; rewriting them to a none value \
 		 leaves 50 dead rows for every later scan to page through and discard"
@@ -502,7 +509,7 @@ fn a_fresh_series_table_is_created_narrow_and_serves_every_read_path() {
 	.unwrap();
 
 	assert_eq!(resolved_schema(&s, t), SqliteSchema::Series);
-	assert_eq!(s.count_current(t).unwrap(), 3);
+	assert_eq!(stored_rows(&s, t), 3);
 
 	let got = s
 		.get(&system_ctx(), t, from_ref(&series_key(Some(3), 20, 0).as_slice()), CommitVersion(10))
@@ -540,7 +547,7 @@ fn a_fresh_series_table_is_created_narrow_and_serves_every_read_path() {
 	);
 
 	s.set(CommitVersion(2), HashMap::from([(t, vec![(series_key(Some(3), 10, 1), None)])])).unwrap();
-	assert_eq!(s.count_current(t).unwrap(), 2, "a removed narrow row must actually leave the table");
+	assert_eq!(stored_rows(&s, t), 2, "a removed narrow row must actually leave the table");
 
 	s.set(CommitVersion(3), HashMap::from([(t, vec![(series_key(None, 10, 0), None)])])).unwrap();
 	assert!(
@@ -553,7 +560,7 @@ fn a_fresh_series_table_is_created_narrow_and_serves_every_read_path() {
 		"a removal must delete the row the narrow delete names"
 	);
 	assert_eq!(
-		s.count_current(t).unwrap(),
+		stored_rows(&s, t),
 		1,
 		"a removal must delete exactly one narrow row, not every row sharing a key column"
 	);
@@ -581,7 +588,7 @@ fn a_series_batch_larger_than_a_chunk_reports_back_the_keys_it_actually_wrote() 
 	let mut written_sorted = written.clone();
 	written_sorted.sort();
 	assert_eq!(accepted_sorted, written_sorted, "every written key must be reported back exactly once");
-	assert_eq!(s.count_current(t).unwrap(), 250);
+	assert_eq!(stored_rows(&s, t), 250);
 
 	let removals: Vec<EncodedKey> = written.iter().take(150).cloned().collect();
 	let removed = s
@@ -595,7 +602,7 @@ fn a_series_batch_larger_than_a_chunk_reports_back_the_keys_it_actually_wrote() 
 	let mut removals_sorted = removals.clone();
 	removals_sorted.sort();
 	assert_eq!(removed_sorted, removals_sorted, "every removed key must be reported back exactly once");
-	assert_eq!(s.count_current(t).unwrap(), 100);
+	assert_eq!(stored_rows(&s, t), 100);
 }
 
 #[test]
@@ -830,7 +837,7 @@ fn an_existing_blob_series_table_keeps_being_read_and_written_as_a_blob_table() 
 	)
 	.unwrap();
 
-	assert_eq!(s.count_current(t).unwrap(), 2, "the write must land in the pre-existing blob table");
+	assert_eq!(stored_rows(&s, t), 2, "the write must land in the pre-existing blob table");
 	assert!(
 		matches!(
 			s.get(&system_ctx(), t, from_ref(&series_key(Some(3), 20, 0).as_slice()), CommitVersion(10))
@@ -851,7 +858,7 @@ fn an_existing_blob_series_table_keeps_being_read_and_written_as_a_blob_table() 
 		"expiry discovery must keep working against the blob table"
 	);
 	s.set(CommitVersion(2), HashMap::from([(t, vec![(series_key(None, 10, 0), None)])])).unwrap();
-	assert_eq!(s.count_current(t).unwrap(), 1, "a removal must delete the row from the pre-existing blob table");
+	assert_eq!(stored_rows(&s, t), 1, "a removal must delete the row from the pre-existing blob table");
 
 	let columns = {
 		let conn_guard = s.inner.conn.lock();
@@ -880,7 +887,8 @@ fn a_series_table_whose_layout_the_probe_cannot_place_is_refused_loudly() {
 		.unwrap();
 	}
 
-	let err = s.count_current(t).unwrap_err();
+	let err =
+		s.get(&system_ctx(), t, from_ref(&series_key(None, 10, 0).as_slice()), CommitVersion(10)).unwrap_err();
 	assert!(
 		err.to_string().contains("neither the blob series layout nor the narrow one"),
 		"the probe must name what it could not place, got {err}"

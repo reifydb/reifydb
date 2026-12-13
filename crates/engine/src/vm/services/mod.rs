@@ -6,7 +6,6 @@ use std::sync::Arc;
 use reifydb_auth::registry::AuthenticationRegistry;
 use reifydb_catalog::{
 	catalog::Catalog,
-	metrics::storage::metrics::MetricsReader,
 	vtable::{system::operator_libary::OperatorLibrary, user::registry::UserVTableRegistry},
 };
 use reifydb_core::util::ioc::IocContainer;
@@ -14,7 +13,6 @@ use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql::compiler::Compiler;
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_store_single::SingleStore;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
 
@@ -40,7 +38,6 @@ pub struct Services {
 	pub block_encodings: BlockEncodings,
 	pub operators: OperatorLibrary,
 	pub virtual_table_registry: UserVTableRegistry,
-	pub metrics_reader: MetricsReader<SingleStore>,
 	pub ioc: IocContainer,
 	pub auth_registry: Arc<AuthenticationRegistry>,
 	pub view_lineage: ViewLineage,
@@ -49,12 +46,7 @@ pub struct Services {
 }
 
 impl Services {
-	pub fn new(
-		catalog: Catalog,
-		config: EngineConfig,
-		operator_store: OperatorLibrary,
-		metrics_reader: MetricsReader<SingleStore>,
-	) -> Self {
+	pub fn new(catalog: Catalog, config: EngineConfig, operator_store: OperatorLibrary) -> Self {
 		Self {
 			compiler: Compiler::new(catalog.clone(), config.routines.clone()),
 			catalog,
@@ -63,7 +55,6 @@ impl Services {
 			block_encodings: config.block_encodings,
 			operators: operator_store,
 			virtual_table_registry: UserVTableRegistry::new(),
-			metrics_reader,
 			ioc: config.ioc,
 			auth_registry: config.auth_registry,
 			view_lineage: ViewLineage::default(),

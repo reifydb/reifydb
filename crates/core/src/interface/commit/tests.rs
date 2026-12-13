@@ -41,7 +41,6 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::DictionaryEntry => {}
 		KeyTag::DictionaryEntryIndex => {}
 		KeyTag::NamespaceDictionary => {}
-		KeyTag::Metric => {}
 		KeyTag::FlowVersion => {}
 		KeyTag::RowShape => {}
 		KeyTag::SumType => {}
@@ -113,11 +112,6 @@ fn test_sorted_view_rows_reach_the_commit_log() {
 #[test]
 fn test_exclude_operator_state() {
 	assert!(is_commit_excluded(KeyTag::OperatorState));
-}
-
-#[test]
-fn test_exclude_storage_tracker() {
-	assert!(is_commit_excluded(KeyTag::Metric));
 }
 
 #[test]

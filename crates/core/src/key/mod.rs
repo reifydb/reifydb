@@ -11,7 +11,6 @@ pub mod column;
 pub mod config;
 pub mod flow;
 pub mod identity;
-pub mod metric;
 pub mod namespace;
 pub mod operator;
 pub mod output_watermark;

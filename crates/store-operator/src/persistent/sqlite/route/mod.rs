@@ -4,7 +4,7 @@
 pub(crate) mod bounded;
 pub(crate) mod read;
 
-use std::{collections::BTreeMap, ops::Bound};
+use std::ops::Bound;
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_core::{
@@ -23,8 +23,7 @@ use rusqlite::{Connection, Transaction};
 
 use crate::{
 	bound::parts,
-	persistent::sqlite::{census::Census, registry::TableMask, typed},
-	types::{ForgottenRows, OperatorStateCensus},
+	persistent::sqlite::{registry::TableMask, typed},
 };
 
 fn encode<K: Keyspace>(key: &K::GroupedKey) -> EncodedKey {
@@ -93,22 +92,16 @@ struct ForgetGroup<'a> {
 }
 
 impl KeyspaceVisitor for ForgetGroup<'_> {
-	type Output = (u64, u64);
+	type Output = ();
 
 	fn visit<K: Keyspace>(self) -> Self::Output {
 		typed::forget_group::<K>(self.txn, self.operator, self.group)
 	}
 }
 
-pub(crate) fn forget_group(
-	txn: &Transaction,
-	operator: OperatorId,
-	group: GroupId,
-	keyspaces: &[KeyspaceId],
-	forgotten: &mut Vec<ForgottenRows>,
-) {
+pub(crate) fn forget_group(txn: &Transaction, operator: OperatorId, group: GroupId, keyspaces: &[KeyspaceId]) {
 	for keyspace in keyspaces {
-		let (keys, value_bytes) = dispatch(
+		dispatch(
 			*keyspace,
 			ForgetGroup {
 				txn,
@@ -117,14 +110,6 @@ pub(crate) fn forget_group(
 			},
 		)
 		.expect("every catalogue entry must dispatch to its own keyspace");
-		if keys > 0 {
-			forgotten.push(ForgottenRows {
-				operator,
-				keyspace: *keyspace,
-				keys,
-				value_bytes,
-			});
-		}
 	}
 }
 
@@ -215,25 +200,6 @@ pub(crate) fn keys_after(
 		},
 	)
 	.expect("an operator state keyspace must appear in the catalogue")
-}
-
-pub(crate) fn census(conn: &Connection, tables: &BTreeMap<OperatorId, TableMask>) -> Vec<OperatorStateCensus> {
-	let mut out = Vec::new();
-	for (operator, mask) in tables {
-		for keyspace in mask.held() {
-			let entry = dispatch(
-				keyspace,
-				Census {
-					conn,
-					operator: *operator,
-				},
-			)
-			.expect("every catalogue entry must dispatch to its own keyspace");
-			out.extend(entry);
-		}
-	}
-	out.sort_by_key(|entry| (entry.operator, entry.keyspace));
-	out
 }
 
 #[cfg(test)]

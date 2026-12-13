@@ -17,6 +17,7 @@ use crate::{
 	adaptive::AdaptiveKeyFilter,
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size::FilterSize,
 	source::KeyFilterSource,
 };
 
@@ -27,6 +28,7 @@ pub enum FilterMessage {
 	Register {
 		filter: Arc<AdaptiveKeyFilter>,
 		source: Box<dyn KeyFilterSource>,
+		size: Arc<dyn FilterSize>,
 		config: FilterConfig,
 	},
 
@@ -81,11 +83,12 @@ impl Actor for FilterActor {
 			FilterMessage::Register {
 				filter,
 				source,
+				size,
 				config,
 			} => {
 				let index = state.drivers.len();
 				let interval = config.interval;
-				let driver = RebuildDriver::new(filter, source, config);
+				let driver = RebuildDriver::new(filter, source, size, config);
 				debug!(filter = driver.name(), "filter rebuild driver registered");
 				state.drivers.push(driver);
 				state.timers.push(Some(

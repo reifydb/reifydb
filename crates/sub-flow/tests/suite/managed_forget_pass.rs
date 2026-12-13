@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	ConfigKey, SqliteConfig, Value, WithSubsystem,
+	SqliteConfig, WithSubsystem,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
 use reifydb_codec::key::encoded::EncodedKey;
@@ -20,15 +20,14 @@ use reifydb_sdk::{
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
-use reifydb_test_harness::assert::column_values;
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},
 };
 
-const TIMEOUT: Duration = Duration::from_seconds_const(20);
+use crate::state_keys::keyspace_keys;
 
-const MANAGED_KEYS: &str = "from system::metric::flow::state::current filter { keyspace == 'CUSTOM_MANAGED' }";
+const TIMEOUT: Duration = Duration::from_seconds_const(20);
 
 const MANAGED_VIEW: &str =
 	"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY tally{} WITH { forget: 2s } }";
@@ -105,16 +104,12 @@ impl UnmanagedOperator for Untracked {
 fn memory() -> TestDb {
 	TestDb::builder().real_clock().memory(|builder| {
 		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	})
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
 	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	})
 }
 
@@ -133,14 +128,7 @@ fn managed_view_with(db: &TestDb, with: &str) {
 }
 
 fn managed_keys(db: &TestDb) -> u64 {
-	db.query(MANAGED_KEYS)
-		.iter()
-		.flat_map(|frame| column_values(frame, "keys"))
-		.map(|value| match value {
-			Value::Uint64(keys) => keys,
-			other => panic!("the keys measure must be an unsigned count, found {other:?}"),
-		})
-		.sum()
+	keyspace_keys(db, "CUSTOM_MANAGED")
 }
 
 fn await_managed_keys(db: &TestDb, want: u64) -> u64 {
@@ -242,7 +230,7 @@ fn a_due_entry_armed_before_a_restart_still_frees_its_group_after_it() {
 	}
 
 	let mut db = sqlite(&path);
-	assert_eq!(await_managed_keys(&db, 2), 2, "the census must see the stored keys before the sweep can be judged");
+	assert_eq!(await_managed_keys(&db, 2), 2, "the count must see the stored keys before the sweep can be judged");
 
 	advance_to(&db, "2026-01-01T00:00:03Z");
 	assert_eq!(await_managed_keys(&db, 1), 1, "group 1 armed before the restart must be freed after it");

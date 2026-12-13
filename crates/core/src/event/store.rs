@@ -7,14 +7,6 @@ use reifydb_value::util::cowvec::CowVec;
 use crate::common::CommitVersion;
 
 define_event! {
-
-
-	pub struct MetricsProcessedEvent {
-		pub up_to: CommitVersion,
-	}
-}
-
-define_event! {
 	pub struct MultiVersionPersistedEvent {
 		pub version: CommitVersion,
 		pub keys: CowVec<EncodedKey>,

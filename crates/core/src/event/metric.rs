@@ -1,65 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_value::{
-	byte_size::ByteSize,
-	value::{datetime::DateTime, duration::Duration},
-};
+use reifydb_value::value::{datetime::DateTime, duration::Duration};
 use serde::{Deserialize, Serialize};
 
-use crate::{common::CommitVersion, fingerprint::RequestFingerprint, metrics::execution::StatementMetrics};
-
-define_event! {
-
-
-	pub struct MultiCommittedEvent {
-		pub writes: Vec<MultiWrite>,
-		pub deletes: Vec<MultiDelete>,
-		pub version: CommitVersion,
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PriorSize {
-	Known(Option<u64>),
-	Unknown,
-}
-
-#[derive(Clone, Debug)]
-pub struct MultiWrite {
-	pub key: EncodedKey,
-	pub value_bytes: u64,
-	pub pre: PriorSize,
-}
-
-#[derive(Clone, Debug)]
-pub struct MultiDelete {
-	pub key: EncodedKey,
-	pub pre: PriorSize,
-}
-
-define_event! {
-
-	pub struct MultiSweptEvent {
-		pub evictions: Vec<MultiEviction>,
-		pub persists: Vec<MultiPersist>,
-		pub version: CommitVersion,
-	}
-}
-
-#[derive(Clone, Debug)]
-pub struct MultiEviction {
-	pub key: EncodedKey,
-	pub value_bytes: ByteSize,
-	pub current: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct MultiPersist {
-	pub key: EncodedKey,
-	pub value_bytes: ByteSize,
-}
+use crate::{fingerprint::RequestFingerprint, metrics::execution::StatementMetrics};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {

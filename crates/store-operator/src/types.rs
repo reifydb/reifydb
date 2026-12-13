@@ -9,7 +9,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite},
 	},
-	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
+	key::operator::state::{GroupStateKey, group::GroupId},
 };
 use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
@@ -43,21 +43,6 @@ pub struct BufferedRange {
 	pub dropped: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OperatorStateCensus {
-	pub operator: OperatorId,
-	pub keyspace: KeyspaceId,
-	pub keys: u64,
-	pub key_bytes: ByteSize,
-	pub value_bytes: ByteSize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LayeredPre {
-	Absent,
-	Present(ByteSize),
-}
-
 #[derive(Debug, Clone)]
 pub enum OperatorWrite {
 	Insert {
@@ -68,66 +53,48 @@ pub enum OperatorWrite {
 	Replace {
 		operator: OperatorId,
 		key: GroupStateKey,
-		pre_value_bytes: ByteSize,
 		post: EncodedPodRow,
 	},
 	Remove {
 		operator: OperatorId,
 		key: GroupStateKey,
-		pre: LayeredPre,
 	},
 }
 
-pub fn classify_slice(slice: &OperatorSlice, sizes: &[Option<ByteSize>]) -> Vec<OperatorWrite> {
+pub fn classify_slice(slice: &OperatorSlice, existed: &[bool]) -> Vec<OperatorWrite> {
 	assert_eq!(
 		slice.writes.len(),
-		sizes.len(),
-		"operator slice classification got {} pre sizes for {} writes",
-		sizes.len(),
+		existed.len(),
+		"operator slice classification got {} existence answers for {} writes",
+		existed.len(),
 		slice.writes.len()
 	);
 	slice.writes
 		.iter()
-		.zip(sizes)
-		.map(|((operator, key, write), size)| match (write, size) {
-			(OperatorStateWrite::Set(post), Some(pre_value_bytes)) => OperatorWrite::Replace {
-				operator: *operator,
-				key: key.clone(),
-				pre_value_bytes: *pre_value_bytes,
-				post: post.clone(),
-			},
-			(OperatorStateWrite::Set(post), None) => OperatorWrite::Insert {
+		.zip(existed)
+		.map(|((operator, key, write), existed)| match (write, existed) {
+			(OperatorStateWrite::Set(post), true) => OperatorWrite::Replace {
 				operator: *operator,
 				key: key.clone(),
 				post: post.clone(),
 			},
-			(OperatorStateWrite::Remove, Some(bytes)) => OperatorWrite::Remove {
+			(OperatorStateWrite::Set(post), false) => OperatorWrite::Insert {
 				operator: *operator,
 				key: key.clone(),
-				pre: LayeredPre::Present(*bytes),
+				post: post.clone(),
 			},
-			(OperatorStateWrite::Remove, None) => OperatorWrite::Remove {
+			(OperatorStateWrite::Remove, _) => OperatorWrite::Remove {
 				operator: *operator,
 				key: key.clone(),
-				pre: LayeredPre::Absent,
 			},
 		})
 		.collect()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ForgottenRows {
-	pub operator: OperatorId,
-	pub keyspace: KeyspaceId,
-	pub keys: u64,
-	pub value_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Applied {
 	pub rows: usize,
 	pub bytes: ByteSize,
-	pub forgotten: Vec<ForgottenRows>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

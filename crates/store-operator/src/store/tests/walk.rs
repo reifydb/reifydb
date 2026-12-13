@@ -36,7 +36,7 @@ use crate::{
 	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
 	store::{StandardOperatorStore, tests::next_lsn},
-	types::{LayeredPre, OperatorWrite},
+	types::OperatorWrite,
 };
 
 fn step(entries: u64) -> WalkStep {
@@ -75,7 +75,7 @@ fn mixed(store: &StandardOperatorStore) {
 	let stored: Vec<OperatorWrite> = (1..=9).map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
-	let hidden: Vec<OperatorWrite> = [2, 5, 9].into_iter().map(|suffix| remove(store, suffix)).collect();
+	let hidden: Vec<OperatorWrite> = [2, 5, 9].into_iter().map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 	let fresh: Vec<OperatorWrite> = (10..=12).map(|suffix| insert(suffix, "fresh")).collect();
 	store.apply_batch_with_checkpoints(&fresh, &[], &[], Some(next_lsn())).unwrap();
@@ -180,7 +180,7 @@ fn a_walk_keeps_every_row_when_a_flush_lands_between_its_refills() {
 	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
-	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(&store, suffix)).collect();
+	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 	let _ = hook.resident.set(store.resident.clone());
 
@@ -204,7 +204,7 @@ fn a_page_answers_more_only_when_a_live_row_follows_it() {
 	assert_eq!((exact.items.len(), exact.has_more), (5, false), "five rows at a limit of five leave nothing");
 	assert_eq!((short.items.len(), short.has_more), (4, true), "five rows at a limit of four leave one");
 
-	let hidden = remove(&store, 5);
+	let hidden = remove(5);
 	store.apply_batch_with_checkpoints(&[hidden], &[], &[], Some(next_lsn())).unwrap();
 	let dead_tail = store.pages(all(), limit(4)).unwrap();
 
@@ -258,7 +258,7 @@ fn a_page_keeps_every_row_when_a_flush_lands_between_its_stored_fetches() {
 	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
-	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(&store, suffix)).collect();
+	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 	let _ = hook.resident.set(store.resident.clone());
 
@@ -276,16 +276,11 @@ fn group_rows(store: &StandardOperatorStore, groups: &[GroupId], rows: u64) -> (
 }
 
 fn hide(store: &StandardOperatorStore, doomed: &[GroupStateKey]) {
-	let sizes = store.state_get(OP, doomed).unwrap();
 	let removes: Vec<OperatorWrite> = doomed
 		.iter()
-		.zip(sizes)
-		.map(|(key, row)| OperatorWrite::Remove {
+		.map(|key| OperatorWrite::Remove {
 			operator: OP,
 			key: key.clone(),
-			pre: row.map_or(LayeredPre::Absent, |row| {
-				LayeredPre::Present(ByteSize::from_bytes(row.bytes().len() as u64))
-			}),
 		})
 		.collect();
 	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
@@ -408,7 +403,7 @@ fn a_walk_sees_writes_ahead_of_its_place_and_never_goes_back_for_one_behind_it()
 	let mut rows: Vec<EncodedKey> = walk.by_ref().take(2).map(|item| item.unwrap().0.into_encoded()).collect();
 	let behind = insert(0, "behind");
 	let ahead = insert(20, "ahead");
-	let gone = remove(&store, 5);
+	let gone = remove(5);
 	store.apply_batch_with_checkpoints(&[behind, ahead, gone], &[], &[], Some(next_lsn())).unwrap();
 	rows.extend(walk.map(|item| item.unwrap().0.into_encoded()));
 
@@ -421,7 +416,7 @@ fn a_walk_over_a_range_read_before_hides_a_row_deleted_and_flushed_since() {
 	let (store, _guard) = store_fixture();
 	stored_only(&store, 1..=9);
 	assert_eq!(walked(&store, 1024), keys(1..=9), "the first walk must see every stored row");
-	let gone = remove(&store, 4);
+	let gone = remove(4);
 	store.apply_batch_with_checkpoints(&[gone, insert(10, "fresh")], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}

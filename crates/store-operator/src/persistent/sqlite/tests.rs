@@ -120,11 +120,14 @@ pub(crate) fn keys_after<K: Keyspace>(
 }
 
 pub(crate) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, u64, u64)> {
-	store.census()
+	store.occupied_operators()
 		.unwrap()
 		.into_iter()
-		.filter(|entry| entry.keyspace == K::ID)
-		.map(|entry| (entry.operator, entry.keys, entry.value_bytes.as_bytes()))
+		.filter_map(|operator| {
+			let rows = scan::<K>(store, operator);
+			let bytes: usize = rows.iter().map(|(_, bytes)| bytes.len()).sum();
+			(!rows.is_empty()).then_some((operator, rows.len() as u64, bytes as u64))
+		})
 		.collect()
 }
 

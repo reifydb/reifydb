@@ -67,7 +67,6 @@ use reifydb_transaction::{
 	multi::RangeScope,
 };
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},
 };
@@ -473,15 +472,6 @@ impl<O: HostOperator> Harness<O> {
 			self.end(txn);
 		}
 	}
-
-	pub fn state_bytes(&self) -> ByteSize {
-		self.substrate
-			.operators
-			.as_ref()
-			.expect("the flow harness is built with an operator store")
-			.bytes(self.operator.id())
-			.expect("operator state sizing must not fail")
-	}
 }
 
 fn batch_time_of(layout: Option<&RowLayout>, change: &Change) -> Result<DateTime, ValueError> {
@@ -523,9 +513,9 @@ fn next_lsn() -> Lsn {
 }
 
 pub(crate) fn persist(store: &OperatorStore, pending: &Pending) {
-	let (slice, sizes) =
-		operator_section(store, pending, &[], &[]).expect("the flow harness sizes its operator state");
-	store.apply_batch_with_checkpoints(&classify_slice(&slice, &sizes), &[], &[], Some(next_lsn()))
+	let (slice, existed) =
+		operator_section(store, pending, &[], &[]).expect("the flow harness classifies its operator state");
+	store.apply_batch_with_checkpoints(&classify_slice(&slice, &existed), &[], &[], Some(next_lsn()))
 		.expect("the flow harness applies its operator state");
 }
 

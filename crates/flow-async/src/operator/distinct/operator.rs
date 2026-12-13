@@ -146,7 +146,7 @@ impl DistinctPlan {
 					cause: e.to_string(),
 				})
 			})?;
-			host.state_classify(&key, Some(row.byte_size()));
+			host.state_classify(&key, true);
 			state.loaded.insert((*hash, number));
 			state.entries
 				.entry(*hash)
@@ -197,7 +197,7 @@ impl DistinctPlan {
 						})
 					})?;
 					if !loaded {
-						host.state_classify(&key, None);
+						host.state_classify(&key, false);
 					}
 					sets.push((key, row));
 				}
@@ -334,7 +334,7 @@ impl HostOperator for DistinctOperator {
 			ordered.iter().map(|hash| (*hash, GroupId::hashed(*hash))).collect();
 		let layout_key = DistinctPlan::layout_storage_key();
 		let stored_layout = host.state_get(from_ref(&layout_key))?.pop().flatten();
-		host.state_classify(&layout_key, stored_layout.as_ref().map(EncodedPodRow::byte_size));
+		host.state_classify(&layout_key, stored_layout.is_some());
 
 		let mut state = DistinctState {
 			entries: IndexMap::new(),

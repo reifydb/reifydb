@@ -15,8 +15,13 @@ use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
 	common::CommitVersion,
 	interface::{
-		catalog::config::ConfigKey,
+		catalog::{config::ConfigKey, flow::OperatorId},
 		commit::{CommitEntry, CommitLog},
+		store::WalkStep,
+	},
+	key::operator::{
+		keyspace::due::FORGOTTEN_AT_FLUSH,
+		state::{KeyspaceId, range::node_range},
 	},
 };
 use reifydb_engine::engine::StandardEngine;
@@ -163,6 +168,22 @@ impl TestDb {
 	pub fn await_all_flows(&self, timeout: impl Into<ValueDuration>) -> bool {
 		await_flows_caught_up(&self.db, timeout)
 			.unwrap_or_else(|e| panic!("awaiting deferred flows failed: {e}"))
+	}
+
+	pub fn state_keys(&self, operator: OperatorId, keyspace: Option<KeyspaceId>) -> u64 {
+		self.db.engine()
+			.operator_state()
+			.walk(node_range(operator), WalkStep::of(1024))
+			.map(|row| {
+				row.unwrap_or_else(|e| panic!("reading the state of operator {operator} failed: {e}"))
+			})
+			.filter(|(key, row)| {
+				let held = key.keyspace().expect("a stored operator state key names its keyspace");
+				let forgotten =
+					held == KeyspaceId::FORGET_PASS_QUEUE && row.body() == FORGOTTEN_AT_FLUSH;
+				!forgotten && keyspace.is_none_or(|wanted| wanted == held)
+			})
+			.count() as u64
 	}
 
 	pub fn stop(&mut self) {

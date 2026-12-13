@@ -349,13 +349,13 @@ fn merged_keeps_the_last_write_of_each_key_and_the_first_pre() {
 	let first = {
 		let mut layer = Pending::new();
 		layer.insert(vec![make_key("k"), make_key("a")], vec![make_value("v1"), make_value("a1")]);
-		layer.classify(make_key("k"), None);
+		layer.classify(make_key("k"), false);
 		layer
 	};
 	let second = {
 		let mut layer = Pending::new();
 		layer.insert(vec![make_key("k")], vec![make_value("v2")]);
-		layer.classify(make_key("k"), Some(ByteSize::from_bytes(9)));
+		layer.classify(make_key("k"), true);
 		layer
 	};
 
@@ -378,7 +378,7 @@ fn merged_keeps_the_last_write_of_each_key_and_the_first_pre() {
 		vec![(make_key("k"), Some(make_value("v2"))), (make_key("a"), Some(make_value("a1")))],
 		"the last layer's value must win and the first write keeps its place"
 	);
-	assert_eq!(merged.pre_at(&make_key("k")), Some(None), "the first layer saw the committed pre");
+	assert_eq!(merged.pre_at(&make_key("k")), Some(false), "the first layer saw the committed pre");
 }
 
 #[test]

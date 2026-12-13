@@ -18,7 +18,6 @@ use crate::key::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
 		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey, TokenKey,
 	},
-	metric::MetricStorageKey,
 	namespace::{
 		NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey, NamespaceKey,
 		NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey, NamespaceSeriesKey, NamespaceSinkKey,
@@ -55,11 +54,6 @@ mod from_catalog;
 mod from_system;
 pub(crate) mod order;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MetricKey {
-	Storage(MetricStorageKey),
-}
-
 #[derive(Debug, Clone, PartialEq, Hash)]
 pub enum TaggedKey {
 	Namespace(NamespaceKey),
@@ -95,7 +89,6 @@ pub enum TaggedKey {
 	DictionaryEntry(DictionaryEntryKey),
 	DictionaryEntryIndex(DictionaryEntryIndexKey),
 	NamespaceDictionary(NamespaceDictionaryKey),
-	Metric(MetricKey),
 	FlowVersion(FlowVersionKey),
 	RowShape(RowShapeKey),
 	RowShapeField(RowShapeFieldKey),

@@ -2,9 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	ConfigKey, Value, WithSubsystem,
+	Value, WithSubsystem,
 	core::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+		key::operator::state::KeyspaceId,
 		metrics::heap::HeapSize,
 		operator_with::ApplyWith,
 	},
@@ -31,14 +32,11 @@ use reifydb_value::{
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},
 };
 
-use crate::flow::state::{await_state_keys, state_keys};
+use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
-const ACCUMULATORS: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'GUEST_ACCUMULATOR' }";
-
-const SURFACE: &str = "from system::metric::flow::state::current";
+const ACCUMULATORS: State = State::Everywhere(KeyspaceId::GUEST_ACCUMULATOR);
 
 #[reifydb::r#macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
@@ -153,11 +151,9 @@ impl OperatorMetadata for GuestTumbling {
 
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::builder().real_clock().memory(|builder| {
-		builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling, _>())
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling, _>()))
 }
 
 fn guest_operator(db: &TestDb) -> u64 {
@@ -168,15 +164,6 @@ fn guest_operator(db: &TestDb) -> u64 {
 		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one applied guest operator, found {other:?}"),
 	}
-}
-
-fn state_of(operator: u64) -> String {
-	format!("from system::metric::flow::state::current filter {{ operator_id == {operator} }}")
-}
-
-fn per_window_state_of(operator: u64) -> String {
-	// The counters and the ledger are the operator's own bookkeeping, so the rest is per window.
-	format!("{} filter {{ keyspace != 'NODE_COUNTER' and keyspace != 'SEAL_LEDGER' }}", state_of(operator))
 }
 
 fn guest_window(db: &TestDb) {
@@ -209,12 +196,7 @@ fn a_live_guest_window_reports_the_accumulator_holding_its_aggregate() {
 
 	let live = state_keys(&db, ACCUMULATORS);
 
-	assert_eq!(
-		live,
-		2,
-		"two open guest windows must each report an accumulator; surface now: {:?}",
-		db.query(SURFACE)
-	);
+	assert_eq!(live, 2, "two open guest windows must each report an accumulator; surface now: {:?}", surface(&db));
 }
 
 #[test]
@@ -231,7 +213,7 @@ fn a_guest_window_that_is_still_open_keeps_its_accumulator_through_a_forget_pass
 		state_keys(&db, ACCUMULATORS),
 		2,
 		"a window inside its seal must keep its accumulator; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -259,11 +241,11 @@ fn a_sealed_guest_window_has_both_its_data_and_its_identity_forgotten() {
 	guest_window(&db);
 	fill_first_window(&db);
 	let operator = guest_operator(&db);
-	let per_window = per_window_state_of(operator);
+	let per_window = State::PerGroup(operator);
 	assert!(
-		state_keys(&db, &per_window) > 0,
+		state_keys(&db, per_window) > 0,
 		"precondition: open guest windows must report state; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 
 	advance_past_the_forget_pass(&db);
@@ -273,14 +255,14 @@ fn a_sealed_guest_window_has_both_its_data_and_its_identity_forgotten() {
 		remaining,
 		0,
 		"a sealed guest window's accumulator must not outlive the forget pass; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 
-	let remaining = await_state_keys(&db, &per_window, 0, TIMEOUT);
+	let remaining = await_state_keys(&db, per_window, 0, TIMEOUT);
 	assert_eq!(
 		remaining,
 		0,
 		"a sealed guest window must keep neither its accumulator nor the mapping addressing it; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(&db, operator)
 	);
 }

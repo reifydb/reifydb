@@ -23,6 +23,7 @@ use reifydb_core::{
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size::StaticFilterSize,
 	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
@@ -92,24 +93,22 @@ fn store_at(config: SqliteConfig) -> StandardMultiStore {
 
 fn rebuilding_config(scan_budget: usize) -> FilterConfig {
 	// fill_trigger 0.0 makes every evaluate() start a rebuild, so a test can force a second pass over an
-	// already enabled filter; the tight sizing keeps the false-positive rate low enough that a key the
-	// scan dropped answers absent rather than being masked by a collision.
+	// already enabled filter.
 	FilterConfig {
 		scan_budget,
-		size_headroom: 2.0,
-		size_keys_min: SizeKeys::new(1),
 		fill_trigger: 0.0,
-		drift_trigger: 1.0,
 		..FilterConfig::default()
 	}
 }
 
 fn rebuild(storage: &SqlitePersistentStorage, config: FilterConfig) {
 	// Drives one full cycle to the swap. The cap turns a driver that decides Idle, or never exhausts the
-	// source, into a failure rather than a hang.
+	// source, into a failure rather than a hang. The size stays far above every row count used here, so a
+	// key the scan dropped answers absent rather than being masked by a collision.
 	let mut driver = RebuildDriver::new(
 		storage.filter().handle(),
 		Box::new(MultiCurrentKeySource::new(storage.clone())),
+		Arc::new(StaticFilterSize::new(SizeKeys::new(4096))),
 		config,
 	);
 	for _ in 0..10_000 {
@@ -394,12 +393,12 @@ fn identical_key_bytes_in_two_entry_kinds_stay_separately_reachable_across_a_reb
 }
 
 #[test]
-fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_resized_from_the_live_key_count() {
+fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_rebuilt_at_the_configured_size() {
 	// Two claims about the unchanged driver against this store's source. First, an armed filter is already
 	// enabled, so evaluate() skips the initial-build branch and stays Idle instead of rebuilding a filter
 	// that is answering correctly. Second, once load pushes it past fill_trigger the driver rebuilds and
-	// sizes the new bloom from the source's live key count, so size_bits must FALL: the armed allocation is
-	// a fixed capacity guess made before any row existed. A capacity smaller than the real
+	// sizes the new bloom from the configured size, so size_bits must change: the rebuild size differs from
+	// the armed capacity here, otherwise keeping the armed allocation would pass. A capacity smaller than the real
 	// ARMED_CAPACITY_KEYS is used here only so the trigger can be reached without writing 700k rows.
 	let (storage, _guard) = SqlitePersistentStorage::in_memory();
 	for n in 0..64u64 {
@@ -411,10 +410,10 @@ fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_resized_from_the_liv
 	}
 
 	let filter = KeyFilter::<MultiKeys>::armed(4096);
-	let armed_bits = filter.metrics().size_bits;
 	let mut driver = RebuildDriver::new(
 		filter.handle(),
 		Box::new(MultiCurrentKeySource::new(storage.clone())),
+		Arc::new(StaticFilterSize::new(SizeKeys::new(8192))),
 		FilterConfig::default(),
 	);
 
@@ -440,11 +439,7 @@ fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_resized_from_the_liv
 	assert!(committed, "the driver never rebuilt a filter that had filled past its trigger");
 
 	let after = filter.metrics();
-	assert!(
-		after.size_bits < armed_bits,
-		"the rebuild kept the armed allocation instead of sizing from the source: {armed_bits} -> {}",
-		after.size_bits
-	);
+	assert_eq!(after.size_bits, 8192 * 10, "the rebuild did not use the configured size");
 	assert_eq!(after.rebuilds, 1);
 	assert!(after.fill_ratio < filled, "the resized filter is no emptier than the saturated one it replaced");
 	for n in 0..64u64 {
@@ -493,7 +488,6 @@ fn the_keyset_scan_covers_every_table_exactly_once_on_an_exact_budget_multiple()
 	}
 
 	let mut source = MultiCurrentKeySource::new(storage.clone());
-	assert_eq!(source.estimated_len(), 12, "the count must report every row the scan has to cover");
 
 	let mut seen = Vec::new();
 	let mut slices = 0;

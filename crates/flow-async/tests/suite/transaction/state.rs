@@ -44,11 +44,10 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,
 };
-use reifydb_store_operator::types::{LayeredPre, OperatorWrite, classify_slice};
+use reifydb_store_operator::types::{OperatorWrite, classify_slice};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, multi::RangeScope};
 use reifydb_value::{
-	byte_size::ByteSize,
 	util::hash::Hash128,
 	value::{identity::IdentityId, row_number::RowNumber},
 };
@@ -69,10 +68,9 @@ fn seed_state_row(engine: &TestEngine, operator: OperatorId, key: &GroupStateKey
 		.pop()
 		.flatten()
 	{
-		Some(pre) => OperatorWrite::Replace {
+		Some(_) => OperatorWrite::Replace {
 			operator,
 			key: key.clone(),
-			pre_value_bytes: ByteSize::from_bytes(pre.bytes().len() as u64),
 			post: row,
 		},
 		None => OperatorWrite::Insert {
@@ -93,7 +91,6 @@ fn seed_state_tombstone(engine: &TestEngine, operator: OperatorId, key: &GroupSt
 			&[OperatorWrite::Remove {
 				operator,
 				key: key.clone(),
-				pre: LayeredPre::Absent,
 			}],
 			&[],
 			&[],
@@ -508,11 +505,9 @@ fn a_last_read_walks_past_more_pending_removes_than_one_page_holds() {
 
 #[test]
 fn a_deferred_state_write_still_classifies_against_the_durable_pre_image() {
-	// The write path no longer reads a pre-image; operator_section sizes every unclassified key in one
-	// batch at drain. A key that is already durable must still emit Replace carrying its exact byte size,
-	// and an unseen key must emit Insert. Falsified by skipping the store probe or by claiming Absent for
-	// the seeded key, which turns the Replace into an Insert and drifts the census by the pre-image size
-	// forever.
+	// The write path no longer reads a pre-image; operator_section probes every unclassified key in one
+	// batch at drain. A key that is already durable must still emit Replace and an unseen key must emit
+	// Insert: an Insert over a durable row lets a later remove skip its tombstone and bring the row back.
 	let engine = TestEngine::new();
 	let operator = OperatorId(1);
 	let seeded = make_key("durable");
@@ -523,14 +518,10 @@ fn a_deferred_state_write_still_classifies_against_the_durable_pre_image() {
 	let store = engine.inner().operator_state();
 	let seeded_inner = EncodedKey::new(seeded.as_slice());
 	let fresh_inner = EncodedKey::new(fresh.as_slice());
-	let expected_pre = ByteSize::from_bytes(
-		store.state_get(operator, &[GroupStateKey::bound_unchecked(seeded_inner.clone())])
-			.unwrap()
-			.pop()
-			.flatten()
-			.expect("seeded row must be durable before the write")
-			.bytes()
-			.len() as u64,
+	assert!(
+		store.state_get(operator, &[GroupStateKey::bound_unchecked(seeded_inner.clone())]).unwrap()[0]
+			.is_some(),
+		"precondition: the seeded row must be durable before the write"
 	);
 
 	let mut txn = deferred_shared(&engine);
@@ -538,23 +529,14 @@ fn a_deferred_state_write_still_classifies_against_the_durable_pre_image() {
 	txn.state_set(operator, vec![(fresh.clone(), make_value("new"))]).unwrap();
 
 	let pending = txn.take_pending();
-	let (slice, sizes) = operator_section(&store, &pending, &[], &[]).unwrap();
-	let writes = classify_slice(&slice, &sizes);
+	let (slice, existed) = operator_section(&store, &pending, &[], &[]).unwrap();
+	let writes = classify_slice(&slice, &existed);
 
-	let replace = writes
-		.iter()
-		.find_map(|write| match write {
-			OperatorWrite::Replace {
-				key,
-				pre_value_bytes,
-				..
-			} if key.as_encoded() == &seeded_inner => Some(*pre_value_bytes),
-			_ => None,
-		})
-		.expect("a write over a durable row must classify as Replace");
-	assert_eq!(
-		replace, expected_pre,
-		"the deferred classification must carry the durable pre-image size, not a guess"
+	assert!(
+		writes.iter().any(
+			|write| matches!(write, OperatorWrite::Replace { key, .. } if key.as_encoded() == &seeded_inner)
+		),
+		"a write over a durable row must classify as Replace"
 	);
 
 	assert!(

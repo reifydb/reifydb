@@ -33,7 +33,7 @@ use reifydb_core::{
 };
 use reifydb_store_operator::store::state::StateLastIter;
 use reifydb_transaction::multi::RangeScope;
-use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 
 use crate::{
@@ -149,12 +149,12 @@ pub trait StateExtension: FlowTransaction {
 		Ok(answers)
 	}
 
-	fn state_classify(&mut self, id: OperatorId, key: &GroupStateKey, pre: Option<ByteSize>) {
+	fn state_classify(&mut self, id: OperatorId, key: &GroupStateKey, exists: bool) {
 		let scoped = scoped_key(id, key);
 		if self.pending().contains_key(&scoped) {
 			return;
 		}
-		self.classify(&scoped, pre);
+		self.classify(&scoped, exists);
 	}
 
 	#[instrument(name = "flow::state::batch", level = "debug", skip(self, keys), fields(
@@ -164,7 +164,7 @@ pub trait StateExtension: FlowTransaction {
 	fn state_batch(&mut self, id: OperatorId, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
 		let batch = StateBatch::read(keys, |keys| self.state_get(id, keys))?;
 		for slot in 0..batch.len() {
-			self.state_classify(id, batch.key(slot), batch.value(slot).map(EncodedPodRow::byte_size));
+			self.state_classify(id, batch.key(slot), batch.value(slot).is_some());
 		}
 		Ok(batch)
 	}

@@ -54,16 +54,6 @@ impl KeyFilterSource for MultiCurrentKeySource {
 		"multi-current"
 	}
 
-	fn estimated_len(&self) -> u64 {
-		let tables = self.storage.list_current_entries().expect("multi current table listing failed");
-		let mut total = 0u64;
-		for table in tables {
-			total = total
-				.saturating_add(self.storage.count_current(table).expect("multi current count failed"));
-		}
-		total
-	}
-
 	fn restart(&mut self) {
 		self.tables = Vec::new();
 		self.listed = false;

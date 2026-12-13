@@ -14,7 +14,7 @@ use reifydb_core::{
 	},
 	metrics::scan::record_stored_rows_read,
 };
-use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
+use reifydb_value::util::cowvec::CowVec;
 use tracing::instrument;
 
 use crate::{
@@ -24,24 +24,21 @@ use crate::{
 };
 
 impl SqlitePersistent {
-	#[instrument(name = "store::operator::persistent::sqlite::state_sizes", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
-	pub fn state_sizes(
+	#[instrument(name = "store::operator::persistent::sqlite::state_exists", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
+	pub fn state_exists(
 		&self,
 		operator: OperatorId,
 		keys: &[&EncodedKey],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
+	) -> Result<Vec<bool>, StoreOperatorError> {
 		if keys.is_empty() || !self.state_written() {
-			return Ok(vec![None; keys.len()]);
+			return Ok(vec![false; keys.len()]);
 		}
 		let tables = self.inner.tables.mask(operator);
 		let guard = self.read_conn();
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		Ok(route::read::sizes_many(conn, operator, tables, keys)?
-			.into_iter()
-			.map(|size| size.map(ByteSize::from_bytes))
-			.collect())
+		route::read::exists_many(conn, operator, tables, keys)
 	}
 
 	#[instrument(name = "store::operator::persistent::sqlite::get", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]

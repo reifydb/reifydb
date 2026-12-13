@@ -7,7 +7,6 @@ use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::CommitVersion,
 	delta::Delta,
-	event::metric::{MultiCommittedEvent, MultiDelete, MultiWrite},
 	interface::store::{
 		EntryKind, MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow, StorageKey,
 		storage_key,
@@ -62,13 +61,11 @@ impl MultiVersionGet for StandardMultiStore {
 impl MultiVersionCommit for StandardMultiStore {
 	#[instrument(name = "store::multi::commit", level = "debug", skip(self, deltas), fields(delta_count = deltas.len(), version = version.0))]
 	fn commit(&self, deltas: CowVec<Delta>, version: CommitVersion) -> Result<(), ValueError> {
-		let classified = classify_deltas(&deltas);
+		let batches = classify_deltas(&deltas);
 
-		self.update_read_cache_on_commit(&classified.batches);
+		self.update_read_cache_on_commit(&batches);
 
-		self.write_batches(version, classified.batches)?;
-
-		self.emit_commit_metrics(classified.writes, classified.deletes, version);
+		self.write_batches(version, batches)?;
 
 		Ok(())
 	}
@@ -251,14 +248,6 @@ impl StandardMultiStore {
 	fn write_batches(&self, version: CommitVersion, batches: TierBatch) -> Result<(), ValueError> {
 		self.commit.set(version, batches);
 		Ok(())
-	}
-
-	#[inline]
-	fn emit_commit_metrics(&self, writes: Vec<MultiWrite>, deletes: Vec<MultiDelete>, version: CommitVersion) {
-		if writes.is_empty() && deletes.is_empty() {
-			return;
-		}
-		self.event_bus.emit(MultiCommittedEvent::new(writes, deletes, version));
 	}
 }
 impl MultiVersionGetPrevious for StandardMultiStore {

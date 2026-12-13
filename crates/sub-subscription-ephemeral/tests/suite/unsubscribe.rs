@@ -2,15 +2,19 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Params, WithSubsystem, testing::db::TestDb};
-use reifydb_core::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
-	id::ephemeral_subscription::EphemeralSubscriptionId,
+use reifydb_core::{
+	interface::{
+		catalog::{
+			ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+			flow::OperatorId,
+			id::ephemeral_subscription::EphemeralSubscriptionId,
+		},
+		store::WalkStep,
+	},
+	key::operator::state::{GroupStateKey, OperatorStateKey},
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
-use reifydb_value::{
-	byte_size::ByteSize,
-	value::{duration::Duration, identity::IdentityId},
-};
+use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
 fn ephemeral_subscription_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscriptionId {
 	match outcome {
@@ -22,6 +26,18 @@ fn ephemeral_subscription_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSub
 			..
 		} => panic!("expected a local subscription, got a remote one at {}", address),
 	}
+}
+
+fn held(db: &TestDb) -> Vec<(OperatorId, GroupStateKey, Vec<u8>)> {
+	let store = db.engine().operator_state();
+	let mut rows = Vec::new();
+	for operator in store.stored_operators().unwrap() {
+		for row in store.walk(OperatorStateKey::node_range(operator), WalkStep::of(64)) {
+			let (key, row) = row.unwrap();
+			rows.push((operator, key, row.bytes().to_vec()));
+		}
+	}
+	rows
 }
 
 #[test]
@@ -38,9 +54,8 @@ fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	assert!(db.await_all_flows(timeout), "the view must catch up before the subscription exists");
 	assert_eq!(db.row_count("FROM app::v"), 2, "precondition: the view is at its limit");
 
-	let store = db.engine().operator_state();
-	let resident = store.total_bytes().unwrap();
-	assert!(resident > ByteSize::ZERO, "precondition: the view's operators hold state to lose");
+	let resident = held(&db);
+	assert!(!resident.is_empty(), "precondition: the view's operators hold state to lose");
 
 	let outcome = db
 		.engine()
@@ -62,7 +77,7 @@ fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	assert!(dropped, "the subscription was just created, so unsubscribing must find and drop it");
 
 	assert_eq!(
-		store.total_bytes().unwrap(),
+		held(&db),
 		resident,
 		"no insert ran between the two reads, so any drop here is the unsubscribe taking the view's state"
 	);

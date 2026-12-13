@@ -12,7 +12,7 @@ use reifydb::{
 use reifydb_test_harness::assert::{assert_same_timed_rows, timed_rows};
 use reifydb_value::value::duration::Duration;
 
-use crate::state_keys::{keyspace_keys, setup_with_metrics};
+use crate::state_keys::keyspace_keys;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
@@ -525,7 +525,7 @@ fn tumbling_view(db: &TestDb) {
 #[test]
 fn a_tumbling_window_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 	// a window emptied by retraction must stay on the seal schedule, otherwise its accumulator is never forgotten.
-	let db = setup_with_metrics();
+	let db = setup();
 	tumbling_view(&db);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
@@ -550,7 +550,7 @@ fn a_tumbling_window_emptied_by_retraction_frees_its_accumulator_once_it_seals()
 #[test]
 fn a_tumbling_window_keeps_no_group_meta() {
 	// a tumbling window must leave no high water row behind, otherwise every group key ever seen leaks one.
-	let db = setup_with_metrics();
+	let db = setup();
 	tumbling_view(&db);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
@@ -566,7 +566,7 @@ fn a_tumbling_window_keeps_no_group_meta() {
 #[test]
 fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 	// a session emptied by retraction must stay on the seal schedule, otherwise its accumulator is never forgotten.
-	let db = setup_with_metrics();
+	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
@@ -598,7 +598,7 @@ fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 #[test]
 fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 	// a zero gap session must still seal once the flow watermark passes it, otherwise it is never forgotten.
-	let db = setup_with_metrics();
+	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
@@ -628,7 +628,7 @@ fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 #[test]
 fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 	// a group whose sessions all sealed must drop its tracker, otherwise every group key ever seen leaks one.
-	let db = setup_with_metrics();
+	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
@@ -659,7 +659,7 @@ fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 #[test]
 fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 	// a row whose session sealed must drop its index entry, otherwise every row ever seen leaks one.
-	let db = setup_with_metrics();
+	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {

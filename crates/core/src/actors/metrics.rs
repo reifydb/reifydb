@@ -6,10 +6,7 @@ use std::sync::Arc;
 use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_value::value::datetime::DateTime;
 
-use crate::event::{
-	lifecycle::VersionEpochSampledEvent,
-	metric::{MultiCommittedEvent, MultiSweptEvent, RequestExecutedEvent},
-};
+use crate::event::{lifecycle::VersionEpochSampledEvent, metric::RequestExecutedEvent};
 
 #[derive(Clone, Debug)]
 pub enum MetricsMessage {
@@ -18,7 +15,5 @@ pub enum MetricsMessage {
 		waiter: Arc<WaiterHandle>,
 	},
 	RequestExecuted(RequestExecutedEvent),
-	MultiCommitted(MultiCommittedEvent),
-	MultiSwept(MultiSweptEvent),
 	VersionEpochSampled(VersionEpochSampledEvent),
 }

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	fmt::{self, Debug, Formatter},
-	sync::Arc,
-};
+use std::fmt::{self, Debug, Formatter};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
@@ -15,22 +12,19 @@ use crate::{
 	bound::parts,
 	persistent::{Enumerate, PersistentTier},
 	resident::state_hash,
-	store::census::OperatorCensus,
 };
 
 pub struct OperatorStateKeySource {
 	persistent: PersistentTier,
-	census: Arc<OperatorCensus>,
 	pending: Vec<(OperatorId, KeyspaceId)>,
 	cursor: Option<EncodedKey>,
 	started: bool,
 }
 
 impl OperatorStateKeySource {
-	pub(crate) fn new(persistent: PersistentTier, census: Arc<OperatorCensus>) -> Self {
+	pub(crate) fn new(persistent: PersistentTier) -> Self {
 		Self {
 			persistent,
-			census,
 			pending: Vec::new(),
 			cursor: None,
 			started: false,
@@ -62,10 +56,6 @@ impl Debug for OperatorStateKeySource {
 impl KeyFilterSource for OperatorStateKeySource {
 	fn name(&self) -> &'static str {
 		"operator-state"
-	}
-
-	fn estimated_len(&self) -> u64 {
-		self.census.snapshot().iter().map(|entry| entry.keys).sum()
 	}
 
 	fn restart(&mut self) {

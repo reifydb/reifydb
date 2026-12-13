@@ -10,7 +10,7 @@ use crate::interface::catalog::id::{
 
 const USER_ID_START: u64 = 16385;
 
-fn reserved_series_ids() -> [SeriesId; 8] {
+fn reserved_series_ids() -> [SeriesId; 7] {
 	[
 		SeriesId::RUNTIME_MEMORY_SNAPSHOTS,
 		SeriesId::RUNTIME_MVCC_SNAPSHOTS,
@@ -19,11 +19,10 @@ fn reserved_series_ids() -> [SeriesId; 8] {
 		SeriesId::PROFILER_SPANS_SNAPSHOTS,
 		SeriesId::EPOCH_SNAPSHOTS,
 		SeriesId::LIFECYCLE_SNAPSHOTS,
-		SeriesId::STORAGE_SNAPSHOTS,
 	]
 }
 
-fn reserved_column_arrays() -> [&'static [ColumnId]; 8] {
+fn reserved_column_arrays() -> [&'static [ColumnId]; 7] {
 	[
 		&ColumnId::RUNTIME_MEMORY_SNAPSHOTS_COLUMNS,
 		&ColumnId::RUNTIME_MVCC_SNAPSHOTS_COLUMNS,
@@ -32,7 +31,6 @@ fn reserved_column_arrays() -> [&'static [ColumnId]; 8] {
 		&ColumnId::PROFILER_SPANS_SNAPSHOTS_COLUMNS,
 		&ColumnId::EPOCH_SNAPSHOTS_COLUMNS,
 		&ColumnId::LIFECYCLE_SNAPSHOTS_COLUMNS,
-		&ColumnId::STORAGE_SNAPSHOTS_COLUMNS,
 	]
 }
 
@@ -68,7 +66,7 @@ fn system_column_ids_are_reserved_unique_and_below_user_range() {
 		}
 	}
 
-	assert_eq!(count, 4 * 6 + 16 + 7 + 11 + 14, "expected exactly 72 reserved system column ids");
+	assert_eq!(count, 4 * 6 + 16 + 7 + 11, "expected exactly 58 reserved system column ids");
 }
 
 #[test]
@@ -80,7 +78,6 @@ fn snapshot_column_arrays_have_expected_widths() {
 	assert_eq!(arrays[4].len(), 16, "spans snapshot series must declare 16 column ids");
 	assert_eq!(arrays[5].len(), 7, "epoch snapshot series must declare 7 column ids");
 	assert_eq!(arrays[6].len(), 11, "lifecycle snapshot series must declare 11 column ids");
-	assert_eq!(arrays[7].len(), 14, "storage snapshot series must declare 14 column ids");
 }
 
 use crate::interface::catalog::id::{object::NamespaceId, routine::ProcedureId};

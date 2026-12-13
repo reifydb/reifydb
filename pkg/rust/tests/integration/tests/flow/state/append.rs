@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
 use reifydb_test_harness::assert::column_values;
 
-use crate::flow::state::{await_state_keys, state_keys};
+use crate::flow::state::{State, await_state_keys, state_keys, surface};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
-const SURFACE: &str = "from system::metric::flow::state::current";
-
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
-		builder.with_flow(|f| f)
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn append_view(db: &TestDb) {
@@ -50,10 +44,6 @@ fn append_operator(db: &TestDb) -> u64 {
 	}
 }
 
-fn state_of(operator: u64) -> String {
-	format!("from system::metric::flow::state::current filter {{ operator_id == {operator} }}")
-}
-
 #[test]
 fn an_append_holds_no_state_for_any_row_it_has_ever_seen() {
 	// The output row is computed from the lane and the source row, so any key at all here is state that must not
@@ -64,10 +54,10 @@ fn an_append_holds_no_state_for_any_row_it_has_ever_seen() {
 	let operator = append_operator(&db);
 
 	assert_eq!(
-		await_state_keys(&db, &state_of(operator), 0, TIMEOUT),
+		await_state_keys(&db, State::Operator(operator), 0, TIMEOUT),
 		0,
 		"a stateless append must own no keyspace whatsoever; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -84,10 +74,10 @@ fn state_stays_empty_however_many_rows_pass_through() {
 	db.await_row_count("FROM app::u", 50, TIMEOUT);
 
 	assert_eq!(
-		state_keys(&db, &state_of(operator)),
+		state_keys(&db, State::Operator(operator)),
 		0,
 		"append must not accumulate a single key across 50 rows; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 

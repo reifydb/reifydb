@@ -7,6 +7,7 @@ use reifydb_filter::{
 	adaptive::AdaptiveKeyFilter,
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size::{FilterSize, StaticFilterSize},
 	size_keys::SizeKeys,
 	source::{FilterSlice, KeyFilterSource},
 };
@@ -58,10 +59,6 @@ impl KeyFilterSource for FakeSource {
 		"fake"
 	}
 
-	fn estimated_len(&self) -> u64 {
-		self.state.lock().hashes.len() as u64
-	}
-
 	fn restart(&mut self) {
 		let mut state = self.state.lock();
 		state.pos = 0;
@@ -90,12 +87,15 @@ fn keys(range: std::ops::Range<u64>) -> Vec<u64> {
 	range.map(key).collect()
 }
 
+fn sized(keys: u64) -> Arc<dyn FilterSize> {
+	Arc::new(StaticFilterSize::new(SizeKeys::new(keys)))
+}
+
 fn never_triggering() -> FilterConfig {
-	// Both triggers pushed out of reach so a test that observes a rebuild proves it came from the
-	// disabled-filter branch and not from fill or drift.
+	// The trigger is pushed out of reach so a test that observes a rebuild proves it came from the
+	// disabled-filter branch and not from fill.
 	FilterConfig {
 		fill_trigger: 1.5,
-		drift_trigger: 1.0e30,
 		..FilterConfig::default()
 	}
 }
@@ -117,12 +117,12 @@ fn run_to_commit(driver: &mut RebuildDriver) -> Vec<DriverProgress> {
 #[test]
 fn disabled_filter_starts_a_rebuild_on_the_first_step() {
 	// A filter with no active bloom answers "may contain everything", so it saves nothing until the
-	// first swap. That initial build must not wait for a fill or drift trigger, neither of which can
-	// ever fire on a filter that has never been built.
+	// first swap. That initial build must not wait for the fill trigger, which can never fire on a
+	// filter that has never been built.
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(keys(0..10));
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), never_triggering());
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), sized(1024), never_triggering());
 
 	assert!(!filter.is_enabled());
 	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
@@ -141,7 +141,7 @@ fn a_full_cycle_is_started_then_scanning_then_exactly_one_committed() {
 		..never_triggering()
 	};
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), config);
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), sized(1024), config);
 	let sequence = run_to_commit(&mut driver);
 
 	assert_eq!(
@@ -171,7 +171,8 @@ fn a_committed_cycle_is_followed_by_idle_when_no_trigger_fires() {
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(keys(0..100));
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), FilterConfig::default());
+	let mut driver =
+		RebuildDriver::new(filter.clone(), Box::new(source.clone()), sized(1024), FilterConfig::default());
 	run_to_commit(&mut driver);
 
 	let slices_after_build = source.slices();
@@ -199,7 +200,7 @@ fn dual_write_is_live_before_the_first_slice_is_ever_fetched() {
 		..never_triggering()
 	};
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), config);
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), sized(1024), config);
 
 	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
 	assert!(filter.metrics().rebuilding, "dual-write was not live when Started was returned");
@@ -218,12 +219,10 @@ fn a_rebuild_frees_the_space_held_by_deleted_keys() {
 	let source = FakeSource::new(all.clone());
 	let config = FilterConfig {
 		scan_budget: 500,
-		size_headroom: 1.0,
-		size_keys_min: SizeKeys::new(1),
 		..FilterConfig::default()
 	};
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), config);
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), sized(4000), config);
 	run_to_commit(&mut driver);
 
 	let live: Vec<u64> = all[..400].to_vec();
@@ -256,10 +255,9 @@ fn a_key_written_mid_rebuild_survives_the_swap() {
 	let mut control = RebuildDriver::new(
 		control_filter.clone(),
 		Box::new(FakeSource::new(keys(0..4000))),
+		sized(4000),
 		FilterConfig {
 			scan_budget: 500,
-			size_headroom: 1.0,
-			size_keys_min: SizeKeys::new(1),
 			..FilterConfig::default()
 		},
 	);
@@ -270,10 +268,9 @@ fn a_key_written_mid_rebuild_survives_the_swap() {
 	let mut driver = RebuildDriver::new(
 		filter.clone(),
 		Box::new(FakeSource::new(keys(0..4000))),
+		sized(4000),
 		FilterConfig {
 			scan_budget: 500,
-			size_headroom: 1.0,
-			size_keys_min: SizeKeys::new(1),
 			..FilterConfig::default()
 		},
 	);
@@ -288,71 +285,37 @@ fn a_key_written_mid_rebuild_survives_the_swap() {
 }
 
 #[test]
-fn drift_trigger_fires_when_the_filter_holds_far_more_keys_than_the_source() {
-	// The production symptom: a filter estimating 1.5M keys over a table holding 357k rows. Fill alone
-	// does not catch that, so drift must, or a filter that is mostly garbage is never rebuilt.
+fn fill_trigger_fires_on_a_saturated_filter() {
+	// An undersized filter saturates and its false-positive rate goes to one, so fill has to catch it.
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(keys(0..4000));
 	let config = FilterConfig {
 		scan_budget: 1000,
-		size_headroom: 1.0,
-		size_keys_min: SizeKeys::new(1),
-		fill_trigger: 0.9,
-		drift_trigger: 2.0,
-		..FilterConfig::default()
-	};
-
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), config);
-	run_to_commit(&mut driver);
-
-	source.set_keys(keys(0..100));
-
-	let metrics = filter.metrics();
-	assert!(metrics.fill_ratio <= config.fill_trigger, "fill would have fired; this no longer tests drift");
-	assert!((metrics.estimated_keys as f64) > 100.0 * config.drift_trigger);
-	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
-}
-
-#[test]
-fn fill_trigger_fires_on_a_saturated_filter_when_drift_is_not_extreme() {
-	// An undersized filter saturates and its false-positive rate goes to one, which is useless even
-	// though the key set never drifted. Fill has to catch that on its own.
-	let filter = Arc::new(AdaptiveKeyFilter::new());
-	let source = FakeSource::new(keys(0..4000));
-	let config = FilterConfig {
-		scan_budget: 1000,
-		size_headroom: 0.05,
-		size_keys_min: SizeKeys::new(1),
 		fill_trigger: 0.4,
-		drift_trigger: 1.0e30,
 		..FilterConfig::default()
 	};
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), config);
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), sized(200), config);
 	run_to_commit(&mut driver);
 
 	let metrics = filter.metrics();
 	assert!(metrics.fill_ratio > config.fill_trigger, "setup failed to saturate: {}", metrics.fill_ratio);
-	assert!(
-		(metrics.estimated_keys as f64) <= 4000.0 * config.drift_trigger,
-		"drift would have fired; this no longer tests fill"
-	);
 	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
 }
 
 #[test]
 fn a_healthy_filter_stays_idle_without_touching_the_source() {
-	// A rebuild is a full scan of the key space. Starting one when neither trigger fires would turn a
+	// A rebuild is a full scan of the key space. Starting one when the trigger does not fire would turn a
 	// bounded maintenance cost into a continuous one, so an idle decision must cost no scan at all.
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(keys(0..100));
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), FilterConfig::default());
+	let mut driver =
+		RebuildDriver::new(filter.clone(), Box::new(source.clone()), sized(1024), FilterConfig::default());
 	run_to_commit(&mut driver);
 
 	let metrics = filter.metrics();
 	assert!(metrics.fill_ratio <= FilterConfig::default().fill_trigger);
-	assert!((metrics.estimated_keys as f64) <= 100.0 * FilterConfig::default().drift_trigger);
 
 	let slices = source.slices();
 	let restarts = source.restarts();
@@ -364,76 +327,17 @@ fn a_healthy_filter_stays_idle_without_touching_the_source() {
 }
 
 #[test]
-fn the_new_filter_is_sized_from_the_source_times_headroom() {
-	// Sizing off anything but the live key count reintroduces the problem the rebuild solves: too small
-	// and it saturates immediately, too large and it wastes memory forever.
-	let filter = Arc::new(AdaptiveKeyFilter::new());
-	let source = FakeSource::new(keys(0..500));
-	let config = FilterConfig {
-		scan_budget: 1000,
-		size_headroom: 2.0,
-		size_keys_min: SizeKeys::new(8),
-		..never_triggering()
-	};
-
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), config);
-	run_to_commit(&mut driver);
-
-	// 500 keys * 2.0 headroom = 1000 keys, and a bloom allocates ten bits per key rounded up to a word.
-	let size_bits = filter.metrics().size_bits;
-	assert!(size_bits >= 10_000, "size_bits {} ignored the headroom", size_bits);
-	assert!(size_bits < 10_064, "size_bits {} is larger than the requested 1000 keys", size_bits);
-}
-
-#[test]
 fn an_empty_source_still_produces_a_usable_filter() {
-	// Zero keys times any headroom is zero, and a zero-sized filter is either a panic or a filter that
-	// answers for nothing. The minimum is what keeps a table that is momentarily empty from producing one.
+	// A source with no keys must still get a filter of the configured size that rules every key out.
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(Vec::new());
-	let config = FilterConfig {
-		size_keys_min: SizeKeys::new(1024),
-		size_headroom: 2.0,
-		..never_triggering()
-	};
+	let config = never_triggering();
 
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), config);
+	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), sized(1024), config);
 	assert_eq!(run_to_commit(&mut driver), vec![DriverProgress::Started, DriverProgress::Committed]);
 
 	assert!(filter.is_enabled());
 	let size_bits = filter.metrics().size_bits;
-	assert_eq!(size_bits, 10_240, "an empty source did not fall back to size_keys_min");
+	assert_eq!(size_bits, 10_240, "an empty source did not get the configured size");
 	assert!(!filter.may_contain(key(7)), "a filter built from an empty source must rule everything out");
-}
-
-#[test]
-fn sizing_ignores_a_saturated_estimated_key_count() {
-	// estimated_items saturates to usize::MAX once fill_ratio reaches 1.0, so metrics.estimated_keys
-	// becomes u64::MAX. That is the right answer for the drift trigger but nonsense as a size: sizing
-	// the next filter from it would ask for roughly 1.8e19 keys.
-	let filter = Arc::new(AdaptiveKeyFilter::new());
-	let source = FakeSource::new(keys(0..4));
-	let config = FilterConfig {
-		scan_budget: 1000,
-		size_headroom: 2.0,
-		size_keys_min: SizeKeys::new(8),
-		fill_trigger: 0.4,
-		drift_trigger: 1.0e30,
-		..FilterConfig::default()
-	};
-
-	let mut driver = RebuildDriver::new(filter.clone(), Box::new(source.clone()), config);
-	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
-	source.set_keys(keys(0..4000));
-	run_to_commit(&mut driver);
-
-	assert_eq!(filter.metrics().estimated_keys, u64::MAX, "setup failed to saturate the active filter");
-
-	assert_eq!(driver.step().unwrap(), DriverProgress::Started);
-	run_to_commit(&mut driver);
-
-	// 4000 live keys * 2.0 headroom = 8000 keys at ten bits each, not 1.8e19 keys.
-	let size_bits = filter.metrics().size_bits;
-	assert!(size_bits >= 80_000, "size_bits {} ignored the source length", size_bits);
-	assert!(size_bits < 80_064, "size_bits {} was sized from the saturated estimate", size_bits);
 }

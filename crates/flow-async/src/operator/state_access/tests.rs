@@ -15,10 +15,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_macro::operator_state;
-use reifydb_value::{
-	byte_size::ByteSize,
-	value::{datetime::DateTime, row_number::RowNumber},
-};
+use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::*;
 use crate::operator::state::tests::inner_bytes;
@@ -68,7 +65,7 @@ struct MockStore {
 	removes: usize,
 	sets: usize,
 	gets: usize,
-	classifications: Vec<(Vec<u8>, Option<ByteSize>)>,
+	classifications: Vec<(Vec<u8>, bool)>,
 
 	batch_time: DateTime,
 }
@@ -93,8 +90,8 @@ impl StateStore for MockStore {
 		Ok(keys.iter().map(|key| self.data.get(key.as_slice()).cloned()).collect())
 	}
 
-	fn state_classify(&mut self, key: &GroupStateKey, pre: Option<ByteSize>) {
-		self.classifications.push((key.as_slice().to_vec(), pre));
+	fn state_classify(&mut self, key: &GroupStateKey, exists: bool) {
+		self.classifications.push((key.as_slice().to_vec(), exists));
 	}
 
 	fn state_page_inner(
@@ -278,11 +275,9 @@ fn remove_issues_a_state_remove_and_the_key_reads_back_absent() {
 }
 
 #[test]
-fn a_typed_session_hands_the_write_the_size_it_already_read() {
+fn a_typed_session_hands_the_write_the_presence_it_already_read() {
 	let mut store = MockStore::default();
 	set(&mut store, vec![(Key::new("a"), cell(123_456_789))]).unwrap();
-	let durable = store.data.values().next().expect("the seed write is in the store").bytes().len();
-	assert!(durable > 1, "the seed must encode to more than one byte or the size assertion cannot discriminate");
 	store.classifications.clear();
 
 	let mut session = batch::<_, Cell>(&mut store, &[Key::new("a")]).unwrap();
@@ -295,11 +290,7 @@ fn a_typed_session_hands_the_write_the_size_it_already_read() {
 		1,
 		"the write must be handed exactly one pre-image, or it falls back to reading the key again"
 	);
-	assert_eq!(
-		store.classifications[0].1,
-		Some(ByteSize::from_bytes(durable as u64)),
-		"the size handed down must be what a durable read of the row would measure"
-	);
+	assert!(store.classifications[0].1, "a key the read found must be handed down as present");
 }
 
 #[test]
@@ -312,28 +303,22 @@ fn a_typed_session_over_an_absent_key_hands_down_an_absence() {
 
 	assert_eq!(
 		store.classifications,
-		vec![(Key::new("missing").into_group_state_key().as_slice().to_vec(), None)],
+		vec![(Key::new("missing").into_group_state_key().as_slice().to_vec(), false)],
 		"a key the read did not find must be handed down as absent, not left for the write to discover"
 	);
 }
 
 #[test]
-fn a_typed_multi_get_hands_the_write_the_size_it_already_read() {
+fn a_typed_multi_get_hands_the_write_the_presence_it_already_read() {
 	let mut store = MockStore::default();
 	set(&mut store, vec![(Key::new("a"), cell(123_456_789))]).unwrap();
-	let durable = store.data.values().next().expect("the seed write is in the store").bytes().len();
-	assert!(durable > 1, "the seed must encode to more than one byte or the size assertion cannot discriminate");
 	store.classifications.clear();
 
 	let values = get_classified::<_, Cell>(&mut store, &[Key::new("a")]).unwrap();
 
 	assert_eq!(values, vec![Some(cell(123_456_789))], "classifying must not disturb the value it returns");
 	assert_eq!(store.gets, 1, "the multi-get must read its keys in exactly one batch read");
-	assert_eq!(
-		store.classifications[0].1,
-		Some(ByteSize::from_bytes(durable as u64)),
-		"the size handed down must be what a durable read of the row would measure"
-	);
+	assert!(store.classifications[0].1, "a key the read found must be handed down as present");
 }
 
 #[test]
@@ -344,7 +329,7 @@ fn a_typed_multi_get_of_a_key_that_is_not_there_hands_down_an_absence() {
 
 	assert_eq!(
 		store.classifications,
-		vec![(Key::new("missing").into_group_state_key().as_slice().to_vec(), None)],
+		vec![(Key::new("missing").into_group_state_key().as_slice().to_vec(), false)],
 		"a key the read did not find must be handed down as absent, not left for the write to discover"
 	);
 }

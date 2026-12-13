@@ -21,7 +21,6 @@ pub mod catalog;
 pub mod completeness;
 pub mod error;
 pub mod interceptor;
-pub mod metrics;
 pub mod row_sequence;
 pub mod store;
 pub mod system;

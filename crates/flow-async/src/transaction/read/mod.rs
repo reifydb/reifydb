@@ -94,7 +94,6 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::DictionaryEntry => ReadFrom::Query,
 			KeyTag::DictionaryEntryIndex => ReadFrom::Query,
 			KeyTag::NamespaceDictionary => ReadFrom::Query,
-			KeyTag::Metric => ReadFrom::Query,
 			KeyTag::FlowVersion => ReadFrom::Query,
 			KeyTag::RowShape => ReadFrom::Query,
 			KeyTag::RowShapeField => ReadFrom::Query,

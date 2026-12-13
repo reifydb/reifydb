@@ -18,7 +18,7 @@ use crate::{
 pub fn read_batch<S: StateStore + ?Sized>(store: &mut S, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
 	let batch = StateBatch::read(keys, |keys| store.state_get(keys))?;
 	for slot in 0..batch.len() {
-		store.state_classify(batch.key(slot), batch.value(slot).map(EncodedPodRow::byte_size));
+		store.state_classify(batch.key(slot), batch.value(slot).is_some());
 	}
 	Ok(batch)
 }

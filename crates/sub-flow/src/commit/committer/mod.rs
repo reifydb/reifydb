@@ -22,12 +22,12 @@ use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
 use reifydb_runtime::{actor::system::ActorHandle, context::clock::Instant};
 use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
 use reifydb_transaction::commit::{Committed, DeferredFlowCommit};
-use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
 	commit::{
-		committer::pending::{SizedSlice, apply_pending_writes, push_if_not_empty, release_slices},
+		committer::pending::{ClassifiedSlice, apply_pending_writes, push_if_not_empty, release_slices},
 		quiescence::FlowMaterialization,
 	},
 	marker::{InputMarkers, MarkerPlane, WrittenView},
@@ -173,7 +173,7 @@ impl Committer {
 		slices: Arc<Vec<FlowSlice>>,
 		members: Vec<(usize, SliceCommitReply)>,
 	) {
-		let mut sized = Vec::with_capacity(members.len());
+		let mut classified = Vec::with_capacity(members.len());
 		for (index, reply) in members {
 			let slice = &slices[index];
 			match operator_section(
@@ -182,29 +182,29 @@ impl Committer {
 				&slice.checkpoints,
 				&slice.checkpoint_deletes,
 			) {
-				Ok((operator, sizes)) => sized.push((index, reply, operator, sizes)),
+				Ok((operator, existed)) => classified.push((index, reply, operator, existed)),
 				Err(e) => (reply)(Err(e)),
 			}
 		}
-		if sized.is_empty() {
+		if classified.is_empty() {
 			return;
 		}
 		let sections: Vec<(usize, OperatorSlice)> =
-			sized.iter().map(|(index, _, operator, _)| (*index, operator.clone())).collect();
+			classified.iter().map(|(index, _, operator, _)| (*index, operator.clone())).collect();
 
 		let guard = self.operators.begin_commit();
 		let result = self.commit_group(&slices, sections);
 		match result {
 			Ok(committed) => {
-				for (index, reply, operator, sizes) in sized {
-					(reply)(Ok(self.finish_slice(&slices[index], &operator, &sizes, committed)));
+				for (index, reply, operator, existed) in classified {
+					(reply)(Ok(self.finish_slice(&slices[index], &operator, &existed, committed)));
 				}
 				release_slices(slices);
 			}
-			Err(e) => match <[SizedSlice; 1]>::try_from(sized) {
+			Err(e) => match <[ClassifiedSlice; 1]>::try_from(classified) {
 				Ok([(_, reply, _, _)]) => (reply)(Err(e)),
-				Err(sized) => {
-					for (index, reply, _, _) in sized {
+				Err(classified) => {
+					for (index, reply, _, _) in classified {
 						self.retry_slice(name, Arc::clone(&slices), (index, reply));
 					}
 				}
@@ -274,10 +274,10 @@ impl Committer {
 		&self,
 		slice: &FlowSlice,
 		operator: &OperatorSlice,
-		sizes: &[Option<ByteSize>],
+		existed: &[bool],
 		committed: Committed,
 	) -> CommitVersion {
-		self.apply_operator_slice(operator, sizes, committed);
+		self.apply_operator_slice(operator, existed, committed);
 		let version = committed.version;
 		if let Some(markers) = &self.markers {
 			markers.record(version, slice);
@@ -312,7 +312,7 @@ impl Committer {
 		write_count = operator.writes.len(),
 		checkpoint_count = operator.checkpoints.len()
 	))]
-	fn apply_operator_slice(&self, operator: &OperatorSlice, sizes: &[Option<ByteSize>], committed: Committed) {
+	fn apply_operator_slice(&self, operator: &OperatorSlice, existed: &[bool], committed: Committed) {
 		if operator.is_empty() {
 			return;
 		}
@@ -323,7 +323,7 @@ impl Committer {
 			);
 		};
 		if let Err(e) = self.operators.apply_batch_with_checkpoints(
-			&classify_slice(operator, sizes),
+			&classify_slice(operator, existed),
 			&operator.checkpoints,
 			&operator.deletes,
 			Some(lsn),

@@ -1,35 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{
+	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
+	value::value::duration::Duration,
+};
 use reifydb_test_harness::assert::column_values;
 
-use crate::flow::state::{await_state_keys, state_keys};
+use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
-const LEFT: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_LEFT' }";
+const LEFT: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 
-const PUBLISHED: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_PUBLISHED' }";
+const PUBLISHED: State = State::Everywhere(KeyspaceId::JOIN_PUBLISHED);
 
-const PIN: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_PIN' }";
+const PIN: State = State::Everywhere(KeyspaceId::JOIN_PIN);
 
-const RIGHT: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_RIGHT' }";
-
-const SURFACE: &str = "from system::metric::flow::state::current";
+const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
-		builder.with_flow(|f| f)
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn snapshot_latest_left_join(db: &TestDb, tail: &str) {
@@ -96,18 +89,6 @@ fn join_operator(db: &TestDb) -> u64 {
 	}
 }
 
-fn state_of(operator: u64) -> String {
-	format!("{SURFACE} filter {{ operator_id == {operator} }}")
-}
-
-fn per_key_state_of(operator: u64) -> String {
-	// The schema and the counters are the operator's own bookkeeping, so every other keyspace is per join key.
-	format!(
-		"{} filter {{ keyspace != 'JOIN_SCHEMA' and keyspace != 'NODE_COUNTER' and keyspace != 'SEAL_LEDGER' }}",
-		state_of(operator)
-	)
-}
-
 fn view_rv(db: &TestDb) -> Vec<Value> {
 	let frames = db.query("FROM app::j MAP { rv }");
 	match frames.first() {
@@ -130,13 +111,13 @@ fn the_left_side_is_never_stored() {
 		await_state_keys(&db, PUBLISHED, 1, TIMEOUT),
 		1,
 		"precondition: the pair must be recorded; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		state_keys(&db, LEFT),
 		0,
 		"a snapshot latest join must keep no left state at all; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -160,7 +141,7 @@ fn a_left_row_joins_only_the_newest_right_row_and_keeps_it_through_the_seal() {
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
 		1,
 		"only the row the left side read may be kept, or the right side grows per arrival; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		await_state_keys(&db, PUBLISHED, 1, TIMEOUT),
@@ -175,7 +156,7 @@ fn a_left_row_joins_only_the_newest_right_row_and_keeps_it_through_the_seal() {
 		await_state_keys(&db, RIGHT, 0, TIMEOUT),
 		0,
 		"the sealed rows must be freed, or a snapshot join grows without bound; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert!(
 		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
@@ -237,7 +218,7 @@ fn withdrawing_a_left_row_retracts_the_slot_version_it_published_against() {
 		await_state_keys(&db, PIN, 0, TIMEOUT),
 		0,
 		"and the last reference must take the stashed copy with it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(state_keys(&db, PUBLISHED), 0, "along with the ledger entry naming it");
 }
@@ -260,7 +241,7 @@ fn a_sealed_left_row_takes_its_ledger_entry_and_spares_the_unsealed_slot() {
 		await_state_keys(&db, PUBLISHED, 0, TIMEOUT),
 		0,
 		"the ledger entry is all the left row ever was, so the seal must take it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(state_keys(&db, PIN), 0, "and release the version it pinned");
 	assert_eq!(state_keys(&db, LEFT), 0, "with still no left row anywhere");
@@ -268,12 +249,12 @@ fn a_sealed_left_row_takes_its_ledger_entry_and_spares_the_unsealed_slot() {
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
 		1,
 		"while the slot, which neither flag allows sealing, stays addressable; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert!(
-		state_keys(&db, &per_key_state_of(operator)) > 0,
+		state_keys(&db, State::PerGroup(operator)) > 0,
 		"so the key's group must outlive the left side that armed it; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(&db, operator)
 	);
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 7 }"), 1, "and its published row is immutable in the view");
 }

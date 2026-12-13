@@ -11,5 +11,6 @@ pub mod adaptive;
 pub mod bloom;
 pub mod config;
 pub mod driver;
+pub mod size;
 pub mod size_keys;
 pub mod source;

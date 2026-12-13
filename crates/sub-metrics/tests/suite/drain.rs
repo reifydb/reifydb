@@ -19,19 +19,12 @@ use reifydb_core::{
 	fingerprint::{RequestFingerprint, StatementFingerprint},
 	metrics::execution::StatementMetrics,
 };
-use reifydb_runtime::{
-	actor::system::ActorSpawner,
-	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},
-};
+use reifydb_runtime::{actor::system::ActorSpawner, context::clock::Clock};
 use reifydb_sub_metrics::{
 	accumulator::StatementMetricsAccumulator, actor::MetricsFlushActor, listener::RequestMetricsEventListener,
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
-
-fn system_ctx() -> Arc<TransactionContext> {
-	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
-}
 
 #[test]
 fn executed_requests_drain_into_both_ringbuffers() {
@@ -59,15 +52,9 @@ fn executed_requests_drain_into_both_ringbuffers() {
 		true,
 	);
 
-	let actor = MetricsFlushActor::new(
-		system_ctx(),
-		Arc::clone(&accumulator),
-		eventbus.clone(),
-		single.read_store(),
-		multi.store().clone(),
-	)
-	.with_drain(engine.clone(), Clock::Real)
-	.with_flush_interval(Duration::from_milliseconds(10).unwrap());
+	let actor = MetricsFlushActor::new(Arc::clone(&accumulator))
+		.with_drain(engine.clone(), Clock::Real)
+		.with_flush_interval(Duration::from_milliseconds(10).unwrap());
 	let handle = spawner.spawn_coordination("metrics-flush", actor);
 	eventbus.register::<RequestExecutedEvent, _>(RequestMetricsEventListener::new(handle.actor_ref().clone()));
 

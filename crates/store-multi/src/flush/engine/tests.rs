@@ -13,7 +13,6 @@ use std::{
 };
 
 use reifydb_core::{
-	event::EventListener,
 	interface::{
 		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryLayout, storage_key},
@@ -189,99 +188,6 @@ fn no_wal_checkpoint() -> Arc<OnceLock<Arc<dyn WalCheckpoint>>> {
 
 fn testing_event_bus() -> EventBus {
 	EventBus::new(&ActorSystem::testing(Clock::testing()).spawner())
-}
-
-#[derive(Clone, Default)]
-struct SweepCollector {
-	events: Arc<Mutex<Vec<MultiSweptEvent>>>,
-}
-
-impl EventListener<MultiSweptEvent> for SweepCollector {
-	fn on(&self, event: &MultiSweptEvent) {
-		self.events.lock().push(event.clone());
-	}
-}
-
-fn build_engine_watching_sweeps(
-	persistence: Arc<dyn ObjectPersistence>,
-	flush_floor: CommitVersion,
-) -> (FlushEngine, SqliteTempPathGuard, SweepCollector) {
-	let buffer = CommitStore::new();
-	let (persistent, guard) = MultiPersistentTier::sqlite_in_memory();
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(persistence);
-	let flush_floor_lock: Arc<RwLock<Option<Arc<dyn FlushFloor>>>> = Arc::new(RwLock::new(None));
-	*flush_floor_lock.write() = Some(Arc::new(StaticFlushFloor(flush_floor)));
-
-	let event_bus = testing_event_bus();
-	let collector = SweepCollector::default();
-	event_bus.register::<MultiSweptEvent, _>(collector.clone());
-
-	(
-		FlushEngine::new(
-			buffer,
-			persistent,
-			persistence_lock,
-			no_wal_checkpoint(),
-			flush_floor_lock,
-			Clock::Real,
-			event_bus,
-		),
-		guard,
-		collector,
-	)
-}
-
-#[test]
-fn a_sweep_reports_every_version_it_evicted_from_the_commit_buffer() {
-	let (engine, _guard, collector) = build_engine_watching_sweeps(Arc::new(AllPersistent), CommitVersion(2));
-	let kind = EntryKind::Source(StorageId::table(TableId(1)), EntryLayout::Row);
-	let key = ek("k");
-
-	write(&engine.commit, kind, &key, 1, "v1");
-	write(&engine.commit, kind, &key, 2, "v2");
-
-	engine.sweep(CommitVersion(2));
-	engine.event_bus.wait_for_completion();
-
-	let events = collector.events.lock().clone();
-	assert_eq!(events.len(), 1, "one sweep slice must report exactly once");
-
-	let evictions = events[0].evictions();
-	assert_eq!(evictions.len(), 2, "both versions left the buffer and both must be accounted");
-
-	let current: Vec<&MultiEviction> = evictions.iter().filter(|e| e.current).collect();
-	assert_eq!(current.len(), 1, "exactly one of the two was the live version");
-	assert_eq!(
-		current[0].value_bytes,
-		ByteSize::from_bytes(2),
-		"the evicted bytes must be the value's own, not a placeholder"
-	);
-
-	let superseded: Vec<&MultiEviction> = evictions.iter().filter(|e| !e.current).collect();
-	assert_eq!(superseded.len(), 1, "v1 was superseded by v2 and is discarded, not persisted");
-
-	let persists = events[0].persists();
-	assert_eq!(persists.len(), 1, "only the latest version below the cutoff reaches the persistent tier");
-	assert_eq!(persists[0].value_bytes, ByteSize::from_bytes(2));
-}
-
-#[test]
-fn a_sweep_that_persists_nothing_still_reports_what_it_discarded() {
-	let (engine, _guard, collector) = build_engine_watching_sweeps(Arc::new(NonePersistent), CommitVersion(2));
-	let kind = EntryKind::Source(StorageId::table(TableId(1)), EntryLayout::Row);
-	let key = ek("k");
-
-	write(&engine.commit, kind, &key, 1, "v1");
-	write(&engine.commit, kind, &key, 2, "v2");
-
-	engine.sweep(CommitVersion(2));
-	engine.event_bus.wait_for_completion();
-
-	let events = collector.events.lock().clone();
-	assert_eq!(events.len(), 1);
-	assert_eq!(events[0].evictions().len(), 2, "the discarded versions are still reported");
-	assert!(events[0].persists().is_empty(), "a non-persistent object persists nothing");
 }
 
 fn build_engine_with_point(

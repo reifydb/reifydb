@@ -7,7 +7,6 @@ mod walk;
 use std::{
 	cmp::Reverse,
 	num::NonZeroU64,
-	slice::from_ref,
 	sync::{
 		Arc, Mutex, OnceLock,
 		atomic::{AtomicBool, AtomicU64, Ordering},
@@ -60,8 +59,8 @@ use crate::{
 	},
 	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
-	store::{StandardOperatorStore, census::OperatorCensus},
-	types::{LayeredPre, OperatorWrite},
+	store::StandardOperatorStore,
+	types::OperatorWrite,
 };
 
 const FLOW_A: FlowId = FlowId(1);
@@ -132,17 +131,10 @@ fn insert(suffix: u8, value: &str) -> OperatorWrite {
 	}
 }
 
-fn remove(store: &StandardOperatorStore, suffix: u8) -> OperatorWrite {
-	let pre = store
-		.state_get(OP, &[GroupStateKey::bound_unchecked(key(suffix))])
-		.unwrap()
-		.pop()
-		.flatten()
-		.map_or(LayeredPre::Absent, |row| LayeredPre::Present(ByteSize::from_bytes(row.bytes().len() as u64)));
+fn remove(suffix: u8) -> OperatorWrite {
 	OperatorWrite::Remove {
 		operator: OP,
 		key: GroupStateKey::bound_unchecked(key(suffix)),
-		pre,
 	}
 }
 
@@ -240,17 +232,10 @@ fn a_group_page_hides_a_buffered_tombstone_over_a_durable_row() {
 	flush(&store);
 
 	let doomed = sweep_key(groups[0], KeyspaceId::JOIN_LEFT, 1);
-	let pre = store
-		.state_get(OP, &[GroupStateKey::bound_unchecked(doomed.clone())])
-		.unwrap()
-		.pop()
-		.flatten()
-		.map_or(LayeredPre::Absent, |row| LayeredPre::Present(ByteSize::from_bytes(row.bytes().len() as u64)));
 	store.apply_batch_with_checkpoints(
 		&[OperatorWrite::Remove {
 			operator: OP,
 			key: GroupStateKey::bound_unchecked(doomed.clone()),
-			pre,
 		}],
 		&[],
 		&[],
@@ -340,18 +325,9 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 	let doomed: Vec<OperatorWrite> = per_group_pages(&store, &groups)
 		.into_iter()
 		.take(2)
-		.map(|(key, _)| {
-			let stored = store
-				.state_get(OP, from_ref(&key))
-				.unwrap()
-				.pop()
-				.flatten()
-				.expect("the seeded row must be durable");
-			OperatorWrite::Remove {
-				operator: OP,
-				key,
-				pre: LayeredPre::Present(ByteSize::from_bytes(stored.bytes().len() as u64)),
-			}
+		.map(|(key, _)| OperatorWrite::Remove {
+			operator: OP,
+			key,
 		})
 		.collect();
 	store.apply_batch_with_checkpoints(&doomed, &[], &[], Some(next_lsn())).unwrap();
@@ -376,7 +352,7 @@ fn a_buffered_tombstone_hides_the_durable_row_it_deleted_from_the_last_read() {
 	flush(&store);
 	assert_eq!(last(&store), Some((2, "high".to_string())), "both rows must start out durable");
 
-	store.apply_batch_with_checkpoints(&[remove(&store, 2)], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[remove(2)], &[], &[], Some(next_lsn())).unwrap();
 
 	assert_eq!(
 		last(&store),
@@ -398,13 +374,7 @@ fn a_range_whose_every_durable_row_is_buffered_away_reads_as_empty_not_as_the_lo
 	.unwrap();
 	flush(&store);
 
-	store.apply_batch_with_checkpoints(
-		&[remove(&store, 3), remove(&store, 2), remove(&store, 1)],
-		&[],
-		&[],
-		Some(next_lsn()),
-	)
-	.unwrap();
+	store.apply_batch_with_checkpoints(&[remove(3), remove(2), remove(1)], &[], &[], Some(next_lsn())).unwrap();
 
 	assert_eq!(last(&store), None, "a range holding only tombstones has no last row");
 }
@@ -495,16 +465,11 @@ fn forget_range() -> TaggedKeyBoundRange {
 	keyspace_range(OP, forget_group(), FORGET_KEYSPACE)
 }
 
-fn forget_remove(store: &StandardOperatorStore, suffix: u64) -> OperatorWrite {
+fn forget_remove(suffix: u64) -> OperatorWrite {
 	let key = GroupStateKey::bound_unchecked(sweep_key(forget_group(), FORGET_KEYSPACE, suffix));
-	let pre =
-		store.state_get(OP, from_ref(&key)).unwrap().pop().flatten().map_or(LayeredPre::Absent, |row| {
-			LayeredPre::Present(ByteSize::from_bytes(row.bytes().len() as u64))
-		});
 	OperatorWrite::Remove {
 		operator: OP,
 		key,
-		pre,
 	}
 }
 
@@ -514,7 +479,7 @@ fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
 	store.apply_batch_with_checkpoints(&armed, &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
 
-	let freed: Vec<OperatorWrite> = (0..dead).map(|suffix| forget_remove(store, suffix)).collect();
+	let freed: Vec<OperatorWrite> = (0..dead).map(|suffix| forget_remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&freed, &[], &[], Some(next_lsn())).unwrap();
 }
 
@@ -623,7 +588,7 @@ fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
 	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
-	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(&store, suffix)).collect();
+	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 
 	let batch = store.pages(all(), RowLimit::new(NonZeroU64::new(2).unwrap())).unwrap();
@@ -687,12 +652,6 @@ fn a_failed_census_at_start_stops_the_store_before_it_skips_the_key_filter() {
 }
 
 #[test]
-#[should_panic(expected = "an empty seed under-reports")]
-fn a_failed_census_seed_stops_the_store_instead_of_seeding_it_empty() {
-	faulted_store(EnumerateFault::from_call(2));
-}
-
-#[test]
 fn a_failed_keyspace_enumeration_fails_the_group_page() {
 	let fault = EnumerateFault::disarmed();
 	let store = faulted_store(fault.clone());
@@ -715,24 +674,13 @@ fn a_failed_keyspace_enumeration_fails_a_group_range_batch() {
 }
 
 #[test]
-fn the_key_filter_size_estimate_is_counted_without_enumerating_the_persistent_tier() {
-	let fault = EnumerateFault::disarmed();
-	let census = Arc::new(OperatorCensus::default());
-	census.record(&[insert(1, "a"), insert(2, "b"), insert(3, "c")]);
-	let source = OperatorStateKeySource::new(PersistentTier::testing(fault.clone()), census);
-
-	assert_eq!(source.estimated_len(), 3);
-	assert_eq!(fault.calls.load(Ordering::SeqCst), 0, "the size estimate must not enumerate the persistent tier");
-}
-
-#[test]
 fn a_key_filter_restart_still_scans_a_keyspace_whose_last_key_is_deleted_but_not_flushed() {
 	let (store, _guard) = store_fixture();
 	store.apply_batch_with_checkpoints(&[insert(1, "only")], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	store.apply_batch_with_checkpoints(&[remove(&store, 1)], &[], &[], Some(next_lsn())).unwrap();
-	assert!(store.census.snapshot().is_empty(), "the in-memory census must already have dropped the keyspace");
-	let mut source = OperatorStateKeySource::new(store.persistent.clone(), store.census.clone());
+	store.apply_batch_with_checkpoints(&[remove(1)], &[], &[], Some(next_lsn())).unwrap();
+	assert_eq!(last(&store), None, "precondition: the delete is buffered, so the store reads no row");
+	let mut source = OperatorStateKeySource::new(store.persistent.clone());
 
 	source.restart();
 	let slice = source.next_slice(16).unwrap();
@@ -742,11 +690,8 @@ fn a_key_filter_restart_still_scans_a_keyspace_whose_last_key_is_deleted_but_not
 
 #[test]
 #[should_panic(expected = "a filter built on a partial one misses live keys")]
-fn a_failed_census_stops_the_key_filter_rebuild() {
-	let mut source = OperatorStateKeySource::new(
-		PersistentTier::testing(EnumerateFault::from_call(1)),
-		Arc::new(OperatorCensus::default()),
-	);
+fn a_failed_enumeration_stops_the_key_filter_rebuild() {
+	let mut source = OperatorStateKeySource::new(PersistentTier::testing(EnumerateFault::from_call(1)));
 	source.restart();
 }
 
@@ -755,6 +700,15 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: Lsn::new(version + 1_000),
 	}
+}
+
+fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey>)> {
+	let mut keyspaces = store.persistent.keyspaces(OP).unwrap();
+	keyspaces.sort_unstable();
+	keyspaces
+		.into_iter()
+		.map(|keyspace| (keyspace, store.persistent.state_keys_after(OP, keyspace, None, 1_024).unwrap()))
+		.collect()
 }
 
 fn forget_pass_marker(group: GroupId) -> OperatorWrite {
@@ -771,7 +725,7 @@ fn forget_pass_marker(group: GroupId) -> OperatorWrite {
 }
 
 #[test]
-fn a_forgotten_group_leaves_the_census_as_if_it_was_never_written() {
+fn a_forgotten_group_leaves_the_rows_as_if_it_was_never_written() {
 	let survivor = sweep_group(1);
 	let doomed = sweep_group(2);
 	let (expected, _guard) = store_fixture();
@@ -784,30 +738,14 @@ fn a_forgotten_group_leaves_the_census_as_if_it_was_never_written() {
 	store.apply_batch_with_checkpoints(&[forget_pass_marker(doomed)], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
-	assert_eq!(store.census.snapshot(), expected.census.snapshot());
-	assert_eq!(store.persistent.census().unwrap(), expected.persistent.census().unwrap(), "disk must agree");
-}
-
-#[test]
-fn a_forget_pass_marker_is_never_counted_as_a_row() {
-	let census = OperatorCensus::default();
-
-	census.record(&[forget_pass_marker(sweep_group(2))]);
-
-	assert!(census.snapshot().is_empty());
-}
-
-#[test]
-fn a_census_seeded_after_a_forget_pass_agrees_with_the_one_that_watched_it() {
-	let (store, _guard) = store_fixture();
-	seed_groups(&store, &[sweep_group(1), sweep_group(2)]);
-	flush(&store);
-	store.apply_batch_with_checkpoints(&[forget_pass_marker(sweep_group(2))], &[], &[], Some(next_lsn())).unwrap();
-	flush(&store);
-
-	let seeded = OperatorCensus::seeded(&store.persistent).unwrap();
-
-	assert_eq!(seeded.snapshot(), store.census.snapshot());
+	let kept = stored_keys(&expected);
+	assert!(!kept.is_empty(), "precondition: the surviving group must be on disk");
+	assert_eq!(stored_keys(&store), kept, "disk must hold exactly the surviving group");
+	for (keyspace, _) in &kept {
+		let range = || keyspace_range(OP, doomed, *keyspace);
+		let step = WalkStep::new(NonZeroU64::new(64).unwrap());
+		assert_eq!(store.walk(range(), step).count(), 0, "no read may find a row of the forgotten group");
+	}
 }
 
 #[test]
@@ -833,7 +771,7 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 		}));
 		let _ = finished.recv_timeout(Duration::from_secs(2));
 	}));
-	let removes: Vec<OperatorWrite> = (0..7).map(|suffix| remove(&store, suffix)).collect();
+	let removes: Vec<OperatorWrite> = (0..7).map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
 	flusher.lock().unwrap().take().expect("the write must reach the hook").join().unwrap();
 

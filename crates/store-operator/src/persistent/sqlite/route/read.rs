@@ -50,17 +50,17 @@ impl BatchRead for Payloads {
 	}
 }
 
-struct Sizes;
+struct Presence;
 
-impl BatchRead for Sizes {
-	type Out = u64;
+impl BatchRead for Presence {
+	type Out = ();
 
 	fn read<K: Keyspace>(
 		conn: &Connection,
 		operator: OperatorId,
 		probes: &[K::GroupedKey],
-	) -> Vec<(K::GroupedKey, u64)> {
-		typed::sizes_batch::<K>(conn, operator, probes)
+	) -> Vec<(K::GroupedKey, ())> {
+		typed::exists_batch::<K>(conn, operator, probes).into_iter().map(|key| (key, ())).collect()
 	}
 }
 
@@ -115,13 +115,13 @@ pub(crate) fn get(
 	read_many::<Payloads>(conn, operator, tables, keys)
 }
 
-pub(crate) fn sizes_many(
+pub(crate) fn exists_many(
 	conn: &Connection,
 	operator: OperatorId,
 	tables: TableMask,
 	keys: &[&EncodedKey],
-) -> Result<Vec<Option<u64>>, StoreOperatorError> {
-	read_many::<Sizes>(conn, operator, tables, keys)
+) -> Result<Vec<bool>, StoreOperatorError> {
+	Ok(read_many::<Presence>(conn, operator, tables, keys)?.into_iter().map(|found| found.is_some()).collect())
 }
 
 fn read_many<R: BatchRead>(

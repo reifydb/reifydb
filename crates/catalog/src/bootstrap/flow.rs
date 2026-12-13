@@ -72,23 +72,6 @@ pub fn bootstrap_flow(
 	let ns = ensure_namespace(
 		&catalog_api,
 		&mut admin,
-		NamespaceId::SYSTEM_METRIC_FLOW_STATE,
-		"system::metric::flow::state",
-		"state",
-		NamespaceId::SYSTEM_METRIC_FLOW,
-	)?;
-	ensure_snapshot_series(
-		&catalog_api,
-		&mut admin,
-		ns,
-		"system::metric::flow::state",
-		SeriesId::FLOW_STATE_SNAPSHOTS,
-		flow_state_snapshot_columns(),
-		&ColumnId::FLOW_STATE_SNAPSHOTS_COLUMNS,
-	)?;
-	let ns = ensure_namespace(
-		&catalog_api,
-		&mut admin,
 		NamespaceId::SYSTEM_METRIC_FLOW_LATENCY,
 		"system::metric::flow::latency",
 		"latency",
@@ -106,21 +89,6 @@ pub fn bootstrap_flow(
 
 	admin.commit()?;
 	Ok(())
-}
-
-fn flow_state_snapshot_columns() -> Vec<SeriesColumnToCreate> {
-	vec![
-		series_col("ts", ValueType::DateTime),
-		series_col("operator_id", ValueType::Uint64),
-		series_col_optional("name", ValueType::Utf8),
-		series_col_optional("unmanaged_because", ValueType::Utf8),
-		series_col("keyspace", ValueType::Utf8),
-		series_col("phase", ValueType::Utf8),
-		series_col("keys", ValueType::Uint64),
-		series_col("key_bytes", ValueType::Uint64),
-		series_col("value_bytes", ValueType::Uint64),
-		series_col("total_bytes", ValueType::Uint64),
-	]
 }
 
 fn flow_latency_snapshot_columns() -> Vec<SeriesColumnToCreate> {

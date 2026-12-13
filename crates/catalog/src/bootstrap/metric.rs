@@ -32,7 +32,7 @@ use reifydb_value::{
 };
 use tracing::info;
 
-use super::{ensure_namespace, series_col};
+use super::ensure_namespace;
 use crate::{
 	cache::CatalogCache,
 	catalog::{
@@ -69,23 +69,6 @@ pub fn bootstrap_metric_ringbuffers(
 		"system::metric",
 		"metric",
 		NamespaceId::SYSTEM,
-	)?;
-	let storage_ns = ensure_namespace(
-		&catalog_api,
-		&mut admin,
-		NamespaceId::SYSTEM_METRIC_STORE,
-		"system::metric::store",
-		"store",
-		NamespaceId::SYSTEM_METRIC,
-	)?;
-	ensure_snapshot_series(
-		&catalog_api,
-		&mut admin,
-		storage_ns,
-		"system::metric::store",
-		SeriesId::STORAGE_SNAPSHOTS,
-		storage_snapshot_columns(),
-		&ColumnId::STORAGE_SNAPSHOTS_COLUMNS,
 	)?;
 	if catalog_api.find_ringbuffer_by_name(&mut Transaction::Admin(&mut admin), ns_id, "request_history")?.is_none()
 	{
@@ -234,23 +217,4 @@ pub(crate) fn ensure_snapshot_ttl(
 		create_row_settings(admin, storage, &settings)?;
 	}
 	Ok(())
-}
-
-fn storage_snapshot_columns() -> Vec<SeriesColumnToCreate> {
-	vec![
-		series_col("ts", ValueType::DateTime),
-		series_col("object_kind", ValueType::Utf8),
-		series_col("object_id", ValueType::Uint64),
-		series_col("namespace_id", ValueType::Uint64),
-		series_col("tier", ValueType::Utf8),
-		series_col("estimated_live_key_bytes", ValueType::Uint64),
-		series_col("estimated_live_value_bytes", ValueType::Uint64),
-		series_col("estimated_live_bytes", ValueType::Uint64),
-		series_col("estimated_live_count", ValueType::Uint64),
-		series_col("estimated_superseded_key_bytes", ValueType::Uint64),
-		series_col("estimated_superseded_value_bytes", ValueType::Uint64),
-		series_col("estimated_superseded_bytes", ValueType::Uint64),
-		series_col("estimated_superseded_count", ValueType::Uint64),
-		series_col("estimated_total_bytes", ValueType::Uint64),
-	]
 }

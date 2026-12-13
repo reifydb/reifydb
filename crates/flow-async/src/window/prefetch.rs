@@ -13,7 +13,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
@@ -114,9 +113,9 @@ impl StateStore for Prefetched<'_> {
 		Ok(answers)
 	}
 
-	fn state_classify(&mut self, key: &GroupStateKey, pre: Option<ByteSize>) {
+	fn state_classify(&mut self, key: &GroupStateKey, exists: bool) {
 		if !self.slots.contains_key(key) {
-			self.store.state_classify(key, pre);
+			self.store.state_classify(key, exists);
 		}
 	}
 

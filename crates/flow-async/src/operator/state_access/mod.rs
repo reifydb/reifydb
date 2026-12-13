@@ -94,12 +94,8 @@ where
 	}
 	let mut values = Vec::with_capacity(rows.len());
 	for (key, row) in encoded.iter().zip(rows) {
-		let (value, pre) = match row {
-			Some(row) => (Some(decode::<V>(&row)?), Some(row.byte_size())),
-			None => (None, None),
-		};
-		store.state_classify(key, pre);
-		values.push(value);
+		store.state_classify(key, row.is_some());
+		values.push(row.map(|row| decode::<V>(&row)).transpose()?);
 	}
 	Ok(values)
 }

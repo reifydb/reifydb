@@ -1,30 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{
+	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
+	value::value::duration::Duration,
+};
 use reifydb_test_harness::assert::column_values;
 
-use crate::flow::state::{await_state_keys, state_keys};
+use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
-const ANCHOR: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_ROW_FORGET' }";
+const ANCHOR: State = State::Everywhere(KeyspaceId::JOIN_ROW_FORGET);
 
-const LEFT: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_LEFT' }";
+const LEFT: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 
-const RIGHT: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_RIGHT' }";
-
-const SURFACE: &str = "from system::metric::flow::state::current";
+const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
-		builder.with_flow(|f| f)
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn latest_inner_join(db: &TestDb) {
@@ -89,18 +83,6 @@ fn join_operator(db: &TestDb) -> u64 {
 	}
 }
 
-fn state_of(operator: u64) -> String {
-	format!("{SURFACE} filter {{ operator_id == {operator} }}")
-}
-
-fn per_key_state_of(operator: u64) -> String {
-	// The schema and the counters are the operator's own bookkeeping, so every other keyspace is per join key.
-	format!(
-		"{} filter {{ keyspace != 'JOIN_SCHEMA' and keyspace != 'NODE_COUNTER' and keyspace != 'SEAL_LEDGER' }}",
-		state_of(operator)
-	)
-}
-
 fn view_rv(db: &TestDb) -> Vec<Value> {
 	let frames = db.query("FROM app::j MAP { rv }");
 	match frames.first() {
@@ -123,7 +105,7 @@ fn the_losing_right_row_is_dropped_on_arrival_and_the_winner_still_seals() {
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
 		1,
 		"the loser must not survive the write that replaced it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(db.row_count("FROM app::j"), 1, "and one left row must publish exactly one joined row");
 
@@ -133,7 +115,7 @@ fn the_losing_right_row_is_dropped_on_arrival_and_the_winner_still_seals() {
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
 		1,
 		"a seal that would have taken the loser must spare the winner that outlived it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert!(
 		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
@@ -147,7 +129,7 @@ fn the_losing_right_row_is_dropped_on_arrival_and_the_winner_still_seals() {
 		await_state_keys(&db, RIGHT, 0, TIMEOUT),
 		0,
 		"and the winner's own right forget must free it, or the held row is never forgotten; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -179,7 +161,7 @@ fn a_left_row_with_no_slot_publishes_nothing_until_one_arrives() {
 		await_state_keys(&db, LEFT, 1, TIMEOUT),
 		1,
 		"but it must be held so the first slot can find it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 
 	insert_right_a(&db);
@@ -207,7 +189,7 @@ fn emptying_the_slot_withdraws_the_joined_row() {
 		await_state_keys(&db, RIGHT, 0, TIMEOUT),
 		0,
 		"while the emptied slot frees its state; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(await_state_keys(&db, LEFT, 1, TIMEOUT), 1, "and the left row stays, ready for the next slot");
 }
@@ -248,19 +230,19 @@ fn a_sealed_left_row_frees_its_own_state_and_spares_the_unsealed_slot() {
 		await_state_keys(&db, LEFT, 0, TIMEOUT),
 		0,
 		"the sealed left row must be freed; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(state_keys(&db, ANCHOR), 0, "leaving no anchor to fire again");
 	assert_eq!(
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
 		1,
 		"while the slot, which latest forbids sealing, stays addressable; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert!(
-		state_keys(&db, &per_key_state_of(operator)) > 0,
+		state_keys(&db, State::PerGroup(operator)) > 0,
 		"so the key's group must outlive the left side that armed it; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(&db, operator)
 	);
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 7 }"), 1, "and its published row is immutable in the view");
 }

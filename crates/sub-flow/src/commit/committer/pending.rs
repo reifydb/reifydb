@@ -18,12 +18,12 @@ use reifydb_transaction::{
 	change::{QueueRowInsertion, RowChange},
 	commit::DeferredFlowCommit,
 };
-use reifydb_value::{byte_size::ByteSize, error::ValueError, util::hex::display as hex_display};
+use reifydb_value::{error::ValueError, util::hex::display as hex_display};
 use tracing::instrument;
 
 use crate::commit::committer::{FlowSlice, SliceCommitReply};
 
-pub(crate) type SizedSlice = (usize, SliceCommitReply, OperatorSlice, Vec<Option<ByteSize>>);
+pub(crate) type ClassifiedSlice = (usize, SliceCommitReply, OperatorSlice, Vec<bool>);
 
 pub(crate) fn push_if_not_empty(commit: &mut DeferredFlowCommit, operator: OperatorSlice) {
 	if operator.is_empty() {

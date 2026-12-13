@@ -1,30 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{
+	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
+	value::value::duration::Duration,
+};
 use reifydb_test_harness::assert::column_values;
 
-use crate::flow::state::{await_state_keys, state_keys};
+use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
-const ANCHORED_KEYS: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_ROW_FORGET' }";
+const ANCHORED_KEYS: State = State::Everywhere(KeyspaceId::JOIN_ROW_FORGET);
 
-const LEFT_ROWS: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_LEFT' }";
+const LEFT_ROWS: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 
-const RIGHT_ROWS: &str = "from system::metric::flow::state::current
-	filter { keyspace == 'JOIN_RIGHT' }";
-
-const SURFACE: &str = "from system::metric::flow::state::current";
+const RIGHT_ROWS: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
-		builder.with_flow(|f| f)
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn sealing_left_join(db: &TestDb) {
@@ -108,38 +102,12 @@ fn join_operator(db: &TestDb) -> u64 {
 	}
 }
 
-fn state_of(operator: u64) -> String {
-	format!("from system::metric::flow::state::current filter {{ operator_id == {operator} }}")
-}
-
-fn per_key_state_of(operator: u64) -> String {
-	// The schema and the counters are the operator's own bookkeeping, so every other keyspace is per join key.
-	format!(
-		"{} filter {{ keyspace != 'JOIN_SCHEMA' and keyspace != 'NODE_COUNTER' and keyspace != 'SEAL_LEDGER' }}",
-		state_of(operator)
-	)
-}
-
 fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64, schemas: u64) {
 	// Each survivor is bounded per operator or per side; anything per row or per key here would grow forever.
-	let frames = db.query(&state_of(operator));
-	let frame = frames.first().expect("a sealed operator must still report its bookkeeping");
-
 	assert_eq!(
-		column_values(frame, "keyspace"),
-		vec![
-			Value::Utf8("JOIN_SCHEMA".to_string()),
-			Value::Utf8("NODE_COUNTER".to_string()),
-			Value::Utf8("SEAL_LEDGER".to_string()),
-		],
-		"the schema names each side's row shape, the counter keeps row numbers unique; surface now: {:?}",
-		db.query(&state_of(operator))
-	);
-	assert_eq!(
-		column_values(frame, "keys"),
-		vec![Value::Uint64(schemas), Value::Uint64(1), Value::Uint64(1)],
-		"one schema per side that saw rows and one row number counter, never a key per row; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(db, operator),
+		vec![("JOIN_SCHEMA", schemas), ("NODE_COUNTER", 1), ("SEAL_LEDGER", 1)],
+		"one schema per side that saw rows and one row number counter, never a key per row"
 	);
 }
 
@@ -158,13 +126,13 @@ fn a_live_pair_reports_both_sides_and_an_anchor_arming_each_of_them() {
 	sealing_left_join(&db);
 	fill_one_pair(&db);
 
-	assert_eq!(state_keys(&db, LEFT_ROWS), 1, "the left row must be held; surface now: {:?}", db.query(SURFACE));
-	assert_eq!(state_keys(&db, RIGHT_ROWS), 1, "the right row must be held; surface now: {:?}", db.query(SURFACE));
+	assert_eq!(state_keys(&db, LEFT_ROWS), 1, "the left row must be held; surface now: {:?}", surface(&db));
+	assert_eq!(state_keys(&db, RIGHT_ROWS), 1, "the right row must be held; surface now: {:?}", surface(&db));
 	assert_eq!(
 		state_keys(&db, ANCHORED_KEYS),
 		2,
 		"and each side's row must arm an anchor of its own; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -175,21 +143,21 @@ fn a_sealed_pair_leaves_the_join_operator_holding_nothing_per_key() {
 	sealing_left_join(&db);
 	fill_one_pair(&db);
 	let operator = join_operator(&db);
-	let per_key = per_key_state_of(operator);
+	let per_key = State::PerGroup(operator);
 	assert!(
-		state_keys(&db, &per_key) > 0,
+		state_keys(&db, per_key) > 0,
 		"precondition: live rows must report state; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 
 	advance_past_the_seal(&db);
 
-	let remaining = await_state_keys(&db, &per_key, 0, TIMEOUT);
+	let remaining = await_state_keys(&db, per_key, 0, TIMEOUT);
 	assert_eq!(
 		remaining,
 		0,
 		"a fully sealed join must hold nothing in any per-key keyspace; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(&db, operator)
 	);
 	assert_only_bounded_bookkeeping_survives(&db, operator, 2);
 }
@@ -227,7 +195,7 @@ fn a_row_still_inside_its_forget_keeps_its_state_through_a_forget_pass() {
 		survivors,
 		1,
 		"the two sealed rows must be forgotten and the newest one spared; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 }
 
@@ -245,19 +213,19 @@ fn an_updated_left_row_pushes_its_seal_out_and_outlives_the_tick_that_sealed_its
 		await_state_keys(&db, RIGHT_ROWS, 0, TIMEOUT),
 		0,
 		"precondition: the right row's own seal fell due on this tick; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		state_keys(&db, LEFT_ROWS),
 		1,
 		"the re-armed left row must outlive the tick that sealed the right row; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		state_keys(&db, ANCHORED_KEYS),
 		1,
 		"and the key must keep the anchor the update pushed out; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 50 }"), 1, "and the update must have reached the view");
 }
@@ -311,18 +279,18 @@ fn a_delete_after_the_seal_frees_no_further_state() {
 	sealing_left_join(&db);
 	fill_one_pair(&db);
 	let operator = join_operator(&db);
-	let per_key = per_key_state_of(operator);
+	let per_key = State::PerGroup(operator);
 	advance_past_the_seal(&db);
-	await_state_keys(&db, &per_key, 0, TIMEOUT);
+	await_state_keys(&db, per_key, 0, TIMEOUT);
 
 	db.command("DELETE app::lhs FILTER { id == 1 }");
 	db.await_all_flows(TIMEOUT);
 
 	assert_eq!(
-		state_keys(&db, &per_key),
+		state_keys(&db, per_key),
 		0,
 		"a sealed join must stay empty through a delete it cannot translate; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_only_bounded_bookkeeping_survives(&db, operator, 2);
 }
@@ -358,13 +326,13 @@ fn removing_a_source_row_before_its_seal_takes_its_state_and_its_published_row()
 		await_state_keys(&db, LEFT_ROWS, 0, TIMEOUT),
 		0,
 		"the removed left row must take its own state with it; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		state_keys(&db, RIGHT_ROWS),
 		1,
 		"only the surviving right row may still be held; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(db.row_count("FROM app::j"), 0, "and the removed left row must take the joined row with it");
 }
@@ -386,13 +354,13 @@ fn a_right_side_match_never_extends_the_left_rows_anchor() {
 		await_state_keys(&db, LEFT_ROWS, 0, TIMEOUT),
 		0,
 		"the left anchor must still name the left row's own write one second in; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(
 		state_keys(&db, RIGHT_ROWS),
 		1,
 		"and the right row, armed ten seconds in, must be untouched; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 7 }"), 1, "and the joined row it published is immutable");
 }
@@ -416,10 +384,10 @@ fn an_unmatched_left_row_publishes_none_on_the_right_and_seals_like_any_other() 
 	advance_past_the_seal(&db);
 
 	assert_eq!(
-		await_state_keys(&db, &per_key_state_of(operator), 0, TIMEOUT),
+		await_state_keys(&db, State::PerGroup(operator), 0, TIMEOUT),
 		0,
 		"an unmatched left row must be forgotten exactly like a matched one; surface now: {:?}",
-		db.query(&state_of(operator))
+		surface_of(&db, operator)
 	);
 	assert_eq!(
 		db.row_count("FROM app::j FILTER { lv == 5 }"),
@@ -470,13 +438,8 @@ fn a_left_join_without_a_seal_keeps_every_row_addressable_forever() {
 		await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT),
 		1,
 		"an unsealed join must keep its left row addressable; surface now: {:?}",
-		db.query(SURFACE)
+		surface(&db)
 	);
-	assert_eq!(
-		state_keys(&db, ANCHORED_KEYS),
-		0,
-		"an unsealed join arms nothing; surface now: {:?}",
-		db.query(SURFACE)
-	);
+	assert_eq!(state_keys(&db, ANCHORED_KEYS), 0, "an unsealed join arms nothing; surface now: {:?}", surface(&db));
 	assert_eq!(db.row_count("FROM keep::j FILTER { lv == 50 }"), 1, "and its rows stay updatable indefinitely");
 }

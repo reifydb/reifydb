@@ -64,11 +64,6 @@ pub enum SamplerMessage {
 	Tick {
 		ack: Option<Reply<()>>,
 	},
-	Push {
-		domain: MetricsDomain,
-		surface: Surface,
-		rows: Vec<MetricsRow>,
-	},
 }
 
 pub struct MetricsSamplerActor {
@@ -288,11 +283,6 @@ impl Actor for MetricsSamplerActor {
 					ack.send(());
 				}
 			}
-			SamplerMessage::Push {
-				domain,
-				surface,
-				rows,
-			} => state.accumulator.push(domain, surface, rows),
 		}
 		Directive::Continue
 	}

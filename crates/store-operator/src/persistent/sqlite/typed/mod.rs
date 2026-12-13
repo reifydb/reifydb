@@ -239,26 +239,23 @@ pub fn get<K: Keyspace>(
 	out
 }
 
-pub fn sizes_batch<K: Keyspace>(
+pub fn exists_batch<K: Keyspace>(
 	conn: &Connection,
 	operator: OperatorId,
 	keys: &[K::GroupedKey],
-) -> Vec<(K::GroupedKey, u64)> {
+) -> Vec<K::GroupedKey> {
 	let mut out = Vec::with_capacity(keys.len());
 	for chunk in keys.chunks(READ_CHUNK) {
-		let sql = sql::<K>(Statement::Sizes(chunk.len()), operator, None);
+		let sql = sql::<K>(Statement::Exists(chunk.len()), operator, None);
 		let mut params = Vec::with_capacity(chunk.len() * K::columns().len());
 		for key in chunk {
 			params.extend(K::bind_key(key));
 		}
-		let mut stmt = conn.prepare_cached(&sql).expect("operator state batch sizes could not be prepared");
-		let mut rows = stmt.query(params_from_iter(params)).expect("operator state batch sizes failed");
-		while let Some(row) = rows.next().expect("operator state batch sizes row failed") {
-			let key = K::read_key(row, 0)
-				.expect("an operator state row does not decode as its own key layout");
-			let size: Option<i64> =
-				row.get(K::columns().len()).expect("operator state payload size could not be read");
-			out.push((key, size.expect("operator state payload is not a blob") as u64));
+		let mut stmt = conn.prepare_cached(&sql).expect("operator state existence could not be prepared");
+		let mut rows = stmt.query(params_from_iter(params)).expect("operator state existence check failed");
+		while let Some(row) = rows.next().expect("operator state existence row failed") {
+			out.push(K::read_key(row, 0)
+				.expect("an operator state row does not decode as its own key layout"));
 		}
 	}
 	out
@@ -353,16 +350,6 @@ pub fn range_in<K: Keyspace>(
 	out
 }
 
-pub fn census<K: Keyspace>(conn: &Connection, operator: OperatorId) -> (u64, u64) {
-	let sql = sql::<K>(Statement::Census, operator, None);
-	let mut stmt = conn.prepare_cached(&sql).expect("operator state census could not be prepared");
-	let (keys, bytes, foreign): (i64, i64, i64) = stmt
-		.query_row([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-		.expect("operator state census failed");
-	assert_eq!(foreign, 0, "operator state payload is not a blob");
-	(keys as u64, bytes as u64)
-}
-
 pub fn clear<K: Keyspace>(txn: &Transaction, operator: OperatorId) {
 	txn.prepare_cached(&sql::<K>(Statement::Clear, operator, None))
 		.expect("operator state drop could not be prepared")
@@ -370,23 +357,13 @@ pub fn clear<K: Keyspace>(txn: &Transaction, operator: OperatorId) {
 		.expect("operator state drop failed");
 }
 
-pub fn forget_group<K: Keyspace>(txn: &Transaction, operator: OperatorId, group: GroupId) -> (u64, u64) {
-	let statement = format!(
-		r#"DELETE FROM "{}" WHERE "{}" = ?1 RETURNING LENGTH("bytes")"#,
-		table_of(K::NAME, operator),
-		group_column::<K>().name
-	);
-	let mut statement = txn.prepare_cached(&statement).expect("operator state group forget could not be prepared");
-	let mut rows = statement
-		.query(params_from_iter(bind_groups::<K>(from_ref(&group))))
+pub fn forget_group<K: Keyspace>(txn: &Transaction, operator: OperatorId, group: GroupId) {
+	let statement =
+		format!(r#"DELETE FROM "{}" WHERE "{}" = ?1"#, table_of(K::NAME, operator), group_column::<K>().name);
+	txn.prepare_cached(&statement)
+		.expect("operator state group forget could not be prepared")
+		.execute(params_from_iter(bind_groups::<K>(from_ref(&group))))
 		.expect("operator state group forget failed");
-	let (mut keys, mut value_bytes) = (0u64, 0u64);
-	while let Some(row) = rows.next().expect("operator state group forget failed") {
-		let length: i64 = row.get(0).expect("operator state payload size could not be read");
-		keys += 1;
-		value_bytes += length as u64;
-	}
-	(keys, value_bytes)
 }
 
 pub fn occupied<K: Keyspace>(conn: &Connection, operator: OperatorId) -> bool {

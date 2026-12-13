@@ -5,7 +5,6 @@ use std::cmp::Reverse;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_value::{
-	byte_size::ByteSize,
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
@@ -67,7 +66,7 @@ pub fn sweep_order(groups: &[GroupId]) -> Vec<GroupId> {
 pub trait StateStore {
 	fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError>;
 
-	fn state_classify(&mut self, _key: &GroupStateKey, _pre: Option<ByteSize>) {}
+	fn state_classify(&mut self, _key: &GroupStateKey, _exists: bool) {}
 
 	fn state_forgets_groups(&self) -> bool {
 		false

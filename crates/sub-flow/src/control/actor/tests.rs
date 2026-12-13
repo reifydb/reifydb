@@ -106,6 +106,16 @@ struct Harness {
 	health: FlowHealthRegistry,
 }
 
+fn held_rows(store: &OperatorStore) -> usize {
+	store.stored_operators()
+		.unwrap()
+		.into_iter()
+		.map(|operator| {
+			store.walk(OperatorStateKey::node_range(operator), WalkStep::of(64)).map(Result::unwrap).count()
+		})
+		.sum()
+}
+
 fn harness() -> Harness {
 	harness_with(
 		"CREATE TABLE app::t { id: int32 }",
@@ -1449,12 +1459,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 	assert_eq!(h.await_position(target, seconds(5)), Some(target));
 
 	assert!(
-		h.substrate
-			.operators
-			.as_ref()
-			.expect("the harness substrate carries an operator store")
-			.total_bytes()
-			.unwrap() > ByteSize::ZERO,
+		held_rows(h.substrate.operators.as_ref().expect("the harness substrate carries an operator store")) > 0,
 		"the aggregate's operator state must land in the shared operator store"
 	);
 
@@ -1499,7 +1504,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 		WriteTracker::detached(),
 	);
 	let operators2 = substrate2.operators.clone().expect("the test substrate carries an operator store");
-	assert_eq!(operators2.total_bytes().unwrap(), ByteSize::ZERO, "the restarted operator store starts empty");
+	assert_eq!(held_rows(&operators2), 0, "the restarted operator store starts empty");
 	let committer2 = Committer::new(
 		h.engine.clone(),
 		h.tracker.clone(),
@@ -1566,10 +1571,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 	);
 	let reported = reports.try_recv();
 	assert!(reported.is_err(), "an empty operator store at boot must not poison the flow: {reported:?}");
-	assert!(
-		operators2.total_bytes().unwrap() > ByteSize::ZERO,
-		"the restarted flow must rebuild its state in its own operator store"
-	);
+	assert!(held_rows(&operators2) > 0, "the restarted flow must rebuild its state in its own operator store");
 	drop(actor2);
 }
 

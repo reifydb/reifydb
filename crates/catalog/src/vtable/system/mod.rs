@@ -28,7 +28,6 @@ pub mod handlers;
 pub mod identities;
 pub mod identity_attribute_values;
 pub mod identity_attributes;
-pub mod metrics;
 pub mod migrations;
 pub mod namespaces;
 pub mod operator_libary;

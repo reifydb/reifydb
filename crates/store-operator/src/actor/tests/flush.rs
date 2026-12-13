@@ -26,6 +26,8 @@ use reifydb_core::{
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size::StaticFilterSize,
+	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
 	actor::{
@@ -51,8 +53,8 @@ use crate::{
 	persistent::{PersistentTier, filter::OperatorStateKeySource, sqlite::SqlitePersistent},
 	range::{OperatorRangeConfig, OperatorRangeTier},
 	resident::{FILTER_KEYS, FLUSH_BUDGET_BYTES, FLUSH_INTERVAL, Resident, ResidentLimits},
-	store::{OperatorStore, census::OperatorCensus, tests::next_lsn},
-	types::{BufferedState, FlushBatch, LayeredPre, OperatorWrite, StagedWrite},
+	store::{OperatorStore, tests::next_lsn},
+	types::{BufferedState, FlushBatch, OperatorWrite, StagedWrite},
 };
 
 const OP_A: OperatorId = OperatorId(1);
@@ -108,7 +110,6 @@ fn set(buffer: &Resident, operator: OperatorId, key: EncodedKey, row: EncodedPod
 		&[OperatorWrite::Replace {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
-			pre_value_bytes: ByteSize::ZERO,
 			post: row,
 		}],
 		&[],
@@ -122,7 +123,6 @@ fn remove(buffer: &Resident, operator: OperatorId, key: EncodedKey) {
 		&[OperatorWrite::Remove {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
-			pre: LayeredPre::Absent,
 		}],
 		&[],
 		&[],
@@ -157,10 +157,9 @@ fn put(store: &OperatorStore, operator: OperatorId, key: EncodedKey, row: Encode
 		.pop()
 		.flatten()
 	{
-		Some(pre) => OperatorWrite::Replace {
+		Some(_) => OperatorWrite::Replace {
 			operator,
 			key: GroupStateKey::bound_unchecked(key),
-			pre_value_bytes: ByteSize::from_bytes(pre.bytes().len() as u64),
 			post: row,
 		},
 		None => OperatorWrite::Insert {
@@ -173,20 +172,10 @@ fn put(store: &OperatorStore, operator: OperatorId, key: EncodedKey, row: Encode
 }
 
 fn erase(store: &OperatorStore, operator: OperatorId, key: &EncodedKey) {
-	let pre = match store
-		.state_get(operator, &[GroupStateKey::bound_unchecked(key.clone())])
-		.unwrap()
-		.pop()
-		.flatten()
-	{
-		Some(row) => LayeredPre::Present(ByteSize::from_bytes(row.bytes().len() as u64)),
-		None => LayeredPre::Absent,
-	};
 	store.apply_batch_with_checkpoints(
 		&[OperatorWrite::Remove {
 			operator,
 			key: GroupStateKey::bound_unchecked(key.clone()),
-			pre,
 		}],
 		&[],
 		&[],
@@ -1102,11 +1091,10 @@ fn a_key_staged_before_a_rebuild_and_persisted_after_its_commit_is_in_the_commit
 		let filter = filter.clone();
 		let storage = storage.clone();
 		buffer.set_persist_interlock(Box::new(move || {
-			let source = OperatorStateKeySource::new(
-				tier(&storage),
-				Arc::new(OperatorCensus::seeded(&tier(&storage)).unwrap()),
-			);
-			let mut driver = RebuildDriver::new(filter.clone(), Box::new(source), FilterConfig::default());
+			let source = OperatorStateKeySource::new(tier(&storage));
+			let size = Arc::new(StaticFilterSize::new(SizeKeys::new(1_024)));
+			let mut driver =
+				RebuildDriver::new(filter.clone(), Box::new(source), size, FilterConfig::default());
 			while driver.step().unwrap() != DriverProgress::Committed {}
 		}));
 	}

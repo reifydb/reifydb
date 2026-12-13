@@ -16,6 +16,7 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
 
@@ -24,7 +25,7 @@ use crate::types::{DropMarker, StagedWrite};
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{Applied, FlushBatch, OperatorBatch, OperatorStateCensus},
+	types::{Applied, FlushBatch, OperatorBatch},
 };
 
 impl Persistent for PersistentTier {
@@ -120,45 +121,25 @@ impl Page for PersistentTier {
 }
 
 impl Measure for PersistentTier {
-	fn state_sizes<Q: Borrow<GroupStateKey>>(
+	fn state_exists<Q: Borrow<GroupStateKey>>(
 		&self,
 		operator: OperatorId,
 		keys: &[Q],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
+	) -> Result<Vec<bool>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(vec![None; keys.len()]),
-			PersistentTier::Memory(memory) => Measure::state_sizes(memory, operator, keys),
-			PersistentTier::Testing(testing) => Measure::state_sizes(testing, operator, keys),
+			PersistentTier::Absent => Ok(vec![false; keys.len()]),
+			PersistentTier::Memory(memory) => Measure::state_exists(memory, operator, keys),
+			PersistentTier::Testing(testing) => Measure::state_exists(testing, operator, keys),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
 				let refs: Vec<&EncodedKey> = keys.iter().map(|key| key.borrow().as_encoded()).collect();
-				storage.state_sizes(operator, &refs)
+				storage.state_exists(operator, &refs)
 			}
-		}
-	}
-
-	fn bytes(&self, operator: OperatorId) -> Result<ByteSize, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(ByteSize::ZERO),
-			PersistentTier::Memory(memory) => Measure::bytes(memory, operator),
-			PersistentTier::Testing(testing) => Measure::bytes(testing, operator),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.bytes(operator),
 		}
 	}
 }
 
 impl Enumerate for PersistentTier {
-	fn census(&self) -> Result<Vec<OperatorStateCensus>, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(Vec::new()),
-			PersistentTier::Memory(memory) => Enumerate::census(memory),
-			PersistentTier::Testing(testing) => Enumerate::census(testing),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.census(),
-		}
-	}
-
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		match self {
 			PersistentTier::Absent => Ok(Vec::new()),
@@ -285,11 +266,10 @@ impl Apply for PersistentTier {
 			PersistentTier::Sqlite(storage) => {
 				let rows = batch.writes.len();
 				let bytes = written_bytes(batch);
-				let forgotten = storage.flush_batch(batch);
+				storage.flush_batch(batch);
 				Ok(Applied {
 					rows,
 					bytes,
-					forgotten,
 				})
 			}
 		}

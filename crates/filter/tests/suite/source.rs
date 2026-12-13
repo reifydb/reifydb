@@ -28,10 +28,6 @@ impl KeyFilterSource for VecSource {
 		"vec"
 	}
 
-	fn estimated_len(&self) -> u64 {
-		self.hashes.len() as u64
-	}
-
 	fn restart(&mut self) {
 		self.pos = 0;
 	}
@@ -150,14 +146,9 @@ fn empty_source_exhausts_on_the_very_first_slice() {
 }
 
 #[test]
-fn source_reports_its_own_key_count_and_label() {
-	// estimated_len sizes the next filter and detects drift, so it tracks the source's real
-	// contents rather than the number of keys already scanned.
-	let mut source = VecSource::new(vec![1, 2, 3, 4]);
-	assert_eq!(source.estimated_len(), 4);
-
-	source.next_slice(2).unwrap();
-	assert_eq!(source.estimated_len(), 4);
+fn source_reports_its_own_label() {
+	// The label names the filter in logs and panics, so it must be the source's own.
+	let source = VecSource::new(vec![1, 2, 3, 4]);
 
 	assert_eq!(source.name(), "vec");
 }

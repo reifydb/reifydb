@@ -8,6 +8,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	adaptive::{AdaptiveKeyFilter, RebuildHandle},
 	config::FilterConfig,
+	size::FilterSize,
 	source::KeyFilterSource,
 };
 
@@ -22,15 +23,22 @@ pub enum DriverProgress {
 pub struct RebuildDriver {
 	filter: Arc<AdaptiveKeyFilter>,
 	source: Box<dyn KeyFilterSource>,
+	size: Arc<dyn FilterSize>,
 	config: FilterConfig,
 	rebuild: Option<RebuildHandle>,
 }
 
 impl RebuildDriver {
-	pub fn new(filter: Arc<AdaptiveKeyFilter>, source: Box<dyn KeyFilterSource>, config: FilterConfig) -> Self {
+	pub fn new(
+		filter: Arc<AdaptiveKeyFilter>,
+		source: Box<dyn KeyFilterSource>,
+		size: Arc<dyn FilterSize>,
+		config: FilterConfig,
+	) -> Self {
 		Self {
 			filter,
 			source,
+			size,
 			config,
 			rebuild: None,
 		}
@@ -48,25 +56,14 @@ impl RebuildDriver {
 	}
 
 	fn evaluate(&mut self) -> DriverProgress {
-		let source_len = self.source.estimated_len();
-		if !self.filter.is_enabled() {
-			return self.begin(source_len);
-		}
-
-		let metrics = self.filter.metrics();
-		if metrics.fill_ratio > self.config.fill_trigger {
-			return self.begin(source_len);
-		}
-		if source_len > 0 && (metrics.estimated_keys as f64) > (source_len as f64) * self.config.drift_trigger {
-			return self.begin(source_len);
+		if !self.filter.is_enabled() || self.filter.metrics().fill_ratio > self.config.fill_trigger {
+			return self.begin();
 		}
 		DriverProgress::Idle
 	}
 
-	fn begin(&mut self, source_len: u64) -> DriverProgress {
-		let size = (((source_len as f64) * self.config.size_headroom) as u64)
-			.max(self.config.size_keys_min.keys());
-		self.rebuild = Some(self.filter.begin_rebuild(size));
+	fn begin(&mut self) -> DriverProgress {
+		self.rebuild = Some(self.filter.begin_rebuild(self.size.size_keys().keys()));
 		self.source.restart();
 		DriverProgress::Started
 	}

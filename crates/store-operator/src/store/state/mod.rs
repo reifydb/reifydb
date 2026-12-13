@@ -25,7 +25,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_filter::adaptive::FilterMetrics;
-use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
@@ -65,12 +64,15 @@ impl OperatorStore {
 		}
 	}
 
-	pub fn state_sizes(
-		&self,
-		probes: &[(OperatorId, GroupStateKey)],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
+	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
 		match self {
-			OperatorStore::Standard(store) => store.state_sizes(probes),
+			OperatorStore::Standard(store) => store.state_exists(probes),
+		}
+	}
+
+	pub fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
+		match self {
+			OperatorStore::Standard(store) => store.stored_operators(),
 		}
 	}
 
@@ -122,11 +124,6 @@ impl OperatorStore {
 }
 
 #[cfg(reifydb_assertions)]
-fn value_bytes(row: &EncodedPodRow) -> ByteSize {
-	ByteSize::from_bytes(row.bytes().len() as u64)
-}
-
-#[cfg(reifydb_assertions)]
 fn verify_group_scope(writes: &[OperatorWrite]) {
 	for write in writes {
 		let key = match write {
@@ -159,13 +156,9 @@ fn verify_group_scope(writes: &[OperatorWrite]) {
 	}
 }
 
-enum SizeProbe {
-	Known(Option<ByteSize>),
+enum PresenceProbe {
+	Known(bool),
 	Persistent,
-}
-
-fn row_size(row: &EncodedPodRow) -> ByteSize {
-	ByteSize::from_bytes(row.bytes().len() as u64)
 }
 
 fn run_of(write: &OperatorWrite) -> (OperatorId, Discriminant<OperatorWrite>) {

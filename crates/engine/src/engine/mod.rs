@@ -15,13 +15,11 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	completeness::CompletenessWriterRef,
 	interceptor::CatalogCacheInterceptor,
-	metrics::storage::metrics::MetricsReader,
 	vtable::system::operator_libary::{OperatorLibrary, OperatorLibraryEventListener},
 };
 use reifydb_core::{actors::flow::FlowWriterRegistry, event::EventBus, interface::WithEventBus};
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 use reifydb_store_operator::store::OperatorStore;
-use reifydb_store_single::SingleStore;
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::{factory::InterceptorFactory, interceptors::Interceptors},
@@ -102,15 +100,6 @@ impl StandardEngine {
 		let listener = OperatorLibraryEventListener::new(operator_library.clone());
 		event_bus.register(listener);
 
-		let metrics_store = config
-			.ioc
-			.resolve::<SingleStore>()
-			.expect("SingleStore must be registered in IocContainer for metrics");
-		let metrics_reader = MetricsReader::new(
-			Arc::new(TransactionContext::system(config.runtime_context.clone())),
-			metrics_store,
-		);
-
 		let operator_state = config
 			.ioc
 			.resolve::<OperatorStore>()
@@ -166,7 +155,7 @@ impl StandardEngine {
 			single.clone(),
 		)));
 
-		let executor = Executor::new(catalog.clone(), config, operator_library.clone(), metrics_reader);
+		let executor = Executor::new(catalog.clone(), config, operator_library.clone());
 		event_bus.register(PlanCacheListener::new(executor.services().compiler.clone()));
 
 		Self(Arc::new(Inner {

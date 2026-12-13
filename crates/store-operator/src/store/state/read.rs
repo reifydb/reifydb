@@ -30,7 +30,6 @@ use reifydb_core::{
 	},
 	metrics::scan::{record_dead_entries, record_page_request},
 };
-use reifydb_value::byte_size::ByteSize;
 use tracing::{Span, field::Empty, instrument, warn};
 
 use crate::{
@@ -45,24 +44,21 @@ use crate::{
 			keyspace::{GroupKeyspacePager, PlanScan, keyspaces_of},
 			persistent::PersistentPager,
 		},
-		state::{STATE_LAST_PAGE, SizeProbe, StateLastIter, buffered_rows, last::GroupBuffer, row_size},
+		state::{PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer},
 	},
 	types::{BufferedRange, BufferedState, OperatorBatch, Scan},
 };
 
 impl StandardOperatorStore {
-	#[instrument(name = "store::operator::state_sizes", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
-	pub fn state_sizes(
-		&self,
-		probes: &[(OperatorId, GroupStateKey)],
-	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
-		let mut sizes: Vec<Option<ByteSize>> = Vec::with_capacity(probes.len());
+	#[instrument(name = "store::operator::state_exists", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
+	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
+		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());
 		let mut residual: HashMap<OperatorId, (Vec<usize>, Vec<&GroupStateKey>)> = HashMap::new();
 		for (index, (operator, key)) in probes.iter().enumerate() {
-			match self.resolve_size(*operator, key.as_encoded()) {
-				SizeProbe::Known(size) => sizes.push(size),
-				SizeProbe::Persistent => {
-					sizes.push(None);
+			match self.resolve_presence(*operator, key.as_encoded()) {
+				PresenceProbe::Known(exists) => existed.push(exists),
+				PresenceProbe::Persistent => {
+					existed.push(false);
 					let (indexes, keys) = residual.entry(*operator).or_default();
 					indexes.push(index);
 					keys.push(key);
@@ -70,32 +66,32 @@ impl StandardOperatorStore {
 			}
 		}
 		if self.persistent.is_absent() {
-			return Ok(sizes);
+			return Ok(existed);
 		}
 		for (operator, (indexes, keys)) in residual {
-			for (index, size) in indexes.into_iter().zip(self.persistent.state_sizes(operator, &keys)?) {
-				sizes[index] = size;
+			for (index, exists) in indexes.into_iter().zip(self.persistent.state_exists(operator, &keys)?) {
+				existed[index] = exists;
 			}
 		}
-		Ok(sizes)
+		Ok(existed)
 	}
 
-	fn resolve_size(&self, operator: OperatorId, key: &EncodedKey) -> SizeProbe {
+	fn resolve_presence(&self, operator: OperatorId, key: &EncodedKey) -> PresenceProbe {
 		match self.resident.lookup_state(operator, key) {
-			BufferedState::Row(row) => return SizeProbe::Known(Some(row_size(&row))),
-			BufferedState::Tombstone | BufferedState::Dropped => return SizeProbe::Known(None),
+			BufferedState::Row(_) => return PresenceProbe::Known(true),
+			BufferedState::Tombstone | BufferedState::Dropped => return PresenceProbe::Known(false),
 			BufferedState::Absent => {}
 		}
 		if self.persistent.is_absent() {
-			return SizeProbe::Known(None);
+			return PresenceProbe::Known(false);
 		}
 		if let Some(authoritative) = self.range.lookup(operator, key) {
-			return SizeProbe::Known(authoritative.as_ref().map(row_size));
+			return PresenceProbe::Known(authoritative.is_some());
 		}
 		if self.resident.never_persisted(operator, key) {
-			return SizeProbe::Known(None);
+			return PresenceProbe::Known(false);
 		}
-		SizeProbe::Persistent
+		PresenceProbe::Persistent
 	}
 
 	#[instrument(name = "store::operator::state_get", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
@@ -241,6 +237,15 @@ impl StandardOperatorStore {
 			items,
 			has_more,
 		})
+	}
+
+	#[instrument(name = "store::operator::stored_operators", level = "debug", skip(self))]
+	pub fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
+		let mut operators = self.resident.shared().operators();
+		operators.extend(self.persistent.operators()?);
+		operators.sort_unstable();
+		operators.dedup();
+		Ok(operators)
 	}
 
 	pub(crate) fn occupied_keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {

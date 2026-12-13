@@ -11,7 +11,6 @@ mod shared;
 pub mod batch;
 pub mod bucket;
 
-mod census;
 mod checkpoint;
 pub mod slot;
 mod state;
@@ -51,7 +50,6 @@ use crate::{
 	persistent::PersistentTier,
 	range::{OperatorRangeTier, RangeSink},
 	resident::slot::{Slot, SlotInner},
-	store::census::OperatorCensus,
 	types::{DropMarker, FlushBatch, OperatorWrite, StagedWrite},
 };
 
@@ -184,7 +182,6 @@ pub struct Shared {
 	flusher: Mutex<()>,
 	accounting: RwLock<()>,
 	sinks: OnceLock<OperatorSinks>,
-	census: OnceLock<Arc<OperatorCensus>>,
 	budget: Arc<MemoryBudget>,
 	entries: AtomicU64,
 	tombstones: AtomicU64,
@@ -266,10 +263,6 @@ impl Resident {
 
 	pub fn attach_evictor(&self, evictor: Waker<EvictMessage>) {
 		*self.shared.evictor.lock() = Some(evictor);
-	}
-
-	pub(crate) fn attach_census(&self, census: Arc<OperatorCensus>) {
-		let _ = self.shared.census.set(census);
 	}
 
 	pub fn attach_sinks(

@@ -11,25 +11,21 @@ use reifydb_value::value::{
 };
 use smallvec::SmallVec;
 
-use super::{MetricKey, MetricStorageKey, TaggedKey};
+use super::TaggedKey;
 use crate::{
-	interface::{
-		catalog::{
-			config::ConfigKey,
-			flow::{FlowEdgeId, FlowId, OperatorId},
-			id::{
-				buffer::{QueueId, RingBufferId, SeriesId},
-				column::{ColumnBlockId, ColumnId, ColumnPropertyId},
-				connector::{BindingId, SinkId, SourceId},
-				index::{IndexId, PrimaryKeyId, SequenceId},
-				object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
-				routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId},
-			},
-			metrics::MetricsId,
-			object::ObjectId,
-			storage::StorageId,
+	interface::catalog::{
+		config::ConfigKey,
+		flow::{FlowEdgeId, FlowId, OperatorId},
+		id::{
+			buffer::{QueueId, RingBufferId, SeriesId},
+			column::{ColumnBlockId, ColumnId, ColumnPropertyId},
+			connector::{BindingId, SinkId, SourceId},
+			index::{IndexId, PrimaryKeyId, SequenceId},
+			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId},
 		},
-		store::Tier,
+		object::ObjectId,
+		storage::StorageId,
 	},
 	key::{
 		any::field::{Field, KeyFields, RawEncoding},
@@ -139,7 +135,6 @@ fn test_cross_kind_order_reverses_the_discriminant() {
 			storage: StorageId::table(1),
 			row: RowNumber(1),
 		}),
-		probe(MetricStorageKey::new(Tier::Buffer, MetricsId::System)),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(1))),
 		probe(PartitionedSortedViewRowKey::new(
 			StorageId::view(1),
@@ -212,15 +207,6 @@ fn test_dictionary_entry_hash_sorts_ascending() {
 		probe(dictionary_entry(2, 0xFF)),
 		probe(dictionary_entry(1, 0x00)),
 		probe(dictionary_entry(1, 0x01)),
-	]);
-}
-
-#[test]
-fn test_metric_storage_keys_sort_in_ascending_key_order() {
-	assert_ascending(&[
-		probe(MetricStorageKey::new(Tier::Persistent, MetricsId::System)),
-		probe(MetricStorageKey::new(Tier::Buffer, MetricsId::System)),
-		probe(MetricStorageKey::new(Tier::Buffer, MetricsId::Object(ObjectId::table(1)))),
 	]);
 }
 
@@ -346,8 +332,6 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 			SortRun::new([0x10u8]),
 			RowNumber(1),
 		)),
-		probe(MetricStorageKey::new(Tier::Buffer, MetricsId::System)),
-		probe(MetricStorageKey::new(Tier::Persistent, MetricsId::System)),
 		probe(SystemVersionKey {
 			version: SystemVersion::Storage,
 		}),
@@ -624,16 +608,6 @@ fn every_hand_written_key_projects_to_the_order_its_encoder_produces() {
 		],
 		"PartitionedSortedViewRowKey",
 	);
-	assert_projection_matches_bytes(
-		vec![
-			probe(MetricStorageKey::new(Tier::Buffer, MetricsId::System)),
-			probe(MetricStorageKey::new(Tier::Persistent, MetricsId::System)),
-			probe(MetricStorageKey::new(Tier::Buffer, MetricsId::Object(ObjectId::table(1)))),
-			probe(MetricStorageKey::new(Tier::Buffer, MetricsId::Object(ObjectId::table(2)))),
-			probe(MetricStorageKey::new(Tier::Buffer, MetricsId::Object(ObjectId::view(1)))),
-		],
-		"MetricKey",
-	);
 }
 
 fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
@@ -740,7 +714,6 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			namespace: NamespaceId(42),
 			dictionary: DictionaryId(43),
 		}),
-		probe(MetricStorageKey::new(Tier::Persistent, MetricsId::Object(ObjectId::table(44)))),
 		probe(FlowVersionKey {
 			flow: FlowId(45),
 		}),
@@ -1043,13 +1016,7 @@ fn test_probes_cover_every_live_kind() {
 	let mut kinds: Vec<u8> = all_probes().iter().map(|(key, _)| key.kind() as u8).collect();
 	kinds.sort_unstable();
 	kinds.dedup();
-	assert_eq!(kinds.len(), 87);
-}
-
-#[test]
-fn test_metric_sub_families_decode_into_their_own_variant() {
-	let storage = MetricStorageKey::new(Tier::Persistent, MetricsId::System);
-	assert_eq!(TaggedKey::decode(&storage.encode()), Some(TaggedKey::Metric(MetricKey::Storage(storage))));
+	assert_eq!(kinds.len(), 86);
 }
 
 #[test]

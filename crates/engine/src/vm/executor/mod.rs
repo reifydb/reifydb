@@ -9,9 +9,7 @@ pub(crate) mod units;
 
 use std::{ops::Deref, sync::Arc};
 
-use reifydb_catalog::{
-	catalog::Catalog, metrics::storage::metrics::MetricsReader, vtable::system::operator_libary::OperatorLibrary,
-};
+use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::frame::Frame;
 use reifydb_core::{
@@ -20,7 +18,6 @@ use reifydb_core::{
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::compiler::CompilationResult;
-use reifydb_store_single::SingleStore;
 use reifydb_transaction::transaction::{
 	RqlExecutor, Transaction, command::CommandTransaction, deny_default::DenyDefault, query::QueryTransaction,
 };
@@ -61,13 +58,8 @@ impl Deref for Executor {
 }
 
 impl Executor {
-	pub fn new(
-		catalog: Catalog,
-		config: EngineConfig,
-		operator_library: OperatorLibrary,
-		metrics_reader: MetricsReader<SingleStore>,
-	) -> Self {
-		Self(Arc::new(Services::new(catalog, config, operator_library, metrics_reader)))
+	pub fn new(catalog: Catalog, config: EngineConfig, operator_library: OperatorLibrary) -> Self {
+		Self(Arc::new(Services::new(catalog, config, operator_library)))
 	}
 
 	pub fn services(&self) -> &Arc<Services> {

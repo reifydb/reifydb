@@ -91,12 +91,7 @@ impl Resident {
 			return false;
 		};
 		let batch = self.frozen_batch(frozen);
-		let applied = self
-			.persist(&batch)
-			.expect("operator state flush must persist; a dropped batch loses buffered rows");
-		if let Some(census) = self.shared.census.get() {
-			census.forget(&applied.forgotten);
-		}
+		self.persist(&batch).expect("operator state flush must persist; a dropped batch loses buffered rows");
 		{
 			let _staging = self.flush_guard();
 			self.settle(&batch);
@@ -169,10 +164,12 @@ impl Resident {
 		let Some(sinks) = self.shared.sinks.get() else {
 			return;
 		};
-		let Ok(census) = sinks.persistent.census() else {
-			return;
+		let operators = match sinks.persistent.operators() {
+			Ok(operators) => operators,
+			Err(StoreOperatorError::Closed) => return,
+			Err(err) => panic!("operator enumeration failed while arming the key filter: {err}"),
 		};
-		if self.shared.filter_decided.swap(true, Ordering::AcqRel) || !census.is_empty() {
+		if self.shared.filter_decided.swap(true, Ordering::AcqRel) || !operators.is_empty() {
 			return;
 		}
 		let handle = self.shared.filter.begin_rebuild(FILTER_KEYS);

@@ -13,8 +13,6 @@ use reifydb_core::{
 	},
 	key::operator::state::group::GroupId,
 };
-#[cfg(reifydb_assertions)]
-use reifydb_value::byte_size::ByteSize;
 use reifydb_value::reifydb_assertions;
 use reifydb_wal::lsn::Lsn;
 use tracing::{instrument, warn};
@@ -29,10 +27,7 @@ use crate::{
 	types::{DropMarker, OperatorWrite},
 };
 #[cfg(reifydb_assertions)]
-use crate::{
-	store::state::{value_bytes, verify_group_scope},
-	types::{BufferedState, LayeredPre},
-};
+use crate::{store::state::verify_group_scope, types::BufferedState};
 
 impl StandardOperatorStore {
 	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes), fields(write_count = writes.len(), checkpoint_count = checkpoints.len()))]
@@ -56,7 +51,6 @@ impl StandardOperatorStore {
 			self.invalidate_read_batch(writes);
 		}
 		self.occupancy.record(writes);
-		self.census.record(writes);
 		Ok(())
 	}
 
@@ -64,7 +58,6 @@ impl StandardOperatorStore {
 	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
 		self.resident.record_drop(DropMarker::OperatorState(operator));
 		self.occupancy.unregister(operator);
-		self.census.unregister(operator);
 		self.range.invalidate_operator(operator);
 		Ok(())
 	}
@@ -77,49 +70,39 @@ impl StandardOperatorStore {
 
 	#[cfg(reifydb_assertions)]
 	fn verify_classification(&self, writes: &[OperatorWrite]) {
-		let mut overlay: BTreeMap<(OperatorId, EncodedKey), Option<ByteSize>> = BTreeMap::new();
+		let mut overlay: BTreeMap<(OperatorId, EncodedKey), bool> = BTreeMap::new();
 		for write in writes {
-			let (operator, key, claimed, post) = match write {
+			let (operator, key, claimed, exists) = match write {
 				OperatorWrite::Insert {
 					operator,
 					key,
-					post,
-				} => (*operator, key, Some(None), Some(post)),
+					..
+				} => (*operator, key, Some(false), true),
 				OperatorWrite::Replace {
 					operator,
 					key,
-					pre_value_bytes,
-					post,
-				} => (*operator, key, Some(Some(*pre_value_bytes)), Some(post)),
+					..
+				} => (*operator, key, Some(true), true),
 				OperatorWrite::Remove {
 					operator,
 					key,
-					pre,
-				} => (
-					*operator,
-					key,
-					match pre {
-						LayeredPre::Absent => Some(None),
-						LayeredPre::Present(bytes) => Some(Some(*bytes)),
-					},
-					None,
-				),
+				} => (*operator, key, None, false),
 			};
 			let slot = (operator, key.as_encoded().clone());
-			let observed = match overlay.get(&slot) {
-				Some(pending) => *pending,
-				None => self.layered_pre_image(operator, key.as_encoded()).map(|row| value_bytes(&row)),
-			};
 			if let Some(claimed) = claimed {
+				let observed = match overlay.get(&slot) {
+					Some(pending) => *pending,
+					None => self.layered_pre_image(operator, key.as_encoded()).is_some(),
+				};
 				assert_eq!(
 					claimed, observed,
-					"operator {} classified a write against a pre-image the store does not hold; the \
-					 census is delta arithmetic over that claim, so a wrong one drifts the bucket \
-					 until the next restart",
+					"operator {} classified a write against a pre-image the store does not hold; an \
+					 insert over a stored row lets a later remove skip its tombstone, so the row \
+					 comes back",
 					operator.0
 				);
 			}
-			overlay.insert(slot, post.map(value_bytes));
+			overlay.insert(slot, exists);
 		}
 	}
 

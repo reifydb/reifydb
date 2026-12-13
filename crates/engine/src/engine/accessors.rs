@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::HashMap,
-	sync::{Arc, atomic::Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 use reifydb_core::{
@@ -14,7 +11,6 @@ use reifydb_core::{
 	error::diagnostic::engine::read_only_rejection,
 	event::Event,
 	flow::operator::OperatorDef,
-	interface::catalog::flow::OperatorId,
 	util::ioc::IocContainer,
 };
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorSpawner};
@@ -133,26 +129,6 @@ impl StandardEngine {
 	#[inline]
 	pub fn operator_store(&self) -> &OperatorLibrary {
 		&self.operator_library
-	}
-
-	pub fn apply_operator_names(
-		&self,
-		txn: &mut Transaction<'_>,
-	) -> Result<HashMap<OperatorId, String>, ValueError> {
-		let mut names = HashMap::new();
-		for dag in self.catalog.list_flow_dags_asc(txn)? {
-			for id in dag.get_operator_ids() {
-				if let Some(node) = dag.get_operator(&id)
-					&& let OperatorDef::Apply {
-						operator: name,
-						..
-					} = &node.ty
-				{
-					names.insert(id, name.clone());
-				}
-			}
-		}
-		Ok(names)
 	}
 
 	pub fn saved_lookup_floor(&self) -> Result<Option<CommitVersion>, ValueError> {

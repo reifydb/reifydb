@@ -12,10 +12,7 @@ use reifydb_codec::{
 	key::{encode_u8, encoded::EncodedKey},
 	row::bytes::EncodedBytes,
 };
-use reifydb_value::{
-	byte_size::ByteSize,
-	value::{partition::Partition, row_number::RowNumber},
-};
+use reifydb_value::value::{partition::Partition, row_number::RowNumber};
 
 use crate::{delta::RemoveVisibility, interface::catalog::id::buffer::QueueId, key::tag::KeyTag};
 
@@ -41,7 +38,7 @@ pub struct Pending {
 	state: BTreeMap<EncodedKey, PendingWrite>,
 	entries: Vec<(EncodedKey, PendingWrite)>,
 	index: BTreeMap<EncodedKey, usize>,
-	pre: BTreeMap<EncodedKey, Option<ByteSize>>,
+	pre: BTreeMap<EncodedKey, bool>,
 	queue_items: Vec<PendingQueueItem>,
 	below: Vec<Pending>,
 	below_index: BTreeMap<EncodedKey, usize>,
@@ -105,11 +102,11 @@ impl Pending {
 		&self.queue_items
 	}
 
-	pub fn classify(&mut self, key: EncodedKey, pre: Option<ByteSize>) {
-		self.pre.entry(key).or_insert(pre);
+	pub fn classify(&mut self, key: EncodedKey, exists: bool) {
+		self.pre.entry(key).or_insert(exists);
 	}
 
-	pub fn pre_at(&self, key: &EncodedKey) -> Option<Option<ByteSize>> {
+	pub fn pre_at(&self, key: &EncodedKey) -> Option<bool> {
 		self.pre.get(key).copied()
 	}
 

@@ -3,11 +3,7 @@
 
 use reifydb_core::{
 	actors::metrics::MetricsMessage,
-	event::{
-		EventListener,
-		lifecycle::VersionEpochSampledEvent,
-		metric::{MultiCommittedEvent, MultiSweptEvent, RequestExecutedEvent},
-	},
+	event::{EventListener, lifecycle::VersionEpochSampledEvent, metric::RequestExecutedEvent},
 };
 use reifydb_runtime::actor::mailbox::ActorRef;
 
@@ -27,44 +23,6 @@ impl RequestMetricsEventListener {
 impl EventListener<RequestExecutedEvent> for RequestMetricsEventListener {
 	fn on(&self, event: &RequestExecutedEvent) {
 		let _ = self.actor_ref.send(MetricsMessage::RequestExecuted(event.clone()));
-	}
-}
-
-#[derive(Clone)]
-pub struct MultiCommittedListener {
-	actor_ref: ActorRef<MetricsMessage>,
-}
-
-impl MultiCommittedListener {
-	pub fn new(actor_ref: ActorRef<MetricsMessage>) -> Self {
-		Self {
-			actor_ref,
-		}
-	}
-}
-
-impl EventListener<MultiCommittedEvent> for MultiCommittedListener {
-	fn on(&self, event: &MultiCommittedEvent) {
-		let _ = self.actor_ref.send(MetricsMessage::MultiCommitted(event.clone()));
-	}
-}
-
-#[derive(Clone)]
-pub struct MultiSweptListener {
-	actor_ref: ActorRef<MetricsMessage>,
-}
-
-impl MultiSweptListener {
-	pub fn new(actor_ref: ActorRef<MetricsMessage>) -> Self {
-		Self {
-			actor_ref,
-		}
-	}
-}
-
-impl EventListener<MultiSweptEvent> for MultiSweptListener {
-	fn on(&self, event: &MultiSweptEvent) {
-		let _ = self.actor_ref.send(MetricsMessage::MultiSwept(event.clone()));
 	}
 }
 
