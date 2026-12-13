@@ -2,9 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	Clock, IdentityId, MockClock, RuntimeConfig,
+	IdentityId, MockClock,
 	catalog::find_token_by_value,
-	embedded,
 	sub_task::{
 		context::TaskContext,
 		task::{TaskExecutor, TaskWork},
@@ -18,12 +17,7 @@ use reifydb_test_harness::auth::{AuthResponseAssert, password_credentials};
 const AUTH_CLEANUP: &str = "auth-cleanup";
 
 fn db_with_session_ttl(mock: &MockClock, ttl: &str) -> TestDb {
-	let config = RuntimeConfig {
-		clock: Clock::Mock(mock.clone()),
-		..Default::default()
-	};
-
-	let db = TestDb::from(embedded::memory().with_runtime_config(config).build().unwrap());
+	let db = TestDb::builder().mock_clock(mock.clone()).memory(|builder| builder);
 	db.admin(&format!("CREATE AUTHENTICATION METHOD password WITH {{ ttl: {ttl} }}"));
 	db
 }
@@ -47,7 +41,7 @@ fn token_row_exists(db: &TestDb, token: &str) -> bool {
 #[test]
 fn test_auth_cleanup_task_is_registered() {
 	// expired tokens and challenges accumulate forever unless the scheduler is handed this task
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	let tasks = create_system_tasks(db.engine().ioc()).unwrap();
 	let task = tasks.iter().find(|task| task.name == AUTH_CLEANUP);

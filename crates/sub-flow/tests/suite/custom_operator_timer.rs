@@ -6,7 +6,7 @@
 //! #time, and the due timer fires inside the flow transaction that carried the flow watermark past it.
 
 use reifydb::{
-	SqliteConfig, WithSubsystem, embedded,
+	SqliteConfig, WithSubsystem,
 	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
@@ -138,12 +138,7 @@ impl UnmanagedOperator for Alarm {
 }
 
 fn setup() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>()))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -357,12 +352,9 @@ impl UnmanagedOperator for Snooze {
 }
 
 fn setup_snooze() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_flow(|f| f.register_unmanaged_operator::<Snooze>())
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Snooze>()))
 }
 
 fn declare_snooze(db: &TestDb, config: &str) {
@@ -425,12 +417,9 @@ fn a_guest_disarm_must_match_the_exact_instant_it_armed() {
 }
 
 fn open_with_alarm(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
-			.build()
-			.expect("open the sqlite db"),
-	)
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
+	})
 }
 
 #[test]

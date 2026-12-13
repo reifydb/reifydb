@@ -13,7 +13,7 @@ use reifydb_sub_metrics::framework::spec::{MetricsDomain, Surface};
 
 #[test]
 fn multi_point_current_and_total_are_queryable_after_bootstrap() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	for table in ["current", "total"] {
 		assert_eq!(

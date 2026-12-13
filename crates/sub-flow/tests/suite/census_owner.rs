@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use reifydb::{
-	ConfigKey, Value, WithSubsystem, embedded,
+	ConfigKey, Value, WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_codec::key::encoded::EncodedKey;
@@ -16,7 +16,6 @@ use reifydb_core::{
 	},
 	operator_with::ApplyWith,
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -113,15 +112,11 @@ impl UnmanagedOperator for Keeper {
 }
 
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Keeper>())
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Keeper>())
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build memory db with flow"),
-	)
+	})
 }
 
 fn text_or_none(value: Value) -> Option<String> {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{
@@ -13,7 +13,6 @@ use reifydb_core::{
 use reifydb_flow_async::window::{
 	accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings, span::WindowSpan,
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -194,16 +193,12 @@ impl OperatorMetadata for FoldWindowProbe {
 }
 
 fn memory_db() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| {
-				f.register_unmanaged_operator::<GatedPassThroughTimed>()
-					.register_windowed_operator::<FoldWindowProbe, PlainMarker>()
-			})
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| {
+			f.register_unmanaged_operator::<GatedPassThroughTimed>()
+				.register_windowed_operator::<FoldWindowProbe, PlainMarker>()
+		})
+	})
 }
 
 fn settle(db: &TestDb) {

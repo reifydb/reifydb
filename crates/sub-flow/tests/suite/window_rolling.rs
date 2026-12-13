@@ -6,7 +6,7 @@
 // committed - a double-merge, a stale high_water, or a missed eviction.
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
@@ -23,7 +23,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const PPM: u32 = 10_000;
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 #[test]

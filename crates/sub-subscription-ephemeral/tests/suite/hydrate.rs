@@ -81,7 +81,7 @@ fn create_and_setup(
 
 #[test]
 fn hydrate_returns_existing_rows_at_pinned_version() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::orders { id: int32, qty: int32 }");
@@ -102,7 +102,7 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 	// Batch count must track scan frames, never row count: a Change per row re-pays the fixed process cost per row.
 
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::wide { id: int32 }");
@@ -139,7 +139,7 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 	// Take stages one batch per admitted row, so 2000 rows overrun the 1024-batch ring and evict the oldest before
 	// drain.
 
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::deep { id: int32, qty: int32 }");
@@ -181,7 +181,7 @@ fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 #[test]
 fn hydrate_take_selects_the_newest_by_created_at_not_by_row_number() {
 	// Take must keep the newest created_at, never the highest row number.
-	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory();
+	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::backfill { id: int32, qty: int32 }");
@@ -202,7 +202,7 @@ fn hydrate_take_selects_the_newest_by_created_at_not_by_row_number() {
 #[test]
 fn hydrate_take_breaks_created_at_ties_by_row_number() {
 	// One bulk insert stamps every row with the same created_at, so only the row-number tiebreak picks the window.
-	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory();
+	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::tied { id: int32, qty: int32 }");
@@ -223,7 +223,7 @@ fn hydrate_take_breaks_created_at_ties_by_row_number() {
 fn hydrate_snapshot_announces_inserts_only() {
 	// A hydration starts from an empty subscriber, so any update or remove retracts a row the same snapshot just
 	// announced.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::churn { id: int32, qty: int32 }");
@@ -244,7 +244,7 @@ fn hydrate_snapshot_announces_inserts_only() {
 fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 	// A retraction for a row the subscriber never received is a phantom it cannot apply, which desyncs the client
 	// forever.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::phantom { id: int32, qty: int32 }");
@@ -287,7 +287,7 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 
 #[test]
 fn hydrate_fails_when_row_cap_exceeded() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::big { id: int32 }");
@@ -323,7 +323,7 @@ fn hydrate_fails_when_row_cap_exceeded() {
 
 #[test]
 fn hydrate_caps_the_rows_a_take_outputs_not_the_rows_it_reads() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::big { id: int32 }");
@@ -347,7 +347,7 @@ fn hydrate_caps_the_rows_a_take_outputs_not_the_rows_it_reads() {
 
 #[test]
 fn hydrate_applies_the_filter_before_the_take() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::events { id: int32, kind: utf8 }");
@@ -391,7 +391,7 @@ fn hydrate_applies_the_filter_before_the_take() {
 #[test]
 fn hydrate_bounds_a_take_followed_by_a_filter_by_its_limit() {
 	// A filter after the take must not lift the bound: 50 source rows still fit a cap of 5.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::big { id: int32, qty: int32 }");
@@ -407,7 +407,7 @@ fn hydrate_bounds_a_take_followed_by_a_filter_by_its_limit() {
 #[test]
 fn hydrate_bounds_a_take_after_map_by_its_limit() {
 	// Map is one row in, one row out, so the take below it selects the same rows at the source.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::mapped { id: int32, qty: int32 }");
@@ -423,7 +423,7 @@ fn hydrate_bounds_a_take_after_map_by_its_limit() {
 #[test]
 fn hydrate_bounds_a_take_after_extend_by_its_limit() {
 	// Extend adds a column without changing cardinality or order, so a source take is exact.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::extended { id: int32, qty: int32 }");
@@ -476,7 +476,7 @@ fn seed_two_monitors(db: &TestDb, rows: usize) {
 }
 
 fn two_monitor_db() -> TestDb {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8 }");
 	seed_two_monitors(&db, 60);
@@ -533,7 +533,7 @@ fn hydrate_bounds_a_param_filtered_take_by_its_limit_not_by_the_matching_rows() 
 #[test]
 fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 	// The injected $identity.id policy filter must not lift the take's bound.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8, owner: identityid }");
 	db.admin("create user alice");
@@ -584,7 +584,7 @@ fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 #[test]
 fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	// a hydrate run as another identity must be refused, never seed or return a snapshot of the subscriber's flow.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::checks { id: int32, owner: identityid }");
 	db.admin("create user alice");
@@ -708,7 +708,7 @@ fn a_live_match_after_a_param_filtered_hydration_evicts_the_oldest_hydrated_row(
 
 #[test]
 fn hydrate_returns_ephemeral_subscription_not_found_for_unknown_id() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	let (lease, sub_service) = engine_lease_service(&db);
 

@@ -5,7 +5,7 @@ use reifydb::testing::db::TestDb;
 use reifydb_test_harness::assert::{FrameAssert, assert_frames_eq};
 
 fn seeded() -> TestDb {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace test");
 	db.admin("create table test::items { id: int32 }");
 	db.command("insert test::items [{ id: 1 }, { id: 2 }, { id: 3 }]");

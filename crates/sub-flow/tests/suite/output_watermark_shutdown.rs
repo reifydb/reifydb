@@ -13,7 +13,6 @@ use reifydb::{
 	core::{
 		common::CommitVersion, interface::store::SingleVersionRange, key::output_watermark::OutputWatermarkKey,
 	},
-	embedded,
 	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
@@ -27,12 +26,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn open(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_flow(|f| f)
-			.build()
-			.expect("build a sqlite database with the flow subsystem"),
-	)
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn declare(db: &TestDb) {

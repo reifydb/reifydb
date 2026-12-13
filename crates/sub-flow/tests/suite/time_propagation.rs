@@ -10,7 +10,7 @@
 // and every bucket was discarded. A declaration check could not see that; only reading the value
 // back at the end of the chain can.
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_testing_flow::rows::row_values;
 use reifydb_value::{
@@ -23,7 +23,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const BLOCK_TIME: &str = "2020-01-01T00:00:00Z";
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {

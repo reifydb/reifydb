@@ -7,13 +7,13 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
 	// `.with_flow(...)` installs the subsystem that registers the caught-up position.
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 #[test]

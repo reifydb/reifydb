@@ -4,14 +4,14 @@
 use reifydb::testing::db::TestDb;
 
 fn plain() -> TestDb {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace test");
 	db.admin("create table test::t { id: int32, status: utf8 }");
 	db
 }
 
 fn colliding() -> TestDb {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace test");
 	db.admin("create table test::t { id: int32, status: utf8, pre_status: utf8 }");
 	db

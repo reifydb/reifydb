@@ -9,7 +9,7 @@ use reifydb_value::value::value_type::ValueType;
 #[test]
 fn operator_range_keyspace_current_and_total_are_queryable_after_bootstrap() {
 	// Without the namespace bootstrapped under ::range both surfaces fail to register and every query errors.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	for table in ["current", "total"] {
 		assert_eq!(

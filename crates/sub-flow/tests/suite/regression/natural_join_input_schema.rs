@@ -3,7 +3,7 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::assert::column_values;
@@ -12,7 +12,7 @@ use reifydb_value::value::{Value, duration::Duration};
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db() -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
 	db.admin("CREATE TABLE app::u { c: int32, e: int32 }");

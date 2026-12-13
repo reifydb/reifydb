@@ -13,7 +13,7 @@ fn password_credentials() -> HashMap<String, String> {
 #[test]
 fn a_registered_but_undeclared_method_is_not_enabled() {
 	// Without the gate every registered provider would accept logins the app never switched on.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	let service = auth_service(&db).build();
 
 	service.authenticate("password", password_credentials()).unwrap().expect_method_not_enabled("password");
@@ -22,7 +22,7 @@ fn a_registered_but_undeclared_method_is_not_enabled() {
 #[test]
 fn an_unregistered_method_is_unknown_rather_than_not_enabled() {
 	// The provider check must run first, otherwise a typo reads as a switched-off method.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	let service = auth_service(&db).build();
 
 	let err = service.authenticate("nosuch", password_credentials()).unwrap_err();
@@ -31,7 +31,7 @@ fn an_unregistered_method_is_unknown_rather_than_not_enabled() {
 
 #[test]
 fn dropping_a_method_switches_its_login_off() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE USER alice");
 	db.admin("CREATE AUTHENTICATION METHOD password WITH { ttl: forever }");
 	db.admin("CREATE AUTHENTICATION FOR alice { method: password; password: 'secret' }");

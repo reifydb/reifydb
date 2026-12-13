@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc, thread::sleep};
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
@@ -16,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, host::HostContext};
-use reifydb_runtime::{RuntimeConfig, context::clock::Clock, fatal::FatalConfig};
+use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
@@ -104,13 +104,9 @@ fn description(status: &HealthStatus) -> Option<&str> {
 
 #[test]
 fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_failure() {
-	let db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_subsystem(Box::new(FlowWithAPanickingOperator))
-			.build()
-			.expect("build memory db with a flow subsystem holding a panicking operator"),
-	);
+	let db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32 }");
 	db.admin(&format!(
@@ -139,13 +135,9 @@ fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_f
 
 #[test]
 fn a_registered_custom_operator_is_in_the_operator_catalog_before_any_view_is_created() {
-	let db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_subsystem(Box::new(FlowWithAPanickingOperator))
-			.build()
-			.expect("build memory db with a flow subsystem holding a panicking operator"),
-	);
+	let db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
 
 	assert_eq!(
 		db.row_count(&format!(

@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use reifydb::{
-	ConfigKey, RuntimeConfig, Value, embedded as db_embedded, testing::db::TestDb, value::value::duration::Duration,
+	ConfigKey, Value,
+	testing::db::TestDb,
+	value::value::{datetime::DateTime, duration::Duration},
 };
 use reifydb_codec::frame::{Frame, cell_text};
 use reifydb_routine_abi::value_call::rows_layout;
@@ -26,17 +28,13 @@ fn new_db_with_metrics() -> TestDb {
 	// The metric subsystem is already wired by DatabaseBuilder and activates by resolving the
 	// accumulator from IoC, so inject it rather than adding a second MetricsSubsystemFactory,
 	// which would double-register the runtime vtables.
-	TestDb::from(
-		db_embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().seeded(0))
-			// Seed a fast flush interval so the collector populates system::metric::store::current
-			// well within wait_for_metrics_processing(); the default 10s cadence would leave it empty.
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
+	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| {
+		// Seed a fast flush interval so the collector populates system::metric::store::current
+		// well within wait_for_metrics_processing(); the default 10s cadence would leave it empty.
+		builder.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_dependency(accumulator)
-			.build()
-			.expect("build"),
-	)
+	})
 }
 
 #[test]

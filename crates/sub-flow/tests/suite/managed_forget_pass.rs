@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	ConfigKey, SqliteConfig, Value, WithSubsystem, embedded,
+	ConfigKey, SqliteConfig, Value, WithSubsystem,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
 use reifydb_codec::key::encoded::EncodedKey;
@@ -11,7 +11,6 @@ use reifydb_core::{
 	key::operator::state::{group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -103,36 +102,20 @@ impl UnmanagedOperator for Untracked {
 	}
 }
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| {
-				f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>()
-			})
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build memory db with flow"),
-	)
+	})
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(runtime())
-			.with_flow(|f| {
-				f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>()
-			})
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build sqlite db with flow"),
-	)
+	})
 }
 
 fn managed_view(db: &TestDb) {

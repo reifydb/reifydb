@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{Value, duration::Duration};
@@ -19,7 +19,7 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 }
 
 fn setup() -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE s");
 	db.admin("CREATE ENUM s::status { Active, Inactive }");
 	db.admin("CREATE TABLE s::t { a: int32 }");

@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb::{
-	SqliteConfig, embedded as db_embedded,
+	SqliteConfig,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
@@ -50,17 +50,17 @@ fn idle() -> StorageConfig {
 }
 
 fn memory_db(store: ColumnStore) -> TestDb {
-	TestDb::from(
-		db_embedded::memory().with_storage_config(ticking()).with_column_store(store).build().expect("build"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(ticking()).with_column_store(store))
 }
 
 fn sqlite_db(path: &Path, config: StorageConfig, store: Option<ColumnStore>) -> TestDb {
-	let mut builder = db_embedded::sqlite(SqliteConfig::new(path)).with_storage_config(config);
-	if let Some(store) = store {
-		builder = builder.with_column_store(store);
-	}
-	TestDb::from(builder.build().expect("build"))
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		let builder = builder.with_storage_config(config);
+		match store {
+			Some(store) => builder.with_column_store(store),
+			None => builder,
+		}
+	})
 }
 
 fn create_series(db: &TestDb) {
@@ -245,18 +245,13 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 	let memory = MemoryFs::new();
 	let (hook, pause) = PauseOnRemove::new();
 	let hook = Arc::new(hook);
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_storage_config(StorageConfig {
-				series_merge_file_delay: Duration::from_seconds(1).unwrap(),
-				..ticking()
-			})
-			.with_column_store(
-				memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"),
-			)
-			.build()
-			.expect("build"),
-	);
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_storage_config(StorageConfig {
+			series_merge_file_delay: Duration::from_seconds(1).unwrap(),
+			..ticking()
+		})
+		.with_column_store(memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"))
+	});
 	create_series(&db);
 	insert_rows(&db, 0..1);
 	let oldest = await_block(&db, 1);

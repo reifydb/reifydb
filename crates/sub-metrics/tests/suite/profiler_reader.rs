@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use reifydb::{
-	ConfigKey, Value, WithSubsystem, embedded as db_embedded,
+	ConfigKey, Value, WithSubsystem,
 	sub_metrics::profiler::{actor::ProfilerMessage, subsystem::ProfilerSubsystem},
 	testing::db::TestDb,
 };
@@ -48,13 +48,10 @@ fn await_published_calls(db: &TestDb, calls: u64) {
 fn take_covers_every_sample_window_since_the_last_take() {
 	// Each span is published in its own sample window before the next one is recorded. A reader over the live
 	// window would have lost the slow first span, which is exactly the spike the profile log must show.
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_profiler(|c| c)
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_profiler(|c| c)
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-			.build()
-			.expect("build"),
-	);
+	});
 	let reader = db.subsystem::<ProfilerSubsystem>().expect("profiler subsystem").reader();
 
 	record_span(&db, 160_000);

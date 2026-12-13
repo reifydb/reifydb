@@ -214,6 +214,11 @@ impl EmbeddedBuilder {
 		self
 	}
 
+	#[cfg(feature = "testing")]
+	pub(crate) fn has_runtime_config(&self) -> bool {
+		self.runtime_config.is_some()
+	}
+
 	pub fn with_routines<F>(mut self, configurator: F) -> Self
 	where
 		F: FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + Send + 'static,

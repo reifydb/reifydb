@@ -33,7 +33,7 @@ fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 }
 
 fn setup() -> (TestDb, IdentityId, IdentityId) {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create table app::docs { owner_id: identityid, content: utf8 }");
 	db.admin("create user alice");

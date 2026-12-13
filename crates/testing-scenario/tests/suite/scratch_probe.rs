@@ -35,7 +35,7 @@ fn range_scan_take_returns_only_rows_past_the_filter_bound() {
 	// matters because it is what makes the scan scenario a ~WINDOW-row measurement rather than a
 	// scale-dependent one - if the scan ever became ascending, the benchmark would silently turn
 	// into an O(scale) probe and the flat number would stop meaning what it means today.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	seed(&db);
 
 	let frames = db.try_query(&format!("from bench::users filter id > {} take {}", START, WINDOW)).unwrap();

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	Value, WalMode, WithSubsystem, embedded,
+	Value, WalMode, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{
@@ -10,7 +10,6 @@ use reifydb_core::{
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_engine::lift::entry_changed_objects;
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sub_flow::progress::pull_limit::PullLimit;
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
@@ -21,31 +20,19 @@ const SETTLE: Duration = Duration::from_seconds_const(10);
 const ROUNDS: usize = 3;
 const T0: &str = "2026-01-01T00:00:00Z";
 
-fn disarmed() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory_db() -> TestDb {
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(disarmed())
-			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-			.build()
-			.expect("build memory db with flow"),
-	);
+	let mut db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	db.hold_commits();
 	db
 }
 
 fn memory_db_without_commit_log() -> TestDb {
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(disarmed())
-			.with_wal(|wal| wal.mode(WalMode::Off))
+	let mut db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_wal(|wal| wal.mode(WalMode::Off))
 			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-			.build()
-			.expect("build memory db with flow and no commit log"),
-	);
+	});
 	db.hold_commits();
 	db
 }

@@ -102,7 +102,7 @@ fn setup_user_and_login(db: &TestDb) -> (IdentityId, String) {
 #[test]
 fn revoke_token_surfaces_a_failed_drop() {
 	// A logout that cannot delete the session row must not answer as if the token were unknown.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (_identity, token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 
@@ -121,7 +121,7 @@ fn revoke_token_surfaces_a_failed_drop() {
 #[test]
 fn revoke_all_surfaces_a_failed_sweep() {
 	// Invalidating every session for an identity must fail loudly, or live tokens survive a reset.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (identity, _token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 
@@ -136,7 +136,7 @@ fn revoke_all_surfaces_a_failed_sweep() {
 #[test]
 fn cleanup_expired_surfaces_a_failed_sweep() {
 	// The scheduled cleanup reports success either way today, so a broken sweep is never noticed.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (engine, service) = faulty_service(&db);
 
 	engine.fail_admin.store(true, Ordering::SeqCst);
@@ -150,7 +150,7 @@ fn cleanup_expired_surfaces_a_failed_sweep() {
 #[test]
 fn validate_token_surfaces_a_failed_session_lookup() {
 	// A storage blip must reject as an error, never look identical to a token that was never issued.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (_identity, token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 
@@ -165,7 +165,7 @@ fn validate_token_surfaces_a_failed_session_lookup() {
 #[test]
 fn validate_token_surfaces_a_failed_catalog_token_lookup() {
 	// The catalog-token fallback opens its own transaction; its failure must reject the request too.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (engine, service) = faulty_service(&db);
 
 	engine.healthy_queries.store(1, Ordering::SeqCst);
@@ -181,7 +181,7 @@ fn validate_token_surfaces_a_failed_catalog_token_lookup() {
 #[test]
 fn revoke_token_surfaces_a_failed_lookup() {
 	// A revoke that cannot even read the token back must not answer as if the token were unknown.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (_identity, token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 
@@ -196,7 +196,7 @@ fn revoke_token_surfaces_a_failed_lookup() {
 #[test]
 fn bearer_validation_separates_a_storage_failure_from_a_bad_token() {
 	// Answering a storage blip with "invalid token" makes the client refresh credentials and retry forever.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (_identity, token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 
@@ -216,7 +216,7 @@ fn bearer_validation_separates_a_storage_failure_from_a_bad_token() {
 #[test]
 fn ws_validation_separates_a_storage_failure_from_a_missing_token() {
 	// The websocket path shares the same validator, so a storage blip must not read as a rejected token there.
-	let mut db = TestDb::memory();
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
 	let (_identity, token) = setup_user_and_login(&db);
 	let (engine, service) = faulty_service(&db);
 

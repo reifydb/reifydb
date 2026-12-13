@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|c| c).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c))
 }
 
 fn agg_group(db: &TestDb, region: &str) -> Option<(i64, i32)> {

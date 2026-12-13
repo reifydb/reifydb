@@ -30,7 +30,7 @@ fn an_optional_dictionary_column_round_trips_values_and_absences() {
 	// The whole point of the declaration is that a present value survives the trip through the
 	// dictionary and an absent one stays absent. Interning the absence instead would hand back a
 	// string where the caller expects nothing.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -49,7 +49,7 @@ fn an_absent_value_does_not_consume_a_dictionary_id() {
 	// space would burn down on a column that is mostly none, and the sentinel could later decode
 	// into a row as a real value. The dictionary must hold the distinct present values and nothing
 	// else.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -73,7 +73,7 @@ fn two_optional_columns_sharing_one_dictionary_intern_one_id_per_value() {
 	// from one value space. Sharing is the reason to point them at one dictionary, so a value first
 	// seen through one column must reuse that id when it arrives through the other rather than
 	// allocating a second.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create dictionary app::syms for utf8 as uint32");
 	db.admin("create table app::t { id: int32, base: Option(utf8) with { dictionary: app::syms }, \
@@ -101,7 +101,7 @@ fn a_filter_on_an_optional_dictionary_column_matches_by_decoded_value() {
 	// The predicate has to compare what the user wrote against the decoded value. Comparing against
 	// the raw id would silently return the wrong rows rather than fail, and an absence must never
 	// satisfy an equality test.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -133,7 +133,7 @@ fn optional_dictionary_entries_and_absences_survive_a_reopen() {
 	let path = TempDbPath::new("dict_optional_reopen");
 
 	{
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace app");
 		db.admin("create dictionary app::codes for utf8 as uint32");
 		db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -147,7 +147,7 @@ fn optional_dictionary_entries_and_absences_survive_a_reopen() {
 		db.stop();
 	}
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	assert_eq!(
 		codes(&db.query("from app::t | sort { id: asc }")),
 		vec![utf8("aa"), absent("utf8"), utf8("bb")],

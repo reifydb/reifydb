@@ -6,7 +6,7 @@
 use std::thread::sleep;
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_test_harness::assert::{assert_same_timed_rows, timed_rows};
@@ -24,7 +24,7 @@ const ORDERING_CORPUS: [(i32, i32, i32, &str); 4] = [
 ];
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 /// Two tables feeding one tumbling window through APPEND, so the flow watermark is a real

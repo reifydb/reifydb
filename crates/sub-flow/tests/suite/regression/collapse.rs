@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	Value, WithSubsystem, embedded,
+	Value, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{
@@ -10,7 +10,6 @@ use reifydb_core::{
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_engine::lift::entry_changed_objects;
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_testing_flow::rows::{row_values, typed_columns};
 use reifydb_value::value::duration::Duration;
 
@@ -36,13 +35,9 @@ const BACKLOG: &[&str] = &[
 ];
 
 fn memory_db() -> TestDb {
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-			.build()
-			.expect("build memory db with flow"),
-	);
+	let mut db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	db.hold_commits();
 	db
 }

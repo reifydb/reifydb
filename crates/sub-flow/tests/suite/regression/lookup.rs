@@ -4,12 +4,11 @@
 use std::sync::Arc;
 
 use reifydb::{
-	SqliteConfig, Value, WithSubsystem, embedded,
+	SqliteConfig, Value, WithSubsystem,
 	multi_storage::MultiStore,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{common::CommitVersion, lifecycle::task::LifecycleTask};
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
 	plane::{LifecyclePlane, resolver::EngineFloors},
@@ -23,18 +22,10 @@ const SETTLE: Duration = Duration::from_seconds_const(10);
 const HELD: Duration = Duration::from_seconds_const(1);
 const T0: &str = "2026-01-01T00:00:00Z";
 
-fn disarmed() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory_db() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(disarmed())
-			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()))
 }
 
 fn settle(db: &TestDb) {
@@ -435,13 +426,9 @@ fn force_gc_and_flush(db: &TestDb) -> CommitVersion {
 fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 	// LT9 (MD29): even after GC and flush past the published read, the retraction must carry the published price.
 	let (config, _guard) = SqliteConfig::in_memory();
-	let db = TestDb::from(
-		embedded::sqlite(config)
-			.with_runtime_config(disarmed())
-			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-			.build()
-			.expect("build sqlite db with flow"),
-	);
+	let db = TestDb::builder()
+		.real_clock()
+		.sqlite(config, |builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	create_level(&db);
 	create_price_view(&db, "MAP { k, v }");
 	create_total(&db);

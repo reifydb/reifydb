@@ -5,7 +5,7 @@
 //! uniform ts/scope/metric/value/unit/kind shape, histograms flattened to six scalar rows. Driven end to end so
 //! the registration, the sampler and the cache-backed `::current` are all exercised on the real path.
 
-use reifydb::{ConfigKey, Value, WithSubsystem, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb};
 use reifydb_profiler::category::ALL_CATEGORIES;
 use reifydb_value::value::duration::Duration;
 
@@ -13,13 +13,10 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 #[test]
 fn instruments_current_serves_every_registered_reporter() {
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_profiler(|c| c)
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_profiler(|c| c)
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-			.build()
-			.expect("build"),
-	);
+	});
 
 	let expected = ALL_CATEGORIES.len() * 5 + 3;
 	let all = db.await_row_count("from system::metric::instrument::current", expected, TIMEOUT);

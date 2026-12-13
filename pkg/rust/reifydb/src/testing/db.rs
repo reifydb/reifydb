@@ -26,9 +26,8 @@ use reifydb_runtime::{
 	fatal::FatalConfig,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_sub_flow::builder::FlowConfigurator;
 use reifydb_test_harness::engine::AsEngine;
-use reifydb_transaction::wal::{WalCommitLog, WalConfigurator};
+use reifydb_transaction::wal::WalCommitLog;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -36,7 +35,7 @@ use reifydb_value::{
 };
 use reifydb_wal::lsn::Lsn;
 
-use crate::{Database, Frame, SqliteConfig, WithSubsystem, embedded};
+use crate::{Database, EmbeddedBuilder, Frame, SqliteConfig, embedded};
 
 pub struct TestDb {
 	db: Database,
@@ -50,7 +49,7 @@ impl TestDb {
 	}
 
 	pub fn memory() -> Self {
-		Self::builder().memory()
+		Self::builder().memory(|builder| builder)
 	}
 
 	pub fn hold_commits(&mut self) {
@@ -98,15 +97,15 @@ impl TestDb {
 	}
 
 	pub fn sqlite(config: SqliteConfig) -> Self {
-		Self::builder().sqlite(config)
+		Self::builder().sqlite(config, |builder| builder)
 	}
 
 	pub fn sqlite_at(path: impl AsRef<Path>) -> Self {
-		Self::builder().sqlite_at(path)
+		Self::builder().sqlite_at(path, |builder| builder)
 	}
 
 	pub fn sqlite_memory() -> Self {
-		Self::builder().sqlite_memory()
+		Self::builder().sqlite_memory(|builder| builder)
 	}
 
 	fn wrap(db: Database, guard: Option<SqliteTempPathGuard>) -> Self {
@@ -171,104 +170,153 @@ impl TestDb {
 	}
 }
 
+const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
+
+enum TestClock {
+	Mock(DateTime),
+	Shared(MockClock),
+	Real,
+}
+
 pub struct TestDbBuilder {
-	mock_at: Option<DateTime>,
-	wal_configurator: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator + Send + 'static>>,
-	flow_configurator: Option<Box<dyn FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static>>,
-	configs: Vec<(ConfigKey, Value)>,
+	clock: TestClock,
+	seed: Option<u64>,
+	schedule: Option<u64>,
+	fatal_armed: bool,
+	lifecycle_manual: bool,
 }
 
 impl TestDbBuilder {
 	fn new() -> Self {
 		Self {
-			mock_at: None,
-			wal_configurator: None,
-			flow_configurator: None,
-			configs: Vec::new(),
+			clock: TestClock::Mock(DateTime::from_nanos(MOCK_EPOCH_NANOS)),
+			seed: None,
+			schedule: None,
+			fatal_armed: false,
+			lifecycle_manual: false,
 		}
 	}
 
 	pub fn mock_time(mut self, at: DateTime) -> Self {
-		self.mock_at = Some(at);
+		self.clock = TestClock::Mock(at);
 		self
 	}
 
-	pub fn with_config(mut self, key: ConfigKey, value: Value) -> Self {
-		self.configs.push((key, value));
+	pub fn mock_clock(mut self, clock: MockClock) -> Self {
+		self.clock = TestClock::Shared(clock);
 		self
 	}
 
-	pub fn with_wal<F>(mut self, configurator: F) -> Self
-	where
-		F: FnOnce(WalConfigurator) -> WalConfigurator + Send + 'static,
-	{
-		self.wal_configurator = Some(Box::new(configurator));
+	pub fn real_clock(mut self) -> Self {
+		self.clock = TestClock::Real;
 		self
 	}
 
-	pub fn with_flow<F>(mut self, configurator: F) -> Self
-	where
-		F: FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static,
-	{
-		self.flow_configurator = Some(Box::new(configurator));
+	pub fn seeded(mut self, seed: u64) -> Self {
+		self.seed = Some(seed);
+		self
+	}
+
+	pub fn schedule(mut self, seed: u64) -> Self {
+		self.schedule = Some(seed);
+		self
+	}
+
+	pub fn fatal_armed(mut self) -> Self {
+		self.fatal_armed = true;
+		self
+	}
+
+	pub fn lifecycle_manual(mut self) -> Self {
+		self.lifecycle_manual = true;
 		self
 	}
 
 	fn runtime_config(&self) -> RuntimeConfig {
-		let config = RuntimeConfig::default().fatal(FatalConfig::disarmed());
-		match self.mock_at {
-			Some(at) => config.clock(Clock::Mock(MockClock::new(
+		let config = RuntimeConfig::default().fatal(match self.fatal_armed {
+			true => FatalConfig::armed(true),
+			false => FatalConfig::disarmed(),
+		});
+		let config = match self.seed {
+			Some(seed) => config.seeded(seed),
+			None => config,
+		};
+		let config = match &self.clock {
+			TestClock::Mock(at) => config.clock(Clock::Mock(MockClock::new(
 				u64::try_from(at.to_nanos()).expect("mock clock cannot start before the Unix epoch"),
 			))),
+			TestClock::Shared(clock) => config.clock(Clock::Mock(clock.clone())),
+			TestClock::Real => config.clock(Clock::Real),
+		};
+		match self.schedule {
+			Some(seed) => config.schedule(seed),
 			None => config,
 		}
 	}
 
-	pub fn memory(self) -> TestDb {
-		let mut builder =
-			embedded::memory().with_runtime_config(self.runtime_config()).with_configs(self.configs);
-		if let Some(configurator) = self.wal_configurator {
-			builder = builder.with_wal(configurator);
-		}
-		if let Some(configurator) = self.flow_configurator {
-			builder = builder.with_flow(configurator);
-		}
-		TestDb::wrap(builder.build().unwrap(), None)
+	fn build<F>(
+		self,
+		base: EmbeddedBuilder,
+		configure: F,
+		guard: Option<SqliteTempPathGuard>,
+	) -> Result<TestDb, ValueError>
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		let builder = configure(base);
+		assert!(
+			!builder.has_runtime_config(),
+			"set the clock and seed on TestDb::builder(), not with with_runtime_config in the closure"
+		);
+		let builder = match self.lifecycle_manual {
+			true => builder
+				.with_config(ConfigKey::LifecycleStartupDelay, Value::Duration(ValueDuration::MAX)),
+			false => builder,
+		};
+		Ok(TestDb::wrap(builder.with_runtime_config(self.runtime_config()).build()?, guard))
 	}
 
-	pub fn sqlite(self, config: SqliteConfig) -> TestDb {
-		let mut builder =
-			embedded::sqlite(config).with_runtime_config(self.runtime_config()).with_configs(self.configs);
-		if let Some(configurator) = self.wal_configurator {
-			builder = builder.with_wal(configurator);
-		}
-		if let Some(configurator) = self.flow_configurator {
-			builder = builder.with_flow(configurator);
-		}
-		TestDb::wrap(builder.build().unwrap(), None)
+	pub fn try_memory<F>(self, configure: F) -> Result<TestDb, ValueError>
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		self.build(embedded::memory(), configure, None)
 	}
 
-	pub fn sqlite_at(self, path: impl AsRef<Path>) -> TestDb {
-		self.sqlite(SqliteConfig::new(path))
+	pub fn memory<F>(self, configure: F) -> TestDb
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		self.try_memory(configure).unwrap()
 	}
 
-	pub fn sqlite_memory(self) -> TestDb {
+	pub fn try_sqlite<F>(self, config: SqliteConfig, configure: F) -> Result<TestDb, ValueError>
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		self.build(embedded::sqlite(config), configure, None)
+	}
+
+	pub fn sqlite<F>(self, config: SqliteConfig, configure: F) -> TestDb
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		self.try_sqlite(config, configure).unwrap()
+	}
+
+	pub fn sqlite_at<F>(self, path: impl AsRef<Path>, configure: F) -> TestDb
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
+		self.sqlite(SqliteConfig::new(path), configure)
+	}
+
+	pub fn sqlite_memory<F>(self, configure: F) -> TestDb
+	where
+		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+	{
 		let (config, guard) = SqliteConfig::in_memory();
-		let mut builder =
-			embedded::sqlite(config).with_runtime_config(self.runtime_config()).with_configs(self.configs);
-		if let Some(configurator) = self.wal_configurator {
-			builder = builder.with_wal(configurator);
-		}
-		if let Some(configurator) = self.flow_configurator {
-			builder = builder.with_flow(configurator);
-		}
-		TestDb::wrap(builder.build().unwrap(), Some(guard))
-	}
-}
-
-impl From<Database> for TestDb {
-	fn from(db: Database) -> Self {
-		Self::wrap(db, None)
+		self.build(embedded::sqlite(config), configure, Some(guard)).unwrap()
 	}
 }
 

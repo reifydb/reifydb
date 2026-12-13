@@ -8,7 +8,7 @@ use std::sync::{
 };
 
 use reifydb::{
-	Params, embedded,
+	Params,
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
@@ -123,13 +123,10 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		info: RoutineInfo::new("latch::pass"),
 		latch: latch.clone(),
 	});
-	let db = TestDb::from(
-		embedded::memory()
-			.with_routines(move |routines| routines.register_function(function))
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_routines(move |routines| routines.register_function(function))
 			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(1))
-			.build()
-			.unwrap(),
-	);
+	});
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
 

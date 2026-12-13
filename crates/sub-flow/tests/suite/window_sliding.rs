@@ -6,7 +6,7 @@
 // a row lands in, what a window stamps #time with, and when a window seals.
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_codec::frame::Frame;
@@ -21,7 +21,7 @@ use crate::state_keys::{keyspace_keys, setup_with_metrics};
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {

@@ -4,14 +4,14 @@
 use std::thread::sleep;
 
 use reifydb::{
-	SqliteConfig, WithSubsystem, embedded,
+	SqliteConfig, WithSubsystem,
 	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };
-use reifydb_runtime::{RuntimeConfig, context::clock::Clock, fatal::FatalConfig};
+use reifydb_runtime::context::clock::Clock;
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -86,13 +86,9 @@ impl NostateOperator for StrictProbe {
 }
 
 fn open<O: NostateOperator + OperatorMetadata + 'static>(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| f.register_nostate_operator::<O>())
-			.build()
-			.expect("open the sqlite db"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f.register_nostate_operator::<O>()))
 }
 
 fn poisoned_description(db: &TestDb) -> String {
@@ -152,13 +148,9 @@ fn an_operator_upgraded_to_require_an_optional_input_poisons_with_the_real_messa
 #[test]
 fn creating_a_view_whose_operator_requires_an_optional_input_is_refused_with_flow_100() {
 	// The create check must refuse the mismatch as a user error naming operator and column, never INTERNAL_ERROR.
-	let db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| f.register_nostate_operator::<StrictProbe>())
-			.build()
-			.expect("build memory db with flow"),
-	);
+	let db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_nostate_operator::<StrictProbe>()));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: Option(int32) }");
 

@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc, thread};
 
-use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params, WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params, WithSubsystem, testing::db::TestDb};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
@@ -24,12 +24,7 @@ use reifydb_engine::{
 	},
 };
 use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
-use reifydb_runtime::{
-	RuntimeConfig,
-	context::clock::{Clock, MockClock},
-	fatal::FatalConfig,
-	sync::mutex::Mutex,
-};
+use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_sub_subscription_ephemeral::{
 	store::{EphemeralSubscriptionStore, batches::Batches},
 	subsystem::EphemeralSubscriptionSubsystem,
@@ -119,15 +114,13 @@ const WINDOW_WRITES: &[&str] = &[
 ];
 
 fn make_db() -> TestDb {
-	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory())
+	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder))
 }
 
 fn make_db_with_flows() -> TestDb {
-	let clock = Clock::Mock(MockClock::from_millis(1_000));
-	let config = RuntimeConfig::default().fatal(FatalConfig::disarmed()).clock(clock);
-	tables(TestDb::from(
-		embedded::memory().with_flow(|flow| flow).with_runtime_config(config).build().expect("db with flows"),
-	))
+	tables(TestDb::builder()
+		.mock_time(DateTime::from_millis(1_000))
+		.memory(|builder| builder.with_flow(|flow| flow)))
 }
 
 fn tables(db: TestDb) -> TestDb {

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{Value, WithSubsystem, testing::db::TestDb};
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db(partitioned: bool) -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
@@ -129,7 +129,7 @@ fn a_right_replace_with_no_left_rows_then_a_left_insert_joins_the_newest_price()
 
 fn make_picked_db() -> TestDb {
 	// The right side must be a plain table, so one UPDATE changes several rows of one key in one change.
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::quote { id: int32, k: utf8, p: int64 }");
@@ -165,7 +165,7 @@ fn a_right_replace_where_another_row_of_the_key_takes_the_pick_frees_the_old_win
 #[test]
 fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_winner() {
 	// An evicted winner must be freed and never stay a candidate when its ring slot moves to another key.
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
@@ -193,7 +193,7 @@ fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_wi
 #[test]
 fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	// Replacing several keys in one change must keep every dictionary column decodable, otherwise the view poisons.
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::keys FOR utf8 AS uint32");
 	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int32 }");

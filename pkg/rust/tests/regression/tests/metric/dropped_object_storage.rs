@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
@@ -10,13 +10,10 @@ const TABLES: &str = "from system::metric::store::current filter { object_kind =
 
 fn setup() -> TestDb {
 	// The sampler defaults to a 10s cadence, which would turn every wait below into a timeout.
-	TestDb::from(
-		embedded::memory()
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build memory db with a fast metrics cadence"),
-	)
+	})
 }
 
 #[test]

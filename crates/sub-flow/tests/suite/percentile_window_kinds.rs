@@ -4,10 +4,9 @@
 use std::collections::BTreeMap;
 
 use reifydb::{
-	WithSubsystem, embedded,
+	WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_test_harness::assert::rows;
 use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
 
@@ -16,13 +15,7 @@ const PPM: u32 = 10_000;
 const P50: &str = "p50: stats::approx_percentile(v, 0.5, 0.01)";
 
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(RuntimeConfig::default().fatal(FatalConfig::disarmed()))
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn bucketed(value: f64) -> Value {

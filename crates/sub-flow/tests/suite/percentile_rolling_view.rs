@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
-	Frame, WithSubsystem, embedded,
+	Frame, WithSubsystem,
 	testing::db::{TestDb, await_value},
 };
 use reifydb_codec::row::layout::RowLayout;
@@ -21,7 +21,6 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_test_harness::assert::rows;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};
@@ -310,18 +309,8 @@ struct Model {
 	newest_step: usize,
 }
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn literal(latency: Option<f64>) -> String {

@@ -5,10 +5,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::{
-	embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
@@ -29,7 +26,7 @@ fn db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::from(db_embedded::memory().with_storage_config(config).build().expect("build"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(config));
 	db.admin("CREATE NAMESPACE test");
 	db
 }

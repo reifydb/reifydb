@@ -7,18 +7,15 @@
 //! and an engine with no flow state exposes an empty `operators::current`. `::current` stays empty until a sampler
 //! tick runs, so the positive assertions poll; the absence assertions hold regardless of timing.
 
-use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_runtime_refresh() -> TestDb {
-	TestDb::from(
-		db_embedded::memory()
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-			.build()
-			.expect("build"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
+	})
 }
 
 #[test]

@@ -3,7 +3,7 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_value::value::duration::Duration;
@@ -13,7 +13,7 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 const TWICE: &str = "UDF twice ($x: int32): int32 { RETURN $x * 2 }";
 
 fn setup() -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: int32 }");
 	db.admin("CREATE TABLE app::u { g: int32, c: int32 }");

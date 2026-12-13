@@ -7,7 +7,7 @@
 
 use std::thread::sleep;
 
-use reifydb::{ConfigKey, Value, WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::duration::Duration;
 
@@ -35,13 +35,9 @@ fn await_caught_up(db: &TestDb) {
 }
 
 fn setup() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_config(ConfigKey::FlowTick, Value::duration_milliseconds(2))
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::FlowTick, Value::duration_milliseconds(2)).with_flow(|f| f)
+	})
 }
 
 fn prime_flows(db: &TestDb) {

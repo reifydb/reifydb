@@ -5,7 +5,7 @@ use reifydb::{ConfigKey, testing::db::TestDb, value::value::Value};
 
 #[test]
 fn set_config_propagates_to_materialized_cache() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("call system::config::set('EXPIRE_INTERVAL', duration::seconds(30))");
 

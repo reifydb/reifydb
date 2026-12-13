@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
 
 const ROWS: &str = "insert test::src [{ ts: 10, region: 'us', n: 1 }, { ts: 20, region: 'us', n: 2 }, \
                     { ts: 30, region: 'eu', n: 3 }]";
 
 fn db_with(ddl: &[&str]) -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().unwrap());
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("create namespace test");
 	db.admin("create table test::src { ts: int64, region: utf8, n: int32 }");
 	for statement in ddl {

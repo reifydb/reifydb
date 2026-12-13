@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
@@ -16,7 +16,6 @@ use reifydb_flow_async::window::{
 	settings::WindowSettings,
 	span::WindowSpan,
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -114,23 +113,15 @@ impl UnmanagedOperator for UnmanagedProbe {
 	}
 }
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
 	// Every class the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| {
-				f.register_nostate_operator::<NostateProbe>()
-					.register_managed_operator::<ManagedProbe>()
-					.register_unmanaged_operator::<UnmanagedProbe>()
-			})
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| {
+			f.register_nostate_operator::<NostateProbe>()
+				.register_managed_operator::<ManagedProbe>()
+				.register_unmanaged_operator::<UnmanagedProbe>()
+		})
+	})
 }
 
 fn event_time_source(db: &TestDb) {
@@ -479,21 +470,17 @@ window_probe!(TopKProbe, "top_k_probe", ByDateTime, AllKinds, BTreeMap<u32, Rank
 
 fn windowed_memory() -> TestDb {
 	// Every window shape the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| {
-				f.register_nostate_operator::<NostateProbe>()
-					.register_managed_operator::<ManagedProbe>()
-					.register_unmanaged_operator::<UnmanagedProbe>()
-					.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
-					.register_windowed_operator::<SlotWindowProbe, PlainMarker>()
-					.register_windowed_operator::<RollingProbe, PlainMarker>()
-					.register_windowed_operator::<TopKProbe, TopKMarker>()
-			})
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| {
+			f.register_nostate_operator::<NostateProbe>()
+				.register_managed_operator::<ManagedProbe>()
+				.register_unmanaged_operator::<UnmanagedProbe>()
+				.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
+				.register_windowed_operator::<SlotWindowProbe, PlainMarker>()
+				.register_windowed_operator::<RollingProbe, PlainMarker>()
+				.register_windowed_operator::<TopKProbe, TopKMarker>()
+		})
+	})
 }
 
 fn view(name: &str, apply: &str) -> String {
@@ -847,17 +834,13 @@ impl CarryEmit for CarryProbe {
 }
 
 fn forget_memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| {
-				f.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
-					.register_windowed_operator::<RefusingWindowProbe, PlainMarker>()
-					.register_windowed_operator::<CarryProbe, CarryMarker>()
-			})
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| {
+			f.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
+				.register_windowed_operator::<RefusingWindowProbe, PlainMarker>()
+				.register_windowed_operator::<CarryProbe, CarryMarker>()
+		})
+	})
 }
 
 #[test]

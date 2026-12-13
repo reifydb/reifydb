@@ -3,10 +3,9 @@
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
-	Frame, SqliteConfig, Value, WithSubsystem, embedded,
+	Frame, SqliteConfig, Value, WithSubsystem,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_test_harness::assert::{column_values, rows};
 use reifydb_value::value::{duration::Duration, value_type::ValueType};
 
@@ -74,28 +73,12 @@ impl Latency {
 	}
 }
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(runtime())
-			.with_flow(|f| f)
-			.build()
-			.expect("build sqlite db with flow"),
-	)
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn declare(db: &TestDb, latency: Latency) {

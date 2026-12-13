@@ -11,7 +11,7 @@ fn ringbuffer_scans_after_sqlite_reopen() {
 	let path = TempDbPath::new("reopen_rb");
 
 	let before = {
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace p; create ringbuffer p::rb { id: int32, msg: utf8 } with { capacity: 3 };");
 		db.command("insert p::rb [{ id: 1, msg: 'a' }, { id: 2, msg: 'b' }, { id: 3, msg: 'c' }];");
 		let before = rows(&db.query("from p::rb"));
@@ -20,7 +20,7 @@ fn ringbuffer_scans_after_sqlite_reopen() {
 	};
 	assert_eq!(before.len(), 3, "ring buffer should have 3 rows before reopen");
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let after = rows(&db.query("from p::rb"));
 	db.stop();
 
@@ -32,7 +32,7 @@ fn series_scans_after_sqlite_reopen() {
 	let path = TempDbPath::new("reopen_series");
 
 	let before = {
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin(
 			"create namespace p; create series p::s { ts: datetime, v: int32 } with { key: ts, precision: millisecond };",
 		);
@@ -43,7 +43,7 @@ fn series_scans_after_sqlite_reopen() {
 	};
 	assert_eq!(before.len(), 2, "series should have 2 rows before reopen");
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let after = rows(&db.query("from p::s"));
 	db.stop();
 
@@ -58,7 +58,7 @@ fn queue_definition_survives_sqlite_reopen() {
 	let path = TempDbPath::new("reopen_queue");
 
 	let before = {
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin(
 			"create namespace p; create queue p::jobs { id: int32, msg: utf8 } with { fifo: { ordered_by: msg } };",
 		);
@@ -68,7 +68,7 @@ fn queue_definition_survives_sqlite_reopen() {
 	};
 	assert_eq!(before.len(), 1, "system::queues should list the queue before reopen");
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let after = rows(&db.query("from system::queues"));
 	db.stop();
 
@@ -81,14 +81,14 @@ fn dropped_queue_stays_gone_after_sqlite_reopen() {
 	let path = TempDbPath::new("reopen_queue_dropped");
 
 	{
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.admin("drop queue p::jobs;");
 		assert_eq!(rows(&db.query("from system::queues")).len(), 0);
 		db.stop();
 	}
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let after = rows(&db.query("from system::queues"));
 	db.stop();
 

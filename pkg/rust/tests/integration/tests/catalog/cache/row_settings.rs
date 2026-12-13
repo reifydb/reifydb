@@ -10,7 +10,7 @@ use reifydb::{
 
 #[test]
 fn create_table_with_row_settings_propagates_to_materialized_cache() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	db.admin("create table demo::t { id: uint64 } with { time: processing, row: { ttl: 1m } }");
@@ -27,7 +27,7 @@ fn create_table_with_row_settings_propagates_to_materialized_cache() {
 
 #[test]
 fn create_table_persistent_false_propagates_to_materialized_cache() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	db.admin("create table demo::t { id: uint64 } with { time: processing, row: { ttl: 1m, persistent: false } }");
@@ -43,7 +43,7 @@ fn create_table_persistent_false_propagates_to_materialized_cache() {
 
 #[test]
 fn create_table_persistent_false_without_ttl_is_rejected() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	let result = db

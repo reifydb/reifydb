@@ -4,7 +4,7 @@
 use std::{mem::take, sync::Barrier, thread, thread::sleep};
 
 use reifydb::{
-	ConfigKey, Frame, IdentityId, Params, Value, embedded,
+	ConfigKey, Frame, IdentityId, Params, Value,
 	runtime::sync::mutex::Mutex,
 	testing::db::{TestDb, poll_until},
 	value::value::duration::Duration,
@@ -22,12 +22,9 @@ const RACERS: usize = 8;
 
 fn built_db() -> TestDb {
 	// the lease timeout interval must be set before boot: the lifecycle actor reads it once to schedule its timer.
-	TestDb::from(
-		embedded::memory()
-			.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::duration_milliseconds(50))
-			.build()
-			.unwrap(),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::duration_milliseconds(50))
+	})
 }
 
 fn seeded_db(attempts: u32) -> TestDb {

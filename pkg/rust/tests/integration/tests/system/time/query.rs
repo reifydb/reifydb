@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{RuntimeConfig, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
 use reifydb_codec::frame::Frame;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{error::ValueError, value::Value};
 
 fn seeded_db() -> TestDb {
-	let db = TestDb::from(
-		db_embedded::memory().with_runtime_config(RuntimeConfig::default().seeded(0)).build().expect("build"),
-	);
+	let db = TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder);
 	db.admin("CREATE NAMESPACE st");
 	db.admin("CREATE TABLE st::t { id: int32, at: datetime } with { time: event(at) }");
 	db.command(

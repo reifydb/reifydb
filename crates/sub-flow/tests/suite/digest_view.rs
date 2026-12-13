@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_test_harness::assert::column_values;
 use reifydb_value::value::duration::Duration;
 
@@ -10,7 +10,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 type Groups = Vec<(String, String)>;
 
 fn setup() -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, latency: Option(float64), weight: float64 }");
 	db

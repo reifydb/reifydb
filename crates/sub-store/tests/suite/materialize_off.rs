@@ -5,7 +5,7 @@
 
 use std::thread::sleep;
 
-use reifydb::{embedded as db_embedded, testing::db::TestDb};
+use reifydb::testing::db::TestDb;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
@@ -21,7 +21,7 @@ fn materialize_off_keeps_series_rows_and_writes_no_block() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::from(db_embedded::memory().with_storage_config(config).build().expect("build"));
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

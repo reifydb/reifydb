@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Value, WithSubsystem, embedded, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
 use reifydb_test_harness::assert::column_values;
 
 use crate::flow::state::{await_state_keys, state_keys};
@@ -20,14 +20,11 @@ const RIGHT: &str = "from system::metric::flow::state::current
 const SURFACE: &str = "from system::metric::flow::state::current";
 
 fn setup() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_flow(|f| f)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| f)
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build memory db with flow and a fast metrics cadence"),
-	)
+	})
 }
 
 fn latest_inner_join(db: &TestDb) {

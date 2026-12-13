@@ -5,10 +5,7 @@
 
 use std::sync::Arc;
 
-use reifydb::{
-	embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::common::CommitVersion;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
@@ -53,7 +50,7 @@ fn series_block_records_sealed_at_commit_version() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -109,7 +106,7 @@ fn series_block_system_columns_match_row_metadata() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

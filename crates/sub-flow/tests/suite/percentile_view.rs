@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
-	Frame, SqliteConfig, WithSubsystem, embedded,
+	Frame, SqliteConfig, WithSubsystem,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
@@ -23,7 +23,7 @@ use reifydb_flow_async::operator::{
 	window::operator::{WindowConfig, WindowOperator},
 };
 use reifydb_rql::expression::parse_expression;
-use reifydb_runtime::{RuntimeConfig, context::clock::Clock, fatal::FatalConfig};
+use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::{assert::rows, engine::TestEngine};
 use reifydb_value::value::{
@@ -65,28 +65,12 @@ const PERCENTILE_CALLS: [(&str, &str); 4] = [
 
 type Cases<'a> = Vec<(Vec<(&'a str, &'a str)>, Value, &'a str, &'a str)>;
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(runtime())
-			.with_flow(|f| f)
-			.build()
-			.expect("build sqlite db with flow"),
-	)
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn map_of(calls: &[(&str, &str)]) -> String {

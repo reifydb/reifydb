@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -106,12 +106,9 @@ impl UnmanagedOperator for RownumProbe {
 }
 
 fn setup() -> TestDb {
-	TestDb::from(
-		embedded::memory()
-			.with_flow(|f| f.register_unmanaged_operator::<RownumProbe>())
-			.build()
-			.expect("build memory db with flow"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<RownumProbe>()))
 }
 
 #[test]

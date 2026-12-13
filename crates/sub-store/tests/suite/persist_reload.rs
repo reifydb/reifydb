@@ -5,10 +5,7 @@
 
 use std::sync::Arc;
 
-use reifydb::{
-	embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
@@ -56,13 +53,9 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 		};
 		let store = ColumnStore::host(column_dir.path().to_path_buf()).expect("open column dir");
 
-		let mut db = TestDb::from(
-			db_embedded::memory()
-				.with_storage_config(storage_config)
-				.with_column_store(store)
-				.build()
-				.expect("build"),
-		);
+		let mut db = TestDb::builder()
+			.real_clock()
+			.memory(|builder| builder.with_storage_config(storage_config).with_column_store(store));
 
 		db.admin("CREATE NAMESPACE test");
 		db.admin("CREATE SERIES test::s { k: uint64, id: int32, name: utf8 } WITH { key: k }");

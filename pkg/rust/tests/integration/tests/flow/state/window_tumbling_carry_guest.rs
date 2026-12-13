@@ -8,7 +8,6 @@ use reifydb::{
 		metrics::heap::HeapSize,
 		operator_with::ApplyWith,
 	},
-	embedded,
 	sdk::{
 		error::SdkError,
 		flow::operator::{
@@ -165,14 +164,11 @@ impl OperatorMetadata for GuestCarry {
 
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::from(
-		embedded::memory()
-			.with_flow(|f| f.register_windowed_operator::<GuestCarry, _>())
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| f.register_windowed_operator::<GuestCarry, _>())
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build memory db with a registered carry guest operator"),
-	)
+	})
 }
 
 #[test]

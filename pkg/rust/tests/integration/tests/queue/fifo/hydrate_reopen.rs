@@ -90,7 +90,7 @@ fn scheduling_state_is_rebuilt_after_a_sqlite_reopen() {
 	let path = TempDbPath::new("queue_hydrate_reopen");
 
 	{
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
 
@@ -103,7 +103,7 @@ fn scheduling_state_is_rebuilt_after_a_sqlite_reopen() {
 		db.stop();
 	}
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let queue = queue_id(&db, "jobs");
 
 	assert_eq!(
@@ -125,13 +125,13 @@ fn a_reopen_over_intact_state_changes_nothing() {
 	let path = TempDbPath::new("queue_hydrate_reopen_intact");
 
 	{
-		let mut db = TestDb::sqlite_at(&path);
+		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
 		db.stop();
 	}
 
-	let mut db = TestDb::sqlite_at(&path);
+	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
 	let queue = queue_id(&db, "jobs");
 
 	assert_eq!(

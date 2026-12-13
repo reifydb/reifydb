@@ -5,19 +5,16 @@
 //! end: the flush actor scans the metrics KV store, resolves object ids through the catalog, and pushes wide
 //! rows to the sampler, which publishes them. A break anywhere in that chain leaves the surface empty.
 
-use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 fn db_with_fast_metrics() -> TestDb {
-	TestDb::from(
-		db_embedded::memory()
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(20))
-			.build()
-			.expect("build"),
-	)
+	})
 }
 
 #[test]

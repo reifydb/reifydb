@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{Value, WithSubsystem, testing::db::TestDb};
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
@@ -13,7 +13,7 @@ fn make_db() -> TestDb {
 	// so a join that retracts against the wrong right value is silently corrected at the view
 	// boundary and nothing downstream can see it. The aggregate applies -pre +post from the join's
 	// own diffs, so a wrong pre shows up as a drifted total.
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");

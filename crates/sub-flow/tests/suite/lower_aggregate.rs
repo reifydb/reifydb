@@ -3,7 +3,7 @@
 
 use std::{borrow::Cow, str::FromStr, sync::Arc};
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
@@ -149,7 +149,7 @@ fn a_computed_flow_slot_arg_takes_the_lowered_path() {
 #[test]
 fn a_flow_output_keeps_its_type_and_value() {
 	// Every node an output allows answers alike on both paths, so this pins what the view stores, not the path.
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: Option(int32) }");
 	db.admin(

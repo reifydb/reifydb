@@ -17,7 +17,7 @@ use std::{
 };
 
 use reifydb::{
-	Params, embedded,
+	Params,
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
@@ -159,18 +159,15 @@ fn run_stall_child() -> ! {
 		info: RoutineInfo::new("latch::pass"),
 		latch: latch.clone(),
 	});
-	let db = TestDb::from(
-		embedded::memory()
-			.with_routines(move |routines| routines.register_function(function))
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_routines(move |routines| routines.register_function(function))
 			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(2))
 			.with_config(ConfigKey::EphemeralSubscriptionWorkerThreads, Value::Uint16(WORKERS as u16))
 			.with_config(
 				ConfigKey::EphemeralSubscriptionWaitTimeout,
 				Value::Duration(Duration::from_seconds(1).unwrap()),
 			)
-			.build()
-			.unwrap(),
-	);
+	});
 	assert_eq!(
 		db.engine().spawner().pools().subscription_thread_count(),
 		2,

@@ -4,7 +4,7 @@
 // window::start, window::end, window::duration and window::last name the bucket a windowed row
 // aggregated. These tests pin what each one answers and which window kinds may ask.
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::assert::{column_values, timed_rows};
 use reifydb_value::{
@@ -15,7 +15,7 @@ use reifydb_value::{
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {

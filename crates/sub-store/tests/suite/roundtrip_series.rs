@@ -5,10 +5,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::{
-	embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
@@ -27,7 +24,7 @@ fn series_materialization_populates_block_store() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

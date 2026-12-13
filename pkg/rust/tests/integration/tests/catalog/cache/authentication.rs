@@ -5,7 +5,7 @@ use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_authentication_propagates_to_materialized_cache() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("create user alice");
 	db.admin("create authentication method token with { ttl: forever }");

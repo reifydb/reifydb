@@ -36,7 +36,7 @@ fn every_scenario_setup_and_query_is_accepted_by_the_engine() {
 	// statement from a plausible-looking one, so a typo in any DDL, INSERT or query template
 	// would ship green and only surface as a failed load run hours later.
 	for scenario in all() {
-		let db = TestDb::memory();
+		let db = TestDb::builder().real_clock().memory(|builder| builder);
 		apply_setup(&db, &scenario, SCALE);
 
 		let mut rng = StdRng::seed_from_u64(SEED);
@@ -71,7 +71,7 @@ fn generated_setup_lands_the_row_count_the_scale_promises() {
 	// A profile labelled 100k that seeded a fraction of that would report throughput against a
 	// table small enough to sit in cache, which is the most flattering possible lie.
 	let scenario = by_name("read").expect("read scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	assert_eq!(db.row_count("from bench::users"), SCALE as usize);
@@ -82,7 +82,7 @@ fn join_setup_fans_orders_out_across_customers() {
 	// The join scenario is only measuring join work if orders actually outnumber customers and
 	// every order resolves to a real customer.
 	let scenario = by_name("join").expect("join scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	assert_eq!(db.row_count("from bench::customers"), SCALE as usize);
@@ -107,7 +107,7 @@ fn point_lookups_actually_find_seeded_rows() {
 	// A lookup template drawing ids outside the seeded range would return nothing and measure
 	// the cost of a miss while claiming to measure a lookup.
 	let scenario = by_name("read").expect("read scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	let query = scenario.query("point_lookup").expect("read scenario defines point_lookup");
@@ -124,7 +124,7 @@ fn range_scans_return_the_window_they_ask_for() {
 	// `take 100` against a 200 row table must come back full, otherwise the scan scenario is
 	// quietly benchmarking a much smaller result set than its name suggests.
 	let scenario = by_name("scan").expect("scan scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	let query = scenario.query("range_scan").expect("scan scenario defines range_scan");
@@ -149,7 +149,7 @@ fn full_scan_asks_for_more_rows_than_the_filter_can_ever_match() {
 	const { assert!(FULL_SCAN_MATCHES < WINDOW, "take must be unfillable or the scan short-circuits") };
 
 	let scenario = by_name("scan").expect("scan scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	let query = scenario.query("full_scan").expect("scan scenario defines full_scan");
@@ -167,7 +167,7 @@ fn full_join_probes_every_seeded_order_against_every_customer() {
 	// be: fewer rows would mean something still narrows the probe side, more would mean the join
 	// is duplicating matches.
 	let scenario = by_name("join").expect("join scenario is registered");
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	apply_setup(&db, &scenario, SCALE);
 
 	let query = scenario.query("full_join").expect("join scenario defines full_join");

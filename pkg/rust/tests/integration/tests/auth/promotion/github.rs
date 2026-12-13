@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb::{auth::service::AuthResponse, embedded, testing::db::TestDb};
+use reifydb::{auth::service::AuthResponse, testing::db::TestDb};
 use reifydb_test_harness::auth::{AuthResponseAssert, auth_service};
 use reifydb_value::value::identity::IdentityKind;
 
@@ -15,7 +15,9 @@ const CLIENT_SECRET: &str = "test-client-secret";
 #[test]
 fn a_promotion_onto_a_taken_name_fails_and_leaves_the_guest_intact() {
 	// A half-applied rename would leave a guest that is neither its old self nor the new account.
-	let db = TestDb::from(embedded::memory().with_auth(|a| a.github_client_secret(CLIENT_SECRET)).build().unwrap());
+	let db = TestDb::builder()
+		.real_clock()
+		.memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)));
 	db.admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: forever }");
 	db.admin("CREATE AUTHENTICATION METHOD github WITH { ttl: forever, promote_guest: true, client_id: 'id', redirect_uri: 'http://app/cb' }");
 	db.admin(&format!("CREATE USER `github:{}`", octocat().id));

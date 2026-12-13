@@ -51,7 +51,7 @@ pub fn extract_sub_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscripti
 }
 
 pub fn make_db() -> TestDb {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, qty: int32, ts_ms: int64 }");
 	db.admin("CREATE TABLE app::other { id: int32, qty: int32, ts_ms: int64 }");

@@ -10,10 +10,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::{
-	embedded as db_embedded,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::testing::db::{TestDb, poll_until};
 use reifydb_runtime::io::fs::memory::MemoryFs;
 use reifydb_store_column::testing::NoFaults;
 use reifydb_sub_store::subsystem::StorageConfig;
@@ -32,7 +29,6 @@ fn run_child(test_name: &str) -> Output {
 	Command::new(env::current_exe().expect("the test binary must be locatable to re-enter it"))
 		.args(["--exact", test_name, "--nocapture"])
 		.env(CHILD, "1")
-		.env("REIFYDB_FATAL", "1")
 		.output()
 		.expect("the child test process must start")
 }
@@ -48,7 +44,10 @@ fn db_whose_column_store_cannot_persist(series_tick: Duration) -> TestDb {
 	};
 	let store =
 		memory_store(MemoryFs::new(), Arc::new(FailWrites), Arc::new(NoFaults)).expect("build column store");
-	TestDb::from(db_embedded::memory().with_storage_config(config).with_column_store(store).build().expect("build"))
+	TestDb::builder()
+		.real_clock()
+		.fatal_armed()
+		.memory(|builder| builder.with_storage_config(config).with_column_store(store))
 }
 
 fn stay_alive_then_stop(mut db: TestDb) {

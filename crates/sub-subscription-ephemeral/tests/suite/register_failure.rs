@@ -16,7 +16,7 @@ fn listed(db: &TestDb, id: EphemeralSubscriptionId) -> usize {
 #[test]
 fn a_failed_worker_registration_leaves_no_ephemeral_subscription_behind() {
 	// A failed subscribe returns no id, so any store entry it leaves can never be unregistered by anyone.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::keep { id: int32 }");
 	db.admin("CREATE TABLE app::gone { id: int32 }");

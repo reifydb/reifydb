@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	SqliteConfig, Value, WalMode, WithSubsystem, embedded,
+	SqliteConfig, Value, WalMode, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{
@@ -13,7 +13,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_engine::lift::entry_changed_objects;
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::duration::Duration;
 
@@ -22,41 +21,22 @@ use crate::layers::layer_sources;
 const SETTLE: Duration = Duration::from_seconds_const(10);
 const LIVE_ROUNDS: usize = 50;
 
-fn disarmed() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory_db() -> TestDb {
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(disarmed())
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	);
+	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.hold_commits();
 	db
 }
 
 fn sqlite_db(config: &SqliteConfig) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(config.clone())
-			.with_runtime_config(disarmed())
-			.with_wal(|wal| wal.mode(WalMode::default()))
-			.with_flow(|f| f)
-			.build()
-			.expect("build sqlite db with flow"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())).with_flow(|f| f))
 }
 
 fn sqlite_db_without_flow(config: &SqliteConfig) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(config.clone())
-			.with_runtime_config(disarmed())
-			.with_wal(|wal| wal.mode(WalMode::default()))
-			.build()
-			.expect("build sqlite db without flow"),
-	)
+	TestDb::builder()
+		.real_clock()
+		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())))
 }
 
 fn settle(db: &TestDb) {

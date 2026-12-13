@@ -5,10 +5,7 @@ mod ring_buffer;
 mod series;
 mod table;
 
-use reifydb::{
-	Clock, ConfigKey, MockClock, RuntimeConfig, SqliteConfig, Value, embedded, testing::db::TestDb,
-	value::value::duration::Duration,
-};
+use reifydb::{ConfigKey, SqliteConfig, Value, testing::db::TestDb, value::value::duration::Duration};
 
 pub const TTL_SECS: u64 = 1;
 
@@ -20,8 +17,6 @@ pub const DRAIN_TIMEOUT: Duration = Duration::from_seconds_const(90);
 
 pub const PARTITIONS: usize = 64;
 pub const BACKLOG_ROWS: usize = 8;
-
-const START_MILLIS: u64 = 1_700_000_000_000;
 
 const TICK_MILLIS: u64 = 1_000;
 
@@ -40,14 +35,7 @@ pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item =
 	.filter(|(key, _)| !overrides.iter().any(|(over, _)| over == key))
 	.collect();
 	configs.extend(overrides);
-	let clock = Clock::Mock(MockClock::from_millis(START_MILLIS));
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(RuntimeConfig::default().clock(clock))
-			.with_configs(configs)
-			.build()
-			.unwrap(),
-	)
+	TestDb::builder().sqlite(SqliteConfig::new(path), |builder| builder.with_configs(configs))
 }
 
 pub fn one_row_per_tick() -> [(ConfigKey, Value); 2] {

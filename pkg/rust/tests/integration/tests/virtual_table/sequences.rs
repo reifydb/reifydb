@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{RuntimeConfig, embedded, testing::db::TestDb};
+use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
 use reifydb_test_harness::assert::column_values;
 use reifydb_value::value::Value;
 
 fn new_db() -> TestDb {
-	TestDb::from(embedded::memory().with_runtime_config(RuntimeConfig::default().seeded(0)).build().expect("build"))
+	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder)
 }
 
 fn counter(db: &TestDb, name: &str) -> u64 {

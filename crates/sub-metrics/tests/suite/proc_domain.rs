@@ -8,7 +8,7 @@
 //! `::current` stays empty until a sampler tick runs, so positive assertions poll; absence assertions hold regardless
 //! of timing.
 
-use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, testing::db::TestDb};
 #[cfg(target_os = "linux")]
 use reifydb_sub_metrics::{domains::proc::process_memory_rows, framework::accumulator::MetricsRow};
 use reifydb_value::value::duration::Duration;
@@ -16,12 +16,9 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_fast_sampler() -> TestDb {
-	TestDb::from(
-		db_embedded::memory()
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-			.build()
-			.expect("build"),
-	)
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
+	})
 }
 
 #[test]

@@ -4,7 +4,7 @@
 #![cfg(feature = "column")]
 
 use reifydb::{
-	Clock, Frame, MockClock, RuntimeConfig, embedded as db_embedded,
+	Frame,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
@@ -18,7 +18,6 @@ use reifydb_value::{
 
 const SERIES_BUCKET_WIDTH: u64 = 10;
 const SERIES_SEAL_DELAY_MS: i64 = 500;
-const MOCK_EPOCH_NANOS: u64 = 1_700_000_000_000_000_000;
 
 fn query(db: &TestDb, rql: &str) -> ExecutionResult {
 	db.engine().query_as(IdentityId::root(), rql, Params::None)
@@ -78,7 +77,7 @@ fn an_inverted_series_key_range_answers_no_rows() {
 #[test]
 fn a_never_written_series_reads_as_empty() {
 	// A never-written series must still answer one empty frame carrying its headers and #rownum.
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
@@ -100,15 +99,7 @@ fn series_db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::from(
-		db_embedded::memory()
-			.with_storage_config(config)
-			.with_runtime_config(
-				RuntimeConfig::default().clock(Clock::Mock(MockClock::new(MOCK_EPOCH_NANOS))),
-			)
-			.build()
-			.expect("build"),
-	);
+	let db = TestDb::builder().memory(|builder| builder.with_storage_config(config));
 	db.admin("CREATE NAMESPACE test");
 	db
 }

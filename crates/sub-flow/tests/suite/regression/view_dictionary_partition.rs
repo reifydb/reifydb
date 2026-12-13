@@ -9,14 +9,13 @@ use reifydb::{
 		interface::catalog::storage::StorageId,
 		key::{any::TaggedKey, series::partitioned::PartitionedSeriesRowKeyRange},
 	},
-	embedded,
 	testing::db::TestDb,
 	transaction::{multi::RangeScope, transaction::Transaction},
 };
 use reifydb_value::value::{duration::Duration, identity::IdentityId, partition::Partition};
 
 fn make_db() -> TestDb {
-	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db"));
+	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint32");
 	db

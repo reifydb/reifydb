@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|c| c).build().unwrap())
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c))
 }
 
 fn settled_row_count(db: &TestDb, rql: &str) -> usize {

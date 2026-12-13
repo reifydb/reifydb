@@ -5,7 +5,7 @@ use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn create_ringbuffer_propagates_to_materialized_cache() {
-	let db = TestDb::memory();
+	let db = TestDb::builder().real_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	db.admin("create ringbuffer demo::rb { id: uint64 } with { capacity: 10 }");

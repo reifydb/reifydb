@@ -12,7 +12,7 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, SqliteConfig, WalMode, WithSubsystem, embedded,
+	ConfigKey, SqliteConfig, WalMode, WithSubsystem,
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
@@ -35,9 +35,7 @@ use reifydb_core::{
 use reifydb_engine::{engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
 use reifydb_runtime::{
-	RuntimeConfig,
 	context::clock::{Clock, MockClock},
-	fatal::FatalConfig,
 	sync::mutex::Mutex,
 };
 use reifydb_sdk::{
@@ -104,40 +102,32 @@ enum Cols {
 	User,
 }
 
-fn runtime() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
-}
-
 fn memory() -> TestDb {
 	memory_with(4)
 }
 
 fn memory_with(batch: u16) -> TestDb {
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow"),
-	);
+	let mut db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch)).with_flow(|f| f)
+	});
 	db.hold_commits();
 	tables(&db);
 	db
 }
 
 fn open(path: &TempDbPath, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
-	let mut builder = embedded::sqlite(SqliteConfig::new(path))
-		.with_runtime_config(runtime())
-		.with_wal(|wal| wal.mode(WalMode::default()))
-		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
-	if let Some(hooks) = hooks {
-		builder = builder.with_dependency(InstalledScanHooks(hooks));
-	}
-	if flow {
-		builder = builder.with_flow(|f| f);
-	}
-	TestDb::from(builder.build().expect("open the sqlite db"))
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		let mut builder = builder
+			.with_wal(|wal| wal.mode(WalMode::default()))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
+		if let Some(hooks) = hooks {
+			builder = builder.with_dependency(InstalledScanHooks(hooks));
+		}
+		if flow {
+			builder = builder.with_flow(|f| f);
+		}
+		builder
+	})
 }
 
 fn tables(db: &TestDb) {
@@ -1291,15 +1281,11 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 		open: Mutex::new(opened),
 	});
 	let function = gate.clone();
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+	let mut db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_routines(move |routines| routines.register_function(function))
 			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow and the gate function"),
-	);
+	});
 	db.hold_commits();
 	tables(&db);
 	let reader = "{ id: int32, v: int32 } AS { FROM bf::p | filter { v > 20 } | map { id, v } }";
@@ -1364,15 +1350,11 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 		released: Mutex::new(Vec::new()),
 		release: Mutex::new(parked),
 	});
-	let mut db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+	let mut db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_dependency(InstalledScanHooks(hook.clone()))
 			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow and the scan hooks"),
-	);
+	});
 	db.hold_commits();
 	tables(&db);
 	db.admin("CREATE TABLE bf::level { pool: utf8, px: int64 }");
@@ -1486,14 +1468,9 @@ fn a_late_event_time_rolling_view_leaves_rows_older_than_the_window_out() {
 fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	// The chunk's stamp is the newest row's update time, so a window reading it would keep the old rows.
 	let clock = MockClock::new(START_NANOS);
-	let db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime().clock(Clock::Mock(clock.clone())))
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(64))
-			.with_flow(|f| f)
-			.build()
-			.expect("build memory db with flow and a mock clock"),
-	);
+	let db = TestDb::builder().mock_clock(clock.clone()).memory(|builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(64)).with_flow(|f| f)
+	});
 	db.admin("CREATE NAMESPACE bf");
 	db.admin("CREATE TABLE bf::pt { id: int32, g: int32, v: float64 } with { time: processing }");
 	db.admin(&rolling("bf::early", "bf::pt"));
@@ -2206,31 +2183,23 @@ impl ManagedTwins {
 }
 
 fn managed_memory(batch: u16) -> TestDb {
-	let db = TestDb::from(
-		embedded::memory()
-			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
+	let db = TestDb::builder().real_clock().memory(|builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
-			.build()
-			.expect("build memory db with flow and the tally operator"),
-	);
+	});
 	timed(&db);
 	db
 }
 
 fn managed_sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::from(
-		embedded::sqlite(SqliteConfig::new(path))
-			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
-			.build()
-			.expect("open the sqlite db with flow and the tally operator"),
-	)
+	})
 }
 
 fn timed(db: &TestDb) {

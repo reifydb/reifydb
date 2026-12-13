@@ -4,7 +4,7 @@
 // A view that carries no rows must still lift its readers' watermark through the output watermark it publishes.
 
 use reifydb::{
-	SqliteConfig, WithSubsystem, embedded,
+	SqliteConfig, WithSubsystem,
 	testing::db::{TempDbPath, TestDb, poll_until},
 };
 use reifydb_value::value::duration::Duration;
@@ -12,7 +12,7 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
+	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 /// One commit plus a barrier on the flow consumer watermark. An output watermark crosses exactly one hop per
@@ -196,11 +196,13 @@ fn a_output_watermark_converges_down_a_two_hop_chain() {
 }
 
 fn open(path: &TempDbPath, flow: bool) -> TestDb {
-	let mut builder = embedded::sqlite(SqliteConfig::new(path));
-	if flow {
-		builder = builder.with_flow(|f| f);
-	}
-	TestDb::from(builder.build().expect("open the sqlite db"))
+	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+		if flow {
+			builder.with_flow(|f| f)
+		} else {
+			builder
+		}
+	})
 }
 
 /// The two-view chain created while no flow runs, so the next life bootstraps deep::q1 and deep::q2 as one
