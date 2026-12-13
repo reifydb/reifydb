@@ -233,40 +233,47 @@ pub(crate) fn withdraw_slot(
 	left_idx: usize,
 ) -> Result<Option<(Vec<Row>, RowNumber)>, ValueError> {
 	let left_number = left.row_numbers()?[left_idx];
-	for entry in ctx.ledger.published(host, group, left_number)? {
-		let right_number = match entry.right {
-			PublishedRight::Unmatched => {
-				ctx.ledger.release_unmatched(host, group, left_number)?;
-				ctx.ledger.flush(host)?;
-				let columns =
-					ctx.operator.unmatched_left_latest(left, &[left_idx], &[entry.row_number])?;
-				return Ok(Some((columns, entry.row_number)));
-			}
-			PublishedRight::Row(right_number) => right_number,
-		};
-		let released = ctx.ledger.release(host, group, left_number, right_number)?;
-		let content = match released {
-			Some(stashed) => Some(stashed),
-			None => match winning_right_row(host, ctx.right_store, group)? {
-				Some((held, content, _)) if held == right_number => Some(content),
-				_ => None,
-			},
-		};
-		let Some(content) = content else {
-			return internal_err!(
-				"left row {} published right row {} but neither its stashed bytes nor the winning slot \
-				 hold it, so the published row can never be withdrawn",
-				left_number.0,
-				right_number.0
-			);
-		};
+	let mut entries = ctx.ledger.published(host, group, left_number)?;
+	let Some(entry) = entries.pop() else {
 		ctx.ledger.flush(host)?;
-		let slot = columns_from_block(host, ctx.right_store, vec![(right_number, content)])?;
-		let columns = ctx.operator.join_left_with_slot(left, &[left_idx], &slot, &[entry.row_number])?;
-		return Ok(Some((columns, entry.row_number)));
+		return Ok(None);
+	};
+	if !entries.is_empty() {
+		return internal_err!(
+			"left row {} holds {} published rows, but a latest join publishes at most one per left row",
+			left_number.0,
+			entries.len() + 1
+		);
 	}
+	let right_number = match entry.right {
+		PublishedRight::Unmatched => {
+			ctx.ledger.release_unmatched(host, group, left_number)?;
+			ctx.ledger.flush(host)?;
+			let columns = ctx.operator.unmatched_left_latest(left, &[left_idx], &[entry.row_number])?;
+			return Ok(Some((columns, entry.row_number)));
+		}
+		PublishedRight::Row(right_number) => right_number,
+	};
+	let released = ctx.ledger.release(host, group, left_number, right_number)?;
+	let content = match released {
+		Some(stashed) => Some(stashed),
+		None => match winning_right_row(host, ctx.right_store, group)? {
+			Some((held, content, _)) if held == right_number => Some(content),
+			_ => None,
+		},
+	};
+	let Some(content) = content else {
+		return internal_err!(
+			"left row {} published right row {} but neither its stashed bytes nor the winning slot \
+			 hold it, so the published row can never be withdrawn",
+			left_number.0,
+			right_number.0
+		);
+	};
 	ctx.ledger.flush(host)?;
-	Ok(None)
+	let slot = columns_from_block(host, ctx.right_store, vec![(right_number, content)])?;
+	let columns = ctx.operator.join_left_with_slot(left, &[left_idx], &slot, &[entry.row_number])?;
+	Ok(Some((columns, entry.row_number)))
 }
 
 pub(crate) fn current_published_slot(

@@ -946,6 +946,28 @@ fn an_update_to_a_forgotten_snapshot_latest_left_row_never_lands_on_its_immutabl
 }
 
 #[test]
+fn a_snapshot_latest_left_row_published_twice_fails_its_remove() {
+	// Without the failure, the remove withdraws one of the two rows and the other stays in the view forever.
+	let engine = TestEngine::new();
+	let mut op = join_with(27, Emit::Off, Some(JoinPick::latest()), None, None);
+	let mut txn = txn_at(&engine, 100);
+	let left = rows(&[7], &[42], at_millis(5_000));
+	insert(&mut op, &mut txn, JoinSide::Right, &rows(&[7], &[99], at_millis(9_000)));
+	insert(&mut op, &mut txn, JoinSide::Left, &left);
+	insert(&mut op, &mut txn, JoinSide::Right, &rows(&[7], &[100], at_millis(9_500)));
+	insert(&mut op, &mut txn, JoinSide::Left, &left);
+
+	let operator = op.operator;
+	let mut state = JoinState::new(Vec::new(), Vec::new());
+	let mut host = TxnHostContext::new(&mut txn, operator);
+	let error = op
+		.apply_join_remove(&mut host, &left, JoinSide::Left, &mut state, &mut Vec::new())
+		.expect_err("a second published row must fail the remove");
+
+	assert!(error.to_string().contains("left row 42 holds 2 published rows"), "{error}");
+}
+
+#[test]
 fn a_siblings_pin_on_the_same_right_row_survives_its_forgotten_neighbour() {
 	let engine = TestEngine::new();
 	let mut op = join_with(15, Emit::Off, None, Some(seconds(10)), None);
