@@ -57,9 +57,7 @@ impl WindowAccumulator for Trail {
 	}
 
 	fn remove(&mut self, contributions: &[(u64, i64)]) {
-		for _contribution in contributions {
-			unreachable!("the queue never retracts")
-		}
+		assert!(contributions.is_empty(), "the queue never retracts");
 	}
 
 	fn finalize(&self) -> Option<Trail> {
