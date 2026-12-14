@@ -41,9 +41,10 @@ pub struct SeriesInsertBuilder<'a, 'e, V: ValidationMode> {
 
 impl<'a, 'e, V: ValidationMode> SeriesInsertBuilder<'a, 'e, V> {
 	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e, V>, namespace: String, series: String) -> Self {
+		let pending = PendingSeriesInsert::new(namespace, series);
 		Self {
 			parent,
-			pending: PendingSeriesInsert::new(namespace, series),
+			pending,
 		}
 	}
 

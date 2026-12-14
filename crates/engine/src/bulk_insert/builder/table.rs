@@ -5,6 +5,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
+use reifydb_codec::row::shape::RowShape;
 use reifydb_core::interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -14,18 +15,25 @@ use crate::{
 		TableInsertResult,
 		builder::{
 			ValidationMode, Writer,
-			checks::{Checked, Checks, check_rows, enforce_write_policies, stamp},
+			checks::{Checks, check_rows, enforce_write_policies, stamp},
 		},
 		storage::table::PendingTableInsert,
-		validation::coerce_rows,
+		validation::{CoercedRows, coerce_rows},
 	},
 	vm::instruction::dml::{
-		columns::{fill_sequences, intern_dictionary_columns, sumtype_variant_tags},
+		columns::{CastRows, fill_sequences, intern_dictionary_columns, sumtype_variant_tags},
 		primary_key::{Violation, get_primary_key},
 		table_insert::{EncodedTableRows, table_batch_partitions, write_table_rows},
 		time::RowTime,
 	},
 };
+
+struct TableInsert<'a> {
+	writer: &'a Writer<'a>,
+	namespace: &'a Namespace,
+	table: &'a Table,
+	shape: &'a RowShape,
+}
 
 pub(crate) fn execute_table_insert<V: ValidationMode>(
 	writer: &Writer<'_>,
@@ -34,29 +42,56 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 ) -> Result<TableInsertResult, ValueError> {
 	let catalog = writer.catalog;
 	let (namespace, table) = resolve_table(catalog, txn, pending)?;
-	let shape = catalog.get_or_create_table_shape(&mut Transaction::Command(txn), &table)?;
+	let mut transaction = Transaction::Command(txn);
+	let shape = catalog.get_or_create_table_shape(&mut transaction, &table)?;
 	let coerced = coerce_rows(&pending.rows, &table.columns, false, &table.name, &writer.coercer)?;
-	let rows = pending.row_count();
-	if rows == 0 {
-		return Ok(empty_table_result(pending));
-	}
-	enforce_write_policies(
+	let insert = TableInsert {
 		writer,
-		txn,
-		&namespace,
-		&table.name,
-		PolicyTargetType::Table,
-		&table.columns,
-		&coerced.rows,
-	)?;
+		namespace: &namespace,
+		table: &table,
+		shape: &shape,
+	};
+	insert.insert_rows::<V>(txn, coerced)?;
+	let result = build_result(pending);
+	Ok(result)
+}
 
-	let variant_tags = sumtype_variant_tags(catalog, &mut Transaction::Command(txn), &table.columns)?;
-	let Checked {
-		mut cast,
-		..
-	} = check_rows::<V>(
-		&Checks {
-			namespace: namespace.name(),
+impl TableInsert<'_> {
+	fn insert_rows<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<(), ValueError>
+	where
+		V: ValidationMode,
+	{
+		if coerced.rows.is_empty() {
+			return Ok(());
+		}
+		let mut cast = self.check::<V>(transaction, coerced)?;
+		self.fill(transaction, &mut cast)?;
+		let mut encoded = self.encode(&cast)?;
+		table_batch_partitions(self.table, &cast, &mut encoded);
+		self.write(transaction, &mut encoded)
+	}
+
+	fn check<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<CastRows, ValueError>
+	where
+		V: ValidationMode,
+	{
+		let table = self.table;
+		enforce_write_policies(
+			self.writer,
+			transaction,
+			self.namespace,
+			&table.name,
+			PolicyTargetType::Table,
+			&table.columns,
+			&coerced.rows,
+		)?;
+		let variant_tags = sumtype_variant_tags(
+			self.writer.catalog,
+			&mut Transaction::Command(transaction),
+			&table.columns,
+		)?;
+		let checks = Checks {
+			namespace: self.namespace.name(),
 			name: &table.name,
 			columns: &table.columns,
 			auto_increment: true,
@@ -64,48 +99,60 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 			sumtype: None,
 			time: &table.time,
 			variant_tags: &variant_tags,
-		},
-		coerced,
-	)?;
-	intern_dictionary_columns(catalog, &mut Transaction::Command(txn), &table.columns, None, &mut cast)?;
-	fill_sequences(catalog, &mut Transaction::Command(txn), &table.columns, table.id.into(), &mut cast)?;
-	let mut encoded = EncodedTableRows {
-		rows: (0..rows)
-			.map(|row| {
-				let mut builder = shape.allocate_table();
-				cast.write(&shape, row, &mut builder);
-				builder
-			})
-			.collect(),
-		..EncodedTableRows::default()
-	};
-	let now = writer.now;
-	let times = RowTime::new(&table.name, &table.time, &shape);
-	for row in encoded.rows.iter_mut() {
-		stamp(row, &times, now)?;
+		};
+		let checked = check_rows::<V>(&checks, coerced)?;
+		Ok(checked.cast)
 	}
-	table_batch_partitions(&table, &cast, &mut encoded);
-	write_table_rows(
-		catalog,
-		&mut Transaction::Command(txn),
-		&table,
-		&shape,
-		&mut encoded,
-		&Violation::BulkRow(&table.name),
-	)?;
-	Ok(TableInsertResult {
-		namespace: pending.namespace.clone(),
-		table: pending.table.clone(),
-		inserted: rows as u64,
-	})
+
+	fn fill(&self, transaction: &mut CommandTransaction, cast: &mut CastRows) -> Result<(), ValueError> {
+		let catalog = self.writer.catalog;
+		let table = self.table;
+		let mut transaction = Transaction::Command(transaction);
+		intern_dictionary_columns(catalog, &mut transaction, &table.columns, None, cast)?;
+		fill_sequences(catalog, &mut transaction, &table.columns, table.id.into(), cast)
+	}
+
+	fn encode(&self, cast: &CastRows) -> Result<EncodedTableRows, ValueError> {
+		let mut encoded = EncodedTableRows {
+			rows: (0..cast.len())
+				.map(|row| {
+					let mut builder = self.shape.allocate_table();
+					cast.write(self.shape, row, &mut builder);
+					builder
+				})
+				.collect(),
+			..EncodedTableRows::default()
+		};
+		let times = RowTime::new(&self.table.name, &self.table.time, self.shape);
+		for row in encoded.rows.iter_mut() {
+			stamp(row, &times, self.writer.now)?;
+		}
+		Ok(encoded)
+	}
+
+	fn write(
+		&self,
+		transaction: &mut CommandTransaction,
+		encoded: &mut EncodedTableRows,
+	) -> Result<(), ValueError> {
+		write_table_rows(
+			self.writer.catalog,
+			&mut Transaction::Command(transaction),
+			self.table,
+			self.shape,
+			encoded,
+			&Violation::BulkRow(&self.table.name),
+		)?;
+		Ok(())
+	}
 }
 
 #[inline]
-fn empty_table_result(pending: &PendingTableInsert) -> TableInsertResult {
+fn build_result(pending: &PendingTableInsert) -> TableInsertResult {
 	TableInsertResult {
 		namespace: pending.namespace.clone(),
 		table: pending.table.clone(),
-		inserted: 0,
+		inserted: pending.row_count() as u64,
 	}
 }
 
@@ -131,12 +178,20 @@ pub(crate) fn has_keyed_table(
 	pending_tables: &[PendingTableInsert],
 ) -> Result<bool, ValueError> {
 	for pending in pending_tables {
-		let (_, table) = resolve_table(catalog, txn, pending)?;
-		if get_primary_key(catalog, &mut Transaction::Command(txn), &table)?.is_some() {
+		if pending.is_keyed(catalog, txn)? {
 			return Ok(true);
 		}
 	}
 	Ok(false)
+}
+
+impl PendingTableInsert {
+	fn is_keyed(&self, catalog: &Catalog, transaction: &mut CommandTransaction) -> Result<bool, ValueError> {
+		let (_, table) = resolve_table(catalog, transaction, self)?;
+		let mut transaction = Transaction::Command(transaction);
+		let key = get_primary_key(catalog, &mut transaction, &table)?;
+		Ok(key.is_some())
+	}
 }
 
 fn resolve_table(
@@ -145,9 +200,18 @@ fn resolve_table(
 	pending: &PendingTableInsert,
 ) -> Result<(Namespace, Table), ValueError> {
 	let namespace = resolve_namespace(catalog, txn, &pending.namespace)?;
-	let table = catalog
-		.find_table_by_name(&mut Transaction::Command(txn), namespace.id(), &pending.table)?
-		.ok_or_else(|| -> ValueError {
+	let table = read_table(catalog, txn, &namespace, pending)?;
+	Ok((namespace, table))
+}
+
+fn read_table(
+	catalog: &Catalog,
+	transaction: &mut CommandTransaction,
+	namespace: &Namespace,
+	pending: &PendingTableInsert,
+) -> Result<Table, ValueError> {
+	catalog.find_table_by_name(&mut Transaction::Command(transaction), namespace.id(), &pending.table)?.ok_or_else(
+		|| -> ValueError {
 			CatalogError::NotFound {
 				kind: CatalogObjectKind::Table,
 				namespace: pending.namespace.to_string(),
@@ -155,6 +219,6 @@ fn resolve_table(
 				fragment: Fragment::None,
 			}
 			.into()
-		})?;
-	Ok((namespace, table))
+		},
+	)
 }

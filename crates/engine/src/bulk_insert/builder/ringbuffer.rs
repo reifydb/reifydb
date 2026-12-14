@@ -44,19 +44,12 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 ) -> Result<RingBufferInsertResult, ValueError> {
 	let catalog = writer.catalog;
 	let (namespace, ringbuffer) = resolve_ringbuffer(catalog, txn, pending)?;
-	let shape = catalog.get_or_create_ringbuffer_shape(&mut Transaction::Command(txn), &ringbuffer)?;
+	let mut transaction = Transaction::Command(txn);
+	let shape = catalog.get_or_create_ringbuffer_shape(&mut transaction, &ringbuffer)?;
 	let coerced = coerce_rows(&pending.rows, &ringbuffer.columns, false, &ringbuffer.name, &writer.coercer)?;
-	let rows = pending.row_count();
-	let inserted = if rows == 0 {
-		0
-	} else {
-		insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?
-	};
-	Ok(RingBufferInsertResult {
-		namespace: pending.namespace.clone(),
-		ringbuffer: pending.ringbuffer.clone(),
-		inserted,
-	})
+	let inserted = insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
+	let result = build_result(pending, inserted);
+	Ok(result)
 }
 
 #[inline]
@@ -80,6 +73,14 @@ fn resolve_ringbuffer(
 	Ok((namespace, ringbuffer))
 }
 
+fn build_result(pending: &PendingRingBufferInsert, inserted: u64) -> RingBufferInsertResult {
+	RingBufferInsertResult {
+		namespace: pending.namespace.clone(),
+		ringbuffer: pending.ringbuffer.clone(),
+		inserted,
+	}
+}
+
 fn insert_ringbuffer_rows<V: ValidationMode>(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
@@ -88,6 +89,9 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	shape: &RowShape,
 	coerced: CoercedRows,
 ) -> Result<u64, ValueError> {
+	if coerced.rows.is_empty() {
+		return Ok(0);
+	}
 	let catalog = writer.catalog;
 	enforce_write_policies(
 		writer,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, vec::IntoIter};
 
 use reifydb_codec::row::{bytes::SourceRowBuilder, layout::RowLayout};
 use reifydb_core::{
@@ -60,83 +60,183 @@ pub(crate) struct Checked {
 	pub(crate) tags: Vec<Option<u8>>,
 }
 
+struct RowChecker<'a> {
+	checks: &'a Checks<'a>,
+	key_index: Option<usize>,
+	populator: Option<usize>,
+	variant_tags: Option<VariantTags<'a>>,
+	tag_values: IntoIter<Value>,
+	checked: Checked,
+}
+
+struct UncheckedRow<'a> {
+	index: usize,
+	values: &'a [Value],
+	filled: &'a [usize],
+}
+
 pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: CoercedRows) -> Result<Checked, ValueError> {
-	let key_index = checks.series.map(key_column_index).transpose()?;
-	let populator = match checks.time {
-		TimeSource::Event {
+	let capacity = coerced.rows.len();
+	let mut checker = RowChecker::new(checks, coerced.tags, capacity)?;
+	let rows = coerced.rows.into_iter();
+	for (row, values) in rows.enumerate() {
+		checker.check_row::<V>(row, values)?;
+	}
+	Ok(checker.checked)
+}
+
+impl Checks<'_> {
+	fn find_populator(&self) -> Option<usize> {
+		self.columns.iter().position(|column| self.is_populator(column))
+	}
+
+	fn is_populator(&self, column: &Column) -> bool {
+		let TimeSource::Event {
 			ts,
-		} => checks
-			.columns
-			.iter()
-			.position(|column| &column.name == ts && column.dictionary_id.is_none())
-			.map(|index| (index, ts)),
-		_ => None,
-	};
-	let mut variant_tags = checks.sumtype.map(VariantTags::new);
-	let mut tag_values = coerced.tags.into_iter();
-	let mut cast = CastRows::default();
-	let mut keys = Vec::new();
-	let mut tags = Vec::with_capacity(coerced.rows.len());
-	for (row, values) in coerced.rows.into_iter().enumerate() {
-		let filled: Vec<usize> = checks
-			.columns
+		} = self.time
+		else {
+			return false;
+		};
+		&column.name == ts && column.dictionary_id.is_none()
+	}
+
+	fn list_filled(&self, values: &[Value]) -> Vec<usize> {
+		self.columns
 			.iter()
 			.enumerate()
-			.filter(|(index, column)| {
-				checks.auto_increment
-					&& column.auto_increment && matches!(values[*index], Value::None { .. })
-			})
+			.filter(|(index, column)| self.is_filled(column, values, *index))
 			.map(|(index, _)| index)
-			.collect();
-		if V::VALIDATED {
-			for (index, column) in checks.columns.iter().enumerate() {
-				if violates_constraint(column, &values[index], filled.contains(&index)) {
-					return Err(constraint_error(checks, column, values[index].clone(), row));
-				}
-				if let Some(error) = tag_failure(column, &values[index], checks.variant_tags)? {
-					return Err(with_row_note(error, checks.name, row));
-				}
-			}
-		} else {
-			for (index, column) in checks.columns.iter().enumerate() {
-				if violates_slot(column, &values[index], filled.contains(&index)) {
-					return Err(constraint_error(checks, column, values[index].clone(), row));
-				}
-			}
+			.collect()
+	}
+
+	fn is_filled(&self, column: &Column, values: &[Value], index: usize) -> bool {
+		self.auto_increment && column.auto_increment && matches!(values[index], Value::None { .. })
+	}
+}
+
+impl<'a> RowChecker<'a> {
+	fn new(checks: &'a Checks<'a>, tags: Vec<Value>, capacity: usize) -> Result<Self, ValueError> {
+		Ok(Self {
+			checks,
+			key_index: checks.series.map(key_column_index).transpose()?,
+			populator: checks.find_populator(),
+			variant_tags: checks.sumtype.map(VariantTags::new),
+			tag_values: tags.into_iter(),
+			checked: Checked {
+				cast: CastRows::default(),
+				keys: Vec::new(),
+				tags: Vec::with_capacity(capacity),
+			},
+		})
+	}
+
+	fn check_row<V>(&mut self, index: usize, values: Vec<Value>) -> Result<(), ValueError>
+	where
+		V: ValidationMode,
+	{
+		let filled = self.checks.list_filled(&values);
+		let row = UncheckedRow {
+			index,
+			values: &values,
+			filled: &filled,
+		};
+		self.check_columns::<V>(&row)?;
+		self.check_key(&row)?;
+		self.resolve_tag()?;
+		self.check_time(&row)?;
+		self.checked.cast.push(values, filled);
+		Ok(())
+	}
+
+	fn check_columns<V>(&self, row: &UncheckedRow<'_>) -> Result<(), ValueError>
+	where
+		V: ValidationMode,
+	{
+		let columns = self.checks.columns.iter();
+		for (index, column) in columns.enumerate() {
+			self.check_column::<V>(row, column, index)?;
 		}
-		if let (Some(series), Some(index)) = (checks.series, key_index) {
-			let column = &checks.columns[index];
-			let value = &values[index];
-			if matches!(value, Value::None { .. }) {
-				return Err(constraint_error(checks, column, value.clone(), row));
-			}
-			match series.key.key_to_u64(value.clone()) {
-				Some(key) if column.dictionary_id.is_none() => keys.push(key),
-				_ => return Err(key_out_of_range(&series.key, value)),
-			}
+		Ok(())
+	}
+
+	fn check_column<V>(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError>
+	where
+		V: ValidationMode,
+	{
+		match V::VALIDATED {
+			true => self.check_constraint(row, column, index),
+			false => self.check_slot(row, column, index),
 		}
-		let tag = tag_values.next();
-		tags.push(match (&mut variant_tags, tag) {
-			(Some(variant_tags), Some(tag)) => Some(variant_tags.tag(tag)?),
+	}
+
+	fn check_constraint(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError> {
+		let value = &row.values[index];
+		let filled = row.filled.contains(&index);
+		if violates_constraint(column, value, filled) {
+			return refuse_value(self.checks, column, value, row.index);
+		}
+		check_variant(self.checks, column, value, row.index)
+	}
+
+	fn check_slot(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError> {
+		let value = &row.values[index];
+		let filled = row.filled.contains(&index);
+		if violates_slot(column, value, filled) {
+			return refuse_value(self.checks, column, value, row.index);
+		}
+		Ok(())
+	}
+
+	fn check_key(&mut self, row: &UncheckedRow<'_>) -> Result<(), ValueError> {
+		let (Some(series), Some(index)) = (self.checks.series, self.key_index) else {
+			return Ok(());
+		};
+		let column = &self.checks.columns[index];
+		let value = &row.values[index];
+		if let Value::None {
+			..
+		} = value
+		{
+			return refuse_value(self.checks, column, value, row.index);
+		}
+		let key = convert_key(series, column, value)?;
+		self.checked.keys.push(key);
+		Ok(())
+	}
+
+	fn resolve_tag(&mut self) -> Result<(), ValueError> {
+		let value = self.tag_values.next();
+		self.checked.tags.push(match (&mut self.variant_tags, value) {
+			(Some(variant_tags), Some(value)) => Some(variant_tags.tag(value)?),
 			_ => None,
 		});
-		if let Some((index, ts)) = populator
-			&& matches!(values[index], Value::None { .. })
-		{
-			return Err(EngineError::TimePopulatorNotDateTime {
-				object: checks.name.to_string(),
-				column: ts.to_string(),
-				found: format!("{:?}", Value::none()),
-			}
-			.into());
-		}
-		cast.push(values, filled);
+		Ok(())
 	}
-	Ok(Checked {
-		cast,
-		keys,
-		tags,
-	})
+
+	fn check_time(&self, row: &UncheckedRow<'_>) -> Result<(), ValueError> {
+		let Some(index) = self.populator else {
+			return Ok(());
+		};
+		let Value::None {
+			..
+		} = &row.values[index]
+		else {
+			return Ok(());
+		};
+		Err(EngineError::TimePopulatorNotDateTime {
+			object: self.checks.name.to_string(),
+			column: self.checks.columns[index].name.to_string(),
+			found: format!("{:?}", Value::none()),
+		}
+		.into())
+	}
+}
+
+fn convert_key(series: &Series, column: &Column, value: &Value) -> Result<u64, ValueError> {
+	match series.key.key_to_u64(value.clone()) {
+		Some(key) if column.dictionary_id.is_none() => Ok(key),
+		_ => Err(key_out_of_range(&series.key, value)),
+	}
 }
 
 fn violates_slot(column: &Column, value: &Value, filled: bool) -> bool {
@@ -159,43 +259,41 @@ fn violates_constraint(column: &Column, value: &Value, filled: bool) -> bool {
 	}
 }
 
-fn tag_failure(
-	column: &Column,
-	value: &Value,
-	variant_tags: &HashMap<SumTypeId, Vec<u8>>,
-) -> Result<Option<ValueError>, ValueError> {
+fn check_variant(checks: &Checks<'_>, column: &Column, value: &Value, row: usize) -> Result<(), ValueError> {
 	let Some(Constraint::SumType(id)) = column.constraint.constraint() else {
-		return Ok(None);
+		return Ok(());
 	};
-	let Some(valid) = variant_tags.get(id) else {
+	let Some(valid) = checks.variant_tags.get(id) else {
 		return Err(internal_error!("bulk column {} has no variant tags for sumtype {}", column.name, id));
 	};
-	Ok(match value {
-		Value::Uint8(tag) if !valid.contains(tag) => Some(CoreError::SumTypeTagOutOfRange {
-			fragment: Fragment::internal(&column.name),
-			tag: *tag,
-			valid: valid.clone(),
+	match value {
+		Value::Uint8(tag) if !valid.contains(tag) => {
+			let error = CoreError::SumTypeTagOutOfRange {
+				fragment: Fragment::internal(&column.name),
+				tag: *tag,
+				valid: valid.clone(),
+			};
+			Err(with_row_note(error.into(), checks.name, row))
 		}
-		.into()),
-		_ => None,
-	})
+		_ => Ok(()),
+	}
 }
 
-fn constraint_error(checks: &Checks<'_>, column: &Column, mut value: Value, row: usize) -> ValueError {
+fn refuse_value(checks: &Checks<'_>, column: &Column, value: &Value, row: usize) -> Result<(), ValueError> {
 	if matches!(value, Value::None { .. }) && !column.constraint.is_optional() {
 		let error = EngineError::NoneNotAllowed {
 			fragment: Fragment::internal(&column.name),
 			column: format!("{}::{}.{}", checks.namespace, checks.name, column.name),
 			column_type: column.constraint.get_type(),
 		};
-		return with_row_note(error.into(), checks.name, row);
+		return Err(with_row_note(error.into(), checks.name, row));
 	}
-	let mut error = match column.constraint.coerce(&mut value) {
+	let mut error = match column.constraint.coerce(&mut value.clone()) {
 		Err(error) => error,
 		Ok(()) => internal_error!("bulk column {} passed the constraint its scan refused", column.name),
 	};
 	error.0.fragment = Fragment::internal(&column.name);
-	with_row_note(error, checks.name, row)
+	Err(with_row_note(error, checks.name, row))
 }
 
 pub(crate) fn key_column_index(series: &Series) -> Result<usize, ValueError> {

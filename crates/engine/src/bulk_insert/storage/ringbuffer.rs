@@ -41,9 +41,10 @@ pub struct RingBufferInsertBuilder<'a, 'e, V: ValidationMode> {
 
 impl<'a, 'e, V: ValidationMode> RingBufferInsertBuilder<'a, 'e, V> {
 	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e, V>, namespace: String, ringbuffer: String) -> Self {
+		let pending = PendingRingBufferInsert::new(namespace, ringbuffer);
 		Self {
 			parent,
-			pending: PendingRingBufferInsert::new(namespace, ringbuffer),
+			pending,
 		}
 	}
 

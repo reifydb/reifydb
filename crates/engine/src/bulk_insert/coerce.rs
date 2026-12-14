@@ -17,7 +17,10 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, value_type::type_spec::TypeSpec},
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub(crate) struct RowCoercer {
@@ -42,38 +45,29 @@ impl RowCoercer {
 		source_name: &str,
 		row_idx: usize,
 	) -> Result<Value, ValueError> {
-		if let Value::None {
-			inner,
-		} = value
-		{
-			return match column.constraint.is_optional() {
-				true => cast_none(inner, &column.constraint.get_type(), &|| {
-					Fragment::internal(&column.name)
-				})
-				.map_err(|e| with_row_note(e, source_name, row_idx)),
-				false => Ok(Value::None {
-					inner,
-				}),
-			};
+		match self.convert(value, column) {
+			Ok(converted) => Ok(converted),
+			Err(error) => refuse_row(error, source_name, row_idx),
 		}
-		self.cast(value, column).map_err(|e| with_row_note(e, source_name, row_idx))
+	}
+
+	fn convert(&self, value: Value, column: &Column) -> Result<Value, ValueError> {
+		match value {
+			Value::None {
+				inner,
+			} => convert_none(inner, column),
+			value => self.cast(value, column),
+		}
 	}
 
 	fn cast(&self, value: Value, column: &Column) -> Result<Value, ValueError> {
+		check_column_type(&value, column)?;
 		let target = column.constraint.get_type();
-		let fragment = || Fragment::internal(&column.name);
-		check_digest_write_type(
-			&value.get_type(),
-			&TypeSpec {
-				value_type: target.clone(),
-				optional: column.constraint.is_optional(),
-			},
-			fragment,
-		)?;
 		if value.get_type() == target {
 			return Ok(value);
 		}
-		cast_scalar(&self.context(), value, target, &fragment)
+		let context = self.context();
+		cast_value(&context, value, target, column)
 	}
 
 	fn context(&self) -> EvalContext<'_> {
@@ -88,6 +82,37 @@ impl RowCoercer {
 			take: None,
 		}
 	}
+}
+
+fn convert_none(inner: ValueType, column: &Column) -> Result<Value, ValueError> {
+	match column.constraint.is_optional() {
+		true => cast_none(inner, &column.constraint.get_type(), &|| Fragment::internal(&column.name)),
+		false => Ok(Value::None {
+			inner,
+		}),
+	}
+}
+
+fn check_column_type(value: &Value, column: &Column) -> Result<(), ValueError> {
+	let written = TypeSpec {
+		value_type: column.constraint.get_type(),
+		optional: column.constraint.is_optional(),
+	};
+	check_digest_write_type(&value.get_type(), &written, || Fragment::internal(&column.name))
+}
+
+fn cast_value(
+	context: &EvalContext<'_>,
+	value: Value,
+	target: ValueType,
+	column: &Column,
+) -> Result<Value, ValueError> {
+	cast_scalar(context, value, target, &|| Fragment::internal(&column.name))
+}
+
+fn refuse_row(error: ValueError, source_name: &str, row: usize) -> Result<Value, ValueError> {
+	let noted = with_row_note(error, source_name, row);
+	Err(noted)
 }
 
 pub(crate) fn with_row_note(mut error: ValueError, source_name: &str, row_idx: usize) -> ValueError {

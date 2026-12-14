@@ -41,9 +41,10 @@ pub struct TableInsertBuilder<'a, 'e, V: ValidationMode> {
 
 impl<'a, 'e, V: ValidationMode> TableInsertBuilder<'a, 'e, V> {
 	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e, V>, namespace: String, table: String) -> Self {
+		let pending = PendingTableInsert::new(namespace, table);
 		Self {
 			parent,
-			pending: PendingTableInsert::new(namespace, table),
+			pending,
 		}
 	}
 

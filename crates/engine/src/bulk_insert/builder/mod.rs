@@ -160,49 +160,32 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 	}
 
 	pub fn execute(self) -> Result<BulkInsertResult, ValueError> {
-		RetryStrategy::default().retry(self.engine.rng(), "bulk_insert", || self.run())
+		run_with_retry(&self)
 	}
 
 	fn run(&self) -> Result<BulkInsertResult, ValueError> {
 		self.engine.reject_if_read_only()?;
-		let mut txn = self.engine.begin_command(self.identity)?;
+		let mut transaction = self.engine.begin_command(self.identity)?;
 		let catalog = self.engine.catalog();
 		let services = self.engine.services();
-		let clock = self.engine.clock();
-		let total_rows = self.total_pending_rows();
-		let pending_tables = &self.pending_tables;
-		let pending_ringbuffers = &self.pending_ringbuffers;
-		let pending_series = &self.pending_series;
-		let pending_markers = &self.pending_markers;
-		let checked_commit =
-			!pending_ringbuffers.is_empty() || has_keyed_table(&catalog, &mut txn, pending_tables)?;
-
-		let body = move |txn: &mut CommandTransaction| {
-			for t0s in pending_markers {
-				txn.attach_marker(t0s.clone())?;
-			}
-			let writer = Writer {
-				catalog: &catalog,
-				services: &services,
-				now: clock.now(),
-				coercer: RowCoercer::new(txn.context().clone()),
-			};
-			load_flow_diff_need(writer.catalog, &mut Transaction::Command(txn))?;
-			let result = run_all_pending::<V>(
-				&writer,
-				txn,
-				pending_tables,
-				pending_ringbuffers,
-				pending_series,
-			)?;
-			sync_transactional_views(writer.services, Transaction::Command(txn))?;
-			Ok(result)
+		let checked_commit = self.is_commit_checked(&catalog, &mut transaction)?;
+		let attempt = Attempt {
+			builder: self,
+			catalog: &catalog,
+			services: &services,
 		};
-		if checked_commit {
-			run_checked(&mut txn, total_rows, body)
-		} else {
-			V::run(&mut txn, total_rows, body)
+		match checked_commit {
+			true => commit_attempt::<Validated, V>(&attempt, &mut transaction),
+			false => commit_attempt::<V, V>(&attempt, &mut transaction),
 		}
+	}
+
+	fn is_commit_checked(
+		&self,
+		catalog: &Catalog,
+		transaction: &mut CommandTransaction,
+	) -> Result<bool, ValueError> {
+		Ok(!self.pending_ringbuffers.is_empty() || has_keyed_table(catalog, transaction, &self.pending_tables)?)
 	}
 
 	#[inline]
@@ -210,6 +193,72 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 		self.pending_tables.iter().map(|p| p.row_count()).sum::<usize>()
 			+ self.pending_ringbuffers.iter().map(|p| p.row_count()).sum::<usize>()
 			+ self.pending_series.iter().map(|p| p.row_count()).sum::<usize>()
+	}
+}
+
+fn run_with_retry<V>(builder: &BulkInsertBuilder<'_, V>) -> Result<BulkInsertResult, ValueError>
+where
+	V: ValidationMode,
+{
+	RetryStrategy::default().retry(builder.engine.rng(), "bulk_insert", || builder.run())
+}
+
+struct Attempt<'a, 'e, V>
+where
+	V: ValidationMode,
+{
+	builder: &'a BulkInsertBuilder<'e, V>,
+	catalog: &'a Catalog,
+	services: &'a Arc<Services>,
+}
+
+fn commit_attempt<C, V>(
+	attempt: &Attempt<'_, '_, V>,
+	transaction: &mut CommandTransaction,
+) -> Result<BulkInsertResult, ValueError>
+where
+	C: ValidationMode,
+	V: ValidationMode,
+{
+	let total_rows = attempt.builder.total_pending_rows();
+	C::run(transaction, total_rows, |transaction| attempt.write(transaction))
+}
+
+impl<V> Attempt<'_, '_, V>
+where
+	V: ValidationMode,
+{
+	fn write(&self, transaction: &mut CommandTransaction) -> Result<BulkInsertResult, ValueError> {
+		self.attach_markers(transaction)?;
+		let writer = self.build_writer(transaction);
+		let mut command = Transaction::Command(transaction);
+		load_flow_diff_need(writer.catalog, &mut command)?;
+		let result = run_all_pending::<V>(
+			&writer,
+			transaction,
+			&self.builder.pending_tables,
+			&self.builder.pending_ringbuffers,
+			&self.builder.pending_series,
+		)?;
+		let command = Transaction::Command(transaction);
+		sync_transactional_views(writer.services, command)?;
+		Ok(result)
+	}
+
+	fn attach_markers(&self, transaction: &mut CommandTransaction) -> Result<(), ValueError> {
+		for t0s in &self.builder.pending_markers {
+			transaction.attach_marker(t0s.clone())?;
+		}
+		Ok(())
+	}
+
+	fn build_writer(&self, transaction: &CommandTransaction) -> Writer<'_> {
+		Writer {
+			catalog: self.catalog,
+			services: self.services,
+			now: self.builder.engine.clock().now(),
+			coercer: RowCoercer::new(transaction.context().clone()),
+		}
 	}
 }
 
