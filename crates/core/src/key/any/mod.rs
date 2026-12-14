@@ -4,7 +4,7 @@
 use crate::key::{
 	catalog::{
 		dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
-		handler::{BindingKey, HandlerKey, VariantHandlerKey},
+		handler::{BindingKey, HandlerKey, TestKey, VariantHandlerKey},
 		index::{IndexEntryKey, IndexKey, PrimaryKeyKey},
 		object::{
 			ColumnPropertyKey, RelationshipKey, SinkKey, SourceKey, SumTypeKey, TableKey, ViewKey,
@@ -21,7 +21,7 @@ use crate::key::{
 	namespace::{
 		NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey, NamespaceKey,
 		NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey, NamespaceSeriesKey, NamespaceSinkKey,
-		NamespaceSourceKey, NamespaceSumTypeKey, NamespaceTableKey, NamespaceViewKey,
+		NamespaceSourceKey, NamespaceSumTypeKey, NamespaceTableKey, NamespaceTestKey, NamespaceViewKey,
 		NamespaceWindowedViewGroupKey,
 	},
 	operator::{
@@ -116,6 +116,8 @@ pub enum TaggedKey {
 	ConfigStorage(ConfigStorageKey),
 	Token(TokenKey),
 	TokenByValue(TokenByValueKey),
+	Test(TestKey),
+	NamespaceTest(NamespaceTestKey),
 	Source(SourceKey),
 	NamespaceSource(NamespaceSourceKey),
 	Sink(SinkKey),

@@ -228,6 +228,7 @@ fn column_type(tokens: &[TokenTree]) -> Option<KeyColumn> {
 		"FlowEdgeId" => Some(KeyColumn::FlowEdgeId),
 		"OperatorId" => Some(KeyColumn::OperatorId),
 		"HandlerId" => Some(KeyColumn::HandlerId),
+		"TestId" => Some(KeyColumn::TestId),
 		"NamespaceId" => Some(KeyColumn::NamespaceId),
 		"SumTypeId" => Some(KeyColumn::SumTypeId),
 		"SequenceId" => Some(KeyColumn::SequenceId),

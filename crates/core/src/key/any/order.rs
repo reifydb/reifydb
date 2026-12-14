@@ -101,6 +101,8 @@ impl Ord for TaggedKey {
 			(TaggedKey::ConfigStorage(left), TaggedKey::ConfigStorage(right)) => left.cmp_fields(right),
 			(TaggedKey::Token(left), TaggedKey::Token(right)) => left.cmp_fields(right),
 			(TaggedKey::TokenByValue(left), TaggedKey::TokenByValue(right)) => left.cmp_fields(right),
+			(TaggedKey::Test(left), TaggedKey::Test(right)) => left.cmp_fields(right),
+			(TaggedKey::NamespaceTest(left), TaggedKey::NamespaceTest(right)) => left.cmp_fields(right),
 			(TaggedKey::Source(left), TaggedKey::Source(right)) => left.cmp_fields(right),
 			(TaggedKey::NamespaceSource(left), TaggedKey::NamespaceSource(right)) => left.cmp_fields(right),
 			(TaggedKey::Sink(left), TaggedKey::Sink(right)) => left.cmp_fields(right),

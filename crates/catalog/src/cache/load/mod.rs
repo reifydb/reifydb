@@ -28,6 +28,7 @@ pub mod sink;
 pub mod source;
 pub mod sumtype;
 pub mod table;
+pub mod test;
 pub mod view;
 pub mod windowed_view_group;
 
@@ -60,6 +61,7 @@ use sink::load_sinks;
 use source::load_sources;
 use sumtype::load_sumtypes;
 use table::load_tables;
+use test::load_tests;
 use view::load_views;
 use windowed_view_group::load_windowed_view_groups;
 
@@ -91,6 +93,7 @@ impl CatalogCacheLoader {
 		load_sumtypes(rx, catalog)?;
 		load_procedures(rx, catalog)?;
 		load_handlers(rx, catalog)?;
+		load_tests(rx, catalog)?;
 
 		load_sources(rx, catalog)?;
 		load_sinks(rx, catalog)?;

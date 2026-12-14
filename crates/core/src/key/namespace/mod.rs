@@ -13,7 +13,7 @@ use crate::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			connector::{BindingId, SinkId, SourceId},
 			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
-			routine::{HandlerId, ProcedureId},
+			routine::{HandlerId, ProcedureId, TestId},
 		},
 	},
 	key::{
@@ -133,6 +133,30 @@ impl NamespaceHandlerKey {
 
 	pub fn encoded(namespace: impl Into<NamespaceId>, handler: impl Into<HandlerId>) -> EncodedKey {
 		Self::new(namespace.into(), handler.into()).encode()
+	}
+
+	pub fn full_scan(namespace: NamespaceId) -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U64, namespace.0 as u128)])
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = NamespaceTest)]
+pub struct NamespaceTestKey {
+	pub namespace: NamespaceId,
+	pub test: TestId,
+}
+
+impl NamespaceTestKey {
+	pub fn new(namespace: NamespaceId, test: TestId) -> Self {
+		Self {
+			namespace,
+			test,
+		}
+	}
+
+	pub fn encoded(namespace: impl Into<NamespaceId>, test: impl Into<TestId>) -> EncodedKey {
+		Self::new(namespace.into(), test.into()).encode()
 	}
 
 	pub fn full_scan(namespace: NamespaceId) -> TaggedKeyBoundRange {

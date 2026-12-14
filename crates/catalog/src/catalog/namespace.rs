@@ -387,8 +387,8 @@ impl Catalog {
 		for procedure in procedures {
 			self.drop_procedure(txn, procedure.id())?;
 		}
-		for test in self.list_tests_in_namespace(&mut Transaction::Admin(&mut *txn), namespace)? {
-			self.drop_test(txn, test.id)?;
+		for test in CatalogStore::list_test_ids_in_namespace(&mut Transaction::Admin(&mut *txn), namespace)? {
+			self.drop_test(txn, test)?;
 		}
 		Ok(())
 	}

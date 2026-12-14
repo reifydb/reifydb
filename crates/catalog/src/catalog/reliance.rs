@@ -16,9 +16,12 @@ use reifydb_core::{
 	},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::catalog::Catalog;
+use crate::{
+	catalog::Catalog,
+	error::{CatalogError, CatalogObjectKind},
+};
 
 impl Catalog {
 	pub(crate) fn rely_on_flow_sources(&self, txn: &mut AdminTransaction, dag: &FlowDag) -> Result<(), ValueError> {
@@ -74,22 +77,38 @@ impl Catalog {
 		namespace: NamespaceId,
 		name: &str,
 	) -> Result<(), ValueError> {
+		let mut found = false;
 		if let Some(table) = self.find_table_by_name(&mut Transaction::Admin(&mut *txn), namespace, name)? {
 			txn.mark_read(&TableKey::new(table.id).into())?;
+			found = true;
 		}
 		if let Some(view) = self.find_view_by_name(&mut Transaction::Admin(&mut *txn), namespace, name)? {
 			txn.mark_read(&ViewKey::new(view.id()).into())?;
+			found = true;
 		}
 		if let Some(ringbuffer) =
 			self.find_ringbuffer_by_name(&mut Transaction::Admin(&mut *txn), namespace, name)?
 		{
 			txn.mark_read(&RingBufferKey::new(ringbuffer.id).into())?;
+			found = true;
 		}
 		if let Some(series) = self.find_series_by_name(&mut Transaction::Admin(&mut *txn), namespace, name)? {
 			txn.mark_read(&SeriesKey::new(series.id).into())?;
+			found = true;
 		}
 		if let Some(queue) = self.find_queue_by_name(&mut Transaction::Admin(&mut *txn), namespace, name)? {
 			txn.mark_read(&QueueKey::new(queue.id).into())?;
+			found = true;
+		}
+		if !found {
+			let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), namespace)?;
+			return Err(CatalogError::NotFound {
+				kind: CatalogObjectKind::Table,
+				namespace: namespace.name().to_string(),
+				name: name.to_string(),
+				fragment: Fragment::internal(name),
+			}
+			.into());
 		}
 		Ok(())
 	}

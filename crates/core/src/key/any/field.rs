@@ -174,6 +174,8 @@ impl KeyFields for TaggedKey {
 			TaggedKey::ConfigStorage(key) => key.fields(),
 			TaggedKey::Token(key) => key.fields(),
 			TaggedKey::TokenByValue(key) => key.fields(),
+			TaggedKey::Test(key) => key.fields(),
+			TaggedKey::NamespaceTest(key) => key.fields(),
 			TaggedKey::Source(key) => key.fields(),
 			TaggedKey::NamespaceSource(key) => key.fields(),
 			TaggedKey::Sink(key) => key.fields(),

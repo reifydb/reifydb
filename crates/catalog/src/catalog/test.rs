@@ -14,9 +14,10 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use crate::{
+	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
 	error::NameKind,
-	store::sequence::system::SystemSequence,
+	store::test::create::TestToCreate as StoreTestToCreate,
 };
 
 #[derive(Debug, Clone)]
@@ -32,6 +33,17 @@ impl TestToCreate {
 		QualifiedName {
 			namespace: self.namespace,
 			name: &self.name,
+		}
+	}
+}
+
+impl From<TestToCreate> for StoreTestToCreate {
+	fn from(to_create: TestToCreate) -> Self {
+		StoreTestToCreate {
+			name: to_create.name,
+			namespace: to_create.namespace,
+			cases: to_create.cases,
+			body: to_create.body,
 		}
 	}
 }
@@ -188,6 +200,7 @@ impl Catalog {
 	#[instrument(name = "catalog::test::drop", level = "info", skip(self, txn))]
 	pub fn drop_test(&self, txn: &mut AdminTransaction, id: TestId) -> Result<(), ValueError> {
 		if let Some(test) = self.find_test(&mut Transaction::Admin(&mut *txn), id)? {
+			CatalogStore::drop_test(txn, &test)?;
 			txn.track_test_deleted(test)?;
 		}
 		Ok(())
@@ -196,16 +209,7 @@ impl Catalog {
 	#[instrument(name = "catalog::test::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_test(&self, txn: &mut AdminTransaction, to_create: TestToCreate) -> Result<Test, ValueError> {
 		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Test)?;
-		let id = SystemSequence::next_test_id(txn)?;
-
-		let test = Test {
-			id,
-			namespace: to_create.namespace,
-			name: to_create.name.text().to_string(),
-			cases: to_create.cases,
-			body: to_create.body,
-		};
-
+		let test = CatalogStore::create_test(txn, to_create.into())?;
 		txn.track_test_created(test.clone())?;
 
 		Ok(test)

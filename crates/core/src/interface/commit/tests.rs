@@ -68,6 +68,8 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::ConfigStorage => {}
 		KeyTag::Token => {}
 		KeyTag::TokenByValue => {}
+		KeyTag::Test => {}
+		KeyTag::NamespaceTest => {}
 		KeyTag::Source => {}
 		KeyTag::NamespaceSource => {}
 		KeyTag::Sink => {}
@@ -400,6 +402,16 @@ fn test_include_authentication() {
 #[test]
 fn test_include_authentication_method() {
 	assert!(!is_commit_excluded(KeyTag::AuthenticationMethod));
+}
+
+#[test]
+fn test_include_test() {
+	assert!(!is_commit_excluded(KeyTag::Test));
+}
+
+#[test]
+fn test_include_namespace_test() {
+	assert!(!is_commit_excluded(KeyTag::NamespaceTest));
 }
 
 #[test]

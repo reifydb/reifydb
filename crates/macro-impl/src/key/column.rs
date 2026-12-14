@@ -25,6 +25,7 @@ impl KeyColumn {
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
 			| KeyColumn::HandlerId
+			| KeyColumn::TestId
 			| KeyColumn::NamespaceId
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
@@ -127,6 +128,7 @@ impl KeyColumn {
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
 			| KeyColumn::HandlerId
+			| KeyColumn::TestId
 			| KeyColumn::NamespaceId
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
@@ -176,6 +178,7 @@ impl KeyColumn {
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
 			| KeyColumn::HandlerId
+			| KeyColumn::TestId
 			| KeyColumn::NamespaceId
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
@@ -247,6 +250,7 @@ impl KeyColumn {
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
 			| KeyColumn::HandlerId
+			| KeyColumn::TestId
 			| KeyColumn::NamespaceId
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId

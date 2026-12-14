@@ -22,7 +22,7 @@ use crate::{
 			connector::{BindingId, SinkId, SourceId},
 			index::{IndexId, PrimaryKeyId, SequenceId},
 			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
-			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId},
+			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 		},
 		object::ObjectId,
 		storage::StorageId,
@@ -32,7 +32,7 @@ use crate::{
 		bound::{OwnedField, TaggedKeyBound},
 		catalog::{
 			dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
-			handler::{BindingKey, HandlerKey, VariantHandlerKey},
+			handler::{BindingKey, HandlerKey, TestKey, VariantHandlerKey},
 			index::{IndexEntryKey, IndexKey, PrimaryKeyKey},
 			object::{
 				ColumnPropertyKey, RelationshipKey, SinkKey, SourceKey, SumTypeKey, TableKey, ViewKey,
@@ -51,7 +51,7 @@ use crate::{
 			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
 			NamespaceKey, NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey,
 			NamespaceSeriesKey, NamespaceSinkKey, NamespaceSourceKey, NamespaceSumTypeKey,
-			NamespaceTableKey, NamespaceViewKey, NamespaceWindowedViewGroupKey,
+			NamespaceTableKey, NamespaceTestKey, NamespaceViewKey, NamespaceWindowedViewGroupKey,
 		},
 		operator::{
 			key::{OperatorByFlowKey, OperatorKey},
@@ -787,6 +787,13 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		probe_encodable(ConfigStorageKey::new(ConfigKey::QueryRowBatchSize)),
 		probe(TokenKey {
 			token: 71,
+		}),
+		probe(TestKey {
+			test: TestId(201),
+		}),
+		probe(NamespaceTestKey {
+			namespace: NamespaceId(202),
+			test: TestId(203),
 		}),
 		probe(TokenByValueKey {
 			hash: vec![0xCD; 32],

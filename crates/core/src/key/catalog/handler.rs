@@ -6,7 +6,11 @@ use reifydb_macro::KeyCodec;
 use reifydb_value::value::sumtype::SumTypeId;
 
 use crate::{
-	interface::catalog::id::{connector::BindingId, object::NamespaceId, routine::HandlerId},
+	interface::catalog::id::{
+		connector::BindingId,
+		object::NamespaceId,
+		routine::{HandlerId, TestId},
+	},
 	key::{
 		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
@@ -29,6 +33,28 @@ impl HandlerKey {
 
 	pub fn encoded(handler: impl Into<HandlerId>) -> EncodedKey {
 		Self::new(handler.into()).encode()
+	}
+
+	pub fn full_scan() -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::kind(Self::TAG)
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = Test)]
+pub struct TestKey {
+	pub test: TestId,
+}
+
+impl TestKey {
+	pub fn new(test: TestId) -> Self {
+		Self {
+			test,
+		}
+	}
+
+	pub fn encoded(test: impl Into<TestId>) -> EncodedKey {
+		Self::new(test.into()).encode()
 	}
 
 	pub fn full_scan() -> TaggedKeyBoundRange {

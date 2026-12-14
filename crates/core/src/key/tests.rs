@@ -276,13 +276,13 @@ use crate::{
 			connector::{BindingId, SinkId, SourceId},
 			index::PrimaryKeyId,
 			object::{ViewId, WindowedViewGroupId},
-			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId},
+			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 		},
 	},
 	key::{
 		catalog::{
 			dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
-			handler::{BindingKey, HandlerKey, VariantHandlerKey},
+			handler::{BindingKey, HandlerKey, TestKey, VariantHandlerKey},
 			index::{IndexEntryKey, PrimaryKeyKey},
 			object::{SinkKey, SourceKey, ViewKey, ViewQueueKey, ViewRingBufferKey, WindowedViewGroupKey},
 		},
@@ -297,7 +297,8 @@ use crate::{
 		namespace::{
 			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
 			NamespaceProcedureKey, NamespaceQueueKey, NamespaceRingBufferKey, NamespaceSeriesKey,
-			NamespaceSinkKey, NamespaceSourceKey, NamespaceViewKey, NamespaceWindowedViewGroupKey,
+			NamespaceSinkKey, NamespaceSourceKey, NamespaceTestKey, NamespaceViewKey,
+			NamespaceWindowedViewGroupKey,
 		},
 		operator::key::{OperatorByFlowKey, OperatorKey},
 		output_watermark::OutputWatermarkKey,
@@ -566,6 +567,15 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::Token => TokenKey {
 			token: 1,
+		}
+		.encode(),
+		KeyTag::Test => TestKey {
+			test: TestId(1),
+		}
+		.encode(),
+		KeyTag::NamespaceTest => NamespaceTestKey {
+			namespace: NamespaceId(1),
+			test: TestId(1),
 		}
 		.encode(),
 		KeyTag::TokenByValue => TokenByValueKey {

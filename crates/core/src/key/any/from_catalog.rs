@@ -5,7 +5,7 @@ use crate::key::{
 	any::TaggedKey,
 	catalog::{
 		dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
-		handler::{HandlerKey, VariantHandlerKey},
+		handler::{HandlerKey, TestKey, VariantHandlerKey},
 		index::{IndexEntryKey, IndexKey, PrimaryKeyKey},
 		object::{ColumnPropertyKey, SumTypeKey, TableKey, ViewKey, ViewQueueKey, ViewRingBufferKey},
 	},
@@ -13,7 +13,7 @@ use crate::key::{
 	flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 	namespace::{
 		NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey, NamespaceKey, NamespaceRingBufferKey,
-		NamespaceSeriesKey, NamespaceSumTypeKey, NamespaceTableKey, NamespaceViewKey,
+		NamespaceSeriesKey, NamespaceSumTypeKey, NamespaceTableKey, NamespaceTestKey, NamespaceViewKey,
 	},
 	operator::{
 		key::{OperatorByFlowKey, OperatorKey},
@@ -262,6 +262,18 @@ impl From<NamespaceSumTypeKey> for TaggedKey {
 impl From<HandlerKey> for TaggedKey {
 	fn from(key: HandlerKey) -> Self {
 		TaggedKey::Handler(key)
+	}
+}
+
+impl From<TestKey> for TaggedKey {
+	fn from(key: TestKey) -> Self {
+		TaggedKey::Test(key)
+	}
+}
+
+impl From<NamespaceTestKey> for TaggedKey {
+	fn from(key: NamespaceTestKey) -> Self {
+		TaggedKey::NamespaceTest(key)
 	}
 }
 

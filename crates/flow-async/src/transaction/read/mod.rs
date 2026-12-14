@@ -118,6 +118,8 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::ConfigStorage => ReadFrom::Query,
 			KeyTag::Token => ReadFrom::Query,
 			KeyTag::TokenByValue => ReadFrom::Query,
+			KeyTag::Test => ReadFrom::Query,
+			KeyTag::NamespaceTest => ReadFrom::Query,
 			KeyTag::Source => ReadFrom::Query,
 			KeyTag::NamespaceSource => ReadFrom::Query,
 			KeyTag::Sink => ReadFrom::Query,

@@ -36,6 +36,7 @@ pub enum KeyColumn {
 	FlowEdgeId,
 	OperatorId,
 	HandlerId,
+	TestId,
 	NamespaceId,
 	SumTypeId,
 	SequenceId,
