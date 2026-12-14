@@ -3,10 +3,7 @@
 
 use std::{
 	mem::take,
-	sync::{
-		Arc, OnceLock,
-		atomic::{AtomicBool, Ordering},
-	},
+	sync::{Arc, OnceLock},
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
@@ -65,7 +62,6 @@ pub struct DurableConsumer {
 
 #[derive(Default)]
 struct ConsumerState {
-	cancelled: AtomicBool,
 	close_reason: OnceLock<Diagnostic>,
 }
 
@@ -119,7 +115,6 @@ impl DurableConsumer {
 	}
 
 	pub fn durable_cancel(&self) {
-		self.state.cancelled.store(true, Ordering::SeqCst);
 		self.consumers.close_connection(self.connection);
 	}
 }
@@ -139,7 +134,7 @@ where
 	fn process(&self, consumer: DurableConsumerId, layout: &RowLayout, rows: &[Row]) -> Result<(), ValueError> {
 		let mut marks = Acknowledgement::default();
 		for row in rows {
-			if self.state.cancelled.load(Ordering::SeqCst) {
+			if !self.consumers.is_live(self.connection, consumer) {
 				return Ok(());
 			}
 			let record = record_of(layout, row)?;

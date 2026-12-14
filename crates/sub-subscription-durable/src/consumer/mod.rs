@@ -156,6 +156,10 @@ impl DurableSubscriptionConsumers {
 		settle::extend(&self.0.engine, &shared, tokens, by)
 	}
 
+	pub fn is_live(&self, connection: Uuid7, consumer: DurableConsumerId) -> bool {
+		self.find(connection, consumer).is_some()
+	}
+
 	pub fn cancel(&self, connection: Uuid7, consumers: &[DurableConsumerId]) {
 		for consumer in consumers {
 			if let Some(shared) = self.find(connection, *consumer) {
