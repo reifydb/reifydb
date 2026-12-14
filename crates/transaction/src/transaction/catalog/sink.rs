@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	change::CatalogTrackSinkChangeOperations,
-	id::{connector::SinkId, object::NamespaceId},
-	sink::Sink,
-};
+use reifydb_core::interface::catalog::{change::CatalogTrackSinkChangeOperations, id::object::NamespaceId, sink::Sink};
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalSinkChanges},
+	change::{Change, OperationType, TransactionalSinkChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -36,48 +32,11 @@ impl CatalogTrackSinkChangeOperations for AdminTransaction {
 }
 
 impl TransactionalSinkChanges for AdminTransaction {
-	fn find_sink(&self, id: SinkId) -> Option<&Sink> {
-		for change in self.changes.sink.iter().rev() {
-			if let Some(sink) = &change.post
-				&& sink.id == id
-			{
-				return Some(sink);
-			}
-			if let Some(sink) = &change.pre
-				&& sink.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_sink_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Sink> {
-		for change in self.changes.sink.iter().rev() {
-			if let Some(sink) = &change.post
-				&& sink.namespace == namespace
-				&& sink.name == name
-			{
-				return Some(sink);
-			}
-			if let Some(sink) = &change.pre
-				&& sink.namespace == namespace
-				&& sink.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.sink.find_latest(|sink| (sink.namespace, sink.name.as_str()), (namespace, name))
 	}
 
 	fn is_sink_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.sink.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|s| s.namespace == namespace && s.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.sink.is_gone(|sink| (sink.namespace, sink.name.as_str()), (namespace, name))
 	}
 }

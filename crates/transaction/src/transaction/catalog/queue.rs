@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalQueueChanges},
+	change::{Change, OperationType, TransactionalQueueChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,53 +37,18 @@ impl CatalogTrackQueueChangeOperations for AdminTransaction {
 
 impl TransactionalQueueChanges for AdminTransaction {
 	fn find_queue(&self, id: QueueId) -> Option<&Queue> {
-		for change in self.changes.queue.iter().rev() {
-			if let Some(queue) = &change.post
-				&& queue.id == id
-			{
-				return Some(queue);
-			}
-			if let Some(queue) = &change.pre
-				&& queue.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.queue.find_latest(|queue| queue.id, id)
 	}
 
 	fn find_queue_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Queue> {
-		for change in self.changes.queue.iter().rev() {
-			if let Some(queue) = &change.post
-				&& queue.namespace == namespace
-				&& queue.name == name
-			{
-				return Some(queue);
-			}
-			if let Some(queue) = &change.pre
-				&& queue.namespace == namespace
-				&& queue.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.queue.find_latest(|queue| (queue.namespace, queue.name.as_str()), (namespace, name))
 	}
 
 	fn is_queue_deleted(&self, id: QueueId) -> bool {
-		self.changes.queue.iter().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|q| q.id == id).unwrap_or(false)
-		})
+		self.changes.queue.is_gone(|queue| queue.id, id)
 	}
 
 	fn is_queue_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.queue.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|q| q.namespace == namespace && q.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.queue.is_gone(|queue| (queue.namespace, queue.name.as_str()), (namespace, name))
 	}
 }

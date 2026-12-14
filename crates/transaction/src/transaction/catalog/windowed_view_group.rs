@@ -2,14 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackWindowedViewGroupChangeOperations,
-	id::object::{NamespaceId, WindowedViewGroupId},
+	change::CatalogTrackWindowedViewGroupChangeOperations, id::object::NamespaceId,
 	windowed_view_group::WindowedViewGroup,
 };
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalWindowedViewGroupChanges},
+	change::{Change, OperationType, TransactionalWindowedViewGroupChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -36,48 +35,15 @@ impl CatalogTrackWindowedViewGroupChangeOperations for AdminTransaction {
 }
 
 impl TransactionalWindowedViewGroupChanges for AdminTransaction {
-	fn find_windowed_view_group(&self, id: WindowedViewGroupId) -> Option<&WindowedViewGroup> {
-		for change in self.changes.windowed_view_group.iter().rev() {
-			if let Some(group) = &change.post
-				&& group.id == id
-			{
-				return Some(group);
-			}
-			if let Some(group) = &change.pre
-				&& group.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_windowed_view_group_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&WindowedViewGroup> {
-		for change in self.changes.windowed_view_group.iter().rev() {
-			if let Some(group) = &change.post
-				&& group.namespace == namespace
-				&& group.name == name
-			{
-				return Some(group);
-			}
-			if let Some(group) = &change.pre
-				&& group.namespace == namespace
-				&& group.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.windowed_view_group
+			.find_latest(|group| (group.namespace, group.name.as_str()), (namespace, name))
 	}
 
 	fn is_windowed_view_group_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.windowed_view_group.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|g| g.namespace == namespace && g.name == name)
-					.unwrap_or(false)
-		})
+		self.changes
+			.windowed_view_group
+			.is_gone(|group| (group.namespace, group.name.as_str()), (namespace, name))
 	}
 }

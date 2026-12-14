@@ -5,7 +5,7 @@ use reifydb_core::interface::catalog::{change::CatalogTrackIdentityChangeOperati
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalIdentityChanges},
+	change::{Change, OperationType, TransactionalIdentityChanges, history::History},
 	interceptor::identity::{IdentityPostCreateContext, IdentityPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -46,50 +46,18 @@ impl CatalogTrackIdentityChangeOperations for AdminTransaction {
 
 impl TransactionalIdentityChanges for AdminTransaction {
 	fn find_identity(&self, id: IdentityId) -> Option<&Identity> {
-		for change in self.changes.identity.iter().rev() {
-			if let Some(identity) = &change.post {
-				if identity.id == id {
-					return Some(identity);
-				}
-			} else if let Some(identity) = &change.pre
-				&& identity.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.identity.find_latest(|identity| identity.id, id)
 	}
 
 	fn find_identity_by_name(&self, name: &str) -> Option<&Identity> {
-		for change in self.changes.identity.iter().rev() {
-			if let Some(identity) = &change.post {
-				if identity.name == name {
-					return Some(identity);
-				}
-			} else if let Some(identity) = &change.pre
-				&& identity.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.identity.find_latest(|identity| identity.name.as_str(), name)
 	}
 
 	fn is_identity_deleted(&self, id: IdentityId) -> bool {
-		self.changes.identity.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|u| u.id) == Some(id)
-		})
+		self.changes.identity.is_gone(|identity| identity.id, id)
 	}
 
 	fn is_identity_name_vacated(&self, name: &str) -> bool {
-		for change in self.changes.identity.iter().rev() {
-			if change.post.as_ref().is_some_and(|identity| identity.name == name) {
-				return false;
-			}
-			if change.pre.as_ref().is_some_and(|identity| identity.name == name) {
-				return true;
-			}
-		}
-		false
+		self.changes.identity.is_gone(|identity| identity.name.as_str(), name)
 	}
 }

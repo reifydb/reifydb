@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalGrantedRoleChanges},
+	change::{Change, OperationType, TransactionalGrantedRoleChanges, history::History},
 	interceptor::granted_role::{GrantedRolePostCreateContext, GrantedRolePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -51,13 +51,6 @@ impl TransactionalGrantedRoleChanges for AdminTransaction {
 	}
 
 	fn is_granted_role_deleted(&self, identity: IdentityId, role: RoleId) -> bool {
-		self.changes.granted_role.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|ir| ir.identity == identity && ir.role_id == role)
-					.unwrap_or(false)
-		})
+		self.changes.granted_role.is_gone(|granted| (granted.identity, granted.role_id), (identity, role))
 	}
 }

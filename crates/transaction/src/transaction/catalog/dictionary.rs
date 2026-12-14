@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalDictionaryChanges},
+	change::{Change, OperationType, TransactionalDictionaryChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -35,50 +35,22 @@ impl CatalogTrackDictionaryChangeOperations for AdminTransaction {
 
 impl TransactionalDictionaryChanges for AdminTransaction {
 	fn find_dictionary(&self, id: DictionaryId) -> Option<&Dictionary> {
-		for change in self.changes.dictionary.iter().rev() {
-			if let Some(dictionary) = &change.post {
-				if dictionary.id == id {
-					return Some(dictionary);
-				}
-			} else if let Some(dictionary) = &change.pre
-				&& dictionary.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.dictionary.find_latest(|dictionary| dictionary.id, id)
 	}
 
 	fn find_dictionary_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Dictionary> {
-		for change in self.changes.dictionary.iter().rev() {
-			if let Some(dictionary) = &change.post {
-				if dictionary.namespace == namespace && dictionary.name == name {
-					return Some(dictionary);
-				}
-			} else if let Some(dictionary) = &change.pre
-				&& dictionary.namespace == namespace
-				&& dictionary.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.dictionary
+			.find_latest(|dictionary| (dictionary.namespace, dictionary.name.as_str()), (namespace, name))
 	}
 
 	fn is_dictionary_deleted(&self, id: DictionaryId) -> bool {
-		self.changes.dictionary.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|d| d.id) == Some(id)
-		})
+		self.changes.dictionary.is_gone(|dictionary| dictionary.id, id)
 	}
 
 	fn is_dictionary_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.dictionary.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|d| d.namespace == namespace && d.name == name)
-					.unwrap_or(false)
-		})
+		self.changes
+			.dictionary
+			.is_gone(|dictionary| (dictionary.namespace, dictionary.name.as_str()), (namespace, name))
 	}
 }

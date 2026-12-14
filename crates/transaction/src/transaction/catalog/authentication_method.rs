@@ -2,13 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	authentication_method::{AuthenticationMethod, AuthenticationMethodId},
-	change::CatalogTrackAuthenticationMethodChangeOperations,
+	authentication_method::AuthenticationMethod, change::CatalogTrackAuthenticationMethodChangeOperations,
 };
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalAuthenticationMethodChanges},
+	change::{Change, OperationType, TransactionalAuthenticationMethodChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -49,40 +48,11 @@ impl CatalogTrackAuthenticationMethodChangeOperations for AdminTransaction {
 }
 
 impl TransactionalAuthenticationMethodChanges for AdminTransaction {
-	fn find_authentication_method(&self, id: AuthenticationMethodId) -> Option<&AuthenticationMethod> {
-		for change in self.changes.authentication_method.iter().rev() {
-			if let Some(method) = &change.post {
-				if method.id == id {
-					return Some(method);
-				}
-			} else if let Some(method) = &change.pre
-				&& method.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_authentication_method_by_name(&self, name: &str) -> Option<&AuthenticationMethod> {
-		for change in self.changes.authentication_method.iter().rev() {
-			if let Some(method) = &change.post {
-				if method.name == name {
-					return Some(method);
-				}
-			} else if let Some(method) = &change.pre
-				&& method.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.authentication_method.find_latest(|method| method.name.as_str(), name)
 	}
 
 	fn is_authentication_method_deleted_by_name(&self, name: &str) -> bool {
-		self.changes.authentication_method.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change.pre.as_ref().map(|m| m.name == name).unwrap_or(false)
-		})
+		self.changes.authentication_method.is_gone(|method| method.name.as_str(), name)
 	}
 }

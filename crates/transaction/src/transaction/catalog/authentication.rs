@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalAuthenticationChanges},
+	change::{Change, OperationType, TransactionalAuthenticationChanges, history::History},
 	interceptor::authentication::{AuthenticationPostCreateContext, AuthenticationPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -43,25 +43,20 @@ impl TransactionalAuthenticationChanges for AdminTransaction {
 		identity: IdentityId,
 		method: &str,
 	) -> Option<&Authentication> {
-		self.changes.authentication.iter().rev().find_map(|change| {
-			change.post.as_ref().filter(|a| a.identity == identity && a.method == method)
-		})
+		self.changes.authentication.find_latest(
+			|authentication| (authentication.identity, authentication.method.as_str()),
+			(identity, method),
+		)
 	}
 
 	fn is_authentication_deleted(&self, id: AuthenticationId) -> bool {
-		self.changes.authentication.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|a| a.id) == Some(id)
-		})
+		self.changes.authentication.is_gone(|authentication| authentication.id, id)
 	}
 
 	fn is_authentication_deleted_by_identity_and_method(&self, identity: IdentityId, method: &str) -> bool {
-		self.changes.authentication.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|a| a.identity == identity && a.method == method)
-					.unwrap_or(false)
-		})
+		self.changes.authentication.is_gone(
+			|authentication| (authentication.identity, authentication.method.as_str()),
+			(identity, method),
+		)
 	}
 }

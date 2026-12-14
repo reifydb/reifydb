@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	change::CatalogTrackPolicyChangeOperations,
-	policy::{Policy, PolicyId},
-};
+use reifydb_core::interface::catalog::{change::CatalogTrackPolicyChangeOperations, policy::Policy};
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalPolicyChanges},
+	change::{Change, OperationType, TransactionalPolicyChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -45,41 +42,11 @@ impl CatalogTrackPolicyChangeOperations for AdminTransaction {
 }
 
 impl TransactionalPolicyChanges for AdminTransaction {
-	fn find_policy(&self, id: PolicyId) -> Option<&Policy> {
-		for change in self.changes.policy.iter().rev() {
-			if let Some(policy) = &change.post {
-				if policy.id == id {
-					return Some(policy);
-				}
-			} else if let Some(policy) = &change.pre
-				&& policy.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_policy_by_name(&self, name: &str) -> Option<&Policy> {
-		for change in self.changes.policy.iter().rev() {
-			if let Some(policy) = &change.post {
-				if policy.name.as_deref() == Some(name) {
-					return Some(policy);
-				}
-			} else if let Some(policy) = &change.pre
-				&& policy.name.as_deref() == Some(name)
-				&& change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.policy.find_latest(|policy| policy.name.as_deref(), Some(name))
 	}
 
 	fn is_policy_deleted_by_name(&self, name: &str) -> bool {
-		self.changes.policy.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change.pre.as_ref().map(|p| p.name.as_deref() == Some(name)).unwrap_or(false)
-		})
+		self.changes.policy.is_gone(|policy| policy.name.as_deref(), Some(name))
 	}
 }

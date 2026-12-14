@@ -3,7 +3,10 @@
 
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::identity::{IdentityId, IdentityKind};
+use reifydb_value::{
+	params::Params,
+	value::identity::{IdentityId, IdentityKind},
+};
 
 fn identity_id(t: &TestEngine, name: &str) -> IdentityId {
 	let catalog = t.catalog();
@@ -32,6 +35,29 @@ fn uncommitted_rename_is_visible_within_txn() {
 		catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn), "idn_rename_a").unwrap().is_none(),
 		"within-txn renamed identity must no longer be findable under the old name"
 	);
+}
+
+#[test]
+fn a_name_left_in_the_txn_that_created_it_is_free_again() {
+	// Without the rename ending the search, the create record still answers for the name the identity left.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let r = txn.rql("CREATE USER idn_rename_left", Params::None);
+	assert!(r.error.is_none(), "create failed: {:?}", r.error);
+	let id = catalog
+		.find_identity_by_name(&mut Transaction::Admin(&mut txn), "idn_rename_left")
+		.unwrap()
+		.expect("created identity must be findable")
+		.id;
+	catalog.rename_identity(&mut txn, id, "idn_rename_middle").unwrap();
+	catalog.rename_identity(&mut txn, id, "idn_rename_final").unwrap();
+
+	let mut find = |name| catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn), name).unwrap();
+	assert_eq!(find("idn_rename_left"), None, "the created name must be free after the rename");
+	assert_eq!(find("idn_rename_middle"), None, "the first new name must be free after the second rename");
+	assert_eq!(find("idn_rename_final").map(|identity| identity.id), Some(id));
 }
 
 #[test]

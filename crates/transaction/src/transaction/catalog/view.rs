@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalViewChanges},
+	change::{Change, OperationType, TransactionalViewChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,50 +37,18 @@ impl CatalogTrackViewChangeOperations for AdminTransaction {
 
 impl TransactionalViewChanges for AdminTransaction {
 	fn find_view(&self, id: ViewId) -> Option<&View> {
-		for change in self.changes.view.iter().rev() {
-			if let Some(view) = &change.post {
-				if view.id() == id {
-					return Some(view);
-				}
-			} else if let Some(view) = &change.pre
-				&& view.id() == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.view.find_latest(View::id, id)
 	}
 
 	fn find_view_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&View> {
-		for change in self.changes.view.iter().rev() {
-			if let Some(view) = &change.post {
-				if view.namespace() == namespace && view.name() == name {
-					return Some(view);
-				}
-			} else if let Some(view) = &change.pre
-				&& view.namespace() == namespace
-				&& view.name() == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.view.find_latest(|view| (view.namespace(), view.name()), (namespace, name))
 	}
 
 	fn is_view_deleted(&self, id: ViewId) -> bool {
-		self.changes.view.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|v| v.id()) == Some(id)
-		})
+		self.changes.view.is_gone(View::id, id)
 	}
 
 	fn is_view_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.view.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|v| v.namespace() == namespace && v.name() == name)
-					.unwrap_or(false)
-		})
+		self.changes.view.is_gone(|view| (view.namespace(), view.name()), (namespace, name))
 	}
 }

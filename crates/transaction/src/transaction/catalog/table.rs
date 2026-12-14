@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalTableChanges},
+	change::{Change, OperationType, TransactionalTableChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -47,50 +47,18 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 
 impl TransactionalTableChanges for AdminTransaction {
 	fn find_table(&self, id: TableId) -> Option<&Table> {
-		for change in self.changes.table.iter().rev() {
-			if let Some(table) = &change.post {
-				if table.id == id {
-					return Some(table);
-				}
-			} else if let Some(table) = &change.pre
-				&& table.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.table.find_latest(|table| table.id, id)
 	}
 
 	fn find_table_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Table> {
-		for change in self.changes.table.iter().rev() {
-			if let Some(table) = &change.post {
-				if table.namespace == namespace && table.name == name {
-					return Some(table);
-				}
-			} else if let Some(table) = &change.pre
-				&& table.namespace == namespace
-				&& table.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.table.find_latest(|table| (table.namespace, table.name.as_str()), (namespace, name))
 	}
 
 	fn is_table_deleted(&self, id: TableId) -> bool {
-		self.changes.table.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|t| t.id) == Some(id)
-		})
+		self.changes.table.is_gone(|table| table.id, id)
 	}
 
 	fn is_table_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.table.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|t| t.namespace == namespace && t.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.table.is_gone(|table| (table.namespace, table.name.as_str()), (namespace, name))
 	}
 }

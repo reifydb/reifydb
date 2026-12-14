@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalHandlerChanges},
+	change::{Change, OperationType, TransactionalHandlerChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,50 +37,20 @@ impl CatalogTrackHandlerChangeOperations for AdminTransaction {
 
 impl TransactionalHandlerChanges for AdminTransaction {
 	fn find_handler_by_id(&self, id: HandlerId) -> Option<&Handler> {
-		for change in self.changes.handler.iter().rev() {
-			if let Some(handler) = &change.post {
-				if handler.id == id {
-					return Some(handler);
-				}
-			} else if let Some(handler) = &change.pre
-				&& handler.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.handler.find_latest(|handler| handler.id, id)
 	}
 
 	fn find_handler_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Handler> {
-		for change in self.changes.handler.iter().rev() {
-			if let Some(handler) = &change.post {
-				if handler.namespace == namespace && handler.name == name {
-					return Some(handler);
-				}
-			} else if let Some(handler) = &change.pre
-				&& handler.namespace == namespace
-				&& handler.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.handler
+			.find_latest(|handler| (handler.namespace, handler.name.as_str()), (namespace, name))
 	}
 
 	fn is_handler_deleted(&self, id: HandlerId) -> bool {
-		self.changes.handler.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|h| h.id == id).unwrap_or(false)
-		})
+		self.changes.handler.is_gone(|handler| handler.id, id)
 	}
 
 	fn is_handler_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.handler.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|h| h.namespace == namespace && h.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.handler.is_gone(|handler| (handler.namespace, handler.name.as_str()), (namespace, name))
 	}
 }

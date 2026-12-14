@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalRingBufferChanges},
+	change::{Change, OperationType, TransactionalRingBufferChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,53 +37,22 @@ impl CatalogTrackRingBufferChangeOperations for AdminTransaction {
 
 impl TransactionalRingBufferChanges for AdminTransaction {
 	fn find_ringbuffer(&self, id: RingBufferId) -> Option<&RingBuffer> {
-		for change in self.changes.ringbuffer.iter().rev() {
-			if let Some(ringbuffer) = &change.post
-				&& ringbuffer.id == id
-			{
-				return Some(ringbuffer);
-			}
-			if let Some(ringbuffer) = &change.pre
-				&& ringbuffer.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.ringbuffer.find_latest(|ringbuffer| ringbuffer.id, id)
 	}
 
 	fn find_ringbuffer_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&RingBuffer> {
-		for change in self.changes.ringbuffer.iter().rev() {
-			if let Some(ringbuffer) = &change.post
-				&& ringbuffer.namespace == namespace
-				&& ringbuffer.name == name
-			{
-				return Some(ringbuffer);
-			}
-			if let Some(ringbuffer) = &change.pre
-				&& ringbuffer.namespace == namespace
-				&& ringbuffer.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.ringbuffer
+			.find_latest(|ringbuffer| (ringbuffer.namespace, ringbuffer.name.as_str()), (namespace, name))
 	}
 
 	fn is_ringbuffer_deleted(&self, id: RingBufferId) -> bool {
-		self.changes.ringbuffer.iter().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|rb| rb.id == id).unwrap_or(false)
-		})
+		self.changes.ringbuffer.is_gone(|ringbuffer| ringbuffer.id, id)
 	}
 
 	fn is_ringbuffer_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.ringbuffer.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|rb| rb.namespace == namespace && rb.name == name)
-					.unwrap_or(false)
-		})
+		self.changes
+			.ringbuffer
+			.is_gone(|ringbuffer| (ringbuffer.namespace, ringbuffer.name.as_str()), (namespace, name))
 	}
 }

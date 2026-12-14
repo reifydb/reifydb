@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalColumnBlockChanges},
+	change::{Change, OperationType, TransactionalColumnBlockChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -35,23 +35,10 @@ impl CatalogTrackColumnBlockChangeOperations for AdminTransaction {
 
 impl TransactionalColumnBlockChanges for AdminTransaction {
 	fn find_column_block(&self, id: ColumnBlockId) -> Option<&ColumnBlock> {
-		for change in self.changes.column_block.iter().rev() {
-			if let Some(block) = &change.post {
-				if block.id == id {
-					return Some(block);
-				}
-			} else if let Some(block) = &change.pre
-				&& block.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.column_block.find_latest(|block| block.id, id)
 	}
 
 	fn is_column_block_deleted(&self, id: ColumnBlockId) -> bool {
-		self.changes.column_block.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id) == Some(id)
-		})
+		self.changes.column_block.is_gone(|block| block.id, id)
 	}
 }

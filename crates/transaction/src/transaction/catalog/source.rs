@@ -2,14 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackSourceChangeOperations,
-	id::{connector::SourceId, object::NamespaceId},
-	source::Source,
+	change::CatalogTrackSourceChangeOperations, id::object::NamespaceId, source::Source,
 };
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalSourceChanges},
+	change::{Change, OperationType, TransactionalSourceChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -36,48 +34,11 @@ impl CatalogTrackSourceChangeOperations for AdminTransaction {
 }
 
 impl TransactionalSourceChanges for AdminTransaction {
-	fn find_source(&self, id: SourceId) -> Option<&Source> {
-		for change in self.changes.source.iter().rev() {
-			if let Some(source) = &change.post
-				&& source.id == id
-			{
-				return Some(source);
-			}
-			if let Some(source) = &change.pre
-				&& source.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_source_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Source> {
-		for change in self.changes.source.iter().rev() {
-			if let Some(source) = &change.post
-				&& source.namespace == namespace
-				&& source.name == name
-			{
-				return Some(source);
-			}
-			if let Some(source) = &change.pre
-				&& source.namespace == namespace
-				&& source.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.source.find_latest(|source| (source.namespace, source.name.as_str()), (namespace, name))
 	}
 
 	fn is_source_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.source.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|s| s.namespace == namespace && s.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.source.is_gone(|source| (source.namespace, source.name.as_str()), (namespace, name))
 	}
 }

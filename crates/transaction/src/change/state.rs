@@ -1,20 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::catalog::{
-		id::object::{TableId, ViewId},
-		namespace::Namespace,
-		storage::StorageId,
-		table::Table,
-		view::View,
-	},
-	row::RowSettings,
-};
+use reifydb_core::interface::catalog::{namespace::Namespace, table::Table, view::View};
 
 use crate::{
 	TransactionId,
-	change::{Change, OperationType, TransactionalCatalogChanges},
+	change::{Change, TransactionalCatalogChanges},
 };
 
 impl TransactionalCatalogChanges {
@@ -54,51 +45,6 @@ impl TransactionalCatalogChanges {
 			primary_key: Vec::new(),
 			log: Vec::new(),
 		}
-	}
-
-	pub fn get_table(&self, id: TableId) -> Option<&Table> {
-		for change in self.table.iter().rev() {
-			if let Some(table) = &change.post {
-				if table.id == id {
-					return Some(table);
-				}
-			} else if let Some(table) = &change.pre
-				&& table.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
-	pub fn get_view(&self, id: ViewId) -> Option<&View> {
-		for change in self.view.iter().rev() {
-			if let Some(view) = &change.post {
-				if view.id() == id {
-					return Some(view);
-				}
-			} else if let Some(view) = &change.pre
-				&& view.id() == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
-	pub fn get_row_settings(&self, storage: StorageId) -> Option<&RowSettings> {
-		for change in self.row_settings.iter().rev() {
-			if let Some((s, ttl)) = &change.post {
-				if *s == storage {
-					return Some(ttl);
-				}
-			} else if let Some((s, _)) = &change.pre
-				&& *s == storage && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
 	}
 
 	pub fn txn_id(&self) -> TransactionId {

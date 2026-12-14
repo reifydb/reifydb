@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalTestChanges},
+	change::{Change, OperationType, TransactionalTestChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,50 +37,18 @@ impl CatalogTrackTestChangeOperations for AdminTransaction {
 
 impl TransactionalTestChanges for AdminTransaction {
 	fn find_test(&self, id: TestId) -> Option<&Test> {
-		for change in self.changes.test.iter().rev() {
-			if let Some(test) = &change.post {
-				if test.id == id {
-					return Some(test);
-				}
-			} else if let Some(test) = &change.pre
-				&& test.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.test.find_latest(|test| test.id, id)
 	}
 
 	fn find_test_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Test> {
-		for change in self.changes.test.iter().rev() {
-			if let Some(test) = &change.post {
-				if test.namespace == namespace && test.name == name {
-					return Some(test);
-				}
-			} else if let Some(test) = &change.pre
-				&& test.namespace == namespace
-				&& test.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.test.find_latest(|test| (test.namespace, test.name.as_str()), (namespace, name))
 	}
 
 	fn is_test_deleted(&self, id: TestId) -> bool {
-		self.changes.test.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|t| t.id) == Some(id)
-		})
+		self.changes.test.is_gone(|test| test.id, id)
 	}
 
 	fn is_test_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.test.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|t| t.namespace == namespace && t.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.test.is_gone(|test| (test.namespace, test.name.as_str()), (namespace, name))
 	}
 }

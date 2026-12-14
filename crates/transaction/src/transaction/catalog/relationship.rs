@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalRelationshipChanges},
+	change::{Change, OperationType, TransactionalRelationshipChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -42,24 +42,16 @@ impl TransactionalRelationshipChanges for AdminTransaction {
 		source_table: TableId,
 		name: &str,
 	) -> Option<&Relationship> {
-		self.changes.relationship.iter().rev().find_map(|change| {
-			change.post.as_ref().filter(|r| {
-				r.namespace == namespace && r.source_table == source_table && r.name == name
-			})
-		})
+		self.changes.relationship.find_latest(
+			|relationship| (relationship.namespace, relationship.source_table, relationship.name.as_str()),
+			(namespace, source_table, name),
+		)
 	}
 
 	fn is_relationship_deleted_by_name(&self, namespace: NamespaceId, source_table: TableId, name: &str) -> bool {
-		self.changes.relationship.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|r| {
-						r.namespace == namespace
-							&& r.source_table == source_table && r.name == name
-					})
-					.unwrap_or(false)
-		})
+		self.changes.relationship.is_gone(
+			|relationship| (relationship.namespace, relationship.source_table, relationship.name.as_str()),
+			(namespace, source_table, name),
+		)
 	}
 }

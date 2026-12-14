@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalProcedureChanges},
+	change::{Change, OperationType, TransactionalProcedureChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,35 +37,16 @@ impl CatalogTrackProcedureChangeOperations for AdminTransaction {
 
 impl TransactionalProcedureChanges for AdminTransaction {
 	fn find_procedure_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Procedure> {
-		for change in self.changes.procedure.iter().rev() {
-			if let Some(procedure) = &change.post {
-				if procedure.namespace() == namespace && procedure.name() == name {
-					return Some(procedure);
-				}
-			} else if let Some(procedure) = &change.pre
-				&& procedure.namespace() == namespace
-				&& procedure.name() == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.procedure
+			.find_latest(|procedure| (procedure.namespace(), procedure.name()), (namespace, name))
 	}
 
 	fn is_procedure_deleted(&self, id: ProcedureId) -> bool {
-		self.changes.procedure.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|p| p.id()) == Some(id)
-		})
+		self.changes.procedure.is_gone(Procedure::id, id)
 	}
 
 	fn is_procedure_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.procedure.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|p| p.namespace() == namespace && p.name() == name)
-					.unwrap_or(false)
-		})
+		self.changes.procedure.is_gone(|procedure| (procedure.namespace(), procedure.name()), (namespace, name))
 	}
 }

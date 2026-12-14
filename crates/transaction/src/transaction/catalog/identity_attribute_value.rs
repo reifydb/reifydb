@@ -10,7 +10,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalIdentityAttributeValueChanges},
+	change::{Change, OperationType, TransactionalIdentityAttributeValueChanges, history::History},
 	interceptor::identity_attribute_value::{
 		IdentityAttributeValuePostCreateContext, IdentityAttributeValuePreDeleteContext,
 	},
@@ -46,26 +46,6 @@ impl CatalogTrackIdentityAttributeValueChangeOperations for AdminTransaction {
 }
 
 impl TransactionalIdentityAttributeValueChanges for AdminTransaction {
-	fn find_identity_attribute_value(
-		&self,
-		identity: IdentityId,
-		attribute: IdentityAttributeId,
-	) -> Option<&IdentityAttributeValue> {
-		for change in self.changes.identity_attribute_value.iter().rev() {
-			if let Some(v) = &change.post {
-				if v.identity == identity && v.attribute == attribute {
-					return Some(v);
-				}
-			} else if let Some(v) = &change.pre
-				&& v.identity == identity && v.attribute == attribute
-				&& change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
-	}
-
 	fn find_identity_attribute_values_for_identity(&self, identity: IdentityId) -> Vec<&IdentityAttributeValue> {
 		let mut result = Vec::new();
 		let mut seen = HashSet::new();
@@ -116,13 +96,8 @@ impl TransactionalIdentityAttributeValueChanges for AdminTransaction {
 	}
 
 	fn is_identity_attribute_value_deleted(&self, identity: IdentityId, attribute: IdentityAttributeId) -> bool {
-		self.changes.identity_attribute_value.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|v| v.identity == identity && v.attribute == attribute)
-					.unwrap_or(false)
-		})
+		self.changes
+			.identity_attribute_value
+			.is_gone(|value| (value.identity, value.attribute), (identity, attribute))
 	}
 }

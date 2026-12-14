@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalSeriesChanges},
+	change::{Change, OperationType, TransactionalSeriesChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -47,53 +47,18 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 
 impl TransactionalSeriesChanges for AdminTransaction {
 	fn find_series(&self, id: SeriesId) -> Option<&Series> {
-		for change in self.changes.series.iter().rev() {
-			if let Some(series) = &change.post
-				&& series.id == id
-			{
-				return Some(series);
-			}
-			if let Some(series) = &change.pre
-				&& series.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.series.find_latest(|series| series.id, id)
 	}
 
 	fn find_series_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Series> {
-		for change in self.changes.series.iter().rev() {
-			if let Some(series) = &change.post
-				&& series.namespace == namespace
-				&& series.name == name
-			{
-				return Some(series);
-			}
-			if let Some(series) = &change.pre
-				&& series.namespace == namespace
-				&& series.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.series.find_latest(|series| (series.namespace, series.name.as_str()), (namespace, name))
 	}
 
 	fn is_series_deleted(&self, id: SeriesId) -> bool {
-		self.changes.series.iter().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id == id).unwrap_or(false)
-		})
+		self.changes.series.is_gone(|series| series.id, id)
 	}
 
 	fn is_series_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.series.iter().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|s| s.namespace == namespace && s.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.series.is_gone(|series| (series.namespace, series.name.as_str()), (namespace, name))
 	}
 }

@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalNamespaceChanges},
+	change::{Change, OperationType, TransactionalNamespaceChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -35,44 +35,18 @@ impl CatalogTrackNamespaceChangeOperations for AdminTransaction {
 
 impl TransactionalNamespaceChanges for AdminTransaction {
 	fn find_namespace(&self, id: NamespaceId) -> Option<&Namespace> {
-		for change in self.changes.namespace.iter().rev() {
-			if let Some(namespace) = &change.post {
-				if namespace.id() == id {
-					return Some(namespace);
-				}
-			} else if let Some(namespace) = &change.pre
-				&& namespace.id() == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.namespace.find_latest(Namespace::id, id)
 	}
 
 	fn find_namespace_by_name(&self, name: &str) -> Option<&Namespace> {
-		for change in self.changes.namespace.iter().rev() {
-			if let Some(namespace) = &change.post {
-				if namespace.name() == name {
-					return Some(namespace);
-				}
-			} else if let Some(namespace) = &change.pre
-				&& namespace.name() == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.namespace.find_latest(|namespace| namespace.name(), name)
 	}
 
 	fn is_namespace_deleted(&self, id: NamespaceId) -> bool {
-		self.changes.namespace.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id()) == Some(id)
-		})
+		self.changes.namespace.is_gone(Namespace::id, id)
 	}
 
 	fn is_namespace_deleted_by_name(&self, name: &str) -> bool {
-		self.changes.namespace.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.name()) == Some(name)
-		})
+		self.changes.namespace.is_gone(Namespace::name, name)
 	}
 }

@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalRoleChanges},
+	change::{Change, OperationType, TransactionalRoleChanges, history::History},
 	interceptor::role::{RolePostCreateContext, RolePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -39,45 +39,18 @@ impl CatalogTrackRoleChangeOperations for AdminTransaction {
 
 impl TransactionalRoleChanges for AdminTransaction {
 	fn find_role(&self, id: RoleId) -> Option<&Role> {
-		for change in self.changes.role.iter().rev() {
-			if let Some(role) = &change.post {
-				if role.id == id {
-					return Some(role);
-				}
-			} else if let Some(role) = &change.pre
-				&& role.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.role.find_latest(|role| role.id, id)
 	}
 
 	fn find_role_by_name(&self, name: &str) -> Option<&Role> {
-		for change in self.changes.role.iter().rev() {
-			if let Some(role) = &change.post {
-				if role.name == name {
-					return Some(role);
-				}
-			} else if let Some(role) = &change.pre
-				&& role.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.role.find_latest(|role| role.name.as_str(), name)
 	}
 
 	fn is_role_deleted(&self, id: RoleId) -> bool {
-		self.changes.role.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|r| r.id) == Some(id)
-		})
+		self.changes.role.is_gone(|role| role.id, id)
 	}
 
 	fn is_role_deleted_by_name(&self, name: &str) -> bool {
-		self.changes.role.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change.pre.as_ref().map(|r| r.name == name).unwrap_or(false)
-		})
+		self.changes.role.is_gone(|role| role.name.as_str(), name)
 	}
 }

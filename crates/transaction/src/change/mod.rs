@@ -5,7 +5,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	interface::catalog::{
 		authentication::{Authentication, AuthenticationId},
-		authentication_method::{AuthenticationMethod, AuthenticationMethodId},
+		authentication_method::AuthenticationMethod,
 		binding::Binding,
 		column_block::ColumnBlock,
 		config::Config,
@@ -15,8 +15,8 @@ use reifydb_core::{
 		id::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::ColumnBlockId,
-			connector::{BindingId, SinkId, SourceId},
-			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
+			connector::BindingId,
+			object::{NamespaceId, TableId, ViewId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 		identity::{
@@ -27,7 +27,7 @@ use reifydb_core::{
 		migration::{Migration, MigrationEvent},
 		namespace::Namespace,
 		object::ObjectId,
-		policy::{Policy, PolicyId},
+		policy::Policy,
 		procedure::Procedure,
 		queue::Queue,
 		relationship::Relationship,
@@ -51,6 +51,7 @@ use reifydb_value::value::{
 
 use crate::{TransactionId, change::operation::Operation};
 
+pub(crate) mod history;
 pub mod operation;
 pub mod savepoint;
 pub(crate) mod state;
@@ -85,7 +86,6 @@ pub trait TransactionalChanges:
 	+ TransactionalIdentityAttributeChanges
 	+ TransactionalIdentityAttributeValueChanges
 	+ TransactionalViewChanges
-	+ TransactionalRowSettingsChanges
 {
 }
 
@@ -97,10 +97,6 @@ pub trait TransactionalBindingChanges {
 	fn is_binding_deleted(&self, id: BindingId) -> bool;
 
 	fn is_binding_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
-}
-
-pub trait TransactionalRowSettingsChanges {
-	fn find_row_settings(&self, storage: StorageId) -> Option<&RowSettings>;
 }
 
 pub trait TransactionalDictionaryChanges {
@@ -271,8 +267,6 @@ pub trait TransactionalAuthenticationChanges {
 }
 
 pub trait TransactionalAuthenticationMethodChanges {
-	fn find_authentication_method(&self, id: AuthenticationMethodId) -> Option<&AuthenticationMethod>;
-
 	fn find_authentication_method_by_name(&self, name: &str) -> Option<&AuthenticationMethod>;
 
 	fn is_authentication_method_deleted_by_name(&self, name: &str) -> bool;
@@ -293,12 +287,6 @@ pub trait TransactionalIdentityAttributeChanges {
 }
 
 pub trait TransactionalIdentityAttributeValueChanges {
-	fn find_identity_attribute_value(
-		&self,
-		identity: IdentityId,
-		attribute: IdentityAttributeId,
-	) -> Option<&IdentityAttributeValue>;
-
 	fn find_identity_attribute_values_for_identity(&self, identity: IdentityId) -> Vec<&IdentityAttributeValue>;
 
 	fn find_identity_attribute_values_for_attribute(
@@ -310,32 +298,24 @@ pub trait TransactionalIdentityAttributeValueChanges {
 }
 
 pub trait TransactionalPolicyChanges {
-	fn find_policy(&self, id: PolicyId) -> Option<&Policy>;
-
 	fn find_policy_by_name(&self, name: &str) -> Option<&Policy>;
 
 	fn is_policy_deleted_by_name(&self, name: &str) -> bool;
 }
 
 pub trait TransactionalSourceChanges {
-	fn find_source(&self, id: SourceId) -> Option<&Source>;
-
 	fn find_source_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Source>;
 
 	fn is_source_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
 }
 
 pub trait TransactionalSinkChanges {
-	fn find_sink(&self, id: SinkId) -> Option<&Sink>;
-
 	fn find_sink_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Sink>;
 
 	fn is_sink_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
 }
 
 pub trait TransactionalWindowedViewGroupChanges {
-	fn find_windowed_view_group(&self, id: WindowedViewGroupId) -> Option<&WindowedViewGroup>;
-
 	fn find_windowed_view_group_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&WindowedViewGroup>;
 
 	fn is_windowed_view_group_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;

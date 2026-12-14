@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalIdentityAttributeChanges},
+	change::{Change, OperationType, TransactionalIdentityAttributeChanges, history::History},
 	interceptor::identity_attribute::{IdentityAttributePostCreateContext, IdentityAttributePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -43,30 +43,14 @@ impl CatalogTrackIdentityAttributeChangeOperations for AdminTransaction {
 
 impl TransactionalIdentityAttributeChanges for AdminTransaction {
 	fn find_identity_attribute_by_name(&self, name: &str) -> Option<&IdentityAttribute> {
-		for change in self.changes.identity_attribute.iter().rev() {
-			if let Some(attribute) = &change.post {
-				if attribute.name == name {
-					return Some(attribute);
-				}
-			} else if let Some(attribute) = &change.pre
-				&& attribute.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.identity_attribute.find_latest(|attribute| attribute.name.as_str(), name)
 	}
 
 	fn is_identity_attribute_deleted(&self, id: IdentityAttributeId) -> bool {
-		self.changes.identity_attribute.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|a| a.id) == Some(id)
-		})
+		self.changes.identity_attribute.is_gone(|attribute| attribute.id, id)
 	}
 
 	fn is_identity_attribute_deleted_by_name(&self, name: &str) -> bool {
-		self.changes.identity_attribute.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change.pre.as_ref().map(|a| a.name == name).unwrap_or(false)
-		})
+		self.changes.identity_attribute.is_gone(|attribute| attribute.name.as_str(), name)
 	}
 }

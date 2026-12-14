@@ -1,37 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::catalog::{
-		binding::Binding,
-		column_block::ColumnBlock,
-		dictionary::Dictionary,
-		flow::{FlowEntry, FlowId},
-		handler::Handler,
-		id::{
-			buffer::{QueueId, RingBufferId, SeriesId},
-			column::ColumnBlockId,
-			connector::{BindingId, SinkId, SourceId},
-			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
-			routine::{HandlerId, ProcedureId, TestId},
-		},
-		migration::Migration,
-		namespace::Namespace,
-		procedure::Procedure,
-		queue::Queue,
-		relationship::Relationship,
-		ringbuffer::RingBuffer,
-		series::Series,
-		sink::Sink,
-		source::Source,
-		storage::StorageId,
-		sumtype::SumType,
-		table::Table,
-		test::Test,
-		view::View,
-		windowed_view_group::WindowedViewGroup,
+use reifydb_core::interface::catalog::{
+	binding::Binding,
+	column_block::ColumnBlock,
+	dictionary::Dictionary,
+	flow::{FlowEntry, FlowId},
+	handler::Handler,
+	id::{
+		buffer::{QueueId, RingBufferId, SeriesId},
+		column::ColumnBlockId,
+		connector::BindingId,
+		object::{NamespaceId, TableId, ViewId},
+		routine::{HandlerId, ProcedureId, TestId},
 	},
-	row::RowSettings,
+	migration::Migration,
+	namespace::Namespace,
+	procedure::Procedure,
+	queue::Queue,
+	relationship::Relationship,
+	ringbuffer::RingBuffer,
+	series::Series,
+	sink::Sink,
+	source::Source,
+	sumtype::SumType,
+	table::Table,
+	test::Test,
+	view::View,
+	windowed_view_group::WindowedViewGroup,
 };
 use reifydb_value::value::{dictionary::DictionaryId, sumtype::SumTypeId};
 
@@ -41,9 +37,9 @@ use crate::{
 		TransactionalDictionaryChanges, TransactionalFlowChanges, TransactionalHandlerChanges,
 		TransactionalMigrationChanges, TransactionalNamespaceChanges, TransactionalProcedureChanges,
 		TransactionalQueueChanges, TransactionalRelationshipChanges, TransactionalRingBufferChanges,
-		TransactionalRowSettingsChanges, TransactionalSeriesChanges, TransactionalSinkChanges,
-		TransactionalSourceChanges, TransactionalSumTypeChanges, TransactionalTableChanges,
-		TransactionalTestChanges, TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
+		TransactionalSeriesChanges, TransactionalSinkChanges, TransactionalSourceChanges,
+		TransactionalSumTypeChanges, TransactionalTableChanges, TransactionalTestChanges,
+		TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
 	},
 	transaction::query::QueryTransaction,
 };
@@ -297,10 +293,6 @@ impl TransactionalMigrationChanges for QueryTransaction {
 }
 
 impl TransactionalSourceChanges for QueryTransaction {
-	fn find_source(&self, _id: SourceId) -> Option<&Source> {
-		None
-	}
-
 	fn find_source_by_name(&self, _namespace: NamespaceId, _name: &str) -> Option<&Source> {
 		None
 	}
@@ -311,10 +303,6 @@ impl TransactionalSourceChanges for QueryTransaction {
 }
 
 impl TransactionalSinkChanges for QueryTransaction {
-	fn find_sink(&self, _id: SinkId) -> Option<&Sink> {
-		None
-	}
-
 	fn find_sink_by_name(&self, _namespace: NamespaceId, _name: &str) -> Option<&Sink> {
 		None
 	}
@@ -325,22 +313,12 @@ impl TransactionalSinkChanges for QueryTransaction {
 }
 
 impl TransactionalWindowedViewGroupChanges for QueryTransaction {
-	fn find_windowed_view_group(&self, _id: WindowedViewGroupId) -> Option<&WindowedViewGroup> {
-		None
-	}
-
 	fn find_windowed_view_group_by_name(&self, _namespace: NamespaceId, _name: &str) -> Option<&WindowedViewGroup> {
 		None
 	}
 
 	fn is_windowed_view_group_deleted_by_name(&self, _namespace: NamespaceId, _name: &str) -> bool {
 		false
-	}
-}
-
-impl TransactionalRowSettingsChanges for QueryTransaction {
-	fn find_row_settings(&self, _storage: StorageId) -> Option<&RowSettings> {
-		None
 	}
 }
 

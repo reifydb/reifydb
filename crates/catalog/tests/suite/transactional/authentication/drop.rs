@@ -41,6 +41,34 @@ fn uncommitted_drop_is_reflected_within_txn() {
 }
 
 #[test]
+fn an_authentication_created_and_dropped_in_one_txn_is_gone() {
+	// A drop must hide an earlier create in the same txn, otherwise a dropped credential still answers.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	t.admin("CREATE AUTHENTICATION METHOD password WITH { ttl: forever }");
+	t.admin("CREATE USER aut_drop_same_txn");
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let id = catalog
+		.find_identity_by_name(&mut Transaction::Admin(&mut txn), "aut_drop_same_txn")
+		.unwrap()
+		.expect("created identity must be findable")
+		.id;
+	for rql in [
+		"CREATE AUTHENTICATION FOR aut_drop_same_txn { method: password; password: 'secret' }",
+		"DROP AUTHENTICATION FOR aut_drop_same_txn { method: password }",
+	] {
+		let r = txn.rql(rql, Params::None);
+		assert!(r.error.is_none(), "{rql} failed: {:?}", r.error);
+	}
+
+	let found = catalog
+		.find_authentication_by_identity_and_method(&mut Transaction::Admin(&mut txn), id, "password")
+		.unwrap();
+	assert!(found.is_none(), "the dropped authentication must not be findable");
+}
+
+#[test]
 fn rolled_back_drop_leaves_authentication_intact() {
 	let t = TestEngine::new();
 	t.admin("CREATE AUTHENTICATION METHOD password WITH { ttl: forever }");

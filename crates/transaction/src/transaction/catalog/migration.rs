@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalMigrationChanges},
+	change::{Change, OperationType, TransactionalMigrationChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -38,6 +38,6 @@ impl CatalogTrackMigrationEventChangeOperations for AdminTransaction {
 
 impl TransactionalMigrationChanges for AdminTransaction {
 	fn find_migration_by_name(&self, name: &str) -> Option<&Migration> {
-		self.changes.migration.iter().rev().find_map(|change| change.post.as_ref().filter(|m| m.name == name))
+		self.changes.migration.find_latest(|migration| migration.name.as_str(), name)
 	}
 }

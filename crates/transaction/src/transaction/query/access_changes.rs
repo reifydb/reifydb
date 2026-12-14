@@ -3,11 +3,11 @@
 
 use reifydb_core::interface::catalog::{
 	authentication::{Authentication, AuthenticationId},
-	authentication_method::{AuthenticationMethod, AuthenticationMethodId},
+	authentication_method::AuthenticationMethod,
 	identity::{
 		GrantedRole, Identity, IdentityAttribute, IdentityAttributeId, IdentityAttributeValue, Role, RoleId,
 	},
-	policy::{Policy, PolicyId},
+	policy::Policy,
 };
 use reifydb_value::value::identity::IdentityId;
 
@@ -82,14 +82,6 @@ impl TransactionalIdentityAttributeChanges for QueryTransaction {
 }
 
 impl TransactionalIdentityAttributeValueChanges for QueryTransaction {
-	fn find_identity_attribute_value(
-		&self,
-		_identity: IdentityId,
-		_attribute: IdentityAttributeId,
-	) -> Option<&IdentityAttributeValue> {
-		None
-	}
-
 	fn find_identity_attribute_values_for_identity(&self, _identity: IdentityId) -> Vec<&IdentityAttributeValue> {
 		Vec::new()
 	}
@@ -107,10 +99,6 @@ impl TransactionalIdentityAttributeValueChanges for QueryTransaction {
 }
 
 impl TransactionalPolicyChanges for QueryTransaction {
-	fn find_policy(&self, _id: PolicyId) -> Option<&Policy> {
-		None
-	}
-
 	fn find_policy_by_name(&self, _name: &str) -> Option<&Policy> {
 		None
 	}
@@ -121,10 +109,6 @@ impl TransactionalPolicyChanges for QueryTransaction {
 }
 
 impl TransactionalAuthenticationMethodChanges for QueryTransaction {
-	fn find_authentication_method(&self, _id: AuthenticationMethodId) -> Option<&AuthenticationMethod> {
-		None
-	}
-
 	fn find_authentication_method_by_name(&self, _name: &str) -> Option<&AuthenticationMethod> {
 		None
 	}

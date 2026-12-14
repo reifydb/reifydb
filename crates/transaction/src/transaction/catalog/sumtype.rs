@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalSumTypeChanges},
+	change::{Change, OperationType, TransactionalSumTypeChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -35,50 +35,20 @@ impl CatalogTrackSumTypeChangeOperations for AdminTransaction {
 
 impl TransactionalSumTypeChanges for AdminTransaction {
 	fn find_sumtype(&self, id: SumTypeId) -> Option<&SumType> {
-		for change in self.changes.sumtype.iter().rev() {
-			if let Some(def) = &change.post {
-				if def.id == id {
-					return Some(def);
-				}
-			} else if let Some(def) = &change.pre
-				&& def.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.sumtype.find_latest(|sumtype| sumtype.id, id)
 	}
 
 	fn find_sumtype_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&SumType> {
-		for change in self.changes.sumtype.iter().rev() {
-			if let Some(sumtype) = &change.post {
-				if sumtype.namespace == namespace && sumtype.name == name {
-					return Some(sumtype);
-				}
-			} else if let Some(sumtype) = &change.pre
-				&& sumtype.namespace == namespace
-				&& sumtype.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.sumtype
+			.find_latest(|sumtype| (sumtype.namespace, sumtype.name.as_str()), (namespace, name))
 	}
 
 	fn is_sumtype_deleted(&self, id: SumTypeId) -> bool {
-		self.changes.sumtype.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|d| d.id) == Some(id)
-		})
+		self.changes.sumtype.is_gone(|sumtype| sumtype.id, id)
 	}
 
 	fn is_sumtype_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.sumtype.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|d| d.namespace == namespace && d.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.sumtype.is_gone(|sumtype| (sumtype.namespace, sumtype.name.as_str()), (namespace, name))
 	}
 }

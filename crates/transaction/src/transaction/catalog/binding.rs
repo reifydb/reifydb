@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalBindingChanges},
+	change::{Change, OperationType, TransactionalBindingChanges, history::History},
 	transaction::admin::AdminTransaction,
 };
 
@@ -37,50 +37,20 @@ impl CatalogTrackBindingChangeOperations for AdminTransaction {
 
 impl TransactionalBindingChanges for AdminTransaction {
 	fn find_binding(&self, id: BindingId) -> Option<&Binding> {
-		for change in self.changes.binding.iter().rev() {
-			if let Some(binding) = &change.post {
-				if binding.id == id {
-					return Some(binding);
-				}
-			} else if let Some(binding) = &change.pre
-				&& binding.id == id && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes.binding.find_latest(|binding| binding.id, id)
 	}
 
 	fn find_binding_by_name(&self, namespace: NamespaceId, name: &str) -> Option<&Binding> {
-		for change in self.changes.binding.iter().rev() {
-			if let Some(binding) = &change.post {
-				if binding.namespace == namespace && binding.name == name {
-					return Some(binding);
-				}
-			} else if let Some(binding) = &change.pre
-				&& binding.namespace == namespace
-				&& binding.name == name && change.op == OperationType::Delete
-			{
-				return None;
-			}
-		}
-		None
+		self.changes
+			.binding
+			.find_latest(|binding| (binding.namespace, binding.name.as_str()), (namespace, name))
 	}
 
 	fn is_binding_deleted(&self, id: BindingId) -> bool {
-		self.changes.binding.iter().rev().any(|change| {
-			change.op == OperationType::Delete && change.pre.as_ref().map(|b| b.id) == Some(id)
-		})
+		self.changes.binding.is_gone(|binding| binding.id, id)
 	}
 
 	fn is_binding_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
-		self.changes.binding.iter().rev().any(|change| {
-			change.op == OperationType::Delete
-				&& change
-					.pre
-					.as_ref()
-					.map(|b| b.namespace == namespace && b.name == name)
-					.unwrap_or(false)
-		})
+		self.changes.binding.is_gone(|binding| (binding.namespace, binding.name.as_str()), (namespace, name))
 	}
 }

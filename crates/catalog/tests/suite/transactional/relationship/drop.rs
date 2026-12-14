@@ -4,7 +4,10 @@
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::{change::TransactionalRelationshipChanges, transaction::Transaction};
+use reifydb_transaction::{
+	change::TransactionalRelationshipChanges,
+	transaction::{Transaction, admin::AdminTransaction},
+};
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 use super::common::SourceFixture;
@@ -37,6 +40,27 @@ fn uncommitted_drop_is_reflected_within_txn() {
 		f.source_table,
 		"owns",
 	));
+}
+
+#[test]
+fn a_relationship_created_and_dropped_in_one_txn_is_gone() {
+	// A drop must hide an earlier create in the same txn, otherwise lookups return the dropped relationship.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let f = SourceFixture::new(&t, "rel_drop_same_txn");
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let find = |txn: &mut AdminTransaction| {
+		catalog.find_relationship_by_name(&mut Transaction::Admin(txn), f.namespace, f.source_table, "owns")
+			.unwrap()
+	};
+	let dropped = catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).unwrap();
+	catalog.drop_relationship(&mut txn, f.namespace, f.source_table, "owns").unwrap();
+	assert_eq!(find(&mut txn), None, "the dropped relationship must not be findable");
+
+	let created = catalog.create_relationship(&mut txn, mk_rel(&f, "owns")).unwrap();
+	assert_ne!(created.id, dropped.id);
+	assert_eq!(find(&mut txn).map(|relationship| relationship.id), Some(created.id));
 }
 
 #[test]
