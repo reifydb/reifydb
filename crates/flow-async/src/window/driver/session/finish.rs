@@ -29,7 +29,7 @@ use crate::{
 			route::Routed,
 			session::GatedMeta,
 		},
-		engine::{EmitKind, SealAnchor, WindowReindex, tumbling::TumblingEngine},
+		engine::{EmitKind, WindowReindex, tumbling::TumblingEngine},
 		meta::{EngineMeta, EngineMetaKey, SessionKey, SessionState},
 		prefetch::Prefetched,
 		span::{WindowAnchor, WindowSpan},
@@ -60,7 +60,6 @@ where
 		arrival,
 		window_max_coord,
 	} = routed;
-	let anchor = SealAnchor::LastEvent;
 	let id_of = |group: &H::Group, start: H::Coord| GroupId::window(identities[group].0, start.to_order());
 	let results = engine.apply(
 		store,
@@ -82,7 +81,6 @@ where
 		let id = id_of(&r.group, r.span.start);
 		let window_start = r.span.start.to_order();
 		let prior_last = prior_of(&r.group, r.span);
-		let prior_index = prior_last.and_then(|last| anchor.of(window_start, Some(last)));
 		match r.kind {
 			EmitKind::Remove => {
 				if gone(&r.group, window_start) {
@@ -91,7 +89,7 @@ where
 						window_start: r.span.start,
 						id,
 						slot_key: &identities[&r.group].1,
-						prior: prior_index,
+						prior: prior_last,
 						new: None,
 					});
 				}
@@ -105,8 +103,8 @@ where
 					window_start: r.span.start,
 					id,
 					slot_key: &identities[&r.group].1,
-					prior: prior_index,
-					new: anchor.of(window_start, last_event_time),
+					prior: prior_last,
+					new: last_event_time,
 				});
 				let Some(last_event_time) = last_event_time else {
 					return internal_err!(
@@ -173,7 +171,6 @@ where
 		let id = id_of(group, span.start);
 		let window_start = span.start.to_order();
 		let prior_last = prior_of(group, *span);
-		let prior_index = prior_last.and_then(|last| anchor.of(window_start, Some(last)));
 		let batch_max = window_max_coord.get(&(group.clone(), *span)).map(|at| at.to_order());
 		let last_event_time = prior_last.max(batch_max);
 		reindexed.push(WindowReindex {
@@ -181,10 +178,10 @@ where
 			window_start: span.start,
 			id,
 			slot_key: &identities[group].1,
-			prior: prior_index,
+			prior: prior_last,
 			new: match gone(group, window_start) {
 				true => None,
-				false => anchor.of(window_start, last_event_time),
+				false => last_event_time,
 			},
 		});
 		let Some(last_event_time) = last_event_time else {

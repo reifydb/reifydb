@@ -114,11 +114,14 @@ where
 
 			let mut window = match session.value(slot)? {
 				Some(window) => window,
-				None => WindowSlot {
-					row: None,
-					first_time: span.start.as_time().unwrap_or(batch_time),
-					acc: CountedAccumulator::new(new_accumulator()),
-				},
+				None => {
+					self.opened.push((group.clone(), span));
+					WindowSlot {
+						row: None,
+						first_time: span.start.as_time().unwrap_or(batch_time),
+						acc: CountedAccumulator::new(new_accumulator()),
+					}
+				}
 			};
 			let was_empty_before = window.acc.is_empty();
 			let prior = if was_empty_before {

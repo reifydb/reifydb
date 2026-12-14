@@ -1,26 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	fmt::Debug,
-	hash::Hash,
-	slice::from_ref,
-};
+use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
-	internal_err,
-	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
-	state::timer::StateStore,
-};
+use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::{
-	operator::{
-		state::seal::coord::Coord,
-		state_access::{get_classified, set},
-	},
+	operator::state::seal::coord::Coord,
 	window::{
 		accumulator::WindowAccumulator,
 		driver::{
@@ -28,34 +16,18 @@ use crate::{
 			publish::publish,
 			route::Routed,
 		},
-		engine::{EmitKind, SealAnchor, WindowReindex, tumbling::TumblingEngine},
-		meta::{EngineMeta, EngineMetaKey},
-		prefetch::Prefetched,
-		span::{WindowAnchor, WindowSpan},
+		engine::{EmitKind, WindowReindex, tumbling::TumblingEngine},
+		span::WindowAnchor,
 	},
 };
 
 type Contributions<H> = <<H as WindowHooks>::Accumulator as WindowAccumulator>::Contributions;
-
-struct Reindexed<G, C> {
-	group: G,
-	window_start: C,
-	id: GroupId,
-	slot_key: EncodedKey,
-	prior: Option<u64>,
-	new: Option<u64>,
-}
-
-fn prior_meta(store: &mut dyn StateStore, group: GroupId) -> Result<Option<EngineMeta>, ValueError> {
-	Ok(get_classified::<_, EngineMeta>(store, from_ref(&EngineMetaKey(group)))?.remove(0))
-}
 
 pub fn finish_tumbling<H>(
 	engine: &mut TumblingEngine<H::Group, H::Coord, H::Accumulator>,
 	store: &mut dyn StateStore,
 	routed: Routed<H::Group, H::Coord, Contributions<H>>,
 	hooks: &mut H,
-	anchor: SealAnchor,
 ) -> Result<H::Out, ValueError>
 where
 	H: WindowHooks,
@@ -89,69 +61,27 @@ where
 		|| hooks.new_accumulator(),
 	)?;
 
-	let keys: Vec<GroupStateKey> = arrival
-		.iter()
-		.map(|(group, span)| (&EngineMetaKey(id_of(group, span.start).0)).into_group_state_key())
-		.collect();
-	let mut prefetched = Prefetched::read(store, keys)?;
-	let mut reindexed = Vec::with_capacity(arrival.len());
-	let mut reindex =
-		|group: &H::Group, span: WindowSpan<H::Coord>, kind: Option<EmitKind>| -> Result<(), ValueError> {
-			let (id, key) = id_of(group, span.start);
-			let window_start = span.start.to_order();
-			let prior = prior_meta(&mut prefetched, id)?;
-			let prior_last = prior.as_ref().map(|meta| meta.last_event_time);
-			let prior_index = prior.is_some().then(|| anchor.of(window_start, prior_last)).flatten();
-			if kind == Some(EmitKind::Remove) {
-				return Ok(());
-			}
-			let batch_max = window_max_coord.get(&(group.clone(), span)).map(|coord| coord.to_order());
-			let last_event_time = prior_last.max(batch_max);
-			reindexed.push(Reindexed {
-				group: group.clone(),
-				window_start: span.start,
-				id,
-				slot_key: key.clone(),
-				prior: prior_index,
-				new: anchor.of(window_start, last_event_time),
-			});
-			let Some(last_event_time) = last_event_time else {
-				return internal_err!(
-					"window {window_start} of group {group:?} has neither a stored nor a routed event time"
-				);
-			};
-			set(
-				&mut prefetched,
-				vec![(
-					EngineMetaKey(id),
-					EngineMeta {
-						last_event_time,
-					},
-				)],
-			)
-		};
-	for r in &results {
-		reindex(&r.group, r.span, Some(r.kind))?;
+	let opened = engine.opened().to_vec();
+	let mut entries = Vec::with_capacity(opened.len());
+	for window in &opened {
+		let (group, span) = window;
+		let window_start = span.start.to_order();
+		if !window_max_coord.contains_key(window) {
+			return internal_err!(
+				"window {window_start} of group {group:?} has neither a stored nor a routed event time"
+			);
+		}
+		let (id, slot_key) = id_of(group, span.start);
+		entries.push(WindowReindex {
+			group,
+			window_start: span.start,
+			id,
+			slot_key,
+			prior: None,
+			new: Some(window_start),
+		});
 	}
-	let published: HashSet<(H::Group, WindowSpan<H::Coord>)> =
-		results.iter().map(|r| (r.group.clone(), r.span)).collect();
-	for (group, span) in arrival.iter().filter(|window| !published.contains(window)) {
-		reindex(group, *span, None)?;
-	}
-	drop(reindex);
-	let entries: Vec<WindowReindex<'_, H::Group, H::Coord>> = reindexed
-		.iter()
-		.map(|entry| WindowReindex {
-			group: &entry.group,
-			window_start: entry.window_start,
-			id: entry.id,
-			slot_key: &entry.slot_key,
-			prior: entry.prior,
-			new: entry.new,
-		})
-		.collect();
-	engine.reindex_windows(&mut prefetched, &entries)?;
-	prefetched.write()?;
+	engine.reindex_windows(store, &entries)?;
 
 	let mut emits = WindowEmits::default();
 	for r in results {

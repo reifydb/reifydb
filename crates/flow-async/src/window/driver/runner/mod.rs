@@ -35,7 +35,7 @@ use crate::{
 			store::WindowStore,
 			tumbling::finish_tumbling,
 		},
-		engine::{SealAnchor, config::WindowEngineConfig, tumbling::TumblingEngine},
+		engine::{config::WindowEngineConfig, tumbling::TumblingEngine},
 		meta::{RowIndexKey, WindowMeta},
 		prefetch::Prefetched,
 		span::WindowAnchor,
@@ -124,7 +124,7 @@ where
 		H::Group: Clone + Eq + Ord + Hash + Debug + StateCodec,
 	{
 		let Some(seal_span) = self.seal_span else {
-			return finish_tumbling(engine, store, routed, hooks, SealAnchor::WindowStart);
+			return finish_tumbling(engine, store, routed, hooks);
 		};
 		if !C::arms_timer()
 			&& let Some(newest) = routed.buckets.keys().map(|(_, span)| span.start).max()
@@ -146,12 +146,12 @@ where
 		routed.arrival.retain(|window| buckets.contains_key(window));
 		self.sealed_drops.note(dropped);
 		if !C::arms_timer() {
-			let out = finish_tumbling(engine, store, routed, hooks, SealAnchor::WindowStart)?;
+			let out = finish_tumbling(engine, store, routed, hooks)?;
 			self.close_inline(engine, store, operator_watermark, seal_span)?;
 			return Ok(out);
 		}
 		rearming::<_, C, _>(engine, store, seal_span, |engine, store| {
-			finish_tumbling(engine, store, routed, hooks, SealAnchor::WindowStart)
+			finish_tumbling(engine, store, routed, hooks)
 		})
 	}
 

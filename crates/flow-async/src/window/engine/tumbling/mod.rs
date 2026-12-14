@@ -128,6 +128,7 @@ pub struct TumblingEngine<G, S, Accumulator> {
 	family: KeyspaceFamily,
 	due_batch: usize,
 	dropped_retractions: u64,
+	opened: Vec<(G, WindowSpan<S>)>,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
 	_pd: PhantomData<(G, S, Accumulator)>,
@@ -159,6 +160,7 @@ where
 			family: config.family(),
 			due_batch: config.due_batch(),
 			dropped_retractions: 0,
+			opened: Vec::new(),
 			seal: DueIndex::default(),
 			earliest: None,
 			_pd: PhantomData,
@@ -167,6 +169,10 @@ where
 
 	pub fn dropped_retractions(&self) -> u64 {
 		self.dropped_retractions
+	}
+
+	pub fn opened(&self) -> &[(G, WindowSpan<S>)] {
+		&self.opened
 	}
 
 	pub fn reindex_windows(
@@ -222,6 +228,7 @@ where
 		NA: Fn() -> Accumulator,
 	{
 		self.dropped_retractions = 0;
+		self.opened.clear();
 		if buckets.is_empty() {
 			return Ok(Vec::new());
 		}

@@ -297,20 +297,5 @@ pub fn meta_key_for(group: Hash128) -> MetaKey {
 	})
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SealAnchor {
-	WindowStart,
-	LastEvent,
-}
-
-impl SealAnchor {
-	pub fn of(&self, window_start: u64, last_event: Option<u64>) -> Option<u64> {
-		match self {
-			SealAnchor::WindowStart => Some(window_start),
-			SealAnchor::LastEvent => last_event,
-		}
-	}
-}
-
 #[cfg(test)]
 mod tests;

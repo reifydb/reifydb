@@ -213,7 +213,7 @@ use crate::{
 	window::{
 		accumulator::{AccumulatorEvents, AccumulatorOp},
 		driver::{route::Routed as DriverRouted, session::tracker_key, tumbling::finish_tumbling},
-		engine::{SealAnchor, WindowReindex},
+		engine::WindowReindex,
 		span::WindowSpan,
 	},
 };
@@ -447,8 +447,7 @@ fn a_window_that_nets_to_empty_in_one_batch_is_still_forgotten_once_it_seals() {
 		});
 		let mut hooks =
 			BuiltinHooks::new(&mut operator.core, &[], None, HashMap::from([(hash, Vec::new())]), start.0);
-		let diffs =
-			finish_tumbling(&mut tumbling, &mut host, routed, &mut hooks, SealAnchor::WindowStart).unwrap();
+		let diffs = finish_tumbling(&mut tumbling, &mut host, routed, &mut hooks).unwrap();
 		*operator.core.tumbling_engine_slot() = Some(tumbling);
 		assert!(diffs.is_empty(), "precondition: a window that nets to empty publishes nothing");
 	}

@@ -27,7 +27,6 @@ use crate::{
 			route::{Routed, Routing},
 			rows::{WindowColumns, WindowDiff, WindowRows},
 		},
-		engine::SealAnchor,
 		kind::session::open::{Member, OpenSession, OpenSessions},
 		meta::{
 			EngineMeta, EngineMetaKey, OpenSessionsState, RowIndexKey, SessionKey, SessionMemberKey,
@@ -323,7 +322,7 @@ where
 	for (key, events) in routed.buckets.iter() {
 		let prior_last = gated[key].as_ref().map(|meta| meta.last_event_time);
 		let batch_last = routed.window_max_coord.get(key).map(|coord| coord.to_order());
-		let Some(last) = SealAnchor::LastEvent.of(key.1.start.to_order(), prior_last.max(batch_last)) else {
+		let Some(last) = prior_last.max(batch_last) else {
 			continue;
 		};
 		if is_sealed(C::from_order(last), first_admitted) {
