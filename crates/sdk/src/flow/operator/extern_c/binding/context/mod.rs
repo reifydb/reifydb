@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod guest_state;
+mod target;
 
 use core::ffi::c_void;
 
@@ -162,6 +163,7 @@ fn row_slices(rows: &[EncodedOperatorRow]) -> Vec<&[u8]> {
 
 pub struct ExternCContext {
 	pub(crate) ctx: *mut ExternCContextRaw,
+	target: Option<OperatorId>,
 }
 
 impl ExternCContext {
@@ -169,6 +171,7 @@ impl ExternCContext {
 		assert!(!ctx.is_null(), "ExternCContextRaw pointer must not be null");
 		Self {
 			ctx,
+			target: None,
 		}
 	}
 

@@ -302,6 +302,10 @@ pub trait HostOperator: Send {
 		None
 	}
 
+	fn member_states(&self) -> Vec<OperatorId> {
+		Vec::new()
+	}
+
 	fn sample(&self) -> Option<OperatorSample> {
 		None
 	}

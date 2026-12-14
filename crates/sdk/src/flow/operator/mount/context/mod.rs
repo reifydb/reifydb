@@ -34,7 +34,7 @@ use crate::{
 		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
 			ClassState, CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestState,
-			GuestUpdateEmit, Target, WindowClass, check_row_number_keys,
+			GuestUpdateEmit, StateTarget, Target, WindowClass, check_row_number_keys,
 		},
 		state::{decode_payload, encode_payload},
 	},
@@ -183,6 +183,14 @@ pub struct InProcessState<'a> {
 	host: *mut (dyn HostContext + 'a),
 	class: OperatorClass,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
+}
+
+impl StateTarget for InProcessContext<'_> {
+	fn state_target(&mut self, operator: OperatorId) -> Result<(), SdkError> {
+		// SAFETY: host is the live &'a mut dyn HostContext this context was built from; &mut self makes it
+		// unique.
+		unsafe { (*self.host).state_target(operator) }.map_err(to_sdk_err)
+	}
 }
 
 impl GuestEmitContext for InProcessContext<'_> {

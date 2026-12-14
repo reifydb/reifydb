@@ -86,7 +86,7 @@ pub(crate) fn batch_read(ctx: &ExternCContext, keys: &[EncodedKey]) -> Result<Ve
 	// written or freed nothing the guest must release.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.batch_read)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			key_refs.as_ptr(),
 			key_refs.len(),
@@ -132,12 +132,8 @@ pub(crate) fn batch_write(ctx: &mut ExternCContext, batch: &StateBatch) -> Resul
 	// for the whole guest call; every slice in slots borrows the batch, which outlives the callback, and the
 	// host only reads them.
 	unsafe {
-		let result = ((*ctx.ctx).callbacks.state.batch_write)(
-			(*ctx.ctx).operator_id,
-			ctx.ctx,
-			slots.as_ptr(),
-			slots.len(),
-		);
+		let result =
+			((*ctx.ctx).callbacks.state.batch_write)(ctx.target().0, ctx.ctx, slots.as_ptr(), slots.len());
 		if result != EXTERN_C_OK {
 			return Err(SdkError::Other(format!("host_state_batch_write failed with code {}", result)));
 		}
@@ -177,12 +173,7 @@ pub(crate) fn set(ctx: &mut ExternCContext, rows: &[(EncodedKey, EncodedBytes)])
 	// SAFETY: ExternCContext::new asserts ctx.ctx is non-null and the host keeps the ExternCContextRaw valid
 	// for the whole guest call; entries borrows rows that outlive the callback, which only reads them.
 	unsafe {
-		let result = ((*ctx.ctx).callbacks.state.set)(
-			(*ctx.ctx).operator_id,
-			ctx.ctx,
-			entries.as_ptr(),
-			entries.len(),
-		);
+		let result = ((*ctx.ctx).callbacks.state.set)(ctx.target().0, ctx.ctx, entries.as_ptr(), entries.len());
 		if result != EXTERN_C_OK {
 			return Err(SdkError::Other(format!("host_state_set failed with code {}", result)));
 		}
@@ -203,12 +194,8 @@ pub(crate) fn remove(ctx: &mut ExternCContext, keys: &[EncodedKey]) -> Result<()
 	// SAFETY: ExternCContext::new asserts ctx.ctx is non-null and the host keeps the ExternCContextRaw valid
 	// for the whole guest call; key_refs borrows keys that outlive the callback, which only reads them.
 	unsafe {
-		let result = ((*ctx.ctx).callbacks.state.remove)(
-			(*ctx.ctx).operator_id,
-			ctx.ctx,
-			key_refs.as_ptr(),
-			key_refs.len(),
-		);
+		let result =
+			((*ctx.ctx).callbacks.state.remove)(ctx.target().0, ctx.ctx, key_refs.as_ptr(), key_refs.len());
 		if result != EXTERN_C_OK {
 			return Err(SdkError::Other(format!("host_state_remove failed with code {}", result)));
 		}
@@ -246,7 +233,7 @@ pub(crate) fn get(ctx: &ExternCContext, keys: &[EncodedKey]) -> Result<Vec<(Enco
 	// exactly there.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.get)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			key_refs.as_ptr(),
 			key_refs.len(),
@@ -291,7 +278,7 @@ pub(crate) fn range(
 		let (end_ptr, end_len, end_bound_type) = wire_bound(end);
 
 		let result = ((*ctx.ctx).callbacks.state.range)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			wire_group(group),
 			keyspace.0,
@@ -328,7 +315,7 @@ pub(crate) fn sweep(
 	// opens is passed once to collect_iterator_results, which owns and frees it.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.sweep)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			wire.as_ptr(),
 			wire.len(),

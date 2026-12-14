@@ -38,8 +38,9 @@ use crate::{
 
 impl<T: FlowTransaction> TimerStore for TxnHostContext<'_, T> {
 	fn arm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError> {
+		let operator = self.timer_operator()?;
 		self.txn.arm_timer(
-			self.operator,
+			operator,
 			&Timer {
 				due,
 				kind,
@@ -49,8 +50,9 @@ impl<T: FlowTransaction> TimerStore for TxnHostContext<'_, T> {
 	}
 
 	fn disarm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError> {
+		let operator = self.timer_operator()?;
 		self.txn.disarm_timer(
-			self.operator,
+			operator,
 			&Timer {
 				due,
 				kind,
@@ -64,7 +66,7 @@ impl<T: FlowTransaction> TimerStore for TxnHostContext<'_, T> {
 	}
 
 	fn rearm_timers(&mut self, kind: TimerKind, moves: &[TimerMove]) -> Result<(), ValueError> {
-		self.txn.rearm_timers(self.operator, kind, moves)
+		self.txn.rearm_timers(self.timer_operator()?, kind, moves)
 	}
 }
 
@@ -74,24 +76,24 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 	}
 
 	fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError> {
-		self.txn.state_get(self.operator, keys)
+		self.txn.state_get(self.target, keys)
 	}
 
 	fn state_classify(&mut self, key: &GroupStateKey, exists: bool) {
-		self.txn.state_classify(self.operator, key, exists);
+		self.txn.state_classify(self.target, key, exists);
 	}
 
 	fn state_remove(&mut self, keys: &[GroupStateKey]) -> Result<(), ValueError> {
-		self.txn.state_remove(self.operator, keys)
+		self.txn.state_remove(self.target, keys)
 	}
 
 	fn state_batch(&mut self, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
-		self.txn.state_batch(self.operator, keys)
+		self.txn.state_batch(self.target, keys)
 	}
 
 	fn state_set(&mut self, rows: Vec<(GroupStateKey, EncodedPodRow)>) -> Result<(), ValueError> {
 		let groups: BTreeSet<GroupId> = rows.iter().filter_map(|(key, _)| managed_group(key)).collect();
-		self.txn.state_set(self.operator, rows)?;
+		self.txn.state_set(self.target, rows)?;
 		self.arm_forget_passes(&groups)
 	}
 
@@ -100,7 +102,7 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 			.filter(|&slot| matches!(batch.op(slot), Some(PendingWrite::Set(_))))
 			.filter_map(|slot| managed_group(batch.key(slot)))
 			.collect();
-		self.txn.state_write_batch(self.operator, batch)?;
+		self.txn.state_write_batch(self.target, batch)?;
 		self.arm_forget_passes(&groups)
 	}
 
@@ -110,7 +112,7 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		limit: Option<usize>,
 	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError> {
 		let batch = self.txn.state_range(
-			self.operator,
+			self.target,
 			StateRange {
 				range,
 				limit,
@@ -119,7 +121,7 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		)?;
 		let mut out = Vec::with_capacity(batch.items.len());
 		for r in batch.items {
-			out.push((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes)));
+			out.push((framed_state_key(self.target, &r.key)?, EncodedPodRow::from(r.bytes)));
 		}
 		Ok(out)
 	}
@@ -130,10 +132,10 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		limit: usize,
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError> {
-		let batch = self.txn.state_group_range(self.operator, groups, limit, keyspaces)?;
+		let batch = self.txn.state_group_range(self.target, groups, limit, keyspaces)?;
 		let mut rows = Vec::with_capacity(batch.items.len());
 		for r in batch.items {
-			rows.push((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes)));
+			rows.push((framed_state_key(self.target, &r.key)?, EncodedPodRow::from(r.bytes)));
 		}
 		Ok(GroupSweep {
 			rows,
@@ -142,10 +144,10 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 	}
 
 	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {
-		let Some(r) = self.txn.state_last(self.operator, range)? else {
+		let Some(r) = self.txn.state_last(self.target, range)? else {
 			return Ok(None);
 		};
-		Ok(Some((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes))))
+		Ok(Some((framed_state_key(self.target, &r.key)?, EncodedPodRow::from(r.bytes))))
 	}
 
 	fn get_or_create_row_numbers(
@@ -153,14 +155,14 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		group: GroupId,
 		keys: &[EncodedKey],
 	) -> Result<Vec<(RowNumber, bool)>, ValueError> {
-		self.txn.get_or_create_row_numbers(self.operator, group, keys)
+		self.txn.get_or_create_row_numbers(self.target, group, keys)
 	}
 
 	fn get_or_create_row_numbers_for_groups(
 		&mut self,
 		groups: &[GroupId],
 	) -> Result<Vec<(RowNumber, bool)>, ValueError> {
-		self.txn.get_or_create_row_numbers_for_groups(self.operator, groups)
+		self.txn.get_or_create_row_numbers_for_groups(self.target, groups)
 	}
 
 	fn get_row_numbers(
@@ -168,27 +170,27 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 		group: GroupId,
 		keys: &[EncodedKey],
 	) -> Result<Vec<Option<RowNumber>>, ValueError> {
-		self.txn.get_row_numbers(self.operator, group, keys)
+		self.txn.get_row_numbers(self.target, group, keys)
 	}
 
 	fn remove_row_number(&mut self, group: GroupId, keys: &[EncodedKey]) -> Result<(), ValueError> {
-		self.txn.remove_row_number(self.operator, group, keys)
+		self.txn.remove_row_number(self.target, group, keys)
 	}
 
 	fn remove_row_number_for_group(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
-		self.txn.remove_row_number_for_group(self.operator, groups)
+		self.txn.remove_row_number_for_group(self.target, groups)
 	}
 
 	fn mint_row_numbers(&mut self, count: usize) -> Result<RowNumber, ValueError> {
-		self.txn.mint_row_numbers(self.operator, count)
+		self.txn.mint_row_numbers(self.target, count)
 	}
 
 	fn get_row_numbers_for_groups(&mut self, groups: &[GroupId]) -> Result<Vec<Option<RowNumber>>, ValueError> {
-		self.txn.get_row_numbers_for_groups(self.operator, groups)
+		self.txn.get_row_numbers_for_groups(self.target, groups)
 	}
 
 	fn set_row_numbers_for_groups(&mut self, rows: &[(GroupId, RowNumber)]) -> Result<(), ValueError> {
-		self.txn.set_row_numbers_for_groups(self.operator, rows)
+		self.txn.set_row_numbers_for_groups(self.target, rows)
 	}
 
 	fn batch_time(&self) -> DateTime {
@@ -202,7 +204,7 @@ impl<T: FlowTransaction> IdentityForgetPass for TxnHostContext<'_, T> {
 		groups: &[GroupId],
 		limit: usize,
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
-		self.txn.forget_group_identities(self.operator, groups, limit)
+		self.txn.forget_group_identities(self.target, groups, limit)
 	}
 }
 

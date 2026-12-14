@@ -95,5 +95,6 @@ impl<C> Index<usize> for Harness<C> {
 
 mod class;
 mod error_abort;
+mod member_state;
 mod row_number_registry;
 mod window_count;

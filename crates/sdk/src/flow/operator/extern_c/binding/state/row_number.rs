@@ -37,7 +37,7 @@ pub(crate) fn get_or_create_row_numbers_for_groups(
 	// row_numbers and is_new are live, initialised arrays of exactly groups.len() slots each for the host to fill.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.get_or_create_row_numbers_for_groups)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			group_ids.as_ptr(),
 			group_ids.len(),
@@ -72,7 +72,7 @@ pub(crate) fn forget_group_identities(
 	// groups.len() elements, the first only read and the other two only written by the callback.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.forget_group_identities)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			group_ids.as_ptr(),
 			group_ids.len(),
@@ -115,7 +115,7 @@ pub(crate) fn get_or_create_row_numbers(
 	// live, initialised arrays of exactly keys.len() slots each for the host to fill.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.get_or_create_row_numbers)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			wire_group(group),
 			key_refs.as_ptr(),
@@ -151,7 +151,7 @@ pub(crate) fn get_row_numbers(
 	// are live, initialised arrays of exactly keys.len() slots each for the host to fill.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.get_row_numbers)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			wire_group(group),
 			key_refs.as_ptr(),
@@ -178,7 +178,7 @@ pub(crate) fn remove_row_number(ctx: &mut ExternCContext, group: GroupId, keys: 
 	// for the whole guest call; key_refs borrows keys for the duration of the call, which only reads them.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.remove_row_number)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			wire_group(group),
 			key_refs.as_ptr(),
@@ -203,7 +203,7 @@ pub(crate) fn remove_row_number_for_group(ctx: &mut ExternCContext, groups: &[Gr
 	// only reads.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.remove_row_number_for_group)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			group_ids.as_ptr(),
 			group_ids.len(),
@@ -223,7 +223,7 @@ pub(crate) fn mint_row_numbers(ctx: &mut ExternCContext, count: usize) -> Result
 	// and aligned for the whole guest call; first is a local stack slot.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.mint_row_numbers)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			count as u64,
 			&mut first,
@@ -252,7 +252,7 @@ pub(crate) fn get_row_numbers_for_groups(
 	// only reads, and row_numbers and present are live, initialised arrays of exactly groups.len() slots each.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.get_row_numbers_for_groups)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			group_ids.as_ptr(),
 			group_ids.len(),
@@ -285,7 +285,7 @@ pub(crate) fn set_row_numbers_for_groups(
 	// callback only reads.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.set_row_numbers_for_groups)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			group_ids.as_ptr(),
 			row_numbers.as_ptr(),

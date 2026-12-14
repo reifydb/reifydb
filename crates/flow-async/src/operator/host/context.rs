@@ -15,9 +15,11 @@ use reifydb_core::{
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		dictionary::Dictionary,
+		flow::OperatorId,
 		id::object::ViewId,
 		storage::StorageId,
 	},
+	internal_err,
 	key::{
 		operator::{
 			keyspace::join::JoinRowMappingKey,
@@ -279,9 +281,9 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		let site = range_site(&range);
 		let mut query = StateRange::forward(range, site);
 		query.limit = limit;
-		let batch = self.txn.state_range(self.operator, query)?;
+		let batch = self.txn.state_range(self.target, query)?;
 		for r in batch.items {
-			visit(framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes))?;
+			visit(framed_state_key(self.target, &r.key)?, EncodedPodRow::from(r.bytes))?;
 		}
 		Ok(())
 	}
@@ -291,7 +293,19 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		groups: &[GroupId],
 		limit: usize,
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
-		self.txn.forget_group_identities(self.operator, groups, limit)
+		self.txn.forget_group_identities(self.target, groups, limit)
+	}
+
+	fn state_target(&mut self, operator: OperatorId) -> Result<(), ValueError> {
+		if operator != self.operator && !self.members.contains(&operator) {
+			return internal_err!(
+				"operator {} refused a state call for operator {}, which is neither the node nor one of its members",
+				self.operator,
+				operator
+			);
+		}
+		self.target = operator;
+		Ok(())
 	}
 
 	fn get_join_row_numbers(&mut self, keys: &[JoinRowMappingKey]) -> Result<Vec<Option<RowNumber>>, ValueError> {

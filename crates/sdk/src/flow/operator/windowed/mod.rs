@@ -4,6 +4,7 @@
 pub mod carry;
 pub mod guest_as_host;
 pub mod hooks;
+pub mod member_store;
 pub mod operator;
 pub mod plain;
 pub mod publish;

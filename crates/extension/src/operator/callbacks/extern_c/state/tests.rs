@@ -216,6 +216,10 @@ impl Resolve for RecordingHost {
 }
 
 impl HostContext for RecordingHost {
+	fn state_target(&mut self, _operator: OperatorId) -> Result<(), ValueError> {
+		Ok(())
+	}
+
 	fn row_shape_cache(&mut self) -> &mut HashMap<EncodedKey, RowShape> {
 		&mut self.row_shape_cache
 	}

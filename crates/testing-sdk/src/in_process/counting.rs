@@ -9,7 +9,9 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::{config::ConfigKey, dictionary::Dictionary, id::object::ViewId, storage::StorageId},
+	interface::catalog::{
+		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
+	},
 	key::operator::{
 		keyspace::join::JoinRowMappingKey,
 		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
@@ -239,6 +241,10 @@ impl<T: FlowTransaction> Resolve for CountingHost<'_, T> {
 impl<T: FlowTransaction + Intern> HostContext for CountingHost<'_, T> {
 	fn version(&self) -> CommitVersion {
 		self.inner.version()
+	}
+
+	fn state_target(&mut self, operator: OperatorId) -> Result<(), ValueError> {
+		self.inner.state_target(operator)
 	}
 
 	fn now(&self) -> DateTime {

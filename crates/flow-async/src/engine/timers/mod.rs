@@ -178,7 +178,8 @@ impl FlowEngineInner {
 								txn,
 								operator.id(),
 								operator.forget(),
-							);
+							)
+							.with_member_states(operator.member_states());
 							let outputs = operator.on_timers(&mut host, run)?;
 							if outputs.len() != count {
 								return internal_err!(
@@ -198,7 +199,8 @@ impl FlowEngineInner {
 									txn,
 									operator.id(),
 									operator.forget(),
-								);
+								)
+								.with_member_states(operator.member_states());
 								outputs.push(operator.on_timer(&mut host, timer)?);
 							}
 							outputs

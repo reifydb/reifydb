@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{collections::HashMap, slice::from_ref};
+
+use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_core::{
+	actors::pending::PendingWrite,
+	common::CommitVersion,
+	key::operator::{keyspace::suffix_width_of, state::KeyspaceId},
+};
+use reifydb_flow_async::{
+	operator::host::TxnHostContext,
+	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	transaction::{FlowTransaction, state::StateExtension},
+};
+use reifydb_runtime::context::clock::{Clock, MockClock};
+use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+
+use super::*;
+use crate::flow::operator::mount::context::InProcessContext;
+
+const NODE: OperatorId = OperatorId(1);
+const STATE_A: OperatorId = OperatorId(11);
+const STATE_B: OperatorId = OperatorId(12);
+const OUTSIDER: OperatorId = OperatorId(99);
+
+fn transaction() -> TestFlowTransaction {
+	let mut txn = TestFlowTransaction::new(CommitVersion(7), Clock::Mock(MockClock::new(0)));
+	txn.set_batch_time(Some(DateTime::from_millis(0)));
+	txn
+}
+
+fn slot(id: &str) -> GroupStateKey {
+	let width =
+		suffix_width_of(KeyspaceId::GUEST_ACCUMULATOR).expect("the guest accumulator keyspace is catalogued");
+	let mut slot = id.as_bytes().to_vec();
+	slot.resize(width, 0);
+	GroupStateKey::new(GroupId::ROOT, KeyspaceId::GUEST_ACCUMULATOR, slot)
+}
+
+fn empty_key() -> EncodedKey {
+	EncodedKey::new(Vec::new())
+}
+
+fn stored(txn: &mut TestFlowTransaction, operator: OperatorId, key: &GroupStateKey) -> Option<EncodedPodRow> {
+	TxnHostContext::new(txn, operator).state_get(from_ref(key)).unwrap().pop().flatten()
+}
+
+fn on_members<R>(txn: &mut TestFlowTransaction, run: impl FnOnce(&mut InProcessContext<'_>) -> R) -> R {
+	let mut host = TxnHostContext::new(txn, NODE).with_member_states(vec![STATE_A, STATE_B]);
+	let mut ctx = InProcessContext::new(&mut host, NODE, &[]);
+	run(&mut ctx)
+}
+
+fn written(txn: &TestFlowTransaction) -> HashMap<EncodedKey, EncodedBytes> {
+	txn.pending()
+		.iter_sorted()
+		.filter_map(|(key, write)| match write {
+			PendingWrite::Set(bytes) => Some((key.clone(), bytes.clone())),
+			PendingWrite::Remove {
+				..
+			} => None,
+		})
+		.collect()
+}
+
+#[test]
+fn two_member_stores_of_one_node_keep_separate_state_for_one_key() {
+	// Fails when a member store writes under the node id or another member's id, so two windows share one row.
+	let mut txn = transaction();
+	let key = slot("window");
+
+	let seen = on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).state_set(vec![(key.clone(), EncodedPodRow::new(&[1]))]).unwrap();
+		MemberStore::new(ctx, STATE_B, 1).state_set(vec![(key.clone(), EncodedPodRow::new(&[2]))]).unwrap();
+		let a = MemberStore::new(ctx, STATE_A, 0).state_get(from_ref(&key)).unwrap();
+		let b = MemberStore::new(ctx, STATE_B, 1).state_get(from_ref(&key)).unwrap();
+		(a, b)
+	});
+
+	assert_eq!(seen.0, vec![Some(EncodedPodRow::new(&[1]))], "member A must read back its own row");
+	assert_eq!(seen.1, vec![Some(EncodedPodRow::new(&[2]))], "member B must read back its own row");
+	assert_eq!(stored(&mut txn, STATE_A, &key), Some(EncodedPodRow::new(&[1])), "A's row sits under A's id");
+	assert_eq!(stored(&mut txn, STATE_B, &key), Some(EncodedPodRow::new(&[2])), "B's row sits under B's id");
+	assert_eq!(stored(&mut txn, NODE, &key), None, "no member row may sit under the node id");
+}
+
+#[test]
+fn member_stores_count_row_numbers_per_state_id() {
+	// Fails when the counter is kept per node, so member B's row numbers start after member A's.
+	let mut txn = transaction();
+
+	let (first_a, first_b, second_a) = on_members(&mut txn, |ctx| {
+		let first_a = MemberStore::new(ctx, STATE_A, 0).mint_row_numbers(3).unwrap();
+		let first_b = MemberStore::new(ctx, STATE_B, 1).mint_row_numbers(1).unwrap();
+		let second_a = MemberStore::new(ctx, STATE_A, 0).mint_row_numbers(1).unwrap();
+		(first_a, first_b, second_a)
+	});
+
+	assert_eq!(first_b, first_a, "member B must start where a fresh operator starts, unmoved by member A");
+	assert_eq!(second_a, RowNumber(first_a.0 + 3), "member A must continue its own counter");
+}
+
+#[test]
+fn a_member_timer_is_armed_under_the_node_id_with_the_member_index_as_key() {
+	// Fails when the timer is armed under the member state id, which no node owns, so it would never fire.
+	let mut txn = transaction();
+	let due = DateTime::from_millis(5_000);
+
+	on_members(&mut txn, |ctx| MemberStore::new(ctx, STATE_B, 1).arm_timer(due, TimerKind::Tick, &empty_key()))
+		.unwrap();
+
+	let member_key = EncodedKey::new(vec![1u8]);
+	assert_eq!(TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &member_key).unwrap(), Some(due));
+	assert_eq!(TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &empty_key()).unwrap(), None);
+	assert_eq!(TimerWheel::armed(STATE_B, &mut txn, TimerKind::Tick, &member_key).unwrap(), None);
+	assert_eq!(TimerWheel::armed(STATE_B, &mut txn, TimerKind::Tick, &empty_key()).unwrap(), None);
+}
+
+#[test]
+fn one_unique_kind_armed_by_two_members_is_two_timers() {
+	// Fails when both members arm the same (kind, key), so the second arm moves the first member's timer.
+	let mut txn = transaction();
+	let early = DateTime::from_millis(5_000);
+	let late = DateTime::from_millis(9_000);
+
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).arm_timer(early, TimerKind::Tick, &empty_key()).unwrap();
+		MemberStore::new(ctx, STATE_B, 1).arm_timer(late, TimerKind::Tick, &empty_key()).unwrap();
+	});
+
+	let armed_a = TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &EncodedKey::new(vec![0u8])).unwrap();
+	let armed_b = TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &EncodedKey::new(vec![1u8])).unwrap();
+	assert_eq!((armed_a, armed_b), (Some(early), Some(late)), "each member must hold its own timer");
+
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).disarm_timer(early, TimerKind::Tick, &empty_key())
+	})
+	.unwrap();
+	let armed_a = TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &EncodedKey::new(vec![0u8])).unwrap();
+	let armed_b = TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &EncodedKey::new(vec![1u8])).unwrap();
+	assert_eq!((armed_a, armed_b), (None, Some(late)), "disarming member A must leave member B armed");
+}
+
+#[test]
+fn a_fired_member_timer_key_names_its_member_and_the_key_the_member_armed() {
+	// Fails when the member byte is not the first byte, so the driver hands a timer to the wrong member.
+	let inner = EncodedKey::new(vec![7u8, 8, 9]);
+
+	assert_eq!(member_timer_key(1, &empty_key()).as_slice(), &[1u8]);
+	assert_eq!(split_member_timer_key(member_timer_key(1, &empty_key()).as_slice()), Some((1, &[][..])));
+	assert_eq!(split_member_timer_key(member_timer_key(3, &inner).as_slice()), Some((3, &[7u8, 8, 9][..])));
+	assert_eq!(split_member_timer_key(&[]), None, "an empty key belongs to a single window, not to a member");
+}
+
+#[test]
+fn a_member_store_call_leaves_the_context_on_the_node_id() {
+	// Fails when the member target outlives the call, so the next plain write lands under the member id.
+	let mut txn = transaction();
+	let key = slot("window");
+
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).state_set(vec![(key.clone(), EncodedPodRow::new(&[1]))]).unwrap();
+		GuestAsHost(ctx).state_set(vec![(key.clone(), EncodedPodRow::new(&[9]))]).unwrap();
+	});
+
+	assert_eq!(stored(&mut txn, NODE, &key), Some(EncodedPodRow::new(&[9])), "the plain write is the node's");
+	assert_eq!(stored(&mut txn, STATE_A, &key), Some(EncodedPodRow::new(&[1])), "member A keeps its own row");
+}
+
+#[test]
+fn a_member_store_on_a_state_id_the_node_does_not_own_is_refused() {
+	// Fails when an unknown state id is mapped to some other id instead of stopping the call.
+	let mut txn = transaction();
+	let key = slot("window");
+
+	let err = on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, OUTSIDER, 2).state_set(vec![(key.clone(), EncodedPodRow::new(&[1]))])
+	})
+	.expect_err("a state id outside the node must be refused");
+
+	assert!(err.to_string().contains("refused a state call for operator 99"), "got: {err}");
+	assert!(written(&txn).is_empty(), "a refused call must write nothing, under any id");
+}
+
+#[test]
+fn a_single_window_store_writes_the_node_keys_and_the_empty_timer_key() {
+	// Fails when the plain store path moves to another operator id or timer key, breaking stored single views.
+	let key = slot("window");
+	let due = DateTime::from_millis(5_000);
+
+	let mut txn = transaction();
+	on_members(&mut txn, |ctx| {
+		GuestAsHost(ctx).state_set(vec![(key.clone(), EncodedPodRow::new(&[1]))]).unwrap();
+		GuestAsHost(ctx).arm_timer(due, TimerKind::Tick, &empty_key()).unwrap();
+	});
+
+	let mut pinned = transaction();
+	StateExtension::state_set(&mut pinned, NODE, vec![(key.clone(), EncodedPodRow::new(&[1]))]).unwrap();
+	TimerExtension::arm_timer(
+		&mut pinned,
+		NODE,
+		&Timer {
+			due,
+			kind: TimerKind::Tick,
+			key: empty_key(),
+		},
+	)
+	.unwrap();
+
+	assert!(!written(&pinned).is_empty(), "the pinned writes must be visible to compare against");
+	assert_eq!(written(&txn), written(&pinned), "a single window must write byte-identical keys and rows");
+	assert_eq!(TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &empty_key()).unwrap(), Some(due));
+}

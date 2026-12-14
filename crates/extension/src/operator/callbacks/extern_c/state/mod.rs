@@ -32,7 +32,7 @@ use reifydb_sdk::{
 use reifydb_value::util::cowvec::CowVec;
 
 use super::{
-	context::{get_host_mut, guest_class, stash_failure},
+	context::{guest_class, stash_failure, target_host},
 	marshal::{encoded_keys, write_buffer},
 	state_iterator::{self, StateIteratorHandle},
 };
@@ -61,7 +61,7 @@ fn iterator_entries(entries: Vec<(GroupStateKey, EncodedPodRow)>) -> Vec<(GroupS
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_set(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	rows: *const ExternCStateEntry,
 	rows_len: usize,
@@ -80,7 +80,9 @@ pub(crate) extern "C" fn host_state_set(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let class = guest_class(ctx_handle);
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let rows = if rows_len == 0 {
 			&[]
@@ -108,7 +110,7 @@ pub(crate) extern "C" fn host_state_set(
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_remove(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
 	keys_len: usize,
@@ -126,7 +128,9 @@ pub(crate) extern "C" fn host_state_remove(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let class = guest_class(ctx_handle);
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let key_refs = if keys_len == 0 {
 			&[]
@@ -185,7 +189,7 @@ fn slice_row(bytes: Vec<u8>) -> EncodedBytes {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_batch_read(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
 	keys_len: usize,
@@ -207,7 +211,9 @@ pub(crate) extern "C" fn host_state_batch_read(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let class = guest_class(ctx_handle);
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let Some(raw) = encoded_keys(keys, keys_len) else {
 			return EXTERN_C_ERROR_NULL_PTR;
@@ -259,7 +265,7 @@ pub(crate) unsafe fn free_rows(rows: *mut ExternCBuffer, present: *mut u8, count
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_batch_write(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	slots: *const ExternCBatchSlot,
 	slots_len: usize,
@@ -278,7 +284,9 @@ pub(crate) extern "C" fn host_state_batch_write(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let class = guest_class(ctx_handle);
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let slots = if slots_len == 0 {
 			&[]
@@ -322,7 +330,7 @@ pub(crate) extern "C" fn host_state_batch_write(
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_get(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
 	keys_len: usize,
@@ -342,7 +350,9 @@ pub(crate) extern "C" fn host_state_get(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let class = guest_class(ctx_handle);
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let key_refs = if keys_len == 0 {
 			&[]

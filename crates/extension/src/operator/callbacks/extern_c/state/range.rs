@@ -23,7 +23,7 @@ use reifydb_sdk::{
 
 use crate::{
 	operator::callbacks::extern_c::{
-		context::{get_host_mut, guest_class, stash_failure},
+		context::{guest_class, stash_failure, target_host},
 		state::{StateIteratorInternal, host_group, iterator_entries, suffix_bound},
 		state_iterator::{self},
 	},
@@ -32,7 +32,7 @@ use crate::{
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_range(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
 	keyspace: u8,
@@ -59,7 +59,9 @@ pub(crate) extern "C" fn host_state_range(
 		if !guest_may_address(guest_class(ctx_handle), keyspace) {
 			return EXTERN_C_ERROR_INTERNAL;
 		}
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 
 		let Some(start_bound) = suffix_bound(start_ptr, start_len, start_bound_type) else {
 			return EXTERN_C_ERROR_INTERNAL;
@@ -104,7 +106,7 @@ pub(crate) extern "C" fn host_state_range(
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) extern "C" fn host_state_sweep(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	groups_len: usize,
@@ -134,7 +136,9 @@ pub(crate) extern "C" fn host_state_sweep(
 		{
 			return EXTERN_C_ERROR_INTERNAL;
 		}
-		let host = get_host_mut(ctx_handle);
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let group_ids: Vec<GroupId> = (0..groups_len).map(|index| host_group(*groups.add(index))).collect();
 
 		match host.group_sweep(&group_ids, limit, mask) {

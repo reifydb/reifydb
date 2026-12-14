@@ -63,6 +63,7 @@ pub struct ApplyOperator {
 	inner: BoxedHostOperator,
 	seal_span: Option<Duration>,
 	forget: Option<Duration>,
+	member_states: Vec<OperatorId>,
 	input_seal: Option<Duration>,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
@@ -83,6 +84,7 @@ impl ApplyOperator {
 			inner,
 			seal_span: engine_seal_span(with)?,
 			forget: engine_forget(with),
+			member_states: with.windows.members().iter().map(|member| member.state).collect(),
 			input_seal: input_seal(with)?,
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
@@ -205,6 +207,10 @@ impl HostOperator for ApplyOperator {
 
 	fn forget(&self) -> Option<Duration> {
 		self.forget
+	}
+
+	fn member_states(&self) -> Vec<OperatorId> {
+		self.member_states.clone()
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {

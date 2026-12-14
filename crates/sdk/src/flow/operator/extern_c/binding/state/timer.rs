@@ -23,7 +23,7 @@ pub(crate) fn arm_timer(
 	// for the whole guest call; bytes outlives the callback, which only reads it.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.arm_timer)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			due.to_order(),
 			kind as u8,
@@ -64,7 +64,7 @@ pub(crate) fn rearm_timers(ctx: &mut ExternCContext, kind: TimerKind, moves: &[T
 	// outlive the callback, which only reads them.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.rearm_timers)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			kind as u8,
 			wire.as_ptr(),
@@ -85,12 +85,8 @@ pub(crate) fn flow_watermark(ctx: &mut ExternCContext) -> Result<Option<DateTime
 	// SAFETY: ExternCContext::new asserts ctx.ctx is non-null, and the host keeps the ExternCContextRaw alive
 	// and aligned for the whole guest call; bits and present are local stack slots.
 	unsafe {
-		let result = ((*ctx.ctx).callbacks.state.flow_watermark)(
-			(*ctx.ctx).operator_id,
-			ctx.ctx,
-			&mut bits,
-			&mut present,
-		);
+		let result =
+			((*ctx.ctx).callbacks.state.flow_watermark)(ctx.target().0, ctx.ctx, &mut bits, &mut present);
 		if result != EXTERN_C_OK {
 			return Err(SdkError::Other(format!("host_flow_watermark failed with code {}", result)));
 		}
@@ -111,7 +107,7 @@ pub(crate) fn disarm_timer(
 	// for the whole guest call; bytes outlives the callback, which only reads it.
 	unsafe {
 		let result = ((*ctx.ctx).callbacks.state.disarm_timer)(
-			(*ctx.ctx).operator_id,
+			ctx.target().0,
 			ctx.ctx,
 			due.to_order(),
 			kind as u8,

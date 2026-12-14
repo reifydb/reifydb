@@ -69,6 +69,22 @@ pub(crate) unsafe fn get_host_mut<'a>(ctx: &mut ExternCContextRaw) -> &'a mut dy
 
 /// # Safety
 ///
+/// Same contract as [`get_host_mut`]; a refused `operator_id` is stashed as the call's failure and answers `None`.
+pub(crate) unsafe fn target_host<'a>(ctx: &mut ExternCContextRaw, operator_id: u64) -> Option<&'a mut dyn HostContext> {
+	// SAFETY: discharges this function's own contract, which is get_host_mut's.
+	let host = unsafe { get_host_mut(ctx) };
+	match host.state_target(OperatorId(operator_id)) {
+		Ok(()) => Some(host),
+		Err(err) => {
+			// SAFETY: same contract; stash_failure borrows only the `failure` field, disjoint from `host`.
+			unsafe { stash_failure(ctx, err) };
+			None
+		}
+	}
+}
+
+/// # Safety
+///
 /// Same contract as [`get_host_mut`]: `ctx.txn_ptr` must be the pointer stored by [`new_extern_c_context`] from an
 /// [`ExternCHostContext`] that is still alive.
 pub(crate) unsafe fn guest_class(ctx: &ExternCContextRaw) -> OperatorClass {

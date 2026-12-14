@@ -12,13 +12,13 @@ use reifydb_sdk::{
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::operator::callbacks::extern_c::{
-	context::{get_host_mut, stash_failure},
+	context::{stash_failure, target_host},
 	marshal::encoded_keys,
 	state::host_group,
 };
 
 pub(crate) extern "C" fn host_get_or_create_row_numbers(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
 	keys: *const ExternCKeyRef,
@@ -38,7 +38,9 @@ pub(crate) extern "C" fn host_get_or_create_row_numbers(
 	// for this call, `keys` satisfying encoded_keys, and both out arrays valid and aligned for
 	// `keys_len` writes - get_or_create_row_numbers returns exactly one result per key.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let Some(encoded_keys) = encoded_keys(keys, keys_len) else {
 			return EXTERN_C_ERROR_NULL_PTR;
 		};
@@ -56,7 +58,7 @@ pub(crate) extern "C" fn host_get_or_create_row_numbers(
 }
 
 pub(crate) extern "C" fn host_get_row_numbers(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
 	keys: *const ExternCKeyRef,
@@ -76,7 +78,9 @@ pub(crate) extern "C" fn host_get_row_numbers(
 	// for this call, `keys` satisfying encoded_keys, and both out arrays valid and aligned for
 	// `keys_len` writes - get_row_numbers returns exactly one result per key.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let Some(encoded_keys) = encoded_keys(keys, keys_len) else {
 			return EXTERN_C_ERROR_NULL_PTR;
 		};
@@ -94,7 +98,7 @@ pub(crate) extern "C" fn host_get_row_numbers(
 }
 
 pub(crate) extern "C" fn host_remove_row_number(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
 	keys: *const ExternCKeyRef,
@@ -111,7 +115,9 @@ pub(crate) extern "C" fn host_remove_row_number(
 	// ExternCContextRaw the host handed it for this call and `keys` satisfying encoded_keys. Every key is checked
 	// before anything reaches the host.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let Some(encoded_keys) = encoded_keys(keys, keys_len) else {
 			return EXTERN_C_ERROR_NULL_PTR;
 		};
@@ -126,7 +132,7 @@ pub(crate) extern "C" fn host_remove_row_number(
 }
 
 pub(crate) extern "C" fn host_remove_row_number_for_group(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	groups_len: usize,
@@ -142,7 +148,9 @@ pub(crate) extern "C" fn host_remove_row_number_for_group(
 	// the ExternCContextRaw the host handed it for this call and `groups` valid and aligned for `groups_len`
 	// ExternCGroupId reads.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let group_ids: Vec<GroupId> = (0..groups_len).map(|index| host_group(*groups.add(index))).collect();
 		match host.remove_row_number_for_group(&group_ids) {
 			Ok(()) => EXTERN_C_OK,
@@ -152,7 +160,7 @@ pub(crate) extern "C" fn host_remove_row_number_for_group(
 }
 
 pub(crate) extern "C" fn host_mint_row_numbers(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	count: u64,
 	first_out: *mut u64,
@@ -164,7 +172,9 @@ pub(crate) extern "C" fn host_mint_row_numbers(
 	// SAFETY: null-checked above; `ctx` must be the context this host handed to the guest for the
 	// duration of the call, and `first_out` must be valid for one aligned u64 write.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		match host.mint_row_numbers(count as usize) {
 			Ok(first) => {
 				*first_out = first.0;
@@ -176,7 +186,7 @@ pub(crate) extern "C" fn host_mint_row_numbers(
 }
 
 pub(crate) extern "C" fn host_get_row_numbers_for_groups(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	groups_len: usize,
@@ -195,7 +205,9 @@ pub(crate) extern "C" fn host_get_row_numbers_for_groups(
 	// `groups` valid for `groups_len` reads, and both out arrays valid and aligned for `groups_len` writes -
 	// get_row_numbers_for_groups returns exactly one result per group.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let group_ids: Vec<GroupId> = (0..groups_len).map(|index| host_group(*groups.add(index))).collect();
 		match host.get_row_numbers_for_groups(&group_ids) {
 			Ok(results) => {
@@ -211,7 +223,7 @@ pub(crate) extern "C" fn host_get_row_numbers_for_groups(
 }
 
 pub(crate) extern "C" fn host_set_row_numbers_for_groups(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	row_numbers: *const u64,
@@ -228,7 +240,9 @@ pub(crate) extern "C" fn host_set_row_numbers_for_groups(
 	// guest must pass back the ExternCContextRaw the host handed it for this call and both arrays valid and
 	// aligned for `len` reads.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let rows: Vec<(GroupId, RowNumber)> = (0..len)
 			.map(|index| (host_group(*groups.add(index)), RowNumber(*row_numbers.add(index))))
 			.collect();
@@ -240,7 +254,7 @@ pub(crate) extern "C" fn host_set_row_numbers_for_groups(
 }
 
 pub(crate) extern "C" fn host_forget_group_identities(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	groups_len: usize,
@@ -259,7 +273,9 @@ pub(crate) extern "C" fn host_forget_group_identities(
 	// above; the guest must pass back the ExternCContextRaw the host handed it for this call, `groups` valid
 	// and aligned for `groups_len` reads, and both out pointers valid and aligned for `groups_len` writes.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let group_ids: Vec<GroupId> = (0..groups_len).map(|index| host_group(*groups.add(index))).collect();
 		match host.forget_group_identities(&group_ids, limit) {
 			Ok(outcomes) => {
@@ -275,7 +291,7 @@ pub(crate) extern "C" fn host_forget_group_identities(
 }
 
 pub(crate) extern "C" fn host_get_or_create_row_numbers_for_groups(
-	_operator_id: u64,
+	operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
 	groups_len: usize,
@@ -295,7 +311,9 @@ pub(crate) extern "C" fn host_get_or_create_row_numbers_for_groups(
 	// valid and aligned for `groups_len` writes - get_or_create_row_numbers_for_groups returns exactly one
 	// result per group.
 	unsafe {
-		let host = get_host_mut(&mut *ctx);
+		let Some(host) = target_host(&mut *ctx, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
 		let group_ids: Vec<GroupId> = (0..groups_len).map(|index| host_group(*groups.add(index))).collect();
 		match host.get_or_create_row_numbers_for_groups(&group_ids) {
 			Ok(results) => {

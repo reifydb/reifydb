@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeSet, HashMap};
+use std::{
+	collections::{BTreeSet, HashMap},
+	mem::replace,
+};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -162,11 +165,15 @@ pub trait HostContext: WindowStore + Resolve {
 	}
 
 	fn lookup_floor(&self) -> Option<CommitVersion>;
+
+	fn state_target(&mut self, operator: OperatorId) -> Result<(), ValueError>;
 }
 
 pub struct TxnHostContext<'a, T: FlowTransaction> {
 	txn: &'a mut T,
 	operator: OperatorId,
+	target: OperatorId,
+	members: Vec<OperatorId>,
 	batch_time: DateTime,
 	forget: Option<Duration>,
 	#[cfg(test)]
@@ -183,11 +190,29 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		Self {
 			txn,
 			operator,
+			target: operator,
+			members: Vec::new(),
 			batch_time,
 			forget,
 			#[cfg(test)]
 			dictionary_resolves: 0,
 		}
+	}
+
+	pub fn with_member_states(mut self, members: Vec<OperatorId>) -> Self {
+		self.members = members;
+		self
+	}
+
+	fn timer_operator(&self) -> Result<OperatorId, ValueError> {
+		if self.target != self.operator {
+			return internal_err!(
+				"operator {} refused a timer call for member state {}: timers live under the node id",
+				self.operator,
+				self.target
+			);
+		}
+		Ok(self.operator)
 	}
 
 	fn arm_forget_pass(&mut self, group: GroupId) -> Result<(Option<DateTime>, DateTime), ValueError> {
@@ -208,6 +233,13 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 	}
 
 	fn arm_forget_passes(&mut self, groups: &BTreeSet<GroupId>) -> Result<(), ValueError> {
+		let target = replace(&mut self.target, self.operator);
+		let armed = self.arm_node_forget_passes(groups);
+		self.target = target;
+		armed
+	}
+
+	fn arm_node_forget_passes(&mut self, groups: &BTreeSet<GroupId>) -> Result<(), ValueError> {
 		let mut left = BTreeSet::new();
 		let mut lowest: Option<DateTime> = None;
 		for group in groups {

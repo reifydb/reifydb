@@ -317,7 +317,11 @@ impl Target {
 	}
 }
 
-pub trait GuestEmitContext {
+pub trait StateTarget {
+	fn state_target(&mut self, operator: OperatorId) -> Result<(), SdkError>;
+}
+
+pub trait GuestEmitContext: StateTarget {
 	type InsertEmit<'a>: GuestEmit
 	where
 		Self: 'a;
