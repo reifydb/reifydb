@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	common::{WindowRequirements, WindowSizeDomain},
+	common::{WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };
@@ -31,7 +31,7 @@ const NO_WINDOW: WindowRequirements = WindowRequirements {
 	takes_window: false,
 	kinds: &[],
 	domain: WindowSizeDomain::Time,
-	needs_pane: false,
+	needs: WindowNeeds::NONE,
 };
 
 const BAR_COLUMNS: &[OperatorColumn] = &[

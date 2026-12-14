@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use reifydb_core::common::{OperatorClass, WindowRequirements, WindowSizeDomain};
+use reifydb_core::common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain};
 use reifydb_extension::operator::extern_c::loader::check_operator_abi_tag;
 use reifydb_sdk::flow::operator::extern_c::wire::types::OPERATOR_ABI_TAG;
 
@@ -39,7 +39,7 @@ fn the_loaded_info_carries_the_descriptor_class_and_window() {
 		takes_window: true,
 		kinds: &["sliding"],
 		domain: WindowSizeDomain::Slots,
-		needs_pane: true,
+		needs: WindowNeeds::PANE,
 	};
 	let descriptor = ExternRustOperatorDescriptor {
 		abi_tag: EXTERN_RUST_ABI_TAG,

@@ -482,3 +482,38 @@ fn a_slot_carry_refuses_a_forget_it_cannot_measure() {
 
 	assert!(err.to_string().contains("FLOW_080"), "expected FLOW_080, got: {err}");
 }
+
+#[test]
+fn a_slot_carry_refuses_a_window_that_nothing_closes() {
+	// Without drop or immutable no slot window ever closes, so every window row would stay for the life of the
+	// flow.
+	let with = ApplyWith {
+		window: Some(WindowKind::Tumbling {
+			size: WindowSize::Slots(10),
+		}),
+		drop: None,
+		immutable: None,
+		forget: None,
+	};
+
+	let Err(err) = InProcessOperatorHarnessBuilder::<CarryDriver<SlotCarry>>::new().with(with).build() else {
+		panic!("a slot carry must refuse a window that never closes");
+	};
+
+	assert!(err.to_string().contains("FLOW_101"), "expected FLOW_101, got: {err}");
+}
+
+#[test]
+fn a_slot_carry_with_only_an_immutable_is_built() {
+	// An immutable closes windows by the group's own newest one, so refusing it would reject a bounded flow.
+	let with = ApplyWith {
+		window: Some(WindowKind::Tumbling {
+			size: WindowSize::Slots(10),
+		}),
+		drop: None,
+		immutable: Some(WithSpan::Slots(3)),
+		forget: None,
+	};
+
+	assert!(InProcessOperatorHarnessBuilder::<CarryDriver<SlotCarry>>::new().with(with).build().is_ok());
+}

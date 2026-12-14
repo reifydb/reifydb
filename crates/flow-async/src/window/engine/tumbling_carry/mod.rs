@@ -13,23 +13,18 @@ use reifydb_codec::{
 	row::operator::state::{OperatorState, StateCodec},
 };
 use reifydb_core::{
-	internal_err,
-	key::operator::{
-		keyspace::due::{TumblingSeal, TumblingSealSuffix},
-		state::{GroupStateKey, OperatorStateKey, group::GroupId},
-	},
+	key::operator::{keyspace::due::TumblingSeal, state::group::GroupId},
 	metrics::heap::HeapSize,
-	state::{timer::StateStore, typed::SuffixBytes},
+	state::timer::StateStore,
 };
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
-	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
 use crate::{
-	operator::state::due::{DueIndex, tumbling_seal_key},
+	operator::state::due::DueIndex,
 	window::{
 		accumulator::WindowAccumulator,
 		engine::{KeyspaceFamily, MetaSweep, SealOrder, config::TumblingCarryConfig},
@@ -88,59 +83,6 @@ impl<S, Carry, Output> Default for CarryMeta<S, Carry, Output> {
 	}
 }
 
-#[operator_state]
-#[derive(Debug, Clone, Default)]
-struct CarryDue {}
-
-fn carry_due_key<S: WindowAnchor>(owner: Hash128, oldest: S) -> GroupStateKey {
-	let order = oldest.to_order();
-	tumbling_seal_key(order, owner, order)
-}
-
-fn carry_due_owner(key: &GroupStateKey) -> Result<Hash128, ValueError> {
-	let Some((_, _, suffix)) = OperatorStateKey::decode_inner(key.as_bytes()) else {
-		return internal_err!("a carry due key must decode");
-	};
-	let Some(due) = TumblingSealSuffix::from_suffix_bytes(suffix) else {
-		return internal_err!("a carry due key must carry its owner");
-	};
-	Ok(due.owner.0)
-}
-
-fn move_carry_due<S: WindowAnchor>(
-	store: &mut dyn StateStore,
-	seal: &mut DueIndex<TumblingSeal>,
-	earliest: &mut Option<Option<u64>>,
-	moves: Vec<(Hash128, Option<S>, Option<S>)>,
-) -> Result<(), ValueError> {
-	let mut drops: Vec<GroupStateKey> = Vec::new();
-	let mut sets: Vec<(GroupStateKey, CarryDue)> = Vec::new();
-	for (owner, before, after) in moves {
-		if before == after {
-			continue;
-		}
-		if let Some(before) = before {
-			drops.push(carry_due_key(owner, before));
-			let old = before.to_order();
-			if earliest.is_some_and(|known| known.is_none_or(|known| old <= known)) {
-				*earliest = None;
-			}
-		}
-		if let Some(after) = after {
-			sets.push((carry_due_key(owner, after), CarryDue::default()));
-			let new = after.to_order();
-			*earliest = earliest.map(|known| Some(known.map_or(new, |known| known.min(new))));
-		}
-	}
-	if !drops.is_empty() {
-		store.state_remove(&drops)?;
-	}
-	if !sets.is_empty() {
-		seal.set(store, sets)?;
-	}
-	Ok(())
-}
-
 type MetaLoaded<G, S, Carry, Output> = HashMap<G, CarryMeta<S, Carry, Output>>;
 type SlotResolved = Vec<Option<(GroupId, EncodedKey)>>;
 
@@ -161,6 +103,7 @@ pub struct TumblingCarryEngine<G, S: WindowAnchor, Accumulator, Carry, Output> {
 	earliest: Option<Option<u64>>,
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
+	seals: bool,
 	_pd: PhantomData<(G, Accumulator, Carry, Output)>,
 }
 
@@ -203,6 +146,7 @@ where
 			earliest: None,
 			immutable: config.immutable(),
 			idle_forget: config.idle_forget(),
+			seals: config.seals(),
 			_pd: PhantomData,
 		}
 	}

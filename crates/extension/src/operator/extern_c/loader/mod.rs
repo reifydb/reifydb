@@ -12,7 +12,7 @@ use std::{
 use libloading::Symbol;
 use reifydb_codec::{constraint::decode_type_constraint_info, reader::Reader};
 use reifydb_core::{
-	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
+	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_runtime::sync::rwlock::RwLock;
@@ -226,11 +226,14 @@ pub fn decode_window(window: &ExternCWindowRequirements) -> Result<WindowRequire
 	let domain = WindowSizeDomain::from_u8(window.domain).ok_or_else(|| {
 		SdkError::Other(format!("extern-C operator declares an unknown window size domain {}", window.domain))
 	})?;
+	let needs = WindowNeeds::from_u32(window.needs).ok_or_else(|| {
+		SdkError::Other(format!("extern-C operator declares unknown window needs {:#x}", window.needs))
+	})?;
 	Ok(WindowRequirements {
 		takes_window: window.takes_window != 0,
 		kinds,
 		domain,
-		needs_pane: window.needs_pane != 0,
+		needs,
 	})
 }
 

@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
 	operator_with::{ApplyWith, WithSpan},
 };
@@ -264,7 +264,7 @@ fn a_plain_operator_with_no_rolling_kinds_publishes_tumbling_sliding_and_session
 			takes_window: true,
 			kinds: &["tumbling", "sliding", "session"],
 			domain: WindowSizeDomain::Time,
-			needs_pane: false,
+			needs: WindowNeeds::NONE,
 		}
 	);
 }

@@ -39,7 +39,7 @@ fn runner() -> CarryRunner<ByDateTime> {
 }
 
 fn engine() -> Engine {
-	Engine::new(TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).build())
+	Engine::new(TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).seals(true).build())
 }
 
 fn seal_timer(window_start: u64) -> Timer {

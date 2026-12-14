@@ -235,7 +235,40 @@ pub struct WindowRequirements {
 	pub takes_window: bool,
 	pub kinds: &'static [&'static str],
 	pub domain: WindowSizeDomain,
-	pub needs_pane: bool,
+	pub needs: WindowNeeds,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowNeeds(u32);
+
+impl WindowNeeds {
+	pub const NONE: Self = Self(0);
+
+	pub const PANE: Self = Self(1);
+
+	pub const CLOSE: Self = Self(1 << 1);
+
+	const KNOWN: u32 = Self::PANE.0 | Self::CLOSE.0;
+
+	pub const fn and(self, other: Self) -> Self {
+		Self(self.0 | other.0)
+	}
+
+	pub const fn has(self, need: Self) -> bool {
+		self.0 & need.0 == need.0
+	}
+
+	pub const fn to_u32(self) -> u32 {
+		self.0
+	}
+
+	pub const fn from_u32(bits: u32) -> Option<Self> {
+		if bits & !Self::KNOWN == 0 {
+			Some(Self(bits))
+		} else {
+			None
+		}
+	}
 }
 
 impl OperatorClass {
@@ -312,7 +345,7 @@ impl WindowRequirements {
 			}
 			.into());
 		}
-		if self.needs_pane
+		if self.needs.has(WindowNeeds::PANE)
 			&& matches!(
 				kind,
 				WindowKind::Rolling {
@@ -322,7 +355,17 @@ impl WindowRequirements {
 			) {
 			return Err(CoreError::OperatorWithPaneMissing.into());
 		}
+		if self.never_closes(with) {
+			return Err(CoreError::OperatorWithWindowNeverCloses.into());
+		}
 		with.check_session_window()
+	}
+
+	pub fn never_closes(&self, with: &ApplyWith) -> bool {
+		self.needs.has(WindowNeeds::CLOSE)
+			&& matches!(with.window.as_ref().and_then(|kind| kind.size()), Some(WindowSize::Slots(_)))
+			&& with.drop.is_none()
+			&& with.immutable.is_none()
 	}
 }
 

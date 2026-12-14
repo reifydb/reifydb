@@ -65,6 +65,7 @@ pub struct TumblingCarryConfig<S: WindowAnchor> {
 	base: WindowEngineConfig,
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
+	seals: bool,
 }
 
 impl<S: WindowAnchor> TumblingCarryConfig<S> {
@@ -83,12 +84,17 @@ impl<S: WindowAnchor> TumblingCarryConfig<S> {
 	pub fn idle_forget(&self) -> Option<SlotSpan<S>> {
 		self.idle_forget
 	}
+
+	pub fn seals(&self) -> bool {
+		self.seals
+	}
 }
 
 pub struct TumblingCarryConfigBuilder<S: WindowAnchor> {
 	base: WindowEngineConfig,
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
+	seals: bool,
 }
 
 impl<S: WindowAnchor> TumblingCarryConfigBuilder<S> {
@@ -97,6 +103,7 @@ impl<S: WindowAnchor> TumblingCarryConfigBuilder<S> {
 			base,
 			immutable: None,
 			idle_forget: None,
+			seals: false,
 		}
 	}
 
@@ -110,11 +117,17 @@ impl<S: WindowAnchor> TumblingCarryConfigBuilder<S> {
 		self
 	}
 
+	pub fn seals(mut self, seals: bool) -> Self {
+		self.seals = seals;
+		self
+	}
+
 	pub fn build(self) -> TumblingCarryConfig<S> {
 		TumblingCarryConfig {
 			base: self.base,
 			immutable: self.immutable,
 			idle_forget: self.idle_forget,
+			seals: self.seals,
 		}
 	}
 }

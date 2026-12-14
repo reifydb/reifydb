@@ -8,7 +8,7 @@ use reifydb_codec::{
 	row::operator::state::StateCodec,
 };
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowRequirements},
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	internal_err,
@@ -285,7 +285,7 @@ where
 		takes_window: true,
 		kinds: &["rolling"],
 		domain: <A::Coord as SealDomain>::SIZE_DOMAIN,
-		needs_pane: true,
+		needs: WindowNeeds::PANE,
 	};
 
 	fn sample(&self) -> Option<OperatorSample> {

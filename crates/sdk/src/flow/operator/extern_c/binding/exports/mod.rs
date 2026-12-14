@@ -84,7 +84,7 @@ fn window_to_extern_c(operator: &str, window: WindowRequirements) -> ExternCWind
 		takes_window: u8::from(window.takes_window),
 		kinds,
 		domain: window.domain.to_u8(),
-		needs_pane: u8::from(window.needs_pane),
+		needs: window.needs.to_u32(),
 	}
 }
 

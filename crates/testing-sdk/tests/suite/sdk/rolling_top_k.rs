@@ -5,7 +5,7 @@ use std::{cmp::Ordering, collections::BTreeMap};
 
 use reifydb_codec::row::shape::RowShapeField;
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
@@ -581,7 +581,7 @@ fn a_top_k_operator_publishes_rolling_only_and_needs_pane() {
 			takes_window: true,
 			kinds: &["rolling"],
 			domain: WindowSizeDomain::Time,
-			needs_pane: true,
+			needs: WindowNeeds::PANE,
 		}
 	);
 }

@@ -13,7 +13,7 @@ pub mod view;
 pub mod windowed;
 
 use reifydb_core::{
-	common::{WindowRequirements, WindowSizeDomain},
+	common::{WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
@@ -127,7 +127,7 @@ impl<T: ManagedOperator> MountedOperator for ManagedMount<T> {
 		takes_window: false,
 		kinds: &[],
 		domain: WindowSizeDomain::Time,
-		needs_pane: false,
+		needs: WindowNeeds::NONE,
 	};
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
@@ -176,7 +176,7 @@ impl<T: UnmanagedOperator> MountedOperator for UnmanagedMount<T> {
 		takes_window: false,
 		kinds: &[],
 		domain: WindowSizeDomain::Time,
-		needs_pane: false,
+		needs: WindowNeeds::NONE,
 	};
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
@@ -222,7 +222,7 @@ impl<T: NostateOperator> MountedOperator for NostateMount<T> {
 		takes_window: false,
 		kinds: &[],
 		domain: WindowSizeDomain::Time,
-		needs_pane: false,
+		needs: WindowNeeds::NONE,
 	};
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {

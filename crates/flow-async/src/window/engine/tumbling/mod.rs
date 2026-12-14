@@ -88,6 +88,25 @@ pub struct TumblingIndexEntry {
 	pub(crate) groups: Vec<GroupId>,
 }
 
+pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(GroupStateKey, TumblingIndexEntry)> {
+	let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
+	for (start, id) in opened {
+		by_start.entry(*start).or_default().push(*id);
+	}
+	let mut sets = Vec::new();
+	for (start, ids) in by_start {
+		for groups in ids.chunks(OPENED_PER_ROW) {
+			sets.push((
+				tumbling_seal_key(start, groups[0].partition(), start),
+				TumblingIndexEntry {
+					groups: groups.to_vec(),
+				},
+			));
+		}
+	}
+	sets
+}
+
 impl<G, S, Accumulator> Forgetter for TumblingEngine<G, S, Accumulator>
 where
 	S: WindowAnchor + Hash,
@@ -208,26 +227,11 @@ where
 		store: &mut dyn StateStore,
 		opened: &[(u64, GroupId)],
 	) -> Result<(), ValueError> {
-		let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
-		for (start, id) in opened {
-			by_start.entry(*start).or_default().push(*id);
-		}
-		let Some(first) = by_start.keys().next().copied() else {
+		let Some(first) = opened.iter().map(|(start, _)| *start).min() else {
 			return Ok(());
 		};
 		self.earliest = self.earliest.map(|known| Some(known.map_or(first, |earliest| earliest.min(first))));
-		let mut sets = Vec::new();
-		for (start, ids) in by_start {
-			for groups in ids.chunks(OPENED_PER_ROW) {
-				sets.push((
-					tumbling_seal_key(start, groups[0].partition(), start),
-					TumblingIndexEntry {
-						groups: groups.to_vec(),
-					},
-				));
-			}
-		}
-		self.seal.set(store, sets)
+		self.seal.set(store, opened_index_rows(opened))
 	}
 
 	pub fn apply<K, NA>(

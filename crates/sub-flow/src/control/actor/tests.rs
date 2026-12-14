@@ -1652,7 +1652,7 @@ use std::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::pending::PendingWrite,
-	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
+	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
 		catalog::{flow::FlowEdge, id::object::ViewId},
@@ -1930,7 +1930,7 @@ fn timer_operators() -> CustomOperators {
 				takes_window: false,
 				kinds: &[],
 				domain: WindowSizeDomain::Time,
-				needs_pane: false,
+				needs: WindowNeeds::NONE,
 			},
 		},
 	);
@@ -1953,7 +1953,7 @@ fn timer_operators() -> CustomOperators {
 				takes_window: false,
 				kinds: &[],
 				domain: WindowSizeDomain::Time,
-				needs_pane: false,
+				needs: WindowNeeds::NONE,
 			},
 		},
 	);
@@ -1974,7 +1974,7 @@ fn test_entry(factory: Arc<dyn Fn(OperatorId) -> BoxedHostOperator + Send + Sync
 			takes_window: false,
 			kinds: &[],
 			domain: WindowSizeDomain::Time,
-			needs_pane: false,
+			needs: WindowNeeds::NONE,
 		},
 	}
 }

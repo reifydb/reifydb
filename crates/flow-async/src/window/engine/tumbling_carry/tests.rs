@@ -261,11 +261,17 @@ fn order(millis: u64) -> u64 {
 }
 
 fn carry_config(immutable: Option<Duration>) -> TumblingCarryConfig<ByDateTime> {
-	TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).immutable(immutable).build()
+	TumblingCarryConfig::builder(WindowEngineConfig::builder().build())
+		.immutable(immutable)
+		.seals(immutable.is_none())
+		.build()
 }
 
 fn idle_config(idle_forget: Duration) -> TumblingCarryConfig<ByDateTime> {
-	TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).idle_forget(Some(idle_forget)).build()
+	TumblingCarryConfig::builder(WindowEngineConfig::builder().build())
+		.idle_forget(Some(idle_forget))
+		.seals(true)
+		.build()
 }
 
 fn feed(engine: &mut Engine, store: &mut CountingStore, ws: ByDateTime, price: f64) {
@@ -456,23 +462,23 @@ fn a_pair_that_trades_again_after_all_its_windows_sealed_is_sealed_again() {
 }
 
 #[test]
-fn a_pair_with_open_windows_owns_exactly_one_due_row_at_its_oldest_window() {
+fn a_pair_lists_each_window_once_per_start_and_batch() {
 	let mut store = CountingStore::default();
 	let mut engine = Engine::new(carry_config(None));
 	for i in 0..3u64 {
 		feed_group(&mut engine, &mut store, "P", window_at(i * WINDOW), 1.0);
 	}
 	feed_group(&mut engine, &mut store, "Q", window_at(0), 1.0);
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "one row per pair, not per window");
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 4, "one row per start and batch");
 	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
 
 	engine.seal_due(&mut store, window_at(2 * WINDOW), seal_key).unwrap();
 
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "a pair with no open window owns no row");
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "a seal must take every row below it");
 	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(2 * WINDOW)));
 
 	feed_group(&mut engine, &mut store, "Q", window_at(3 * WINDOW), 1.0);
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "a returning pair must be listed again");
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "a window opened after a seal must be listed");
 
 	engine.seal_due(&mut store, window_at(10 * WINDOW), seal_key).unwrap();
 
@@ -484,7 +490,7 @@ fn a_pair_with_open_windows_owns_exactly_one_due_row_at_its_oldest_window() {
 #[test]
 fn a_seal_backlog_drains_in_one_call_and_leaves_nothing_due() {
 	let mut store = CountingStore::default();
-	let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).build();
+	let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).seals(true).build();
 	let mut engine = Engine::new(config);
 	for pair in 0..300u64 {
 		feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
@@ -543,7 +549,7 @@ fn retract_group(engine: &mut Engine, store: &mut CountingStore, group: &str, ws
 }
 
 #[test]
-fn a_late_row_that_opens_an_older_window_moves_the_due_row_back_to_it() {
+fn a_late_row_that_opens_an_older_window_lists_it_and_lowers_the_earliest_seal() {
 	let mut store = CountingStore::default();
 	let mut engine = Engine::new(carry_config(None));
 	feed_group(&mut engine, &mut store, "P", window_at(2 * WINDOW), 1.0);
@@ -551,7 +557,7 @@ fn a_late_row_that_opens_an_older_window_moves_the_due_row_back_to_it() {
 
 	feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
 
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "each opened window must own a row");
 	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
 	assert_eq!(
 		Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
@@ -561,7 +567,7 @@ fn a_late_row_that_opens_an_older_window_moves_the_due_row_back_to_it() {
 }
 
 #[test]
-fn a_retraction_that_empties_the_oldest_window_moves_the_due_row_to_the_next_one() {
+fn a_retraction_that_empties_the_oldest_window_keeps_it_listed_until_its_seal() {
 	let mut store = CountingStore::default();
 	let mut engine = Engine::new(carry_config(None));
 	feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
@@ -570,17 +576,17 @@ fn a_retraction_that_empties_the_oldest_window_moves_the_due_row_to_the_next_one
 
 	retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
 
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
-	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(WINDOW)));
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "an emptied window must stay listed");
+	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
 	assert_eq!(
 		Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
-		Some(order(WINDOW)),
+		Some(order(0)),
 		"the stored row must agree with the engine's memory"
 	);
 }
 
 #[test]
-fn a_retraction_that_empties_the_only_window_leaves_no_due_row() {
+fn a_retraction_that_empties_the_only_window_keeps_it_listed_until_its_seal() {
 	let mut store = CountingStore::default();
 	let mut engine = Engine::new(carry_config(None));
 	feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
@@ -588,12 +594,12 @@ fn a_retraction_that_empties_the_only_window_leaves_no_due_row() {
 
 	retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
 
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
-	assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1);
+	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
 }
 
 #[test]
-fn an_immutable_fold_inside_an_apply_moves_the_due_row_past_the_folded_windows() {
+fn an_engine_that_never_seals_lists_no_window() {
 	let mut store = CountingStore::default();
 	let mut engine = Engine::new(carry_config(Some(millis(2 * WINDOW))));
 	for i in 0..6u64 {
@@ -601,13 +607,124 @@ fn an_immutable_fold_inside_an_apply_moves_the_due_row_past_the_folded_windows()
 	}
 
 	assert_eq!(store.accumulator_count(), 3, "precondition: windows 0 to 2 must be folded");
-	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
-	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(3 * WINDOW)));
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0, "nothing reads the index here");
+	assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
 	assert_eq!(
 		Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
-		Some(order(3 * WINDOW)),
+		None,
 		"the stored row must agree with the engine's memory"
 	);
+}
+
+fn feed_pairs(engine: &mut Engine, store: &mut CountingStore, pairs: u64, ws: ByDateTime) {
+	let mut buckets: TumblingBuckets<String, ByDateTime, Vec<(u64, f64)>> = BTreeMap::new();
+	let span = WindowSpan::for_coord(ws, millis(WINDOW));
+	for pair in 0..pairs {
+		buckets.insert((format!("P{pair}"), span), events([(AccumulatorOp::Add, (ws.to_order(), 1.0))]));
+	}
+	let order: Vec<(String, WindowSpan<ByDateTime>)> = buckets.keys().cloned().collect();
+	engine.apply(
+		store,
+		buckets,
+		&order,
+		seal_key,
+		EntryMapAccumulator::<u64, f64>::default,
+		|_g: &String, _s: WindowSpan<ByDateTime>, v: &BTreeMap<u64, f64>, _p: Option<&f64>| {
+			(!v.is_empty()).then(|| v.values().sum::<f64>())
+		},
+		|v: &BTreeMap<u64, f64>, _p: Option<&f64>| v.last_key_value().map(|(_, val)| *val),
+	)
+	.expect("apply");
+}
+
+#[test]
+fn pairs_that_open_one_start_in_one_batch_share_one_index_row() {
+	// One row per pair must never come back, otherwise every new window costs its own index write.
+	let mut store = CountingStore::default();
+	let mut engine = Engine::new(carry_config(None));
+
+	feed_pairs(&mut engine, &mut store, 2, window_at(0));
+
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1);
+	assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+}
+
+#[test]
+fn pairs_past_one_index_row_spill_into_a_second_and_every_one_still_seals() {
+	// A window dropped at the row cap is never listed, so its rows must never outlive the seal.
+	let mut store = CountingStore::default();
+	let mut engine = Engine::new(carry_config(None));
+
+	feed_pairs(&mut engine, &mut store, 513, window_at(0));
+
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2);
+	assert_eq!(store.accumulator_count(), 513, "precondition: every pair holds its window");
+
+	engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
+
+	assert_eq!(store.accumulator_count(), 0, "every listed window must be freed");
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+}
+
+#[test]
+fn a_window_emptied_before_its_seal_is_still_freed_by_it() {
+	// An emptied window must stay in the fold, otherwise its row is left behind for good.
+	let mut store = CountingStore::default();
+	let mut engine = Engine::new(carry_config(None));
+	feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+	retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+	assert_eq!(store.accumulator_count(), 1, "precondition: the emptied window keeps its row until it seals");
+
+	engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
+
+	assert_eq!(store.accumulator_count(), 0);
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+}
+
+#[test]
+fn a_refilled_window_is_not_listed_again_and_inserts_under_a_new_row() {
+	// A refill must never reuse the withdrawn row number, otherwise a sink sees an insert for a row it removed.
+	let mut store = CountingStore::default();
+	let mut engine = Engine::new(carry_config(None));
+	let opened = feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+	retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+
+	let refilled = feed_group(&mut engine, &mut store, "P", window_at(0), 2.0);
+
+	assert_eq!(refilled.iter().map(|result| result.kind).collect::<Vec<_>>(), vec![EmitKind::Insert]);
+	assert_ne!(refilled[0].row_number, opened[0].row_number);
+	assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the window must stay listed exactly once");
+}
+
+#[test]
+fn a_window_without_output_is_not_recomputed_by_a_batch_that_does_not_touch_it() {
+	// A kept entry must never publish from another window's batch, otherwise keeping it changes the emitted rows.
+	let mut store = CountingStore::default();
+	let mut engine = Engine::new(carry_config(None));
+	let warm = |engine: &mut Engine, store: &mut CountingStore, ws: ByDateTime| {
+		let mut buckets: TumblingBuckets<String, ByDateTime, Vec<(u64, f64)>> = BTreeMap::new();
+		let span = WindowSpan::for_coord(ws, millis(WINDOW));
+		buckets.insert(("P".to_string(), span), events([(AccumulatorOp::Add, (ws.to_order(), 1.0))]));
+		let order: Vec<(String, WindowSpan<ByDateTime>)> = buckets.keys().cloned().collect();
+		engine.apply(
+			store,
+			buckets,
+			&order,
+			seal_key,
+			EntryMapAccumulator::<u64, f64>::default,
+			|_g: &String, s: WindowSpan<ByDateTime>, v: &BTreeMap<u64, f64>, p: Option<&f64>| {
+				(s.start == window_at(0) || p.is_some()).then(|| v.values().sum::<f64>())
+			},
+			|v: &BTreeMap<u64, f64>, _p: Option<&f64>| v.last_key_value().map(|(_, val)| *val),
+		)
+		.expect("apply")
+	};
+	let silent = warm(&mut engine, &mut store, window_at(WINDOW));
+	assert!(silent.is_empty(), "precondition: the later window has no carry yet and publishes nothing");
+
+	let late = warm(&mut engine, &mut store, window_at(0));
+
+	assert_eq!(late.iter().map(|result| result.span.start).collect::<Vec<_>>(), vec![window_at(0)]);
 }
 
 #[test]
@@ -643,6 +760,7 @@ fn a_seal_with_a_forget_set_drops_each_idle_pair_once_and_a_second_seal_drops_no
 	let mut store = CountingStore::default();
 	let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().build())
 		.idle_forget(Some(millis(10 * WINDOW)))
+		.seals(true)
 		.build();
 	let mut engine = Engine::new(config);
 	for pair in 0..5u64 {

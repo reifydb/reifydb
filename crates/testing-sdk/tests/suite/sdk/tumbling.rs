@@ -78,7 +78,7 @@ fn a_windowed_driver_descriptor_carries_its_class_and_window() {
 		Some(&["tumbling", "sliding", "session"][..])
 	);
 	assert_eq!(WindowSizeDomain::from_u8(descriptor.window.domain), Some(WindowSizeDomain::Time));
-	assert_eq!(descriptor.window.needs_pane, 0);
+	assert_eq!(descriptor.window.needs, 0);
 }
 
 // An invertible volume aggregator holding only running moments: the driver routes an Update

@@ -5,7 +5,7 @@ use std::slice::from_ref;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowRequirements, WindowSizeDomain},
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::group::GroupId,
@@ -70,7 +70,11 @@ where
 			(false, false) => &["tumbling", "sliding"],
 		},
 		domain: <A::Coord as SealDomain>::SIZE_DOMAIN,
-		needs_pane: <A::Kinds as KindSet<A>>::ROLLING,
+		needs: if <A::Kinds as KindSet<A>>::ROLLING {
+			WindowNeeds::PANE
+		} else {
+			WindowNeeds::NONE
+		},
 	};
 
 	fn sample(&self) -> Option<OperatorSample> {

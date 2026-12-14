@@ -3,7 +3,9 @@
 
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 use reifydb_core::{
-	common::{OperatorClass, TimeDomain, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	common::{
+		OperatorClass, TimeDomain, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain,
+	},
 	error::diagnostic::{
 		flow::{
 			flow_view_calls_script_routine,
@@ -11,7 +13,8 @@ use reifydb_core::{
 				flow_managed_operator_requires_event_time, flow_operator_forget_required,
 				flow_operator_with_not_accepted, flow_operator_with_pane_missing,
 				flow_operator_with_window_kind_unsupported, flow_operator_with_window_missing,
-				flow_operator_with_window_not_supported, flow_operator_with_window_size_slots,
+				flow_operator_with_window_never_closes, flow_operator_with_window_not_supported,
+				flow_operator_with_window_size_slots,
 			},
 		},
 		operation::lookup_outside_deferred_view,
@@ -176,7 +179,7 @@ fn check_window_requirements(requirements: WindowRequirements, with: &ApplyWith)
 	if let (WindowSizeDomain::Time, Some(WindowSize::Slots(count))) = (requirements.domain, kind.size()) {
 		return Err(error!(flow_operator_with_window_size_slots(*count)));
 	}
-	if requirements.needs_pane
+	if requirements.needs.has(WindowNeeds::PANE)
 		&& matches!(
 			kind,
 			WindowKind::Rolling {
@@ -185,6 +188,9 @@ fn check_window_requirements(requirements: WindowRequirements, with: &ApplyWith)
 			}
 		) {
 		return Err(error!(flow_operator_with_pane_missing()));
+	}
+	if requirements.never_closes(with) {
+		return Err(error!(flow_operator_with_window_never_closes()));
 	}
 	with.check_session_window()
 }

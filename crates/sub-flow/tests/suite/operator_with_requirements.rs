@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
-	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
+	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
@@ -354,7 +354,7 @@ fn nostate_managed_and_unmanaged_probes_each_publish_takes_window_false() {
 		takes_window: false,
 		kinds: &[],
 		domain: WindowSizeDomain::Time,
-		needs_pane: false,
+		needs: WindowNeeds::NONE,
 	};
 	assert_eq!(<NostateMount<NostateProbe> as MountedOperator>::WINDOW, no_window);
 	assert_eq!(<ManagedMount<ManagedProbe> as MountedOperator>::WINDOW, no_window);
@@ -877,4 +877,111 @@ fn a_forget_on_a_carry_apply_creates_while_a_plain_windowed_apply_still_refuses_
 	);
 	assert_eq!(flow_rows(&db, "v"), 0, "a refused forget must register no flow");
 	assert_eq!(poisoned(&db), None, "a refused forget must poison nothing");
+}
+
+struct SlotCarryProbe;
+
+impl OperatorMetadata for SlotCarryProbe {
+	const NAME: &'static str = "slot_carry_probe";
+	const VERSION: &'static str = "0.0.1";
+	const DESCRIPTION: &'static str = "test-only slot carry operator that emits nothing";
+	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
+	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl WindowedOperator for SlotCarryProbe {
+	type Coord = ByU8;
+	type GroupKey = u32;
+	type Accumulator = LastValue<i64>;
+	type Output = CarryRow;
+
+	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+		Ok(Self)
+	}
+
+	fn coord(&self, _: &impl ColumnsView, rows: &[usize]) -> Result<Vec<Option<ByU8>>, SdkError> {
+		Ok(vec![None; rows.len()])
+	}
+
+	fn extract(
+		&self,
+		_: &mut impl GuestContext<Windowed>,
+		_: &impl ColumnsView,
+		rows: &[usize],
+	) -> Result<Vec<Option<(u32, i64)>>, SdkError> {
+		Ok(vec![None; rows.len()])
+	}
+
+	fn new_accumulator(&self, _: &WindowSettings<ByU8>) -> LastValue<i64> {
+		LastValue::default()
+	}
+}
+
+impl CarryEmit for SlotCarryProbe {
+	type Carry = i64;
+
+	fn build_output(&self, _: &u32, _: WindowSpan<ByU8>, _: &i64, _: Option<&i64>) -> Option<CarryRow> {
+		None
+	}
+
+	fn carry_forward(&self, value: &i64, _: Option<&i64>) -> Option<i64> {
+		Some(*value)
+	}
+}
+
+fn closing_memory() -> TestDb {
+	TestDb::builder().real_clock().memory(|builder| {
+		builder.with_flow(|f| {
+			f.register_windowed_operator::<CarryProbe, CarryMarker>()
+				.register_windowed_operator::<SlotCarryProbe, CarryMarker>()
+				.register_windowed_operator::<SlotWindowProbe, PlainMarker>()
+		})
+	})
+}
+
+#[test]
+fn a_slot_carry_apply_whose_windows_nothing_closes_fails_the_create() {
+	// Without drop or immutable no slot carry window ever closes, so the flow would grow state for its whole life.
+	let db = closing_memory();
+	event_time_source(&db);
+
+	assert_eq!(refused_code(&db, "slot_carry_probe{} WITH { window: tumbling, slots: 10 }"), "FLOW_101");
+	assert_eq!(flow_rows(&db, "v"), 0, "a refused create must register no flow");
+	assert_eq!(poisoned(&db), None, "a refused create must poison nothing");
+}
+
+#[test]
+fn a_slot_carry_apply_with_a_drop_or_an_immutable_creates() {
+	// Either one closes windows, so refusing a flow that sets only one would reject a bounded flow.
+	let db = closing_memory();
+	event_time_source(&db);
+
+	for (name, apply) in [
+		("drop_v", "slot_carry_probe{} WITH { window: tumbling, slots: 10, drop: 2 }"),
+		("immutable_v", "slot_carry_probe{} WITH { window: tumbling, slots: 10, immutable: 3 }"),
+	] {
+		let statement = view(name, apply);
+		if let Err(err) = db.try_admin(&statement) {
+			panic!("a slot carry that closes its windows must create: {statement}: {:?}", err.diagnostic());
+		}
+	}
+}
+
+#[test]
+fn only_a_slot_carry_apply_is_refused_for_windows_that_nothing_closes() {
+	// A time window seals with a zero drop and a plain operator keeps no carry, so refusing either rejects a sound
+	// flow.
+	let db = closing_memory();
+	event_time_source(&db);
+
+	for (name, apply) in [
+		("time_carry_v", "carry_probe{} WITH { window: tumbling, duration: 1m }"),
+		("slot_plain_v", "slot_window_probe{} WITH { window: tumbling, slots: 10 }"),
+	] {
+		let statement = view(name, apply);
+		if let Err(err) = db.try_admin(&statement) {
+			panic!("only a slot carry needs drop or immutable: {statement}: {:?}", err.diagnostic());
+		}
+	}
 }

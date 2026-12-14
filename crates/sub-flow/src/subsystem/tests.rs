@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc, thread::sleep};
 use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
-	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
+	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{
 		catalog::flow::OperatorId,
 		change::Change,
@@ -71,7 +71,7 @@ impl SubsystemFactory for FlowWithAPanickingOperator {
 				takes_window: false,
 				kinds: &[],
 				domain: WindowSizeDomain::Time,
-				needs_pane: false,
+				needs: WindowNeeds::NONE,
 			},
 		};
 		let config = FlowConfig {

@@ -8,7 +8,8 @@ use reifydb_codec::{
 	row::operator::state::StateCodec,
 };
 use reifydb_core::{
-	common::WindowRequirements,
+	common::{WindowNeeds, WindowRequirements},
+	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::{HeapSize, OperatorSample},
 	operator_with::ApplyWith,
@@ -28,6 +29,7 @@ use reifydb_flow_async::{
 };
 use reifydb_value::{
 	config::ExtensionParams,
+	error::ValueError,
 	value::{datetime::DateTime, diff_type::DiffType, row_number::RowNumber},
 };
 use tracing::instrument;
@@ -246,7 +248,7 @@ where
 		takes_window: true,
 		kinds: &["tumbling"],
 		domain: <A::Coord as SealDomain>::SIZE_DOMAIN,
-		needs_pane: false,
+		needs: WindowNeeds::CLOSE,
 	};
 
 	fn sample(&self) -> Option<OperatorSample> {
@@ -264,12 +266,16 @@ where
 			Some(_) => None,
 			None => settings.immutable,
 		};
+		if seal_span.is_none() && immutable.is_none() {
+			return Err(ValueError::from(CoreError::OperatorWithWindowNeverCloses).into());
+		}
 		Ok(Self {
 			aggregator,
 			engine: TumblingCarryEngine::new(
 				TumblingCarryConfig::builder(engine_config)
 					.immutable(immutable)
 					.idle_forget(idle_forget)
+					.seals(seal_span.is_some())
 					.build(),
 			),
 			runner: CarryRunner::new(operator_id, seal_span, idle_forget),

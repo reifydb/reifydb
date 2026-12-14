@@ -13,7 +13,7 @@ pub struct ExternCWindowRequirements {
 
 	pub domain: u8,
 
-	pub needs_pane: u8,
+	pub needs: u32,
 }
 
 #[repr(C)]

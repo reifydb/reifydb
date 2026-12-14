@@ -18,9 +18,10 @@ use crate::error::{
 			flow_operator_with_not_accepted, flow_operator_with_pane_missing,
 			flow_operator_with_session_immutable, flow_operator_with_session_zero_gap,
 			flow_operator_with_slots_span, flow_operator_with_window_kind_unsupported,
-			flow_operator_with_window_missing, flow_operator_with_window_not_supported,
-			flow_operator_with_window_size_duration, flow_operator_with_window_size_slots,
-			flow_operator_with_window_slide_duration, flow_operator_with_window_slide_slots,
+			flow_operator_with_window_missing, flow_operator_with_window_never_closes,
+			flow_operator_with_window_not_supported, flow_operator_with_window_size_duration,
+			flow_operator_with_window_size_slots, flow_operator_with_window_slide_duration,
+			flow_operator_with_window_slide_slots,
 		},
 	},
 };
@@ -113,6 +114,8 @@ impl IntoDiagnostic for CoreError {
 			CoreError::OperatorWithWindowMissing => flow_operator_with_window_missing(),
 
 			CoreError::OperatorWithPaneMissing => flow_operator_with_pane_missing(),
+
+			CoreError::OperatorWithWindowNeverCloses => flow_operator_with_window_never_closes(),
 
 			CoreError::OperatorRollingUnbounded {
 				operator,

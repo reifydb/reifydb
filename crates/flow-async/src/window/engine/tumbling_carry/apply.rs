@@ -22,10 +22,9 @@ use crate::{
 		accumulator::{CountedAccumulator, WindowAccumulator},
 		engine::{
 			EmitKind, MetaKey, WindowResult, WindowStateKey, group_hash, meta_key_for,
-			tumbling::TumblingBuckets,
+			tumbling::{TumblingBuckets, opened_index_rows},
 			tumbling_carry::{
 				CarryMeta, MetaLoaded, PendingCarry, SlotResolved, TumblingCarryEngine, WindowEntry,
-				move_carry_due,
 			},
 		},
 		span::{WindowAnchor, WindowSpan},
@@ -79,16 +78,14 @@ where
 		for (slot, group) in groups.iter().enumerate() {
 			meta_loaded.insert(group.clone(), metas.value(slot)?.unwrap_or_default());
 		}
-		let oldest_before: Vec<Option<S>> = groups
-			.iter()
-			.map(|group| meta_loaded.get(group).and_then(|meta| meta.windows.keys().next().copied()))
-			.collect();
-		let slot_resolved = self.resolve_survivor_rows(&buckets, &meta_loaded, &row_key)?;
-		let (keys, slot_of) = self.session_keys(&buckets, &slot_resolved, &meta_loaded, &row_key);
+		let owner_of: HashMap<G, Hash128> = groups.iter().cloned().zip(owners.iter().copied()).collect();
+		let slot_resolved = self.resolve_survivor_rows(&buckets, &meta_loaded, &owner_of, &row_key)?;
+		let (keys, slot_of) = self.session_keys(&buckets, &slot_resolved, &meta_loaded, &owner_of, &row_key);
 		let mut windows = batch::<_, CountedAccumulator<Accumulator>>(store, &keys)?;
 
 		let mut earliest_affected: BTreeMap<G, S> = BTreeMap::new();
 		let mut touched: HashMap<usize, CountedAccumulator<Accumulator>> = HashMap::new();
+		let mut opened: Vec<(u64, GroupId)> = Vec::new();
 		for (((group, span), events), slot_pre) in buckets.into_iter().zip(slot_resolved) {
 			let entry = meta_loaded.entry(group.clone()).or_default();
 			if entry.group.is_none() {
@@ -111,13 +108,19 @@ where
 			windows.set(slot, &accumulator)?;
 			touched.insert(slot, accumulator);
 
-			entry.windows.entry(span.start).or_insert_with(|| WindowEntry {
-				row: None,
-				span,
-				carry_out: None,
-				last_output: None,
-				first_time: span.start.as_time().unwrap_or(batch_time),
-			});
+			if !entry.windows.contains_key(&span.start) {
+				opened.push((span.start.to_order(), keys[slot].group));
+				entry.windows.insert(
+					span.start,
+					WindowEntry {
+						row: None,
+						span,
+						carry_out: None,
+						last_output: None,
+						first_time: span.start.as_time().unwrap_or(batch_time),
+					},
+				);
+			}
 			if entry.high_water.is_none_or(|hw| span.start > hw) {
 				entry.high_water = Some(span.start);
 			}
@@ -139,13 +142,17 @@ where
 			};
 
 			let starts: Vec<S> = meta.windows.range(start..).map(|(c, _)| *c).collect();
-			let mut emptied: Vec<S> = Vec::new();
 			for window in starts {
 				let slot = *slot_of
 					.get(&(group.clone(), window))
 					.expect("an emitted window is in the session");
 				let slot_group = keys[slot].group;
-				let span = meta.windows.get(&window).expect("window entry present").span;
+				let w = meta.windows.get_mut(&window).expect("window entry present");
+				let span = w.span;
+				if w.last_output.is_none() && !touched.contains_key(&slot) {
+					w.carry_out = prev_carry.clone();
+					continue;
+				}
 				let read;
 				let accumulator: Option<&CountedAccumulator<Accumulator>> = match touched.get(&slot) {
 					Some(accumulator) => Some(accumulator),
@@ -154,7 +161,6 @@ where
 						read.as_ref()
 					}
 				};
-				let drained = accumulator.is_some_and(CountedAccumulator::is_empty);
 				let finalized = accumulator.and_then(|a| a.finalize());
 				let emitted = finalized.as_ref().and_then(|value| {
 					build_output(&group, span, value, prev_carry.as_ref()).map(|out| (value, out))
@@ -165,6 +171,9 @@ where
 						let w = meta.windows.get_mut(&window).expect("window entry present");
 						w.carry_out = new_carry.clone();
 						let prior = w.last_output.replace(out.clone());
+						if w.row.is_none() {
+							w.first_time = span.start.as_time().unwrap_or(batch_time);
+						}
 						let first_time = w.first_time;
 						let row = w.row;
 						if new_carry.is_some() {
@@ -184,12 +193,12 @@ where
 						));
 					}
 					None => {
-						if let Some((prev, first_time, row)) =
-							meta.windows.get(&window).and_then(|w| {
-								w.last_output
-									.clone()
-									.map(|prev| (prev, w.first_time, w.row))
-							}) {
+						let w = meta.windows.get_mut(&window).expect("window entry present");
+						let withdrawn =
+							w.last_output.take().map(|prev| (prev, w.first_time, w.row));
+						w.row = None;
+						w.carry_out = prev_carry.clone();
+						if let Some((prev, first_time, row)) = withdrawn {
 							pending.push((
 								group.clone(),
 								PendingCarry {
@@ -203,16 +212,8 @@ where
 								},
 							));
 						}
-						if drained {
-							windows.remove(slot);
-						}
-						emptied.push(window);
 					}
 				}
-			}
-
-			for window in emptied {
-				meta.windows.remove(&window);
 			}
 
 			if let (Some(immutable), Some(hw)) = (immutable, meta.high_water) {
@@ -282,14 +283,18 @@ where
 		}
 
 		windows.commit(store)?;
-		let mut moves: Vec<(Hash128, Option<S>, Option<S>)> = Vec::with_capacity(groups.len());
 		for (slot, group) in groups.iter().enumerate() {
 			let meta = meta_loaded.get(group).expect("every bucket group has meta");
 			metas.set(slot, meta)?;
-			moves.push((owners[slot], oldest_before[slot], meta.windows.keys().next().copied()));
 		}
 		metas.commit(store)?;
-		move_carry_due(store, &mut self.seal, &mut self.earliest, moves)?;
+		if self.seals
+			&& let Some(first) = opened.iter().map(|(start, _)| *start).min()
+		{
+			self.earliest =
+				self.earliest.map(|known| Some(known.map_or(first, |earliest| earliest.min(first))));
+			self.seal.set(store, opened_index_rows(&opened))?;
+		}
 		Ok(results)
 	}
 
@@ -298,6 +303,7 @@ where
 		buckets: &TumblingBuckets<G, S, Accumulator::Contributions>,
 		slot_resolved: &SlotResolved,
 		meta_loaded: &MetaLoaded<G, S, Carry, Output>,
+		owner_of: &HashMap<G, Hash128>,
 		row_key: &K,
 	) -> (Vec<WindowStateKey>, HashMap<(G, S), usize>)
 	where
@@ -335,7 +341,8 @@ where
 			for start in windows {
 				slot_of.entry((group.clone(), start)).or_insert_with(|| {
 					let slot_key = row_key(&group, start);
-					keys.push(WindowStateKey::new(self.family, GroupId::of(&slot_key), slot_key));
+					let id = GroupId::window(owner_of[&group], start.to_order());
+					keys.push(WindowStateKey::new(self.family, id, slot_key));
 					keys.len() - 1
 				});
 			}
@@ -347,12 +354,13 @@ where
 		&mut self,
 		buckets: &TumblingBuckets<G, S, Accumulator::Contributions>,
 		meta_loaded: &MetaLoaded<G, S, Carry, Output>,
+		owner_of: &HashMap<G, Hash128>,
 		row_key: &K,
 	) -> Result<SlotResolved, ValueError>
 	where
 		K: Fn(&G, S) -> EncodedKey,
 	{
-		let mut survivor_keys: Vec<EncodedKey> = Vec::new();
+		let mut survivor_keys: Vec<(GroupId, EncodedKey)> = Vec::new();
 		let mut slot_survives: Vec<bool> = Vec::with_capacity(buckets.len());
 		for (group, span) in buckets.keys() {
 			let meta = meta_loaded.get(group);
@@ -360,10 +368,11 @@ where
 			let survives = !past_immutable;
 			slot_survives.push(survives);
 			if survives {
-				survivor_keys.push(row_key(group, span.start));
+				let id = GroupId::window(owner_of[group], span.start.to_order());
+				survivor_keys.push((id, row_key(group, span.start)));
 			}
 		}
-		let mut resolved_rows = survivor_keys.into_iter().map(|key| (GroupId::of(&key), key));
+		let mut resolved_rows = survivor_keys.into_iter();
 		Ok(slot_survives
 			.into_iter()
 			.map(|survives| {

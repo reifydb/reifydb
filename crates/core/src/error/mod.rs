@@ -54,6 +54,9 @@ pub enum CoreError {
 	#[error("this operator needs 'pane' in its rolling window's with block")]
 	OperatorWithPaneMissing,
 
+	#[error("this operator needs 'drop' or 'immutable' in its with block, without one its windows never close")]
+	OperatorWithWindowNeverCloses,
+
 	#[error("{operator} cannot run a rolling window: its partials would grow with every sample")]
 	OperatorRollingUnbounded {
 		operator: &'static str,

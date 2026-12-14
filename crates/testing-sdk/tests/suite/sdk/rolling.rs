@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::shape::RowShapeField;
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, WithSpan},
@@ -539,7 +539,7 @@ fn a_plain_operator_with_all_kinds_publishes_tumbling_sliding_session_and_rollin
 			takes_window: true,
 			kinds: &["tumbling", "sliding", "session", "rolling"],
 			domain: WindowSizeDomain::Time,
-			needs_pane: true,
+			needs: WindowNeeds::PANE,
 		}
 	);
 }

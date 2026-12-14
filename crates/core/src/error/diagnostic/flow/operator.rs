@@ -39,6 +39,15 @@ pub fn flow_operator_with_pane_missing() -> Diagnostic {
 	)
 }
 
+pub fn flow_operator_with_window_never_closes() -> Diagnostic {
+	flow_diagnostic(
+		"FLOW_101",
+		"this operator needs 'drop' or 'immutable' in its with block, without one its windows never close"
+			.to_string(),
+		"Add drop or immutable to the apply so that old windows close and their state is freed.",
+	)
+}
+
 pub fn flow_operator_rolling_unbounded(operator: &str) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_092",

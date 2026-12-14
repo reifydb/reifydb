@@ -21,13 +21,14 @@ use reifydb_value::{error::ValueError, util::hash::Hash128};
 use crate::{
 	operator::{
 		state::{forget_pass::enqueue_forgotten, seal::rule::is_sealed},
-		state_access::{batch, set},
+		state_access::batch,
 	},
 	window::{
 		accumulator::WindowAccumulator,
 		engine::{
-			MetaFate, MetaKey, WindowStateKey, group_hash, meta_key_for,
-			tumbling_carry::{CarryDue, CarryMeta, TumblingCarryEngine, carry_due_owner, move_carry_due},
+			MetaFate, MetaKey, WindowStateKey, meta_key_for,
+			tumbling::TumblingIndexEntry,
+			tumbling_carry::{CarryMeta, TumblingCarryEngine},
 		},
 		span::WindowAnchor,
 	},
@@ -61,21 +62,23 @@ where
 		let mut doomed: Vec<GroupStateKey> = Vec::new();
 		let mut groups: Vec<GroupId> = Vec::new();
 		if let Some(below) = threshold.checked_sub(1) {
-			let due: Vec<(GroupStateKey, CarryDue)> = self.seal.due(store, below, usize::MAX)?;
-			let mut owners: Vec<Hash128> = Vec::with_capacity(due.len());
-			for (key, _) in &due {
-				owners.push(carry_due_owner(key)?);
+			let due: Vec<(GroupStateKey, TumblingIndexEntry)> = self.seal.due(store, below, usize::MAX)?;
+			let mut owners: Vec<Hash128> = Vec::new();
+			let mut index_keys: Vec<GroupStateKey> = Vec::with_capacity(due.len());
+			for (key, entry) in due {
+				index_keys.push(key);
+				owners.extend(entry.groups.iter().map(GroupId::partition));
 			}
+			owners.sort_unstable();
+			owners.dedup();
 			let meta_keys: Vec<MetaKey> = owners.iter().map(|owner| meta_key_for(*owner)).collect();
 			let mut metas = batch::<_, CarryMeta<S, Carry, Output>>(store, &meta_keys)?;
-			let mut moves: Vec<(Hash128, Option<S>, Option<S>)> = Vec::with_capacity(owners.len());
 			for (slot, owner) in owners.iter().enumerate() {
 				let Some(mut meta) = metas.value(slot)? else {
 					return internal_err!(
 						"a carry due row names a group with no meta; its windows can never seal"
 					);
 				};
-				let before = meta.windows.keys().next().copied();
 				let sealed: Vec<S> = meta
 					.windows
 					.keys()
@@ -91,22 +94,24 @@ where
 					Self::fold_windows(&mut meta, &sealed);
 					for first in sealed {
 						let slot_key = row_key(&group, first);
-						let id = GroupId::of(&slot_key);
+						let id = GroupId::window(*owner, first.to_order());
 						doomed.push((&WindowStateKey::new(family, id, slot_key))
 							.into_group_state_key());
 						groups.push(id);
 					}
 					metas.set(slot, &meta)?;
 				}
-				moves.push((*owner, before, meta.windows.keys().next().copied()));
 			}
 			metas.commit(store)?;
-			move_carry_due(store, &mut self.seal, &mut self.earliest, moves)?;
+			if !index_keys.is_empty() {
+				store.state_remove(&index_keys)?;
+				self.earliest = None;
+			}
 			self.seal.settle(store)?;
 		}
 		let mut dropped = 0;
 		if idle_forget.is_some() {
-			dropped = self.sweep_idle(store, first_admitted, &row_key, &mut doomed, &mut groups)?;
+			dropped = self.sweep_idle(store, first_admitted)?;
 		}
 		if store.state_forgets_groups() {
 			enqueue_forgotten(store, &groups)?;
@@ -127,45 +132,16 @@ where
 		Ok(earliest)
 	}
 
-	fn sweep_idle<K>(
-		&mut self,
-		store: &mut dyn StateStore,
-		first_admitted: S,
-		row_key: &K,
-		doomed: &mut Vec<GroupStateKey>,
-		groups: &mut Vec<GroupId>,
-	) -> Result<usize, ValueError>
-	where
-		K: Fn(&G, S) -> EncodedKey,
-	{
-		let family = self.family;
+	fn sweep_idle(&mut self, store: &mut dyn StateStore, first_admitted: S) -> Result<usize, ValueError> {
 		let idle_forget = self.idle_forget;
 		let threshold = first_admitted.to_order();
-		let seal = &mut self.seal;
-		let earliest = &mut self.earliest;
-		self.meta_sweep.sweep_with(store, threshold, |store, key, bytes| {
-			let mut meta = decode::<CarryMeta<S, Carry, Output>>(bytes)?;
-			let before = meta.windows.keys().next().copied();
-			let sealed: Vec<S> = meta
-				.windows
-				.keys()
-				.copied()
-				.take_while(|first| is_sealed(*first, first_admitted))
-				.collect();
-			let folded = !sealed.is_empty();
-			if folded {
-				let recorded =
-					meta.group.clone().expect("a carry meta with live windows records its group");
-				let group: G = decode_body(&EncodedPodRow::new(&recorded))?;
-				Self::fold_windows(&mut meta, &sealed);
-				let after = meta.windows.keys().next().copied();
-				move_carry_due(store, seal, earliest, vec![(group_hash(&group)?, before, after)])?;
-				for first in sealed {
-					let slot = row_key(&group, first);
-					let id = GroupId::of(&slot);
-					doomed.push((&WindowStateKey::new(family, id, slot)).into_group_state_key());
-					groups.push(id);
-				}
+		self.meta_sweep.sweep_with(store, threshold, |_, _, bytes| {
+			let meta = decode::<CarryMeta<S, Carry, Output>>(bytes)?;
+			if meta.windows.keys().next().is_some_and(|first| is_sealed(*first, first_admitted)) {
+				return internal_err!(
+					"an idle sweep met a pair that still holds a sealed window; the seal index must list \
+					 every open window, otherwise its rows are never freed"
+				);
 			}
 			let Some(high_water) = meta.high_water else {
 				return Ok(MetaFate::Ignored);
@@ -177,15 +153,9 @@ where
 				if revisit < threshold {
 					return Ok(MetaFate::Stale);
 				}
-				if folded {
-					set(store, vec![(key, meta)])?;
-				}
 				return Ok(MetaFate::Survives(revisit));
 			}
 			let earliest = meta.windows.keys().next().map_or(hw, |first| first.to_order());
-			if folded {
-				set(store, vec![(key, meta)])?;
-			}
 			Ok(MetaFate::Survives(earliest))
 		})
 	}
