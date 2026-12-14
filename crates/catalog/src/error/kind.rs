@@ -38,6 +38,7 @@ impl Display for CatalogObjectKind {
 			CatalogObjectKind::AuthenticationMethod => f.write_str("authentication method"),
 			CatalogObjectKind::WindowedViewGroup => f.write_str("windowed view group"),
 			CatalogObjectKind::Token => f.write_str("token"),
+			CatalogObjectKind::Credential => f.write_str("credential"),
 		}
 	}
 }

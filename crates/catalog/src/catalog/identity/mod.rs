@@ -4,7 +4,10 @@
 mod role;
 
 use reifydb_core::interface::catalog::{
-	change::{CatalogTrackIdentityAttributeValueChangeOperations, CatalogTrackIdentityChangeOperations},
+	change::{
+		CatalogTrackGrantedRoleChangeOperations, CatalogTrackIdentityAttributeValueChangeOperations,
+		CatalogTrackIdentityChangeOperations,
+	},
 	identity::Identity,
 };
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
@@ -364,17 +367,20 @@ impl Catalog {
 			&mut Transaction::Admin(&mut *txn),
 			identity,
 		)?;
-		if let Some(ident) = CatalogStore::find_identity(&mut Transaction::Admin(&mut *txn), identity)? {
-			CatalogStore::drop_identity(txn, identity)?;
-			for value in values {
-				txn.track_identity_attribute_value_deleted(value)?;
-			}
-			txn.track_identity_deleted(ident)?;
-		} else {
-			CatalogStore::drop_identity(txn, identity)?;
-			for value in values {
-				txn.track_identity_attribute_value_deleted(value)?;
-			}
+		let dropped = CatalogStore::find_identity(&mut Transaction::Admin(&mut *txn), identity)?;
+		let credentials =
+			CatalogStore::list_authentications_by_identity(&mut Transaction::Admin(&mut *txn), identity)?;
+		for credential in credentials {
+			self.drop_authentication(txn, identity, &credential.method)?;
+		}
+		for grant in CatalogStore::drop_identity(txn, identity)? {
+			txn.track_granted_role_deleted(grant)?;
+		}
+		for value in values {
+			txn.track_identity_attribute_value_deleted(value)?;
+		}
+		if let Some(dropped) = dropped {
+			txn.track_identity_deleted(dropped)?;
 		}
 		Ok(())
 	}

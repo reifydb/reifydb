@@ -142,6 +142,11 @@ pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String
 				"token",
 				"the token was revoked or has expired; log in again".to_string(),
 			),
+			CatalogObjectKind::Credential => (
+				"CA_145",
+				"credential",
+				"ensure the user has a credential for this method or create it first using `CREATE AUTHENTICATION`".to_string(),
+			),
 		};
 	let message = match kind {
 		CatalogObjectKind::Namespace => {
@@ -149,7 +154,8 @@ pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String
 		}
 		CatalogObjectKind::Migration
 		| CatalogObjectKind::IdentityAttribute
-		| CatalogObjectKind::AuthenticationMethod => format!("{} `{}` not found", kind_str, name),
+		| CatalogObjectKind::AuthenticationMethod
+		| CatalogObjectKind::Credential => format!("{} `{}` not found", kind_str, name),
 		_ => format!("{} `{}::{}` not found", kind_str, namespace, name),
 	};
 	let label_str = match kind {

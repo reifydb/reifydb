@@ -22,4 +22,14 @@ impl CatalogTrackRowSettingsChangeOperations for AdminTransaction {
 		self.changes.add_row_settings_change(change);
 		Ok(())
 	}
+
+	fn track_row_settings_deleted(&mut self, storage: StorageId, settings: RowSettings) -> Result<(), ValueError> {
+		let change = Change {
+			pre: Some((storage, settings)),
+			post: None,
+			op: OperationType::Delete,
+		};
+		self.changes.add_row_settings_change(change);
+		Ok(())
+	}
 }

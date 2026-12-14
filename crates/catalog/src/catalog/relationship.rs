@@ -93,6 +93,11 @@ impl Catalog {
 		Ok(())
 	}
 
+	#[instrument(name = "catalog::relationship::list_all", level = "trace", skip(self, txn))]
+	pub fn list_relationships_all(&self, txn: &mut Transaction<'_>) -> Result<Vec<Relationship>, ValueError> {
+		CatalogStore::list_relationships(txn)
+	}
+
 	#[instrument(name = "catalog::relationship::find_by_name", level = "trace", skip(self, txn))]
 	pub fn find_relationship_by_name(
 		&self,

@@ -29,6 +29,7 @@ pub(crate) fn drop_object_catalog_metadata(
 	pk_id: Option<PrimaryKeyId>,
 ) -> Result<(), ValueError> {
 	CatalogStore::drop_eviction(txn, storage)?;
+	CatalogStore::drop_row_settings(txn, storage)?;
 	let range = ColumnKey::full_scan(storage);
 	let mut stream = txn.range(range, RangeScope::All, 1024)?;
 	let mut col_entries = Vec::new();

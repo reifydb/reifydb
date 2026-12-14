@@ -39,15 +39,11 @@ impl CatalogTrackGrantedRoleChangeOperations for AdminTransaction {
 
 impl TransactionalGrantedRoleChanges for AdminTransaction {
 	fn find_granted_roles_for_identity(&self, identity: IdentityId) -> Vec<&GrantedRole> {
-		let mut result = Vec::new();
-		for change in &self.changes.granted_role {
-			if let Some(ir) = &change.post
-				&& ir.identity == identity && change.op == OperationType::Create
-			{
-				result.push(ir);
-			}
-		}
-		result
+		self.changes.granted_role.find_all_latest(
+			|granted| granted.identity,
+			identity,
+			|granted| granted.role_id,
+		)
 	}
 
 	fn is_granted_role_deleted(&self, identity: IdentityId, role: RoleId) -> bool {

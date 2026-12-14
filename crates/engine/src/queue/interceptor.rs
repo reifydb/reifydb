@@ -8,7 +8,7 @@ use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_transaction::{
 	change::{QueueAckTransition, QueueRowAck, RowChange},
 	interceptor::transaction::{PostCommitContext, PostCommitInterceptor},
-	queue::scheduling::{QueueAdmission, admit_ready_items, apply_ack_transitions, remove_queue_scheduling_state},
+	queue::scheduling::{QueueAdmission, admit_ready_items, apply_ack_transitions},
 	single::SingleTransaction,
 };
 use reifydb_value::{
@@ -85,17 +85,6 @@ impl PostCommitInterceptor for QueueSchedulingInterceptor {
 	fn intercept(&self, ctx: &mut PostCommitContext) -> Result<(), ValueError> {
 		if ctx.version == CommitVersion(0) {
 			return Ok(());
-		}
-
-		for change in &ctx.changes.queue {
-			if let (Some(queue), None) = (&change.pre, &change.post)
-				&& let Err(err) = remove_queue_scheduling_state(&self.ctx, &self.single, queue.id)
-			{
-				panic!(
-					"queue scheduling sweep failed after drop: queue {} version {}: {}",
-					queue.id.0, ctx.version.0, err
-				);
-			}
 		}
 
 		if ctx.row_changes.is_empty() {

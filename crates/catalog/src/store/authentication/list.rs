@@ -24,7 +24,6 @@ impl CatalogStore {
 		Ok(result)
 	}
 
-	#[allow(dead_code)]
 	pub(crate) fn list_authentications_by_identity(
 		rx: &mut Transaction<'_>,
 		identity: IdentityId,

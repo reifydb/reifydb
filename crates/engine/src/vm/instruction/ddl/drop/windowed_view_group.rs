@@ -8,7 +8,10 @@ use reifydb_rql::nodes::drop::{DropNamespaceNode, DropWindowedViewGroupNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use super::{dependent::find_flow_dependents, namespace::drop_namespace};
+use super::{
+	dependent::{Target, find_connector_dependents, find_flow_dependents, refuse_if_in_use},
+	namespace::drop_namespace,
+};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_windowed_view_group(
@@ -46,21 +49,26 @@ pub(crate) fn drop_windowed_view_group(
 	let flows = services.catalog.list_flows_all(&mut Transaction::Admin(txn))?;
 	let external_dags: Vec<_> = dags.into_iter().filter(|dag| dag.id() != group.flow).collect();
 	let members = group.members.clone();
-	let dependents = find_flow_dependents(&services.catalog, txn, &external_dags, &flows, |node_type| {
+	let mut dependents = find_flow_dependents(&services.catalog, txn, &external_dags, &flows, |node_type| {
 		matches!(node_type, OperatorDef::SourceView { view } if members.contains(view))
 			|| matches!(node_type, OperatorDef::SinkTableView { view, .. } | OperatorDef::SinkRingBufferView { view, .. } | OperatorDef::SinkSeriesView { view, .. } | OperatorDef::SinkQueueView { view } if members.contains(view))
 			|| matches!(node_type, OperatorDef::Lookup { right: LookupObject::View(view), .. } if members.contains(view))
 	})?;
-	if !dependents.is_empty() {
-		return Err(CatalogError::InUse {
-			kind: CatalogObjectKind::WindowedViewGroup,
-			namespace: plan.namespace.name().to_string(),
-			name: Some(plan.group.text().to_string()),
-			dependents: dependents.join(", "),
-			fragment: plan.group.clone(),
-		}
-		.into());
+	for view_id in &group.members {
+		let view = services.catalog.get_view(&mut Transaction::Admin(txn), *view_id)?;
+		dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
+			connection.namespace == view.namespace() && connection.name == view.name()
+		})?);
 	}
+	refuse_if_in_use(
+		Target {
+			kind: CatalogObjectKind::WindowedViewGroup,
+			namespace: plan.namespace.name(),
+			name: Some(&plan.group),
+			fragment: &plan.group,
+		},
+		dependents,
+	)?;
 
 	let own_name = format!("{}::{}", plan.namespace.name(), plan.group.text());
 	let own = services.catalog.find_namespace_by_name(&mut Transaction::Admin(txn), &own_name)?;

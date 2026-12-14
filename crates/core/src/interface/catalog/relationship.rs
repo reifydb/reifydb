@@ -73,3 +73,23 @@ pub struct Relationship {
 	pub junction: Option<RelationshipJunction>,
 	pub cardinality: RelationshipCardinality,
 }
+
+impl Relationship {
+	pub fn joins_table(&self, table: TableId) -> bool {
+		self.source_table == table
+			|| self.target_table == table
+			|| self.junction.as_ref().is_some_and(|junction| junction.table == table)
+	}
+
+	pub fn joins_column(&self, column: ColumnId) -> bool {
+		self.source_column == column
+			|| self.target_column == column
+			|| self.junction.as_ref().is_some_and(|junction| junction.joins_column(column))
+	}
+}
+
+impl RelationshipJunction {
+	fn joins_column(&self, column: ColumnId) -> bool {
+		self.source_column == column || self.target_column == column
+	}
+}

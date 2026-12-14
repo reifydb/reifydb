@@ -4,13 +4,11 @@
 use reifydb_core::{
 	interface::catalog::{
 		id::{buffer::QueueId, object::ViewId},
-		storage::StorageId,
 		view::{View, ViewKind, ViewStorageKind},
 	},
 	key::{
 		catalog::object::{ViewKey, ViewQueueKey, ViewRingBufferKey},
 		namespace::NamespaceViewKey,
-		row::meta::RowSettingsKey,
 	},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -43,8 +41,6 @@ impl CatalogStore {
 		if !deferred {
 			drop_object_partitions(txn, view.into())?;
 		}
-
-		txn.remove(vec![(RowSettingsKey::new(StorageId::View(view)).into(), None)])?;
 
 		txn.remove(vec![(ViewKey::new(view).into(), None)])?;
 

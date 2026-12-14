@@ -353,6 +353,11 @@ impl Catalog {
 		Ok(binding)
 	}
 
+	#[instrument(name = "catalog::binding::list_all", level = "trace", skip(self, txn))]
+	pub fn list_bindings_all(&self, txn: &mut Transaction<'_>) -> Result<Vec<Binding>, ValueError> {
+		CatalogStore::list_bindings_all(txn)
+	}
+
 	#[instrument(name = "catalog::binding::drop", level = "info", skip(self, txn))]
 	pub fn drop_binding(&self, txn: &mut AdminTransaction, id: BindingId) -> Result<(), ValueError> {
 		let pre = CatalogStore::find_binding(&mut Transaction::Admin(&mut *txn), id)?;

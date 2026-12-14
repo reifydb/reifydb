@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_core::{flow::dag::FlowDag, interface::catalog::id::object::NamespaceId};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 
 use crate::{
 	CatalogStore,
-	store::{dictionary::create::DictionaryToCreate, namespace::create::NamespaceToCreate},
-	test_utils::{create_flow, create_namespace, create_sumtype, create_table, create_view},
+	cache::CatalogCache,
+	catalog::{Catalog, flow::FlowToCreate, name::NameAllowed},
+	store::{
+		dictionary::create::DictionaryToCreate, namespace::create::NamespaceToCreate,
+		sequence::flow::next_flow_id,
+	},
+	test_utils::{create_namespace, create_sumtype, create_table, create_view},
 };
 
 #[test]
@@ -55,7 +60,18 @@ fn test_drop_namespace_cascades_to_children() {
 
 	create_table(&mut txn, "cascade_ns", "child_table", &[]);
 	create_view(&mut txn, "cascade_ns", "child_view", &[]);
-	create_flow(&mut txn, "cascade_ns", "child_flow");
+	let catalog = Catalog::new(CatalogCache::new());
+	let flow_id = next_flow_id(&mut txn).unwrap();
+	catalog.create_flow(
+		&mut txn,
+		FlowToCreate {
+			name: Fragment::internal("child_flow"),
+			namespace: ns.id(),
+			allowed: NameAllowed::default(),
+		},
+		FlowDag::builder(flow_id).build(),
+	)
+	.unwrap();
 	create_sumtype(&mut txn, "cascade_ns", "child_sumtype", vec![]);
 	let dict = CatalogStore::create_dictionary(
 		&mut txn,
@@ -82,7 +98,7 @@ fn test_drop_namespace_cascades_to_children() {
 		.is_some());
 	assert!(CatalogStore::find_dictionary(&mut Transaction::Admin(&mut txn), dict.id).unwrap().is_some());
 
-	CatalogStore::drop_namespace(&mut txn, ns.id()).unwrap();
+	catalog.drop_namespace(&mut txn, ns.clone()).unwrap();
 
 	assert!(CatalogStore::find_namespace_by_name(&mut Transaction::Admin(&mut txn), "cascade_ns")
 		.unwrap()

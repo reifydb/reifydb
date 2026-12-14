@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::CatalogObjectKind;
 use reifydb_core::flow::operator::{LookupObject, OperatorDef};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use super::dependent::find_flow_dependents;
+use super::dependent::{Target, find_connector_dependents, find_flow_dependents, refuse_if_in_use};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_ringbuffer(
@@ -31,21 +31,22 @@ pub(crate) fn drop_ringbuffer(
 
 	let dags = services.catalog.list_flow_dags_asc(&mut Transaction::Admin(txn))?;
 	let flows = services.catalog.list_flows_all(&mut Transaction::Admin(txn))?;
-	let dependents = find_flow_dependents(&services.catalog, txn, &dags, &flows, |node_type| {
+	let mut dependents = find_flow_dependents(&services.catalog, txn, &dags, &flows, |node_type| {
 		matches!(node_type, OperatorDef::SourceRingBuffer { ringbuffer, .. } if *ringbuffer == ringbuffer_id)
 			|| matches!(node_type, OperatorDef::Lookup { right: LookupObject::RingBuffer(ringbuffer), .. } if *ringbuffer == ringbuffer_id)
 	})?;
-	if !dependents.is_empty() {
-		let dependents_str = dependents.join(", ");
-		return Err(CatalogError::InUse {
+	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
+		connection.namespace == def.namespace && connection.name == def.name
+	})?);
+	refuse_if_in_use(
+		Target {
 			kind: CatalogObjectKind::RingBuffer,
-			namespace: plan.namespace_name.text().to_string(),
-			name: Some(plan.ringbuffer_name.text().to_string()),
-			dependents: dependents_str,
-			fragment: plan.ringbuffer_name.clone(),
-		}
-		.into());
-	}
+			namespace: plan.namespace_name.text(),
+			name: Some(&plan.ringbuffer_name),
+			fragment: &plan.ringbuffer_name,
+		},
+		dependents,
+	)?;
 
 	services.catalog.drop_ringbuffer(txn, def)?;
 

@@ -4,7 +4,10 @@
 use std::collections::HashSet;
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_core::{
+	flow::operator::{LookupObject, OperatorDef},
+	interface::catalog::id::object::NamespaceId,
+};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -13,7 +16,10 @@ use reifydb_value::{
 	value::{Value, constraint::Constraint},
 };
 
-use super::dependent::{find_column_dependents, find_flow_dependents};
+use super::dependent::{
+	Target, find_binding_dependents, find_column_dependents, find_connector_dependents, find_flow_dependents,
+	find_handler_dependents, find_relationship_dependents, find_series_dependents, refuse_if_in_use,
+};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_namespace(
@@ -122,7 +128,11 @@ pub(crate) fn drop_namespace(
 	let ringbuffer_ids: HashSet<_> =
 		all_ringbuffers.iter().filter(|r| descendant_ids.contains(&r.namespace)).map(|r| r.id).collect();
 
-	if !table_ids.is_empty() || !view_ids.is_empty() || !ringbuffer_ids.is_empty() {
+	let all_series = services.catalog.list_series(&mut Transaction::Admin(txn))?;
+	let series_ids: HashSet<_> =
+		all_series.iter().filter(|s| descendant_ids.contains(&s.namespace)).map(|s| s.id).collect();
+
+	if !table_ids.is_empty() || !view_ids.is_empty() || !ringbuffer_ids.is_empty() || !series_ids.is_empty() {
 		let dags = services.catalog.list_flow_dags_asc(&mut Transaction::Admin(txn))?;
 		let flows = services.catalog.list_flows_all(&mut Transaction::Admin(txn))?;
 
@@ -158,19 +168,45 @@ pub(crate) fn drop_namespace(
 			matches!(node_type, OperatorDef::SourceRingBuffer { ringbuffer, .. } if ringbuffer_ids.contains(ringbuffer))
 				|| matches!(node_type, OperatorDef::Lookup { right: LookupObject::RingBuffer(ringbuffer), .. } if ringbuffer_ids.contains(ringbuffer))
 		})?);
+
+		dependents.extend(find_flow_dependents(
+			&services.catalog,
+			txn,
+			&external_dags,
+			&flows,
+			|node_type| matches!(node_type, OperatorDef::SourceSeries { series, .. } if series_ids.contains(series)),
+		)?);
 	}
 
-	if !dependents.is_empty() {
-		let dependents_str = dependents.join(", ");
-		return Err(CatalogError::InUse {
+	let outside = |owner: NamespaceId| !descendant_ids.contains(&owner);
+	let inside = |id: NamespaceId| descendant_ids.contains(&id);
+	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
+		outside(relationship.namespace) && table_ids.iter().any(|table| relationship.joins_table(*table))
+	})?);
+	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
+		outside(connection.owner) && inside(connection.namespace)
+	})?);
+	dependents.extend(find_series_dependents(&services.catalog, txn, |series| {
+		outside(series.namespace) && series.tag.is_some_and(|tag| sumtype_ids.contains(&tag))
+	})?);
+	dependents.extend(find_handler_dependents(&services.catalog, txn, |event| {
+		outside(event.owner) && sumtype_ids.contains(&event.sumtype)
+	})?);
+	let procedures = services.catalog.list_procedures_all(&mut Transaction::Admin(txn))?;
+	let procedure_ids: HashSet<_> = procedures.iter().filter(|p| inside(p.namespace())).map(|p| p.id()).collect();
+	dependents.extend(find_binding_dependents(&services.catalog, txn, |binding| {
+		outside(binding.owner) && procedure_ids.contains(&binding.procedure)
+	})?);
+
+	refuse_if_in_use(
+		Target {
 			kind: CatalogObjectKind::Namespace,
-			namespace: plan.namespace_name.text().to_string(),
+			namespace: plan.namespace_name.text(),
 			name: None,
-			dependents: dependents_str,
-			fragment: plan.namespace_name.clone(),
-		}
-		.into());
-	}
+			fragment: &plan.namespace_name,
+		},
+		dependents,
+	)?;
 
 	services.catalog.drop_namespace(txn, def)?;
 

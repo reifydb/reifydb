@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::DropAuthenticationNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -34,10 +35,19 @@ pub(crate) fn drop_authentication(
 		services.catalog.get_identity_by_name(&mut Transaction::Admin(&mut *txn), user_name)?
 	};
 
-	services.catalog.drop_authentication(txn, user.id, method)?;
+	let dropped = services.catalog.drop_authentication(txn, user.id, method)?;
+	if !dropped && !plan.if_exists {
+		return Err(CatalogError::NotFound {
+			kind: CatalogObjectKind::Credential,
+			namespace: "system".to_string(),
+			name: method.to_string(),
+			fragment: plan.method.clone(),
+		}
+		.into());
+	}
 
 	result_rows(
 		&["user", "method", "dropped"],
-		vec![vec![Value::Utf8(user_name.to_string()), Value::Utf8(method.to_string()), Value::Bool(true)]],
+		vec![vec![Value::Utf8(user_name.to_string()), Value::Utf8(method.to_string()), Value::Bool(dropped)]],
 	)
 }

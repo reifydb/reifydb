@@ -32,6 +32,7 @@ use crate::{
 		transaction::{PostCommitContext, PrePublishContext},
 	},
 	multi::transaction::{MultiTransaction, write::MultiWriteTransaction},
+	queue::scheduling::remove_queue_scheduling_state,
 	single::{SingleTransaction, read::SingleReadTransaction, write::SingleWriteTransaction},
 	transaction::{RqlExecutor, Transaction},
 };
@@ -229,6 +230,7 @@ impl AdminTransaction {
 		})?;
 		let _self_lease = multi.take_self_lease();
 		self.remove_dropped_dictionaries(&changes)?;
+		self.remove_dropped_queues(&changes)?;
 		self.interceptors.post_commit.execute(PostCommitContext::new(id, version, changes, row_changes))?;
 		Ok(version)
 	}
@@ -245,6 +247,16 @@ impl AdminTransaction {
 			if let Some(registry) = &self.dictionary_allocators {
 				registry.evict(dictionary.id);
 			}
+		}
+		Ok(())
+	}
+
+	fn remove_dropped_queues(&self, changes: &TransactionalCatalogChanges) -> Result<(), ValueError> {
+		for change in &changes.queue {
+			let (Some(queue), None) = (&change.pre, &change.post) else {
+				continue;
+			};
+			remove_queue_scheduling_state(&self.context, &self.single, queue.id)?;
 		}
 		Ok(())
 	}

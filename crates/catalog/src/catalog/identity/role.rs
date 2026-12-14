@@ -108,11 +108,13 @@ impl Catalog {
 
 	#[instrument(name = "catalog::role::drop", level = "info", skip(self, txn))]
 	pub fn drop_role(&self, txn: &mut AdminTransaction, role_id: RoleId) -> Result<(), ValueError> {
-		if let Some(role) = CatalogStore::find_role(&mut Transaction::Admin(&mut *txn), role_id)? {
-			CatalogStore::drop_role(txn, role_id)?;
+		let role = CatalogStore::find_role(&mut Transaction::Admin(&mut *txn), role_id)?;
+		let grants = CatalogStore::drop_role(txn, role_id)?;
+		for grant in grants {
+			txn.track_granted_role_deleted(grant)?;
+		}
+		if let Some(role) = role {
 			txn.track_role_deleted(role)?;
-		} else {
-			CatalogStore::drop_role(txn, role_id)?;
 		}
 		Ok(())
 	}

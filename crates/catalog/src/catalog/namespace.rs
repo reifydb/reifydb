@@ -3,15 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		change::{
-			CatalogTrackDictionaryChangeOperations, CatalogTrackFlowChangeOperations,
-			CatalogTrackNamespaceChangeOperations, CatalogTrackQueueChangeOperations,
-			CatalogTrackRingBufferChangeOperations, CatalogTrackSumTypeChangeOperations,
-			CatalogTrackTableChangeOperations, CatalogTrackViewChangeOperations,
-		},
-		flow::FlowEntry,
-		id::object::NamespaceId,
-		namespace::Namespace,
+		change::CatalogTrackNamespaceChangeOperations, id::object::NamespaceId, namespace::Namespace,
 	},
 	internal,
 };
@@ -357,58 +349,121 @@ impl Catalog {
 
 	#[instrument(name = "catalog::namespace::drop", level = "info", skip(self, txn))]
 	pub fn drop_namespace(&self, txn: &mut AdminTransaction, namespace: Namespace) -> Result<(), ValueError> {
-		let mut flows = Vec::new();
-		for flow in self.list_flows_all(&mut Transaction::Admin(&mut *txn))? {
-			if flow.namespace == namespace.id() {
-				let dag = self.get_flow_dag(&mut Transaction::Admin(&mut *txn), flow.id)?;
-				flows.push(FlowEntry {
-					flow,
-					dag,
-				});
-			}
-		}
-		let ns = namespace.id();
-		let tables: Vec<_> = self
-			.list_tables(&mut Transaction::Admin(&mut *txn))?
-			.into_iter()
-			.filter(|t| t.namespace == ns)
-			.collect();
-		let views: Vec<_> = self
-			.list_views_all(&mut Transaction::Admin(&mut *txn))?
-			.into_iter()
-			.filter(|v| v.namespace() == ns)
-			.collect();
-		let ringbuffers: Vec<_> = self
-			.list_ringbuffers(&mut Transaction::Admin(&mut *txn))?
-			.into_iter()
-			.filter(|r| r.namespace == ns)
-			.collect();
-		let queues = self.list_queues_in_namespace(&mut Transaction::Admin(&mut *txn), ns)?;
-		let dictionaries = self.list_dictionaries(&mut Transaction::Admin(&mut *txn), ns)?;
-		let sumtypes = self.list_sumtypes(&mut Transaction::Admin(&mut *txn), ns)?;
-		CatalogStore::drop_namespace(txn, ns)?;
-		for entry in flows {
-			txn.track_flow_deleted(entry)?;
-		}
-		for table in tables {
-			txn.track_table_deleted(table)?;
-		}
-		for view in views {
-			txn.track_view_deleted(view)?;
-		}
-		for ringbuffer in ringbuffers {
-			txn.track_ringbuffer_deleted(ringbuffer)?;
-		}
-		for queue in queues {
-			txn.track_queue_deleted(queue)?;
-		}
-		for dictionary in dictionaries {
-			txn.track_dictionary_deleted(dictionary)?;
-		}
-		for sumtype in sumtypes {
-			txn.track_sumtype_deleted(sumtype)?;
-		}
+		let id = namespace.id();
+		self.drop_child_namespaces(txn, id)?;
+		self.drop_routines_in(txn, id)?;
+		self.drop_connectors_in(txn, id)?;
+		self.drop_views_in(txn, id)?;
+		self.drop_tables_in(txn, id)?;
+		self.drop_storages_in(txn, id)?;
+		self.drop_types_in(txn, id)?;
+		CatalogStore::drop_namespace(txn, id)?;
 		txn.track_namespace_deleted(namespace)?;
+		Ok(())
+	}
+
+	fn drop_child_namespaces(&self, txn: &mut AdminTransaction, parent: NamespaceId) -> Result<(), ValueError> {
+		let mut children = self.list_namespaces_all(&mut Transaction::Admin(&mut *txn))?;
+		children.retain(|child| child.parent_id() == parent);
+		for child in children {
+			self.drop_namespace(txn, child)?;
+		}
+		Ok(())
+	}
+
+	fn drop_routines_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		let mut bindings = self.list_bindings_all(&mut Transaction::Admin(&mut *txn))?;
+		bindings.retain(|binding| binding.namespace == namespace);
+		for binding in bindings {
+			self.drop_binding(txn, binding.id)?;
+		}
+		for handler in
+			CatalogStore::list_handler_ids_in_namespace(&mut Transaction::Admin(&mut *txn), namespace)?
+		{
+			self.drop_handler(txn, handler)?;
+		}
+		let mut procedures = self.list_procedures_all(&mut Transaction::Admin(&mut *txn))?;
+		procedures.retain(|procedure| procedure.namespace() == namespace);
+		for procedure in procedures {
+			self.drop_procedure(txn, procedure.id())?;
+		}
+		for test in self.list_tests_in_namespace(&mut Transaction::Admin(&mut *txn), namespace)? {
+			self.drop_test(txn, test.id)?;
+		}
+		Ok(())
+	}
+
+	fn drop_connectors_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		let mut sources = self.list_sources_all(&mut Transaction::Admin(&mut *txn))?;
+		sources.retain(|source| source.namespace == namespace);
+		for source in sources {
+			self.drop_source(txn, source)?;
+		}
+		let mut sinks = self.list_sinks_all(&mut Transaction::Admin(&mut *txn))?;
+		sinks.retain(|sink| sink.namespace == namespace);
+		for sink in sinks {
+			self.drop_sink(txn, sink)?;
+		}
+		Ok(())
+	}
+
+	fn drop_views_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		let mut flows = self.list_flows_all(&mut Transaction::Admin(&mut *txn))?;
+		flows.retain(|flow| flow.namespace == namespace);
+		for flow in flows {
+			self.drop_flow(txn, flow)?;
+		}
+		let mut groups = self.list_windowed_view_groups_all(&mut Transaction::Admin(&mut *txn))?;
+		groups.retain(|group| group.namespace == namespace);
+		for group in groups {
+			self.drop_windowed_view_group(txn, group)?;
+		}
+		let mut views = self.list_views_all(&mut Transaction::Admin(&mut *txn))?;
+		views.retain(|view| view.namespace() == namespace);
+		for view in views {
+			self.drop_view(txn, view)?;
+		}
+		Ok(())
+	}
+
+	fn drop_tables_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		let mut relationships = self.list_relationships_all(&mut Transaction::Admin(&mut *txn))?;
+		relationships.retain(|relationship| relationship.namespace == namespace);
+		for relationship in relationships {
+			self.drop_relationship(txn, namespace, relationship.source_table, &relationship.name)?;
+		}
+		let mut tables = self.list_tables(&mut Transaction::Admin(&mut *txn))?;
+		tables.retain(|table| table.namespace == namespace);
+		for table in tables {
+			self.drop_table(txn, table)?;
+		}
+		Ok(())
+	}
+
+	fn drop_storages_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		let mut ringbuffers = self.list_ringbuffers(&mut Transaction::Admin(&mut *txn))?;
+		ringbuffers.retain(|ringbuffer| ringbuffer.namespace == namespace);
+		for ringbuffer in ringbuffers {
+			self.drop_ringbuffer(txn, ringbuffer)?;
+		}
+		for queue in self.list_queues_in_namespace(&mut Transaction::Admin(&mut *txn), namespace)? {
+			self.drop_queue(txn, queue)?;
+		}
+		let mut series = self.list_series(&mut Transaction::Admin(&mut *txn))?;
+		series.retain(|series| series.namespace == namespace);
+		for series in series {
+			self.drop_series(txn, series)?;
+		}
+		Ok(())
+	}
+
+	fn drop_types_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
+		for dictionary in self.list_dictionaries(&mut Transaction::Admin(&mut *txn), namespace)? {
+			self.drop_dictionary(txn, dictionary)?;
+		}
+		for sumtype in self.list_sumtypes(&mut Transaction::Admin(&mut *txn), namespace)? {
+			self.drop_sumtype(txn, sumtype)?;
+		}
 		Ok(())
 	}
 

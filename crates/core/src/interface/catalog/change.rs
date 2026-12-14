@@ -228,6 +228,7 @@ pub trait CatalogTrackWindowedViewGroupChangeOperations {
 
 pub trait CatalogTrackRowSettingsChangeOperations {
 	fn track_row_settings_created(&mut self, storage: StorageId, settings: RowSettings) -> Result<(), ValueError>;
+	fn track_row_settings_deleted(&mut self, storage: StorageId, settings: RowSettings) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackChangeOperations:

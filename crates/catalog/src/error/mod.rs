@@ -44,6 +44,7 @@ pub enum CatalogObjectKind {
 	AuthenticationMethod,
 	WindowedViewGroup,
 	Token,
+	Credential,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
-
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackIdentityAttributeValueChangeOperations,
 	identity::{IdentityAttributeId, IdentityAttributeValue},
@@ -47,52 +45,22 @@ impl CatalogTrackIdentityAttributeValueChangeOperations for AdminTransaction {
 
 impl TransactionalIdentityAttributeValueChanges for AdminTransaction {
 	fn find_identity_attribute_values_for_identity(&self, identity: IdentityId) -> Vec<&IdentityAttributeValue> {
-		let mut result = Vec::new();
-		let mut seen = HashSet::new();
-		for change in self.changes.identity_attribute_value.iter().rev() {
-			let attribute = change
-				.post
-				.as_ref()
-				.or(change.pre.as_ref())
-				.filter(|v| v.identity == identity)
-				.map(|v| v.attribute);
-			let Some(attribute) = attribute else {
-				continue;
-			};
-			if !seen.insert(attribute) {
-				continue;
-			}
-			if let Some(v) = &change.post {
-				result.push(v);
-			}
-		}
-		result
+		self.changes.identity_attribute_value.find_all_latest(
+			|value| value.identity,
+			identity,
+			|value| value.attribute,
+		)
 	}
 
 	fn find_identity_attribute_values_for_attribute(
 		&self,
 		attribute: IdentityAttributeId,
 	) -> Vec<&IdentityAttributeValue> {
-		let mut result = Vec::new();
-		let mut seen = HashSet::new();
-		for change in self.changes.identity_attribute_value.iter().rev() {
-			let identity = change
-				.post
-				.as_ref()
-				.or(change.pre.as_ref())
-				.filter(|v| v.attribute == attribute)
-				.map(|v| v.identity);
-			let Some(identity) = identity else {
-				continue;
-			};
-			if !seen.insert(identity) {
-				continue;
-			}
-			if let Some(v) = &change.post {
-				result.push(v);
-			}
-		}
-		result
+		self.changes.identity_attribute_value.find_all_latest(
+			|value| value.attribute,
+			attribute,
+			|value| value.identity,
+		)
 	}
 
 	fn is_identity_attribute_value_deleted(&self, identity: IdentityId, attribute: IdentityAttributeId) -> bool {

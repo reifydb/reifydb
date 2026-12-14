@@ -115,6 +115,7 @@ pub(crate) fn already_exists(
 			"choose a different name, drop the existing windowed view group or create it in a different namespace",
 		),
 		CatalogObjectKind::Token => ("CA_140", "token", "tokens are unique; this should never happen"),
+		CatalogObjectKind::Credential => ("CA_146", "credential", "drop the existing credential first"),
 	};
 	let message = if matches!(
 		kind,
@@ -122,6 +123,7 @@ pub(crate) fn already_exists(
 			| CatalogObjectKind::Migration
 			| CatalogObjectKind::IdentityAttribute
 			| CatalogObjectKind::AuthenticationMethod
+			| CatalogObjectKind::Credential
 	) {
 		format!("{} `{}` already exists", kind_str, name)
 	} else {

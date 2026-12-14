@@ -3,13 +3,14 @@
 
 use std::{collections::HashMap, slice};
 
+use reifydb_catalog::error::CatalogObjectKind;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
 	table::EncodedTableRow,
 };
 use reifydb_core::{
-	interface::catalog::{object::ObjectId, table::Table},
+	interface::catalog::{column::Column, id::object::ViewId, object::ObjectId, table::Table},
 	internal_error,
 	key::{
 		any::TaggedKey,
@@ -26,8 +27,10 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
+		constraint::Constraint,
 		row_number::RowNumber,
 		value_type::{ValueType, interned::TypeRef},
 	},
@@ -40,6 +43,10 @@ use crate::{
 	},
 	vm::{
 		instruction::{
+			ddl::drop::dependent::{
+				Target, find_flow_dependents, find_relationship_dependents, reads_table,
+				refuse_if_in_use,
+			},
 			dml::primary_key::{PrimaryKeyIndex, get_primary_key},
 			result::result_rows,
 		},
@@ -73,6 +80,7 @@ pub(crate) fn execute_alter_table(
 			column,
 		} => {
 			let col_name = column.text().to_string();
+			refuse_if_column_in_use(services, txn, &table, &namespace_name, &column)?;
 			let post = services.catalog.drop_table_column(txn, table.id, column.text(), &namespace_name)?;
 			reshape_rows(services, txn, &table, &post)?;
 			("DROP COLUMN", Value::Utf8(col_name))
@@ -215,6 +223,66 @@ pub(crate) fn execute_alter_table(
 			Value::Utf8(table_name),
 			details,
 		]],
+	)
+}
+
+fn find_column_readers(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	table: &Table,
+	column: &Column,
+) -> Result<Vec<String>, ValueError> {
+	let catalog = &services.catalog;
+	let dags = catalog.list_flow_dags_asc(&mut Transaction::Admin(&mut *txn))?;
+	let flows = catalog.list_flows_all(&mut Transaction::Admin(&mut *txn))?;
+	let views = catalog.list_views_all(&mut Transaction::Admin(&mut *txn))?;
+	let is_enum = matches!(column.constraint.constraint(), Some(Constraint::SumType(_)));
+	let view_has_column = |id: ViewId, name: &str| {
+		views.iter()
+			.find(|view| view.id() == id)
+			.is_none_or(|view| view.columns().iter().any(|existing| existing.name == name))
+	};
+	let readers: Vec<_> = dags
+		.into_iter()
+		.filter(|dag| is_enum || dag.uses_table_column(table.id, &column.name, view_has_column))
+		.collect();
+	find_flow_dependents(catalog, txn, &readers, &flows, |operator| reads_table(operator, table.id))
+}
+
+fn refuse_if_column_in_use(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	table: &Table,
+	namespace_name: &str,
+	column: &Fragment,
+) -> Result<(), ValueError> {
+	let name = column.text();
+	let Some(dropped) = table.columns.iter().find(|existing| existing.name == name) else {
+		return Ok(());
+	};
+	let mut dependents = Vec::new();
+	if table.partition_by.iter().any(|partition| partition == name) {
+		dependents.push("the partition of its table".to_string());
+	}
+	let primary_key = services.catalog.find_primary_key(&mut Transaction::Admin(&mut *txn), table.id)?;
+	if primary_key.is_some_and(|key| key.columns.iter().any(|member| member.id == dropped.id)) {
+		dependents.push("the primary key of its table".to_string());
+	}
+	if table.time.ts() == Some(name) {
+		dependents.push("the event time of its table".to_string());
+	}
+	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
+		relationship.joins_column(dropped.id)
+	})?);
+	dependents.extend(find_column_readers(services, txn, table, dropped)?);
+	refuse_if_in_use(
+		Target {
+			kind: CatalogObjectKind::Column,
+			namespace: namespace_name,
+			name: Some(column),
+			fragment: column,
+		},
+		dependents,
 	)
 }
 

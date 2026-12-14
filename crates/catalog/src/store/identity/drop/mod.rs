@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::{
-	any::TaggedKey,
-	identity::{GrantedRoleKey, IdentityAttributeValueKey, IdentityKey},
+use reifydb_core::{
+	interface::catalog::identity::GrantedRole,
+	key::{
+		any::TaggedKey,
+		identity::{GrantedRoleKey, IdentityAttributeValueKey, IdentityKey},
+	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
@@ -11,7 +14,11 @@ use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use crate::CatalogStore;
 
 impl CatalogStore {
-	pub(crate) fn drop_identity(txn: &mut AdminTransaction, identity: IdentityId) -> Result<(), ValueError> {
+	pub(crate) fn drop_identity(
+		txn: &mut AdminTransaction,
+		identity: IdentityId,
+	) -> Result<Vec<GrantedRole>, ValueError> {
+		let mut grants = Vec::new();
 		{
 			let range = GrantedRoleKey::identity_scan(identity);
 			let mut stream = txn.range(range, RangeScope::All, 1024)?;
@@ -25,6 +32,10 @@ impl CatalogStore {
 			drop(stream);
 			for key in keys_to_remove {
 				txn.remove(vec![(GrantedRoleKey::new(key.identity, key.role).into(), None)])?;
+				grants.push(GrantedRole {
+					identity: key.identity,
+					role_id: key.role,
+				});
 			}
 		}
 
@@ -49,7 +60,7 @@ impl CatalogStore {
 
 		Self::drop_tokens_by_identity(txn, identity)?;
 		txn.remove(vec![(IdentityKey::new(identity).into(), None)])?;
-		Ok(())
+		Ok(grants)
 	}
 }
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::identity::RoleId,
+	interface::catalog::identity::{GrantedRole, RoleId},
 	key::{
 		any::TaggedKey,
 		identity::{GrantedRoleKey, RoleKey},
@@ -14,7 +14,8 @@ use reifydb_value::error::ValueError;
 use crate::CatalogStore;
 
 impl CatalogStore {
-	pub(crate) fn drop_role(txn: &mut AdminTransaction, role: RoleId) -> Result<(), ValueError> {
+	pub(crate) fn drop_role(txn: &mut AdminTransaction, role: RoleId) -> Result<Vec<GrantedRole>, ValueError> {
+		let mut grants = Vec::new();
 		{
 			let range = GrantedRoleKey::full_scan();
 			let mut stream = txn.range(range, RangeScope::All, 1024)?;
@@ -30,11 +31,15 @@ impl CatalogStore {
 			drop(stream);
 			for key in keys_to_remove {
 				txn.remove(vec![(GrantedRoleKey::new(key.identity, key.role).into(), None)])?;
+				grants.push(GrantedRole {
+					identity: key.identity,
+					role_id: key.role,
+				});
 			}
 		}
 
 		txn.remove(vec![(RoleKey::new(role).into(), None)])?;
-		Ok(())
+		Ok(grants)
 	}
 }
 

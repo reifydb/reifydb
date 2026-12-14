@@ -263,6 +263,11 @@ impl Catalog {
 		Ok(procedure)
 	}
 
+	#[instrument(name = "catalog::procedure::list_all", level = "trace", skip(self, txn))]
+	pub fn list_procedures_all(&self, txn: &mut Transaction<'_>) -> Result<Vec<Procedure>, ValueError> {
+		CatalogStore::list_procedures_all(txn)
+	}
+
 	#[instrument(name = "catalog::procedure::drop", level = "info", skip(self, txn))]
 	pub fn drop_procedure(&self, txn: &mut AdminTransaction, id: ProcedureId) -> Result<(), ValueError> {
 		let pre = CatalogStore::get_procedure(&mut Transaction::Admin(&mut *txn), id)?;

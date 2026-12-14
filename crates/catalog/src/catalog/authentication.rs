@@ -10,10 +10,14 @@ use reifydb_transaction::{
 	change::TransactionalAuthenticationChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::identity::IdentityId};
 use tracing::{instrument, warn};
 
-use crate::{CatalogStore, catalog::Catalog, error::CatalogError};
+use crate::{
+	CatalogStore,
+	catalog::Catalog,
+	error::{CatalogError, CatalogObjectKind},
+};
 
 impl Catalog {
 	#[instrument(name = "catalog::authentication::create", level = "info", skip(self, txn))]
@@ -29,6 +33,21 @@ impl Catalog {
 		{
 			return Err(CatalogError::AuthenticationMethodNotDeclared {
 				method: method.to_string(),
+			}
+			.into());
+		}
+		if self.find_authentication_by_identity_and_method(
+			&mut Transaction::Admin(&mut *txn),
+			identity,
+			method,
+		)?
+		.is_some()
+		{
+			return Err(CatalogError::AlreadyExists {
+				kind: CatalogObjectKind::Credential,
+				namespace: "system".to_string(),
+				name: method.to_string(),
+				fragment: Fragment::None,
 			}
 			.into());
 		}
@@ -207,15 +226,17 @@ impl Catalog {
 		txn: &mut AdminTransaction,
 		identity: IdentityId,
 		method: &str,
-	) -> Result<(), ValueError> {
-		if let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+	) -> Result<bool, ValueError> {
+		let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
 			&mut Transaction::Admin(&mut *txn),
 			identity,
 			method,
-		)? {
-			CatalogStore::drop_authentication(txn, auth.id)?;
-			txn.track_authentication_deleted(auth)?;
-		}
-		Ok(())
+		)?
+		else {
+			return Ok(false);
+		};
+		CatalogStore::drop_authentication(txn, auth.id)?;
+		txn.track_authentication_deleted(auth)?;
+		Ok(true)
 	}
 }
