@@ -261,7 +261,8 @@ where
 		with.require_window("tumbling")?;
 		let seal_span = <A::Coord as SealDomain>::seal_span_of(with)?;
 		let settings = <A::Coord as SealDomain>::window_settings_of(with)?;
-		let aggregator = A::create(operator_id, params, with)?;
+		let aggregator = A::create(operator_id, params)?;
+		aggregator.check_window(&settings)?;
 		let engine_config = window_engine_config(params);
 		let immutable = match seal_span {
 			Some(_) => None,

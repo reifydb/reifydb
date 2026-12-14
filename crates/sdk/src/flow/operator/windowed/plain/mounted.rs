@@ -100,7 +100,8 @@ where
 		let seal_span = <A::Coord as SealDomain>::seal_span_of(with)?;
 		let settings = <A::Coord as SealDomain>::window_settings_of(with)?;
 		with.check_session_window()?;
-		let aggregator = A::create(operator_id, params, with)?;
+		let aggregator = A::create(operator_id, params)?;
+		aggregator.check_window(&settings)?;
 		let rolling = if rolls {
 			let Some(pane) = settings.pane else {
 				return Err(ValueError::from(CoreError::OperatorWithPaneMissing).into());

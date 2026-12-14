@@ -117,7 +117,7 @@ impl WindowedOperator for ReadsSizeAsInt {
 	type Accumulator = SumAccumulator;
 	type Output = SumOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

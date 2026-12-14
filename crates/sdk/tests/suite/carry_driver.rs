@@ -96,7 +96,7 @@ impl WindowedOperator for LateCarry {
 	type Accumulator = EntryMapAccumulator<u64, f64>;
 	type Output = LateOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -428,7 +428,7 @@ impl WindowedOperator for SlotCarry {
 	type Accumulator = EntryMapAccumulator<u64, f64>;
 	type Output = LateOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

@@ -140,7 +140,7 @@ macro_rules! sum_operator {
 			type Accumulator = PaneSum;
 			type Output = SumOut;
 
-			fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+			fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 				Ok(Self)
 			}
 

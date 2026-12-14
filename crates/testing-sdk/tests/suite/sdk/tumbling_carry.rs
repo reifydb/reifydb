@@ -115,7 +115,7 @@ impl WindowedOperator for TestCarry {
 	type Accumulator = EntryMapAccumulator<u64, f64>;
 	type Output = CarryOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -411,7 +411,7 @@ impl WindowedOperator for SealedCarry {
 	type Accumulator = EntryMapAccumulator<u64, f64>;
 	type Output = CarryOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

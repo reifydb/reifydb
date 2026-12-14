@@ -207,7 +207,7 @@ impl WindowedOperator for VolumeTumbling {
 	type Accumulator = VolumeAccumulator;
 	type Output = VolumeOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -342,7 +342,7 @@ impl WindowedOperator for MinTumbling {
 	type Accumulator = MinAccumulator;
 	type Output = MinOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -534,7 +534,7 @@ impl WindowedOperator for OhlcvImmutableTumbling {
 	type Accumulator = OhlcvAcc;
 	type Output = OhlcvOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -698,7 +698,7 @@ impl WindowedOperator for RollingSum {
 	type Accumulator = WindowSum;
 	type Output = RollingOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -820,7 +820,7 @@ impl WindowedOperator for TopVolumeRollingTopK {
 	type Accumulator = KeyedInvertibleAccumulator<u64, Moments>;
 	type Output = BTreeMap<u32, TopOut>;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -964,7 +964,7 @@ impl WindowedOperator for TwapCarry {
 	type Accumulator = EntryMapAccumulator<u64, f64>;
 	type Output = CarryOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(TwapCarry)
 	}
 

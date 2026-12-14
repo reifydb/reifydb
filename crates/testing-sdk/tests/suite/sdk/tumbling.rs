@@ -161,7 +161,7 @@ impl WindowedOperator for TestVolume {
 	type Accumulator = VolumeAccumulator;
 	type Output = VolumeOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -259,7 +259,7 @@ impl WindowedOperator for SealedVolume {
 	type Accumulator = VolumeAccumulator;
 	type Output = VolumeOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -383,7 +383,7 @@ impl WindowedOperator for TestMin {
 	type Accumulator = MinAccumulator;
 	type Output = MinOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

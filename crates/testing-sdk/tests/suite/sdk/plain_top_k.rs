@@ -189,7 +189,7 @@ macro_rules! volume_operator {
 			type Accumulator = TraderVolumes;
 			type Output = $output;
 
-			fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+			fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 				Ok(Self)
 			}
 

@@ -411,7 +411,7 @@ macro_rules! window_probe {
 			type Accumulator = LastValue<i64>;
 			type Output = $output;
 
-			fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+			fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 				Ok(Self)
 			}
 
@@ -742,7 +742,7 @@ impl WindowedOperator for RefusingWindowProbe {
 	type Accumulator = LastValue<i64>;
 	type Output = GRow;
 
-	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 		Err(ValueError::from(CoreError::OperatorWithForgetNotSupported).into())
 	}
 
@@ -799,7 +799,7 @@ impl WindowedOperator for CarryProbe {
 	type Accumulator = LastValue<i64>;
 	type Output = CarryRow;
 
-	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -896,7 +896,7 @@ impl WindowedOperator for SlotCarryProbe {
 	type Accumulator = LastValue<i64>;
 	type Output = CarryRow;
 
-	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

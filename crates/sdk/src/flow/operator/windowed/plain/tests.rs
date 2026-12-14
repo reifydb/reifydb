@@ -60,7 +60,7 @@ macro_rules! probe {
 			type Accumulator = LastValue<i64>;
 			type Output = Out;
 
-			fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+			fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 				Ok(Self {
 					settings_seen: Mutex::new(Vec::new()),
 					_group: PhantomData,
@@ -307,7 +307,7 @@ impl WindowedOperator for SpanProbe {
 	type Accumulator = LastValue<i64>;
 	type Output = Out;
 
-	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self {
 			spans: Mutex::new(Vec::new()),
 		})
@@ -378,7 +378,7 @@ fn a_lagged_rolling_cutoff_reaches_back_size_plus_lag() {
 
 #[test]
 fn a_lagged_rolling_output_span_ends_lag_before_the_newest_pane() {
-	let probe = SpanProbe::create(OperatorId(1), &params(), &ApplyWith::default()).unwrap();
+	let probe = SpanProbe::create(OperatorId(1), &params()).unwrap();
 	let mut accumulator = LastValue::default();
 	accumulator.add(&[7]);
 
@@ -449,7 +449,7 @@ impl WindowedOperator for TallyProbe {
 	type Accumulator = Tally;
 	type Output = Out;
 
-	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_: OperatorId, _: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

@@ -7,7 +7,6 @@ use reifydb::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		key::operator::state::KeyspaceId,
 		metrics::heap::HeapSize,
-		operator_with::ApplyWith,
 	},
 	sdk::{
 		error::SdkError,
@@ -58,7 +57,7 @@ impl WindowedOperator for GuestTumbling {
 	type Accumulator = Moments;
 	type Output = GuestWindow;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

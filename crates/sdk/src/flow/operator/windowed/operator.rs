@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize, operator_with::ApplyWith};
+use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_flow_async::{
 	operator::state::seal::domain::SealDomain,
 	window::{
@@ -42,7 +42,11 @@ pub trait WindowedOperator: OperatorMetadata + Send + Sync + Sized {
 	type Accumulator: WindowAccumulator;
 	type Output: OutputRows;
 
-	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError>;
+	fn create(operator_id: OperatorId, params: &ExtensionParams) -> Result<Self, SdkError>;
+
+	fn check_window(&self, _settings: &WindowSettings<Self::Coord>) -> Result<(), SdkError> {
+		Ok(())
+	}
 
 	fn coord(&self, cols: &impl ColumnsView, rows: &[usize]) -> Result<Vec<Option<Self::Coord>>, SdkError> {
 		rows.iter()

@@ -143,7 +143,7 @@ impl WindowedOperator for TestRollingSum {
 	type Accumulator = WindowSum;
 	type Output = TestOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -440,7 +440,7 @@ impl WindowedOperator for SealedRollingSum {
 	type Accumulator = WindowSum;
 	type Output = TestOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -584,7 +584,7 @@ impl WindowedOperator for CarriedRollingSum {
 	type Accumulator = WindowSum;
 	type Output = TestOut;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

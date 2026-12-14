@@ -109,7 +109,7 @@ impl WindowedOperator for TestTopVolume {
 	type Accumulator = KeyedInvertibleAccumulator<u64, Moments>;
 	type Output = BTreeMap<u32, TopOut>;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
@@ -464,7 +464,7 @@ impl WindowedOperator for SealedTopVolume {
 	type Accumulator = KeyedInvertibleAccumulator<u64, Moments>;
 	type Output = BTreeMap<u32, TopOut>;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

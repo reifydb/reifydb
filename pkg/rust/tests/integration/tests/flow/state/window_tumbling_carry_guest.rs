@@ -6,7 +6,6 @@ use reifydb::{
 	core::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		metrics::heap::HeapSize,
-		operator_with::ApplyWith,
 	},
 	sdk::{
 		error::SdkError,
@@ -54,7 +53,7 @@ impl WindowedOperator for GuestCarry {
 	type Accumulator = Moments;
 	type Output = GuestCarryWindow;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 

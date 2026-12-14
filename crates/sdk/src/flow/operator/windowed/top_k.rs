@@ -310,7 +310,8 @@ where
 			})
 			.into());
 		}
-		let aggregator = A::create(operator_id, params, with)?;
+		let aggregator = A::create(operator_id, params)?;
+		aggregator.check_window(&settings)?;
 		let Some(pane) = settings.pane else {
 			return Err(ValueError::from(CoreError::OperatorWithPaneMissing).into());
 		};

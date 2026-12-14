@@ -8,7 +8,6 @@ use reifydb::{
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::ApplyWith,
 };
 use reifydb_flow_async::window::{
 	accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings, span::WindowSpan,
@@ -87,7 +86,7 @@ impl WindowedOperator for FoldWindowProbe {
 	type Accumulator = Moments;
 	type Output = FoldWindow;
 
-	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
+	fn create(_operator_id: OperatorId, _params: &ExtensionParams) -> Result<Self, SdkError> {
 		Ok(Self)
 	}
 
