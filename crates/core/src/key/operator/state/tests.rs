@@ -10,19 +10,27 @@ use super::{EncodedKey, KeySerializer, KeyspaceId, OperatorStateKey, group_inner
 use crate::{
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::{KEYSPACES, suffix_width_of},
-		state::{
-			GroupStateKey,
-			group::{GroupId, GroupSet},
-			group_key::GroupStateRange,
-			mask::{guest_may_address, is_class_framed_inner, is_framed_inner},
-			range::{
-				group_data_range, group_identity_inner_range, group_identity_range, group_inner_range,
-				group_range, keyspace_range, managed_key_in, node_prefix, node_range, unmanaged_key_in,
+	key::{
+		operator::{
+			keyspace::{
+				KEYSPACES, suffix_width_of,
+				window::{GuestWindowCell, WindowCell},
+			},
+			state::{
+				GroupStateKey,
+				group::{GroupId, GroupSet},
+				group_key::GroupStateRange,
+				mask::{guest_may_address, is_class_framed_inner, is_framed_inner},
+				range::{
+					group_data_range, group_identity_inner_range, group_identity_range,
+					group_inner_range, group_range, keyspace_range, managed_key_in, node_prefix,
+					node_range, unmanaged_key_in,
+				},
 			},
 		},
+		typed::direction::Asc,
 	},
+	state::typed::typed_key,
 };
 
 const NODES: [u64; 4] = [1, 17, 300, 70_000];
@@ -36,7 +44,7 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 47] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 49] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
 	("TIMER_WHEEL", KeyspaceId::TIMER_WHEEL, Phase::Identity, true),
@@ -60,6 +68,7 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 47] = [
 	("RINGBUFFER_ENTRY", KeyspaceId::RINGBUFFER_ENTRY, Phase::Data, true),
 	("GATE_VISIBILITY", KeyspaceId::GATE_VISIBILITY, Phase::Data, true),
 	("DISTINCT_LAYOUT", KeyspaceId::DISTINCT_LAYOUT, Phase::Data, true),
+	("WINDOW_CELL", KeyspaceId::WINDOW_CELL, Phase::Data, true),
 	("SEAL_LEDGER", KeyspaceId::SEAL_LEDGER, Phase::Data, true),
 	("JOIN_PUBLISHED", KeyspaceId::JOIN_PUBLISHED, Phase::Data, true),
 	("JOIN_PIN", KeyspaceId::JOIN_PIN, Phase::Data, true),
@@ -70,6 +79,7 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 47] = [
 	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data, true),
 	("TUMBLING_SEAL", KeyspaceId::TUMBLING_SEAL, Phase::Data, true),
 	("PARTITIONED_RINGBUFFER_ENTRY", KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, Phase::Data, true),
+	("GUEST_WINDOW_CELL", KeyspaceId::GUEST_WINDOW_CELL, Phase::Data, true),
 	("PARTITIONED_RINGBUFFER_META", KeyspaceId::PARTITIONED_RINGBUFFER_META, Phase::Data, true),
 	("CUSTOM_UNMANAGED", KeyspaceId::CUSTOM_UNMANAGED, Phase::Data, false),
 	("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data, false),
@@ -604,6 +614,7 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 			KeyspaceId::FORGET_PASS_QUEUE,
 			KeyspaceId::GUEST_ACCUMULATOR,
 			KeyspaceId::TUMBLING_SEAL,
+			KeyspaceId::GUEST_WINDOW_CELL,
 			KeyspaceId::SESSION_MEMBER,
 			KeyspaceId::ROLLING_PANE,
 			KeyspaceId::GUEST_ROW_MAPPING,
@@ -628,4 +639,57 @@ fn a_class_framed_key_must_name_an_owned_keyspace_at_its_exact_width() {
 	}
 	let narrow = OperatorStateKey::inner_encoded(group, KeyspaceId::GUEST_ACCUMULATOR, []);
 	assert!(!is_class_framed_inner(OperatorClass::Windowed, narrow.as_slice()));
+}
+
+#[test]
+fn a_window_cell_key_round_trips_and_sorts_inside_its_operator() {
+	// Without this a cell key may lose its pair on decode or leave its node range and outlive the node.
+	let pair = Hash128(0xABCD_EF01);
+	let group = GroupId::hashed(pair);
+	let cases = [
+		(typed_key::<WindowCell>(group, &()), KeyspaceId::WINDOW_CELL, 0),
+		(typed_key::<GuestWindowCell>(group, &Asc([7u8; 16])), KeyspaceId::GUEST_WINDOW_CELL, 16),
+	];
+	for (inner, keyspace, width) in cases {
+		let (decoded_group, decoded_keyspace, suffix) =
+			OperatorStateKey::decode_inner(inner.as_slice()).expect("a cell key is framed");
+		assert_eq!(decoded_group, group, "{keyspace:?}: the group must survive decode");
+		assert_eq!(decoded_group.partition(), pair, "{keyspace:?}: the group must carry the pair");
+		assert_eq!(
+			decoded_group.window_id(),
+			None,
+			"{keyspace:?}: a cell holds one row per pair, not per window"
+		);
+		assert_eq!(decoded_keyspace, keyspace);
+		assert_eq!(
+			suffix.len(),
+			width,
+			"{keyspace:?}: the suffix width must match the plain accumulator keyspace"
+		);
+		assert_eq!(suffix_width_of(keyspace), Some(width));
+		assert_eq!(OperatorStateKey::inner_encoded(group, keyspace, suffix), inner, "{keyspace:?}: re-encode");
+
+		let full = OperatorStateKey::new(OperatorId(17), group, keyspace, suffix.to_vec());
+		let encoded = full.encode();
+		assert_eq!(
+			OperatorStateKey::decode(&encoded),
+			Some(full),
+			"{keyspace:?}: the full key must round trip"
+		);
+		for operator in NODES {
+			assert_eq!(
+				contains(&node_range(OperatorId(operator)).encode(), encoded.as_slice()),
+				operator == 17,
+				"{keyspace:?}: operator {operator} range disagreed about a cell of operator 17"
+			);
+		}
+		assert!(
+			contains(&group_data_range(OperatorId(17), group).encode(), encoded.as_slice()),
+			"{keyspace:?}: a cell must fall in the data phase of its group sweep"
+		);
+		assert!(
+			!contains(&group_range(OperatorId(17), GroupId::window(pair, 5)).encode(), encoded.as_slice()),
+			"{keyspace:?}: the sweep of one window of the pair must not reach the pair cell"
+		);
+	}
 }

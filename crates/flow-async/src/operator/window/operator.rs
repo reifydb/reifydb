@@ -38,7 +38,10 @@ use crate::{
 	window::{
 		coord::ByDateTime,
 		driver::runner::WindowRunner,
-		engine::{config::WindowEngineConfig, tumbling::TumblingEngine},
+		engine::{
+			config::WindowEngineConfig,
+			tumbling::{TumblingEngine, home::SlotHome},
+		},
 	},
 };
 
@@ -196,6 +199,30 @@ impl WindowOperator {
 		};
 		*self.core.tumbling_engines() = engines;
 		out
+	}
+
+	pub(crate) fn housed<T>(
+		&mut self,
+		index: usize,
+		home: &mut SlotHome<RowAccumulator>,
+		work: impl FnOnce(&mut Self) -> Result<T, ValueError>,
+	) -> Result<T, ValueError> {
+		home.seat(self.member(index)?.state);
+		self.member_engine(index)?.swap_home(home);
+		let out = work(self);
+		self.member_engine(index)?.swap_home(home);
+		out
+	}
+
+	fn member_engine(
+		&mut self,
+		index: usize,
+	) -> Result<&mut TumblingEngine<Hash128, ByDateTime, RowAccumulator>, ValueError> {
+		let operator = self.core.operator;
+		match self.core.tumbling_engines().get_mut(index) {
+			Some(engine) => Ok(engine),
+			None => internal_err!("window {} has no engine for member {index}", operator.0),
+		}
 	}
 
 	pub fn kind(&self) -> &WindowKind {

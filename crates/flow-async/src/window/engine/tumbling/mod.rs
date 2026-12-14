@@ -6,19 +6,17 @@ use std::{
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
+	mem::swap,
 };
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{
-		operator::state::{StateCodec, decode},
-		pod::EncodedPodRow,
-	},
+	row::{operator::state::StateCodec, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	key::operator::{
 		keyspace::due::TumblingSeal,
-		state::{GroupStateKey, KeyspaceId, group::GroupId},
+		state::{GroupStateKey, group::GroupId},
 	},
 	metrics::heap::HeapSize,
 	state::timer::StateStore,
@@ -39,7 +37,7 @@ use crate::{
 		accumulator::{AccumulatorEvents, CountedAccumulator, WindowAccumulator},
 		engine::{
 			KeyspaceFamily, SealOrder, WindowReindex, WindowResult, config::WindowEngineConfig, group_hash,
-			note_when_due_capped,
+			note_when_due_capped, tumbling::home::SlotHome,
 		},
 		span::{WindowAnchor, WindowSpan},
 	},
@@ -48,6 +46,7 @@ use crate::{
 const OPENED_PER_ROW: usize = 512;
 
 mod events;
+pub mod home;
 
 pub type TumblingBuckets<G, S, X> = BTreeMap<(G, WindowSpan<S>), AccumulatorEvents<X>>;
 
@@ -117,22 +116,7 @@ where
 		store: &mut dyn StateStore,
 		rows: &[(GroupStateKey, EncodedPodRow)],
 	) -> Result<(), ValueError> {
-		let window_keyspace = self.family.keyspace(KeyspaceId::ACCUMULATOR, KeyspaceId::GUEST_ACCUMULATOR);
-		let mut kept: Vec<(GroupId, RowNumber)> = Vec::new();
-		for (key, row) in rows {
-			if key.keyspace() != Some(window_keyspace) {
-				continue;
-			}
-			let window: WindowSlot<Accumulator> = decode(row)?;
-			if let (Some(group), Some(number)) = (key.group(), window.row) {
-				kept.push((group, number));
-			}
-		}
-		if !kept.is_empty() {
-			store.set_row_numbers_for_groups(&kept)?;
-		}
-		let keys: Vec<GroupStateKey> = rows.iter().map(|(key, _)| key.clone()).collect();
-		store.state_remove(&keys)
+		self.home.forget(store, self.family, rows)
 	}
 }
 
@@ -143,7 +127,14 @@ pub struct TumblingEngine<G, S, Accumulator> {
 	opened: Vec<(G, WindowSpan<S>)>,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
+	home: SlotHome<Accumulator>,
 	_pd: PhantomData<(G, S, Accumulator)>,
+}
+
+impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator> {
+	pub(crate) fn swap_home(&mut self, home: &mut SlotHome<Accumulator>) {
+		swap(&mut self.home, home);
+	}
 }
 
 impl<G, S, Accumulator> SealOrder for TumblingEngine<G, S, Accumulator>
@@ -173,6 +164,7 @@ where
 			opened: Vec::new(),
 			seal: DueIndex::default(),
 			earliest: None,
+			home: SlotHome::default(),
 			_pd: PhantomData,
 		}
 	}

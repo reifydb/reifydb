@@ -39,7 +39,7 @@ use crate::{
 	window::{
 		coord::ByDateTime,
 		driver::{rows::extract_diffs, runner::WindowRunner},
-		engine::config::WindowEngineConfig,
+		engine::{config::WindowEngineConfig, tumbling::home::SlotHome},
 		kind::sliding::fits_slide,
 	},
 };
@@ -221,15 +221,20 @@ pub(crate) fn apply_member_engines(
 	};
 	let extracted = extracted?;
 	let mut outputs: Vec<Diffs> = Vec::with_capacity(operator.members.len());
+	let mut home = SlotHome::default();
 	for index in 0..operator.members.len() {
 		let member = operator.member(index)?;
 		let state = member.state;
 		let routed = member.runner()?.route_extracted(&extracted)?;
-		let diffs = on_member(host, node, state, member_index(operator, index)?, |store| {
-			fold_tumbling(operator, index, store, routed, &group_values, &kinds, change.changed_at)
+		let slot = member_index(operator, index)?;
+		let diffs = operator.housed(index, &mut home, |operator| {
+			on_member(host, node, state, slot, |store| {
+				fold_tumbling(operator, index, store, routed, &group_values, &kinds, change.changed_at)
+			})
 		})?;
 		outputs.push(diffs.into());
 	}
+	home.flush(host)?;
 	Ok(OperatorOutput::targeted(TargetedDiffs::PerMember(outputs), change.changed_at))
 }
 
@@ -251,10 +256,14 @@ pub(crate) fn fire_member_timer(
 		);
 	};
 	let fired = FiredAt::of(&timer);
-	on_member(host, node, state, index, |store| match timer.kind {
-		TimerKind::ForgetPass => forget_member(operator, usize::from(index), store, fired),
-		_ => seal_member(operator, usize::from(index), store, fired),
+	let mut home = SlotHome::default();
+	operator.housed(usize::from(index), &mut home, |operator| {
+		on_member(host, node, state, index, |store| match timer.kind {
+			TimerKind::ForgetPass => forget_member(operator, usize::from(index), store, fired),
+			_ => seal_member(operator, usize::from(index), store, fired),
+		})
 	})?;
+	home.flush(host)?;
 	Ok(None)
 }
 

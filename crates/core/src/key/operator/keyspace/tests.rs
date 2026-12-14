@@ -86,7 +86,7 @@ fn no_two_keyspaces_claim_the_same_id() {
 	for (name, id, _) in catalogue() {
 		assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 	}
-	assert_eq!(seen.len(), 47, "a keyspace was added or removed without updating the catalogue size");
+	assert_eq!(seen.len(), 49, "a keyspace was added or removed without updating the catalogue size");
 }
 
 #[test]
@@ -105,12 +105,12 @@ fn a_group_survives_join_and_split_for_every_keyspace() {
 
 #[test]
 fn the_group_scoped_keyspace_count_is_pinned() {
-	assert_eq!(KEYSPACES.len(), 47, "a keyspace was added or removed without revisiting the group scope split");
+	assert_eq!(KEYSPACES.len(), 49, "a keyspace was added or removed without revisiting the group scope split");
 	let group_scoped_keyspaces = KEYSPACES
 		.iter()
 		.filter(|spec| group_scoped_id(spec.id).expect("every catalogued keyspace dispatches"))
 		.count();
-	assert_eq!(group_scoped_keyspaces, 22, "a keyspace changed group scope; confirm its key layout meant to");
+	assert_eq!(group_scoped_keyspaces, 24, "a keyspace changed group scope; confirm its key layout meant to");
 }
 
 #[test]

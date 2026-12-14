@@ -11,18 +11,13 @@ use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::row_number::RowNumber};
 
-use crate::{
-	operator::state_access::batch,
-	window::{
-		accumulator::{CountedAccumulator, WindowAccumulator},
-		engine::{
-			EmitKind, WindowResult, WindowStateKey,
-			tumbling::{
-				PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot,
-			},
-		},
-		span::{WindowAnchor, WindowSpan},
+use crate::window::{
+	accumulator::{CountedAccumulator, WindowAccumulator},
+	engine::{
+		EmitKind, WindowResult, WindowStateKey,
+		tumbling::{PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot},
 	},
+	span::{WindowAnchor, WindowSpan},
 };
 
 impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator>
@@ -84,10 +79,10 @@ where
 			keys.push(state_key);
 		}
 		let batch_time = store.batch_time();
-		let mut session = match keys.is_empty() {
-			true => None,
-			false => Some(batch::<_, WindowSlot<Accumulator>>(store, &keys)?),
-		};
+		let housed = !keys.is_empty();
+		if housed {
+			self.home.open(store, &keys)?;
+		}
 		let mut held: Vec<(usize, WindowSlot<Accumulator>)> = Vec::new();
 
 		for ordered in order {
@@ -103,11 +98,11 @@ where
 			else {
 				continue;
 			};
-			let (Some(session), Some(&slot)) = (session.as_mut(), slots.get(&(group.clone(), span))) else {
+			let Some(&slot) = slots.get(&(group.clone(), span)) else {
 				continue;
 			};
 
-			let mut window = match session.value(slot)? {
+			let mut window = match self.home.load(slot)? {
 				Some(window) => window,
 				None => {
 					self.opened.push((group.clone(), span));
@@ -154,7 +149,7 @@ where
 						held.push((slot, window));
 					}
 					None => {
-						session.set(slot, &window)?;
+						self.home.store(slot, &window)?;
 					}
 				},
 			}
@@ -240,9 +235,7 @@ where
 				window.row = Some(row_number);
 			}
 			let first_time = window.first_time;
-			if let Some(session) = session.as_mut() {
-				session.set(slot, &window)?;
-			}
+			self.home.store(slot, &window)?;
 			results.push(WindowResult {
 				row_number,
 				group: emit.group,
@@ -253,8 +246,8 @@ where
 				first_time: Some(first_time),
 			});
 		}
-		if let Some(session) = session {
-			session.commit(store)?;
+		if housed {
+			self.home.close(store)?;
 		}
 		if !withdrawn.is_empty() {
 			store.remove_row_number_for_group(&withdrawn)?;

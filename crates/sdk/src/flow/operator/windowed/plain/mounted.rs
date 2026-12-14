@@ -8,7 +8,7 @@ use reifydb_core::{
 	metrics::heap::{HeapSize, OperatorSample},
 	operator_with::ApplyWith,
 };
-use reifydb_flow_async::operator::state::seal::domain::SealDomain;
+use reifydb_flow_async::{operator::state::seal::domain::SealDomain, window::engine::tumbling::home::SlotHome};
 use reifydb_value::config::ExtensionParams;
 
 use crate::{
@@ -20,6 +20,7 @@ use crate::{
 		timer::Timer,
 		view::ChangeView,
 		windowed::{
+			guest_as_host::GuestAsHost,
 			member::{fired_member, member_windows, total_drops},
 			operator::{Contribution, Emit, KindSet},
 			plain::{PlainDriver, PlainMember, member::PlainWindow},
@@ -84,7 +85,10 @@ where
 			members,
 		} = self;
 		let (member, timer) = fired_member(A::NAME, members, |member| member.scope, &timer)?;
-		let Some((inserts, updates, removes)) = member.on_timer(aggregator, ctx, timer)? else {
+		let mut home = SlotHome::default();
+		let emitted = member.on_timer(aggregator, ctx, timer, &mut home)?;
+		home.flush(&mut GuestAsHost(ctx))?;
+		let Some((inserts, updates, removes)) = emitted else {
 			return Ok(());
 		};
 		Self::emit_batches(ctx, member.scope.target(), &inserts, &updates, &removes)
@@ -96,14 +100,16 @@ where
 			members,
 		} = self;
 		let mut extracted = None;
+		let mut home = SlotHome::default();
 		for member in members {
 			let Some((inserts, updates, removes)) =
-				member.apply(aggregator, ctx, &change, &mut extracted)?
+				member.apply(aggregator, ctx, &change, &mut extracted, &mut home)?
 			else {
 				continue;
 			};
 			Self::emit_batches(ctx, member.scope.target(), &inserts, &updates, &removes)?;
 		}
+		home.flush(&mut GuestAsHost(ctx))?;
 		Ok(())
 	}
 }

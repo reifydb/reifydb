@@ -78,6 +78,8 @@ impl KeyspaceId {
 
 	pub const DISTINCT_LAYOUT: Self = Self(0x0F);
 
+	pub const WINDOW_CELL: Self = Self(0x10);
+
 	pub const SEAL_LEDGER: Self = Self(0x11);
 
 	pub const JOIN_PUBLISHED: Self = Self(0x12);
@@ -95,6 +97,8 @@ impl KeyspaceId {
 	pub const TUMBLING_SEAL: Self = Self(0x18);
 
 	pub const PARTITIONED_RINGBUFFER_ENTRY: Self = Self(0x19);
+
+	pub const GUEST_WINDOW_CELL: Self = Self(0x1A);
 
 	pub const PARTITIONED_RINGBUFFER_META: Self = Self(0x1B);
 
@@ -151,6 +155,7 @@ impl KeyspaceId {
 			Self::RINGBUFFER_ENTRY => "RINGBUFFER_ENTRY",
 			Self::GATE_VISIBILITY => "GATE_VISIBILITY",
 			Self::DISTINCT_LAYOUT => "DISTINCT_LAYOUT",
+			Self::WINDOW_CELL => "WINDOW_CELL",
 			Self::SEAL_LEDGER => "SEAL_LEDGER",
 			Self::JOIN_PUBLISHED => "JOIN_PUBLISHED",
 			Self::JOIN_PIN => "JOIN_PIN",
@@ -161,6 +166,7 @@ impl KeyspaceId {
 			Self::GUEST_ACCUMULATOR => "GUEST_ACCUMULATOR",
 			Self::TUMBLING_SEAL => "TUMBLING_SEAL",
 			Self::PARTITIONED_RINGBUFFER_ENTRY => "PARTITIONED_RINGBUFFER_ENTRY",
+			Self::GUEST_WINDOW_CELL => "GUEST_WINDOW_CELL",
 			Self::PARTITIONED_RINGBUFFER_META => "PARTITIONED_RINGBUFFER_META",
 			Self::CUSTOM_UNMANAGED => "CUSTOM_UNMANAGED",
 			Self::CUSTOM_MANAGED => "CUSTOM_MANAGED",

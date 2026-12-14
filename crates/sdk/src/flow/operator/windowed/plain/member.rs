@@ -23,7 +23,10 @@ use reifydb_flow_async::{
 			runner::WindowRunner,
 			session::route_session,
 		},
-		engine::{pane::PaneSpans, tumbling::TumblingEngine},
+		engine::{
+			pane::PaneSpans,
+			tumbling::{TumblingEngine, home::SlotHome},
+		},
 		kind::sliding::fits_slide,
 		settings::WindowSettings,
 	},
@@ -190,6 +193,7 @@ where
 		};
 		Ok(Self {
 			scope,
+			state: counted,
 			engine: TumblingEngine::new(window_engine_config(params)),
 			rolling,
 			runner,
@@ -214,12 +218,14 @@ where
 		aggregator: &A,
 		ctx: &mut impl GuestContext,
 		timer: Timer<'_>,
+		home: &mut SlotHome<A::Accumulator>,
 	) -> Result<Option<Emitted<A>>, SdkError> {
 		if self.seal_span.is_none() || !<A::Coord as SealDomain>::arms_timer() {
 			return Ok(None);
 		}
 		let Self {
 			scope,
+			state,
 			engine,
 			rolling,
 			runner,
@@ -238,11 +244,13 @@ where
 			)
 			.map(Some),
 			(TimerKind::Seal, None, true, Some(runner)) => {
-				runner.on_session_timers(engine, store, from_ref(&timer.key), fired)?;
+				home.lend(*state, engine, |engine| {
+					runner.on_session_timers(engine, store, from_ref(&timer.key), fired)
+				})?;
 				Ok(Some((Vec::new(), Vec::new(), Vec::new())))
 			}
 			(kind, None, _, Some(runner)) => {
-				runner.on_timer(engine, store, kind, fired)?;
+				home.lend(*state, engine, |engine| runner.on_timer(engine, store, kind, fired))?;
 				Ok(Some((Vec::new(), Vec::new(), Vec::new())))
 			}
 			(kind, ..) => Err(SdkError::OperatorError(format!(
@@ -259,9 +267,10 @@ where
 		ctx: &mut C,
 		change: &V,
 		extracted: &mut Option<ExtractedDiffs<A>>,
+		home: &mut SlotHome<A::Accumulator>,
 	) -> Result<Option<Emitted<A>>, SdkError> {
 		if self.sessions {
-			return self.apply_session(aggregator, ctx, change).map(Some);
+			return self.apply_session(aggregator, ctx, change, home).map(Some);
 		}
 		if self.rolling.is_some() {
 			return self.apply_rolling(aggregator, ctx, change);
@@ -270,7 +279,7 @@ where
 			Some(diffs) => diffs,
 			None => extracted.insert(SdkRows::new(aggregator, ctx, change).extract()?),
 		};
-		self.apply_tumbling(aggregator, ctx, diffs).map(Some)
+		self.apply_tumbling(aggregator, ctx, diffs, home).map(Some)
 	}
 
 	fn apply_tumbling(
@@ -278,9 +287,11 @@ where
 		aggregator: &A,
 		ctx: &mut impl GuestContext,
 		diffs: &ExtractedDiffs<A>,
+		home: &mut SlotHome<A::Accumulator>,
 	) -> Result<Emitted<A>, SdkError> {
 		let Self {
 			scope,
+			state,
 			engine,
 			runner: Some(runner),
 			settings,
@@ -294,7 +305,9 @@ where
 			return Ok((Vec::new(), Vec::new(), Vec::new()));
 		}
 		let emits = scope.store(ctx, |store| {
-			runner.apply(engine, store, routed, &mut SdkHooks::new(aggregator, settings))
+			home.lend(*state, engine, |engine| {
+				runner.apply(engine, store, routed, &mut SdkHooks::new(aggregator, settings))
+			})
 		})?;
 		Ok(window_emits::<A>(emits))
 	}
@@ -304,9 +317,11 @@ where
 		aggregator: &A,
 		ctx: &mut C,
 		change: &V,
+		home: &mut SlotHome<A::Accumulator>,
 	) -> Result<Emitted<A>, SdkError> {
 		let Self {
 			scope,
+			state,
 			engine,
 			runner: Some(runner),
 			settings,
@@ -320,7 +335,9 @@ where
 			return Ok((Vec::new(), Vec::new(), Vec::new()));
 		}
 		let emits = scope.store(ctx, |store| {
-			runner.apply_session(engine, store, routed, &mut SdkHooks::new(aggregator, settings))
+			home.lend(*state, engine, |engine| {
+				runner.apply_session(engine, store, routed, &mut SdkHooks::new(aggregator, settings))
+			})
 		})?;
 		Ok(window_emits::<A>(emits))
 	}

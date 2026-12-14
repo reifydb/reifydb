@@ -6,7 +6,10 @@ mod mounted;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
-	common::OnEmpty, interface::flow::OperatorCapability, metrics::heap::HeapSize, state::timer::TimerKind,
+	common::OnEmpty,
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	state::timer::TimerKind,
 };
 use reifydb_flow_async::{
 	operator::state::seal::{coord::Coord, domain::SealDomain, ledger::FiredAt},
@@ -48,6 +51,7 @@ type SealSpan<A> = <<A as WindowedOperator>::Coord as SealDomain>::SealSpan;
 
 struct PlainMember<A: Emit> {
 	scope: Scope,
+	state: OperatorId,
 	engine: TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
 	rolling: Option<RollingMode<A>>,
 	runner: Option<WindowRunner<A::Coord>>,

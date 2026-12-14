@@ -79,6 +79,17 @@ pub struct GuestAccumulatorKey {
 	pub slot: Asc<[u8; 16]>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+pub struct WindowCellKey {
+	pub group: Desc<GroupId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+pub struct GuestWindowCellKey {
+	pub group: Desc<GroupId>,
+	pub slot: Asc<[u8; 16]>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accumulator;
 
@@ -304,6 +315,51 @@ impl Keyspace for GuestAccumulator {
 
 	fn join(group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
 		GuestAccumulatorKey {
+			group: Desc(group),
+			slot: suffix,
+		}
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowCell;
+
+impl Keyspace for WindowCell {
+	const ID: KeyspaceId = KeyspaceId::WINDOW_CELL;
+	const NAME: &'static str = "WINDOW_CELL";
+	const RANGE_CACHED: bool = true;
+
+	type GroupedKey = WindowCellKey;
+	type Suffix = ();
+
+	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
+		(key.group.0, ())
+	}
+
+	fn join(group: GroupId, _suffix: Self::Suffix) -> Self::GroupedKey {
+		WindowCellKey {
+			group: Desc(group),
+		}
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuestWindowCell;
+
+impl Keyspace for GuestWindowCell {
+	const ID: KeyspaceId = KeyspaceId::GUEST_WINDOW_CELL;
+	const NAME: &'static str = "GUEST_WINDOW_CELL";
+	const RANGE_CACHED: bool = true;
+
+	type GroupedKey = GuestWindowCellKey;
+	type Suffix = Asc<[u8; 16]>;
+
+	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
+		(key.group.0, key.slot)
+	}
+
+	fn join(group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
+		GuestWindowCellKey {
 			group: Desc(group),
 			slot: suffix,
 		}

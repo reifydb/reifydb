@@ -40,8 +40,8 @@ use crate::{
 				row_ttl::{PartitionedRowTtlArm, PartitionedRowTtlEntry, RowTtlArm, RowTtlEntry},
 				timer::{TimerIndex, TimerWheel},
 				window::{
-					Accumulator, Emit, EngineMeta, GuestAccumulator, RollingMeta, RollingPane,
-					RowIndex, Session, SessionMember, WindowMeta,
+					Accumulator, Emit, EngineMeta, GuestAccumulator, GuestWindowCell, RollingMeta,
+					RollingPane, RowIndex, Session, SessionMember, WindowCell, WindowMeta,
 				},
 			},
 			state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
@@ -149,6 +149,8 @@ catalogue!(
 	SessionMember,
 	WindowMeta,
 	GuestAccumulator,
+	WindowCell,
+	GuestWindowCell,
 	JoinLeft,
 	JoinRight,
 	JoinPublished,
@@ -210,6 +212,8 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::ROW_INDEX
 		| KeyspaceId::WINDOW_META
 		| KeyspaceId::GUEST_ACCUMULATOR
+		| KeyspaceId::WINDOW_CELL
+		| KeyspaceId::GUEST_WINDOW_CELL
 		| KeyspaceId::JOIN_LEFT
 		| KeyspaceId::JOIN_RIGHT => RootSibling::OwnerCleared,
 
