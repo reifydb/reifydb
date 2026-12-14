@@ -215,6 +215,36 @@ fn a_cursor_opened_from_a_readers_hint_starts_where_that_reader_stopped() {
 	assert_eq!(versions(&cursor.next_batch(10).unwrap()), vec![504, 505]);
 }
 
+#[test]
+fn a_bounded_cursor_stops_at_its_end_before_a_record_still_being_written() {
+	// Without the bound, bytes of a write still in flight read as corruption in the middle of the segment.
+	let (fs, partition) = fixture(3);
+	let end = (partition.base(), partition.segment().head());
+	let path = PathBuf::from(DIR).join(log_name(partition.base()));
+	let mut in_flight = record(503, &[7u8; 40]).encode();
+	let last = in_flight.len() - 1;
+	in_flight[last] ^= 0xff;
+	in_flight.extend(record(504, &[8u8; 40]).encode());
+	fs.open_mut(&path).unwrap().pwrite(end.1.as_u64(), &in_flight).unwrap();
+	let unbounded = Cursor::open(&fs, Path::new(DIR), None, None).and_then(|mut cursor| cursor.next_batch(10));
+	assert!(
+		matches!(unbounded, Err(StoreLogError::SegmentCorrupt { offset, .. }) if offset == end.1),
+		"precondition: the bytes past the end must read as corruption to an unbounded cursor"
+	);
+
+	let mut cursor = Cursor::open_bounded(&fs, Path::new(DIR), None, None, Some(end)).unwrap();
+	let read = cursor.next_batch(10);
+	let caught_up = Cursor::open_bounded(&fs, Path::new(DIR), Some(LogVersion::new(502)), None, Some(end))
+		.and_then(|mut cursor| cursor.next_batch(10));
+
+	assert_eq!(read.map(|records| versions(&records)), Ok(vec![500, 501, 502]), "a read must stop at its end");
+	assert_eq!(
+		caught_up.map(|records| versions(&records)),
+		Ok(Vec::new()),
+		"a seek to the last record must not scan past the end either"
+	);
+}
+
 pub(crate) fn drain<F: Filesystem + Open + ReadDir>(fs: &F, dir: &Path) -> Result<Vec<Record>, StoreLogError> {
 	let mut cursor = Cursor::open(fs, dir, None, None)?;
 	let mut out = Vec::new();

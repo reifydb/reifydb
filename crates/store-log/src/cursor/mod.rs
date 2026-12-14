@@ -23,6 +23,7 @@ pub struct Cursor<'a, F: Filesystem> {
 	offset: LogOffset,
 	last: Option<LogVersion>,
 	torn: Option<Torn>,
+	end: Option<(LogVersion, LogOffset)>,
 }
 
 impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
@@ -32,7 +33,20 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 		after: Option<LogVersion>,
 		torn: Option<Torn>,
 	) -> Result<Self, StoreLogError> {
-		let bases = bases_in(fs, dir)?;
+		Self::open_bounded(fs, dir, after, torn, None)
+	}
+
+	pub fn open_bounded(
+		fs: &'a F,
+		dir: &Path,
+		after: Option<LogVersion>,
+		torn: Option<Torn>,
+		end: Option<(LogVersion, LogOffset)>,
+	) -> Result<Self, StoreLogError> {
+		let mut bases = bases_in(fs, dir)?;
+		if let Some((base, _)) = end {
+			bases.retain(|found| *found <= base);
+		}
 		let Some(oldest) = bases.first().copied() else {
 			return Err(StoreLogError::NotFound(dir.to_path_buf()));
 		};
@@ -54,7 +68,8 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 			Err(error) => return Err(error),
 		};
 		let from = torn.filter(|torn| torn.base == bases[at]).map(|torn| torn.from);
-		let (offset, last) = seek(fs, &path, offset_of(&entries, after), after, from)?;
+		let bound = end.filter(|(base, _)| *base == bases[at]).map(|(_, offset)| offset);
+		let (offset, last) = seek(fs, &path, offset_of(&entries, after), after, from, bound)?;
 		Ok(Self {
 			fs,
 			dir: dir.to_path_buf(),
@@ -63,6 +78,7 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 			offset,
 			last,
 			torn,
+			end,
 		})
 	}
 
@@ -71,7 +87,8 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 		while out.len() < max {
 			let path = self.dir.join(log_name(self.bases[self.at]));
 			let from = self.torn.filter(|torn| torn.base == self.bases[self.at]).map(|torn| torn.from);
-			let scan = match scan_upto(self.fs, &path, self.offset, self.last, max - out.len(), from) {
+			let end = self.end.filter(|(base, _)| *base == self.bases[self.at]).map(|(_, offset)| offset);
+			let scan = match scan_upto(self.fs, &path, self.offset, self.last, max - out.len(), from, end) {
 				Ok(scan) => scan,
 				Err(StoreLogError::NotFound(missing)) => return Err(self.reclaimed_or(missing)?),
 				Err(error) => return Err(error),
@@ -84,7 +101,7 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 			match scan.stop {
 				Stop::Limit => continue,
 				Stop::Unwritten | Stop::Eof => {
-					if !self.followed()? {
+					if end.is_some() || !self.followed()? {
 						break;
 					}
 					let len = self.fs.open(&path)?.len()?;
@@ -165,7 +182,7 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 }
 
 fn first_version<F: Filesystem + Open>(fs: &F, path: &Path) -> Result<LogVersion, StoreLogError> {
-	match scan_upto(fs, path, LogOffset::ZERO, None, 1, None)?.records.first() {
+	match scan_upto(fs, path, LogOffset::ZERO, None, 1, None, None)?.records.first() {
 		Some(record) => Ok(record.version),
 		None => Err(StoreLogError::SegmentIncomplete {
 			end: LogOffset::ZERO,
@@ -181,11 +198,12 @@ fn seek<F: Filesystem + Open>(
 	from: LogOffset,
 	after: LogVersion,
 	torn: Option<LogOffset>,
+	end: Option<LogOffset>,
 ) -> Result<(LogOffset, Option<LogVersion>), StoreLogError> {
 	let mut at = from;
 	let mut last = None;
 	loop {
-		let scan = scan_upto(fs, path, at, last, SEEK_BATCH, torn)?;
+		let scan = scan_upto(fs, path, at, last, SEEK_BATCH, torn, end)?;
 		for record in &scan.records {
 			if record.version > after {
 				return Ok((at, last));

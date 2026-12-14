@@ -181,9 +181,11 @@ pub fn scan_upto<F: Open>(
 	after: Option<LogVersion>,
 	limit: usize,
 	torn: Option<LogOffset>,
+	end: Option<LogOffset>,
 ) -> Result<Scan, StoreLogError> {
 	let file = fs.open(path)?;
-	let capacity = ByteSize::from_bytes(file.len()?);
+	let len = file.len()?;
+	let capacity = ByteSize::from_bytes(end.map_or(len, |end| len.min(end.as_u64())));
 	walk(&file, path, capacity, from, after, Some(limit), true, torn)
 }
 

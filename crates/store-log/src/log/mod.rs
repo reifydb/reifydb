@@ -180,15 +180,19 @@ where
 	pub fn cursor(&self, partition: u32, id: &str) -> Result<Cursor<'_, F>, StoreLogError> {
 		let dir = self.dir_of(partition)?;
 		let after = version_of(&self.fs, &dir, id)?;
-		let torn = self.writer(partition)?.read(|partition| partition.torn());
-		Cursor::open(&self.fs, &dir, (after != LogVersion::ZERO).then_some(after), torn)
+		let (torn, end) = self
+			.writer(partition)?
+			.read(|partition| (partition.torn(), (partition.base(), partition.segment().head())));
+		Cursor::open_bounded(&self.fs, &dir, (after != LogVersion::ZERO).then_some(after), torn, Some(end))
 	}
 
 	pub fn read_from(&self, partition: u32, version: LogVersion) -> Result<Cursor<'_, F>, StoreLogError> {
 		let dir = self.dir_of(partition)?;
 		let after = LogVersion::new(version.as_u64().saturating_sub(1));
-		let torn = self.writer(partition)?.read(|partition| partition.torn());
-		Cursor::open(&self.fs, &dir, Some(after), torn)
+		let (torn, end) = self
+			.writer(partition)?
+			.read(|partition| (partition.torn(), (partition.base(), partition.segment().head())));
+		Cursor::open_bounded(&self.fs, &dir, Some(after), torn, Some(end))
 	}
 
 	pub fn readers(&self, partition: u32) -> Result<Vec<(String, LogVersion)>, StoreLogError> {

@@ -138,12 +138,9 @@ fn a_need_set_holds_exactly_the_needs_joined_into_it() {
 #[test]
 fn every_need_set_round_trips_through_its_bits_and_an_unknown_bit_is_refused() {
 	// An unknown bit read as no need would mount an operator without a check it asked for.
-	for needs in [
-		WindowNeeds::NONE,
-		WindowNeeds::PANE,
-		WindowNeeds::CLOSE,
-		WindowNeeds::PANE.and(WindowNeeds::CLOSE),
-	] {
+	for needs in
+		[WindowNeeds::NONE, WindowNeeds::PANE, WindowNeeds::CLOSE, WindowNeeds::PANE.and(WindowNeeds::CLOSE)]
+	{
 		assert_eq!(WindowNeeds::from_u32(needs.to_u32()), Some(needs));
 	}
 	assert_eq!(WindowNeeds::from_u32(1 << 2), None);
