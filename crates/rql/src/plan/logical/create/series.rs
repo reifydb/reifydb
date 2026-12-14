@@ -9,9 +9,7 @@ use reifydb_core::interface::catalog::{
 	ringbuffer::EvictionVisibility,
 	series::{SeriesKey, TimestampPrecision},
 };
-use reifydb_rql_frontend::ast::ast::{
-	column::AstColumnProperty, create_object::AstCreateSeries, create_view::AstTimestampPrecision,
-};
+use reifydb_rql_frontend::ast::ast::{create_object::AstCreateSeries, create_view::AstTimestampPrecision};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
@@ -23,10 +21,7 @@ use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
 		Compiler, LogicalPlan,
-		create::{
-			column_saturation_property, node::CreateSeriesNode, reject_column_default,
-			reject_dictionary_on_decimal, reject_digest_partition_columns,
-		},
+		create::{column::ColumnOwner, node::CreateSeriesNode, reject_digest_partition_columns},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
@@ -45,97 +40,19 @@ impl<'bump> Compiler<'bump> {
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
 			let constraint = convert_data_type_with_constraints(&col.ty)?;
-			let column_type = constraint.get_type();
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();
 			let fragment = Fragment::merge_all([name.clone(), ty_fragment]);
-
-			let mut dictionary_id = None;
-			let mut properties = vec![];
-
-			for property in &col.properties {
-				match property {
-					AstColumnProperty::AutoIncrement => {
-						return Err(TypeError::Ast {
-							kind: AstErrorKind::UnexpectedToken {
-								expected: "a series column without auto_increment"
-									.to_string(),
-							},
-							message: "auto_increment is not supported on series columns"
-								.to_string(),
-							fragment: col.name.to_owned(),
-						}
-						.into());
-					}
-					AstColumnProperty::Dictionary(dict_ident) => {
-						let dict_ns_segments: Vec<&str> = if dict_ident.namespace.is_empty() {
-							series_ns_segments.clone()
-						} else {
-							dict_ident.namespace.iter().map(|n| n.text()).collect()
-						};
-						let dict_name = dict_ident.name.text();
-
-						let Some(namespace) = self
-							.catalog
-							.find_namespace_by_segments(tx, &dict_ns_segments)?
-						else {
-							return Err(CatalogError::NotFound {
-								kind: CatalogObjectKind::Dictionary,
-								namespace: dict_ns_segments.join("::"),
-								name: dict_name.to_string(),
-								fragment: dict_ident.name.to_owned(),
-							}
-							.into());
-						};
-
-						let Some(dictionary) = self.catalog.find_dictionary_by_name(
-							tx,
-							namespace.id(),
-							dict_name,
-						)?
-						else {
-							return Err(CatalogError::NotFound {
-								kind: CatalogObjectKind::Dictionary,
-								namespace: dict_ns_segments.join("::"),
-								name: dict_name.to_string(),
-								fragment: dict_ident.name.to_owned(),
-							}
-							.into());
-						};
-
-						reject_dictionary_on_decimal(
-							col.name.text(),
-							&column_type,
-							col.name.to_owned(),
-						)?;
-
-						if column_type != dictionary.value_type {
-							return Err(CatalogError::DictionaryTypeMismatch {
-								column: col.name.text().to_string(),
-								column_type,
-								dictionary: dict_name.to_string(),
-								dictionary_value_type: dictionary.value_type,
-								fragment: col.name.to_owned(),
-							}
-							.into());
-						}
-
-						dictionary_id = Some(dictionary.id);
-					}
-					AstColumnProperty::Saturation(value) => {
-						properties.push(column_saturation_property(value)?)
-					}
-					AstColumnProperty::Default(value) => return Err(reject_column_default(value)),
-				}
-			}
+			let settings =
+				self.column_settings(tx, &col, constraint, &series_ns_segments, ColumnOwner::Series)?;
 
 			columns.push(SeriesColumnToCreate {
 				name,
 				fragment,
-				constraint,
-				properties,
-				dictionary_id,
+				constraint: settings.constraint,
+				properties: settings.properties,
+				dictionary_id: settings.dictionary_id,
 			});
 		}
 

@@ -8,7 +8,7 @@ use reifydb_catalog::{
 use reifydb_core::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
 use reifydb_rql_frontend::{
 	ast::ast::{
-		column::{AstColumnProperty, AstColumnToCreate},
+		column::AstColumnToCreate,
 		create_view::{AstCreateDeferredView, AstViewStorageKind},
 	},
 	bump::BumpVec,
@@ -17,10 +17,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{
-		constraint::{Constraint, TypeConstraint},
-		value_type::ValueType,
-	},
+	value::{constraint::TypeConstraint, value_type::ValueType},
 };
 
 use crate::{
@@ -29,9 +26,9 @@ use crate::{
 		Compiler, LogicalPlan,
 		create::{
 			check_view_partition,
+			column::ColumnOwner,
 			node::CreateDeferredViewNode,
 			queue::{compile_dispatch, compile_done, compile_retry},
-			reject_dictionary_on_decimal,
 		},
 		reserved::reject_reserved_column_name,
 	},
@@ -145,77 +142,19 @@ impl<'bump> Compiler<'bump> {
 		let mut columns: Vec<ViewColumnToCreate> = vec![];
 		for col in ast_columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let column_name = col.name.text().to_string();
-			let mut constraint = convert_data_type_with_constraints(&col.ty)?;
-			let column_type = constraint.get_type();
+			let constraint = convert_data_type_with_constraints(&col.ty)?;
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();
 			let fragment = Fragment::merge_all([name.clone(), ty_fragment]);
-
-			let mut dictionary_id = None;
-
-			for property in &col.properties {
-				if let AstColumnProperty::Dictionary(dict_ident) = property {
-					let dict_ns_segments: Vec<&str> = if dict_ident.namespace.is_empty() {
-						view_ns_segments.to_vec()
-					} else {
-						dict_ident.namespace.iter().map(|n| n.text()).collect()
-					};
-					let dict_name = dict_ident.name.text();
-
-					let Some(namespace) =
-						self.catalog.find_namespace_by_segments(tx, &dict_ns_segments)?
-					else {
-						return Err(CatalogError::NotFound {
-							kind: CatalogObjectKind::Dictionary,
-							namespace: dict_ns_segments.join("::"),
-							name: dict_name.to_string(),
-							fragment: dict_ident.name.to_owned(),
-						}
-						.into());
-					};
-
-					let Some(dictionary) =
-						self.catalog.find_dictionary_by_name(tx, namespace.id(), dict_name)?
-					else {
-						return Err(CatalogError::NotFound {
-							kind: CatalogObjectKind::Dictionary,
-							namespace: dict_ns_segments.join("::"),
-							name: dict_name.to_string(),
-							fragment: dict_ident.name.to_owned(),
-						}
-						.into());
-					};
-
-					reject_dictionary_on_decimal(&column_name, &column_type, col.name.to_owned())?;
-
-					if column_type != dictionary.value_type {
-						return Err(CatalogError::DictionaryTypeMismatch {
-							column: column_name.clone(),
-							column_type,
-							dictionary: dict_name.to_string(),
-							dictionary_value_type: dictionary.value_type,
-							fragment: col.name.to_owned(),
-						}
-						.into());
-					}
-
-					dictionary_id = Some(dictionary.id);
-
-					constraint = TypeConstraint::with_constraint(
-						constraint.get_type(),
-						Constraint::Dictionary(dictionary.id, dictionary.id_type),
-					)
-					.optional_if(constraint.is_optional());
-				}
-			}
+			let settings =
+				self.column_settings(tx, &col, constraint, view_ns_segments, ColumnOwner::View)?;
 
 			columns.push(ViewColumnToCreate {
 				name,
 				fragment,
-				constraint,
-				dictionary_id,
+				constraint: settings.constraint,
+				dictionary_id: settings.dictionary_id,
 			});
 		}
 

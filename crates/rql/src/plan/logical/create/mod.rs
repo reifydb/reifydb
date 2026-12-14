@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod binding;
+pub(crate) mod column;
 pub mod deferred;
 pub mod dictionary;
 pub mod event;

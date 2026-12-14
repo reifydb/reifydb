@@ -23,6 +23,7 @@ mod cast_target_diagnostics;
 mod closure;
 mod closure_parameter_type_arguments;
 mod closure_value_as_rows;
+mod column_settings;
 mod column_type_parameters;
 mod decimal_mul_scale;
 mod decimal_scale_mix;

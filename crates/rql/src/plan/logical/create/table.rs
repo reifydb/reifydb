@@ -7,27 +7,17 @@ use reifydb_catalog::{
 };
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_frontend::{
-	ast::ast::{
-		column::{AstColumnProperty, AstType},
-		create_object::AstCreateTable,
-	},
+	ast::ast::{column::AstType, create_object::AstCreateTable},
 	bump::BumpFragment,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::constraint::{Constraint, TypeConstraint},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
 use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
 		Compiler, LogicalPlan,
-		create::{
-			column_saturation_property, node::CreateTableNode, reject_column_default,
-			reject_dictionary_on_decimal, reject_digest_partition_columns,
-		},
+		create::{column::ColumnOwner, node::CreateTableNode, reject_digest_partition_columns},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
@@ -45,8 +35,7 @@ impl<'bump> Compiler<'bump> {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let column_name = col.name.text().to_string();
-			let mut constraint = match &col.ty {
+			let constraint = match &col.ty {
 				AstType::Qualified {
 					namespace,
 					name,
@@ -60,94 +49,20 @@ impl<'bump> Compiler<'bump> {
 				},
 				_ => convert_data_type_with_constraints(&col.ty)?,
 			};
-			let column_type = constraint.get_type();
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();
 			let fragment = Fragment::merge_all([name.clone(), ty_fragment]);
-
-			let mut auto_increment = false;
-			let mut dictionary_id = None;
-			let mut properties = vec![];
-
-			for property in &col.properties {
-				match property {
-					AstColumnProperty::AutoIncrement => auto_increment = true,
-					AstColumnProperty::Dictionary(dict_ident) => {
-						let dict_ns_segments: Vec<&str> = if dict_ident.namespace.is_empty() {
-							table_ns_segments.clone()
-						} else {
-							dict_ident.namespace.iter().map(|n| n.text()).collect()
-						};
-						let dict_name = dict_ident.name.text();
-
-						let Some(namespace) = self
-							.catalog
-							.find_namespace_by_segments(tx, &dict_ns_segments)?
-						else {
-							return Err(CatalogError::NotFound {
-								kind: CatalogObjectKind::Dictionary,
-								namespace: dict_ns_segments.join("::"),
-								name: dict_name.to_string(),
-								fragment: dict_ident.name.to_owned(),
-							}
-							.into());
-						};
-
-						let Some(dictionary) = self.catalog.find_dictionary_by_name(
-							tx,
-							namespace.id(),
-							dict_name,
-						)?
-						else {
-							return Err(CatalogError::NotFound {
-								kind: CatalogObjectKind::Dictionary,
-								namespace: dict_ns_segments.join("::"),
-								name: dict_name.to_string(),
-								fragment: dict_ident.name.to_owned(),
-							}
-							.into());
-						};
-
-						reject_dictionary_on_decimal(
-							&column_name,
-							&column_type,
-							col.name.to_owned(),
-						)?;
-
-						if column_type != dictionary.value_type {
-							return Err(CatalogError::DictionaryTypeMismatch {
-								column: column_name.clone(),
-								column_type,
-								dictionary: dict_name.to_string(),
-								dictionary_value_type: dictionary.value_type,
-								fragment: col.name.to_owned(),
-							}
-							.into());
-						}
-
-						dictionary_id = Some(dictionary.id);
-
-						constraint = TypeConstraint::with_constraint(
-							constraint.get_type(),
-							Constraint::Dictionary(dictionary.id, dictionary.id_type),
-						)
-						.optional_if(constraint.is_optional());
-					}
-					AstColumnProperty::Saturation(value) => {
-						properties.push(column_saturation_property(value)?)
-					}
-					AstColumnProperty::Default(value) => return Err(reject_column_default(value)),
-				}
-			}
+			let settings =
+				self.column_settings(tx, &col, constraint, &table_ns_segments, ColumnOwner::Table)?;
 
 			columns.push(TableColumnToCreate {
 				name,
 				fragment,
-				constraint,
-				properties,
-				auto_increment,
-				dictionary_id,
+				constraint: settings.constraint,
+				properties: settings.properties,
+				auto_increment: settings.auto_increment,
+				dictionary_id: settings.dictionary_id,
 			});
 		}
 
