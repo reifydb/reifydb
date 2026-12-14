@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound;
+use std::{
+	collections::{BTreeMap, BTreeSet},
+	mem::{self, size_of},
+	ops::Bound,
+};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
@@ -671,6 +675,113 @@ fn a_tombstone_replaced_before_the_flush_is_not_counted_at_settle() {
 	bucket.settle_flushing();
 
 	assert_eq!(bucket.tombstone_len(), 1);
+}
+
+#[test]
+fn erasing_a_row_keeps_the_later_rows_overwrites_on_their_own_key() {
+	// without moving the last row's position, its next overwrite lands on another key or past the end.
+	let seven = GroupId::hashed(Hash128(7));
+	let nine = GroupId::hashed(Hash128(9));
+	let mut bucket = bucket();
+	bucket.record_fresh(seven, suffix(1), Some(row("gone")));
+	bucket.record_fresh(seven, suffix(2), Some(row("kept")));
+	bucket.record_fresh(nine, suffix(3), Some(row("old")));
+	assert!(bucket.erase(seven, &suffix(1)));
+	bucket.record(nine, suffix(3), Some(row("new")));
+	assert_eq!(bucket.dirty_len(), 2);
+
+	let mut expected = vec![staged_row(seven, 2, Some("kept")), staged_row(nine, 3, Some("new"))];
+	expected.sort();
+	assert_eq!(stage_rows(&mut bucket), expected);
+}
+
+#[test]
+fn a_group_written_before_a_flush_can_be_forgotten_after_it() {
+	// a dirty count that survives its flush must never pin the group, otherwise its memory is never released.
+	let seven = GroupId::hashed(Hash128(7));
+	let mut bucket = bucket();
+	bucket.record(seven, suffix(1), Some(row("one")));
+	bucket.record(seven, suffix(2), Some(row("two")));
+	assert_eq!(bucket.forget_group(seven).0, 0, "a dirty group must never be forgotten");
+
+	assert_eq!(stage_rows(&mut bucket).len(), 2);
+	bucket.settle_flushing();
+	bucket.record(seven, suffix(1), Some(row("again")));
+	assert_eq!(bucket.forget_group(seven).0, 0, "a group rewritten after its flush is dirty again");
+
+	assert_eq!(stage_rows(&mut bucket).len(), 1);
+	bucket.settle_flushing();
+	assert_eq!(bucket.forget_group(seven).0, 2);
+	assert!(bucket.is_empty());
+}
+
+#[test]
+fn every_flush_stages_exactly_the_last_write_of_each_dirty_row() {
+	// a row staged under the wrong key, twice, stale or out of order reaches the device and stays wrong there.
+	let mut bucket = bucket();
+	let mut model: BTreeMap<(GroupId, Vec<u8>), Option<Vec<u8>>> = BTreeMap::new();
+	let mut state = 0xD1B5_4A32_D192_ED03u64;
+	let mut roll = |bound: u64| {
+		state ^= state << 13;
+		state ^= state >> 7;
+		state ^= state << 17;
+		state % bound
+	};
+	let (mut erased, mut flushed, mut overwritten) = (0usize, 0usize, 0usize);
+	for step in 0..20_000 {
+		let group = GroupId::hashed(Hash128(roll(5) as u128));
+		let key = suffix(roll(10));
+		let address = (group, key.to_suffix_bytes().to_vec());
+		match roll(100) {
+			0..=49 => {
+				let body = format!("{step}");
+				match bucket.get(group, &key).is_some() {
+					true => bucket.record(group, key, Some(row(&body))),
+					false => bucket.record_fresh(group, key, Some(row(&body))),
+				}
+				overwritten += usize::from(model.insert(address, Some(body.into_bytes())).is_some());
+			}
+			50..=64 => {
+				bucket.record(group, key, None);
+				model.insert(address, None);
+			}
+			65..=94 => {
+				if bucket.erase(group, &key) {
+					assert!(
+						model.remove(&address).is_some(),
+						"erased a row that was not dirty at {step}"
+					);
+					erased += 1;
+				}
+			}
+			_ => {
+				let expected: Vec<StagedRow> =
+					mem::take(&mut model).into_iter().map(|((g, k), post)| (g, k, post)).collect();
+				flushed += expected.len();
+				assert_eq!(
+					stage_rows(&mut bucket),
+					expected,
+					"the flush at step {step} staged wrong rows"
+				);
+				bucket.settle_flushing();
+				for n in 0..5 {
+					bucket.forget_group(GroupId::hashed(Hash128(n)));
+				}
+			}
+		}
+		let groups: BTreeSet<GroupId> = model.keys().map(|(group, _)| *group).collect();
+		let bytes: usize = model.values().flatten().map(Vec::len).sum();
+		let per_row = size_of::<Asc<RowNumber>>();
+		assert_eq!(bucket.dirty_len(), model.len(), "the dirty count drifted at step {step}");
+		assert_eq!(
+			bucket.dirty_footprint(),
+			ByteSize::from_bytes(
+				(bytes + model.len() * per_row + groups.len() * size_of::<GroupId>()) as u64
+			),
+			"the dirty bytes drifted at step {step}"
+		);
+	}
+	assert!(erased > 100 && flushed > 100 && overwritten > 100, "a path that never ran proves nothing");
 }
 
 #[test]

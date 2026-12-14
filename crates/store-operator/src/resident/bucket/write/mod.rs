@@ -22,7 +22,7 @@ use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
 
 use crate::resident::bucket::{
 	FrozenRows,
-	write::partition::{FrozenBucket, Partition, PendingRows},
+	write::partition::{FrozenBucket, Partition, PendingRow},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +67,7 @@ impl Generations {
 pub struct WriteEntry {
 	pub post: Option<EncodedPodRow>,
 	generation: u32,
+	slot: usize,
 	never: bool,
 	referenced: AtomicBool,
 }
@@ -76,6 +77,7 @@ impl Clone for WriteEntry {
 		Self {
 			post: self.post.clone(),
 			generation: self.generation,
+			slot: self.slot,
 			never: self.never,
 			referenced: AtomicBool::new(self.referenced.load(Ordering::Relaxed)),
 		}
@@ -91,10 +93,11 @@ impl PartialEq for WriteEntry {
 impl Eq for WriteEntry {}
 
 impl WriteEntry {
-	fn new(post: Option<EncodedPodRow>, generation: u32, never: bool) -> Self {
+	fn new(post: Option<EncodedPodRow>, generation: u32, slot: usize, never: bool) -> Self {
 		Self {
 			post,
 			generation,
+			slot,
 			never,
 			referenced: AtomicBool::new(true),
 		}
@@ -123,11 +126,11 @@ pub struct StandardBucket<K: Keyspace> {
 	bytes: ByteSize,
 	entries: usize,
 	tombstones: usize,
-	pending: PendingRows<K>,
+	pending: Vec<PendingRow<K>>,
 	pending_tombstones: usize,
 	frozen_tombstones: usize,
 	dirty_bytes: ByteSize,
-	dirty_groups: BTreeMap<GroupId, usize>,
+	dirty_groups: usize,
 	active_generation: u32,
 	frozen_generation: u32,
 	settled_generation: u32,
@@ -142,11 +145,11 @@ impl<K: Keyspace> StandardBucket<K> {
 			bytes: ByteSize::ZERO,
 			entries: 0,
 			tombstones: 0,
-			pending: BTreeMap::new(),
+			pending: Vec::new(),
 			pending_tombstones: 0,
 			frozen_tombstones: 0,
 			dirty_bytes: ByteSize::ZERO,
-			dirty_groups: BTreeMap::new(),
+			dirty_groups: 0,
 			active_generation: 1,
 			frozen_generation: 0,
 			settled_generation: 0,
@@ -198,7 +201,7 @@ impl<K: Keyspace> StandardBucket<K> {
 	}
 
 	pub fn dirty_footprint(&self) -> ByteSize {
-		self.dirty_bytes.saturating_add(Self::group_bytes() * self.dirty_groups.len() as u64)
+		self.dirty_bytes.saturating_add(Self::group_bytes() * self.dirty_groups as u64)
 	}
 
 	pub fn freeze(&mut self) -> Option<(Box<dyn FrozenRows>, usize, ByteSize)> {
@@ -215,7 +218,7 @@ impl<K: Keyspace> StandardBucket<K> {
 		let count = self.pending.len();
 		let bytes = self.dirty_footprint();
 		let rows = mem::take(&mut self.pending);
-		let groups = mem::take(&mut self.dirty_groups);
+		self.dirty_groups = 0;
 		self.frozen_tombstones = mem::take(&mut self.pending_tombstones);
 		self.dirty_bytes = ByteSize::ZERO;
 		self.frozen_generation = self.active_generation;
@@ -223,7 +226,6 @@ impl<K: Keyspace> StandardBucket<K> {
 		Some((
 			Box::new(FrozenBucket::<K> {
 				rows,
-				_groups: groups,
 			}),
 			count,
 			bytes,
@@ -324,7 +326,7 @@ impl<K: Keyspace> StandardBucket<K> {
 	}
 
 	pub fn forget_group(&mut self, group: GroupId) -> (usize, usize, ByteSize) {
-		if self.dirty_groups.contains_key(&group) {
+		if self.partitions.get(&group).is_some_and(|partition| partition.is_dirty(self.active_generation)) {
 			return (0, 0, ByteSize::ZERO);
 		}
 		let generations = self.generations();

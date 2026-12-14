@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::btree_map::Entry;
+use std::{collections::btree_map::Entry, mem};
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::key::operator::{state::group::GroupId, traits::Keyspace};
 use reifydb_value::byte_size::ByteSize;
 
-use crate::resident::bucket::write::{Staged, StandardBucket, WriteEntry, partition::Partition};
+use crate::resident::bucket::write::{
+	Staged, StandardBucket, WriteEntry,
+	partition::{Partition, PendingRow},
+};
 
 impl<K: Keyspace> StandardBucket<K> {
 	pub fn record(&mut self, group: GroupId, suffix: K::Suffix, post: Option<EncodedPodRow>) {
@@ -32,7 +35,8 @@ impl<K: Keyspace> StandardBucket<K> {
 			true => (&mut partition.live, &mut partition.deleted),
 			false => (&mut partition.deleted, &mut partition.live),
 		};
-		let mut dirtied = false;
+		let appended = self.pending.len();
+		let mut slot = appended;
 		let mut uncharge = ByteSize::ZERO;
 		let outgoing = match target.get_mut(&suffix) {
 			Some(entry) => {
@@ -41,8 +45,9 @@ impl<K: Keyspace> StandardBucket<K> {
 				match staged.is_dirty() {
 					true => {
 						uncharge = outgoing.saturating_add(Self::suffix_bytes());
+						slot = entry.slot;
 					}
-					false => dirtied = true,
+					false => entry.slot = slot,
 				}
 				if tombstone {
 					match staged {
@@ -60,12 +65,9 @@ impl<K: Keyspace> StandardBucket<K> {
 			None => match other.remove(&suffix) {
 				Some(moved) => {
 					let staged = generations.staged(&moved);
-					match staged.is_dirty() {
-						true => {
-							uncharge =
-								moved.row_bytes().saturating_add(Self::suffix_bytes());
-						}
-						false => dirtied = true,
+					if staged.is_dirty() {
+						uncharge = moved.row_bytes().saturating_add(Self::suffix_bytes());
+						slot = moved.slot;
 					}
 					if !tombstone {
 						match staged {
@@ -76,23 +78,36 @@ impl<K: Keyspace> StandardBucket<K> {
 					}
 					target.insert(
 						suffix.clone(),
-						WriteEntry::new(post.clone(), active, staged.is_collapsible()),
+						WriteEntry::new(post.clone(), active, slot, staged.is_collapsible()),
 					);
 					moved.row_bytes()
 				}
 				None => {
-					target.insert(suffix.clone(), WriteEntry::new(post.clone(), active, fresh));
+					target.insert(
+						suffix.clone(),
+						WriteEntry::new(post.clone(), active, slot, fresh),
+					);
 					self.bytes = self.bytes.saturating_add(Self::suffix_bytes());
 					self.entries += 1;
-					dirtied = true;
 					ByteSize::ZERO
 				}
 			},
 		};
-		if dirtied {
-			*self.dirty_groups.entry(group).or_insert(0) += 1;
+		let dirtied = slot == appended;
+		if dirtied && partition.add_dirty(active) {
+			self.dirty_groups += 1;
 		}
-		let replaced = self.pending.insert((group, suffix), post);
+		let replaced = match dirtied {
+			true => {
+				self.pending.push(PendingRow {
+					group,
+					suffix,
+					post,
+				});
+				None
+			}
+			false => Some(mem::replace(&mut self.pending[slot].post, post)),
+		};
 		match (tombstone, matches!(replaced, Some(None))) {
 			(true, false) => self.pending_tombstones += 1,
 			(false, true) => self.pending_tombstones -= 1,
@@ -107,6 +122,7 @@ impl<K: Keyspace> StandardBucket<K> {
 
 	pub fn erase(&mut self, group: GroupId, suffix: &K::Suffix) -> bool {
 		let generations = self.generations();
+		let active = self.active_generation;
 		let Some(partition) = self.partitions.get_mut(&group) else {
 			return false;
 		};
@@ -118,13 +134,8 @@ impl<K: Keyspace> StandardBucket<K> {
 			None => partition.deleted.remove(suffix).expect("the entry was just observed"),
 		};
 		self.entries -= 1;
-		if matches!(self.pending.remove(&(group, suffix.clone())), Some(None)) {
-			self.pending_tombstones -= 1;
-		}
-		let remaining = self.dirty_groups.get_mut(&group).expect("a dirty row keeps its group counted");
-		*remaining -= 1;
-		if *remaining == 0 {
-			self.dirty_groups.remove(&group);
+		if partition.remove_dirty(active) {
+			self.dirty_groups -= 1;
 		}
 		self.dirty_bytes =
 			self.dirty_bytes.saturating_sub(Self::suffix_bytes()).saturating_sub(entry.row_bytes());
@@ -133,6 +144,21 @@ impl<K: Keyspace> StandardBucket<K> {
 			self.partitions.remove(&group);
 			self.bytes = self.bytes.saturating_sub(Self::group_bytes());
 		}
+		self.unstage(entry.slot);
 		true
+	}
+
+	fn unstage(&mut self, slot: usize) {
+		if self.pending.swap_remove(slot).post.is_none() {
+			self.pending_tombstones -= 1;
+		}
+		let Some(moved) = self.pending.get(slot) else {
+			return;
+		};
+		self.partitions
+			.get_mut(&moved.group)
+			.and_then(|partition| partition.get_mut(&moved.suffix))
+			.expect("a pending row keeps its entry resident")
+			.slot = slot;
 	}
 }

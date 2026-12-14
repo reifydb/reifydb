@@ -37,7 +37,7 @@ use reifydb_core::{
 	util::{bloom::hash_item, budget::MemoryBudget},
 };
 use reifydb_filter::adaptive::{AdaptiveKeyFilter, FilterMetrics};
-use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 #[cfg(reifydb_assertions)]
 use reifydb_value::reifydb_assertions;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
@@ -181,7 +181,7 @@ pub struct Shared {
 	slot_count: AtomicU64,
 	global: Mutex<GlobalInner>,
 	drops_outstanding: AtomicBool,
-	drain: Mutex<()>,
+	drain: RwLock<()>,
 	flusher: Mutex<()>,
 	sinks: OnceLock<OperatorSinks>,
 	budget: Arc<MemoryBudget>,

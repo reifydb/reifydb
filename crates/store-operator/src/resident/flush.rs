@@ -15,7 +15,9 @@ use reifydb_core::{
 	},
 	state::typed::SuffixBytes,
 };
+#[cfg(reifydb_assertions)]
 use reifydb_runtime::sync::mutex::MutexGuard;
+use reifydb_runtime::sync::rwlock::{RwLockReadGuard, RwLockWriteGuard};
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
 use tracing::instrument;
 
@@ -37,8 +39,12 @@ use crate::{
 
 impl Resident {
 	#[instrument(name = "store::operator::resident::flush_acquire", level = "debug", skip_all)]
-	pub fn flush_guard(&self) -> MutexGuard<'_, ()> {
-		self.shared.drain.lock()
+	pub fn flush_guard(&self) -> RwLockWriteGuard<'_, ()> {
+		self.shared.drain.write()
+	}
+
+	pub fn apply_guard(&self) -> RwLockReadGuard<'_, ()> {
+		self.shared.drain.read()
 	}
 
 	#[cfg(any(test, feature = "testing"))]

@@ -13,7 +13,7 @@ use std::{
 use dashmap::DashMap;
 use reifydb_core::{interface::catalog::flow::OperatorId, util::budget::MemoryBudget};
 use reifydb_filter::adaptive::AdaptiveKeyFilter;
-use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 use reifydb_value::byte_size::ByteSize;
 
 use crate::{
@@ -31,7 +31,7 @@ impl Shared {
 			slot_count: AtomicU64::new(0),
 			global: Mutex::new(GlobalInner::default()),
 			drops_outstanding: AtomicBool::new(false),
-			drain: Mutex::new(()),
+			drain: RwLock::new(()),
 			flusher: Mutex::new(()),
 			sinks: OnceLock::new(),
 			budget: Arc::new(MemoryBudget::new(limits.budget)),

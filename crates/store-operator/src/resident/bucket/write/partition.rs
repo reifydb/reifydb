@@ -17,6 +17,8 @@ use crate::{
 pub(crate) struct Partition<K: Keyspace> {
 	pub(crate) live: BTreeMap<K::Suffix, WriteEntry>,
 	pub(crate) deleted: BTreeMap<K::Suffix, WriteEntry>,
+	dirty: usize,
+	dirty_generation: u32,
 }
 
 impl<K: Keyspace> Partition<K> {
@@ -24,7 +26,29 @@ impl<K: Keyspace> Partition<K> {
 		Self {
 			live: BTreeMap::new(),
 			deleted: BTreeMap::new(),
+			dirty: 0,
+			dirty_generation: 0,
 		}
+	}
+
+	pub(crate) fn is_dirty(&self, active: u32) -> bool {
+		self.dirty_generation == active && self.dirty > 0
+	}
+
+	pub(crate) fn add_dirty(&mut self, active: u32) -> bool {
+		let first = !self.is_dirty(active);
+		if first {
+			self.dirty = 0;
+			self.dirty_generation = active;
+		}
+		self.dirty += 1;
+		first
+	}
+
+	pub(crate) fn remove_dirty(&mut self, active: u32) -> bool {
+		assert!(self.is_dirty(active), "a dirty row keeps its group counted");
+		self.dirty -= 1;
+		self.dirty == 0
 	}
 
 	pub(crate) fn is_empty(&self) -> bool {
@@ -35,6 +59,13 @@ impl<K: Keyspace> Partition<K> {
 		match self.live.get(suffix) {
 			Some(entry) => Some(entry),
 			None => self.deleted.get(suffix),
+		}
+	}
+
+	pub(crate) fn get_mut(&mut self, suffix: &K::Suffix) -> Option<&mut WriteEntry> {
+		match self.live.get_mut(suffix) {
+			Some(entry) => Some(entry),
+			None => self.deleted.get_mut(suffix),
 		}
 	}
 
@@ -123,17 +154,22 @@ impl<'a, S: Ord + 'a, I: Iterator<Item = (&'a S, &'a WriteEntry)>> Iterator for 
 	}
 }
 
-pub(crate) type PendingRows<K> = BTreeMap<(GroupId, <K as Keyspace>::Suffix), Option<EncodedPodRow>>;
+pub(crate) struct PendingRow<K: Keyspace> {
+	pub(crate) group: GroupId,
+	pub(crate) suffix: K::Suffix,
+	pub(crate) post: Option<EncodedPodRow>,
+}
 
 pub(crate) struct FrozenBucket<K: Keyspace> {
-	pub(crate) rows: PendingRows<K>,
-	pub(crate) _groups: BTreeMap<GroupId, usize>,
+	pub(crate) rows: Vec<PendingRow<K>>,
 }
 
 impl<K: Keyspace> FrozenRows for FrozenBucket<K> {
 	fn for_each(&self, visit: &mut dyn FnMut(GroupId, &[u8], &Option<EncodedPodRow>)) {
-		for ((group, suffix), post) in &self.rows {
-			visit(*group, &suffix.to_suffix_bytes(), post);
+		let mut ordered: Vec<&PendingRow<K>> = self.rows.iter().collect();
+		ordered.sort_by(|left, right| (left.group, &left.suffix).cmp(&(right.group, &right.suffix)));
+		for row in ordered {
+			visit(row.group, &row.suffix.to_suffix_bytes(), &row.post);
 		}
 	}
 }

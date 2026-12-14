@@ -43,7 +43,7 @@ impl StandardOperatorStore {
 			verify_group_scope(writes);
 		}
 		{
-			let _flushing = self.resident.flush_guard();
+			let _applying = self.resident.apply_guard();
 			self.check_checkpoints(checkpoints)?;
 			self.resident.apply_batch_with_checkpoints(writes, checkpoints, checkpoint_deletes, lsn);
 			#[cfg(test)]
