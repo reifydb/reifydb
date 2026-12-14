@@ -176,6 +176,13 @@ impl AdminTransaction {
 	}
 
 	#[inline]
+	pub fn mark_read(&mut self, key: &TaggedKey) -> Result<(), ValueError> {
+		self.check_active()?;
+		self.cmd.as_mut().unwrap().mark_read(key);
+		Ok(())
+	}
+
+	#[inline]
 	pub fn mark_range(&mut self, range: TaggedKeyBoundRange) -> Result<(), ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().mark_range(range);

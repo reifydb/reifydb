@@ -8,6 +8,7 @@ use reifydb_core::{
 		change::CatalogTrackBindingChangeOperations,
 		id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
 	},
+	key::procedure::ProcedureKey,
 };
 use reifydb_transaction::{
 	change::TransactionalBindingChanges,
@@ -348,6 +349,7 @@ impl Catalog {
 			}
 		}
 
+		txn.mark_read(&ProcedureKey::new(to_create.procedure).into())?;
 		let binding = CatalogStore::create_binding(txn, to_create.into())?;
 		txn.track_binding_created(binding.clone())?;
 		Ok(binding)

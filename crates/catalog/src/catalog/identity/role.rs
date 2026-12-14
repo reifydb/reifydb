@@ -3,9 +3,12 @@
 
 use std::collections::HashSet;
 
-use reifydb_core::interface::catalog::{
-	change::{CatalogTrackGrantedRoleChangeOperations, CatalogTrackRoleChangeOperations},
-	identity::{GrantedRole, Role, RoleId},
+use reifydb_core::{
+	interface::catalog::{
+		change::{CatalogTrackGrantedRoleChangeOperations, CatalogTrackRoleChangeOperations},
+		identity::{GrantedRole, Role, RoleId},
+	},
+	key::identity::{GrantedRoleKey, IdentityKey, RoleKey},
 };
 use reifydb_transaction::{
 	change::{TransactionalGrantedRoleChanges, TransactionalRoleChanges},
@@ -125,10 +128,23 @@ impl Catalog {
 		txn: &mut AdminTransaction,
 		identity: IdentityId,
 		role_id: RoleId,
-	) -> Result<GrantedRole, ValueError> {
+	) -> Result<bool, ValueError> {
+		if Self::is_role_granted(txn, identity, role_id)? {
+			return Ok(false);
+		}
+		txn.mark_read(&IdentityKey::new(identity).into())?;
+		txn.mark_read(&RoleKey::new(role_id).into())?;
 		let ir = CatalogStore::grant_role(txn, identity, role_id)?;
-		txn.track_granted_role_created(ir.clone())?;
-		Ok(ir)
+		txn.track_granted_role_created(ir)?;
+		Ok(true)
+	}
+
+	fn is_role_granted(
+		txn: &mut AdminTransaction,
+		identity: IdentityId,
+		role_id: RoleId,
+	) -> Result<bool, ValueError> {
+		Ok(txn.contains(&[GrantedRoleKey::new(identity, role_id).into()])? == [true])
 	}
 
 	#[instrument(name = "catalog::identity::revoke_role", level = "debug", skip(self, txn))]
@@ -137,14 +153,17 @@ impl Catalog {
 		txn: &mut AdminTransaction,
 		identity: IdentityId,
 		role_id: RoleId,
-	) -> Result<(), ValueError> {
+	) -> Result<bool, ValueError> {
+		if !Self::is_role_granted(txn, identity, role_id)? {
+			return Ok(false);
+		}
 		let ir = GrantedRole {
 			identity,
 			role_id,
 		};
 		CatalogStore::revoke_role(txn, identity, role_id)?;
 		txn.track_granted_role_deleted(ir)?;
-		Ok(())
+		Ok(true)
 	}
 
 	#[instrument(name = "catalog::identity::find_role_names_for_identity", level = "trace", skip(self, txn))]

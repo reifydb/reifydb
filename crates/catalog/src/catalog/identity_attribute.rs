@@ -3,9 +3,15 @@
 
 use std::collections::HashSet;
 
-use reifydb_core::interface::catalog::{
-	change::{CatalogTrackIdentityAttributeChangeOperations, CatalogTrackIdentityAttributeValueChangeOperations},
-	identity::{IdentityAttribute, IdentityAttributeId, IdentityAttributeValue},
+use reifydb_core::{
+	interface::catalog::{
+		change::{
+			CatalogTrackIdentityAttributeChangeOperations,
+			CatalogTrackIdentityAttributeValueChangeOperations,
+		},
+		identity::{IdentityAttribute, IdentityAttributeId, IdentityAttributeValue},
+	},
+	key::identity::{IdentityAttributeKey, IdentityKey},
 };
 use reifydb_transaction::{
 	change::{TransactionalIdentityAttributeChanges, TransactionalIdentityAttributeValueChanges},
@@ -223,6 +229,8 @@ impl Catalog {
 			}
 			.into());
 		}
+		txn.mark_read(&IdentityKey::new(identity).into())?;
+		txn.mark_read(&IdentityAttributeKey::new(attribute.id).into())?;
 		let value = CatalogStore::set_identity_attribute_value(txn, identity, attribute.id, value)?;
 		txn.track_identity_attribute_value_created(value.clone())?;
 		Ok(value)

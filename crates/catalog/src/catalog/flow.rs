@@ -252,6 +252,7 @@ impl Catalog {
 			NameKind::Flow,
 			to_create.allowed,
 		)?;
+		self.rely_on_flow_sources(txn, &dag)?;
 		let flow = CatalogStore::create_flow(txn, dag.id(), to_create.into())?;
 		for (_, node) in dag.graph.nodes() {
 			CatalogStore::create_operator(txn, flow.id, node)?;

@@ -42,6 +42,7 @@ impl TransactionalCatalogChanges {
 			view: Vec::new(),
 			windowed_view_group: Vec::new(),
 			row_settings: Vec::new(),
+			row_shape: Vec::new(),
 			primary_key: Vec::new(),
 			log: Vec::new(),
 		}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::RevokeNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -19,7 +20,15 @@ pub(crate) fn revoke(
 	let role = services.catalog.get_role_by_name(&mut Transaction::Admin(&mut *txn), role_name)?;
 	let identity = services.catalog.get_identity_by_name(&mut Transaction::Admin(&mut *txn), user_name)?;
 
-	services.catalog.revoke_role(txn, identity.id, role.id)?;
+	if !services.catalog.revoke_role(txn, identity.id, role.id)? {
+		return Err(CatalogError::NotFound {
+			kind: CatalogObjectKind::Grant,
+			namespace: user_name.to_string(),
+			name: role_name.to_string(),
+			fragment: plan.role.clone(),
+		}
+		.into());
+	}
 
 	result_rows(
 		&["role", "identity", "revoked"],

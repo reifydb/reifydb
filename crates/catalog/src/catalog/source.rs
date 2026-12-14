@@ -161,6 +161,7 @@ impl Catalog {
 		to_create: SourceToCreate,
 	) -> Result<Source, ValueError> {
 		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Source)?;
+		self.rely_on_object_named(txn, to_create.target_namespace, &to_create.target_name)?;
 		let source = CatalogStore::create_source(txn, to_create.into())?;
 		txn.track_source_created(source.clone())?;
 		Ok(source)

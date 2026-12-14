@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_core::{
 	interface::catalog::{
 		authentication::{Authentication, AuthenticationId},
@@ -386,6 +386,8 @@ pub struct TransactionalCatalogChanges {
 	pub windowed_view_group: Vec<Change<WindowedViewGroup>>,
 
 	pub row_settings: Vec<Change<(StorageId, RowSettings)>>,
+
+	pub row_shape: Vec<RowShape>,
 
 	pub primary_key: Vec<Change<(ObjectId, PrimaryKey)>>,
 

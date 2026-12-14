@@ -8,6 +8,7 @@ use reifydb_core::{
 		id::{object::NamespaceId, routine::ProcedureId},
 		procedure::{Procedure, ProcedureParam, RqlTrigger, RunAs},
 	},
+	key::catalog::{handler::BindingKey, object::SumTypeKey},
 };
 use reifydb_transaction::{
 	change::TransactionalProcedureChanges,
@@ -259,6 +260,9 @@ impl Catalog {
 			NameKind::Procedure,
 		)?;
 		let procedure = CatalogStore::create_procedure(txn, to_create)?;
+		if let Some(variant) = procedure.event_variant() {
+			txn.mark_read(&SumTypeKey::new(variant.sumtype_id).into())?;
+		}
 		txn.track_procedure_created(procedure.clone())?;
 		Ok(procedure)
 	}
@@ -279,6 +283,7 @@ impl Catalog {
 			}
 			.into());
 		}
+		txn.mark_range(BindingKey::full_scan())?;
 		CatalogStore::drop_procedure(txn, id)?;
 		txn.track_procedure_deleted(pre)?;
 		Ok(())

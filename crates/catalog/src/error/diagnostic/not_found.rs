@@ -147,10 +147,18 @@ pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String
 				"credential",
 				"ensure the user has a credential for this method or create it first using `CREATE AUTHENTICATION`".to_string(),
 			),
+			CatalogObjectKind::Grant => (
+				"CA_147",
+				"grant",
+				"list the roles of the user in `system::granted_roles`, or grant the role first using `GRANT`".to_string(),
+			),
 		};
 	let message = match kind {
 		CatalogObjectKind::Namespace => {
 			format!("{} `{}` not found", kind_str, namespace)
+		}
+		CatalogObjectKind::Grant => {
+			format!("{} `{}` to `{}` not found", kind_str, name, namespace)
 		}
 		CatalogObjectKind::Migration
 		| CatalogObjectKind::IdentityAttribute

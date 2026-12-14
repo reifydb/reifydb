@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::RowShape;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -226,6 +227,10 @@ pub trait CatalogTrackWindowedViewGroupChangeOperations {
 	fn track_windowed_view_group_deleted(&mut self, group: WindowedViewGroup) -> Result<(), ValueError>;
 }
 
+pub trait CatalogTrackRowShapeChangeOperations {
+	fn track_row_shape_created(&mut self, shape: RowShape) -> Result<(), ValueError>;
+}
+
 pub trait CatalogTrackRowSettingsChangeOperations {
 	fn track_row_settings_created(&mut self, storage: StorageId, settings: RowSettings) -> Result<(), ValueError>;
 	fn track_row_settings_deleted(&mut self, storage: StorageId, settings: RowSettings) -> Result<(), ValueError>;
@@ -263,5 +268,6 @@ pub trait CatalogTrackChangeOperations:
 	+ CatalogTrackWindowedViewGroupChangeOperations
 	+ CatalogTrackConfigChangeOperations
 	+ CatalogTrackRowSettingsChangeOperations
+	+ CatalogTrackRowShapeChangeOperations
 {
 }

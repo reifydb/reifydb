@@ -139,6 +139,7 @@ impl Catalog {
 	#[instrument(name = "catalog::sink::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_sink(&self, txn: &mut AdminTransaction, to_create: SinkToCreate) -> Result<Sink, ValueError> {
 		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Sink)?;
+		self.rely_on_object_named(txn, to_create.source_namespace, &to_create.source_name)?;
 		let sink = CatalogStore::create_sink(txn, to_create.into())?;
 		txn.track_sink_created(sink.clone())?;
 		Ok(sink)

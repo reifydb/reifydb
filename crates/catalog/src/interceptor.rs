@@ -22,6 +22,10 @@ impl PrePublishInterceptor for CatalogCacheInterceptor {
 	fn intercept(&self, ctx: &mut PrePublishContext<'_>) -> Result<(), ValueError> {
 		let version = ctx.version;
 
+		for shape in &ctx.changes.row_shape {
+			self.catalog.set_row_shape(shape.clone());
+		}
+
 		for change in &ctx.changes.namespace {
 			let id = change
 				.post

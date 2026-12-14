@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_codec::{
 	constraint::decode_type_constraint_info,
 	reader::Reader,
@@ -11,7 +13,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	error::diagnostic::internal::internal,
-	interface::catalog::column::Column,
+	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column},
 	key::row::meta::{RowShapeFieldKey, RowShapeKey},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -52,15 +54,37 @@ impl Catalog {
 		}
 
 		if let Some(stored_shape) = find_row_shape_by_fingerprint(txn, fingerprint)? {
-			self.cache.set_row_shape(stored_shape.clone());
+			self.cache_committed_row_shape(txn, &stored_shape)?;
 			return Ok(stored_shape);
 		}
 
 		create_row_shape(txn, &shape)?;
-
-		self.cache.set_row_shape(shape.clone());
-
+		match txn.reborrow() {
+			Transaction::Admin(admin) => admin.track_row_shape_created(shape.clone())?,
+			Transaction::Test(test) => test.inner.track_row_shape_created(shape.clone())?,
+			Transaction::Command(_) | Transaction::Query(_) => {}
+		}
 		Ok(shape)
+	}
+
+	pub fn list_row_shapes(&self, txn: &mut Transaction<'_>) -> Vec<RowShape> {
+		let created = match txn.reborrow() {
+			Transaction::Admin(admin) => admin.changes.row_shape.clone(),
+			Transaction::Test(test) => test.inner.changes.row_shape.clone(),
+			Transaction::Command(_) | Transaction::Query(_) => Vec::new(),
+		};
+		let mut shapes: BTreeMap<_, _> =
+			self.cache.list_row_shapes().into_iter().map(|shape| (shape.fingerprint(), shape)).collect();
+		shapes.extend(created.into_iter().map(|shape| (shape.fingerprint(), shape)));
+		shapes.into_values().collect()
+	}
+
+	fn cache_committed_row_shape(&self, txn: &mut Transaction<'_>, shape: &RowShape) -> Result<(), ValueError> {
+		let key = RowShapeKey::new(shape.fingerprint()).into();
+		if txn.get_committed(&[key])?.pop().flatten().is_some() {
+			self.cache.set_row_shape(shape.clone());
+		}
+		Ok(())
 	}
 
 	#[instrument(
@@ -126,7 +150,7 @@ impl Catalog {
 		let shape = RowShape::from_parts(family, fingerprint, fields);
 		Span::current().record("cache_hit", false);
 		Span::current().record("field_count", shape.field_count());
-		self.cache.set_row_shape(shape.clone());
+		self.cache_committed_row_shape(txn, &shape)?;
 
 		Ok(Some(shape))
 	}

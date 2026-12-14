@@ -4,7 +4,10 @@
 use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_type_spec};
 use reifydb_core::{
 	interface::catalog::{object::ObjectId, property::ColumnPropertyKind},
-	key::column::{ColumnKey, ColumnsKey},
+	key::{
+		catalog::{dictionary::DictionaryKey, object::SumTypeKey},
+		column::{ColumnKey, ColumnsKey},
+	},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -73,6 +76,7 @@ impl CatalogStore {
 
 		Self::reject_existing_column(txn, object, &column_to_create)?;
 		column_to_create.constraint = Self::stored_constraint(txn, &column_to_create)?;
+		Self::rely_on_column_type(txn, &column_to_create)?;
 		if let Some(ty) = Self::invalid_auto_increment_type(&column_to_create) {
 			return Err(CatalogError::AutoIncrementInvalidType {
 				column: column_to_create.column.clone(),
@@ -98,10 +102,21 @@ impl CatalogStore {
 		let object = object.into();
 
 		column_to_create.constraint = Self::stored_constraint(txn, &column_to_create)?;
+		Self::rely_on_column_type(txn, &column_to_create)?;
 		Self::store_column_row(txn, id, object, &column_to_create)?;
 		Self::store_object_column_row(txn, id, object, &column_to_create)?;
 
 		Self::create_properties_and_build(txn, id, column_to_create)
+	}
+
+	fn rely_on_column_type(txn: &mut AdminTransaction, column: &ColumnToCreate) -> Result<(), ValueError> {
+		match column.constraint.constraint() {
+			Some(Constraint::Dictionary(dictionary, _)) => {
+				txn.mark_read(&DictionaryKey::new(*dictionary).into())
+			}
+			Some(Constraint::SumType(sumtype)) => txn.mark_read(&SumTypeKey::new(*sumtype).into()),
+			_ => Ok(()),
+		}
 	}
 
 	fn stored_constraint(

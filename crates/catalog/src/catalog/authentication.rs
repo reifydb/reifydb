@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::interface::catalog::{
-	authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations,
+use reifydb_core::{
+	interface::catalog::{authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations},
+	key::identity::IdentityKey,
 };
 use reifydb_transaction::{
 	change::TransactionalAuthenticationChanges,
@@ -51,6 +52,7 @@ impl Catalog {
 			}
 			.into());
 		}
+		txn.mark_read(&IdentityKey::new(identity).into())?;
 		let auth = CatalogStore::create_authentication(txn, identity, method, properties)?;
 		txn.track_authentication_created(auth.clone())?;
 		Ok(auth)

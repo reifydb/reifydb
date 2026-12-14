@@ -21,6 +21,7 @@ pub mod primary_key;
 pub mod procedure;
 pub mod queue;
 pub mod relationship;
+pub mod reliance;
 pub mod resolve;
 pub mod ringbuffer;
 pub mod row_settings;

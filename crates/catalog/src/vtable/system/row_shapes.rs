@@ -35,12 +35,12 @@ impl BaseVTable for SystemRowShapes {
 		Ok(())
 	}
 
-	fn next(&mut self, _txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
+	fn next(&mut self, txn: &mut Transaction<'_>) -> Result<Option<Batch>, ValueError> {
 		if self.exhausted {
 			return Ok(None);
 		}
 
-		let shapes = self.catalog.cache.list_row_shapes();
+		let shapes = self.catalog.list_row_shapes(txn);
 
 		let rows = shapes
 			.into_iter()

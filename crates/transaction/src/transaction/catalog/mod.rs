@@ -27,6 +27,7 @@ pub mod relationship;
 pub mod ringbuffer;
 pub mod role;
 pub mod row_settings;
+pub mod row_shape;
 pub mod series;
 pub mod sink;
 pub mod source;

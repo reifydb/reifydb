@@ -11,6 +11,7 @@ use reifydb_core::{
 		series::{Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata},
 	},
 	internal,
+	key::catalog::object::SumTypeKey,
 };
 use reifydb_transaction::{
 	change::TransactionalSeriesChanges,
@@ -289,6 +290,9 @@ impl Catalog {
 		to_create: SeriesToCreate,
 	) -> Result<Series, ValueError> {
 		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Series)?;
+		if let Some(tag) = to_create.tag {
+			txn.mark_read(&SumTypeKey::new(tag).into())?;
+		}
 		let series = CatalogStore::create_series(txn, to_create.into())?;
 		txn.track_series_created(series.clone())?;
 

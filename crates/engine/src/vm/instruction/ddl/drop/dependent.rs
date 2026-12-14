@@ -20,6 +20,7 @@ use reifydb_core::{
 		relationship::Relationship,
 		series::Series,
 	},
+	key::flow::FlowKey,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
@@ -200,6 +201,7 @@ pub(crate) fn find_flow_dependents(
 	flows: &[Flow],
 	check: impl Fn(&OperatorDef) -> bool,
 ) -> Result<Vec<String>, ValueError> {
+	txn.mark_range(FlowKey::full_scan())?;
 	let mut dependents = Vec::new();
 	for dag in dags {
 		if dag.get_operator_ids().any(|id| dag.get_operator(&id).is_some_and(|node| check(&node.ty)))

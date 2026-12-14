@@ -116,6 +116,7 @@ pub(crate) fn already_exists(
 		),
 		CatalogObjectKind::Token => ("CA_140", "token", "tokens are unique; this should never happen"),
 		CatalogObjectKind::Credential => ("CA_146", "credential", "drop the existing credential first"),
+		CatalogObjectKind::Grant => ("CA_148", "grant", "the user already holds this role"),
 	};
 	let message = if matches!(
 		kind,
@@ -126,6 +127,8 @@ pub(crate) fn already_exists(
 			| CatalogObjectKind::Credential
 	) {
 		format!("{} `{}` already exists", kind_str, name)
+	} else if matches!(kind, CatalogObjectKind::Grant) {
+		format!("{} `{}` to `{}` already exists", kind_str, name, namespace)
 	} else {
 		format!("{} `{}::{}` already exists", kind_str, namespace, name)
 	};
