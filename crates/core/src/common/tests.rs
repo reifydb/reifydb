@@ -4,7 +4,7 @@
 use reifydb_value::factory::time::secs;
 
 use super::*;
-use crate::operator_with::WithSpan;
+use crate::operator_with::{Windows, WithSpan};
 
 #[test]
 fn every_operator_class_round_trips_through_its_byte_and_zero_is_refused() {
@@ -78,11 +78,13 @@ fn slot_carry() -> WindowRequirements {
 
 fn slot_window(drop_span: Option<u64>, immutable: Option<u64>) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			immutable.map(WithSpan::Slots),
+		),
 		drop: drop_span.map(WithSpan::Slots),
-		immutable: immutable.map(WithSpan::Slots),
 		forget: None,
 	}
 }
@@ -106,9 +108,12 @@ fn a_drop_or_an_immutable_is_enough_to_close_a_slot_window() {
 fn a_time_window_always_closes_and_an_operator_that_needs_no_close_is_never_refused() {
 	// A time window seals with a zero drop, so the check must never fire outside slot windows that need a close.
 	let time = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		..ApplyWith::default()
 	};
 	let time_carry = WindowRequirements {

@@ -12,7 +12,7 @@ use reifydb_core::{
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::state::group::GroupId,
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
@@ -290,14 +290,16 @@ fn input_row(rn: u64, group: &str, ts: u64, trader: u64, volume: f64) -> CoreRow
 
 fn rolling(size: u64, pane: Option<u64>, drop_span: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(size)),
-			lag: None,
-			pane: pane.map(millis),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(size)),
+				lag: None,
+				pane: pane.map(millis),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(drop_span))),
-		immutable: None,
 		forget: None,
 	}
 }
@@ -497,11 +499,13 @@ fn a_rolling_view_without_a_pane_reports_flow_075() {
 fn create_with_a_tumbling_window_reports_flow_066() {
 	// Top-k is rolling only; running it tumbling would rank a window it never merges.
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(60)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 

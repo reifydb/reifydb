@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	common::{WindowKind, WindowSize},
 	error::CoreError,
+	interface::catalog::flow::OperatorId,
+	internal_error,
 	row::{JoinPick, JoinSpans},
 };
 pub mod codec;
@@ -17,11 +19,113 @@ pub enum WithSpan {
 	Slots(u64),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberWith {
+	pub state: OperatorId,
+	pub window: WindowKind,
+	pub immutable: Option<WithSpan>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Windows {
+	NoWindow {
+		immutable: Option<WithSpan>,
+	},
+	Single(WindowKind, Option<WithSpan>),
+	Members(Vec<MemberWith>),
+}
+
+impl Default for Windows {
+	fn default() -> Self {
+		Windows::NoWindow {
+			immutable: None,
+		}
+	}
+}
+
+impl Windows {
+	pub fn is_windowed(&self) -> bool {
+		!matches!(self, Windows::NoWindow { .. })
+	}
+
+	pub fn single(&self) -> Option<(&WindowKind, Option<WithSpan>)> {
+		match self {
+			Windows::Single(kind, immutable) => Some((kind, *immutable)),
+			_ => None,
+		}
+	}
+
+	pub fn members(&self) -> &[MemberWith] {
+		match self {
+			Windows::Members(members) => members,
+			_ => &[],
+		}
+	}
+
+	pub fn all(&self) -> Vec<(&WindowKind, Option<WithSpan>)> {
+		match self {
+			Windows::NoWindow {
+				..
+			} => Vec::new(),
+			Windows::Single(kind, immutable) => vec![(kind, *immutable)],
+			Windows::Members(members) => {
+				members.iter().map(|member| (&member.window, member.immutable)).collect()
+			}
+		}
+	}
+
+	pub fn one(&self) -> Result<Option<(&WindowKind, Option<WithSpan>)>, ValueError> {
+		match self {
+			Windows::NoWindow {
+				..
+			} => Ok(None),
+			Windows::Single(kind, immutable) => Ok(Some((kind, *immutable))),
+			Windows::Members(members) => Err(internal_error!(
+				"operator with holds {} members where one window is read",
+				members.len()
+			)),
+		}
+	}
+
+	pub fn immutable(&self) -> Result<Option<WithSpan>, ValueError> {
+		match self {
+			Windows::NoWindow {
+				immutable,
+			} => Ok(*immutable),
+			_ => Ok(self.one()?.and_then(|(_, immutable)| immutable)),
+		}
+	}
+
+	pub fn describe(&self) -> String {
+		match self {
+			Windows::NoWindow {
+				..
+			} => "kind=none".to_string(),
+			Windows::Single(kind, _) => format!("kind={:?}", kind),
+			Windows::Members(members) => {
+				let members: Vec<String> = members
+					.iter()
+					.map(|member| format!("{}: {:?}", member.state, member.window))
+					.collect();
+				format!("members=[{}]", members.join(", "))
+			}
+		}
+	}
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WindowWith {
-	pub kind: WindowKind,
+	pub windows: Windows,
 	pub drop: Option<Duration>,
-	pub immutable: Option<Duration>,
+}
+
+impl WindowWith {
+	pub fn window(&self) -> Result<(&WindowKind, Option<Duration>), ValueError> {
+		match self.windows.one()? {
+			Some((kind, immutable)) => Ok((kind, duration_span("immutable", immutable)?)),
+			None => Err(internal_error!("window node holds no window")),
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,9 +201,8 @@ pub struct LookupWith {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApplyWith {
-	pub window: Option<WindowKind>,
+	pub windows: Windows,
 	pub drop: Option<WithSpan>,
-	pub immutable: Option<WithSpan>,
 	pub forget: Option<Duration>,
 }
 
@@ -166,7 +269,7 @@ impl WindowKnobs {
 	pub fn from_operator_with(with: &ApplyWith) -> Result<Self, ValueError> {
 		let knobs = Self {
 			drop: duration_span("drop", with.drop)?,
-			immutable: duration_span("immutable", with.immutable)?,
+			immutable: duration_span("immutable", with.windows.immutable()?)?,
 		};
 		if let (Some(drop_span), Some(immutable)) = (knobs.drop, knobs.immutable)
 			&& immutable >= drop_span
@@ -183,7 +286,7 @@ impl WindowKnobs {
 
 impl ApplyWith {
 	pub fn window_duration(&self) -> Result<Duration, ValueError> {
-		let Some(kind) = &self.window else {
+		let Some((kind, _)) = self.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		match kind.size() {
@@ -201,7 +304,7 @@ impl ApplyWith {
 	}
 
 	pub fn window_slots(&self) -> Result<u64, ValueError> {
-		let Some(kind) = &self.window else {
+		let Some((kind, _)) = self.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		match kind.size() {
@@ -219,11 +322,14 @@ impl ApplyWith {
 	}
 
 	pub fn window_slide_duration(&self) -> Result<Option<Duration>, ValueError> {
-		match &self.window {
-			Some(WindowKind::Sliding {
-				slide,
-				..
-			}) => match slide {
+		match self.windows.one()? {
+			Some((
+				WindowKind::Sliding {
+					slide,
+					..
+				},
+				_,
+			)) => match slide {
 				WindowSize::Duration(d) => Ok(Some(*d)),
 				WindowSize::Slots(count) => Err(CoreError::OperatorWithWindowSlideSlots {
 					count: *count,
@@ -235,11 +341,14 @@ impl ApplyWith {
 	}
 
 	pub fn window_slide_slots(&self) -> Result<Option<u64>, ValueError> {
-		match &self.window {
-			Some(WindowKind::Sliding {
-				slide,
-				..
-			}) => match slide {
+		match self.windows.one()? {
+			Some((
+				WindowKind::Sliding {
+					slide,
+					..
+				},
+				_,
+			)) => match slide {
 				WindowSize::Slots(n) => Ok(Some(*n)),
 				WindowSize::Duration(d) => Err(CoreError::OperatorWithWindowSlideDuration {
 					slide: *d,
@@ -251,23 +360,32 @@ impl ApplyWith {
 	}
 
 	pub fn window_session_gap(&self) -> Option<Duration> {
-		match &self.window {
-			Some(WindowKind::Session {
-				gap,
-			}) => Some(*gap),
+		match self.windows.single() {
+			Some((
+				WindowKind::Session {
+					gap,
+				},
+				_,
+			)) => Some(*gap),
 			_ => None,
 		}
 	}
 
 	pub fn check_session_window(&self) -> Result<(), ValueError> {
-		let Some(gap) = self.window_session_gap() else {
+		let Some((
+			WindowKind::Session {
+				gap,
+			},
+			immutable,
+		)) = self.windows.one()?
+		else {
 			return Ok(());
 		};
 		if !gap.is_positive() {
 			return Err(CoreError::OperatorWithSessionZeroGap.into());
 		}
 		self.drop_duration()?;
-		match duration_span("immutable", self.immutable)? {
+		match duration_span("immutable", immutable)? {
 			Some(immutable) if immutable.is_positive() => Err(CoreError::OperatorWithSessionImmutable {
 				immutable,
 			}
@@ -294,9 +412,9 @@ impl ApplyWith {
 		}
 	}
 	pub fn reject_window(&self) -> Result<(), ValueError> {
-		match &self.window {
+		match self.windows.one()? {
 			None => Ok(()),
-			Some(kind) => Err(CoreError::OperatorWithWindowNotSupported {
+			Some((kind, _)) => Err(CoreError::OperatorWithWindowNotSupported {
 				kind: kind.name(),
 			}
 			.into()),
@@ -304,7 +422,7 @@ impl ApplyWith {
 	}
 
 	pub fn require_window(&self, supported: &'static str) -> Result<&WindowKind, ValueError> {
-		let Some(kind) = &self.window else {
+		let Some((kind, _)) = self.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		if kind.name() != supported {
@@ -342,7 +460,7 @@ impl ApplyWith {
 	}
 
 	pub fn immutable_slots(&self) -> Result<Option<u64>, ValueError> {
-		match self.immutable {
+		match self.windows.immutable()? {
 			None => Ok(None),
 			Some(WithSpan::Slots(n)) => Ok(Some(n)),
 			Some(WithSpan::Duration(duration)) => Err(CoreError::OperatorWithDurationSpan {

@@ -146,7 +146,7 @@ impl SealDomain for ByU8 {
 	}
 
 	fn window_settings_of(with: &ApplyWith) -> Result<WindowSettings<Self>, ValueError> {
-		let Some(kind) = &with.window else {
+		let Some((kind, _)) = with.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		Ok(WindowSettings {

@@ -312,7 +312,10 @@ pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 		LogicalPlan::Window(window) => {
 			let group = window.group_by.len();
 			let agg = window.aggregations.len();
-			("Window", format!("kind={:?} group_by={} aggregations={}", window.with.kind, group, agg))
+			(
+				"Window",
+				format!("{} group_by={} aggregations={}", window.with.windows.describe(), group, agg),
+			)
 		}
 		LogicalPlan::Declare(node) => ("Declare", format!("{} = {}", node.name.text(), node.value)),
 		LogicalPlan::Assign(node) => ("Assign", format!("{} = {}", node.name.text(), node.value)),

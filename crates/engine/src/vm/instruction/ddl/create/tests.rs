@@ -11,7 +11,7 @@ use reifydb_core::{
 		operator::{FlowNode, OperatorDef},
 	},
 	interface::catalog::flow::{FlowId, OperatorId},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_value::factory::time::secs;
 
@@ -93,21 +93,20 @@ fn slot_carry_library() -> OperatorLibrary {
 fn a_slot_carry_apply_whose_windows_never_close_is_refused_before_any_operator_is_mounted() {
 	// Caught only at mount, the flow would already be stored and fail on every start.
 	let library = slot_carry_library();
-	let window = Some(WindowKind::Tumbling {
+	let window = WindowKind::Tumbling {
 		size: WindowSize::Slots(10),
-	});
+	};
 	let never_closes = ApplyWith {
-		window: window.clone(),
+		windows: Windows::Single(window.clone(), None),
 		..ApplyWith::default()
 	};
 	let with_drop = ApplyWith {
-		window: window.clone(),
+		windows: Windows::Single(window.clone(), None),
 		drop: Some(WithSpan::Slots(2)),
 		..ApplyWith::default()
 	};
 	let with_immutable = ApplyWith {
-		window,
-		immutable: Some(WithSpan::Slots(3)),
+		windows: Windows::Single(window, Some(WithSpan::Slots(3))),
 		..ApplyWith::default()
 	};
 

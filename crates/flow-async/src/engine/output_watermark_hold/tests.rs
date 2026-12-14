@@ -23,7 +23,7 @@ use reifydb_core::{
 		change::Change,
 		flow::OperatorCapability,
 	},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
@@ -343,11 +343,13 @@ fn a_window_holds_its_output_back_by_its_size_plus_drop() {
 #[test]
 fn an_apply_with_a_window_holds_its_output_although_the_guest_declares_none() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(seconds(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(seconds(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(seconds(30))),
-		immutable: None,
 		forget: None,
 	};
 	let held = Harness::new()

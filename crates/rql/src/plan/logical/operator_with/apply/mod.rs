@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::{OnEmpty, WindowSize},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_rql_frontend::{
 	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
@@ -260,10 +260,15 @@ impl<'bump> Compiler<'bump> {
 			}
 		};
 
+		let immutable = Declared::value_of(&immutable);
 		Ok(ApplyWith {
-			window: kind,
+			windows: match kind {
+				Some(kind) => Windows::Single(kind, immutable),
+				None => Windows::NoWindow {
+					immutable,
+				},
+			},
 			drop: Declared::value_of(&drop_span),
-			immutable: Declared::value_of(&immutable),
 			forget: Declared::value_of(&forget),
 		})
 	}

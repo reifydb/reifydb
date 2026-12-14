@@ -9,7 +9,7 @@ use reifydb_core::{
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -98,9 +98,12 @@ impl UnmanagedOperator for UnmanagedProbe {
 
 fn tumbling_of(seconds: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(seconds)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(seconds)),
+			},
+			None,
+		),
 		..ApplyWith::default()
 	}
 }
@@ -153,9 +156,12 @@ fn a_managed_operator_builds_with_a_zero_forget() {
 fn a_managed_operator_refuses_a_window() {
 	// A window on a managed operator must be refused, never silently ignored.
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		..forget_of(60)
 	};
 	let Err(err) = InProcessOperatorHarnessBuilder::<ManagedMount<ManagedProbe>>::new().with(with).build() else {

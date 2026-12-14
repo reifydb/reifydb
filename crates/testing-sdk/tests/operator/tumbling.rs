@@ -7,7 +7,7 @@
 
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
 use reifydb_testing_chaos::operator::scenario::{Scenario, SupportedOps};
@@ -28,11 +28,13 @@ fn window_key() -> Vec<String> {
 
 fn window_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(common::WINDOW)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(common::WINDOW)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }

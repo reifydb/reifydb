@@ -21,6 +21,12 @@ use serde::Serialize;
 use serde_json::{Value as JsonValue, to_string, to_value};
 
 #[derive(Debug, Clone, Serialize)]
+pub struct JsonMember {
+	state: u64,
+	kind: WindowKind,
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JsonOperatorDef {
 	SourceInlineData {},
@@ -85,7 +91,10 @@ pub enum JsonOperatorDef {
 		subscription: String,
 	},
 	Window {
-		kind: WindowKind,
+		#[serde(skip_serializing_if = "Option::is_none")]
+		kind: Option<WindowKind>,
+		#[serde(skip_serializing_if = "Vec::is_empty")]
+		members: Vec<JsonMember>,
 		group_by: Vec<JsonExpression>,
 		aggregations: Vec<JsonExpression>,
 	},
@@ -227,7 +236,16 @@ impl From<&OperatorDef> for JsonOperatorDef {
 				aggregations,
 				with,
 			} => JsonOperatorDef::Window {
-				kind: with.kind.clone(),
+				kind: with.windows.single().map(|(kind, _)| kind.clone()),
+				members: with
+					.windows
+					.members()
+					.iter()
+					.map(|member| JsonMember {
+						state: member.state.0,
+						kind: member.window.clone(),
+					})
+					.collect(),
 				group_by: group_by.iter().map(|e| e.into()).collect(),
 				aggregations: aggregations.iter().map(|e| e.into()).collect(),
 			},

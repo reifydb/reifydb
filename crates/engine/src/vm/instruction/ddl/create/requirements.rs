@@ -164,9 +164,9 @@ fn check_class_requirements(class: OperatorClass, with: &ApplyWith) -> Result<()
 }
 
 fn check_window_requirements(requirements: WindowRequirements, with: &ApplyWith) -> Result<(), ValueError> {
-	let kind = match (&with.window, requirements.takes_window) {
-		(Some(kind), true) => kind,
-		(Some(kind), false) => return Err(error!(flow_operator_with_window_not_supported(kind.name()))),
+	let kind = match (with.windows.one()?, requirements.takes_window) {
+		(Some((kind, _)), true) => kind,
+		(Some((kind, _)), false) => return Err(error!(flow_operator_with_window_not_supported(kind.name()))),
 		(None, true) => return Err(error!(flow_operator_with_window_missing())),
 		(None, false) => return Ok(()),
 	};

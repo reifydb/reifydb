@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
 	accumulator::invertible::entry_map::EntryMapAccumulator, coord::ByDateTime, settings::WindowSettings,
@@ -242,25 +242,29 @@ impl Emit for EntryMapTopK {
 
 fn rolling_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: Some(millis(1)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: Some(millis(1)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }
 
 fn tumbling_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(3)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(3)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	}
 }

@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
@@ -167,22 +167,26 @@ impl CarryEmit for LateCarry {
 
 fn with(size: u64, drop_span: u64, immutable: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(size)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(size)),
+			},
+			Some(WithSpan::Duration(millis(immutable))),
+		),
 		drop: Some(WithSpan::Duration(millis(drop_span))),
-		immutable: Some(WithSpan::Duration(millis(immutable))),
 		forget: None,
 	}
 }
 
 fn idle_with(forget: Option<u64>) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(WINDOW)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(WINDOW)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(60_000))),
-		immutable: None,
 		forget: forget.map(millis),
 	}
 }
@@ -468,11 +472,13 @@ impl CarryEmit for SlotCarry {
 fn a_slot_carry_refuses_a_forget_it_cannot_measure() {
 	// A forget is a duration and a slot window has no clock, so accepting it would bound nothing.
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Slots(2)),
-		immutable: None,
 		forget: Some(millis(60_000)),
 	};
 
@@ -488,11 +494,13 @@ fn a_slot_carry_refuses_a_window_that_nothing_closes() {
 	// Without drop or immutable no slot window ever closes, so every window row would stay for the life of the
 	// flow.
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -507,11 +515,13 @@ fn a_slot_carry_refuses_a_window_that_nothing_closes() {
 fn a_slot_carry_with_only_an_immutable_is_built() {
 	// An immutable closes windows by the group's own newest one, so refusing it would reject a bounded flow.
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			Some(WithSpan::Slots(3)),
+		),
 		drop: None,
-		immutable: Some(WithSpan::Slots(3)),
 		forget: None,
 	};
 

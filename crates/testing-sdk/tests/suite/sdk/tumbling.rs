@@ -10,7 +10,7 @@ use reifydb_core::{
 	},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
@@ -469,22 +469,26 @@ fn input_row(rn: u64, group: &str, slot: u64, size: f64) -> CoreRow {
 
 fn window_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }
 
 fn sealed_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(60))),
-		immutable: None,
 		forget: None,
 	}
 }
@@ -876,14 +880,16 @@ fn create_without_a_window_reports_flow_065() {
 fn create_with_the_wrong_window_kind_reports_flow_066() {
 	// require_window must refuse a window kind this driver does not support
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: None,
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: None,
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let Err(err) = InProcessOperatorHarnessBuilder::<PlainDriver<TestVolume>>::new().with(with).build() else {

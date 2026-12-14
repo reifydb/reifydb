@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
 use reifydb_flow_async::{
@@ -232,25 +232,29 @@ pub(crate) fn input_row(rn: u64, group: &str, ts: u64, value: f64) -> CoreRow {
 
 fn rolling(size: u64, pane: Option<u64>, drop_span: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(size)),
-			lag: None,
-			pane: pane.map(millis),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(size)),
+				lag: None,
+				pane: pane.map(millis),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(drop_span))),
-		immutable: None,
 		forget: None,
 	}
 }
 
 fn tumbling(size: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(size)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(size)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }

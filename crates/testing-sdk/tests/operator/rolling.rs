@@ -7,7 +7,7 @@
 
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
 use reifydb_testing_chaos::operator::scenario::{Scenario, SupportedOps};
@@ -31,14 +31,18 @@ fn group_key() -> Vec<String> {
 
 fn window_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(common::ROLLING_CAPACITY as u64 * common::ROLLING_BUCKET)),
-			lag: None,
-			pane: Some(millis(common::ROLLING_BUCKET)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(
+					common::ROLLING_CAPACITY as u64 * common::ROLLING_BUCKET
+				)),
+				lag: None,
+				pane: Some(millis(common::ROLLING_BUCKET)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }

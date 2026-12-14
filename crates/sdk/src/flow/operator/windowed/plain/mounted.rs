@@ -91,9 +91,9 @@ where
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
 		with.reject_forget()?;
 		let rolls = <A::Kinds as KindSet<A>>::ROLLING
-			&& with.window.as_ref().is_some_and(|kind| kind.name() == "rolling");
-		let slides = with.window.as_ref().is_some_and(|kind| kind.name() == "sliding");
-		let sessions = with.window.as_ref().is_some_and(|kind| kind.name() == "session");
+			&& with.windows.single().is_some_and(|(kind, _)| kind.name() == "rolling");
+		let slides = with.windows.single().is_some_and(|(kind, _)| kind.name() == "sliding");
+		let sessions = with.windows.single().is_some_and(|(kind, _)| kind.name() == "session");
 		if !rolls && !slides && !sessions {
 			with.require_window("tumbling")?;
 		}

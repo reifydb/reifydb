@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
@@ -24,12 +24,14 @@ use crate::sdk::{
 
 fn sliding(size: u64, slide: u64, drop_span: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Duration(millis(size)),
-			slide: WindowSize::Duration(millis(slide)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Duration(millis(size)),
+				slide: WindowSize::Duration(millis(slide)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(drop_span))),
-		immutable: None,
 		forget: None,
 	}
 }

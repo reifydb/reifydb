@@ -269,7 +269,7 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 			("TableVirtualScan", format!("{}::{}", node.source.namespace().name(), node.source.name()))
 		}
 		PhysicalPlan::Generator(node) => ("Generator", node.name.text().to_string()),
-		PhysicalPlan::Window(node) => ("Window", format!("kind={:?}", node.with.kind)),
+		PhysicalPlan::Window(node) => ("Window", node.with.windows.describe()),
 		PhysicalPlan::Declare(node) => ("Declare", format!("{} = {}", node.name.text(), node.value)),
 		PhysicalPlan::Assign(node) => ("Assign", format!("{} = {}", node.name.text(), node.value)),
 		PhysicalPlan::Variable(node) => ("Variable", node.variable_expr.fragment.text().to_string()),

@@ -4,7 +4,7 @@
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::encode};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
-	operator_with::WithSpan,
+	operator_with::{Windows, WithSpan},
 };
 use reifydb_value::value::duration::Duration;
 
@@ -81,11 +81,13 @@ fn a_slot_seals_without_the_wheel() {
 #[test]
 fn a_slot_window_seals_after_its_size_plus_drop() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(64),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(64),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Slots(6)),
-		immutable: None,
 		forget: None,
 	};
 
@@ -95,11 +97,13 @@ fn a_slot_window_seals_after_its_size_plus_drop() {
 #[test]
 fn a_slot_window_without_drop_never_seals() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(64),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(64),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -109,11 +113,13 @@ fn a_slot_window_without_drop_never_seals() {
 #[test]
 fn a_slot_window_rejects_a_duration_drop() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(64),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(64),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(secs(30))),
-		immutable: None,
 		forget: None,
 	};
 
@@ -136,19 +142,23 @@ fn a_slot_operator_watermark_moves_inline_from_the_batch_and_only_forward() {
 #[test]
 fn the_slot_settings_read_slots_and_default_drop_to_zero() {
 	let declared = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			Some(WithSpan::Slots(2)),
+		),
 		drop: Some(WithSpan::Slots(4)),
-		immutable: Some(WithSpan::Slots(2)),
 		forget: None,
 	};
 	let omitted = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -166,11 +176,13 @@ fn the_slot_settings_read_slots_and_default_drop_to_zero() {
 #[test]
 fn the_slot_settings_refuse_a_missing_window_and_a_duration_size() {
 	let duration = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -181,12 +193,14 @@ fn the_slot_settings_refuse_a_missing_window_and_a_duration_size() {
 #[test]
 fn the_slot_settings_carry_the_slide_of_a_sliding_window() {
 	let sliding = ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Slots(10),
-			slide: WindowSize::Slots(4),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Slots(10),
+				slide: WindowSize::Slots(4),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -300,11 +314,13 @@ fn a_by_u8_seal_span_needs_a_window() {
 #[test]
 fn a_by_u8_seal_span_refuses_a_duration_size() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Slots(6)),
-		immutable: None,
 		forget: None,
 	};
 

@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
 	accumulator::{
@@ -193,11 +193,13 @@ fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {
 		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<ReadsSizeAsInt>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(ApplyWith {
-				window: Some(WindowKind::Tumbling {
-					size: WindowSize::Duration(millis(60)),
-				}),
+				windows: Windows::Single(
+					WindowKind::Tumbling {
+						size: WindowSize::Duration(millis(60)),
+					},
+					None,
+				),
 				drop: Some(WithSpan::Duration(millis(3_600_000))),
-				immutable: None,
 				forget: None,
 			})
 			.build()

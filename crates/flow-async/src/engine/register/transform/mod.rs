@@ -341,16 +341,17 @@ impl FlowEngineInner {
 		let group_by = expand_enum_groups(parent_layout.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
+		let (kind, immutable) = with.window()?;
 		let operator = WindowOperator::new(WindowConfig {
 			parent_layout,
 			operator: operator_id,
-			kind: with.kind,
+			kind: kind.clone(),
 			group_by,
 			aggregations,
 			runtime_context: self.runtime_context.clone(),
 			routines: self.routines.clone(),
 			drop: with.drop,
-			immutable: with.immutable,
+			immutable,
 			ctx: Arc::clone(ctx),
 		})?
 		.with_input_layout(input_layout);

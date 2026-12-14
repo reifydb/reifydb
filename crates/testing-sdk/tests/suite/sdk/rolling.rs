@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
 	accumulator::{MergeAccumulator, WindowAccumulator, invertible::moments::Moments},
@@ -223,28 +223,32 @@ fn input_row(rn: u64, group: &str, window_start: u64, value: f64) -> CoreRow {
 
 fn window_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: Some(millis(1)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: Some(millis(1)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }
 
 fn sealed_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: Some(millis(1)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: Some(millis(1)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(117))),
-		immutable: None,
 		forget: None,
 	}
 }
@@ -621,14 +625,16 @@ impl Emit for CarriedRollingSum {
 
 fn carried_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: Some(millis(1)),
-			on_empty: OnEmpty::Carry,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: Some(millis(1)),
+				on_empty: OnEmpty::Carry,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }

@@ -5,7 +5,7 @@ pub(crate) mod validate;
 
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
-	operator_with::WindowWith,
+	operator_with::{WindowWith, Windows, WithSpan},
 };
 use reifydb_rql_frontend::{
 	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
@@ -54,9 +54,8 @@ impl<'bump> Compiler<'bump> {
 		Self::reject_immutable_not_smaller_than_drop(&parsed)?;
 		Self::reject_immutable_not_smaller_than_window(&parsed, &kind)?;
 		Ok(WindowWith {
-			kind,
+			windows: Windows::Single(kind, Declared::value_of(&parsed.immutable).map(WithSpan::Duration)),
 			drop: Declared::value_of(&parsed.drop),
-			immutable: Declared::value_of(&parsed.immutable),
 		})
 	}
 

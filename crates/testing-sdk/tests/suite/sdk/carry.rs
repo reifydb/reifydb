@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
@@ -211,11 +211,13 @@ fn input_row(rn: u64, group: &str, ts: u64, price: f64) -> CoreRow {
 
 fn window_with() -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(3_600_000))),
-		immutable: None,
 		forget: None,
 	}
 }
@@ -237,11 +239,13 @@ macro_rules! feed_windows {
 
 fn sealed_window_with(drop_span: u64) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(millis(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(millis(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(millis(drop_span))),
-		immutable: None,
 		forget: None,
 	}
 }
@@ -294,14 +298,16 @@ fn the_carry_driver_refuses_a_window_that_is_not_tumbling() {
 	// This driver has no rolling engine; accepting a rolling window would run tumbling buckets under a rolling
 	// declaration.
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(millis(3)),
-			lag: None,
-			pane: None,
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(millis(3)),
+				lag: None,
+				pane: None,
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 

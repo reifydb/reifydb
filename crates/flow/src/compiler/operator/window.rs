@@ -38,7 +38,7 @@ impl CompileOperator for WindowCompiler {
 			&compiler.routines,
 			&self.aggregations,
 			AggregateContext::Windowed,
-			Some(&self.with.kind),
+			Some(self.with.window()?.0),
 			compiler.sink.as_ref(),
 		)?;
 

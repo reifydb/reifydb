@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::{OnEmpty, WindowKind, WindowSize};
+use reifydb_core::{
+	common::{OnEmpty, WindowKind, WindowSize},
+	operator_with::Windows,
+};
 
 use super::*;
 
@@ -36,11 +39,13 @@ fn operator(with: ApplyWith) -> ApplyOperator {
 #[test]
 fn a_windowed_apply_holds_by_size_plus_drop() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(seconds(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(seconds(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(seconds(30))),
-		immutable: None,
 		forget: None,
 	};
 
@@ -50,9 +55,10 @@ fn a_windowed_apply_holds_by_size_plus_drop() {
 #[test]
 fn an_apply_without_a_window_holds_by_its_drop() {
 	let with = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Duration(seconds(30))),
-		immutable: None,
 		forget: None,
 	};
 
@@ -69,11 +75,13 @@ fn an_apply_without_a_window_or_drop_holds_nothing() {
 #[test]
 fn a_slot_window_holds_nothing_in_the_engine() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Slots(2)),
-		immutable: None,
 		forget: None,
 	};
 
@@ -83,14 +91,16 @@ fn a_slot_window_holds_nothing_in_the_engine() {
 #[test]
 fn a_rolling_apply_holds_by_the_rolling_rule() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(seconds(120)),
-			lag: Some(seconds(10)),
-			pane: None,
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(seconds(120)),
+				lag: Some(seconds(10)),
+				pane: None,
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(seconds(5))),
-		immutable: None,
 		forget: None,
 	};
 
@@ -100,9 +110,10 @@ fn a_rolling_apply_holds_by_the_rolling_rule() {
 #[test]
 fn a_zero_span_reports_none() {
 	let with = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Duration(Duration::zero())),
-		immutable: None,
 		forget: None,
 	};
 
@@ -112,9 +123,10 @@ fn a_zero_span_reports_none() {
 #[test]
 fn forget_feeds_the_forget_pass_and_never_the_hold() {
 	let with = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Duration(seconds(30))),
-		immutable: None,
 		forget: Some(seconds(120)),
 	};
 	let operator = operator(with);
@@ -145,9 +157,10 @@ fn the_drop_falls_back_to_the_forget_and_never_the_forget_to_the_drop() {
 #[test]
 fn a_zero_forget_alone_gives_a_zero_drop_and_no_hold() {
 	let with = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: None,
-		immutable: None,
 		forget: Some(Duration::zero()),
 	};
 	let operator = operator(with);
@@ -418,11 +431,13 @@ fn a_windowed_apply_with_only_a_drop_has_no_forget_and_its_managed_write_fails()
 	let engine = TestEngine::new();
 	let mut txn = forget_pass_txn(&engine);
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(secs(10))),
-		immutable: None,
 		forget: None,
 	};
 
@@ -949,9 +964,12 @@ fn a_windowed_apply_leaves_the_seal_to_its_window() {
 	let engine = TestEngine::new();
 	let mut txn = seal_txn(&engine, 12_100);
 	let with = ApplyWith {
-		window: Some(WindowKind::Session {
-			gap: Duration::from_milliseconds_const(1_000),
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap: Duration::from_milliseconds_const(1_000),
+			},
+			None,
+		),
 		..ApplyWith::default()
 	};
 	let (mut op, seen) = recorder(with);
@@ -981,9 +999,12 @@ fn a_slot_window_with_a_forget_drops_nothing() {
 	let engine = TestEngine::new();
 	let mut txn = seal_txn(&engine, 30_000);
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		forget: Some(secs(10)),
 		..ApplyWith::default()
 	};
@@ -1004,9 +1025,12 @@ fn an_apply_without_a_seal_reports_no_seal_drop_reasons() {
 #[test]
 fn a_windowed_apply_keeps_the_drops_its_operator_reports() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		..ApplyWith::default()
 	};
 	let reported = DropCounts {

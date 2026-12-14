@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::WindowKind,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
 use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
@@ -23,11 +23,13 @@ use crate::sdk::{
 
 fn session(gap: u64, drop_span: Option<u64>) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Session {
-			gap: millis(gap),
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap: millis(gap),
+			},
+			None,
+		),
 		drop: drop_span.map(|n| WithSpan::Duration(millis(n))),
-		immutable: None,
 		forget: None,
 	}
 }

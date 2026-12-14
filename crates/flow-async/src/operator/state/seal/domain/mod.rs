@@ -93,7 +93,7 @@ impl SealDomain for ByDateTime {
 	}
 
 	fn seal_span_of(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-		let Some(kind) = &with.window else {
+		let Some((kind, _)) = with.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		if let Some(WindowSize::Slots(count)) = kind.size() {
@@ -112,7 +112,7 @@ impl SealDomain for ByDateTime {
 	}
 
 	fn window_settings_of(with: &ApplyWith) -> Result<WindowSettings<Self>, ValueError> {
-		let Some(kind) = &with.window else {
+		let Some((kind, _)) = with.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
 		let (size, gap) = match with.window_session_gap() {

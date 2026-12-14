@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
 	accumulator::{MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
@@ -134,11 +134,13 @@ fn params() -> ExtensionParams {
 
 fn tumbling_time(size: i64, drop_span: Option<i64>, immutable: Option<i64>) -> ApplyWith {
 	ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(size)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(size)),
+			},
+			immutable.map(|n| WithSpan::Duration(secs(n))),
+		),
 		drop: drop_span.map(|n| WithSpan::Duration(secs(n))),
-		immutable: immutable.map(|n| WithSpan::Duration(secs(n))),
 		forget: None,
 	}
 }
@@ -185,11 +187,13 @@ fn the_accumulator_receives_immutable_from_with_and_none_when_it_is_omitted() {
 #[test]
 fn a_slot_sized_driver_takes_its_span_and_immutable_from_the_slots() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			Some(WithSpan::Slots(2)),
+		),
 		drop: Some(WithSpan::Slots(4)),
-		immutable: Some(WithSpan::Slots(2)),
 		forget: None,
 	};
 
@@ -218,12 +222,14 @@ fn a_plain_driver_refuses_a_forget() {
 #[test]
 fn a_slot_sized_sliding_window_slides_by_slots() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Slots(10),
-			slide: WindowSize::Slots(4),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Slots(10),
+				slide: WindowSize::Slots(4),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -241,14 +247,16 @@ fn a_slot_sized_sliding_window_slides_by_slots() {
 #[test]
 fn create_refuses_a_window_that_is_not_tumbling() {
 	let rolling = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(60)),
-			lag: None,
-			pane: None,
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(60)),
+				lag: None,
+				pane: None,
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -334,14 +342,16 @@ impl Emit for SpanProbe {
 
 fn rolling_lagged(size: i64, pane: i64, lag: Option<i64>) -> WindowSettings<ByDateTime> {
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(size)),
-			lag: lag.map(secs),
-			pane: Some(secs(pane)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(size)),
+				lag: lag.map(secs),
+				pane: Some(secs(pane)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	<ByDateTime as SealDomain>::window_settings_of(&with).unwrap()
@@ -474,14 +484,16 @@ impl Emit for TallyProbe {
 #[test]
 fn an_invertible_rolling_operator_runs_on_a_running_total() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(60)),
-			lag: None,
-			pane: Some(secs(10)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(60)),
+				lag: None,
+				pane: Some(secs(10)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let driver = PlainDriver::<TallyProbe>::create(OperatorId(1), &params(), &with).unwrap();

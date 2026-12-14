@@ -321,9 +321,9 @@ impl WindowRequirements {
 	}
 
 	pub fn check(&self, with: &ApplyWith) -> Result<(), ValueError> {
-		let kind = match (&with.window, self.takes_window) {
-			(Some(kind), true) => kind,
-			(Some(kind), false) => {
+		let kind = match (with.windows.one()?, self.takes_window) {
+			(Some((kind, _)), true) => kind,
+			(Some((kind, _)), false) => {
 				return Err(CoreError::OperatorWithWindowNotSupported {
 					kind: kind.name(),
 				}
@@ -363,9 +363,9 @@ impl WindowRequirements {
 
 	pub fn never_closes(&self, with: &ApplyWith) -> bool {
 		self.needs.has(WindowNeeds::CLOSE)
-			&& matches!(with.window.as_ref().and_then(|kind| kind.size()), Some(WindowSize::Slots(_)))
-			&& with.drop.is_none()
-			&& with.immutable.is_none()
+			&& with.windows.single().is_some_and(|(kind, immutable)| {
+				matches!(kind.size(), Some(WindowSize::Slots(_))) && immutable.is_none()
+			}) && with.drop.is_none()
 	}
 }
 

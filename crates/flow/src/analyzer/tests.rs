@@ -14,7 +14,7 @@ use reifydb_core::{
 			object::{TableId, ViewId},
 		},
 	},
-	operator_with::{AggregateWith, ApplyWith, Emit, JoinWith, LookupWith, WindowWith},
+	operator_with::{AggregateWith, ApplyWith, Emit, JoinWith, LookupWith, WindowWith, Windows},
 	row::{JoinPick, JoinSpans},
 	sort::{SortDirection, SortKey},
 };
@@ -790,11 +790,13 @@ fn an_operator_that_needs_every_version_keeps_its_flow_from_collapsing() {
 				group_by: vec![],
 				aggregations: vec![],
 				with: WindowWith {
-					kind: WindowKind::Tumbling {
-						size: WindowSize::Slots(2),
-					},
+					windows: Windows::Single(
+						WindowKind::Tumbling {
+							size: WindowSize::Slots(2),
+						},
+						None,
+					),
 					drop: None,
-					immutable: None,
 				},
 			},
 		),

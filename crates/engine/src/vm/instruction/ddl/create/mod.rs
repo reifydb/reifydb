@@ -219,7 +219,7 @@ fn take_windowed_input(plan: &mut QueryPlan) -> Option<Option<QueryPlan>> {
 
 fn is_windowed_node(plan: &QueryPlan) -> bool {
 	match plan {
-		QueryPlan::Apply(node) => node.with.window.is_some(),
+		QueryPlan::Apply(node) => node.with.windows.is_windowed(),
 		QueryPlan::Window(_) => true,
 		_ => false,
 	}

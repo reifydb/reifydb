@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
-	operator_with::{ApplyWith, WithSpan},
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_rql_frontend::{
 	ast::{ast::Ast, parse_str},
@@ -31,9 +31,10 @@ fn drop_and_immutable_parse_as_durations() {
 	assert_eq!(
 		apply_with("apply op { } with { drop: 30s, immutable: 10s }").unwrap(),
 		ApplyWith {
-			window: None,
+			windows: Windows::NoWindow {
+				immutable: seconds(10)
+			},
 			drop: seconds(30),
-			immutable: seconds(10),
 			forget: None,
 		}
 	);
@@ -49,9 +50,10 @@ fn forget_parses_as_a_duration() {
 	assert_eq!(
 		apply_with("apply op { } with { drop: 30s, forget: 1h }").unwrap(),
 		ApplyWith {
-			window: None,
+			windows: Windows::NoWindow {
+				immutable: None
+			},
 			drop: seconds(30),
-			immutable: None,
 			forget: Some(Duration::from_hours(1).unwrap()),
 		}
 	);
@@ -113,17 +115,34 @@ fn immutable_in_a_different_unit_than_drop_is_rejected() {
 
 #[test]
 fn immutable_true_reads_as_zero_in_the_unit_of_drop() {
-	assert_eq!(apply_with("apply op { } with { drop: 30s, immutable: true }").unwrap().immutable, seconds(0));
 	assert_eq!(
-		apply_with("apply op { } with { drop: 150, immutable: true }").unwrap().immutable,
-		Some(WithSpan::Slots(0))
+		apply_with("apply op { } with { drop: 30s, immutable: true }").unwrap().windows,
+		Windows::NoWindow {
+			immutable: seconds(0)
+		}
 	);
-	assert_eq!(apply_with("apply op { } with { immutable: true }").unwrap().immutable, seconds(0));
+	assert_eq!(
+		apply_with("apply op { } with { drop: 150, immutable: true }").unwrap().windows,
+		Windows::NoWindow {
+			immutable: Some(WithSpan::Slots(0))
+		}
+	);
+	assert_eq!(
+		apply_with("apply op { } with { immutable: true }").unwrap().windows,
+		Windows::NoWindow {
+			immutable: seconds(0)
+		}
+	);
 }
 
 #[test]
 fn immutable_false_reads_as_absent() {
-	assert_eq!(apply_with("apply op { } with { drop: 30s, immutable: false }").unwrap().immutable, None);
+	assert_eq!(
+		apply_with("apply op { } with { drop: 30s, immutable: false }").unwrap().windows,
+		Windows::NoWindow {
+			immutable: None
+		}
+	);
 }
 
 #[test]
@@ -134,10 +153,13 @@ fn no_with_block_leaves_every_setting_absent() {
 #[test]
 fn a_tumbling_window_parses_into_apply_with() {
 	assert_eq!(
-		apply_with("apply op { } with { window: tumbling, duration: 1m, drop: 30s }").unwrap().window,
-		Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(Duration::from_minutes(1).unwrap()),
-		})
+		apply_with("apply op { } with { window: tumbling, duration: 1m, drop: 30s }").unwrap().windows,
+		Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(Duration::from_minutes(1).unwrap()),
+			},
+			None
+		)
 	);
 }
 
@@ -189,25 +211,38 @@ fn a_key_the_kind_ignores_fails() {
 #[test]
 fn immutable_true_takes_the_window_size_unit() {
 	assert_eq!(
-		apply_with("apply op { } with { window: tumbling, duration: 1m, immutable: true }").unwrap().immutable,
-		seconds(0)
+		apply_with("apply op { } with { window: tumbling, duration: 1m, immutable: true }").unwrap().windows,
+		Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(Duration::from_minutes(1).unwrap()),
+			},
+			seconds(0)
+		)
 	);
 	assert_eq!(
-		apply_with("apply op { } with { window: tumbling, slots: 4, immutable: true }").unwrap().immutable,
-		Some(WithSpan::Slots(0))
+		apply_with("apply op { } with { window: tumbling, slots: 4, immutable: true }").unwrap().windows,
+		Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(4),
+			},
+			Some(WithSpan::Slots(0))
+		)
 	);
 }
 
 #[test]
 fn pane_parses_on_a_rolling_window() {
 	assert_eq!(
-		apply_with("apply op { } with { window: rolling, duration: 1h, pane: 1s }").unwrap().window,
-		Some(WindowKind::Rolling {
-			size: WindowSize::Duration(Duration::from_hours(1).unwrap()),
-			lag: None,
-			pane: Some(Duration::from_seconds(1).unwrap()),
-			on_empty: OnEmpty::Remove,
-		})
+		apply_with("apply op { } with { window: rolling, duration: 1h, pane: 1s }").unwrap().windows,
+		Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(Duration::from_hours(1).unwrap()),
+				lag: None,
+				pane: Some(Duration::from_seconds(1).unwrap()),
+				on_empty: OnEmpty::Remove,
+			},
+			None
+		)
 	);
 }
 
@@ -244,13 +279,16 @@ fn pane_wider_than_immutable_fails() {
 #[test]
 fn lag_parses_on_a_rolling_window() {
 	assert_eq!(
-		apply_with("apply op { } with { window: rolling, duration: 1h, pane: 1s, lag: 30s }").unwrap().window,
-		Some(WindowKind::Rolling {
-			size: WindowSize::Duration(Duration::from_hours(1).unwrap()),
-			lag: Some(Duration::from_seconds(30).unwrap()),
-			pane: Some(Duration::from_seconds(1).unwrap()),
-			on_empty: OnEmpty::Remove,
-		})
+		apply_with("apply op { } with { window: rolling, duration: 1h, pane: 1s, lag: 30s }").unwrap().windows,
+		Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(Duration::from_hours(1).unwrap()),
+				lag: Some(Duration::from_seconds(30).unwrap()),
+				pane: Some(Duration::from_seconds(1).unwrap()),
+				on_empty: OnEmpty::Remove,
+			},
+			None
+		)
 	);
 }
 
@@ -268,11 +306,14 @@ fn a_rolling_apply_window_follows_the_shared_pane_rules() {
 
 #[test]
 fn an_apply_rolling_window_carries_on_empty_only_when_asked() {
-	let on_empty = |source: &str| match apply_with(source).unwrap().window {
-		Some(WindowKind::Rolling {
-			on_empty,
-			..
-		}) => on_empty,
+	let on_empty = |source: &str| match apply_with(source).unwrap().windows {
+		Windows::Single(
+			WindowKind::Rolling {
+				on_empty,
+				..
+			},
+			_,
+		) => on_empty,
 		other => panic!("not a rolling kind: {other:?}"),
 	};
 	let base = "apply op { } with { window: rolling, duration: 1m, pane: 1s";

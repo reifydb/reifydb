@@ -5,7 +5,7 @@ use std::slice::from_ref;
 
 use reifydb_core::{
 	common::{OnEmpty, WindowSize},
-	operator_with::WithSpan,
+	operator_with::{Windows, WithSpan},
 	state::timer::StateStore,
 };
 use reifydb_value::factory::time::at_millis;
@@ -33,14 +33,16 @@ fn timer(millis: i64) -> Timer {
 
 fn decay_due(lag: Option<Duration>) -> DateTime {
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(Duration::from_seconds(5).unwrap()),
-			lag,
-			pane: Some(Duration::from_seconds(1).unwrap()),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(Duration::from_seconds(5).unwrap()),
+				lag,
+				pane: Some(Duration::from_seconds(1).unwrap()),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let settings = ByDateTime::window_settings_of(&with).unwrap();
@@ -107,11 +109,13 @@ fn the_wall_clock_domain_seals_on_the_wheel() {
 #[test]
 fn the_wall_clock_domain_rejects_a_slots_size() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -121,22 +125,26 @@ fn the_wall_clock_domain_rejects_a_slots_size() {
 #[test]
 fn the_wall_clock_settings_carry_the_rolling_pane_and_none_for_a_tumbling_window() {
 	let rolling = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(Duration::from_seconds(3600).unwrap()),
-			lag: None,
-			pane: Some(Duration::from_seconds(1).unwrap()),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(Duration::from_seconds(3600).unwrap()),
+				lag: None,
+				pane: Some(Duration::from_seconds(1).unwrap()),
+				on_empty: OnEmpty::Remove,
+			},
+			Some(WithSpan::Duration(Duration::from_seconds(15).unwrap())),
+		),
 		drop: Some(WithSpan::Duration(Duration::from_seconds(20).unwrap())),
-		immutable: Some(WithSpan::Duration(Duration::from_seconds(15).unwrap())),
 		forget: None,
 	};
 	let tumbling = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(Duration::from_seconds(60).unwrap()),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(Duration::from_seconds(60).unwrap()),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -155,11 +163,13 @@ fn the_wall_clock_settings_carry_the_rolling_pane_and_none_for_a_tumbling_window
 #[test]
 fn the_wall_clock_settings_refuse_a_missing_window_and_a_slots_size() {
 	let count = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -170,12 +180,14 @@ fn the_wall_clock_settings_refuse_a_missing_window_and_a_slots_size() {
 #[test]
 fn the_wall_clock_settings_carry_the_slide_of_a_sliding_window() {
 	let sliding = ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Duration(Duration::from_seconds(600).unwrap()),
-			slide: WindowSize::Duration(Duration::from_seconds(300).unwrap()),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Duration(Duration::from_seconds(600).unwrap()),
+				slide: WindowSize::Duration(Duration::from_seconds(300).unwrap()),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -188,11 +200,13 @@ fn the_wall_clock_settings_carry_the_slide_of_a_sliding_window() {
 #[test]
 fn the_wall_clock_settings_carry_the_gap_of_a_session_window() {
 	let session = ApplyWith {
-		window: Some(WindowKind::Session {
-			gap: Duration::from_seconds(30).unwrap(),
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap: Duration::from_seconds(30).unwrap(),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 

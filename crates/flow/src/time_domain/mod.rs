@@ -16,7 +16,7 @@ use reifydb_core::{
 		id::object::ViewId,
 	},
 	internal,
-	operator_with::WindowWith,
+	operator_with::{WindowWith, Windows},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -127,13 +127,18 @@ pub fn check_window_time_requirements(
 		let operator = flow.get_operator(operator_id).unwrap();
 
 		if let OperatorDef::Window {
-			with: WindowWith {
-				kind: WindowKind::Rolling {
-					lag: Some(_),
+			with:
+				WindowWith {
+					windows:
+						Windows::Single(
+							WindowKind::Rolling {
+								lag: Some(_),
+								..
+							},
+							_,
+						),
 					..
 				},
-				..
-			},
 			..
 		} = &operator.ty
 		{

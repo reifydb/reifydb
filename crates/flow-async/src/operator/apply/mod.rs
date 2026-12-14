@@ -392,8 +392,8 @@ pub fn output_layout_of(
 }
 
 pub fn engine_seal_span(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-	let span = match &with.window {
-		Some(kind) => {
+	let span = match with.windows.one()? {
+		Some((kind, _)) => {
 			let drop_span = match with.drop {
 				Some(WithSpan::Duration(d)) => d,
 				_ => Duration::zero(),
@@ -406,7 +406,7 @@ pub fn engine_seal_span(with: &ApplyWith) -> Result<Option<Duration>, ValueError
 }
 
 fn input_seal(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-	if with.window.is_some() {
+	if with.windows.is_windowed() {
 		return Ok(None);
 	}
 	with.effective_drop()

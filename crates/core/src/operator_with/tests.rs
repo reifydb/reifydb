@@ -3,15 +3,18 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::value::encode_params;
+use reifydb_codec::value::{decode_params, encode_params};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration},
 };
 
-use super::{ApplyWith, JoinSpans, JoinWith, LookupWith, WindowKind, WindowKnobs, WindowSize, WithSpan};
+use super::{
+	ApplyWith, JoinSpans, JoinWith, LookupWith, MemberWith, WindowKind, WindowKnobs, WindowSize, Windows, WithSpan,
+};
 use crate::{
 	common::OnEmpty,
+	interface::catalog::flow::OperatorId,
 	operator_with::codec::{decode_apply_with, encode_apply_with},
 };
 
@@ -21,9 +24,10 @@ fn secs(n: i64) -> Duration {
 
 fn with(drop_span: Option<i64>, immutable: Option<i64>) -> ApplyWith {
 	ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: immutable.map(|n| WithSpan::Duration(secs(n))),
+		},
 		drop: drop_span.map(|n| WithSpan::Duration(secs(n))),
-		immutable: immutable.map(|n| WithSpan::Duration(secs(n))),
 		forget: None,
 	}
 }
@@ -135,9 +139,10 @@ fn validated_accepts_a_window_that_declares_no_knob_at_all() {
 #[test]
 fn a_slots_span_is_rejected_for_a_time_sealed_operator() {
 	let with = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Slots(150)),
-		immutable: None,
 		forget: None,
 	};
 	let err = WindowKnobs::from_operator_with(&with).unwrap_err();
@@ -150,9 +155,10 @@ fn apply_with_round_trips_through_the_create_buffer() {
 		ApplyWith::default(),
 		with(Some(30), Some(10)),
 		ApplyWith {
-			window: None,
+			windows: Windows::NoWindow {
+				immutable: Some(WithSpan::Slots(0)),
+			},
 			drop: Some(WithSpan::Slots(150)),
-			immutable: Some(WithSpan::Slots(0)),
 			forget: None,
 		},
 	] {
@@ -216,9 +222,8 @@ fn every_window_kind_round_trips_through_the_create_buffer() {
 	];
 	for kind in kinds {
 		let with = ApplyWith {
-			window: Some(kind),
+			windows: Windows::Single(kind, None),
 			drop: drop_span,
-			immutable: None,
 			forget: None,
 		};
 		assert_eq!(decode_apply_with(&encode_apply_with(&with).unwrap()).unwrap(), with);
@@ -237,21 +242,25 @@ fn window_duration_rejects_a_missing_window_a_slots_size_and_a_session() {
 	assert!(ApplyWith::default().window_duration().is_err());
 
 	let count = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Slots(10),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Slots(10),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert!(count.window_duration().is_err());
 
 	let session = ApplyWith {
-		window: Some(WindowKind::Session {
-			gap: secs(30),
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap: secs(30),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert!(session.window_duration().is_err());
@@ -262,11 +271,13 @@ fn window_slots_rejects_a_missing_window_and_a_duration_size() {
 	assert!(ApplyWith::default().window_slots().is_err());
 
 	let duration = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert!(duration.window_slots().is_err());
@@ -275,29 +286,35 @@ fn window_slots_rejects_a_missing_window_and_a_duration_size() {
 #[test]
 fn window_slide_reads_only_a_sliding_window_and_only_in_its_unit() {
 	let by_time = ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Duration(secs(60)),
-			slide: WindowSize::Duration(secs(15)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Duration(secs(60)),
+				slide: WindowSize::Duration(secs(15)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let by_slots = ApplyWith {
-		window: Some(WindowKind::Sliding {
-			size: WindowSize::Slots(10),
-			slide: WindowSize::Slots(4),
-		}),
+		windows: Windows::Single(
+			WindowKind::Sliding {
+				size: WindowSize::Slots(10),
+				slide: WindowSize::Slots(4),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let tumbling = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 
@@ -312,11 +329,13 @@ fn window_slide_reads_only_a_sliding_window_and_only_in_its_unit() {
 #[test]
 fn window_session_gap_reads_only_a_session_window() {
 	let session = ApplyWith {
-		window: Some(WindowKind::Session {
-			gap: secs(30),
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap: secs(30),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	let others = [
@@ -340,9 +359,8 @@ fn window_session_gap_reads_only_a_session_window() {
 	for kind in others {
 		let name = kind.name();
 		let with = ApplyWith {
-			window: Some(kind),
+			windows: Windows::Single(kind, None),
 			drop: None,
-			immutable: None,
 			forget: None,
 		};
 		assert_eq!(with.window_session_gap(), None, "a {name} window has no session gap");
@@ -352,9 +370,8 @@ fn window_session_gap_reads_only_a_session_window() {
 #[test]
 fn check_session_window_refuses_a_positive_immutable_span_only_on_a_session() {
 	let with = |window: WindowKind, immutable: Option<WithSpan>| ApplyWith {
-		window: Some(window),
+		windows: Windows::Single(window, immutable),
 		drop: None,
-		immutable,
 		forget: None,
 	};
 	let session = WindowKind::Session {
@@ -376,11 +393,13 @@ fn check_session_window_refuses_a_positive_immutable_span_only_on_a_session() {
 #[test]
 fn check_session_window_refuses_a_zero_gap_and_a_slots_drop_only_on_a_session() {
 	let session = |gap: Duration, drop_span: Option<WithSpan>| ApplyWith {
-		window: Some(WindowKind::Session {
-			gap,
-		}),
+		windows: Windows::Single(
+			WindowKind::Session {
+				gap,
+			},
+			None,
+		),
 		drop: drop_span,
-		immutable: None,
 		forget: None,
 	};
 	let code = |with: ApplyWith| with.check_session_window().unwrap_err().0.code;
@@ -397,11 +416,13 @@ fn check_session_window_refuses_a_zero_gap_and_a_slots_drop_only_on_a_session() 
 	);
 
 	let tumbling = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: Some(WithSpan::Duration(secs(1))),
-		immutable: None,
 		forget: None,
 	};
 	assert!(tumbling.check_session_window().is_ok());
@@ -413,11 +434,13 @@ fn reject_window_refuses_any_window() {
 	assert!(ApplyWith::default().reject_window().is_ok());
 
 	let windowed = ApplyWith {
-		window: Some(WindowKind::Tumbling {
-			size: WindowSize::Duration(secs(60)),
-		}),
+		windows: Windows::Single(
+			WindowKind::Tumbling {
+				size: WindowSize::Duration(secs(60)),
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert!(windowed.reject_window().is_err());
@@ -428,14 +451,16 @@ fn require_window_refuses_a_missing_window_and_another_kind() {
 	assert!(ApplyWith::default().require_window("tumbling").is_err());
 
 	let rolling = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(60)),
-			lag: None,
-			pane: None,
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(60)),
+				lag: None,
+				pane: None,
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert!(rolling.require_window("tumbling").is_err());
@@ -449,18 +474,20 @@ fn drop_readers_refuse_the_other_unit() {
 	assert_eq!(none.drop_slots().unwrap(), None);
 
 	let duration = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Duration(secs(30))),
-		immutable: None,
 		forget: None,
 	};
 	assert_eq!(duration.drop_duration().unwrap(), Some(secs(30)));
 	assert!(duration.drop_slots().is_err());
 
 	let count = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: None,
+		},
 		drop: Some(WithSpan::Slots(5)),
-		immutable: None,
 		forget: None,
 	};
 	assert_eq!(count.drop_slots().unwrap(), Some(5));
@@ -470,14 +497,16 @@ fn drop_readers_refuse_the_other_unit() {
 #[test]
 fn a_rolling_pane_round_trips_through_the_create_buffer() {
 	let with = ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(3600)),
-			lag: Some(secs(5)),
-			pane: Some(secs(1)),
-			on_empty: OnEmpty::Remove,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(3600)),
+				lag: Some(secs(5)),
+				pane: Some(secs(1)),
+				on_empty: OnEmpty::Remove,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	assert_eq!(decode_apply_with(&encode_apply_with(&with).unwrap()).unwrap(), with);
@@ -486,14 +515,16 @@ fn a_rolling_pane_round_trips_through_the_create_buffer() {
 #[test]
 fn a_rolling_carry_round_trips_through_the_create_buffer_and_zero_never_encodes() {
 	let with = |on_empty| ApplyWith {
-		window: Some(WindowKind::Rolling {
-			size: WindowSize::Duration(secs(60)),
-			lag: None,
-			pane: Some(secs(1)),
-			on_empty,
-		}),
+		windows: Windows::Single(
+			WindowKind::Rolling {
+				size: WindowSize::Duration(secs(60)),
+				lag: None,
+				pane: Some(secs(1)),
+				on_empty,
+			},
+			None,
+		),
 		drop: None,
-		immutable: None,
 		forget: None,
 	};
 	for on_empty in [OnEmpty::Remove, OnEmpty::Carry] {
@@ -535,17 +566,19 @@ fn immutable_slots_refuses_a_duration_and_reads_slots() {
 	assert_eq!(none.immutable_slots().unwrap(), None);
 
 	let count = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: Some(WithSpan::Slots(4)),
+		},
 		drop: None,
-		immutable: Some(WithSpan::Slots(4)),
 		forget: None,
 	};
 	assert_eq!(count.immutable_slots().unwrap(), Some(4));
 
 	let duration = ApplyWith {
-		window: None,
+		windows: Windows::NoWindow {
+			immutable: Some(WithSpan::Duration(secs(4))),
+		},
 		drop: None,
-		immutable: Some(WithSpan::Duration(secs(4))),
 		forget: None,
 	};
 	assert!(duration.immutable_slots().is_err());
@@ -688,4 +721,54 @@ fn reject_forget_refuses_only_a_declared_forget() {
 	};
 	let err = declared.reject_forget().unwrap_err();
 	assert!(err.to_string().contains("takes no 'forget'"), "{err}");
+}
+
+fn tumbling_member(state: u64, seconds: i64, immutable: Option<WithSpan>) -> MemberWith {
+	MemberWith {
+		state: OperatorId(state),
+		window: WindowKind::Tumbling {
+			size: WindowSize::Duration(secs(seconds)),
+		},
+		immutable,
+	}
+}
+
+#[test]
+fn a_member_list_round_trips_through_the_create_buffer() {
+	// A member must never lose its state id, size or immutable span, nor its place in the list.
+	let with = ApplyWith {
+		windows: Windows::Members(vec![
+			tumbling_member(11, 1, None),
+			tumbling_member(12, 60, Some(WithSpan::Duration(secs(5)))),
+			tumbling_member(13, 3600, None),
+		]),
+		drop: Some(WithSpan::Duration(secs(30))),
+		forget: Some(secs(7200)),
+	};
+	let bytes = encode_apply_with(&with).unwrap();
+	assert_eq!(decode_apply_with(&bytes).unwrap(), with);
+}
+
+#[test]
+fn window_keys_next_to_members_are_rejected() {
+	// Otherwise a node claims a single window and members at once, and one of them is silently lost.
+	let members = encode_apply_with(&ApplyWith {
+		windows: Windows::Members(vec![tumbling_member(11, 1, None)]),
+		..ApplyWith::default()
+	})
+	.unwrap();
+	let Params::Named(decoded) = decode_params(&members).unwrap() else {
+		panic!("apply with must encode as named params");
+	};
+	for (key, value) in [
+		("window", Value::Utf8("tumbling".to_string())),
+		("duration", Value::Duration(secs(60))),
+		("immutable", Value::Duration(secs(5))),
+	] {
+		let mut values = HashMap::clone(&decoded);
+		values.insert(key.to_string(), value);
+		let bytes = encode_params(&Params::Named(Arc::new(values))).unwrap();
+		assert!(decode_apply_with(&bytes).is_err(), "{key} must be rejected next to members");
+	}
+	assert!(decode_apply_with(&members).is_ok());
 }
