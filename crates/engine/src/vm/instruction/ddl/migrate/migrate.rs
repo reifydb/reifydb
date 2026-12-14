@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_core::{
+	error::diagnostic::engine::admin_session_required,
 	interface::catalog::migration::{Migration, MigrationAction},
-	internal_error,
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{
@@ -40,7 +40,7 @@ fn require_admin_txn<'a>(tx: &'a mut Transaction<'_>) -> Result<&'a mut AdminTra
 	match tx {
 		Transaction::Admin(txn) => Ok(txn),
 		Transaction::Test(t) => Ok(&mut *t.inner),
-		_ => Err(internal_error!("MIGRATE requires an admin transaction")),
+		_ => Err(ValueError(Box::new(admin_session_required("MIGRATE requires an admin transaction")))),
 	}
 }
 

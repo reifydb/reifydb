@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::{
+	error::diagnostic::engine::admin_session_required,
 	interface::catalog::migration::{Migration, MigrationAction},
-	internal_error,
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{compiler::CompilationResult, nodes::RollbackMigrationNode};
@@ -25,7 +25,9 @@ pub(crate) fn execute_rollback_migration(
 		Transaction::Admin(txn) => txn,
 		Transaction::Test(t) => &mut *t.inner,
 		_ => {
-			return Err(internal_error!("ROLLBACK MIGRATION requires an admin transaction"));
+			return Err(ValueError(Box::new(admin_session_required(
+				"ROLLBACK MIGRATION requires an admin transaction",
+			))));
 		}
 	};
 

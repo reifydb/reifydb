@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::internal_error;
+use reifydb_core::error::diagnostic::engine::admin_session_required;
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
@@ -24,7 +24,7 @@ fn find_admin_transaction<'a>(tx: &'a mut Transaction<'_>) -> Option<&'a mut Adm
 }
 
 pub(crate) fn ddl_requires_admin_txn() -> ValueError {
-	internal_error!("DDL operations require an admin transaction")
+	ValueError(Box::new(admin_session_required("DDL operations require an admin transaction")))
 }
 
 impl<'a> Vm<'a> {

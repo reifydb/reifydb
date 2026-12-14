@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::{layout::LayoutColumn, view::Row},
 };
 use reifydb_core::{
+	error::diagnostic::engine::admin_session_required,
 	interface::catalog::{policy::SessionOp, test::Test},
 	internal_error,
 	testing::{CapturedEvent, CapturedInvocation},
@@ -324,7 +325,7 @@ fn admin_transaction<'a>(tx: &'a mut Transaction<'_>) -> Result<&'a mut AdminTra
 	match tx {
 		Transaction::Admin(admin) => Ok(admin),
 		Transaction::Test(test) => Ok(&mut *test.inner),
-		_ => Err(internal_error!("RUN TESTS requires an admin transaction")),
+		_ => Err(ValueError(Box::new(admin_session_required("RUN TESTS requires an admin transaction")))),
 	}
 }
 
