@@ -10,7 +10,10 @@ use reifydb_core::{
 		object::ObjectId,
 	},
 };
-use reifydb_value::{error::ValueError, value::datetime::DateTime};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, duration::Duration},
+};
 
 use crate::{
 	engine::FlowEngineInner,
@@ -111,6 +114,7 @@ fn output_watermarks<T: FlowTransaction>(
 	owed: &OwedTimers,
 ) -> Result<BTreeMap<OperatorId, DateTime>, ValueError> {
 	let mut computed: BTreeMap<OperatorId, DateTime> = BTreeMap::new();
+	let mut per_child: BTreeMap<(OperatorId, OperatorId), DateTime> = BTreeMap::new();
 
 	for operator_id in topo {
 		let Some(node) = flow.get_operator(operator_id) else {
@@ -122,7 +126,11 @@ fn output_watermarks<T: FlowTransaction>(
 		} else {
 			let mut merged: Option<DateTime> = None;
 			for source in &node.inputs {
-				let Some(output_watermark) = computed.get(source).copied() else {
+				let Some(output_watermark) = per_child
+					.get(&(*source, *operator_id))
+					.or_else(|| computed.get(source))
+					.copied()
+				else {
 					continue;
 				};
 				merged = Some(merged
@@ -140,12 +148,15 @@ fn output_watermarks<T: FlowTransaction>(
 		};
 		let input = owed.cap(flow.id, *operator_id, input);
 
-		let output_watermark = operators
-			.get(&(flow.id, *operator_id))
-			.and_then(|operator| operator.seal_span())
-			.map_or(input, |span| output_watermark(ByDateTime(input), span).0);
+		let operator = operators.get(&(flow.id, *operator_id));
+		let held =
+			|span: Option<Duration>| span.map_or(input, |span| output_watermark(ByDateTime(input), span).0);
+		let member_spans = operator.map(|operator| operator.member_seal_spans()).unwrap_or_default();
+		for (child, span) in node.outputs.iter().zip(member_spans) {
+			per_child.insert((*operator_id, *child), held(span));
+		}
 
-		computed.insert(*operator_id, output_watermark);
+		computed.insert(*operator_id, held(operator.and_then(|operator| operator.seal_span())));
 	}
 
 	Ok(computed)

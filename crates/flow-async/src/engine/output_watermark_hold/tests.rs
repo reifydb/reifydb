@@ -23,7 +23,7 @@ use reifydb_core::{
 		change::Change,
 		flow::OperatorCapability,
 	},
-	operator_with::{ApplyWith, Windows, WithSpan},
+	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
@@ -541,4 +541,112 @@ fn a_sink_belonging_to_another_flow_is_never_claimed() {
 		.holds(vec![advance(1, 30_000)]);
 
 	assert!(held.is_empty());
+}
+
+fn tumbling(size: Duration) -> WindowKind {
+	WindowKind::Tumbling {
+		size: WindowSize::Duration(size),
+	}
+}
+
+fn single_window_hold(view: u64, size: Duration, drop_span: Duration) -> OutputWatermarkHold {
+	let with = ApplyWith {
+		windows: Windows::Single(tumbling(size), None),
+		drop: Some(WithSpan::Duration(drop_span)),
+		forget: None,
+	};
+	let held = Harness::new()
+		.node(source(1))
+		.node(stage(2))
+		.node(sink(view))
+		.edge(1, 2)
+		.edge(2, view)
+		.apply(2, with)
+		.registered_sink(view, FLOW)
+		.holds(vec![advance(1, 7_200_000)]);
+	assert_eq!(held.len(), 1, "the single window view must hold exactly one output watermark");
+	held[0]
+}
+
+#[test]
+fn each_child_of_a_member_node_is_held_back_by_its_own_members_span() {
+	// Fails when every child gets the widest member's span, which stalls the short views of a group.
+	let sizes = [seconds(10), seconds(60), seconds(3_600)];
+	let with = ApplyWith {
+		windows: Windows::Members(
+			sizes.iter()
+				.zip(10u64..)
+				.map(|(size, state)| MemberWith {
+					state: OperatorId(state),
+					window: tumbling(*size),
+					immutable: None,
+				})
+				.collect(),
+		),
+		drop: Some(WithSpan::Duration(seconds(30))),
+		forget: None,
+	};
+	let held = Harness::new()
+		.node(source(1))
+		.node(stage(2))
+		.node(sink(3))
+		.node(sink(4))
+		.node(sink(5))
+		.edge(1, 2)
+		.edge(2, 3)
+		.edge(2, 4)
+		.edge(2, 5)
+		.apply(2, with)
+		.registered_sink(3, FLOW)
+		.registered_sink(4, FLOW)
+		.registered_sink(5, FLOW)
+		.holds(vec![advance(1, 7_200_000)]);
+
+	let single: Vec<OutputWatermarkHold> =
+		(3u64..).zip(sizes).map(|(view, size)| single_window_hold(view, size, seconds(30))).collect();
+	assert_eq!(held, single, "child i must hold exactly what a single window of member i's size holds");
+	assert_eq!(
+		held,
+		vec![hold(3, 7_160_000), hold(4, 7_110_000), hold(5, 3_570_000)],
+		"each child trails the source by its own size plus the node's drop"
+	);
+}
+
+#[test]
+fn a_stage_below_a_member_child_inherits_that_childs_hold() {
+	// Fails when a tail below child i reads the node's hold instead of child i's, shifting that view's watermark.
+	let with = ApplyWith {
+		windows: Windows::Members(vec![
+			MemberWith {
+				state: OperatorId(10),
+				window: tumbling(seconds(10)),
+				immutable: None,
+			},
+			MemberWith {
+				state: OperatorId(11),
+				window: tumbling(seconds(60)),
+				immutable: None,
+			},
+		]),
+		drop: None,
+		forget: None,
+	};
+	let held = Harness::new()
+		.node(source(1))
+		.node(stage(2))
+		.node(stage(3))
+		.node(stage(4))
+		.node(sink(5))
+		.node(sink(6))
+		.edge(1, 2)
+		.edge(2, 3)
+		.edge(2, 4)
+		.edge(3, 5)
+		.edge(4, 6)
+		.apply(2, with)
+		.registered_sink(5, FLOW)
+		.registered_sink(6, FLOW)
+		.holds(vec![advance(1, 120_000)]);
+
+	assert_eq!(held, vec![hold(5, 110_000), hold(6, 60_000)]);
 }

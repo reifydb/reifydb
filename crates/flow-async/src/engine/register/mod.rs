@@ -19,6 +19,7 @@ use reifydb_core::{
 		id::object::ViewId,
 		object::ObjectId,
 	},
+	internal_err,
 };
 use reifydb_flow::{
 	context::FlowContext,
@@ -206,6 +207,15 @@ impl FlowEngineInner {
 		let flow_id = flow.id;
 		let operator = operator.clone();
 		let operator_id = operator.id;
+		let members = operator.ty.members().len();
+		if members > 0 && members != operator.outputs.len() {
+			return internal_err!(
+				"operator {} declares {} members but has {} children",
+				operator_id.0,
+				members,
+				operator.outputs.len()
+			);
+		}
 		let inputs = operator.inputs;
 
 		match operator.ty {

@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::{
+	common::WindowKind,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff, Diffs},
@@ -64,6 +65,7 @@ pub struct ApplyOperator {
 	seal_span: Option<Duration>,
 	forget: Option<Duration>,
 	member_states: Vec<OperatorId>,
+	member_seal_spans: Vec<Option<Duration>>,
 	input_seal: Option<Duration>,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
@@ -77,14 +79,19 @@ impl ApplyOperator {
 		inner: BoxedHostOperator,
 		with: &ApplyWith,
 	) -> Result<Self, ValueError> {
+		let member_seal_spans = engine_member_seal_spans(with);
 		Ok(Self {
 			layout,
 			input_layout: None,
 			operator,
 			inner,
-			seal_span: engine_seal_span(with)?,
+			seal_span: match member_seal_spans.is_empty() {
+				true => engine_seal_span(with)?,
+				false => member_seal_spans.iter().copied().flatten().max(),
+			},
 			forget: engine_forget(with),
 			member_states: with.windows.members().iter().map(|member| member.state).collect(),
+			member_seal_spans,
 			input_seal: input_seal(with)?,
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
@@ -211,6 +218,10 @@ impl HostOperator for ApplyOperator {
 
 	fn member_states(&self) -> Vec<OperatorId> {
 		self.member_states.clone()
+	}
+
+	fn member_seal_spans(&self) -> Vec<Option<Duration>> {
+		self.member_seal_spans.clone()
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
@@ -398,17 +409,22 @@ pub fn output_layout_of(
 }
 
 pub fn engine_seal_span(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-	let span = match with.windows.one()? {
-		Some((kind, _)) => {
-			let drop_span = match with.drop {
-				Some(WithSpan::Duration(d)) => d,
-				_ => Duration::zero(),
-			};
-			SealRule::for_window(kind, drop_span).map(|rule| rule.seal_span().duration())
-		}
-		None => with.effective_drop()?,
+	match with.windows.one()? {
+		Some((kind, _)) => Ok(window_seal_span(kind, with.drop)),
+		None => Ok(with.effective_drop()?.filter(|span| !span.is_zero())),
+	}
+}
+
+pub fn window_seal_span(kind: &WindowKind, drop: Option<WithSpan>) -> Option<Duration> {
+	let drop_span = match drop {
+		Some(WithSpan::Duration(d)) => d,
+		_ => Duration::zero(),
 	};
-	Ok(span.filter(|span| !span.is_zero()))
+	SealRule::for_window(kind, drop_span).map(|rule| rule.seal_span().duration()).filter(|span| !span.is_zero())
+}
+
+pub fn engine_member_seal_spans(with: &ApplyWith) -> Vec<Option<Duration>> {
+	with.windows.members().iter().map(|member| window_seal_span(&member.window, with.drop)).collect()
 }
 
 fn input_seal(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {

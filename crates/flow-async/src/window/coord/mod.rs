@@ -5,7 +5,10 @@ use std::fmt::Debug;
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyBuilder};
 use reifydb_core::{
-	common::WindowSizeDomain, error::CoreError, metrics::heap::HeapSize, operator_with::ApplyWith,
+	common::{WindowKind, WindowSizeDomain},
+	error::CoreError,
+	metrics::heap::HeapSize,
+	operator_with::ApplyWith,
 	state::timer::TimerMove,
 };
 use reifydb_macro::operator_state;
@@ -137,8 +140,8 @@ impl SealDomain for ByU8 {
 		false
 	}
 
-	fn seal_span_of(with: &ApplyWith) -> Result<Option<SlotSpan>, ValueError> {
-		let count = with.window_slots()?;
+	fn seal_span_of_window(kind: &WindowKind, with: &ApplyWith) -> Result<Option<SlotSpan>, ValueError> {
+		let count = ApplyWith::window_slots_of(kind)?;
 		let Some(drop_span) = with.drop_slots()? else {
 			return Ok(None);
 		};

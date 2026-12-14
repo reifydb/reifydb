@@ -221,6 +221,7 @@ impl FlowEngineInner {
 							operator_id,
 							version,
 							&graph_node.outputs,
+							graph_node.ty.members().len(),
 							&mut pending,
 						)?;
 					}

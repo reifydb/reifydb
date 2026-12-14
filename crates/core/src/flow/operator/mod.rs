@@ -16,7 +16,9 @@ use crate::{
 		object::ObjectId,
 		series::SeriesKey,
 	},
-	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, Emit, JoinWith, LookupWith, WindowWith},
+	operator_with::{
+		AggregateWith, ApplyWith, ChangesWith, DistinctWith, Emit, JoinWith, LookupWith, MemberWith, WindowWith,
+	},
 	sort::SortKey,
 };
 
@@ -122,6 +124,20 @@ pub enum LookupObject {
 }
 
 impl OperatorDef {
+	pub fn members(&self) -> &[MemberWith] {
+		match self {
+			OperatorDef::Apply {
+				with,
+				..
+			} => with.windows.members(),
+			OperatorDef::Window {
+				with,
+				..
+			} => with.windows.members(),
+			_ => &[],
+		}
+	}
+
 	pub fn is_source(&self) -> bool {
 		matches!(
 			self,

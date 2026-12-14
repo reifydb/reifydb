@@ -220,6 +220,7 @@ impl OperatorOutput {
 		operator: OperatorId,
 		version: ChangeVersion,
 		children: &[OperatorId],
+		declared_members: usize,
 		pending: &mut HashMap<OperatorId, Vec<Change>>,
 	) -> Result<(), ValueError> {
 		match self.diffs {
@@ -227,12 +228,29 @@ impl OperatorOutput {
 				if diffs.is_empty() {
 					return Ok(());
 				}
+				if declared_members > 0 {
+					return internal_err!(
+						"operator {} emitted to all children but declares {} members",
+						operator.0,
+						declared_members
+					);
+				}
 				let change = Change::from_flow(operator, version, diffs, self.changed_at);
 				for child in children {
 					pending.entry(*child).or_default().push(change.clone());
 				}
 			}
 			TargetedDiffs::PerMember(members) => {
+				if declared_members == 0 {
+					let Some(member) = members.iter().position(|diffs| !diffs.is_empty()) else {
+						return Ok(());
+					};
+					return internal_err!(
+						"operator {} emitted to member {} but declares no members",
+						operator.0,
+						member
+					);
+				}
 				if members.len() > children.len() {
 					return internal_err!(
 						"operator {} emitted to member {} but has {} children",
@@ -303,6 +321,10 @@ pub trait HostOperator: Send {
 	}
 
 	fn member_states(&self) -> Vec<OperatorId> {
+		Vec::new()
+	}
+
+	fn member_seal_spans(&self) -> Vec<Option<Duration>> {
 		Vec::new()
 	}
 

@@ -5,29 +5,43 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	commit::tracker::WriteTracker,
-	common::{JoinType, TimeDomain},
+	common::{JoinType, TimeDomain, WindowKind, WindowSize},
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, LookupObject, OperatorDef},
 	},
-	interface::catalog::{
-		flow::{FlowEdge, FlowId, OperatorId},
-		id::{
-			buffer::RingBufferId,
-			object::{TableId, ViewId},
+	interface::{
+		catalog::{
+			flow::{FlowEdge, FlowId, OperatorId},
+			id::{
+				buffer::RingBufferId,
+				object::{TableId, ViewId},
+			},
 		},
+		change::Change,
+		flow::OperatorCapability,
 	},
-	operator_with::{AggregateWith, Emit, LookupWith},
+	operator_with::{AggregateWith, ApplyWith, Emit, LookupWith, MemberWith, Windows},
 };
+use reifydb_flow::context::FlowContext;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
-use reifydb_value::value::{identity::IdentityId, value_type::ValueType};
+use reifydb_value::{
+	config::ExtensionParams,
+	error::ValueError,
+	value::{duration::Duration, identity::IdentityId, value_type::ValueType},
+};
 
 use crate::{
 	engine::FlowEngineInner,
-	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
+	operator::{
+		BoxedHostOperator, HostOperator, OperatorOutput,
+		host::HostContext,
+		metrics::OperatorMetricsRegistry,
+		provider::{EmptyOperatorProvider, OperatorProvider},
+	},
 	transaction::substrate::FlowSubstrate,
 };
 
@@ -370,4 +384,126 @@ fn a_lookup_with_two_inputs_fails_registration_instead_of_reading_the_second_as_
 		.expect_err("a lookup with two inputs must fail registration")
 		.diagnostic();
 	assert!(diagnostic.message.contains("Lookup"), "the error must name the lookup: {diagnostic:?}");
+}
+
+struct Passing {
+	id: OperatorId,
+}
+
+impl HostOperator for Passing {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
+	}
+}
+
+struct PassingProvider;
+
+impl OperatorProvider for PassingProvider {
+	fn provide(
+		&self,
+		operator_id: OperatorId,
+		_params: &ExtensionParams,
+		_with: &ApplyWith,
+	) -> Result<BoxedHostOperator, ValueError> {
+		Ok(Box::new(Passing {
+			id: operator_id,
+		}))
+	}
+}
+
+fn member(state: u64, seconds: i64) -> MemberWith {
+	MemberWith {
+		state: OperatorId(state),
+		window: WindowKind::Tumbling {
+			size: WindowSize::Duration(Duration::from_milliseconds_const(seconds * 1_000)),
+		},
+		immutable: None,
+	}
+}
+
+fn add_three_member_node(children: u64) -> Result<(), ValueError> {
+	let engine = TestEngine::new();
+	let mut inner = FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(PassingProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	);
+	let node = OperatorId(2);
+	let mut builder = FlowDag::builder(FLOW);
+	builder.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceView {
+			view: ViewId(9),
+		},
+	));
+	builder.add_node(FlowNode::new(
+		node,
+		OperatorDef::Apply {
+			operator: "split".to_string(),
+			params: vec![],
+			with: ApplyWith {
+				windows: Windows::Members(vec![member(10, 1), member(11, 60), member(12, 3_600)]),
+				..ApplyWith::default()
+			},
+		},
+	));
+	builder.add_edge(FlowEdge::new(1, FLOW, SOURCE, node)).expect("both edge ends must exist");
+	for child in 0..children {
+		let id = OperatorId(20 + child);
+		builder.add_node(FlowNode::new(
+			id,
+			OperatorDef::Filter {
+				conditions: vec![],
+			},
+		));
+		builder.add_edge(FlowEdge::new(2 + child, FLOW, node, id)).expect("both edge ends must exist");
+	}
+	let flow = builder.build();
+	inner.insert_operator(
+		FLOW,
+		SOURCE,
+		Box::new(Passing {
+			id: SOURCE,
+		}),
+	);
+
+	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
+	inner.add(
+		&mut Transaction::Command(&mut txn),
+		&flow,
+		flow.get_operator(&node).expect("the member node must be in the flow"),
+		&Arc::new(FlowContext::default()),
+	)
+}
+
+#[test]
+fn a_node_with_three_members_and_two_children_fails_registration() {
+	// A member without a child must stop registration, otherwise its rows have no view to reach.
+	let err = add_three_member_node(2).expect_err("three members over two children must fail registration");
+
+	assert!(
+		err.to_string().contains("operator 2 declares 3 members but has 2 children"),
+		"the error must name the operator, the member count and the child count, got: {err}"
+	);
+}
+
+#[test]
+fn a_node_with_three_members_and_three_children_registers() {
+	// The count check must pass a matching node, otherwise no group can ever register.
+	add_three_member_node(3).expect("three members over three children must register");
 }

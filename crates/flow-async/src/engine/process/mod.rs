@@ -230,7 +230,13 @@ impl FlowEngineInner {
 
 			let (version, output) = self.dispatch_node(txn, flow.id, &operator, inbox)?;
 			nodes_processed += 1;
-			output.fan_out(operator.id, version, &operator.outputs, &mut pending)?;
+			output.fan_out(
+				operator.id,
+				version,
+				&operator.outputs,
+				operator.ty.members().len(),
+				&mut pending,
+			)?;
 		}
 		Ok(nodes_processed)
 	}

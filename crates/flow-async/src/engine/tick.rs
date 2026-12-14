@@ -71,7 +71,7 @@ impl FlowEngineInner {
 			let Some(node) = flow.get_operator(operator_id) else {
 				continue;
 			};
-			result.fan_out(*operator_id, version, &node.outputs, &mut pending)?;
+			result.fan_out(*operator_id, version, &node.outputs, node.ty.members().len(), &mut pending)?;
 		}
 		if !pending.is_empty() {
 			self.run_topology(txn, flow, pending, topo)?;

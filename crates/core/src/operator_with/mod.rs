@@ -307,6 +307,10 @@ impl ApplyWith {
 		let Some((kind, _)) = self.windows.one()? else {
 			return Err(CoreError::OperatorWithWindowMissing.into());
 		};
+		Self::window_slots_of(kind)
+	}
+
+	pub fn window_slots_of(kind: &WindowKind) -> Result<u64, ValueError> {
 		match kind.size() {
 			None => Err(CoreError::OperatorWithWindowKindUnsupported {
 				kind: kind.name(),

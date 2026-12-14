@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow, shape::RowFamily};
 use reifydb_core::{
 	commit::tracker::WriteTracker,
-	common::TimeDomain,
+	common::{TimeDomain, WindowKind, WindowSize},
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
 		catalog::id::{buffer::SeriesId, object::ViewId},
@@ -16,6 +16,8 @@ use reifydb_core::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, range::unmanaged_key},
 	},
+	operator_with::{ApplyWith, MemberWith, Windows},
+	state::timer::StateStore,
 };
 use reifydb_flow::operator::source::SourceOperator;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
@@ -23,15 +25,24 @@ use reifydb_store_operator::{store::OperatorStore, types::OperatorWrite};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	util::hash::Hash128,
-	value::{datetime::DateTime, row_number::RowNumber},
+	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 
 use super::*;
 use crate::{
-	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
+	operator::{
+		host::{HostContext, TxnHostContext},
+		metrics::OperatorMetricsRegistry,
+		provider::EmptyOperatorProvider,
+	},
 	transaction::{
+		FlowTransaction,
 		join_forget::join_forget_key,
-		substrate::{FlowSubstrate, tests::next_lsn},
+		substrate::{
+			FlowSubstrate,
+			tests::{next_lsn, persist},
+		},
+		tests::FlowTxn,
 	},
 };
 
@@ -288,5 +299,74 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 		held(&store, operator),
 		durable,
 		"the durable operator's state must survive an unrelated flow retiring under its id"
+	);
+}
+
+#[test]
+fn removing_a_flow_drops_the_state_under_every_member_state_id() {
+	// Fails when only node ids are dropped, which leaves every member's window state behind for good.
+	let engine = TestEngine::new();
+	let mut inner = FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(EmptyOperatorProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	);
+
+	let node = OperatorId(7);
+	let states = [OperatorId(70), OperatorId(71)];
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		node,
+		OperatorDef::Apply {
+			operator: "split".to_string(),
+			params: vec![],
+			with: ApplyWith {
+				windows: Windows::Members(
+					states.iter()
+						.map(|state| MemberWith {
+							state: *state,
+							window: WindowKind::Tumbling {
+								size: WindowSize::Duration(
+									Duration::from_milliseconds_const(1_000),
+								),
+							},
+							immutable: None,
+						})
+						.collect(),
+				),
+				..ApplyWith::default()
+			},
+		},
+	));
+	inner.register_flow_dag(builder.build());
+
+	let store = inner.substrate.operators.clone().expect("the test substrate carries an operator store");
+	let key = GroupStateKey::from(unmanaged_key(b"k").expect("a fixture name must fit the keyspace's id width"));
+	let mut txn = engine.flow_txn().deferred();
+	let mut host = TxnHostContext::new(&mut txn, node).with_member_states(states.to_vec());
+	for target in [node, states[0], states[1]] {
+		host.state_target(target).expect("the node and its members are allowed state targets");
+		host.state_set(vec![(key.clone(), EncodedPodRow::new(&[1u8; 64]))]).unwrap();
+	}
+	persist(&store, &txn.take_pending());
+	for target in [node, states[0], states[1]] {
+		assert!(!held(&store, target).is_empty(), "precondition: state is resident under {target}");
+	}
+
+	inner.remove_flow(FlowId(1));
+
+	for target in [node, states[0], states[1]] {
+		assert_eq!(held(&store, target), Vec::new(), "no key may be left under {target}");
+	}
+	assert!(
+		store.stored_operators().unwrap().into_iter().all(|left| held(&store, left).is_empty()),
+		"and no other id may be left holding rows"
 	);
 }

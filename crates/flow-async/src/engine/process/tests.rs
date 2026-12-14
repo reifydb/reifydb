@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
-	common::{JoinType, TimeDomain},
+	common::{JoinType, TimeDomain, WindowKind, WindowSize},
 	flow::operator::{FlowNode, LookupObject, OperatorDef},
 	interface::{
 		catalog::{
@@ -25,7 +25,7 @@ use reifydb_core::{
 		change::{Diff, Diffs},
 		flow::OperatorCapability,
 	},
-	operator_with::{Emit, LookupWith},
+	operator_with::{ApplyWith, Emit, LookupWith, MemberWith, Windows},
 };
 use reifydb_runtime::context::{
 	RuntimeContext,
@@ -39,6 +39,7 @@ use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
+		duration::Duration,
 		identity::IdentityId,
 		row_number::RowNumber,
 		value_type::{ValueType, type_spec::TypeSpec},
@@ -49,7 +50,7 @@ use smallvec::{SmallVec, smallvec};
 use super::*;
 use crate::{
 	operator::{
-		HostOperator, InputOrder, OperatorOutput, TargetedDiffs, host::HostContext,
+		BoxedHostOperator, HostOperator, InputOrder, OperatorOutput, TargetedDiffs, host::HostContext,
 		metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider,
 	},
 	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
@@ -719,9 +720,93 @@ impl HostOperator for ToMember {
 	}
 }
 
+struct ToAll {
+	id: OperatorId,
+}
+
+impl HostOperator for ToAll {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(OperatorOutput::all(change.diffs, change.changed_at))
+	}
+}
+
+struct ToEachMember {
+	id: OperatorId,
+	members: usize,
+}
+
+impl HostOperator for ToEachMember {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		let members = (0..self.members)
+			.map(|member| {
+				let mut diffs = change.diffs.clone();
+				for diff in diffs.iter_mut() {
+					diff.set_origin(Some(ChangeOrigin::Flow(OperatorId(100 + member as u64))));
+				}
+				diffs
+			})
+			.collect();
+		Ok(OperatorOutput::targeted(TargetedDiffs::PerMember(members), change.changed_at))
+	}
+}
+
 type Calls = Arc<Mutex<Vec<Vec<ChangeOrigin>>>>;
 
+fn member(state: u64, seconds: i64) -> MemberWith {
+	MemberWith {
+		state: OperatorId(state),
+		window: WindowKind::Tumbling {
+			size: WindowSize::Duration(Duration::from_milliseconds_const(seconds * 1_000)),
+		},
+		immutable: None,
+	}
+}
+
+fn two_members() -> OperatorDef {
+	OperatorDef::Apply {
+		operator: "split".to_string(),
+		params: vec![],
+		with: ApplyWith {
+			windows: Windows::Members(vec![member(10, 1), member(11, 60)]),
+			..ApplyWith::default()
+		},
+	}
+}
+
+fn no_members() -> OperatorDef {
+	OperatorDef::Filter {
+		conditions: vec![],
+	}
+}
+
 fn run_split(members: usize, member: usize) -> (Result<(), ValueError>, Calls, Calls) {
+	run_split_on(
+		two_members(),
+		Box::new(ToMember {
+			id: OperatorId(2),
+			members,
+			member,
+		}),
+	)
+}
+
+fn run_split_on(node: OperatorDef, operator: BoxedHostOperator) -> (Result<(), ValueError>, Calls, Calls) {
 	let engine = TestEngine::new();
 	let mut inner = lookup_engine(&engine);
 	let source = OperatorId(1);
@@ -735,7 +820,8 @@ fn run_split(members: usize, member: usize) -> (Result<(), ValueError>, Calls, C
 			view: ViewId(9),
 		},
 	));
-	for id in [split, first, second] {
+	builder.add_node(FlowNode::new(split, node));
+	for id in [first, second] {
 		builder.add_node(FlowNode::new(
 			id,
 			OperatorDef::Filter {
@@ -753,15 +839,7 @@ fn run_split(members: usize, member: usize) -> (Result<(), ValueError>, Calls, C
 	let (first_op, first_calls) = recorder(first, InputOrder::Declared);
 	let (second_op, second_calls) = recorder(second, InputOrder::Declared);
 	inner.insert_operator(FlowId(1), source, source_op);
-	inner.insert_operator(
-		FlowId(1),
-		split,
-		Box::new(ToMember {
-			id: split,
-			members,
-			member,
-		}),
-	);
+	inner.insert_operator(FlowId(1), split, operator);
 	inner.insert_operator(FlowId(1), first, first_op);
 	inner.insert_operator(FlowId(1), second, second_op);
 
@@ -804,4 +882,68 @@ fn a_member_index_past_the_last_child_is_refused() {
 	);
 	assert!(first.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
 	assert!(second.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+}
+
+#[test]
+fn a_member_output_from_a_node_without_members_is_refused() {
+	// A plain node must never emit to a member, otherwise rows silently reach one child of an ordinary fan-out.
+	let (result, first, second) = run_split_on(
+		no_members(),
+		Box::new(ToMember {
+			id: OperatorId(2),
+			members: 2,
+			member: 1,
+		}),
+	);
+
+	let err = result.expect_err("a member output from a node without members must be an error");
+	assert!(
+		err.to_string().contains("operator 2 emitted to member 1 but declares no members"),
+		"the error must name the operator and the member, got: {err}"
+	);
+	assert!(first.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+	assert!(second.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+}
+
+#[test]
+fn an_output_for_all_children_from_a_node_with_members_is_refused() {
+	// A member node must never emit to all, otherwise every view of a group gets every member's rows.
+	let (result, first, second) = run_split_on(
+		two_members(),
+		Box::new(ToAll {
+			id: OperatorId(2),
+		}),
+	);
+
+	let err = result.expect_err("an output for all children from a node with members must be an error");
+	assert!(
+		err.to_string().contains("operator 2 emitted to all children but declares 2 members"),
+		"the error must name the operator and the member count, got: {err}"
+	);
+	assert!(first.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+	assert!(second.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+}
+
+#[test]
+fn each_member_output_reaches_only_its_own_child() {
+	// Child i must get member i's diffs and no other's, otherwise two views of a group swap or share rows.
+	let (result, first, second) = run_split_on(
+		two_members(),
+		Box::new(ToEachMember {
+			id: OperatorId(2),
+			members: 2,
+		}),
+	);
+
+	result.unwrap();
+	assert_eq!(
+		*first.lock().unwrap(),
+		vec![vec![ChangeOrigin::Flow(OperatorId(100))]],
+		"child 0 must see exactly the diff tagged for member 0"
+	);
+	assert_eq!(
+		*second.lock().unwrap(),
+		vec![vec![ChangeOrigin::Flow(OperatorId(101))]],
+		"child 1 must see exactly the diff tagged for member 1"
+	);
 }

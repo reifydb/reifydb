@@ -36,7 +36,14 @@ pub trait SealDomain: Coord {
 
 	fn arms_timer() -> bool;
 
-	fn seal_span_of(with: &ApplyWith) -> Result<Option<Self::SealSpan>, ValueError>;
+	fn seal_span_of(with: &ApplyWith) -> Result<Option<Self::SealSpan>, ValueError> {
+		let Some((kind, _)) = with.windows.one()? else {
+			return Err(CoreError::OperatorWithWindowMissing.into());
+		};
+		Self::seal_span_of_window(kind, with)
+	}
+
+	fn seal_span_of_window(kind: &WindowKind, with: &ApplyWith) -> Result<Option<Self::SealSpan>, ValueError>;
 
 	fn window_settings_of(with: &ApplyWith) -> Result<WindowSettings<Self>, ValueError>;
 
@@ -92,10 +99,7 @@ impl SealDomain for ByDateTime {
 		true
 	}
 
-	fn seal_span_of(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-		let Some((kind, _)) = with.windows.one()? else {
-			return Err(CoreError::OperatorWithWindowMissing.into());
-		};
+	fn seal_span_of_window(kind: &WindowKind, with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
 		if let Some(WindowSize::Slots(count)) = kind.size() {
 			return Err(CoreError::OperatorWithWindowSizeSlots {
 				count: *count,

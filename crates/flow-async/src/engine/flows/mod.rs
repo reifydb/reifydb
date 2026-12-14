@@ -100,6 +100,14 @@ impl FlowEngineInner {
 	pub fn remove_flow(&mut self, flow_id: FlowId) {
 		let flow = self.flows.get(&flow_id);
 		let node_ids: Vec<OperatorId> = flow.map(|flow| flow.get_operator_ids().collect()).unwrap_or_default();
+		let member_states: Vec<OperatorId> = flow
+			.map(|flow| {
+				flow.get_operator_ids()
+					.filter_map(|id| flow.get_operator(&id))
+					.flat_map(|node| node.ty.members().iter().map(|member| member.state))
+					.collect()
+			})
+			.unwrap_or_default();
 		let ephemeral = flow.is_some_and(|flow| flow.ephemeral);
 
 		self.timers.remove_flow(flow_id);
@@ -112,6 +120,11 @@ impl FlowEngineInner {
 			}
 			if let Some(store) = self.substrate.operators.as_ref() {
 				store.drop_operator(operator_id).expect("recording an operator state drop cannot fail");
+			}
+		}
+		if !ephemeral && let Some(store) = self.substrate.operators.as_ref() {
+			for state in member_states {
+				store.drop_operator(state).expect("recording a member state drop cannot fail");
 			}
 		}
 
