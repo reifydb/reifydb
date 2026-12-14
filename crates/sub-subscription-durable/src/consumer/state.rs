@@ -4,11 +4,17 @@
 use std::{
 	collections::{HashMap, HashSet},
 	mem::take,
-	sync::{Arc, OnceLock},
+	sync::{
+		Arc, OnceLock,
+		atomic::{AtomicBool, Ordering},
+	},
 };
 
 use reifydb_core::interface::catalog::id::{buffer::QueueId, object::DurableSubscriptionId};
-use reifydb_runtime::{actor::mailbox::ActorRef, sync::mutex::Mutex};
+use reifydb_runtime::{
+	actor::mailbox::{ActorRef, SendError},
+	sync::mutex::Mutex,
+};
 use reifydb_subscription::delivery::{DurableConsumerId, DurableSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
@@ -18,7 +24,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::consumer::run::{ConsumerMessage, wake};
+use crate::consumer::run::ConsumerMessage;
 
 #[derive(Debug, Clone)]
 pub(crate) enum CloseCause {
@@ -78,6 +84,7 @@ pub(crate) struct ConsumerShared {
 	pub(crate) delivery: Arc<dyn DurableSubscriptionDelivery>,
 	pub(crate) flight: Mutex<Flight>,
 	pub(crate) close: Mutex<Option<CloseCause>>,
+	pub(crate) woken: AtomicBool,
 	pub(crate) actor: OnceLock<ActorRef<ConsumerMessage>>,
 }
 
@@ -96,11 +103,26 @@ impl ConsumerShared {
 	}
 
 	pub(crate) fn settled(&self) {
-		self.send(ConsumerMessage::Settled);
+		self.wake(ConsumerMessage::Settled);
+	}
+
+	pub(crate) fn wake(&self, message: ConsumerMessage) {
+		if !self.woken.swap(true, Ordering::SeqCst) {
+			self.send(message);
+		}
+	}
+
+	pub(crate) fn awake(&self) {
+		self.woken.store(false, Ordering::SeqCst);
 	}
 
 	fn send(&self, message: ConsumerMessage) {
 		let actor = self.actor.get().expect("a durable consumer is only reachable once its actor is spawned");
-		wake(actor, message);
+		match actor.send(message) {
+			Ok(()) | Err(SendError::Closed(_)) => {}
+			Err(SendError::Full(message)) => {
+				panic!("the unbounded mailbox of a durable consumer refused {:?}", message)
+			}
+		}
 	}
 }

@@ -10,6 +10,8 @@ mod builder;
 mod context;
 mod database;
 #[cfg(feature = "sub_flow")]
+mod durable_consume;
+#[cfg(feature = "sub_flow")]
 mod ephemeral_subscribe;
 pub mod event;
 mod health;
@@ -170,6 +172,8 @@ pub mod testing {
 	pub use reifydb_testing_flow as flow;
 	pub use reifydb_testing_sdk as sdk;
 }
+#[cfg(feature = "sub_flow")]
+pub use durable_consume::{DurableAcknowledge, DurableConsumeOptions, DurableConsumer, DurableMark, DurableRecord};
 #[cfg(feature = "sub_flow")]
 pub use ephemeral_subscribe::EphemeralSubscription;
 pub use reifydb_transaction as transaction;

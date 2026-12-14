@@ -48,6 +48,8 @@ use crate::{
 	subsystem::Subsystems,
 };
 
+#[cfg(feature = "sub_flow")]
+mod durable_consume;
 mod ephemeral_subscribe;
 mod shutdown;
 

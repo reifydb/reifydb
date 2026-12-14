@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_engine::queue::wake::QueueWakeRegistry;
-use reifydb_runtime::{actor::mailbox::ActorRef, sync::waiter::WaiterHandle};
+use reifydb_runtime::sync::waiter::WaiterHandle;
 
-use crate::consumer::run::{ConsumerMessage, wake};
+use crate::consumer::{run::ConsumerMessage, state::ConsumerShared};
 
 pub(crate) struct Park {
 	registry: QueueWakeRegistry,
@@ -16,9 +16,10 @@ pub(crate) struct Park {
 }
 
 impl Park {
-	pub(crate) fn park(registry: QueueWakeRegistry, queue: QueueId, actor: ActorRef<ConsumerMessage>) -> Self {
+	pub(crate) fn park(registry: QueueWakeRegistry, shared: Arc<ConsumerShared>) -> Self {
+		let queue = shared.queue;
 		let waiter = Arc::new(WaiterHandle::with_callback(Box::new(move || {
-			wake(&actor, ConsumerMessage::Claim);
+			shared.wake(ConsumerMessage::Claim);
 		})));
 		registry.register(queue, waiter.clone());
 

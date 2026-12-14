@@ -13,7 +13,7 @@ pub mod request;
 use std::{
 	collections::HashMap,
 	future::pending,
-	sync::{Arc, OnceLock},
+	sync::{Arc, OnceLock, atomic::AtomicBool},
 };
 
 use reifydb_core::{
@@ -296,6 +296,7 @@ impl DurableSubscriptionConsumers {
 			delivery,
 			flight: Mutex::new(Flight::default()),
 			close: Mutex::new(None),
+			woken: AtomicBool::new(false),
 			actor: OnceLock::new(),
 		});
 		let subscription = shared.qualified();

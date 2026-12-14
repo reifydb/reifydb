@@ -4,6 +4,7 @@
 mod close;
 mod connect;
 mod delivery;
+mod embedded;
 mod inspect;
 mod lease;
 mod restart;

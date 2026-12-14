@@ -24,7 +24,6 @@ use reifydb_routine::procedure::queue::claim::claim_items;
 use reifydb_routine_abi::output::ProcedureOutput;
 use reifydb_runtime::actor::{
 	context::Context,
-	mailbox::{ActorRef, SendError},
 	timers::TimerHandle,
 	traits::{Actor, Directive},
 };
@@ -112,7 +111,7 @@ impl ConsumerActor {
 			return Ok(Turn::Close(CloseCause::Closed(connect_revoked(&shared.qualified(), refusal))));
 		}
 
-		let park = Park::park(engine.queue_wake(), shared.queue, ctx.self_ref());
+		let park = Park::park(engine.queue_wake(), shared.clone());
 
 		let records = match claim(engine, shared)? {
 			Claimed::Dropped => {
@@ -160,7 +159,8 @@ impl Actor for ConsumerActor {
 	type Message = ConsumerMessage;
 
 	fn init(&self, ctx: &Context<ConsumerMessage>) -> Option<Wait> {
-		wake(&ctx.self_ref(), ConsumerMessage::Claim);
+		self.shared.actor.get_or_init(|| ctx.self_ref());
+		self.shared.wake(ConsumerMessage::Claim);
 		None
 	}
 
@@ -171,6 +171,7 @@ impl Actor for ConsumerActor {
 		ctx: &Context<ConsumerMessage>,
 	) -> Directive {
 		*state = None;
+		self.shared.awake();
 
 		let turn = self.turn(ctx).unwrap_or_else(|error| {
 			panic!(
@@ -187,8 +188,8 @@ impl Actor for ConsumerActor {
 				Directive::Continue
 			}
 			Turn::Again => {
-				wake(&ctx.self_ref(), ConsumerMessage::Claim);
-				Directive::Continue
+				self.shared.wake(ConsumerMessage::Claim);
+				Directive::Yield
 			}
 			Turn::Close(cause) => {
 				if let CloseCause::Closed(reason) = cause {
@@ -201,15 +202,6 @@ impl Actor for ConsumerActor {
 
 	fn post_stop(&self) {
 		self.consumers.remove(&self.shared);
-	}
-}
-
-pub(crate) fn wake(actor: &ActorRef<ConsumerMessage>, message: ConsumerMessage) {
-	match actor.send(message) {
-		Ok(()) | Err(SendError::Closed(_)) => {}
-		Err(SendError::Full(message)) => {
-			panic!("the unbounded mailbox of a durable consumer refused {:?}", message)
-		}
 	}
 }
 
