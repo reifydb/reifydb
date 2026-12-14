@@ -65,7 +65,7 @@ fn two_members_with_a_window_at_the_same_start_keep_separate_state() {
 	for state in STATES {
 		assert!(state_keys_of(&group, state) > 0, "member state id {} must hold its own rows", state.0);
 	}
-	assert_eq!(state_keys_of(&group, OperatorId(1)), 0, "a member node keeps no window state under its own id");
+	assert_eq!(state_keys_of(&group, OperatorId(1)), 1, "a member node keeps the pair's one cell row under its id");
 }
 
 #[test]

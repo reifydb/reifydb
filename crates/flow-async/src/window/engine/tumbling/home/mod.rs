@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{operator::state::decode, pod::EncodedPodRow},
+};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 	state::timer::StateStore,
 };
-use reifydb_value::{error::ValueError, value::row_number::RowNumber};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
 	operator::state_access::{TypedBatch, batch},
@@ -16,10 +19,15 @@ use crate::{
 		accumulator::WindowAccumulator,
 		engine::{
 			KeyspaceFamily, WindowStateKey,
-			tumbling::{TumblingEngine, WindowSlot},
+			tumbling::{
+				TumblingEngine, WindowSlot,
+				home::cell::{Cells, Outlives},
+			},
 		},
 	},
 };
+
+pub mod cell;
 
 pub struct Plain<A> {
 	member: Option<OperatorId>,
@@ -95,6 +103,7 @@ impl<A: WindowAccumulator> Plain<A> {
 
 pub enum SlotHome<A> {
 	Plain(Plain<A>),
+	Cell(Cells<A>),
 }
 
 impl<A> Default for SlotHome<A> {
@@ -107,6 +116,35 @@ impl<A> Default for SlotHome<A> {
 }
 
 impl<A: WindowAccumulator> SlotHome<A> {
+	pub fn cell(family: KeyspaceFamily, longest: Option<OperatorId>) -> Self {
+		SlotHome::Cell(Cells::new(family, longest))
+	}
+
+	pub fn with_outlives(self, outlives: Option<Outlives>) -> Self {
+		match self {
+			SlotHome::Plain(plain) => SlotHome::Plain(plain),
+			SlotHome::Cell(cells) => SlotHome::Cell(cells.with_outlives(outlives)),
+		}
+	}
+
+	pub fn preload(
+		&mut self,
+		store: &mut dyn StateStore,
+		pairs: impl IntoIterator<Item = (Hash128, EncodedKey)>,
+	) -> Result<(), ValueError> {
+		match self {
+			SlotHome::Plain(_) => Ok(()),
+			SlotHome::Cell(cells) => cells.preload(store, pairs),
+		}
+	}
+
+	pub fn seal_member_below(&mut self, member: OperatorId, order: u64) {
+		match self {
+			SlotHome::Plain(_) => {}
+			SlotHome::Cell(cells) => cells.seal_member_below(member, order),
+		}
+	}
+
 	pub fn lend<G, S, T>(
 		&mut self,
 		member: OperatorId,
@@ -123,36 +161,59 @@ impl<A: WindowAccumulator> SlotHome<A> {
 	pub fn flush(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.flush(store),
+			SlotHome::Cell(cells) => cells.flush(store),
 		}
 	}
 
 	pub(crate) fn seat(&mut self, member: OperatorId) {
 		match self {
 			SlotHome::Plain(plain) => plain.member = Some(member),
+			SlotHome::Cell(cells) => cells.seat(member),
+		}
+	}
+
+	pub(crate) fn seal_below(&mut self, order: u64) {
+		match self {
+			SlotHome::Plain(_) => {}
+			SlotHome::Cell(cells) => cells.seal_below(order),
+		}
+	}
+
+	pub(crate) fn sealed(&mut self, through: u64, windows: &[GroupId]) {
+		match self {
+			SlotHome::Plain(_) => {}
+			SlotHome::Cell(cells) => cells.sealed(through, windows),
 		}
 	}
 
 	pub(crate) fn open(&mut self, store: &mut dyn StateStore, slots: &[WindowStateKey]) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.open(store, slots),
+			SlotHome::Cell(cells) => cells.open(slots),
 		}
 	}
 
 	pub(crate) fn load(&self, slot: usize) -> Result<Option<WindowSlot<A>>, ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.load(slot),
+			SlotHome::Cell(cells) => cells.load(slot),
 		}
 	}
 
 	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A>) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.store(slot, window),
+			SlotHome::Cell(cells) => cells.store(slot, window),
 		}
 	}
 
 	pub(crate) fn close(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.close(store),
+			SlotHome::Cell(cells) => {
+				cells.close();
+				Ok(())
+			}
 		}
 	}
 
@@ -163,7 +224,7 @@ impl<A: WindowAccumulator> SlotHome<A> {
 		rows: &[(GroupStateKey, EncodedPodRow)],
 	) -> Result<(), ValueError> {
 		match self {
-			SlotHome::Plain(_) => Plain::<A>::forget(store, family, rows),
+			SlotHome::Plain(_) | SlotHome::Cell(_) => Plain::<A>::forget(store, family, rows),
 		}
 	}
 }

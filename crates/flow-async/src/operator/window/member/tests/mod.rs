@@ -67,6 +67,7 @@ use crate::{
 };
 
 mod build;
+mod cell;
 mod equal;
 mod once;
 mod route;

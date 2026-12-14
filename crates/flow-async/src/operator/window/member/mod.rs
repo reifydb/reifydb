@@ -31,14 +31,21 @@ use super::{
 use crate::{
 	operator::{
 		OperatorOutput, TargetedDiffs,
+		aggregation::accumulator::RowAccumulator,
 		host::HostContext,
-		state::seal::{ledger::FiredAt, rule::SealRule},
+		state::{
+			seal::{coord::Coord, domain::SealDomain, ledger::FiredAt, rule::SealRule},
+			store::empty_key,
+		},
 		window::member::host::on_member,
 	},
 	timer::Timer,
 	window::{
 		coord::ByDateTime,
-		driver::{rows::extract_diffs, runner::WindowRunner},
+		driver::{
+			rows::{WindowDiff, extract_diffs},
+			runner::WindowRunner,
+		},
 		engine::{config::WindowEngineConfig, tumbling::home::SlotHome},
 		kind::sliding::fits_slide,
 	},
@@ -221,7 +228,8 @@ pub(crate) fn apply_member_engines(
 	};
 	let extracted = extracted?;
 	let mut outputs: Vec<Diffs> = Vec::with_capacity(operator.members.len());
-	let mut home = SlotHome::default();
+	let mut home = operator.slot_home();
+	home.preload(host, extracted.iter().flat_map(WindowDiff::groups).map(|group| (*group, empty_key())))?;
 	for index in 0..operator.members.len() {
 		let member = operator.member(index)?;
 		let state = member.state;
@@ -256,7 +264,10 @@ pub(crate) fn fire_member_timer(
 		);
 	};
 	let fired = FiredAt::of(&timer);
-	let mut home = SlotHome::default();
+	let mut home = operator.slot_home();
+	if timer.kind == TimerKind::Seal && operator.longest_member() == Some(state) {
+		seal_other_members(operator, host, &mut home, index)?;
+	}
 	operator.housed(usize::from(index), &mut home, |operator| {
 		on_member(host, node, state, index, |store| match timer.kind {
 			TimerKind::ForgetPass => forget_member(operator, usize::from(index), store, fired),
@@ -265,6 +276,28 @@ pub(crate) fn fire_member_timer(
 	})?;
 	home.flush(host)?;
 	Ok(None)
+}
+
+fn seal_other_members(
+	operator: &WindowOperator,
+	host: &mut dyn HostContext,
+	home: &mut SlotHome<RowAccumulator>,
+	fired: u8,
+) -> Result<(), ValueError> {
+	let node = operator.core.operator;
+	for (position, member) in operator.members.iter().enumerate() {
+		let index = member_index(operator, position)?;
+		let Some(seal_span) = member.seal_span else {
+			continue;
+		};
+		if index == fired {
+			continue;
+		}
+		let watermark =
+			on_member(host, node, member.state, index, |store| ByDateTime::operator_watermark(store))?;
+		home.seal_member_below(member.state, ByDateTime::first_admitted(watermark, seal_span).to_order());
+	}
+	Ok(())
 }
 
 pub(crate) fn total_drops(drops: impl Iterator<Item = DropCounts>) -> Option<DropCounts> {

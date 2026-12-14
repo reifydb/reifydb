@@ -71,6 +71,6 @@ fn two_members_with_a_window_at_the_same_start_keep_separate_state() {
 			"member {member} holds no timer row under its state id"
 		);
 	}
-	assert!(window_rows(&mut txn, NODE).is_empty(), "the node id stores no window of its own");
+	assert_eq!(window_rows(&mut txn, NODE).len(), 1, "the node id stores the pair's one cell row and no other");
 	assert_eq!(armed(&mut txn, NODE).len(), 2, "both seals are armed under the node id");
 }

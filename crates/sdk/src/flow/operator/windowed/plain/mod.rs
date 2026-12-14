@@ -20,8 +20,9 @@ use reifydb_flow_async::{
 			store::WindowStore,
 		},
 		engine::{
+			KeyspaceFamily,
 			pane::{PaneEngine, RollingEmit},
-			tumbling::TumblingEngine,
+			tumbling::{TumblingEngine, home::cell::Outlives},
 		},
 		meta::NoKey,
 		settings::WindowSettings,
@@ -82,6 +83,13 @@ where
 {
 	aggregator: A,
 	members: Vec<PlainMember<A>>,
+	cells: Option<Housing>,
+}
+
+struct Housing {
+	family: KeyspaceFamily,
+	longest: Option<OperatorId>,
+	outlives: Option<Outlives>,
 }
 
 impl<A> PlainDriver<A>

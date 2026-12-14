@@ -137,6 +137,12 @@ impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator> {
 	}
 }
 
+impl<G, S, Accumulator: WindowAccumulator> TumblingEngine<G, S, Accumulator> {
+	pub(crate) fn seal_below(&mut self, order: u64) {
+		self.home.seal_below(order);
+	}
+}
+
 impl<G, S, Accumulator> SealOrder for TumblingEngine<G, S, Accumulator>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
@@ -276,6 +282,7 @@ where
 			store.state_remove(&index_keys)?;
 		}
 		self.seal.settle(store)?;
+		self.home.sealed(threshold, &out);
 		if !out.is_empty() {
 			self.earliest = None;
 		}

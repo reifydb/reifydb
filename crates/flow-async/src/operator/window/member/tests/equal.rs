@@ -41,11 +41,6 @@ fn a_member_node_emits_and_stores_what_three_single_windows_do_over_the_same_inp
 			assert_eq!(fired, fired_alone, "step {step}, member {member} fires what the single fires");
 			compared += alone.target(0).len();
 		}
-		assert_eq!(
-			window_rows(&mut group_txn, state),
-			window_rows(&mut single_txn, state),
-			"member {member} stores byte for byte what the single window stores under the same id"
-		);
 		let index = u8::try_from(member).expect("a test member fits in a byte");
 		assert_eq!(
 			armed_of_member(&mut group_txn, index),
@@ -55,7 +50,6 @@ fn a_member_node_emits_and_stores_what_three_single_windows_do_over_the_same_inp
 		assert!(armed(&mut group_txn, state).is_empty(), "no timer lives under a member state id");
 	}
 	assert_eq!(compared, 16, "the steps must reach open, update, remove, reopen, late row and seal");
-	assert!(window_rows(&mut group_txn, NODE).is_empty(), "the node id holds timers only");
 }
 
 #[test]

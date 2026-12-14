@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
+
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::operator::state::{OperatorState, decode},
+};
+use reifydb_core::{
+	interface::catalog::flow::OperatorId,
+	internal_err,
+	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
+	state::timer::{StateStore, sweep_order},
+};
+use reifydb_macro::operator_state;
+use reifydb_value::{error::ValueError, util::hash::Hash128};
+
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::{
+		accumulator::WindowAccumulator,
+		engine::{KeyspaceFamily, WindowStateKey, tumbling::WindowSlot},
+	},
+};
+
+#[operator_state]
+#[derive(Debug, Clone)]
+pub struct Section<A> {
+	pub member: OperatorId,
+	pub start: u64,
+	pub slot: WindowSlot<A>,
+}
+
+#[operator_state]
+#[derive(Debug, Clone)]
+pub struct Cell<A> {
+	pub sections: Vec<Section<A>>,
+}
+
+struct Held<A> {
+	key: GroupStateKey,
+	cell: Cell<A>,
+	stored: bool,
+	dirty: bool,
+}
+
+pub type Outlives = Arc<dyn Fn(OperatorId, u64) -> bool + Send + Sync>;
+
+pub fn outlives<C>(longest: C::Span, sizes: Vec<(OperatorId, C::Span)>) -> Outlives
+where
+	C: Coord + 'static,
+	C::Span: 'static,
+{
+	Arc::new(move |member, start| {
+		let start = C::from_order(start);
+		sizes.iter().any(|(sized, size)| {
+			*sized == member && start.add_span(*size) > start.floor_to(longest).add_span(longest)
+		})
+	})
+}
+
+pub struct Cells<A> {
+	family: KeyspaceFamily,
+	longest: Option<OperatorId>,
+	outlives: Option<Outlives>,
+	seated: Option<OperatorId>,
+	sealed_below: HashMap<OperatorId, u64>,
+	index: HashMap<GroupStateKey, usize>,
+	held: Vec<Held<A>>,
+	slots: Vec<(usize, u64)>,
+	due: Vec<GroupId>,
+}
+
+pub(crate) fn cell_key(family: KeyspaceFamily, pair: Hash128, slot: &EncodedKey) -> GroupStateKey {
+	OperatorStateKey::inner_encoded(
+		GroupId::hashed(pair),
+		family.keyspace(KeyspaceId::WINDOW_CELL, KeyspaceId::GUEST_WINDOW_CELL),
+		family.suffix(slot),
+	)
+}
+
+impl<A: WindowAccumulator> Cells<A> {
+	pub(crate) fn new(family: KeyspaceFamily, longest: Option<OperatorId>) -> Self {
+		Self {
+			family,
+			longest,
+			outlives: None,
+			seated: None,
+			sealed_below: HashMap::new(),
+			index: HashMap::new(),
+			held: Vec::new(),
+			slots: Vec::new(),
+			due: Vec::new(),
+		}
+	}
+
+	pub(crate) fn with_outlives(mut self, outlives: Option<Outlives>) -> Self {
+		self.outlives = outlives;
+		self
+	}
+
+	pub(crate) fn seat(&mut self, member: OperatorId) {
+		self.seated = Some(member);
+	}
+
+	fn seated(&self) -> Result<OperatorId, ValueError> {
+		match self.seated {
+			Some(member) => Ok(member),
+			None => internal_err!("a window cell was used before any member was seated on it"),
+		}
+	}
+
+	pub(crate) fn preload(
+		&mut self,
+		store: &mut dyn StateStore,
+		pairs: impl IntoIterator<Item = (Hash128, EncodedKey)>,
+	) -> Result<(), ValueError> {
+		let mut keys: Vec<GroupStateKey> = Vec::new();
+		let mut asked: HashSet<GroupStateKey> = HashSet::new();
+		for (pair, slot) in pairs {
+			let key = cell_key(self.family, pair, &slot);
+			if !self.index.contains_key(&key) && asked.insert(key.clone()) {
+				keys.push(key);
+			}
+		}
+		if keys.is_empty() {
+			return Ok(());
+		}
+		let rows = store.state_get(&keys)?;
+		if rows.len() != keys.len() {
+			return internal_err!("a cell read answered {} rows for {} pairs", rows.len(), keys.len());
+		}
+		for (key, row) in keys.into_iter().zip(rows) {
+			let (cell, stored) = match row {
+				Some(row) => (decode::<Cell<A>>(&row)?, true),
+				None => (
+					Cell {
+						sections: Vec::new(),
+					},
+					false,
+				),
+			};
+			self.hold(key, cell, stored);
+		}
+		Ok(())
+	}
+
+	fn hold(&mut self, key: GroupStateKey, cell: Cell<A>, stored: bool) {
+		self.index.insert(key.clone(), self.held.len());
+		self.held.push(Held {
+			key,
+			cell,
+			stored,
+			dirty: false,
+		});
+	}
+
+	pub(crate) fn open(&mut self, slots: &[WindowStateKey]) -> Result<(), ValueError> {
+		let member = self.seated()?;
+		self.slots.clear();
+		for slot in slots {
+			let Some(start) = slot.group.window_id() else {
+				return internal_err!(
+					"member {} opened group {} in a window cell, which names no window",
+					member.0,
+					slot.group
+				);
+			};
+			let key = cell_key(self.family, slot.group.partition(), &slot.slot);
+			let Some(&held) = self.index.get(&key) else {
+				return internal_err!(
+					"member {} opened a window of group {} whose cell was never preloaded, so its \
+					 slot can be neither read nor written",
+					member.0,
+					slot.group
+				);
+			};
+			self.slots.push((held, start));
+		}
+		Ok(())
+	}
+
+	fn opened(&self, slot: usize) -> Result<(OperatorId, usize, u64), ValueError> {
+		let member = self.seated()?;
+		match self.slots.get(slot) {
+			Some(&(held, start)) => Ok((member, held, start)),
+			None => internal_err!("slot {slot} of member {} was used outside an open slot batch", member.0),
+		}
+	}
+
+	pub(crate) fn load(&self, slot: usize) -> Result<Option<WindowSlot<A>>, ValueError> {
+		let (member, held, start) = self.opened(slot)?;
+		Ok(self.held[held]
+			.cell
+			.sections
+			.iter()
+			.find(|section| section.member == member && section.start == start)
+			.map(|section| section.slot.clone()))
+	}
+
+	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A>) -> Result<(), ValueError> {
+		let (member, held, start) = self.opened(slot)?;
+		let held = &mut self.held[held];
+		held.dirty = true;
+		match held.cell.sections.iter_mut().find(|section| section.member == member && section.start == start) {
+			Some(section) => section.slot = window.clone(),
+			None => held.cell.sections.push(Section {
+				member,
+				start,
+				slot: window.clone(),
+			}),
+		}
+		Ok(())
+	}
+
+	pub(crate) fn close(&mut self) {
+		self.slots.clear();
+	}
+
+	pub(crate) fn seal_member_below(&mut self, member: OperatorId, order: u64) {
+		let known = self.sealed_below.entry(member).or_insert(order);
+		*known = (*known).max(order);
+	}
+
+	pub(crate) fn seal_below(&mut self, order: u64) {
+		if let Some(member) = self.seated {
+			self.seal_member_below(member, order);
+		}
+	}
+
+	pub(crate) fn sealed(&mut self, through: u64, windows: &[GroupId]) {
+		self.seal_below(through.saturating_add(1));
+		let Some(seated) = self.seated else {
+			return;
+		};
+		let longest = self.longest == Some(seated);
+		let outlives = self.outlives.as_ref();
+		self.due.extend(windows
+			.iter()
+			.filter(|window| {
+				longest || window
+					.window_id()
+					.is_some_and(|start| outlives.is_some_and(|outlives| outlives(seated, start)))
+			})
+			.map(|window| GroupId::hashed(window.partition())));
+	}
+
+	fn load_due(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+		if self.due.is_empty() {
+			return Ok(());
+		}
+		let keyspace = self.family.keyspace(KeyspaceId::WINDOW_CELL, KeyspaceId::GUEST_WINDOW_CELL);
+		let swept = store.group_sweep(&sweep_order(&self.due), usize::MAX, KeyspaceMask::of([keyspace]))?;
+		if !swept.complete {
+			return internal_err!(
+				"an unbounded sweep of {} sealed pairs stopped short, so the cells left behind would \
+				 never be deleted",
+				self.due.len()
+			);
+		}
+		self.due.clear();
+		for (key, row) in swept.rows {
+			if !self.index.contains_key(&key) {
+				let cell = decode::<Cell<A>>(&row)?;
+				self.hold(key, cell, true);
+			}
+		}
+		Ok(())
+	}
+
+	pub(crate) fn flush(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+		if !self.slots.is_empty() {
+			return internal_err!(
+				"member {:?} left a slot batch open at the end of the call, so its slot writes were lost",
+				self.seated
+			);
+		}
+		self.load_due(store)?;
+		let mut sets = Vec::new();
+		let mut removes = Vec::new();
+		for mut held in self.held.drain(..) {
+			let before = held.cell.sections.len();
+			let sealed_below = &self.sealed_below;
+			held.cell.sections.retain(|section| {
+				sealed_below.get(&section.member).is_none_or(|below| section.start >= *below)
+			});
+			if held.cell.sections.len() != before {
+				held.dirty = true;
+			}
+			match (held.dirty, held.cell.sections.is_empty(), held.stored) {
+				(false, ..) | (true, true, false) => {}
+				(true, true, true) => removes.push(held.key),
+				(true, false, _) => sets.push((held.key, held.cell.encode_state()?)),
+			}
+		}
+		self.index.clear();
+		self.sealed_below.clear();
+		self.seated = None;
+		if !sets.is_empty() {
+			store.state_set(sets)?;
+		}
+		if !removes.is_empty() {
+			store.state_remove(&removes)?;
+		}
+		Ok(())
+	}
+}
+
+#[cfg(test)]
+mod tests;

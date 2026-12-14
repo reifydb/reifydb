@@ -39,8 +39,15 @@ use crate::{
 		coord::ByDateTime,
 		driver::runner::WindowRunner,
 		engine::{
+			KeyspaceFamily,
 			config::WindowEngineConfig,
-			tumbling::{TumblingEngine, home::SlotHome},
+			tumbling::{
+				TumblingEngine,
+				home::{
+					SlotHome,
+					cell::{Outlives, outlives},
+				},
+			},
 		},
 	},
 };
@@ -66,7 +73,21 @@ pub struct WindowOperator {
 	rolling: Option<Box<BuiltinRolling>>,
 	pub(crate) members: Vec<WindowMember>,
 	merged: bool,
+	outlives: Option<Outlives>,
 	input_layout: Option<RowLayout>,
+}
+
+fn member_outlives(members: &[WindowMember]) -> Option<Outlives> {
+	let sized = |member: &WindowMember| match member.kind.size() {
+		Some(WindowSize::Duration(size)) => Some(*size),
+		_ => None,
+	};
+	let longest =
+		members.iter().filter(|member| member.seal_span.is_some()).max_by_key(|member| member.seal_span)?;
+	Some(outlives::<ByDateTime>(
+		sized(longest)?,
+		members.iter().filter_map(|member| sized(member).map(|size| (member.state, size))).collect(),
+	))
 }
 
 impl WindowOperator {
@@ -124,12 +145,17 @@ impl WindowOperator {
 				engines
 			);
 		}
+		let outlives = match merged && members.len() >= 2 {
+			true => member_outlives(&members),
+			false => None,
+		};
 		Ok(Self {
 			core,
 			drop,
 			rolling: None,
 			members,
 			merged,
+			outlives,
 			input_layout,
 		})
 	}
@@ -199,6 +225,22 @@ impl WindowOperator {
 		};
 		*self.core.tumbling_engines() = engines;
 		out
+	}
+
+	pub(crate) fn longest_member(&self) -> Option<OperatorId> {
+		self.members
+			.iter()
+			.filter_map(|member| member.seal_span.map(|span| (span, member.state)))
+			.max_by_key(|(span, _)| *span)
+			.map(|(_, state)| state)
+	}
+
+	pub(crate) fn slot_home(&self) -> SlotHome<RowAccumulator> {
+		match self.merged && self.members.len() >= 2 {
+			true => SlotHome::cell(KeyspaceFamily::Host, self.longest_member())
+				.with_outlives(self.outlives.clone()),
+			false => SlotHome::default(),
+		}
 	}
 
 	pub(crate) fn housed<T>(

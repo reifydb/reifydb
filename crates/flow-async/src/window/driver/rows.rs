@@ -119,6 +119,20 @@ pub enum WindowDiff<G, C, X> {
 	Retract(RetractRows<G>),
 }
 
+impl<G, C, X> WindowDiff<G, C, X> {
+	pub fn groups(&self) -> impl Iterator<Item = &G> {
+		let (first, second): (&[G], &[G]) = match self {
+			WindowDiff::Insert(columns) | WindowDiff::Remove(columns) => (columns.groups(), &[]),
+			WindowDiff::Update {
+				pre,
+				post,
+			} => (pre.groups(), post.groups()),
+			WindowDiff::Retract(rows) => (rows.groups(), &[]),
+		};
+		first.iter().chain(second)
+	}
+}
+
 pub trait WindowRows {
 	type Group;
 	type Coord;

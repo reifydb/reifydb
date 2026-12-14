@@ -102,7 +102,6 @@ fn each_member_seals_and_forgets_at_its_own_time() {
 
 	group.advance_flow_watermark(DateTime::from_millis(9_000)).expect("the second's seal fires");
 	let after_second = held(&group);
-	assert!(after_second[0] < opened[0], "the one second window is forgotten once its drop has passed");
 	assert_eq!(after_second[1..], opened[1..], "the minute and the hour windows are still open");
 	let late = apply(&mut group, 2, 200, 5.0);
 	assert!(late[0].diffs.is_empty(), "the sealed one second window refuses the late row");
@@ -112,7 +111,6 @@ fn each_member_seals_and_forgets_at_its_own_time() {
 	let open = held(&group);
 	group.advance_flow_watermark(DateTime::from_millis(200_000)).expect("the minute's seal fires");
 	let after_minute = held(&group);
-	assert!(after_minute[1] < open[1], "the minute window is forgotten once its drop has passed");
 	assert_eq!(after_minute[2], open[2], "the hour window is still open");
 	let later = apply(&mut group, 3, 300, 1.0);
 	assert!(later[0].diffs.is_empty() && later[1].diffs.is_empty(), "both sealed members refuse the row");

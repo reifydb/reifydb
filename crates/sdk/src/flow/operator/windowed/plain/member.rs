@@ -14,7 +14,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_flow_async::{
-	operator::state::seal::domain::SealDomain,
+	operator::state::seal::{coord::Coord, domain::SealDomain},
 	window::{
 		driver::{
 			hooks::WindowEmits,
@@ -211,6 +211,14 @@ where
 				panic!("{}: a windowed driver has neither a rolling mode nor a runner", A::NAME)
 			}
 		}
+	}
+
+	pub(crate) fn sealed_below(&self, ctx: &mut impl GuestContext) -> Result<Option<u64>, SdkError> {
+		let Some(seal_span) = self.seal_span else {
+			return Ok(None);
+		};
+		let watermark = self.scope.store(ctx, |store| <A::Coord as SealDomain>::operator_watermark(store))?;
+		Ok(Some(<A::Coord as SealDomain>::first_admitted(watermark, seal_span).to_order()))
 	}
 
 	pub(crate) fn on_timer(

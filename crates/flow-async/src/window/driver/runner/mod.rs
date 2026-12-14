@@ -141,6 +141,7 @@ where
 		}
 		let operator_watermark = C::operator_watermark(store)?;
 		let first_admitted = C::first_admitted(operator_watermark, seal_span);
+		engine.seal_below(first_admitted.to_order());
 		let mut dropped = 0u64;
 		routed.buckets.retain(|(_, span), events| {
 			if is_sealed(span.start, first_admitted) {

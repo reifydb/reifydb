@@ -18,6 +18,7 @@ use reifydb_test_harness::assert::column_values;
 
 use crate::flow::state::window_group::operators::{GroupCarry, GroupPlain};
 
+mod cell;
 mod drop_cleanup;
 mod operators;
 mod restart;
