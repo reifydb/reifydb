@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ops::Bound, slice};
+use std::{ops::Bound, slice};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::row_ttl::{PartitionedRowTtlEntryKey, RowTtlEntryKey},
-			state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange},
+			state::{KeyspaceId, group::GroupId, group_key::GroupStateRange},
 		},
 		typed::{BoundedKey, direction::Asc, layout::KeyLayout},
 	},
@@ -21,7 +21,7 @@ use reifydb_value::{
 
 use crate::{
 	error::FlowAsyncError,
-	operator::sink::row_ttl::{DueEntry, RowId, RowTtl, decode_state, encode_state},
+	operator::sink::row_ttl::{DueEntry, RowTtl, decode_state, encode_state},
 	timer::{Timer, extension::TimerExtension},
 	transaction::{
 		deferred::DeferredTransaction,
@@ -30,23 +30,6 @@ use crate::{
 };
 
 impl RowTtl {
-	pub(crate) fn stored_dues(
-		&self,
-		txn: &mut DeferredTransaction,
-		ids: &[RowId],
-	) -> Result<HashMap<RowId, Option<DateTime>>, ValueError> {
-		let keys: Vec<GroupStateKey> = ids.iter().map(|id| self.forward_key(id.0, id.1)).collect();
-		let mut dues = HashMap::with_capacity(ids.len());
-		for (id, row) in ids.iter().zip(txn.state_get(self.operator, &keys)?) {
-			let due = match row {
-				Some(row) => Some(DateTime::from_nanos(decode_state::<i64>(&row, "RowTtlForward")?)),
-				None => None,
-			};
-			dues.entry(*id).or_insert(due);
-		}
-		Ok(dues)
-	}
-
 	pub(crate) fn armed_due(
 		&self,
 		txn: &mut DeferredTransaction,

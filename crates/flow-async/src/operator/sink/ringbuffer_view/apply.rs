@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		bytes::EncodedBytes,
+		bytes::{EncodedBytes, read_storage_time},
 		layout::RowLayout,
 		pod::EncodedPodRow,
 		ringbuffer::EncodedRingBufferRow,
@@ -25,7 +25,7 @@ use reifydb_core::{
 };
 use reifydb_flow::{
 	operator::sink::{
-		RowChange, RowWrite, RowWrites, encode_rows,
+		RowWrite, RowWrites, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
 		table::{
@@ -148,10 +148,6 @@ impl SinkRingBufferViewOperator {
 			.collect();
 		let mut removes = Vec::with_capacity(victims.len() * 2);
 		self.release_rows(txn, &victims, &mut removes)?;
-		if self.row_ttl.is_some() {
-			writes.changes
-				.extend(victims.iter().map(|&(partition, row)| RowChange::Cleared(partition, row)));
-		}
 		self.state_remove(txn, &removes)?;
 		if !victims.is_empty() {
 			let victim_keys = victims.iter().map(|&(partition, row)| self.rb_key(row, partition)).collect();
@@ -194,12 +190,7 @@ impl SinkRingBufferViewOperator {
 		self.state_set(txn, sets)?;
 		if self.row_ttl.is_some() {
 			for (key, (bytes, &(partition, row))) in row_keys.iter().zip(values.iter().zip(&placed_rows)) {
-				writes.changes.push(RowChange::Written(RowWrite::of(
-					partition,
-					row,
-					key.clone(),
-					bytes,
-				)));
+				writes.changes.push(RowWrite::of(partition, row, key.clone(), bytes, None));
 			}
 		}
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
@@ -314,13 +305,11 @@ impl SinkRingBufferViewOperator {
 			.map(|(&row_idx, sequence)| with_sequence(encoded[row_idx].clone(), sequence))
 			.collect();
 		if self.row_ttl.is_some() {
-			for (key, (bytes, &(partition, row))) in keys.iter().zip(rows.iter().zip(&stored_at)) {
-				writes.changes.push(RowChange::Written(RowWrite::of(
-					partition,
-					row,
-					key.clone(),
-					bytes,
-				)));
+			for (((key, bytes), &(partition, row)), stored) in
+				keys.iter().zip(&rows).zip(&stored_at).zip(&stored)
+			{
+				let previous = stored.as_ref().and_then(|stored| read_storage_time(stored));
+				writes.changes.push(RowWrite::of(partition, row, key.clone(), bytes, previous));
 			}
 		}
 		if !keys.is_empty() {
@@ -401,7 +390,6 @@ impl SinkRingBufferViewOperator {
 		ring: &mut Ring,
 		layout: &RowLayout,
 		pre: &[Row],
-		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if pre.is_empty() {
 			return Ok(());
@@ -459,9 +447,6 @@ impl SinkRingBufferViewOperator {
 				}
 				keys.push(self.rb_key(storage_rn, partition));
 				applied.push((row_idx, storage_rn));
-				if self.row_ttl.is_some() {
-					writes.changes.push(RowChange::Cleared(partition, storage_rn));
-				}
 			}
 		}
 		if !keys.is_empty() {

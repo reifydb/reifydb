@@ -3,6 +3,7 @@
 
 use std::slice;
 
+use reifydb_codec::row::bytes::write_storage_time;
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
@@ -10,9 +11,10 @@ use reifydb_core::{
 	key::{any::TaggedKey, row::RowKey},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
-use reifydb_flow::operator::sink::{RowChange, RowWrite};
+use reifydb_flow::operator::sink::RowWrite;
 use reifydb_store_operator::actor::resident_flush::flush_now;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_value::{util::cowvec::CowVec, value::identity::IdentityId};
 
 use super::*;
 use crate::{
@@ -38,13 +40,57 @@ fn row_write(row: u64, time: i64) -> RowWrite {
 		row: RowNumber(row),
 		key: RowKey::encoded(VIEW, RowNumber(row)),
 		time: Some(DateTime::from_nanos(time)),
+		previous: None,
 	}
 }
 
-fn written(row: u64, time: i64) -> RowWrites {
-	RowWrites {
-		changes: vec![RowChange::Written(row_write(row, time))],
+enum ViewChange {
+	Written(RowWrite),
+	Cleared(RowNumber),
+}
+
+fn view_row(time: DateTime) -> EncodedBytes {
+	let mut bytes = vec![0; SHAPE_HEADER_SIZE];
+	write_storage_time(&mut bytes, time);
+	EncodedBytes(CowVec::new(bytes))
+}
+
+fn track(ttl: &RowTtl, txn: &mut DeferredTransaction, changes: Vec<ViewChange>) {
+	// A clear is unobserved, otherwise row_removes would count it as a ttl cut.
+	let mut writes = RowWrites::default();
+	for change in changes {
+		match change {
+			ViewChange::Written(mut write) => {
+				let time = write.time.unwrap();
+				let stored = txn.get(slice::from_ref(&write.key)).unwrap().pop().flatten();
+				write.previous = stored.map(|row| stored_time(&row).unwrap());
+				txn.pending_mut().insert(vec![write.key.clone()], vec![view_row(time)]);
+				writes.changes.push(write);
+			}
+			ViewChange::Cleared(row) => txn.pending_mut().remove_unobserved(RowKey::encoded(VIEW, row)),
+		}
 	}
+	ttl.track(txn, writes).unwrap();
+}
+
+fn commit(engine: &TestEngine, txn: &mut DeferredTransaction) {
+	let pending = txn.take_pending();
+	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
+	for (key, write) in pending.rows_ordered() {
+		let key = TaggedKey::decode(key).unwrap();
+		match write {
+			PendingWrite::Set(row) => cmd.set(vec![(key, row.clone())]).unwrap(),
+			PendingWrite::Remove {
+				..
+			} => cmd.remove(vec![(key, None)]).unwrap(),
+		};
+	}
+	cmd.commit().unwrap();
+	persist(&engine.inner().operator_state(), &pending);
+}
+
+fn written(row: u64, time: i64) -> Vec<ViewChange> {
+	vec![ViewChange::Written(row_write(row, time))]
 }
 
 fn fire(ttl: &RowTtl, txn: &mut DeferredTransaction, due: i64) -> Option<TimedOutput> {
@@ -66,7 +112,12 @@ fn row_removes(txn: &DeferredTransaction) -> Vec<(EncodedKey, PendingWrite)> {
 					storage: VIEW,
 					..
 				}))
-			) && matches!(write, PendingWrite::Remove { .. })
+			) && matches!(
+				write,
+				PendingWrite::Remove {
+					announce: RemoveVisibility::Announced | RemoveVisibility::Silent
+				}
+			)
 		})
 		.map(|(key, write)| (key.clone(), write.clone()))
 		.collect()
@@ -77,8 +128,8 @@ fn an_update_moves_the_expiry_to_the_new_time() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(1, T0 + HALF));
 
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_none(), "the first due must no longer cut the row");
 	assert!(row_removes(&txn).is_empty(), "a refreshed row must survive its old due");
@@ -94,14 +145,8 @@ fn a_cleared_row_is_never_cut() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(
-		&mut txn,
-		RowWrites {
-			changes: vec![RowChange::Cleared(None, RowNumber(1))],
-		},
-	)
-	.unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, vec![ViewChange::Cleared(RowNumber(1))]);
 
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_none(), "a cleared row must have no due left");
 	assert!(row_removes(&txn).is_empty(), "a cleared row must never be cut");
@@ -113,13 +158,7 @@ fn a_row_written_then_cleared_in_one_change_keeps_no_due() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(
-		&mut txn,
-		RowWrites {
-			changes: vec![RowChange::Written(row_write(1, T0)), RowChange::Cleared(None, RowNumber(1))],
-		},
-	)
-	.unwrap();
+	track(&ttl, &mut txn, vec![ViewChange::Written(row_write(1, T0)), ViewChange::Cleared(RowNumber(1))]);
 
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_none(), "the row was removed inside the change, so nothing is due");
 	assert!(row_removes(&txn).is_empty(), "a row removed inside the change must never be cut");
@@ -131,14 +170,8 @@ fn a_row_cleared_then_written_in_one_change_keeps_its_due() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(
-		&mut txn,
-		RowWrites {
-			changes: vec![RowChange::Cleared(None, RowNumber(1)), RowChange::Written(row_write(1, T0))],
-		},
-	)
-	.unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, vec![ViewChange::Cleared(RowNumber(1)), ViewChange::Written(row_write(1, T0))]);
 
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_some(), "the row written back is due and must be cut");
 	assert_eq!(row_removes(&txn).len(), 1, "the row written back is cut exactly once");
@@ -148,8 +181,8 @@ fn cut_visibility(eviction: EvictionVisibility) -> Vec<PendingWrite> {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(eviction);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0));
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_some(), "both rows are due at the timer");
 	row_removes(&txn).into_iter().map(|(_, write)| write).collect()
 }
@@ -190,18 +223,16 @@ fn a_row_without_time_is_refused() {
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let writes = RowWrites {
-		changes: vec![RowChange::Written(RowWrite {
+		changes: vec![RowWrite {
 			time: None,
 			..row_write(1, T0)
-		})],
+		}],
 	};
 	assert!(ttl.track(&mut txn, writes).is_err(), "a ttl row without #time must be an error");
 }
 
-fn cleared(row: u64) -> RowWrites {
-	RowWrites {
-		changes: vec![RowChange::Cleared(None, RowNumber(row))],
-	}
+fn cleared(row: u64) -> Vec<ViewChange> {
+	vec![ViewChange::Cleared(RowNumber(row))]
 }
 
 fn armed(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Option<i64> {
@@ -223,12 +254,12 @@ fn a_write_that_leaves_the_armed_row_alone_reads_no_range() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
-	ttl.track(&mut txn, written(3, T0 + HOUR)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0 + HALF));
+	track(&ttl, &mut txn, written(3, T0 + HOUR));
 
 	let before = PageRequests::sample();
-	ttl.track(&mut txn, written(3, T0 + HOUR + HALF)).unwrap();
+	track(&ttl, &mut txn, written(3, T0 + HOUR + HALF));
 	assert_eq!(before.since(), 0, "a write away from the armed row must request no range page");
 
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay on the untouched earliest row");
@@ -240,11 +271,11 @@ fn a_fire_on_the_moved_armed_row_arms_the_next_earliest() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0 + HALF));
 	assert_armed_is_earliest(&ttl, &mut txn);
 
-	ttl.track(&mut txn, written(1, T0 + HOUR)).unwrap();
+	track(&ttl, &mut txn, written(1, T0 + HOUR));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay until it fires");
 	assert_armed_is_earliest(&ttl, &mut txn);
 
@@ -266,10 +297,10 @@ fn a_fire_on_the_cleared_armed_row_arms_the_next_earliest() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0 + HALF));
 
-	ttl.track(&mut txn, cleared(1)).unwrap();
+	track(&ttl, &mut txn, cleared(1));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay until it fires");
 	assert_armed_is_earliest(&ttl, &mut txn);
 
@@ -289,9 +320,9 @@ fn a_fire_that_leaves_no_entry_disarms() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
 
-	ttl.track(&mut txn, cleared(1)).unwrap();
+	track(&ttl, &mut txn, cleared(1));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay until it fires");
 	assert_armed_is_earliest(&ttl, &mut txn);
 
@@ -300,7 +331,7 @@ fn a_fire_that_leaves_no_entry_disarms() {
 	assert_eq!(armed(&ttl, &mut txn), None, "no entry left must mean no armed due");
 	assert_armed_is_earliest(&ttl, &mut txn);
 
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(2, T0 + HALF));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HALF + HOUR), "the next first row must arm its due");
 	assert_armed_is_earliest(&ttl, &mut txn);
 }
@@ -310,9 +341,9 @@ fn a_row_due_before_the_armed_one_rearms_earlier() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0 + HALF));
 
-	ttl.track(&mut txn, written(2, T0)).unwrap();
+	track(&ttl, &mut txn, written(2, T0));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must move to the earlier due");
 	assert_armed_is_earliest(&ttl, &mut txn);
 }
@@ -322,11 +353,11 @@ fn clearing_one_of_two_rows_with_the_same_due_keeps_the_timer() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0)).unwrap();
-	ttl.track(&mut txn, written(3, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0));
+	track(&ttl, &mut txn, written(3, T0 + HALF));
 
-	ttl.track(&mut txn, cleared(1)).unwrap();
+	track(&ttl, &mut txn, cleared(1));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the row that shares the due must keep the timer");
 	assert_armed_is_earliest(&ttl, &mut txn);
 
@@ -341,10 +372,10 @@ fn rewriting_the_armed_row_with_the_same_time_keeps_the_timer() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0 + HALF));
 
-	ttl.track(&mut txn, written(1, T0)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "an unchanged due must keep the timer");
 	assert_armed_is_earliest(&ttl, &mut txn);
 }
@@ -353,13 +384,11 @@ fn partitioned_row_ttl() -> RowTtl {
 	RowTtl::new(OperatorId(1), ViewId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)
 }
 
-fn written_in(partition: Partition, row: u64, time: i64) -> RowWrites {
-	RowWrites {
-		changes: vec![RowChange::Written(RowWrite {
-			partition: Some(partition),
-			..row_write(row, time)
-		})],
-	}
+fn written_in(partition: Partition, row: u64, time: i64) -> Vec<ViewChange> {
+	vec![ViewChange::Written(RowWrite {
+		partition: Some(partition),
+		..row_write(row, time)
+	})]
 }
 
 fn armed_in(ttl: &RowTtl, txn: &mut DeferredTransaction, partition: Partition) -> Option<i64> {
@@ -382,12 +411,12 @@ fn a_partitioned_write_away_from_the_armed_row_reads_no_range() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 2, T0 + HALF)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 3, T0 + HOUR)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P2, 2, T0 + HALF));
+	track(&ttl, &mut txn, written_in(P2, 3, T0 + HOUR));
 
 	let before = PageRequests::sample();
-	ttl.track(&mut txn, written_in(P2, 3, T0 + HOUR + HALF)).unwrap();
+	track(&ttl, &mut txn, written_in(P2, 3, T0 + HOUR + HALF));
 	assert_eq!(before.since(), 0, "a write away from the armed row must request no range page");
 
 	assert_eq!(armed_in(&ttl, &mut txn, P1), Some(T0 + HOUR), "the other partition must keep its timer");
@@ -401,11 +430,11 @@ fn a_fire_on_a_partitions_moved_armed_row_arms_its_own_next_earliest() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P1, 2, T0 + HOUR)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 3, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P1, 2, T0 + HOUR));
+	track(&ttl, &mut txn, written_in(P2, 3, T0 + HALF));
 
-	ttl.track(&mut txn, written_in(P1, 1, T0 + 2 * HOUR)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0 + 2 * HOUR));
 	assert_eq!(armed_in(&ttl, &mut txn, P1), Some(T0 + HOUR), "the timer must stay until it fires");
 
 	let timer = Timer {
@@ -430,16 +459,10 @@ fn a_fire_on_a_partitions_cleared_last_row_never_arms_on_a_neighbour() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P2, 2, T0 + HALF));
 
-	ttl.track(
-		&mut txn,
-		RowWrites {
-			changes: vec![RowChange::Cleared(Some(P1), RowNumber(1))],
-		},
-	)
-	.unwrap();
+	track(&ttl, &mut txn, vec![ViewChange::Cleared(RowNumber(1))]);
 	assert_eq!(armed_in(&ttl, &mut txn, P1), Some(T0 + HOUR), "the timer must stay until it fires");
 
 	let timer = Timer {
@@ -460,9 +483,9 @@ fn a_partitions_timer_cuts_only_its_own_rows() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P1, 2, T0 + HALF)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 3, T0)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P1, 2, T0 + HALF));
+	track(&ttl, &mut txn, written_in(P2, 3, T0));
 
 	let timer = Timer {
 		due: DateTime::from_nanos(T0 + HOUR),
@@ -484,9 +507,9 @@ fn a_timer_later_than_the_armed_due_still_cuts_every_row_due_by_then() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(2, T0 + HALF)).unwrap();
-	ttl.track(&mut txn, written(3, T0 + 2 * HOUR)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(2, T0 + HALF));
+	track(&ttl, &mut txn, written(3, T0 + 2 * HOUR));
 
 	assert!(fire(&ttl, &mut txn, T0 + 2 * HOUR).is_some(), "the late timer must cut the rows due by then");
 	assert_eq!(row_removes(&txn).len(), 2, "both rows due before the late timer must be cut");
@@ -500,11 +523,11 @@ fn a_cut_that_fills_its_page_keeps_a_timer_for_the_rows_left() {
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let rows = CUT_PAGE as u64 + 1;
-	let mut writes = RowWrites::default();
+	let mut writes = Vec::new();
 	for row in 1..=rows {
-		writes.changes.extend(written(row, T0).changes);
+		writes.extend(written(row, T0));
 	}
-	ttl.track(&mut txn, writes).unwrap();
+	track(&ttl, &mut txn, writes);
 
 	let due = DateTime::from_nanos(T0 + HOUR);
 	let fired = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
@@ -532,10 +555,10 @@ fn a_row_moved_later_leaves_its_index_entry_alone() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
 
 	let before = PageRequests::sample();
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0 + HALF));
 	assert_eq!(before.since(), 0, "a move to a later time must request no range page");
 
 	assert_eq!(entry_dues(&ttl, &mut txn), vec![(T0 + HOUR, 1)], "the entry must stay at its first due");
@@ -547,8 +570,8 @@ fn a_fire_on_a_moved_row_cuts_nothing_and_arms_its_real_due() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(1, T0 + HALF));
 
 	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_none(), "the stale due must cut nothing");
 	assert!(row_removes(&txn).is_empty(), "a refreshed row must survive its stale due");
@@ -565,9 +588,9 @@ fn a_row_moved_later_then_earlier_then_later_is_cut_once_at_its_real_due() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(1, T0 + 2 * HOUR)).unwrap();
+	track(&ttl, &mut txn, written(1, T0 + HALF));
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(1, T0 + 2 * HOUR));
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must sit on the earliest entry");
 
 	assert!(fire(&ttl, &mut txn, T0 + HALF + HOUR).is_none(), "two stale entries must cut nothing");
@@ -585,8 +608,8 @@ fn a_late_fire_cuts_a_moved_row_whose_real_due_has_passed() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
-	ttl.track(&mut txn, written(1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, written(1, T0 + HALF));
 
 	assert!(fire(&ttl, &mut txn, T0 + 2 * HOUR).is_some(), "a row past its real due must be cut");
 	assert_eq!(row_removes(&txn).len(), 1, "the row must be cut exactly once");
@@ -600,14 +623,14 @@ fn a_page_full_of_stale_entries_keeps_a_timer_for_the_entries_left() {
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let rows = CUT_PAGE as u64 + 1;
-	let mut first = RowWrites::default();
-	let mut moved = RowWrites::default();
+	let mut first = Vec::new();
+	let mut moved = Vec::new();
 	for row in 1..=rows {
-		first.changes.extend(written(row, T0).changes);
-		moved.changes.extend(written(row, T0 + HOUR).changes);
+		first.extend(written(row, T0));
+		moved.extend(written(row, T0 + HOUR));
 	}
-	ttl.track(&mut txn, first).unwrap();
-	ttl.track(&mut txn, moved).unwrap();
+	track(&ttl, &mut txn, first);
+	track(&ttl, &mut txn, moved);
 
 	let due = DateTime::from_nanos(T0 + HOUR);
 	let fired = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
@@ -629,12 +652,12 @@ fn rows_read_by_a_next_due_lookup(entries: u64) -> u64 {
 	let engine = TestEngine::new();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
-	let mut writes = RowWrites::default();
+	let mut writes = Vec::new();
 	for row in 1..=entries {
-		writes.changes.extend(written(row, T0 + row as i64).changes);
+		writes.extend(written(row, T0 + row as i64));
 	}
-	ttl.track(&mut seed, writes).unwrap();
-	persist(&engine.inner().operator_state(), &seed.take_pending());
+	track(&ttl, &mut seed, writes);
+	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let before = StoredRowsRead::sample();
@@ -659,10 +682,10 @@ fn rows_read_by_a_lookup_beside_a_neighbour(neighbour_entries: u64) -> u64 {
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = written_in(P1, 1, T0);
 	for row in 2..=neighbour_entries + 1 {
-		writes.changes.extend(written_in(P2, row, T0 + row as i64).changes);
+		writes.extend(written_in(P2, row, T0 + row as i64));
 	}
-	ttl.track(&mut seed, writes).unwrap();
-	persist(&engine.inner().operator_state(), &seed.take_pending());
+	track(&ttl, &mut seed, writes);
+	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let timer = Timer {
@@ -690,20 +713,20 @@ fn entries_walked_past_moved_rows(moved: u64) -> u64 {
 	let engine = TestEngine::new();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
-	let mut writes = RowWrites::default();
+	let mut writes = Vec::new();
 	for row in 1..=moved + 1 {
-		writes.changes.extend(written(row, T0 + row as i64).changes);
+		writes.extend(written(row, T0 + row as i64));
 	}
-	ttl.track(&mut seed, writes).unwrap();
-	persist(&engine.inner().operator_state(), &seed.take_pending());
+	track(&ttl, &mut seed, writes);
+	commit(&engine, &mut seed);
 
 	let mut update = engine.flow_txn().clock_millis(0).deferred();
-	let mut writes = RowWrites::default();
+	let mut writes = Vec::new();
 	for row in 2..=moved + 1 {
-		writes.changes.extend(written(row, T0 + HOUR + row as i64).changes);
+		writes.extend(written(row, T0 + HOUR + row as i64));
 	}
-	ttl.track(&mut update, writes).unwrap();
-	persist(&engine.inner().operator_state(), &update.take_pending());
+	track(&ttl, &mut update, writes);
+	commit(&engine, &mut update);
 	flush_now(engine.inner().operator_state().resident());
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
@@ -732,15 +755,15 @@ fn rows_read_by_a_fire_with_rows_not_yet_due(later: u64) -> u64 {
 	let engine = TestEngine::new();
 	let ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
-	let mut writes = RowWrites::default();
+	let mut writes = Vec::new();
 	for row in 1..=3 {
-		writes.changes.extend(written(row, T0 + row as i64).changes);
+		writes.extend(written(row, T0 + row as i64));
 	}
 	for row in 4..=later + 3 {
-		writes.changes.extend(written(row, T0 + 2 * HOUR + row as i64).changes);
+		writes.extend(written(row, T0 + 2 * HOUR + row as i64));
 	}
-	ttl.track(&mut seed, writes).unwrap();
-	persist(&engine.inner().operator_state(), &seed.take_pending());
+	track(&ttl, &mut seed, writes);
+	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let before = StoredRowsRead::sample();
@@ -773,8 +796,8 @@ fn the_last_row_of_a_partition_expiring_reports_the_partition_emptied() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P2, 2, T0)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P2, 2, T0));
 
 	let outcome = fire_in(&ttl, &mut txn, P1, T0 + HOUR);
 
@@ -788,8 +811,8 @@ fn a_partition_that_still_holds_a_row_is_never_reported_emptied() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P1, 2, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P1, 2, T0 + HALF));
 
 	let first = fire_in(&ttl, &mut txn, P1, T0 + HOUR);
 	assert!(first.output.is_some(), "the older row must be cut");
@@ -804,8 +827,8 @@ fn a_refreshed_row_keeps_its_partition_from_being_reported_emptied() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = partitioned_row_ttl();
-	ttl.track(&mut txn, written_in(P1, 1, T0)).unwrap();
-	ttl.track(&mut txn, written_in(P1, 1, T0 + HALF)).unwrap();
+	track(&ttl, &mut txn, written_in(P1, 1, T0));
+	track(&ttl, &mut txn, written_in(P1, 1, T0 + HALF));
 
 	let outcome = fire_in(&ttl, &mut txn, P1, T0 + HOUR);
 
@@ -818,7 +841,7 @@ fn an_unpartitioned_sink_never_reports_an_emptied_partition() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let ttl = row_ttl(EvictionVisibility::Visible);
-	ttl.track(&mut txn, written(1, T0)).unwrap();
+	track(&ttl, &mut txn, written(1, T0));
 	let timer = Timer {
 		due: DateTime::from_nanos(T0 + HOUR),
 		kind: TimerKind::RowTtl,
@@ -829,4 +852,70 @@ fn an_unpartitioned_sink_never_reports_an_emptied_partition() {
 
 	assert!(outcome.output.is_some(), "the row must be cut");
 	assert_eq!(outcome.emptied, None);
+}
+
+#[test]
+fn a_cleared_row_written_back_expires_only_at_its_new_time() {
+	// The entry of the cleared row is still there, so a cut that trusts its time removes the new row early.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let ttl = row_ttl(EvictionVisibility::Visible);
+	track(&ttl, &mut txn, written(1, T0));
+	track(&ttl, &mut txn, cleared(1));
+	track(&ttl, &mut txn, written(1, T0 + HALF));
+
+	assert!(fire(&ttl, &mut txn, T0 + HOUR).is_none(), "the old row's due must cut nothing");
+	assert!(row_removes(&txn).is_empty(), "the row written back must survive the old row's due");
+
+	assert!(fire(&ttl, &mut txn, T0 + HALF + HOUR).is_some(), "the new due must cut the row");
+	assert_eq!(row_removes(&txn).len(), 1, "the row must be cut exactly once");
+	assert_eq!(armed(&ttl, &mut txn), None, "no entry left must mean no armed due");
+}
+
+#[test]
+fn an_update_that_keeps_the_time_writes_no_operator_state() {
+	// Window rows keep their time on every update, so any state write here is paid once per input row.
+	let engine = TestEngine::new();
+	let ttl = row_ttl(EvictionVisibility::Visible);
+	let mut seed = engine.flow_txn().clock_millis(0).deferred();
+	track(&ttl, &mut seed, written(1, T0));
+	assert!(seed.pending.state_sorted().next().is_some(), "precondition: a new row must write its entry");
+	commit(&engine, &mut seed);
+
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	track(&ttl, &mut txn, written(1, T0));
+	assert_eq!(txn.pending.state_sorted().count(), 0, "an unchanged time must write no operator state");
+	assert_eq!(entry_dues(&ttl, &mut txn), vec![(T0 + HOUR, 1)], "the row must never lose its entry");
+}
+
+#[test]
+fn a_late_fire_that_finds_an_outdated_key_first_still_cuts_the_row_under_its_new_key() {
+	// The entry for the old key comes first, so counting it as the row's turn drops the entry for the new key.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let ttl = row_ttl(EvictionVisibility::Visible);
+	let moved = RowKey::encoded(VIEW, RowNumber(101));
+	track(&ttl, &mut txn, written(1, T0));
+	track(
+		&ttl,
+		&mut txn,
+		vec![
+			ViewChange::Cleared(RowNumber(1)),
+			ViewChange::Written(RowWrite {
+				key: moved.clone(),
+				..row_write(1, T0 + HALF)
+			}),
+		],
+	);
+	assert_eq!(
+		entry_dues(&ttl, &mut txn),
+		vec![(T0 + HOUR, 1), (T0 + HALF + HOUR, 1)],
+		"precondition: one fire must find both entries"
+	);
+
+	assert!(fire(&ttl, &mut txn, T0 + HALF + HOUR).is_some(), "the row must be cut at its due");
+	let removes = row_removes(&txn);
+	assert_eq!(removes.len(), 1, "the row must be cut exactly once: {removes:?}");
+	assert_eq!(removes[0].0, moved, "the cut must hit the row under its new key");
+	assert!(entry_dues(&ttl, &mut txn).is_empty(), "a cut row must leave no entry");
 }

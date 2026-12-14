@@ -53,28 +53,30 @@ pub struct RowWrite {
 	pub row: RowNumber,
 	pub key: EncodedKey,
 	pub time: Option<DateTime>,
+	pub previous: Option<DateTime>,
 }
 
 impl RowWrite {
-	pub fn of(partition: Option<Partition>, row: RowNumber, key: EncodedKey, bytes: &[u8]) -> Self {
+	pub fn of(
+		partition: Option<Partition>,
+		row: RowNumber,
+		key: EncodedKey,
+		bytes: &[u8],
+		previous: Option<DateTime>,
+	) -> Self {
 		Self {
 			partition,
 			row,
 			key,
 			time: read_storage_time(bytes),
+			previous,
 		}
 	}
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RowChange {
-	Cleared(Option<Partition>, RowNumber),
-	Written(RowWrite),
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RowWrites {
-	pub changes: Vec<RowChange>,
+	pub changes: Vec<RowWrite>,
 }
 
 impl RowWrites {

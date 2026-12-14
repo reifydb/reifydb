@@ -25,7 +25,7 @@ use reifydb_core::{
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowChange, RowWrite, RowWrites, SinkRows, encode_rows,
+		RowWrite, RowWrites, SinkRows, encode_rows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
@@ -230,7 +230,7 @@ impl DurableSink for SinkSeriesViewOperator {
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_series_view_remove(txn, view, &layout, pre, &mut writes)?,
+				} => self.apply_series_view_remove(txn, view, &layout, pre)?,
 			}
 		}
 		if let Some(row_ttl) = &self.row_ttl {
@@ -289,12 +289,7 @@ impl SinkSeriesViewOperator {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, series_keys[row_idx], row_number.0).encoded();
 			if self.row_ttl.is_some() {
-				writes.changes.push(RowChange::Written(RowWrite::of(
-					partition,
-					row_number,
-					key.clone(),
-					&encoded,
-				)));
+				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
 			}
 			keys.push(key);
 			encoded_bytes_list.push(encoded);
@@ -378,11 +373,6 @@ impl SinkSeriesViewOperator {
 			};
 			let pre_key = self.row_address(pre_partition, pre_series_key, pre_row_number.0).encoded();
 			let post_key = self.row_address(post_partition, post_series_key, post_row_number.0).encoded();
-			if self.row_ttl.is_some()
-				&& (pre_partition, pre_row_number) != (post_partition, post_row_number)
-			{
-				writes.changes.push(RowChange::Cleared(pre_partition, pre_row_number));
-			}
 			pre_keys.push(pre_key);
 			post_keys.push(post_key);
 		}
@@ -392,6 +382,7 @@ impl SinkSeriesViewOperator {
 			.map(|(pre_key, post_key)| (post_key.clone(), (pre_key != post_key).then(|| pre_key.clone())))
 			.collect();
 		let stored = stored_created_at(txn, &reads)?;
+		let present: Vec<bool> = stored.iter().map(Option::is_some).collect();
 		let mut created: Vec<DateTime> = Vec::with_capacity(rows_post.len());
 		for (row_idx, stored) in stored.into_iter().enumerate() {
 			match stored.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) {
@@ -404,12 +395,16 @@ impl SinkSeriesViewOperator {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
 				let partition = post_partitions.map(|rows| rows[row_idx]);
-				writes.changes.push(RowChange::Written(RowWrite::of(
+				let previous = (present[row_idx] && pre_keys[row_idx] == *post_key)
+					.then(|| rows_pre.datetime(row_idx, SystemColumn::Time))
+					.flatten();
+				writes.changes.push(RowWrite::of(
 					partition,
 					post_row_numbers[row_idx],
 					post_key.clone(),
 					row,
-				)));
+					previous,
+				));
 			}
 		}
 		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
@@ -432,7 +427,6 @@ impl SinkSeriesViewOperator {
 		view: &View,
 		layout: &RowLayout,
 		pre: &[Row],
-		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if pre.is_empty() {
 			return Ok(());
@@ -459,9 +453,6 @@ impl SinkSeriesViewOperator {
 			let series_key = self.series_key_at(&series_keys, row_idx)?;
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, series_key, row_number.0).encoded();
-			if self.row_ttl.is_some() {
-				writes.changes.push(RowChange::Cleared(partition, row_number));
-			}
 			keys.push(key);
 		}
 		FlowSeriesWriter::new(txn).delete(keys)?;

@@ -37,7 +37,7 @@ use tracing::instrument;
 use crate::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowChange, RowWrite, RowWrites, encode_rows,
+		RowWrite, RowWrites, encode_rows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		sink_rows, stored_created_at,
 		table::{
@@ -121,6 +121,12 @@ impl TableSink {
 		forget_partition(txn, ObjectId::from(self.storage), partition, &mut self.verified_partitions)
 	}
 
+	pub fn forget_rows(&mut self, rows: &[RowNumber]) {
+		for row in rows {
+			self.created_at.remove(row);
+		}
+	}
+
 	pub fn apply<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,
@@ -142,7 +148,7 @@ impl TableSink {
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_remove(txn, layout, pre, &mut writes)?,
+				} => self.apply_remove(txn, layout, pre)?,
 			}
 		}
 		Ok(writes)
@@ -207,12 +213,7 @@ impl TableSink {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, row_number).encoded(runs.next());
 			if self.tracks_rows {
-				writes.changes.push(RowChange::Written(RowWrite::of(
-					partition,
-					row_number,
-					key.clone(),
-					&encoded,
-				)));
+				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
 			}
 			remember_created_at(&mut self.created_at, row_number, read_created_at(&encoded));
 			keys.push(key);
@@ -282,9 +283,6 @@ impl TableSink {
 				self.row_address(pre_partition, pre_row_number).encoded(pre_runs.next()),
 				self.row_address(post_partition, post_row_number).encoded(post_runs.next()),
 			));
-			if self.tracks_rows && (pre_partition, pre_row_number) != (post_partition, post_row_number) {
-				writes.changes.push(RowChange::Cleared(pre_partition, pre_row_number));
-			}
 		}
 
 		let may_clear = self.created_at.len() + row_count >= CREATED_AT_CACHE_CAPACITY;
@@ -302,6 +300,7 @@ impl TableSink {
 		let stored = stored_created_at(txn, &reads)?;
 
 		let mut created: Vec<DateTime> = Vec::with_capacity(row_count);
+		let mut present: Vec<bool> = Vec::with_capacity(row_count);
 		for row_idx in 0..row_count {
 			let post_row_number = post_row_numbers[row_idx];
 			let prior = match cached_created_at(&self.created_at, post_row_number) {
@@ -316,6 +315,7 @@ impl TableSink {
 					stored[slot]
 				}
 			};
+			present.push(prior.is_some());
 			let Some(stamp) = prior.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) else {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
 					column: "created_at",
@@ -325,18 +325,27 @@ impl TableSink {
 			remember_created_at(&mut self.created_at, post_row_number, stamp);
 			created.push(stamp);
 		}
+		for (pre_row_number, post_row_number) in pre_row_numbers.iter().zip(&post_row_numbers) {
+			if pre_row_number != post_row_number {
+				self.created_at.remove(pre_row_number);
+			}
+		}
 
 		let encoded = encode_rows(&self.shape, self.view.columns(), source_post, &rows_post, Some(&created))?;
 		if self.tracks_rows {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
-			for (row_idx, ((_, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
+			for (row_idx, ((pre_key, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
 				let partition = post_partitions.map(|rows| rows[row_idx]);
-				writes.changes.push(RowChange::Written(RowWrite::of(
+				let previous = (present[row_idx] && pre_key == post_key)
+					.then(|| rows_pre.datetime(row_idx, SystemColumn::Time))
+					.flatten();
+				writes.changes.push(RowWrite::of(
 					partition,
 					post_row_numbers[row_idx],
 					post_key.clone(),
 					row,
-				)));
+					previous,
+				));
 			}
 		}
 		FlowTableWriter::new(txn).update(keys
@@ -367,7 +376,6 @@ impl TableSink {
 		txn: &mut T,
 		layout: &RowLayout,
 		pre: &[Row],
-		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
 		if pre.is_empty() {
 			return Ok(());
@@ -389,9 +397,6 @@ impl TableSink {
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, row_number).encoded(runs.next());
-			if self.tracks_rows {
-				writes.changes.push(RowChange::Cleared(partition, row_number));
-			}
 			let hit = cached_created_at(&self.created_at, row_number);
 			self.created_at.remove(&row_number);
 			if hit.is_none() {

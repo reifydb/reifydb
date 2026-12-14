@@ -95,7 +95,6 @@ impl DurableSink for SinkRingBufferViewOperator {
 							&mut ring,
 							&layout,
 							&picked(pre, &replaced),
-							&mut writes,
 						)?;
 						inserts.push(picked(post, &replaced));
 					}
@@ -105,7 +104,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 					..
 				} => {
 					self.flush_inserts(txn, view, &mut ring, &layout, &mut inserts, &mut writes)?;
-					self.apply_ringbuffer_remove(txn, view, &mut ring, &layout, pre, &mut writes)?
+					self.apply_ringbuffer_remove(txn, view, &mut ring, &layout, pre)?
 				}
 			}
 		}

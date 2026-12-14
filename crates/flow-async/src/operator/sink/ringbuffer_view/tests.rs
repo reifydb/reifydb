@@ -569,9 +569,9 @@ fn a_ring_view_write_makes_exactly_the_reads_it_has_always_made() {
 		let rows = rows_of(partitioned, 1, 1);
 		counted(&engine, &mut op, Diff::insert(columns_at(partitioned, &rows, 1, T0)))
 	};
-	assert_eq!(fresh(false), counts(1, 4, 0));
-	assert_eq!(eviction_counts(false, 1), counts(0, 5, 1));
-	assert_eq!(update_counts(false, 1), counts(1, 2, 0));
+	assert_eq!(fresh(false), counts(1, 3, 0));
+	assert_eq!(eviction_counts(false, 1), counts(0, 4, 1));
+	assert_eq!(update_counts(false, 1), counts(1, 1, 0));
 }
 
 #[test]
@@ -1027,11 +1027,8 @@ fn a_partially_expired_partition_keeps_its_registry_row() {
 	assert!(registered(&engine, &base("us")), "a partition that still holds a row must stay registered");
 }
 
-fn row_ttl_counts(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> (usize, usize) {
-	(
-		keyspace_count(engine, op, KeyspaceId::ROW_TTL_ENTRY, None),
-		keyspace_count(engine, op, KeyspaceId::ROW_TTL_FORWARD, None),
-	)
+fn row_ttl_entries(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usize {
+	keyspace_count(engine, op, KeyspaceId::ROW_TTL_ENTRY, None)
 }
 
 #[test]
@@ -1043,11 +1040,10 @@ fn a_capacity_overwrite_clears_the_overwritten_rows_due_entry() {
 	insert_at(&engine, &mut op, false, &[("", 3)], 3, AFTER);
 
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "precondition: the ring stays full");
-	assert_eq!(row_ttl_counts(&engine, &op).1, 2, "only the two live rows may keep a forward");
 
 	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving T0 row is cut at its due time");
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 1, "the row written at AFTER is still live");
-	assert_eq!(row_ttl_counts(&engine, &op), (1, 1), "the overwritten row's stale entry is dropped by the fire");
+	assert_eq!(row_ttl_entries(&engine, &op), 1, "the overwritten row's stale entry is dropped by the fire");
 }
 
 #[test]
@@ -1065,7 +1061,7 @@ fn a_ttl_cut_releases_the_ring_so_the_next_insert_evicts_no_live_row() {
 
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "the cut made room, so the ring holds both live rows");
 	assert_eq!(forward_count(&engine, &op), 2, "the live row inserted at AFTER must survive the next insert");
-	assert_eq!(row_ttl_counts(&engine, &op), (2, 2));
+	assert_eq!(row_ttl_entries(&engine, &op), 2);
 }
 
 #[test]
@@ -1084,7 +1080,7 @@ fn an_update_that_moves_a_rows_time_later_moves_its_due_time() {
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 1);
 
 	assert!(fire(&engine, &mut op, &[], AFTER + HOUR).is_some(), "the row is cut at its moved due time");
-	assert_eq!(row_ttl_counts(&engine, &op), (0, 0));
+	assert_eq!(row_ttl_entries(&engine, &op), 0);
 }
 
 #[test]
@@ -1095,16 +1091,14 @@ fn a_remove_before_the_due_time_clears_the_rows_due_entry() {
 	insert_at(&engine, &mut op, false, &[("", 1), ("", 2)], 1, T0);
 	one_change(&engine, &mut op, vec![Diff::remove(columns_at(false, &[("", 1)], 1, T0))]);
 
-	assert_eq!(row_ttl_counts(&engine, &op).1, 1, "only the surviving row keeps a forward");
-
 	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving row is cut at its due time");
 	assert!(metadata(&engine, &[]).is_none_or(|metadata| metadata.count == 0), "no row is left");
-	assert_eq!(row_ttl_counts(&engine, &op), (0, 0), "the removed row's stale entry is dropped by the fire");
+	assert_eq!(row_ttl_entries(&engine, &op), 0, "the removed row's stale entry is dropped by the fire");
 }
 
 #[test]
-fn a_row_inserted_and_removed_in_one_change_leaves_no_ttl_forward() {
-	// the sink must hand row changes over in diff order, or a row removed in the same change keeps a due
+fn a_row_inserted_and_removed_in_one_change_is_never_cut() {
+	// the row's entry outlives it, so a fire that trusts the entry would cut a slot that holds nothing
 	let engine = TestEngine::new();
 	let mut op = build_op(false, Some(hour_ttl()));
 	one_change(
@@ -1116,7 +1110,8 @@ fn a_row_inserted_and_removed_in_one_change_leaves_no_ttl_forward() {
 		],
 	);
 
-	assert_eq!(row_ttl_counts(&engine, &op).1, 0, "a row gone by the end of the change must keep no forward");
+	assert!(fire(&engine, &mut op, &[], AFTER).is_none(), "a row gone by the end of the change must never be cut");
+	assert_eq!(row_ttl_entries(&engine, &op), 0, "the fire must drop the removed row's entry");
 }
 
 fn captured(

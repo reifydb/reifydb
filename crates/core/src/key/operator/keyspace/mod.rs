@@ -37,10 +37,7 @@ use crate::{
 					CustomManaged, CustomUnmanaged, GateVisibility, GroupRowMapping,
 					GuestRowMapping, NodeCounter, SealLedger, SourceWatermark, TakeRow,
 				},
-				row_ttl::{
-					PartitionedRowTtlArm, PartitionedRowTtlEntry, PartitionedRowTtlForward,
-					RowTtlArm, RowTtlEntry, RowTtlForward,
-				},
+				row_ttl::{PartitionedRowTtlArm, PartitionedRowTtlEntry, RowTtlArm, RowTtlEntry},
 				timer::{TimerIndex, TimerWheel},
 				window::{
 					Accumulator, Emit, EngineMeta, GuestAccumulator, RollingMeta, RollingPane,
@@ -168,8 +165,6 @@ catalogue!(
 	PartitionedRingbufferMeta,
 	RowTtlEntry,
 	PartitionedRowTtlEntry,
-	RowTtlForward,
-	PartitionedRowTtlForward,
 	RowTtlArm,
 	PartitionedRowTtlArm,
 	TimerWheel,
@@ -248,8 +243,6 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::PARTITIONED_RINGBUFFER_META
 		| KeyspaceId::ROW_TTL_ENTRY
 		| KeyspaceId::PARTITIONED_ROW_TTL_ENTRY
-		| KeyspaceId::ROW_TTL_FORWARD
-		| KeyspaceId::PARTITIONED_ROW_TTL_FORWARD
 		| KeyspaceId::ROW_TTL_ARM
 		| KeyspaceId::PARTITIONED_ROW_TTL_ARM
 		| KeyspaceId::TIMER_WHEEL

@@ -122,10 +122,6 @@ impl KeyspaceId {
 
 	pub const PARTITIONED_ROW_TTL_ENTRY: Self = Self(0x28);
 
-	pub const ROW_TTL_FORWARD: Self = Self(0x29);
-
-	pub const PARTITIONED_ROW_TTL_FORWARD: Self = Self(0x2A);
-
 	pub const ROW_TTL_ARM: Self = Self(0x2B);
 
 	pub const PARTITIONED_ROW_TTL_ARM: Self = Self(0x2C);
@@ -177,8 +173,6 @@ impl KeyspaceId {
 			Self::RINGBUFFER_NEXT_ROW => "RINGBUFFER_NEXT_ROW",
 			Self::ROW_TTL_ENTRY => "ROW_TTL_ENTRY",
 			Self::PARTITIONED_ROW_TTL_ENTRY => "PARTITIONED_ROW_TTL_ENTRY",
-			Self::ROW_TTL_FORWARD => "ROW_TTL_FORWARD",
-			Self::PARTITIONED_ROW_TTL_FORWARD => "PARTITIONED_ROW_TTL_FORWARD",
 			Self::ROW_TTL_ARM => "ROW_TTL_ARM",
 			Self::PARTITIONED_ROW_TTL_ARM => "PARTITIONED_ROW_TTL_ARM",
 			_ => return Cow::Owned(format!("{:#04x}", self.0)),

@@ -16,14 +16,16 @@ use reifydb_core::{
 				column::ColumnId,
 				object::{NamespaceId, ViewId},
 			},
+			ringbuffer::EvictionVisibility,
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
 		store::SingleVersionGet,
 	},
 	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
+	state::timer::TimerKind,
 };
-use reifydb_flow::operator::sink::table::TableSink;
+use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},
@@ -37,16 +39,21 @@ use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
 	datetime::DateTime,
+	duration::Duration,
 	identity::IdentityId,
 	row_number::RowNumber,
 	system_columns::SystemColumn,
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use crate::transaction::{
-	FlowTransaction,
-	deferred::{DeferredTransaction, tests::StorageCounts},
-	tests::FlowTxn,
+use crate::{
+	operator::sink::{DurableSink, row_ttl::RowTtl, view::SinkTableViewOperator},
+	timer::Timer,
+	transaction::{
+		FlowTransaction,
+		deferred::{DeferredTransaction, tests::StorageCounts},
+		tests::FlowTxn,
+	},
 };
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -94,13 +101,17 @@ fn input_layout() -> RowLayout {
 }
 
 fn one_row(v: f64, ts_nanos: i64) -> Vec<Row> {
+	numbered_row(1, v, ts_nanos)
+}
+
+fn numbered_row(row: u64, v: f64, ts_nanos: i64) -> Vec<Row> {
 	let layout = input_layout();
 	let stamp = Value::DateTime(DateTime::from_nanos(ts_nanos));
 	rows_of(
 		&layout,
 		vec![vec![
 			("v", Value::float64(v)),
-			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(row)),
 			(SystemColumn::CreatedAt.name(), stamp.clone()),
 			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
@@ -264,4 +275,49 @@ fn a_cold_registry_seeds_past_every_durable_id_and_never_clobbers() {
 	assert_eq!(decode(sol_id), "sol", "sol's dictionary entry was overwritten");
 	assert_eq!(decode(usdc_id), "usdc", "usdc's dictionary entry was overwritten");
 	assert_eq!(decode(wsol_id), "wsol");
+}
+
+#[test]
+fn a_row_updated_after_its_number_was_given_up_still_expires() {
+	// The created_at cache says which rows are stored, so a number left in it gets no expiry and stays forever.
+	const T0: i64 = 1_000_000_000_000;
+	const HOUR: i64 = 3_600 * 1_000_000_000;
+	let later = T0 + HOUR / 2;
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let ttl = RowTtl::new(
+		OperatorId(1),
+		ViewId(1),
+		Duration::from_hours(1).unwrap(),
+		EvictionVisibility::Visible,
+		false,
+	);
+	let timer = |due| Timer {
+		due: DateTime::from_nanos(due),
+		kind: TimerKind::RowTtl,
+		key: ttl.timer_key(None),
+	};
+	let (first, second) = (timer(T0 + HOUR), timer(later + HOUR));
+	let mut sink = SinkTableViewOperator::new(test_sink().with_input_layout(Some(input_layout())), ttl);
+	let change = |diff| {
+		Change::from_flow(
+			OperatorId(1),
+			ChangeVersion::from(CommitVersion(1)),
+			vec![diff],
+			DateTime::from_nanos(0),
+		)
+	};
+	let keys = [1, 2].map(|row| RowKey::encoded(test_view_def().storage_id(), RowNumber(row)));
+
+	sink.apply(&mut txn, change(Diff::insert(numbered_row(1, 1.0, T0)))).unwrap();
+	sink.apply(&mut txn, change(Diff::update(numbered_row(1, 1.0, T0), numbered_row(2, 2.0, later)))).unwrap();
+	assert!(sink.on_timer(&mut txn, first).unwrap().is_none(), "precondition: row 1 is gone and row 2 is not due");
+
+	sink.apply(&mut txn, change(Diff::update(numbered_row(1, 1.0, T0), numbered_row(1, 3.0, later)))).unwrap();
+	let stored = txn.get(&keys).unwrap();
+	assert!(stored.iter().all(Option::is_some), "precondition: both rows must be in the view");
+
+	assert!(sink.on_timer(&mut txn, second).unwrap().is_some(), "both rows are due");
+	let stored = txn.get(&keys).unwrap();
+	assert!(stored.iter().all(Option::is_none), "no row may outlive its ttl: {stored:?}");
 }

@@ -39,6 +39,7 @@ mod regression;
 mod replay_determinism;
 mod ringbuffer_eviction_propagation;
 mod ringbuffer_row_ttl;
+mod row_ttl_refresh;
 mod state;
 mod state_keys;
 mod time_propagation;

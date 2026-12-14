@@ -32,17 +32,6 @@ pub struct PartitionedRowTtlEntryKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct RowTtlForwardKey {
-	pub row: Asc<RowNumber>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct PartitionedRowTtlForwardKey {
-	pub partition: Asc<Partition>,
-	pub row: Asc<RowNumber>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RowTtlArmKey {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
@@ -80,46 +69,6 @@ impl Keyspace for PartitionedRowTtlEntry {
 
 	type GroupedKey = PartitionedRowTtlEntryKey;
 	type Suffix = PartitionedRowTtlEntryKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RowTtlForward;
-
-impl Keyspace for RowTtlForward {
-	const ID: KeyspaceId = KeyspaceId::ROW_TTL_FORWARD;
-	const NAME: &'static str = "ROW_TTL_FORWARD";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = RowTtlForwardKey;
-	type Suffix = RowTtlForwardKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PartitionedRowTtlForward;
-
-impl Keyspace for PartitionedRowTtlForward {
-	const ID: KeyspaceId = KeyspaceId::PARTITIONED_ROW_TTL_FORWARD;
-	const NAME: &'static str = "PARTITIONED_ROW_TTL_FORWARD";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = PartitionedRowTtlForwardKey;
-	type Suffix = PartitionedRowTtlForwardKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
 		(GroupId::ROOT, *key)

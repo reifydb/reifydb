@@ -8,8 +8,7 @@ use reifydb_core::{
 		operator::{
 			keyspace::row_ttl::{
 				PartitionedRowTtlArm, PartitionedRowTtlArmKey, PartitionedRowTtlEntry,
-				PartitionedRowTtlEntryKey, PartitionedRowTtlForward, PartitionedRowTtlForwardKey,
-				RowTtlArm, RowTtlArmKey, RowTtlEntry, RowTtlEntryKey, RowTtlForward, RowTtlForwardKey,
+				PartitionedRowTtlEntryKey, RowTtlArm, RowTtlArmKey, RowTtlEntry, RowTtlEntryKey,
 			},
 			state::{GroupStateKey, group::GroupId},
 		},
@@ -52,24 +51,6 @@ impl RowTtl {
 				GroupId::ROOT,
 				&RowTtlEntryKey {
 					due: Asc(due),
-					row: Asc(row),
-				},
-			),
-		}
-	}
-
-	pub(crate) fn forward_key(&self, partition: Option<Partition>, row: RowNumber) -> GroupStateKey {
-		match partition {
-			Some(partition) => typed_key::<PartitionedRowTtlForward>(
-				GroupId::ROOT,
-				&PartitionedRowTtlForwardKey {
-					partition: Asc(partition),
-					row: Asc(row),
-				},
-			),
-			None => typed_key::<RowTtlForward>(
-				GroupId::ROOT,
-				&RowTtlForwardKey {
 					row: Asc(row),
 				},
 			),
