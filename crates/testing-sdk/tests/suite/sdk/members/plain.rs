@@ -122,3 +122,19 @@ fn a_member_list_with_a_rolling_member_is_refused_at_create() {
 	assert!(plain.to_string().contains("member 1 holds a rolling window"), "got: {plain}");
 	assert!(carry.to_string().contains("member 1 holds a rolling window"), "got: {carry}");
 }
+
+#[test]
+fn an_empty_member_list_is_refused_at_create() {
+	// Fails when an empty list mounts: the driver would hold no engine and feed no child.
+	let with = members_with(Vec::new(), OPEN);
+
+	let Err(plain) = mounted::<PlainDriver<Probe>>(706, with.clone(), input_fields()) else {
+		panic!("a plain driver must refuse an empty member list");
+	};
+	let Err(carry) = mounted::<CarryDriver<CarryProbe>>(707, with, input_fields()) else {
+		panic!("a carry driver must refuse an empty member list");
+	};
+
+	assert!(plain.to_string().contains("a member list holds no member"), "got: {plain}");
+	assert!(carry.to_string().contains("a member list holds no member"), "got: {carry}");
+}

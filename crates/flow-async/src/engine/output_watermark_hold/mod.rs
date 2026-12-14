@@ -16,15 +16,13 @@ use reifydb_value::{
 };
 
 use crate::{
-	engine::FlowEngineInner,
-	operator::{
-		BoxedHostOperator,
-		state::seal::rule::{SEAL_GATE_STEP, output_watermark},
-	},
-	timer::registry::TimerRegistry,
+	engine::{FlowEngineInner, output_watermark_hold::owed::OwedTimers},
+	operator::{BoxedHostOperator, state::seal::rule::output_watermark},
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
 	window::coord::ByDateTime,
 };
+
+mod owed;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutputWatermarkHold {
@@ -89,22 +87,6 @@ impl FlowEngineInner {
 	}
 }
 
-struct OwedTimers<'a> {
-	timers: &'a TimerRegistry,
-	flow_watermark: Option<DateTime>,
-}
-
-impl OwedTimers<'_> {
-	fn cap(&self, flow: FlowId, operator: OperatorId, input: DateTime) -> DateTime {
-		match (self.flow_watermark, self.timers.earliest(flow, operator)) {
-			(Some(flow_watermark), Some(due)) if due <= flow_watermark => {
-				input.min(due.checked_sub(SEAL_GATE_STEP).unwrap_or(due))
-			}
-			_ => input,
-		}
-	}
-}
-
 fn output_watermarks<T: FlowTransaction>(
 	txn: &mut T,
 	flow: &FlowDag,
@@ -143,20 +125,24 @@ fn output_watermarks<T: FlowTransaction>(
 			merged
 		};
 
-		let Some(input) = input else {
+		let Some(uncapped) = input else {
 			continue;
 		};
-		let input = owed.cap(flow.id, *operator_id, input);
+		let input = owed.cap(flow.id, *operator_id, uncapped);
 
 		let operator = operators.get(&(flow.id, *operator_id));
-		let held =
-			|span: Option<Duration>| span.map_or(input, |span| output_watermark(ByDateTime(input), span).0);
+		let held = |input: DateTime, span: Option<Duration>| {
+			span.map_or(input, |span| output_watermark(ByDateTime(input), span).0)
+		};
 		let member_spans = operator.map(|operator| operator.member_seal_spans()).unwrap_or_default();
-		for (child, span) in node.outputs.iter().zip(member_spans) {
-			per_child.insert((*operator_id, *child), held(span));
+		if !member_spans.is_empty() {
+			let caps = owed.member_caps(txn, flow.id, *operator_id, uncapped, member_spans.len())?;
+			for ((child, span), capped) in node.outputs.iter().zip(member_spans).zip(caps) {
+				per_child.insert((*operator_id, *child), held(capped, span));
+			}
 		}
 
-		computed.insert(*operator_id, held(operator.and_then(|operator| operator.seal_span())));
+		computed.insert(*operator_id, held(input, operator.and_then(|operator| operator.seal_span())));
 	}
 
 	Ok(computed)

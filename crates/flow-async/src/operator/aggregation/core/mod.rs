@@ -394,7 +394,7 @@ pub struct Aggregation {
 	pub routines: Routines,
 	pub runtime_context: RuntimeContext,
 	pub(crate) statement: StatementContext,
-	tumbling_engine: Option<Box<TumblingEngine<Hash128, ByDateTime, RowAccumulator>>>,
+	tumbling_engines: Vec<Box<TumblingEngine<Hash128, ByDateTime, RowAccumulator>>>,
 	digests: DigestSlots,
 	pub ctx: Arc<FlowContext>,
 }

@@ -131,3 +131,9 @@ pub trait WindowRows {
 		index: usize,
 	) -> Result<WindowDiff<Self::Group, Self::Coord, Self::Contribution>, ValueError>;
 }
+
+pub fn extract_diffs<R: WindowRows>(
+	rows: &mut R,
+) -> Result<Vec<WindowDiff<R::Group, R::Coord, R::Contribution>>, ValueError> {
+	(0..rows.diff_count()).map(|index| rows.diff(index)).collect()
+}

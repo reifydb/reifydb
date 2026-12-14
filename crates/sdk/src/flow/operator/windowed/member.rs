@@ -5,6 +5,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	metrics::heap::DropCounts,
 	operator_with::{ApplyWith, Windows},
+	state::timer::split_member_timer_key,
 };
 use reifydb_flow_async::window::driver::store::WindowStore;
 
@@ -13,10 +14,7 @@ use crate::{
 	flow::operator::{
 		context::{GuestContext, Target},
 		timer::Timer,
-		windowed::{
-			guest_as_host::GuestAsHost,
-			member_store::{MemberStore, split_member_timer_key},
-		},
+		windowed::{guest_as_host::GuestAsHost, member_store::MemberStore},
 	},
 };
 
@@ -80,6 +78,11 @@ pub(crate) fn member_windows(operator: &str, with: &ApplyWith) -> Result<Vec<(Sc
 	let Windows::Members(members) = &with.windows else {
 		return Ok(vec![(Scope::Node, with.clone())]);
 	};
+	if members.is_empty() {
+		return Err(SdkError::OperatorError(format!(
+			"{operator}: a member list holds no member, a member list takes at least one tumbling window"
+		)));
+	}
 	members.iter()
 		.enumerate()
 		.map(|(position, member)| {

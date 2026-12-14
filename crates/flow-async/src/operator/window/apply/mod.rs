@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
+use std::collections::HashMap;
+
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	interface::change::{Change, Diff},
 	state::timer::TimerKind,
 };
-use reifydb_value::{error::ValueError, util::hash::Hash128};
+use reifydb_flow::aggregate::SlotKind;
+use reifydb_value::{
+	error::ValueError,
+	util::hash::Hash128,
+	value::{Value, datetime::DateTime},
+};
 use tracing::instrument;
 
 use super::{hooks::BuiltinHooks, operator::WindowOperator, rows::BuiltinRows};
 use crate::{
-	operator::{aggregation::accumulator::RowAccumulator, host::HostContext, state::seal::ledger::FiredAt},
+	operator::{aggregation::accumulator::SlotContributions, host::HostContext, state::seal::ledger::FiredAt},
 	timer::Timer,
 	window::{
 		coord::ByDateTime,
-		driver::{seal::forget_pass, session::route_session},
-		engine::tumbling::TumblingEngine,
+		driver::{route::Routed, seal::forget_pass, session::route_session, store::WindowStore},
 	},
 };
 
@@ -27,21 +33,33 @@ pub fn apply_tumbling_engine(
 	change: Change,
 ) -> Result<Change, ValueError> {
 	let kinds = operator.core.slot_kinds.clone().expect("engine mode requires slot kinds");
-	let mut runner = operator.runner.take().expect("a tumbling or sliding window owns a window runner");
-	let mut rows = BuiltinRows::new(operator, layout, &change);
-	let routed = runner.route(&mut rows);
-	let group_values = rows.into_group_values();
-	let engine_config = operator.engine_config();
-	let immutable = operator.immutable();
-	let mut engine =
-		operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
-			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(engine_config))
-		});
-	let mut hooks = BuiltinHooks::new(&mut operator.core, &kinds, immutable, group_values, change.changed_at);
-	let diffs = routed.and_then(|routed| runner.apply(&mut engine, host, routed, &mut hooks));
-	*operator.core.tumbling_engine_slot() = Some(engine);
-	operator.runner = Some(runner);
+	let (routed, group_values) = {
+		let runner =
+			operator.members[0].runner.as_ref().expect("a tumbling or sliding window owns a window runner");
+		let mut rows = BuiltinRows::new(operator, layout, &change);
+		let routed = runner.route(&mut rows);
+		(routed, rows.into_group_values())
+	};
+	let diffs = routed
+		.and_then(|routed| fold_tumbling(operator, 0, host, routed, &group_values, &kinds, change.changed_at));
 	Ok(Change::from_flow(operator.core.operator, change.version, diffs?, change.changed_at))
+}
+
+pub(crate) fn fold_tumbling(
+	operator: &mut WindowOperator,
+	index: usize,
+	store: &mut dyn WindowStore,
+	routed: Routed<Hash128, ByDateTime, SlotContributions>,
+	group_values: &HashMap<Hash128, Vec<Value>>,
+	kinds: &[SlotKind],
+	changed_at: DateTime,
+) -> Result<Vec<Diff>, ValueError> {
+	operator.with_member_engine(index, |core, member, engine| {
+		let immutable = member.immutable;
+		let runner = member.runner.as_mut().expect("a tumbling or sliding window owns a window runner");
+		let mut hooks = BuiltinHooks::shared(core, kinds, immutable, group_values, changed_at);
+		runner.apply(engine, store, routed, &mut hooks)
+	})
 }
 
 #[instrument(name = "flow::operator::window::session", level = "trace", skip_all)]
@@ -52,35 +70,20 @@ pub fn apply_session_engine(
 	change: Change,
 ) -> Result<Change, ValueError> {
 	let kinds = operator.core.slot_kinds.clone().expect("engine mode requires slot kinds");
-	let mut runner = operator.runner.take().expect("a session window owns a window runner");
-	let mut rows = BuiltinRows::sessions(operator, layout, &change);
-	let routed = route_session(&mut rows);
-	let group_values = rows.into_group_values();
-	let engine_config = operator.engine_config();
-	let immutable = operator.immutable();
-	let mut engine =
-		operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
-			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(engine_config))
-		});
-	let mut hooks = BuiltinHooks::new(&mut operator.core, &kinds, immutable, group_values, change.changed_at);
-	let diffs = routed.and_then(|rows| runner.apply_session(&mut engine, host, rows, &mut hooks));
-	*operator.core.tumbling_engine_slot() = Some(engine);
-	operator.runner = Some(runner);
+	let (routed, group_values) = {
+		let mut rows = BuiltinRows::sessions(operator, layout, &change);
+		let routed = route_session(&mut rows);
+		(routed, rows.into_group_values())
+	};
+	let diffs = routed.and_then(|rows| {
+		operator.with_member_engine(0, |core, member, engine| {
+			let immutable = member.immutable;
+			let runner = member.runner.as_mut().expect("a session window owns a window runner");
+			let mut hooks = BuiltinHooks::new(core, &kinds, immutable, group_values, change.changed_at);
+			runner.apply_session(engine, host, rows, &mut hooks)
+		})
+	});
 	Ok(Change::from_flow(operator.core.operator, change.version, diffs?, change.changed_at))
-}
-
-fn with_engine<T>(
-	operator: &mut WindowOperator,
-	run: impl FnOnce(&mut TumblingEngine<Hash128, ByDateTime, RowAccumulator>) -> Result<T, ValueError>,
-) -> Result<T, ValueError> {
-	let config = operator.engine_config();
-	let mut engine =
-		operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
-			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(config))
-		});
-	let out = run(&mut engine);
-	*operator.core.tumbling_engine_slot() = Some(engine);
-	out
 }
 
 pub fn forget_sealed_groups(
@@ -88,17 +91,24 @@ pub fn forget_sealed_groups(
 	host: &mut dyn HostContext,
 	fired: FiredAt,
 ) -> Result<(), ValueError> {
-	if let Some(mut runner) = operator.runner.take() {
-		let forgotten =
-			with_engine(operator, |engine| runner.on_timer(engine, host, TimerKind::ForgetPass, fired));
-		operator.runner = Some(runner);
-		return forgotten;
-	}
-	if operator.size_duration().is_none() {
-		return Ok(());
-	}
+	forget_member(operator, 0, host, fired)
+}
+
+pub(crate) fn forget_member(
+	operator: &mut WindowOperator,
+	index: usize,
+	store: &mut dyn WindowStore,
+	fired: FiredAt,
+) -> Result<(), ValueError> {
 	let budget = operator.engine_config().due_batch();
-	with_engine(operator, |engine| forget_pass(engine, host, fired, budget).map(|_| ()))
+	operator.with_member_engine(index, |_, member, engine| {
+		let sized = member.size_duration().is_some();
+		match member.runner.as_mut() {
+			Some(runner) => runner.on_timer(engine, store, TimerKind::ForgetPass, fired),
+			None if !sized => Ok(()),
+			None => forget_pass(engine, store, fired, budget).map(|_| ()),
+		}
+	})
 }
 
 pub fn seal_session_engines(
@@ -109,13 +119,11 @@ pub fn seal_session_engines(
 	let Some(latest) = timers.iter().max_by_key(|timer| timer.due) else {
 		return Ok(Vec::new());
 	};
-	let Some(mut runner) = operator.runner.take() else {
-		return Ok(Vec::new());
-	};
 	let keys: Vec<&[u8]> = timers.iter().map(|timer| timer.key.as_slice()).collect();
-	let sealed = with_engine(operator, |engine| runner.on_session_timers(engine, host, &keys, FiredAt::of(latest)));
-	operator.runner = Some(runner);
-	sealed?;
+	operator.with_member_engine(0, |_, member, engine| match member.runner.as_mut() {
+		Some(runner) => runner.on_session_timers(engine, host, &keys, FiredAt::of(latest)),
+		None => Ok(()),
+	})?;
 	Ok(Vec::new())
 }
 
@@ -124,13 +132,20 @@ pub fn seal_engine_windows(
 	host: &mut dyn HostContext,
 	fired: FiredAt,
 ) -> Result<Vec<Diff>, ValueError> {
-	let Some(mut runner) = operator.runner.take() else {
-		return Ok(Vec::new());
-	};
-	let sealed = with_engine(operator, |engine| runner.on_timer(engine, host, TimerKind::Seal, fired));
-	operator.runner = Some(runner);
-	sealed?;
+	seal_member(operator, 0, host, fired)?;
 	Ok(Vec::new())
+}
+
+pub(crate) fn seal_member(
+	operator: &mut WindowOperator,
+	index: usize,
+	store: &mut dyn WindowStore,
+	fired: FiredAt,
+) -> Result<(), ValueError> {
+	operator.with_member_engine(index, |_, member, engine| match member.runner.as_mut() {
+		Some(runner) => runner.on_timer(engine, store, TimerKind::Seal, fired),
+		None => Ok(()),
+	})
 }
 
 #[cfg(test)]

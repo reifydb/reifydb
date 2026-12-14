@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{interface::change::Diff, internal_err};
@@ -37,7 +37,7 @@ pub struct BuiltinHooks<'a> {
 	core: &'a mut Aggregation,
 	kinds: &'a [SlotKind],
 	immutable: Option<Duration>,
-	group_values: HashMap<Hash128, Vec<Value>>,
+	group_values: Cow<'a, HashMap<Hash128, Vec<Value>>>,
 	changed_at: DateTime,
 }
 
@@ -53,7 +53,23 @@ impl<'a> BuiltinHooks<'a> {
 			core,
 			kinds,
 			immutable,
-			group_values,
+			group_values: Cow::Owned(group_values),
+			changed_at,
+		}
+	}
+
+	pub fn shared(
+		core: &'a mut Aggregation,
+		kinds: &'a [SlotKind],
+		immutable: Option<Duration>,
+		group_values: &'a HashMap<Hash128, Vec<Value>>,
+		changed_at: DateTime,
+	) -> Self {
+		Self {
+			core,
+			kinds,
+			immutable,
+			group_values: Cow::Borrowed(group_values),
 			changed_at,
 		}
 	}

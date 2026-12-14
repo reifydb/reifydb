@@ -3,6 +3,7 @@
 
 pub mod apply;
 pub mod hooks;
+pub mod member;
 pub mod operator;
 pub mod rolling;
 pub mod rows;

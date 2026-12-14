@@ -190,15 +190,15 @@ impl Aggregation {
 			routines,
 			runtime_context,
 			statement,
-			tumbling_engine: None,
+			tumbling_engines: Vec::new(),
 			digests,
 			ctx,
 		})
 	}
 
-	pub(crate) fn tumbling_engine_slot(
+	pub(crate) fn tumbling_engines(
 		&mut self,
-	) -> &mut Option<Box<TumblingEngine<Hash128, ByDateTime, RowAccumulator>>> {
-		&mut self.tumbling_engine
+	) -> &mut Vec<Box<TumblingEngine<Hash128, ByDateTime, RowAccumulator>>> {
+		&mut self.tumbling_engines
 	}
 }

@@ -2,8 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId,
-	operator_with::WindowWith,
+	common::WindowKind,
+	expression::Expression,
+	flow::operator::OperatorDef,
+	interface::catalog::flow::OperatorId,
+	operator_with::{WindowWith, Windows},
 };
 use reifydb_rql::{nodes::WindowNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
@@ -34,13 +37,19 @@ impl From<WindowNode> for WindowCompiler {
 
 impl CompileOperator for WindowCompiler {
 	fn compile(self, compiler: &mut FlowCompiler, txn: &mut Transaction<'_>) -> Result<OperatorId, ValueError> {
-		validate_flow_aggregations(
-			&compiler.routines,
-			&self.aggregations,
-			AggregateContext::Windowed,
-			Some(self.with.window()?.0),
-			compiler.sink.as_ref(),
-		)?;
+		let kinds: Vec<&WindowKind> = match &self.with.windows {
+			Windows::Members(members) => members.iter().map(|member| &member.window).collect(),
+			_ => vec![self.with.window()?.0],
+		};
+		for kind in kinds {
+			validate_flow_aggregations(
+				&compiler.routines,
+				&self.aggregations,
+				AggregateContext::Windowed,
+				Some(kind),
+				compiler.sink.as_ref(),
+			)?;
+		}
 
 		let input_node = if let Some(input) = self.input {
 			Some(compiler.compile_plan(txn, *input)?)

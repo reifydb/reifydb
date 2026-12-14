@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, mem::take, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
@@ -190,19 +190,20 @@ fn finish_aggregate_engine(
 	kinds: &[SlotKind],
 	changed_at: DateTime,
 ) -> Result<Vec<Diff>, ValueError> {
-	let mut engine = core.tumbling_engine_slot().take().unwrap_or_else(|| {
-		Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(
+	let mut engines = take(core.tumbling_engines());
+	if engines.is_empty() {
+		engines.push(Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(
 			WindowEngineConfig::builder().build(),
-		))
-	});
-	let results = engine.apply(
+		)));
+	}
+	let results = engines[0].apply(
 		host,
 		buckets,
 		&arrival,
 		|hash, window_start| (group_of(groups, *hash, window_start.to_order()), store::empty_key()),
 		|| RowAccumulator::new(kinds, None),
 	)?;
-	*core.tumbling_engine_slot() = Some(engine);
+	*core.tumbling_engines() = engines;
 
 	let mut inserts = Vec::new();
 	let mut updates = Vec::new();

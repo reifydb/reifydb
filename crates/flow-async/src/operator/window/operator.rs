@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{slice, sync::Arc};
+use std::{mem::take, slice, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
@@ -15,26 +15,30 @@ use reifydb_core::{
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::duration::Duration};
 
 use super::{
 	apply::{
 		apply_session_engine, apply_tumbling_engine, forget_sealed_groups, seal_engine_windows,
 		seal_session_engines,
 	},
+	member::{
+		MemberWindowConfig, WindowMember, apply_member_engines, fire_member_timer, member_windows, total_drops,
+	},
 	rolling::{BuiltinRolling, apply_rolling_engine, seal_rolling_engine},
 };
 use crate::{
 	operator::{
 		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
-		aggregation::core::Aggregation,
+		aggregation::{accumulator::RowAccumulator, core::Aggregation},
 		host::HostContext,
-		state::seal::{ledger::FiredAt, rule::SealRule},
+		state::seal::ledger::FiredAt,
 	},
 	timer::Timer,
 	window::{
-		coord::ByDateTime, driver::runner::WindowRunner, engine::config::WindowEngineConfig,
-		kind::sliding::fits_slide,
+		coord::ByDateTime,
+		driver::runner::WindowRunner,
+		engine::{config::WindowEngineConfig, tumbling::TumblingEngine},
 	},
 };
 
@@ -55,12 +59,10 @@ pub struct WindowConfig {
 
 pub struct WindowOperator {
 	pub core: Aggregation,
-	pub kind: WindowKind,
-
 	pub drop: Option<Duration>,
-	pub immutable: Option<Duration>,
 	rolling: Option<Box<BuiltinRolling>>,
-	pub(crate) runner: Option<WindowRunner<ByDateTime>>,
+	pub(crate) members: Vec<WindowMember>,
+	merged: bool,
 	input_layout: Option<RowLayout>,
 }
 
@@ -77,64 +79,54 @@ impl WindowOperator {
 			AggregateContext::Windowed,
 			config.ctx,
 		)?;
-		if config.kind.size().is_some_and(WindowSize::is_slots) {
-			return internal_err!("a native window must be sized by duration");
+		let member = WindowMember::build(config.operator, config.kind, config.immutable, config.drop)?;
+		Self::assemble(core, vec![member], false, config.drop, input_layout)
+	}
+
+	pub fn merged(config: MemberWindowConfig) -> Result<Self, ValueError> {
+		let members = member_windows(config.operator, &config.members, config.drop)?;
+		let input_layout = config.parent_layout.clone();
+		let core = Aggregation::new(
+			config.operator,
+			config.parent_layout,
+			config.group_by,
+			config.aggregations,
+			config.routines,
+			config.runtime_context,
+			AggregateContext::Windowed,
+			config.ctx,
+		)?;
+		Self::assemble(core, members, true, config.drop, input_layout)
+	}
+
+	fn assemble(
+		mut core: Aggregation,
+		members: Vec<WindowMember>,
+		merged: bool,
+		drop: Option<Duration>,
+		input_layout: Option<RowLayout>,
+	) -> Result<Self, ValueError> {
+		let engines = core.tumbling_engines();
+		engines.extend(members.iter().map(|_| {
+			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(
+				WindowEngineConfig::builder().build(),
+			))
+		}));
+		let engines = engines.len();
+		if members.is_empty() || engines != members.len() {
+			return internal_err!(
+				"window {} holds {} members but {} engines",
+				core.operator.0,
+				members.len(),
+				engines
+			);
 		}
-		if let WindowKind::Sliding {
-			size,
-			slide,
-			..
-		} = &config.kind
-		{
-			let fits = match (size, slide) {
-				(WindowSize::Duration(size), WindowSize::Duration(slide)) => fits_slide(*size, *slide),
-				_ => false,
-			};
-			if !fits {
-				return internal_err!(
-					"a native sliding window needs a duration slide above zero and below its size"
-				);
-			}
-		}
-		let drop_span = config.drop.unwrap_or_else(Duration::zero);
-		let runner = match &config.kind {
-			WindowKind::Tumbling {
-				size: WindowSize::Duration(size),
-			} => Some(WindowRunner::new(
-				config.operator,
-				*size,
-				None,
-				SealRule::for_window(&config.kind, drop_span).map(|rule| rule.seal_span().duration()),
-				&WindowEngineConfig::builder().build(),
-			)),
-			WindowKind::Sliding {
-				size: WindowSize::Duration(size),
-				slide: WindowSize::Duration(slide),
-				..
-			} => Some(WindowRunner::new(
-				config.operator,
-				*size,
-				Some(*slide),
-				SealRule::for_window(&config.kind, drop_span).map(|rule| rule.seal_span().duration()),
-				&WindowEngineConfig::builder().build(),
-			)),
-			WindowKind::Session {
-				gap,
-			} => Some(WindowRunner::sessions(
-				config.operator,
-				*gap,
-				SealRule::for_window(&config.kind, drop_span).map(|rule| rule.seal_span().duration()),
-				&WindowEngineConfig::builder().build(),
-			)),
-			_ => None,
-		};
 		Ok(Self {
 			core,
-			kind: config.kind,
-			drop: config.drop,
-			immutable: config.immutable,
+			drop,
 			rolling: None,
-			runner,
+			members,
+			merged,
 			input_layout,
 		})
 	}
@@ -153,7 +145,10 @@ impl WindowOperator {
 		self.core.statement = StatementContext {
 			time: change.changed_at,
 		};
-		let out = match self.kind {
+		if self.merged {
+			return apply_member_engines(self, host, layout, change);
+		}
+		let out = match self.kind() {
 			WindowKind::Tumbling {
 				..
 			} => apply_tumbling_engine(self, host, layout, change),
@@ -178,20 +173,49 @@ impl WindowOperator {
 		WindowEngineConfig::builder().build()
 	}
 
+	pub(crate) fn member(&self, index: usize) -> Result<&WindowMember, ValueError> {
+		match self.members.get(index) {
+			Some(member) => Ok(member),
+			None => internal_err!("window {} has no member {index}", self.core.operator.0),
+		}
+	}
+
+	pub(crate) fn with_member_engine<T>(
+		&mut self,
+		index: usize,
+		run: impl FnOnce(
+			&mut Aggregation,
+			&mut WindowMember,
+			&mut TumblingEngine<Hash128, ByDateTime, RowAccumulator>,
+		) -> Result<T, ValueError>,
+	) -> Result<T, ValueError> {
+		let mut engines = take(self.core.tumbling_engines());
+		let out = match (self.members.get_mut(index), engines.get_mut(index)) {
+			(Some(member), Some(engine)) => run(&mut self.core, member, engine),
+			_ => internal_err!("window {} has no member {index}", self.core.operator.0),
+		};
+		*self.core.tumbling_engines() = engines;
+		out
+	}
+
+	pub fn kind(&self) -> &WindowKind {
+		&self.members[0].kind
+	}
+
 	pub fn drop_span(&self) -> Option<Duration> {
 		self.drop
 	}
 
 	pub fn immutable(&self) -> Option<Duration> {
-		self.immutable
+		self.members[0].immutable
 	}
 
 	pub fn size_duration(&self) -> Option<Duration> {
-		self.kind.size().and_then(|m| m.as_duration())
+		self.members[0].size_duration()
 	}
 
 	pub fn rolling_pane(&self) -> Option<Duration> {
-		match &self.kind {
+		match self.kind() {
 			WindowKind::Rolling {
 				size: WindowSize::Duration(_),
 				pane: Some(pane),
@@ -202,7 +226,7 @@ impl WindowOperator {
 	}
 
 	pub fn rolling_on_empty(&self) -> OnEmpty {
-		match &self.kind {
+		match self.kind() {
 			WindowKind::Rolling {
 				on_empty,
 				..
@@ -212,7 +236,7 @@ impl WindowOperator {
 	}
 
 	pub fn rolling_lag(&self) -> Duration {
-		match &self.kind {
+		match self.kind() {
 			WindowKind::Rolling {
 				lag: Some(lag),
 				..
@@ -232,7 +256,9 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {
-		let windowed = self.runner.as_ref().map(WindowRunner::drops);
+		let windowed = total_drops(
+			self.members.iter().filter_map(|member| member.runner.as_ref()).map(WindowRunner::drops),
+		);
 		let rolling = self.rolling.as_ref().map(|rolling| rolling.runner.drops());
 		let drops = match (windowed, rolling) {
 			(Some(windowed), _) => windowed,
@@ -254,12 +280,15 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
+		if self.merged {
+			return fire_member_timer(self, host, timer);
+		}
 		let fired = FiredAt::of(&timer);
 		if timer.kind == TimerKind::ForgetPass {
 			forget_sealed_groups(self, host, fired)?;
 			return Ok(None);
 		}
-		let diffs = match self.kind {
+		let diffs = match self.kind() {
 			WindowKind::Tumbling {
 				..
 			}
@@ -284,7 +313,7 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn batches_timers(&self) -> bool {
-		matches!(self.kind, WindowKind::Session { .. })
+		!self.merged && matches!(self.kind(), WindowKind::Session { .. })
 	}
 
 	fn on_timers(
@@ -307,8 +336,21 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn seal_span(&self) -> Option<Duration> {
-		SealRule::for_window(&self.kind, self.drop_span().unwrap_or_else(Duration::zero))
-			.map(|rule| rule.seal_span().duration())
+		self.members.iter().filter_map(|member| member.seal_span).max()
+	}
+
+	fn member_states(&self) -> Vec<OperatorId> {
+		match self.merged {
+			true => self.members.iter().map(|member| member.state).collect(),
+			false => Vec::new(),
+		}
+	}
+
+	fn member_seal_spans(&self) -> Vec<Option<Duration>> {
+		match self.merged {
+			true => self.members.iter().map(|member| member.seal_span).collect(),
+			false => Vec::new(),
+		}
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

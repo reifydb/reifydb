@@ -7,7 +7,7 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	state::{
 		batch::StateBatch,
-		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
+		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore, member_timer_key},
 	},
 };
 use reifydb_flow_async::operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
@@ -22,17 +22,6 @@ pub struct MemberStore<'a, C: GuestContext> {
 	ctx: &'a mut C,
 	state: OperatorId,
 	index: u8,
-}
-
-pub fn member_timer_key(index: u8, key: &EncodedKey) -> EncodedKey {
-	let mut bytes = Vec::with_capacity(key.len() + 1);
-	bytes.push(index);
-	bytes.extend_from_slice(key.as_slice());
-	EncodedKey::new(bytes)
-}
-
-pub fn split_member_timer_key(key: &[u8]) -> Option<(u8, &[u8])> {
-	key.split_first().map(|(index, rest)| (*index, rest))
 }
 
 impl<'a, C: GuestContext> MemberStore<'a, C> {

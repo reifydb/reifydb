@@ -20,7 +20,7 @@ use reifydb_core::{
 		typed::direction::Asc,
 	},
 	state::{
-		timer::{TimerKind, TimerMove},
+		timer::{TimerKind, TimerMove, split_member_timer_key},
 		typed::{SuffixBytes, typed_key},
 	},
 };
@@ -201,6 +201,56 @@ impl TimerWheel {
 			operator_id: operator,
 			due,
 		}))
+	}
+
+	pub fn earliest_due_by_member(
+		operator: OperatorId,
+		txn: &mut impl FlowTransaction,
+		through: DateTime,
+		members: usize,
+	) -> Result<Vec<Option<DateTime>>, ValueError> {
+		let mut earliest: Vec<Option<DateTime>> = vec![None; members];
+		let mut from: Option<TimerWheelKey> = None;
+		while earliest.iter().any(Option::is_none) {
+			let wheel = GroupStateRange::Keyspace {
+				group: GroupId::ROOT,
+				keyspace: KeyspaceId::TIMER_WHEEL,
+				start: match from.as_ref().map(|key| key.to_suffix_bytes()) {
+					Some(suffix) => Bound::Excluded(suffix),
+					None => Bound::Unbounded,
+				},
+				end: Bound::Unbounded,
+			};
+			let page = TimersPerScan::MAX.timers();
+			let batch = txn.state_range(
+				operator,
+				StateRange::forward(wheel, "timer::earliest_due_by_member").limit(page),
+			)?;
+			for item in &batch.items {
+				let TaggedKey::OperatorState(decoded) = &item.key else {
+					panic!("state_range must return OperatorState keys");
+				};
+				let suffix = TimerWheelKey::from_suffix_bytes(&decoded.suffix)
+					.expect("state_range must return timer wheel suffixes");
+				let due = suffix.due.0;
+				if due > through {
+					return Ok(earliest);
+				}
+				let key = armed_key(&EncodedPodRow::from(item.bytes.clone()))?;
+				let slot = split_member_timer_key(key.as_slice())
+					.and_then(|(member, _)| earliest.get_mut(usize::from(member)));
+				if let Some(slot) = slot
+					&& slot.is_none()
+				{
+					*slot = Some(due);
+				}
+				from = Some(suffix);
+			}
+			if batch.items.len() < page {
+				break;
+			}
+		}
+		Ok(earliest)
 	}
 
 	pub fn take_due(

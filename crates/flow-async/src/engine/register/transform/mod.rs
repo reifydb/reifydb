@@ -8,7 +8,7 @@ use reifydb_core::{
 	expression::Expression,
 	flow::dag::FlowDag,
 	interface::catalog::flow::{FlowId, OperatorId},
-	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith},
+	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
 };
 use reifydb_flow::{
 	context::FlowContext,
@@ -30,7 +30,10 @@ use crate::{
 		distinct::operator::DistinctOperator,
 		gate::GateOperator,
 		take::TakeOperator,
-		window::operator::{WindowConfig, WindowOperator},
+		window::{
+			member::MemberWindowConfig,
+			operator::{WindowConfig, WindowOperator},
+		},
 	},
 };
 
@@ -341,19 +344,34 @@ impl FlowEngineInner {
 		let group_by = expand_enum_groups(parent_layout.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
-		let (kind, immutable) = with.window()?;
-		let operator = WindowOperator::new(WindowConfig {
-			parent_layout,
-			operator: operator_id,
-			kind: kind.clone(),
-			group_by,
-			aggregations,
-			runtime_context: self.runtime_context.clone(),
-			routines: self.routines.clone(),
-			drop: with.drop,
-			immutable,
-			ctx: Arc::clone(ctx),
-		})?
+		let operator = match with.windows {
+			Windows::Members(members) => WindowOperator::merged(MemberWindowConfig {
+				parent_layout,
+				operator: operator_id,
+				members,
+				group_by,
+				aggregations,
+				runtime_context: self.runtime_context.clone(),
+				routines: self.routines.clone(),
+				drop: with.drop,
+				ctx: Arc::clone(ctx),
+			})?,
+			_ => {
+				let (kind, immutable) = with.window()?;
+				WindowOperator::new(WindowConfig {
+					parent_layout,
+					operator: operator_id,
+					kind: kind.clone(),
+					group_by,
+					aggregations,
+					runtime_context: self.runtime_context.clone(),
+					routines: self.routines.clone(),
+					drop: with.drop,
+					immutable,
+					ctx: Arc::clone(ctx),
+				})?
+			}
+		}
 		.with_input_layout(input_layout);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())

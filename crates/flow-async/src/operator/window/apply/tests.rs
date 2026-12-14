@@ -190,7 +190,7 @@ fn a_forget_pass_queue_that_empties_in_one_pass_arms_nothing_further() {
 	assert_eq!(forget_pass_with_queued(2), 0, "a queue the pass drained to empty must not schedule another pass");
 }
 
-use std::collections::HashMap;
+use std::{collections::HashMap, mem::take};
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
@@ -253,11 +253,7 @@ fn seal_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<DateT
 }
 
 fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, starts: &[u64]) {
-	let config = operator.engine_config();
-	let mut engine =
-		operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
-			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(config))
-		});
+	let mut engines = take(operator.core.tumbling_engines());
 	let windows: Vec<(Hash128, ByDateTime)> = starts
 		.iter()
 		.enumerate()
@@ -278,8 +274,8 @@ fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, star
 			new: Some(start.to_order()),
 		})
 		.collect();
-	engine.reindex_windows(host, &entries).unwrap();
-	*operator.core.tumbling_engine_slot() = Some(engine);
+	engines[0].reindex_windows(host, &entries).unwrap();
+	*operator.core.tumbling_engines() = engines;
 }
 
 fn session_window() -> WindowOperator {
@@ -439,14 +435,11 @@ fn a_window_that_nets_to_empty_in_one_batch_is_still_forgotten_once_it_seals() {
 			arrival: vec![(hash, span)],
 			window_max_coord: HashMap::from([((hash, span), start)]),
 		};
-		let config = operator.engine_config();
-		let mut tumbling = operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
-			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(config))
-		});
+		let mut engines = take(operator.core.tumbling_engines());
 		let mut hooks =
 			BuiltinHooks::new(&mut operator.core, &[], None, HashMap::from([(hash, Vec::new())]), start.0);
-		let diffs = finish_tumbling(&mut tumbling, &mut host, routed, &mut hooks).unwrap();
-		*operator.core.tumbling_engine_slot() = Some(tumbling);
+		let diffs = finish_tumbling(&mut engines[0], &mut host, routed, &mut hooks).unwrap();
+		*operator.core.tumbling_engines() = engines;
 		assert!(diffs.is_empty(), "precondition: a window that nets to empty publishes nothing");
 	}
 	assert_eq!(accumulators(&mut txn, id, group), 1, "precondition: the empty accumulator is stored");

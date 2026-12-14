@@ -179,3 +179,14 @@ pub trait TimerStore {
 		Ok(())
 	}
 }
+
+pub fn member_timer_key(index: u8, key: &EncodedKey) -> EncodedKey {
+	let mut bytes = Vec::with_capacity(key.len() + 1);
+	bytes.push(index);
+	bytes.extend_from_slice(key.as_slice());
+	EncodedKey::new(bytes)
+}
+
+pub fn split_member_timer_key(key: &[u8]) -> Option<(u8, &[u8])> {
+	key.split_first().map(|(index, rest)| (*index, rest))
+}
