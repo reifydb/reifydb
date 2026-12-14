@@ -14,7 +14,7 @@ use crossbeam_channel::{Receiver, Sender, TryRecvError as CcTryRecvError, bounde
 use reifydb_value::reifydb_assertions;
 use tracing::{debug, trace_span};
 
-use super::{ActorSystem, JoinError};
+use super::{ActorId, ActorSystem, JoinError};
 use crate::{
 	actor::{
 		context::{CancellationToken, Context},
@@ -37,6 +37,7 @@ enum CellState<S, M> {
 }
 
 struct ActorCell<A: Actor> {
+	id: ActorId,
 	actor: A,
 	name: String,
 	state: Mutex<CellState<A::State, A::Message>>,
@@ -200,6 +201,7 @@ fn dispatch_directive<A: Actor>(
 			cell.actor.post_stop();
 			*guard = CellState::Stopped;
 			cell.schedule_state.store(IDLE, Ordering::Release);
+			cell.ctx.system().release(cell.id);
 			let _ = cell.completion_tx.send(());
 			let _ = cell.done_tx.send(Ok(()));
 		}
@@ -279,9 +281,11 @@ where
 
 	let (completion_tx, completion_rx) = bounded(1);
 	let (done_tx, done_rx) = bounded(1);
-	system.register_done_rx(done_rx);
+	let id = system.next_actor_id();
+	system.register_done_rx(id, done_rx);
 
 	let cell = Arc::new(ActorCell {
+		id,
 		actor,
 		name: name.to_string(),
 		state: Mutex::new(CellState::Uninit(mailbox.rx)),
@@ -317,9 +321,9 @@ where
 		}
 	});
 	actor_ref.set_notify(notify_fn.clone());
-	system.register_waker(notify_fn);
+	system.register_waker(cell.id, notify_fn);
 
-	system.register_keepalive(Box::new(Arc::clone(cell)));
+	system.register_keepalive(cell.id, Box::new(Arc::clone(cell)));
 }
 
 #[cfg(test)]

@@ -4,11 +4,11 @@
 use std::{
 	collections::{HashMap, HashSet},
 	mem::take,
-	sync::Arc,
+	sync::{Arc, OnceLock},
 };
 
 use reifydb_core::interface::catalog::id::{buffer::QueueId, object::DurableSubscriptionId};
-use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_runtime::{actor::mailbox::ActorRef, sync::mutex::Mutex};
 use reifydb_subscription::delivery::{DurableConsumerId, DurableSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
@@ -17,7 +17,8 @@ use reifydb_value::{
 		uuid::Uuid7,
 	},
 };
-use tokio::sync::{Notify, watch};
+
+use crate::consumer::run::{ConsumerMessage, wake};
 
 #[derive(Debug, Clone)]
 pub(crate) enum CloseCause {
@@ -76,8 +77,8 @@ pub(crate) struct ConsumerShared {
 	pub(crate) lease_ttl: Duration,
 	pub(crate) delivery: Arc<dyn DurableSubscriptionDelivery>,
 	pub(crate) flight: Mutex<Flight>,
-	pub(crate) settled: Notify,
-	pub(crate) close: watch::Sender<Option<CloseCause>>,
+	pub(crate) close: Mutex<Option<CloseCause>>,
+	pub(crate) actor: OnceLock<ActorRef<ConsumerMessage>>,
 }
 
 impl ConsumerShared {
@@ -86,12 +87,20 @@ impl ConsumerShared {
 	}
 
 	pub(crate) fn close(&self, cause: CloseCause) {
-		self.close.send_if_modified(|current| {
-			if current.is_some() {
-				return false;
-			}
-			*current = Some(cause);
-			true
-		});
+		self.close.lock().get_or_insert(cause);
+		self.send(ConsumerMessage::Close);
+	}
+
+	pub(crate) fn closed(&self) -> Option<CloseCause> {
+		self.close.lock().clone()
+	}
+
+	pub(crate) fn settled(&self) {
+		self.send(ConsumerMessage::Settled);
+	}
+
+	fn send(&self, message: ConsumerMessage) {
+		let actor = self.actor.get().expect("a durable consumer is only reachable once its actor is spawned");
+		wake(actor, message);
 	}
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync;
+use std::{sync, thread};
 
 use super::*;
 use crate::{
@@ -105,6 +105,50 @@ fn a_scope_that_shuts_down_leaves_its_parent_but_a_live_scope_still_stops_with_i
 	assert!(live.is_cancelled(), "a parent shutdown must still stop every live scope");
 	assert!(root.inner.children.lock().is_empty(), "the parent must hold no scope after its shutdown");
 }
+
+#[test]
+fn an_actor_that_stops_is_freed_while_a_live_one_is_kept() {
+	// Without the release on stop, every short lived actor stays in memory until the system shuts down.
+	struct Holder(#[allow(dead_code)] Arc<()>);
+
+	impl Actor for Holder {
+		type State = ();
+		type Message = ();
+
+		fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+		fn handle(&self, _state: &mut Self::State, _msg: (), _ctx: &Context<Self::Message>) -> Directive {
+			Directive::Stop
+		}
+	}
+
+	let system = test_system();
+	let held = Arc::new(());
+	let live = system.spawn_coordination("live", Holder(held.clone()));
+
+	for i in 0..100 {
+		let handle = system.spawn_ephemeral(&format!("short-{i}"), Holder(held.clone()));
+		handle.actor_ref().send(()).unwrap();
+		handle.join().unwrap();
+	}
+
+	assert_eq!(system.inner.keepalive.lock().len(), 1, "only the live actor may stay registered");
+	assert_eq!(system.inner.wakers.lock().len(), 1, "a stopped actor must leave no waker behind");
+	assert_eq!(system.inner.done_rxs.lock().len(), 1, "a stopped actor must leave no completion channel behind");
+
+	let deadline = time::Instant::now() + Duration::from_secs(5);
+	while Arc::strong_count(&held) > 2 {
+		assert!(time::Instant::now() < deadline, "a stopped actor must drop what it holds");
+		thread::yield_now();
+	}
+
+	live.actor_ref().send(()).unwrap();
+	live.join().unwrap();
+	assert!(system.inner.keepalive.lock().is_empty(), "the live actor must have been kept until its own stop");
+	system.shutdown();
+	system.join().unwrap();
+}
+
 struct TurnActor {
 	log: Arc<sync::Mutex<Vec<&'static str>>>,
 	name: &'static str,

@@ -7,10 +7,14 @@ mod pool;
 
 use std::{
 	any::Any,
+	collections::BTreeMap,
 	error, fmt,
 	fmt::{Debug, Formatter},
 	mem,
-	sync::{Arc, OnceLock, Weak},
+	sync::{
+		Arc, OnceLock, Weak,
+		atomic::{AtomicU64, Ordering},
+	},
 	time,
 	time::Duration,
 };
@@ -32,14 +36,18 @@ use crate::{
 
 static TESTING_ROOT: OnceLock<ActorSystem> = OnceLock::new();
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct ActorId(u64);
+
 struct ActorSystemInner {
 	cancel: CancellationToken,
 	scheduler: SchedulerHandle,
 	clock: Clock,
 	pools: Pools,
-	wakers: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
-	keepalive: Mutex<Vec<Box<dyn Any + Send + Sync>>>,
-	done_rxs: Mutex<Vec<Receiver<Result<(), String>>>>,
+	next_actor: AtomicU64,
+	wakers: Mutex<BTreeMap<ActorId, Arc<dyn Fn() + Send + Sync>>>,
+	keepalive: Mutex<BTreeMap<ActorId, Box<dyn Any + Send + Sync>>>,
+	done_rxs: Mutex<BTreeMap<ActorId, Receiver<Result<(), String>>>>,
 	children: Mutex<Vec<ActorSystem>>,
 	parent: Weak<ActorSystemInner>,
 }
@@ -59,9 +67,10 @@ impl ActorSystem {
 				scheduler,
 				clock,
 				pools,
-				wakers: Mutex::new(Vec::new()),
-				keepalive: Mutex::new(Vec::new()),
-				done_rxs: Mutex::new(Vec::new()),
+				next_actor: AtomicU64::new(0),
+				wakers: Mutex::new(BTreeMap::new()),
+				keepalive: Mutex::new(BTreeMap::new()),
+				done_rxs: Mutex::new(BTreeMap::new()),
 				children: Mutex::new(Vec::new()),
 				parent: Weak::new(),
 			}),
@@ -84,9 +93,10 @@ impl ActorSystem {
 				cancel,
 				clock,
 				pools: self.inner.pools.clone(),
-				wakers: Mutex::new(Vec::new()),
-				keepalive: Mutex::new(Vec::new()),
-				done_rxs: Mutex::new(Vec::new()),
+				next_actor: AtomicU64::new(0),
+				wakers: Mutex::new(BTreeMap::new()),
+				keepalive: Mutex::new(BTreeMap::new()),
+				done_rxs: Mutex::new(BTreeMap::new()),
 				children: Mutex::new(Vec::new()),
 				parent: Arc::downgrade(&self.inner),
 			}),
@@ -124,30 +134,42 @@ impl ActorSystem {
 		drop(children);
 
 		let wakers = mem::take(&mut *self.inner.wakers.lock());
-		for waker in &wakers {
+		for waker in wakers.values() {
 			waker();
 		}
 		drop(wakers);
 
 		self.inner.scheduler.shutdown();
 
-		self.inner.keepalive.lock().clear();
+		let keepalive = mem::take(&mut *self.inner.keepalive.lock());
+		drop(keepalive);
 
 		if let Some(parent) = self.inner.parent.upgrade() {
 			parent.children.lock().retain(|child| !Arc::ptr_eq(&child.inner, &self.inner));
 		}
 	}
 
-	pub(crate) fn register_waker(&self, f: Arc<dyn Fn() + Send + Sync>) {
-		self.inner.wakers.lock().push(f);
+	pub(crate) fn next_actor_id(&self) -> ActorId {
+		ActorId(self.inner.next_actor.fetch_add(1, Ordering::Relaxed))
 	}
 
-	pub(crate) fn register_keepalive(&self, cell: Box<dyn Any + Send + Sync>) {
-		self.inner.keepalive.lock().push(cell);
+	pub(crate) fn register_waker(&self, id: ActorId, f: Arc<dyn Fn() + Send + Sync>) {
+		self.inner.wakers.lock().insert(id, f);
 	}
 
-	pub(crate) fn register_done_rx(&self, rx: Receiver<Result<(), String>>) {
-		self.inner.done_rxs.lock().push(rx);
+	pub(crate) fn register_keepalive(&self, id: ActorId, cell: Box<dyn Any + Send + Sync>) {
+		self.inner.keepalive.lock().insert(id, cell);
+	}
+
+	pub(crate) fn register_done_rx(&self, id: ActorId, rx: Receiver<Result<(), String>>) {
+		self.inner.done_rxs.lock().insert(id, rx);
+	}
+
+	pub(crate) fn release(&self, id: ActorId) {
+		let waker = self.inner.wakers.lock().remove(&id);
+		let cell = self.inner.keepalive.lock().remove(&id);
+		let done_rx = self.inner.done_rxs.lock().remove(&id);
+		drop((waker, cell, done_rx));
 	}
 
 	pub fn join(&self) -> Result<(), JoinError> {
@@ -157,8 +179,8 @@ impl ActorSystem {
 	#[allow(clippy::disallowed_methods)]
 	pub fn join_timeout(&self, timeout: Duration) -> Result<(), JoinError> {
 		let deadline = time::Instant::now() + timeout;
-		let rxs: Vec<_> = mem::take(&mut *self.inner.done_rxs.lock());
-		for rx in rxs {
+		let rxs = mem::take(&mut *self.inner.done_rxs.lock());
+		for rx in rxs.into_values() {
 			let remaining = deadline.saturating_duration_since(time::Instant::now());
 			match rx.recv_timeout(remaining) {
 				Ok(Ok(())) => {}

@@ -6,5 +6,6 @@ mod connect;
 mod delivery;
 mod inspect;
 mod lease;
+mod restart;
 mod settle;
 mod support;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
 
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::{
@@ -28,14 +28,13 @@ use reifydb_value::{
 };
 
 use crate::consumer::{
-	blocking,
 	connect::lease_over_limit,
 	request::Acknowledgement,
 	state::{ConsumerShared, Flight},
 };
 
-const ACKNOWLEDGE: &str = "durable subscription acknowledge";
-const EXTEND: &str = "durable subscription extend";
+pub(crate) const ACKNOWLEDGE: &str = "durable subscription acknowledge";
+pub(crate) const EXTEND: &str = "durable subscription extend";
 const STATUS_STALE: &str = "stale";
 
 pub(crate) fn check_tokens<'a>(
@@ -56,9 +55,9 @@ pub(crate) fn outcomes(ack: Acknowledgement) -> Vec<(String, AttemptOutcome)> {
 	accepted.chain(released).chain(rejected).collect()
 }
 
-pub(crate) async fn acknowledge(
+pub(crate) fn acknowledge(
 	engine: &StandardEngine,
-	shared: &Arc<ConsumerShared>,
+	shared: &ConsumerShared,
 	ack: Acknowledgement,
 ) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
 	let outcomes = outcomes(ack);
@@ -68,14 +67,10 @@ pub(crate) async fn acknowledge(
 		return Ok(Err(refusal));
 	}
 
-	let stale = {
-		let engine = engine.clone();
-		let shared = shared.clone();
-		blocking(ACKNOWLEDGE, move || settle(&engine, &shared, &outcomes)).await?
-	};
+	let stale = settle(engine, shared, &outcomes)?;
 
 	shared.flight.lock().settle(&tokens);
-	shared.settled.notify_one();
+	shared.settled();
 
 	Ok(Ok(stale))
 }
@@ -114,9 +109,9 @@ fn settle(
 	})
 }
 
-pub(crate) async fn extend(
+pub(crate) fn extend(
 	engine: &StandardEngine,
-	shared: &Arc<ConsumerShared>,
+	shared: &ConsumerShared,
 	tokens: Vec<String>,
 	by: Duration,
 ) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
@@ -129,11 +124,7 @@ pub(crate) async fn extend(
 		return Ok(Err(lease_over_limit("extend by", by, lease_max)));
 	}
 
-	let extended = {
-		let engine = engine.clone();
-		let shared = shared.clone();
-		blocking(EXTEND, move || extend_tokens(&engine, &shared, tokens, by)).await?
-	};
+	let extended = extend_tokens(engine, shared, tokens, by)?;
 
 	{
 		let mut flight = shared.flight.lock();
@@ -142,7 +133,7 @@ pub(crate) async fn extend(
 		}
 		flight.settle(&extended.stale);
 	}
-	shared.settled.notify_one();
+	shared.settled();
 
 	Ok(Ok(extended.stale))
 }

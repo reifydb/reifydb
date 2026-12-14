@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, WithSubsystem, embedded,
+	ConfigKey, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
@@ -180,13 +180,10 @@ pub fn harness() -> Harness {
 pub fn harness_with(lease_timeout_interval: Duration, backoff: &str) -> Harness {
 	// The lease timeout interval is read once at boot, so it has to be set before the database is built;
 	// items only reach the queue of a subscription through its flow, so the flow subsystem is required.
-	let db = TestDb::from(
-		embedded::memory()
-			.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(lease_timeout_interval))
+	let db = TestDb::builder().real_clock().lifecycle_auto().memory(|builder| {
+		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(lease_timeout_interval))
 			.with_flow(|flow| flow)
-			.build()
-			.expect("memory db with flow"),
-	);
+	});
 	db.admin("create namespace app");
 	db.admin("create table app::t { id: int32 } with { time: processing }");
 	db.admin(&feed_ddl("feed", backoff));

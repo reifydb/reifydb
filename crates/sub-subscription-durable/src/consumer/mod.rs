@@ -10,7 +10,11 @@ mod state;
 pub mod limit;
 pub mod request;
 
-use std::{collections::HashMap, future::pending, sync::Arc};
+use std::{
+	collections::HashMap,
+	future::pending,
+	sync::{Arc, OnceLock},
+};
 
 use reifydb_core::{
 	error::diagnostic::durable_subscription::{consumer_taken_over, identity_changed, over_limit},
@@ -26,18 +30,14 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{duration::Duration, identity::IdentityId, uuid::Uuid7},
 };
-use tokio::{
-	spawn,
-	sync::{Notify, watch},
-	task::{JoinHandle, spawn_blocking},
-};
+use tokio::task::{JoinHandle, spawn_blocking};
 
 use self::{
 	connect::{CONSUMERS_HELP, Resolved, resolve},
 	limit::DurableConsumers,
 	request::{Acknowledgement, ConsumeRequest, Consuming},
-	run::run_consumer,
-	settle::outcomes,
+	run::ConsumerActor,
+	settle::{ACKNOWLEDGE, EXTEND, outcomes},
 	state::{CloseCause, ConsumerShared, Flight},
 };
 
@@ -93,14 +93,19 @@ impl DurableSubscriptionConsumers {
 		request: ConsumeRequest,
 		delivery: Arc<dyn DurableSubscriptionDelivery>,
 	) -> Result<Result<Consuming, Diagnostic>, ValueError> {
-		let worker = request.worker.clone();
-		let resolved = {
-			let engine = self.0.engine.clone();
-			blocking(CONNECT, move || resolve(&engine, identity, &request)).await?
-		};
+		let this = self.clone();
+		blocking(CONNECT, move || this.consume_blocking(connection, identity, request, delivery)).await
+	}
 
-		Ok(match resolved {
-			Ok(resolved) => self.register(connection, identity, worker, resolved, delivery),
+	pub fn consume_blocking(
+		&self,
+		connection: Uuid7,
+		identity: IdentityId,
+		request: ConsumeRequest,
+		delivery: Arc<dyn DurableSubscriptionDelivery>,
+	) -> Result<Result<Consuming, Diagnostic>, ValueError> {
+		Ok(match resolve(&self.0.engine, identity, &request)? {
+			Ok(resolved) => self.register(connection, identity, request.worker, resolved, delivery),
 			Err(refusal) => Err(refusal),
 		})
 	}
@@ -111,10 +116,20 @@ impl DurableSubscriptionConsumers {
 		consumer: DurableConsumerId,
 		ack: Acknowledgement,
 	) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
+		let this = self.clone();
+		blocking(ACKNOWLEDGE, move || this.acknowledge_blocking(connection, consumer, ack)).await
+	}
+
+	pub fn acknowledge_blocking(
+		&self,
+		connection: Uuid7,
+		consumer: DurableConsumerId,
+		ack: Acknowledgement,
+	) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
 		let Some(shared) = self.find(connection, consumer) else {
 			return Ok(Ok(outcomes(ack).into_iter().map(|(token, _)| token).collect()));
 		};
-		settle::acknowledge(&self.0.engine, &shared, ack).await
+		settle::acknowledge(&self.0.engine, &shared, ack)
 	}
 
 	pub async fn extend(
@@ -124,10 +139,21 @@ impl DurableSubscriptionConsumers {
 		tokens: Vec<String>,
 		by: Duration,
 	) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
+		let this = self.clone();
+		blocking(EXTEND, move || this.extend_blocking(connection, consumer, tokens, by)).await
+	}
+
+	pub fn extend_blocking(
+		&self,
+		connection: Uuid7,
+		consumer: DurableConsumerId,
+		tokens: Vec<String>,
+		by: Duration,
+	) -> Result<Result<Vec<String>, Diagnostic>, ValueError> {
 		let Some(shared) = self.find(connection, consumer) else {
 			return Ok(Ok(tokens));
 		};
-		settle::extend(&self.0.engine, &shared, tokens, by).await
+		settle::extend(&self.0.engine, &shared, tokens, by)
 	}
 
 	pub fn cancel(&self, connection: Uuid7, consumers: &[DurableConsumerId]) {
@@ -255,7 +281,6 @@ impl DurableSubscriptionConsumers {
 		consumers.next += 1;
 		let id = DurableConsumerId(consumers.next);
 
-		let (close, closing) = watch::channel(None);
 		let shared = Arc::new(ConsumerShared {
 			id,
 			connection,
@@ -270,14 +295,19 @@ impl DurableSubscriptionConsumers {
 			lease_ttl: resolved.lease_ttl,
 			delivery,
 			flight: Mutex::new(Flight::default()),
-			settled: Notify::new(),
-			close,
+			close: Mutex::new(None),
+			actor: OnceLock::new(),
 		});
 		let subscription = shared.qualified();
 
 		consumers.live.insert(id, shared.clone());
 		subscriptions.insert(resolved.subscription, shared.clone());
-		spawn(run_consumer(self.clone(), shared, closing));
+		let handle = self
+			.0
+			.engine
+			.spawner()
+			.spawn_subscription("durable-consumer", ConsumerActor::new(self.clone(), shared.clone()));
+		shared.actor.get_or_init(|| handle.actor_ref().clone());
 
 		Ok(Consuming {
 			consumer: id,

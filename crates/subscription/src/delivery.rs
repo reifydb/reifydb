@@ -85,8 +85,4 @@ pub trait DurableSubscriptionDelivery: Send + Sync {
 	) -> DurableDelivery;
 
 	fn deliver_closed(&self, consumer: DurableConsumerId, reason: Option<Diagnostic>) -> DurableDelivery;
-
-	fn simulated_clock(&self) -> bool {
-		false
-	}
 }

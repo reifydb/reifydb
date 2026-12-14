@@ -5,21 +5,20 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_engine::queue::wake::QueueWakeRegistry;
-use reifydb_runtime::sync::waiter::WaiterHandle;
-use tokio::sync::oneshot;
+use reifydb_runtime::{actor::mailbox::ActorRef, sync::waiter::WaiterHandle};
+
+use crate::consumer::run::{ConsumerMessage, wake};
 
 pub(crate) struct Park {
 	registry: QueueWakeRegistry,
 	queue: QueueId,
 	waiter: Arc<WaiterHandle>,
-	notified: Option<oneshot::Receiver<()>>,
 }
 
 impl Park {
-	pub(crate) fn park(registry: QueueWakeRegistry, queue: QueueId) -> Self {
-		let (sender, receiver) = oneshot::channel();
+	pub(crate) fn park(registry: QueueWakeRegistry, queue: QueueId, actor: ActorRef<ConsumerMessage>) -> Self {
 		let waiter = Arc::new(WaiterHandle::with_callback(Box::new(move || {
-			let _ = sender.send(());
+			wake(&actor, ConsumerMessage::Claim);
 		})));
 		registry.register(queue, waiter.clone());
 
@@ -27,13 +26,6 @@ impl Park {
 			registry,
 			queue,
 			waiter,
-			notified: Some(receiver),
-		}
-	}
-
-	pub(crate) async fn notified(&mut self) {
-		if let Some(receiver) = self.notified.take() {
-			let _ = receiver.await;
 		}
 	}
 }

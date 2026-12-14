@@ -22,6 +22,12 @@ use reifydb_core::{
 use reifydb_engine::engine::StandardEngine;
 use reifydb_routine::procedure::queue::claim::claim_items;
 use reifydb_routine_abi::output::ProcedureOutput;
+use reifydb_runtime::actor::{
+	context::Context,
+	mailbox::{ActorRef, SendError},
+	timers::TimerHandle,
+	traits::{Actor, Directive},
+};
 use reifydb_subscription::delivery::DurableDelivery;
 use reifydb_transaction::{queue::scheduling::queue_partition_counters, transaction::Transaction};
 use reifydb_value::{
@@ -31,30 +37,15 @@ use reifydb_value::{
 		value_type::field::FieldType,
 	},
 };
-use tokio::{select, sync::watch::Receiver, time::sleep};
 
 use crate::consumer::{
-	DurableSubscriptionConsumers, blocking,
+	DurableSubscriptionConsumers,
 	connect::{is_policy_refusal, queue_name},
 	park::Park,
 	state::{CloseCause, ConsumerShared},
 };
 
 const CLAIM: &str = "durable subscription claim";
-const IDLE_CHECK: &str = "durable subscription idle check";
-const AUTHORIZE: &str = "durable subscription authorize";
-const SIMULATED_CLOCK_POLL: Duration = Duration::from_milliseconds_const(5);
-
-struct Registered {
-	consumers: DurableSubscriptionConsumers,
-	shared: Arc<ConsumerShared>,
-}
-
-impl Drop for Registered {
-	fn drop(&mut self) {
-		self.consumers.remove(&self.shared);
-	}
-}
 
 enum Claimed {
 	Dropped,
@@ -67,51 +58,65 @@ enum Idle {
 	Recheck,
 }
 
-pub(crate) async fn run_consumer(
-	consumers: DurableSubscriptionConsumers,
-	shared: Arc<ConsumerShared>,
-	mut closing: Receiver<Option<CloseCause>>,
-) {
-	let registered = Registered {
-		consumers,
-		shared,
-	};
-	let engine = registered.consumers.engine();
-	let shared = &registered.shared;
+#[derive(Debug)]
+pub(crate) enum ConsumerMessage {
+	Claim,
+	Settled,
+	LeaseEnd,
+	Close,
+}
 
-	let cause = match consume(engine, shared, &mut closing).await {
-		Ok(cause) => cause,
-		Err(error) => {
-			panic!("durable consumer {} of {} failed: {}", shared.id.format(), shared.qualified(), error)
-		}
-	};
+enum Turn {
+	Wait(Wait),
+	Again,
+	Close(CloseCause),
+}
 
-	if let CloseCause::Closed(reason) = cause {
-		shared.delivery.deliver_closed(shared.id, Some(reason));
+pub(crate) struct Wait {
+	timer: TimerHandle,
+	_park: Option<Park>,
+}
+
+impl Drop for Wait {
+	fn drop(&mut self) {
+		self.timer.cancel();
 	}
 }
 
-async fn consume(
-	engine: &StandardEngine,
-	shared: &Arc<ConsumerShared>,
-	closing: &mut Receiver<Option<CloseCause>>,
-) -> Result<CloseCause, ValueError> {
-	let simulated_clock = shared.delivery.simulated_clock();
+pub(crate) struct ConsumerActor {
+	consumers: DurableSubscriptionConsumers,
+	shared: Arc<ConsumerShared>,
+}
 
-	loop {
-		if let Some(cause) = closing.borrow_and_update().clone() {
-			return Ok(cause);
+impl ConsumerActor {
+	pub(crate) fn new(consumers: DurableSubscriptionConsumers, shared: Arc<ConsumerShared>) -> Self {
+		Self {
+			consumers,
+			shared,
+		}
+	}
+
+	fn turn(&self, ctx: &Context<ConsumerMessage>) -> Result<Turn, ValueError> {
+		let engine = self.consumers.engine();
+		let shared = &self.shared;
+
+		if let Some(cause) = shared.closed() {
+			return Ok(Turn::Close(cause));
 		}
 
-		if let Some(refusal) = authorize(engine, shared).await? {
-			return Ok(CloseCause::Closed(connect_revoked(&shared.qualified(), refusal)));
+		if let Some(wait) = self.wait_for_settle(ctx) {
+			return Ok(Turn::Wait(wait));
 		}
 
-		let mut park = Park::park(engine.queue_wake(), shared.queue);
+		if let Some(refusal) = authorize(engine, shared)? {
+			return Ok(Turn::Close(CloseCause::Closed(connect_revoked(&shared.qualified(), refusal))));
+		}
 
-		let records = match claim(engine, shared).await? {
+		let park = Park::park(engine.queue_wake(), shared.queue, ctx.self_ref());
+
+		let records = match claim(engine, shared)? {
 			Claimed::Dropped => {
-				return Ok(CloseCause::Closed(subscription_dropped(&shared.qualified())));
+				return Ok(Turn::Close(CloseCause::Closed(subscription_dropped(&shared.qualified()))));
 			}
 			Claimed::Records(records) => records,
 		};
@@ -119,111 +124,163 @@ async fn consume(
 		if !records.rows.is_empty() {
 			drop(park);
 			if let Some(cause) = deliver(shared, records)? {
-				return Ok(cause);
+				return Ok(Turn::Close(cause));
 			}
-			await_settle(engine, shared, closing, simulated_clock).await;
-			continue;
+			return Ok(self.wait_for_settle(ctx).map_or(Turn::Again, Turn::Wait));
 		}
 
-		let wait = match idle_check(engine, shared).await? {
+		Ok(match idle_check(engine, shared)? {
 			Idle::Failed(reason) => {
-				return Ok(CloseCause::Closed(source_flow_failed(&shared.qualified(), &reason)));
+				Turn::Close(CloseCause::Closed(source_flow_failed(&shared.qualified(), &reason)))
 			}
-			Idle::Wait(wait) => wait,
-			Idle::Recheck => continue,
-		};
+			Idle::Wait(wait) => Turn::Wait(Wait {
+				timer: ctx.schedule_once(wait, || ConsumerMessage::Claim),
+				_park: Some(park),
+			}),
+			Idle::Recheck => Turn::Again,
+		})
+	}
 
-		select! {
-			_ = park.notified() => {}
-			_ = sleep(sleep_for(wait, simulated_clock).to_std()) => {}
-			_ = closing.changed() => {}
+	fn wait_for_settle(&self, ctx: &Context<ConsumerMessage>) -> Option<Wait> {
+		let lease_end = self.shared.flight.lock().lease_end()?;
+		let now = self.consumers.engine().clock().now();
+		if lease_end <= now {
+			return None;
+		}
+		Some(Wait {
+			timer: ctx
+				.schedule_once(lease_end.saturating_duration_since(now), || ConsumerMessage::LeaseEnd),
+			_park: None,
+		})
+	}
+}
+
+impl Actor for ConsumerActor {
+	type State = Option<Wait>;
+	type Message = ConsumerMessage;
+
+	fn init(&self, ctx: &Context<ConsumerMessage>) -> Option<Wait> {
+		wake(&ctx.self_ref(), ConsumerMessage::Claim);
+		None
+	}
+
+	fn handle(
+		&self,
+		state: &mut Option<Wait>,
+		_message: ConsumerMessage,
+		ctx: &Context<ConsumerMessage>,
+	) -> Directive {
+		*state = None;
+
+		let turn = self.turn(ctx).unwrap_or_else(|error| {
+			panic!(
+				"durable consumer {} of {} failed: {}",
+				self.shared.id.format(),
+				self.shared.qualified(),
+				error
+			)
+		});
+
+		match turn {
+			Turn::Wait(wait) => {
+				*state = Some(wait);
+				Directive::Continue
+			}
+			Turn::Again => {
+				wake(&ctx.self_ref(), ConsumerMessage::Claim);
+				Directive::Continue
+			}
+			Turn::Close(cause) => {
+				if let CloseCause::Closed(reason) = cause {
+					self.shared.delivery.deliver_closed(self.shared.id, Some(reason));
+				}
+				Directive::Stop
+			}
+		}
+	}
+
+	fn post_stop(&self) {
+		self.consumers.remove(&self.shared);
+	}
+}
+
+pub(crate) fn wake(actor: &ActorRef<ConsumerMessage>, message: ConsumerMessage) {
+	match actor.send(message) {
+		Ok(()) | Err(SendError::Closed(_)) => {}
+		Err(SendError::Full(message)) => {
+			panic!("the unbounded mailbox of a durable consumer refused {:?}", message)
 		}
 	}
 }
 
-async fn authorize(engine: &StandardEngine, shared: &Arc<ConsumerShared>) -> Result<Option<Diagnostic>, ValueError> {
-	let engine = engine.clone();
-	let shared = shared.clone();
-	blocking(AUTHORIZE, move || {
-		match engine.durable_subscription_authorize_connect(shared.identity, &shared.namespace, &shared.name) {
-			Ok(()) => Ok(None),
-			Err(error) if is_policy_refusal(&error) => Ok(Some(error.diagnostic())),
-			Err(error) => Err(error),
-		}
-	})
-	.await
+fn authorize(engine: &StandardEngine, shared: &ConsumerShared) -> Result<Option<Diagnostic>, ValueError> {
+	match engine.durable_subscription_authorize_connect(shared.identity, &shared.namespace, &shared.name) {
+		Ok(()) => Ok(None),
+		Err(error) if is_policy_refusal(&error) => Ok(Some(error.diagnostic())),
+		Err(error) => Err(error),
+	}
 }
 
-async fn claim(engine: &StandardEngine, shared: &Arc<ConsumerShared>) -> Result<Claimed, ValueError> {
-	let engine = engine.clone();
-	let shared = shared.clone();
-	blocking(CLAIM, move || {
-		RetryStrategy::default().retry(engine.rng(), CLAIM, || {
-			let catalog = engine.catalog();
-			let mut command = engine.begin_command(shared.identity)?;
-			let mut tx = Transaction::Command(&mut command);
-
-			let Some(queue) = catalog.find_queue(&mut tx, shared.queue)? else {
-				return Ok(Claimed::Dropped);
-			};
-
-			let records = claim_items(
-				&catalog,
-				&mut tx,
-				engine.clock().now(),
-				&queue,
-				&shared.worker,
-				shared.batch,
-				shared.lease_ttl,
-			)?;
-			command.commit()?;
-
-			Ok(Claimed::Records(records))
-		})
-	})
-	.await
-}
-
-async fn idle_check(engine: &StandardEngine, shared: &Arc<ConsumerShared>) -> Result<Idle, ValueError> {
-	let engine = engine.clone();
-	let shared = shared.clone();
-	blocking(IDLE_CHECK, move || {
+fn claim(engine: &StandardEngine, shared: &ConsumerShared) -> Result<Claimed, ValueError> {
+	RetryStrategy::default().retry(engine.rng(), CLAIM, || {
 		let catalog = engine.catalog();
-		let mut query = engine.begin_query(shared.identity)?;
-		let mut tx = Transaction::Query(&mut query);
-
-		let flow = catalog.find_flow_by_name(
-			&mut tx,
-			NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
-			&queue_name(shared.subscription),
-		)?;
-		let Some(flow) = flow else {
-			return Ok(Idle::Recheck);
-		};
-		if let FlowStatus::Poisoned {
-			reason,
-		} = flow.status
-		{
-			return Ok(Idle::Failed(reason));
-		}
+		let mut command = engine.begin_command(shared.identity)?;
+		let mut tx = Transaction::Command(&mut command);
 
 		let Some(queue) = catalog.find_queue(&mut tx, shared.queue)? else {
-			return Ok(Idle::Recheck);
+			return Ok(Claimed::Dropped);
 		};
-		let due = catalog.queue_next_due_at(&mut tx, &queue)?;
-		let in_flight = queue_partition_counters(tx.context(), tx.single(), queue.id)?
-			.into_iter()
-			.map(|(_, counters)| counters.in_flight)
-			.sum();
-		let cap = idle_cap(
-			catalog.get_config_duration(ConfigKey::DurableSubscriptionIdleCap),
-			in_flight,
-			catalog.get_config_duration(ConfigKey::QueueLeaseTimeoutInterval),
-		);
 
-		Ok(Idle::Wait(idle_wait(due, engine.clock().now(), cap)))
+		let records = claim_items(
+			&catalog,
+			&mut tx,
+			engine.clock().now(),
+			&queue,
+			&shared.worker,
+			shared.batch,
+			shared.lease_ttl,
+		)?;
+		command.commit()?;
+
+		Ok(Claimed::Records(records))
 	})
-	.await
+}
+
+fn idle_check(engine: &StandardEngine, shared: &ConsumerShared) -> Result<Idle, ValueError> {
+	let catalog = engine.catalog();
+	let mut query = engine.begin_query(shared.identity)?;
+	let mut tx = Transaction::Query(&mut query);
+
+	let flow = catalog.find_flow_by_name(
+		&mut tx,
+		NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
+		&queue_name(shared.subscription),
+	)?;
+	let Some(flow) = flow else {
+		return Ok(Idle::Recheck);
+	};
+	if let FlowStatus::Poisoned {
+		reason,
+	} = flow.status
+	{
+		return Ok(Idle::Failed(reason));
+	}
+
+	let Some(queue) = catalog.find_queue(&mut tx, shared.queue)? else {
+		return Ok(Idle::Recheck);
+	};
+	let due = catalog.queue_next_due_at(&mut tx, &queue)?;
+	let in_flight = queue_partition_counters(tx.context(), tx.single(), queue.id)?
+		.into_iter()
+		.map(|(_, counters)| counters.in_flight)
+		.sum();
+	let cap = idle_cap(
+		catalog.get_config_duration(ConfigKey::DurableSubscriptionIdleCap),
+		in_flight,
+		catalog.get_config_duration(ConfigKey::QueueLeaseTimeoutInterval),
+	);
+
+	Ok(Idle::Wait(idle_wait(due, engine.clock().now(), cap)))
 }
 
 pub(crate) fn idle_cap(idle_cap: Duration, in_flight: u64, lease_timeout_interval: Duration) -> Duration {
@@ -241,15 +298,7 @@ pub(crate) fn idle_wait(due: Option<DateTime>, now: DateTime, cap: Duration) -> 
 	}
 }
 
-fn sleep_for(wait: Duration, simulated_clock: bool) -> Duration {
-	if simulated_clock {
-		wait.min(SIMULATED_CLOCK_POLL)
-	} else {
-		wait
-	}
-}
-
-fn deliver(shared: &Arc<ConsumerShared>, records: ProcedureOutput) -> Result<Option<CloseCause>, ValueError> {
+fn deliver(shared: &ConsumerShared, records: ProcedureOutput) -> Result<Option<CloseCause>, ValueError> {
 	shared.flight.lock().begin(leases_of(&records)?);
 
 	let layout = Arc::new(user_layout(&records)?);
@@ -305,28 +354,4 @@ fn leases_of(records: &ProcedureOutput) -> Result<Vec<(String, DateTime)>, Value
 			)),
 		})
 		.collect()
-}
-
-async fn await_settle(
-	engine: &StandardEngine,
-	shared: &Arc<ConsumerShared>,
-	closing: &mut Receiver<Option<CloseCause>>,
-	simulated_clock: bool,
-) {
-	loop {
-		let Some(lease_end) = shared.flight.lock().lease_end() else {
-			return;
-		};
-		let now = engine.clock().now();
-		if lease_end <= now {
-			return;
-		}
-		let wait = sleep_for(lease_end.saturating_duration_since(now), simulated_clock);
-
-		select! {
-			_ = shared.settled.notified() => {}
-			_ = sleep(wait.to_std()) => {}
-			_ = closing.changed() => return,
-		}
-	}
 }
