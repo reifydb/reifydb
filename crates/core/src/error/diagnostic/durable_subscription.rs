@@ -143,3 +143,18 @@ pub fn records_not_encodable(consumer_id: &str, message: &str) -> Diagnostic {
 		operator_chain: None,
 	}
 }
+
+pub fn not_positive(what: &str) -> Diagnostic {
+	Diagnostic {
+		code: "DSUBS_012".to_string(),
+		rql: None,
+		message: format!("{} must be greater than zero", what),
+		fragment: Fragment::None,
+		label: Some("not greater than zero".to_string()),
+		help: Some(format!("give a {} above zero, or leave it out to use the default", what)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

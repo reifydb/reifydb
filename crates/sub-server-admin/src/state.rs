@@ -4,15 +4,12 @@
 use reifydb_core::actors::admin::AdminMessage;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
-	actor::{
-		mailbox::ActorRef,
-		system::{ActorHandle, ActorSpawner},
-	},
+	actor::{mailbox::ActorRef, system::ActorSpawner},
 	context::clock::Clock,
 };
 use reifydb_value::value::{duration::Duration, server::connections::Connections};
 
-use crate::actor::AdminServerActor;
+use crate::actor::{AdminServerActor, AdminServerActorHandle};
 
 #[derive(Clone)]
 pub struct AdminState {
@@ -46,7 +43,7 @@ impl AdminState {
 		}
 	}
 
-	pub fn spawn_actor(&self) -> (ActorRef<AdminMessage>, ActorHandle<AdminMessage>) {
+	pub fn spawn_actor(&self) -> (ActorRef<AdminMessage>, AdminServerActorHandle) {
 		let actor = AdminServerActor::new(
 			self.engine.clone(),
 			self.auth_required,
@@ -55,7 +52,7 @@ impl AdminState {
 		);
 		let handle = self.spawner.spawn_ephemeral("admin-req", actor);
 		let actor_ref = handle.actor_ref().clone();
-		(actor_ref, handle)
+		(actor_ref, AdminServerActorHandle::new(handle))
 	}
 
 	#[inline]

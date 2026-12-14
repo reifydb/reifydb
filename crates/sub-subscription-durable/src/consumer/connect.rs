@@ -6,7 +6,7 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::{
-	error::diagnostic::durable_subscription::over_limit,
+	error::diagnostic::durable_subscription::{not_positive, over_limit},
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		durable_subscription::DurableSubscription,
@@ -63,6 +63,7 @@ impl Limits {
 
 pub(crate) fn resolve_options(options: &ConsumeOptions, limits: &Limits) -> Result<(ClaimCount, Duration), Diagnostic> {
 	let batch = match options.batch {
+		Some(batch) if batch.count() == 0 => return Err(not_positive("batch")),
 		Some(batch) if u64::from(batch.count()) > limits.batch_max => {
 			return Err(over_limit(
 				"batch",
@@ -76,6 +77,7 @@ pub(crate) fn resolve_options(options: &ConsumeOptions, limits: &Limits) -> Resu
 	};
 
 	let lease_ttl = match options.lease_ttl {
+		Some(lease_ttl) if !lease_ttl.is_positive() => return Err(not_positive("lease_ttl")),
 		Some(lease_ttl) if lease_ttl > limits.lease_max => {
 			return Err(lease_over_limit("lease_ttl", lease_ttl, limits.lease_max));
 		}

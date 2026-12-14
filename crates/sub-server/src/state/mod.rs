@@ -5,10 +5,7 @@ use reifydb_auth::service::AuthService;
 use reifydb_core::actors::server::ServerMessage;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
-	actor::{
-		mailbox::ActorRef,
-		system::{ActorHandle, ActorSpawner},
-	},
+	actor::{mailbox::ActorRef, system::ActorSpawner},
 	context::{clock::Clock, rng::Rng},
 };
 use reifydb_value::value::{
@@ -16,7 +13,10 @@ use reifydb_value::value::{
 };
 use tracing::instrument;
 
-use crate::{actor::ServerActor, interceptor::RequestInterceptorChain};
+use crate::{
+	actor::{ServerActor, ServerActorHandle},
+	interceptor::RequestInterceptorChain,
+};
 
 #[derive(Debug, Clone)]
 pub struct StateConfig {
@@ -263,11 +263,11 @@ impl AppState {
 	}
 
 	#[instrument(name = "actor::spawn_server", level = "info", skip_all)]
-	pub fn spawn_server_actor(&self) -> (ActorRef<ServerMessage>, ActorHandle<ServerMessage>) {
+	pub fn spawn_server_actor(&self) -> (ActorRef<ServerMessage>, ServerActorHandle) {
 		let actor = ServerActor::new(self.engine.clone(), self.auth_service.clone(), self.clock.clone());
 		let handle = self.spawner.spawn_ephemeral("server-req", actor);
 		let actor_ref = handle.actor_ref().clone();
-		(actor_ref, handle)
+		(actor_ref, ServerActorHandle::new(handle))
 	}
 }
 

@@ -74,6 +74,8 @@ pub enum ServerMessage {
 		token: String,
 		reply: Reply<ServerLogoutResponse>,
 	},
+
+	Stop,
 }
 
 pub enum ServerResponse {

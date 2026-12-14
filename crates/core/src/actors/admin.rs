@@ -23,6 +23,8 @@ pub enum AdminMessage {
 	AuthStatus {
 		reply: Reply<AdminAuthStatusResponse>,
 	},
+
+	Stop,
 }
 
 pub enum AdminExecuteResponse {

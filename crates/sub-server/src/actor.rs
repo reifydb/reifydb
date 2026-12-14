@@ -17,6 +17,7 @@ use reifydb_runtime::{
 	actor::{
 		context::Context,
 		reply::Reply,
+		system::ActorHandle,
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -248,8 +249,27 @@ impl Actor for ServerActor {
 			} => {
 				self.handle_logout(token, reply);
 			}
+			ServerMessage::Stop => return Directive::Stop,
 		}
 		Directive::Continue
+	}
+}
+
+pub struct ServerActorHandle {
+	handle: ActorHandle<ServerMessage>,
+}
+
+impl ServerActorHandle {
+	pub fn new(handle: ActorHandle<ServerMessage>) -> Self {
+		Self {
+			handle,
+		}
+	}
+}
+
+impl Drop for ServerActorHandle {
+	fn drop(&mut self) {
+		let _ = self.handle.actor_ref().send(ServerMessage::Stop);
 	}
 }
 

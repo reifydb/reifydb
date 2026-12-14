@@ -10,7 +10,11 @@ use reifydb_core::{
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription;
-use reifydb_sub_server::{actor::ServerActor, execute::ExecuteError, state::AppState};
+use reifydb_sub_server::{
+	actor::{ServerActor, ServerActorHandle},
+	execute::ExecuteError,
+	state::AppState,
+};
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_value::{
 	error::ValueError,
@@ -78,6 +82,7 @@ pub async fn handle_connection<S>(
 	let (mut sender, mut receiver) = ws_stream.split();
 
 	let (actor_handle, actor_ref) = spawn_connection_actor(&state, connection_id);
+	let actor_handle = ServerActorHandle::new(actor_handle);
 
 	let (push_tx, mut push_rx) = mpsc::unbounded_channel::<PushMessage>();
 

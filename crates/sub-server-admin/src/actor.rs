@@ -8,6 +8,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{
 		context::Context,
+		system::ActorHandle,
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -77,7 +78,26 @@ impl Actor for AdminServerActor {
 					authenticated: !self.auth_required,
 				});
 			}
+			AdminMessage::Stop => return Directive::Stop,
 		}
 		Directive::Continue
+	}
+}
+
+pub struct AdminServerActorHandle {
+	handle: ActorHandle<AdminMessage>,
+}
+
+impl AdminServerActorHandle {
+	pub fn new(handle: ActorHandle<AdminMessage>) -> Self {
+		Self {
+			handle,
+		}
+	}
+}
+
+impl Drop for AdminServerActorHandle {
+	fn drop(&mut self) {
+		let _ = self.handle.actor_ref().send(AdminMessage::Stop);
 	}
 }
