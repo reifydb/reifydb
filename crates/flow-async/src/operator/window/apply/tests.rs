@@ -90,7 +90,7 @@ use reifydb_value::value::{datetime::DateTime, value_type::field::FieldType};
 use super::*;
 use crate::{
 	operator::{
-		HostOperator,
+		HostOperator, OperatorOutput,
 		host::TxnHostContext,
 		state::{
 			forget_pass::enqueue,
@@ -503,7 +503,7 @@ fn counting_window(operator: u64) -> WindowOperator {
 	.expect("the counting window must build")
 }
 
-fn apply_one_row(time: Value) -> (DeferredTransaction, OperatorId, Result<Change, ValueError>) {
+fn apply_one_row(time: Value) -> (DeferredTransaction, OperatorId, Result<OperatorOutput, ValueError>) {
 	let engine = TestEngine::new();
 	let mut operator = counting_window(1);
 	let id = operator.core.operator;

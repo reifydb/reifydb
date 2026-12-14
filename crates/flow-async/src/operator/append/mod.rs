@@ -10,7 +10,7 @@ use reifydb_flow::operator::append::AppendOperator;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	operator::{HostOperator, TimedOutput, host::HostContext},
+	operator::{HostOperator, OperatorOutput, host::HostContext},
 	timer::Timer,
 };
 
@@ -29,11 +29,15 @@ impl HostOperator for AppendOperator {
 		None
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		self.apply(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(self.apply(change)?.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 

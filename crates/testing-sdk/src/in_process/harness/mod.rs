@@ -51,6 +51,7 @@ use crate::{
 		transaction::TestFlowTransaction,
 	},
 	laid::assert_change_declared_optional,
+	output::single_change,
 };
 
 const ROUNDS_MAX: usize = 8192;
@@ -109,11 +110,13 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			assert_change_declared_optional(layout, &input);
 		}
 		let forget = self.operator.forget();
+		let version = input.version;
 		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
 		let output = match self.calls.as_mut() {
 			Some(calls) => self.operator.apply(&mut CountingHost::new(host, calls), input)?,
 			None => self.operator.apply(&mut { host }, input)?,
 		};
+		let output = single_change(output, self.operator_id, version)?;
 		if let Some(layout) = HostOperator::output_layout(&self.operator)? {
 			assert_change_declared_optional(&layout, &output);
 		}
@@ -138,8 +141,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			Some(calls) => self.operator.on_timer(&mut CountingHost::new(host, calls), timer)?,
 			None => self.operator.on_timer(&mut { host }, timer)?,
 		};
-		let output =
-			output.map(|output| output.into_change(self.operator_id, ChangeVersion::from(self.version())));
+		let version = ChangeVersion::from(self.version());
+		let output = output.map(|output| single_change(output, self.operator_id, version)).transpose()?;
 		if let Some(change) = &output {
 			self.history.push(change.clone());
 		}

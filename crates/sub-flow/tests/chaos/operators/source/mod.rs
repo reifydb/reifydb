@@ -39,7 +39,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_flow::operator::source::SourceOperator;
-use reifydb_flow_async::operator::{HostOperator, host::HostContext};
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::{
 	corpus::Corpus,
@@ -129,7 +129,7 @@ impl HostOperator for SourceOp {
 		}
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		match self {
 			SourceOp::Series(o) => o.apply(host, change),
 			SourceOp::Table(o) => o.apply(host, change),

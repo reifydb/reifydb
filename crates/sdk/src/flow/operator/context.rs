@@ -30,6 +30,7 @@ use reifydb_value::value::{
 };
 
 use crate::{
+	common::extern_c::wire::callbacks::builder::EMIT_TARGET_ALL,
 	error::SdkError,
 	flow::operator::{
 		column::{row::Row, sink::RowSink},
@@ -301,6 +302,21 @@ impl<C: CustomClass, S: GuestState> ClassState<C> for S {
 	}
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+	All,
+	Member(u8),
+}
+
+impl Target {
+	pub fn to_wire(self) -> u32 {
+		match self {
+			Target::All => EMIT_TARGET_ALL,
+			Target::Member(member) => u32::from(member),
+		}
+	}
+}
+
 pub trait GuestEmitContext {
 	type InsertEmit<'a>: GuestEmit
 	where
@@ -344,12 +360,25 @@ pub trait GuestEmitContext {
 		values: &[Value],
 	) -> Result<Vec<DictionaryEntryId>, SdkError>;
 
-	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<Self::InsertEmit<'_>, SdkError>;
-	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<Self::UpdateEmit<'_>, SdkError>;
-	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<Self::RemoveEmit<'_>, SdkError>;
+	fn insert_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<Self::InsertEmit<'_>, SdkError>;
+	fn update_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<Self::UpdateEmit<'_>, SdkError>;
+	fn remove_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<Self::RemoveEmit<'_>, SdkError>;
 
 	fn emit_insert<'r, R: Row + 'r, I>(
 		&mut self,
+		target: Target,
 		rows: I,
 		row_numbers: &[RowNumber],
 		times: &[DateTime],
@@ -365,13 +394,14 @@ pub trait GuestEmitContext {
 		if count == 0 {
 			return Ok(());
 		}
-		let mut emit = self.insert_emit::<R>(count)?;
+		let mut emit = self.insert_emit::<R>(target, count)?;
 		R::encode_rows(rows, emit.sink())?;
 		emit.finish(row_numbers, times)
 	}
 
 	fn emit_update<'r, R: Row + 'r, P, Q>(
 		&mut self,
+		target: Target,
 		pre: P,
 		post: Q,
 		row_numbers: &[RowNumber],
@@ -393,7 +423,7 @@ pub trait GuestEmitContext {
 		if row_numbers.is_empty() {
 			return Ok(());
 		}
-		let mut emit = self.update_emit::<R>(row_numbers.len())?;
+		let mut emit = self.update_emit::<R>(target, row_numbers.len())?;
 		R::encode_rows(pre, emit.pre())?;
 		R::encode_rows(post, emit.post())?;
 		emit.finish(row_numbers, pre_times, post_times)
@@ -401,6 +431,7 @@ pub trait GuestEmitContext {
 
 	fn emit_remove<'r, R: Row + 'r, I>(
 		&mut self,
+		target: Target,
 		rows: I,
 		row_numbers: &[RowNumber],
 		times: &[DateTime],
@@ -416,7 +447,7 @@ pub trait GuestEmitContext {
 		if count == 0 {
 			return Ok(());
 		}
-		let mut emit = self.remove_emit::<R>(count)?;
+		let mut emit = self.remove_emit::<R>(target, count)?;
 		R::encode_rows(rows, emit.sink())?;
 		emit.finish(row_numbers, times)
 	}

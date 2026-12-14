@@ -30,7 +30,7 @@ use reifydb_flow::{
 	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
 };
 use reifydb_flow_async::{
-	operator::{TimedOutput, sink::DurableSink},
+	operator::{OperatorOutput, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{
 		FlowTransaction,
@@ -370,7 +370,7 @@ impl FlowTransaction for EphemeralTransaction {
 		&mut self,
 		_sink: &mut dyn DurableSink,
 		_timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Err(ValueError::from(FlowGraphError::UnsupportedNode {
 			kind: "DurableSink",
 		}))

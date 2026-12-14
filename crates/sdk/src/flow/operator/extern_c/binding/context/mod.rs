@@ -41,7 +41,7 @@ use crate::{
 		column::row::Row,
 		context::{
 			ClassState, CustomClass, GuestBound, GuestContext, GuestEmit, GuestEmitContext, GuestState,
-			GuestUpdateEmit, WindowClass, check_class_batch, class_framed, class_keyspace,
+			GuestUpdateEmit, Target, WindowClass, check_class_batch, class_framed, class_keyspace,
 		},
 		extern_c::{
 			binding::{
@@ -249,10 +249,10 @@ impl ExternCContext {
 		forget_group_identities(self, groups, limit)
 	}
 
-	pub fn emitter(&mut self) -> RowEmitter<'_> {
+	pub fn emitter(&mut self, target: Target) -> RowEmitter<'_> {
 		// SAFETY: ExternCContext::new asserts self.ctx is non-null, and the host keeps the
 		// ExternCContextRaw alive and aligned for at least the lifetime of &self.
-		RowEmitter::new(self.ctx as *mut c_void, unsafe { (*self.ctx).callbacks.builder })
+		RowEmitter::new(self.ctx as *mut c_void, unsafe { (*self.ctx).callbacks.builder }, target.to_wire())
 	}
 
 	pub(crate) fn output_shape(&self) -> Result<RowShape, SdkError> {
@@ -424,27 +424,39 @@ impl GuestEmitContext for ExternCContext {
 	fn set_row_numbers_for_groups(&mut self, rows: &[(GroupId, RowNumber)]) -> Result<(), SdkError> {
 		ExternCContext::set_row_numbers_for_groups(self, rows)
 	}
-	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCInsertEmit<'_>, SdkError> {
+	fn insert_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<ExternCInsertEmit<'_>, SdkError> {
 		let sink = ExternCRowSink::new::<R>(self.output_shape()?, row_capacity)?;
 		Ok(ExternCInsertEmit {
-			emitter: self.emitter(),
+			emitter: self.emitter(target),
 			sink,
 		})
 	}
-	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCUpdateEmit<'_>, SdkError> {
+	fn update_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<ExternCUpdateEmit<'_>, SdkError> {
 		let shape = self.output_shape()?;
 		let pre = ExternCRowSink::new::<R>(shape.clone(), row_capacity)?;
 		let post = ExternCRowSink::new::<R>(shape, row_capacity)?;
 		Ok(ExternCUpdateEmit {
-			emitter: self.emitter(),
+			emitter: self.emitter(target),
 			pre,
 			post,
 		})
 	}
-	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<ExternCRemoveEmit<'_>, SdkError> {
+	fn remove_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<ExternCRemoveEmit<'_>, SdkError> {
 		let sink = ExternCRowSink::new::<R>(self.output_shape()?, row_capacity)?;
 		Ok(ExternCRemoveEmit {
-			emitter: self.emitter(),
+			emitter: self.emitter(target),
 			sink,
 		})
 	}

@@ -43,7 +43,7 @@ use reifydb_value::{
 use super::*;
 use crate::{
 	operator::{
-		HostOperator,
+		HostOperator, OperatorOutput,
 		apply::ApplyOperator,
 		host::HostContext,
 		metrics::OperatorMetricsRegistry,
@@ -92,8 +92,8 @@ impl HostOperator for Sealing {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
 	fn seal_span(&self) -> Option<Duration> {

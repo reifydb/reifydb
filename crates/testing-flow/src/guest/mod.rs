@@ -31,7 +31,7 @@ use reifydb_runtime::context::{
 use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata, mount::mount};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_sdk::builders::TestChangeBuilder;
+use reifydb_testing_sdk::{builders::TestChangeBuilder, output::single_change};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	config::ExtensionParams,
@@ -114,10 +114,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarness<C> {
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, ValueError> {
 		let operator = self.operator_id;
+		let version = input.version;
 		let mut txn = self.begin_txn();
 		let output = {
 			let mut host = TxnHostContext::with_forget(&mut txn, operator, self.forget);
-			self.operator.apply(&mut host, input)?
+			single_change(self.operator.apply(&mut host, input)?, operator, version)?
 		};
 		self.end_txn(txn);
 		self.history.push(output.clone());

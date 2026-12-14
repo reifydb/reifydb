@@ -13,7 +13,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
-		context::{GuestContext, Unmanaged},
+		context::{GuestContext, Target, Unmanaged},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -134,17 +134,27 @@ impl UnmanagedOperator for GatedPassThrough {
 			match diff.kind() {
 				DiffType::Insert => {
 					let (rows, numbers) = key_values(&diff.post().expect("an insert has a post"))?;
-					ctx.emit_insert(&rows, &numbers, &vec![ctx.batch_time(); (&numbers).len()])?;
+					ctx.emit_insert(
+						Target::All,
+						&rows,
+						&numbers,
+						&vec![ctx.batch_time(); (&numbers).len()],
+					)?;
 				}
 				DiffType::Update => {
 					let (pre, numbers) = key_values(&diff.pre().expect("an update has a pre"))?;
 					let (post, _) = key_values(&diff.post().expect("an update has a post"))?;
 					let times = vec![ctx.batch_time(); (&numbers).len()];
-					ctx.emit_update(&pre, &post, &numbers, &times, &times)?;
+					ctx.emit_update(Target::All, &pre, &post, &numbers, &times, &times)?;
 				}
 				DiffType::Remove => {
 					let (rows, numbers) = key_values(&diff.pre().expect("a remove has a pre"))?;
-					ctx.emit_remove(&rows, &numbers, &vec![ctx.batch_time(); (&numbers).len()])?;
+					ctx.emit_remove(
+						Target::All,
+						&rows,
+						&numbers,
+						&vec![ctx.batch_time(); (&numbers).len()],
+					)?;
 				}
 			}
 		}
@@ -216,19 +226,19 @@ impl UnmanagedOperator for GatedPassThroughTimed {
 				DiffType::Insert => {
 					let (rows, numbers, times) =
 						key_value_times(&diff.post().expect("an insert has a post"))?;
-					ctx.emit_insert(&rows, &numbers, &times)?;
+					ctx.emit_insert(Target::All, &rows, &numbers, &times)?;
 				}
 				DiffType::Update => {
 					let (pre, numbers, _) =
 						key_value_times(&diff.pre().expect("an update has a pre"))?;
 					let (post, _, times) =
 						key_value_times(&diff.post().expect("an update has a post"))?;
-					ctx.emit_update(&pre, &post, &numbers, &times, &times)?;
+					ctx.emit_update(Target::All, &pre, &post, &numbers, &times, &times)?;
 				}
 				DiffType::Remove => {
 					let (rows, numbers, times) =
 						key_value_times(&diff.pre().expect("a remove has a pre"))?;
-					ctx.emit_remove(&rows, &numbers, &times)?;
+					ctx.emit_remove(Target::All, &rows, &numbers, &times)?;
 				}
 			}
 		}

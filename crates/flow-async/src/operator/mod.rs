@@ -2,6 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(feature = "runtime")]
+use std::{collections::HashMap, mem};
+
+#[cfg(feature = "runtime")]
 use reifydb_codec::row::layout::RowLayout;
 #[cfg(feature = "runtime")]
 use reifydb_core::interface::change::ChangeOrigin;
@@ -13,7 +16,7 @@ use reifydb_core::{
 };
 #[cfg(feature = "runtime")]
 use reifydb_core::{
-	interface::change::{Change, Diffs},
+	interface::change::{Change, Diff, Diffs},
 	internal_err,
 };
 #[cfg(feature = "runtime")]
@@ -97,22 +100,161 @@ impl InputOrder {
 }
 
 #[cfg(feature = "runtime")]
-pub struct TimedOutput {
-	pub diffs: Diffs,
+#[derive(Debug, Clone)]
+pub enum TargetedDiffs {
+	All(Diffs),
+	PerMember(Vec<Diffs>),
+}
+
+#[cfg(feature = "runtime")]
+impl TargetedDiffs {
+	pub fn is_empty(&self) -> bool {
+		match self {
+			TargetedDiffs::All(diffs) => diffs.is_empty(),
+			TargetedDiffs::PerMember(members) => members.iter().all(|diffs| diffs.is_empty()),
+		}
+	}
+
+	pub fn iter(&self) -> impl Iterator<Item = &Diff> {
+		let (all, members): (&[Diff], &[Diffs]) = match self {
+			TargetedDiffs::All(diffs) => (diffs.as_slice(), &[]),
+			TargetedDiffs::PerMember(members) => (&[], members.as_slice()),
+		};
+		all.iter().chain(members.iter().flat_map(|diffs| diffs.iter()))
+	}
+
+	pub fn diff_count(&self) -> usize {
+		self.iter().count()
+	}
+
+	pub fn try_map(
+		self,
+		mut each: impl FnMut(Diffs) -> Result<Diffs, ValueError>,
+	) -> Result<TargetedDiffs, ValueError> {
+		Ok(match self {
+			TargetedDiffs::All(diffs) => TargetedDiffs::All(each(diffs)?),
+			TargetedDiffs::PerMember(members) => {
+				TargetedDiffs::PerMember(members.into_iter().map(each).collect::<Result<_, _>>()?)
+			}
+		})
+	}
+
+	pub fn row_count(&self) -> usize {
+		self.iter().map(Diff::row_count).sum()
+	}
+}
+
+#[cfg(feature = "runtime")]
+#[derive(Debug, Default)]
+pub struct EmittedDiffs {
+	all: Vec<Diff>,
+	members: Vec<Vec<Diff>>,
+}
+
+#[cfg(feature = "runtime")]
+impl EmittedDiffs {
+	pub fn all(&mut self) -> &mut Vec<Diff> {
+		&mut self.all
+	}
+
+	pub fn member(&mut self, member: u8) -> &mut Vec<Diff> {
+		let index = member as usize;
+		if self.members.len() <= index {
+			self.members.resize_with(index + 1, Vec::new);
+		}
+		&mut self.members[index]
+	}
+
+	pub fn take(&mut self, operator: OperatorId) -> Result<TargetedDiffs, ValueError> {
+		let all = mem::take(&mut self.all);
+		let members = mem::take(&mut self.members);
+		if members.is_empty() {
+			return Ok(TargetedDiffs::All(all.into()));
+		}
+		if !all.is_empty() {
+			return internal_err!(
+				"operator {} emitted to all children and to single members in one call",
+				operator.0
+			);
+		}
+		Ok(TargetedDiffs::PerMember(members.into_iter().map(Diffs::from).collect()))
+	}
+}
+
+#[cfg(feature = "runtime")]
+#[derive(Debug, Clone)]
+pub struct OperatorOutput {
+	pub diffs: TargetedDiffs,
 	pub changed_at: DateTime,
 }
 
 #[cfg(feature = "runtime")]
-impl TimedOutput {
-	pub fn new(diffs: impl Into<Diffs>, changed_at: DateTime) -> Self {
+impl From<Change> for OperatorOutput {
+	fn from(change: Change) -> Self {
+		Self::all(change.diffs, change.changed_at)
+	}
+}
+
+#[cfg(feature = "runtime")]
+impl OperatorOutput {
+	pub fn all(diffs: impl Into<Diffs>, changed_at: DateTime) -> Self {
 		Self {
-			diffs: diffs.into(),
+			diffs: TargetedDiffs::All(diffs.into()),
 			changed_at,
 		}
 	}
 
-	pub fn into_change(self, operator: OperatorId, version: ChangeVersion) -> Change {
-		Change::from_flow(operator, version, self.diffs, self.changed_at)
+	pub fn targeted(diffs: TargetedDiffs, changed_at: DateTime) -> Self {
+		Self {
+			diffs,
+			changed_at,
+		}
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.diffs.is_empty()
+	}
+
+	pub fn fan_out(
+		self,
+		operator: OperatorId,
+		version: ChangeVersion,
+		children: &[OperatorId],
+		pending: &mut HashMap<OperatorId, Vec<Change>>,
+	) -> Result<(), ValueError> {
+		match self.diffs {
+			TargetedDiffs::All(diffs) => {
+				if diffs.is_empty() {
+					return Ok(());
+				}
+				let change = Change::from_flow(operator, version, diffs, self.changed_at);
+				for child in children {
+					pending.entry(*child).or_default().push(change.clone());
+				}
+			}
+			TargetedDiffs::PerMember(members) => {
+				if members.len() > children.len() {
+					return internal_err!(
+						"operator {} emitted to member {} but has {} children",
+						operator.0,
+						members.len() - 1,
+						children.len()
+					);
+				}
+				for (child, diffs) in children.iter().zip(members) {
+					if diffs.is_empty() {
+						continue;
+					}
+					pending.entry(*child).or_default().push(Change::from_flow(
+						operator,
+						version,
+						diffs,
+						self.changed_at,
+					));
+				}
+			}
+		}
+		Ok(())
 	}
 }
 
@@ -126,13 +268,17 @@ pub trait HostOperator: Send {
 		InputOrder::Declared
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError>;
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError>;
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 
-	fn on_tick(&mut self, _host: &mut dyn HostContext) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_tick(&mut self, _host: &mut dyn HostContext) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 
@@ -144,7 +290,7 @@ pub trait HostOperator: Send {
 		&mut self,
 		_host: &mut dyn HostContext,
 		_timers: Vec<Timer>,
-	) -> Result<Vec<Option<TimedOutput>>, ValueError> {
+	) -> Result<Vec<Option<OperatorOutput>>, ValueError> {
 		internal_err!("operator {} does not batch timers", self.id().0)
 	}
 

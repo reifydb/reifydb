@@ -93,7 +93,7 @@ fn written(row: u64, time: i64) -> Vec<ViewChange> {
 	vec![ViewChange::Written(row_write(row, time))]
 }
 
-fn fire(ttl: &RowTtl, txn: &mut DeferredTransaction, due: i64) -> Option<TimedOutput> {
+fn fire(ttl: &RowTtl, txn: &mut DeferredTransaction, due: i64) -> Option<OperatorOutput> {
 	let timer = Timer {
 		due: DateTime::from_nanos(due),
 		kind: TimerKind::RowTtl,

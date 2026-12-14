@@ -15,7 +15,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, host::HostContext};
+use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_value::{error::ValueError, value::duration::Duration};
@@ -42,7 +42,7 @@ impl HostOperator for PanicsOnApply {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, _change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, _host: &mut dyn HostContext, _change: Change) -> Result<OperatorOutput, ValueError> {
 		panic!("{PANICKING_OPERATOR} fails every flow step it is given")
 	}
 }

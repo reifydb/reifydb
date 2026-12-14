@@ -215,13 +215,12 @@ impl FlowEngineInner {
 						}
 					};
 					for result in outputs.into_iter().flatten() {
-						if result.diffs.is_empty() {
-							continue;
-						}
-						let combined = result.into_change(operator_id, version);
-						for child_id in &graph_node.outputs {
-							pending.entry(*child_id).or_default().push(combined.clone());
-						}
+						result.fan_out(
+							operator_id,
+							version,
+							&graph_node.outputs,
+							&mut pending,
+						)?;
 					}
 				}
 			}

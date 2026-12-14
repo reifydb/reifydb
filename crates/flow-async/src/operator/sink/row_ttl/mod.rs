@@ -28,7 +28,7 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
 	error::FlowAsyncError,
-	operator::{TimedOutput, sink::announce::announce_removed},
+	operator::{OperatorOutput, sink::announce::announce_removed},
 	timer::{Timer, extension::TimerExtension},
 	transaction::{FlowTransaction, deferred::DeferredTransaction, state::StateExtension},
 };
@@ -47,7 +47,7 @@ pub struct RowTtl {
 }
 
 pub struct TimerOutcome {
-	pub output: Option<TimedOutput>,
+	pub output: Option<OperatorOutput>,
 	pub rows: Vec<RowNumber>,
 	pub emptied: Option<Partition>,
 }
@@ -144,7 +144,7 @@ impl RowTtl {
 			}
 		}
 		Ok(TimerOutcome {
-			output: any.then(|| TimedOutput::new(Diffs::new(), timer.due)),
+			output: any.then(|| OperatorOutput::all(Diffs::new(), timer.due)),
 			rows: cut.rows,
 			emptied: cut.partition.filter(|_| cut.emptied),
 		})

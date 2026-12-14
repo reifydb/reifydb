@@ -37,7 +37,7 @@ use super::{
 };
 use crate::{
 	operator::{
-		DERIVED_SYSTEM_COLUMNS, HostOperator,
+		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
 		host::HostContext,
 		state::{seal::coord::Coord, store},
 	},
@@ -97,7 +97,7 @@ impl HostOperator for AggregateOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let empty = RowLayout::empty();
 		let input = match &self.input_layout {
 			Some(layout) => layout,
@@ -122,7 +122,7 @@ pub fn apply_aggregate_engine(
 	host: &mut dyn HostContext,
 	layout: &RowLayout,
 	change: Change,
-) -> Result<Change, ValueError> {
+) -> Result<OperatorOutput, ValueError> {
 	core.statement = StatementContext {
 		time: change.changed_at,
 	};
@@ -176,7 +176,7 @@ pub fn apply_aggregate_engine(
 		&kinds,
 		change.changed_at,
 	)?;
-	Ok(Change::from_flow(core.operator, change.version, diffs, change.changed_at))
+	Ok(OperatorOutput::all(diffs, change.changed_at))
 }
 
 #[allow(clippy::too_many_arguments)]

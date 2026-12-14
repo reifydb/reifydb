@@ -83,7 +83,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		HostOperator, TimedOutput,
+		HostOperator, OperatorOutput,
 		host::TxnHostContext,
 		join::{Identity, rows::SideRows, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
@@ -291,7 +291,7 @@ fn unmatched_mapping(op: &JoinOperator, txn: &mut DeferredTransaction, left: u64
 	txn.get_join_row_numbers(op.operator, &[JoinOperator::unmatched_left_key(RowNumber(left))]).unwrap().remove(0)
 }
 
-fn fire(op: &mut JoinOperator, txn: &mut DeferredTransaction, due: DateTime) -> Option<TimedOutput> {
+fn fire(op: &mut JoinOperator, txn: &mut DeferredTransaction, due: DateTime) -> Option<OperatorOutput> {
 	let operator = op.operator;
 	let timer = Timer {
 		due,
@@ -439,7 +439,7 @@ impl FlowTransaction for CountingTxn {
 		&mut self,
 		sink: &mut dyn DurableSink,
 		timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		self.inner.run_durable_sink_timer(sink, timer)
 	}
 
@@ -1275,7 +1275,7 @@ fn apply_left(op: &mut JoinOperator, txn: &mut DeferredTransaction, diff: Diff) 
 		DateTime::default(),
 	);
 	let operator = op.operator;
-	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.to_vec()
+	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.iter().cloned().collect()
 }
 
 #[test]

@@ -240,7 +240,7 @@ use reifydb_flow::txn::FlowGet;
 use reifydb_flow_async::{
 	engine::output_watermark_hold::OutputWatermarkHold,
 	operator::{
-		HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
+		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
 	timer::Timer,
@@ -1357,20 +1357,20 @@ fn owed_seal_after_skip() -> (OwedSeal, OutputWatermarkHolds) {
 			OperatorCapability::STANDARD
 		}
 
-		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 			host.arm_timer(
 				at_millis(OWED_ROW_MS + OWED_SEAL_SPAN_MS + 1),
 				TimerKind::Seal,
 				&EncodedKey::new([1u8]),
 			)?;
-			Ok(Change::from_flow(OperatorId(1), change.version, Vec::<Diff>::new(), change.changed_at))
+			Ok(OperatorOutput::all(Vec::<Diff>::new(), change.changed_at))
 		}
 
 		fn on_timer(
 			&mut self,
 			_host: &mut dyn HostContext,
 			_timer: Timer,
-		) -> Result<Option<TimedOutput>, ValueError> {
+		) -> Result<Option<OperatorOutput>, ValueError> {
 			self.fired.fetch_add(1, Ordering::SeqCst);
 			Ok(None)
 		}
@@ -1477,16 +1477,16 @@ fn a_tick_fires_the_timer_a_skip_step_left_due() {
 			OperatorCapability::STANDARD
 		}
 
-		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 			host.arm_timer(at_millis(10_000), TimerKind::Seal, &EncodedKey::new([1u8]))?;
-			Ok(Change::from_flow(OperatorId(1), change.version, Vec::<Diff>::new(), change.changed_at))
+			Ok(OperatorOutput::all(Vec::<Diff>::new(), change.changed_at))
 		}
 
 		fn on_timer(
 			&mut self,
 			_host: &mut dyn HostContext,
 			_timer: Timer,
-		) -> Result<Option<TimedOutput>, ValueError> {
+		) -> Result<Option<OperatorOutput>, ValueError> {
 			self.fired.fetch_add(1, Ordering::SeqCst);
 			Ok(None)
 		}

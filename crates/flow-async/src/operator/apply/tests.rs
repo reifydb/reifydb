@@ -20,8 +20,8 @@ impl HostOperator for Stub {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 }
 
@@ -204,11 +204,15 @@ impl HostOperator for Probe {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		self.timers.fetch_add(1, Ordering::SeqCst);
 		Ok(None)
 	}
@@ -284,7 +288,7 @@ fn fire(
 	txn: &mut DeferredTransaction,
 	kind: TimerKind,
 	millis: i64,
-) -> Option<TimedOutput> {
+) -> Option<OperatorOutput> {
 	let mut host = TxnHostContext::with_forget(txn, OP, operator.forget());
 	operator.on_timer(
 		&mut host,
@@ -666,11 +670,11 @@ impl HostOperator for Recorder {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let mut seen = self.seen.lock().unwrap();
 		seen.calls += 1;
 		seen.diffs.extend(change.diffs.iter().cloned());
-		Ok(Change::from_flow(OP, change.version, Vec::new(), change.changed_at))
+		Ok(OperatorOutput::all(Vec::new(), change.changed_at))
 	}
 }
 
@@ -700,8 +704,8 @@ impl HostOperator for Reporter {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(Change::from_flow(OP, change.version, Vec::new(), change.changed_at))
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(OperatorOutput::all(Vec::new(), change.changed_at))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {

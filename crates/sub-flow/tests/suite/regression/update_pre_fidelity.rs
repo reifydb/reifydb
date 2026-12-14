@@ -638,7 +638,7 @@ mod source {
 		value::rows::{typed_column, typed_rows},
 	};
 	use reifydb_flow::operator::source::SourceOperator;
-	use reifydb_flow_async::operator::{HostOperator, host::HostContext};
+	use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 	use reifydb_test_harness::engine::TestEngine;
 	use reifydb_testing_flow::harness::Harness;
 	use reifydb_value::{
@@ -908,7 +908,7 @@ mod source {
 			}
 		}
 
-		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 			match self {
 				Op::Series(o) => o.apply(host, change),
 				Op::Table(o) => o.apply(host, change),

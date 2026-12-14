@@ -11,7 +11,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
-		context::{GuestContext, Windowed},
+		context::{GuestContext, Target, Windowed},
 		view::ChangeView,
 	},
 	row,
@@ -123,6 +123,7 @@ impl MountedOperator for EmitOpInsert {
 			},
 		];
 		ctx.emit_insert(
+			Target::All,
 			&rows,
 			&[RowNumber(1), RowNumber(2), RowNumber(3)],
 			&vec![ctx.batch_time(); (&[RowNumber(1), RowNumber(2), RowNumber(3)]).len()],
@@ -177,7 +178,7 @@ impl MountedOperator for EmitOpEmpty {
 	}
 	fn apply(&mut self, ctx: &mut impl GuestContext<Windowed>, _: impl ChangeView) -> Result<(), SdkError> {
 		let rows: [Bar; 0] = [];
-		ctx.emit_insert(&rows, &[], &[])
+		ctx.emit_insert(Target::All, &rows, &[], &[])
 	}
 }
 
@@ -205,6 +206,7 @@ impl MountedOperator for EmitOpUpdate {
 	}
 	fn apply(&mut self, ctx: &mut impl GuestContext<Windowed>, _: impl ChangeView) -> Result<(), SdkError> {
 		ctx.emit_update(
+			Target::All,
 			&[Bar {
 				mint: "PRE".to_string(),
 				timestamp: 10,
@@ -283,6 +285,7 @@ impl MountedOperator for EmitOpRemove {
 			},
 		];
 		ctx.emit_remove(
+			Target::All,
 			&rows,
 			&[RowNumber(1), RowNumber(2)],
 			&vec![ctx.batch_time(); (&[RowNumber(1), RowNumber(2)]).len()],
@@ -326,7 +329,7 @@ impl MountedOperator for EmitOpBig {
 			})
 			.collect();
 		let row_numbers: Vec<RowNumber> = (1..=100).map(RowNumber).collect();
-		ctx.emit_insert(&rows, &row_numbers, &vec![ctx.batch_time(); (&row_numbers).len()])
+		ctx.emit_insert(Target::All, &rows, &row_numbers, &vec![ctx.batch_time(); (&row_numbers).len()])
 	}
 }
 
@@ -388,6 +391,7 @@ impl MountedOperator for EmitOpOptU64 {
 			},
 		];
 		ctx.emit_insert(
+			Target::All,
 			&rows,
 			&[RowNumber(1), RowNumber(2), RowNumber(3), RowNumber(4)],
 			&vec![ctx.batch_time(); (&[RowNumber(1), RowNumber(2), RowNumber(3), RowNumber(4)]).len()],
@@ -457,6 +461,7 @@ impl MountedOperator for EmitOpOptStr {
 			},
 		];
 		ctx.emit_insert(
+			Target::All,
 			&rows,
 			&[RowNumber(1), RowNumber(2), RowNumber(3), RowNumber(4)],
 			&vec![ctx.batch_time(); (&[RowNumber(1), RowNumber(2), RowNumber(3), RowNumber(4)]).len()],
@@ -523,6 +528,7 @@ impl MountedOperator for EmitOpOptBlob {
 			},
 		];
 		ctx.emit_insert(
+			Target::All,
 			&rows,
 			&[RowNumber(1), RowNumber(2), RowNumber(3)],
 			&vec![ctx.batch_time(); (&[RowNumber(1), RowNumber(2), RowNumber(3)]).len()],

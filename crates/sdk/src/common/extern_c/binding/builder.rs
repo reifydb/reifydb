@@ -20,15 +20,17 @@ pub struct EmittedRows<'r> {
 pub struct RowEmitter<'a> {
 	ctx: *mut c_void,
 	callbacks: BuilderCallbacks,
+	target: u32,
 	_phantom: PhantomData<&'a mut ()>,
 }
 
 impl<'a> RowEmitter<'a> {
-	pub fn new(ctx: *mut c_void, callbacks: BuilderCallbacks) -> Self {
+	pub fn new(ctx: *mut c_void, callbacks: BuilderCallbacks, target: u32) -> Self {
 		assert!(!ctx.is_null(), "context pointer must not be null");
 		Self {
 			ctx,
 			callbacks,
+			target,
 			_phantom: PhantomData,
 		}
 	}
@@ -82,6 +84,7 @@ impl<'a> RowEmitter<'a> {
 		let code = unsafe {
 			(self.callbacks.emit_diff)(
 				kind,
+				self.target,
 				pre.handle,
 				base(&pre.row_numbers),
 				base(&pre.times),

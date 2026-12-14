@@ -13,5 +13,6 @@ pub mod chaos;
 pub mod in_process;
 pub mod laid;
 pub mod last_value;
+pub mod output;
 pub mod rolling_model;
 pub mod state_store;

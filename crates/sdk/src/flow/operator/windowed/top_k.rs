@@ -37,7 +37,7 @@ use crate::{
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
 		column::{operator::OperatorColumn, row::OutputRows},
-		context::{GuestContext, Windowed},
+		context::{GuestContext, Target, Windowed},
 		timer::Timer,
 		view::ChangeView,
 		windowed::{
@@ -235,10 +235,11 @@ where
 		}
 		let row_numbers: Vec<RowNumber> = inserts.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = inserts.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_insert(inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_insert(Target::All, inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		let row_numbers: Vec<RowNumber> = updates.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = updates.iter().map(|(_, time, ..)| *time).collect();
 		ctx.emit_update(
+			Target::All,
 			updates.iter().map(|(_, _, prior, _)| prior),
 			updates.iter().map(|(.., new)| new),
 			&row_numbers,
@@ -247,7 +248,7 @@ where
 		)?;
 		let row_numbers: Vec<RowNumber> = removes.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = removes.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_remove(removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_remove(Target::All, removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		Ok(())
 	}
 }

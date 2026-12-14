@@ -7,7 +7,7 @@ use reifydb_flow::operator::extend::ExtendOperator;
 use reifydb_value::error::ValueError;
 
 use crate::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	host::{HostContext, HostFind},
 };
 
@@ -20,8 +20,8 @@ impl HostOperator for ExtendOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		self.apply(&mut HostFind(host), change)
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(self.apply(&mut HostFind(host), change)?.into())
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

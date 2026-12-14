@@ -56,6 +56,10 @@ use crate::{
 	},
 };
 
+const T0: i64 = 1_000_000_000_000;
+
+const HOUR: i64 = 3_600 * 1_000_000_000;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -280,8 +284,6 @@ fn a_cold_registry_seeds_past_every_durable_id_and_never_clobbers() {
 #[test]
 fn a_row_updated_after_its_number_was_given_up_still_expires() {
 	// The created_at cache says which rows are stored, so a number left in it gets no expiry and stays forever.
-	const T0: i64 = 1_000_000_000_000;
-	const HOUR: i64 = 3_600 * 1_000_000_000;
 	let later = T0 + HOUR / 2;
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();

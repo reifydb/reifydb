@@ -37,7 +37,7 @@ use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransa
 use crate::{
 	engine::{FlowEngineInner, timers::timers_per_dispatch::TimersPerDispatch},
 	operator::{
-		HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
+		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
 	timer::{Timer, TimerDue, wheel::TimerWheel},
@@ -68,11 +68,15 @@ impl HostOperator for TimerProbe {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		if self.fails {
 			return Err(ValueError(Box::new(Diagnostic {
 				code: "TEST_TIMER_HANDLER_FAILED".to_string(),
@@ -198,11 +202,15 @@ impl HostOperator for RecordingProbe {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		self.fired.lock().unwrap().push((self.id, timer.due.to_millis(), timer.kind, timer.key.to_vec()));
 		Ok(None)
 	}
@@ -273,11 +281,15 @@ impl HostOperator for BatchingProbe {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		self.runs.lock().unwrap().push((false, vec![(self.id, timer.due.to_millis(), timer.kind)]));
 		Ok(None)
 	}
@@ -290,7 +302,7 @@ impl HostOperator for BatchingProbe {
 		&mut self,
 		_host: &mut dyn HostContext,
 		timers: Vec<Timer>,
-	) -> Result<Vec<Option<TimedOutput>>, ValueError> {
+	) -> Result<Vec<Option<OperatorOutput>>, ValueError> {
 		let run = timers.iter().map(|timer| (self.id, timer.due.to_millis(), timer.kind)).collect();
 		self.runs.lock().unwrap().push((true, run));
 		Ok(timers.iter().map(|_| None).collect())

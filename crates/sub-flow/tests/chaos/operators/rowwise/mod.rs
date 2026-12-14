@@ -13,7 +13,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	operator::{extend::ExtendOperator, filter::FilterOperator, map::MapOperator},
 };
-use reifydb_flow_async::operator::{HostOperator, host::HostContext};
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing_chaos::{
@@ -163,7 +163,7 @@ impl HostOperator for Rowwise {
 		}
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		match self {
 			Rowwise::Filter(op) => HostOperator::apply(op, host, change),
 			Rowwise::Map(op) => HostOperator::apply(op, host, change),

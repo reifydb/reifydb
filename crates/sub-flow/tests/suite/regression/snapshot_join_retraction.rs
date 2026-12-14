@@ -23,7 +23,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput, TargetedDiffs,
 	host::TxnHostContext,
 	join::operator::{JoinOperator, JoinSideConfig},
 };
@@ -155,6 +155,14 @@ fn right_value(layout: &RowLayout, rows: &[Row]) -> i64 {
 	}
 }
 
+fn all_diffs(output: &OperatorOutput) -> &[Diff] {
+	// A join has one output stream, so a per-member output here must fail the test.
+	match &output.diffs {
+		TargetedDiffs::All(diffs) => diffs.as_slice(),
+		TargetedDiffs::PerMember(members) => panic!("a join emitted to {} members", members.len()),
+	}
+}
+
 #[test]
 fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 	// The whole point of the ledger. The right side moves 10 -> 20 between the left row's insert
@@ -186,7 +194,7 @@ fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 			post,
 			..
 		},
-	] = inserted.diffs.as_slice()
+	] = all_diffs(&inserted)
 	else {
 		panic!("a matched left insert must emit exactly one insert, got {:?}", inserted.diffs);
 	};
@@ -217,7 +225,7 @@ fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 			post,
 			..
 		},
-	] = updated.diffs.as_slice()
+	] = all_diffs(&updated)
 	else {
 		panic!("a left update under an unchanged key must emit one update, got {:?}", updated.diffs);
 	};
@@ -302,7 +310,7 @@ fn a_left_update_against_an_unchanged_slot_still_reports_both_sides() {
 			post,
 			..
 		},
-	] = updated.diffs.as_slice()
+	] = all_diffs(&updated)
 	else {
 		panic!("a left update must emit one update, got {:?}", updated.diffs);
 	};

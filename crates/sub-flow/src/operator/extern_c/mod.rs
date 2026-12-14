@@ -31,13 +31,15 @@ use reifydb_extension::{
 	},
 };
 use reifydb_flow_async::{
-	operator::{HostOperator, TimedOutput, apply::declared_layout, host::HostContext},
+	operator::{
+		EmittedDiffs, HostOperator, OperatorOutput, TargetedDiffs, apply::declared_layout, host::HostContext,
+	},
 	timer::Timer,
 };
 use reifydb_sdk::{
 	common::extern_c::wire::{
 		buffer::ExternCBuffer,
-		callbacks::builder::EmitDiffKind,
+		callbacks::builder::{EMIT_TARGET_ALL, EmitDiffKind},
 		status::{EXTERN_C_OK, EXTERN_C_SAMPLE_NO_DATA},
 	},
 	error::SdkError,
@@ -199,7 +201,7 @@ impl HostOperator for ExternCOperatorHandle {
 		input_diff_count = change.diffs.len(),
 		output_diff_count = field::Empty
 	))]
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		self.resolve_shapes(host)?;
 		let Some(shapes) = self.input.as_mut() else {
 			return internal_err!("extern-C operator {} has no input layout", self.operator_id.0);
@@ -236,15 +238,15 @@ impl HostOperator for ExternCOperatorHandle {
 		}
 
 		let diffs = self.drain_emitted_diffs(at)?;
-		Span::current().record("output_diff_count", diffs.len());
-		Ok(Change::from_flow(self.operator_id, change.version, diffs, change.changed_at))
+		Span::current().record("output_diff_count", diffs.diff_count());
+		Ok(OperatorOutput::targeted(diffs, change.changed_at))
 	}
 
 	#[instrument(name = "flow::extern_c::on_timer", level = "trace", skip_all, fields(
 		operator_id = self.operator_id.0,
 		output_diff_count = field::Empty
 	))]
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		self.resolve_shapes(host)?;
 		let key = timer.key.as_ref();
 
@@ -284,11 +286,11 @@ impl HostOperator for ExternCOperatorHandle {
 		}
 
 		let diffs = self.drain_emitted_diffs(at)?;
-		Span::current().record("output_diff_count", diffs.len());
+		Span::current().record("output_diff_count", diffs.diff_count());
 		if diffs.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(TimedOutput::new(diffs, timer.due)))
+		Ok(Some(OperatorOutput::targeted(diffs, timer.due)))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {
@@ -371,10 +373,10 @@ impl ExternCOperatorHandle {
 		self.output.as_ref().map_or(ExternCBuffer::empty(), OutputShape::buffer)
 	}
 
-	fn drain_emitted_diffs(&self, at: DateTime) -> Result<Diffs, ValueError> {
+	fn drain_emitted_diffs(&self, at: DateTime) -> Result<TargetedDiffs, ValueError> {
 		let emitted = self.builder_registry.drain();
 		if emitted.is_empty() {
-			return Ok(Diffs::new());
+			return Ok(TargetedDiffs::All(Diffs::new()));
 		}
 		let Some(output) = self.output.as_ref() else {
 			return internal_err!(
@@ -382,7 +384,24 @@ impl ExternCOperatorHandle {
 				self.operator_id.0
 			);
 		};
-		emitted.into_iter().map(|diff| emitted_diff(output, diff, at)).collect()
+		let mut diffs = EmittedDiffs::default();
+		for diff in emitted {
+			let list = match diff.target {
+				EMIT_TARGET_ALL => diffs.all(),
+				member => match u8::try_from(member) {
+					Ok(member) => diffs.member(member),
+					Err(_) => {
+						return internal_err!(
+							"extern-C operator {} emitted to member {} which is out of range",
+							self.operator_id.0,
+							member
+						);
+					}
+				},
+			};
+			list.push(emitted_diff(output, diff, at)?);
+		}
+		diffs.take(self.operator_id)
 	}
 
 	#[inline]

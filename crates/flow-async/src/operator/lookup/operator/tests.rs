@@ -250,7 +250,7 @@ fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> Vec<Row> {
 
 fn run(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
 	let change = Change::from_flow(OperatorId(LEFT), ChangeVersion::from(source), vec![diff], DateTime::default());
-	op.apply(&mut TxnHostContext::new(txn, OperatorId(OP)), change).unwrap().diffs.to_vec()
+	op.apply(&mut TxnHostContext::new(txn, OperatorId(OP)), change).unwrap().diffs.iter().cloned().collect()
 }
 
 fn commit(engine: &TestEngine, txn: &mut DeferredTransaction) {
@@ -913,7 +913,7 @@ fn right_rows(key: &str) -> Vec<Row> {
 fn run_right(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
 	let change = Change::from_flow(OperatorId(RIGHT), ChangeVersion::from(source), vec![diff], DateTime::default());
 	let mut host = TxnHostContext::new(txn, OperatorId(OP));
-	op.apply(&mut host, change).unwrap().diffs.to_vec()
+	op.apply(&mut host, change).unwrap().diffs.iter().cloned().collect()
 }
 
 #[test]
@@ -1067,7 +1067,7 @@ fn delayed(table: &Table, delay: Duration) -> LookupOperator {
 
 fn tick(op: &mut LookupOperator, txn: &mut DeferredTransaction) -> Vec<Diff> {
 	let mut host = TxnHostContext::new(txn, OperatorId(OP));
-	op.on_tick(&mut host).unwrap().map_or_else(Vec::new, |change| change.diffs.to_vec())
+	op.on_tick(&mut host).unwrap().map_or_else(Vec::new, |change| change.diffs.iter().cloned().collect())
 }
 
 #[test]

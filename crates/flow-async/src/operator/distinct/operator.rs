@@ -39,7 +39,7 @@ use tracing::instrument;
 use crate::{
 	error::FlowAsyncError,
 	operator::{
-		DERIVED_SYSTEM_COLUMNS, HostOperator,
+		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
 		distinct::{
 			process::Side,
 			state::{DistinctEntry, DistinctLayout, DistinctState, SerializedRow},
@@ -309,7 +309,7 @@ impl HostOperator for DistinctOperator {
 		}))
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let (layout, change) = match &self.plan.input_layout {
 			Some(input) => decode_change(host, input, change)?,
 			None if change.diffs.is_empty() => (RowLayout::empty(), change),
@@ -389,7 +389,7 @@ impl HostOperator for DistinctOperator {
 		if output.is_none() && !result.is_empty() {
 			return internal_err!("rows from distinct {} have no output layout", operator_id.0);
 		}
-		Ok(Change::from_flow(operator_id, change.version, result, change.changed_at))
+		Ok(OperatorOutput::all(result, change.changed_at))
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

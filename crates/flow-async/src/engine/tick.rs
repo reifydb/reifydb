@@ -67,16 +67,10 @@ impl FlowEngineInner {
 			let Some(result) = operator.on_tick(&mut host)? else {
 				continue;
 			};
-			if result.diffs.is_empty() {
-				continue;
-			}
-			let combined = result.into_change(*operator_id, version);
 			let Some(node) = flow.get_operator(operator_id) else {
 				continue;
 			};
-			for child_id in &node.outputs {
-				pending.entry(*child_id).or_default().push(combined.clone());
-			}
+			result.fan_out(*operator_id, version, &node.outputs, &mut pending)?;
 		}
 		if !pending.is_empty() {
 			self.run_topology(txn, flow, pending, topo)?;

@@ -32,7 +32,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	host::HostContext,
 	state_access::{get, remove, set},
 };
@@ -169,7 +169,7 @@ impl HostOperator for GateOperator {
 		None
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let Some(input) = self.input_layout.clone() else {
 			return internal_err!("gate {} has no input layout", self.operator.0);
 		};
@@ -195,7 +195,7 @@ impl HostOperator for GateOperator {
 				} => self.apply_gate_remove(host, &layout, &pre, &mut result)?,
 			}
 		}
-		Ok(Change::from_flow(self.operator, change.version, result, change.changed_at))
+		Ok(OperatorOutput::all(result, change.changed_at))
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

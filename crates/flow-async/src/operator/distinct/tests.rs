@@ -189,7 +189,7 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 	let Some(Diff::Insert {
 		post,
 		..
-	}) = first.diffs.first()
+	}) = first.diffs.iter().next()
 	else {
 		panic!("the first sighting of a value must be an insert");
 	};
@@ -212,7 +212,7 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 	op = make_op(6, &engine);
 
 	let second = op.apply(&mut host(&mut txn, operator), build_insert(42, 2)).unwrap();
-	let Some(diff) = second.diffs.first() else {
+	let Some(diff) = second.diffs.iter().next() else {
 		panic!("a value the operator has forgotten must be republished, not swallowed");
 	};
 	let Diff::Update {
@@ -324,7 +324,7 @@ fn a_none_in_an_any_key_retracts_in_a_batch_whose_other_values_differ() {
 	let out = op.apply(&mut host(&mut txn, operator), any_change(vec![(Value::none(), 2)], true)).unwrap();
 
 	assert!(
-		matches!(out.diffs.as_slice(), [Diff::Remove { .. }]),
+		matches!(out.diffs.iter().collect::<Vec<_>>().as_slice(), [Diff::Remove { .. }]),
 		"the none row must be retracted, got {:?}",
 		out.diffs
 	);

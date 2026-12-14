@@ -21,7 +21,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
-		context::{ClassState, GuestContext, Unmanaged},
+		context::{ClassState, GuestContext, Target, Unmanaged},
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
@@ -126,6 +126,7 @@ impl UnmanagedOperator for Alarm {
 
 		let (row_number, _is_new) = ctx.get_or_create_row_numbers(group, &[key])?.remove(0);
 		ctx.emit_insert(
+			Target::All,
 			&[AlarmRow {
 				g,
 				fired_at,
@@ -340,6 +341,7 @@ impl UnmanagedOperator for Snooze {
 		let row_key = EncodedKey::new(timer.due.to_millis().to_be_bytes());
 		let (row_number, _is_new) = ctx.get_or_create_row_numbers(group, &[row_key])?.remove(0);
 		ctx.emit_insert(
+			Target::All,
 			&[AlarmRow {
 				g,
 				fired_at,

@@ -14,7 +14,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	aggregation::operator::AggregateOperator,
 	host::TxnHostContext,
 	window::operator::{WindowConfig, WindowOperator},
@@ -69,12 +69,12 @@ fn keyed_by(key: (String, FieldType, Vec<Value>)) -> (RowLayout, Change) {
 	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
 }
 
-fn apply(engine: &TestEngine, operator: &mut dyn HostOperator, change: Change) -> Result<Change, ValueError> {
+fn apply(engine: &TestEngine, operator: &mut dyn HostOperator, change: Change) -> Result<OperatorOutput, ValueError> {
 	let mut txn = engine.flow_txn().deferred();
 	operator.apply(&mut TxnHostContext::new(&mut txn, SUBJECT), change)
 }
 
-fn refusal(result: Result<Change, ValueError>) -> Option<String> {
+fn refusal(result: Result<OperatorOutput, ValueError>) -> Option<String> {
 	match result {
 		Ok(output) => Some(format!("built groups from a digest key: {:?}", output.diffs)),
 		Err(err) => {

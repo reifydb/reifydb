@@ -57,7 +57,7 @@ use reifydb_value::{
 use super::*;
 use crate::{
 	operator::{
-		TimedOutput,
+		OperatorOutput,
 		sink::{DurableSink, row_ttl::RowTtl},
 	},
 	timer::Timer,
@@ -260,7 +260,7 @@ fn fire(
 	op: &mut SinkRingBufferViewOperator,
 	partition_values: &[Value],
 	at: i64,
-) -> Option<TimedOutput> {
+) -> Option<OperatorOutput> {
 	let mut txn = deferred_txn(engine);
 	let key = op.row_ttl.as_ref().map_or_else(
 		|| EncodedKey::new(Vec::new()),

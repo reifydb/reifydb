@@ -23,7 +23,7 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 };
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, TimedOutput, apply::declared_layout, host::HostContext},
+	operator::{BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext},
 	timer::Timer,
 };
 use reifydb_runtime::fatal::{
@@ -218,8 +218,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 		Ok(())
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let version = change.version;
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let changed_at = change.changed_at;
 		let empty = RowLayout::empty();
 		let layout = match self.input.as_ref() {
@@ -244,11 +243,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 			run_or_abort(self.operator, "apply", || logic.apply(&mut ctx, view));
 		}
 		check_emitted::<C>(&ctx.take_emitted())?;
-		let diffs = ctx.take_diffs();
-		Ok(Change::from_flow(self.operator, version, diffs, changed_at))
+		let diffs = ctx.take_diffs()?;
+		Ok(OperatorOutput::targeted(diffs, changed_at))
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		let due = timer.due;
 		let mut ctx = InProcessContext::new(host, self.operator, self.output_columns);
 		{
@@ -265,11 +264,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 			});
 		}
 		check_emitted::<C>(&ctx.take_emitted())?;
-		let diffs = ctx.take_diffs();
+		let diffs = ctx.take_diffs()?;
 		if diffs.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(TimedOutput::new(diffs, due)))
+		Ok(Some(OperatorOutput::targeted(diffs, due)))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {

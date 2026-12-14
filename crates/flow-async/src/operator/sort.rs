@@ -6,7 +6,7 @@ use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::O
 use reifydb_flow::operator::sort::SortOperator;
 use reifydb_value::error::ValueError;
 
-use crate::operator::{HostOperator, host::HostContext};
+use crate::operator::{HostOperator, OperatorOutput, host::HostContext};
 
 impl HostOperator for SortOperator {
 	fn id(&self) -> OperatorId {
@@ -17,8 +17,8 @@ impl HostOperator for SortOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(SortOperator::apply(self, change))
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(SortOperator::apply(self, change).into())
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

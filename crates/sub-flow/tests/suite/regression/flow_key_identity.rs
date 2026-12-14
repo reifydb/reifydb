@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	distinct::operator::DistinctOperator,
 	host::TxnHostContext,
 	join::operator::{JoinOperator, JoinSideConfig},
@@ -113,7 +113,7 @@ fn distinct(engine: &TestEngine, layout: &RowLayout) -> DistinctOperator {
 	.expect("the distinct operator must build")
 }
 
-fn inserted_rows(output: &Change) -> usize {
+fn inserted_rows(output: &OperatorOutput) -> usize {
 	output.diffs
 		.iter()
 		.map(|diff| match diff {

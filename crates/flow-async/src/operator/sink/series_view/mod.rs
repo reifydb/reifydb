@@ -45,7 +45,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use super::{DurableSink, decoded_input, row_ttl::RowTtl};
-use crate::{operator::TimedOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
 
 pub struct SinkSeriesViewOperator {
 	operator: OperatorId,
@@ -240,7 +240,11 @@ impl DurableSink for SinkSeriesViewOperator {
 		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
 	}
 
-	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		txn: &mut DeferredTransaction,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		let Some(row_ttl) = &self.row_ttl else {
 			return Ok(None);
 		};

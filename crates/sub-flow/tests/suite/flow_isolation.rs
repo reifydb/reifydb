@@ -18,7 +18,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
-		context::{ClassState, GuestContext, Unmanaged},
+		context::{ClassState, GuestContext, Target, Unmanaged},
 		view::{ChangeView, ColumnsView, DiffView},
 	},
 	row,
@@ -79,6 +79,7 @@ impl UnmanagedOperator for SlowCounter {
 		let total = ctx.state().get::<i64>(std::slice::from_ref(&key))?.pop().flatten().unwrap_or(0) + seen;
 		ctx.state().set(&[(key.clone(), total)])?;
 		ctx.emit_insert(
+			Target::All,
 			&[CountRow {
 				seen: total,
 			}],

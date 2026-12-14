@@ -18,7 +18,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::operator::{HostOperator, host::HostContext, state_access::RowNumberReserve};
+use crate::operator::{HostOperator, OperatorOutput, host::HostContext, state_access::RowNumberReserve};
 
 const APART_FROM_SOURCE_NUMBERS: u64 = 1 << 63;
 
@@ -122,7 +122,7 @@ impl HostOperator for ChangesOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let mut reserve = RowNumberReserve::default();
 		let mut diffs = Vec::with_capacity(change.diffs.len());
 		for diff in change.diffs {
@@ -172,7 +172,7 @@ impl HostOperator for ChangesOperator {
 			}
 		}
 		reserve.commit(host)?;
-		Ok(Change::from_flow(self.operator, change.version, diffs, change.changed_at))
+		Ok(OperatorOutput::all(diffs, change.changed_at))
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

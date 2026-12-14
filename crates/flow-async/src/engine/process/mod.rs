@@ -228,15 +228,9 @@ impl FlowEngineInner {
 			})?;
 			txn.set_batch_time(at);
 
-			let combined_output = self.dispatch_node(txn, flow.id, &operator, inbox)?;
+			let (version, output) = self.dispatch_node(txn, flow.id, &operator, inbox)?;
 			nodes_processed += 1;
-			if combined_output.diffs.is_empty() {
-				continue;
-			}
-
-			for child_id in &operator.outputs {
-				pending.entry(*child_id).or_default().push(combined_output.clone());
-			}
+			output.fan_out(operator.id, version, &operator.outputs, &mut pending)?;
 		}
 		Ok(nodes_processed)
 	}

@@ -55,7 +55,7 @@ pub mod substrate;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	operator::{TimedOutput, metrics::ReadTotals, sink::DurableSink},
+	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{read::flow_merge_pending_iterator, substrate::FlowSubstrate},
 };
@@ -237,7 +237,7 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		&mut self,
 		sink: &mut dyn DurableSink,
 		timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError>;
+	) -> Result<Option<OperatorOutput>, ValueError>;
 
 	fn storage_get_many(&mut self, keys: &[EncodedKey]) -> Result<Vec<Option<EncodedBytes>>, ValueError>;
 

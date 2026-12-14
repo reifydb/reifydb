@@ -25,7 +25,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
-		context::{GuestContext, Unmanaged},
+		context::{GuestContext, Target, Unmanaged},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -297,6 +297,7 @@ impl UnmanagedOperator for SymIds {
 				let (row_number, _) =
 					ctx.get_or_create_row_numbers(GroupId::of(&key), &[key])?.remove(0);
 				ctx.emit_insert(
+					Target::All,
 					&[SymIdRow {
 						id,
 						sym,

@@ -6,7 +6,7 @@ use reifydb_flow::operator::sink::table::TableSink;
 use reifydb_value::error::ValueError;
 
 use super::{DurableSink, decoded_input, row_ttl::RowTtl};
-use crate::{operator::TimedOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
 
 impl DurableSink for TableSink {
 	fn id(&self) -> OperatorId {
@@ -65,7 +65,11 @@ impl DurableSink for SinkTableViewOperator {
 		Ok(Change::from_flow(self.sink.id(), version, Vec::new(), changed_at))
 	}
 
-	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		txn: &mut DeferredTransaction,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		let outcome = self.row_ttl.on_timer(txn, &timer)?;
 		self.sink.forget_rows(&outcome.rows);
 		if let Some(partition) = outcome.emptied {

@@ -17,7 +17,7 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
 
 use crate::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	host::HostContext,
 	take::{TakeInput, TakeOperator, TakeRows},
 };
@@ -35,7 +35,7 @@ impl HostOperator for TakeOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let (layout, change) = match &self.plan.input_layout {
 			Some(input) => decode_change(host, input, change)?,
 			None if change.diffs.is_empty() => (RowLayout::empty(), change),
@@ -46,7 +46,6 @@ impl HostOperator for TakeOperator {
 		let mut rows = TakeRows::of(&state);
 
 		let mut outputs = Vec::new();
-		let version = change.version;
 
 		for diff in change.diffs {
 			let output = match diff {
@@ -95,7 +94,7 @@ impl HostOperator for TakeOperator {
 		if output_layout.is_none() && !output_diffs.is_empty() {
 			return internal_err!("rows from take {} have no output layout", self.plan.operator.0);
 		}
-		Ok(Change::from_flow(self.plan.operator, version, output_diffs, change.changed_at))
+		Ok(OperatorOutput::all(output_diffs, change.changed_at))
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

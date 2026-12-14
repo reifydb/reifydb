@@ -3,6 +3,8 @@
 
 use core::ffi::c_void;
 
+pub const EMIT_TARGET_ALL: u32 = u32::MAX;
+
 pub type RowArenaHandle = c_void;
 
 #[repr(u8)]
@@ -26,6 +28,7 @@ pub struct BuilderCallbacks {
 
 	pub emit_diff: unsafe extern "C" fn(
 		kind: EmitDiffKind,
+		target: u32,
 		pre: *mut RowArenaHandle,
 		pre_row_numbers: *const u64,
 		pre_times: *const i64,

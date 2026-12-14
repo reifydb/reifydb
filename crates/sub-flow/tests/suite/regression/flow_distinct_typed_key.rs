@@ -16,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
-	HostOperator,
+	HostOperator, OperatorOutput,
 	distinct::operator::DistinctOperator,
 	host::TxnHostContext,
 	join::operator::{JoinOperator, JoinSideConfig},
@@ -168,7 +168,7 @@ fn apply_distinct(
 	layout: &RowLayout,
 	expressions: Vec<Expression>,
 	diffs: Vec<Vec<Diff>>,
-) -> Result<Vec<Change>, ValueError> {
+) -> Result<Vec<OperatorOutput>, ValueError> {
 	let mut operator = distinct(engine, layout, expressions);
 	let mut txn = engine.flow_txn().deferred();
 	let mut outputs = Vec::new();
@@ -179,7 +179,7 @@ fn apply_distinct(
 	Ok(outputs)
 }
 
-fn inserted_rows(output: &Change) -> usize {
+fn inserted_rows(output: &OperatorOutput) -> usize {
 	output.diffs
 		.iter()
 		.map(|diff| match diff {
@@ -250,12 +250,12 @@ fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_
 	)
 	.expect("applies");
 
-	let retraction = &outputs[1].diffs;
+	let retraction: Vec<&Diff> = outputs[1].diffs.iter().collect();
 	assert_eq!(retraction.len(), 1, "exactly one diff for one retracted row: {retraction:?}");
 	let Diff::Remove {
 		pre,
 		..
-	} = &retraction[0]
+	} = retraction[0]
 	else {
 		panic!("retracting the only row under its key must remove it: {retraction:?}");
 	};

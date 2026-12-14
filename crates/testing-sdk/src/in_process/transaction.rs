@@ -25,7 +25,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
-	operator::{TimedOutput, sink::DurableSink},
+	operator::{OperatorOutput, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{FlowTransaction, dictionary::DictionaryExtension, pending_get, substrate::FlowSubstrate},
 };
@@ -161,7 +161,7 @@ impl FlowTransaction for TestFlowTransaction {
 		&mut self,
 		_sink: &mut dyn DurableSink,
 		_timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		panic!("not supported by the test transaction: run_durable_sink_timer")
 	}
 

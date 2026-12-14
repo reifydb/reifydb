@@ -50,7 +50,7 @@ use reifydb_sdk::flow::operator::mount::mount;
 use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::{forget_pass::StateFootprint, subject::Subject};
-use reifydb_testing_sdk::laid::assert_change_declared_optional;
+use reifydb_testing_sdk::{laid::assert_change_declared_optional, output::single_change};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
@@ -292,10 +292,11 @@ impl<O: HostOperator> Harness<O> {
 		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
 		self.assert_input_declared_optional(&change);
 		let operator = self.operator.id();
+		let version = change.version;
 		let mut txn = self.begin(at);
 		let out = {
 			let mut host = TxnHostContext::new(&mut txn, operator);
-			self.operator.apply(&mut host, change)?
+			single_change(self.operator.apply(&mut host, change)?, operator, version)?
 		};
 		self.end(txn);
 		self.assert_output_declared_optional(&out)?;
@@ -312,8 +313,9 @@ impl<O: HostOperator> Harness<O> {
 		for change in changes {
 			txn.set_batch_time(Some(batch_time_of(self.input_layout.as_ref(), &change)?));
 			self.assert_input_declared_optional(&change);
+			let version = change.version;
 			let mut host = TxnHostContext::new(&mut txn, operator);
-			let out = self.operator.apply(&mut host, change)?;
+			let out = single_change(self.operator.apply(&mut host, change)?, operator, version)?;
 			self.assert_output_declared_optional(&out)?;
 			outs.push(out);
 		}
@@ -341,7 +343,9 @@ impl<O: HostOperator> Harness<O> {
 			let mut host = TxnHostContext::new(&mut txn, operator);
 			self.operator.on_timer(&mut host, timer)?
 		};
-		let out = out.map(|output| output.into_change(operator, ChangeVersion::from(txn.version())));
+		let out = out
+			.map(|output| single_change(output, operator, ChangeVersion::from(txn.version())))
+			.transpose()?;
 		self.end(txn);
 		Ok(out)
 	}
@@ -371,10 +375,9 @@ impl<O: HostOperator> Harness<O> {
 					let mut host = TxnHostContext::new(&mut txn, operator);
 					let outputs = self.operator.on_timers(&mut host, run)?;
 					let version = ChangeVersion::from(txn.version());
-					emitted.extend(outputs
-						.into_iter()
-						.flatten()
-						.map(|output| output.into_change(operator, version)));
+					for output in outputs.into_iter().flatten() {
+						emitted.push(single_change(output, operator, version)?);
+					}
 					continue;
 				}
 				for timer in run {
@@ -382,8 +385,11 @@ impl<O: HostOperator> Harness<O> {
 					let mut host = TxnHostContext::new(&mut txn, operator);
 					let output = self.operator.on_timer(&mut host, timer)?;
 					if let Some(output) = output {
-						emitted.push(output
-							.into_change(operator, ChangeVersion::from(txn.version())));
+						emitted.push(single_change(
+							output,
+							operator,
+							ChangeVersion::from(txn.version()),
+						)?);
 					}
 				}
 			}

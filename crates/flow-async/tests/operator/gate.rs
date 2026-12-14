@@ -12,7 +12,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_flow::context::FlowContext;
-use reifydb_flow_async::operator::{HostOperator, gate::GateOperator, host::TxnHostContext};
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, gate::GateOperator, host::TxnHostContext};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{
@@ -54,13 +54,13 @@ fn insert(rows: Vec<Row>) -> Change {
 	)
 }
 
-fn apply(gate: &mut GateOperator, change: Change) -> Result<Change, ValueError> {
+fn apply(gate: &mut GateOperator, change: Change) -> Result<OperatorOutput, ValueError> {
 	let mut txn = TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0)));
 	let mut host = TxnHostContext::new(&mut txn, GATE);
 	gate.apply(&mut host, change)
 }
 
-fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
+fn inserted(layout: &RowLayout, change: &OperatorOutput, column: &str) -> Vec<String> {
 	change.diffs
 		.iter()
 		.flat_map(|diff| match diff {

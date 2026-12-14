@@ -15,7 +15,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::{
-		TimedOutput,
+		OperatorOutput,
 		sink::{
 			DurableSink, decoded_input,
 			ringbuffer_view::{SinkRingBufferViewOperator, codec::sequence_ordered_runs},
@@ -120,7 +120,11 @@ impl DurableSink for SinkRingBufferViewOperator {
 		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
 	}
 
-	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		txn: &mut DeferredTransaction,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		let Some(row_ttl) = &self.row_ttl else {
 			return Ok(None);
 		};
@@ -128,7 +132,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 			return Ok(None);
 		};
 		if self.cut_due(txn, cut)? {
-			return Ok(Some(TimedOutput::new(Diffs::new(), timer.due)));
+			return Ok(Some(OperatorOutput::all(Diffs::new(), timer.due)));
 		}
 		Ok(None)
 	}

@@ -24,7 +24,7 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 };
 use reifydb_flow::operator::source::decode_change;
-use reifydb_flow_async::operator::{HostOperator, host::HostContext};
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 use reifydb_macro::operator_state;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
@@ -154,7 +154,7 @@ impl HostOperator for EphemeralSinkSubscriptionOperator {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let empty = RowLayout::empty();
 		let input = match &self.input_layout {
 			Some(layout) => layout,
@@ -187,7 +187,7 @@ impl HostOperator for EphemeralSinkSubscriptionOperator {
 			}
 		}
 
-		Ok(Change::from_flow(plan.operator, change.version, Vec::new(), change.changed_at))
+		Ok(OperatorOutput::all(Vec::new(), change.changed_at))
 	}
 }
 

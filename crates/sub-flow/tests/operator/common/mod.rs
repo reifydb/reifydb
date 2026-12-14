@@ -14,7 +14,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		NostateOperator, OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
-		context::{ClassState, GuestContext, Nostate, Unmanaged},
+		context::{ClassState, GuestContext, Nostate, Target, Unmanaged},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -134,7 +134,7 @@ impl UnmanagedOperator for ParityWindow {
 			})
 			.collect();
 		let row_numbers: Vec<RowNumber> = emissions.iter().map(|(s, _)| RowNumber((*s as u64) + 1)).collect();
-		ctx.emit_insert(&rows, &row_numbers, &vec![ctx.batch_time(); (&row_numbers).len()])
+		ctx.emit_insert(Target::All, &rows, &row_numbers, &vec![ctx.batch_time(); (&row_numbers).len()])
 	}
 }
 
@@ -171,6 +171,7 @@ impl NostateOperator for RowNumberProbe {
 		let key = EncodedKey::new(b"fixed-window-key");
 		let (rn, is_new) = ctx.get_or_create_row_numbers(GroupId::ROOT, &[key])?.remove(0);
 		ctx.emit_insert(
+			Target::All,
 			&[ProbeRow {
 				row_number: rn.0 as i64,
 				is_new: i64::from(is_new),

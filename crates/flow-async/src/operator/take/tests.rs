@@ -69,7 +69,7 @@ fn feed(op: &mut TakeOperator, txn: &mut DeferredTransaction, cols: Vec<Row>) ->
 		vec![Diff::insert(cols)],
 		DateTime::from_nanos(0),
 	);
-	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.to_vec()
+	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.iter().cloned().collect()
 }
 
 fn row_number(value: Value) -> u64 {

@@ -5,6 +5,7 @@ use std::{collections::HashMap, iter};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
+	common::ChangeVersion,
 	flow::{dag::FlowDag, operator::FlowNode},
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
@@ -18,7 +19,7 @@ use tracing::{Span, field, instrument};
 use crate::{
 	engine::FlowEngineInner,
 	operator::{
-		BoxedHostOperator, InputOrder, guard::enforce_apply_capabilities, host::TxnHostContext,
+		BoxedHostOperator, InputOrder, OperatorOutput, guard::enforce_apply_capabilities, host::TxnHostContext,
 		sink::BoxedDurableSink,
 	},
 	transaction::FlowTransaction,
@@ -114,7 +115,7 @@ impl FlowEngineInner {
 		flow_id: FlowId,
 		operator: &FlowNode,
 		inbox: Vec<Change>,
-	) -> Result<Change, ValueError> {
+	) -> Result<(ChangeVersion, OperatorOutput), ValueError> {
 		let order = self
 			.operators
 			.get(&(flow_id, operator.id))
@@ -129,8 +130,7 @@ impl FlowEngineInner {
 		let version = merged.version;
 		let changed_at = merged.changed_at;
 		let result = self.apply(txn, flow_id, operator, merged)?;
-		let combined = Change::from_flow(operator.id, version, result.diffs, changed_at.max(result.changed_at));
-		Ok(combined)
+		Ok((version, OperatorOutput::targeted(result.diffs, changed_at.max(result.changed_at))))
 	}
 
 	#[instrument(name = "flow::engine::apply", level = "trace", skip(self, txn, change, operator), fields(
@@ -151,7 +151,7 @@ impl FlowEngineInner {
 		flow_id: FlowId,
 		operator: &FlowNode,
 		change: Change,
-	) -> Result<Change, ValueError> {
+	) -> Result<OperatorOutput, ValueError> {
 		let FlowEngineInner {
 			operators,
 			durable_sinks,
@@ -177,12 +177,13 @@ impl FlowEngineInner {
 			}
 			Node::DurableSink(sink) => {
 				enforce_apply_capabilities(sink.id(), sink.capabilities(), &change);
-				txn.run_durable_sink(&mut **sink, change)?
+				let written = txn.run_durable_sink(&mut **sink, change)?;
+				OperatorOutput::all(written.diffs, written.changed_at)
 			}
 		};
 		Span::current().record("apply_time_us", apply_start.elapsed().as_micros() as u64);
-		Span::current().record("output_diffs", result.diffs.len());
-		Span::current().record("output_rows", result.row_count());
+		Span::current().record("output_diffs", result.diffs.diff_count());
+		Span::current().record("output_rows", result.diffs.row_count());
 		Ok(result)
 	}
 }

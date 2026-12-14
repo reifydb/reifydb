@@ -55,6 +55,7 @@ impl EmittedRows {
 
 pub struct EmittedDiff {
 	pub kind: EmitDiffKind,
+	pub target: u32,
 	pub pre: Option<EmittedRows>,
 	pub post: Option<EmittedRows>,
 }
@@ -194,6 +195,7 @@ pub unsafe extern "C" fn host_builder_commit(handle: *mut RowArenaHandle, rows: 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn host_builder_emit_diff(
 	kind: EmitDiffKind,
+	target: u32,
 	pre: *mut RowArenaHandle,
 	pre_row_numbers: *const u64,
 	pre_times: *const i64,
@@ -236,6 +238,7 @@ pub unsafe extern "C" fn host_builder_emit_diff(
 	};
 	let diff = EmittedDiff {
 		kind,
+		target,
 		pre: emitted(pre, pre_row_numbers, pre_times),
 		post: emitted(post, post_row_numbers, post_times),
 	};

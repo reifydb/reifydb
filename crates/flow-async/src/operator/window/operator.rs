@@ -26,7 +26,7 @@ use super::{
 };
 use crate::{
 	operator::{
-		DERIVED_SYSTEM_COLUMNS, HostOperator, TimedOutput,
+		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
 		aggregation::core::Aggregation,
 		host::HostContext,
 		state::seal::{ledger::FiredAt, rule::SealRule},
@@ -149,7 +149,7 @@ impl WindowOperator {
 		host: &mut dyn HostContext,
 		layout: &RowLayout,
 		change: Change,
-	) -> Result<Change, ValueError> {
+	) -> Result<OperatorOutput, ValueError> {
 		self.core.statement = StatementContext {
 			time: change.changed_at,
 		};
@@ -167,7 +167,7 @@ impl WindowOperator {
 				..
 			} => apply_session_engine(self, host, layout, change),
 		}?;
-		Ok(out)
+		Ok(out.into())
 	}
 
 	pub(crate) fn rolling_slot(&mut self) -> &mut Option<Box<BuiltinRolling>> {
@@ -242,7 +242,7 @@ impl HostOperator for WindowOperator {
 		Some(OperatorSample::default().with_drops(drops))
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let empty = RowLayout::empty();
 		let input = match &self.input_layout {
 			Some(layout) => layout,
@@ -253,7 +253,7 @@ impl HostOperator for WindowOperator {
 		self.apply_rows(host, &layout, change)
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		let fired = FiredAt::of(&timer);
 		if timer.kind == TimerKind::ForgetPass {
 			forget_sealed_groups(self, host, fired)?;
@@ -279,7 +279,7 @@ impl HostOperator for WindowOperator {
 		if diffs.is_empty() {
 			Ok(None)
 		} else {
-			Ok(Some(TimedOutput::new(diffs, timer.due)))
+			Ok(Some(OperatorOutput::all(diffs, timer.due)))
 		}
 	}
 
@@ -291,17 +291,17 @@ impl HostOperator for WindowOperator {
 		&mut self,
 		host: &mut dyn HostContext,
 		timers: Vec<Timer>,
-	) -> Result<Vec<Option<TimedOutput>>, ValueError> {
+	) -> Result<Vec<Option<OperatorOutput>>, ValueError> {
 		if !self.batches_timers() || timers.iter().any(|timer| timer.kind != TimerKind::Seal) {
 			return internal_err!("operator {} batches only session seal timers", self.core.operator.0);
 		}
 		let diffs = seal_session_engines(self, host, &timers)?;
-		let mut outputs: Vec<Option<TimedOutput>> = timers.iter().map(|_| None).collect();
+		let mut outputs: Vec<Option<OperatorOutput>> = timers.iter().map(|_| None).collect();
 		if !diffs.is_empty()
 			&& let (Some(slot), Some(latest)) =
 				(outputs.last_mut(), timers.iter().map(|timer| timer.due).max())
 		{
-			*slot = Some(TimedOutput::new(diffs, latest));
+			*slot = Some(OperatorOutput::all(diffs, latest));
 		}
 		Ok(outputs)
 	}

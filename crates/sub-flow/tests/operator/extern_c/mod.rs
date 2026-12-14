@@ -17,7 +17,7 @@ use reifydb_sdk::flow::operator::{
 	extern_c::binding::exports::{create_descriptor, create_operator_instance},
 };
 use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
-use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_testing_sdk::{in_process::transaction::TestFlowTransaction, output::single_change};
 use reifydb_value::error::ValueError;
 
 const OPERATOR: OperatorId = OperatorId(1);
@@ -43,7 +43,9 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Harness<C> {
 	}
 
 	pub fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
+		let version = change.version;
 		let output = self.operator.apply(&mut TxnHostContext::new(&mut self.txn, OPERATOR), change)?;
+		let output = single_change(output, OPERATOR, version)?;
 		self.history.push(output.clone());
 		Ok(output)
 	}

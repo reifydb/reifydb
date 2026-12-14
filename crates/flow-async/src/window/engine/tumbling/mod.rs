@@ -45,6 +45,8 @@ use crate::{
 	},
 };
 
+const OPENED_PER_ROW: usize = 512;
+
 mod events;
 
 pub type TumblingBuckets<G, S, X> = BTreeMap<(G, WindowSpan<S>), AccumulatorEvents<X>>;
@@ -54,8 +56,6 @@ pub(crate) struct ResolvedSlot {
 	group: GroupId,
 	key: EncodedKey,
 }
-
-const OPENED_PER_ROW: usize = 512;
 
 type SlotResolved<G, S> = HashMap<(G, WindowSpan<S>), ResolvedSlot>;
 

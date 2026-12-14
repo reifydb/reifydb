@@ -22,7 +22,7 @@ use reifydb_core::{
 				object::{TableId, ViewId},
 			},
 		},
-		change::Diff,
+		change::{Diff, Diffs},
 		flow::OperatorCapability,
 	},
 	operator_with::{Emit, LookupWith},
@@ -49,8 +49,8 @@ use smallvec::{SmallVec, smallvec};
 use super::*;
 use crate::{
 	operator::{
-		HostOperator, InputOrder, host::HostContext, metrics::OperatorMetricsRegistry,
-		provider::EmptyOperatorProvider,
+		HostOperator, InputOrder, OperatorOutput, TargetedDiffs, host::HostContext,
+		metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider,
 	},
 	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
@@ -594,14 +594,14 @@ impl HostOperator for Recorder {
 		self.order
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let origins = change
 			.diffs
 			.iter()
 			.map(|diff| diff.origin().cloned().unwrap_or(change.origin.clone()))
 			.collect();
 		self.calls.lock().unwrap().push(origins);
-		Ok(Change::from_flow(self.id, change.version, change.diffs, change.changed_at))
+		Ok(OperatorOutput::all(change.diffs, change.changed_at))
 	}
 }
 
@@ -695,4 +695,113 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 		"one version must reach a two-input node in one dispatch with its right side first, not one run per \
 		 origin kind"
 	);
+}
+
+struct ToMember {
+	id: OperatorId,
+	members: usize,
+	member: usize,
+}
+
+impl HostOperator for ToMember {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		let mut members = vec![Diffs::new(); self.members];
+		members[self.member] = change.diffs;
+		Ok(OperatorOutput::targeted(TargetedDiffs::PerMember(members), change.changed_at))
+	}
+}
+
+type Calls = Arc<Mutex<Vec<Vec<ChangeOrigin>>>>;
+
+fn run_split(members: usize, member: usize) -> (Result<(), ValueError>, Calls, Calls) {
+	let engine = TestEngine::new();
+	let mut inner = lookup_engine(&engine);
+	let source = OperatorId(1);
+	let split = OperatorId(2);
+	let first = OperatorId(3);
+	let second = OperatorId(4);
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		source,
+		OperatorDef::SourceView {
+			view: ViewId(9),
+		},
+	));
+	for id in [split, first, second] {
+		builder.add_node(FlowNode::new(
+			id,
+			OperatorDef::Filter {
+				conditions: vec![],
+			},
+		));
+	}
+	builder.add_edge(FlowEdge::new(1u64, FlowId(1), source, split)).unwrap();
+	builder.add_edge(FlowEdge::new(2u64, FlowId(1), split, first)).unwrap();
+	builder.add_edge(FlowEdge::new(3u64, FlowId(1), split, second)).unwrap();
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), source)]);
+	let (source_op, _) = recorder(source, InputOrder::Declared);
+	let (first_op, first_calls) = recorder(first, InputOrder::Declared);
+	let (second_op, second_calls) = recorder(second, InputOrder::Declared);
+	inner.insert_operator(FlowId(1), source, source_op);
+	inner.insert_operator(
+		FlowId(1),
+		split,
+		Box::new(ToMember {
+			id: split,
+			members,
+			member,
+		}),
+	);
+	inner.insert_operator(FlowId(1), first, first_op);
+	inner.insert_operator(FlowId(1), second, second_op);
+
+	let mut txn = deferred(&engine);
+	let topo = flow.topological_order();
+	let result = inner.process_version(
+		&mut txn,
+		&flow,
+		FlowId(1),
+		ChangeVersion::from(CommitVersion(5)),
+		vec![one_row_change(ObjectId::View(ViewId(9)))],
+		topo,
+	);
+	(result.map(|_| ()), first_calls, second_calls)
+}
+
+#[test]
+fn a_member_output_reaches_only_the_child_at_its_index() {
+	// A member list must reach exactly the child at its index, otherwise one view of a group gets another's rows.
+	let (result, first, second) = run_split(2, 1);
+
+	result.unwrap();
+	assert!(first.lock().unwrap().is_empty(), "the child at index 0 must not see rows emitted to member 1");
+	assert_eq!(
+		*second.lock().unwrap(),
+		vec![vec![ChangeOrigin::Flow(OperatorId(2))]],
+		"the child at index 1 must see the member 1 rows exactly once"
+	);
+}
+
+#[test]
+fn a_member_index_past_the_last_child_is_refused() {
+	// A member index with no child must stop the flow, otherwise its rows are dropped without a trace.
+	let (result, first, second) = run_split(3, 2);
+
+	let err = result.expect_err("a member index past the last child must be an error");
+	assert!(
+		err.to_string().contains("operator 2 emitted to member 2 but has 2 children"),
+		"the error must name the operator, the member and the child count, got: {err}"
+	);
+	assert!(first.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
+	assert!(second.lock().unwrap().is_empty(), "no child may run after a refused fan-out");
 }

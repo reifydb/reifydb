@@ -4,7 +4,7 @@
 use std::ptr;
 
 use reifydb_sdk::common::extern_c::wire::{
-	callbacks::builder::{EmitDiffKind, RowArenaHandle},
+	callbacks::builder::{EMIT_TARGET_ALL, EmitDiffKind, RowArenaHandle},
 	status::{EXTERN_C_ERROR_INTERNAL, EXTERN_C_ERROR_ROW_NUMBER_MISMATCH, EXTERN_C_OK},
 };
 
@@ -37,6 +37,7 @@ fn emit_update(registry: &BuilderRegistry, pre_rows: &[u64], post_rows: &[u64]) 
 		unsafe {
 			host_builder_emit_diff(
 				EmitDiffKind::Update,
+				EMIT_TARGET_ALL,
 				pre,
 				pre_rows.as_ptr(),
 				pre_times.as_ptr(),

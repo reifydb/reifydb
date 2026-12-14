@@ -24,7 +24,7 @@ use reifydb_flow::{
 	operator::{filter::FilterOperator, map::MapOperator},
 };
 use reifydb_flow_async::operator::{
-	HostOperator, aggregation::operator::AggregateOperator, gate::GateOperator, host::HostContext,
+	HostOperator, OperatorOutput, aggregation::operator::AggregateOperator, gate::GateOperator, host::HostContext,
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
@@ -36,7 +36,7 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
-use reifydb_testing_sdk::builders::row_layout;
+use reifydb_testing_sdk::{builders::row_layout, output::single_change};
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -178,8 +178,9 @@ impl HostOperator for Pipeline {
 		&mut self,
 		host: &mut dyn HostContext,
 		change: Change,
-	) -> Result<Change, reifydb_value::error::ValueError> {
-		let staged = self.stage.apply(host, change)?;
+	) -> Result<OperatorOutput, reifydb_value::error::ValueError> {
+		let version = change.version;
+		let staged = single_change(self.stage.apply(host, change)?, self.stage.id(), version)?;
 		self.terminal.apply(host, staged)
 	}
 

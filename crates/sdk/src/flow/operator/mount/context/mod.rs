@@ -15,7 +15,9 @@ use reifydb_core::{
 	key::operator::state::group::GroupId,
 	state::timer::{TimerKind, TimerMove},
 };
-use reifydb_flow_async::operator::{host::HostContext, state::forget_pass_outcome::ForgetPassOutcome};
+use reifydb_flow_async::operator::{
+	EmittedDiffs, TargetedDiffs, host::HostContext, state::forget_pass_outcome::ForgetPassOutcome,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -32,7 +34,7 @@ use crate::{
 		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
 			ClassState, CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestState,
-			GuestUpdateEmit, WindowClass, check_row_number_keys,
+			GuestUpdateEmit, Target, WindowClass, check_row_number_keys,
 		},
 		state::{decode_payload, encode_payload},
 	},
@@ -76,7 +78,7 @@ pub struct InProcessContext<'a> {
 	host: *mut (dyn HostContext + 'a),
 	operator: OperatorId,
 	batch_time: DateTime,
-	diffs: Vec<Diff>,
+	diffs: EmittedDiffs,
 	emitted: Vec<&'static [(&'static str, ValueKind, bool)]>,
 	output_columns: &'static [OperatorColumn],
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
@@ -93,15 +95,22 @@ impl<'a> InProcessContext<'a> {
 			host: host as *mut (dyn HostContext + 'a),
 			operator,
 			batch_time,
-			diffs: Vec::new(),
+			diffs: EmittedDiffs::default(),
 			emitted: Vec::new(),
 			output_columns,
 			_marker: PhantomData,
 		}
 	}
 
-	pub fn take_diffs(&mut self) -> Vec<Diff> {
-		mem::take(&mut self.diffs)
+	pub fn take_diffs(&mut self) -> Result<TargetedDiffs, ValueError> {
+		self.diffs.take(self.operator)
+	}
+
+	fn diffs_for(&mut self, target: Target) -> &mut Vec<Diff> {
+		match target {
+			Target::All => self.diffs.all(),
+			Target::Member(member) => self.diffs.member(member),
+		}
 	}
 
 	pub(crate) fn take_emitted(&mut self) -> Vec<&'static [(&'static str, ValueKind, bool)]> {
@@ -292,26 +301,38 @@ impl GuestEmitContext for InProcessContext<'_> {
 		// that borrow live for 'a and &mut self makes the deref unique.
 		unsafe { (*self.host).set_row_numbers_for_groups(rows) }.map_err(to_sdk_err)
 	}
-	fn insert_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessInsertEmit<'_>, SdkError> {
+	fn insert_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<InProcessInsertEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessInsertEmit {
 			sink: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
-			diffs: &mut self.diffs,
+			diffs: self.diffs_for(target),
 		})
 	}
-	fn update_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessUpdateEmit<'_>, SdkError> {
+	fn update_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<InProcessUpdateEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessUpdateEmit {
 			pre: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
 			post: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
-			diffs: &mut self.diffs,
+			diffs: self.diffs_for(target),
 		})
 	}
-	fn remove_emit<R: Row>(&mut self, row_capacity: usize) -> Result<InProcessRemoveEmit<'_>, SdkError> {
+	fn remove_emit<R: Row>(
+		&mut self,
+		target: Target,
+		row_capacity: usize,
+	) -> Result<InProcessRemoveEmit<'_>, SdkError> {
 		self.emitted.push(R::COLUMNS);
 		Ok(InProcessRemoveEmit {
 			sink: InProcessRowSink::new(R::COLUMNS, self.output_columns, row_capacity)?,
-			diffs: &mut self.diffs,
+			diffs: self.diffs_for(target),
 		})
 	}
 }

@@ -20,7 +20,7 @@ use reifydb_core::{
 use reifydb_flow::operator::source::decode_change_keeping;
 use reifydb_value::error::ValueError;
 
-use crate::{operator::TimedOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
 
 pub trait DurableSink: Send {
 	fn id(&self) -> OperatorId;
@@ -33,7 +33,7 @@ pub trait DurableSink: Send {
 		&mut self,
 		_txn: &mut DeferredTransaction,
 		_timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 }

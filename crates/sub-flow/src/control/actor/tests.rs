@@ -1666,7 +1666,7 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, TimedOutput, host::HostContext},
+	operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext},
 	timer::{Timer, wheel::TimerWheel},
 };
 use reifydb_runtime::{
@@ -1714,11 +1714,15 @@ impl HostOperator for Boom {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Err(ValueError(Box::new(Diagnostic {
 			code: "TEST_TIMER_HANDLER_FAILED".to_string(),
 			message: "the timer handler failed".to_string(),
@@ -1740,11 +1744,15 @@ impl HostOperator for Silent {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 }
@@ -1762,11 +1770,15 @@ impl HostOperator for Ring {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		let layout = layout_of(&[
 			("id", TypeSpec::bare(ValueType::Int32)),
 			(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
@@ -1786,7 +1798,7 @@ impl HostOperator for Ring {
 		);
 		let mut diffs = Diffs::new();
 		diffs.push(Diff::insert(rows));
-		Ok(Some(TimedOutput::new(diffs, timer.due)))
+		Ok(Some(OperatorOutput::all(diffs, timer.due)))
 	}
 }
 
@@ -1804,12 +1816,16 @@ impl HostOperator for Seen {
 		OperatorCapability::STANDARD
 	}
 
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		self.rows.fetch_add(change.row_count(), Ordering::SeqCst);
-		Ok(change)
+		Ok(change.into())
 	}
 
-	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(
+		&mut self,
+		_host: &mut dyn HostContext,
+		_timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
 	}
 }

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{BTreeSet, HashMap},
-	mem::take,
-};
+use std::collections::{BTreeSet, HashMap};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -40,7 +37,7 @@ use smallvec::SmallVec;
 
 use crate::{
 	operator::{
-		BoxedHostOperator, DERIVED_SYSTEM_COLUMNS, HostOperator, TimedOutput,
+		BoxedHostOperator, DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
 		drops::{DropCounter, merge_drops, seal_drops},
 		host::HostContext,
 		join::kept::dictionary_columns,
@@ -210,18 +207,19 @@ impl HostOperator for ApplyOperator {
 		self.forget
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		let changed_at = change.changed_at;
-		let version = change.version;
 		let Some(change) = self.drop_sealed(host, change)? else {
-			return Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at));
+			return Ok(OperatorOutput::all(Vec::new(), changed_at));
 		};
-		let mut out = self.inner.apply(host, change)?;
-		out.diffs = self.stamped(take(&mut out.diffs), changed_at)?;
-		Ok(out)
+		let out = self.inner.apply(host, change)?;
+		Ok(OperatorOutput::targeted(
+			out.diffs.try_map(|diffs| self.stamped(diffs, changed_at))?,
+			out.changed_at,
+		))
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		if timer.kind == TimerKind::ForgetPass {
 			SealLedger::advance(host, FiredAt::of(&timer))?;
 			fire_forget_pass(host, timer.due)?;
@@ -229,9 +227,11 @@ impl HostOperator for ApplyOperator {
 		}
 		let due = timer.due;
 		let out = self.inner.on_timer(host, timer)?;
-		out.map(|mut output| {
-			output.diffs = self.stamped(take(&mut output.diffs), due)?;
-			Ok(output)
+		out.map(|output| {
+			Ok(OperatorOutput::targeted(
+				output.diffs.try_map(|diffs| self.stamped(diffs, due))?,
+				output.changed_at,
+			))
 		})
 		.transpose()
 	}

@@ -42,7 +42,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	operator::{TimedOutput, metrics::ReadTotals, sink::DurableSink},
+	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{
 		FlowTransaction, LookupAt, ViewLayers,
@@ -150,7 +150,7 @@ impl FlowTransaction for DeferredTransaction {
 		&mut self,
 		sink: &mut dyn DurableSink,
 		timer: Timer,
-	) -> Result<Option<TimedOutput>, ValueError> {
+	) -> Result<Option<OperatorOutput>, ValueError> {
 		sink.on_timer(self, timer)
 	}
 

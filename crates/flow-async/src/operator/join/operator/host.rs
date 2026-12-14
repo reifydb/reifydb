@@ -24,7 +24,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		HostOperator, InputOrder, TimedOutput,
+		HostOperator, InputOrder, OperatorOutput,
 		drops::seal_drops,
 		host::HostContext,
 		join::{
@@ -75,11 +75,11 @@ impl HostOperator for JoinOperator {
 		)?))
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		self.apply_rows(host, change)
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		if timer.kind == TimerKind::ForgetPass {
 			SealLedger::advance(host, FiredAt::of(&timer))?;
 			self.free_due_join_rows(host, FiredAt::of(&timer))?;
@@ -93,11 +93,11 @@ impl HostOperator for JoinOperator {
 }
 
 impl JoinOperator {
-	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		if let ChangeOrigin::Flow(from_node) = &change.origin
 			&& *from_node == self.operator
 		{
-			return Ok(Change::from_flow(self.operator, change.version, Vec::new(), DateTime::default()));
+			return Ok(OperatorOutput::all(Vec::new(), DateTime::default()));
 		}
 
 		if self.natural && self.left_exprs.is_empty() {
@@ -118,7 +118,6 @@ impl JoinOperator {
 		);
 		let mut result = Vec::with_capacity(change.diffs.len() * 2);
 
-		let version = change.version;
 		let parent_origin = change.origin.clone();
 		let coalesces = self.strategy.coalesces_right_replace(self.ignores_right_changes());
 		let mut diffs = change.diffs.into_iter().peekable();
@@ -227,6 +226,6 @@ impl JoinOperator {
 			}
 		}
 
-		Ok(Change::from_flow(self.operator, version, result, change.changed_at))
+		Ok(OperatorOutput::all(result, change.changed_at))
 	}
 }

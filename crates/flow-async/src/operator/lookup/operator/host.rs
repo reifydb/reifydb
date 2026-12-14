@@ -23,7 +23,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		HostOperator, InputOrder, TimedOutput,
+		HostOperator, InputOrder, OperatorOutput,
 		drops::seal_drops,
 		host::HostContext,
 		join::{
@@ -54,11 +54,11 @@ impl HostOperator for LookupOperator {
 		)))
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		self.apply_rows(host, change)
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		if timer.kind == TimerKind::ForgetPass {
 			SealLedger::advance(host, FiredAt::of(&timer))?;
 			self.forget.free_due(host, FiredAt::of(&timer))?;
@@ -66,13 +66,13 @@ impl HostOperator for LookupOperator {
 		Ok(None)
 	}
 
-	fn on_tick(&mut self, host: &mut dyn HostContext) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_tick(&mut self, host: &mut dyn HostContext) -> Result<Option<OperatorOutput>, ValueError> {
 		let mut result = Vec::new();
 		self.flush_due(host, &mut result)?;
 		if result.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(TimedOutput::new(result, host.now())))
+		Ok(Some(OperatorOutput::all(result, host.now())))
 	}
 
 	fn input_order(&self) -> InputOrder {
@@ -124,16 +124,11 @@ impl LookupOperator {
 		}
 	}
 
-	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
 		if let ChangeOrigin::Flow(from_node) = &change.origin
 			&& *from_node == self.config.operator
 		{
-			return Ok(Change::from_flow(
-				self.config.operator,
-				change.version,
-				Vec::new(),
-				DateTime::default(),
-			));
+			return Ok(OperatorOutput::all(Vec::new(), DateTime::default()));
 		}
 
 		let version = change.version;
@@ -234,6 +229,6 @@ impl LookupOperator {
 		}
 
 		self.flush_due(host, &mut result)?;
-		Ok(Change::from_flow(self.config.operator, version, result, change.changed_at))
+		Ok(OperatorOutput::all(result, change.changed_at))
 	}
 }
