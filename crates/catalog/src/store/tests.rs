@@ -45,6 +45,7 @@ use crate::store::{
 	source::shape::{source::SHAPE as SOURCE_SHAPE, source_namespace::SHAPE as SOURCE_NAMESPACE_SHAPE},
 	sumtype::shape::{sumtype::SHAPE as SUMTYPE_SHAPE, sumtype_namespace::SHAPE as SUMTYPE_NAMESPACE_SHAPE},
 	table::shape::{table::SHAPE as TABLE_SHAPE, table_namespace::SHAPE as TABLE_NAMESPACE_SHAPE},
+	test::shape::{test::SHAPE as TEST_SHAPE, test_namespace::SHAPE as TEST_NAMESPACE_SHAPE},
 	token::shape::{token::SHAPE as TOKEN_SHAPE, token_by_value::SHAPE as TOKEN_BY_VALUE_SHAPE},
 	view::shape::{
 		view::SHAPE as VIEW_SHAPE, view_namespace::SHAPE as VIEW_NAMESPACE_SHAPE,
@@ -357,6 +358,8 @@ fn pinned() -> Vec<Pin> {
 			&["id", "namespace", "name", "primary_key", "partition_by", "ts", "time_domain"],
 		),
 		("table::table_namespace", &*TABLE_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		("test::test", &*TEST_SHAPE, 0x3c20c21d287f496a, &["id", "namespace", "name", "cases", "body"]),
+		("test::test_namespace", &*TEST_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
 		(
 			"token::token",
 			&*TOKEN_SHAPE,
@@ -427,7 +430,7 @@ fn the_pin_table_covers_every_catalog_shape() {
 fn structurally_identical_shapes_share_one_fingerprint() {
 	let id_name: Vec<&str> =
 		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x4ba761281fac062e).map(|(n, ..)| *n).collect();
-	assert_eq!(id_name.len(), 15, "the id/name index shapes must stay interchangeable by fingerprint");
+	assert_eq!(id_name.len(), 16, "the id/name index shapes must stay interchangeable by fingerprint");
 
 	let flow_id: Vec<&str> =
 		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x511118ba66efb6ed).map(|(n, ..)| *n).collect();
