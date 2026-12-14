@@ -64,6 +64,12 @@ Each example demonstrates exactly one use case.
 | `make queue-introspection` | `system::queues` and `system::queue::partitions`: the operator's view of a queue | None |
 | `make queue-long-poll` | `claim_wait`: a worker parks until a producer inserts, instead of polling | None |
 
+### Durable Subscription Examples
+
+| Make Command | Description | Required Features |
+|--------------|-------------|-------------------|
+| `make durable-subscription-consume-in-process` | `durable_consume_as_root`: consume with a callback, release for a retry, and continue after a restart | sub_flow |
+
 ### Interceptor Examples
 
 | Make Command | Description | Required Features |
@@ -107,6 +113,8 @@ bin/examples/
         ├── 08_delayed_jobs.rs           # not_before
         ├── 09_introspection.rs          # system::queues, system::queue::partitions
         └── 10_long_poll.rs              # claim_wait
+    └── durable_subscription/ # Durable subscription examples
+        └── 01_consume_in_process.rs    # Callback, retry, restart
     └── intercept/      # Interceptor examples
         └── 01_table_view_interceptors.rs # Table and view hooks
     └── export/         # Export / import examples

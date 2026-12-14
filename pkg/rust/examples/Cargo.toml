@@ -194,5 +194,11 @@ name = "queue-long-poll"
 path = "examples/queue/10_long_poll.rs"
 test = false
 
+# Durable subscription examples
+[[bin]]
+name = "durable-subscription-consume-in-process"
+path = "examples/durable_subscription/01_consume_in_process.rs"
+test = false
+
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

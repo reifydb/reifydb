@@ -46,6 +46,9 @@ help:
 	@echo "  make queue-introspection - system::queues and system::queue::partitions for operators"
 	@echo "  make queue-long-poll     - claim_wait: a worker parks until a producer inserts"
 	@echo ""
+	@echo "Durable Subscription Examples:"
+	@echo "  make durable-subscription-consume-in-process - Consume with a callback, retry, survive a restart"
+	@echo ""
 	@echo "Interceptor Examples:"
 	@echo "  make intercept-table-view    - Table and view interceptors (pre/post hooks)"
 	@echo ""
@@ -177,6 +180,10 @@ queue-introspection:
 queue-long-poll:
 	cargo run --release --bin queue-long-poll
 
+.PHONY: durable-subscription-consume-in-process
+durable-subscription-consume-in-process:
+	RUST_LOG=info cargo run --release --bin durable-subscription-consume-in-process
+
 .PHONY: intercept-table-view
 intercept-table-view:
 	RUST_LOG=info cargo run --release --bin intercept-table-view
@@ -190,6 +197,7 @@ replication-basic:
 BASIC_EXAMPLES := basic-hello-world basic-tables basic-enums basic-events-and-handlers
 RQL_EXAMPLES := rql-from rql-map rql-filter rql-sort rql-take rql-aggregate rql-join rql-arithmetic rql-comparison rql-logical
 QUEUE_EXAMPLES := queue-enqueue-claim queue-extend-lease queue-retry queue-dead-replay queue-ordered queue-partitions queue-deduplication queue-delayed queue-introspection queue-long-poll
+DURABLE_SUBSCRIPTION_EXAMPLES := durable-subscription-consume-in-process
 INTERCEPT_EXAMPLES := intercept-table-view
 EXPORT_EXAMPLES := export-roundtrip export-schema-data-split export-selective export-tuning
 # Run all examples in order (by directory, then by filename)
@@ -235,6 +243,22 @@ run-all:
 	echo "=== Queue Examples ==="; \
 	echo ""; \
 	for example in $(QUEUE_EXAMPLES); do \
+		echo "--- Running $$example ---"; \
+		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
+			true; \
+		else \
+			exit_code=$$?; \
+			output=$$(RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
+			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
+			failed_examples="$$failed_examples $$example"; \
+			panic_messages="$$panic_messages\n$$example:\n$$panic\n"; \
+		fi; \
+		echo ""; \
+	done; \
+	echo "=== Durable Subscription Examples ==="; \
+	echo ""; \
+	for example in $(DURABLE_SUBSCRIPTION_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
 		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
 			true; \
