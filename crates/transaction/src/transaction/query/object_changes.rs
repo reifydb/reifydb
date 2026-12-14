@@ -12,7 +12,7 @@ use reifydb_core::interface::catalog::{
 		buffer::{QueueId, RingBufferId, SeriesId},
 		column::ColumnBlockId,
 		connector::BindingId,
-		object::{DurableSubscriptionId, NamespaceId, TableId, ViewId},
+		object::{NamespaceId, TableId, ViewId},
 		routine::{HandlerId, ProcedureId, TestId},
 	},
 	migration::Migration,
@@ -324,20 +324,12 @@ impl TransactionalWindowedViewGroupChanges for QueryTransaction {
 }
 
 impl TransactionalDurableSubscriptionChanges for QueryTransaction {
-	fn find_durable_subscription(&self, _id: DurableSubscriptionId) -> Option<&DurableSubscription> {
-		None
-	}
-
 	fn find_durable_subscription_by_name(
 		&self,
 		_namespace: NamespaceId,
 		_name: &str,
 	) -> Option<&DurableSubscription> {
 		None
-	}
-
-	fn is_durable_subscription_deleted(&self, _id: DurableSubscriptionId) -> bool {
-		false
 	}
 
 	fn is_durable_subscription_deleted_by_name(&self, _namespace: NamespaceId, _name: &str) -> bool {

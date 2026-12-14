@@ -10,10 +10,10 @@ use crate::{
 	ast::{
 		ast::{
 			drop::{
-				AstDrop, AstDropDictionary, AstDropDurableSubscription, AstDropHandler,
-				AstDropNamespace, AstDropProcedure, AstDropQueue, AstDropRelationship,
-				AstDropRingBuffer, AstDropSeries, AstDropSink, AstDropSource, AstDropSumType,
-				AstDropTable, AstDropTest, AstDropView, AstDropWindowedViewGroup,
+				AstDrop, AstDropDictionary, AstDropHandler, AstDropNamespace, AstDropProcedure,
+				AstDropQueue, AstDropRelationship, AstDropRingBuffer, AstDropSeries, AstDropSink,
+				AstDropSource, AstDropSumType, AstDropTable, AstDropTest, AstDropView,
+				AstDropWindowedViewGroup,
 			},
 			identity::AstPolicyTargetType,
 		},
@@ -33,6 +33,8 @@ use crate::{
 		token::{Token, TokenKind},
 	},
 };
+
+mod durable_subscription;
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_drop(&mut self) -> Result<AstDrop<'bump>, ValueError> {
@@ -251,18 +253,6 @@ impl<'bump> Parser<'bump> {
 			token,
 			if_exists,
 			group: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
-		}))
-	}
-
-	fn parse_drop_durable_subscription(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
-		let if_exists = self.parse_if_exists()?;
-		let mut segments = self.parse_double_colon_separated_identifiers()?;
-		let name = segments.pop().unwrap().into_fragment();
-		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
-		Ok(AstDrop::DurableSubscription(AstDropDurableSubscription {
-			token,
-			if_exists,
-			subscription: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
 		}))
 	}
 

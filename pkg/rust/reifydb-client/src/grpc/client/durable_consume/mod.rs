@@ -16,7 +16,7 @@ use crate::{
 	durable_subscription::{DurableConsumeOptions, DurableMark, DurableRecords},
 	error::ClientError,
 	grpc::{
-		client::{GrpcClient, GrpcDurableConsumer, proto::status_to_error, stream::StreamTask},
+		client::{GrpcClient, proto::status_to_error, stream::StreamTask},
 		generated::{
 			DurableSubscriptionAcknowledgeRequest, DurableSubscriptionCancelRequest,
 			DurableSubscriptionClosedEvent, DurableSubscriptionConsumeRequest,
@@ -178,6 +178,28 @@ impl DurableStreamReader {
 			*undecodable.0
 		});
 		let _ = self.close_reason.set(reason);
+	}
+}
+
+pub struct GrpcDurableConsumer {
+	durable_consumer_id: String,
+	connection_id: String,
+	records_rx: mpsc::Receiver<DurableRecords>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
+	_task: StreamTask,
+}
+
+impl GrpcDurableConsumer {
+	pub fn durable_consumer_id(&self) -> &str {
+		&self.durable_consumer_id
+	}
+
+	pub async fn durable_recv(&mut self) -> Option<DurableRecords> {
+		self.records_rx.recv().await
+	}
+
+	pub fn durable_close_reason(&self) -> Option<&Diagnostic> {
+		self.close_reason.get()
 	}
 }
 

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::wire::WireFormat;
+use reifydb_value::{error::Diagnostic, value::queue::claim_count::ClaimCount};
+use serde::{Deserialize, Serialize};
+use serde_json::Value as JsonValue;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionConsumeRequest {
+	pub subscription: String,
+	pub worker: String,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub batch: Option<ClaimCount>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub lease_ttl: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub format: Option<WireFormat>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionAcknowledgeRequest {
+	pub consumer_id: String,
+	pub accept: Vec<String>,
+	pub release: Vec<String>,
+	pub reject: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionExtendRequest {
+	pub consumer_id: String,
+	pub tokens: Vec<String>,
+	pub by: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionCancelRequest {
+	pub consumer_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionConsumingResponse {
+	pub consumer_id: String,
+	pub subscription: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionAcknowledgedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionExtendedResponse {
+	pub consumer_id: String,
+	pub stale: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DurableSubscriptionCancelledResponse {
+	pub consumer_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "type", content = "payload")]
+pub enum ServerPush {
+	EphemeralSubscriptionChange(WireChangePayload),
+	EphemeralSubscriptionClosed(WireEphemeralSubscriptionClosedPayload),
+	DurableSubscriptionRecords(WireDurableSubscriptionRecordsPayload),
+	DurableSubscriptionClosed(WireDurableSubscriptionClosedPayload),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireChangePayload {
+	pub entries: Vec<WireChangeEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireChangeEntry {
+	pub ephemeral_subscription_id: String,
+	pub content_type: String,
+	pub body: JsonValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireEphemeralSubscriptionClosedPayload {
+	pub ephemeral_subscription_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireDurableSubscriptionRecordsPayload {
+	pub consumer_id: String,
+	pub content_type: String,
+	pub body: JsonValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WireDurableSubscriptionClosedPayload {
+	pub consumer_id: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub reason: Option<Diagnostic>,
+}

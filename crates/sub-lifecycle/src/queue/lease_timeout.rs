@@ -27,7 +27,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_transaction::{
 	change::QueueAckTransition,
-	queue::scheduling::{ExpiredLease, apply_timeout_transitions, queue_partition_counters},
+	queue::scheduling::{ExpiredLease, apply_timeout_transitions, counters::queue_partition_counters},
 	transaction::Transaction,
 };
 use reifydb_value::{

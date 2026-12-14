@@ -28,7 +28,7 @@ use reifydb_runtime::actor::{
 	traits::{Actor, Directive},
 };
 use reifydb_subscription::delivery::DurableDelivery;
-use reifydb_transaction::{queue::scheduling::queue_partition_counters, transaction::Transaction};
+use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{

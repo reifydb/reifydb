@@ -26,7 +26,7 @@ use reifydb_engine::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{
-	queue::scheduling::{QueueAdmission, admit_ready_items, queue_partition_counters},
+	queue::scheduling::{QueueAdmission, admit_ready_items, counters::queue_partition_counters},
 	transaction::Transaction,
 };
 use reifydb_value::value::{

@@ -34,7 +34,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_transaction::{
 	multi::RangeScope,
-	queue::scheduling::{queue_partition_counters, remove_item_states},
+	queue::scheduling::{counters::queue_partition_counters, remove_item_states},
 	transaction::Transaction,
 };
 use reifydb_value::{

@@ -372,19 +372,6 @@ impl Catalog {
 		Ok(())
 	}
 
-	fn drop_durable_subscriptions_in(
-		&self,
-		txn: &mut AdminTransaction,
-		namespace: NamespaceId,
-	) -> Result<(), ValueError> {
-		for subscription in self.list_durable_subscriptions_all(&mut Transaction::Admin(&mut *txn))? {
-			if subscription.namespace == namespace {
-				self.drop_durable_subscription(txn, subscription)?;
-			}
-		}
-		Ok(())
-	}
-
 	fn drop_routines_in(&self, txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<(), ValueError> {
 		let mut bindings = self.list_bindings_all(&mut Transaction::Admin(&mut *txn))?;
 		bindings.retain(|binding| binding.namespace == namespace);

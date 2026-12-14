@@ -5,5 +5,6 @@ mod client;
 pub mod generated;
 
 pub use client::{
-	GrpcChange, GrpcClient, GrpcClientOptions, GrpcDurableConsumer, GrpcEphemeralSubscription, RawChangePayload,
+	GrpcChange, GrpcClient, GrpcClientOptions, GrpcEphemeralSubscription, RawChangePayload,
+	durable_consume::GrpcDurableConsumer,
 };

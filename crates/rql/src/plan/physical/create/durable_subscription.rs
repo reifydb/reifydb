@@ -1,14 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::{
+	catalog::view::ViewColumnToCreate,
+	error::{CatalogError, CatalogObjectKind},
+};
+use reifydb_core::interface::catalog::{
+	namespace::Namespace,
+	queue::{QueueDispatch, QueueDone, QueueRetry},
+};
+use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::{
 	logical,
-	physical::{Compiler, CreateDurableSubscriptionNode, PhysicalPlan},
+	physical::{Compiler, PhysicalPlan},
 };
+
+#[derive(Debug)]
+pub struct CreateDurableSubscriptionNode<'bump> {
+	pub namespace: Namespace,
+	pub subscription: Fragment,
+	pub columns: Vec<ViewColumnToCreate>,
+	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub partition_by: Vec<String>,
+	pub dispatch: QueueDispatch,
+	pub done: QueueDone,
+	pub retry: QueueRetry,
+}
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_durable_subscription(

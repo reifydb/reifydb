@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-const DECLARED_KINDS: usize = 94;
+const DECLARED_KINDS: usize = 96;
 
 #[test]
 fn test_table_columns() {

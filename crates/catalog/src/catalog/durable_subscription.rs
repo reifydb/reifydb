@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::catalog::{
-		change::CatalogTrackDurableSubscriptionChangeOperations,
-		durable_subscription::DurableSubscription,
-		id::object::{DurableSubscriptionId, NamespaceId, ViewId},
-	},
-	internal,
+use reifydb_core::interface::catalog::{
+	change::CatalogTrackDurableSubscriptionChangeOperations,
+	durable_subscription::DurableSubscription,
+	id::object::{DurableSubscriptionId, NamespaceId, ViewId},
 };
 use reifydb_transaction::{
 	change::TransactionalDurableSubscriptionChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };
-use reifydb_value::{error, error::ValueError, fragment::Fragment, value::identity::IdentityId};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::identity::IdentityId};
 use tracing::{instrument, warn};
 
 use crate::{
@@ -45,90 +42,6 @@ impl From<DurableSubscriptionToCreate> for StoreDurableSubscriptionToCreate {
 }
 
 impl Catalog {
-	#[instrument(name = "catalog::durable_subscription::find", level = "trace", skip(self, txn))]
-	pub fn find_durable_subscription(
-		&self,
-		txn: &mut Transaction<'_>,
-		id: DurableSubscriptionId,
-	) -> Result<Option<DurableSubscription>, ValueError> {
-		match txn.reborrow() {
-			Transaction::Command(cmd) => {
-				if let Some(subscription) = self.cache.find_durable_subscription_at(id, cmd.version()) {
-					return Ok(Some(subscription));
-				}
-				if let Some(subscription) = CatalogStore::find_durable_subscription(
-					&mut Transaction::Command(&mut *cmd),
-					id,
-				)? {
-					warn!(
-						"DurableSubscription with ID {:?} found in storage but not in CatalogCache",
-						id
-					);
-					return Ok(Some(subscription));
-				}
-				Ok(None)
-			}
-			Transaction::Admin(admin) => {
-				if let Some(subscription) =
-					TransactionalDurableSubscriptionChanges::find_durable_subscription(admin, id)
-				{
-					return Ok(Some(subscription.clone()));
-				}
-				if TransactionalDurableSubscriptionChanges::is_durable_subscription_deleted(admin, id) {
-					return Ok(None);
-				}
-				if let Some(subscription) = self.cache.find_durable_subscription_at(id, admin.version())
-				{
-					return Ok(Some(subscription));
-				}
-				if let Some(subscription) = CatalogStore::find_durable_subscription(
-					&mut Transaction::Admin(&mut *admin),
-					id,
-				)? {
-					warn!(
-						"DurableSubscription with ID {:?} found in storage but not in CatalogCache",
-						id
-					);
-					return Ok(Some(subscription));
-				}
-				Ok(None)
-			}
-			Transaction::Query(qry) => {
-				if let Some(subscription) = self.cache.find_durable_subscription_at(id, qry.version()) {
-					return Ok(Some(subscription));
-				}
-				if let Some(subscription) =
-					CatalogStore::find_durable_subscription(&mut Transaction::Query(&mut *qry), id)?
-				{
-					warn!(
-						"DurableSubscription with ID {:?} found in storage but not in CatalogCache",
-						id
-					);
-					return Ok(Some(subscription));
-				}
-				Ok(None)
-			}
-			Transaction::Test(mut t) => {
-				if let Some(subscription) =
-					TransactionalDurableSubscriptionChanges::find_durable_subscription(t.inner, id)
-				{
-					return Ok(Some(subscription.clone()));
-				}
-				if TransactionalDurableSubscriptionChanges::is_durable_subscription_deleted(t.inner, id)
-				{
-					return Ok(None);
-				}
-				if let Some(subscription) = CatalogStore::find_durable_subscription(
-					&mut Transaction::Test(Box::new(t.reborrow())),
-					id,
-				)? {
-					return Ok(Some(subscription));
-				}
-				Ok(None)
-			}
-		}
-	}
-
 	#[instrument(name = "catalog::durable_subscription::find_by_name", level = "trace", skip(self, txn, name))]
 	pub fn find_durable_subscription_by_name(
 		&self,
@@ -240,20 +153,6 @@ impl Catalog {
 		Ok(self.list_durable_subscriptions_all(txn)?.into_iter().find(|subscription| subscription.view == view))
 	}
 
-	#[instrument(name = "catalog::durable_subscription::get", level = "trace", skip(self, txn))]
-	pub fn get_durable_subscription(
-		&self,
-		txn: &mut Transaction<'_>,
-		id: DurableSubscriptionId,
-	) -> Result<DurableSubscription, ValueError> {
-		self.find_durable_subscription(txn, id)?.ok_or_else(|| {
-			error!(internal!(
-				"DurableSubscription with ID {:?} not found in catalog. This indicates a critical catalog inconsistency.",
-				id
-			))
-		})
-	}
-
 	#[instrument(name = "catalog::durable_subscription::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_durable_subscription(
 		&self,
@@ -315,5 +214,18 @@ impl Catalog {
 		txn: &mut Transaction<'_>,
 	) -> Result<Vec<DurableSubscription>, ValueError> {
 		CatalogStore::list_durable_subscriptions_all(txn)
+	}
+
+	pub(crate) fn drop_durable_subscriptions_in(
+		&self,
+		txn: &mut AdminTransaction,
+		namespace: NamespaceId,
+	) -> Result<(), ValueError> {
+		for subscription in self.list_durable_subscriptions_all(&mut Transaction::Admin(&mut *txn))? {
+			if subscription.namespace == namespace {
+				self.drop_durable_subscription(txn, subscription)?;
+			}
+		}
+		Ok(())
 	}
 }

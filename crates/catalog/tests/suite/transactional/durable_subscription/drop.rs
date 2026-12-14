@@ -40,7 +40,7 @@ fn dropped_subscription_is_gone_from_the_cache_after_commit() {
 
 #[test]
 fn uncommitted_drop_hides_the_subscription_within_its_txn_only() {
-	// The dropping txn must stop seeing the subscription by name, by id and by view, while the cache keeps it until
+	// The dropping txn must stop seeing the subscription by name and by view, while the cache keeps it until
 	// the commit.
 	let t = TestEngine::new();
 	let catalog = t.catalog();
@@ -59,8 +59,6 @@ fn uncommitted_drop_hides_the_subscription_within_its_txn_only() {
 		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut txn), namespace, "feed")
 		.unwrap();
 	assert_eq!(by_name, None);
-	let by_id = catalog.find_durable_subscription(&mut Transaction::Admin(&mut txn), subscription.id).unwrap();
-	assert_eq!(by_id, None);
 	let by_view = catalog.find_durable_subscription_by_view(&mut Transaction::Admin(&mut txn), ViewId(77)).unwrap();
 	assert_eq!(by_view, None);
 
@@ -71,6 +69,30 @@ fn uncommitted_drop_hides_the_subscription_within_its_txn_only() {
 		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut probe), namespace, "feed")
 		.unwrap();
 	assert_eq!(found, Some(subscription), "a rolled back drop must leave the subscription in place");
+}
+
+#[test]
+fn recreate_after_drop_in_one_txn_is_found_by_name() {
+	// The newest pending change must decide a by-name lookup, otherwise a name dropped and created again is lost.
+	let t = TestEngine::new();
+	let catalog = t.catalog();
+	let namespace = create_namespace(&t, "ds_drop_c");
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let id = catalog.next_durable_subscription_id(&mut txn).unwrap();
+	let first = catalog.create_durable_subscription(&mut txn, id, mk_subscription(namespace, "feed")).unwrap();
+	txn.commit().unwrap();
+
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	catalog.drop_durable_subscription_row(&mut txn, first.clone()).unwrap();
+	let id = catalog.next_durable_subscription_id(&mut txn).unwrap();
+	let second = catalog.create_durable_subscription(&mut txn, id, mk_subscription(namespace, "feed")).unwrap();
+	assert_ne!(second.id, first.id, "the second create must get its own id");
+
+	let found = catalog
+		.find_durable_subscription_by_name(&mut Transaction::Admin(&mut txn), namespace, "feed")
+		.unwrap();
+	assert_eq!(found, Some(second), "the lookup must return the subscription created after the drop");
 }
 
 fn create_namespace(t: &TestEngine, name: &str) -> NamespaceId {

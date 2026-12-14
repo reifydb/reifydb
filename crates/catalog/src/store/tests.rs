@@ -446,7 +446,7 @@ fn the_pin_table_covers_every_catalog_shape() {
 fn structurally_identical_shapes_share_one_fingerprint() {
 	let id_name: Vec<&str> =
 		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x4ba761281fac062e).map(|(n, ..)| *n).collect();
-	assert_eq!(id_name.len(), 16, "the id/name index shapes must stay interchangeable by fingerprint");
+	assert_eq!(id_name.len(), 17, "the id/name index shapes must stay interchangeable by fingerprint");
 
 	let flow_id: Vec<&str> =
 		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x511118ba66efb6ed).map(|(n, ..)| *n).collect();

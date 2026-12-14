@@ -15,9 +15,9 @@ use tokio::time::timeout;
 
 use super::*;
 
-type Events = mpsc::UnboundedReceiver<Result<DurableSubscriptionEvent, Status>>;
-
 const CONSUMER: DurableConsumerId = DurableConsumerId(1);
+
+type Events = mpsc::UnboundedReceiver<Result<DurableSubscriptionEvent, Status>>;
 
 fn connection() -> Uuid7 {
 	Uuid7::generate(&Clock::Mock(MockClock::from_millis(1000)), &Rng::seeded(42))

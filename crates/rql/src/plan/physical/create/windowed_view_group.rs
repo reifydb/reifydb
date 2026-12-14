@@ -2,15 +2,29 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::interface::catalog::namespace::Namespace;
-use reifydb_rql_frontend::ast::identifier::MaybeQualifiedDeferredViewIdentifier;
+use reifydb_core::{
+	interface::catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
+	row::Ttl,
+};
+use reifydb_rql_frontend::{ast::identifier::MaybeQualifiedDeferredViewIdentifier, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
 use crate::plan::{
 	logical,
-	physical::{Compiler, CreateDeferredWindowedViewGroupNode, PhysicalPlan, WindowedViewGroupMember},
+	physical::{Compiler, CreateDeferredWindowedViewGroupNode, PhysicalPlan},
 };
+
+#[derive(Debug)]
+pub struct WindowedViewGroupMember<'bump> {
+	pub namespace: Option<Namespace>,
+	pub view: Fragment,
+	pub duration: Duration,
+	pub ttl: Option<Ttl>,
+	pub persistent: bool,
+	pub ttl_eviction: EvictionVisibility,
+	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+}
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_deferred_windowed_view_group(

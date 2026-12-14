@@ -64,7 +64,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_create_durable_subscription(
 		&mut self,
-		node: physical::CreateDurableSubscriptionNode<'_>,
+		node: physical::create::durable_subscription::CreateDurableSubscriptionNode<'_>,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::CreateDurableSubscription(nodes::create::CreateDurableSubscriptionNode {
 			namespace: node.namespace,

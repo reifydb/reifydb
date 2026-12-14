@@ -19,7 +19,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	queue::scheduling::{ReplayOutcome, apply_replay_transition, queue_partition_counters},
+	queue::scheduling::{ReplayOutcome, apply_replay_transition, counters::queue_partition_counters},
 	single::SingleTransaction,
 };
 use reifydb_value::{

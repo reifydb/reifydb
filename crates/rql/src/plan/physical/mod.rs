@@ -35,11 +35,7 @@ use reifydb_core::{
 	common::JoinType,
 	expression::Expression,
 	interface::{
-		catalog::{
-			namespace::Namespace,
-			queue::{QueueDispatch, QueueDone, QueueRetry},
-			ringbuffer::EvictionVisibility,
-		},
+		catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject},
 	},
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, JoinWith, LookupWith, WindowWith},
@@ -48,11 +44,7 @@ use reifydb_core::{
 };
 use reifydb_rql_frontend::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{duration::Duration, system_columns::SystemColumn},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 use tracing::instrument;
 
 use crate::{
@@ -74,7 +66,7 @@ use crate::{
 pub enum PhysicalPlan<'bump> {
 	CreateDeferredView(CreateDeferredViewNode<'bump>),
 	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
-	CreateDurableSubscription(CreateDurableSubscriptionNode<'bump>),
+	CreateDurableSubscription(create::durable_subscription::CreateDurableSubscriptionNode<'bump>),
 	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
 	CreateNamespace(CreateNamespaceNode),
 	CreateRemoteNamespace(nodes::create::CreateRemoteNamespaceNode),
@@ -224,35 +216,12 @@ pub struct CreateDeferredViewNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDurableSubscriptionNode<'bump> {
-	pub namespace: Namespace,
-	pub subscription: Fragment,
-	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub partition_by: Vec<String>,
-	pub dispatch: QueueDispatch,
-	pub done: QueueDone,
-	pub retry: QueueRetry,
-}
-
-#[derive(Debug)]
 pub struct CreateDeferredWindowedViewGroupNode<'bump> {
 	pub namespace: Namespace,
 	pub group: Fragment,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub storage_kind: AstViewStorageKind,
-	pub members: Vec<WindowedViewGroupMember<'bump>>,
-}
-
-#[derive(Debug)]
-pub struct WindowedViewGroupMember<'bump> {
-	pub namespace: Option<Namespace>,
-	pub view: Fragment,
-	pub duration: Duration,
-	pub ttl: Option<Ttl>,
-	pub persistent: bool,
-	pub ttl_eviction: EvictionVisibility,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub members: Vec<create::windowed_view_group::WindowedViewGroupMember<'bump>>,
 }
 
 #[derive(Debug)]

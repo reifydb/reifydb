@@ -3,6 +3,23 @@
 
 use super::*;
 
+const VARIANTS: [PolicyTargetType; 14] = [
+	PolicyTargetType::Table,
+	PolicyTargetType::Column,
+	PolicyTargetType::Namespace,
+	PolicyTargetType::Procedure,
+	PolicyTargetType::Function,
+	PolicyTargetType::EphemeralSubscription,
+	PolicyTargetType::Series,
+	PolicyTargetType::Dictionary,
+	PolicyTargetType::Session,
+	PolicyTargetType::Feature,
+	PolicyTargetType::View,
+	PolicyTargetType::RingBuffer,
+	PolicyTargetType::Queue,
+	PolicyTargetType::DurableSubscription,
+];
+
 fn listed(target: PolicyTargetType) -> PolicyTargetType {
 	match target {
 		PolicyTargetType::Table
@@ -21,23 +38,6 @@ fn listed(target: PolicyTargetType) -> PolicyTargetType {
 		| PolicyTargetType::DurableSubscription => target,
 	}
 }
-
-const VARIANTS: [PolicyTargetType; 14] = [
-	PolicyTargetType::Table,
-	PolicyTargetType::Column,
-	PolicyTargetType::Namespace,
-	PolicyTargetType::Procedure,
-	PolicyTargetType::Function,
-	PolicyTargetType::EphemeralSubscription,
-	PolicyTargetType::Series,
-	PolicyTargetType::Dictionary,
-	PolicyTargetType::Session,
-	PolicyTargetType::Feature,
-	PolicyTargetType::View,
-	PolicyTargetType::RingBuffer,
-	PolicyTargetType::Queue,
-	PolicyTargetType::DurableSubscription,
-];
 
 #[test]
 fn test_policy_target_type_text_round_trips_for_every_variant() {

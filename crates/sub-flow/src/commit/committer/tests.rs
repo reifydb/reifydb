@@ -51,7 +51,9 @@ use reifydb_store_operator::{
 	types::OperatorWrite,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::{queue::scheduling::queue_partition_counters, transaction::Transaction, wal::CommitWal};
+use reifydb_transaction::{
+	queue::scheduling::counters::queue_partition_counters, transaction::Transaction, wal::CommitWal,
+};
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::cowvec::CowVec,

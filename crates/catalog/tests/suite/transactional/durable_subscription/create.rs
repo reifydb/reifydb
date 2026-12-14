@@ -4,14 +4,14 @@
 use reifydb_catalog::{
 	bootstrap::load_catalog_cache, cache::CatalogCache, catalog::durable_subscription::DurableSubscriptionToCreate,
 };
-use reifydb_core::interface::catalog::id::object::{DurableSubscriptionId, NamespaceId, ViewId};
+use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 #[test]
 fn uncommitted_create_is_visible_within_txn() {
-	// The create path must see its own pending subscription by name, by id and by view, otherwise a second create
+	// The create path must see its own pending subscription by name and by view, otherwise a second create
 	// in one txn would not clash.
 	let t = TestEngine::new();
 	let catalog = t.catalog();
@@ -27,32 +27,11 @@ fn uncommitted_create_is_visible_within_txn() {
 		.unwrap();
 	assert_eq!(by_name, Some(subscription.clone()));
 
-	let by_id = catalog.find_durable_subscription(&mut Transaction::Admin(&mut txn), subscription.id).unwrap();
-	assert_eq!(by_id, Some(subscription.clone()));
-
 	let by_view = catalog.find_durable_subscription_by_view(&mut Transaction::Admin(&mut txn), ViewId(77)).unwrap();
 	assert_eq!(by_view, Some(subscription.clone()));
 	let other_view =
 		catalog.find_durable_subscription_by_view(&mut Transaction::Admin(&mut txn), ViewId(78)).unwrap();
 	assert_eq!(other_view, None);
-
-	let got = catalog.get_durable_subscription(&mut Transaction::Admin(&mut txn), subscription.id).unwrap();
-	assert_eq!(got, subscription);
-}
-
-#[test]
-fn get_of_a_missing_subscription_is_an_error() {
-	// A get by id must never invent a subscription: a missing id is a catalog inconsistency and must surface.
-	let t = TestEngine::new();
-	let catalog = t.catalog();
-
-	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let result = catalog.get_durable_subscription(&mut Transaction::Admin(&mut txn), DurableSubscriptionId(999));
-	assert!(result.is_err());
-	let found = catalog
-		.find_durable_subscription(&mut Transaction::Admin(&mut txn), DurableSubscriptionId(999))
-		.unwrap();
-	assert_eq!(found, None);
 }
 
 #[test]

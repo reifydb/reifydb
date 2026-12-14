@@ -17,7 +17,7 @@ use reifydb_core::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::ColumnBlockId,
 			connector::BindingId,
-			object::{DurableSubscriptionId, NamespaceId, TableId, ViewId},
+			object::{NamespaceId, TableId, ViewId},
 			routine::{HandlerId, ProcedureId, TestId},
 		},
 		identity::{
@@ -324,12 +324,8 @@ pub trait TransactionalWindowedViewGroupChanges {
 }
 
 pub trait TransactionalDurableSubscriptionChanges {
-	fn find_durable_subscription(&self, id: DurableSubscriptionId) -> Option<&DurableSubscription>;
-
 	fn find_durable_subscription_by_name(&self, namespace: NamespaceId, name: &str)
 	-> Option<&DurableSubscription>;
-
-	fn is_durable_subscription_deleted(&self, id: DurableSubscriptionId) -> bool;
 
 	fn is_durable_subscription_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
 }

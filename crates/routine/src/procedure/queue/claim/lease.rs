@@ -21,7 +21,7 @@ use reifydb_core::{
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	queue::scheduling::{lower_counter, partition_counters_page},
+	queue::scheduling::counters::{lower_counter, partition_counters_page},
 	single::SingleTransaction,
 	transaction::Transaction,
 };

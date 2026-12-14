@@ -25,7 +25,10 @@ use crate::{
 	change::{QueueAckTransition, QueueRowAck},
 	queue::{
 		chain::{ChainHead, ChainOverlay, chain_peek, chain_remove},
-		scheduling::{ExpiredLease, TransitionEffect, TransitionEnd, lower_counter, shift_counter},
+		scheduling::{
+			ExpiredLease, TransitionEffect, TransitionEnd,
+			counters::{lower_counter, shift_counter},
+		},
 	},
 	single::{SingleTransaction, write::SingleWriteTransaction},
 };
