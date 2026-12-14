@@ -14,6 +14,7 @@ pub(crate) fn create_source(
 	txn: &mut AdminTransaction,
 	plan: CreateSourceNode,
 ) -> Result<Variable, ValueError> {
+	services.catalog.reject_subscription_queue_namespace(plan.target_namespace.id(), &plan.target_name)?;
 	let result = services.catalog.create_source(
 		txn,
 		SourceToCreate {

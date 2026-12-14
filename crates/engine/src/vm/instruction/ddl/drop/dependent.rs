@@ -12,6 +12,7 @@ use reifydb_core::{
 		operator::{LookupObject, OperatorDef},
 	},
 	interface::catalog::{
+		durable_subscription::DurableSubscription,
 		flow::Flow,
 		id::{
 			object::{NamespaceId, TableId},
@@ -234,12 +235,35 @@ pub(crate) fn find_flow_dependents(
 		if dag.get_operator_ids().any(|id| dag.get_operator(&id).is_some_and(|node| check(&node.ty)))
 			&& let Some(flow) = flows.iter().find(|f| f.id == dag.id())
 		{
+			if let Some(subscription) = find_durable_subscription_of(catalog, txn, flow)? {
+				dependents.push(Dependent {
+					kind: CatalogObjectKind::DurableSubscription,
+					namespace: subscription.namespace,
+					name: &subscription.name,
+				}
+				.describe(catalog, txn)?);
+				continue;
+			}
 			let ns = catalog.find_namespace(&mut Transaction::Admin(txn), flow.namespace)?;
 			let ns_name = ns.map(|n| n.name().to_string()).unwrap_or_else(|| "?".to_string());
 			dependents.push(format!("flow `{}.{}`", ns_name, flow.name));
 		}
 	}
 	Ok(dependents)
+}
+
+fn find_durable_subscription_of(
+	catalog: &Catalog,
+	txn: &mut AdminTransaction,
+	flow: &Flow,
+) -> Result<Option<DurableSubscription>, ValueError> {
+	if flow.namespace != NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE {
+		return Ok(None);
+	}
+	let Some(view) = catalog.find_view_by_name(&mut Transaction::Admin(txn), flow.namespace, &flow.name)? else {
+		return Ok(None);
+	};
+	catalog.find_durable_subscription_by_view(&mut Transaction::Admin(txn), view.id())
 }
 
 pub(crate) fn reads_table(operator: &OperatorDef, id: TableId) -> bool {

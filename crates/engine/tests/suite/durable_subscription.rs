@@ -336,7 +336,7 @@ fn dropping_the_namespace_of_a_source_stays_refused() {
 	let error = refused(&t, "drop namespace test cascade");
 
 	assert_eq!(error.code, "CA_034", "{}", error.message);
-	assert!(error.message.contains(&format!("ds_{}", created.id.0)), "{}", error.message);
+	assert!(error.message.contains("durable subscription `subs.feed`"), "{}", error.message);
 	assert!(subscription(&t, "subs", "feed").is_some());
 	assert!(backing(&t, &format!("ds_{}", created.id.0)).flow.is_some());
 }

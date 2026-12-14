@@ -14,6 +14,7 @@ pub(crate) fn create_sink(
 	txn: &mut AdminTransaction,
 	plan: CreateSinkNode,
 ) -> Result<Variable, ValueError> {
+	services.catalog.reject_subscription_queue_namespace(plan.source_namespace.id(), &plan.source_name)?;
 	let result = services.catalog.create_sink(
 		txn,
 		SinkToCreate {
