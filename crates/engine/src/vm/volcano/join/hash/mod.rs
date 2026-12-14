@@ -10,45 +10,99 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
+use reifydb_core::{error::diagnostic::query::column_not_found, expression::Expression, internal_error};
 use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, user_columns,
+	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, split_bound,
+	user_columns,
 };
 use crate::vm::volcano::{
-	join::hash::{equi::EquiJoinAnalysis, probe::split_key_names},
+	join::hash::{
+		equi::{EquiJoinAnalysis, EquiKeyPair},
+		probe::split_key_names,
+	},
 	query::{QueryContext, QueryNode, eval_context_from_query},
 };
 
 type KeyTable = HashMap<EncodedKey, Vec<usize>>;
 
-fn key_index(layout: &RowLayout, (name, fragment): &(String, Fragment)) -> Result<usize, ValueError> {
-	user_columns(layout)
-		.iter()
-		.position(|column| &column.name == name)
-		.ok_or_else(|| error!(column_not_found(fragment.clone())))
+struct KeySide<'a> {
+	layout: &'a RowLayout,
+	names: &'a [(String, Fragment)],
+	indices: Vec<usize>,
 }
 
-fn bind_keys(
-	left: &RowLayout,
-	right: &RowLayout,
-	left_keys: &[(String, Fragment)],
-	right_keys: &[(String, Fragment)],
-) -> Result<(JoinKey, JoinKey), ValueError> {
-	let right_indices: Vec<usize> = match user_columns(right).is_empty() {
-		true => Vec::new(),
-		false => right_keys.iter().map(|key| key_index(right, key)).collect::<Result<_, ValueError>>()?,
-	};
-	ensure_join_keyable(right, &right_indices, |key| right_keys[key].1.clone())?;
-	let left_indices: Vec<usize> =
-		left_keys.iter().map(|key| key_index(left, key)).collect::<Result<_, ValueError>>()?;
-	ensure_join_keyable(left, &left_indices, |key| left_keys[key].1.clone())?;
-	ensure_join_key_types(left, &left_indices, right, &right_indices, |key| left_keys[key].1.clone())?;
-	Ok((JoinKey::new(left, &left_indices), JoinKey::new(right, &right_indices)))
+impl<'a> KeySide<'a> {
+	fn bind_right(layout: &'a RowLayout, names: &'a [(String, Fragment)]) -> Result<Self, ValueError> {
+		let user = user_columns(layout);
+		if user.is_empty() {
+			return Self::bind_nothing(layout, names);
+		}
+		Self::bind(layout, names)
+	}
+
+	fn bind_nothing(layout: &'a RowLayout, names: &'a [(String, Fragment)]) -> Result<Self, ValueError> {
+		Ok(Self {
+			layout,
+			names,
+			indices: Vec::new(),
+		})
+	}
+
+	fn bind(layout: &'a RowLayout, names: &'a [(String, Fragment)]) -> Result<Self, ValueError> {
+		let user = user_columns(layout);
+		let indices = names
+			.iter()
+			.map(|(name, fragment)| {
+				user.iter()
+					.position(|column| &column.name == name)
+					.ok_or_else(|| error!(column_not_found(fragment.clone())))
+			})
+			.collect::<Result<_, ValueError>>()?;
+		Ok(Self {
+			layout,
+			names,
+			indices,
+		})
+	}
+
+	fn refuse_unkeyable(&self) -> Result<(), ValueError> {
+		ensure_join_keyable(self.layout, &self.indices, |key| self.names[key].1.clone())
+	}
+
+	fn refuse_mismatch(&self, right: &KeySide<'_>) -> Result<(), ValueError> {
+		ensure_join_key_types(self.layout, &self.indices, right.layout, &right.indices, |key| {
+			self.names[key].1.clone()
+		})
+	}
+
+	fn build_key(&self) -> JoinKey {
+		JoinKey::new(self.layout, &self.indices)
+	}
+}
+
+fn bind_keys(left: &RowLayout, right: &RowLayout, equi_keys: &[EquiKeyPair]) -> Result<(JoinKey, JoinKey), ValueError> {
+	let (left_keys, right_keys) = split_key_names(equi_keys);
+	let right = KeySide::bind_right(right, &right_keys)?;
+	right.refuse_unkeyable()?;
+	let left = KeySide::bind(left, &left_keys)?;
+	left.refuse_unkeyable()?;
+	left.refuse_mismatch(&right)?;
+	let left = left.build_key();
+	let right = right.build_key();
+	let keys = (left, right);
+	Ok(keys)
+}
+
+fn bind_residual(residual: &[Expression], shape: &JoinShape, context: &QueryContext) -> JoinCondition {
+	let eval = eval_context_from_query(context);
+	JoinCondition::new(
+		residual.iter().map(|expression| RowExpr::bind(expression, shape.condition(), &eval)).collect(),
+	)
 }
 
 struct Probe {
@@ -106,20 +160,14 @@ impl HashJoinNode {
 		context: Arc<QueryContext>,
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
-		let (left_keys, right_keys) = split_key_names(&analysis.equi_keys);
-		let shape = JoinShape::new(left.layout(), right.layout(), &alias, &[], mode)?;
-		let (keys, unbound) = match bind_keys(left.layout(), right.layout(), &left_keys, &right_keys) {
-			Ok(keys) => (Some(keys), None),
-			Err(error) => (None, Some(error)),
-		};
-		let eval = eval_context_from_query(&context);
-		let residual = JoinCondition::new(
-			analysis.residual
-				.iter()
-				.map(|expression| RowExpr::bind(expression, shape.condition(), &eval))
-				.collect(),
-		);
-		Ok(Self {
+		let left_layout = left.layout();
+		let right_layout = right.layout();
+		let excluded = Vec::new();
+		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode)?;
+		let keys = bind_keys(left_layout, right_layout, &analysis.equi_keys);
+		let (keys, unbound) = split_bound(keys);
+		let residual = bind_residual(&analysis.residual, &shape, &context);
+		let node = Self {
 			left,
 			right,
 			mode,
@@ -130,7 +178,8 @@ impl HashJoinNode {
 			build: None,
 			probe: None,
 			emitted: 0,
-		})
+		};
+		Ok(node)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::build")]
@@ -156,18 +205,18 @@ impl HashJoinNode {
 			table,
 		})
 	}
-}
 
-impl QueryNode for HashJoinNode {
-	fn layout(&self) -> &RowLayout {
-		self.shape.layout()
+	fn load_build(&mut self, rx: &mut Transaction<'_>, context: &mut QueryContext) -> Result<(), ValueError> {
+		let build = self.build(rx, context)?;
+		self.build.replace(build);
+		Ok(())
 	}
 
-	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		if self.build.is_none() {
-			self.build = Some(self.build(rx, ctx)?);
-		}
+	fn join_next(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		context: &mut QueryContext,
+	) -> Result<Option<Row>, ValueError> {
 		loop {
 			if let Some(mut probe) = self.probe.take() {
 				let build = self.build.as_ref().ok_or_else(|| {
@@ -177,7 +226,9 @@ impl QueryNode for HashJoinNode {
 					let right = &build.rows[probe.matches[probe.next]];
 					probe.next += 1;
 					let joined = self.shape.join(&probe.row, Some(right), self.emitted + 1)?;
-					if !self.residual.is_empty() && !self.residual.holds(&joined, &ctx.statement)? {
+					if !self.residual.is_empty()
+						&& !self.residual.holds(&joined, &context.statement)?
+					{
 						continue;
 					}
 					probe.matched = true;
@@ -190,7 +241,7 @@ impl QueryNode for HashJoinNode {
 					return Ok(Some(self.shape.join(&probe.row, None, self.emitted)?));
 				}
 			}
-			let Some(row) = self.left.next(rx, ctx)? else {
+			let Some(row) = self.left.next(rx, context)? else {
 				return Ok(None);
 			};
 			let build = self
@@ -201,10 +252,7 @@ impl QueryNode for HashJoinNode {
 				.keys
 				.as_ref()
 				.ok_or_else(|| internal_error!("hash join pulled again after its bind error"))?;
-			let matches = match left_key.encode(&row)? {
-				Some(key) => build.table.get(&key).cloned().unwrap_or_default(),
-				None => Vec::new(),
-			};
+			let matches = build.list_matches(left_key.encode(&row)?);
 			self.probe = Some(Probe {
 				row,
 				matches,
@@ -212,5 +260,28 @@ impl QueryNode for HashJoinNode {
 				matched: false,
 			});
 		}
+	}
+}
+
+impl Build {
+	fn list_matches(&self, key: Option<EncodedKey>) -> Vec<usize> {
+		match key {
+			Some(key) => self.table.get(&key).cloned().unwrap_or_default(),
+			None => Vec::new(),
+		}
+	}
+}
+
+impl QueryNode for HashJoinNode {
+	fn layout(&self) -> &RowLayout {
+		self.shape.layout()
+	}
+
+	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::next")]
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if self.build.is_none() {
+			self.load_build(rx, ctx)?;
+		}
+		self.join_next(rx, ctx)
 	}
 }

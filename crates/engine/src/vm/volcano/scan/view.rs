@@ -5,7 +5,11 @@ use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
-	interface::{catalog::view::ViewStorageKind, resolved::view::ResolvedView, store::MultiVersionRow},
+	interface::{
+		catalog::{storage::StorageId, view::ViewStorageKind},
+		resolved::view::ResolvedView,
+		store::MultiVersionRow,
+	},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
@@ -36,6 +40,8 @@ type DrainedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<TaggedKey>, bool)
 
 type DrainedPartitionedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<StoragePartitionedRowKey>, bool);
 
+type ScannedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Resume, bool);
+
 enum Resume {
 	Key(Option<TaggedKey>),
 	Partitioned(Option<StoragePartitionedRowKey>),
@@ -57,6 +63,14 @@ fn partitioned_bounds(
 		None => Bound::Unbounded,
 	};
 	(start, end)
+}
+
+fn resume_partitioned((batch, row_numbers, last_key, drained): DrainedPartitionedBatch) -> ScannedBatch {
+	(batch, row_numbers, Resume::Partitioned(last_key), drained)
+}
+
+fn resume_keyed((batch, row_numbers, last_key, drained): DrainedBatch) -> ScannedBatch {
+	(batch, row_numbers, Resume::Key(last_key), drained)
 }
 
 pub(crate) struct ViewScanNode {
@@ -247,124 +261,21 @@ impl QueryNode for ViewScanNode {
 
 	#[instrument(name = "volcano::scan::view::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.exhausted {
-				return Ok(None);
-			}
+		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }
 
 impl ViewScanNode {
 	#[instrument(name = "volcano::scan::view::fetch", level = "trace", skip_all)]
 	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
-		let batch_size = self.context.batch_size;
-		let storage = self.view.def().storage_id();
-
-		let (batch_rows, row_numbers, next_resume, drained) = match &self.resume {
-			Resume::Partitioned(last) => {
-				let last = *last;
-				let (batch, row_numbers, new_last_key, drained) = if self.oldest_first {
-					let partition = self.partition;
-					let merge = self.merge.get_or_insert_with(|| {
-						PartitionMerge::new(
-							MergeLayout::Row,
-							storage,
-							partition.map(|partition| {
-								PartitionedRowKey::partition_range(storage, partition)
-							}),
-						)
-					});
-					let rows = merge.next(rx, batch_size)?;
-					Self::drain_batch_partitioned(
-						&mut rows.into_iter().map(storage_partitioned_row),
-						batch_size,
-					)?
-				} else {
-					let (start, end) = partitioned_bounds(self.partition, last);
-					let mut stream = rx.range_partitioned_row(
-						storage,
-						start,
-						end,
-						RangeScope::All,
-						batch_size as usize,
-					)?;
-					Self::drain_batch_partitioned(&mut stream, batch_size)?
-				};
-				(batch, row_numbers, Resume::Partitioned(new_last_key), drained)
-			}
-			Resume::Key(last) if self.oldest_first && self.series && self.partitioned => {
-				let partition = self.partition;
-				let merge = self.merge.get_or_insert_with(|| {
-					PartitionMerge::new(
-						MergeLayout::Series,
-						storage,
-						partition.map(|partition| {
-							PartitionedSeriesRowKeyRange::partition_range(
-								storage, partition,
-							)
-						}),
-					)
-				});
-				let rows = merge.next(rx, batch_size)?;
-				let (batch, row_numbers, new_last_key, drained) =
-					self.drain_batch(&mut rows.into_iter().map(Ok), batch_size)?;
-				(batch, row_numbers, Resume::Key(new_last_key), drained)
-			}
-			Resume::Key(last) => {
-				let after = if self.oldest_first {
-					None
-				} else {
-					last.as_ref()
-				};
-				let range = match (self.series, self.partitioned, self.partition) {
-					(true, true, Some(partition)) => {
-						PartitionedSeriesRowKeyRange::partition_scan_range(
-							storage, partition, after,
-						)
-					}
-					(true, true, None) => {
-						PartitionedSeriesRowKeyRange::full_scan_range(storage, after)
-					}
-					(true, false, _) => {
-						SeriesRowKeyRange::scan_range(storage, false, None, None, None, after)
-					}
-					(false, true, Some(partition)) if self.sorted => {
-						PartitionedSortedViewRowKey::partition_scan_range(
-							storage, partition, after,
-						)
-					}
-					(false, true, None) if self.sorted => {
-						PartitionedSortedViewRowKey::scan_range(storage, after)
-					}
-					(false, false, _) if self.sorted => {
-						SortedViewRowKey::scan_range(storage, after)
-					}
-					(false, false, _) => RowKeyRange::scan_range(storage, after),
-					(false, true, _) => unreachable!(
-						"unsorted partitioned view rows resume through Resume::Partitioned"
-					),
-				};
-				let range = if self.oldest_first {
-					range.resume_before(last.as_ref())
-				} else {
-					range
-				};
-
-				let (batch, row_numbers, new_last_key, drained) = {
-					let mut stream = Self::open_range(rx, range, batch_size, self.oldest_first)?;
-					self.drain_batch(&mut stream, batch_size)?
-				};
-				(batch, row_numbers, Resume::Key(new_last_key), drained)
-			}
-		};
+		let (batch_rows, row_numbers, next_resume, drained) = self.scan(rx)?;
 
 		if drained || batch_rows.is_empty() {
-			self.exhausted = true;
+			self.finish();
 		}
 		if batch_rows.is_empty() {
 			return Ok(());
@@ -372,14 +283,147 @@ impl ViewScanNode {
 
 		self.resume = next_resume;
 
-		let mut fetched = Vec::with_capacity(batch_rows.len());
-		for (bytes, row_number) in batch_rows.into_iter().zip(row_numbers) {
+		let fetched = self.stamp_rows(batch_rows, row_numbers)?;
+		self.store_rows(rx, fetched)
+	}
+
+	fn scan(&mut self, rx: &mut Transaction<'_>) -> Result<ScannedBatch, ValueError> {
+		match self.resume {
+			Resume::Partitioned(_) if self.oldest_first => self.scan_merged_rows(rx),
+			Resume::Partitioned(last) => self.scan_partition(rx, last),
+			Resume::Key(_) if self.oldest_first && self.series && self.partitioned => {
+				self.scan_merged_series(rx)
+			}
+			Resume::Key(_) => self.scan_keys(rx),
+		}
+	}
+
+	fn scan_merged_rows(&mut self, rx: &mut Transaction<'_>) -> Result<ScannedBatch, ValueError> {
+		let rows = self.merge_rows(rx, MergeLayout::Row)?;
+		let rows = rows.into_iter();
+		let mut rows = rows.map(storage_partitioned_row);
+		let drained = Self::drain_batch_partitioned(&mut rows, self.context.batch_size)?;
+		let scanned = resume_partitioned(drained);
+		Ok(scanned)
+	}
+
+	fn scan_partition(
+		&self,
+		rx: &mut Transaction<'_>,
+		last: Option<StoragePartitionedRowKey>,
+	) -> Result<ScannedBatch, ValueError> {
+		let storage = self.storage();
+		let batch_size = self.batch_size();
+		let (start, end) = partitioned_bounds(self.partition, last);
+		let mut stream = rx.range_partitioned_row(storage, start, end, RangeScope::All, batch_size)?;
+		let drained = Self::drain_batch_partitioned(&mut stream, self.context.batch_size)?;
+		let scanned = resume_partitioned(drained);
+		Ok(scanned)
+	}
+
+	fn scan_merged_series(&mut self, rx: &mut Transaction<'_>) -> Result<ScannedBatch, ValueError> {
+		let rows = self.merge_rows(rx, MergeLayout::Series)?;
+		let rows = rows.into_iter();
+		let mut rows = rows.map(Ok);
+		let drained = self.drain_batch(&mut rows, self.context.batch_size)?;
+		let scanned = resume_keyed(drained);
+		Ok(scanned)
+	}
+
+	fn scan_keys(&self, rx: &mut Transaction<'_>) -> Result<ScannedBatch, ValueError> {
+		let range = self.next_range();
+		let batch_size = self.context.batch_size;
+		let mut stream = Self::open_range(rx, range, batch_size, self.oldest_first)?;
+		let drained = self.drain_batch(&mut stream, batch_size)?;
+		let scanned = resume_keyed(drained);
+		Ok(scanned)
+	}
+
+	fn storage(&self) -> StorageId {
+		self.view.def().storage_id()
+	}
+
+	fn batch_size(&self) -> usize {
+		self.context.batch_size as usize
+	}
+
+	fn merge_rows(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		layout: MergeLayout,
+	) -> Result<Vec<MultiVersionRow<TaggedKey>>, ValueError> {
+		let storage = self.view.def().storage_id();
+		let partition = self.partition;
+		let merge = self.merge.get_or_insert_with(|| {
+			PartitionMerge::new(
+				layout,
+				storage,
+				partition.map(|partition| match layout {
+					MergeLayout::Row => PartitionedRowKey::partition_range(storage, partition),
+					MergeLayout::Series => {
+						PartitionedSeriesRowKeyRange::partition_range(storage, partition)
+					}
+				}),
+			)
+		});
+		merge.next(rx, self.context.batch_size)
+	}
+
+	fn next_range(&self) -> TaggedKeyBoundRange {
+		let storage = self.view.def().storage_id();
+		let last = match &self.resume {
+			Resume::Key(last) => last.as_ref(),
+			Resume::Partitioned(_) => None,
+		};
+		let after = if self.oldest_first {
+			None
+		} else {
+			last
+		};
+		let range = match (self.series, self.partitioned, self.partition) {
+			(true, true, Some(partition)) => {
+				PartitionedSeriesRowKeyRange::partition_scan_range(storage, partition, after)
+			}
+			(true, true, None) => PartitionedSeriesRowKeyRange::full_scan_range(storage, after),
+			(true, false, _) => SeriesRowKeyRange::scan_range(storage, false, None, None, None, after),
+			(false, true, Some(partition)) if self.sorted => {
+				PartitionedSortedViewRowKey::partition_scan_range(storage, partition, after)
+			}
+			(false, true, None) if self.sorted => PartitionedSortedViewRowKey::scan_range(storage, after),
+			(false, false, _) if self.sorted => SortedViewRowKey::scan_range(storage, after),
+			(false, false, _) => RowKeyRange::scan_range(storage, after),
+			(false, true, _) => {
+				unreachable!("unsorted partitioned view rows resume through Resume::Partitioned")
+			}
+		};
+		if self.oldest_first {
+			range.resume_before(last)
+		} else {
+			range
+		}
+	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted
+	}
+
+	fn finish(&mut self) {
+		self.exhausted = true;
+	}
+
+	fn stamp_rows(&self, rows: Vec<EncodedBytes>, row_numbers: Vec<RowNumber>) -> Result<Vec<Fetched>, ValueError> {
+		let mut fetched = Vec::with_capacity(rows.len());
+		for (bytes, row_number) in rows.into_iter().zip(row_numbers) {
 			fetched.push(Fetched {
 				bytes,
 				row_number,
 				stamps: system_stamps(&self.system_columns, row_number, None, None)?,
 			});
 		}
+		Ok(fetched)
+	}
+
+	fn store_rows(&mut self, rx: &mut Transaction<'_>, fetched: Vec<Fetched>) -> Result<(), ValueError> {
 		self.ready = self.stored.rows(rx, &self.context, fetched)?;
 		Ok(())
 	}

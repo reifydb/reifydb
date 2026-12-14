@@ -48,12 +48,18 @@ fn insert_rows<T: TableDml>(txn: &mut T, queue: &Queue, rows: &[QueueInsertRow])
 		return Ok(());
 	}
 
-	QueueWriter::new(&mut DmlTransaction::over(txn.transaction()), queue.id.into())
-		.insert(rows.iter().map(|row| (row.row_number, row.encoded.clone())))?;
-
-	txn.track_row_change(&row_changes(queue, rows));
-
+	write_rows(txn, queue, rows)?;
+	let changes = row_changes(queue, rows);
+	txn.track_row_change(&changes);
 	Ok(())
+}
+
+fn write_rows<T>(transaction: &mut T, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError>
+where
+	T: TableDml,
+{
+	QueueWriter::new(&mut DmlTransaction::over(transaction.transaction()), queue.id.into())
+		.insert(rows.iter().map(|row| (row.row_number, row.encoded.clone())))
 }
 
 impl QueueOperations for CommandTransaction {

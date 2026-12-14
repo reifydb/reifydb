@@ -51,33 +51,42 @@ impl InlineDataNode {
 		inline.load_series_tag(rx)?;
 		inline.expand_sumtype_constructors(rx)?;
 		let (layout, rows) = inline.rows()?;
-		Ok(Self {
+		let rows = rows.into_iter();
+		let node = Self {
 			layout,
-			rows: rows.into_iter(),
-		})
+			rows,
+		};
+		Ok(node)
 	}
 }
 
 impl InlineRows {
 	fn new(rows: Vec<Vec<AliasExpression>>, context: Arc<QueryContext>) -> Self {
-		let cloned_context = context.clone();
-		let headers = cloned_context.source.as_ref().map(|source| {
-			let mut layout = Self::create_columns_layout_from_source(source);
-			if Self::series_tag_id(source).is_some()
-				&& !layout.iter().any(|c| c.text() == "tag")
-				&& rows.iter().flatten().any(|alias| alias.alias.0.text() == "tag")
-			{
-				layout.push(Fragment::internal("tag"));
-			}
-			layout
-		});
+		let headers = Self::build_headers(&context, &rows);
+		let context = Some(context);
 
 		Self {
 			rows,
 			headers,
-			context: Some(context),
+			context,
 			series_tag: None,
 		}
+	}
+
+	fn build_headers(context: &QueryContext, rows: &[Vec<AliasExpression>]) -> Option<Vec<Fragment>> {
+		let source = context.source.as_ref()?;
+		let mut layout = Self::create_columns_layout_from_source(source);
+		if Self::series_tag_id(source).is_some()
+			&& !layout.iter().any(|c| c.text() == "tag")
+			&& rows.iter().flatten().any(|alias| alias.alias.0.text() == "tag")
+		{
+			Self::push_tag(&mut layout);
+		}
+		Some(layout)
+	}
+
+	fn push_tag(layout: &mut Vec<Fragment>) {
+		layout.push(Fragment::internal("tag"));
 	}
 
 	fn rows(&self) -> Result<(RowLayout, Vec<Row>), ValueError> {

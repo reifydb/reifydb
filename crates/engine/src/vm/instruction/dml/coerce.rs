@@ -16,7 +16,10 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::expression::eval::loses_scale;
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql::{
+	nodes::{InlineDataNode, PatchNode},
+	query::QueryPlan,
+};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -46,28 +49,35 @@ impl InputFragments {
 }
 
 fn collect_input_fragments(input: &QueryPlan, fragments: &mut HashMap<String, Fragment>) {
-	match input {
-		QueryPlan::InlineData(inline) => {
-			for alias in inline.rows.iter().flatten() {
-				let name = alias.alias.name();
-				fragments.entry(name.to_string()).or_insert_with(|| alias.fragment.with_text(name));
-			}
+	match skip_extends(input) {
+		QueryPlan::InlineData(inline) => collect_inline_fragments(inline, fragments),
+		QueryPlan::Patch(patch) => collect_patch_fragments(patch, fragments),
+		_ => (),
+	}
+}
+
+fn skip_extends(input: &QueryPlan) -> &QueryPlan {
+	let mut current = input;
+	while let QueryPlan::Extend(extend) = current
+		&& let Some(input) = &extend.input
+	{
+		current = input;
+	}
+	current
+}
+
+fn collect_inline_fragments(inline: &InlineDataNode, fragments: &mut HashMap<String, Fragment>) {
+	for alias in inline.rows.iter().flatten() {
+		let name = alias.alias.name();
+		fragments.entry(name.to_string()).or_insert_with(|| alias.fragment.with_text(name));
+	}
+}
+
+fn collect_patch_fragments(patch: &PatchNode, fragments: &mut HashMap<String, Fragment>) {
+	for assignment in &patch.assignments {
+		if let Expression::Alias(alias) = assignment {
+			fragments.entry(alias.alias.name().to_string()).or_insert_with(|| alias.alias.0.clone());
 		}
-		QueryPlan::Patch(patch) => {
-			for assignment in &patch.assignments {
-				if let Expression::Alias(alias) = assignment {
-					fragments
-						.entry(alias.alias.name().to_string())
-						.or_insert_with(|| alias.alias.0.clone());
-				}
-			}
-		}
-		QueryPlan::Extend(extend) => {
-			if let Some(input) = &extend.input {
-				collect_input_fragments(input, fragments);
-			}
-		}
-		_ => {}
 	}
 }
 
@@ -118,10 +128,13 @@ pub(crate) fn series_key(series: &Series, value: &Value) -> Result<Option<u64>, 
 	if matches!(value, Value::None { .. }) {
 		return Ok(None);
 	}
-	match series.key_to_u64(value.clone()) {
-		Some(key) => Ok(Some(key)),
-		None => Err(key_out_of_range(&series.key, value)),
+	let given = value.clone();
+	let key = series.key_to_u64(given);
+	if key.is_some() {
+		return Ok(key);
 	}
+	let error = key_out_of_range(&series.key, value);
+	Err(error)
 }
 
 pub(crate) fn key_out_of_range(key: &SeriesKey, value: &Value) -> ValueError {

@@ -61,6 +61,13 @@ pub(crate) fn typed_once(
 	if let Some(assumed) = assumed_type(name) {
 		return assumed;
 	}
+	enter_frame(name);
+	let result = settle(name, fragment, &mut infer);
+	leave_frame();
+	result
+}
+
+fn enter_frame(name: &str) {
 	TYPING.with(|typing| {
 		typing.borrow_mut().push(TypingFrame {
 			name: name.to_string(),
@@ -68,9 +75,10 @@ pub(crate) fn typed_once(
 			recursed: false,
 		})
 	});
-	let result = settle(name, fragment, &mut infer);
+}
+
+fn leave_frame() {
 	TYPING.with(|typing| typing.borrow_mut().pop());
-	result
 }
 
 fn settle(

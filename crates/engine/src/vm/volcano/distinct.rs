@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use reifydb_codec::{
 	key::{encoded::EncodedKey, serializer::KeySerializer},
 	row::{
-		layout::RowLayout,
+		layout::{LayoutColumn, RowLayout},
 		view::{Row, RowSlot},
 	},
 };
@@ -16,12 +16,7 @@ use reifydb_core::{
 	value::key::extend_key,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error,
-	error::ValueError,
-	fragment::Fragment,
-	value::value_type::{ValueType, field::FieldType},
-};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 use tracing::instrument;
 
 use crate::vm::volcano::{
@@ -29,33 +24,72 @@ use crate::vm::volcano::{
 	sort::sumtype_tag_position,
 };
 
-fn distinct_key(name: &Fragment, slot: RowSlot, field_type: &FieldType) -> Result<(RowSlot, ValueType), ValueError> {
-	let ty = field_type.value_type.clone();
+fn bind_keys(layout: &RowLayout, columns: &[ResolvedColumn]) -> Result<BoundKeys, ValueError> {
+	if columns.is_empty() {
+		return bind_all_columns(layout);
+	}
+	bind_named_columns(layout, columns)
+}
+
+fn bind_all_columns(layout: &RowLayout) -> Result<BoundKeys, ValueError> {
+	let mut keys = Vec::new();
+	for column in layout.columns() {
+		add_column(&mut keys, column)?;
+	}
+	Ok(keys)
+}
+
+fn add_column(keys: &mut BoundKeys, column: &LayoutColumn) -> Result<(), ValueError> {
+	if column.name.starts_with('#') {
+		return Ok(());
+	}
+	let name = Fragment::internal(&column.name);
+	add_key(keys, &name, column)
+}
+
+fn bind_named_columns(layout: &RowLayout, columns: &[ResolvedColumn]) -> Result<BoundKeys, ValueError> {
+	let mut keys = Vec::new();
+	for column in columns {
+		add_named_column(&mut keys, layout, column)?;
+	}
+	Ok(keys)
+}
+
+fn add_named_column(keys: &mut BoundKeys, layout: &RowLayout, column: &ResolvedColumn) -> Result<(), ValueError> {
+	let found = resolve_column(layout, column)?;
+	let name = column.identifier();
+	add_key(keys, name, found)
+}
+
+fn resolve_column<'a>(layout: &'a RowLayout, column: &ResolvedColumn) -> Result<&'a LayoutColumn, ValueError> {
+	let index = layout
+		.position(column.name())
+		.or_else(|| sumtype_tag_position(layout, column.name()))
+		.ok_or_else(|| error!(query::column_not_found(column.identifier().clone())))?;
+	Ok(&layout.columns()[index])
+}
+
+fn add_key(keys: &mut BoundKeys, name: &Fragment, column: &LayoutColumn) -> Result<(), ValueError> {
+	let key = distinct_key(name, column)?;
+	keys.push(key);
+	Ok(())
+}
+
+fn distinct_key(name: &Fragment, column: &LayoutColumn) -> Result<(RowSlot, ValueType), ValueError> {
+	let ty = column.field_type.value_type.clone();
 	if !ty.is_scalar() {
 		return Err(error!(operation::distinct_key_unkeyable(name.clone(), ty)));
 	}
-	Ok((slot, ty))
+	Ok((column.slot, ty))
 }
 
-fn bind_keys(layout: &RowLayout, columns: &[ResolvedColumn]) -> Result<Vec<(RowSlot, ValueType)>, ValueError> {
-	if columns.is_empty() {
-		return layout
-			.columns()
-			.iter()
-			.filter(|column| !column.name.starts_with('#'))
-			.map(|column| distinct_key(&Fragment::internal(&column.name), column.slot, &column.field_type))
-			.collect();
+type BoundKeys = Vec<(RowSlot, ValueType)>;
+
+fn split_bound(bound: Result<BoundKeys, ValueError>) -> (BoundKeys, Option<ValueError>) {
+	match bound {
+		Ok(keys) => (keys, None),
+		Err(error) => (Vec::new(), Some(error)),
 	}
-	columns.iter()
-		.map(|column| {
-			let index = layout
-				.position(column.name())
-				.or_else(|| sumtype_tag_position(layout, column.name()))
-				.ok_or_else(|| error!(query::column_not_found(column.identifier().clone())))?;
-			let found = &layout.columns()[index];
-			distinct_key(column.identifier(), found.slot, &found.field_type)
-		})
-		.collect()
 }
 
 pub(crate) struct DistinctNode {
@@ -70,19 +104,57 @@ pub(crate) struct DistinctNode {
 
 impl DistinctNode {
 	pub fn new(input: Box<dyn QueryNode>, columns: Vec<ResolvedColumn>) -> Result<Self, ValueError> {
-		let (keys, unbound) = match bind_keys(input.layout(), &columns) {
-			Ok(keys) => (keys, None),
-			Err(error) => (Vec::new(), Some(error)),
-		};
-		Ok(Self {
+		let layout = input.layout();
+		let bound = bind_keys(layout, &columns);
+		let (keys, unbound) = split_bound(bound);
+		let seen = HashSet::new();
+		let node = Self {
 			input,
 			keys,
 			unbound,
-			seen: HashSet::new(),
+			seen,
 			emitted: false,
 			charged: 0,
 			total: 0,
-		})
+		};
+		Ok(node)
+	}
+
+	fn refuse_unbound<'a>(
+		&mut self,
+		error: ValueError,
+		rx: &mut Transaction<'a>,
+		context: &mut QueryContext,
+	) -> Result<Option<Row>, ValueError> {
+		while self.input.next(rx, context)?.is_some() {}
+		Err(error)
+	}
+
+	fn read_distinct<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		context: &mut QueryContext,
+	) -> Result<Option<Row>, ValueError> {
+		while let Some(row) = self.input.next(rx, context)? {
+			if self.is_unseen(&row)? {
+				return Ok(Some(row));
+			}
+		}
+		Ok(None)
+	}
+
+	fn is_unseen(&mut self, row: &Row) -> Result<bool, ValueError> {
+		if self.keys.is_empty() {
+			return Ok(true);
+		}
+		let key = self.key(row)?;
+		Ok(self.seen.insert(key))
+	}
+
+	fn charge(&mut self, row: &Row, context: &QueryContext) -> Result<(), ValueError> {
+		self.emitted = true;
+		self.total += row.charge_size();
+		charge_query_memory_bytes(&context.memory, &mut self.charged, self.total)
 	}
 
 	fn key(&self, row: &Row) -> Result<EncodedKey, ValueError> {
@@ -102,24 +174,16 @@ impl QueryNode for DistinctNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::distinct::next")]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		if let Some(error) = self.unbound.take() {
-			while self.input.next(rx, ctx)?.is_some() {}
-			return Err(error);
+			return self.refuse_unbound(error, rx, ctx);
 		}
 		if self.keys.is_empty() && self.emitted {
 			return Ok(None);
 		}
-		while let Some(row) = self.input.next(rx, ctx)? {
-			if !self.keys.is_empty() {
-				let key = self.key(&row)?;
-				if !self.seen.insert(key) {
-					continue;
-				}
-			}
-			self.emitted = true;
-			self.total += row.charge_size();
-			charge_query_memory_bytes(&ctx.memory, &mut self.charged, self.total)?;
-			return Ok(Some(row));
-		}
-		Ok(None)
+		let Some(row) = self.read_distinct(rx, ctx)? else {
+			return Ok(None);
+		};
+		self.charge(&row, ctx)?;
+		let distinct = Some(row);
+		Ok(distinct)
 	}
 }

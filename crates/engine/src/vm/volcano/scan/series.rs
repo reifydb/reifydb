@@ -64,6 +64,47 @@ pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> R
 	Ok(entries)
 }
 
+fn series_system_columns(def: &Series) -> Vec<SystemColumn> {
+	source_system_columns(!def.partition_by.is_empty(), def.time != TimeSource::None, false, false)
+}
+
+fn bind_stored_rows(def: &Series, system_columns: &[SystemColumn]) -> Result<StoredRows, ValueError> {
+	let entries = series_entries(def, system_columns)?;
+	let source = format!("series {}", def.name);
+	StoredRows::new(source, entries)
+}
+
+type DrainedSeries = (Vec<Fetched>, Vec<TaggedKey>, Option<TaggedKey>);
+
+struct SeriesPosition {
+	key: u64,
+	sequence: u64,
+	variant_tag: Option<u8>,
+	partition: Option<Partition>,
+}
+
+struct SeriesStamper<'a> {
+	series: &'a Series,
+	system_columns: &'a [SystemColumn],
+}
+
+impl SeriesStamper<'_> {
+	fn stamp(&self, bytes: EncodedBytes, position: SeriesPosition) -> Result<Fetched, ValueError> {
+		let row_number = RowNumber(position.sequence);
+		let mut stamps = system_stamps(self.system_columns, row_number, position.partition, None)?;
+		let mut leading = vec![self.series.key_from_u64(position.key)];
+		if self.series.tag.is_some() {
+			leading.push(Value::Uint8(position.variant_tag.unwrap_or(0)));
+		}
+		stamps.insert_many(0, leading);
+		Ok(Fetched {
+			bytes,
+			row_number,
+			stamps,
+		})
+	}
+}
+
 pub struct SeriesScanNode {
 	pub(crate) series: ResolvedSeries,
 	pub(crate) key_range_start: Option<u64>,
@@ -90,13 +131,12 @@ impl SeriesScanNode {
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
 		let def = series.def();
-		let system_columns =
-			source_system_columns(!def.partition_by.is_empty(), def.time != TimeSource::None, false, false);
-		let entries = series_entries(def, &system_columns)?;
-		let stored = StoredRows::new(format!("series {}", def.name), entries)?;
+		let system_columns = series_system_columns(def);
+		let stored = bind_stored_rows(def, &system_columns)?;
 		let exhausted = matches!((key_range_start, key_range_end), (Some(start), Some(end)) if start >= end);
+		let ready = VecDeque::new();
 
-		Ok(Self {
+		let node = Self {
 			series,
 			key_range_start,
 			key_range_end,
@@ -104,13 +144,14 @@ impl SeriesScanNode {
 			partition,
 			context,
 			stored,
-			ready: VecDeque::new(),
+			ready,
 			last_key: None,
 			exhausted,
 			system_columns,
 			oldest_first: false,
 			merge: None,
-		})
+		};
+		Ok(node)
 	}
 
 	pub(crate) fn oldest_first(mut self) -> Self {
@@ -149,7 +190,11 @@ impl SeriesScanNode {
 		stream: &mut dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>>,
 		batch_size: u64,
 		partitioned: bool,
-	) -> Result<(Vec<Fetched>, Vec<TaggedKey>, Option<TaggedKey>), ValueError> {
+	) -> Result<DrainedSeries, ValueError> {
+		let stamper = SeriesStamper {
+			series: self.series.def(),
+			system_columns: &self.system_columns,
+		};
 		let mut fetched = Vec::new();
 		let mut keys = Vec::new();
 		let mut last_key = None;
@@ -175,7 +220,13 @@ impl SeriesScanNode {
 				if self.variant_tag.is_some() && variant_tag != self.variant_tag {
 					continue;
 				}
-				fetched.push(self.fetched(entry.bytes, key_val, sequence, variant_tag, partition)?);
+				let position = SeriesPosition {
+					key: key_val,
+					sequence,
+					variant_tag,
+					partition,
+				};
+				fetched.push(stamper.stamp(entry.bytes, position)?);
 				keys.push(entry.key.clone());
 
 				last_key = Some(entry.key.clone());
@@ -188,6 +239,7 @@ impl SeriesScanNode {
 		Ok((fetched, keys, last_key))
 	}
 
+	#[cfg(feature = "column")]
 	pub(crate) fn fetched(
 		&self,
 		bytes: EncodedBytes,
@@ -196,19 +248,17 @@ impl SeriesScanNode {
 		variant_tag: Option<u8>,
 		partition: Option<Partition>,
 	) -> Result<Fetched, ValueError> {
-		let series = self.series.def();
-		let row_number = RowNumber(sequence);
-		let mut stamps = system_stamps(&self.system_columns, row_number, partition, None)?;
-		let mut leading = vec![series.key_from_u64(key)];
-		if series.tag.is_some() {
-			leading.push(Value::Uint8(variant_tag.unwrap_or(0)));
-		}
-		stamps.insert_many(0, leading);
-		Ok(Fetched {
-			bytes,
-			row_number,
-			stamps,
-		})
+		let stamper = SeriesStamper {
+			series: self.series.def(),
+			system_columns: &self.system_columns,
+		};
+		let position = SeriesPosition {
+			key,
+			sequence,
+			variant_tag,
+			partition,
+		};
+		stamper.stamp(bytes, position)
 	}
 
 	pub(crate) fn rows_of<'a>(
@@ -227,8 +277,14 @@ impl QueryNode for SeriesScanNode {
 
 	#[instrument(name = "volcano::scan::series::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.next_keyed(rx)?.map(|(_, row)| row))
+		let keyed = self.next_keyed(rx)?;
+		let row = keyed.map(drop_key);
+		Ok(row)
 	}
+}
+
+fn drop_key((_, row): (TaggedKey, Row)) -> Row {
+	row
 }
 
 impl SeriesScanNode {
@@ -236,20 +292,45 @@ impl SeriesScanNode {
 		&mut self,
 		rx: &mut Transaction<'a>,
 	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
-		loop {
-			if let Some(keyed) = self.ready.pop_front() {
-				return Ok(Some(keyed));
-			}
-			if self.exhausted {
-				return Ok(None);
-			}
+		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
+		let keyed = self.ready.pop_front();
+		Ok(keyed)
+	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted
 	}
 
 	#[instrument(name = "volcano::scan::series::fetch", level = "trace", skip_all)]
 	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
-		let batch_size = self.context.batch_size;
+		let range = self.next_range();
+		let (fetched, keys, last_key) = self.scan(rx, range)?;
+		if fetched.is_empty() {
+			return self.finish();
+		}
+
+		self.last_key = last_key;
+		let rows = self.rows_of(rx, fetched)?;
+		self.store_rows(keys, rows);
+		Ok(())
+	}
+
+	fn finish(&mut self) -> Result<(), ValueError> {
+		self.exhausted = true;
+		Ok(())
+	}
+
+	fn store_rows(&mut self, keys: Vec<TaggedKey>, rows: VecDeque<Row>) {
+		self.ready = keys.into_iter().zip(rows).collect();
+	}
+
+	fn is_partitioned(&self) -> bool {
+		!self.series.def().partition_by.is_empty()
+	}
+
+	fn next_range(&self) -> TaggedKeyBoundRange {
 		let series = self.series.def();
 		let has_tag = series.tag.is_some();
 		let partitioned = !series.partition_by.is_empty();
@@ -282,32 +363,42 @@ impl SeriesScanNode {
 				after,
 			)
 		};
-		let range = if self.oldest_first {
+		if self.oldest_first {
 			range.resume_before(self.last_key.as_ref())
 		} else {
 			range
-		};
-
-		let (fetched, keys, last_key) = if self.oldest_first && partitioned {
-			let fixed = self.partition.map(|_| range);
-			let merge = self
-				.merge
-				.get_or_insert_with(|| PartitionMerge::new(MergeLayout::Series, storage, fixed));
-			let rows = merge.next(rx, batch_size)?;
-			self.drain_batch(&mut rows.into_iter().map(Ok), batch_size, partitioned)?
-		} else {
-			let mut stream = Self::open_range(rx, range, RangeScope::All, batch_size, self.oldest_first)?;
-			self.drain_batch(&mut stream, batch_size, partitioned)?
-		};
-
-		if fetched.is_empty() {
-			self.exhausted = true;
-			return Ok(());
 		}
+	}
 
-		self.last_key = last_key;
-		let rows = self.rows_of(rx, fetched)?;
-		self.ready = keys.into_iter().zip(rows).collect();
-		Ok(())
+	fn scan(&mut self, rx: &mut Transaction<'_>, range: TaggedKeyBoundRange) -> Result<DrainedSeries, ValueError> {
+		if self.oldest_first && self.is_partitioned() {
+			return self.scan_merged(rx, range);
+		}
+		let batch_size = self.context.batch_size;
+		let partitioned = self.is_partitioned();
+		let mut stream = Self::open_range(rx, range, RangeScope::All, batch_size, self.oldest_first)?;
+		self.drain_batch(&mut stream, batch_size, partitioned)
+	}
+
+	fn scan_merged(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		range: TaggedKeyBoundRange,
+	) -> Result<DrainedSeries, ValueError> {
+		let rows = self.merge_rows(rx, range)?;
+		let rows = rows.into_iter();
+		let mut rows = rows.map(Ok);
+		self.drain_batch(&mut rows, self.context.batch_size, true)
+	}
+
+	fn merge_rows(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		range: TaggedKeyBoundRange,
+	) -> Result<Vec<MultiVersionRow<TaggedKey>>, ValueError> {
+		let storage = StorageId::series(self.series.def().id);
+		let fixed = self.partition.map(|_| range);
+		let merge = self.merge.get_or_insert_with(|| PartitionMerge::new(MergeLayout::Series, storage, fixed));
+		merge.next(rx, self.context.batch_size)
 	}
 }

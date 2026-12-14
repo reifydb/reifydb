@@ -7,7 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{common::CommitVersion, interface::catalog::storage::StorageId};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	change::Change,
+	change::{Change, TransactionalCatalogChanges},
 	interceptor::transaction::{PostCommitContext, PostCommitInterceptor},
 	single::SingleTransaction,
 };
@@ -43,14 +43,32 @@ impl RowSequenceDropInterceptor {
 	}
 }
 
-fn dropped<'a, T>(
-	changes: &'a [Change<T>],
-	storage: impl Fn(&T) -> StorageId + 'a,
-) -> impl Iterator<Item = StorageId> + 'a {
-	changes.iter().filter_map(move |change| match (&change.pre, &change.post) {
-		(Some(pre), None) => Some(storage(pre)),
-		_ => None,
-	})
+struct DroppedStorages {
+	storages: Vec<StorageId>,
+}
+
+impl DroppedStorages {
+	fn add<T, S>(&mut self, changes: &[Change<T>], storage: S)
+	where
+		S: Fn(&T) -> StorageId,
+	{
+		self.storages.extend(changes.iter().filter_map(|change| match (&change.pre, &change.post) {
+			(Some(pre), None) => Some(storage(pre)),
+			_ => None,
+		}));
+	}
+}
+
+fn dropped_storages(changes: &TransactionalCatalogChanges) -> Vec<StorageId> {
+	let mut dropped = DroppedStorages {
+		storages: Vec::new(),
+	};
+	dropped.add(&changes.table, |table| StorageId::from(table.id));
+	dropped.add(&changes.view, |view| StorageId::View(view.id()));
+	dropped.add(&changes.ringbuffer, |ringbuffer| StorageId::from(ringbuffer.id));
+	dropped.add(&changes.series, |series| StorageId::series(series.id));
+	dropped.add(&changes.queue, |queue| StorageId::from(queue.id));
+	dropped.storages
 }
 
 impl PostCommitInterceptor for RowSequenceDropInterceptor {
@@ -59,13 +77,7 @@ impl PostCommitInterceptor for RowSequenceDropInterceptor {
 			return Ok(());
 		}
 
-		let changes = &ctx.changes;
-		let storages = dropped(&changes.table, |table| StorageId::from(table.id))
-			.chain(dropped(&changes.view, |view| StorageId::View(view.id())))
-			.chain(dropped(&changes.ringbuffer, |ringbuffer| StorageId::from(ringbuffer.id)))
-			.chain(dropped(&changes.series, |series| StorageId::series(series.id)))
-			.chain(dropped(&changes.queue, |queue| StorageId::from(queue.id)))
-			.collect::<Vec<_>>();
+		let storages = dropped_storages(&ctx.changes);
 		if storages.is_empty() {
 			return Ok(());
 		}

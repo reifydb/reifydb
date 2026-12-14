@@ -27,7 +27,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
@@ -53,25 +53,19 @@ impl Projection {
 		target: Option<TargetColumn>,
 		context: &QueryContext,
 	) -> Result<Self, ValueError> {
-		let mut session = eval_context_from_query(context);
-		session.target = target.clone();
-		let expr = RowExpr::bind(expression, layout, &session)?;
+		let expr = bind_for_write(expression, layout, &target, context)?;
 		let bound = expr.field_type()?;
-		let target = target.filter(|target| {
-			let column_type = target.column_type();
-			bound.value_type != column_type.value_type || bound.optional != column_type.optional
-		});
-		let field_type = match &target {
-			Some(target) => written_type(&bound, target.column_type()),
-			None => bound,
-		};
-		let fragment = (expression.lazy_fragment())();
-		Ok(Self {
+		let target = keep_needed_cast(target, &bound);
+		let field_type = written_type(bound, &target);
+		let build_fragment = expression.lazy_fragment();
+		let fragment = build_fragment();
+		let projection = Self {
 			fragment,
 			expr,
 			target,
 			field_type,
-		})
+		};
+		Ok(projection)
 	}
 
 	pub(crate) fn name(&self) -> &str {
@@ -91,10 +85,32 @@ impl Projection {
 	}
 }
 
-fn written_type(bound: &FieldType, target: TypeSpec) -> FieldType {
+fn bind_for_write(
+	expression: &Expression,
+	layout: &RowLayout,
+	target: &Option<TargetColumn>,
+	context: &QueryContext,
+) -> Result<RowExpr, ValueError> {
+	let mut session = eval_context_from_query(context);
+	session.target = target.clone();
+	RowExpr::bind(expression, layout, &session)
+}
+
+fn keep_needed_cast(target: Option<TargetColumn>, bound: &FieldType) -> Option<TargetColumn> {
+	target.filter(|target| {
+		let column_type = target.column_type();
+		bound.value_type != column_type.value_type || bound.optional != column_type.optional
+	})
+}
+
+fn written_type(bound: FieldType, target: &Option<TargetColumn>) -> FieldType {
+	let Some(target) = target else {
+		return bound;
+	};
+	let column_type = target.column_type();
 	FieldType {
-		optional: bound.optional || target.optional,
-		..FieldType::from(target.value_type)
+		optional: bound.optional || column_type.optional,
+		..FieldType::from(column_type.value_type)
 	}
 }
 
@@ -116,7 +132,7 @@ fn cast_written(
 	cast_value_for_write(&session, value, &from, target_type, fragment)
 }
 
-pub(crate) fn write_target(expression: &Expression, source: Option<&ResolvedObject>) -> Option<TargetColumn> {
+fn write_target(expression: &Expression, source: Option<&ResolvedObject>) -> Option<TargetColumn> {
 	let (Expression::Alias(alias), Some(source)) = (expression, source) else {
 		return None;
 	};
@@ -150,7 +166,7 @@ pub(crate) fn unbound_column(expression: &Expression) -> (String, FieldType) {
 	(display_label(expression).text().to_string(), FieldType::from(ValueType::Any))
 }
 
-pub(crate) fn bind_named(
+fn bind_named(
 	expression: &Expression,
 	layout: &RowLayout,
 	ctx: &EvalContext,
@@ -158,6 +174,92 @@ pub(crate) fn bind_named(
 	let expr = RowExpr::bind(expression, layout, ctx)?;
 	let column = (expr.name().to_string(), expr.field_type()?);
 	Ok((expr, column))
+}
+
+#[derive(Default)]
+pub(crate) struct ProjectionBinder {
+	pub(crate) projections: Vec<Projection>,
+	pub(crate) unbound: Option<ValueError>,
+}
+
+impl ProjectionBinder {
+	pub(crate) fn bind(
+		&mut self,
+		expression: &Expression,
+		layout: &RowLayout,
+		context: &QueryContext,
+	) -> (String, FieldType) {
+		if self.unbound.is_some() {
+			return unbound_column(expression);
+		}
+		match bind_projection(expression, layout, context) {
+			Ok(projection) => self.keep(projection),
+			Err(error) => self.refuse(expression, error),
+		}
+	}
+
+	fn keep(&mut self, projection: Projection) -> (String, FieldType) {
+		let column = (projection.name().to_string(), projection.field_type().clone());
+		self.projections.push(projection);
+		column
+	}
+
+	fn refuse(&mut self, expression: &Expression, error: ValueError) -> (String, FieldType) {
+		self.unbound.replace(error);
+		unbound_column(expression)
+	}
+}
+
+fn bind_projection(
+	expression: &Expression,
+	layout: &RowLayout,
+	context: &QueryContext,
+) -> Result<Projection, ValueError> {
+	let source = context.source.as_ref();
+	let target = write_target(expression, source);
+	Projection::bind(expression, layout, target, context)
+}
+
+#[derive(Default)]
+pub(crate) struct ExpressionBinder {
+	pub(crate) exprs: Vec<RowExpr>,
+	pub(crate) columns: Vec<(String, FieldType)>,
+	pub(crate) unbound: Option<ValueError>,
+}
+
+impl ExpressionBinder {
+	pub(crate) fn bind_all(&mut self, expressions: &[Expression], layout: &RowLayout, context: &QueryContext) {
+		let session = eval_context_from_query(context);
+		let eval_context = session.with_eval_empty();
+		for expression in expressions {
+			self.bind(expression, layout, &eval_context);
+		}
+	}
+
+	fn bind(&mut self, expression: &Expression, layout: &RowLayout, context: &EvalContext) {
+		if self.unbound.is_some() {
+			return self.add_unbound(expression);
+		}
+		match bind_named(expression, layout, context) {
+			Ok((expr, column)) => self.keep(expr, column),
+			Err(error) => self.refuse(expression, error),
+		}
+	}
+
+	fn add_unbound(&mut self, expression: &Expression) {
+		let column = unbound_column(expression);
+		self.columns.push(column);
+	}
+
+	fn keep(&mut self, expr: RowExpr, column: (String, FieldType)) {
+		self.columns.push(column);
+		self.exprs.push(expr);
+	}
+
+	fn refuse(&mut self, expression: &Expression, error: ValueError) {
+		self.add_unbound(expression);
+		self.unbound.replace(error);
+	}
 }
 
 pub(crate) fn no_input_source(
@@ -190,43 +292,46 @@ impl MapNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		resolve_enums(&mut expressions, source.as_ref(), &context, rx)?;
+		let source = source.as_ref();
+		resolve_enums(&mut expressions, source, &context, rx)?;
 		let (input, expressions, _) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
 		let input_layout = input.layout();
-		let mut projections = Vec::with_capacity(expressions.len());
-		let mut columns = Vec::with_capacity(expressions.len());
-		let mut unbound = None;
-		for expression in expressions {
-			if unbound.is_some() {
-				columns.push(unbound_column(&expression));
-				continue;
-			}
-			let target = write_target(&expression, context.source.as_ref());
-			match Projection::bind(&expression, input_layout, target, &context) {
-				Ok(projection) => {
-					columns.push((projection.name().to_string(), projection.field_type().clone()));
-					projections.push(projection);
-				}
-				Err(error) => {
-					columns.push(unbound_column(&expression));
-					unbound = Some(error);
-				}
-			}
-		}
-		let mut system = Vec::new();
-		for column in input_layout.columns().iter().filter(|column| forwarded(&column.name, forward)) {
-			columns.push((column.name.clone(), column.field_type.clone()));
-			system.push(column.slot);
-		}
-		Ok(Self {
-			layout: RowLayout::overlay(columns)?,
+		let (binder, mut columns) = bind_projections(&expressions, input_layout, &context);
+		let system = forward_system_columns(&mut columns, input_layout, forward);
+		let layout = RowLayout::overlay(columns)?;
+		let node = Self {
 			input,
-			projections,
+			projections: binder.projections,
 			system,
-			unbound,
+			unbound: binder.unbound,
 			context,
-		})
+			layout,
+		};
+		Ok(node)
 	}
+}
+
+fn bind_projections(
+	expressions: &[Expression],
+	layout: &RowLayout,
+	context: &QueryContext,
+) -> (ProjectionBinder, Vec<(String, FieldType)>) {
+	let mut binder = ProjectionBinder::default();
+	let columns = expressions.iter().map(|expression| binder.bind(expression, layout, context)).collect();
+	(binder, columns)
+}
+
+fn forward_system_columns(
+	columns: &mut Vec<(String, FieldType)>,
+	layout: &RowLayout,
+	forward: &[SystemColumn],
+) -> Vec<RowSlot> {
+	let mut system = Vec::new();
+	for column in layout.columns().iter().filter(|column| forwarded(&column.name, forward)) {
+		columns.push((column.name.clone(), column.field_type.clone()));
+		system.push(column.slot);
+	}
+	system
 }
 
 impl QueryNode for MapNode {
@@ -268,35 +373,18 @@ impl MapWithoutInputNode {
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
 		let (expressions, source_layout, source) = no_input_source(&expressions, &context, rx)?;
-		let session = eval_context_from_query(&context);
-		let bind_ctx = session.with_eval_empty();
-		let mut exprs = Vec::with_capacity(expressions.len());
-		let mut columns = Vec::with_capacity(expressions.len());
-		let mut unbound = None;
-		for expression in &expressions {
-			if unbound.is_some() {
-				columns.push(unbound_column(expression));
-				continue;
-			}
-			match bind_named(expression, &source_layout, &bind_ctx) {
-				Ok((expr, column)) => {
-					columns.push(column);
-					exprs.push(expr);
-				}
-				Err(error) => {
-					columns.push(unbound_column(expression));
-					unbound = Some(error);
-				}
-			}
-		}
-		Ok(Self {
-			layout: RowLayout::overlay(columns)?,
-			exprs,
+		let mut binder = ExpressionBinder::default();
+		binder.bind_all(&expressions, &source_layout, &context);
+		let layout = RowLayout::overlay(binder.columns)?;
+		let node = Self {
+			exprs: binder.exprs,
 			source,
-			unbound,
+			unbound: binder.unbound,
 			done: false,
 			context,
-		})
+			layout,
+		};
+		Ok(node)
 	}
 }
 

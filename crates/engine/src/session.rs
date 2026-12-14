@@ -7,7 +7,10 @@ use reifydb_core::{
 	execution::ExecutionResult,
 	interface::catalog::{id::buffer::QueueId, token::Token},
 };
-use reifydb_runtime::{context::clock::Instant, sync::waiter::WaiterHandle};
+use reifydb_runtime::{
+	context::clock::{Clock, Instant},
+	sync::waiter::WaiterHandle,
+};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount},
@@ -48,7 +51,8 @@ impl Session {
 	}
 
 	pub fn anonymous(engine: StandardEngine) -> Self {
-		Self::trusted(engine, IdentityId::anonymous())
+		let identity = IdentityId::anonymous();
+		Self::trusted(engine, identity)
 	}
 
 	#[inline]
@@ -92,7 +96,8 @@ impl Session {
 	) -> ExecutionResult {
 		let params = claim_params(queue, worker, count_max, lease_ttl);
 
-		let mut result = self.command(CLAIM_RQL, params.clone());
+		let first_params = params.clone();
+		let result = self.command(CLAIM_RQL, first_params);
 		if !wait_for.is_positive() || result.error.is_some() || claimed_any(&result) {
 			return result;
 		}
@@ -102,23 +107,44 @@ impl Session {
 		};
 		let registry = self.engine.queue_wake();
 		let clock = self.engine.clock();
-		let deadline = clock.instant() + wait_for;
+		let deadline = deadline_after(clock, wait_for);
+		let wait = ClaimWait {
+			session: self,
+			registry,
+			queue: queue_id,
+			params,
+			deadline,
+		};
+		wait_for_claim(&wait)
+	}
+}
 
-		loop {
-			let waiter = Arc::new(WaiterHandle::on_clock(clock.clone()));
-			let guard = ParkGuard::park(&registry, queue_id, waiter);
+struct ClaimWait<'a> {
+	session: &'a Session,
+	registry: QueueWakeRegistry,
+	queue: QueueId,
+	params: Params,
+	deadline: Instant,
+}
 
-			result = self.command(CLAIM_RQL, params.clone());
-			if result.error.is_some() || claimed_any(&result) {
-				guard.forward_if_consumed();
-				return result;
-			}
+impl ClaimWait<'_> {
+	fn park(&self) -> ParkGuard<'_> {
+		let waiter = self.waiter();
+		ParkGuard::park(&self.registry, self.queue, waiter)
+	}
 
-			let Some(remaining) = remaining_budget(&clock.instant(), &deadline) else {
-				return result;
-			};
-			guard.wait(remaining);
-		}
+	fn waiter(&self) -> Arc<WaiterHandle> {
+		Arc::new(WaiterHandle::on_clock(self.session.engine.clock().clone()))
+	}
+
+	fn claim(&self) -> ExecutionResult {
+		self.session.command(CLAIM_RQL, self.params.clone())
+	}
+
+	fn remaining(&self) -> Option<Duration> {
+		let clock = self.session.engine.clock();
+		let now = clock.instant();
+		remaining_budget(&now, &self.deadline)
 	}
 }
 
@@ -153,6 +179,27 @@ impl Drop for ParkGuard<'_> {
 	fn drop(&mut self) {
 		self.registry.deregister(self.queue, &self.waiter);
 	}
+}
+
+fn wait_for_claim(wait: &ClaimWait<'_>) -> ExecutionResult {
+	loop {
+		let guard = wait.park();
+
+		let result = wait.claim();
+		if result.error.is_some() || claimed_any(&result) {
+			guard.forward_if_consumed();
+			return result;
+		}
+
+		let Some(remaining) = wait.remaining() else {
+			return result;
+		};
+		guard.wait(remaining);
+	}
+}
+
+fn deadline_after(clock: &Clock, wait_for: Duration) -> Instant {
+	clock.instant() + wait_for
 }
 
 fn claim_params(queue: &str, worker: &str, count_max: ClaimCount, lease_ttl: Duration) -> Params {

@@ -63,26 +63,18 @@ impl TableScanNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let dictionaries = find_dictionaries(table.columns(), &context, rx)?;
-		let system_columns = source_system_columns(
-			!table.def().partition_by.is_empty(),
-			table.def().time != TimeSource::None,
-			true,
-			false,
-		);
+		let columns = table.columns();
+		let dictionaries = find_dictionaries(columns, &context, rx)?;
+		let system_columns = table_system_columns(&table);
 		let stored = table_rows(&table, dictionaries, &system_columns)?;
+		let resume = first_resume(&table);
+		let ready = VecDeque::new();
 
-		let resume = if table.def().partition_by.is_empty() {
-			Resume::Row(None)
-		} else {
-			Resume::Partitioned(None)
-		};
-
-		Ok(Self {
+		let node = Self {
 			table,
 			context,
 			stored,
-			ready: VecDeque::new(),
+			ready,
 			resume,
 			exhausted: false,
 			partition,
@@ -91,7 +83,8 @@ impl TableScanNode {
 			system_columns,
 			oldest_first: false,
 			merge: None,
-		})
+		};
+		Ok(node)
 	}
 
 	pub fn with_partitions(
@@ -103,7 +96,7 @@ impl TableScanNode {
 		let mut pending = VecDeque::from(partitions);
 		let first = pending.pop_front();
 		let mut node = Self::new(table, first, context, rx)?;
-		node.pending = Some(pending);
+		node.pending.replace(pending);
 		Ok(node)
 	}
 
@@ -122,7 +115,11 @@ impl TableScanNode {
 				return Ok((batch, None));
 			};
 			let room = batch_size - batch.rows.len() as u64;
-			let (start, end) = partitioned_bounds(Some(partition), last);
+			let cursor = PartitionCursor {
+				partition: Some(partition),
+				last,
+			};
+			let (start, end) = cursor.bounds();
 			let (scanned, new_last) = {
 				let mut stream = rx.range_partitioned_row(storage, start, end, scope, room as usize)?;
 				Self::drain_batch_partitioned(&mut stream, room)?
@@ -162,6 +159,18 @@ impl TableScanNode {
 	}
 }
 
+fn table_system_columns(table: &ResolvedTable) -> Vec<SystemColumn> {
+	source_system_columns(!table.def().partition_by.is_empty(), table.def().time != TimeSource::None, true, false)
+}
+
+fn first_resume(table: &ResolvedTable) -> Resume {
+	if table.def().partition_by.is_empty() {
+		Resume::Row(None)
+	} else {
+		Resume::Partitioned(None)
+	}
+}
+
 fn table_rows(
 	table: &ResolvedTable,
 	dictionaries: Vec<Option<Dictionary>>,
@@ -187,22 +196,28 @@ pub(crate) struct ScannedBatch {
 	exhausted: bool,
 }
 
-fn partitioned_bounds(
+struct PartitionCursor {
 	partition: Option<Partition>,
 	last: Option<StoragePartitionedRowKey>,
-) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
-	let start = match (last, partition) {
-		(Some(key), _) => Bound::Excluded(key),
-		(None, Some(partition)) => {
-			Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
-		}
-		(None, None) => Bound::Unbounded,
-	};
-	let end = match partition {
-		Some(partition) => Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN))),
-		None => Bound::Unbounded,
-	};
-	(start, end)
+}
+
+impl PartitionCursor {
+	fn bounds(&self) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
+		let start = match (self.last, self.partition) {
+			(Some(key), _) => Bound::Excluded(key),
+			(None, Some(partition)) => {
+				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
+			}
+			(None, None) => Bound::Unbounded,
+		};
+		let end = match self.partition {
+			Some(partition) => {
+				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN)))
+			}
+			None => Bound::Unbounded,
+		};
+		(start, end)
+	}
 }
 
 impl QueryNode for TableScanNode {
@@ -212,97 +227,21 @@ impl QueryNode for TableScanNode {
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::table::next")]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.exhausted {
-				return Ok(None);
-			}
+		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }
 
 impl TableScanNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::table::fetch")]
 	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
-		let batch_size = self.context.batch_size;
-
-		let scope = RangeScope::All;
-
-		let storage: StorageId = self.table.def().id.into();
-
-		let (scanned, next_resume) = match self.resume {
-			Resume::Partitioned(last) if self.pending.is_some() => {
-				let (scanned, new_last) =
-					self.scan_partition_list(rx, storage, scope, batch_size, last)?;
-				(scanned, Resume::Partitioned(new_last))
-			}
-			Resume::Partitioned(_) if self.oldest_first => {
-				let partition = self.partition;
-				let merge = self.merge.get_or_insert_with(|| {
-					PartitionMerge::new(
-						MergeLayout::Row,
-						storage,
-						partition.map(|partition| {
-							PartitionedRowKey::partition_range(storage, partition)
-						}),
-					)
-				});
-				let rows = merge.next(rx, batch_size)?;
-				let (scanned, new_last) = Self::drain_batch_partitioned(
-					&mut rows.into_iter().map(storage_partitioned_row),
-					batch_size,
-				)?;
-				(scanned, Resume::Partitioned(new_last))
-			}
-			Resume::Partitioned(last) => {
-				let (start, end) = partitioned_bounds(self.partition, last);
-				let (scanned, new_last) = {
-					let mut stream = rx.range_partitioned_row(
-						storage,
-						start,
-						end,
-						scope,
-						batch_size as usize,
-					)?;
-					Self::drain_batch_partitioned(&mut stream, batch_size)?
-				};
-				(scanned, Resume::Partitioned(new_last))
-			}
-			Resume::Row(last) if self.oldest_first => {
-				let last_key = last.map(|key| TaggedKey::Row(key.with_storage(storage)));
-				let range = RowKeyRange::scan_range_rev(storage, last_key.as_ref());
-				let (scanned, new_last) = {
-					let mut stream = rx
-						.range_rev(range, scope, batch_size as usize)?
-						.map(|row| row.and_then(storage_row));
-					Self::drain_batch_row(&mut stream, batch_size)?
-				};
-				(scanned, Resume::Row(new_last))
-			}
-			Resume::Row(last) => {
-				let start = match last {
-					Some(key) => Bound::Excluded(key),
-					None => Bound::Unbounded,
-				};
-				let (scanned, new_last) = {
-					let mut stream = rx.range_row(
-						storage,
-						start,
-						Bound::Unbounded,
-						scope,
-						batch_size as usize,
-					)?;
-					Self::drain_batch_row(&mut stream, batch_size)?
-				};
-				(scanned, Resume::Row(new_last))
-			}
-		};
+		let (scanned, next_resume) = self.scan(rx)?;
 
 		if scanned.exhausted || scanned.rows.is_empty() {
-			self.exhausted = true;
+			self.finish();
 		}
 		if scanned.rows.is_empty() {
 			return Ok(());
@@ -310,6 +249,112 @@ impl TableScanNode {
 
 		self.resume = next_resume;
 
+		let fetched = self.stamp_rows(scanned)?;
+		self.store_rows(rx, fetched)
+	}
+
+	fn scan(&mut self, rx: &mut Transaction<'_>) -> Result<(ScannedBatch, Resume), ValueError> {
+		match self.resume {
+			Resume::Partitioned(last) if self.pending.is_some() => self.scan_pending(rx, last),
+			Resume::Partitioned(_) if self.oldest_first => self.scan_merged(rx),
+			Resume::Partitioned(last) => self.scan_partition(rx, last),
+			Resume::Row(last) if self.oldest_first => self.scan_oldest_rows(rx, last),
+			Resume::Row(last) => self.scan_newest_rows(rx, last),
+		}
+	}
+
+	fn storage(&self) -> StorageId {
+		self.table.def().id.into()
+	}
+
+	fn scan_pending(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		last: Option<StoragePartitionedRowKey>,
+	) -> Result<(ScannedBatch, Resume), ValueError> {
+		let batch_size = self.context.batch_size;
+		let storage = self.storage();
+		let (scanned, new_last) = self.scan_partition_list(rx, storage, RangeScope::All, batch_size, last)?;
+		let resume = Resume::Partitioned(new_last);
+		let batch = (scanned, resume);
+		Ok(batch)
+	}
+
+	fn scan_merged(&mut self, rx: &mut Transaction<'_>) -> Result<(ScannedBatch, Resume), ValueError> {
+		let batch_size = self.context.batch_size;
+		let storage: StorageId = self.table.def().id.into();
+		let partition = self.partition;
+		let merge = self.merge.get_or_insert_with(|| {
+			PartitionMerge::new(
+				MergeLayout::Row,
+				storage,
+				partition.map(|partition| PartitionedRowKey::partition_range(storage, partition)),
+			)
+		});
+		let rows = merge.next(rx, batch_size)?;
+		let (scanned, new_last) =
+			Self::drain_batch_partitioned(&mut rows.into_iter().map(storage_partitioned_row), batch_size)?;
+		Ok((scanned, Resume::Partitioned(new_last)))
+	}
+
+	fn scan_partition(
+		&self,
+		rx: &mut Transaction<'_>,
+		last: Option<StoragePartitionedRowKey>,
+	) -> Result<(ScannedBatch, Resume), ValueError> {
+		let batch_size = self.context.batch_size;
+		let storage: StorageId = self.table.def().id.into();
+		let cursor = PartitionCursor {
+			partition: self.partition,
+			last,
+		};
+		let (start, end) = cursor.bounds();
+		let mut stream = rx.range_partitioned_row(storage, start, end, RangeScope::All, batch_size as usize)?;
+		let (scanned, new_last) = Self::drain_batch_partitioned(&mut stream, batch_size)?;
+		Ok((scanned, Resume::Partitioned(new_last)))
+	}
+
+	fn scan_oldest_rows(
+		&self,
+		rx: &mut Transaction<'_>,
+		last: Option<StorageRowKey>,
+	) -> Result<(ScannedBatch, Resume), ValueError> {
+		let batch_size = self.context.batch_size;
+		let storage: StorageId = self.table.def().id.into();
+		let last_key = last.map(|key| TaggedKey::Row(key.with_storage(storage)));
+		let range = RowKeyRange::scan_range_rev(storage, last_key.as_ref());
+		let mut stream =
+			rx.range_rev(range, RangeScope::All, batch_size as usize)?.map(|row| row.and_then(storage_row));
+		let (scanned, new_last) = Self::drain_batch_row(&mut stream, batch_size)?;
+		Ok((scanned, Resume::Row(new_last)))
+	}
+
+	fn scan_newest_rows(
+		&self,
+		rx: &mut Transaction<'_>,
+		last: Option<StorageRowKey>,
+	) -> Result<(ScannedBatch, Resume), ValueError> {
+		let batch_size = self.context.batch_size;
+		let storage: StorageId = self.table.def().id.into();
+		let start = match last {
+			Some(key) => Bound::Excluded(key),
+			None => Bound::Unbounded,
+		};
+		let mut stream =
+			rx.range_row(storage, start, Bound::Unbounded, RangeScope::All, batch_size as usize)?;
+		let (scanned, new_last) = Self::drain_batch_row(&mut stream, batch_size)?;
+		Ok((scanned, Resume::Row(new_last)))
+	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted
+	}
+
+	fn finish(&mut self) {
+		self.exhausted = true;
+	}
+
+	fn stamp_rows(&self, scanned: ScannedBatch) -> Result<Vec<Fetched>, ValueError> {
 		let mut partitions = scanned.partitions.into_iter();
 		let mut fetched = Vec::with_capacity(scanned.rows.len());
 		for ((bytes, row_number), commit_version) in
@@ -326,6 +371,10 @@ impl TableScanNode {
 				)?,
 			});
 		}
+		Ok(fetched)
+	}
+
+	fn store_rows(&mut self, rx: &mut Transaction<'_>, fetched: Vec<Fetched>) -> Result<(), ValueError> {
 		self.ready = self.stored.rows(rx, &self.context, fetched)?;
 		Ok(())
 	}

@@ -13,14 +13,17 @@ use reifydb_core::{
 use reifydb_rql::{nodes::create::CompiledViewStorageKind, query::QueryPlan};
 
 fn outermost_sort(plan: &QueryPlan) -> Option<&Vec<SortKey>> {
-	match plan {
-		QueryPlan::Sort(node) => Some(&node.by),
-		QueryPlan::Map(node) => node.input.as_deref().and_then(outermost_sort),
-		QueryPlan::Extend(node) => node.input.as_deref().and_then(outermost_sort),
-		QueryPlan::Filter(node) => outermost_sort(&node.input),
-		QueryPlan::Take(node) => outermost_sort(&node.input),
-		QueryPlan::Distinct(node) => outermost_sort(&node.input),
-		_ => None,
+	let mut current = plan;
+	loop {
+		current = match current {
+			QueryPlan::Sort(node) => return Some(&node.by),
+			QueryPlan::Map(node) => node.input.as_deref()?,
+			QueryPlan::Extend(node) => node.input.as_deref()?,
+			QueryPlan::Filter(node) => &node.input,
+			QueryPlan::Take(node) => &node.input,
+			QueryPlan::Distinct(node) => &node.input,
+			_ => return None,
+		};
 	}
 }
 
@@ -56,7 +59,10 @@ pub(crate) fn extract_view_sort(as_clause: &QueryPlan, columns: &[ViewColumnToCr
 	let Some(by) = outermost_sort(as_clause) else {
 		return Vec::new();
 	};
+	resolve_sort_keys(by, columns)
+}
 
+fn resolve_sort_keys(by: &[SortKey], columns: &[ViewColumnToCreate]) -> Vec<ViewSortKey> {
 	let mut resolved = Vec::with_capacity(by.len());
 	for key in by {
 		let Some(index) = columns.iter().position(|c| c.name.text() == key.column.text()) else {
@@ -162,26 +168,52 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 }
 
 pub(crate) fn count_windowed_nodes(plan: &mut QueryPlan) -> usize {
-	let own = usize::from(is_windowed_node(plan));
-	let (_, inputs) = plan_expressions_and_inputs(plan);
-	own + inputs.into_iter().map(count_windowed_nodes).sum::<usize>()
+	let mut nodes = WindowedNodes {
+		count: 0,
+	};
+	nodes.visit(plan);
+	nodes.count
+}
+
+struct WindowedNodes {
+	count: usize,
+}
+
+impl WindowedNodes {
+	fn visit(&mut self, plan: &mut QueryPlan) {
+		self.count_node(plan);
+		let (_, inputs) = plan_expressions_and_inputs(plan);
+		for input in inputs {
+			self.visit(input);
+		}
+	}
+
+	fn count_node(&mut self, plan: &QueryPlan) {
+		if is_windowed_node(plan) {
+			self.count += 1;
+		}
+	}
 }
 
 pub(crate) fn split_at_windowed_node(plan: &mut QueryPlan) -> Option<Option<QueryPlan>> {
-	match plan {
-		QueryPlan::Apply(node) if node.with.window.is_some() => {
-			return Some(node.input.replace(Box::new(QueryPlan::SharedInput)).map(|prefix| *prefix));
-		}
-		QueryPlan::Window(node) => {
-			return Some(node.input.replace(Box::new(QueryPlan::SharedInput)).map(|prefix| *prefix));
-		}
-		_ => {}
+	if is_windowed_node(plan) {
+		return take_windowed_input(plan);
 	}
 	let (_, mut inputs) = plan_expressions_and_inputs(plan);
 	if inputs.len() != 1 {
 		return None;
 	}
-	split_at_windowed_node(inputs.pop()?)
+	let input = inputs.pop()?;
+	split_at_windowed_node(input)
+}
+
+fn take_windowed_input(plan: &mut QueryPlan) -> Option<Option<QueryPlan>> {
+	let input = match plan {
+		QueryPlan::Apply(node) => &mut node.input,
+		QueryPlan::Window(node) => &mut node.input,
+		_ => return None,
+	};
+	Some(input.replace(Box::new(QueryPlan::SharedInput)).map(|prefix| *prefix))
 }
 
 fn is_windowed_node(plan: &QueryPlan) -> bool {

@@ -11,10 +11,15 @@ use reifydb_value::error::ValueError;
 use crate::vm::{services::Services, vm::Vm};
 
 pub(crate) fn require_admin_txn<'a>(tx: &'a mut Transaction<'_>) -> Result<&'a mut AdminTransaction, ValueError> {
+	let admin = find_admin_transaction(tx);
+	admin.ok_or_else(ddl_requires_admin_txn)
+}
+
+fn find_admin_transaction<'a>(tx: &'a mut Transaction<'_>) -> Option<&'a mut AdminTransaction> {
 	match tx {
-		Transaction::Admin(txn) => Ok(txn),
-		Transaction::Test(t) => Ok(&mut *t.inner),
-		_ => Err(ddl_requires_admin_txn()),
+		Transaction::Admin(admin) => Some(admin),
+		Transaction::Test(test) => Some(&mut *test.inner),
+		_ => None,
 	}
 }
 

@@ -86,45 +86,48 @@ impl BoundOps {
 		untyped: &[bool],
 		ctx: &EvalContext,
 	) -> Result<&BoundOp, ValueError> {
-		if let Some(index) = self.bound.iter().position(|bound| {
-			bound.op == op && bound.operands.as_slice() == operands && bound.untyped.as_slice() == untyped
-		}) {
+		if let Some(index) = self.find_position(op, operands, untyped) {
 			return Ok(&self.bound[index]);
 		}
 		let bound = BoundOp::bind(op, operands, untyped, ctx)?;
+		let added = self.add(bound);
+		Ok(added)
+	}
+
+	fn find_position(&self, op: VmOp, operands: &[FieldType], untyped: &[bool]) -> Option<usize> {
+		self.bound.iter().position(|bound| bound.is_bound_to(op, operands, untyped))
+	}
+
+	fn add(&mut self, bound: BoundOp) -> &BoundOp {
 		self.bound.push(bound);
-		Ok(&self.bound[self.bound.len() - 1])
+		&self.bound[self.bound.len() - 1]
 	}
 }
 
 impl BoundOp {
+	fn is_bound_to(&self, op: VmOp, operands: &[FieldType], untyped: &[bool]) -> bool {
+		self.op == op && self.operands.as_slice() == operands && self.untyped.as_slice() == untyped
+	}
+
 	fn bind(op: VmOp, operands: &[FieldType], untyped: &[bool], ctx: &EvalContext) -> Result<Self, ValueError> {
-		let names = operand_names(op, operands.len());
-		let layout = RowLayout::overlay(names.iter().cloned().zip(operands.iter().cloned()))?;
-		let resolved = Layout::of_operands(
-			layout.columns()
-				.iter()
-				.zip(untyped)
-				.map(|(column, untyped)| (column.name.clone(), column.field_type.clone(), *untyped))
-				.collect(),
-		);
-		let tree = Tree::resolve(&expression(op, operands, &names), &resolved, ctx)?;
-		let reads = tree
-			.reads()
-			.iter()
-			.map(|index| match layout.columns().get(*index) {
-				Some(column) => Ok(column.slot),
-				None => Err(internal_error!("{:?} reads operand {} of {}", op, index, operands.len())),
-			})
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Self {
+		let names = operand_names(op, operands);
+		let layout = operand_layout(&names, operands)?;
+		let resolved = resolved_layout(&layout, untyped);
+		let expression = expression(op, operands, &names);
+		let tree = Tree::resolve(&expression, &resolved, ctx)?;
+		let reads = read_slots(op, operands, &tree, &layout)?;
+		let operands = operands.to_vec();
+		let untyped = untyped.to_vec();
+		let typed = tree.typed(&reads);
+		let bound = Self {
 			op,
-			operands: operands.to_vec(),
-			untyped: untyped.to_vec(),
-			typed: tree.typed(&reads),
+			operands,
+			untyped,
+			typed,
 			tree,
 			reads,
-		})
+		};
+		Ok(bound)
 	}
 
 	pub(crate) fn eval(&self, values: &[Value], statement: &StatementContext) -> Result<Value, ValueError> {
@@ -140,20 +143,41 @@ impl BoundOp {
 	}
 }
 
-fn operand_names(op: VmOp, count: usize) -> Vec<String> {
+fn operand_names(op: VmOp, operands: &[FieldType]) -> Vec<String> {
 	match op {
 		VmOp::Between => vec!["value".to_string(), "lower".to_string(), "upper".to_string()],
 		VmOp::In {
 			..
 		} => once("value".to_string())
-			.chain((0..count.saturating_sub(1)).map(|index| format!("item{index}")))
+			.chain((0..operands.len().saturating_sub(1)).map(|index| format!("item{index}")))
 			.collect(),
 		_ => vec!["left".to_string(), "right".to_string()],
 	}
 }
 
+fn operand_layout(names: &[String], operands: &[FieldType]) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(names.iter().cloned().zip(operands.iter().cloned()))
+}
+
+fn resolved_layout(layout: &RowLayout, untyped: &[bool]) -> Layout {
+	Layout::of_operands(
+		layout.columns()
+			.iter()
+			.zip(untyped)
+			.map(|(column, untyped)| (column.name.clone(), column.field_type.clone(), *untyped))
+			.collect(),
+	)
+}
+
 fn expression(op: VmOp, operands: &[FieldType], names: &[String]) -> Expression {
 	let binary = |name: &str| (operand("left"), operand("right"), Fragment::internal(name));
+	let prefix = |operator: PrefixOperator, name: &str| {
+		Expression::Prefix(PrefixExpression {
+			operator,
+			expression: operand("left"),
+			fragment: Fragment::internal(name),
+		})
+	};
 	match op {
 		VmOp::CmpEq => {
 			let (left, right, fragment) = binary("vm_cmp");
@@ -308,12 +332,14 @@ fn expression(op: VmOp, operands: &[FieldType], names: &[String]) -> Expression 
 	}
 }
 
-fn prefix(operator: PrefixOperator, name: &str) -> Expression {
-	Expression::Prefix(PrefixExpression {
-		operator,
-		expression: operand("left"),
-		fragment: Fragment::internal(name),
-	})
+fn read_slots(op: VmOp, operands: &[FieldType], tree: &Tree, layout: &RowLayout) -> Result<Vec<RowSlot>, ValueError> {
+	tree.reads()
+		.iter()
+		.map(|index| match layout.columns().get(*index) {
+			Some(column) => Ok(column.slot),
+			None => Err(internal_error!("{:?} reads operand {} of {}", op, index, operands.len())),
+		})
+		.collect()
 }
 
 #[cfg(test)]

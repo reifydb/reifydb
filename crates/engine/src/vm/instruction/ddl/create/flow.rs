@@ -12,7 +12,10 @@ use reifydb_core::{
 		operator::flow_row_ttl_requires_time,
 	},
 	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::catalog::view::{View, ViewKind},
+	interface::catalog::{
+		flow::OperatorId,
+		view::{View, ViewKind},
+	},
 	util::ioc::IocContainer,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -23,7 +26,7 @@ use reifydb_flow::{
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::query::QueryPlan;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::{error, error::ValueError, fragment::Fragment};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
 	flow_check::FlowRegistrationCheckRef,
@@ -72,51 +75,83 @@ pub(crate) fn create_deferred_view_flow(
 ) -> Result<(), ValueError> {
 	prepare_flow_plan(operators, symbols, &mut plan)?;
 	let flow_id = catalog.next_flow_id(txn)?;
-	let dag = compile_flow(catalog, routines, txn, plan, Some(view), flow_id)?;
+	let sink = Some(view);
+	let dag = compile_flow(catalog, routines, txn, plan, sink, flow_id)?;
 	check_flow_dag(catalog, operators, txn, &dag, ioc)?;
-	if row_ttl
-		&& matches!(view, View::Table(_) | View::Series(_))
-		&& source_time_domain(catalog, &mut Transaction::Admin(txn), &dag)? == TimeDomain::None
+	if row_ttl {
+		check_row_ttl_time(catalog, txn, view, &dag)?;
+	}
+	let flow = build_deferred_flow(view);
+	catalog.create_flow(txn, flow, dag)?;
+	Ok(())
+}
+
+fn check_row_ttl_time(
+	catalog: &Catalog,
+	transaction: &mut AdminTransaction,
+	view: &View,
+	dag: &FlowDag,
+) -> Result<(), ValueError> {
+	if matches!(view, View::Table(_) | View::Series(_))
+		&& source_time_domain(catalog, &mut Transaction::Admin(transaction), dag)? == TimeDomain::None
 	{
 		return Err(error!(flow_row_ttl_requires_time(view.name())));
 	}
-	catalog.create_flow(
-		txn,
-		FlowToCreate {
-			name: Fragment::internal(view.name()),
-			namespace: view.namespace(),
-			allowed: NameAllowed {
-				view: Some(view.id()),
-				queue: match view {
-					View::Queue(q) => Some(q.queue),
-					_ => None,
-				},
-				namespace: None,
-			},
-		},
-		dag,
-	)?;
 	Ok(())
+}
+
+fn build_deferred_flow(view: &View) -> FlowToCreate {
+	FlowToCreate {
+		name: Fragment::internal(view.name()),
+		namespace: view.namespace(),
+		allowed: NameAllowed {
+			view: Some(view.id()),
+			queue: match view {
+				View::Queue(queue) => Some(queue.queue),
+				_ => None,
+			},
+			namespace: None,
+		},
+	}
 }
 
 fn check_transactional_flow(catalog: &Catalog, txn: &mut AdminTransaction, flow: &FlowDag) -> Result<(), ValueError> {
 	for operator_id in flow.topological_order() {
-		let Some(node) = flow.get_operator(operator_id) else {
-			continue;
-		};
-		if let Some(what) = transactional_unsupported(&node.ty) {
-			return Err(error!(flow_transactional_not_supported(what)));
-		}
-		if let OperatorDef::SourceView {
-			view,
-			..
-		} = &node.ty
-		{
-			let source = catalog.get_view(&mut Transaction::Admin(txn), *view)?;
-			if source.kind() == ViewKind::Deferred {
-				return Err(error!(flow_transactional_reads_deferred_view(source.name())));
-			}
-		}
+		check_transactional_operator(catalog, txn, flow, operator_id)?;
+	}
+	Ok(())
+}
+
+fn check_transactional_operator(
+	catalog: &Catalog,
+	transaction: &mut AdminTransaction,
+	flow: &FlowDag,
+	operator_id: &OperatorId,
+) -> Result<(), ValueError> {
+	let Some(node) = flow.get_operator(operator_id) else {
+		return Ok(());
+	};
+	if let Some(what) = transactional_unsupported(&node.ty) {
+		return_error!(flow_transactional_not_supported(what));
+	}
+	check_transactional_source(catalog, transaction, &node.ty)
+}
+
+fn check_transactional_source(
+	catalog: &Catalog,
+	transaction: &mut AdminTransaction,
+	operator: &OperatorDef,
+) -> Result<(), ValueError> {
+	let OperatorDef::SourceView {
+		view,
+		..
+	} = operator
+	else {
+		return Ok(());
+	};
+	let source = catalog.get_view(&mut Transaction::Admin(transaction), *view)?;
+	if source.kind() == ViewKind::Deferred {
+		return Err(error!(flow_transactional_reads_deferred_view(source.name())));
 	}
 	Ok(())
 }
@@ -207,19 +242,21 @@ pub(crate) fn create_transactional_view_flow(
 	ensure_no_script_routine_call(&mut plan, symbols)?;
 	ensure_apply_operators_registered(&mut plan, operators)?;
 	let flow_id = catalog.next_flow_id(txn)?;
-	let dag = compile_flow(catalog, routines, txn, plan, Some(view), flow_id)?;
+	let sink = Some(view);
+	let dag = compile_flow(catalog, routines, txn, plan, sink, flow_id)?;
 	check_transactional_flow(catalog, txn, &dag)?;
-	catalog.create_flow(
-		txn,
-		FlowToCreate {
-			name: Fragment::internal(view.name()),
-			namespace: view.namespace(),
-			allowed: NameAllowed {
-				view: Some(view.id()),
-				..NameAllowed::default()
-			},
-		},
-		dag,
-	)?;
+	let flow = build_transactional_flow(view);
+	catalog.create_flow(txn, flow, dag)?;
 	Ok(())
+}
+
+fn build_transactional_flow(view: &View) -> FlowToCreate {
+	FlowToCreate {
+		name: Fragment::internal(view.name()),
+		namespace: view.namespace(),
+		allowed: NameAllowed {
+			view: Some(view.id()),
+			..NameAllowed::default()
+		},
+	}
 }

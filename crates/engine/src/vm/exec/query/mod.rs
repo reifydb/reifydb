@@ -35,15 +35,13 @@ impl<'a> Vm<'a> {
 		params: &Params,
 	) -> Result<(), ValueError> {
 		let mut std_txn = tx.reborrow();
-		let (layout, rows) = run_query_plan(
-			services,
-			&mut std_txn,
-			plan.clone(),
-			params.clone(),
-			&mut self.symbols,
-			self.identity,
-		)?;
-		self.stack.push(Variable::rows(layout, Arc::new(rows)));
+		let plan = plan.clone();
+		let params = params.clone();
+		let (layout, rows) =
+			run_query_plan(services, &mut std_txn, plan, params, &mut self.symbols, self.identity)?;
+		let rows = Arc::new(rows);
+		let answered = Variable::rows(layout, rows);
+		self.stack.push(answered);
 		Ok(())
 	}
 
@@ -56,14 +54,10 @@ impl<'a> Vm<'a> {
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
 		let mut std_txn = tx.reborrow();
-		let (mut node, mut context) = compile_query_plan(
-			services,
-			&mut std_txn,
-			plan.clone(),
-			params.clone(),
-			&self.symbols,
-			self.identity,
-		)?;
+		let plan = plan.clone();
+		let params = params.clone();
+		let (mut node, mut context) =
+			compile_query_plan(services, &mut std_txn, plan, params, &self.symbols, self.identity)?;
 		let (layout, rows) = collect_rows(&mut node, &mut std_txn, &mut context)?;
 		self.emit_rows(&layout, rows, services, tx, result)
 	}

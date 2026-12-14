@@ -46,11 +46,13 @@ impl WithEventBus for StandardEngine {
 
 impl AuthEngine for StandardEngine {
 	fn begin_admin(&self) -> Result<AdminTransaction, ValueError> {
-		StandardEngine::begin_admin(self, IdentityId::system())
+		let system = IdentityId::system();
+		StandardEngine::begin_admin(self, system)
 	}
 
 	fn begin_query(&self) -> Result<QueryTransaction, ValueError> {
-		StandardEngine::begin_query(self, IdentityId::system())
+		let system = IdentityId::system();
+		StandardEngine::begin_query(self, system)
 	}
 
 	fn catalog(&self) -> Catalog {

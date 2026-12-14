@@ -7,7 +7,7 @@ use reifydb_core::internal_error;
 use reifydb_evaluate::stack::Variable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{
-	compiler::CompilationResult,
+	compiler::{CompilationResult, Compiled},
 	nodes::{AssertBlockNode, DispatchNode, MigrateNode, RollbackMigrationNode},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -21,6 +21,7 @@ use reifydb_value::{
 use crate::{
 	error::EngineError,
 	vm::{
+		exec::call::CallContext,
 		instruction::{
 			ddl::migrate::{migrate::execute_migrate, rollback::execute_rollback_migration},
 			dml::dispatch::dispatch,
@@ -78,91 +79,78 @@ impl<'a> Vm<'a> {
 		tx: &mut Transaction<'_>,
 		node: &AssertBlockNode,
 	) -> Result<(), ValueError> {
-		let rql = &node.rql;
-		let compile_result = services.compiler.compile_with_policy(tx, rql, inject_from_policies);
+		let context = CallContext {
+			services,
+			tx,
+		};
+		match node.expect_error {
+			true => self.assert_block_fails(context, node),
+			false => self.assert_block_passes(context, node),
+		}
+	}
 
-		if node.expect_error {
-			match compile_result {
-				Err(e) => {
-					self.stack.push(diagnostic_result(&e.0)?);
-				}
-				Ok(CompilationResult::Ready(units)) => {
-					let mut caught_diagnostic = None;
-					for unit in units.iter() {
-						let saved_ip = self.ip;
-						self.ip = 0;
-						let mut discard = Vec::new();
-						let outer_emit = self.emitted_scalar.take();
-						let exec_result =
-							self.run(services, tx, &unit.instructions, &mut discard);
-						self.emitted_scalar = outer_emit;
-						self.ip = saved_ip;
-						if let Err(e) = exec_result {
-							caught_diagnostic = Some(e.0);
-							break;
-						}
-					}
-					if let Some(diag) = caught_diagnostic {
-						self.stack.push(diagnostic_result(&diag)?);
-					} else {
-						let msg = node
-							.message
-							.as_deref()
-							.unwrap_or("expected error but block succeeded");
-						return Err(EngineError::AssertionFailed {
-							fragment: Fragment::None,
-							message: msg.to_string(),
-							expression: Some(rql.clone()),
-						}
-						.into());
-					}
-				}
-				Ok(CompilationResult::Incremental(_)) => {
-					return Err(internal_error!(
-						"assert block does not support incremental compilation"
-					));
-				}
-			}
-		} else {
-			let units = match compile_result {
-				Err(e) => return Err(e),
-				Ok(CompilationResult::Ready(units)) => units,
-				Ok(CompilationResult::Incremental(_)) => {
-					return Err(internal_error!(
-						"assert block does not support incremental compilation"
-					));
-				}
-			};
+	fn assert_block_fails(
+		&mut self,
+		context: CallContext<'_, '_>,
+		node: &AssertBlockNode,
+	) -> Result<(), ValueError> {
+		let compiled =
+			context.services.compiler.compile_with_policy(context.tx, &node.rql, inject_from_policies);
+		match compiled {
+			Err(error) => self.push_diagnostic(&error.0),
+			Ok(compiled) => self.assert_run_fails(context, node, compiled),
+		}
+	}
 
-			let mut last_error = None;
-			for unit in units.iter() {
-				let saved_ip = self.ip;
-				self.ip = 0;
-				let mut discard = Vec::new();
-				let outer_emit = self.emitted_scalar.take();
-				let exec_result = self.run(services, tx, &unit.instructions, &mut discard);
-				self.emitted_scalar = outer_emit;
-				self.ip = saved_ip;
-				if let Err(e) = exec_result {
-					last_error = Some(e);
-					break;
-				}
-			}
-			if let Some(e) = last_error {
-				let msg = node.message.as_deref().unwrap_or("");
-				return Err(EngineError::AssertionFailed {
-					fragment: Fragment::None,
-					message: if msg.is_empty() {
-						format!("{}", e)
-					} else {
-						msg.to_string()
-					},
-					expression: Some(rql.clone()),
-				}
-				.into());
+	fn push_diagnostic(&mut self, diagnostic: &Diagnostic) -> Result<(), ValueError> {
+		let result = diagnostic_result(diagnostic)?;
+		self.stack.push(result);
+		Ok(())
+	}
+
+	fn assert_run_fails(
+		&mut self,
+		context: CallContext<'_, '_>,
+		node: &AssertBlockNode,
+		compiled: CompilationResult,
+	) -> Result<(), ValueError> {
+		let units = ready_units(compiled)?;
+		let failure = self.run_block(context, &units);
+		match failure {
+			Some(error) => self.push_diagnostic(&error.0),
+			None => fail_on_success(node),
+		}
+	}
+
+	fn run_block(&mut self, context: CallContext<'_, '_>, units: &[Compiled]) -> Option<ValueError> {
+		for unit in units {
+			let saved_ip = self.ip;
+			self.ip = 0;
+			let mut discard = Vec::new();
+			let outer_emit = self.emitted_scalar.take();
+			let executed = self.run(context.services, context.tx, &unit.instructions, &mut discard);
+			self.emitted_scalar = outer_emit;
+			self.ip = saved_ip;
+			if let Err(error) = executed {
+				return Some(error);
 			}
 		}
-		Ok(())
+		None
+	}
+
+	fn assert_block_passes(
+		&mut self,
+		context: CallContext<'_, '_>,
+		node: &AssertBlockNode,
+	) -> Result<(), ValueError> {
+		let compiled =
+			context.services.compiler.compile_with_policy(context.tx, &node.rql, inject_from_policies)?;
+		let units = ready_units(compiled)?;
+		let failure = self.run_block(context, &units);
+		match failure {
+			Some(error) => fail_on_error(node, &error),
+			None => Ok(()),
+		}
 	}
 }
 
@@ -181,4 +169,36 @@ fn diagnostic_result(diag: &Diagnostic) -> Result<Variable, ValueError> {
 			optional(&diag.help),
 		]],
 	)
+}
+
+fn ready_units(compiled: CompilationResult) -> Result<Arc<Vec<Compiled>>, ValueError> {
+	match compiled {
+		CompilationResult::Ready(units) => Ok(units),
+		CompilationResult::Incremental(_) => {
+			Err(internal_error!("assert block does not support incremental compilation"))
+		}
+	}
+}
+
+fn fail_on_success(node: &AssertBlockNode) -> Result<(), ValueError> {
+	let message = node.message.as_deref().unwrap_or("expected error but block succeeded");
+	Err(EngineError::AssertionFailed {
+		fragment: Fragment::None,
+		message: message.to_string(),
+		expression: Some(node.rql.clone()),
+	}
+	.into())
+}
+
+fn fail_on_error(node: &AssertBlockNode, error: &ValueError) -> Result<(), ValueError> {
+	let message = match node.message.as_deref() {
+		None | Some("") => format!("{}", error),
+		Some(message) => message.to_string(),
+	};
+	Err(EngineError::AssertionFailed {
+		fragment: Fragment::None,
+		message,
+		expression: Some(node.rql.clone()),
+	}
+	.into())
 }

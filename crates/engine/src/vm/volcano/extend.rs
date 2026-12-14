@@ -15,12 +15,12 @@ use reifydb_core::{
 };
 use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::field::FieldType};
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	map::{Projection, bind_named, no_input_source, resolve_enums, unbound_column, write_target},
-	query::{QueryContext, QueryNode, eval_context_from_query},
+	map::{ExpressionBinder, Projection, ProjectionBinder, no_input_source, resolve_enums, unbound_column},
+	query::{QueryContext, QueryNode},
 	udf::UdfEvalNode,
 };
 
@@ -42,69 +42,133 @@ impl ExtendNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let written: Vec<Fragment> = expressions.iter().map(display_label).collect();
-		resolve_enums(&mut expressions, source.as_ref(), &context, rx)?;
+		let written = list_labels(&expressions);
+		let source = source.as_ref();
+		resolve_enums(&mut expressions, source, &context, rx)?;
 		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
 		let input_layout = input.layout();
-		let kept = overlay_len(input_layout);
-		let input_user: Vec<LayoutColumn> = input_layout.user_columns().cloned().collect();
-		let existing: Vec<Fragment> = input_user.iter().flat_map(names).collect();
-		let new_names: Vec<Fragment> = expressions.iter().map(display_label).collect();
-		let mut visible = input_user.clone();
-		let mut added = Vec::with_capacity(expressions.len());
-		let mut projections = Vec::with_capacity(expressions.len());
-		let mut unbound = None;
-		for (index, expression) in expressions.into_iter().enumerate() {
-			let slot = RowSlot::Overlay(RowOverlayIndex::try_from(kept + index)?);
-			let (name, field_type) = match unbound.is_some() {
-				true => unbound_column(&expression),
-				false => {
-					let target = write_target(&expression, context.source.as_ref());
-					match Projection::bind(
-						&expression,
-						&RowLayout::new(visible.clone()),
-						target,
-						&context,
-					) {
-						Ok(projection) => {
-							let column = (
-								projection.name().to_string(),
-								projection.field_type().clone(),
-							);
-							projections.push(projection);
-							column
-						}
-						Err(error) => {
-							unbound = Some(error);
-							unbound_column(&expression)
-						}
-					}
-				}
-			};
-			let column = LayoutColumn {
-				name,
-				field_type,
-				slot,
-			};
-			visible.push(column.clone());
-			added.push(column);
-		}
-		if unbound.is_none() {
-			unbound = reject_duplicate_columns(&existing, &new_names, &written).err();
-		}
-		let mut columns: Vec<LayoutColumn> =
-			input_user.into_iter().filter(|column| !udf_names.contains(&column.name)).collect();
-		columns.extend(added);
-		columns.extend(input_layout.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
-		Ok(Self {
+		let mut binder = ExtendBinder::new(input_layout, &context);
+		binder.bind_all(&expressions)?;
+		binder.refuse_duplicates(&expressions, &written);
+		let bound = binder.finish(&udf_names);
+		let node = Self {
 			input,
-			projections,
-			kept,
-			unbound,
+			projections: bound.projections,
+			kept: bound.kept,
+			unbound: bound.unbound,
 			context,
-			layout: RowLayout::new(columns),
-		})
+			layout: bound.layout,
+		};
+		Ok(node)
 	}
+}
+
+struct ExtendBinder<'a> {
+	input: &'a RowLayout,
+	context: &'a QueryContext,
+	kept: usize,
+	visible: Vec<LayoutColumn>,
+	input_count: usize,
+	binder: ProjectionBinder,
+}
+
+struct BoundExtend {
+	projections: Vec<Projection>,
+	kept: usize,
+	unbound: Option<ValueError>,
+	layout: RowLayout,
+}
+
+impl<'a> ExtendBinder<'a> {
+	fn new(input: &'a RowLayout, context: &'a QueryContext) -> Self {
+		let kept = overlay_len(input);
+		let visible = list_user_columns(input);
+		let input_count = visible.len();
+		let binder = ProjectionBinder::default();
+		Self {
+			input,
+			context,
+			kept,
+			visible,
+			input_count,
+			binder,
+		}
+	}
+
+	fn bind_all(&mut self, expressions: &[Expression]) -> Result<(), ValueError> {
+		for expression in expressions {
+			self.bind(expression)?;
+		}
+		Ok(())
+	}
+
+	fn bind(&mut self, expression: &Expression) -> Result<(), ValueError> {
+		let slot = self.next_slot()?;
+		let (name, field_type) = self.bind_column(expression);
+		let column = LayoutColumn {
+			name,
+			field_type,
+			slot,
+		};
+		self.visible.push(column);
+		Ok(())
+	}
+
+	fn next_slot(&self) -> Result<RowSlot, ValueError> {
+		let index = self.kept + self.visible.len() - self.input_count;
+		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(index)?))
+	}
+
+	fn bind_column(&mut self, expression: &Expression) -> (String, FieldType) {
+		if self.binder.unbound.is_some() {
+			return unbound_column(expression);
+		}
+		let visible = RowLayout::new(self.visible.clone());
+		self.binder.bind(expression, &visible, self.context)
+	}
+
+	fn refuse_duplicates(&mut self, expressions: &[Expression], written: &[Fragment]) {
+		if self.binder.unbound.is_some() {
+			return;
+		}
+		let existing = self.list_input_names();
+		let added = list_labels(expressions);
+		let duplicate = find_duplicate_column(&existing, &added, written);
+		self.binder.unbound = duplicate;
+	}
+
+	fn list_input_names(&self) -> Vec<Fragment> {
+		let mut names = Vec::with_capacity(self.input_count);
+		for column in &self.visible[..self.input_count] {
+			names.push(Fragment::internal(&column.name));
+			let enumeration =
+				column.name.strip_suffix("_tag").filter(|_| column.field_type.sumtype.is_some());
+			names.extend(enumeration.map(Fragment::internal));
+		}
+		names
+	}
+
+	fn finish(self, udf_names: &[String]) -> BoundExtend {
+		let mut columns = self.visible;
+		let added = columns.split_off(self.input_count);
+		columns.retain(|column| !udf_names.contains(&column.name));
+		columns.extend(added);
+		columns.extend(self.input.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
+		BoundExtend {
+			projections: self.binder.projections,
+			kept: self.kept,
+			unbound: self.binder.unbound,
+			layout: RowLayout::new(columns),
+		}
+	}
+}
+
+fn list_labels(expressions: &[Expression]) -> Vec<Fragment> {
+	expressions.iter().map(display_label).collect()
+}
+
+fn list_user_columns(layout: &RowLayout) -> Vec<LayoutColumn> {
+	layout.user_columns().cloned().collect()
 }
 
 impl QueryNode for ExtendNode {
@@ -120,14 +184,23 @@ impl QueryNode for ExtendNode {
 		let Some(row) = self.input.next(rx, ctx)? else {
 			return Ok(None);
 		};
-		let mut current = kept_row(row, self.kept)?;
+		let kept = kept_row(row, self.kept)?;
+		let extended = self.extend_row(kept)?;
+		let extended = Some(extended);
+		Ok(extended)
+	}
+}
+
+impl ExtendNode {
+	fn extend_row(&self, kept: Row) -> Result<Row, ValueError> {
+		let mut current = kept;
 		for projection in &self.projections {
 			let value = projection.eval(&current, &self.context, false)?;
 			let (bases, mut overlay) = current.into_parts();
 			overlay.push(value);
 			current = Row::new(bases, overlay);
 		}
-		Ok(Some(current))
+		Ok(current)
 	}
 }
 
@@ -176,42 +249,35 @@ impl ExtendWithoutInputNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let written: Vec<Fragment> = expressions.iter().map(display_label).collect();
+		let written = list_labels(&expressions);
 		let (expressions, source_layout, source) = no_input_source(&expressions, &context, rx)?;
-		let session = eval_context_from_query(&context);
-		let bind_ctx = session.with_eval_empty();
-		let mut exprs = Vec::with_capacity(expressions.len());
-		let mut columns = Vec::with_capacity(expressions.len());
-		let mut unbound = None;
-		for expression in &expressions {
-			if unbound.is_some() {
-				columns.push(unbound_column(expression));
-				continue;
-			}
-			match bind_named(expression, &source_layout, &bind_ctx) {
-				Ok((expr, column)) => {
-					columns.push(column);
-					exprs.push(expr);
-				}
-				Err(error) => {
-					columns.push(unbound_column(expression));
-					unbound = Some(error);
-				}
-			}
-		}
-		if unbound.is_none() {
-			let new_names: Vec<Fragment> = expressions.iter().map(display_label).collect();
-			unbound = reject_duplicate_columns(&[], &new_names, &written).err();
-		}
-		Ok(Self {
-			layout: RowLayout::overlay(columns)?,
-			exprs,
+		let mut binder = ExpressionBinder::default();
+		binder.bind_all(&expressions, &source_layout, &context);
+		let unbound = refuse_duplicate_labels(binder.unbound, &expressions, &written);
+		let layout = RowLayout::overlay(binder.columns)?;
+		let node = Self {
+			exprs: binder.exprs,
 			source,
 			unbound,
 			done: false,
 			context,
-		})
+			layout,
+		};
+		Ok(node)
 	}
+}
+
+fn refuse_duplicate_labels(
+	unbound: Option<ValueError>,
+	expressions: &[Expression],
+	written: &[Fragment],
+) -> Option<ValueError> {
+	if unbound.is_some() {
+		return unbound;
+	}
+	let added = list_labels(expressions);
+	let existing = Vec::new();
+	find_duplicate_column(&existing, &added, written)
 }
 
 impl QueryNode for ExtendWithoutInputNode {
@@ -237,23 +303,11 @@ impl QueryNode for ExtendWithoutInputNode {
 	}
 }
 
-fn names(column: &LayoutColumn) -> Vec<Fragment> {
-	let mut names = vec![Fragment::internal(&column.name)];
-	if let Some(name) = column.name.strip_suffix("_tag").filter(|_| column.field_type.sumtype.is_some()) {
-		names.push(Fragment::internal(name));
-	}
-	names
-}
-
-fn reject_duplicate_columns(
-	existing: &[Fragment],
-	new_names: &[Fragment],
-	written: &[Fragment],
-) -> Result<(), ValueError> {
-	for (index, name) in new_names.iter().enumerate() {
-		if existing.iter().chain(&new_names[..index]).any(|other| other.text() == name.text()) {
-			return_error!(extend_duplicate_column(written[index].clone(), name.text()));
+fn find_duplicate_column(existing: &[Fragment], added: &[Fragment], written: &[Fragment]) -> Option<ValueError> {
+	for (index, name) in added.iter().enumerate() {
+		if existing.iter().chain(&added[..index]).any(|other| other.text() == name.text()) {
+			return Some(error!(extend_duplicate_column(written[index].clone(), name.text())));
 		}
 	}
-	Ok(())
+	None
 }

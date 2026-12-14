@@ -25,14 +25,14 @@ pub(crate) fn execute_migrate(
 ) -> Result<Variable, ValueError> {
 	let txn = require_admin_txn(tx)?;
 	let pending = list_pending_migrations(services, txn)?;
-	let to_apply = pick_migrations_to_apply(pending, plan.target.as_deref());
+	let target = plan.target.as_deref();
+	let to_apply = pick_migrations_to_apply(pending, target);
 
 	let applied_count = to_apply.len();
 	for migration in &to_apply {
-		apply_migration(vm, services, txn, migration)?;
-		services.catalog.create_migration_event(txn, migration, MigrationAction::Applied)?;
+		apply_and_record_migration(vm, services, txn, migration)?;
 	}
-	result_rows(&["migrations_applied"], vec![vec![Value::Uint32(applied_count as u32)]])
+	build_applied_result(applied_count)
 }
 
 #[inline]
@@ -76,6 +76,17 @@ fn pick_migrations_to_apply(pending: Vec<Migration>, target: Option<&str>) -> Ve
 	result
 }
 
+fn apply_and_record_migration(
+	vm: &mut Vm,
+	services: &Arc<Services>,
+	transaction: &mut AdminTransaction,
+	migration: &Migration,
+) -> Result<(), ValueError> {
+	apply_migration(vm, services, transaction, migration)?;
+	services.catalog.create_migration_event(transaction, migration, MigrationAction::Applied)?;
+	Ok(())
+}
+
 #[inline]
 fn apply_migration(
 	vm: &mut Vm,
@@ -83,7 +94,8 @@ fn apply_migration(
 	txn: &mut AdminTransaction,
 	migration: &Migration,
 ) -> Result<(), ValueError> {
-	let compiled = services.compiler.compile(&mut Transaction::Admin(&mut *txn), &migration.body)?;
+	let mut transaction = Transaction::Admin(&mut *txn);
+	let compiled = services.compiler.compile(&mut transaction, &migration.body)?;
 	match compiled {
 		CompilationResult::Ready(compiled_list) => run_compiled_ready(vm, services, txn, &compiled_list),
 		CompilationResult::Incremental(state) => run_compiled_incremental(vm, services, txn, state),
@@ -134,4 +146,8 @@ fn run_compiled_incremental(
 	}
 	vm.ip = saved_ip;
 	Ok(())
+}
+
+fn build_applied_result(applied_count: usize) -> Result<Variable, ValueError> {
+	result_rows(&["migrations_applied"], vec![vec![Value::Uint32(applied_count as u32)]])
 }

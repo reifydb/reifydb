@@ -15,7 +15,9 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use super::common::{JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, user_columns};
+use super::common::{
+	JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, split_bound, user_columns,
+};
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 type KeyIndex = HashMap<EncodedKey, Vec<usize>>;
@@ -23,6 +25,15 @@ type KeyIndex = HashMap<EncodedKey, Vec<usize>>;
 struct NaturalKeys {
 	left: JoinKey,
 	right: JoinKey,
+}
+
+impl NaturalKeys {
+	fn list_matches(&self, table: &KeyIndex, row: &Row) -> Result<Vec<usize>, ValueError> {
+		Ok(match self.left.encode(row)? {
+			Some(key) => table.get(&key).cloned().unwrap_or_default(),
+			None => Vec::new(),
+		})
+	}
 }
 
 struct Loaded {
@@ -56,6 +67,17 @@ fn common_columns(left: &RowLayout, right: &RowLayout) -> Vec<(usize, usize)> {
 		}
 	}
 	common
+}
+
+fn join_mode(join_type: JoinType) -> JoinMode {
+	match join_type {
+		JoinType::Left => JoinMode::Left,
+		_ => JoinMode::Inner,
+	}
+}
+
+fn list_shared_right(common: &[(usize, usize)]) -> Vec<usize> {
+	common.iter().map(|(_, right_index)| *right_index).collect::<HashSet<_>>().into_iter().collect()
 }
 
 fn bind_keys(
@@ -93,24 +115,15 @@ impl NaturalJoinNode {
 		fragment: Fragment,
 		_context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		let mode = match join_type {
-			JoinType::Left => JoinMode::Left,
-			_ => JoinMode::Inner,
-		};
-		let common = common_columns(left.layout(), right.layout());
-		let excluded: Vec<usize> = common
-			.iter()
-			.map(|(_, right_index)| *right_index)
-			.collect::<HashSet<_>>()
-			.into_iter()
-			.collect();
-		let shape = JoinShape::new(left.layout(), right.layout(), &alias, &excluded, mode)?;
-		let (keys, unbound) =
-			match bind_keys(left.layout(), right.layout(), &common, &left_name, &alias, &fragment) {
-				Ok(keys) => (Some(keys), None),
-				Err(error) => (None, Some(error)),
-			};
-		Ok(Self {
+		let mode = join_mode(join_type);
+		let left_layout = left.layout();
+		let right_layout = right.layout();
+		let common = common_columns(left_layout, right_layout);
+		let excluded = list_shared_right(&common);
+		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode)?;
+		let keys = bind_keys(left_layout, right_layout, &common, &left_name, &alias, &fragment);
+		let (keys, unbound) = split_bound(keys);
+		let node = Self {
 			left,
 			right,
 			mode,
@@ -119,7 +132,8 @@ impl NaturalJoinNode {
 			unbound,
 			loaded: None,
 			emitted: 0,
-		})
+		};
+		Ok(node)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::natural::build")]
@@ -140,7 +154,7 @@ impl NaturalJoinNode {
 			}
 		}
 		let matches = match left.first() {
-			Some(row) => Self::matches(&table, keys, row)?,
+			Some(row) => keys.list_matches(&table, row)?,
 			None => Vec::new(),
 		};
 		Ok(Loaded {
@@ -153,24 +167,13 @@ impl NaturalJoinNode {
 		})
 	}
 
-	fn matches(table: &KeyIndex, keys: &NaturalKeys, row: &Row) -> Result<Vec<usize>, ValueError> {
-		Ok(match keys.left.encode(row)? {
-			Some(key) => table.get(&key).cloned().unwrap_or_default(),
-			None => Vec::new(),
-		})
-	}
-}
-
-impl QueryNode for NaturalJoinNode {
-	fn layout(&self) -> &RowLayout {
-		self.shape.layout()
+	fn load_sides(&mut self, rx: &mut Transaction<'_>, context: &mut QueryContext) -> Result<(), ValueError> {
+		let loaded = self.load(rx, context)?;
+		self.loaded.replace(loaded);
+		Ok(())
 	}
 
-	#[instrument(name = "volcano::join::natural::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		if self.loaded.is_none() {
-			self.loaded = Some(self.load(rx, ctx)?);
-		}
+	fn join_next(&mut self) -> Result<Option<Row>, ValueError> {
 		let keys = self
 			.keys
 			.as_ref()
@@ -191,7 +194,7 @@ impl QueryNode for NaturalJoinNode {
 			loaded.left_index += 1;
 			loaded.next = 0;
 			loaded.matches = match loaded.left.get(loaded.left_index) {
-				Some(row) => Self::matches(&loaded.table, keys, row)?,
+				Some(row) => keys.list_matches(&loaded.table, row)?,
 				None => Vec::new(),
 			};
 			if unmatched {
@@ -200,5 +203,19 @@ impl QueryNode for NaturalJoinNode {
 			}
 		}
 		Ok(None)
+	}
+}
+
+impl QueryNode for NaturalJoinNode {
+	fn layout(&self) -> &RowLayout {
+		self.shape.layout()
+	}
+
+	#[instrument(name = "volcano::join::natural::next", level = "trace", skip_all)]
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if self.loaded.is_none() {
+			self.load_sides(rx, ctx)?;
+		}
+		self.join_next()
 	}
 }

@@ -106,13 +106,10 @@ impl QueueScan {
 		let batch_size = self.context.batch_size;
 		let range = self.enqueue_order_range();
 
-		let (batch_rows, row_numbers, new_last_key, drained) = {
-			let mut stream = Self::open_range(rx, range, batch_size)?;
-			Self::drain_batch(&mut stream, batch_size)?
-		};
+		let (batch_rows, row_numbers, new_last_key, drained) = Self::scan_batch(rx, range, batch_size)?;
 
 		if drained || batch_rows.is_empty() {
-			self.exhausted = true;
+			self.finish();
 		}
 		if batch_rows.is_empty() {
 			return Ok(());
@@ -120,14 +117,40 @@ impl QueueScan {
 
 		self.last_key = new_last_key;
 
-		let mut fetched = Vec::with_capacity(batch_rows.len());
-		for (bytes, row_number) in batch_rows.into_iter().zip(row_numbers) {
+		let fetched = self.stamp_rows(batch_rows, row_numbers)?;
+		self.store_rows(rx, fetched)
+	}
+
+	fn scan_batch(
+		rx: &mut Transaction<'_>,
+		range: TaggedKeyBoundRange,
+		batch_size: u64,
+	) -> Result<DrainedBatch, ValueError> {
+		let mut stream = Self::open_range(rx, range, batch_size)?;
+		Self::drain_batch(&mut stream, batch_size)
+	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted
+	}
+
+	fn finish(&mut self) {
+		self.exhausted = true;
+	}
+
+	fn stamp_rows(&self, rows: Vec<EncodedBytes>, row_numbers: Vec<RowNumber>) -> Result<Vec<Fetched>, ValueError> {
+		let mut fetched = Vec::with_capacity(rows.len());
+		for (bytes, row_number) in rows.into_iter().zip(row_numbers) {
 			fetched.push(Fetched {
 				bytes,
 				row_number,
 				stamps: system_stamps(&self.system_columns, row_number, None, None)?,
 			});
 		}
+		Ok(fetched)
+	}
+
+	fn store_rows(&mut self, rx: &mut Transaction<'_>, fetched: Vec<Fetched>) -> Result<(), ValueError> {
 		self.ready = self.stored.rows(rx, &self.context, fetched)?;
 		Ok(())
 	}
@@ -140,14 +163,10 @@ impl QueryNode for QueueScan {
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::queue::next")]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.exhausted {
-				return Ok(None);
-			}
+		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }

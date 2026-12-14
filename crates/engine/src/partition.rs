@@ -7,7 +7,10 @@ use std::{
 };
 
 use reifydb_core::{
-	interface::catalog::{id::object::TableId, object::ObjectId, storage::StorageId},
+	interface::{
+		catalog::{id::object::TableId, object::ObjectId, storage::StorageId},
+		store::MultiVersionRow,
+	},
 	key::{any::TaggedKey, partition::PartitionKey, row::partitioned::StoragePartitionedRowKey},
 	partition::{PartitionError, registry_matches, registry_row},
 };
@@ -33,16 +36,36 @@ pub fn resolve_partitions(
 	distinct: &[(Partition, Vec<Value>)],
 	verified: &mut HashMap<Partition, Vec<Value>>,
 ) -> Result<(), ValueError> {
-	for (partition, values) in distinct {
-		match verified.get(partition) {
-			Some(known) if known != values => return Err(collision(object, *partition)),
-			Some(_) => {}
-			None => {
-				check_or_register(txn, object, *partition, values)?;
-				verified.insert(*partition, values.clone());
-			}
-		}
+	for entry in distinct {
+		resolve_partition(txn, object, entry, verified)?;
 	}
+	Ok(())
+}
+
+fn resolve_partition(
+	transaction: &mut Transaction<'_>,
+	object: ObjectId,
+	entry: &(Partition, Vec<Value>),
+	verified: &mut HashMap<Partition, Vec<Value>>,
+) -> Result<(), ValueError> {
+	let (partition, values) = entry;
+	match verified.get(partition) {
+		Some(known) if known != values => reject_collision(object, *partition),
+		Some(_) => Ok(()),
+		None => verify_partition(transaction, object, entry, verified),
+	}
+}
+
+fn verify_partition(
+	transaction: &mut Transaction<'_>,
+	object: ObjectId,
+	entry: &(Partition, Vec<Value>),
+	verified: &mut HashMap<Partition, Vec<Value>>,
+) -> Result<(), ValueError> {
+	let (partition, values) = entry;
+	check_or_register(transaction, object, *partition, values)?;
+	let known = values.clone();
+	verified.insert(*partition, known);
 	Ok(())
 }
 
@@ -53,11 +76,22 @@ fn check_or_register(
 	values: &[Value],
 ) -> Result<(), ValueError> {
 	let key = PartitionKey::new(object, partition);
-	match txn.get(&[key.clone().into()])?.pop().flatten() {
-		Some(multi) if !registry_matches(&multi.bytes, values) => Err(collision(object, partition)),
+	match read_registry(txn, &key)? {
+		Some(multi) if !registry_matches(&multi.bytes, values) => reject_collision(object, partition),
 		Some(_) => Ok(()),
-		None => txn.set(vec![(key.clone().into(), registry_row(values))]),
+		None => write_registry(txn, key, values),
 	}
+}
+
+fn read_registry(
+	transaction: &mut Transaction<'_>,
+	key: &PartitionKey,
+) -> Result<Option<MultiVersionRow<TaggedKey>>, ValueError> {
+	Ok(transaction.get(&[key.clone().into()])?.pop().flatten())
+}
+
+fn write_registry(transaction: &mut Transaction<'_>, key: PartitionKey, values: &[Value]) -> Result<(), ValueError> {
+	transaction.set(vec![(key.into(), registry_row(values))])
 }
 
 pub fn register(
@@ -67,9 +101,9 @@ pub fn register(
 	values: &[Value],
 ) -> Result<(), ValueError> {
 	let key = PartitionKey::new(object, partition);
-	match txn.get(&[key.clone().into()])?.pop().flatten() {
-		Some(multi) if !registry_matches(&multi.bytes, values) => Err(collision(object, partition)),
-		_ => txn.set(vec![(key.into(), registry_row(values))]),
+	match read_registry(txn, &key)? {
+		Some(multi) if !registry_matches(&multi.bytes, values) => reject_collision(object, partition),
+		_ => write_registry(txn, key, values),
 	}
 }
 
@@ -94,10 +128,10 @@ pub fn forget_empty_partitions(
 	txn.remove(emptied)
 }
 
-fn collision(object: ObjectId, partition: Partition) -> ValueError {
-	PartitionError::PartitionHashCollision {
+fn reject_collision(object: ObjectId, partition: Partition) -> Result<(), ValueError> {
+	Err(PartitionError::PartitionHashCollision {
 		object,
 		hash: partition.0,
 	}
-	.into()
+	.into())
 }

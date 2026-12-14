@@ -59,11 +59,15 @@ struct StoredCheck {
 }
 
 pub(crate) struct StoredRows {
-	source: String,
 	layout: RowLayout,
-	checks: Vec<StoredCheck>,
 	dictionaries: Vec<DictionaryRead>,
-	shapes: HashMap<RowShapeFingerprint, RowShape>,
+	shapes: RowShapes,
+}
+
+struct RowShapes {
+	source: String,
+	checks: Vec<StoredCheck>,
+	known: HashMap<RowShapeFingerprint, RowShape>,
 }
 
 pub(crate) struct Fetched {
@@ -91,7 +95,7 @@ impl StoredRows {
 				}
 				ScanEntry::Header(system, value) => columns.push(LayoutColumn {
 					name: system.name().to_string(),
-					field_type: system_field_type(system),
+					field_type: FieldType::from(system.ty()),
 					slot: RowSlot::Header {
 						base: 0,
 						value,
@@ -164,11 +168,13 @@ impl StoredRows {
 			}
 		}
 		Ok(Self {
-			source,
 			layout: RowLayout::new(columns),
-			checks,
 			dictionaries,
-			shapes: HashMap::new(),
+			shapes: RowShapes {
+				source,
+				checks,
+				known: HashMap::new(),
+			},
 		})
 	}
 
@@ -207,7 +213,7 @@ impl StoredRows {
 			stamps,
 		} in fetched
 		{
-			let shape = self.shape(rx, ctx, read_fingerprint(&bytes))?;
+			let shape = self.shapes.resolve(rx, ctx, read_fingerprint(&bytes))?;
 			let mut bases = SmallVec::new();
 			bases.push(RowBase::new(bytes, shape, row_number));
 			rows.push(Row::new(bases, stamps));
@@ -225,55 +231,55 @@ impl StoredRows {
 			})
 			.collect())
 	}
+}
 
-	fn shape(
+impl RowShapes {
+	fn resolve(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		ctx: &QueryContext,
 		fingerprint: RowShapeFingerprint,
 	) -> Result<RowShape, ValueError> {
-		if let Some(shape) = self.shapes.get(&fingerprint) {
+		if let Some(shape) = self.known.get(&fingerprint) {
 			return Ok(shape.clone());
 		}
 		let shape = ctx.services.catalog.get_or_load_row_shape(fingerprint, rx)?.ok_or_else(|| {
 			internal_error!("RowShape with fingerprint {:?} not found for {}", fingerprint, self.source)
 		})?;
 		for check in &self.checks {
-			check_stored(&shape, check)?;
+			check.verify(&shape)?;
 		}
-		self.shapes.insert(fingerprint, shape.clone());
+		self.known.insert(fingerprint, shape.clone());
 		Ok(shape)
 	}
 }
 
-fn check_stored(shape: &RowShape, check: &StoredCheck) -> Result<(), ValueError> {
-	let index = usize::from(check.index);
-	let Some(field) = shape.get_field(index) else {
-		return Ok(());
-	};
-	let stored = field.constraint.get_type();
-	let fits = match is_value_read(&check.storage) {
-		true => is_value_read(&stored),
-		false => shape.check_field(index, &check.storage).is_ok(),
-	};
-	match fits {
-		true => Ok(()),
-		false => Err(CoreError::FrameError {
-			message: format!(
-				"type mismatch for column '{}'({}): incompatible with value {}",
-				check.name, check.storage, stored
-			),
+impl StoredCheck {
+	fn verify(&self, shape: &RowShape) -> Result<(), ValueError> {
+		let index = usize::from(self.index);
+		let Some(field) = shape.get_field(index) else {
+			return Ok(());
+		};
+		let stored = field.constraint.get_type();
+		let fits = match is_value_read(&self.storage) {
+			true => is_value_read(&stored),
+			false => shape.check_field(index, &self.storage).is_ok(),
+		};
+		match fits {
+			true => Ok(()),
+			false => Err(CoreError::FrameError {
+				message: format!(
+					"type mismatch for column '{}'({}): incompatible with value {}",
+					self.name, self.storage, stored
+				),
+			}
+			.into()),
 		}
-		.into()),
 	}
 }
 
 fn is_value_read(value_type: &ValueType) -> bool {
 	matches!(value_type, ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))
-}
-
-fn system_field_type(system: SystemColumn) -> FieldType {
-	FieldType::from(system.ty())
 }
 
 pub(crate) fn stored_entries(
@@ -333,7 +339,7 @@ pub(crate) fn system_entries(system: &[SystemColumn]) -> Vec<ScanEntry> {
 			SystemColumn::Time => ScanEntry::Header(*column, RowHeader::Time),
 			SystemColumn::Sequence => ScanEntry::Header(*column, RowHeader::Sequence),
 			SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion => {
-				ScanEntry::Stamp(column.name().to_string(), system_field_type(*column))
+				ScanEntry::Stamp(column.name().to_string(), FieldType::from(column.ty()))
 			}
 		})
 		.collect()
@@ -365,9 +371,12 @@ pub(crate) fn system_stamps(
 
 pub(crate) fn overlay_layout(entries: Vec<ScanEntry>, source: String) -> Result<RowLayout, ValueError> {
 	let stored = StoredRows::new(source, entries)?;
-	RowLayout::overlay(
-		stored.layout().columns().iter().map(|column| (column.name.clone(), column.field_type.clone())),
-	)
+	let layout = stored.layout();
+	overlay_columns(layout)
+}
+
+fn overlay_columns(layout: &RowLayout) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())))
 }
 
 pub(crate) fn split_against(

@@ -5,7 +5,9 @@ use std::{iter::once, sync::Arc};
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
 use reifydb_core::interface::catalog::series::{Series, SeriesEncoding};
-use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError, registry::BlockEncodings};
+use reifydb_extension::block_encoding::{
+	BlockEncoding, BlockField, error::BlockEncodingError, registry::BlockEncodings,
+};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn},
 	compress::Compressor,
@@ -13,6 +15,7 @@ use reifydb_store_column::{
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::system_columns::SystemColumn};
 use vortex_array::ArrayRef;
+use vortex_session::VortexSession;
 
 pub fn compress_columns(columns: Vec<NativeColumn>, compressor: &Compressor) -> Result<BlockData, ValueError> {
 	let mut schema = Vec::with_capacity(columns.len());
@@ -33,121 +36,225 @@ pub fn encode_series_block(
 	compressor: &Compressor,
 ) -> Result<BlockData, ValueError> {
 	let session = compressor.session();
-	let (system, user): (Vec<_>, Vec<_>) =
-		columns.into_iter().partition(|column| SystemColumn::from_name(&column.name).is_some());
-	let name = encoding.name.as_str();
-	let expected: Vec<BlockField> = series
-		.encoding_user_fields()
-		.into_iter()
-		.map(|(name, field_type)| BlockField {
-			name,
-			nullable: nullable(&field_type),
-			field_type,
-		})
-		.collect();
-	let rows = user.first().map(|column| column.array.len()).unwrap_or(0);
-	let mut user_fields: Vec<BlockField> = user
-		.iter()
-		.map(|column| BlockField {
-			name: column.name.clone(),
-			field_type: column.field_type.clone(),
-			nullable: nullable(&column.field_type),
-		})
-		.collect();
-	if rows == 0 {
-		for (field, want) in user_fields.iter_mut().zip(&expected) {
+	let encoder = SeriesEncoder {
+		series,
+		encoding,
+		session,
+	};
+	let (system, user) = split_system(columns);
+	let given = encoder.read_user(&user)?;
+	let block_encoding = encoder.resolve_encoding(encodings)?;
+	let stored = encoder.encode(block_encoding, &given)?;
+	let header = encoder.describe(stored.version, &user, &given);
+	let columns = merge_columns(stored, system);
+	let block = compress_columns(columns, compressor)?;
+	let header = Some(header);
+	let block = block.with_block_encoding(header);
+	Ok(block)
+}
+
+struct SeriesEncoder<'a> {
+	series: &'a Series,
+	encoding: &'a SeriesEncoding,
+	session: &'a VortexSession,
+}
+
+struct UserBlock {
+	rows: usize,
+	fields: Vec<BlockField>,
+	arrays: Vec<ArrayRef>,
+}
+
+struct StoredBlock {
+	version: u32,
+	fields: Vec<BlockField>,
+	arrays: Vec<ArrayRef>,
+}
+
+impl SeriesEncoder<'_> {
+	fn read_user(&self, user: &[NativeColumn]) -> Result<UserBlock, ValueError> {
+		let expected = self.list_expected_fields();
+		let mut given = UserBlock::read(user);
+		given.adopt_names(&expected);
+		self.refuse_difference(&given, &expected)?;
+		Ok(given)
+	}
+
+	fn list_expected_fields(&self) -> Vec<BlockField> {
+		self.series
+			.encoding_user_fields()
+			.into_iter()
+			.map(|(name, field_type)| BlockField {
+				name,
+				nullable: nullable(&field_type),
+				field_type,
+			})
+			.collect()
+	}
+
+	fn refuse_difference(&self, given: &UserBlock, expected: &[BlockField]) -> Result<(), ValueError> {
+		if given.fields != expected {
+			return Err(BlockEncodingError::UserFieldsDiffer {
+				name: self.encoding.name.clone(),
+				series: self.series.name.clone(),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	fn resolve_encoding(&self, encodings: &BlockEncodings) -> Result<Box<dyn BlockEncoding>, ValueError> {
+		let encoding = encodings.get(&self.encoding.name).ok_or_else(|| BlockEncodingError::UnknownName {
+			name: self.encoding.name.clone(),
+			fragment: Fragment::None,
+		})?;
+		Ok(encoding)
+	}
+
+	fn encode(&self, block_encoding: Box<dyn BlockEncoding>, given: &UserBlock) -> Result<StoredBlock, ValueError> {
+		let config = deserialize_encoding_config(&self.encoding.name, &self.encoding.config)?;
+		let bound = block_encoding.bind(&given.fields, &config)?;
+		let fields = bound.stored_fields();
+		let arrays = given.arrays.clone();
+		let arrays = bound.encode(arrays)?;
+		let version = block_encoding.version();
+		let stored = StoredBlock {
+			version,
+			fields,
+			arrays,
+		};
+		self.refuse_row_change(given, &stored)?;
+		self.refuse_field_change(&stored)?;
+		self.refuse_changed_columns(given, &stored)?;
+		reifydb_assertions! {
+			let name = self.encoding.name.as_str();
+			let decoded = bound.decode(block_encoding.version(), stored.arrays.clone())?;
+			let lossless = decoded.len() == given.fields.len()
+				&& given.fields.iter().zip(decoded).zip(&given.arrays).try_fold(true, |same, ((field, array), original)| {
+					let restored = column_values(&array, &field.field_type, self.session)?;
+					let written = column_values(original, &field.field_type, self.session)?;
+					Ok::<bool, ValueError>(same && restored == written)
+				})?;
+			assert!(
+				lossless,
+				"block encoding '{name}' is lossy: decode(encode(block)) differs from the sealed block, so a column read would return rows that were never written"
+			);
+		}
+		Ok(stored)
+	}
+
+	fn refuse_row_change(&self, given: &UserBlock, stored: &StoredBlock) -> Result<(), ValueError> {
+		if let Some(changed) = stored.arrays.iter().find(|array| array.len() != given.rows) {
+			return Err(BlockEncodingError::RowCountChanged {
+				name: self.encoding.name.clone(),
+				before: given.rows,
+				after: changed.len(),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	fn refuse_field_change(&self, stored: &StoredBlock) -> Result<(), ValueError> {
+		if !stored_arrays_match(&stored.fields, &stored.arrays) {
+			return Err(BlockEncodingError::StoredFieldsDiffer {
+				name: self.encoding.name.clone(),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	fn refuse_changed_columns(&self, given: &UserBlock, stored: &StoredBlock) -> Result<(), ValueError> {
+		for column in once(self.series.key.column()).chain(self.series.tag.is_some().then_some("tag")) {
+			let changed = || BlockEncodingError::PassThroughValuesChanged {
+				name: self.encoding.name.clone(),
+				column: column.to_string(),
+			};
+			let Some(user_index) = given.fields.iter().position(|field| field.name == column) else {
+				return Err(changed().into());
+			};
+			let Some(index) = stored.fields.iter().position(|field| field.name == column) else {
+				return Err(changed().into());
+			};
+			let written = column_values(
+				&given.arrays[user_index],
+				&given.fields[user_index].field_type,
+				self.session,
+			)?;
+			let kept =
+				column_values(&stored.arrays[index], &stored.fields[index].field_type, self.session)?;
+			if kept != written {
+				return Err(changed().into());
+			}
+		}
+		Ok(())
+	}
+
+	fn describe(&self, version: u32, user: &[NativeColumn], given: &UserBlock) -> BlockEncodingHeader {
+		let mut user_columns = Vec::with_capacity(user.len());
+		for (column, field) in user.iter().zip(&given.fields) {
+			user_columns.push(BlockUserColumn {
+				name: column.name.clone(),
+				ty: column.ty.clone(),
+				nullable: field.nullable,
+				field_type: field.field_type.clone(),
+			});
+		}
+		BlockEncodingHeader {
+			name: self.encoding.name.clone(),
+			version,
+			config: self.encoding.config.clone(),
+			user: user_columns,
+		}
+	}
+}
+
+impl UserBlock {
+	fn read(user: &[NativeColumn]) -> Self {
+		Self {
+			rows: user.first().map(|column| column.array.len()).unwrap_or(0),
+			fields: user
+				.iter()
+				.map(|column| BlockField {
+					name: column.name.clone(),
+					field_type: column.field_type.clone(),
+					nullable: nullable(&column.field_type),
+				})
+				.collect(),
+			arrays: user.iter().map(|column| column.array.clone()).collect(),
+		}
+	}
+
+	fn adopt_names(&mut self, expected: &[BlockField]) {
+		if self.rows > 0 {
+			return;
+		}
+		for (field, want) in self.fields.iter_mut().zip(expected) {
 			if field.name == want.name {
 				*field = want.clone();
 			}
 		}
 	}
-	if user_fields != expected {
-		return Err(BlockEncodingError::UserFieldsDiffer {
-			name: name.to_string(),
-			series: series.name.clone(),
-		}
-		.into());
-	}
-	let user_arrays: Vec<ArrayRef> = user.iter().map(|column| column.array.clone()).collect();
-	let block_encoding = encodings.get(name).ok_or_else(|| BlockEncodingError::UnknownName {
-		name: name.to_string(),
-		fragment: Fragment::None,
-	})?;
-	let config = deserialize_encoding_config(&encoding.name, &encoding.config)?;
-	let bound = block_encoding.bind(&user_fields, &config)?;
-	let stored_fields = bound.stored_fields();
-	let stored = bound.encode(user_arrays.clone())?;
-	if let Some(changed) = stored.iter().find(|array| array.len() != rows) {
-		return Err(BlockEncodingError::RowCountChanged {
-			name: name.to_string(),
-			before: rows,
-			after: changed.len(),
-		}
-		.into());
-	}
-	if !stored_arrays_match(&stored_fields, &stored) {
-		return Err(BlockEncodingError::StoredFieldsDiffer {
-			name: name.to_string(),
-		}
-		.into());
-	}
-	for column in once(series.key.column()).chain(series.tag.is_some().then_some("tag")) {
-		let changed = || BlockEncodingError::PassThroughValuesChanged {
-			name: name.to_string(),
-			column: column.to_string(),
-		};
-		let Some(user_index) = user_fields.iter().position(|field| field.name == column) else {
-			return Err(changed().into());
-		};
-		let Some(index) = stored_fields.iter().position(|field| field.name == column) else {
-			return Err(changed().into());
-		};
-		let given = column_values(&user_arrays[user_index], &user_fields[user_index].field_type, session)?;
-		let kept = column_values(&stored[index], &stored_fields[index].field_type, session)?;
-		if kept != given {
-			return Err(changed().into());
-		}
-	}
-	reifydb_assertions! {
-		let decoded = bound.decode(block_encoding.version(), stored.clone())?;
-		let lossless = decoded.len() == user_fields.len()
-			&& user_fields.iter().zip(decoded).zip(&user_arrays).try_fold(true, |same, ((field, array), original)| {
-				let restored = column_values(&array, &field.field_type, session)?;
-				let written = column_values(original, &field.field_type, session)?;
-				Ok::<bool, ValueError>(same && restored == written)
-			})?;
-		assert!(
-			lossless,
-			"block encoding '{name}' is lossy: decode(encode(block)) differs from the sealed block, so a column read would return rows that were never written"
-		);
-	}
-	let mut user_columns = Vec::with_capacity(user.len());
-	for (column, field) in user.iter().zip(&user_fields) {
-		user_columns.push(BlockUserColumn {
-			name: column.name.clone(),
-			ty: column.ty.clone(),
-			nullable: field.nullable,
-			field_type: field.field_type.clone(),
-		});
-	}
-	let mut out = Vec::with_capacity(stored.len() + system.len());
-	for (field, array) in stored_fields.iter().zip(stored) {
+}
+
+fn split_system(columns: Vec<NativeColumn>) -> (Vec<NativeColumn>, Vec<NativeColumn>) {
+	columns.into_iter().partition(|column| SystemColumn::from_name(&column.name).is_some())
+}
+
+fn merge_columns(stored: StoredBlock, system: Vec<NativeColumn>) -> Vec<NativeColumn> {
+	let mut merged = Vec::with_capacity(stored.arrays.len() + system.len());
+	for (field, array) in stored.fields.iter().zip(stored.arrays) {
 		let ty = field.field_type.value_type.clone();
-		out.push(NativeColumn {
+		merged.push(NativeColumn {
 			name: field.name.clone(),
 			ty,
 			field_type: with_nullable(field.field_type.clone(), field.nullable),
 			array,
 		});
 	}
-	out.extend(system);
-	let header = BlockEncodingHeader {
-		name: name.to_string(),
-		version: block_encoding.version(),
-		config: encoding.config.clone(),
-		user: user_columns,
-	};
-	Ok(compress_columns(out, compressor)?.with_block_encoding(Some(header)))
+	merged.extend(system);
+	merged
 }
 
 fn stored_arrays_match(fields: &[BlockField], arrays: &[ArrayRef]) -> bool {

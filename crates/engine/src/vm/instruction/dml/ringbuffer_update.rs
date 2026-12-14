@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
+	layout::RowLayout,
 	ringbuffer::EncodedRingBufferRow,
+	shape::RowShape,
+	view::Row,
 };
 use reifydb_core::{
 	error::diagnostic::{
@@ -27,7 +30,8 @@ use reifydb_core::{
 	partition::PartitionError,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::UpdateRingBufferNode;
+use reifydb_policy::enforce::CompiledWritePolicies;
+use reifydb_rql::{nodes::mutate::UpdateRingBufferNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -35,7 +39,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
-	value::{Value, identity::IdentityId, row_number::RowNumber},
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 
 use super::{
@@ -46,7 +50,7 @@ use super::{
 	context::RingBufferTarget,
 	event_time::reject_event_time_assignment,
 	input::{RowAddress, drain_rows, unknown_column},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	returning::{Image, PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
 	policy::PolicyEvaluator,
@@ -81,143 +85,239 @@ pub(crate) fn update_ringbuffer(
 		namespace: &namespace,
 		ringbuffer: &ringbuffer,
 	};
-	let context = build_update_ringbuffer_query_context(
-		services,
-		&target_data,
-		&params,
-		symbols,
-		caller,
-		txn.context().statement,
-	);
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	let context =
+		build_update_ringbuffer_query_context(services, &target_data, &params, symbols, caller, statement);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, Arc::new(context.clone()))?;
-	let input = drain_rows(&mut input_node, txn, &context)?;
+	let mut input_node = compile_update_ringbuffer_input(*input, txn, &context)?;
+	let rows = drain_rows(&mut input_node, txn, &context)?;
 	let layout = input_node.layout();
-	let has_returning = returning.is_some();
-	let mut returned_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-	let mut pre_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-	let mut updated_count = 0u64;
-	if !input.is_empty() {
-		let evaluator = PolicyEvaluator::new(services, symbols);
+	let update = UpdateInput {
+		services,
+		symbols,
+		target: &target_data,
+		shape: &shape,
+		context: &context,
+		fragments: &fragments,
+		layout,
+		rows: &rows,
+	};
+	let updated = update.run(txn)?;
+	let updated_count = updated.row_numbers.len();
+
+	let Some(returning_exprs) = &returning else {
+		return update_ringbuffer_result(&target_data, updated_count);
+	};
+	let (posts, pres) = updated.into_images(&shape);
+	let pre = PreImage::Stored(pres);
+	let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, pre)?;
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+}
+
+struct UpdateInput<'a> {
+	services: &'a Arc<Services>,
+	symbols: &'a SymbolTable,
+	target: &'a RingBufferTarget<'a>,
+	shape: &'a RowShape,
+	context: &'a QueryContext,
+	fragments: &'a InputFragments,
+	layout: &'a RowLayout,
+	rows: &'a [Row],
+}
+
+struct StoredRows {
+	row_numbers: Vec<RowNumber>,
+	partitions: Vec<Option<Partition>>,
+	bytes: Vec<EncodedBytes>,
+}
+
+#[derive(Default)]
+struct UpdatedRows {
+	row_numbers: Vec<RowNumber>,
+	posts: Vec<EncodedBytes>,
+	pres: Vec<EncodedBytes>,
+}
+
+impl UpdateInput<'_> {
+	fn run(&self, transaction: &mut Transaction<'_>) -> Result<UpdatedRows, ValueError> {
+		let untouched = UpdatedRows::default();
+		if self.rows.is_empty() {
+			return Ok(untouched);
+		}
+		let compiled = self.enforce_input_policies(transaction)?;
+		self.refuse_unknown_columns()?;
+		let stored = self.read_stored_rows(transaction)?;
+		self.enforce_stored_policies(transaction, &compiled, &stored)?;
+		let cast = self.cast_rows(transaction)?;
+		let rows = self.encode_rows(&cast, &stored)?;
+		let partitions = stored.list_partitions();
+		let posts = transaction.update_ringbuffer(
+			self.target.ringbuffer,
+			&partitions,
+			&stored.row_numbers,
+			&rows,
+			&stored.bytes,
+		)?;
+		let updated = UpdatedRows {
+			row_numbers: stored.row_numbers,
+			posts,
+			pres: stored.bytes,
+		};
+		Ok(updated)
+	}
+
+	fn enforce_input_policies(
+		&self,
+		transaction: &mut Transaction<'_>,
+	) -> Result<Option<CompiledWritePolicies>, ValueError> {
+		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
 		let compiled = evaluator.compile_write_policies(
-			txn,
-			namespace.name(),
-			&ringbuffer.name,
+			transaction,
+			self.target.namespace.name(),
+			&self.target.ringbuffer.name,
 			DataOp::Update,
 			PolicyTargetType::RingBuffer,
 		)?;
 		if let Some(compiled) = &compiled {
-			let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
-			for row in &input {
+			let policies = evaluator.bind_rows(compiled, self.layout, transaction.identity(), false);
+			for row in self.rows {
 				policies.enforce(row)?;
 			}
 		}
-		if let Some(unknown) = unknown_column(layout, |name| ringbuffer.columns.iter().any(|c| c.name == name))
-		{
-			return_error!(column_not_found(fragments.column(unknown)));
+		Ok(compiled)
+	}
+
+	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
+		let columns = &self.target.ringbuffer.columns;
+		if let Some(unknown) = unknown_column(self.layout, |name| columns.iter().any(|c| c.name == name)) {
+			return_error!(column_not_found(self.fragments.column(unknown)));
 		}
-		let address = RowAddress::of(layout);
+		Ok(())
+	}
+
+	fn read_stored_rows(&self, transaction: &mut Transaction<'_>) -> Result<StoredRows, ValueError> {
+		let address = RowAddress::of(self.layout);
 		if !address.has_row_number() {
 			return_error!(engine::missing_row_number_column());
 		}
-		let mut row_numbers = Vec::with_capacity(input.len());
-		let mut sidecar_partitions = Vec::with_capacity(input.len());
-		for row in &input {
+		let mut row_numbers = Vec::with_capacity(self.rows.len());
+		let mut partitions = Vec::with_capacity(self.rows.len());
+		for row in self.rows {
 			row_numbers.push(address.row_number(row)?);
-			sidecar_partitions.push(address.partition(row)?);
+			partitions.push(address.partition(row)?);
 		}
-		let old_row_keys: Vec<TaggedKey> = row_numbers
+		let keys: Vec<TaggedKey> = row_numbers
 			.iter()
-			.zip(&sidecar_partitions)
-			.map(|(&row_number, &partition)| ringbuffer_key(&ringbuffer, partition, row_number))
+			.zip(&partitions)
+			.map(|(&row_number, &partition)| ringbuffer_key(self.target.ringbuffer, partition, row_number))
 			.collect();
-		let old_rows: Vec<EncodedBytes> = txn
-			.get(&old_row_keys)?
+		let bytes: Vec<EncodedBytes> = transaction
+			.get(&keys)?
 			.into_iter()
 			.map(|row| row.expect("bytes must exist for update").bytes)
 			.collect();
-		if let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) {
-			let olds = same_shape_images(&shape, row_numbers.iter().copied().zip(old_rows.iter().cloned()));
-			let images = image_rows(
-				&services.catalog,
-				txn,
-				&shape,
-				&ringbuffer.columns,
-				olds,
-				PreImage::Omitted,
-			)?;
-			let policies = evaluator.bind_rows(compiled, &images.layout, txn.identity(), true);
-			for row in &images.rows {
-				policies.enforce(row)?;
-			}
+		Ok(StoredRows {
+			row_numbers,
+			partitions,
+			bytes,
+		})
+	}
+
+	fn enforce_stored_policies(
+		&self,
+		transaction: &mut Transaction<'_>,
+		compiled: &Option<CompiledWritePolicies>,
+		stored: &StoredRows,
+	) -> Result<(), ValueError> {
+		let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) else {
+			return Ok(());
+		};
+		let olds = same_shape_images(
+			self.shape,
+			stored.row_numbers.iter().copied().zip(stored.bytes.iter().cloned()),
+		);
+		let images = image_rows(
+			&self.services.catalog,
+			transaction,
+			self.shape,
+			&self.target.ringbuffer.columns,
+			olds,
+			PreImage::Omitted,
+		)?;
+		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
+		let policies = evaluator.bind_rows(compiled, &images.layout, transaction.identity(), true);
+		for row in &images.rows {
+			policies.enforce(row)?;
 		}
-		let variant_tags = sumtype_variant_tags(&services.catalog, txn, &ringbuffer.columns)?;
+		Ok(())
+	}
+
+	fn cast_rows(&self, transaction: &mut Transaction<'_>) -> Result<CastRows, ValueError> {
+		let catalog = &self.services.catalog;
+		let columns = &self.target.ringbuffer.columns;
+		let variant_tags = sumtype_variant_tags(catalog, transaction, columns)?;
 		let pipeline = ColumnPipeline {
-			columns: &ringbuffer.columns,
+			columns,
 			sequences: None,
 			series_key: None,
-			fragments: &fragments,
-			context: &context,
+			fragments: self.fragments,
+			context: self.context,
 			variant_tags: &variant_tags,
 		};
-		let slots = input_slots(layout, &ringbuffer.columns);
+		let slots = input_slots(self.layout, columns);
 		let mut cast = CastRows::default();
-		for row in &input {
+		for row in self.rows {
 			pipeline.cast_row(row, &slots, &mut cast)?;
 		}
-		intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
-		let now = services.runtime_context.clock.now();
-		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, &shape);
+		intern_dictionary_columns(catalog, transaction, columns, pipeline.series_key, &mut cast)?;
+		Ok(cast)
+	}
+
+	fn encode_rows(&self, cast: &CastRows, stored: &StoredRows) -> Result<Vec<EncodedBytes>, ValueError> {
+		let ringbuffer = self.target.ringbuffer;
+		let now = self.services.runtime_context.clock.now();
+		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, self.shape);
 		let new_partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows()).rows;
-		let mut ids = Vec::with_capacity(row_numbers.len());
-		let mut update_partitions = Vec::new();
-		let mut rows = Vec::with_capacity(row_numbers.len());
-		let mut pres = Vec::with_capacity(row_numbers.len());
-		for (row_idx, &row_number) in row_numbers.iter().enumerate() {
-			let mut builder = shape.allocate_ringbuffer();
-			cast.write(&shape, row_idx, &mut builder);
-			let partition = sidecar_partitions[row_idx];
-			let pre_row = old_rows[row_idx].clone();
-			let old_row = EncodedRingBufferRow::view(&old_rows[row_idx]);
-			let old_created_at = old_row.created_at();
-			let old_time = old_row.time();
-			builder.set_timestamps(old_created_at, now);
+		let mut rows = Vec::with_capacity(stored.bytes.len());
+		for (index, bytes) in stored.bytes.iter().enumerate() {
+			let mut builder = self.shape.allocate_ringbuffer();
+			cast.write(self.shape, index, &mut builder);
+			let old_row = EncodedRingBufferRow::view(bytes);
+			builder.set_timestamps(old_row.created_at(), now);
 			builder.set_sequence(old_row.sequence());
-			if let Some(time) = times.updated(builder.as_slice(), old_time)? {
+			if let Some(time) = times.updated(builder.as_slice(), old_row.time())? {
 				builder.set_time(time);
 			}
-			let row = builder.freeze_bytes();
-			if !ringbuffer.partition_by.is_empty() && Some(new_partitions[row_idx]) != partition {
+			if !ringbuffer.partition_by.is_empty()
+				&& Some(new_partitions[index]) != stored.partitions[index]
+			{
 				return Err(PartitionError::ImmutablePartitionColumn {
 					object: ObjectId::ringbuffer(ringbuffer.id),
 				}
 				.into());
 			}
-			if has_returning {
-				pre_rows.push((row_number, pre_row.clone()));
-			}
-			ids.push(row_number);
-			update_partitions.extend(partition);
-			rows.push(row);
-			pres.push(pre_row);
+			rows.push(builder.freeze_bytes());
 		}
-		let stored = txn.update_ringbuffer(&ringbuffer, &update_partitions, &ids, &rows, &pres)?;
-		if has_returning {
-			returned_rows.extend(ids.iter().copied().zip(stored));
-		}
-		updated_count = ids.len() as u64;
+		Ok(rows)
 	}
+}
 
-	if let Some(returning_exprs) = &returning {
-		let posts = same_shape_images(&shape, returned_rows);
-		let pres = same_shape_images(&shape, pre_rows);
-		let images =
-			image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Stored(pres))?;
-		let statement = txn.context().statement;
-		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
+impl StoredRows {
+	fn list_partitions(&self) -> Vec<Partition> {
+		self.partitions.iter().flatten().copied().collect()
 	}
-	update_ringbuffer_result(namespace.name(), &ringbuffer.name, updated_count)
+}
+
+impl UpdatedRows {
+	fn into_images(self, shape: &RowShape) -> (Vec<Image>, Vec<Image>) {
+		let posts = same_shape_images(shape, self.row_numbers.iter().copied().zip(self.posts));
+		let pres = same_shape_images(shape, self.row_numbers.iter().copied().zip(self.pres));
+		(posts, pres)
+	}
 }
 
 #[inline]
@@ -264,13 +364,22 @@ fn build_update_ringbuffer_query_context(
 }
 
 #[inline]
-fn update_ringbuffer_result(namespace: &str, ringbuffer: &str, updated: u64) -> Result<Variable, ValueError> {
+fn compile_update_ringbuffer_input(
+	input: QueryPlan,
+	transaction: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile(input, transaction, Arc::new(context.clone()))
+}
+
+#[inline]
+fn update_ringbuffer_result(target: &RingBufferTarget<'_>, updated: usize) -> Result<Variable, ValueError> {
 	result_rows(
 		&["namespace", "ringbuffer", "updated"],
 		vec![vec![
-			Value::Utf8(namespace.to_string()),
-			Value::Utf8(ringbuffer.to_string()),
-			Value::Uint64(updated),
+			Value::Utf8(target.namespace.name().to_string()),
+			Value::Utf8(target.ringbuffer.name.clone()),
+			Value::Uint64(updated as u64),
 		]],
 	)
 }

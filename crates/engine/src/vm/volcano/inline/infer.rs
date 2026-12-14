@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeSet, HashMap};
+use std::{
+	collections::{BTreeSet, HashMap},
+	mem,
+};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
@@ -39,6 +42,84 @@ use crate::vm::{
 
 type EvaluatedColumnValues = (Vec<(Value, ValueType, Fragment)>, Option<ValueType>);
 type TypedColumn = (FieldType, Vec<Value>);
+type NamedColumn = (String, FieldType, Vec<Value>);
+
+fn wider_integer(wide: ValueType, other: ValueType) -> ValueType {
+	match (family_digits(&wide), family_digits(&other)) {
+		(Some((wide_digits, _)), Some((other_digits, _))) if other_digits > wide_digits => other,
+		_ => wide,
+	}
+}
+
+fn widen_numeric(wide: ValueType, fractional: ValueType) -> ValueType {
+	match wide {
+		ValueType::Decimal {
+			..
+		} if matches!(fractional, ValueType::Decimal { .. }) => common_key_type(&wide, &fractional).unwrap_or(wide),
+		_ if wide.is_number() => ValueType::promote(wide, fractional),
+		_ => wide,
+	}
+}
+
+struct Widening {
+	wide: ValueType,
+	has_decimal: bool,
+}
+
+impl Widening {
+	fn start(first: ValueType, types: &[ValueType]) -> Self {
+		let has_decimal = types.iter().any(|ty| matches!(ty, ValueType::Decimal { .. }));
+		let wide = match first {
+			_ if first.is_integer() && has_decimal => first,
+			_ if first.is_integer() => ValueType::Int128,
+			_ if first.is_floating_point() => ValueType::Float64,
+			_ => first,
+		};
+		Self {
+			wide,
+			has_decimal,
+		}
+	}
+
+	fn add(&mut self, ty: ValueType) {
+		let wide = mem::replace(&mut self.wide, ValueType::Any);
+		let widened = self.widen(wide, ty);
+		self.wide = widened;
+	}
+
+	fn widen(&self, wide: ValueType, ty: ValueType) -> ValueType {
+		match wide {
+			ValueType::Decimal {
+				..
+			} => widen_numeric(wide, ty),
+			_ if ty.is_integer() && wide.is_integer() && self.has_decimal => wider_integer(wide, ty),
+			_ if ty.is_integer() => wide,
+			_ => widen_numeric(wide, ty),
+		}
+	}
+}
+
+struct SourceColumns<'a> {
+	session: EvalContext<'a>,
+	source: &'a ResolvedObject,
+	series_tag: Option<&'a SumType>,
+	rows: Vec<HashMap<String, &'a AliasExpression>>,
+	columns: Vec<NamedColumn>,
+}
+
+impl SourceColumns<'_> {
+	fn push(&mut self, column_name: &Fragment) -> Result<(), ValueError> {
+		let (field_type, values) = InlineRows::build_source_column(
+			&self.session,
+			self.source,
+			self.series_tag,
+			&self.rows,
+			column_name,
+		)?;
+		self.columns.push((column_name.text().to_string(), field_type, values));
+		Ok(())
+	}
+}
 
 impl InlineRows {
 	fn shared_integer_type(mut types: Vec<ValueType>) -> ValueType {
@@ -55,23 +136,6 @@ impl InlineRows {
 			[only] => only.clone(),
 			[.., second, widest] => ValueType::promote(widest.clone(), second.clone()),
 			[] => ValueType::Int8,
-		}
-	}
-
-	fn wider_integer(wide: ValueType, other: ValueType) -> ValueType {
-		match (family_digits(&wide), family_digits(&other)) {
-			(Some((wide_digits, _)), Some((other_digits, _))) if other_digits > wide_digits => other,
-			_ => wide,
-		}
-	}
-
-	fn widen_numeric(wide: ValueType, fractional: ValueType) -> ValueType {
-		match wide {
-			ValueType::Decimal {
-				..
-			} if matches!(fractional, ValueType::Decimal { .. }) => common_key_type(&wide, &fractional).unwrap_or(wide),
-			_ if wide.is_number() => ValueType::promote(wide, fractional),
-			_ => wide,
 		}
 	}
 
@@ -139,77 +203,91 @@ impl InlineRows {
 		first_value_type: Option<ValueType>,
 		name: &str,
 	) -> Result<TypedColumn, ValueError> {
-		let integers: Vec<ValueType> = all_values
+		let Some(wide) = Self::find_widest_type(all_values, first_value_type) else {
+			return Self::type_none_column(all_values);
+		};
+		let casts = Self::cast_values(session, all_values, &wide)?;
+		let values = Self::merge_casts(all_values, casts, &wide);
+		Self::type_wide_column(name, wide, values)
+	}
+
+	fn find_widest_type(
+		all_values: &[(Value, ValueType, Fragment)],
+		first_value_type: Option<ValueType>,
+	) -> Option<ValueType> {
+		let types = Self::collect_known_types(all_values);
+		if !types.is_empty() && types.iter().all(|ty| ty.is_integer()) {
+			return Self::share_integers(types);
+		}
+		let first = first_value_type?;
+		Self::widen_first(first, types)
+	}
+
+	fn collect_known_types(all_values: &[(Value, ValueType, Fragment)]) -> Vec<ValueType> {
+		all_values
 			.iter()
 			.filter(|(value, _, _)| !matches!(value, Value::None { .. }))
 			.map(|(_, ty, _)| ty.clone())
-			.collect();
-		let wide_type = if !integers.is_empty() && integers.iter().all(|ty| ty.is_integer()) {
-			Some(Self::shared_integer_type(integers))
-		} else {
-			let has_decimal = integers.iter().any(|ty| matches!(ty, ValueType::Decimal { .. }));
-			first_value_type.map(|fvt| {
-				let first = match fvt {
-					_ if fvt.is_integer() && has_decimal => fvt,
-					_ if fvt.is_integer() => ValueType::Int128,
-					_ if fvt.is_floating_point() => ValueType::Float64,
-					_ => fvt,
-				};
-				all_values
-					.iter()
-					.filter(|(value, _, _)| !matches!(value, Value::None { .. }))
-					.map(|(_, ty, _)| ty.clone())
-					.filter(|ty| {
-						ty.is_floating_point()
-							|| ty.is_integer() || matches!(ty, ValueType::Decimal { .. })
-					})
-					.fold(first, |wide, ty| match wide {
-						ValueType::Decimal {
-							..
-						} => Self::widen_numeric(wide, ty),
-						_ if ty.is_integer() && wide.is_integer() && has_decimal => {
-							Self::wider_integer(wide, ty)
-						}
-						_ if ty.is_integer() => wide,
-						_ => Self::widen_numeric(wide, ty),
-					})
-			})
-		};
+			.collect()
+	}
 
-		let Some(wide) = wide_type else {
-			let none_type = all_values.iter().find_map(|(value, _, _)| match value {
-				Value::None {
-					inner,
-				} if *inner != ValueType::Any => Some(inner.clone()),
-				_ => None,
-			});
-			let Some(none_type) = none_type else {
-				return Ok((
-					FieldType::optional_any(),
-					all_values.iter().map(|_| Value::none()).collect(),
-				));
-			};
-			let base = none_type;
-			return Ok((
-				FieldType {
-					optional: true,
-					..FieldType::from(base.clone())
-				},
-				all_values.iter().map(|_| Value::none_of(base.clone())).collect(),
-			));
+	fn share_integers(types: Vec<ValueType>) -> Option<ValueType> {
+		let shared = Self::shared_integer_type(types);
+		Some(shared)
+	}
+
+	fn widen_first(first: ValueType, types: Vec<ValueType>) -> Option<ValueType> {
+		let types = Self::keep_numbers(types);
+		let mut widening = Widening::start(first, &types);
+		for ty in types {
+			widening.add(ty);
+		}
+		Some(widening.wide)
+	}
+
+	fn keep_numbers(mut types: Vec<ValueType>) -> Vec<ValueType> {
+		types.retain(|ty| ty.is_floating_point() || ty.is_integer() || matches!(ty, ValueType::Decimal { .. }));
+		types
+	}
+
+	fn type_none_column(all_values: &[(Value, ValueType, Fragment)]) -> Result<TypedColumn, ValueError> {
+		let none_type = all_values.iter().find_map(|(value, _, _)| match value {
+			Value::None {
+				inner,
+			} if *inner != ValueType::Any => Some(inner.clone()),
+			_ => None,
+		});
+		let Some(base) = none_type else {
+			return Ok((FieldType::optional_any(), all_values.iter().map(|_| Value::none()).collect()));
 		};
-		let mut casts = Self::cast_values(session, all_values, &wide)?;
-		let values = all_values
+		Ok((
+			FieldType {
+				optional: true,
+				..FieldType::from(base.clone())
+			},
+			all_values.iter().map(|_| Value::none_of(base.clone())).collect(),
+		))
+	}
+
+	fn merge_casts(
+		all_values: &[(Value, ValueType, Fragment)],
+		mut casts: Vec<Option<Value>>,
+		wide: &ValueType,
+	) -> Vec<Value> {
+		all_values
 			.iter()
 			.enumerate()
 			.map(|(row, (value, value_type, _))| match value {
 				Value::None {
 					..
 				} => value.clone(),
-				_ if *value_type == wide => value.clone(),
+				_ if value_type == wide => value.clone(),
 				_ => casts[row].take().unwrap_or_else(Value::none),
 			})
-			.collect();
+			.collect()
+	}
+
+	fn type_wide_column(name: &str, wide: ValueType, values: Vec<Value>) -> Result<TypedColumn, ValueError> {
 		typed_column(
 			Some(TypeSpec::bare(wide)),
 			values,
@@ -251,26 +329,55 @@ impl InlineRows {
 		let mut columns = Vec::new();
 
 		for column_name in all_columns {
-			let (all_values, first_value_type) =
-				Self::eval_column_values(&session, &rows_data, &column_name)?;
-
-			let (field_type, values) = Self::materialize_inferred_column(
-				&session,
-				&all_values,
-				first_value_type,
-				&column_name,
-			)?;
-			columns.push((column_name, field_type, values));
+			Self::infer_column(&session, &rows_data, column_name, &mut columns)?;
 		}
 
 		typed_rows(columns)
 	}
 
-	pub(crate) fn source_rows(&self, ctx: &QueryContext) -> Result<(RowLayout, Vec<Row>), ValueError> {
-		let source = ctx.source.as_ref().unwrap();
-		let headers = self.headers.as_ref().unwrap();
-		let session = eval_context_from_query(ctx);
+	fn infer_column(
+		session: &EvalContext<'_>,
+		rows_data: &[HashMap<String, &AliasExpression>],
+		column_name: String,
+		columns: &mut Vec<NamedColumn>,
+	) -> Result<(), ValueError> {
+		let (all_values, first_value_type) = Self::eval_column_values(session, rows_data, &column_name)?;
 
+		let (field_type, values) =
+			Self::materialize_inferred_column(session, &all_values, first_value_type, &column_name)?;
+		let column = (column_name, field_type, values);
+		columns.push(column);
+		Ok(())
+	}
+
+	pub(crate) fn source_rows(&self, ctx: &QueryContext) -> Result<(RowLayout, Vec<Row>), ValueError> {
+		let (source, headers) = self.source_headers(ctx);
+		let session = eval_context_from_query(ctx);
+		self.refuse_unknown_columns(headers)?;
+
+		let rows = Self::build_row_maps(&self.rows);
+		let series_tag = self.series_tag.as_ref();
+		let columns = Vec::new();
+		let mut source_columns = SourceColumns {
+			session,
+			source,
+			series_tag,
+			rows,
+			columns,
+		};
+
+		for column_name in headers {
+			source_columns.push(column_name)?;
+		}
+
+		typed_rows(source_columns.columns)
+	}
+
+	fn source_headers<'a>(&'a self, context: &'a QueryContext) -> (&'a ResolvedObject, &'a [Fragment]) {
+		(context.source.as_ref().unwrap(), self.headers.as_ref().unwrap())
+	}
+
+	fn refuse_unknown_columns(&self, headers: &[Fragment]) -> Result<(), ValueError> {
 		if let Some(unknown) = self
 			.rows
 			.iter()
@@ -279,23 +386,7 @@ impl InlineRows {
 		{
 			return_error!(column_not_found(unknown.fragment.clone()));
 		}
-
-		let rows_data = Self::build_row_maps(&self.rows);
-
-		let mut columns = Vec::new();
-
-		for column_name in headers {
-			let (field_type, values) = Self::build_source_column(
-				&session,
-				source,
-				self.series_tag.as_ref(),
-				&rows_data,
-				column_name,
-			)?;
-			columns.push((column_name.text().to_string(), field_type, values));
-		}
-
-		typed_rows(columns)
+		Ok(())
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::inline::source_column")]

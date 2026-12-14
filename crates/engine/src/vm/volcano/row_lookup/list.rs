@@ -77,6 +77,29 @@ impl RowListLookupNode {
 
 		Ok(found)
 	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && self.current_index < self.row_numbers.len()
+	}
+
+	fn load_batch(&mut self, rx: &mut Transaction<'_>) -> Result<(), ValueError> {
+		let object_id = get_object_id(&self.source)?;
+		let end_index = self.next_batch_end();
+		let found = self.fetch_batch(rx, object_id, self.current_index, end_index)?;
+		self.current_index = end_index;
+		self.store_rows(rx, found)
+	}
+
+	fn next_batch_end(&self) -> usize {
+		(self.current_index + self.context.batch_size as usize).min(self.row_numbers.len())
+	}
+
+	fn store_rows(&mut self, rx: &mut Transaction<'_>, found: Vec<Fetched>) -> Result<(), ValueError> {
+		if !found.is_empty() {
+			self.ready = self.stored.rows(rx, &self.context, found)?;
+		}
+		Ok(())
+	}
 }
 
 impl QueryNode for RowListLookupNode {
@@ -86,23 +109,10 @@ impl QueryNode for RowListLookupNode {
 
 	#[instrument(name = "volcano::lookup::list::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.current_index >= self.row_numbers.len() {
-				return Ok(None);
-			}
-
-			let batch_size = self.context.batch_size as usize;
-			let object_id = get_object_id(&self.source)?;
-			let end_index = (self.current_index + batch_size).min(self.row_numbers.len());
-			let found = self.fetch_batch(rx, object_id, self.current_index, end_index)?;
-			self.current_index = end_index;
-
-			if !found.is_empty() {
-				self.ready = self.stored.rows(rx, &self.context, found)?;
-			}
+		while self.needs_batch() {
+			self.load_batch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }

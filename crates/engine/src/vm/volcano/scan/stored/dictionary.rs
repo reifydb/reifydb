@@ -43,7 +43,7 @@ impl StoredRows {
 							internal_error!(
 								"dictionary {:?} of {} is not in the catalog",
 								read.id,
-								self.source
+								self.shapes.source
 							)
 						},
 					)?;

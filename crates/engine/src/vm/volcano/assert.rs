@@ -26,6 +26,17 @@ struct Check {
 	expr: RowExpr,
 }
 
+impl Check {
+	fn failure(&self, message: String) -> ValueError {
+		EngineError::AssertionFailed {
+			fragment: self.expression.full_fragment_owned(),
+			message,
+			expression: Some(display_label(&self.expression).text().to_string()),
+		}
+		.into()
+	}
+}
+
 fn bind_checks(
 	expressions: Vec<Expression>,
 	layout: &RowLayout,
@@ -36,25 +47,24 @@ fn bind_checks(
 	let mut checks = Vec::with_capacity(expressions.len());
 	for expression in expressions {
 		let expr = RowExpr::bind(&expression, layout, &bind_ctx)?;
-		let is_boolean = expr.field_type()?.value_type == ValueType::Bool;
-		if !is_boolean {
-			return Err(failed(&expression, "assert expression must evaluate to a boolean".to_string()));
-		}
-		checks.push(Check {
+		let check = Check {
 			expression,
 			expr,
-		});
+		};
+		let is_boolean = check.expr.field_type()?.value_type == ValueType::Bool;
+		if !is_boolean {
+			return Err(check.failure("assert expression must evaluate to a boolean".to_string()));
+		}
+		checks.push(check);
 	}
 	Ok(checks)
 }
 
-fn failed(expression: &Expression, message: String) -> ValueError {
-	EngineError::AssertionFailed {
-		fragment: expression.full_fragment_owned(),
-		message,
-		expression: Some(display_label(expression).text().to_string()),
+fn split_bound(bound: Result<Vec<Check>, ValueError>) -> (Vec<Check>, Option<ValueError>) {
+	match bound {
+		Ok(checks) => (checks, None),
+		Err(error) => (Vec::new(), Some(error)),
 	}
-	.into()
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::assert::verify")]
@@ -65,12 +75,9 @@ fn verify(checks: &[Check], row: &Row, message: &Option<String>, context: &Query
 			Value::Bool(false)
 			| Value::None {
 				..
-			} => return Err(failed(&check.expression, message.clone().unwrap_or_default())),
+			} => return Err(check.failure(message.clone().unwrap_or_default())),
 			_ => {
-				return Err(failed(
-					&check.expression,
-					"assert expression must evaluate to a boolean".to_string(),
-				));
+				return Err(check.failure("assert expression must evaluate to a boolean".to_string()));
 			}
 		}
 	}
@@ -93,17 +100,17 @@ impl AssertNode {
 		message: Option<String>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		let (checks, unbound) = match bind_checks(expressions, input.layout(), &context) {
-			Ok(checks) => (checks, None),
-			Err(error) => (Vec::new(), Some(error)),
-		};
-		Ok(Self {
+		let layout = input.layout();
+		let bound = bind_checks(expressions, layout, &context);
+		let (checks, unbound) = split_bound(bound);
+		let node = Self {
 			input,
 			checks,
 			message,
 			unbound,
 			context,
-		})
+		};
+		Ok(node)
 	}
 }
 
@@ -121,7 +128,8 @@ impl QueryNode for AssertNode {
 			return Ok(None);
 		};
 		verify(&self.checks, &row, &self.message, &self.context)?;
-		Ok(Some(row))
+		let verified = Some(row);
+		Ok(verified)
 	}
 }
 
@@ -140,17 +148,16 @@ impl AssertWithoutInputNode {
 		message: Option<String>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		let (checks, unbound) = match bind_checks(expressions, &NO_COLUMNS, &context) {
-			Ok(checks) => (checks, None),
-			Err(error) => (Vec::new(), Some(error)),
-		};
-		Ok(Self {
+		let bound = bind_checks(expressions, &NO_COLUMNS, &context);
+		let (checks, unbound) = split_bound(bound);
+		let node = Self {
 			checks,
 			message,
 			unbound,
 			context,
 			done: false,
-		})
+		};
+		Ok(node)
 	}
 }
 
@@ -168,7 +175,12 @@ impl QueryNode for AssertWithoutInputNode {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		verify(&self.checks, &overlay_row([]), &self.message, &self.context)?;
+		let row = empty_row();
+		verify(&self.checks, &row, &self.message, &self.context)?;
 		Ok(None)
 	}
+}
+
+fn empty_row() -> Row {
+	overlay_row([])
 }

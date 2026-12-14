@@ -13,8 +13,8 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	error::{CoreError, diagnostic::index::primary_key_violation},
 	interface::catalog::{id::index::IndexId, key::PrimaryKey, table::Table},
-	internal_error,
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},
+	return_internal_error,
 	sort::SortDirection,
 	value::index::{encoded::EncodedIndexKey, shape::IndexShape},
 };
@@ -285,26 +285,19 @@ impl<'a> PrimaryKeyIndex<'a> {
 		values: &EncodedBytes,
 	) -> Result<(), ValueError> {
 		let fingerprint = read_fingerprint(values);
-		let shape = match self.shapes.entry(fingerprint) {
-			Entry::Occupied(entry) => entry.into_mut(),
-			Entry::Vacant(entry) => {
-				let shape = catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
-					internal_error!(
-						"Row shape with fingerprint {:?} not found for table {}",
-						fingerprint,
-						table.name
-					)
-				})?;
-				entry.insert(shape)
-			}
+		let Some(shape) = load_row_shape(&mut self.shapes, catalog, txn, fingerprint)? else {
+			return_internal_error!(
+				"Row shape with fingerprint {:?} not found for table {}",
+				fingerprint,
+				table.name
+			);
 		};
-		let encoder = match &mut self.encoder {
-			Some(encoder) => encoder,
-			None => self.encoder.insert(PrimaryKeyEncoder::new(self.pk_def, table)?),
-		};
+		let encoder = prepare_encoder(&mut self.encoder, self.pk_def, table)?;
 		let index_key = encoder.encode(shape, values);
-		self.removes
-			.push((IndexEntryKey::new(table.id, IndexId::primary(self.pk_def.id), index_key).into(), None));
+		let index = IndexId::primary(self.pk_def.id);
+		let entry = IndexEntryKey::new(table.id, index, index_key);
+		let key = entry.into();
+		self.removes.push((key, None));
 		Ok(())
 	}
 
@@ -315,4 +308,40 @@ impl<'a> PrimaryKeyIndex<'a> {
 	pub fn write_silent(self, txn: &mut CommandTransaction) -> Result<(), ValueError> {
 		txn.remove_silent(self.removes.into_iter().map(|(key, _)| key).collect())
 	}
+}
+
+fn load_row_shape<'a>(
+	shapes: &'a mut HashMap<RowShapeFingerprint, RowShape>,
+	catalog: &Catalog,
+	transaction: &mut Transaction<'_>,
+	fingerprint: RowShapeFingerprint,
+) -> Result<Option<&'a RowShape>, ValueError> {
+	match shapes.entry(fingerprint) {
+		Entry::Occupied(entry) => Ok(Some(entry.into_mut())),
+		Entry::Vacant(entry) => {
+			let shape = catalog.get_or_load_row_shape(fingerprint, transaction)?;
+			Ok(shape.map(|shape| &*entry.insert(shape)))
+		}
+	}
+}
+
+fn prepare_encoder<'a>(
+	encoder: &'a mut Option<PrimaryKeyEncoder>,
+	key: &PrimaryKey,
+	table: &Table,
+) -> Result<&'a PrimaryKeyEncoder, ValueError> {
+	match encoder {
+		Some(encoder) => Ok(encoder),
+		None => build_encoder(encoder, key, table),
+	}
+}
+
+fn build_encoder<'a>(
+	encoder: &'a mut Option<PrimaryKeyEncoder>,
+	key: &PrimaryKey,
+	table: &Table,
+) -> Result<&'a PrimaryKeyEncoder, ValueError> {
+	let built = PrimaryKeyEncoder::new(key, table)?;
+	let encoder = encoder.insert(built);
+	Ok(encoder)
 }

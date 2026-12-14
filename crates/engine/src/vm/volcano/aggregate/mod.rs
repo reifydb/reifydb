@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod bind;
 pub(crate) mod parse;
 
 use std::{sync::Arc, vec::IntoIter};
 
 use reifydb_codec::{
 	key::serializer::KeySerializer,
-	row::{
-		layout::RowLayout,
-		view::{Row, RowSlot},
-	},
+	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::{
-	error::{
-		CoreError,
-		diagnostic::{operation, query},
-	},
+	error::CoreError,
 	expression::{Expression, reference::CallExpression},
 	internal_error,
 	metrics::heap::HeapSize,
@@ -26,24 +21,24 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
-use reifydb_flow::aggregate::synthetic_aggregate_column_name;
-use reifydb_routine_abi::{Accumulator, Function, LiteralArgument, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{Function, LiteralArgument};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	error,
 	error::ValueError,
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	aggregate::parse::parse_keys_and_aggregates,
-	query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query},
-	sort::sumtype_tag_position,
+	aggregate::{
+		bind::{BoundSlot, GroupKey, Output, ParsedAggregate, SlotRead, bind_aggregate},
+		parse::parse_keys_and_aggregates,
+	},
+	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	udf::UdfEvalNode,
 };
 
@@ -78,25 +73,28 @@ struct SlotCall {
 	name: Fragment,
 }
 
-enum SlotRead {
-	Slot(RowSlot),
-	Input(usize),
+struct Tally {
+	groups: GroupKeyDict,
+	charged: usize,
+	pending: u64,
 }
 
-struct BoundSlot {
-	read: SlotRead,
-	accumulator: Box<dyn Accumulator>,
-	output: FieldType,
-}
+impl Tally {
+	fn new() -> Self {
+		Self {
+			groups: GroupKeyDict::new(),
+			charged: 0,
+			pending: 0,
+		}
+	}
 
-enum Output {
-	Group(usize),
-	Computed(RowExpr),
-}
+	fn count_row(&mut self) {
+		self.pending += 1;
+	}
 
-struct GroupKey {
-	slot: RowSlot,
-	key_type: ValueType,
+	fn is_charge_due(&self, batch_size: u64) -> bool {
+		self.pending >= batch_size.max(1)
+	}
 }
 
 fn intern(groups: &mut GroupKeyDict, keys: &[GroupKey], row: &Row) -> Result<GroupId, ValueError> {
@@ -108,150 +106,33 @@ fn intern(groups: &mut GroupKeyDict, keys: &[GroupKey], row: &Row) -> Result<Gro
 	Ok(groups.intern(encoded.finish(), || values))
 }
 
-fn keep<T>(unbound: &mut Option<ValueError>, result: Result<T, ValueError>) -> Option<T> {
-	match result {
-		Ok(value) => Some(value),
-		Err(error) => {
-			unbound.get_or_insert(error);
-			None
+impl BoundSlot {
+	fn align(&mut self, groups: &GroupKeyDict) -> Result<Vec<Value>, ValueError> {
+		let (_, produced) = self.accumulator.finalize()?;
+		let by_group = spread_by_group(produced, groups);
+		let mut values = require_all_groups(by_group, groups)?;
+		for value in &mut values {
+			fit(value, &self.output);
 		}
+		Ok(values)
 	}
 }
 
-fn bind_keys(keys: &[String], projections: &[Projection], layout: &RowLayout) -> Result<Vec<GroupKey>, ValueError> {
-	let found: Vec<Option<usize>> =
-		keys.iter().map(|key| layout.position(key).or_else(|| sumtype_tag_position(layout, key))).collect();
-	let aliases = projections.iter().filter_map(|projection| match projection {
-		Projection::Group {
-			alias,
-			..
-		} => Some(alias),
-		Projection::Computed {
-			..
-		} => None,
-	});
-	for (index, alias) in found.iter().zip(aliases) {
-		if let Some(field_type) = index.map(|index| &layout.columns()[index].field_type)
-			&& *field_type != FieldType::optional_any()
-			&& !field_type.value_type.is_scalar()
-		{
-			return Err(error!(operation::aggregate_group_by_unkeyable(
-				alias.clone(),
-				field_type.value_type.clone()
-			)));
-		}
-	}
-	keys.iter()
-		.zip(found)
-		.map(|(key, index)| {
-			let index = index.ok_or_else(|| {
-				ValueError::from(CoreError::FrameError {
-					message: format!("Column '{}' not found", key),
-				})
-			})?;
-			let column = &layout.columns()[index];
-			Ok(GroupKey {
-				slot: column.slot,
-				key_type: column.field_type.value_type.clone(),
-			})
-		})
-		.collect()
-}
-
-fn key_field_type(key: &str, layout: &RowLayout) -> FieldType {
-	match layout.position(key).or_else(|| sumtype_tag_position(layout, key)) {
-		Some(index) => layout.columns()[index].field_type.clone(),
-		None => FieldType::from(ValueType::Any),
-	}
-}
-
-fn bind_slot(
-	slot: AggregateSlot,
-	layout: &RowLayout,
-	inputs: &[Option<RowExpr>],
-	ctx: &QueryContext,
-) -> Result<BoundSlot, ValueError> {
-	let (read, input) = match &slot.input {
-		SlotInput::Column {
-			name,
-			fragment,
-		} => {
-			let index = layout
-				.position(name)
-				.ok_or_else(|| error!(query::column_not_found(fragment.clone())))?;
-			let column = &layout.columns()[index];
-			(SlotRead::Slot(column.slot), column.field_type.clone())
-		}
-		SlotInput::Expression(index) => {
-			let field_type = match &inputs[*index] {
-				Some(expression) => expression.field_type()?,
-				None => FieldType::from(ValueType::Any),
-			};
-			(SlotRead::Input(*index), field_type)
-		}
-	};
-	let input_types = [TypeSpec {
-		value_type: input.value_type.clone(),
-		optional: input.optional,
-	}];
-	let mut fn_ctx = FunctionContext {
-		fragment: slot.name.clone(),
-		identity: ctx.identity,
-		runtime_context: &ctx.services.runtime_context,
-		statement: &ctx.statement,
-		input_types: &input_types,
-	};
-	let accumulator = slot.function.accumulator(&mut fn_ctx, &slot.literals)?.ok_or_else(|| {
-		ValueError::from(RoutineError::FunctionExecutionFailed {
-			function: slot.name.clone(),
-			reason: format!("Function {} is not an aggregate", slot.function.info().name),
-		})
-	})?;
-	let output = slot.function.accumulator_output(&slot.name, &input, &slot.literals)?;
-	Ok(BoundSlot {
-		read,
-		accumulator,
-		output,
-	})
-}
-
-fn fit(value: Value, field_type: &FieldType) -> Value {
-	match (value, &field_type.value_type) {
-		(
-			Value::None {
-				..
-			},
-			inner,
-		) => Value::none_of(inner.clone()),
-		(
-			Value::Decimal(decimal),
-			ValueType::Decimal {
-				precision,
-				scale,
-			},
-		) => {
-			let fitted = decimal
-				.fits(precision.value(), scale.value())
-				.or_else(|| decimal.round_to_scale(scale.value()))
-				.unwrap_or(decimal);
-			Value::Decimal(fitted)
-		}
-		(value, _) => value,
-	}
-}
-
-fn align(groups: &GroupKeyDict, slot: &mut BoundSlot) -> Result<Vec<Value>, ValueError> {
-	let (_, produced) = slot.accumulator.finalize()?;
+fn spread_by_group(produced: Vec<(GroupId, Value)>, groups: &GroupKeyDict) -> Vec<Option<Value>> {
 	let mut by_group: Vec<Option<Value>> = vec![None; groups.len()];
 	for (group, value) in produced {
 		if let Some(entry) = by_group.get_mut(group.index()) {
 			*entry = Some(value);
 		}
 	}
+	by_group
+}
+
+fn require_all_groups(by_group: Vec<Option<Value>>, groups: &GroupKeyDict) -> Result<Vec<Value>, ValueError> {
 	by_group.into_iter()
 		.enumerate()
 		.map(|(index, value)| {
-			value.map(|value| fit(value, &slot.output)).ok_or_else(|| {
+			value.ok_or_else(|| {
 				CoreError::FrameError {
 					message: format!(
 						"Group key {:?} missing in aggregate output",
@@ -262,6 +143,32 @@ fn align(groups: &GroupKeyDict, slot: &mut BoundSlot) -> Result<Vec<Value>, Valu
 			})
 		})
 		.collect()
+}
+
+fn fit(value: &mut Value, field_type: &FieldType) {
+	match (&*value, &field_type.value_type) {
+		(
+			Value::None {
+				..
+			},
+			inner,
+		) => *value = Value::none_of(inner.clone()),
+		(
+			Value::Decimal(decimal),
+			ValueType::Decimal {
+				precision,
+				scale,
+			},
+		) => {
+			let fitted = decimal
+				.fits(precision.value(), scale.value())
+				.or_else(|| decimal.round_to_scale(scale.value()));
+			if let Some(fitted) = fitted {
+				*value = Value::Decimal(fitted);
+			}
+		}
+		_ => {}
+	}
 }
 
 pub(crate) struct AggregateNode {
@@ -284,70 +191,24 @@ impl AggregateNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let (keys, projections, slots, input_expressions) =
+		let (keys, projections, slots, inputs) =
 			parse_keys_and_aggregates(&by, &map, &context.services.routines, &context)?;
-		let (input, input_expressions, _) =
-			UdfEvalNode::wrap_if_needed(input, &input_expressions, &context, rx)?;
-		let eval = eval_context_from_query(&context);
-		let layout = input.layout();
-		let mut unbound = None;
-
-		let group_keys = keep(&mut unbound, bind_keys(&keys, &projections, layout)).unwrap_or_default();
-		let inputs: Vec<Option<RowExpr>> = input_expressions
-			.iter()
-			.map(|expression| keep(&mut unbound, RowExpr::bind(expression, layout, &eval)))
-			.collect();
-		let mut bound_slots = Vec::with_capacity(slots.len());
-		let mut slot_columns = Vec::with_capacity(slots.len());
-		for (index, slot) in slots.into_iter().enumerate() {
-			let output = match keep(&mut unbound, bind_slot(slot, layout, &inputs, &context)) {
-				Some(bound) => {
-					let output = bound.output.clone();
-					bound_slots.push(bound);
-					output
-				}
-				None => FieldType::from(ValueType::Any),
-			};
-			slot_columns.push((synthetic_aggregate_column_name(index), output));
-		}
-		let slot_layout = RowLayout::overlay(slot_columns)?;
-
-		let mut outputs = Vec::with_capacity(projections.len());
-		let mut columns = Vec::with_capacity(projections.len());
-		for projection in projections {
-			match projection {
-				Projection::Group {
-					column,
-					alias,
-				} => {
-					let index = keys.iter().position(|key| key == &column).ok_or_else(|| {
-						internal_error!("group column {} is not a key", column)
-					})?;
-					columns.push((alias.text().to_string(), key_field_type(&column, layout)));
-					outputs.push(Output::Group(index));
-				}
-				Projection::Computed {
-					alias,
-					expression,
-				} => match keep(&mut unbound, RowExpr::bind(&expression, &slot_layout, &eval)) {
-					Some(bound) => {
-						columns.push((alias.text().to_string(), bound.field_type()?));
-						outputs.push(Output::Computed(bound));
-					}
-					None => columns
-						.push((alias.text().to_string(), FieldType::from(ValueType::Any))),
-				},
-			}
-		}
-
+		let (input, inputs, _) = UdfEvalNode::wrap_if_needed(input, &inputs, &context, rx)?;
+		let parsed = ParsedAggregate {
+			keys,
+			projections,
+			slots,
+			inputs,
+		};
+		let bound = bind_aggregate(parsed, input.layout(), &context)?;
 		Ok(Self {
 			input,
-			keys: group_keys,
-			inputs: inputs.into_iter().flatten().collect(),
-			slots: bound_slots,
-			outputs,
-			unbound,
-			layout: RowLayout::overlay(columns)?,
+			keys: bound.keys,
+			inputs: bound.inputs,
+			slots: bound.slots,
+			outputs: bound.outputs,
+			unbound: bound.unbound,
+			layout: bound.layout,
 			rows: None,
 		})
 	}
@@ -358,52 +219,69 @@ impl AggregateNode {
 		rx: &mut Transaction<'a>,
 		ctx: &mut QueryContext,
 	) -> Result<GroupKeyDict, ValueError> {
-		let mut groups = GroupKeyDict::new();
-		let mut charged = 0usize;
-		let mut pending = 0u64;
+		let mut tally = Tally::new();
 		while let Some(row) = self.input.next(rx, ctx)? {
-			if self.unbound.is_some() {
-				continue;
-			}
-			let group = intern(&mut groups, &self.keys, &row)?;
-			let values = self
-				.inputs
-				.iter()
-				.map(|expression| expression.eval(&row, &ctx.statement))
-				.collect::<Result<Vec<_>, ValueError>>()?;
-			for slot in self.slots.iter_mut() {
-				let argument = match slot.read {
-					SlotRead::Slot(read) => row.value(read),
-					SlotRead::Input(index) => values[index].clone(),
-				};
-				slot.accumulator.update(group, &[argument])?;
-			}
-			pending += 1;
-			if pending >= ctx.batch_size.max(1) {
-				pending = 0;
-				self.charge(&groups, &mut charged, ctx)?;
-			}
+			self.accumulate_row(&mut tally, &row, ctx)?;
 		}
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		self.charge(&groups, &mut charged, ctx)?;
-		Ok(groups)
+		self.charge(&mut tally, ctx)?;
+		Ok(tally.groups)
 	}
 
-	fn charge(&self, groups: &GroupKeyDict, charged: &mut usize, ctx: &QueryContext) -> Result<(), ValueError> {
-		let state =
-			groups.heap_size() + self.slots.iter().map(|slot| slot.accumulator.heap_size()).sum::<usize>();
-		charge_query_memory_bytes(&ctx.memory, charged, state)
+	fn accumulate_row(&mut self, tally: &mut Tally, row: &Row, context: &QueryContext) -> Result<(), ValueError> {
+		if self.unbound.is_some() {
+			return Ok(());
+		}
+		let group = intern(&mut tally.groups, &self.keys, row)?;
+		let values = self.eval_inputs(row, context)?;
+		self.update_slots(group, row, &values)?;
+		tally.count_row();
+		if tally.is_charge_due(context.batch_size) {
+			self.charge(tally, context)?;
+		}
+		Ok(())
+	}
+
+	fn eval_inputs(&self, row: &Row, context: &QueryContext) -> Result<Vec<Value>, ValueError> {
+		self.inputs.iter().map(|expression| expression.eval(row, &context.statement)).collect()
+	}
+
+	fn update_slots(&mut self, group: GroupId, row: &Row, values: &[Value]) -> Result<(), ValueError> {
+		for slot in self.slots.iter_mut() {
+			let argument = match slot.read {
+				SlotRead::Slot(read) => row.value(read),
+				SlotRead::Input(index) => values[index].clone(),
+			};
+			slot.accumulator.update(group, &[argument])?;
+		}
+		Ok(())
+	}
+
+	fn charge(&self, tally: &mut Tally, context: &QueryContext) -> Result<(), ValueError> {
+		tally.pending = 0;
+		let state = tally.groups.heap_size()
+			+ self.slots.iter().map(|slot| slot.accumulator.heap_size()).sum::<usize>();
+		charge_query_memory_bytes(&context.memory, &mut tally.charged, state)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::aggregate::finalize")]
 	fn finalize(&mut self, groups: &GroupKeyDict, ctx: &QueryContext) -> Result<Vec<Row>, ValueError> {
-		let slot_values = self
-			.slots
-			.iter_mut()
-			.map(|slot| align(groups, slot))
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let slot_values = self.align_slots(groups)?;
+		self.build_rows(groups, &slot_values, ctx)
+	}
+
+	fn align_slots(&mut self, groups: &GroupKeyDict) -> Result<Vec<Vec<Value>>, ValueError> {
+		self.slots.iter_mut().map(|slot| slot.align(groups)).collect()
+	}
+
+	fn build_rows(
+		&self,
+		groups: &GroupKeyDict,
+		slot_values: &[Vec<Value>],
+		context: &QueryContext,
+	) -> Result<Vec<Row>, ValueError> {
 		let mut rows = Vec::with_capacity(groups.len());
 		for group in 0..groups.len() {
 			let key_values = groups
@@ -415,12 +293,26 @@ impl AggregateNode {
 				.iter()
 				.map(|output| match output {
 					Output::Group(index) => Ok(key_values[*index].clone()),
-					Output::Computed(expression) => expression.eval(&slot_row, &ctx.statement),
+					Output::Computed(expression) => expression.eval(&slot_row, &context.statement),
 				})
 				.collect::<Result<Vec<_>, ValueError>>()?;
 			rows.push(overlay_row(values));
 		}
 		Ok(rows)
+	}
+
+	fn fill_rows<'a>(&mut self, rx: &mut Transaction<'a>, context: &mut QueryContext) -> Result<(), ValueError> {
+		let empty = IntoIter::default();
+		self.rows.replace(empty);
+		let groups = self.accumulate(rx, context)?;
+		let rows = self.finalize(&groups, context)?;
+		let rows = rows.into_iter();
+		self.rows.replace(rows);
+		Ok(())
+	}
+
+	fn take_row(&mut self) -> Option<Row> {
+		self.rows.as_mut().and_then(Iterator::next)
 	}
 }
 
@@ -432,12 +324,10 @@ impl QueryNode for AggregateNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::aggregate::next")]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		if self.rows.is_none() {
-			self.rows = Some(Vec::new().into_iter());
-			let groups = self.accumulate(rx, ctx)?;
-			let rows = self.finalize(&groups, ctx)?;
-			self.rows = Some(rows.into_iter());
+			self.fill_rows(rx, ctx)?;
 		}
-		Ok(self.rows.as_mut().and_then(Iterator::next))
+		let row = self.take_row();
+		Ok(row)
 	}
 }
 

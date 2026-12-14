@@ -33,32 +33,82 @@ pub(crate) fn choose_series_range(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<Option<SeriesRange>, ValueError> {
-	let partition = match partition_keys {
-		Some(keys) => match choose_partition(keys, catalog, txn, symbols)? {
-			ScanPartitions::One(partition) => Some(partition),
-			ScanPartitions::Nothing => {
-				return Ok(Some(SeriesRange {
-					partition: None,
-					start: None,
-					end: None,
-					nothing: true,
-				}));
-			}
-			ScanPartitions::All | ScanPartitions::Many(_) => return Ok(None),
-		},
-		None => None,
-	};
-	let start = starts.iter().filter_map(|bound| resolve_series_bound(bound, key, symbols)).max();
-	let end = ends
-		.iter()
-		.filter_map(|bound| resolve_series_bound(bound, key, symbols).and_then(|value| value.checked_add(1)))
-		.min();
-	Ok(Some(SeriesRange {
-		partition,
+	let chosen = choose_held_partition(partition_keys, catalog, txn, symbols)?;
+	let start = last_start(starts, key, symbols);
+	let end = first_end(ends, key, symbols);
+	let range = SeriesRange {
+		partition: None,
 		start,
 		end,
 		nothing: false,
-	}))
+	};
+	let narrowed = range.within(chosen);
+	Ok(narrowed)
+}
+
+impl SeriesRange {
+	fn within(self, chosen: Option<ScanPartitions>) -> Option<Self> {
+		match chosen {
+			None => Some(self),
+			Some(ScanPartitions::One(partition)) => Some(Self {
+				partition: Some(partition),
+				..self
+			}),
+			Some(ScanPartitions::Nothing) => Some(Self {
+				partition: None,
+				start: None,
+				end: None,
+				nothing: true,
+			}),
+			Some(ScanPartitions::All | ScanPartitions::Many(_)) => None,
+		}
+	}
+}
+
+fn choose_held_partition(
+	partition_keys: Option<&[PartitionKey]>,
+	catalog: &Catalog,
+	rx: &mut Transaction<'_>,
+	symbols: &SymbolTable,
+) -> Result<Option<ScanPartitions>, ValueError> {
+	partition_keys.map(|keys| choose_partition(keys, catalog, rx, symbols)).transpose()
+}
+
+fn last_start(starts: &[SeriesBound], key: &SeriesKey, symbols: &SymbolTable) -> Option<u64> {
+	let mut last = None;
+	for bound in starts {
+		raise_start(&mut last, bound, key, symbols);
+	}
+	last
+}
+
+fn raise_start(last: &mut Option<u64>, bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTable) {
+	let start = resolve_series_bound(bound, key, symbols);
+	let raised = start.max(*last);
+	*last = raised;
+}
+
+fn first_end(ends: &[SeriesBound], key: &SeriesKey, symbols: &SymbolTable) -> Option<u64> {
+	let mut first = None;
+	for bound in ends {
+		lower_end(&mut first, bound, key, symbols);
+	}
+	first
+}
+
+fn lower_end(first: &mut Option<u64>, bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTable) {
+	let Some(last) = resolve_series_bound(bound, key, symbols) else {
+		return;
+	};
+	let lowered = lower_past(*first, last);
+	*first = lowered;
+}
+
+fn lower_past(first: Option<u64>, last: u64) -> Option<u64> {
+	match (first, last.checked_add(1)) {
+		(Some(first), Some(end)) => Some(first.min(end)),
+		(first, end) => first.or(end),
+	}
 }
 
 fn resolve_series_bound(bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTable) -> Option<u64> {

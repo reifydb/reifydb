@@ -40,6 +40,7 @@ pub mod index;
 mod merge;
 pub mod queue;
 pub mod remote;
+mod ring_merge;
 pub mod ringbuffer;
 pub mod series;
 pub mod series_tiered;
@@ -101,21 +102,41 @@ pub(crate) fn guard_view_read(
 	if !rx.has_unprocessed_flow_changes() {
 		return Ok(());
 	}
-	let upstream = match services.view_lineage.upstream_of(view.def().id()) {
-		Some(upstream) => upstream,
-		None => match upstream_from_catalog(services, rx, view.def().id())? {
-			Some(upstream) => Arc::new(upstream),
-			None => return Ok(()),
-		},
+	let Some(upstream) = resolve_upstream(services, rx, view)? else {
+		return Ok(());
 	};
-	let offending: Vec<ObjectId> =
-		rx.unprocessed_flow_change_objects().into_iter().filter(|object| upstream.contains(object)).collect();
+	let offending = list_offending(rx, &upstream);
 	if offending.is_empty() {
 		return Ok(());
 	}
+	let upstream = resolve_object_names(services, rx, &offending);
+	refuse_pending_changes(view, upstream)
+}
+
+fn resolve_upstream(
+	services: &Services,
+	rx: &mut Transaction<'_>,
+	view: &ResolvedView,
+) -> Result<Option<Arc<BTreeSet<ObjectId>>>, ValueError> {
+	let view = view.def();
+	let view = view.id();
+	let known = services.view_lineage.upstream_of(view);
+	if known.is_some() {
+		return Ok(known);
+	}
+	let found = upstream_from_catalog(services, rx, view)?;
+	let found = found.map(Arc::new);
+	Ok(found)
+}
+
+fn list_offending(rx: &Transaction<'_>, upstream: &BTreeSet<ObjectId>) -> Vec<ObjectId> {
+	rx.unprocessed_flow_change_objects().into_iter().filter(|object| upstream.contains(object)).collect()
+}
+
+fn refuse_pending_changes(view: &ResolvedView, upstream: Vec<String>) -> Result<(), ValueError> {
 	Err(TransactionError::ViewPendingUpstreamChanges {
 		view: view.fully_qualified_name(),
-		upstream: resolve_object_names(services, rx, &offending),
+		upstream,
 		fragment: view.identifier().clone(),
 	}
 	.into())

@@ -4,7 +4,7 @@
 use std::{
 	cmp::Reverse,
 	collections::{BinaryHeap, VecDeque},
-	ops::Bound,
+	ops::{Bound, Range},
 };
 
 use reifydb_core::{
@@ -97,43 +97,76 @@ impl PartitionMerge {
 			self.open(rx, batch_size)?;
 		}
 		let mut rows = Vec::new();
-		while (rows.len() as u64) < batch_size {
-			let Some(Reverse((_, index))) = self.queue.pop() else {
-				break;
-			};
-			let Some(row) = self.heads[index].buffer.pop_front() else {
-				return internal_err!(
-					"a queued partition head of an oldest-first scan had no buffered row"
-				);
-			};
-			rows.push(row);
-			self.enqueue(rx, index, batch_size)?;
+		while (rows.len() as u64) < batch_size && !self.queue.is_empty() {
+			self.take_next(rx, batch_size, &mut rows)?;
 		}
 		Ok(rows)
 	}
 
+	fn take_next(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		batch_size: u64,
+		rows: &mut Vec<MultiVersionRow<TaggedKey>>,
+	) -> Result<(), ValueError> {
+		let Some(Reverse((_, index))) = self.queue.pop() else {
+			return Ok(());
+		};
+		let row = self.pop_head(index)?;
+		rows.push(row);
+		self.enqueue(rx, index, batch_size)
+	}
+
+	fn pop_head(&mut self, index: usize) -> Result<MultiVersionRow<TaggedKey>, ValueError> {
+		let Some(row) = self.heads[index].buffer.pop_front() else {
+			return internal_err!("a queued partition head of an oldest-first scan had no buffered row");
+		};
+		Ok(row)
+	}
+
 	fn open(&mut self, rx: &mut Transaction<'_>, batch_size: u64) -> Result<(), ValueError> {
 		self.opened = true;
-		match self.fixed.take() {
-			Some(range) => self.heads.push(MergeHead::over(range)),
-			None => self.discover(rx)?,
+		let ranges = self.list_ranges(rx)?;
+		for range in ranges {
+			self.add_head(range);
 		}
-		for index in 0..self.heads.len() {
+		for index in self.head_indexes() {
 			self.enqueue(rx, index, batch_size)?;
 		}
 		Ok(())
 	}
 
-	fn discover(&mut self, rx: &mut Transaction<'_>) -> Result<(), ValueError> {
+	fn add_head(&mut self, range: TaggedKeyBoundRange) {
+		let head = MergeHead::over(range);
+		self.heads.push(head);
+	}
+
+	fn head_indexes(&self) -> Range<usize> {
+		0..self.heads.len()
+	}
+
+	fn list_ranges(&mut self, rx: &mut Transaction<'_>) -> Result<Vec<TaggedKeyBoundRange>, ValueError> {
+		match self.fixed.take() {
+			Some(range) => Self::only_range(range),
+			None => self.discover(rx),
+		}
+	}
+
+	fn only_range(range: TaggedKeyBoundRange) -> Result<Vec<TaggedKeyBoundRange>, ValueError> {
+		Ok(vec![range])
+	}
+
+	fn discover(&self, rx: &mut Transaction<'_>) -> Result<Vec<TaggedKeyBoundRange>, ValueError> {
 		let outer = self.layout.range(self.storage, None);
 		let mut end = outer.end.clone();
+		let mut ranges = Vec::new();
 		loop {
 			let remaining = TaggedKeyBoundRange {
 				start: outer.start.clone(),
 				end,
 			};
 			let Some(first) = rx.range_rev(remaining, RangeScope::All, 1)?.next().transpose()? else {
-				return Ok(());
+				return Ok(ranges);
 			};
 			let (partition, _) = self.layout.locate(&first.key)?;
 			let range = self.layout.range(self.storage, Some(partition));
@@ -143,7 +176,7 @@ impl PartitionMerge {
 				);
 			};
 			end = Bound::Excluded(prefix);
-			self.heads.push(MergeHead::over(range));
+			ranges.push(range);
 		}
 	}
 

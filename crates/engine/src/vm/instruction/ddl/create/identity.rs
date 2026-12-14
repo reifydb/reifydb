@@ -42,6 +42,10 @@ pub(crate) fn create_identity(
 		services.catalog.set_identity_attribute_value(txn, identity.id, &attribute, value)?;
 	}
 
+	build_created_result(name)
+}
+
+fn build_created_result(name: &str) -> Result<Variable, ValueError> {
 	result_rows(&["identity", "created"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }
 
@@ -51,21 +55,70 @@ pub(crate) fn resolve_attribute_assignments(
 	assignments: &[IdentityAttributeAssignment],
 	params: &Params,
 ) -> Result<Vec<(IdentityAttribute, Value)>, ValueError> {
-	let mut resolved = Vec::with_capacity(assignments.len());
-	let mut seen = HashSet::new();
+	let mut resolver = AttributeResolver {
+		services,
+		params,
+		seen: HashSet::new(),
+		resolved: Vec::with_capacity(assignments.len()),
+	};
 	for assignment in assignments {
+		resolver.resolve(txn, assignment)?;
+	}
+	Ok(resolver.resolved)
+}
+
+struct AttributeResolver<'a> {
+	services: &'a Services,
+	params: &'a Params,
+	seen: HashSet<String>,
+	resolved: Vec<(IdentityAttribute, Value)>,
+}
+
+impl AttributeResolver<'_> {
+	fn resolve(
+		&mut self,
+		transaction: &mut AdminTransaction,
+		assignment: &IdentityAttributeAssignment,
+	) -> Result<(), ValueError> {
+		self.refuse_repeated(assignment)?;
+		let attribute = self.read_attribute(transaction, assignment)?;
+		let context = transaction.context();
+		let value = evaluate_attribute_value(
+			self.services,
+			&attribute,
+			assignment,
+			self.params,
+			context.identity.current,
+			&context.statement,
+		)?;
+		self.resolved.push((attribute, value));
+		Ok(())
+	}
+
+	fn refuse_repeated(&mut self, assignment: &IdentityAttributeAssignment) -> Result<(), ValueError> {
 		let key = assignment.name.text();
-		if !seen.insert(key.to_string()) {
-			return Err(CatalogError::AlreadyExists {
-				kind: CatalogObjectKind::IdentityAttribute,
-				namespace: "system".to_string(),
-				name: key.to_string(),
-				fragment: assignment.name.clone(),
-			}
-			.into());
+		if self.seen.insert(key.to_string()) {
+			return Ok(());
 		}
-		let found =
-			services.catalog.find_identity_attribute_by_name(&mut Transaction::Admin(&mut *txn), key)?;
+		Err(CatalogError::AlreadyExists {
+			kind: CatalogObjectKind::IdentityAttribute,
+			namespace: "system".to_string(),
+			name: key.to_string(),
+			fragment: assignment.name.clone(),
+		}
+		.into())
+	}
+
+	fn read_attribute(
+		&self,
+		transaction: &mut AdminTransaction,
+		assignment: &IdentityAttributeAssignment,
+	) -> Result<IdentityAttribute, ValueError> {
+		let key = assignment.name.text();
+		let found = self
+			.services
+			.catalog
+			.find_identity_attribute_by_name(&mut Transaction::Admin(transaction), key)?;
 		let Some(attribute) = found else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::IdentityAttribute,
@@ -75,17 +128,8 @@ pub(crate) fn resolve_attribute_assignments(
 			}
 			.into());
 		};
-		let value = evaluate_attribute_value(
-			services,
-			&attribute,
-			assignment,
-			params,
-			txn.context().identity.current,
-			&txn.context().statement,
-		)?;
-		resolved.push((attribute, value));
+		Ok(attribute)
 	}
-	Ok(resolved)
 }
 
 fn evaluate_attribute_value(

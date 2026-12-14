@@ -90,16 +90,18 @@ pub(crate) fn delete_ringbuffer(
 		caller,
 	)?;
 
+	let has_returning = returning.is_some();
 	let (deleted_count, returned_rows) =
-		delete_ringbuffer_rows(services, txn, &target_data, rows_filter, returning.is_some())?;
+		delete_ringbuffer_rows(services, txn, &target_data, rows_filter, has_returning)?;
 
-	if let Some(returning_exprs) = &returning {
-		let posts = same_shape_images(&shape, returned_rows);
-		let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Same)?;
-		let statement = txn.context().statement;
-		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
-	}
-	delete_ringbuffer_result(namespace.name(), &ringbuffer.name, deleted_count)
+	let Some(returning_exprs) = &returning else {
+		return delete_ringbuffer_result(&target_data, deleted_count);
+	};
+	let posts = same_shape_images(&shape, returned_rows);
+	let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Same)?;
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
 
 #[inline]
@@ -235,12 +237,12 @@ fn delete_ringbuffer_rows(
 }
 
 #[inline]
-fn delete_ringbuffer_result(namespace: &str, ringbuffer: &str, deleted: u64) -> Result<Variable, ValueError> {
+fn delete_ringbuffer_result(target: &RingBufferTarget<'_>, deleted: u64) -> Result<Variable, ValueError> {
 	result_rows(
 		&["namespace", "ringbuffer", "deleted"],
 		vec![vec![
-			Value::Utf8(namespace.to_string()),
-			Value::Utf8(ringbuffer.to_string()),
+			Value::Utf8(target.namespace.name().to_string()),
+			Value::Utf8(target.ringbuffer.name.clone()),
 			Value::Uint64(deleted),
 		]],
 	)

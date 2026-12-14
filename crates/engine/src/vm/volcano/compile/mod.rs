@@ -2,68 +2,27 @@
 // Copyright (c) 2026 ReifyDB
 
 mod join;
+mod parameter;
+mod produce;
+mod scan;
 mod source;
 mod transform;
+mod unsupported;
 mod vtable;
 
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	error::diagnostic::operation::lookup_outside_deferred_view,
-	interface::catalog::{id::index::IndexId, view::ViewStorageKind},
-};
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::{
-	nodes::{
-		AggregateNode as RqlAggregateNode, AssertNode as RqlAssertNode, GeneratorNode as RqlGeneratorNode,
-		InlineDataNode as RqlInlineDataNode, PartitionParameterScanNode as RqlPartitionParameterScanNode,
-		RingBufferScanNode as RqlRingBufferScanNode, RowListLookupNode as RqlRowListLookupNode,
-		RowParameterLookupNode as RqlRowParameterLookupNode, RowPointLookupNode as RqlRowPointLookupNode,
-		RowRangeScanNode as RqlRowRangeScanNode, SeriesParameterScanNode as RqlSeriesParameterScanNode,
-		SeriesScanNode as RqlSeriesScanNode, SortNode as RqlSortNode, TableScanNode as RqlTableScanNode,
-		TakeLimit, TakeNode as RqlTakeNode, ViewScanNode as RqlViewScanNode,
-	},
-	plan::logical::row_predicate::RowPredicate,
-	query::QueryPlan as RqlQueryPlan,
-};
+use reifydb_rql::query::QueryPlan as RqlQueryPlan;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::ScanPartitions};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use super::run_tests::RunTestsQueryNode;
 use crate::{
 	error::EngineError,
 	vm::volcano::{
-		aggregate::AggregateNode,
-		append::UnsupportedAppendNode,
-		apply::UnsupportedApplyNode,
-		assert::{AssertNode, AssertWithoutInputNode},
-		changes::UnsupportedChangesNode,
 		compile::source::extract_source_name_from_query,
-		distinct::DistinctNode,
-		environment::EnvironmentNode,
-		filter::FilterNode,
-		generator::GeneratorNode,
-		inline::InlineDataNode,
-		lookup::UnsupportedLookupNode,
-		partition_parameter::{choose_partition, choose_partitions},
 		query::{QueryContext, QueryNode},
-		row_lookup::{
-			list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys,
-		},
-		scan::{
-			dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan,
-			remote::RemoteFetchNode, ringbuffer::RingBufferScan,
-			series::SeriesScanNode as VolcanoSeriesScanNode, series_tiered::TieredSeriesScanNode,
-			table::TableScanNode, view::ViewScanNode,
-		},
-		series_parameter::choose_series_range,
-		sort::SortNode,
-		take::TakeNode,
-		top_k::TopKNode,
-		variable::VariableNode,
-		window::UnsupportedWindowNode,
 	},
 };
 
@@ -104,7 +63,11 @@ pub(crate) fn plan_layout<'a>(
 	context: Arc<QueryContext>,
 	typing: &Typing<'_>,
 ) -> Result<RowLayout, ValueError> {
-	Ok(compile_in(plan, rx, context, Mode::Type(typing))?.layout().clone())
+	let mode = Mode::Type(typing);
+	let node = compile_in(plan, rx, context, mode)?;
+	let layout = node.layout();
+	let owned = layout.clone();
+	Ok(owned)
 }
 
 fn compile_in<'a>(
@@ -113,294 +76,52 @@ fn compile_in<'a>(
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(match plan {
-		RqlQueryPlan::Aggregate(RqlAggregateNode {
-			by,
-			map,
-			input,
-			..
-		}) => {
-			let input_node = compile_in(*input, rx, context.clone(), mode)?;
-			Box::new(AggregateNode::new(input_node, by, map, context, rx)?)
+	match plan {
+		RqlQueryPlan::Aggregate(node) => transform::compile_aggregate(node, rx, context, mode),
+		RqlQueryPlan::Distinct(node) => transform::compile_distinct(node, rx, context, mode),
+		RqlQueryPlan::Filter(node) => transform::compile_filter(node, rx, context, mode),
+		RqlQueryPlan::Gate(node) => transform::compile_gate(node, rx, context, mode),
+		RqlQueryPlan::Map(node) => transform::compile_map(node, rx, context, mode),
+		RqlQueryPlan::Extend(node) => transform::compile_extend(node, rx, context, mode),
+		RqlQueryPlan::Patch(node) => transform::compile_patch(node, rx, context, mode),
+		RqlQueryPlan::Sort(node) => transform::compile_sort(node, rx, context, mode),
+		RqlQueryPlan::Take(node) => transform::compile_take(node, rx, context, mode),
+		RqlQueryPlan::Assert(node) => transform::compile_assert(node, rx, context, mode),
+		RqlQueryPlan::JoinInner(node) => join::compile_inner_join(node, rx, context, mode),
+		RqlQueryPlan::JoinLeft(node) => join::compile_left_join(node, rx, context, mode),
+		RqlQueryPlan::JoinNatural(node) => join::compile_natural_join(node, rx, context, mode),
+		RqlQueryPlan::TableScan(node) => scan::compile_table_scan(node, context, rx),
+		RqlQueryPlan::ViewScan(node) => scan::compile_view_scan(node, context, rx),
+		RqlQueryPlan::RingBufferScan(node) => scan::compile_ringbuffer_scan(node, context, rx),
+		RqlQueryPlan::QueueScan(node) => scan::compile_queue_scan(node, context, rx),
+		RqlQueryPlan::DictionaryScan(node) => scan::compile_dictionary_scan(node, context),
+		RqlQueryPlan::SeriesScan(node) => scan::compile_series_scan(node, context),
+		RqlQueryPlan::IndexScan(node) => scan::compile_index_scan(node, context),
+		RqlQueryPlan::RemoteScan(node) => scan::compile_remote_scan(node, context, mode),
+		RqlQueryPlan::TableVirtualScan(node) => vtable::compile_virtual_scan(node, context, rx, mode),
+		RqlQueryPlan::RowPointLookup(node) => scan::compile_row_point_lookup(node, context, rx),
+		RqlQueryPlan::RowListLookup(node) => scan::compile_row_list_lookup(node, context, rx),
+		RqlQueryPlan::RowRangeScan(node) => scan::compile_row_range_scan(node, context, rx),
+		RqlQueryPlan::PartitionParameterScan(node) => {
+			parameter::compile_partition_parameter_scan(node, rx, context, mode)
 		}
-		RqlQueryPlan::Distinct(node) => {
-			let input = compile_in(*node.input, rx, context, mode)?;
-			Box::new(DistinctNode::new(input, node.columns)?)
+		RqlQueryPlan::SeriesParameterScan(node) => {
+			parameter::compile_series_parameter_scan(node, rx, context, mode)
 		}
-
-		RqlQueryPlan::Filter(node) => transform::compile_filter(node, rx, context, mode)?,
-		RqlQueryPlan::Gate(node) => {
-			let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
-			Box::new(FilterNode::new(input_node, node.conditions, "gate", context, rx)?)
+		RqlQueryPlan::RowParameterLookup(node) => {
+			parameter::compile_row_parameter_lookup(node, rx, context, mode)
 		}
-		RqlQueryPlan::Map(node) => transform::compile_map(node, rx, context, mode)?,
-		RqlQueryPlan::Extend(node) => transform::compile_extend(node, rx, context, mode)?,
-		RqlQueryPlan::Patch(node) => transform::compile_patch(node, rx, context, mode)?,
-
-		RqlQueryPlan::Sort(RqlSortNode {
-			by,
-			input,
-		}) => {
-			let input_node = compile_in(*input, rx, context, mode)?;
-			Box::new(SortNode::new(input_node, by)?)
-		}
-		RqlQueryPlan::Take(RqlTakeNode {
-			take,
-			input,
-		}) => {
-			let limit = match take {
-				TakeLimit::Literal(n) => n,
-				TakeLimit::Variable(ref name) => context
-					.symbols
-					.get(name)
-					.and_then(Variable::as_scalar)
-					.and_then(|(value, _)| value.to_usize())
-					.unwrap_or_else(|| panic!("TAKE variable ${} must be a numeric value", name)),
-			};
-
-			if let RqlQueryPlan::Sort(sort_node) = *input {
-				let input_node = compile_in(*sort_node.input, rx, context, mode)?;
-				return Ok(Box::new(TopKNode::new(input_node, sort_node.by, limit)?));
-			}
-			let input_node = compile_in(*input, rx, context, mode)?;
-			Box::new(TakeNode::new(input_node, limit)?)
-		}
-
-		RqlQueryPlan::JoinInner(node) => join::compile_inner_join(node, rx, context, mode)?,
-		RqlQueryPlan::JoinLeft(node) => join::compile_left_join(node, rx, context, mode)?,
-		RqlQueryPlan::JoinNatural(node) => join::compile_natural_join(node, rx, context, mode)?,
-		RqlQueryPlan::Lookup(node) if let Mode::Run = mode => {
-			return Err(ValueError(Box::new(lookup_outside_deferred_view(
-				node.alias.unwrap_or(Fragment::None),
-			))));
-		}
-		RqlQueryPlan::Lookup(node) => {
-			Box::new(UnsupportedLookupNode::new(node.alias.unwrap_or(Fragment::None)))
-		}
-
-		RqlQueryPlan::Assert(RqlAssertNode {
-			conditions,
-			input,
-			message,
-		}) => {
-			if let Some(input) = input {
-				let input_node = compile_in(*input, rx, context.clone(), mode)?;
-				Box::new(AssertNode::new(input_node, conditions, message, context)?)
-			} else {
-				Box::new(AssertWithoutInputNode::new(conditions, message, context)?)
-			}
-		}
-
-		RqlQueryPlan::TableScan(node) => {
-			Box::new(TableScanNode::new(node.source.clone(), node.partition, context, rx)?)
-		}
-		RqlQueryPlan::ViewScan(node) if node.source.def().storage_kind() == ViewStorageKind::RingBuffer => {
-			Box::new(RingBufferScan::for_view(node.source.clone(), node.partition, context, rx)?)
-		}
-		RqlQueryPlan::ViewScan(node) => {
-			Box::new(ViewScanNode::new(node.source.clone(), node.partition, context, rx)?)
-		}
-		RqlQueryPlan::RingBufferScan(node) => {
-			Box::new(RingBufferScan::new(node.source.clone(), node.partition, context, rx)?)
-		}
-		RqlQueryPlan::QueueScan(node) => Box::new(QueueScan::new(node.source.clone(), context, rx)?),
-		RqlQueryPlan::DictionaryScan(node) => Box::new(DictionaryScanNode::new(node.source.clone(), context)?),
-		RqlQueryPlan::SeriesScan(node) => Box::new(TieredSeriesScanNode::new(VolcanoSeriesScanNode::new(
-			node.source.clone(),
-			node.key_range_start,
-			node.key_range_end,
-			node.variant_tag,
-			node.partition,
-			context,
-		)?)),
-		RqlQueryPlan::IndexScan(node) => {
-			let table = node.source.def().clone();
-			let Some(pk) = table.primary_key.clone() else {
-				unimplemented!()
-			};
-			Box::new(IndexScanNode::new(table, IndexId::primary(pk.id), context)?)
-		}
-		RqlQueryPlan::RemoteScan(_) if let Mode::Type(typing) = mode => {
-			return Err(typing.refuse("a remote source"));
-		}
-		RqlQueryPlan::RemoteScan(node) => Box::new(RemoteFetchNode::new(
-			node.address,
-			node.token,
-			node.remote_rql,
-			node.variables,
-			&context,
-		)?),
-		RqlQueryPlan::TableVirtualScan(node) => vtable::compile_virtual_scan(node, context, rx, mode)?,
-
-		RqlQueryPlan::RowPointLookup(RqlRowPointLookupNode {
-			source,
-			row_number,
-		}) => Box::new(RowPointLookupNode::new(source, row_number, context, rx)?),
-		RqlQueryPlan::RowListLookup(RqlRowListLookupNode {
-			source,
-			row_numbers,
-		}) => Box::new(RowListLookupNode::new(source, row_numbers, context, rx)?),
-		RqlQueryPlan::RowRangeScan(RqlRowRangeScanNode {
-			source,
-			start,
-			end,
-		}) => Box::new(RowRangeScanNode::new(source, start, end, context, rx)?),
-
-		RqlQueryPlan::PartitionParameterScan(RqlPartitionParameterScanNode {
-			keys,
-			scan,
-		}) => {
-			let source = extract_source_name_from_query(&scan)
-				.map_or_else(String::new, |name| name.text().to_string());
-			let chosen = choose_partitions(&keys, &context.services.catalog, rx, &context.symbols)
-				.and_then(|many| match many {
-					Some(chosen) => Ok(chosen),
-					None => {
-						choose_partition(&keys, &context.services.catalog, rx, &context.symbols)
-					}
-				})
-				.unwrap_or_else(|e| panic!("partition key lookup failed for '{source}': {e}"));
-			match (*scan, chosen) {
-				(RqlQueryPlan::TableScan(node), ScanPartitions::Many(partitions)) => Box::new(
-					TableScanNode::with_partitions(node.source.clone(), partitions, context, rx)?,
-				),
-				(RqlQueryPlan::TableScan(node), ScanPartitions::One(partition)) => compile_in(
-					RqlQueryPlan::TableScan(RqlTableScanNode {
-						partition: Some(partition),
-						..node
-					}),
-					rx,
-					context,
-					mode,
-				)?,
-				(RqlQueryPlan::ViewScan(node), ScanPartitions::One(partition)) => compile_in(
-					RqlQueryPlan::ViewScan(RqlViewScanNode {
-						partition: Some(partition),
-						..node
-					}),
-					rx,
-					context,
-					mode,
-				)?,
-				(RqlQueryPlan::RingBufferScan(node), ScanPartitions::One(partition)) => compile_in(
-					RqlQueryPlan::RingBufferScan(RqlRingBufferScanNode {
-						partition: Some(partition),
-						..node
-					}),
-					rx,
-					context,
-					mode,
-				)?,
-				(RqlQueryPlan::RingBufferScan(node), ScanPartitions::Nothing) => Box::new(
-					RingBufferScan::new(node.source.clone(), None, context, rx)?.exhausted(),
-				),
-				(RqlQueryPlan::TableScan(node), ScanPartitions::Nothing) => Box::new(
-					TableScanNode::new(node.source.clone(), None, context, rx)?.exhausted(),
-				),
-				(RqlQueryPlan::ViewScan(node), ScanPartitions::Nothing)
-					if node.source.def().storage_kind() == ViewStorageKind::RingBuffer =>
-				{
-					Box::new(
-						RingBufferScan::for_view(node.source.clone(), None, context, rx)?
-							.exhausted(),
-					)
-				}
-				(RqlQueryPlan::ViewScan(node), ScanPartitions::Nothing) => {
-					Box::new(ViewScanNode::new(node.source.clone(), None, context, rx)?.exhausted())
-				}
-				(scan, _) => compile_in(scan, rx, context, mode)?,
-			}
-		}
-		RqlQueryPlan::SeriesParameterScan(RqlSeriesParameterScanNode {
-			starts,
-			ends,
-			partition_keys,
-			scan,
-		}) => {
-			let scan = match *scan {
-				RqlQueryPlan::SeriesScan(node) => match choose_series_range(
-					&starts,
-					&ends,
-					partition_keys.as_deref(),
-					&node.source.def().key,
-					&context.services.catalog,
-					rx,
-					&context.symbols,
-				)
-				.unwrap_or_else(|e| {
-					panic!("partition key lookup failed for '{}': {e}", node.source.def().name)
-				}) {
-					Some(range) if range.nothing => {
-						return Ok(Box::new(
-							VolcanoSeriesScanNode::new(
-								node.source.clone(),
-								node.key_range_start,
-								node.key_range_end,
-								node.variant_tag,
-								None,
-								context,
-							)?
-							.exhausted(),
-						));
-					}
-					Some(range) => RqlQueryPlan::SeriesScan(RqlSeriesScanNode {
-						key_range_start: node.key_range_start.max(range.start),
-						key_range_end: match (node.key_range_end, range.end) {
-							(Some(planned), Some(end)) => Some(planned.min(end)),
-							(planned, end) => planned.or(end),
-						},
-						partition: range.partition.or(node.partition),
-						..node
-					}),
-					None => RqlQueryPlan::SeriesScan(node),
-				},
-				other => other,
-			};
-			compile_in(scan, rx, context, mode)?
-		}
-		RqlQueryPlan::RowParameterLookup(RqlRowParameterLookupNode {
-			source,
-			predicate,
-			fallback,
-		}) => match resolve_row_keys(&predicate, &context.symbols) {
-			Some(RowPredicate::Point(row_number)) => {
-				Box::new(RowPointLookupNode::new(source, row_number, context, rx)?)
-			}
-			Some(RowPredicate::List(row_numbers)) => {
-				Box::new(RowListLookupNode::new(source, row_numbers, context, rx)?)
-			}
-			Some(RowPredicate::Range {
-				start,
-				end,
-			}) => Box::new(RowRangeScanNode::new(source, start, end, context, rx)?),
-			None => compile_in(*fallback, rx, context, mode)?,
-		},
-
-		RqlQueryPlan::InlineData(RqlInlineDataNode {
-			rows,
-		}) => Box::new(InlineDataNode::new(rows, context, rx)?),
-		RqlQueryPlan::Generator(RqlGeneratorNode {
-			name,
-			expressions,
-		}) => match mode {
-			Mode::Run => Box::new(GeneratorNode::new(name, expressions, &context, rx)?),
-			Mode::Type(typing) => Box::new(GeneratorNode::typed(name, expressions, &context, typing)?),
-		},
-		RqlQueryPlan::Variable(node) => Box::new(VariableNode::new(node.variable_expr, &context)?),
-		RqlQueryPlan::Environment(_) => Box::new(EnvironmentNode::new()?),
-		RqlQueryPlan::Apply(node) => Box::new(UnsupportedApplyNode::new(node.operator)),
-		RqlQueryPlan::RunTests(_) if let Mode::Type(typing) = mode => return Err(typing.refuse("run tests")),
-		RqlQueryPlan::RunTests(node) => Box::new(RunTestsQueryNode::new(node, &context, rx)?),
-		RqlQueryPlan::CallFunction(node) => match mode {
-			Mode::Run => Box::new(GeneratorNode::new(node.name, node.arguments, &context, rx)?),
-			Mode::Type(typing) => {
-				Box::new(GeneratorNode::typed(node.name, node.arguments, &context, typing)?)
-			}
-		},
+		RqlQueryPlan::InlineData(node) => produce::compile_inline_data(node, context, rx),
+		RqlQueryPlan::Generator(node) => produce::compile_generator(node, context, rx, mode),
+		RqlQueryPlan::CallFunction(node) => produce::compile_call(node, context, rx, mode),
+		RqlQueryPlan::Variable(node) => produce::compile_variable(node, context),
+		RqlQueryPlan::Environment(_) => produce::compile_environment(),
+		RqlQueryPlan::RunTests(node) => produce::compile_run_tests(node, context, rx, mode),
 		RqlQueryPlan::SharedInput => unimplemented!("shared input only exists in flow compilation"),
-
-		RqlQueryPlan::Window(node) => Box::new(UnsupportedWindowNode::new(node.fragment)),
-		RqlQueryPlan::Changes(node) => Box::new(UnsupportedChangesNode::new(node.fragment)),
-		RqlQueryPlan::Append(node) => Box::new(UnsupportedAppendNode::new(node.fragment)),
-	})
+		RqlQueryPlan::Lookup(node) => unsupported::compile_lookup(node, mode),
+		RqlQueryPlan::Apply(node) => unsupported::compile_apply(node),
+		RqlQueryPlan::Window(node) => unsupported::compile_window(node),
+		RqlQueryPlan::Changes(node) => unsupported::compile_changes(node),
+		RqlQueryPlan::Append(node) => unsupported::compile_append(node),
+	}
 }

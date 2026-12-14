@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(not(reifydb_single_threaded))]
-use std::{collections::HashMap, sync::mpsc};
+use std::{
+	collections::HashMap,
+	sync::mpsc::{self, Receiver},
+};
 
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_client::{GrpcClient, WireFormat};
@@ -25,6 +28,14 @@ type CacheKey = (String, Option<String>);
 pub struct RemoteRegistry {
 	handle: Mutex<Option<Handle>>,
 	clients: Mutex<HashMap<CacheKey, GrpcClient>>,
+}
+
+#[cfg(not(reifydb_single_threaded))]
+struct RemoteQuery<'a> {
+	address: &'a str,
+	token: Option<&'a str>,
+	rql: &'a str,
+	params: Option<Params>,
 }
 
 #[cfg(not(reifydb_single_threaded))]
@@ -58,77 +69,119 @@ impl RemoteRegistry {
 		params: Params,
 		token: Option<&str>,
 	) -> Result<Vec<Frame>, ValueError> {
-		let params_opt = match &params {
-			Params::None => None,
-			_ => Some(params),
+		let params = sent_params(params);
+		let query = RemoteQuery {
+			address,
+			token,
+			rql,
+			params,
 		};
-
 		let client = self.get_or_connect(address, token)?;
-		match self.run_query(&client, rql, params_opt.clone()) {
+		let params = query.params.clone();
+		match self.run_query(&client, rql, params) {
 			Ok(frames) => Ok(frames),
-			Err(e) if is_transport_error(&e) => {
-				self.evict(address, token);
-				let client = self.get_or_connect(address, token)?;
-				self.run_query(&client, rql, params_opt)
-			}
-			Err(e) => Err(e),
+			Err(error) if is_transport_error(&error) => self.retry_query(query),
+			Err(error) => Err(error),
 		}
 	}
 
+	fn retry_query(&self, query: RemoteQuery<'_>) -> Result<Vec<Frame>, ValueError> {
+		self.evict(query.address, query.token);
+		let client = self.get_or_connect(query.address, query.token)?;
+		self.run_query(&client, query.rql, query.params)
+	}
+
 	fn run_query(&self, client: &GrpcClient, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		let client = client.clone();
-		let rql = rql.to_string();
-		let (tx, rx) = mpsc::sync_channel(1);
-
-		self.handle()?.spawn(async move {
-			let result = client.query(&rql, params).await;
-			let _ = tx.send(result);
-		});
-
-		rx.recv().map_err(|_| {
-			ValueError(Box::new(Diagnostic {
-				code: "REMOTE_003".to_string(),
-				message: "remote query channel closed".to_string(),
-				..Default::default()
-			}))
-		})?
+		let handle = self.handle()?;
+		let answer = spawn_query(handle, client, rql, params);
+		receive(answer, "remote query channel closed")
 	}
 
 	fn get_or_connect(&self, address: &str, token: Option<&str>) -> Result<GrpcClient, ValueError> {
 		let key = cache_key(address, token);
-		if let Some(c) = self.clients.lock().get(&key) {
-			return Ok(c.clone());
+		if let Some(client) = self.find_client(&key) {
+			return Ok(client);
 		}
 		let client = self.connect(address, token)?;
-		self.clients.lock().entry(key).or_insert_with(|| client.clone());
+		self.keep_client(key, &client);
 		Ok(client)
 	}
 
+	fn find_client(&self, key: &CacheKey) -> Option<GrpcClient> {
+		self.clients.lock().get(key).cloned()
+	}
+
+	fn keep_client(&self, key: CacheKey, client: &GrpcClient) {
+		self.clients.lock().entry(key).or_insert_with(|| client.clone());
+	}
+
 	fn evict(&self, address: &str, token: Option<&str>) {
-		self.clients.lock().remove(&cache_key(address, token));
+		let key = cache_key(address, token);
+		self.forget_client(&key);
+	}
+
+	fn forget_client(&self, key: &CacheKey) {
+		self.clients.lock().remove(key);
 	}
 
 	fn connect(&self, address: &str, token: Option<&str>) -> Result<GrpcClient, ValueError> {
-		let address_owned = address.to_string();
-		let (tx, rx) = mpsc::sync_channel(1);
-
-		self.handle()?.spawn(async move {
-			let result = GrpcClient::connect(&address_owned, WireFormat::Rbcf).await;
-			let _ = tx.send(result);
-		});
-
-		let mut client = rx.recv().map_err(|_| {
-			ValueError(Box::new(Diagnostic {
-				code: "REMOTE_003".to_string(),
-				message: "remote connect channel closed".to_string(),
-				..Default::default()
-			}))
-		})??;
+		let handle = self.handle()?;
+		let answer = spawn_connect(handle, address);
+		let mut client = receive(answer, "remote connect channel closed")?;
 		if let Some(token) = token {
 			client.authenticate(token);
 		}
 		Ok(client)
 	}
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn sent_params(params: Params) -> Option<Params> {
+	match &params {
+		Params::None => None,
+		_ => Some(params),
+	}
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn spawn_query(
+	handle: Handle,
+	client: &GrpcClient,
+	rql: &str,
+	params: Option<Params>,
+) -> Receiver<Result<Vec<Frame>, ValueError>> {
+	let client = client.clone();
+	let rql = rql.to_string();
+	let (tx, rx) = mpsc::sync_channel(1);
+
+	handle.spawn(async move {
+		let result = client.query(&rql, params).await;
+		let _ = tx.send(result);
+	});
+	rx
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn spawn_connect(handle: Handle, address: &str) -> Receiver<Result<GrpcClient, ValueError>> {
+	let address_owned = address.to_string();
+	let (tx, rx) = mpsc::sync_channel(1);
+
+	handle.spawn(async move {
+		let result = GrpcClient::connect(&address_owned, WireFormat::Rbcf).await;
+		let _ = tx.send(result);
+	});
+	rx
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn receive<T>(answer: Receiver<Result<T, ValueError>>, closed_message: &str) -> Result<T, ValueError> {
+	answer.recv().map_err(|_| {
+		ValueError(Box::new(Diagnostic {
+			code: "REMOTE_003".to_string(),
+			message: closed_message.to_string(),
+			..Default::default()
+		}))
+	})?
 }
 
 #[cfg(not(reifydb_single_threaded))]

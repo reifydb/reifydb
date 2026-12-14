@@ -62,15 +62,17 @@ pub(crate) fn refuse_if_in_use(target: Target<'_>, dependents: Vec<String>) -> R
 	.into())
 }
 
-fn describe(
-	catalog: &Catalog,
-	txn: &mut AdminTransaction,
+struct Dependent<'a> {
 	kind: CatalogObjectKind,
 	namespace: NamespaceId,
-	name: &str,
-) -> Result<String, ValueError> {
-	let namespace = catalog.get_namespace(&mut Transaction::Admin(txn), namespace)?;
-	Ok(format!("{kind} `{}.{name}`", namespace.name()))
+	name: &'a str,
+}
+
+impl Dependent<'_> {
+	fn describe(&self, catalog: &Catalog, transaction: &mut AdminTransaction) -> Result<String, ValueError> {
+		let namespace = catalog.get_namespace(&mut Transaction::Admin(transaction), self.namespace)?;
+		Ok(format!("{} `{}.{}`", self.kind, namespace.name(), self.name))
+	}
 }
 
 pub(crate) fn find_relationship_dependents(
@@ -81,8 +83,12 @@ pub(crate) fn find_relationship_dependents(
 	let mut dependents = Vec::new();
 	for relationship in catalog.list_relationships_all(&mut Transaction::Admin(txn))? {
 		if uses(&relationship) {
-			let kind = CatalogObjectKind::Relationship;
-			dependents.push(describe(catalog, txn, kind, relationship.namespace, &relationship.name)?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Relationship,
+				namespace: relationship.namespace,
+				name: &relationship.name,
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	Ok(dependents)
@@ -100,8 +106,12 @@ pub(crate) fn find_connector_dependents(
 			namespace: source.target_namespace,
 			name: &source.target_name,
 		}) {
-			let kind = CatalogObjectKind::Source;
-			dependents.push(describe(catalog, txn, kind, source.namespace, &source.name)?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Source,
+				namespace: source.namespace,
+				name: &source.name,
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	for sink in catalog.list_sinks_all(&mut Transaction::Admin(txn))? {
@@ -110,7 +120,12 @@ pub(crate) fn find_connector_dependents(
 			namespace: sink.source_namespace,
 			name: &sink.source_name,
 		}) {
-			dependents.push(describe(catalog, txn, CatalogObjectKind::Sink, sink.namespace, &sink.name)?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Sink,
+				namespace: sink.namespace,
+				name: &sink.name,
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	Ok(dependents)
@@ -130,8 +145,12 @@ pub(crate) fn find_handler_dependents(
 			owner: procedure.namespace(),
 			sumtype: variant.sumtype_id,
 		}) {
-			let kind = CatalogObjectKind::Handler;
-			dependents.push(describe(catalog, txn, kind, procedure.namespace(), procedure.name())?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Handler,
+				namespace: procedure.namespace(),
+				name: procedure.name(),
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	Ok(dependents)
@@ -148,8 +167,12 @@ pub(crate) fn find_binding_dependents(
 			owner: binding.namespace,
 			procedure: binding.procedure_id,
 		}) {
-			let kind = CatalogObjectKind::Binding;
-			dependents.push(describe(catalog, txn, kind, binding.namespace, &binding.name)?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Binding,
+				namespace: binding.namespace,
+				name: &binding.name,
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	Ok(dependents)
@@ -163,8 +186,12 @@ pub(crate) fn find_series_dependents(
 	let mut dependents = Vec::new();
 	for series in catalog.list_series(&mut Transaction::Admin(txn))? {
 		if uses(&series) {
-			let kind = CatalogObjectKind::Series;
-			dependents.push(describe(catalog, txn, kind, series.namespace, &series.name)?);
+			dependents.push(Dependent {
+				kind: CatalogObjectKind::Series,
+				namespace: series.namespace,
+				name: &series.name,
+			}
+			.describe(catalog, txn)?);
 		}
 	}
 	Ok(dependents)

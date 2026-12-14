@@ -3,12 +3,15 @@
 
 use std::sync::Arc;
 
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{
 	nodes::{
-		ExtendNode as RqlExtendNode, FilterNode as RqlFilterNode, MapNode as RqlMapNode,
-		PatchNode as RqlPatchNode,
+		AggregateNode as RqlAggregateNode, AssertNode as RqlAssertNode, DistinctNode as RqlDistinctNode,
+		ExtendNode as RqlExtendNode, FilterNode as RqlFilterNode, GateNode as RqlGateNode,
+		MapNode as RqlMapNode, PatchNode as RqlPatchNode, SortNode as RqlSortNode, TakeLimit,
+		TakeNode as RqlTakeNode,
 	},
-	query::extract_resolved_source,
+	query::{QueryPlan as RqlQueryPlan, extract_resolved_source},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -16,11 +19,17 @@ use reifydb_value::error::ValueError;
 use super::{Mode, compile_in};
 use crate::vm::volcano::{
 	NoopNode,
+	aggregate::AggregateNode,
+	assert::{AssertNode, AssertWithoutInputNode},
+	distinct::DistinctNode,
 	extend::{ExtendNode, ExtendWithoutInputNode},
 	filter::FilterNode,
 	map::{MapNode, MapWithoutInputNode},
 	patch::PatchNode,
 	query::{QueryContext, QueryNode},
+	sort::SortNode,
+	take::TakeNode,
+	top_k::TopKNode,
 };
 
 pub(crate) fn compile_filter<'a>(
@@ -80,4 +89,80 @@ pub(crate) fn compile_patch<'a>(
 	let source = extract_resolved_source(&input);
 	let input_node = compile_in(*input, rx, context.clone(), mode)?;
 	Ok(Box::new(PatchNode::new(input_node, node.assignments, &node.forward, source, context, rx)?))
+}
+
+pub(crate) fn compile_aggregate(
+	node: RqlAggregateNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
+	Ok(Box::new(AggregateNode::new(input_node, node.by, node.map, context, rx)?))
+}
+
+pub(crate) fn compile_distinct(
+	node: RqlDistinctNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let input_node = compile_in(*node.input, rx, context, mode)?;
+	Ok(Box::new(DistinctNode::new(input_node, node.columns)?))
+}
+
+pub(crate) fn compile_gate(
+	node: RqlGateNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
+	Ok(Box::new(FilterNode::new(input_node, node.conditions, "gate", context, rx)?))
+}
+
+pub(crate) fn compile_sort(
+	node: RqlSortNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let input_node = compile_in(*node.input, rx, context, mode)?;
+	Ok(Box::new(SortNode::new(input_node, node.by)?))
+}
+
+pub(crate) fn compile_take(
+	node: RqlTakeNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let limit = match node.take {
+		TakeLimit::Literal(limit) => limit,
+		TakeLimit::Variable(ref name) => context
+			.symbols
+			.get(name)
+			.and_then(Variable::as_scalar)
+			.and_then(|(value, _)| value.to_usize())
+			.unwrap_or_else(|| panic!("TAKE variable ${} must be a numeric value", name)),
+	};
+	if let RqlQueryPlan::Sort(sort_node) = *node.input {
+		let input_node = compile_in(*sort_node.input, rx, context, mode)?;
+		return Ok(Box::new(TopKNode::new(input_node, sort_node.by, limit)?));
+	}
+	let input_node = compile_in(*node.input, rx, context, mode)?;
+	Ok(Box::new(TakeNode::new(input_node, limit)?))
+}
+
+pub(crate) fn compile_assert(
+	node: RqlAssertNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let Some(input) = node.input else {
+		return Ok(Box::new(AssertWithoutInputNode::new(node.conditions, node.message, context)?));
+	};
+	let input_node = compile_in(*input, rx, context.clone(), mode)?;
+	Ok(Box::new(AssertNode::new(input_node, node.conditions, node.message, context)?))
 }

@@ -61,25 +61,37 @@ pub(crate) fn generate_partition_keys(
 	series: &Series,
 	keys: &mut [Option<u64>],
 ) -> Result<(), ValueError> {
-	for key in keys.iter_mut().filter(|key| key.is_none()) {
-		*key = Some(match &series.key {
-			SeriesKey::DateTime {
-				precision,
-				..
-			} => generate_timestamp(services, precision),
-			SeriesKey::Integer {
-				column,
-			} => {
-				return Err(EngineError::SeriesKeyPartitionNeedsKey {
-					series: series.name.clone(),
-					column: column.clone(),
-					fragment: Fragment::internal(column),
-				}
-				.into());
-			}
-		});
+	for key in keys {
+		fill_partition_key(services, series, key)?;
 	}
 	Ok(())
+}
+
+fn fill_partition_key(services: &Services, series: &Series, key: &mut Option<u64>) -> Result<(), ValueError> {
+	if key.is_some() {
+		return Ok(());
+	}
+	let SeriesKey::DateTime {
+		precision,
+		..
+	} = &series.key
+	else {
+		return refuse_missing_key(series);
+	};
+	let timestamp = generate_timestamp(services, precision);
+	let generated = Some(timestamp);
+	*key = generated;
+	Ok(())
+}
+
+fn refuse_missing_key(series: &Series) -> Result<(), ValueError> {
+	let column = series.key.column();
+	Err(EngineError::SeriesKeyPartitionNeedsKey {
+		series: series.name.clone(),
+		column: column.to_string(),
+		fragment: Fragment::internal(column),
+	}
+	.into())
 }
 
 pub(crate) fn series_row_partitions(
@@ -88,15 +100,24 @@ pub(crate) fn series_row_partitions(
 	keys: Option<&[u64]>,
 ) -> Result<BatchPartitions, ValueError> {
 	let indices = series_partition_indices(series)?;
+	partition_rows(series, cast, keys, &indices)
+}
+
+fn partition_rows(
+	series: &Series,
+	cast: &CastRows,
+	keys: Option<&[u64]>,
+	indices: &[usize],
+) -> Result<BatchPartitions, ValueError> {
+	let mut partitions = BatchPartitions::default();
 	if indices.is_empty() {
-		return Ok(BatchPartitions::default());
+		return Ok(partitions);
 	}
 	let key_column = series.key.column();
 	let mut seen: HashSet<Partition> = HashSet::new();
-	let mut partitions = BatchPartitions::default();
 	for row in 0..cast.len() {
 		let mut values = Vec::with_capacity(indices.len());
-		for &index in &indices {
+		for &index in indices {
 			values.push(match (series.columns[index].name == key_column, keys) {
 				(true, Some(keys)) => series.key_from_u64(keys[row]),
 				(true, None) => {
@@ -217,35 +238,37 @@ pub(crate) fn generate_series_key(
 	series: &Series,
 	metadata: &SeriesPartitionMetadata,
 ) -> Result<u64, ValueError> {
-	match &series.key {
-		SeriesKey::DateTime {
-			precision,
-			..
-		} => Ok(generate_timestamp(services, precision)),
-		SeriesKey::Integer {
-			..
-		} => {
-			let Some(key_type) = series.key_column_type() else {
-				return Err(internal_error!("series {} has no key column type", series.name));
-			};
-			let max = match key_type {
-				ValueType::Int8 => i8::MAX as u64,
-				ValueType::Int16 => i16::MAX as u64,
-				ValueType::Int32 => i32::MAX as u64,
-				ValueType::Int64 => i64::MAX as u64,
-				ValueType::Uint8 => u8::MAX as u64,
-				ValueType::Uint16 => u16::MAX as u64,
-				ValueType::Uint32 => u32::MAX as u64,
-				_ => u64::MAX,
-			};
-			match metadata.newest_key.checked_add(1) {
-				Some(next) if next <= max => Ok(next),
-				_ => Err(CoreError::SequenceExhausted {
-					value_type: key_type,
-				}
-				.into()),
-			}
+	let SeriesKey::DateTime {
+		precision,
+		..
+	} = &series.key
+	else {
+		return next_integer_key(series, metadata);
+	};
+	let timestamp = generate_timestamp(services, precision);
+	Ok(timestamp)
+}
+
+fn next_integer_key(series: &Series, metadata: &SeriesPartitionMetadata) -> Result<u64, ValueError> {
+	let Some(key_type) = series.key_column_type() else {
+		return Err(internal_error!("series {} has no key column type", series.name));
+	};
+	let max = match key_type {
+		ValueType::Int8 => i8::MAX as u64,
+		ValueType::Int16 => i16::MAX as u64,
+		ValueType::Int32 => i32::MAX as u64,
+		ValueType::Int64 => i64::MAX as u64,
+		ValueType::Uint8 => u8::MAX as u64,
+		ValueType::Uint16 => u16::MAX as u64,
+		ValueType::Uint32 => u32::MAX as u64,
+		_ => u64::MAX,
+	};
+	match metadata.newest_key.checked_add(1) {
+		Some(next) if next <= max => Ok(next),
+		_ => Err(CoreError::SequenceExhausted {
+			value_type: key_type,
 		}
+		.into()),
 	}
 }
 

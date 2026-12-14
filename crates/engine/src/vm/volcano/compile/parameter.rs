@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use reifydb_core::interface::catalog::view::ViewStorageKind;
+use reifydb_rql::{
+	nodes::{
+		PartitionParameterScanNode as RqlPartitionParameterScanNode,
+		RingBufferScanNode as RqlRingBufferScanNode, RowParameterLookupNode as RqlRowParameterLookupNode,
+		SeriesParameterScanNode as RqlSeriesParameterScanNode, SeriesScanNode as RqlSeriesScanNode,
+		TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
+	},
+	plan::logical::row_predicate::RowPredicate,
+	query::QueryPlan as RqlQueryPlan,
+};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{
+	error::ValueError,
+	value::partition::{Partition, ScanPartitions},
+};
+
+use super::{Mode, compile_in, extract_source_name_from_query};
+use crate::vm::volcano::{
+	partition_parameter::{choose_partition, choose_partitions},
+	query::{QueryContext, QueryNode},
+	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys},
+	scan::{ringbuffer::RingBufferScan, series::SeriesScanNode, table::TableScanNode, view::ViewScanNode},
+	series_parameter::{SeriesRange, choose_series_range},
+};
+
+pub(crate) fn compile_partition_parameter_scan(
+	node: RqlPartitionParameterScanNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let chosen = choose_scan_partitions(&node, rx, &context);
+	let scan = pin_partition(*node.scan, &chosen);
+	match (scan, chosen) {
+		(RqlQueryPlan::TableScan(scan), ScanPartitions::Many(partitions)) => {
+			compile_many_partitions(scan, partitions, context, rx)
+		}
+		(RqlQueryPlan::RingBufferScan(scan), ScanPartitions::Nothing) => {
+			compile_exhausted_ringbuffer(scan, context, rx)
+		}
+		(RqlQueryPlan::TableScan(scan), ScanPartitions::Nothing) => compile_exhausted_table(scan, context, rx),
+		(RqlQueryPlan::ViewScan(scan), ScanPartitions::Nothing) => compile_exhausted_view(scan, context, rx),
+		(scan, _) => compile_in(scan, rx, context, mode),
+	}
+}
+
+fn choose_scan_partitions(
+	node: &RqlPartitionParameterScanNode,
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> ScanPartitions {
+	let source =
+		extract_source_name_from_query(&node.scan).map_or_else(String::new, |name| name.text().to_string());
+	let catalog = &context.services.catalog;
+	choose_partitions(&node.keys, catalog, rx, &context.symbols)
+		.and_then(|many| match many {
+			Some(chosen) => Ok(chosen),
+			None => choose_partition(&node.keys, catalog, rx, &context.symbols),
+		})
+		.unwrap_or_else(|error| panic!("partition key lookup failed for '{source}': {error}"))
+}
+
+fn pin_partition(scan: RqlQueryPlan, chosen: &ScanPartitions) -> RqlQueryPlan {
+	let ScanPartitions::One(partition) = chosen else {
+		return scan;
+	};
+	let partition: Option<Partition> = Some(*partition);
+	match scan {
+		RqlQueryPlan::TableScan(node) => RqlQueryPlan::TableScan(RqlTableScanNode {
+			partition,
+			..node
+		}),
+		RqlQueryPlan::ViewScan(node) => RqlQueryPlan::ViewScan(RqlViewScanNode {
+			partition,
+			..node
+		}),
+		RqlQueryPlan::RingBufferScan(node) => RqlQueryPlan::RingBufferScan(RqlRingBufferScanNode {
+			partition,
+			..node
+		}),
+		other => other,
+	}
+}
+
+fn compile_many_partitions(
+	node: RqlTableScanNode,
+	partitions: Vec<Partition>,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	Ok(Box::new(TableScanNode::with_partitions(node.source.clone(), partitions, context, rx)?))
+}
+
+fn compile_exhausted_ringbuffer(
+	node: RqlRingBufferScanNode,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	Ok(Box::new(RingBufferScan::new(node.source.clone(), None, context, rx)?.exhausted()))
+}
+
+fn compile_exhausted_table(
+	node: RqlTableScanNode,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	Ok(Box::new(TableScanNode::new(node.source.clone(), None, context, rx)?.exhausted()))
+}
+
+fn compile_exhausted_view(
+	node: RqlViewScanNode,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	match node.source.def().storage_kind() {
+		ViewStorageKind::RingBuffer => {
+			Ok(Box::new(RingBufferScan::for_view(node.source.clone(), None, context, rx)?.exhausted()))
+		}
+		_ => Ok(Box::new(ViewScanNode::new(node.source.clone(), None, context, rx)?.exhausted())),
+	}
+}
+
+pub(crate) fn compile_series_parameter_scan(
+	node: RqlSeriesParameterScanNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let range = choose_scan_range(&node, rx, &context);
+	let scan = narrow_series(*node.scan, &range);
+	match (scan, range) {
+		(RqlQueryPlan::SeriesScan(scan), Some(range)) if range.nothing => {
+			compile_exhausted_series(scan, context)
+		}
+		(scan, _) => compile_in(scan, rx, context, mode),
+	}
+}
+
+fn choose_scan_range(
+	node: &RqlSeriesParameterScanNode,
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Option<SeriesRange> {
+	let RqlQueryPlan::SeriesScan(scan) = node.scan.as_ref() else {
+		return None;
+	};
+	let series = scan.source.def();
+	choose_series_range(
+		&node.starts,
+		&node.ends,
+		node.partition_keys.as_deref(),
+		&series.key,
+		&context.services.catalog,
+		rx,
+		&context.symbols,
+	)
+	.unwrap_or_else(|error| panic!("partition key lookup failed for '{}': {error}", series.name))
+}
+
+fn narrow_series(scan: RqlQueryPlan, range: &Option<SeriesRange>) -> RqlQueryPlan {
+	match (scan, range) {
+		(scan, Some(range)) if range.nothing => scan,
+		(RqlQueryPlan::SeriesScan(node), Some(range)) => RqlQueryPlan::SeriesScan(RqlSeriesScanNode {
+			key_range_start: node.key_range_start.max(range.start),
+			key_range_end: match (node.key_range_end, range.end) {
+				(Some(planned), Some(end)) => Some(planned.min(end)),
+				(planned, end) => planned.or(end),
+			},
+			partition: range.partition.or(node.partition),
+			..node
+		}),
+		(scan, _) => scan,
+	}
+}
+
+fn compile_exhausted_series(
+	node: RqlSeriesScanNode,
+	context: Arc<QueryContext>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let scan = SeriesScanNode::new(
+		node.source.clone(),
+		node.key_range_start,
+		node.key_range_end,
+		node.variant_tag,
+		None,
+		context,
+	)?;
+	Ok(Box::new(scan.exhausted()))
+}
+
+pub(crate) fn compile_row_parameter_lookup(
+	node: RqlRowParameterLookupNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let source = node.source;
+	match resolve_row_keys(&node.predicate, &context.symbols) {
+		Some(RowPredicate::Point(row_number)) => {
+			Ok(Box::new(RowPointLookupNode::new(source, row_number, context, rx)?))
+		}
+		Some(RowPredicate::List(row_numbers)) => {
+			Ok(Box::new(RowListLookupNode::new(source, row_numbers, context, rx)?))
+		}
+		Some(RowPredicate::Range {
+			start,
+			end,
+		}) => Ok(Box::new(RowRangeScanNode::new(source, start, end, context, rx)?)),
+		None => compile_in(*node.fallback, rx, context, mode),
+	}
+}

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, mem, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::LayoutColumn, view::Row},
+};
 use reifydb_core::{
-	interface::catalog::policy::SessionOp,
+	interface::catalog::{policy::SessionOp, test::Test},
 	internal_error,
 	testing::{CapturedEvent, CapturedInvocation},
 };
@@ -14,7 +17,10 @@ use reifydb_rql::{
 	compiler::CompilationResult,
 	nodes::{RunTestsNode, RunTestsScope},
 };
-use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
+use reifydb_runtime::context::clock::Instant;
+use reifydb_transaction::transaction::{
+	TestTransaction, Transaction, admin::AdminTransaction, deny_default::DenyDefault,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration},
@@ -27,13 +33,171 @@ use crate::{
 
 const RESULT_COLUMNS: [&str; 5] = ["name", "namespace", "outcome", "duration", "message"];
 
+#[derive(Default)]
+struct Captured {
+	events: Vec<CapturedEvent>,
+	invocations: Vec<CapturedInvocation>,
+	event_seq: u64,
+	handler_seq: u64,
+}
+
+impl Captured {
+	fn clear(&mut self) {
+		self.events.clear();
+		self.invocations.clear();
+		self.event_seq = 0;
+		self.handler_seq = 0;
+	}
+}
+
+struct Verdict {
+	outcome: String,
+	message: String,
+	duration: Duration,
+}
+
+struct TestCases<'a> {
+	test: &'a Test,
+	namespace: &'a str,
+	columns: Vec<&'a LayoutColumn>,
+}
+
+impl TestCases<'_> {
+	fn values(&self, row: &Row) -> Vec<Value> {
+		self.columns.iter().map(|column| row.value(column.slot)).collect()
+	}
+
+	fn variables(&self, values: Vec<Value>) -> HashMap<String, Value> {
+		let mut variables = HashMap::new();
+		for (column, value) in self.columns.iter().zip(values) {
+			variables.insert(column.name.clone(), value);
+		}
+		variables
+	}
+}
+
+struct TestRun<'a, 'v> {
+	vm: &'a mut Vm<'v>,
+	services: &'a Arc<Services>,
+	admin: &'a mut AdminTransaction,
+	captured: Captured,
+	rows: Vec<Vec<Value>>,
+}
+
+impl TestRun<'_, '_> {
+	fn run_test(&mut self, test: &Test) -> Result<(), ValueError> {
+		let namespace = self.namespace_name(test);
+		match &test.cases {
+			None => self.run_plain(test, &namespace),
+			Some(source) => self.run_cases(test, &namespace, source),
+		}
+	}
+
+	fn namespace_name(&mut self, test: &Test) -> String {
+		self.services
+			.catalog
+			.find_namespace(&mut Transaction::Admin(&mut *self.admin), test.namespace)
+			.ok()
+			.flatten()
+			.map(|namespace| namespace.name().to_string())
+			.unwrap_or_else(|| format!("{}", test.namespace.0))
+	}
+
+	fn run_plain(&mut self, test: &Test, namespace: &str) -> Result<(), ValueError> {
+		let verdict = self.run_body(&test.body, None)?;
+		let name = test.name.clone();
+		self.push_row(name, namespace, verdict);
+		Ok(())
+	}
+
+	fn run_cases(&mut self, test: &Test, namespace: &str, source: &str) -> Result<(), ValueError> {
+		let frame = self.load_cases(source)?;
+		let columns = case_columns(&frame);
+		if columns.is_empty() {
+			return Ok(());
+		}
+		let cases = TestCases {
+			test,
+			namespace,
+			columns,
+		};
+		for row in &frame.rows {
+			self.run_case(&cases, row)?;
+		}
+		Ok(())
+	}
+
+	fn load_cases(&mut self, source: &str) -> Result<Frame, ValueError> {
+		let mut transaction = Transaction::Admin(&mut *self.admin);
+		resolve_params(self.vm, self.services, &mut transaction, source)
+	}
+
+	fn run_case(&mut self, cases: &TestCases<'_>, row: &Row) -> Result<(), ValueError> {
+		let values = cases.values(row);
+		let label = format_row_label(&cases.columns, &values);
+		let variables = cases.variables(values);
+		let named = Some(&variables);
+		let verdict = self.run_body(&cases.test.body, named)?;
+		let name = format!("{} {}", cases.test.name, label);
+		self.push_row(name, cases.namespace, verdict);
+		Ok(())
+	}
+
+	fn run_body(&mut self, body: &str, named: Option<&HashMap<String, Value>>) -> Result<Verdict, ValueError> {
+		self.captured.clear();
+		let start = self.services.runtime_context.clock.instant();
+		let mut isolated = isolate(self.admin, &mut self.captured);
+		let (outcome, message) = run_single(self.vm, self.services, &mut isolated, body, named);
+		isolated.restore();
+		let duration = duration_since(&start)?;
+		let verdict = Verdict {
+			outcome,
+			message,
+			duration,
+		};
+		Ok(verdict)
+	}
+
+	fn push_row(&mut self, name: String, namespace: &str, verdict: Verdict) {
+		self.rows.push(vec![
+			Value::Utf8(name),
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(verdict.outcome),
+			Value::Duration(verdict.duration),
+			Value::Utf8(verdict.message),
+		]);
+	}
+}
+
+fn case_columns(frame: &Frame) -> Vec<&LayoutColumn> {
+	frame.layout.user_columns().collect()
+}
+
+fn isolate<'a>(admin: &'a mut AdminTransaction, captured: &'a mut Captured) -> TestTransaction<'a> {
+	TestTransaction::new(
+		admin,
+		&mut captured.events,
+		&mut captured.invocations,
+		&mut captured.event_seq,
+		&mut captured.handler_seq,
+		SessionOp::Admin,
+		DenyDefault::new(true),
+	)
+}
+
+fn duration_since(start: &Instant) -> Result<Duration, ValueError> {
+	let elapsed = start.elapsed();
+	Ok(Duration::from_nanoseconds(elapsed.as_nanos() as i64)?)
+}
+
 fn run_single(
 	vm: &mut Vm,
 	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
+	isolated: &mut TestTransaction<'_>,
 	body: &str,
 	named_vars: Option<&HashMap<String, Value>>,
 ) -> (String, String) {
+	let txn = &mut Transaction::Test(Box::new(isolated.reborrow()));
 	match services.compiler.compile(txn, body) {
 		Ok(compiled) => match compiled {
 			CompilationResult::Ready(compiled_list) => {
@@ -120,9 +284,12 @@ fn resolve_params(
 	}
 }
 
-fn format_row_label(col_names: &[String], row_values: &[Value]) -> String {
-	let pairs: Vec<String> =
-		col_names.iter().zip(row_values.iter()).map(|(name, val)| format!("{}={}", name, val)).collect();
+fn format_row_label(columns: &[&LayoutColumn], row_values: &[Value]) -> String {
+	let pairs: Vec<String> = columns
+		.iter()
+		.zip(row_values.iter())
+		.map(|(column, value)| format!("{}={}", column.name, value))
+		.collect();
 	format!("[{}]", pairs.join(", "))
 }
 
@@ -132,161 +299,71 @@ pub(crate) fn run_tests(
 	tx: &mut Transaction<'_>,
 	plan: RunTestsNode,
 ) -> Result<Variable, ValueError> {
-	let txn = match tx {
-		Transaction::Admin(txn) => txn,
-		Transaction::Test(t) => &mut *t.inner,
-		_ => {
-			return Err(internal_error!("RUN TESTS requires an admin transaction"));
-		}
+	let admin = admin_transaction(tx)?;
+	let tests = load_tests(services, admin, &plan.scope)?;
+	if tests.is_empty() {
+		return report_no_tests();
+	}
+
+	let captured = Captured::default();
+	let rows = Vec::new();
+	let mut run = TestRun {
+		vm,
+		services,
+		admin,
+		captured,
+		rows,
 	};
+	for test in &tests {
+		run.run_test(test)?;
+	}
+	report(run.rows)
+}
 
-	let mut events: Vec<CapturedEvent> = Vec::new();
-	let mut invocations: Vec<CapturedInvocation> = Vec::new();
-	let mut event_seq: u64 = 0;
-	let mut handler_seq: u64 = 0;
+fn admin_transaction<'a>(tx: &'a mut Transaction<'_>) -> Result<&'a mut AdminTransaction, ValueError> {
+	match tx {
+		Transaction::Admin(admin) => Ok(admin),
+		Transaction::Test(test) => Ok(&mut *test.inner),
+		_ => Err(internal_error!("RUN TESTS requires an admin transaction")),
+	}
+}
 
-	let mut tests = match &plan.scope {
-		RunTestsScope::All => services.catalog.list_all_tests(&mut Transaction::Admin(&mut *txn))?,
-		RunTestsScope::Namespace(ns) => {
-			services.catalog.list_tests_in_namespace(&mut Transaction::Admin(&mut *txn), ns.def().id())?
+fn load_tests(
+	services: &Services,
+	admin: &mut AdminTransaction,
+	scope: &RunTestsScope,
+) -> Result<Vec<Test>, ValueError> {
+	let mut transaction = Transaction::Admin(admin);
+	let mut tests = match scope {
+		RunTestsScope::All => services.catalog.list_all_tests(&mut transaction)?,
+		RunTestsScope::Namespace(namespace) => {
+			services.catalog.list_tests_in_namespace(&mut transaction, namespace.def().id())?
 		}
-		RunTestsScope::Single(ns, name) => {
-			match services.catalog.find_test_by_name(
-				&mut Transaction::Admin(&mut *txn),
-				ns.def().id(),
-				name,
-			)? {
+		RunTestsScope::Single(namespace, name) => {
+			match services.catalog.find_test_by_name(&mut transaction, namespace.def().id(), name)? {
 				Some(test) => vec![test],
 				None => vec![],
 			}
 		}
 	};
-	tests.sort_by(|a, b| a.name.cmp(&b.name));
+	tests.sort_by(|left, right| left.name.cmp(&right.name));
+	Ok(tests)
+}
 
-	if tests.is_empty() {
-		return result_rows(
-			&RESULT_COLUMNS,
-			vec![vec![
-				Value::Utf8("(no tests found)".to_string()),
-				Value::Utf8("".to_string()),
-				Value::Utf8("skip".to_string()),
-				Value::Duration(Duration::zero()),
-				Value::Utf8("".to_string()),
-			]],
-		);
-	}
+fn report_no_tests() -> Result<Variable, ValueError> {
+	result_rows(
+		&RESULT_COLUMNS,
+		vec![vec![
+			Value::Utf8("(no tests found)".to_string()),
+			Value::Utf8("".to_string()),
+			Value::Utf8("skip".to_string()),
+			Value::Duration(Duration::zero()),
+			Value::Utf8("".to_string()),
+		]],
+	)
+}
 
-	let mut rows = Vec::new();
-
-	for test in &tests {
-		let ns_name = services
-			.catalog
-			.find_namespace(&mut Transaction::Admin(&mut *txn), test.namespace)
-			.ok()
-			.flatten()
-			.map(|ns| ns.name().to_string())
-			.unwrap_or_else(|| format!("{}", test.namespace.0));
-
-		match &test.cases {
-			None => {
-				events.clear();
-				invocations.clear();
-				_ = mem::replace(&mut event_seq, 0);
-				_ = mem::replace(&mut handler_seq, 0);
-
-				let start = services.runtime_context.clock.instant();
-				let mut test_txn = TestTransaction::new(
-					&mut *txn,
-					&mut events,
-					&mut invocations,
-					&mut event_seq,
-					&mut handler_seq,
-					SessionOp::Admin,
-					DenyDefault::new(true),
-				);
-				let (outcome, message) = run_single(
-					vm,
-					services,
-					&mut Transaction::Test(Box::new(test_txn.reborrow())),
-					&test.body,
-					None,
-				);
-				test_txn.restore();
-				let elapsed = start.elapsed();
-				let duration = Duration::from_nanoseconds(elapsed.as_nanos() as i64)?;
-
-				rows.push(vec![
-					Value::Utf8(test.name.clone()),
-					Value::Utf8(ns_name.clone()),
-					Value::Utf8(outcome),
-					Value::Duration(duration),
-					Value::Utf8(message),
-				]);
-			}
-			Some(source) => {
-				let cases_frame =
-					resolve_params(vm, services, &mut Transaction::Admin(&mut *txn), source)?;
-
-				let case_columns: Vec<_> = cases_frame.layout.user_columns().collect();
-				let col_names: Vec<String> = case_columns.iter().map(|c| c.name.clone()).collect();
-
-				let row_count = match case_columns.is_empty() {
-					true => 0,
-					false => cases_frame.rows.len(),
-				};
-
-				for row_idx in 0..row_count {
-					let row_values: Vec<Value> = case_columns
-						.iter()
-						.map(|c| cases_frame.rows[row_idx].value(c.slot))
-						.collect();
-					let row_label = format_row_label(&col_names, &row_values);
-
-					let mut named_vars = HashMap::new();
-					for (name, value) in col_names.iter().zip(row_values) {
-						named_vars.insert(name.clone(), value);
-					}
-
-					events.clear();
-					invocations.clear();
-					event_seq = 0;
-					handler_seq = 0;
-
-					let start = services.runtime_context.clock.instant();
-					let mut test_txn = TestTransaction::new(
-						&mut *txn,
-						&mut events,
-						&mut invocations,
-						&mut event_seq,
-						&mut handler_seq,
-						SessionOp::Admin,
-						DenyDefault::new(true),
-					);
-					let (outcome, message) = run_single(
-						vm,
-						services,
-						&mut Transaction::Test(Box::new(test_txn.reborrow())),
-						&test.body,
-						Some(&named_vars),
-					);
-					test_txn.restore();
-					let elapsed = start.elapsed();
-					let duration = Duration::from_nanoseconds(elapsed.as_nanos() as i64)?;
-
-					let display_name = format!("{} {}", test.name, row_label);
-
-					rows.push(vec![
-						Value::Utf8(display_name),
-						Value::Utf8(ns_name.clone()),
-						Value::Utf8(outcome),
-						Value::Duration(duration),
-						Value::Utf8(message),
-					]);
-				}
-			}
-		}
-	}
-
+fn report(rows: Vec<Vec<Value>>) -> Result<Variable, ValueError> {
 	match rows.is_empty() {
 		true => result_rows(&[], rows),
 		false => result_rows(&RESULT_COLUMNS, rows),

@@ -12,12 +12,13 @@ use std::{ops::Deref, sync::Arc};
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
-	execution::ExecutionResult, interface::catalog::policy::SessionOp, metrics::execution::ExecutionMetrics,
-};
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_core::metrics::execution::ExecutionMetrics;
+use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::compiler::CompilationResult;
+use reifydb_rql::compiler::{CompilationResult, Compiled, IncrementalCompilation};
+use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::transaction::{
 	RqlExecutor, Transaction, command::CommandTransaction, deny_default::DenyDefault, query::QueryTransaction,
 };
@@ -33,7 +34,9 @@ use crate::{
 		exec::ddl::ddl_requires_admin_txn,
 		executor::{
 			symbols::{populate_identity, populate_symbols},
-			units::{build_metrics, error_result, execute_compiled_units, select_frames},
+			units::{
+				build_metrics, error_result, execute_compiled_units, select_frames, unexecuted_result,
+			},
 		},
 		services::{EngineConfig, Services},
 	},
@@ -111,36 +114,62 @@ impl Executor {
 
 	#[instrument(name = "executor::rql", level = "debug", skip(self, tx, params), fields(rql = %rql))]
 	pub fn rql(&self, tx: &mut Transaction<'_>, rql: &str, params: Params) -> ExecutionResult {
-		let symbols = match self.setup_symbols(&params, tx) {
-			Ok(s) => s,
-			Err(e) => return error_result(e, ExecutionMetrics::default()),
+		let setup = self.setup_symbols(&params, tx);
+		let request = Query {
+			rql,
+			params,
 		};
+		match setup {
+			Ok(symbols) => self.compile_and_execute(tx, request, symbols),
+			Err(error) => unexecuted_result(error),
+		}
+	}
 
+	fn compile_and_execute(
+		&self,
+		tx: &mut Transaction<'_>,
+		request: Query<'_>,
+		symbols: SymbolTable,
+	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
-		let compiled_list = match self.compile_query(tx, rql) {
-			Ok(CompilationResult::Ready(compiled)) => compiled,
-			Ok(CompilationResult::Incremental(state)) => {
-				return match tx {
-					Transaction::Admin(txn) => {
-						self.execute_admin_incremental(txn, state, &params, symbols)
-					}
-					Transaction::Test(txn) => {
-						self.execute_test_incremental(txn, state, &params, symbols)
-					}
-					Transaction::Command(_) | Transaction::Query(_) => {
-						error_result(ddl_requires_admin_txn(), ExecutionMetrics::default())
-					}
-				};
-			}
-			Err(err) => return self.handle_rql_compile_error(tx, err, rql, params),
+		let compiled = self.compile_query(tx, request.rql);
+		let execution = Execution {
+			params: request.params,
+			symbols,
+			start_compile,
 		};
-		let compile_duration = Duration::from_std(start_compile.elapsed());
+		match compiled {
+			Ok(CompilationResult::Ready(units)) => self.execute_ready(tx, &units, execution),
+			Ok(CompilationResult::Incremental(state)) => self.execute_incremental(tx, state, execution),
+			Err(error) => self.handle_rql_compile_error(tx, error, request.rql, execution.params),
+		}
+	}
 
-		match execute_compiled_units(&self.0, tx, &compiled_list, &params, symbols, compile_duration) {
+	fn execute_ready(&self, tx: &mut Transaction<'_>, units: &[Compiled], execution: Execution) -> ExecutionResult {
+		let compile_duration = Duration::from_std(execution.start_compile.elapsed());
+		match execute_compiled_units(&self.0, tx, units, &execution.params, execution.symbols, compile_duration)
+		{
 			Ok((output, last, saw_output, _, metrics)) => {
 				select_frames(saw_output, output, last).into_result(build_metrics(metrics))
 			}
-			Err(f) => error_result(f.error, build_metrics(f.partial_metrics)),
+			Err(failure) => error_result(failure.error, build_metrics(failure.partial_metrics)),
+		}
+	}
+
+	fn execute_incremental(
+		&self,
+		tx: &mut Transaction<'_>,
+		state: IncrementalCompilation,
+		execution: Execution,
+	) -> ExecutionResult {
+		match tx {
+			Transaction::Admin(admin) => {
+				self.execute_admin_incremental(admin, state, &execution.params, execution.symbols)
+			}
+			Transaction::Test(test) => {
+				self.execute_test_incremental(test, state, &execution.params, execution.symbols)
+			}
+			Transaction::Command(_) | Transaction::Query(_) => unexecuted_result(ddl_requires_admin_txn()),
 		}
 	}
 
@@ -155,165 +184,87 @@ impl Executor {
 	) -> ExecutionResult {
 		#[cfg(not(reifydb_single_threaded))]
 		if let Ok(Some(frames)) = self.try_forward_remote_query(tx, &err, rql, params) {
-			return Emitted::forwarded(frames).into_result(ExecutionMetrics::default());
+			return forwarded_result(frames);
 		}
-		error_result(err, ExecutionMetrics::default())
+		unexecuted_result(err)
 	}
 
 	#[instrument(name = "executor::command", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
 	pub fn command(&self, txn: &mut CommandTransaction, cmd: Command<'_>) -> ExecutionResult {
-		let symbols = match self.setup_symbols(&cmd.params, &mut Transaction::Command(&mut *txn)) {
-			Ok(s) => s,
-			Err(e) => {
-				return ExecutionResult {
-					frames: vec![],
-					named_system_columns: vec![],
-					error: Some(e),
-					metrics: ExecutionMetrics::default(),
-				};
-			}
-		};
-
-		if let Err(e) = PolicyEvaluator::new(&self.0, &symbols).enforce_session_policy(
-			&mut Transaction::Command(&mut *txn),
-			SessionOp::Command,
-			DenyDefault::new(false),
-		) {
-			return ExecutionResult {
-				frames: vec![],
-				named_system_columns: vec![],
-				error: Some(e),
-				metrics: ExecutionMetrics::default(),
-			};
+		let mut transaction = Transaction::Command(txn);
+		let prepared = self.prepare(&mut transaction, &cmd.params, SessionOp::Command);
+		match prepared {
+			Ok(symbols) => self.compile_and_execute_command(&mut transaction, cmd, symbols),
+			Err(error) => unexecuted_result(error),
 		}
+	}
 
+	fn prepare(
+		&self,
+		tx: &mut Transaction<'_>,
+		params: &Params,
+		operation: SessionOp,
+	) -> Result<SymbolTable, ValueError> {
+		let symbols = self.setup_symbols(params, tx)?;
+		let evaluator = PolicyEvaluator::new(&self.0, &symbols);
+		let deny = DenyDefault::new(false);
+		evaluator.enforce_session_policy(tx, operation, deny)?;
+		Ok(symbols)
+	}
+
+	fn compile_and_execute_command(
+		&self,
+		tx: &mut Transaction<'_>,
+		cmd: Command<'_>,
+		symbols: SymbolTable,
+	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
-		let compiled = match self.compile_query(&mut Transaction::Command(txn), cmd.rql) {
-			Ok(CompilationResult::Ready(compiled)) => compiled,
-			Ok(CompilationResult::Incremental(_)) => {
-				return error_result(ddl_requires_admin_txn(), ExecutionMetrics::default());
-			}
-			Err(err) => {
-				#[cfg(not(reifydb_single_threaded))]
-				if self.0.remote_registry.is_some() && remote::is_remote_query(&err) {
-					return ExecutionResult {
-						frames: vec![],
-						named_system_columns: vec![],
-						error: Some(ValueError(Box::new(Diagnostic {
-							code: "REMOTE_002".to_string(),
-							message: "Write operations on remote namespaces are not supported"
-								.to_string(),
-							help: Some("Use the remote instance directly for write operations"
-								.to_string()),
-							..Default::default()
-						}))),
-						metrics: ExecutionMetrics::default(),
-					};
-				}
-				return ExecutionResult {
-					frames: vec![],
-					named_system_columns: vec![],
-					error: Some(err),
-					metrics: ExecutionMetrics::default(),
-				};
-			}
-		};
-		let compile_duration = Duration::from_std(start_compile.elapsed());
-
-		match execute_compiled_units(
-			&self.0,
-			&mut Transaction::Command(txn),
-			&compiled,
-			&cmd.params,
+		let compiled = self.compile_query(tx, cmd.rql);
+		let execution = Execution {
+			params: cmd.params,
 			symbols,
-			compile_duration,
-		) {
-			Ok((output, last, saw_output, _, metrics)) => {
-				select_frames(saw_output, output, last).into_result(build_metrics(metrics))
-			}
-			Err(f) => ExecutionResult {
-				frames: vec![],
-				named_system_columns: vec![],
-				error: Some(f.error),
-				metrics: build_metrics(f.partial_metrics),
-			},
+			start_compile,
+		};
+		match compiled {
+			Ok(CompilationResult::Ready(units)) => self.execute_ready(tx, &units, execution),
+			Ok(CompilationResult::Incremental(state)) => self.execute_incremental(tx, state, execution),
+			Err(error) => self.handle_command_compile_error(error),
 		}
+	}
+
+	fn handle_command_compile_error(&self, err: ValueError) -> ExecutionResult {
+		#[cfg(not(reifydb_single_threaded))]
+		if self.0.remote_registry.is_some() && remote::is_remote_query(&err) {
+			return unexecuted_result(ValueError(Box::new(Diagnostic {
+				code: "REMOTE_002".to_string(),
+				message: "Write operations on remote namespaces are not supported".to_string(),
+				help: Some("Use the remote instance directly for write operations".to_string()),
+				..Default::default()
+			})));
+		}
+		unexecuted_result(err)
 	}
 
 	#[instrument(name = "executor::query", level = "debug", skip(self, txn, qry), fields(rql = %qry.rql))]
 	pub fn query(&self, txn: &mut QueryTransaction, qry: Query<'_>) -> ExecutionResult {
-		let symbols = match self.setup_symbols(&qry.params, &mut Transaction::Query(&mut *txn)) {
-			Ok(s) => s,
-			Err(e) => {
-				return ExecutionResult {
-					frames: vec![],
-					named_system_columns: vec![],
-					error: Some(e),
-					metrics: ExecutionMetrics::default(),
-				};
-			}
-		};
-
-		if let Err(e) = PolicyEvaluator::new(&self.0, &symbols).enforce_session_policy(
-			&mut Transaction::Query(&mut *txn),
-			SessionOp::Query,
-			DenyDefault::new(false),
-		) {
-			return ExecutionResult {
-				frames: vec![],
-				named_system_columns: vec![],
-				error: Some(e),
-				metrics: ExecutionMetrics::default(),
-			};
-		}
-
-		let start_compile = self.0.runtime_context.clock.instant();
-		let compiled = match self.compile_query(&mut Transaction::Query(txn), qry.rql) {
-			Ok(CompilationResult::Ready(compiled)) => compiled,
-			Ok(CompilationResult::Incremental(_)) => {
-				return error_result(ddl_requires_admin_txn(), ExecutionMetrics::default());
-			}
-			Err(err) => {
-				#[cfg(not(reifydb_single_threaded))]
-				if let Ok(Some(frames)) = self.try_forward_remote_query(
-					&mut Transaction::Query(txn),
-					&err,
-					qry.rql,
-					qry.params,
-				) {
-					return Emitted::forwarded(frames).into_result(ExecutionMetrics::default());
-				}
-				return ExecutionResult {
-					frames: vec![],
-					named_system_columns: vec![],
-					error: Some(err),
-					metrics: ExecutionMetrics::default(),
-				};
-			}
-		};
-		let compile_duration = Duration::from_std(start_compile.elapsed());
-
-		let exec_result = execute_compiled_units(
-			&self.0,
-			&mut Transaction::Query(txn),
-			&compiled,
-			&qry.params,
-			symbols,
-			compile_duration,
-		);
-
-		match exec_result {
-			Ok((output, last, saw_output, _, metrics)) => {
-				select_frames(saw_output, output, last).into_result(build_metrics(metrics))
-			}
-			Err(f) => ExecutionResult {
-				frames: vec![],
-				named_system_columns: vec![],
-				error: Some(f.error),
-				metrics: build_metrics(f.partial_metrics),
-			},
+		let mut transaction = Transaction::Query(txn);
+		let prepared = self.prepare(&mut transaction, &qry.params, SessionOp::Query);
+		match prepared {
+			Ok(symbols) => self.compile_and_execute(&mut transaction, qry, symbols),
+			Err(error) => unexecuted_result(error),
 		}
 	}
+}
+
+struct Execution {
+	params: Params,
+	symbols: SymbolTable,
+	start_compile: Instant,
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn forwarded_result(frames: Vec<Frame>) -> ExecutionResult {
+	Emitted::forwarded(frames).into_result(ExecutionMetrics::default())
 }
 
 #[cfg(test)]

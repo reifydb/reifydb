@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod shape;
+
 use reifydb_codec::{
 	key::{encoded::EncodedKey, serializer::KeySerializer},
 	row::{
 		layout::{LayoutColumn, RowLayout},
-		view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
+		view::{OVERLAY_INLINE_CAP, Row, RowBase, RowSlot},
 	},
 };
 use reifydb_core::{
@@ -20,15 +22,14 @@ use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::{
-		Value,
-		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType},
-	},
+	value::{Value, value_type::ValueType},
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode, charge_query_memory_bytes};
+use crate::vm::volcano::{
+	join::common::shape::JoinSides,
+	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum JoinMode {
@@ -56,55 +57,6 @@ pub(crate) fn user_columns(layout: &RowLayout) -> Vec<&LayoutColumn> {
 	layout.columns().iter().filter(|column| !column.name.starts_with('#')).collect()
 }
 
-pub(crate) fn qualified_names(
-	left: &RowLayout,
-	right: &RowLayout,
-	alias: &Option<Fragment>,
-	excluded_right: &[usize],
-) -> Vec<String> {
-	let mut names: Vec<String> = user_columns(left).iter().map(|column| column.name.clone()).collect();
-	let alias_text = alias.as_ref().map(|alias| alias.text()).unwrap_or("other");
-	for (index, column) in user_columns(right).iter().enumerate() {
-		if excluded_right.contains(&index) {
-			continue;
-		}
-		let prefixed = format!("{}_{}", alias_text, column.name);
-		let mut name = prefixed.clone();
-		let mut counter = 2;
-		while names.contains(&name) {
-			name = format!("{}_{}", prefixed, counter);
-			counter += 1;
-		}
-		names.push(name);
-	}
-	names
-}
-
-fn extent(layout: &RowLayout) -> (usize, usize) {
-	layout.columns().iter().fold((0, 0), |(bases, overlay), column| match column.slot {
-		RowSlot::Base {
-			base,
-			..
-		}
-		| RowSlot::Header {
-			base,
-			..
-		} => (bases.max(usize::from(base) + 1), overlay),
-		RowSlot::Overlay(index) => (bases, overlay.max(usize::from(index) + 1)),
-	})
-}
-
-fn optional(field_type: &FieldType) -> FieldType {
-	FieldType {
-		optional: true,
-		..field_type.clone()
-	}
-}
-
-fn base_index(index: usize) -> Result<u8, ValueError> {
-	u8::try_from(index).map_err(|_| internal_error!("base {} is past what a row slot can name", index))
-}
-
 pub(crate) struct JoinShape {
 	layout: RowLayout,
 	condition: RowLayout,
@@ -126,124 +78,14 @@ impl JoinShape {
 		excluded_right: &[usize],
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
-		let (left_bases, left_overlay) = extent(left);
-		let (right_bases, right_overlay) = extent(right);
-		let right_user = user_columns(right);
-		let shift = |slot: RowSlot, position: usize| -> Result<RowSlot, ValueError> {
-			Ok(match (mode, slot) {
-				(JoinMode::Left, _) => {
-					RowSlot::Overlay(RowOverlayIndex::try_from(left_overlay + position)?)
-				}
-				(
-					JoinMode::Inner,
-					RowSlot::Base {
-						base,
-						index,
-					},
-				) => RowSlot::Base {
-					base: base_index(left_bases + usize::from(base))?,
-					index,
-				},
-				(
-					JoinMode::Inner,
-					RowSlot::Header {
-						base,
-						value,
-					},
-				) => RowSlot::Header {
-					base: base_index(left_bases + usize::from(base))?,
-					value,
-				},
-				(JoinMode::Inner, RowSlot::Overlay(index)) => {
-					RowSlot::Overlay(RowOverlayIndex::try_from(left_overlay + usize::from(index))?)
-				}
-			})
-		};
-
-		let names = qualified_names(left, right, alias, excluded_right);
-		let mut columns = Vec::with_capacity(names.len() + 2);
-		let mut condition = Vec::new();
-		for column in user_columns(left) {
-			columns.push(LayoutColumn {
-				name: names[columns.len()].clone(),
-				field_type: column.field_type.clone(),
-				slot: column.slot,
-			});
-			condition.push(column.clone());
-		}
-		for (position, column) in right_user.iter().enumerate() {
-			let slot = shift(column.slot, position)?;
-			condition.push(LayoutColumn {
-				name: match alias {
-					Some(alias) => format!("{}.{}", alias.text(), column.name),
-					None => column.name.clone(),
-				},
-				field_type: column.field_type.clone(),
-				slot,
-			});
-			if excluded_right.contains(&position) {
-				continue;
-			}
-			columns.push(LayoutColumn {
-				name: names[columns.len()].clone(),
-				field_type: match mode {
-					JoinMode::Inner => column.field_type.clone(),
-					JoinMode::Left => optional(&column.field_type),
-				},
-				slot,
-			});
-		}
-
-		let right_values = match mode {
-			JoinMode::Inner => Vec::new(),
-			JoinMode::Left => right_user
-				.iter()
-				.map(|column| (column.slot, column.field_type.value_type.clone()))
-				.collect(),
-		};
-		let mut next_overlay = left_overlay
-			+ match mode {
-				JoinMode::Inner => right_overlay,
-				JoinMode::Left => right_values.len(),
-			};
-
-		let left_time = left.position(SystemColumn::Time.name()).map(|index| &left.columns()[index]);
-		let right_time = right.position(SystemColumn::Time.name()).map(|index| right.columns()[index].slot);
-		let times = match (left_time, right_time) {
-			(Some(left_time), Some(right_time)) => Some((left_time.slot, right_time)),
-			_ => None,
-		};
-		let row_numbers = left.position(SystemColumn::RowNumbers.name()).is_some();
-		for column in left.columns().iter().filter(|column| column.name.starts_with('#')) {
-			let is_row_number = column.name == SystemColumn::RowNumbers.name();
-			let is_merged_time = times.is_some() && column.name == SystemColumn::Time.name();
-			if !is_row_number && !is_merged_time {
-				columns.push(column.clone());
-				continue;
-			}
-			columns.push(LayoutColumn {
-				name: column.name.clone(),
-				field_type: column.field_type.clone(),
-				slot: RowSlot::Overlay(RowOverlayIndex::try_from(next_overlay)?),
-			});
-			next_overlay += 1;
-		}
-
-		Ok(Self {
-			layout: RowLayout::new(columns),
-			condition: RowLayout::new(condition),
+		JoinSides {
+			left,
+			right,
+			alias,
+			excluded_right,
 			mode,
-			left_bases,
-			left_overlay,
-			right_bases: match mode {
-				JoinMode::Inner => right_bases,
-				JoinMode::Left => 0,
-			},
-			right_overlay,
-			right_values,
-			row_numbers,
-			times,
-		})
+		}
+		.bind()
 	}
 
 	pub(crate) fn layout(&self) -> &RowLayout {
@@ -372,11 +214,9 @@ pub(crate) struct JoinKey {
 impl JoinKey {
 	pub(crate) fn new(layout: &RowLayout, indices: &[usize]) -> Self {
 		let user = user_columns(layout);
+		let slots = key_slots(&user, indices);
 		Self {
-			slots: indices
-				.iter()
-				.map(|&index| (user[index].slot, user[index].field_type.value_type.clone()))
-				.collect(),
+			slots,
 		}
 	}
 
@@ -392,12 +232,30 @@ impl JoinKey {
 	}
 }
 
+fn key_slots(user: &[&LayoutColumn], indices: &[usize]) -> Vec<(RowSlot, ValueType)> {
+	indices.iter().map(|&index| (user[index].slot, user[index].field_type.value_type.clone())).collect()
+}
+
+pub(crate) fn split_bound<T>(bound: Result<T, ValueError>) -> (Option<T>, Option<ValueError>) {
+	match bound {
+		Ok(keys) => (Some(keys), None),
+		Err(error) => (None, Some(error)),
+	}
+}
+
 pub(crate) fn ensure_join_keyable(
 	layout: &RowLayout,
 	key_indices: &[usize],
 	fragment: impl Fn(usize) -> Fragment,
 ) -> Result<(), ValueError> {
 	let user = user_columns(layout);
+	refuse_unkeyable(&user, key_indices, fragment)
+}
+
+fn refuse_unkeyable<F>(user: &[&LayoutColumn], key_indices: &[usize], fragment: F) -> Result<(), ValueError>
+where
+	F: Fn(usize) -> Fragment,
+{
 	for (key, &index) in key_indices.iter().enumerate() {
 		let ty = user[index].field_type.value_type.clone();
 		if matches!(
@@ -421,9 +279,20 @@ pub(crate) fn ensure_join_key_types(
 ) -> Result<(), ValueError> {
 	let left_user = user_columns(left);
 	let right_user = user_columns(right);
-	for (key, (&left_index, &right_index)) in left_indices.iter().zip(right_indices.iter()).enumerate() {
-		let left_ty = &left_user[left_index].field_type.value_type;
-		let right_ty = &right_user[right_index].field_type.value_type;
+	let left_types = key_types(&left_user, left_indices);
+	let right_types = key_types(&right_user, right_indices);
+	refuse_mismatch(&left_types, &right_types, fragment)
+}
+
+fn key_types<'a>(user: &[&'a LayoutColumn], indices: &[usize]) -> Vec<&'a ValueType> {
+	indices.iter().map(|&index| &user[index].field_type.value_type).collect()
+}
+
+fn refuse_mismatch<F>(left_types: &[&ValueType], right_types: &[&ValueType], fragment: F) -> Result<(), ValueError>
+where
+	F: Fn(usize) -> Fragment,
+{
+	for (key, (&left_ty, &right_ty)) in left_types.iter().zip(right_types).enumerate() {
 		if common_key_type(left_ty, right_ty).is_none() {
 			return Err(error!(operation::join_key_type_mismatch(
 				fragment(key),

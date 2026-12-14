@@ -84,6 +84,37 @@ impl RowRangeScanNode {
 
 		Ok(found)
 	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted && self.current_row <= self.end
+	}
+
+	fn load_batch(&mut self, rx: &mut Transaction<'_>) -> Result<(), ValueError> {
+		let object_id = get_object_id(&self.source)?;
+		let batch_end = self.next_batch_end();
+		let found = self.fetch_batch(rx, object_id, self.current_row, batch_end)?;
+		self.advance_past(batch_end);
+		self.store_rows(rx, found)
+	}
+
+	fn next_batch_end(&self) -> u64 {
+		let batch_size = self.context.batch_size as usize;
+		self.current_row.saturating_add(batch_size as u64 - 1).min(self.end)
+	}
+
+	fn advance_past(&mut self, batch_end: u64) {
+		match batch_end.checked_add(1) {
+			Some(next_row) if next_row <= self.end => self.current_row = next_row,
+			_ => self.exhausted = true,
+		}
+	}
+
+	fn store_rows(&mut self, rx: &mut Transaction<'_>, found: Vec<Fetched>) -> Result<(), ValueError> {
+		if !found.is_empty() {
+			self.ready = self.stored.rows(rx, &self.context, found)?;
+		}
+		Ok(())
+	}
 }
 
 impl QueryNode for RowRangeScanNode {
@@ -93,28 +124,10 @@ impl QueryNode for RowRangeScanNode {
 
 	#[instrument(name = "volcano::scan::range::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.exhausted || self.current_row > self.end {
-				return Ok(None);
-			}
-
-			let batch_size = self.context.batch_size as usize;
-			let object_id = get_object_id(&self.source)?;
-
-			let batch_end = self.current_row.saturating_add(batch_size as u64 - 1).min(self.end);
-			let found = self.fetch_batch(rx, object_id, self.current_row, batch_end)?;
-
-			match batch_end.checked_add(1) {
-				Some(next_row) if next_row <= self.end => self.current_row = next_row,
-				_ => self.exhausted = true,
-			}
-
-			if !found.is_empty() {
-				self.ready = self.stored.rows(rx, &self.context, found)?;
-			}
+		while self.needs_batch() {
+			self.load_batch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }

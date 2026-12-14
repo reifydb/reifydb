@@ -40,7 +40,8 @@ impl<'a> Vm<'a> {
 		reject_query_txn(tx)?;
 		let mut txn = tx.reborrow();
 		load_flow_diff_need(&services.catalog, &mut txn)?;
-		let result = handler(services, &mut txn, params.clone(), &self.symbols, self.identity)?;
+		let params = params.clone();
+		let result = handler(services, &mut txn, params, &self.symbols, self.identity)?;
 		sync_transactional_views(services, txn)?;
 		self.stack.push(result);
 		Ok(())

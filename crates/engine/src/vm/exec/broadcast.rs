@@ -34,12 +34,14 @@ impl<'a> Vm<'a> {
 	pub(crate) fn exec_binary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
 		let right = self.pop_operand()?;
 		let left = self.pop_operand()?;
-		self.exec_bound_op(op, vec![left, right], statement)
+		let operands = vec![left, right];
+		self.exec_bound_op(op, operands, statement)
 	}
 
 	pub(crate) fn exec_unary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
 		let operand = self.pop_operand()?;
-		self.exec_bound_op(op, vec![operand], statement)
+		let operands = vec![operand];
+		self.exec_bound_op(op, operands, statement)
 	}
 
 	pub(crate) fn exec_bound_op(

@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, slice};
 
-use reifydb_catalog::error::CatalogObjectKind;
+use reifydb_catalog::{catalog::table::TableColumnToCreate, error::CatalogObjectKind};
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
@@ -31,6 +31,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::Constraint,
+		partition::Partition,
 		row_number::RowNumber,
 		value_type::{ValueType, interned::TypeRef},
 	},
@@ -54,6 +55,7 @@ use crate::{
 	},
 };
 
+const PARTITION_PAGE: usize = 1024;
 const RESHAPE_PAGE: usize = 1024;
 
 pub(crate) fn execute_alter_table(
@@ -61,169 +63,285 @@ pub(crate) fn execute_alter_table(
 	txn: &mut AdminTransaction,
 	plan: AlterTableNode,
 ) -> Result<Variable, ValueError> {
-	let namespace_id = plan.namespace.def().id();
-	let namespace_name = plan.namespace.name().to_string();
-	let table_name = plan.table.text().to_string();
-
-	let table =
-		services.catalog.get_table_by_name(&mut Transaction::Admin(txn), namespace_id, plan.table.clone())?;
-
-	let (operation, details) = match plan.action {
-		AlterTableAction::AddColumn {
-			column,
-		} => {
-			let col_name = column.name.text().to_string();
-			services.catalog.add_table_column(txn, table.id, column, &namespace_name)?;
-			("ADD COLUMN", Value::Utf8(col_name))
-		}
-		AlterTableAction::DropColumn {
-			column,
-		} => {
-			let col_name = column.text().to_string();
-			refuse_if_column_in_use(services, txn, &table, &namespace_name, &column)?;
-			let post = services.catalog.drop_table_column(txn, table.id, column.text(), &namespace_name)?;
-			reshape_rows(services, txn, &table, &post)?;
-			("DROP COLUMN", Value::Utf8(col_name))
-		}
-		AlterTableAction::RenameColumn {
-			old_name,
-			new_name,
-		} => {
-			let detail = format!("{} -> {}", old_name.text(), new_name.text());
-			services.catalog.rename_table_column(
-				txn,
-				table.id,
-				old_name.text(),
-				new_name.text(),
-				&namespace_name,
-			)?;
-			("RENAME COLUMN", Value::Utf8(detail))
-		}
-		AlterTableAction::DropPartition {
-			values,
-			remove_registry,
-		} => {
-			if table.partition_by.is_empty() {
-				return Err(internal_error!("table {} is not partitioned", table_name));
-			}
-
-			let mut part_values = Vec::with_capacity(table.partition_by.len());
-			let mut interned = true;
-			for col_name in &table.partition_by {
-				let Some((_, text)) = values.iter().find(|(c, _)| c == col_name) else {
-					return Err(internal_error!(
-						"DROP PARTITION must bind partition column {}",
-						col_name
-					));
-				};
-				let is_utf8 = table
-					.columns
-					.iter()
-					.find(|c| &c.name == col_name)
-					.map(|c| c.constraint.get_type()) == Some(ValueType::Utf8);
-				if !is_utf8 {
-					return Err(internal_error!(
-						"DROP PARTITION currently supports only Utf8 partition columns (column {})",
-						col_name
-					));
-				}
-				let value = Value::Utf8(text.clone());
-				match table.columns.iter().find(|c| &c.name == col_name).and_then(|c| c.dictionary_id) {
-					Some(dict_id) => {
-						let dictionary = services
-							.catalog
-							.find_dictionary(&mut Transaction::Admin(txn), dict_id)?
-							.ok_or_else(|| {
-								internal_error!(
-									"Dictionary {:?} not found for column {}",
-									dict_id,
-									col_name
-								)
-							})?;
-						match txn
-							.find_in_dictionary(&dictionary, slice::from_ref(&value))?
-							.remove(0)
-						{
-							Some(entry_id) => {
-								part_values.push(entry_id.to_value(TypeRef::UTF8))
-							}
-							None => interned = false,
-						}
-					}
-					None => part_values.push(value),
-				}
-			}
-
-			let partition =
-				interned.then(|| partition_of(&table.columns, &table.partition_by, &part_values));
-			let object = ObjectId::Table(table.id);
-
-			let mut ids: Vec<RowNumber> = Vec::new();
-			let mut rows: Vec<EncodedBytes> = Vec::new();
-			let mut last_key: Option<TaggedKey> = None;
-			while let Some(partition) = partition {
-				let batch: Vec<_> = txn
-					.range(
-						PartitionedRowKey::partition_scan_range(
-							table.id,
-							partition,
-							last_key.as_ref(),
-						),
-						RangeScope::All,
-						1024,
-					)?
-					.collect::<Result<Vec<_>, ValueError>>()?;
-				if batch.is_empty() {
-					break;
-				}
-				let n = batch.len();
-				for entry in batch {
-					if let TaggedKey::PartitionedRow(pk) = &entry.key {
-						ids.push(pk.row);
-						rows.push(entry.bytes.clone());
-					}
-					last_key = Some(entry.key.clone());
-				}
-				if n < 1024 {
-					break;
-				}
-			}
-
-			let dropped = ids.len() as u64;
-			if let Some(partition) = partition
-				&& !ids.is_empty()
-			{
-				let mut tx = Transaction::Admin(txn);
-				if let Some(pk) = get_primary_key(&services.catalog, &mut tx, &table)? {
-					let mut index = PrimaryKeyIndex::new(&pk);
-					for row in &rows {
-						index.remove(&services.catalog, &mut tx, &table, row)?;
-					}
-					index.write(&mut tx)?;
-				}
-				let partitions = vec![partition; ids.len()];
-				txn.remove_from_table(&services.catalog, &table, &ids, &partitions, &rows)?;
-			}
-			if remove_registry {
-				if let Some(partition) = partition {
-					txn.remove(vec![(PartitionKey::new(object, partition).into(), None)])?;
-				}
-				("DROP PARTITION", Value::Uint64(dropped))
-			} else {
-				("TRUNCATE PARTITION", Value::Uint64(dropped))
-			}
-		}
+	let table = read_altered_table(services, txn, &plan)?;
+	let namespace = plan.namespace.name();
+	let name = plan.table.text();
+	let alteration = TableAlteration {
+		services,
+		namespace,
+		name,
+		table: &table,
 	};
+	let outcome = alteration.apply(txn, plan.action)?;
+	build_altered_result(namespace, name, outcome)
+}
 
+fn read_altered_table(
+	services: &Services,
+	transaction: &mut AdminTransaction,
+	plan: &AlterTableNode,
+) -> Result<Table, ValueError> {
+	services.catalog.get_table_by_name(
+		&mut Transaction::Admin(transaction),
+		plan.namespace.def().id(),
+		plan.table.clone(),
+	)
+}
+
+fn build_altered_result(namespace: &str, table: &str, outcome: Outcome) -> Result<Variable, ValueError> {
+	let (operation, details) = outcome;
 	result_rows(
 		&["operation", "namespace", "table", "details"],
 		vec![vec![
 			Value::Utf8(operation.to_string()),
-			Value::Utf8(namespace_name),
-			Value::Utf8(table_name),
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(table.to_string()),
 			details,
 		]],
 	)
+}
+
+type Outcome = (&'static str, Value);
+
+struct TableAlteration<'a> {
+	services: &'a Services,
+	namespace: &'a str,
+	name: &'a str,
+	table: &'a Table,
+}
+
+impl TableAlteration<'_> {
+	fn apply(&self, transaction: &mut AdminTransaction, action: AlterTableAction) -> Result<Outcome, ValueError> {
+		match action {
+			AlterTableAction::AddColumn {
+				column,
+			} => self.add_column(transaction, column),
+			AlterTableAction::DropColumn {
+				column,
+			} => self.drop_column(transaction, &column),
+			AlterTableAction::RenameColumn {
+				old_name,
+				new_name,
+			} => self.rename_column(transaction, &old_name, &new_name),
+			AlterTableAction::DropPartition {
+				values,
+				remove_registry: true,
+			} => self.drop_partition(transaction, &values),
+			AlterTableAction::DropPartition {
+				values,
+				remove_registry: false,
+			} => self.truncate_partition(transaction, &values),
+		}
+	}
+
+	fn add_column(
+		&self,
+		transaction: &mut AdminTransaction,
+		column: TableColumnToCreate,
+	) -> Result<Outcome, ValueError> {
+		let name = column.name.text().to_string();
+		self.services.catalog.add_table_column(transaction, self.table.id, column, self.namespace)?;
+		Ok(("ADD COLUMN", Value::Utf8(name)))
+	}
+
+	fn drop_column(&self, transaction: &mut AdminTransaction, column: &Fragment) -> Result<Outcome, ValueError> {
+		refuse_if_column_in_use(self.services, transaction, self.table, self.namespace, column)?;
+		let name = column.text();
+		let post = self.services.catalog.drop_table_column(transaction, self.table.id, name, self.namespace)?;
+		reshape_rows(self.services, transaction, self.table, &post)?;
+		let dropped = name.to_string();
+		let details = Value::Utf8(dropped);
+		Ok(("DROP COLUMN", details))
+	}
+
+	fn rename_column(
+		&self,
+		transaction: &mut AdminTransaction,
+		old_name: &Fragment,
+		new_name: &Fragment,
+	) -> Result<Outcome, ValueError> {
+		self.services.catalog.rename_table_column(
+			transaction,
+			self.table.id,
+			old_name.text(),
+			new_name.text(),
+			self.namespace,
+		)?;
+		Ok(("RENAME COLUMN", Value::Utf8(format!("{} -> {}", old_name.text(), new_name.text()))))
+	}
+
+	fn drop_partition(
+		&self,
+		transaction: &mut AdminTransaction,
+		values: &[(String, String)],
+	) -> Result<Outcome, ValueError> {
+		let partition = self.resolve_partition(transaction, values)?;
+		let dropped = self.remove_partition_rows(transaction, partition)?;
+		self.remove_partition_registry(transaction, partition)?;
+		let details = Value::Uint64(dropped);
+		Ok(("DROP PARTITION", details))
+	}
+
+	fn truncate_partition(
+		&self,
+		transaction: &mut AdminTransaction,
+		values: &[(String, String)],
+	) -> Result<Outcome, ValueError> {
+		let partition = self.resolve_partition(transaction, values)?;
+		let dropped = self.remove_partition_rows(transaction, partition)?;
+		let details = Value::Uint64(dropped);
+		Ok(("TRUNCATE PARTITION", details))
+	}
+
+	fn resolve_partition(
+		&self,
+		transaction: &mut AdminTransaction,
+		values: &[(String, String)],
+	) -> Result<Option<Partition>, ValueError> {
+		let table = self.table;
+		if table.partition_by.is_empty() {
+			return Err(internal_error!("table {} is not partitioned", self.name));
+		}
+		let bound = BoundPartition {
+			services: self.services,
+			table,
+			values,
+		};
+		let mut part_values = Vec::with_capacity(table.partition_by.len());
+		let mut interned = true;
+		for name in &table.partition_by {
+			match bound.resolve_column(transaction, name)? {
+				Some(value) => part_values.push(value),
+				None => interned = false,
+			}
+		}
+		Ok(interned.then(|| partition_of(&table.columns, &table.partition_by, &part_values)))
+	}
+
+	fn remove_partition_rows(
+		&self,
+		transaction: &mut AdminTransaction,
+		partition: Option<Partition>,
+	) -> Result<u64, ValueError> {
+		let Some(partition) = partition else {
+			return Ok(0);
+		};
+		let scanned = self.scan_partition(transaction, partition)?;
+		if scanned.ids.is_empty() {
+			return Ok(0);
+		}
+		self.unindex_rows(transaction, &scanned.rows)?;
+		let partitions = vec![partition; scanned.ids.len()];
+		transaction.remove_from_table(
+			&self.services.catalog,
+			self.table,
+			&scanned.ids,
+			&partitions,
+			&scanned.rows,
+		)?;
+		let dropped = scanned.count();
+		Ok(dropped)
+	}
+
+	fn scan_partition(
+		&self,
+		transaction: &mut AdminTransaction,
+		partition: Partition,
+	) -> Result<ScannedRows, ValueError> {
+		let mut scanned = ScannedRows::default();
+		let mut last_key: Option<TaggedKey> = None;
+		loop {
+			let range =
+				PartitionedRowKey::partition_scan_range(self.table.id, partition, last_key.as_ref());
+			let batch: Vec<_> = transaction
+				.range(range, RangeScope::All, PARTITION_PAGE)?
+				.collect::<Result<Vec<_>, ValueError>>()?;
+			let exhausted = batch.len() < PARTITION_PAGE;
+			for entry in batch {
+				if let TaggedKey::PartitionedRow(key) = &entry.key {
+					scanned.ids.push(key.row);
+					scanned.rows.push(entry.bytes.clone());
+				}
+				last_key = Some(entry.key.clone());
+			}
+			if exhausted {
+				break;
+			}
+		}
+		Ok(scanned)
+	}
+
+	fn unindex_rows(&self, transaction: &mut AdminTransaction, rows: &[EncodedBytes]) -> Result<(), ValueError> {
+		let catalog = &self.services.catalog;
+		let mut transaction = Transaction::Admin(transaction);
+		let Some(primary_key) = get_primary_key(catalog, &mut transaction, self.table)? else {
+			return Ok(());
+		};
+		let mut index = PrimaryKeyIndex::new(&primary_key);
+		for row in rows {
+			index.remove(catalog, &mut transaction, self.table, row)?;
+		}
+		index.write(&mut transaction)
+	}
+
+	fn remove_partition_registry(
+		&self,
+		transaction: &mut AdminTransaction,
+		partition: Option<Partition>,
+	) -> Result<(), ValueError> {
+		let Some(partition) = partition else {
+			return Ok(());
+		};
+		let object = ObjectId::Table(self.table.id);
+		transaction.remove(vec![(PartitionKey::new(object, partition).into(), None)])
+	}
+}
+
+struct BoundPartition<'a> {
+	services: &'a Services,
+	table: &'a Table,
+	values: &'a [(String, String)],
+}
+
+impl BoundPartition<'_> {
+	fn resolve_column(&self, transaction: &mut AdminTransaction, name: &str) -> Result<Option<Value>, ValueError> {
+		let Some((_, text)) = self.values.iter().find(|(bound, _)| bound == name) else {
+			return Err(internal_error!("DROP PARTITION must bind partition column {}", name));
+		};
+		let column = self.table.columns.iter().find(|column| column.name == name);
+		let is_utf8 = column.map(|column| column.constraint.get_type()) == Some(ValueType::Utf8);
+		if !is_utf8 {
+			return Err(internal_error!(
+				"DROP PARTITION currently supports only Utf8 partition columns (column {})",
+				name
+			));
+		}
+		let value = Value::Utf8(text.clone());
+		let Some(dictionary_id) = column.and_then(|column| column.dictionary_id) else {
+			return Ok(Some(value));
+		};
+		let dictionary = self
+			.services
+			.catalog
+			.find_dictionary(&mut Transaction::Admin(transaction), dictionary_id)?
+			.ok_or_else(|| {
+				internal_error!("Dictionary {:?} not found for column {}", dictionary_id, name)
+			})?;
+		let entry = transaction.find_in_dictionary(&dictionary, slice::from_ref(&value))?.remove(0);
+		Ok(entry.map(|entry_id| entry_id.to_value(TypeRef::UTF8)))
+	}
+}
+
+#[derive(Default)]
+struct ScannedRows {
+	ids: Vec<RowNumber>,
+	rows: Vec<EncodedBytes>,
+}
+
+impl ScannedRows {
+	fn count(&self) -> u64 {
+		self.ids.len() as u64
+	}
 }
 
 fn find_column_readers(
@@ -257,33 +375,56 @@ fn refuse_if_column_in_use(
 	column: &Fragment,
 ) -> Result<(), ValueError> {
 	let name = column.text();
-	let Some(dropped) = table.columns.iter().find(|existing| existing.name == name) else {
+	let Some(dropped) = find_column(table, name) else {
 		return Ok(());
 	};
-	let mut dependents = Vec::new();
-	if table.partition_by.iter().any(|partition| partition == name) {
-		dependents.push("the partition of its table".to_string());
+	let mut dependents = list_table_uses(services, txn, table, dropped)?;
+	let relationships = list_column_relationships(services, txn, dropped)?;
+	dependents.extend(relationships);
+	let readers = find_column_readers(services, txn, table, dropped)?;
+	dependents.extend(readers);
+	let column_name = Some(column);
+	let target = Target {
+		kind: CatalogObjectKind::Column,
+		namespace: namespace_name,
+		name: column_name,
+		fragment: column,
+	};
+	refuse_if_in_use(target, dependents)
+}
+
+fn find_column<'a>(table: &'a Table, name: &str) -> Option<&'a Column> {
+	table.columns.iter().find(|existing| existing.name == name)
+}
+
+fn list_table_uses(
+	services: &Services,
+	transaction: &mut AdminTransaction,
+	table: &Table,
+	dropped: &Column,
+) -> Result<Vec<String>, ValueError> {
+	let mut uses = Vec::new();
+	if table.partition_by.contains(&dropped.name) {
+		uses.push("the partition of its table".to_string());
 	}
-	let primary_key = services.catalog.find_primary_key(&mut Transaction::Admin(&mut *txn), table.id)?;
+	let primary_key = services.catalog.find_primary_key(&mut Transaction::Admin(transaction), table.id)?;
 	if primary_key.is_some_and(|key| key.columns.iter().any(|member| member.id == dropped.id)) {
-		dependents.push("the primary key of its table".to_string());
+		uses.push("the primary key of its table".to_string());
 	}
-	if table.time.ts() == Some(name) {
-		dependents.push("the event time of its table".to_string());
+	if table.time.ts() == Some(dropped.name.as_str()) {
+		uses.push("the event time of its table".to_string());
 	}
-	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
+	Ok(uses)
+}
+
+fn list_column_relationships(
+	services: &Services,
+	transaction: &mut AdminTransaction,
+	dropped: &Column,
+) -> Result<Vec<String>, ValueError> {
+	find_relationship_dependents(&services.catalog, transaction, |relationship| {
 		relationship.joins_column(dropped.id)
-	})?);
-	dependents.extend(find_column_readers(services, txn, table, dropped)?);
-	refuse_if_in_use(
-		Target {
-			kind: CatalogObjectKind::Column,
-			namespace: namespace_name,
-			name: Some(column),
-			fragment: column,
-		},
-		dependents,
-	)
+	})
 }
 
 fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, post: &Table) -> Result<(), ValueError> {

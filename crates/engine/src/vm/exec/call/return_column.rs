@@ -16,16 +16,6 @@ use reifydb_value::{
 
 use crate::error::EngineError;
 
-fn return_type_mismatch(err: ValueError, declared: ValueType, name: &str, fragment: &Fragment) -> ValueError {
-	EngineError::ReturnTypeMismatch {
-		name: name.to_string(),
-		declared,
-		fragment: fragment.clone(),
-		cause: Box::new(err.diagnostic()),
-	}
-	.into()
-}
-
 pub(crate) fn cast_value_to_parameter_type(
 	ctx: impl Convert + Copy,
 	parameter: &FunctionParameter,
@@ -55,8 +45,15 @@ pub(crate) fn declared_return_value(
 	fragment: &Fragment,
 ) -> Result<Value, ValueError> {
 	let target = declared.get_type();
-	cast_scalar(ctx, value, target.clone(), fragment)
-		.map_err(|err| return_type_mismatch(err, target, name, fragment))
+	cast_scalar(ctx, value, target.clone(), fragment).map_err(|error| {
+		EngineError::ReturnTypeMismatch {
+			name: name.to_string(),
+			declared: target,
+			fragment: fragment.clone(),
+			cause: Box::new(error.diagnostic()),
+		}
+		.into()
+	})
 }
 
 pub(crate) fn check_arity(

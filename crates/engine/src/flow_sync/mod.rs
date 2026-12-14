@@ -74,22 +74,44 @@ pub(crate) fn load_flow_diff_need(catalog: &Catalog, tx: &mut Transaction<'_>) -
 	Ok(())
 }
 
+struct ViewBackfill<'a> {
+	services: &'a Arc<Services>,
+	flow: &'a FlowDag,
+	nodes: Vec<(OperatorId, Node)>,
+}
+
+impl ViewBackfill<'_> {
+	fn feed(&mut self, tx: Transaction<'_>, change: Change) -> Result<(), ValueError> {
+		let mut transaction = FlowTransaction {
+			tx,
+			catalog: &self.services.catalog,
+			runtime_context: &self.services.runtime_context,
+		};
+		#[cfg(feature = "testing")]
+		if let Some(InstalledHooks(hooks)) = self.services.ioc.try_resolve::<InstalledHooks>() {
+			return run_flow(&mut TestingTxn::over(transaction, hooks), self.flow, &mut self.nodes, change);
+		}
+		run_flow(&mut transaction, self.flow, &mut self.nodes, change)
+	}
+}
+
 pub(crate) fn backfill_transactional_view(
 	services: &Arc<Services>,
 	mut tx: Transaction<'_>,
 	view: ViewId,
 ) -> Result<(), ValueError> {
 	let flow = view_flow(&services.catalog, &mut tx, view)?;
-	let mut nodes = build_flow(services, tx.reborrow(), &flow)?;
-	backfill::run(
+	let reading = tx.reborrow();
+	let nodes = build_flow(services, reading, &flow)?;
+	let mut backfill = ViewBackfill {
 		services,
-		tx.reborrow(),
-		&flow_sources(&flow),
-		query_batch_size(services)?,
-		|scan, change, _| feed_flow(services, scan.transaction().reborrow(), &flow, &mut nodes, change),
-	)?;
-	let end = tx.flow_entries_from(0).len();
-	tx.set_flow_cursor(end);
+		flow: &flow,
+		nodes,
+	};
+	let batch_size = query_batch_size(services)?;
+	let scanning = tx.reborrow();
+	feed_sources(&mut backfill, scanning, batch_size)?;
+	skip_tracked_entries(&mut tx);
 	Ok(())
 }
 
@@ -107,6 +129,21 @@ fn query_batch_size(services: &Services) -> Result<NonZeroU64, ValueError> {
 	}
 }
 
+fn feed_sources(
+	backfill: &mut ViewBackfill<'_>,
+	tx: Transaction<'_>,
+	batch_size: NonZeroU64,
+) -> Result<(), ValueError> {
+	backfill::run(backfill.services, tx, &flow_sources(backfill.flow), batch_size, |scan, change, _| {
+		backfill.feed(scan.transaction().reborrow(), change)
+	})
+}
+
+fn skip_tracked_entries(tx: &mut Transaction<'_>) {
+	let end = tx.flow_entries_from(0).len();
+	tx.set_flow_cursor(end);
+}
+
 fn build_flow(services: &Services, tx: Transaction<'_>, flow: &FlowDag) -> Result<Vec<(OperatorId, Node)>, ValueError> {
 	let mut txn = FlowTransaction {
 		tx,
@@ -118,25 +155,6 @@ fn build_flow(services: &Services, tx: Transaction<'_>, flow: &FlowDag) -> Resul
 		return build(&mut TestingTxn::over(txn, hooks), flow, &services.routines, &services.runtime_context);
 	}
 	build(&mut txn, flow, &services.routines, &services.runtime_context)
-}
-
-fn feed_flow(
-	services: &Services,
-	tx: Transaction<'_>,
-	flow: &FlowDag,
-	nodes: &mut [(OperatorId, Node)],
-	change: Change,
-) -> Result<(), ValueError> {
-	let mut txn = FlowTransaction {
-		tx,
-		catalog: &services.catalog,
-		runtime_context: &services.runtime_context,
-	};
-	#[cfg(feature = "testing")]
-	if let Some(InstalledHooks(hooks)) = services.ioc.try_resolve::<InstalledHooks>() {
-		return run_flow(&mut TestingTxn::over(txn, hooks), flow, nodes, change);
-	}
-	run_flow(&mut txn, flow, nodes, change)
 }
 
 pub(crate) struct FlowTransaction<'a> {

@@ -60,8 +60,12 @@ pub fn run<'a>(
 	batch_size: NonZeroU64,
 	consume: impl FnMut(&mut TransactionScan<'a>, Change, &RowLayout) -> Result<(), ValueError>,
 ) -> Result<(), ValueError> {
-	let sources = sources.iter().map(|&source| (source, ScanPartitions::All)).collect();
+	let sources = whole_sources(sources);
 	run_partitioned(services, tx, &sources, batch_size, consume)
+}
+
+fn whole_sources(sources: &BTreeSet<ObjectId>) -> BTreeMap<ObjectId, ScanPartitions> {
+	sources.iter().map(|&source| (source, ScanPartitions::All)).collect()
 }
 
 pub fn run_partitioned<'a>(
@@ -102,9 +106,24 @@ struct Opened {
 	layout: RowLayout,
 }
 
+type SourceNode = (Box<dyn QueryNode>, bool, RowLayout);
+
 impl<'a> TransactionScan<'a> {
 	pub fn transaction(&mut self) -> &mut Transaction<'a> {
 		&mut self.tx
+	}
+
+	fn query_context(&self, batch_size: NonZeroU64) -> Arc<QueryContext> {
+		Arc::new(QueryContext {
+			services: Arc::clone(&self.services),
+			source: None,
+			batch_size: batch_size.get(),
+			params: Params::None,
+			symbols: SymbolTable::new(),
+			identity: self.tx.identity(),
+			memory: query_budget(&self.services),
+			statement: self.tx.context().statement,
+		})
 	}
 
 	fn node(
@@ -112,7 +131,7 @@ impl<'a> TransactionScan<'a> {
 		source: ObjectId,
 		partitions: ScanPartitions,
 		context: &Arc<QueryContext>,
-	) -> Result<(Box<dyn QueryNode>, bool, RowLayout), ValueError> {
+	) -> Result<SourceNode, ValueError> {
 		let catalog = &self.services.catalog;
 		let tx = &mut self.tx;
 		match source {
@@ -193,6 +212,18 @@ impl<'a> TransactionScan<'a> {
 			}
 		}
 	}
+
+	fn open_node(&mut self, source_node: SourceNode, context: &QueryContext) -> Result<(), ValueError> {
+		let (node, tagged_series, layout) = source_node;
+		self.opened = Some(Opened {
+			node,
+			context: context.clone(),
+			tagged_series,
+			layout: border_layout(&layout)?,
+			source: layout,
+		});
+		Ok(())
+	}
 }
 
 impl Scan for TransactionScan<'_> {
@@ -210,25 +241,9 @@ impl Scan for TransactionScan<'_> {
 		partitions: ScanPartitions,
 		batch_size: NonZeroU64,
 	) -> Result<(), ValueError> {
-		let context = Arc::new(QueryContext {
-			services: Arc::clone(&self.services),
-			source: None,
-			batch_size: batch_size.get(),
-			params: Params::None,
-			symbols: SymbolTable::new(),
-			identity: self.tx.identity(),
-			memory: query_budget(&self.services),
-			statement: self.tx.context().statement,
-		});
-		let (node, tagged_series, layout) = self.node(source, partitions, &context)?;
-		self.opened = Some(Opened {
-			node,
-			context: (*context).clone(),
-			tagged_series,
-			layout: border_layout(&layout)?,
-			source: layout,
-		});
-		Ok(())
+		let context = self.query_context(batch_size);
+		let source_node = self.node(source, partitions, &context)?;
+		self.open_node(source_node, &context)
 	}
 
 	fn next(&mut self) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {

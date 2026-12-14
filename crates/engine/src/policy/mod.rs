@@ -51,10 +51,11 @@ impl<'a> PolicyEvaluator<'a> {
 		operation: DataOp,
 		target_type: PolicyTargetType,
 	) -> Result<Option<CompiledWritePolicies>, ValueError> {
+		let operation = operation.as_str();
 		let target = PolicyTarget {
 			namespace: target_namespace,
 			object: target_object,
-			operation: operation.as_str(),
+			operation,
 			target_type,
 		};
 		compile_write_policies(&self.services.catalog, tx, &target)
@@ -98,7 +99,8 @@ impl<'a> PolicyEvaluator<'a> {
 		session_type: SessionOp,
 		deny: DenyDefault,
 	) -> Result<(), ValueError> {
-		enforce_session_policy(&self.services.catalog, tx, session_type.as_str(), deny, self)
+		let operation = session_type.as_str();
+		enforce_session_policy(&self.services.catalog, tx, operation, deny, self)
 	}
 
 	pub fn enforce_identity_policy(
@@ -110,10 +112,11 @@ impl<'a> PolicyEvaluator<'a> {
 		operation: CallableOp,
 		target_type: PolicyTargetType,
 	) -> Result<(), ValueError> {
+		let operation = operation.as_str();
 		let target = PolicyTarget {
 			namespace: target_namespace,
 			object: target_object,
-			operation: operation.as_str(),
+			operation,
 			target_type,
 		};
 		enforce_identity_policy(&self.services.catalog, tx, identity, &target, self)

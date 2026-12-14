@@ -9,7 +9,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
-		catalog::{column::Column, storage::StorageId, view::ViewStorageKind},
+		catalog::{column::Column, dictionary::Dictionary, storage::StorageId, view::ViewStorageKind},
 		resolved::object::ResolvedObject,
 	},
 	internal_err,
@@ -69,10 +69,20 @@ fn lookup_rows(
 	let system_columns = lookup_system_columns(source);
 	let columns = source_columns(source)?;
 	let dictionaries = find_dictionaries(columns, ctx, rx)?;
+	let stored = bind_stored_rows(source, columns, dictionaries, &system_columns)?;
+	let bound = (stored, system_columns);
+	Ok(bound)
+}
+
+fn bind_stored_rows(
+	source: &ResolvedObject,
+	columns: &[Column],
+	dictionaries: Vec<Option<Dictionary>>,
+	system_columns: &[SystemColumn],
+) -> Result<StoredRows, ValueError> {
 	let mut entries = stored_entries(columns, 0, stored_reads(columns, dictionaries))?;
-	entries.extend(system_entries(&system_columns));
-	let stored = StoredRows::new(format!("row lookup on {}", source.name()), entries)?;
-	Ok((stored, system_columns))
+	entries.extend(system_entries(system_columns));
+	StoredRows::new(format!("row lookup on {}", source.name()), entries)
 }
 
 fn fetched(
@@ -128,24 +138,47 @@ fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 
 pub(crate) fn resolve_row_keys(predicate: &RowKeyPredicate, symbols: &SymbolTable) -> Option<RowPredicate> {
 	match predicate {
-		RowKeyPredicate::Point(key) => resolve_row_key(key, symbols).map(RowPredicate::Point),
-		RowKeyPredicate::List(keys) => keys
-			.iter()
-			.map(|key| resolve_row_key(key, symbols))
-			.collect::<Option<Vec<_>>>()
-			.map(RowPredicate::List),
+		RowKeyPredicate::Point(key) => resolve_point(key, symbols),
+		RowKeyPredicate::List(keys) => resolve_list(keys, symbols),
 		RowKeyPredicate::Range {
 			start,
 			end,
-		} => {
-			let start = resolve_row_key(start, symbols)?;
-			let end = resolve_row_key(end, symbols)?;
-			(start <= end).then_some(RowPredicate::Range {
-				start,
-				end,
-			})
-		}
+		} => resolve_range(start, end, symbols),
 	}
+}
+
+fn resolve_point(key: &RqlRowKey, symbols: &SymbolTable) -> Option<RowPredicate> {
+	let row = resolve_row_key(key, symbols)?;
+	let point = RowPredicate::Point(row);
+	Some(point)
+}
+
+fn resolve_list(keys: &[RqlRowKey], symbols: &SymbolTable) -> Option<RowPredicate> {
+	let mut rows = Vec::new();
+	for key in keys {
+		add_row(&mut rows, key, symbols)?;
+	}
+	let list = RowPredicate::List(rows);
+	Some(list)
+}
+
+fn add_row(rows: &mut Vec<u64>, key: &RqlRowKey, symbols: &SymbolTable) -> Option<()> {
+	let row = resolve_row_key(key, symbols)?;
+	rows.push(row);
+	Some(())
+}
+
+fn resolve_range(start: &RqlRowKey, end: &RqlRowKey, symbols: &SymbolTable) -> Option<RowPredicate> {
+	let start = resolve_row_key(start, symbols)?;
+	let end = resolve_row_key(end, symbols)?;
+	ordered_range(start, end)
+}
+
+fn ordered_range(start: u64, end: u64) -> Option<RowPredicate> {
+	(start <= end).then_some(RowPredicate::Range {
+		start,
+		end,
+	})
 }
 
 fn resolve_row_key(key: &RqlRowKey, symbols: &SymbolTable) -> Option<u64> {

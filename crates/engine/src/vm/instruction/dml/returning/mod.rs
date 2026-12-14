@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	sync::Arc,
-};
+mod entries;
+mod layout;
+
+use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
 	table::EncodedTableRow,
-	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
+	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	expression::Expression,
@@ -36,6 +36,10 @@ use reifydb_value::{
 };
 use smallvec::{SmallVec, smallvec};
 
+use self::{
+	entries::decode_fields,
+	layout::{ImageField, build_image_columns, header_slot, read_image_fields, system_columns},
+};
 use crate::{transaction::operation::table::load_stored_shape, vm::services::Services};
 
 pub(crate) struct Image {
@@ -142,13 +146,50 @@ impl ImageRows {
 	}
 }
 
-struct ImageField {
-	name: String,
-	field_type: FieldType,
-	dictionary: Option<Dictionary>,
+type Decoded = HashMap<u128, Option<Value>>;
+
+struct DictionaryField<'a> {
+	dictionary: &'a Dictionary,
+	entries: Decoded,
+	index: usize,
+	field_type: &'a FieldType,
 }
 
-type Decoded = HashMap<u128, Option<Value>>;
+impl DictionaryField<'_> {
+	fn value_of(&self, image: &Image) -> Result<Value, ValueError> {
+		entry_value(self.dictionary, &self.entries, image, self.index, self.field_type)
+	}
+}
+
+impl PreImage {
+	fn stored(&self) -> &[Image] {
+		match self {
+			PreImage::Stored(pres) => pres,
+			PreImage::Omitted | PreImage::Absent | PreImage::Same => &[],
+		}
+	}
+
+	fn into_stored(self) -> Vec<Image> {
+		match self {
+			PreImage::Stored(pres) => pres,
+			PreImage::Omitted | PreImage::Absent | PreImage::Same => Vec::new(),
+		}
+	}
+}
+
+impl Image {
+	fn entry_id(&self, index: usize) -> Option<DictionaryEntryId> {
+		(index < self.shape.field_count() && self.shape.is_defined(&self.bytes, index))
+			.then(|| self.shape.get_dictionary_id(&self.bytes, index))
+	}
+
+	fn system_value(&self, column: SystemColumn) -> Value {
+		match column {
+			SystemColumn::Sequence => Value::Uint64(self.shape.sequence(&self.bytes)),
+			_ => Value::Uint64(self.row_number.0),
+		}
+	}
+}
 
 pub(crate) fn image_rows(
 	catalog: &Catalog,
@@ -158,217 +199,94 @@ pub(crate) fn image_rows(
 	posts: Vec<Image>,
 	pre: PreImage,
 ) -> Result<ImageRows, ValueError> {
-	let mut fields = Vec::with_capacity(columns.len());
-	for field in shape.fields().iter().take(columns.len()) {
-		let column = columns.iter().find(|column| column.name == field.name);
-		let dictionary = match column.and_then(|column| column.dictionary_id) {
-			Some(id) => catalog.find_dictionary(txn, id)?,
-			None => None,
-		};
-		let constraint = match (&dictionary, column) {
-			(Some(_), Some(column)) => &column.constraint,
-			_ => &field.constraint,
-		};
-		fields.push(ImageField {
-			name: field.name.clone(),
-			field_type: FieldType {
-				optional: constraint.is_optional(),
-				..FieldType::from(constraint.get_type())
-			},
-			dictionary,
-		});
-	}
+	let fields = read_image_fields(catalog, txn, shape, columns)?;
 	let system = system_columns(&posts)?;
-	let pres: &[Image] = match &pre {
-		PreImage::Stored(pres) => pres,
-		PreImage::Omitted | PreImage::Absent | PreImage::Same => &[],
+	let dictionary_fields = decode_fields(txn, &fields, &posts, &pre)?;
+	let image_columns = build_image_columns(&system, &fields, &pre)?;
+	check_pre_count(&posts, &pre)?;
+	let has_absent_pre = matches!(pre, PreImage::Absent);
+	let assembly = RowAssembly {
+		system: &system,
+		fields: &fields,
+		dictionary_fields: &dictionary_fields,
+		has_absent_pre,
 	};
-	let mut decoded: Vec<Option<(&Dictionary, Decoded)>> = Vec::with_capacity(fields.len());
-	for (index, field) in fields.iter().enumerate() {
-		decoded.push(match &field.dictionary {
-			Some(dictionary) => {
-				Some((dictionary, decode_entries(txn, dictionary, index, posts.iter().chain(pres))?))
-			}
-			None => None,
-		});
-	}
+	let rows = build_rows(&assembly, posts, pre)?;
+	let layout = RowLayout::new(image_columns);
+	let images = ImageRows {
+		layout,
+		rows,
+	};
+	Ok(images)
+}
 
-	let mut overlay_columns: Vec<(String, FieldType)> = Vec::new();
-	let mut system_out = Vec::with_capacity(system.len());
-	for column in &system {
-		let field_type = FieldType::from(column.ty());
-		let slot = match header_of(*column) {
-			Some(value) => RowSlot::Header {
-				base: 0,
-				value,
-			},
-			None => push_overlay(&mut overlay_columns, column.name(), &field_type)?,
-		};
-		system_out.push(LayoutColumn {
-			name: column.name().to_string(),
-			field_type,
-			slot,
-		});
-	}
-	let mut columns_out: Vec<LayoutColumn> = Vec::new();
-	let mut post_slots = Vec::with_capacity(fields.len());
-	for (index, field) in fields.iter().enumerate() {
-		let slot = match field.dictionary {
-			Some(_) => push_overlay(&mut overlay_columns, &field.name, &field.field_type)?,
-			None => base_slot(0, index)?,
-		};
-		post_slots.push(slot);
-		columns_out.push(LayoutColumn {
-			name: field.name.clone(),
-			field_type: field.field_type.clone(),
-			slot,
-		});
-	}
-	for (index, field) in fields.iter().enumerate() {
-		let name = format!("pre_{}", field.name);
-		let (slot, field_type) = match &pre {
-			PreImage::Omitted => break,
-			PreImage::Same => (post_slots[index], field.field_type.clone()),
-			PreImage::Stored(_) => match field.dictionary {
-				Some(_) => (
-					push_overlay(&mut overlay_columns, &name, &field.field_type)?,
-					field.field_type.clone(),
-				),
-				None => (base_slot(1, index)?, field.field_type.clone()),
-			},
-			PreImage::Absent => {
-				let optional = optional(&field.field_type);
-				(push_overlay(&mut overlay_columns, &name, &optional)?, optional)
-			}
-		};
-		columns_out.push(LayoutColumn {
-			name,
-			field_type,
-			slot,
-		});
-	}
-	columns_out.extend(system_out);
-
-	if let PreImage::Stored(pres) = &pre
+fn check_pre_count(posts: &[Image], pre: &PreImage) -> Result<(), ValueError> {
+	if let PreImage::Stored(pres) = pre
 		&& pres.len() != posts.len()
 	{
 		return internal_err!("{} pre images for {} written rows", pres.len(), posts.len());
 	}
-	let absent = matches!(pre, PreImage::Absent);
-	let mut pres = match pre {
-		PreImage::Stored(pres) => pres.into_iter().map(Some).collect::<Vec<_>>(),
-		PreImage::Omitted | PreImage::Absent | PreImage::Same => Vec::new(),
-	};
+	Ok(())
+}
+
+fn build_rows(assembly: &RowAssembly<'_>, posts: Vec<Image>, pre: PreImage) -> Result<Vec<Row>, ValueError> {
+	let mut pres = pre.into_stored().into_iter();
 	let mut rows = Vec::with_capacity(posts.len());
-	for (row, post) in posts.into_iter().enumerate() {
-		let mut overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]> = SmallVec::new();
-		for column in system.iter().filter(|column| header_of(**column).is_none()) {
-			overlay.push(system_value(*column, &post));
-		}
-		for (index, field) in fields.iter().enumerate() {
-			if let Some((dictionary, entries)) = &decoded[index] {
-				overlay.push(entry_value(dictionary, entries, &post, index, &field.field_type)?);
-			}
-		}
-		let pre = pres.get_mut(row).and_then(Option::take);
-		if let Some(pre) = &pre {
-			for (index, field) in fields.iter().enumerate() {
-				if let Some((dictionary, entries)) = &decoded[index] {
-					overlay.push(entry_value(dictionary, entries, pre, index, &field.field_type)?);
-				}
-			}
-		} else if absent {
-			for field in &fields {
-				overlay.push(none_of(&field.field_type));
-			}
-		}
-		let post_base = RowBase::new(post.bytes, post.shape, post.row_number);
-		let bases: SmallVec<[RowBase; 2]> = match pre {
-			Some(pre) => smallvec![post_base, RowBase::new(pre.bytes, pre.shape, pre.row_number)],
-			None => smallvec![post_base],
-		};
-		rows.push(Row::new(bases, overlay));
+	for post in posts {
+		rows.push(assembly.build_row(post, pres.next())?);
 	}
-	Ok(ImageRows {
-		layout: RowLayout::new(columns_out),
-		rows,
-	})
+	Ok(rows)
 }
 
-fn system_columns(posts: &[Image]) -> Result<Vec<SystemColumn>, ValueError> {
-	let Some(first) = posts.first() else {
-		return Ok(Vec::new());
-	};
-	let mut system = vec![SystemColumn::RowNumbers];
-	let carried = first.shape.family().system_columns();
-	for column in [SystemColumn::CreatedAt, SystemColumn::UpdatedAt] {
-		if carried.contains(&column) {
-			system.push(column);
-		}
-	}
-	let stamped = posts.iter().filter(|post| post.shape.time(&post.bytes).is_some()).count();
-	match stamped {
-		0 => {}
-		stamped if stamped == posts.len() => system.push(SystemColumn::Time),
-		stamped => {
-			return internal_err!(
-				"{} of {} rows carry a {} stamp",
-				stamped,
-				posts.len(),
-				SystemColumn::Time
-			);
-		}
-	}
-	if carried.contains(&SystemColumn::Sequence) {
-		system.push(SystemColumn::Sequence);
-	}
-	Ok(system)
+struct RowAssembly<'a> {
+	system: &'a [SystemColumn],
+	fields: &'a [ImageField],
+	dictionary_fields: &'a [DictionaryField<'a>],
+	has_absent_pre: bool,
 }
 
-fn header_of(column: SystemColumn) -> Option<RowHeader> {
-	match column {
-		SystemColumn::CreatedAt => Some(RowHeader::CreatedAt),
-		SystemColumn::UpdatedAt => Some(RowHeader::UpdatedAt),
-		SystemColumn::Time => Some(RowHeader::Time),
-		_ => None,
+type Overlay = SmallVec<[Value; OVERLAY_INLINE_CAP]>;
+
+impl RowAssembly<'_> {
+	fn build_row(&self, post: Image, pre: Option<Image>) -> Result<Row, ValueError> {
+		let mut overlay = Overlay::new();
+		self.push_system(&post, &mut overlay);
+		self.push_entries(&post, &mut overlay)?;
+		match &pre {
+			Some(pre) => self.push_entries(pre, &mut overlay)?,
+			None => self.push_absent(&mut overlay),
+		}
+		let bases = build_bases(post, pre);
+		let row = Row::new(bases, overlay);
+		Ok(row)
+	}
+
+	fn push_system(&self, post: &Image, overlay: &mut Overlay) {
+		for column in self.system.iter().filter(|column| header_slot(**column).is_none()) {
+			overlay.push(post.system_value(*column));
+		}
+	}
+
+	fn push_entries(&self, image: &Image, overlay: &mut Overlay) -> Result<(), ValueError> {
+		for field in self.dictionary_fields {
+			overlay.push(field.value_of(image)?);
+		}
+		Ok(())
+	}
+
+	fn push_absent(&self, overlay: &mut Overlay) {
+		if self.has_absent_pre {
+			overlay.extend(self.fields.iter().map(ImageField::none));
+		}
 	}
 }
 
-fn system_value(column: SystemColumn, image: &Image) -> Value {
-	match column {
-		SystemColumn::Sequence => Value::Uint64(image.shape.sequence(&image.bytes)),
-		_ => Value::Uint64(image.row_number.0),
+fn build_bases(post: Image, pre: Option<Image>) -> SmallVec<[RowBase; 2]> {
+	let post_base = RowBase::new(post.bytes, post.shape, post.row_number);
+	match pre {
+		Some(pre) => smallvec![post_base, RowBase::new(pre.bytes, pre.shape, pre.row_number)],
+		None => smallvec![post_base],
 	}
-}
-
-fn decode_entries<'i>(
-	txn: &mut Transaction<'_>,
-	dictionary: &Dictionary,
-	index: usize,
-	images: impl Iterator<Item = &'i Image>,
-) -> Result<Decoded, ValueError> {
-	let mut ids: Vec<DictionaryEntryId> = Vec::new();
-	let mut seen: HashSet<u128> = HashSet::new();
-	for image in images {
-		if let Some(id) = entry_id(image, index)
-			&& seen.insert(id.to_u128())
-		{
-			ids.push(id);
-		}
-	}
-	if ids.is_empty() {
-		return Ok(HashMap::new());
-	}
-	let values = txn.get_from_dictionary(dictionary, &ids)?;
-	if values.len() != ids.len() {
-		return internal_err!("a dictionary batch get answered {} values for {} ids", values.len(), ids.len());
-	}
-	Ok(ids.into_iter().map(|id| id.to_u128()).zip(values).collect())
-}
-
-fn entry_id(image: &Image, index: usize) -> Option<DictionaryEntryId> {
-	(index < image.shape.field_count() && image.shape.is_defined(&image.bytes, index))
-		.then(|| image.shape.get_dictionary_id(&image.bytes, index))
 }
 
 fn entry_value(
@@ -378,8 +296,8 @@ fn entry_value(
 	index: usize,
 	field_type: &FieldType,
 ) -> Result<Value, ValueError> {
-	let Some(id) = entry_id(image, index) else {
-		return Ok(none_of(field_type));
+	let Some(id) = image.entry_id(index) else {
+		return Ok(Value::none_of(field_type.value_type.clone()));
 	};
 	entries.get(&id.to_u128()).cloned().flatten().ok_or_else(|| {
 		internal_error!(
@@ -391,38 +309,6 @@ fn entry_value(
 	})
 }
 
-fn none_of(field_type: &FieldType) -> Value {
-	Value::none_of(field_type.value_type.clone())
-}
-
-fn optional(field_type: &FieldType) -> FieldType {
-	match field_type.optional {
-		true => field_type.clone(),
-		false => FieldType {
-			optional: true,
-			..FieldType::from(field_type.value_type.clone())
-		},
-	}
-}
-
-fn base_slot(base: u8, index: usize) -> Result<RowSlot, ValueError> {
-	let index = u16::try_from(index)
-		.map_err(|_| internal_error!("field {} is past what a row slot can name", index))?;
-	Ok(RowSlot::Base {
-		base,
-		index,
-	})
-}
-
-fn push_overlay(
-	columns: &mut Vec<(String, FieldType)>,
-	name: &str,
-	field_type: &FieldType,
-) -> Result<RowSlot, ValueError> {
-	columns.push((name.to_string(), field_type.clone()));
-	Ok(RowSlot::Overlay(RowOverlayIndex::try_from(columns.len() - 1)?))
-}
-
 pub(crate) fn evaluate_returning(
 	services: &Arc<Services>,
 	symbols: &SymbolTable,
@@ -431,17 +317,11 @@ pub(crate) fn evaluate_returning(
 	identity: IdentityId,
 	statement: &StatementContext,
 ) -> Result<Variable, ValueError> {
-	let ImageRows {
-		layout,
-		rows,
-	} = images;
-	let row_number = layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name()).cloned();
-	if let Some(mut passthrough) = column_passthrough(returning_exprs, &layout) {
-		passthrough.extend(row_number);
-		return Ok(Variable::rows(Arc::new(RowLayout::new(passthrough)), Arc::new(rows)));
+	let row_number = find_row_number(&images.layout);
+	if let Some(columns) = column_passthrough(returning_exprs, &images.layout) {
+		return pass_rows_through(columns, row_number, images.rows);
 	}
-
-	let ctx = EvalContext {
+	let context = EvalContext {
 		params: &Params::None,
 		symbols,
 		routines: &services.routines,
@@ -451,27 +331,73 @@ pub(crate) fn evaluate_returning(
 		target: None,
 		take: None,
 	};
-	let bound =
-		returning_exprs.iter().map(|expr| RowExpr::bind(expr, &layout, &ctx)).collect::<Result<Vec<_>, _>>()?;
-	let mut output = Vec::with_capacity(bound.len() + 1);
-	for expr in &bound {
-		output.push((expr.name().to_string(), expr.field_type()?));
-	}
-	if let Some(column) = &row_number {
-		output.push((column.name.clone(), column.field_type.clone()));
-	}
-	let mut evaluated = Vec::with_capacity(rows.len());
-	for row in &rows {
-		let mut values = Vec::with_capacity(output.len());
-		for expr in &bound {
-			values.push(expr.eval(row, statement)?);
+	let bound = bind_expressions(returning_exprs, &images.layout, &context)?;
+	let output = BoundReturning {
+		bound: &bound,
+		row_number: &row_number,
+		statement,
+	};
+	evaluate_rows(&output, &images.rows)
+}
+
+fn find_row_number(layout: &RowLayout) -> Option<LayoutColumn> {
+	layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name()).cloned()
+}
+
+fn pass_rows_through(
+	mut columns: Vec<LayoutColumn>,
+	row_number: Option<LayoutColumn>,
+	rows: Vec<Row>,
+) -> Result<Variable, ValueError> {
+	columns.extend(row_number);
+	Ok(Variable::rows(Arc::new(RowLayout::new(columns)), Arc::new(rows)))
+}
+
+fn bind_expressions(
+	expressions: &[Expression],
+	layout: &RowLayout,
+	context: &EvalContext<'_>,
+) -> Result<Vec<RowExpr>, ValueError> {
+	expressions.iter().map(|expression| RowExpr::bind(expression, layout, context)).collect()
+}
+
+struct BoundReturning<'a> {
+	bound: &'a [RowExpr],
+	row_number: &'a Option<LayoutColumn>,
+	statement: &'a StatementContext,
+}
+
+impl BoundReturning<'_> {
+	fn fields(&self) -> Result<Vec<(String, FieldType)>, ValueError> {
+		let mut fields = Vec::with_capacity(self.bound.len() + 1);
+		for expression in self.bound {
+			fields.push((expression.name().to_string(), expression.field_type()?));
 		}
-		if let Some(column) = &row_number {
+		if let Some(column) = self.row_number {
+			fields.push((column.name.clone(), column.field_type.clone()));
+		}
+		Ok(fields)
+	}
+
+	fn evaluate(&self, row: &Row) -> Result<Row, ValueError> {
+		let mut values = Vec::with_capacity(self.bound.len() + 1);
+		for expression in self.bound {
+			values.push(expression.eval(row, self.statement)?);
+		}
+		if let Some(column) = self.row_number {
 			values.push(row.value(column.slot));
 		}
-		evaluated.push(overlay_row(values));
+		Ok(overlay_row(values))
 	}
-	Ok(Variable::rows(Arc::new(RowLayout::overlay(output)?), Arc::new(evaluated)))
+}
+
+fn evaluate_rows(output: &BoundReturning<'_>, rows: &[Row]) -> Result<Variable, ValueError> {
+	let fields = output.fields()?;
+	let mut evaluated = Vec::with_capacity(rows.len());
+	for row in rows {
+		evaluated.push(output.evaluate(row)?);
+	}
+	Ok(Variable::rows(Arc::new(RowLayout::overlay(fields)?), Arc::new(evaluated)))
 }
 
 fn column_passthrough(exprs: &[Expression], layout: &RowLayout) -> Option<Vec<LayoutColumn>> {

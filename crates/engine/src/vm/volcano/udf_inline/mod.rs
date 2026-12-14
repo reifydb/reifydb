@@ -6,7 +6,7 @@ use reifydb_core::expression::{
 	reference::{CallExpression, IdentExpression},
 };
 use reifydb_evaluate::stack::{Callable, strip_dollar_prefix};
-use reifydb_rql::nodes::ScalarNode;
+use reifydb_rql::nodes::{ScalarNode, VariableNode};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -14,6 +14,7 @@ use crate::vm::volcano::{branch_count::BranchCount, query::QueryContext, udf_inl
 
 mod expression;
 mod substitute;
+mod trace;
 mod walk;
 
 #[derive(Clone)]
@@ -50,15 +51,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		if !callable.captured.is_empty() {
 			return Ok(None);
 		}
-		let parameters = callable
-			.parameters
-			.iter()
-			.map(|parameter| {
-				let name = strip_dollar_prefix(parameter.name.text()).to_string();
-				let column = parameter_column(&name);
-				(name, column)
-			})
-			.collect();
+		let parameters = column_parameters(callable);
 		self.nested(name, callable, parameters)
 	}
 
@@ -71,12 +64,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		if !callable.captured.is_empty() {
 			return Ok(None);
 		}
-		let parameters = callable
-			.parameters
-			.iter()
-			.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
-			.zip(arguments)
-			.collect();
+		let parameters = named_parameters(callable, arguments);
 		self.nested(name, callable, parameters)
 	}
 
@@ -89,17 +77,14 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		if self.active.iter().any(|active| active == name) {
 			return Ok(None);
 		}
-		self.active.push(name.to_string());
-		let start = Path {
-			stack: Vec::new(),
-			scopes: vec![parameters],
-		};
+		let active = name.to_string();
+		self.active.push(active);
+		let start = Path::rooted(parameters);
 		let end = self.walk(&callable.body, 0, None, start);
 		self.active.pop();
-		Ok(match end? {
-			Some(End::Returned(expression)) => Some(expression),
-			_ => None,
-		})
+		let end = end?;
+		let returned = returned_expression(end);
+		Ok(returned)
 	}
 
 	fn call(
@@ -109,39 +94,39 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		arguments: Vec<Expression>,
 	) -> Result<Option<Expression>, ValueError> {
 		let text = name.text();
-		if lookup(path, strip_dollar_prefix(text)).is_some() {
+		if path.is_bound(text) {
 			return Ok(None);
 		}
 		if let Some(callable) = self.context.symbols.resolve_callable(text) {
-			if !callable.captured.is_empty()
-				|| callable.return_type.is_some()
-				|| callable.parameters.len() != arguments.len()
-				|| callable.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
-			{
-				return Ok(None);
-			}
-			let parameters = callable
-				.parameters
-				.iter()
-				.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
-				.zip(arguments)
-				.collect();
-			return self.nested(text, &callable, parameters);
+			return self.call_closure(text, &callable, arguments);
 		}
 		if !self.is_scalar_function(text)? {
 			return Ok(None);
 		}
-		Ok(Some(Expression::Call(CallExpression {
-			func: IdentExpression(name.clone()),
-			args: arguments,
-			fragment: name.clone(),
-			full_fragment: name.clone(),
-		})))
+		let call = build_call(name, arguments);
+		Ok(call)
+	}
+
+	fn call_closure(
+		&mut self,
+		name: &str,
+		callable: &Callable,
+		arguments: Vec<Expression>,
+	) -> Result<Option<Expression>, ValueError> {
+		if !callable.captured.is_empty()
+			|| callable.return_type.is_some()
+			|| callable.parameters.len() != arguments.len()
+			|| callable.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
+		{
+			return Ok(None);
+		}
+		let parameters = named_parameters(callable, arguments);
+		self.nested(name, callable, parameters)
 	}
 
 	fn scalar(&mut self, path: &Path, node: &ScalarNode) -> Result<Option<Expression>, ValueError> {
 		match node {
-			ScalarNode::Variable(variable) => Ok(lookup(path, variable.variable_expr.name())),
+			ScalarNode::Variable(variable) => bound_variable(path, variable),
 			ScalarNode::Expression(alias) => self.substitute(path, &alias.expression),
 		}
 	}
@@ -157,6 +142,60 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		let mut tx = self.rx.reborrow();
 		Ok(self.context.services.catalog.find_procedure_by_qualified_name(&mut tx, name)?.is_none())
 	}
+}
+
+impl Path {
+	fn rooted(parameters: Vec<(String, Expression)>) -> Self {
+		Self {
+			stack: Vec::new(),
+			scopes: vec![parameters],
+		}
+	}
+
+	fn is_bound(&self, name: &str) -> bool {
+		lookup(self, strip_dollar_prefix(name)).is_some()
+	}
+}
+
+fn column_parameters(callable: &Callable) -> Vec<(String, Expression)> {
+	callable.parameters
+		.iter()
+		.map(|parameter| {
+			let name = strip_dollar_prefix(parameter.name.text()).to_string();
+			let column = parameter_column(&name);
+			(name, column)
+		})
+		.collect()
+}
+
+fn named_parameters(callable: &Callable, arguments: Vec<Expression>) -> Vec<(String, Expression)> {
+	callable.parameters
+		.iter()
+		.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
+		.zip(arguments)
+		.collect()
+}
+
+fn returned_expression(end: Option<End>) -> Option<Expression> {
+	match end {
+		Some(End::Returned(expression)) => Some(expression),
+		_ => None,
+	}
+}
+
+fn build_call(name: &Fragment, arguments: Vec<Expression>) -> Option<Expression> {
+	Some(Expression::Call(CallExpression {
+		func: IdentExpression(name.clone()),
+		args: arguments,
+		fragment: name.clone(),
+		full_fragment: name.clone(),
+	}))
+}
+
+fn bound_variable(path: &Path, variable: &VariableNode) -> Result<Option<Expression>, ValueError> {
+	let name = variable.variable_expr.name();
+	let bound = lookup(path, name);
+	Ok(bound)
 }
 
 fn lookup(path: &Path, name: &str) -> Option<Expression> {

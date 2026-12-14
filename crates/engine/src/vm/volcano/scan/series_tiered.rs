@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 #[cfg(feature = "column")]
 use std::{collections::VecDeque, sync::Arc};
 
@@ -65,14 +65,31 @@ impl TieredSeriesScanNode {
 	fn open<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
 		#[cfg(feature = "column")]
 		if !self.rows.exhausted {
-			self.blocks = self.open_blocks(rx)?;
+			self.load_blocks(rx)?;
 		}
-		self.pending = (0..self.sources()).map(|_| None).collect();
-		for source in 0..self.sources() {
+		self.reset_pending();
+		for source in self.source_indexes() {
 			self.pull(rx, source)?;
 		}
 		self.opened = true;
 		Ok(())
+	}
+
+	#[cfg(feature = "column")]
+	fn load_blocks(&mut self, rx: &mut Transaction<'_>) -> Result<(), ValueError> {
+		let blocks = self.open_blocks(rx)?;
+		self.blocks = blocks;
+		Ok(())
+	}
+
+	fn reset_pending(&mut self) {
+		let count = self.sources();
+		self.pending.clear();
+		self.pending.resize_with(count, Option::default);
+	}
+
+	fn source_indexes(&self) -> Range<usize> {
+		0..self.pending.len()
 	}
 
 	fn sources(&self) -> usize {
@@ -84,19 +101,31 @@ impl TieredSeriesScanNode {
 	}
 
 	fn pull<'a>(&mut self, rx: &mut Transaction<'a>, source: usize) -> Result<(), ValueError> {
-		let next = match source {
-			0 => self.rows.next_keyed(rx)?,
-			#[cfg(feature = "column")]
-			block => self.blocks[block - 1].next(rx, &mut self.rows)?,
-			#[cfg(not(feature = "column"))]
-			_ => None,
+		let Some((key, row)) = self.next_row(rx, source)? else {
+			return Ok(());
 		};
-		if let Some((key, row)) = next {
-			let key = self.merge_key(key)?;
-			self.pending[source] = Some(row);
-			self.heads.push(Reverse((key, source)));
-		}
+		let key = self.merge_key(key)?;
+		self.hold(source, key, row);
 		Ok(())
+	}
+
+	fn next_row(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		source: usize,
+	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
+		match source {
+			0 => self.rows.next_keyed(rx),
+			#[cfg(feature = "column")]
+			block => self.blocks[block - 1].next(rx, &mut self.rows),
+			#[cfg(not(feature = "column"))]
+			_ => Ok(None),
+		}
+	}
+
+	fn hold(&mut self, source: usize, key: MergeKey, row: Row) {
+		self.pending[source] = Some(row);
+		self.heads.push(Reverse((key, source)));
 	}
 
 	fn merge_key(&self, key: TaggedKey) -> Result<MergeKey, ValueError> {
@@ -114,6 +143,16 @@ impl TieredSeriesScanNode {
 
 	#[cfg(feature = "column")]
 	fn open_blocks<'a>(&self, rx: &mut Transaction<'a>) -> Result<Vec<BlockHead>, ValueError> {
+		let blocks = self.list_blocks(rx)?;
+		let heads = Vec::new();
+		if blocks.is_empty() {
+			return Ok(heads);
+		}
+		self.open_heads(rx, blocks)
+	}
+
+	#[cfg(feature = "column")]
+	fn list_blocks(&self, rx: &mut Transaction<'_>) -> Result<Vec<ColumnBlock>, ValueError> {
 		let services = &self.rows.context.services;
 		let def = self.rows.series.def();
 		let blocks = match self.rows.partition {
@@ -122,19 +161,58 @@ impl TieredSeriesScanNode {
 			}
 			None => services.catalog.list_column_blocks_for_series(rx, def.id)?,
 		};
-		let blocks = prune_series_blocks(blocks, self.rows.key_range_start, self.rows.key_range_end);
-		if blocks.is_empty() {
-			return Ok(Vec::new());
-		}
-		let store = column_store(services, def)?;
-		let decoder = BlockDecoder::new(services.block_encodings.clone());
-		let shape = services.catalog.get_or_create_series_shape(rx, def)?;
+		Ok(prune_series_blocks(blocks, self.rows.key_range_start, self.rows.key_range_end))
+	}
+
+	#[cfg(feature = "column")]
+	fn open_heads(&self, rx: &mut Transaction<'_>, blocks: Vec<ColumnBlock>) -> Result<Vec<BlockHead>, ValueError> {
+		let services = &self.rows.context.services;
+		let def = self.rows.series.def();
+		let opener = BlockOpener {
+			rows: &self.rows,
+			store: column_store(services, def)?,
+			decoder: BlockDecoder::new(services.block_encodings.clone()),
+			shape: services.catalog.get_or_create_series_shape(rx, def)?,
+		};
 		let mut heads = Vec::with_capacity(blocks.len());
 		for block in &blocks {
-			heads.push(BlockHead::new(&self.rows, &store, &decoder, block, shape.clone())?);
+			heads.push(opener.open_head(block)?);
 		}
 		Ok(heads)
 	}
+}
+
+#[cfg(feature = "column")]
+struct BlockOpener<'a> {
+	rows: &'a SeriesScanNode,
+	store: Arc<ColumnStore>,
+	decoder: BlockDecoder,
+	shape: RowShape,
+}
+
+#[cfg(feature = "column")]
+impl BlockOpener<'_> {
+	fn open_head(&self, block: &ColumnBlock) -> Result<BlockHead, ValueError> {
+		let data = load_block(&self.store, &self.decoder, block)?;
+		let sealed = SealedSeriesRows::new(self.rows.series.def(), block, &data.layout()?, self.shape.clone())?;
+		Ok(BlockHead {
+			reader: BlockReader::new(
+				Arc::new(data),
+				self.rows.context.batch_size as usize,
+				self.store.session().clone(),
+			),
+			sealed,
+			ready: VecDeque::new(),
+			done: false,
+		})
+	}
+}
+
+#[cfg(feature = "column")]
+#[derive(Default)]
+struct EncodedRows {
+	keys: Vec<TaggedKey>,
+	fetched: Vec<Fetched>,
 }
 
 #[cfg(feature = "column")]
@@ -147,27 +225,6 @@ struct BlockHead {
 
 #[cfg(feature = "column")]
 impl BlockHead {
-	fn new(
-		rows: &SeriesScanNode,
-		store: &ColumnStore,
-		decoder: &BlockDecoder,
-		block: &ColumnBlock,
-		shape: RowShape,
-	) -> Result<Self, ValueError> {
-		let data = load_block(store, decoder, block)?;
-		let sealed = SealedSeriesRows::new(rows.series.def(), block, &data.layout()?, shape)?;
-		Ok(Self {
-			reader: BlockReader::new(
-				Arc::new(data),
-				rows.context.batch_size as usize,
-				store.session().clone(),
-			),
-			sealed,
-			ready: VecDeque::new(),
-			done: false,
-		})
-	}
-
 	fn next<'a>(
 		&mut self,
 		rx: &mut Transaction<'a>,
@@ -191,41 +248,59 @@ impl BlockHead {
 		if self.done {
 			return Ok(false);
 		}
-		let Some(batch) = self.reader.next() else {
-			self.done = true;
+		let Some(batch) = self.next_batch() else {
 			return Ok(false);
 		};
-		let mut keys = Vec::new();
-		let mut fetched = Vec::new();
-		for row in batch? {
-			let Some((key, fetch)) = self.encode(rows, &row)? else {
-				continue;
-			};
-			keys.push(key);
-			fetched.push(fetch);
-		}
-		if !fetched.is_empty() {
-			self.ready.extend(keys.into_iter().zip(rows.rows_of(rx, fetched)?));
+		let batch = batch?;
+		let encoded = self.encode_batch(rows, batch)?;
+		if !encoded.fetched.is_empty() {
+			self.store_rows(rx, rows, encoded)?;
 		}
 		Ok(true)
 	}
 
-	fn encode(&self, rows: &SeriesScanNode, row: &Row) -> Result<Option<(TaggedKey, Fetched)>, ValueError> {
+	fn next_batch(&mut self) -> Option<Result<Vec<Row>, ValueError>> {
+		let batch = self.reader.next();
+		self.done = batch.is_none();
+		batch
+	}
+
+	fn store_rows(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		rows: &mut SeriesScanNode,
+		encoded: EncodedRows,
+	) -> Result<(), ValueError> {
+		self.ready.extend(encoded.keys.into_iter().zip(rows.rows_of(rx, encoded.fetched)?));
+		Ok(())
+	}
+
+	fn encode_batch(&self, rows: &SeriesScanNode, batch: Vec<Row>) -> Result<EncodedRows, ValueError> {
+		let mut encoded = EncodedRows::default();
+		for row in batch {
+			self.encode(rows, &row, &mut encoded)?;
+		}
+		Ok(encoded)
+	}
+
+	fn encode(&self, rows: &SeriesScanNode, row: &Row, encoded: &mut EncodedRows) -> Result<(), ValueError> {
 		let def = rows.series.def();
 		let tag = self.sealed.tag(def, row)?;
 		if rows.variant_tag.is_some() && rows.variant_tag != tag {
-			return Ok(None);
+			return Ok(());
 		}
 		let key = self.sealed.key(def, row)?;
 		if rows.key_range_start.is_some_and(|start| key < start)
 			|| rows.key_range_end.is_some_and(|end| key >= end)
 		{
-			return Ok(None);
+			return Ok(());
 		}
 		let sealed = self.sealed.row(def, row)?;
 		let fetched =
 			rows.fetched(sealed.bytes, sealed.key_value, sealed.sequence, sealed.tag, sealed.partition)?;
-		Ok(Some((sealed.key, fetched)))
+		encoded.keys.push(sealed.key);
+		encoded.fetched.push(fetched);
+		Ok(())
 	}
 }
 

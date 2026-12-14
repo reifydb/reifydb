@@ -14,7 +14,10 @@ use reifydb_core::{
 		name::display_label,
 		reference::IdentExpression,
 	},
-	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
+	interface::{
+		catalog::sumtype::{Field, SumType, Variant},
+		resolved::object::ResolvedObject,
+	},
 };
 use reifydb_rql::expression::variant::{check_enum, declared_sumtype_id};
 use reifydb_transaction::transaction::Transaction;
@@ -91,42 +94,49 @@ pub(crate) fn expand_sumtype_none(
 	expanded: &mut Vec<AliasExpression>,
 	marks: &mut HashMap<String, SumTypeId>,
 ) -> Result<(), ValueError> {
-	let col_name = alias_expr.alias.0.text();
-	let is_none = matches!(alias_expr.expression.as_ref(), Expression::Constant(ConstantExpression::None { .. }));
-	let declared = source.and_then(|source| declared_sumtype_id(source, col_name));
-
-	let (true, Some(id)) = (is_none, declared) else {
-		expanded.push(alias_expr);
-		return Ok(());
+	let Some(id) = none_sumtype(source, &alias_expr) else {
+		return keep_alias(expanded, alias_expr);
 	};
-
 	let sumtype = ctx.services.catalog.get_sumtype(txn, id)?;
-	let fragment = alias_expr.fragment.clone();
-	let none = || {
-		Box::new(Expression::Constant(ConstantExpression::None {
-			fragment: fragment.clone(),
-		}))
-	};
-
-	expanded.push(AliasExpression {
-		alias: IdentExpression(Fragment::internal(format!("{col_name}_tag"))),
-		expression: none(),
-		fragment: fragment.clone(),
-	});
+	let col_name = alias_expr.alias.0.text();
+	push_none_columns(expanded, col_name, &sumtype, &alias_expr.fragment);
 	mark_tag(marks, col_name, &sumtype);
+	Ok(())
+}
+
+fn none_sumtype(source: Option<&ResolvedObject>, alias_expr: &AliasExpression) -> Option<SumTypeId> {
+	match alias_expr.expression.as_ref() {
+		Expression::Constant(ConstantExpression::None {
+			..
+		}) => declared_sumtype_id(source?, alias_expr.alias.0.text()),
+		_ => None,
+	}
+}
+
+fn keep_alias(expanded: &mut Vec<AliasExpression>, alias_expr: AliasExpression) -> Result<(), ValueError> {
+	expanded.push(alias_expr);
+	Ok(())
+}
+
+fn push_none_columns(expanded: &mut Vec<AliasExpression>, column: &str, sumtype: &SumType, fragment: &Fragment) {
+	let build_none = |column: String| AliasExpression {
+		alias: IdentExpression(Fragment::internal(column)),
+		expression: Box::new(Expression::Constant(ConstantExpression::None {
+			fragment: fragment.clone(),
+		})),
+		fragment: fragment.clone(),
+	};
+	expanded.push(build_none(format!("{column}_tag")));
 	for variant in &sumtype.variants {
 		for field in &variant.fields {
-			let phys_col_name =
-				format!("{}_{}_{}", col_name, variant.name.to_lowercase(), field.name.to_lowercase());
-			expanded.push(AliasExpression {
-				alias: IdentExpression(Fragment::internal(phys_col_name)),
-				expression: none(),
-				fragment: fragment.clone(),
-			});
+			expanded.push(build_none(format!(
+				"{}_{}_{}",
+				column,
+				variant.name.to_lowercase(),
+				field.name.to_lowercase()
+			)));
 		}
 	}
-
-	Ok(())
 }
 
 pub(crate) fn expand_sumtype_assignment(
@@ -138,14 +148,52 @@ pub(crate) fn expand_sumtype_assignment(
 	marks: &mut HashMap<String, SumTypeId>,
 	fields: &mut FlatFields,
 ) -> Result<(), ValueError> {
-	if let Some((id, name)) = enum_name_write(ctx, Some(source), &alias_expr)? {
-		let fields = fields.remove(alias_expr.alias.0.text()).unwrap_or_default();
-		return expand_enum_name(ctx, txn, source, id, name, alias_expr, fields, expanded, marks);
+	let mut writer = AssignmentWriter {
+		context: ctx,
+		source,
+		fields,
+		expanded,
+		marks,
+	};
+	writer.write(txn, alias_expr)
+}
+
+struct AssignmentWriter<'a> {
+	context: &'a QueryContext,
+	source: &'a ResolvedObject,
+	fields: &'a mut FlatFields,
+	expanded: &'a mut Vec<AliasExpression>,
+	marks: &'a mut HashMap<String, SumTypeId>,
+}
+
+impl AssignmentWriter<'_> {
+	fn write(&mut self, rx: &mut Transaction<'_>, alias_expr: AliasExpression) -> Result<(), ValueError> {
+		let object = Some(self.source);
+		match enum_name_write(self.context, object, &alias_expr)? {
+			Some(named) => self.write_name(rx, named, alias_expr),
+			None => self.write_param(rx, alias_expr),
+		}
 	}
-	if let Some(alias_expr) = expand_enum_param(ctx, txn, Some(source), alias_expr, expanded, marks)? {
-		expanded.push(alias_expr);
+
+	fn write_name(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		(id, name): (SumTypeId, Fragment),
+		alias_expr: AliasExpression,
+	) -> Result<(), ValueError> {
+		let fields = self.fields.remove(alias_expr.alias.0.text()).unwrap_or_default();
+		expand_enum_name(self.context, rx, self.source, id, name, alias_expr, fields, self.expanded, self.marks)
 	}
-	Ok(())
+
+	fn write_param(&mut self, rx: &mut Transaction<'_>, alias_expr: AliasExpression) -> Result<(), ValueError> {
+		let object = Some(self.source);
+		if let Some(alias_expr) =
+			expand_enum_param(self.context, rx, object, alias_expr, self.expanded, self.marks)?
+		{
+			self.expanded.push(alias_expr);
+		}
+		Ok(())
+	}
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -155,29 +203,74 @@ pub(crate) fn push_all_variant_columns(
 	col_name: &str,
 	sumtype: &SumType,
 	variant: usize,
-	mut given: HashMap<String, Expression>,
+	given: HashMap<String, Expression>,
 	fragment: &Fragment,
 	expanded: &mut Vec<AliasExpression>,
 	marks: &mut HashMap<String, SumTypeId>,
 ) {
-	expanded.push(tag_alias(Some(source), col_name, sumtype.variants[variant].tag, fragment));
+	let object = Some(source);
+	let tag = sumtype.variants[variant].tag;
+	let alias = tag_alias(object, col_name, tag, fragment);
+	expanded.push(alias);
 	mark_tag(marks, col_name, sumtype);
-	for (index, v) in sumtype.variants.iter().enumerate() {
-		for field in &v.fields {
-			let field_name = field.name.to_lowercase();
-			let value = match (index == variant).then(|| given.remove(&field_name)).flatten() {
-				Some(expr) => expr,
-				None => Expression::Constant(ConstantExpression::None {
-					fragment: fragment.clone(),
-				}),
-			};
-			let phys_col_name = format!("{}_{}_{}", col_name, v.name.to_lowercase(), field_name);
-			expanded.push(AliasExpression {
-				expression: Box::new(cast_to_stored_type(field_types, &phys_col_name, value, fragment)),
-				alias: IdentExpression(Fragment::internal(phys_col_name)),
-				fragment: fragment.clone(),
-			});
+	let mut columns = VariantColumns {
+		sumtype_column: col_name,
+		field_types,
+		fragment,
+		chosen: variant,
+		given,
+		expanded,
+	};
+	let variants = sumtype.variants.iter();
+	for (index, variant) in variants.enumerate() {
+		columns.push_variant(index, variant);
+	}
+}
+
+struct VariantColumns<'a> {
+	sumtype_column: &'a str,
+	field_types: Option<&'a ResolvedObject>,
+	fragment: &'a Fragment,
+	chosen: usize,
+	given: HashMap<String, Expression>,
+	expanded: &'a mut Vec<AliasExpression>,
+}
+
+impl VariantColumns<'_> {
+	fn push_variant(&mut self, index: usize, variant: &Variant) {
+		for field in &variant.fields {
+			self.push_field(index, variant, field);
 		}
+	}
+
+	fn push_field(&mut self, index: usize, variant: &Variant, field: &Field) {
+		let field_name = field.name.to_lowercase();
+		let value = self.take_value(index, &field_name);
+		let column = self.name_column(variant, &field_name);
+		let stored = cast_to_stored_type(self.field_types, &column, value, self.fragment);
+		let alias = build_alias(column, stored, self.fragment);
+		self.expanded.push(alias);
+	}
+
+	fn take_value(&mut self, index: usize, field_name: &str) -> Expression {
+		match (index == self.chosen).then(|| self.given.remove(field_name)).flatten() {
+			Some(expression) => expression,
+			None => Expression::Constant(ConstantExpression::None {
+				fragment: self.fragment.clone(),
+			}),
+		}
+	}
+
+	fn name_column(&self, variant: &Variant, field_name: &str) -> String {
+		format!("{}_{}_{}", self.sumtype_column, variant.name.to_lowercase(), field_name)
+	}
+}
+
+fn build_alias(column: String, expression: Expression, fragment: &Fragment) -> AliasExpression {
+	AliasExpression {
+		expression: Box::new(expression),
+		alias: IdentExpression(Fragment::internal(column)),
+		fragment: fragment.clone(),
 	}
 }
 
@@ -186,15 +279,16 @@ fn mark_tag(marks: &mut HashMap<String, SumTypeId>, col_name: &str, sumtype: &Su
 }
 
 fn tag_alias(source: Option<&ResolvedObject>, col_name: &str, tag: u8, fragment: &Fragment) -> AliasExpression {
-	let tag_col_name = format!("{}_tag", col_name);
-	let constant = Expression::Constant(ConstantExpression::Number {
+	let column = format!("{}_tag", col_name);
+	let constant = tag_constant(tag);
+	let stored = cast_to_stored_type(source, &column, constant, fragment);
+	build_alias(column, stored, fragment)
+}
+
+fn tag_constant(tag: u8) -> Expression {
+	Expression::Constant(ConstantExpression::Number {
 		fragment: Fragment::internal(tag.to_string()),
-	});
-	AliasExpression {
-		expression: Box::new(cast_to_stored_type(source, &tag_col_name, constant, fragment)),
-		alias: IdentExpression(Fragment::internal(tag_col_name)),
-		fragment: fragment.clone(),
-	}
+	})
 }
 
 fn cast_to_stored_type(
@@ -250,33 +344,65 @@ pub(crate) fn expand_enum_param(
 	expanded: &mut Vec<AliasExpression>,
 	marks: &mut HashMap<String, SumTypeId>,
 ) -> Result<Option<AliasExpression>, ValueError> {
-	let col_name = alias_expr.alias.0.text().to_string();
+	let Some(param) = read_declared_param(ctx, source, &alias_expr)? else {
+		return keep_unexpanded(alias_expr);
+	};
+	let Value::None {
+		..
+	} = param.value
+	else {
+		return refuse_param(ctx, txn, param, &alias_expr);
+	};
+	let none = none_alias(alias_expr);
+	expand_sumtype_none(ctx, txn, source, none, expanded, marks)?;
+	Ok(None)
+}
+
+struct DeclaredParam {
+	id: SumTypeId,
+	value: Value,
+}
+
+fn read_declared_param(
+	context: &QueryContext,
+	source: Option<&ResolvedObject>,
+	alias_expr: &AliasExpression,
+) -> Result<Option<DeclaredParam>, ValueError> {
 	let (Some(source), Some(symbol)) = (source, param_symbol(alias_expr.expression.as_ref())) else {
-		return Ok(Some(alias_expr));
+		return Ok(None);
 	};
-	let Some(declared) = declared_sumtype_id(source, &col_name) else {
-		return Ok(Some(alias_expr));
+	let Some(id) = declared_sumtype_id(source, alias_expr.alias.0.text()) else {
+		return Ok(None);
 	};
-	let Some(value) = symbol_scalar(ctx, symbol)? else {
-		return Ok(Some(alias_expr));
+	let Some(value) = symbol_scalar(context, symbol)? else {
+		return Ok(None);
 	};
-	match value {
-		Value::None {
-			..
-		} => {
-			let none = AliasExpression {
-				expression: Box::new(Expression::Constant(ConstantExpression::None {
-					fragment: alias_expr.fragment.clone(),
-				})),
-				..alias_expr
-			};
-			expand_sumtype_none(ctx, txn, Some(source), none, expanded, marks)?;
-			Ok(None)
-		}
-		other => {
-			let sumtype = ctx.services.catalog.get_sumtype(txn, declared)?;
-			let fragment = alias_expr.expression.full_fragment_owned();
-			return_error!(enum_value_expected(fragment, &col_name, &sumtype.name, other.get_type()))
-		}
+	Ok(Some(DeclaredParam {
+		id,
+		value,
+	}))
+}
+
+fn keep_unexpanded(alias_expr: AliasExpression) -> Result<Option<AliasExpression>, ValueError> {
+	Ok(Some(alias_expr))
+}
+
+fn refuse_param(
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+	param: DeclaredParam,
+	alias_expr: &AliasExpression,
+) -> Result<Option<AliasExpression>, ValueError> {
+	let sumtype = context.services.catalog.get_sumtype(rx, param.id)?;
+	let fragment = alias_expr.expression.full_fragment_owned();
+	return_error!(enum_value_expected(fragment, alias_expr.alias.0.text(), &sumtype.name, param.value.get_type()))
+}
+
+fn none_alias(alias_expr: AliasExpression) -> AliasExpression {
+	AliasExpression {
+		expression: Box::new(Expression::Constant(ConstantExpression::None {
+			fragment: alias_expr.fragment.clone(),
+		})),
+		..alias_expr
 	}
 }

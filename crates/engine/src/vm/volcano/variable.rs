@@ -28,11 +28,12 @@ impl VariableNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::variable::compile")]
 	pub fn new(variable_expr: VariableExpression, context: &QueryContext) -> Result<Self, ValueError> {
 		let (layout, rows) = variable_rows(&variable_expr, context)?;
-		Ok(Self {
+		let node = Self {
 			layout,
 			rows,
 			next: 0,
-		})
+		};
+		Ok(node)
 	}
 }
 
@@ -54,18 +55,9 @@ fn variable_rows(
 			layout,
 			rows,
 			..
-		}) => Ok((layout.clone(), rows.clone())),
-		Some(Variable::Closure(_)) => Err(TypeError::Runtime {
-			kind: RuntimeErrorKind::VariableIsClosure {
-				fragment: variable_expr.fragment.clone(),
-			},
-			message: format!("Variable '{}' holds a closure and cannot be read as rows", variable_name),
-		}
-		.into()),
-		None => Err(EvaluateError::VariableNotFound {
-			name: variable_name.to_string(),
-		}
-		.into()),
+		}) => share_rows(layout, rows),
+		Some(Variable::Closure(_)) => refuse_closure(variable_expr),
+		None => refuse_missing(variable_name),
 	}
 }
 
@@ -86,6 +78,27 @@ fn scalar_rows(
 	}
 	let layout = RowLayout::overlay([(name.to_string(), field_type.clone())])?;
 	Ok((Arc::new(layout), Arc::new(vec![overlay_row([value.clone()])])))
+}
+
+fn share_rows(layout: &Arc<RowLayout>, rows: &Arc<Vec<Row>>) -> Result<(Arc<RowLayout>, Arc<Vec<Row>>), ValueError> {
+	Ok((layout.clone(), rows.clone()))
+}
+
+fn refuse_closure(variable_expr: &VariableExpression) -> Result<(Arc<RowLayout>, Arc<Vec<Row>>), ValueError> {
+	Err(TypeError::Runtime {
+		kind: RuntimeErrorKind::VariableIsClosure {
+			fragment: variable_expr.fragment.clone(),
+		},
+		message: format!("Variable '{}' holds a closure and cannot be read as rows", variable_expr.name()),
+	}
+	.into())
+}
+
+fn refuse_missing(name: &str) -> Result<(Arc<RowLayout>, Arc<Vec<Row>>), ValueError> {
+	Err(EvaluateError::VariableNotFound {
+		name: name.to_string(),
+	}
+	.into())
 }
 
 impl QueryNode for VariableNode {

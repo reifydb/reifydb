@@ -44,14 +44,25 @@ pub(crate) fn none_constant(fragment: &Fragment) -> Expression {
 }
 
 pub(crate) fn constant(value: &Value, fragment: &Fragment) -> Option<Expression> {
+	match value {
+		Value::None {
+			inner: ValueType::Any,
+		} => untyped_none(fragment),
+		_ => literal(value),
+	}
+}
+
+fn untyped_none(fragment: &Fragment) -> Option<Expression> {
+	let none = none_constant(fragment);
+	Some(none)
+}
+
+fn literal(value: &Value) -> Option<Expression> {
 	let text = Fragment::internal(match value {
 		Value::Utf8(text) => text.clone(),
 		other => other.to_string(),
 	});
 	let candidate = match value {
-		Value::None {
-			inner: ValueType::Any,
-		} => return Some(none_constant(fragment)),
 		Value::Bool(_) => ConstantExpression::Bool {
 			fragment: text,
 		},

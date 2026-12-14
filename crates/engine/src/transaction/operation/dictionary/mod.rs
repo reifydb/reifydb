@@ -10,16 +10,16 @@ use reifydb_core::{
 		catalog::{dictionary::Dictionary, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	internal_error,
+	internal_err, internal_error,
 };
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::{WithInterceptors, dictionary_row::DictionaryRowInterceptor},
-	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction},
+	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, dictionary::DictionaryEntryId},
+	value::{Value, dictionary::DictionaryEntryId},
 };
 use smallvec::smallvec;
 
@@ -96,7 +96,9 @@ impl DictionaryOperations for CommandTransaction {
 		dictionary: &Dictionary,
 		values: Vec<Value>,
 	) -> Result<Vec<DictionaryEntryId>, ValueError> {
-		Ok(intern_through_chains(self, CommandTransaction::dictionary_allocators, dictionary, values)?.ids)
+		let interned =
+			intern_through_chains(self, CommandTransaction::dictionary_allocators, dictionary, values)?;
+		Ok(interned.ids)
 	}
 
 	fn find_in_dictionary(
@@ -104,17 +106,40 @@ impl DictionaryOperations for CommandTransaction {
 		dictionary: &Dictionary,
 		values: &[Value],
 	) -> Result<Vec<Option<DictionaryEntryId>>, ValueError> {
-		find_through(self.dictionary_allocators(), dictionary, values)
+		let registry = self.dictionary_allocators();
+		find_through(registry, dictionary, values)
 	}
 }
 
-fn dictionary_insert_change(dictionary: &Dictionary, value: Value, changed_at: DateTime) -> Result<Change, ValueError> {
-	Ok(Change {
-		origin: ChangeOrigin::Object(ObjectId::dictionary(dictionary.id)),
-		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::insert(vec![Row::new(smallvec![], smallvec![value])])],
-		changed_at,
-	})
+fn intern_in_test(
+	transaction: &mut AdminTransaction,
+	dictionary: &Dictionary,
+	values: Vec<Value>,
+) -> Result<Vec<DictionaryEntryId>, ValueError> {
+	let interned = intern_through_chains(transaction, AdminTransaction::dictionary_allocators, dictionary, values)?;
+	track_created(transaction, dictionary, interned.created);
+	Ok(interned.ids)
+}
+
+fn track_created(transaction: &mut AdminTransaction, dictionary: &Dictionary, created: Vec<Value>) {
+	let changed_at = transaction.context().statement.time;
+	for value in created {
+		transaction.track_flow_change(Change {
+			origin: ChangeOrigin::Object(ObjectId::dictionary(dictionary.id)),
+			version: ChangeVersion::from(CommitVersion(0)),
+			diffs: smallvec![Diff::insert(vec![Row::new(smallvec![], smallvec![value])])],
+			changed_at,
+		});
+	}
+}
+
+fn search_query(
+	query: &QueryTransaction,
+	dictionary: &Dictionary,
+	values: &[Value],
+) -> Result<Vec<Option<DictionaryEntryId>>, ValueError> {
+	let registry = query.dictionary_allocators();
+	registry.find(dictionary, values)
 }
 
 impl DictionaryOperations for AdminTransaction {
@@ -123,7 +148,9 @@ impl DictionaryOperations for AdminTransaction {
 		dictionary: &Dictionary,
 		values: Vec<Value>,
 	) -> Result<Vec<DictionaryEntryId>, ValueError> {
-		Ok(intern_through_chains(self, AdminTransaction::dictionary_allocators, dictionary, values)?.ids)
+		let interned =
+			intern_through_chains(self, AdminTransaction::dictionary_allocators, dictionary, values)?;
+		Ok(interned.ids)
 	}
 
 	fn find_in_dictionary(
@@ -131,7 +158,8 @@ impl DictionaryOperations for AdminTransaction {
 		dictionary: &Dictionary,
 		values: &[Value],
 	) -> Result<Vec<Option<DictionaryEntryId>>, ValueError> {
-		find_through(self.dictionary_allocators(), dictionary, values)
+		let registry = self.dictionary_allocators();
+		find_through(registry, dictionary, values)
 	}
 }
 
@@ -144,23 +172,9 @@ impl DictionaryOperations for Transaction<'_> {
 		match self {
 			Transaction::Command(cmd) => cmd.intern_values(dictionary, values),
 			Transaction::Admin(admin) => admin.intern_values(dictionary, values),
-			Transaction::Test(t) => {
-				let interned = intern_through_chains(
-					t.inner,
-					AdminTransaction::dictionary_allocators,
-					dictionary,
-					values,
-				)?;
-				let changed_at = t.inner.context().statement.time;
-				for value in interned.created {
-					t.inner.track_flow_change(dictionary_insert_change(
-						dictionary, value, changed_at,
-					)?);
-				}
-				Ok(interned.ids)
-			}
+			Transaction::Test(test) => intern_in_test(test.inner, dictionary, values),
 			Transaction::Query(_) => {
-				Err(internal_error!("Cannot insert into dictionary during a query transaction"))
+				internal_err!("Cannot insert into dictionary during a query transaction")
 			}
 		}
 	}
@@ -174,9 +188,7 @@ impl DictionaryOperations for Transaction<'_> {
 			Transaction::Command(cmd) => cmd.find_in_dictionary(dictionary, values),
 			Transaction::Admin(admin) => admin.find_in_dictionary(dictionary, values),
 			Transaction::Test(t) => t.inner.find_in_dictionary(dictionary, values),
-			Transaction::Query(query) => {
-				find_through(Some(query.dictionary_allocators()), dictionary, values)
-			}
+			Transaction::Query(query) => search_query(query, dictionary, values),
 		}
 	}
 }

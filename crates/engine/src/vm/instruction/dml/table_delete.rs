@@ -9,6 +9,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
+			key::PrimaryKey,
 			namespace::Namespace,
 			object::ObjectId,
 			policy::{DataOp, PolicyTargetType},
@@ -65,35 +66,36 @@ pub(crate) fn delete(
 	} = plan;
 	let (namespace, table) = resolve_delete_table_target(services, txn, &target)?;
 	let resolved_source = build_delete_table_resolved_source(&namespace, &table);
+	let fragment = target.identifier();
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
-		fragment: target.identifier(),
+		fragment,
 	};
 
 	let exec = WriteExecCtx {
 		services,
 		symbols,
 	};
-	let (deleted_count, returned_rows) = run_table_delete_with_input(
-		&exec,
-		txn,
-		*input,
-		&target_data,
-		&resolved_source,
-		&params,
-		returning.is_some(),
+	let delete = TableDelete {
+		exec: &exec,
+		target: &target_data,
+		resolved_source: &resolved_source,
+		params: &params,
 		caller,
-	)?;
+	};
+	let removed = delete.run(txn, *input)?;
+	let deleted_count = removed.len();
 
-	if let Some(returning_exprs) = &returning {
-		let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
-		let posts = table_images(&services.catalog, txn, &table, &shape, returned_rows)?;
-		let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Same)?;
-		let statement = txn.context().statement;
-		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
-	}
-	delete_table_result(namespace.name(), &table.name, deleted_count)
+	let Some(returning_exprs) = &returning else {
+		return delete_table_result(&target_data, deleted_count);
+	};
+	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
+	let posts = table_images(&services.catalog, txn, &table, &shape, removed)?;
+	let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Same)?;
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
 
 #[inline]
@@ -133,86 +135,133 @@ fn build_delete_table_resolved_source(namespace: &Namespace, table: &Table) -> O
 	Some(ResolvedObject::Table(resolved_table))
 }
 
-fn run_table_delete_with_input(
-	exec: &WriteExecCtx<'_>,
-	txn: &mut Transaction<'_>,
-	input_plan: QueryPlan,
-	target: &TableTarget<'_>,
-	resolved_source: &Option<ResolvedObject>,
-	params: &Params,
-	has_returning: bool,
+struct TableDelete<'a> {
+	exec: &'a WriteExecCtx<'a>,
+	target: &'a TableTarget<'a>,
+	resolved_source: &'a Option<ResolvedObject>,
+	params: &'a Params,
 	caller: IdentityId,
-) -> Result<(u64, Vec<(RowNumber, EncodedBytes)>), ValueError> {
-	let context = QueryContext {
-		services: exec.services.clone(),
-		source: resolved_source.clone(),
-		batch_size: exec.services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
-		params: params.clone(),
-		symbols: exec.symbols.clone(),
-		identity: caller,
-		memory: query_budget(exec.services),
-		statement: txn.context().statement,
-	};
-	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()))?;
+}
 
-	let (row_numbers_to_delete, partitions_to_delete) =
-		collect_rows_to_delete(exec, txn, &mut input_node, &context, target)?;
+#[derive(Default)]
+struct StoredRows {
+	ids: Vec<RowNumber>,
+	partitions: Vec<Partition>,
+	bytes: Vec<EncodedBytes>,
+}
 
-	if !target.table.partition_by.is_empty() && partitions_to_delete.len() != row_numbers_to_delete.len() {
-		return Err(EngineError::MissingPartitionAddress {
-			object: ObjectId::Table(target.table.id),
-			operation: "DELETE",
-		}
-		.into());
+impl TableDelete<'_> {
+	fn run(
+		&self,
+		transaction: &mut Transaction<'_>,
+		input_plan: QueryPlan,
+	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
+		let table = self.target.table;
+		let catalog = &self.exec.services.catalog;
+		let context = self.build_query_context(transaction);
+		let mut input_node = compile_table_delete_input(transaction, input_plan, &context)?;
+		let (row_numbers, partitions) =
+			collect_rows_to_delete(self.exec, transaction, &mut input_node, &context, self.target)?;
+		self.require_partitions(&row_numbers, &partitions)?;
+		let primary_key = primary_key::get_primary_key(catalog, transaction, table)?;
+		let stored = self.read_stored_rows(transaction, row_numbers, &partitions)?;
+		self.unindex_rows(transaction, &primary_key, &stored.bytes)?;
+		let removed = transaction.remove_from_table(
+			catalog,
+			table,
+			&stored.ids,
+			&stored.partitions,
+			&stored.bytes,
+		)?;
+		self.forget_partitions(transaction, &stored.partitions)?;
+		Ok(removed)
 	}
 
-	let pk_def = primary_key::get_primary_key(&exec.services.catalog, txn, target.table)?;
-	let mut pk_index = pk_def.as_ref().map(PrimaryKeyIndex::new);
+	fn build_query_context(&self, transaction: &Transaction<'_>) -> QueryContext {
+		let services = self.exec.services;
+		QueryContext {
+			services: services.clone(),
+			source: self.resolved_source.clone(),
+			batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
+			params: self.params.clone(),
+			symbols: self.exec.symbols.clone(),
+			identity: self.caller,
+			memory: query_budget(services),
+			statement: transaction.context().statement,
+		}
+	}
 
-	let row_keys: Vec<TaggedKey> = row_numbers_to_delete
-		.iter()
-		.enumerate()
-		.map(|(idx, &row_number)| {
-			row_key_from_partition(target.table.id, partitions_to_delete.get(idx).copied(), row_number)
-		})
-		.collect();
-	let old_rows = txn.get(&row_keys)?;
+	fn require_partitions(&self, row_numbers: &[RowNumber], partitions: &[Partition]) -> Result<(), ValueError> {
+		if !self.target.table.partition_by.is_empty() && partitions.len() != row_numbers.len() {
+			return Err(EngineError::MissingPartitionAddress {
+				object: ObjectId::Table(self.target.table.id),
+				operation: "DELETE",
+			}
+			.into());
+		}
+		Ok(())
+	}
 
-	let mut filtered_ids: Vec<RowNumber> = Vec::with_capacity(row_numbers_to_delete.len());
-	let mut filtered_partitions: Vec<Partition> = Vec::with_capacity(partitions_to_delete.len());
-	let mut filtered_rows: Vec<EncodedBytes> = Vec::with_capacity(row_numbers_to_delete.len());
-	for (idx, (row_number, old_row)) in row_numbers_to_delete.into_iter().zip(old_rows).enumerate() {
-		let Some(old_row) = old_row else {
-			continue;
+	fn read_stored_rows(
+		&self,
+		transaction: &mut Transaction<'_>,
+		row_numbers: Vec<RowNumber>,
+		partitions: &[Partition],
+	) -> Result<StoredRows, ValueError> {
+		let row_keys: Vec<TaggedKey> = row_numbers
+			.iter()
+			.enumerate()
+			.map(|(index, &row_number)| {
+				row_key_from_partition(self.target.table.id, partitions.get(index).copied(), row_number)
+			})
+			.collect();
+		let old_rows = transaction.get(&row_keys)?;
+
+		let mut stored = StoredRows::default();
+		for (index, (row_number, old_row)) in row_numbers.into_iter().zip(old_rows).enumerate() {
+			let Some(old_row) = old_row else {
+				continue;
+			};
+			stored.ids.push(row_number);
+			stored.partitions.extend(partitions.get(index).copied());
+			stored.bytes.push(old_row.bytes);
+		}
+		Ok(stored)
+	}
+
+	fn unindex_rows(
+		&self,
+		transaction: &mut Transaction<'_>,
+		primary_key: &Option<PrimaryKey>,
+		rows: &[EncodedBytes],
+	) -> Result<(), ValueError> {
+		let Some(primary_key) = primary_key else {
+			return Ok(());
 		};
-		if let Some(pk_index) = &mut pk_index {
-			pk_index.remove(&exec.services.catalog, txn, target.table, &old_row.bytes)?;
+		let mut index = PrimaryKeyIndex::new(primary_key);
+		for row in rows {
+			index.remove(&self.exec.services.catalog, transaction, self.target.table, row)?;
 		}
-		filtered_ids.push(row_number);
-		if let Some(p) = partitions_to_delete.get(idx).copied() {
-			filtered_partitions.push(p);
-		}
-		filtered_rows.push(old_row.bytes);
+		index.write(transaction)
 	}
 
-	if let Some(pk_index) = pk_index {
-		pk_index.write(txn)?;
+	fn forget_partitions(
+		&self,
+		transaction: &mut Transaction<'_>,
+		partitions: &[Partition],
+	) -> Result<(), ValueError> {
+		let storage = StorageId::Table(self.target.table.id);
+		forget_empty_partitions(transaction, storage, partitions.iter().copied())
 	}
-	let removed = txn.remove_from_table(
-		&exec.services.catalog,
-		target.table,
-		&filtered_ids,
-		&filtered_partitions,
-		&filtered_rows,
-	)?;
-	forget_empty_partitions(txn, StorageId::Table(target.table.id), filtered_partitions.iter().copied())?;
-	let deleted_count = removed.len() as u64;
-	let returned_rows: Vec<(RowNumber, EncodedBytes)> = if has_returning {
-		removed
-	} else {
-		Vec::new()
-	};
-	Ok((deleted_count, returned_rows))
+}
+
+#[inline]
+fn compile_table_delete_input(
+	transaction: &mut Transaction<'_>,
+	input_plan: QueryPlan,
+	context: &QueryContext,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile(input_plan, transaction, Arc::new(context.clone()))
 }
 
 fn collect_rows_to_delete(
@@ -257,9 +306,13 @@ fn collect_rows_to_delete(
 }
 
 #[inline]
-fn delete_table_result(namespace: &str, table: &str, deleted: u64) -> Result<Variable, ValueError> {
+fn delete_table_result(target: &TableTarget<'_>, deleted: usize) -> Result<Variable, ValueError> {
 	result_rows(
 		&["namespace", "table", "deleted"],
-		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(table.to_string()), Value::Uint64(deleted)]],
+		vec![vec![
+			Value::Utf8(target.namespace.name().to_string()),
+			Value::Utf8(target.table.name.clone()),
+			Value::Uint64(deleted as u64),
+		]],
 	)
 }

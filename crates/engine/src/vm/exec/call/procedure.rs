@@ -3,94 +3,43 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::frame::Frame;
 use reifydb_core::{
-	interface::catalog::{
-		policy::{CallableOp, PolicyTargetType},
-		procedure::{Procedure, ProcedureParam, RunAs},
-	},
+	interface::catalog::procedure::{Procedure, ProcedureParam, RunAs},
 	internal_error,
 };
-use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
+use reifydb_evaluate::stack::{Variable, strip_dollar_prefix};
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
 use reifydb_rql::compiler::{CompilationResult, Compiled};
+use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	params::Params,
-	value::{
-		Value,
-		constraint::TypeConstraint,
-		identity::IdentityId,
-		value_type::{ValueType, field::FieldType},
-	},
+	value::{Value, identity::IdentityId},
 };
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::vm::exec::call::frame_variable;
-use crate::{
-	policy::PolicyEvaluator,
-	vm::{
-		callable::{number_rows, procedure_rows},
-		exec::call::{
-			CallContext, collect_call_result,
-			return_column::{cast_value_to_parameter_type, check_arity, unknown_procedure_error},
-		},
-		services::Services,
-		vm::Vm,
+use crate::vm::{
+	callable::{CallSite, enforce_call_policy, number_rows, procedure_rows},
+	exec::call::{
+		CallContext, collect_call_result, parameter_variable, return_column::unknown_procedure_error,
+		statement_context,
 	},
+	services::Services,
+	vm::Vm,
 };
 
+struct LocalCall<'a> {
+	procedure: &'a Procedure,
+	args: Vec<Value>,
+	name: &'a Fragment,
+}
+
 impl<'a> Vm<'a> {
-	pub(crate) fn call_callable(
-		&mut self,
-		services: &Arc<Services>,
-		tx: &mut Transaction<'_>,
-		callable: &Callable,
-		args: Vec<Value>,
-		name: &Fragment,
-	) -> Result<(), ValueError> {
-		check_arity(&callable.parameters, args.len(), name.text(), name)?;
-		let statement = tx.context().statement;
-		let ctx = self.eval_ctx(&statement);
-		let mut arguments = Vec::with_capacity(args.len());
-		for (param, arg) in callable.parameters.iter().zip(args) {
-			if param.type_constraint.is_some() {
-				let argument_type = FieldType::from(arg.get_type());
-				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &argument_type)?);
-				continue;
-			}
-			arguments.push(arg);
-		}
-
-		let saved_ip = self.ip;
-		self.symbols.enter_scope();
-
-		for (name, var) in &callable.captured {
-			self.symbols.set(name.clone(), var.clone(), true)?;
-		}
-
-		for (param, arg) in callable.parameters.iter().zip(arguments) {
-			let param_name = strip_dollar_prefix(param.name.text()).to_string();
-			self.symbols.set(param_name, parameter_variable(arg, param.type_constraint.as_ref()), true)?;
-		}
-
-		self.ip = 0;
-		let mut result = Vec::new();
-		let outer_emit = self.emitted_scalar.take();
-		self.run_isolated_body(services, tx, &callable.body, &mut result)?;
-
-		let stack_value = collect_call_result(self, &mut result)?;
-		self.emitted_scalar = outer_emit;
-		self.ip = saved_ip;
-		let _ = self.symbols.exit_scope();
-		let coerced = self.coerce_return_value(stack_value, callable.return_type.as_ref(), name, &statement)?;
-		self.stack.push(coerced);
-		Ok(())
-	}
-
 	pub(crate) fn call_local_procedure(
 		&mut self,
 		ctx: CallContext<'_, '_>,
@@ -99,21 +48,12 @@ impl<'a> Vm<'a> {
 		name: &Fragment,
 		func_name: &str,
 	) -> Result<(), ValueError> {
-		let (pol_ns, pol_name) = if let Some((ns, n)) = Catalog::split_qualified_name(func_name) {
-			(ns, n.to_string())
-		} else {
-			("default".to_string(), func_name.to_string())
+		self.enforce_session_call_policy(ctx.services, ctx.tx, func_name)?;
+		let call = LocalCall {
+			procedure: proc_def,
+			args,
+			name,
 		};
-		let session = ctx.tx.context().identity.session;
-		PolicyEvaluator::new(ctx.services, &self.symbols).enforce_identity_policy(
-			ctx.tx,
-			session,
-			&pol_ns,
-			&pol_name,
-			CallableOp::Call,
-			PolicyTargetType::Procedure,
-		)?;
-
 		match proc_def {
 			Procedure::InProcess {
 				handler_name,
@@ -126,65 +66,71 @@ impl<'a> Vm<'a> {
 			| Procedure::ExternWasm {
 				handler_name,
 				..
-			} => {
-				let handler_name = handler_name.clone();
-				if let Some(routine) = ctx.services.routines.get_procedure(&handler_name) {
-					let call_params = Params::Ordinal(Arc::new(args));
-					let identity = self.identity;
-					let mut proc_ctx = RoutineProcedureContext {
-						fragment: name.clone(),
-						identity,
-						row_count: 1,
-						runtime_context: &ctx.services.runtime_context,
-						tx: ctx.tx,
-						params: &call_params,
-						catalog: &ctx.services.catalog,
-						routines: &ctx.services.routines,
-						ioc: &ctx.services.ioc,
-					};
-					let attach_metadata = routine.attaches_row_metadata();
-					let output = routine
-						.execute(&mut proc_ctx, &[])
-						.map_err(|e| e.with_context(name.clone(), true))?;
-					let (layout, rows) = procedure_rows(routine.as_ref(), output)?;
-					let (layout, rows) = if attach_metadata {
-						number_rows(layout, rows)?
-					} else {
-						(layout, rows)
-					};
-					self.stack.push(Variable::rows(Arc::new(layout), Arc::new(rows)));
-					Ok(())
-				} else {
-					Err(TypeError::Procedure {
-						kind: ProcedureErrorKind::NoRegisteredImplementation {
-							name: handler_name.clone(),
-						},
-						message: format!(
-							"procedure handler '{}' has no registered implementation",
-							handler_name
-						),
-						fragment: name.clone(),
-					}
-					.into())
-				}
-			}
+			} => self.call_handler(ctx, handler_name, call),
 			Procedure::Rql {
-				body,
-				params,
 				run_as,
 				..
 			}
 			| Procedure::Test {
-				body,
-				params,
 				run_as,
 				..
-			} => {
-				let source = body.clone();
-				let params = params.clone();
-				self.run_body_as(ctx, *run_as, &source, &params, args, name)
-			}
+			} => self.run_body_as(ctx, *run_as, call),
 		}
+	}
+
+	fn enforce_session_call_policy(
+		&self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		func_name: &str,
+	) -> Result<(), ValueError> {
+		let session = tx.context().identity.session;
+		enforce_call_policy(services, &self.symbols, tx, session, func_name, CallSite::Named)
+	}
+
+	fn call_handler(
+		&mut self,
+		context: CallContext<'_, '_>,
+		handler_name: &str,
+		call: LocalCall<'_>,
+	) -> Result<(), ValueError> {
+		let Some(routine) = context.services.routines.get_procedure(handler_name) else {
+			return Err(TypeError::Procedure {
+				kind: ProcedureErrorKind::NoRegisteredImplementation {
+					name: handler_name.to_string(),
+				},
+				message: format!(
+					"procedure handler '{}' has no registered implementation",
+					handler_name
+				),
+				fragment: call.name.clone(),
+			}
+			.into());
+		};
+		let params = Params::Ordinal(Arc::new(call.args));
+		let mut procedure_context = RoutineProcedureContext {
+			fragment: call.name.clone(),
+			identity: self.identity,
+			row_count: 1,
+			runtime_context: &context.services.runtime_context,
+			tx: context.tx,
+			params: &params,
+			catalog: &context.services.catalog,
+			routines: &context.services.routines,
+			ioc: &context.services.ioc,
+		};
+		let attach_metadata = routine.attaches_row_metadata();
+		let output = routine
+			.execute(&mut procedure_context, &[])
+			.map_err(|error| error.with_context(call.name.clone(), true))?;
+		let (layout, rows) = procedure_rows(routine.as_ref(), output)?;
+		let (layout, rows) = if attach_metadata {
+			number_rows(layout, rows)?
+		} else {
+			(layout, rows)
+		};
+		self.stack.push(Variable::rows(Arc::new(layout), Arc::new(rows)));
+		Ok(())
 	}
 
 	pub(crate) fn call_test_procedure(
@@ -195,157 +141,152 @@ impl<'a> Vm<'a> {
 		name: &Fragment,
 		func_name: &str,
 	) -> Result<(), ValueError> {
-		if !matches!(ctx.tx, Transaction::Test(..)) {
-			return Err(TypeError::Procedure {
-				kind: ProcedureErrorKind::UndefinedProcedure {
-					name: func_name.to_string(),
-				},
-				message: format!("test procedure {} can only be called from test context", func_name),
-				fragment: name.clone(),
-			}
-			.into());
-		}
-
-		let source = proc_def.body().unwrap_or_default().to_string();
-		let params = proc_def.params().to_vec();
-		let run_as = proc_def
-			.run_as()
-			.ok_or_else(|| internal_error!("test procedure {} carries no run_as", func_name))?;
-		self.run_body_as(ctx, run_as, &source, &params, args, name)
+		check_test_transaction(ctx.tx, func_name, name)?;
+		let run_as = declared_run_as(proc_def, func_name)?;
+		let call = LocalCall {
+			procedure: proc_def,
+			args,
+			name,
+		};
+		self.run_body_as(ctx, run_as, call)
 	}
 
 	fn run_body_as(
 		&mut self,
-		ctx: CallContext<'_, '_>,
+		context: CallContext<'_, '_>,
 		run_as: RunAs,
-		source: &str,
-		params: &[ProcedureParam],
-		args: Vec<Value>,
-		name: &Fragment,
+		call: LocalCall<'_>,
 	) -> Result<(), ValueError> {
-		let target = match run_as {
+		let target = self.body_identity(run_as);
+		let previous = switch_identity(context.tx, target);
+		let body_context = CallContext {
+			services: context.services,
+			tx: &mut *context.tx,
+		};
+		let result = self.compile_and_execute_body(body_context, call);
+		context.tx.set_context(previous);
+		result
+	}
+
+	fn body_identity(&self, run_as: RunAs) -> IdentityId {
+		match run_as {
 			RunAs::System => IdentityId::system(),
 			RunAs::Caller => self.identity,
-		};
-		let prev = ctx.tx.context().clone();
-		ctx.tx.set_context(prev.with_current(target));
-		let result = self.compile_and_execute_body(
-			CallContext {
-				services: ctx.services,
-				tx: &mut *ctx.tx,
-			},
-			source,
-			params,
-			args,
-			name,
-		);
-		ctx.tx.set_context(prev);
-		result
+		}
 	}
 
 	fn compile_and_execute_body(
 		&mut self,
-		ctx: CallContext<'_, '_>,
-		source: &str,
-		params: &[ProcedureParam],
-		args: Vec<Value>,
-		name: &Fragment,
+		context: CallContext<'_, '_>,
+		call: LocalCall<'_>,
 	) -> Result<(), ValueError> {
-		let compiled = ctx.services.compiler.compile_with_policy(ctx.tx, source, inject_from_policies)?;
-		match compiled {
-			CompilationResult::Ready(compiled_list) => {
-				self.execute_procedure_body(ctx, &compiled_list, params, args, name)
-			}
-			CompilationResult::Incremental(_) => {
-				Err(internal_error!("Procedure body should not require incremental compilation"))
-			}
-		}
+		let compiled = compile_body(context.services, context.tx, call.procedure)?;
+		self.execute_procedure_body(context, &compiled, call)
 	}
 
 	fn execute_procedure_body(
 		&mut self,
-		ctx: CallContext<'_, '_>,
+		context: CallContext<'_, '_>,
 		compiled_list: &[Compiled],
-		proc_params: &[ProcedureParam],
+		call: LocalCall<'_>,
+	) -> Result<(), ValueError> {
+		let params = call.procedure.params();
+		let args = self.resolve_arguments(params, call.args, call.name)?;
+		check_procedure_arity(params, &args, call.name)?;
+		let saved_ip = self.ip;
+		self.symbols.enter_scope();
+		let statement = statement_context(context.tx);
+		self.declare_params(params, args, &statement)?;
+		let mut result = Vec::new();
+		let outer_emit = self.emitted_scalar.take();
+		self.run_units(context, compiled_list, &mut result)?;
+		let returned = collect_call_result(self, &mut result)?;
+		self.leave_body(saved_ip, outer_emit);
+		self.stack.push(returned);
+		Ok(())
+	}
+
+	fn resolve_arguments(
+		&self,
+		params: &[ProcedureParam],
 		args: Vec<Value>,
 		name: &Fragment,
-	) -> Result<(), ValueError> {
-		let args = if args.is_empty() && !proc_params.is_empty() && matches!(self.params, Params::Named(_)) {
-			let named: Vec<Value> = proc_params
-				.iter()
-				.filter_map(|p| self.params.get_named(strip_dollar_prefix(&p.name)).cloned())
-				.collect();
-			if named.len() != proc_params.len() {
-				return Err(TypeError::Function {
-					kind: FunctionErrorKind::ArityMismatch {
-						expected: proc_params.len(),
-						actual: named.len(),
-					},
-					message: format!(
-						"procedure {} expects {} arguments, got {} named",
-						name.text(),
-						proc_params.len(),
-						named.len()
-					),
-					fragment: name.clone(),
-				}
-				.into());
-			}
-			named
-		} else {
-			args
+	) -> Result<Vec<Value>, ValueError> {
+		let (Params::Named(_), [], [_, ..]) = (self.params, args.as_slice(), params) else {
+			return Ok(args);
 		};
-		if args.len() != proc_params.len() {
+		let named: Vec<Value> = params
+			.iter()
+			.filter_map(|param| self.params.get_named(strip_dollar_prefix(&param.name)).cloned())
+			.collect();
+		if named.len() != params.len() {
 			return Err(TypeError::Function {
 				kind: FunctionErrorKind::ArityMismatch {
-					expected: proc_params.len(),
-					actual: args.len(),
+					expected: params.len(),
+					actual: named.len(),
 				},
 				message: format!(
-					"procedure {} expects {} arguments, got {}",
+					"procedure {} expects {} arguments, got {} named",
 					name.text(),
-					proc_params.len(),
-					args.len()
+					params.len(),
+					named.len()
 				),
 				fragment: name.clone(),
 			}
 			.into());
 		}
+		Ok(named)
+	}
 
-		let saved_ip = self.ip;
-		self.symbols.enter_scope();
-
-		let statement = ctx.tx.context().statement;
-		for (param_def, arg) in proc_params.iter().zip(args) {
-			let bare_name = strip_dollar_prefix(&param_def.name);
-			let arg = self.coerce_value(
-				arg,
-				&param_def.param_type.get_type(),
-				Fragment::internal(bare_name),
-				&statement,
-			)?;
-			self.symbols.set(
-				param_def.name.clone(),
-				parameter_variable(arg, Some(&param_def.param_type)),
-				true,
-			)?;
+	fn declare_params(
+		&mut self,
+		params: &[ProcedureParam],
+		args: Vec<Value>,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
+		let params = params.iter();
+		for (param, arg) in params.zip(args) {
+			self.declare_param(param, arg, statement)?;
 		}
+		Ok(())
+	}
 
-		let mut proc_result = Vec::new();
-		let outer_emit = self.emitted_scalar.take();
+	fn declare_param(
+		&mut self,
+		param: &ProcedureParam,
+		arg: Value,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
+		let value = self.coerce_argument(param, arg, statement)?;
+		let name = param.name.clone();
+		let declared = Some(&param.param_type);
+		let variable = parameter_variable(value, declared);
+		self.symbols.set(name, variable, true)
+	}
+
+	fn coerce_argument(
+		&self,
+		param: &ProcedureParam,
+		arg: Value,
+		statement: &StatementContext,
+	) -> Result<Value, ValueError> {
+		let fragment = Fragment::internal(strip_dollar_prefix(&param.name));
+		self.coerce_value(arg, &param.param_type.get_type(), fragment, statement)
+	}
+
+	fn run_units(
+		&mut self,
+		context: CallContext<'_, '_>,
+		compiled_list: &[Compiled],
+		result: &mut Vec<Frame>,
+	) -> Result<(), ValueError> {
 		for compiled in compiled_list.iter() {
 			self.ip = 0;
-			self.run(ctx.services, ctx.tx, &compiled.instructions, &mut proc_result)?;
+			self.run(context.services, context.tx, &compiled.instructions, result)?;
 			if !self.control_flow.is_normal() {
 				break;
 			}
 		}
-
-		let stack_value = collect_call_result(self, &mut proc_result)?;
-		self.emitted_scalar = outer_emit;
-		self.ip = saved_ip;
-		let _ = self.symbols.exit_scope();
-		self.stack.push(stack_value);
 		Ok(())
 	}
 
@@ -400,20 +341,60 @@ impl<'a> Vm<'a> {
 	}
 }
 
-fn parameter_variable(value: Value, declared: Option<&TypeConstraint>) -> Variable {
-	let Some(declared) = declared else {
-		return Variable::scalar(value);
+fn check_test_transaction(tx: &Transaction<'_>, func_name: &str, name: &Fragment) -> Result<(), ValueError> {
+	let Transaction::Test(..) = tx else {
+		return Err(TypeError::Procedure {
+			kind: ProcedureErrorKind::UndefinedProcedure {
+				name: func_name.to_string(),
+			},
+			message: format!("test procedure {} can only be called from test context", func_name),
+			fragment: name.clone(),
+		}
+		.into());
 	};
-	let value_type = declared.get_type();
-	if value_type == ValueType::Any && !declared.is_optional() {
-		return Variable::scalar(value);
+	Ok(())
+}
+
+fn declared_run_as(procedure: &Procedure, func_name: &str) -> Result<RunAs, ValueError> {
+	procedure.run_as().ok_or_else(|| internal_error!("test procedure {} carries no run_as", func_name))
+}
+
+fn switch_identity(tx: &mut Transaction<'_>, target: IdentityId) -> Arc<TransactionContext> {
+	let previous = tx.context().clone();
+	tx.set_context(previous.with_current(target));
+	previous
+}
+
+fn compile_body(
+	services: &Arc<Services>,
+	tx: &mut Transaction<'_>,
+	procedure: &Procedure,
+) -> Result<Arc<Vec<Compiled>>, ValueError> {
+	let source = procedure.body().unwrap_or_default();
+	match services.compiler.compile_with_policy(tx, source, inject_from_policies)? {
+		CompilationResult::Ready(compiled_list) => Ok(compiled_list),
+		CompilationResult::Incremental(_) => {
+			Err(internal_error!("Procedure body should not require incremental compilation"))
+		}
 	}
-	let optional = declared.is_optional() || value.is_none();
-	Variable::typed_scalar(
-		value,
-		FieldType {
-			optional,
-			..FieldType::from(value_type)
-		},
-	)
+}
+
+fn check_procedure_arity(params: &[ProcedureParam], args: &[Value], name: &Fragment) -> Result<(), ValueError> {
+	if args.len() != params.len() {
+		return Err(TypeError::Function {
+			kind: FunctionErrorKind::ArityMismatch {
+				expected: params.len(),
+				actual: args.len(),
+			},
+			message: format!(
+				"procedure {} expects {} arguments, got {}",
+				name.text(),
+				params.len(),
+				args.len()
+			),
+			fragment: name.clone(),
+		}
+		.into());
+	}
+	Ok(())
 }

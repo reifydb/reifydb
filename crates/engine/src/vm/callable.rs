@@ -57,10 +57,24 @@ pub(crate) fn invoke_procedure_routine(
 	call: ProcedureCall<'_>,
 	site: CallSite<'_>,
 ) -> Result<(RowLayout, Vec<Row>), ValueError> {
-	let session = tx.context().identity.session;
+	let session = session_identity(tx);
 	enforce_call_policy(services, symbols, tx, session, call.target, site)?;
+	let output = execute_routine(services, tx, caller, &call)?;
+	let routine = call.routine.as_ref();
+	procedure_rows(routine, output)
+}
 
-	let mut ctx = ProcedureContext {
+fn session_identity(tx: &Transaction<'_>) -> IdentityId {
+	tx.context().identity.session
+}
+
+fn execute_routine(
+	services: &Arc<Services>,
+	tx: &mut Transaction<'_>,
+	caller: IdentityId,
+	call: &ProcedureCall<'_>,
+) -> Result<ProcedureOutput, ValueError> {
+	let mut context = ProcedureContext {
 		fragment: call.fragment.clone(),
 		identity: caller,
 		row_count: 1,
@@ -71,8 +85,7 @@ pub(crate) fn invoke_procedure_routine(
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	let output = call.routine.execute(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))?;
-	procedure_rows(call.routine.as_ref(), output)
+	call.routine.execute(&mut context, &[]).map_err(|error| error.with_context(call.fragment.clone(), true))
 }
 
 pub(crate) fn procedure_rows(
@@ -80,32 +93,72 @@ pub(crate) fn procedure_rows(
 	output: ProcedureOutput,
 ) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	assert_declared_columns(procedure, &output)?;
-	let row_numbers = SystemColumn::RowNumbers.name();
-	let mut user = Vec::with_capacity(output.columns.len());
-	let mut system = Vec::new();
-	for (index, (name, type_spec)) in output.columns.into_iter().enumerate() {
-		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
-		let values: Vec<Value> = output.rows.iter().map(|row| row.value(slot)).collect();
-		match name == row_numbers {
-			true => system.push(procedure_column(
-				&procedure.info().name,
-				name,
-				TypeSpec::bare(SystemColumn::RowNumbers.ty()),
-				values,
-			)?),
-			false => user.push(procedure_column(&procedure.info().name, name, type_spec, values)?),
+	let capacity = output.columns.len();
+	let mut columns = OutputColumns::with_capacity(procedure, capacity);
+	for (name, type_spec) in output.columns {
+		columns.add(name, type_spec, &output.rows)?;
+	}
+	let ordered = columns.into_system_last();
+	typed_rows(ordered)
+}
+
+type OutputColumn = (String, FieldType, Vec<Value>);
+
+struct OutputColumns<'a> {
+	procedure: &'a dyn RoutineProcedure,
+	user: Vec<OutputColumn>,
+	system: Vec<OutputColumn>,
+}
+
+impl<'a> OutputColumns<'a> {
+	fn with_capacity(procedure: &'a dyn RoutineProcedure, capacity: usize) -> Self {
+		Self {
+			procedure,
+			user: Vec::with_capacity(capacity),
+			system: Vec::new(),
 		}
 	}
-	user.extend(system);
-	typed_rows(user)
+
+	fn add(&mut self, name: String, type_spec: TypeSpec, rows: &[Row]) -> Result<(), ValueError> {
+		let values = self.next_values(rows)?;
+		let declared = declared_type(&name, type_spec);
+		let column = procedure_column(self.procedure, name, declared, values)?;
+		self.place(column);
+		Ok(())
+	}
+
+	fn next_values(&self, rows: &[Row]) -> Result<Vec<Value>, ValueError> {
+		let index = self.user.len() + self.system.len();
+		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
+		Ok(rows.iter().map(|row| row.value(slot)).collect())
+	}
+
+	fn place(&mut self, column: OutputColumn) {
+		match column.0 == SystemColumn::RowNumbers.name() {
+			true => self.system.push(column),
+			false => self.user.push(column),
+		}
+	}
+
+	fn into_system_last(mut self) -> Vec<OutputColumn> {
+		self.user.extend(self.system);
+		self.user
+	}
+}
+
+fn declared_type(name: &str, type_spec: TypeSpec) -> TypeSpec {
+	match name == SystemColumn::RowNumbers.name() {
+		true => TypeSpec::bare(SystemColumn::RowNumbers.ty()),
+		false => type_spec,
+	}
 }
 
 fn procedure_column(
-	procedure: &str,
+	procedure: &dyn RoutineProcedure,
 	name: String,
 	type_spec: TypeSpec,
 	values: Vec<Value>,
-) -> Result<(String, FieldType, Vec<Value>), ValueError> {
+) -> Result<OutputColumn, ValueError> {
 	if type_spec.value_type == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. })) {
 		let values = values.into_iter().map(|_| Value::none()).collect();
 		return Ok((name, FieldType::optional_any(), values));
@@ -114,7 +167,7 @@ fn procedure_column(
 		typed_column(Some(type_spec), values, &|| Fragment::internal(&name), |row, declared, found| {
 			internal_error!(
 				"procedure {} answered a {} in column {} row {}, it declared {}",
-				procedure,
+				procedure.info().name,
 				found,
 				name,
 				row,

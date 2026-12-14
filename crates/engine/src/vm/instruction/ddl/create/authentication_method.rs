@@ -25,16 +25,18 @@ pub(crate) fn create_authentication_method(
 	let properties = configure_method(provider, name, &plan.properties)?;
 	check_promote_guest(provider, name, plan.promote_guest)?;
 
-	services.catalog.create_authentication_method(
-		txn,
-		AuthenticationMethodToCreate {
-			name: name.to_string(),
-			ttl: plan.ttl,
-			promote_guest: plan.promote_guest,
-			properties,
-		},
-	)?;
+	let method_name = name.to_string();
+	let method = AuthenticationMethodToCreate {
+		name: method_name,
+		ttl: plan.ttl,
+		promote_guest: plan.promote_guest,
+		properties,
+	};
+	services.catalog.create_authentication_method(txn, method)?;
+	build_created_result(name)
+}
 
+fn build_created_result(name: &str) -> Result<Variable, ValueError> {
 	result_rows(&["method", "created"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }
 

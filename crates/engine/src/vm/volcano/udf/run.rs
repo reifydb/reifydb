@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::frame::Frame;
+use reifydb_evaluate::{
+	expression::udf_extract::ExtractedUdf,
+	stack::{SymbolTable, Variable, strip_dollar_prefix},
+};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::field::FieldType},
+};
+use tracing::instrument;
+
+use crate::vm::{
+	exec::call::collect_call_result,
+	vm::{EMPTY_PARAMS, Vm},
+	volcano::query::QueryContext,
+};
+
+#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vm")]
+pub(crate) fn run_on_vm(
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+	udf: &ExtractedUdf,
+	arguments: Vec<Value>,
+	parameter_types: &[FieldType],
+) -> Result<Value, ValueError> {
+	let symbols = bind_symbols(context, udf, arguments, parameter_types)?;
+	let mut vm = Vm::from_services(symbols, &context.services, &EMPTY_PARAMS, context.identity);
+	let mut emitted: Vec<Frame> = Vec::new();
+	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?;
+	let result = collect_call_result(&mut vm, &mut emitted)?;
+	let value = returned_value(result);
+	Ok(value)
+}
+
+fn bind_symbols(
+	context: &QueryContext,
+	udf: &ExtractedUdf,
+	arguments: Vec<Value>,
+	parameter_types: &[FieldType],
+) -> Result<SymbolTable, ValueError> {
+	let mut symbols = context.symbols.clone();
+	symbols.enter_scope();
+	for (name, variable) in &udf.callable.captured {
+		symbols.set(name.clone(), variable.clone(), true)?;
+	}
+	for ((parameter, value), field_type) in udf.callable.parameters.iter().zip(arguments).zip(parameter_types) {
+		let name = strip_dollar_prefix(parameter.name.text()).to_string();
+		symbols.set(name, Variable::typed_scalar(value, field_type.clone()), true)?;
+	}
+	Ok(symbols)
+}
+
+fn returned_value(result: Variable) -> Value {
+	match result {
+		Variable::Scalar {
+			value,
+			..
+		} => value,
+		Variable::Rows {
+			layout,
+			rows,
+		} => {
+			let mut users = layout.user_columns();
+			match (users.next(), users.next(), rows.as_slice()) {
+				(Some(column), None, [row]) => row.value(column.slot),
+				_ => Value::none(),
+			}
+		}
+		_ => Value::none(),
+	}
+}

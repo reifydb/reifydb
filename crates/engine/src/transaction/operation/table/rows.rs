@@ -27,7 +27,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	return_error,
-	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{Value, partition::Partition, row_number::RowNumber},
 };
 use smallvec::smallvec;
 
@@ -36,59 +36,229 @@ use crate::{
 	partition::row_key_from_partition,
 	transaction::operation::{
 		storage::DmlTransaction,
-		table::{TableDml, TableInsert, decode_table_rows},
+		table::{TableDml, TableInsert, decode_table_rows, removal::TableRemoval},
 	},
 };
 
-fn build_table_insert_change(
-	table: &Table,
-	shape: &RowShape,
-	ids: &[RowNumber],
-	bytes_slice: &[EncodedBytes],
-	changed_at: DateTime,
-) -> Result<Change, ValueError> {
-	Ok(Change {
-		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
-		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::insert(lifted_rows(shape, ids, bytes_slice, CommitVersion(0), false))],
-		changed_at,
-	})
+struct TableRows<'a> {
+	table: &'a Table,
+	shape: &'a RowShape,
+	ids: &'a [RowNumber],
+	partitions: &'a [Partition],
+	key_columns: &'a [usize],
 }
 
-fn build_table_update_change(
-	table: &Table,
-	shape: &RowShape,
-	ids: &[RowNumber],
-	pres: &[EncodedBytes],
-	posts: &[EncodedBytes],
-	stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
-	changed_at: DateTime,
-) -> Result<Change, ValueError> {
-	Ok(Change {
-		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
-		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::update(
-			decode_table_rows(shape, ids, pres, stored_shape)?,
-			lifted_rows(shape, ids, posts, CommitVersion(0), false),
-		)],
-		changed_at,
-	})
+impl TableRows<'_> {
+	fn run_pre_insert<T>(
+		&self,
+		transaction: &mut T,
+		rows: &mut [EncodedTableRowBuilder],
+	) -> Result<Option<Vec<Value>>, ValueError>
+	where
+		T: WithInterceptors,
+	{
+		let hooks = transaction.table_row_pre_insert_interceptors();
+		if hooks.is_empty() {
+			return Ok(None);
+		}
+		let keys = key_cells(self.shape, rows, self.key_columns);
+		TableRowInterceptor::pre_insert(transaction, self.table, self.ids, rows)?;
+		let keys = Some(keys);
+		Ok(keys)
+	}
+
+	fn refuse_insert_hook(
+		&self,
+		rows: &[EncodedTableRowBuilder],
+		frozen: &[EncodedBytes],
+		keys: Option<Vec<Value>>,
+	) -> Result<(), ValueError> {
+		let Some(keys) = keys else {
+			return Ok(());
+		};
+		self.refuse_moved_insert(frozen)?;
+		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &keys)
+	}
+
+	fn refuse_moved_insert(&self, frozen: &[EncodedBytes]) -> Result<(), ValueError> {
+		if moved_partitions(self.table, self.shape, self.partitions, frozen)? {
+			return Err(PartitionError::PartitionColumnChangedByHook {
+				object: ObjectId::Table(self.table.id),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	fn store_inserted<T>(
+		&self,
+		transaction: &mut T,
+		frozen: Vec<EncodedBytes>,
+		index: Vec<(TaggedKey, EncodedBytes)>,
+	) -> Result<Vec<EncodedBytes>, ValueError>
+	where
+		T: TableDml,
+	{
+		let rows: Vec<(TaggedKey, EncodedBytes)> = frozen
+			.into_iter()
+			.zip(self.ids)
+			.enumerate()
+			.map(|(row_index, (row, &row_number))| {
+				let partition = self.partitions.get(row_index).copied();
+				(row_key_from_partition(self.table.id, partition, row_number), row)
+			})
+			.collect();
+		let mut dml = DmlTransaction::over(transaction.transaction());
+		Ok(TableWriter::new(&mut dml).insert(rows, index)?.written)
+	}
+
+	fn track_inserted_rows<T>(&self, transaction: &mut T, frozen: &[EncodedBytes])
+	where
+		T: TableDml,
+	{
+		let row_changes: Vec<RowChange> =
+			self.ids.iter()
+				.zip(frozen.iter())
+				.map(|(&row_number, row)| {
+					RowChange::TableInsert(TableRowInsertion {
+						table_id: self.table.id,
+						row_number,
+						encoded: row.clone(),
+					})
+				})
+				.collect();
+		transaction.track_row_change(&row_changes);
+	}
+
+	fn track_insert_diff<T>(&self, transaction: &mut T, frozen: &[EncodedBytes])
+	where
+		T: TableDml,
+	{
+		let object = ObjectId::Table(self.table.id);
+		transaction.touch_flow_object(object);
+		if transaction.wants_flow_diff(object) {
+			self.track_inserted_change(transaction, frozen);
+		}
+	}
+
+	fn track_inserted_change<T>(&self, transaction: &mut T, frozen: &[EncodedBytes])
+	where
+		T: TableDml,
+	{
+		let changed_at = transaction.transaction().context().statement.time;
+		let rows = lifted_rows(self.shape, self.ids, frozen, CommitVersion(0), false);
+		transaction.track_flow_change(Change {
+			origin: ChangeOrigin::Object(ObjectId::Table(self.table.id)),
+			version: ChangeVersion::from(CommitVersion(0)),
+			diffs: smallvec![Diff::insert(rows)],
+			changed_at,
+		});
+	}
+
+	fn update<T>(
+		&self,
+		transaction: &mut T,
+		rows: &mut [EncodedTableRowBuilder],
+		pres: &[EncodedBytes],
+	) -> Result<Vec<EncodedBytes>, ValueError>
+	where
+		T: TableDml,
+	{
+		let keys = self.run_pre_update(transaction, rows)?;
+		let posts = freeze_rows(rows);
+		self.refuse_update_hook(rows, &posts, keys)?;
+		let posts = self.store_updated(transaction, posts)?;
+		TableRowInterceptor::post_update(transaction, self.table, self.ids, &posts, pres)?;
+		Ok(posts)
+	}
+
+	fn run_pre_update<T>(
+		&self,
+		transaction: &mut T,
+		rows: &mut [EncodedTableRowBuilder],
+	) -> Result<Option<Vec<Value>>, ValueError>
+	where
+		T: WithInterceptors,
+	{
+		let hooks = transaction.table_row_pre_update_interceptors();
+		if hooks.is_empty() {
+			return Ok(None);
+		}
+		let keys = key_cells(self.shape, rows, self.key_columns);
+		TableRowInterceptor::pre_update(transaction, self.table, self.ids, rows)?;
+		let keys = Some(keys);
+		Ok(keys)
+	}
+
+	fn refuse_update_hook(
+		&self,
+		rows: &[EncodedTableRowBuilder],
+		posts: &[EncodedBytes],
+		keys: Option<Vec<Value>>,
+	) -> Result<(), ValueError> {
+		let Some(keys) = keys else {
+			return Ok(());
+		};
+		self.refuse_moved_update(posts)?;
+		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &keys)
+	}
+
+	fn refuse_moved_update(&self, posts: &[EncodedBytes]) -> Result<(), ValueError> {
+		if moved_partitions(self.table, self.shape, self.partitions, posts)? {
+			return Err(PartitionError::ImmutablePartitionColumn {
+				object: ObjectId::Table(self.table.id),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	fn store_updated<T>(
+		&self,
+		transaction: &mut T,
+		posts: Vec<EncodedBytes>,
+	) -> Result<Vec<EncodedBytes>, ValueError>
+	where
+		T: TableDml,
+	{
+		let keys = row_keys(self.table, self.ids, self.partitions);
+		let known = read_known_pres(transaction, &keys)?;
+		let entries = update_entries(keys, posts, known);
+		write_updates(transaction, entries)
+	}
+
+	fn track_update_diff<T, S>(
+		&self,
+		transaction: &mut T,
+		versions: RowVersions<'_>,
+		mut stored_shape: S,
+	) -> Result<(), ValueError>
+	where
+		T: TableDml,
+		S: FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	{
+		let object = ObjectId::Table(self.table.id);
+		transaction.touch_flow_object(object);
+		if transaction.wants_flow_diff(object) {
+			let changed_at = transaction.transaction().context().statement.time;
+			let pres = decode_table_rows(self.shape, self.ids, versions.pres, |fingerprint| {
+				stored_shape(transaction, fingerprint)
+			})?;
+			let posts = lifted_rows(self.shape, self.ids, versions.posts, CommitVersion(0), false);
+			transaction.track_flow_change(Change {
+				origin: ChangeOrigin::Object(object),
+				version: ChangeVersion::from(CommitVersion(0)),
+				diffs: smallvec![Diff::update(pres, posts)],
+				changed_at,
+			});
+		}
+		Ok(())
+	}
 }
 
-fn build_table_remove_change(
-	table: &Table,
-	shape: &RowShape,
-	ids: &[RowNumber],
-	bytes_slice: &[EncodedBytes],
-	stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
-	changed_at: DateTime,
-) -> Result<Change, ValueError> {
-	Ok(Change {
-		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
-		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::remove(decode_table_rows(shape, ids, bytes_slice, stored_shape)?)],
-		changed_at,
-	})
+struct RowVersions<'a> {
+	pres: &'a [EncodedBytes],
+	posts: &'a [EncodedBytes],
 }
 
 pub(crate) fn insert_rows<T: TableDml>(
@@ -117,60 +287,26 @@ pub(crate) fn insert_rows<T: TableDml>(
 		return Ok(());
 	}
 
-	let hooked = !txn.table_row_pre_insert_interceptors().is_empty();
-	let keys = if hooked {
-		let keys = key_cells(shape, rows, key_columns);
-		TableRowInterceptor::pre_insert(txn, table, ids, rows)?;
-		Some(keys)
-	} else {
-		None
+	let target = TableRows {
+		table,
+		shape,
+		ids,
+		partitions,
+		key_columns,
 	};
-
-	let frozen: Vec<EncodedBytes> = rows.iter().map(|row| row.clone().freeze_bytes()).collect();
-
-	if let Some(keys) = keys {
-		if moved_partitions(table, shape, partitions, &frozen)? {
-			return Err(PartitionError::PartitionColumnChangedByHook {
-				object: ObjectId::Table(table.id),
-			}
-			.into());
-		}
-		refuse_changed_keys(table, shape, rows, key_columns, &keys)?;
-	}
-
-	let rows: Vec<(TaggedKey, EncodedBytes)> = frozen
-		.into_iter()
-		.zip(ids)
-		.enumerate()
-		.map(|(row_index, (row, &row_number))| {
-			(row_key_from_partition(table.id, partitions.get(row_index).copied(), row_number), row)
-		})
-		.collect();
-	let frozen = TableWriter::new(&mut DmlTransaction::over(txn.transaction())).insert(rows, index)?.written;
+	let keys = target.run_pre_insert(txn, rows)?;
+	let frozen = freeze_rows(rows);
+	target.refuse_insert_hook(rows, &frozen, keys)?;
+	let frozen = target.store_inserted(txn, frozen, index)?;
 
 	TableRowInterceptor::post_insert(txn, table, ids, &frozen)?;
-
-	let row_changes: Vec<RowChange> = ids
-		.iter()
-		.zip(frozen.iter())
-		.map(|(&row_number, row)| {
-			RowChange::TableInsert(TableRowInsertion {
-				table_id: table.id,
-				row_number,
-				encoded: row.clone(),
-			})
-		})
-		.collect();
-	txn.track_row_change(&row_changes);
-
-	let object = ObjectId::Table(table.id);
-	txn.touch_flow_object(object);
-	if txn.wants_flow_diff(object) {
-		let changed_at = txn.transaction().context().statement.time;
-		txn.track_flow_change(build_table_insert_change(table, shape, ids, &frozen, changed_at)?);
-	}
-
+	target.track_inserted_rows(txn, &frozen);
+	target.track_insert_diff(txn, &frozen);
 	Ok(())
+}
+
+fn freeze_rows(rows: &[EncodedTableRowBuilder]) -> Vec<EncodedBytes> {
+	rows.iter().map(|row| row.clone().freeze_bytes()).collect()
 }
 
 fn key_cells(shape: &RowShape, rows: &[EncodedTableRowBuilder], key_columns: &[usize]) -> Vec<Value> {
@@ -184,7 +320,17 @@ fn refuse_changed_keys(
 	key_columns: &[usize],
 	keys: &[Value],
 ) -> Result<(), ValueError> {
-	if key_cells(shape, rows, key_columns) != keys {
+	let cells = key_cells(shape, rows, key_columns);
+	refuse_changed_cells(table, key_columns, &cells, keys)
+}
+
+fn refuse_changed_cells(
+	table: &Table,
+	key_columns: &[usize],
+	cells: &[Value],
+	keys: &[Value],
+) -> Result<(), ValueError> {
+	if cells != keys {
 		let key_columns = key_columns.iter().map(|&index| table.columns[index].name.clone()).collect();
 		return_error!(primary_key_changed_by_hook(Fragment::None, table.name.clone(), key_columns));
 	}
@@ -201,29 +347,43 @@ fn moved_partitions(
 	Ok(!indices.is_empty() && partitions_of_rows(shape, &indices, rows)? != partitions)
 }
 
-fn updated_rows<T: WithInterceptors>(
-	txn: &mut T,
-	table: &Table,
-	shape: &RowShape,
-	ids: &[RowNumber],
-	partitions: &[Partition],
-	rows: &mut [EncodedTableRowBuilder],
-	key_columns: &[usize],
-) -> Result<Vec<EncodedBytes>, ValueError> {
-	if txn.table_row_pre_update_interceptors().is_empty() {
-		return Ok(rows.iter().map(|row| row.clone().freeze_bytes()).collect());
-	}
-	let keys = key_cells(shape, rows, key_columns);
-	TableRowInterceptor::pre_update(txn, table, ids, rows)?;
-	let posts: Vec<EncodedBytes> = rows.iter().map(|row| row.clone().freeze_bytes()).collect();
-	if moved_partitions(table, shape, partitions, &posts)? {
-		return Err(PartitionError::ImmutablePartitionColumn {
-			object: ObjectId::Table(table.id),
-		}
-		.into());
-	}
-	refuse_changed_keys(table, shape, rows, key_columns, &keys)?;
-	Ok(posts)
+pub(crate) fn row_keys(table: &Table, ids: &[RowNumber], partitions: &[Partition]) -> Vec<TaggedKey> {
+	ids.iter()
+		.enumerate()
+		.map(|(index, &row_number)| {
+			row_key_from_partition(table.id, partitions.get(index).copied(), row_number)
+		})
+		.collect()
+}
+
+fn read_known_pres<T>(transaction: &mut T, keys: &[TaggedKey]) -> Result<Vec<SetPre>, ValueError>
+where
+	T: TableDml,
+{
+	Ok(transaction
+		.get_committed(keys)?
+		.into_iter()
+		.map(|committed| committed.map_or(SetPre::Unknown, |row| SetPre::Present(row.bytes)))
+		.collect())
+}
+
+fn update_entries(
+	keys: Vec<TaggedKey>,
+	posts: Vec<EncodedBytes>,
+	known: Vec<SetPre>,
+) -> Vec<(TaggedKey, EncodedBytes, SetPre)> {
+	keys.into_iter().zip(posts).zip(known).map(|((key, post), pre)| (key, post, pre)).collect()
+}
+
+fn write_updates<T>(
+	transaction: &mut T,
+	entries: Vec<(TaggedKey, EncodedBytes, SetPre)>,
+) -> Result<Vec<EncodedBytes>, ValueError>
+where
+	T: TableDml,
+{
+	let mut dml = DmlTransaction::over(transaction.transaction());
+	Ok(TableWriter::new(&mut dml).update(entries)?.written)
 }
 
 pub(crate) fn update_rows<T: TableDml>(
@@ -234,7 +394,7 @@ pub(crate) fn update_rows<T: TableDml>(
 	rows: &mut [EncodedTableRowBuilder],
 	key_columns: &[usize],
 	pres: &[EncodedBytes],
-	mut stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
 ) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 	assert_eq!(ids.len(), rows.len(), "ids/rows length mismatch");
 	assert_eq!(ids.len(), pres.len(), "ids/pres length mismatch");
@@ -243,39 +403,19 @@ pub(crate) fn update_rows<T: TableDml>(
 	}
 
 	let shape = row_shape_from_columns(RowFamily::Table, &table.columns);
-	let posts = updated_rows(txn, table, &shape, ids, partitions, rows, key_columns)?;
-
-	let keys: Vec<TaggedKey> = ids
-		.iter()
-		.enumerate()
-		.map(|(idx, &row_number)| row_key_from_partition(table.id, partitions.get(idx).copied(), row_number))
-		.collect();
-	let known: Vec<SetPre> = txn
-		.get_committed(&keys)?
-		.into_iter()
-		.map(|committed| committed.map_or(SetPre::Unknown, |row| SetPre::Present(row.bytes)))
-		.collect();
-	let posts = TableWriter::new(&mut DmlTransaction::over(txn.transaction()))
-		.update(keys.into_iter().zip(posts).zip(known).map(|((key, post), pre)| (key, post, pre)).collect())?
-		.written;
-
-	TableRowInterceptor::post_update(txn, table, ids, &posts, pres)?;
-
-	let object = ObjectId::Table(table.id);
-	txn.touch_flow_object(object);
-	if txn.wants_flow_diff(object) {
-		let changed_at = txn.transaction().context().statement.time;
-		let change = build_table_update_change(
-			table,
-			&shape,
-			ids,
-			pres,
-			&posts,
-			|fingerprint| stored_shape(txn, fingerprint),
-			changed_at,
-		)?;
-		txn.track_flow_change(change);
-	}
+	let target = TableRows {
+		table,
+		shape: &shape,
+		ids,
+		partitions,
+		key_columns,
+	};
+	let posts = target.update(txn, rows, pres)?;
+	let versions = RowVersions {
+		pres,
+		posts: &posts,
+	};
+	target.track_update_diff(txn, versions, stored_shape)?;
 
 	Ok(ids.iter().copied().zip(posts).collect())
 }
@@ -286,49 +426,21 @@ pub(crate) fn remove_rows<T: TableDml>(
 	ids: &[RowNumber],
 	partitions: &[Partition],
 	displayed: &[EncodedBytes],
-	mut stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
 ) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 	assert_eq!(ids.len(), displayed.len(), "ids/displayed length mismatch");
 	if ids.is_empty() {
 		return Ok(Vec::new());
 	}
 
-	let keys: Vec<TaggedKey> = ids
-		.iter()
-		.enumerate()
-		.map(|(idx, &row_number)| row_key_from_partition(table.id, partitions.get(idx).copied(), row_number))
-		.collect();
-	let committed: Vec<Option<EncodedBytes>> =
-		txn.get_committed(&keys)?.into_iter().map(|row| row.map(|v| v.bytes)).collect();
-	let pre_for_commit_log_bytes_vec: Vec<EncodedBytes> = committed
-		.iter()
-		.zip(displayed)
-		.map(|(committed, displayed)| committed.clone().unwrap_or_else(|| displayed.clone()))
-		.collect();
-
-	TableRowInterceptor::pre_delete(txn, table, ids)?;
-
-	let replaced = TableWriter::new(&mut DmlTransaction::over(txn.transaction()))
-		.delete(keys.into_iter().zip(pre_for_commit_log_bytes_vec).collect())?
-		.replaced;
-
-	TableRowInterceptor::post_delete(txn, table, ids, &replaced)?;
-
-	let object = ObjectId::Table(table.id);
-	txn.touch_flow_object(object);
-	if txn.wants_flow_diff(object) {
-		let shape = row_shape_from_columns(RowFamily::Table, &table.columns);
-		let changed_at = txn.transaction().context().statement.time;
-		let change = build_table_remove_change(
-			table,
-			&shape,
-			ids,
-			displayed,
-			|fingerprint| stored_shape(txn, fingerprint),
-			changed_at,
-		)?;
-		txn.track_flow_change(change);
-	}
+	let removal = TableRemoval {
+		table,
+		ids,
+		partitions,
+		displayed,
+	};
+	removal.remove(txn)?;
+	removal.track_remove_diff(txn, stored_shape)?;
 
 	Ok(ids.iter().copied().zip(displayed.iter().cloned()).collect())
 }

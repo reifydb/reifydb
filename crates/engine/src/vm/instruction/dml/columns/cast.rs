@@ -10,6 +10,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{Value, constraint::Constraint},
 };
 
@@ -38,7 +39,11 @@ impl ColumnPipeline<'_> {
 				values.push(Value::none());
 				continue;
 			}
-			values.push(self.cast_value(column, input.unwrap_or_else(Value::none))?);
+			let cell = ColumnCell {
+				pipeline: self,
+				column,
+			};
+			values.push(cell.cast(input.unwrap_or_else(Value::none))?);
 		}
 		if let Some(key) = self.series_key
 			&& let Some(index) = self.columns.iter().position(|column| column.name == key.column())
@@ -69,36 +74,52 @@ impl ColumnPipeline<'_> {
 		let generated = self.series_key.is_some_and(|key| key.column() == column.name);
 		generated || (self.sequences.is_some() && column.auto_increment)
 	}
+}
 
-	fn cast_value(&self, column: &Column, value: Value) -> Result<Value, ValueError> {
-		let ident = self.fragments.column(&column.name);
-		let source =
-			self.context.source.clone().ok_or_else(|| {
-				internal_error!("a write into column {} has no target object", column.name)
-			})?;
-		let resolved = ResolvedColumn::new(ident.clone(), source, column.clone());
-		let mut value =
-			coerce_value_to_column_type(value, column.constraint.get_type(), resolved, self.context)?;
-		if let Err(mut error) = column.constraint.coerce(&mut value) {
-			error.0.fragment = ident;
-			return Err(error);
-		}
-		if let Some(error) = self.tag_out_of_range(column, &value) {
+struct ColumnCell<'a> {
+	pipeline: &'a ColumnPipeline<'a>,
+	column: &'a Column,
+}
+
+impl ColumnCell<'_> {
+	fn cast(&self, value: Value) -> Result<Value, ValueError> {
+		let ident = self.pipeline.fragments.column(&self.column.name);
+		let resolved = self.resolve(&ident)?;
+		let target = self.column.constraint.get_type();
+		let mut value = coerce_value_to_column_type(value, target, resolved, self.pipeline.context)?;
+		self.check_constraint(&mut value, ident)?;
+		if let Some(error) = self.tag_out_of_range(&value) {
 			return Err(error);
 		}
 		Ok(value)
 	}
 
-	fn tag_out_of_range(&self, column: &Column, value: &Value) -> Option<ValueError> {
+	fn resolve(&self, ident: &Fragment) -> Result<ResolvedColumn, ValueError> {
+		let source = self.pipeline.context.source.clone().ok_or_else(|| {
+			internal_error!("a write into column {} has no target object", self.column.name)
+		})?;
+		Ok(ResolvedColumn::new(ident.clone(), source, self.column.clone()))
+	}
+
+	fn check_constraint(&self, value: &mut Value, ident: Fragment) -> Result<(), ValueError> {
+		if let Err(mut error) = self.column.constraint.coerce(value) {
+			error.0.fragment = ident;
+			return Err(error);
+		}
+		Ok(())
+	}
+
+	fn tag_out_of_range(&self, value: &Value) -> Option<ValueError> {
+		let column = self.column;
 		let (Some(Constraint::SumType(id)), Value::Uint8(tag)) = (column.constraint.constraint(), value) else {
 			return None;
 		};
-		let Some(valid) = self.variant_tags.get(id) else {
+		let Some(valid) = self.pipeline.variant_tags.get(id) else {
 			return Some(internal_error!("column {} has no variant tags for sumtype {}", column.name, id));
 		};
 		(!valid.contains(tag)).then(|| {
 			CoreError::SumTypeTagOutOfRange {
-				fragment: self.fragments.column(&column.name),
+				fragment: self.pipeline.fragments.column(&column.name),
 				tag: *tag,
 				valid: valid.clone(),
 			}

@@ -38,7 +38,7 @@ use reifydb_core::{
 	partition::PartitionError,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::UpdateTableNode;
+use reifydb_rql::{nodes::mutate::UpdateTableNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -93,27 +93,24 @@ pub(crate) fn update_table(
 	let (namespace, table) = resolve_update_table_target(services, txn, &target)?;
 	reject_event_time_assignment("table", &namespace, &table.name, &table.time, &input)?;
 	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
+	let fragment = target.identifier();
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
-		fragment: target.identifier(),
+		fragment,
 	};
-	let context = build_update_table_query_context(
-		services,
-		&target_data,
-		&params,
-		symbols,
-		caller,
-		txn.context().statement,
-	);
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	let context = build_update_table_query_context(services, &target_data, &params, symbols, caller, statement);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, Arc::new(context.clone()))?;
+	let mut input_node = compile_update_table_input(*input, txn, &context)?;
 
 	let exec = WriteExecCtx {
 		services,
 		symbols,
 	};
+	let has_returning = returning.is_some();
 	let (updated_count, returned_rows, pre_rows) = run_table_update(
 		&exec,
 		txn,
@@ -122,17 +119,19 @@ pub(crate) fn update_table(
 		&target_data,
 		&shape,
 		&context,
-		returning.is_some(),
+		has_returning,
 	)?;
 
-	if let Some(returning_exprs) = &returning {
-		let posts = same_shape_images(&shape, returned_rows);
-		let pres = table_images(&services.catalog, txn, &table, &shape, pre_rows)?;
-		let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Stored(pres))?;
-		let statement = txn.context().statement;
-		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
-	}
-	update_table_result(namespace.name(), &table.name, updated_count)
+	let Some(returning_exprs) = &returning else {
+		return update_table_result(&target_data, updated_count);
+	};
+	let posts = same_shape_images(&shape, returned_rows);
+	let pres = table_images(&services.catalog, txn, &table, &shape, pre_rows)?;
+	let pre = PreImage::Stored(pres);
+	let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, pre)?;
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
 
 #[inline]
@@ -175,6 +174,15 @@ fn build_update_table_query_context(
 		memory: query_budget(services),
 		statement,
 	}
+}
+
+#[inline]
+fn compile_update_table_input(
+	input: QueryPlan,
+	transaction: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile(input, transaction, Arc::new(context.clone()))
 }
 
 type ReturnedRows = Vec<(RowNumber, EncodedBytes)>;
@@ -416,9 +424,13 @@ impl KeyRotation {
 }
 
 #[inline]
-fn update_table_result(namespace: &str, table: &str, updated: u64) -> Result<Variable, ValueError> {
+fn update_table_result(target: &TableTarget<'_>, updated: u64) -> Result<Variable, ValueError> {
 	result_rows(
 		&["namespace", "table", "updated"],
-		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(table.to_string()), Value::Uint64(updated)]],
+		vec![vec![
+			Value::Utf8(target.namespace.name().to_string()),
+			Value::Utf8(target.table.name.clone()),
+			Value::Uint64(updated),
+		]],
 	)
 }

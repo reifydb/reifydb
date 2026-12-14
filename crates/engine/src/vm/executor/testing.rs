@@ -27,7 +27,7 @@ use crate::{
 			Executor,
 			units::{
 				Emitted, build_metrics, error_result, execute_compiled_units, extract_rows_affected,
-				select_frames,
+				select_frames, unexecuted_result,
 			},
 		},
 		vm::Vm,
@@ -37,25 +37,36 @@ use crate::{
 impl Executor {
 	#[instrument(name = "executor::test", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
 	pub fn test(&self, txn: &mut TestTransaction<'_>, cmd: Test<'_>) -> ExecutionResult {
-		let symbols = match self.setup_symbols(&cmd.params, &mut Transaction::Test(Box::new(txn.reborrow()))) {
-			Ok(s) => s,
-			Err(e) => return error_result(e, ExecutionMetrics::default()),
-		};
-		if let Err(e) = self.enforce_test_policy(&symbols, txn) {
-			return error_result(e, ExecutionMetrics::default());
+		let prepared = self.prepare_test(txn, &cmd.params);
+		match prepared {
+			Ok(symbols) => self.compile_and_execute_test(txn, cmd, symbols),
+			Err(error) => unexecuted_result(error),
 		}
+	}
+
+	fn prepare_test(&self, test: &mut TestTransaction<'_>, params: &Params) -> Result<SymbolTable, ValueError> {
+		let mut transaction = test_transaction(test);
+		let symbols = self.setup_symbols(params, &mut transaction)?;
+		self.enforce_test_policy(&symbols, test)?;
+		Ok(symbols)
+	}
+
+	fn compile_and_execute_test(
+		&self,
+		test: &mut TestTransaction<'_>,
+		cmd: Test<'_>,
+		symbols: SymbolTable,
+	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
-		match self.compiler.compile_with_policy(
-			&mut Transaction::Test(Box::new(txn.reborrow())),
-			cmd.rql,
-			inject_from_policies,
-		) {
-			Err(err) => self.handle_test_compile_error(txn, err, cmd.rql, cmd.params),
+		let mut transaction = test_transaction(test);
+		let compiled = self.compiler.compile_with_policy(&mut transaction, cmd.rql, inject_from_policies);
+		match compiled {
+			Err(error) => self.handle_test_compile_error(test, error, cmd.rql, cmd.params),
 			Ok(CompilationResult::Ready(compiled)) => {
-				self.execute_test_ready(txn, compiled, &cmd.params, symbols, start_compile)
+				self.execute_test_ready(test, compiled, &cmd.params, symbols, start_compile)
 			}
 			Ok(CompilationResult::Incremental(state)) => {
-				self.execute_test_incremental(txn, state, &cmd.params, symbols)
+				self.execute_test_incremental(test, state, &cmd.params, symbols)
 			}
 		}
 	}
@@ -193,4 +204,8 @@ impl Executor {
 		last.append(&mut result, &last_named);
 		select_frames(saw_output, output_results, last).into_result(build_metrics(metrics))
 	}
+}
+
+fn test_transaction<'a>(test: &'a mut TestTransaction<'_>) -> Transaction<'a> {
+	Transaction::Test(Box::new(test.reborrow()))
 }

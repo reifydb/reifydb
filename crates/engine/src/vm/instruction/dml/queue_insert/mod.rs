@@ -6,20 +6,25 @@ pub(crate) mod encode;
 
 use std::sync::Arc;
 
-use reifydb_codec::row::bytes::RowBuilder;
+use reifydb_codec::row::{
+	bytes::{EncodedBytes, RowBuilder},
+	shape::RowShape,
+};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
+			id::buffer::QueueId,
 			namespace::Namespace,
 			queue::Queue,
 		},
 		resolved::{ResolvedNamespace, buffer::ResolvedQueue, object::ResolvedObject},
 	},
+	key::any::TaggedKey,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::InsertQueueNode;
+use reifydb_rql::{nodes::mutate::InsertQueueNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -27,7 +32,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
-	value::{Value, identity::IdentityId},
+	value::{Value, datetime::DateTime, identity::IdentityId, row_number::RowNumber},
 };
 use tracing::instrument;
 
@@ -39,8 +44,8 @@ use crate::{
 				coerce::InputFragments,
 				queue_insert::{
 					dedup::{
-						Outcome, ReturnedRow, deduplication_record, project_returning,
-						resolve_duplicates,
+						Outcome, PendingItem, ReturnedRow, deduplication_record,
+						project_returning, resolve_duplicates,
 					},
 					encode::validate_and_encode_input_rows,
 				},
@@ -50,7 +55,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, query_budget},
+			query::{QueryContext, QueryNode, query_budget},
 		},
 	},
 };
@@ -83,10 +88,11 @@ pub(crate) fn insert_queue(
 		queue: &queue,
 	};
 
-	let context =
-		build_insert_queue_query_context(services, &target_data, symbols, caller, txn.context().statement);
+	let transaction_context = txn.context();
+	let statement = transaction_context.statement;
+	let context = build_insert_queue_query_context(services, &target_data, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, context.clone())?;
+	let mut input_node = compile_queue_input(*input, txn, &context)?;
 
 	let pending = validate_and_encode_input_rows(
 		services,
@@ -102,76 +108,131 @@ pub(crate) fn insert_queue(
 	)?;
 
 	if pending.is_empty() {
-		return insert_queue_result(namespace.name(), &queue.name, 0, 0);
+		return insert_queue_result(&target_data, 0, 0);
 	}
 
 	let now = services.runtime_context.clock.now();
 	let outcomes = resolve_duplicates(txn, &queue, &pending, now)?;
-
-	let fresh_count = outcomes.iter().filter(|outcome| matches!(outcome, Outcome::Fresh)).count();
-	let duplicates = outcomes.len() - fresh_count;
-
-	let row_numbers = if fresh_count == 0 {
-		Vec::new()
-	} else {
-		services.catalog.next_row_number_batch_for_queue(txn, queue.id, fresh_count as u64)?
+	let fresh = count_fresh(&outcomes);
+	let duplicates = count_duplicates(&outcomes, fresh);
+	let row_numbers = reserve_row_numbers(services, txn, queue.id, fresh)?;
+	let writer = QueueWriter {
+		queue: &queue,
+		shape: &shape,
+		pending: &pending,
+		now,
 	};
+	let writes = writer.build_writes(outcomes, row_numbers);
 
-	let mut assigned = row_numbers.into_iter();
-	let mut records = Vec::new();
-	let mut rows: Vec<QueueInsertRow> = Vec::with_capacity(fresh_count);
-	let mut returned: Vec<ReturnedRow> = Vec::with_capacity(outcomes.len());
+	txn.set(writes.records)?;
+	txn.insert_queue(&queue, &writes.rows)?;
 
-	for (item, outcome) in pending.iter().zip(outcomes.into_iter()) {
-		match outcome {
-			Outcome::Fresh => {
-				let row_number = assigned.next().expect("a row number per fresh item");
-				if let Some(key) = &item.deduplication_key {
-					records.push(deduplication_record(&queue, key, row_number, now));
+	let Some(returning_exprs) = &returning else {
+		return insert_queue_result(&target_data, fresh, duplicates);
+	};
+	project_returning(services, txn, symbols, &queue, &shape, returning_exprs, &writes.returned, caller)
+}
+
+fn compile_queue_input(
+	input: QueryPlan,
+	transaction: &mut Transaction<'_>,
+	context: &Arc<QueryContext>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile(input, transaction, context.clone())
+}
+
+fn count_fresh(outcomes: &[Outcome]) -> usize {
+	outcomes.iter().filter(|outcome| matches!(outcome, Outcome::Fresh)).count()
+}
+
+fn count_duplicates(outcomes: &[Outcome], fresh: usize) -> usize {
+	outcomes.len() - fresh
+}
+
+fn reserve_row_numbers(
+	services: &Services,
+	transaction: &mut Transaction<'_>,
+	queue: QueueId,
+	fresh: usize,
+) -> Result<Vec<RowNumber>, ValueError> {
+	if fresh == 0 {
+		return Ok(Vec::new());
+	}
+	services.catalog.next_row_number_batch_for_queue(transaction, queue, fresh as u64)
+}
+
+struct QueueWriter<'a> {
+	queue: &'a Queue,
+	shape: &'a RowShape,
+	pending: &'a [PendingItem],
+	now: DateTime,
+}
+
+struct QueueWrites {
+	records: Vec<(TaggedKey, EncodedBytes)>,
+	rows: Vec<QueueInsertRow>,
+	returned: Vec<ReturnedRow>,
+}
+
+impl QueueWriter<'_> {
+	fn build_writes(&self, outcomes: Vec<Outcome>, row_numbers: Vec<RowNumber>) -> QueueWrites {
+		let mut writes = QueueWrites {
+			records: Vec::new(),
+			rows: Vec::with_capacity(row_numbers.len()),
+			returned: Vec::with_capacity(outcomes.len()),
+		};
+		let mut assigned = row_numbers.into_iter();
+		for (item, outcome) in self.pending.iter().zip(outcomes) {
+			match outcome {
+				Outcome::Fresh => {
+					let row_number = assigned.next().expect("a row number per fresh item");
+					writes.add_fresh(self, item, row_number);
 				}
-				rows.push(QueueInsertRow {
-					row_number,
-					partition: item.placement.partition,
-					key_hash: item.placement.key_hash,
-					not_before: item.not_before.or(Some(now)),
-					encoded: item.encoded.clone(),
-				});
-				returned.push(ReturnedRow {
-					created: true,
-					row_number,
-					encoded: item.encoded.clone(),
-				});
-			}
-			Outcome::Duplicate {
-				row_number,
-				encoded,
-			} => returned.push(ReturnedRow {
-				created: false,
-				row_number,
-				encoded: encoded.unwrap_or_else(|| shape.allocate_queue().freeze_bytes()),
-			}),
-			Outcome::DuplicateInBatch {
-				origin,
-			} => {
-				let row_number = returned[origin].row_number;
-				let encoded = returned[origin].encoded.clone();
-				returned.push(ReturnedRow {
-					created: false,
+				Outcome::Duplicate {
 					row_number,
 					encoded,
-				});
+				} => writes.returned.push(ReturnedRow {
+					created: false,
+					row_number,
+					encoded: encoded.unwrap_or_else(|| self.shape.allocate_queue().freeze_bytes()),
+				}),
+				Outcome::DuplicateInBatch {
+					origin,
+				} => writes.add_repeated(origin),
 			}
 		}
+		writes
+	}
+}
+
+impl QueueWrites {
+	fn add_fresh(&mut self, writer: &QueueWriter<'_>, item: &PendingItem, row_number: RowNumber) {
+		if let Some(key) = &item.deduplication_key {
+			self.records.push(deduplication_record(writer.queue, key, row_number, writer.now));
+		}
+		self.rows.push(QueueInsertRow {
+			row_number,
+			partition: item.placement.partition,
+			key_hash: item.placement.key_hash,
+			not_before: item.not_before.or(Some(writer.now)),
+			encoded: item.encoded.clone(),
+		});
+		self.returned.push(ReturnedRow {
+			created: true,
+			row_number,
+			encoded: item.encoded.clone(),
+		});
 	}
 
-	txn.set(records)?;
-	txn.insert_queue(&queue, &rows)?;
-
-	if let Some(returning_exprs) = &returning {
-		return project_returning(services, txn, symbols, &queue, &shape, returning_exprs, &returned, caller);
+	fn add_repeated(&mut self, origin: usize) {
+		let row_number = self.returned[origin].row_number;
+		let encoded = self.returned[origin].encoded.clone();
+		self.returned.push(ReturnedRow {
+			created: false,
+			row_number,
+			encoded,
+		});
 	}
-
-	insert_queue_result(namespace.name(), &queue.name, fresh_count as u64, duplicates as u64)
 }
 
 #[inline]
@@ -216,14 +277,14 @@ fn build_insert_queue_query_context(
 }
 
 #[inline]
-fn insert_queue_result(namespace: &str, queue: &str, inserted: u64, duplicates: u64) -> Result<Variable, ValueError> {
+fn insert_queue_result(target: &QueueTarget<'_>, inserted: usize, duplicates: usize) -> Result<Variable, ValueError> {
 	result_rows(
 		&["namespace", "queue", "inserted", "duplicates"],
 		vec![vec![
-			Value::Utf8(namespace.to_string()),
-			Value::Utf8(queue.to_string()),
-			Value::Uint64(inserted),
-			Value::Uint64(duplicates),
+			Value::Utf8(target.namespace.name().to_string()),
+			Value::Utf8(target.queue.name.to_string()),
+			Value::Uint64(inserted as u64),
+			Value::Uint64(duplicates as u64),
 		]],
 	)
 }

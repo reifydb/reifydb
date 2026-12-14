@@ -118,6 +118,19 @@ impl TopKNode {
 	}
 }
 
+impl TopKNode {
+	fn fill_best<'a>(&mut self, rx: &mut Transaction<'a>, context: &mut QueryContext) -> Result<(), ValueError> {
+		let best = self.collect_best(rx, context)?;
+		let best = best.into_iter();
+		self.best.replace(best);
+		Ok(())
+	}
+
+	fn take_row(&mut self) -> Option<Row> {
+		self.best.as_mut().and_then(Iterator::next).map(|ranked| ranked.row)
+	}
+}
+
 impl QueryNode for TopKNode {
 	fn layout(&self) -> &RowLayout {
 		self.input.layout()
@@ -126,9 +139,9 @@ impl QueryNode for TopKNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::top_k::next")]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		if self.best.is_none() {
-			let best = self.collect_best(rx, ctx)?;
-			self.best = Some(best.into_iter());
+			self.fill_best(rx, ctx)?;
 		}
-		Ok(self.best.as_mut().and_then(Iterator::next).map(|ranked| ranked.row))
+		let row = self.take_row();
+		Ok(row)
 	}
 }

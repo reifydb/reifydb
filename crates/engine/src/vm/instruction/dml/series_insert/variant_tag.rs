@@ -26,7 +26,9 @@ impl<'a> VariantTags<'a> {
 		if let Some(&tag) = self.resolved.get(&value) {
 			return Ok(tag);
 		}
-		let tag = resolve_variant_tag(self.sumtype, &value, Fragment::internal(value.to_string()))?;
+		let name = value.to_string();
+		let fragment = Fragment::internal(name);
+		let tag = resolve_variant_tag(self.sumtype, &value, fragment)?;
 		self.resolved.insert(value, tag);
 		Ok(tag)
 	}

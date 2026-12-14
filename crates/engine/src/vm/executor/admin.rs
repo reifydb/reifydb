@@ -28,7 +28,7 @@ use crate::{
 			Executor,
 			units::{
 				Emitted, build_metrics, error_result, execute_compiled_units, extract_rows_affected,
-				select_frames,
+				select_frames, unexecuted_result,
 			},
 		},
 		vm::Vm,
@@ -38,21 +38,36 @@ use crate::{
 impl Executor {
 	#[instrument(name = "executor::admin", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
 	pub fn admin(&self, txn: &mut AdminTransaction, cmd: Admin<'_>) -> ExecutionResult {
-		let symbols = match self.setup_symbols(&cmd.params, &mut Transaction::Admin(&mut *txn)) {
-			Ok(s) => s,
-			Err(e) => return error_result(e, ExecutionMetrics::default()),
-		};
-		if let Err(e) = self.enforce_admin_policy(&symbols, txn) {
-			return error_result(e, ExecutionMetrics::default());
+		let prepared = self.prepare_admin(txn, &cmd.params);
+		match prepared {
+			Ok(symbols) => self.compile_and_execute_admin(txn, cmd, symbols),
+			Err(error) => unexecuted_result(error),
 		}
+	}
+
+	fn prepare_admin(&self, admin: &mut AdminTransaction, params: &Params) -> Result<SymbolTable, ValueError> {
+		let mut transaction = Transaction::Admin(&mut *admin);
+		let symbols = self.setup_symbols(params, &mut transaction)?;
+		self.enforce_admin_policy(&symbols, admin)?;
+		Ok(symbols)
+	}
+
+	fn compile_and_execute_admin(
+		&self,
+		admin: &mut AdminTransaction,
+		cmd: Admin<'_>,
+		symbols: SymbolTable,
+	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
-		match self.compile_query(&mut Transaction::Admin(txn), cmd.rql) {
-			Err(err) => self.handle_admin_compile_error(txn, err, cmd.rql, cmd.params),
+		let mut transaction = Transaction::Admin(&mut *admin);
+		let compiled = self.compile_query(&mut transaction, cmd.rql);
+		match compiled {
+			Err(error) => self.handle_admin_compile_error(admin, error, cmd.rql, cmd.params),
 			Ok(CompilationResult::Ready(compiled)) => {
-				self.execute_admin_ready(txn, compiled, &cmd.params, symbols, start_compile)
+				self.execute_admin_ready(admin, compiled, &cmd.params, symbols, start_compile)
 			}
 			Ok(CompilationResult::Incremental(state)) => {
-				self.execute_admin_incremental(txn, state, &cmd.params, symbols)
+				self.execute_admin_incremental(admin, state, &cmd.params, symbols)
 			}
 		}
 	}

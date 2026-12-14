@@ -19,8 +19,15 @@ pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Varia
 	if let Some(row) = rows.iter().find(|row| row.len() != names.len()) {
 		return Err(internal_error!("a result row of {} values under {} column names", row.len(), names.len()));
 	}
-	let types: Vec<FieldType> =
-		(0..names.len()).map(|index| column_type(rows.iter().map(|row| &row[index]))).collect();
+	let types: Vec<FieldType> = (0..names.len())
+		.map(|index| {
+			let mut seen = SeenTypes::default();
+			for row in &rows {
+				seen.add(&row[index]);
+			}
+			seen.into_field_type()
+		})
+		.collect();
 	let rows = rows
 		.into_iter()
 		.map(|row| {
@@ -39,19 +46,25 @@ pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Varia
 	Ok(Variable::rows(Arc::new(layout), Arc::new(rows)))
 }
 
-fn column_type<'a>(values: impl Iterator<Item = &'a Value>) -> FieldType {
-	let (mut found, mut none_of, mut has_none) = (None, None, false);
-	for value in values {
+#[derive(Default)]
+struct SeenTypes {
+	found: Option<ValueType>,
+	none_of: Option<ValueType>,
+	has_none: bool,
+}
+
+impl SeenTypes {
+	fn add(&mut self, value: &Value) {
 		match value {
 			Value::None {
 				inner,
 			} => {
-				has_none = true;
-				none_of.get_or_insert_with(|| inner.clone());
+				self.has_none = true;
+				self.none_of.get_or_insert_with(|| inner.clone());
 			}
 			other => {
 				let value_type = other.get_type();
-				found = Some(match found {
+				self.found = Some(match self.found.take() {
 					Some(
 						widest @ ValueType::Decimal {
 							..
@@ -63,16 +76,19 @@ fn column_type<'a>(values: impl Iterator<Item = &'a Value>) -> FieldType {
 			}
 		}
 	}
-	match (found, none_of) {
-		(Some(value_type), _) => FieldType {
-			optional: has_none,
-			..FieldType::from(value_type)
-		},
-		(None, Some(inner)) => FieldType {
-			optional: true,
-			..FieldType::from(inner)
-		},
-		(None, None) => FieldType::optional_any(),
+
+	fn into_field_type(self) -> FieldType {
+		match (self.found, self.none_of) {
+			(Some(value_type), _) => FieldType {
+				optional: self.has_none,
+				..FieldType::from(value_type)
+			},
+			(None, Some(inner)) => FieldType {
+				optional: true,
+				..FieldType::from(inner)
+			},
+			(None, None) => FieldType::optional_any(),
+		}
 	}
 }
 

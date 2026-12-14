@@ -10,7 +10,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::engine::read_only_rejection,
 	event::Event,
-	flow::operator::OperatorDef,
+	flow::{dag::FlowDag, operator::OperatorDef},
 	util::ioc::IocContainer,
 };
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorSpawner};
@@ -132,24 +132,12 @@ impl StandardEngine {
 	}
 
 	pub fn saved_lookup_floor(&self) -> Result<Option<CommitVersion>, ValueError> {
-		let mut query = self.begin_query(IdentityId::system())?;
-		let flows = self.catalog().list_flow_dags_asc(&mut Transaction::Query(&mut query))?;
+		let system = IdentityId::system();
+		let mut query = self.begin_query(system)?;
+		let mut transaction = Transaction::Query(&mut query);
+		let flows = self.catalog.list_flow_dags_asc(&mut transaction)?;
 		let operators = self.operator_state();
-		let mut version_floor = None;
-		for flow in flows {
-			let has_lookup = flow.get_operator_ids().any(|id| {
-				flow.get_operator(&id).is_some_and(|node| matches!(node.ty, OperatorDef::Lookup { .. }))
-			});
-			if !has_lookup {
-				continue;
-			}
-			let saved = operators.checkpoint_get(flow.id)?.map(|checkpoint| checkpoint.version);
-			if let Some(saved) = saved.filter(|saved| *saved > CommitVersion::BEFORE_FIRST) {
-				version_floor =
-					Some(version_floor.map_or(saved, |held: CommitVersion| held.min(saved)));
-			}
-		}
-		Ok(version_floor)
+		oldest_saved_lookup(flows, &operators)
 	}
 
 	pub fn operator_state(&self) -> OperatorStore {
@@ -203,12 +191,16 @@ impl StandardEngine {
 
 	#[inline]
 	pub fn queue_wake(&self) -> QueueWakeRegistry {
-		self.ioc().resolve::<QueueWakeRegistry>().expect("StandardEngine::new registers the QueueWakeRegistry")
+		self.executor
+			.ioc
+			.resolve::<QueueWakeRegistry>()
+			.expect("StandardEngine::new registers the QueueWakeRegistry")
 	}
 
 	#[inline]
 	pub fn flow_writers(&self) -> FlowWriterRegistry {
-		self.ioc()
+		self.executor
+			.ioc
 			.resolve::<FlowWriterRegistry>()
 			.expect("StandardEngine::new registers the FlowWriterRegistry")
 	}
@@ -268,4 +260,21 @@ impl StandardEngine {
 	pub fn bulk_insert_unchecked<'e>(&'e self, identity: IdentityId) -> BulkInsertBuilder<'e, Unchecked> {
 		BulkInsertBuilder::new_unchecked(self, identity)
 	}
+}
+
+fn oldest_saved_lookup(flows: Vec<FlowDag>, operators: &OperatorStore) -> Result<Option<CommitVersion>, ValueError> {
+	let mut version_floor = None;
+	for flow in flows {
+		let has_lookup = flow.get_operator_ids().any(|id| {
+			flow.get_operator(&id).is_some_and(|node| matches!(node.ty, OperatorDef::Lookup { .. }))
+		});
+		if !has_lookup {
+			continue;
+		}
+		let saved = operators.checkpoint_get(flow.id)?.map(|checkpoint| checkpoint.version);
+		if let Some(saved) = saved.filter(|saved| *saved > CommitVersion::BEFORE_FIRST) {
+			version_floor = Some(version_floor.map_or(saved, |held: CommitVersion| held.min(saved)));
+		}
+	}
+	Ok(version_floor)
 }

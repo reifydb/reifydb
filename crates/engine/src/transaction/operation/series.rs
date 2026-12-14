@@ -35,52 +35,60 @@ pub(crate) struct SeriesRows<'a> {
 	pub rows: Vec<EncodedSeriesRowBuilder>,
 }
 
-pub(crate) fn write_series_rows(
-	txn: &mut Transaction<'_>,
-	series: &Series,
-	shape: &RowShape,
-	write: SeriesRows<'_>,
-) -> Result<Vec<EncodedBytes>, ValueError> {
-	let SeriesRows {
-		keys,
-		partitions,
-		mut rows,
-	} = write;
-	assert_eq!(keys.len(), rows.len(), "keys/rows length mismatch");
-	assert!(
-		if series.partition_by.is_empty() {
-			partitions.is_empty()
-		} else {
-			partitions.len() == rows.len()
-		},
-		"a partitioned series needs one partition per row, an unpartitioned series none"
-	);
-	if rows.is_empty() {
-		return Ok(Vec::new());
+impl SeriesRows<'_> {
+	fn run_pre_insert(
+		&mut self,
+		transaction: &mut Transaction<'_>,
+		series: &Series,
+		shape: &RowShape,
+	) -> Result<(), ValueError> {
+		let hooks = transaction.series_row_pre_insert_interceptors();
+		if hooks.is_empty() {
+			return Ok(());
+		}
+		let key_cells = series_key_cells(shape, &self.rows);
+		SeriesRowInterceptor::pre_insert(transaction, series, &mut self.rows)?;
+		self.refuse_moved_partitions(series, shape)?;
+		let hooked_cells = series_key_cells(shape, &self.rows);
+		refuse_changed_keys(series, &key_cells, &hooked_cells)
 	}
 
-	if !txn.series_row_pre_insert_interceptors().is_empty() {
-		let key_cells = series_key_cells(shape, &rows);
-		SeriesRowInterceptor::pre_insert(txn, series, &mut rows)?;
-		let written: Vec<EncodedBytes> = rows.iter().map(|row| row.clone().freeze_bytes()).collect();
-		if moved_series_partitions(series, shape, partitions, &written)? {
+	fn refuse_moved_partitions(&self, series: &Series, shape: &RowShape) -> Result<(), ValueError> {
+		let written: Vec<EncodedBytes> = self.rows.iter().map(|row| row.clone().freeze_bytes()).collect();
+		if moved_series_partitions(series, shape, self.partitions, &written)? {
 			return Err(PartitionError::PartitionColumnChangedByHook {
 				object: ObjectId::series(series.id),
 			}
 			.into());
 		}
-		if series_key_cells(shape, &rows) != key_cells {
-			return Err(EngineError::SeriesKeyChangedByHook {
-				series: series.name.clone(),
-				column: series.key.column().to_string(),
-			}
-			.into());
-		}
+		Ok(())
+	}
+}
+
+pub(crate) fn write_series_rows(
+	txn: &mut Transaction<'_>,
+	series: &Series,
+	shape: &RowShape,
+	mut write: SeriesRows<'_>,
+) -> Result<Vec<EncodedBytes>, ValueError> {
+	assert_eq!(write.keys.len(), write.rows.len(), "keys/rows length mismatch");
+	assert!(
+		if series.partition_by.is_empty() {
+			write.partitions.is_empty()
+		} else {
+			write.partitions.len() == write.rows.len()
+		},
+		"a partitioned series needs one partition per row, an unpartitioned series none"
+	);
+	if write.rows.is_empty() {
+		return Ok(Vec::new());
 	}
 
-	let written: Vec<EncodedBytes> = rows.into_iter().map(|row| row.freeze_bytes()).collect();
+	write.run_pre_insert(txn, series, shape)?;
+
+	let written: Vec<EncodedBytes> = write.rows.into_iter().map(|row| row.freeze_bytes()).collect();
 	let written = SeriesWriter::new(&mut DmlTransaction::over(txn.reborrow()))
-		.append(keys.into_iter().zip(written).collect())?
+		.append(write.keys.into_iter().zip(written).collect())?
 		.written;
 	if !txn.series_row_post_insert_interceptors().is_empty() {
 		SeriesRowInterceptor::post_insert(txn, series, &written)?;
@@ -90,6 +98,17 @@ pub(crate) fn write_series_rows(
 
 fn series_key_cells(shape: &RowShape, rows: &[EncodedSeriesRowBuilder]) -> Vec<Value> {
 	rows.iter().map(|row| shape.get_value(row, 0)).collect()
+}
+
+fn refuse_changed_keys(series: &Series, key_cells: &[Value], hooked_cells: &[Value]) -> Result<(), ValueError> {
+	if hooked_cells != key_cells {
+		return Err(EngineError::SeriesKeyChangedByHook {
+			series: series.name.clone(),
+			column: series.key.column().to_string(),
+		}
+		.into());
+	}
+	Ok(())
 }
 
 fn series_partition_indices(series: &Series) -> Vec<usize> {

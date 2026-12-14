@@ -4,10 +4,13 @@
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{interface::catalog::object::ObjectId, internal_error};
+use reifydb_core::{expression::reference::VariableExpression, interface::catalog::object::ObjectId, internal_error};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::child_plans;
-use reifydb_rql::{nodes::PartitionKey, query::QueryPlan};
+use reifydb_rql::{
+	nodes::{PartitionKey, PartitionParameterScanNode, TableScanNode, ViewScanNode},
+	query::QueryPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -31,21 +34,24 @@ pub(crate) fn scan_partitions(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<BTreeMap<ObjectId, ScanPartitions>, ValueError> {
-	let mut partitions = BTreeMap::new();
-	collect_partitions(plan, None, catalog, txn, symbols, &mut partitions)?;
-	Ok(partitions)
+	let recorded = RecordedPartitions::default();
+	let mut collector = PartitionCollector {
+		catalog,
+		symbols,
+		recorded,
+	};
+	collector.collect(plan, None, txn)?;
+	Ok(collector.recorded.partitions)
 }
 
-fn collect_partitions(
-	plan: &QueryPlan,
-	parameter: Option<ScanPartitions>,
-	catalog: &Catalog,
-	txn: &mut Transaction<'_>,
-	symbols: &SymbolTable,
-	partitions: &mut BTreeMap<ObjectId, ScanPartitions>,
-) -> Result<(), ValueError> {
-	let mut record = |source: ObjectId, partition: ScanPartitions| {
-		partitions
+#[derive(Default)]
+struct RecordedPartitions {
+	partitions: BTreeMap<ObjectId, ScanPartitions>,
+}
+
+impl RecordedPartitions {
+	fn record(&mut self, source: ObjectId, partition: ScanPartitions) {
+		self.partitions
 			.entry(source)
 			.and_modify(|held: &mut ScanPartitions| {
 				if *held != partition {
@@ -53,13 +59,40 @@ fn collect_partitions(
 				}
 			})
 			.or_insert(partition);
-	};
-	match plan {
-		QueryPlan::TableScan(node) => record(
+	}
+}
+
+struct PartitionCollector<'a> {
+	catalog: &'a Catalog,
+	symbols: &'a SymbolTable,
+	recorded: RecordedPartitions,
+}
+
+impl PartitionCollector<'_> {
+	fn collect(
+		&mut self,
+		plan: &QueryPlan,
+		parameter: Option<ScanPartitions>,
+		rx: &mut Transaction<'_>,
+	) -> Result<(), ValueError> {
+		match plan {
+			QueryPlan::TableScan(node) => self.record_table(node, parameter),
+			QueryPlan::ViewScan(node) => self.record_view(node, parameter),
+			QueryPlan::PartitionParameterScan(node) => self.collect_parameter(node, rx)?,
+			other => self.collect_children(other, rx)?,
+		}
+		Ok(())
+	}
+
+	fn record_table(&mut self, node: &TableScanNode, parameter: Option<ScanPartitions>) {
+		self.recorded.record(
 			ObjectId::Table(node.source.def().id),
 			parameter.or(node.partition.map(ScanPartitions::One)).unwrap_or(ScanPartitions::All),
-		),
-		QueryPlan::ViewScan(node) => record(
+		);
+	}
+
+	fn record_view(&mut self, node: &ViewScanNode, parameter: Option<ScanPartitions>) {
+		self.recorded.record(
 			ObjectId::View(node.source.def().id()),
 			match parameter {
 				Some(ScanPartitions::Many(_)) | None => {
@@ -67,25 +100,39 @@ fn collect_partitions(
 				}
 				Some(chosen) => chosen,
 			},
-		),
-		QueryPlan::PartitionParameterScan(node) => {
-			let chosen = match choose_partitions(&node.keys, catalog, txn, symbols)? {
-				Some(chosen) => chosen,
-				None => choose_partition(&node.keys, catalog, txn, symbols)?,
-			};
-			let parameter = match chosen {
-				ScanPartitions::All => None,
-				chosen => Some(chosen),
-			};
-			collect_partitions(&node.scan, parameter, catalog, txn, symbols, partitions)?;
-		}
-		other => {
-			for child in child_plans(other) {
-				collect_partitions(child, None, catalog, txn, symbols, partitions)?;
-			}
+		);
+	}
+
+	fn collect_parameter(
+		&mut self,
+		node: &PartitionParameterScanNode,
+		rx: &mut Transaction<'_>,
+	) -> Result<(), ValueError> {
+		let chosen = self.choose(&node.keys, rx)?;
+		let parameter = narrowed(chosen);
+		self.collect(&node.scan, parameter, rx)
+	}
+
+	fn choose(&self, keys: &[PartitionKey], rx: &mut Transaction<'_>) -> Result<ScanPartitions, ValueError> {
+		match choose_partitions(keys, self.catalog, rx, self.symbols)? {
+			Some(chosen) => Ok(chosen),
+			None => choose_partition(keys, self.catalog, rx, self.symbols),
 		}
 	}
-	Ok(())
+
+	fn collect_children(&mut self, plan: &QueryPlan, rx: &mut Transaction<'_>) -> Result<(), ValueError> {
+		for child in child_plans(plan) {
+			self.collect(child, None, rx)?;
+		}
+		Ok(())
+	}
+}
+
+fn narrowed(chosen: ScanPartitions) -> Option<ScanPartitions> {
+	match chosen {
+		ScanPartitions::All => None,
+		chosen => Some(chosen),
+	}
 }
 
 enum Resolved {
@@ -100,10 +147,14 @@ pub(crate) fn choose_partition(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<ScanPartitions, ValueError> {
+	let reader = KeyReader {
+		catalog,
+		symbols,
+	};
 	let mut values = Vec::with_capacity(keys.len());
 	let mut unknown = false;
 	for key in keys {
-		match resolve_key(key, catalog, txn, symbols)? {
+		match reader.resolve(key, txn)? {
 			Resolved::Value(value) => values.push(value),
 			Resolved::Unknown => unknown = true,
 			Resolved::Missing => return Ok(ScanPartitions::Nothing),
@@ -124,27 +175,39 @@ pub(crate) fn choose_partitions(
 	let [key] = keys else {
 		return Ok(None);
 	};
-	let (dictionary, key) = match key {
+	let (dictionary, key) = split_dictionary(key);
+	let Some(values) = in_values(key, symbols) else {
+		return Ok(None);
+	};
+	let Some(dictionary) = dictionary else {
+		return choose_many(values);
+	};
+	let found = lookup(catalog, txn, dictionary, values)?;
+	choose_found(found)
+}
+
+fn split_dictionary(key: &PartitionKey) -> (Option<DictionaryId>, &PartitionKey) {
+	match key {
 		PartitionKey::Dictionary {
 			dictionary,
 			key,
 		} => (Some(*dictionary), key.as_ref()),
 		other => (None, other),
-	};
-	let Some(values) = in_values(key, symbols) else {
-		return Ok(None);
-	};
-	let values = match dictionary {
-		Some(dictionary) => {
-			let found: Vec<Value> =
-				lookup(catalog, txn, dictionary, values)?.into_iter().flatten().collect();
-			if found.is_empty() {
-				return Ok(Some(ScanPartitions::Nothing));
-			}
-			found
-		}
-		None => values,
-	};
+	}
+}
+
+fn choose_found(found: Vec<Option<Value>>) -> Result<Option<ScanPartitions>, ValueError> {
+	let nothing = Some(ScanPartitions::Nothing);
+	let found = found.into_iter();
+	let found = found.flatten();
+	let found: Vec<Value> = found.collect();
+	if found.is_empty() {
+		return Ok(nothing);
+	}
+	choose_many(found)
+}
+
+fn choose_many(values: Vec<Value>) -> Result<Option<ScanPartitions>, ValueError> {
 	let mut partitions: Vec<Partition> = values.iter().map(|value| Partition::of(from_ref(value))).collect();
 	partitions.sort_unstable_by(|a, b| b.cmp(a));
 	partitions.dedup();
@@ -153,17 +216,11 @@ pub(crate) fn choose_partitions(
 
 fn in_values(key: &PartitionKey, symbols: &SymbolTable) -> Option<Vec<Value>> {
 	match key {
-		PartitionKey::In(items) => {
-			items.iter().map(|item| resolve_partition_key(item, symbols)).collect::<Option<Vec<_>>>()
-		}
+		PartitionKey::In(items) => read_items(items, symbols),
 		PartitionKey::InList {
 			variable,
 			ty,
-		} => list_items(variable.name(), symbols)?
-			.into_iter()
-			.filter(|value| !matches!(value, Value::None { .. }))
-			.map(|value| exact_partition_value(value, ty))
-			.collect::<Option<Vec<_>>>(),
+		} => read_list(variable, ty, symbols),
 		PartitionKey::Constant(_)
 		| PartitionKey::Variable {
 			..
@@ -174,26 +231,90 @@ fn in_values(key: &PartitionKey, symbols: &SymbolTable) -> Option<Vec<Value>> {
 	}
 }
 
-fn resolve_key(
-	key: &PartitionKey,
-	catalog: &Catalog,
-	txn: &mut Transaction<'_>,
-	symbols: &SymbolTable,
-) -> Result<Resolved, ValueError> {
-	let PartitionKey::Dictionary {
-		dictionary,
-		key,
-	} = key
-	else {
-		return Ok(resolve_partition_key(key, symbols).map_or(Resolved::Unknown, Resolved::Value));
-	};
-	let Some(value) = resolve_partition_key(key, symbols) else {
-		return Ok(Resolved::Unknown);
-	};
-	Ok(match lookup(catalog, txn, *dictionary, vec![value])?.pop().flatten() {
+fn read_items(items: &[PartitionKey], symbols: &SymbolTable) -> Option<Vec<Value>> {
+	let mut values = Vec::new();
+	for item in items {
+		add_item(&mut values, item, symbols)?;
+	}
+	Some(values)
+}
+
+fn add_item(values: &mut Vec<Value>, item: &PartitionKey, symbols: &SymbolTable) -> Option<()> {
+	let value = resolve_partition_key(item, symbols)?;
+	values.push(value);
+	Some(())
+}
+
+fn read_list(variable: &VariableExpression, ty: &ValueType, symbols: &SymbolTable) -> Option<Vec<Value>> {
+	let name = variable.name();
+	let items = list_items(name, symbols)?;
+	exact_items(items, ty)
+}
+
+fn exact_items(items: Vec<Value>, ty: &ValueType) -> Option<Vec<Value>> {
+	let mut exact = Vec::new();
+	for item in items {
+		add_exact(&mut exact, item, ty)?;
+	}
+	Some(exact)
+}
+
+fn add_exact(exact: &mut Vec<Value>, item: Value, ty: &ValueType) -> Option<()> {
+	if item.is_none() {
+		return Some(());
+	}
+	let value = exact_value(item, ty)?;
+	exact.push(value);
+	Some(())
+}
+
+struct KeyReader<'a> {
+	catalog: &'a Catalog,
+	symbols: &'a SymbolTable,
+}
+
+impl KeyReader<'_> {
+	fn resolve(&self, key: &PartitionKey, rx: &mut Transaction<'_>) -> Result<Resolved, ValueError> {
+		match key {
+			PartitionKey::Dictionary {
+				dictionary,
+				key,
+			} => self.resolve_id(*dictionary, key, rx),
+			key => self.resolve_value(key),
+		}
+	}
+
+	fn resolve_value(&self, key: &PartitionKey) -> Result<Resolved, ValueError> {
+		let value = resolve_partition_key(key, self.symbols);
+		let resolved = resolve_known(value);
+		Ok(resolved)
+	}
+
+	fn resolve_id(
+		&self,
+		dictionary: DictionaryId,
+		key: &PartitionKey,
+		rx: &mut Transaction<'_>,
+	) -> Result<Resolved, ValueError> {
+		let Some(value) = resolve_partition_key(key, self.symbols) else {
+			return Ok(Resolved::Unknown);
+		};
+		let values = vec![value];
+		let found = lookup(self.catalog, rx, dictionary, values)?;
+		let resolved = resolve_first(found);
+		Ok(resolved)
+	}
+}
+
+fn resolve_known(value: Option<Value>) -> Resolved {
+	value.map_or(Resolved::Unknown, Resolved::Value)
+}
+
+fn resolve_first(mut found: Vec<Option<Value>>) -> Resolved {
+	match found.pop().flatten() {
 		Some(id) => Resolved::Value(id),
 		None => Resolved::Missing,
-	})
+	}
 }
 
 fn lookup(
@@ -222,25 +343,35 @@ fn list_items(name: &str, symbols: &SymbolTable) -> Option<Vec<Value>> {
 }
 
 fn resolve_partition_key(key: &PartitionKey, symbols: &SymbolTable) -> Option<Value> {
-	let (variable, ty) = match key {
-		PartitionKey::Constant(value) => return Some(value.clone()),
+	match key {
+		PartitionKey::Constant(value) => copy_constant(value),
 		PartitionKey::Variable {
 			variable,
 			ty,
-		} => (variable, ty),
+		} => resolve_variable(variable, ty, symbols),
 		PartitionKey::In(_)
 		| PartitionKey::InList {
 			..
 		}
 		| PartitionKey::Dictionary {
 			..
-		} => return None,
-	};
-	let (value, _) = symbols.get(variable.name())?.as_scalar()?;
-	exact_partition_value(value.clone(), ty)
+		} => None,
+	}
 }
 
-fn exact_partition_value(value: Value, ty: &ValueType) -> Option<Value> {
+fn copy_constant(value: &Value) -> Option<Value> {
+	Some(value.clone())
+}
+
+fn resolve_variable(variable: &VariableExpression, ty: &ValueType, symbols: &SymbolTable) -> Option<Value> {
+	let name = variable.name();
+	let found = symbols.get(name)?;
+	let (value, _) = found.as_scalar()?;
+	let value = value.clone();
+	exact_value(value, ty)
+}
+
+fn exact_value(value: Value, ty: &ValueType) -> Option<Value> {
 	if let Some(integer) = integer_of(&value) {
 		return integer_as(integer, ty);
 	}

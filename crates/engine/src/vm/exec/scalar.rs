@@ -9,7 +9,7 @@ use reifydb_rql::nodes::ScalarNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 
-use crate::vm::{services::Services, vm::Vm};
+use crate::vm::{exec::call::CallContext, services::Services, vm::Vm};
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_eval_scalar(
@@ -19,24 +19,48 @@ impl<'a> Vm<'a> {
 		node: &ScalarNode,
 		params: &Params,
 	) -> Result<(), ValueError> {
-		if let ScalarNode::Variable(variable) = node
-			&& let Some(
-				scalar @ Variable::Scalar {
-					value,
-					..
-				},
-			) = self.symbols.get(variable.variable_expr.name())
-			&& !is_record_list(value)
-		{
-			let scalar = scalar.clone();
-			self.stack.push(scalar);
-			return Ok(());
+		let context = CallContext {
+			services,
+			tx,
+		};
+		let Some(scalar) = self.find_stored_scalar(node) else {
+			return self.query_scalar(context, node, params);
+		};
+		self.stack.push(scalar);
+		Ok(())
+	}
+
+	fn find_stored_scalar(&self, node: &ScalarNode) -> Option<Variable> {
+		let ScalarNode::Variable(variable) = node else {
+			return None;
+		};
+		let scalar = self.symbols.get(variable.variable_expr.name())?;
+		let (value, _) = scalar.as_scalar()?;
+		if is_record_list(value) {
+			return None;
 		}
-		self.exec_query(services, tx, &node.clone().into_query_plan(), params)?;
-		if let ScalarNode::Expression(_) = node {
-			let answered = self.stack.pop()?;
-			self.stack.push(row_scalar(answered)?);
+		Some(scalar.clone())
+	}
+
+	fn query_scalar(
+		&mut self,
+		context: CallContext<'_, '_>,
+		node: &ScalarNode,
+		params: &Params,
+	) -> Result<(), ValueError> {
+		let node_plan = node.clone();
+		let plan = node_plan.into_query_plan();
+		self.exec_query(context.services, context.tx, &plan, params)?;
+		match node {
+			ScalarNode::Expression(_) => self.replace_with_row_scalar(),
+			_ => Ok(()),
 		}
+	}
+
+	fn replace_with_row_scalar(&mut self) -> Result<(), ValueError> {
+		let answered = self.stack.pop()?;
+		let scalar = row_scalar(answered)?;
+		self.stack.push(scalar);
 		Ok(())
 	}
 }

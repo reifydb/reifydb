@@ -26,6 +26,39 @@ pub struct QueueSchedulingInterceptor {
 	clock: Clock,
 }
 
+struct ScheduledWork {
+	admissions: BTreeMap<(QueueId, Partition), Vec<QueueAdmission>>,
+	acks: BTreeMap<(QueueId, Partition), Vec<QueueRowAck>>,
+}
+
+impl ScheduledWork {
+	fn from_changes(row_changes: &[RowChange]) -> Self {
+		let mut admissions: BTreeMap<(QueueId, Partition), Vec<QueueAdmission>> = BTreeMap::new();
+		let mut acks: BTreeMap<(QueueId, Partition), Vec<QueueRowAck>> = BTreeMap::new();
+		for change in row_changes {
+			match change {
+				RowChange::QueueInsert(insertion) => {
+					admissions.entry((insertion.queue_id, insertion.partition)).or_default().push(
+						QueueAdmission {
+							row: insertion.row_number,
+							key_hash: insertion.key_hash,
+							not_before: insertion.not_before,
+						},
+					);
+				}
+				RowChange::QueueAck(ack) => {
+					acks.entry((ack.queue_id, ack.partition)).or_default().push(ack.clone());
+				}
+				RowChange::TableInsert(_) => {}
+			}
+		}
+		Self {
+			admissions,
+			acks,
+		}
+	}
+}
+
 impl QueueSchedulingInterceptor {
 	pub fn new(
 		ctx: Arc<TransactionContext>,
@@ -66,6 +99,26 @@ impl QueueSchedulingInterceptor {
 		self.wake.nudge(queue, items.iter().filter(|ack| releases_work(ack, now)).count());
 		Ok(())
 	}
+
+	fn admit_committed(&self, target: (QueueId, Partition), items: &[QueueAdmission], version: CommitVersion) {
+		let (queue, partition) = target;
+		if let Err(err) = self.admit(queue, partition, items) {
+			panic!(
+				"queue admit failed after commit: queue {} partition {} version {}: {}",
+				queue.0, partition.0, version.0, err
+			);
+		}
+	}
+
+	fn ack_committed(&self, target: (QueueId, Partition), items: &[QueueRowAck], version: CommitVersion) {
+		let (queue, partition) = target;
+		if let Err(err) = self.ack(queue, partition, items) {
+			panic!(
+				"queue ack failed after commit: queue {} partition {} version {}: {}",
+				queue.0, partition.0, version.0, err
+			);
+		}
+	}
 }
 
 fn is_due(not_before: Option<DateTime>, now: DateTime) -> bool {
@@ -91,42 +144,14 @@ impl PostCommitInterceptor for QueueSchedulingInterceptor {
 			return Ok(());
 		}
 
-		let mut admissions: BTreeMap<(QueueId, Partition), Vec<QueueAdmission>> = BTreeMap::new();
-		let mut acks: BTreeMap<(QueueId, Partition), Vec<QueueRowAck>> = BTreeMap::new();
-		for change in &ctx.row_changes {
-			match change {
-				RowChange::QueueInsert(insertion) => {
-					admissions.entry((insertion.queue_id, insertion.partition)).or_default().push(
-						QueueAdmission {
-							row: insertion.row_number,
-							key_hash: insertion.key_hash,
-							not_before: insertion.not_before,
-						},
-					);
-				}
-				RowChange::QueueAck(ack) => {
-					acks.entry((ack.queue_id, ack.partition)).or_default().push(ack.clone());
-				}
-				RowChange::TableInsert(_) => {}
-			}
+		let work = ScheduledWork::from_changes(&ctx.row_changes);
+
+		for (target, items) in work.admissions {
+			self.admit_committed(target, &items, ctx.version);
 		}
 
-		for ((queue, partition), items) in admissions {
-			if let Err(err) = self.admit(queue, partition, &items) {
-				panic!(
-					"queue admit failed after commit: queue {} partition {} version {}: {}",
-					queue.0, partition.0, ctx.version.0, err
-				);
-			}
-		}
-
-		for ((queue, partition), items) in acks {
-			if let Err(err) = self.ack(queue, partition, &items) {
-				panic!(
-					"queue ack failed after commit: queue {} partition {} version {}: {}",
-					queue.0, partition.0, ctx.version.0, err
-				);
-			}
+		for (target, items) in work.acks {
+			self.ack_committed(target, &items, ctx.version);
 		}
 
 		Ok(())

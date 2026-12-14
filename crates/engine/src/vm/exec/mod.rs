@@ -3,6 +3,7 @@
 
 pub mod iterations;
 
+pub(crate) mod append;
 pub(crate) mod arithmetic;
 pub(crate) mod bound;
 pub(crate) mod broadcast;

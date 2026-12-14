@@ -30,17 +30,18 @@ impl StandardEngine {
 		let id = self.generate_transaction_id();
 		let context = self.transaction_context(id, identity);
 		let interceptors = self.interceptors.create();
-		let mut txn = CommandTransaction::new(
-			self.multi.begin_command(id)?,
-			self.single.clone(),
-			self.event_bus.clone(),
-			interceptors,
-			context,
-		);
-		txn.set_executor(Arc::new(self.executor.clone()));
-		txn.set_dictionary_allocators(self.dictionary_allocators.clone());
-		txn.set_marker_source(self.executor.ioc.clone(), self.clock().clone());
-		Ok(txn)
+		let multi = self.multi.begin_command(id)?;
+		let single = self.single.clone();
+		let event_bus = self.event_bus.clone();
+		let mut transaction = CommandTransaction::new(multi, single, event_bus, interceptors, context);
+		self.equip_command(&mut transaction);
+		Ok(transaction)
+	}
+
+	fn equip_command(&self, transaction: &mut CommandTransaction) {
+		transaction.set_executor(Arc::new(self.executor.clone()));
+		transaction.set_dictionary_allocators(self.dictionary_allocators.clone());
+		transaction.set_marker_source(self.executor.ioc.clone(), self.executor.runtime_context.clock.clone());
 	}
 
 	#[instrument(name = "engine::transaction::begin_deferred_flow_commit", level = "debug", skip(self))]
@@ -55,7 +56,7 @@ impl StandardEngine {
 		DeferredFlowCommit::new(
 			self.multi.clone(),
 			interceptors.post_commit,
-			Some((self.executor.ioc.clone(), self.clock().clone())),
+			Some((self.executor.ioc.clone(), self.executor.runtime_context.clock.clone())),
 		)
 	}
 
@@ -64,26 +65,33 @@ impl StandardEngine {
 		let id = self.generate_transaction_id();
 		let context = self.transaction_context(id, identity);
 		let interceptors = self.interceptors.create();
-		let mut txn = AdminTransaction::new(
-			self.multi.begin_command(id)?,
-			self.single.clone(),
-			self.event_bus.clone(),
-			interceptors,
-			context,
-		);
-		txn.set_executor(Arc::new(self.executor.clone()));
-		txn.set_dictionary_allocators(self.dictionary_allocators.clone());
-		Ok(txn)
+		let multi = self.multi.begin_command(id)?;
+		let single = self.single.clone();
+		let event_bus = self.event_bus.clone();
+		let mut transaction = AdminTransaction::new(multi, single, event_bus, interceptors, context);
+		self.equip_admin(&mut transaction);
+		Ok(transaction)
+	}
+
+	fn equip_admin(&self, transaction: &mut AdminTransaction) {
+		transaction.set_executor(Arc::new(self.executor.clone()));
+		transaction.set_dictionary_allocators(self.dictionary_allocators.clone());
 	}
 
 	#[instrument(name = "engine::transaction::begin_query", level = "trace", skip(self))]
 	pub fn begin_query(&self, identity: IdentityId) -> Result<QueryTransaction, ValueError> {
 		let id = self.generate_transaction_id();
 		let context = self.transaction_context(id, identity);
-		let mut txn = QueryTransaction::new(self.multi.begin_query(id)?, self.single.clone(), context);
-		txn.set_executor(Arc::new(self.executor.clone()));
-		txn.set_dictionary_allocators(self.dictionary_allocators.clone());
-		Ok(txn)
+		let multi = self.multi.begin_query(id)?;
+		let single = self.single.clone();
+		let mut transaction = QueryTransaction::new(multi, single, context);
+		self.equip_query(&mut transaction);
+		Ok(transaction)
+	}
+
+	fn equip_query(&self, transaction: &mut QueryTransaction) {
+		transaction.set_executor(Arc::new(self.executor.clone()));
+		transaction.set_dictionary_allocators(self.dictionary_allocators.clone());
 	}
 
 	pub(crate) fn transaction_context(&self, id: TransactionId, identity: IdentityId) -> Arc<TransactionContext> {
@@ -99,7 +107,9 @@ impl StandardEngine {
 	}
 
 	pub fn generate_transaction_id(&self) -> TransactionId {
-		TransactionId::generate(self.clock(), self.rng())
+		let clock = self.clock();
+		let rng = self.rng();
+		TransactionId::generate(clock, rng)
 	}
 
 	pub fn runtime_context(&self) -> &RuntimeContext {

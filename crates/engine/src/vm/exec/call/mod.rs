@@ -2,15 +2,20 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod dispatch;
+pub(crate) mod function;
 pub(crate) mod procedure;
 pub(crate) mod return_column;
 pub(crate) mod routine;
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use reifydb_codec::{frame::Frame, row::layout::RowLayout};
+use reifydb_codec::{
+	frame::Frame,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::value::cast::cast_scalar;
 use reifydb_evaluate::{
+	expression::context::EvalContext,
 	stack::{ClosureValue, Variable, strip_dollar_prefix},
 	tree::row::overlay_row,
 };
@@ -23,7 +28,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
 	},
 };
 
@@ -32,16 +37,6 @@ use crate::vm::{exec::call::return_column::declared_return_value, services::Serv
 pub(crate) struct CallContext<'a, 'b> {
 	pub services: &'a Arc<Services>,
 	pub tx: &'a mut Transaction<'b>,
-}
-
-fn coerced_field(source: &FieldType, target: &TypeSpec) -> FieldType {
-	if source.value_type == target.value_type && source.optional == target.optional {
-		return source.clone();
-	}
-	FieldType {
-		optional: source.optional || target.optional,
-		..FieldType::from(target.value_type.clone())
-	}
 }
 
 impl<'a> Vm<'a> {
@@ -55,35 +50,17 @@ impl<'a> Vm<'a> {
 		let Some(declared) = return_type else {
 			return Ok(result);
 		};
-		let ctx = self.eval_ctx(statement);
-		let target = TypeSpec {
-			value_type: declared.get_type(),
-			optional: declared.is_optional(),
-		};
-		let coerce = |value: Value| declared_return_value(&ctx, value, declared, name.text(), name);
+		let context = self.eval_ctx(statement);
+		let cast = ReturnCast::new(context, declared, name);
 		match result {
 			Variable::Rows {
 				layout,
 				rows,
-			} => {
-				let columns: Vec<_> = layout.user_columns().collect();
-				let coerced_layout = RowLayout::overlay(columns.iter().map(|column| {
-					(column.name.clone(), coerced_field(&column.field_type, &target))
-				}))?;
-				let mut coerced = Vec::with_capacity(rows.len());
-				for row in rows.iter() {
-					let values = columns
-						.iter()
-						.map(|column| coerce(row.value(column.slot)))
-						.collect::<Result<Vec<_>, ValueError>>()?;
-					coerced.push(overlay_row(values));
-				}
-				Ok(Variable::rows(Arc::new(coerced_layout), Arc::new(coerced)))
-			}
+			} => coerced_rows(&cast, &layout, &rows),
 			Variable::Scalar {
 				value,
 				field_type,
-			} => Ok(Variable::typed_scalar(coerce(value)?, coerced_field(&field_type, &target))),
+			} => coerced_scalar(&cast, value, &field_type),
 			other => Ok(other),
 		}
 	}
@@ -95,58 +72,173 @@ impl<'a> Vm<'a> {
 		fragment: Fragment,
 		statement: &StatementContext,
 	) -> Result<Value, ValueError> {
-		match (value, target) {
-			(Value::Any(inner), ValueType::List(_)) => {
-				self.coerce_value(*inner, target, fragment, statement)
-			}
-			(Value::List(items, _), ValueType::List(item)) => Ok(Value::List(
-				items.into_iter()
-					.map(|value| {
-						self.coerce_value(
-							value,
-							&item.spec().value_type,
-							fragment.clone(),
-							statement,
-						)
-					})
-					.collect::<Result<Vec<_>, ValueError>>()?,
-				*item,
-			)),
-			(value, target) => {
-				let ctx = self.eval_ctx(statement);
-				cast_scalar(&ctx, value, target.clone(), &fragment)
-			}
+		let cast = ArgumentCast {
+			context: self.eval_ctx(statement),
+			fragment,
+		};
+		cast.coerce(value, target)
+	}
+}
+
+struct ReturnCast<'a> {
+	context: EvalContext<'a>,
+	declared: &'a TypeConstraint,
+	target: TypeSpec,
+	name: &'a Fragment,
+}
+
+impl<'a> ReturnCast<'a> {
+	fn new(context: EvalContext<'a>, declared: &'a TypeConstraint, name: &'a Fragment) -> Self {
+		Self {
+			context,
+			declared,
+			target: TypeSpec {
+				value_type: declared.get_type(),
+				optional: declared.is_optional(),
+			},
+			name,
+		}
+	}
+
+	fn cast_value(&self, value: Value) -> Result<Value, ValueError> {
+		declared_return_value(&self.context, value, self.declared, self.name.text(), self.name)
+	}
+
+	fn cast_field(&self, source: &FieldType) -> FieldType {
+		if source.value_type == self.target.value_type && source.optional == self.target.optional {
+			return source.clone();
+		}
+		FieldType {
+			optional: source.optional || self.target.optional,
+			..FieldType::from(self.target.value_type.clone())
 		}
 	}
 }
 
-pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Result<Variable, ValueError> {
-	let (emitted_scalar, emitted_column) = vm.emitted_scalar.take().unzip();
-	vm.call_result_column = None;
-	match mem::replace(&mut vm.control_flow, ControlFlow::Normal) {
-		ControlFlow::Return(returned) => Ok(match returned {
-			Some(returned) => returned,
-			None => Variable::scalar(Value::none()),
-		}),
-		_ => {
-			let Some(frame) = func_result.pop() else {
-				return Ok(vm.stack.pop().ok().unwrap_or(Variable::scalar(Value::none())));
-			};
-			if let Some(scalar) = emitted_scalar {
-				vm.call_result_column = emitted_column;
-				return Ok(scalar);
-			}
-			let has_user_columns = frame.layout.user_columns().next().is_some();
-			match has_user_columns {
-				true => Ok(frame_variable(frame)),
-				false => Ok(Variable::scalar(Value::none())),
-			}
+struct ArgumentCast<'a> {
+	context: EvalContext<'a>,
+	fragment: Fragment,
+}
+
+impl ArgumentCast<'_> {
+	fn coerce(&self, value: Value, target: &ValueType) -> Result<Value, ValueError> {
+		match (value, target) {
+			(Value::Any(inner), ValueType::List(_)) => self.coerce(*inner, target),
+			(Value::List(items, _), ValueType::List(item)) => coerced_list(self, items, *item),
+			(value, target) => self.cast(value, target),
 		}
+	}
+
+	fn cast(&self, value: Value, target: &ValueType) -> Result<Value, ValueError> {
+		cast_scalar(&self.context, value, target.clone(), &self.fragment)
+	}
+}
+
+fn coerced_list(cast: &ArgumentCast<'_>, items: Vec<Value>, item: TypeRef) -> Result<Value, ValueError> {
+	let coerced = items
+		.into_iter()
+		.map(|value| cast.coerce(value, &item.spec().value_type))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	Ok(Value::List(coerced, item))
+}
+
+fn coerced_rows(cast: &ReturnCast<'_>, layout: &RowLayout, rows: &[Row]) -> Result<Variable, ValueError> {
+	let columns: Vec<_> = layout.user_columns().collect();
+	let coerced_layout = RowLayout::overlay(
+		columns.iter().map(|column| (column.name.clone(), cast.cast_field(&column.field_type))),
+	)?;
+	let mut coerced = Vec::with_capacity(rows.len());
+	for row in rows.iter() {
+		let values = columns
+			.iter()
+			.map(|column| cast.cast_value(row.value(column.slot)))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		coerced.push(overlay_row(values));
+	}
+	Ok(Variable::rows(Arc::new(coerced_layout), Arc::new(coerced)))
+}
+
+fn coerced_scalar(cast: &ReturnCast<'_>, value: Value, field_type: &FieldType) -> Result<Variable, ValueError> {
+	Ok(Variable::typed_scalar(cast.cast_value(value)?, cast.cast_field(field_type)))
+}
+
+pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Result<Variable, ValueError> {
+	let result = take_call_result(vm, func_result);
+	Ok(result)
+}
+
+fn take_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Variable {
+	let emitted = vm.emitted_scalar.take();
+	vm.call_result_column = None;
+	let control_flow = mem::replace(&mut vm.control_flow, ControlFlow::Normal);
+	match control_flow {
+		ControlFlow::Return(returned) => returned_variable(returned),
+		_ => unreturned_variable(vm, func_result, emitted),
+	}
+}
+
+fn returned_variable(returned: Option<Variable>) -> Variable {
+	match returned {
+		Some(returned) => returned,
+		None => Variable::scalar(Value::none()),
+	}
+}
+
+fn unreturned_variable(vm: &mut Vm, func_result: &mut Vec<Frame>, emitted: Option<(Variable, String)>) -> Variable {
+	let frame = func_result.pop();
+	match (frame, emitted) {
+		(None, _) => stack_variable(vm),
+		(Some(_), Some((scalar, column))) => emitted_variable(vm, scalar, column),
+		(Some(frame), None) => user_frame_variable(frame),
+	}
+}
+
+fn stack_variable(vm: &mut Vm) -> Variable {
+	vm.stack.pop().ok().unwrap_or(Variable::scalar(Value::none()))
+}
+
+fn emitted_variable(vm: &mut Vm, scalar: Variable, column: String) -> Variable {
+	vm.call_result_column = Some(column);
+	scalar
+}
+
+fn has_user_columns(frame: &Frame) -> bool {
+	frame.layout.user_columns().next().is_some()
+}
+
+fn user_frame_variable(frame: Frame) -> Variable {
+	let none = Value::none();
+	match has_user_columns(&frame) {
+		true => frame_variable(frame),
+		false => Variable::scalar(none),
 	}
 }
 
 pub(crate) fn frame_variable(frame: Frame) -> Variable {
 	Variable::rows(frame.layout, Arc::new(frame.rows))
+}
+
+fn statement_context(tx: &Transaction<'_>) -> StatementContext {
+	tx.context().statement
+}
+
+fn parameter_variable(value: Value, declared: Option<&TypeConstraint>) -> Variable {
+	let Some(declared) = declared else {
+		return Variable::scalar(value);
+	};
+	let value_type = declared.get_type();
+	let untyped = value_type == ValueType::Any && !declared.is_optional();
+	if untyped {
+		return Variable::scalar(value);
+	}
+	let optional = declared.is_optional() || value.is_none();
+	Variable::typed_scalar(
+		value,
+		FieldType {
+			optional,
+			..FieldType::from(value_type)
+		},
+	)
 }
 
 impl<'a> Vm<'a> {
@@ -159,7 +251,7 @@ impl<'a> Vm<'a> {
 		is_procedure_call: bool,
 		type_arguments: &[(usize, Fragment)],
 	) -> Result<(), ValueError> {
-		let arity = arity as usize;
+		let arity = usize::from(arity);
 		let func_name = name.text();
 
 		if !type_arguments.is_empty() && self.resolves_to_user_routine(services, tx, func_name)? {
@@ -242,5 +334,11 @@ impl<'a> Vm<'a> {
 			def: closure_def.clone(),
 			captured,
 		}));
+	}
+
+	fn leave_body(&mut self, saved_ip: usize, outer_emit: Option<(Variable, String)>) {
+		self.emitted_scalar = outer_emit;
+		self.ip = saved_ip;
+		let _ = self.symbols.exit_scope();
 	}
 }

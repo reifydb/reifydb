@@ -18,7 +18,10 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::value_type::{field::FieldType, type_spec::TypeSpec},
+	value::{
+		constraint::TypeConstraint,
+		value_type::{field::FieldType, type_spec::TypeSpec},
+	},
 };
 
 use crate::{
@@ -26,7 +29,7 @@ use crate::{
 	vm::volcano::{
 		compile::{Typing, plan_layout},
 		query::{QueryContext, eval_context_from_query},
-		udf::{constraint_field_type, fixpoint::in_fixpoint},
+		udf::{bind::constraint_field_type, fixpoint::in_fixpoint},
 	},
 };
 
@@ -57,55 +60,67 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 
 	fn catalog_procedure(&mut self, procedure: &Procedure, name: &Fragment) -> Result<RowLayout, ValueError> {
 		if let Some(declared) = procedure.return_type() {
-			return RowLayout::overlay([(name.text().to_string(), constraint_field_type(declared))]);
+			return declared_layout(name, declared);
 		}
 		if let Some(handler) = procedure.handler_name() {
 			return self.routine_output(handler);
 		}
 		let Some(body) = procedure.body() else {
-			return Err(internal_error!("procedure {} has neither a handler nor a body", name.text()));
+			return refuse_bodiless(name);
 		};
-		if self.active.iter().any(|active| active == name.text()) {
-			return RowLayout::overlay([(name.text().to_string(), FieldType::optional_any())]);
+		if self.is_active(name) {
+			return recursive_layout(name);
 		}
-		let context = self.context;
-		let compiled = context.services.compiler.compile_with_policy(self.rx, body, inject_from_policies)?;
-		let CompilationResult::Ready(compiled) = compiled else {
-			return Err(internal_error!("procedure {} needs incremental compilation", name.text()));
-		};
+		let callable = self.compile_callable(procedure, body, name)?;
+		let arguments = list_argument_types(procedure);
+		let result = self.infer_result(name, &callable, &arguments)?;
+		inferred_layout(name, result)
+	}
+
+	fn is_active(&self, name: &Fragment) -> bool {
+		self.active.iter().any(|active| active == name.text())
+	}
+
+	fn compile_callable(
+		&mut self,
+		procedure: &Procedure,
+		body: &str,
+		name: &Fragment,
+	) -> Result<Callable, ValueError> {
+		let compiled = self.compile_body(body, name)?;
+		let body = joined(&compiled);
+		let parameters = list_parameters(procedure);
+		let captured = HashMap::new();
 		let callable = Callable {
-			parameters: procedure
-				.params()
-				.iter()
-				.map(|param| FunctionParameter {
-					name: Fragment::internal(&param.name),
-					type_constraint: Some(param.param_type.clone()),
-				})
-				.collect(),
-			body: joined(&compiled),
-			captured: HashMap::new(),
+			parameters,
+			body,
+			captured,
 			return_type: None,
 		};
-		let arguments: Vec<TypeSpec> = procedure
-			.params()
-			.iter()
-			.map(|param| TypeSpec {
-				value_type: param.param_type.get_type(),
-				optional: param.param_type.is_optional(),
-			})
-			.collect();
-		let session = eval_context_from_query(context);
+		Ok(callable)
+	}
+
+	fn compile_body(&mut self, body: &str, name: &Fragment) -> Result<Arc<Vec<Compiled>>, ValueError> {
+		let compiler = &self.context.services.compiler;
+		let CompilationResult::Ready(compiled) =
+			compiler.compile_with_policy(self.rx, body, inject_from_policies)?
+		else {
+			return Err(internal_error!("procedure {} needs incremental compilation", name.text()));
+		};
+		Ok(compiled)
+	}
+
+	fn infer_result(
+		&mut self,
+		name: &Fragment,
+		callable: &Callable,
+		arguments: &[TypeSpec],
+	) -> Result<TypeSpec, ValueError> {
+		let session = eval_context_from_query(self.context);
 		self.active.push(name.text().to_string());
-		let result = infer_return_type(&callable, &arguments, &session.with_eval_empty(), self);
+		let result = infer_return_type(callable, arguments, &session.with_eval_empty(), self);
 		self.active.pop();
-		let result = result?;
-		RowLayout::overlay([(
-			name.text().to_string(),
-			FieldType {
-				optional: result.optional,
-				..FieldType::from(result.value_type)
-			},
-		)])
+		result
 	}
 
 	fn routine_output(&mut self, name: &str) -> Result<RowLayout, ValueError> {
@@ -129,6 +144,49 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 	}
 }
 
+impl QueryTyper<'_, '_, '_> {
+	fn read_procedure(&mut self, name: &Fragment) -> Result<Option<ResolvedProcedure>, ValueError> {
+		let mut tx = self.rx.reborrow();
+		self.context.services.catalog.find_procedure_by_qualified_name(&mut tx, name.text())
+	}
+
+	fn known_procedure(&mut self, procedure: &Procedure, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
+		let layout = self.catalog_procedure(procedure, name)?;
+		let layout = Some(layout);
+		Ok(layout)
+	}
+
+	#[cfg(not(reifydb_single_threaded))]
+	fn refuse_remote(&self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
+		Err(self.typing.refuse(&format!("the remote procedure {}", name.text())))
+	}
+
+	fn routine(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
+		if self.has_routine_procedure(name) {
+			return self.known_routine(name);
+		}
+		if self.has_function(name) {
+			return Ok(None);
+		}
+		refuse_unknown(name)
+	}
+
+	fn has_routine_procedure(&self, name: &Fragment) -> bool {
+		self.context.services.routines.get_procedure(name.text()).is_some()
+	}
+
+	fn has_function(&self, name: &Fragment) -> bool {
+		self.context.services.routines.get_function(name.text()).is_some()
+	}
+
+	fn known_routine(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
+		let text = name.text();
+		let layout = self.routine_output(text)?;
+		let layout = Some(layout);
+		Ok(layout)
+	}
+}
+
 impl BodyTyper for QueryTyper<'_, '_, '_> {
 	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
 		let mut context = self.context.clone();
@@ -140,33 +198,20 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 	}
 
 	fn procedure(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
-		let found = {
-			let mut tx = self.rx.reborrow();
-			self.context.services.catalog.find_procedure_by_qualified_name(&mut tx, name.text())?
-		};
+		let found = self.read_procedure(name)?;
 		match found {
 			Some(ResolvedProcedure::Local(procedure)) | Some(ResolvedProcedure::Test(procedure)) => {
-				self.catalog_procedure(&procedure, name).map(Some)
+				self.known_procedure(&procedure, name)
 			}
 			#[cfg(not(reifydb_single_threaded))]
 			Some(ResolvedProcedure::Remote {
 				..
-			}) => Err(self.typing.refuse(&format!("the remote procedure {}", name.text()))),
+			}) => self.refuse_remote(name),
 			#[cfg(reifydb_single_threaded)]
 			Some(ResolvedProcedure::Remote {
 				..
 			}) => Ok(None),
-			None if self.context.services.routines.get_procedure(name.text()).is_some() => {
-				self.routine_output(name.text()).map(Some)
-			}
-			None if self.context.services.routines.get_function(name.text()).is_none() => {
-				Err(EngineError::UnknownCallable {
-					name: name.text().to_string(),
-					fragment: name.clone(),
-				}
-				.into())
-			}
-			None => Ok(None),
+			None => self.routine(name),
 		}
 	}
 
@@ -183,6 +228,58 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 	fn widens_integers(&self) -> bool {
 		self.active.is_empty() && in_fixpoint(self.typing.name)
 	}
+}
+
+fn declared_layout(name: &Fragment, declared: &TypeConstraint) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay([(name.text().to_string(), constraint_field_type(declared))])
+}
+
+fn recursive_layout(name: &Fragment) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay([(name.text().to_string(), FieldType::optional_any())])
+}
+
+fn inferred_layout(name: &Fragment, result: TypeSpec) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay([(
+		name.text().to_string(),
+		FieldType {
+			optional: result.optional,
+			..FieldType::from(result.value_type)
+		},
+	)])
+}
+
+fn refuse_bodiless(name: &Fragment) -> Result<RowLayout, ValueError> {
+	Err(internal_error!("procedure {} has neither a handler nor a body", name.text()))
+}
+
+fn refuse_unknown(name: &Fragment) -> Result<Option<RowLayout>, ValueError> {
+	Err(EngineError::UnknownCallable {
+		name: name.text().to_string(),
+		fragment: name.clone(),
+	}
+	.into())
+}
+
+fn list_parameters(procedure: &Procedure) -> Vec<FunctionParameter> {
+	procedure
+		.params()
+		.iter()
+		.map(|param| FunctionParameter {
+			name: Fragment::internal(&param.name),
+			type_constraint: Some(param.param_type.clone()),
+		})
+		.collect()
+}
+
+fn list_argument_types(procedure: &Procedure) -> Vec<TypeSpec> {
+	procedure
+		.params()
+		.iter()
+		.map(|param| TypeSpec {
+			value_type: param.param_type.get_type(),
+			optional: param.param_type.is_optional(),
+		})
+		.collect()
 }
 
 fn joined(compiled: &[Compiled]) -> Vec<Instruction> {

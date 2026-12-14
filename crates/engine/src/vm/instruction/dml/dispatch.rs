@@ -35,8 +35,10 @@ pub(crate) fn dispatch(
 	params: &Params,
 	dispatch_depth: u8,
 ) -> Result<Variable, ValueError> {
-	let prev = tx.context().clone();
-	tx.set_context(prev.with_current(vm.identity));
+	let context = tx.context();
+	let prev = context.clone();
+	let current = prev.with_current(vm.identity);
+	tx.set_context(current);
 	let result = fire_handlers(vm, services, tx, plan, params, dispatch_depth);
 	tx.set_context(prev);
 	result

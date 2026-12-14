@@ -18,7 +18,7 @@ use reifydb_core::{
 		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
-use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
+use reifydb_store_column::{block::BlockData, reader::BlockReader, store::ColumnStore};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -100,64 +100,151 @@ impl SealedSeriesRows {
 
 	pub(crate) fn tag(&self, def: &Series, row: &Row) -> Result<Option<u8>, ValueError> {
 		match self.tag {
-			Some(slot) => Ok(Some(row.u8(slot).ok_or_else(|| corrupt(def.name.as_str(), "tag"))?)),
+			Some(slot) => required_tag(def, row, slot),
 			None => Ok(None),
 		}
 	}
 
 	pub(crate) fn key(&self, def: &Series, row: &Row) -> Result<u64, ValueError> {
-		def.key_to_u64(row.value(self.key)).ok_or_else(|| corrupt(def.name.as_str(), "key"))
+		let value = row.value(self.key);
+		let key = def.key_to_u64(value);
+		required(key, &def.name, "key")
 	}
 
 	pub(crate) fn row(&self, def: &Series, row: &Row) -> Result<SealedRow, ValueError> {
 		let tag = self.tag(def, row)?;
-		let key_value = row.value(self.key);
-		let key = def.key_to_u64(key_value.clone()).ok_or_else(|| corrupt(def.name.as_str(), "key"))?;
-		let sequence = row.u64(self.row_number).ok_or_else(|| corrupt(def.name.as_str(), "row number"))?;
-		let partition = match self.partition {
-			Some(slot) => {
-				Some(Partition(row.u128(slot).ok_or_else(|| corrupt(def.name.as_str(), "partition"))?))
-			}
-			None => None,
+		let key = self.key(def, row)?;
+		let sequence = self.sequence(def, row)?;
+		let partition = self.partition(def, row)?;
+		let bytes = self.encode_row(def, row)?;
+		let position = SeriesPosition {
+			tag,
+			key,
+			sequence,
+			partition,
 		};
-
-		let mut values = Vec::with_capacity(1 + self.data.len());
-		values.push(key_value);
-		values.extend(self.data.iter().map(|slot| row.value(*slot)));
-		let mut builder = self.shape.allocate_series();
-		self.shape.set_values(&mut builder, &values);
-		builder.set_timestamps(
-			datetime(row, self.created_at, def.name.as_str())?,
-			datetime(row, self.updated_at, def.name.as_str())?,
-		);
-		if let Some(slot) = self.time {
-			builder.set_time(datetime(row, slot, def.name.as_str())?);
-		}
-
-		let storage = StorageId::series(def.id);
-		let tagged = match partition {
-			Some(partition) => TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
-				storage,
-				partition,
-				variant_tag: tag,
-				key,
-				sequence,
-			}),
-			None => TaggedKey::SeriesRow(SeriesRowKey {
-				storage,
-				variant_tag: tag,
-				key,
-				sequence,
-			}),
-		};
-		Ok(SealedRow {
+		let tagged = position.tagged_key(def);
+		let sealed = SealedRow {
 			key: tagged,
-			bytes: EncodedBytes::from(builder.freeze()),
+			bytes,
 			key_value: key,
 			sequence,
 			tag,
 			partition,
-		})
+		};
+		Ok(sealed)
+	}
+
+	fn sequence(&self, def: &Series, row: &Row) -> Result<u64, ValueError> {
+		let row_number = row.u64(self.row_number);
+		required(row_number, &def.name, "row number")
+	}
+
+	fn partition(&self, def: &Series, row: &Row) -> Result<Option<Partition>, ValueError> {
+		match self.partition {
+			Some(slot) => required_partition(def, row, slot),
+			None => Ok(None),
+		}
+	}
+
+	fn encode_row(&self, def: &Series, row: &Row) -> Result<EncodedBytes, ValueError> {
+		let stamps = self.read_stamps(def, row)?;
+		let bytes = self.build_row(row, stamps);
+		Ok(bytes)
+	}
+
+	fn read_stamps(&self, def: &Series, row: &Row) -> Result<RowStamps, ValueError> {
+		let created_at = required_stamp(def, row, self.created_at)?;
+		let updated_at = required_stamp(def, row, self.updated_at)?;
+		let time = self.read_time(def, row)?;
+		let stamps = RowStamps {
+			created_at,
+			updated_at,
+			time,
+		};
+		Ok(stamps)
+	}
+
+	fn read_time(&self, def: &Series, row: &Row) -> Result<Option<DateTime>, ValueError> {
+		let Some(slot) = self.time else {
+			return Ok(None);
+		};
+		let time = required_stamp(def, row, slot)?;
+		let time = Some(time);
+		Ok(time)
+	}
+
+	fn build_row(&self, row: &Row, stamps: RowStamps) -> EncodedBytes {
+		let mut values = Vec::with_capacity(1 + self.data.len());
+		values.push(row.value(self.key));
+		values.extend(self.data.iter().map(|slot| row.value(*slot)));
+		let mut builder = self.shape.allocate_series();
+		self.shape.set_values(&mut builder, &values);
+		builder.set_timestamps(stamps.created_at, stamps.updated_at);
+		if let Some(time) = stamps.time {
+			builder.set_time(time);
+		}
+		EncodedBytes::from(builder.freeze())
+	}
+}
+
+struct RowStamps {
+	created_at: DateTime,
+	updated_at: DateTime,
+	time: Option<DateTime>,
+}
+
+fn required_stamp(def: &Series, row: &Row, slot: RowSlot) -> Result<DateTime, ValueError> {
+	let stamp = row.datetime(slot);
+	required(stamp, &def.name, "timestamp")
+}
+
+fn required_tag(def: &Series, row: &Row, slot: RowSlot) -> Result<Option<u8>, ValueError> {
+	let tag = row.u8(slot);
+	let tag = required(tag, &def.name, "tag")?;
+	let tag = Some(tag);
+	Ok(tag)
+}
+
+fn required_partition(def: &Series, row: &Row, slot: RowSlot) -> Result<Option<Partition>, ValueError> {
+	let raw = row.u128(slot);
+	let raw = required(raw, &def.name, "partition")?;
+	let partition = Partition(raw);
+	let partition = Some(partition);
+	Ok(partition)
+}
+
+fn required<T>(cell: Option<T>, series: &str, what: &str) -> Result<T, ValueError> {
+	cell.ok_or_else(|| {
+		ValueError(Box::new(internal(format!("a column block row of series {series} has no {what}"))))
+	})
+}
+
+struct SeriesPosition {
+	tag: Option<u8>,
+	key: u64,
+	sequence: u64,
+	partition: Option<Partition>,
+}
+
+impl SeriesPosition {
+	fn tagged_key(&self, def: &Series) -> TaggedKey {
+		let storage = StorageId::series(def.id);
+		match self.partition {
+			Some(partition) => TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
+				storage,
+				partition,
+				variant_tag: self.tag,
+				key: self.key,
+				sequence: self.sequence,
+			}),
+			None => TaggedKey::SeriesRow(SeriesRowKey {
+				storage,
+				variant_tag: self.tag,
+				key: self.key,
+				sequence: self.sequence,
+			}),
+		}
 	}
 }
 
@@ -177,10 +264,21 @@ pub fn sealed_series_block(
 	block: &ColumnBlock,
 ) -> Result<Vec<(TaggedKey, EncodedBytes)>, ValueError> {
 	let store = column_store(services, def)?;
-	let decoder = BlockDecoder::new(services.block_encodings.clone());
+	let encodings = services.block_encodings.clone();
+	let decoder = BlockDecoder::new(encodings);
 	let shape = services.catalog.get_or_create_series_shape(txn, def)?;
 	let data = load_block(&store, &decoder, block)?;
-	let sealed = SealedSeriesRows::new(def, block, &data.layout()?, shape)?;
+	let layout = data.layout()?;
+	let sealed = SealedSeriesRows::new(def, block, &layout, shape)?;
+	read_sealed_rows(&store, def, &sealed, data)
+}
+
+fn read_sealed_rows(
+	store: &ColumnStore,
+	def: &Series,
+	sealed: &SealedSeriesRows,
+	data: BlockData,
+) -> Result<Vec<(TaggedKey, EncodedBytes)>, ValueError> {
 	let batch_size = data.len().max(1);
 	let mut rows = Vec::with_capacity(data.len());
 	for batch in BlockReader::new(Arc::new(data), batch_size, store.session().clone()) {
@@ -190,12 +288,4 @@ pub fn sealed_series_block(
 		}
 	}
 	Ok(rows)
-}
-
-fn datetime(row: &Row, slot: RowSlot, series: &str) -> Result<DateTime, ValueError> {
-	row.datetime(slot).ok_or_else(|| corrupt(series, "timestamp"))
-}
-
-fn corrupt(series: &str, what: &str) -> ValueError {
-	ValueError(Box::new(internal(format!("a column block row of series {series} has no {what}"))))
 }

@@ -90,20 +90,58 @@ impl DictionaryScanNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::dictionary::fetch")]
 	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
 		let dict_def = self.dictionary.def();
-		let range = DictionaryEntryIndexKey::full_scan(dict_def.id).resume_after(self.last_key.as_ref());
+		let range = self.next_range();
 		let (ids, values, new_last_key) = Self::drain_batch(rx, range, self.context.batch_size, dict_def)?;
 		if ids.is_empty() {
-			self.exhausted = true;
-			return Ok(());
+			return self.finish();
 		}
 		self.last_key = new_last_key;
-		let mut ready = VecDeque::with_capacity(ids.len());
-		for (id, value) in ids.into_iter().zip(values) {
-			ready.push_back(overlay_row([id_value(id, &dict_def.id_type)?, value]));
-		}
+		let ready = overlay_rows(ids, values, &dict_def.id_type)?;
 		self.ready = ready;
 		Ok(())
 	}
+
+	fn next_range(&self) -> TaggedKeyBoundRange {
+		DictionaryEntryIndexKey::full_scan(self.dictionary.def().id).resume_after(self.last_key.as_ref())
+	}
+
+	fn finish(&mut self) -> Result<(), ValueError> {
+		self.exhausted = true;
+		Ok(())
+	}
+
+	fn needs_batch(&self) -> bool {
+		self.ready.is_empty() && !self.exhausted
+	}
+}
+
+fn overlay_rows(
+	ids: Vec<DictionaryEntryId>,
+	values: Vec<Value>,
+	id_type: &ValueType,
+) -> Result<VecDeque<Row>, ValueError> {
+	let count = ids.len();
+	let mut ready = VecDeque::with_capacity(count);
+	let ids = ids.into_iter();
+	for (id, value) in ids.zip(values) {
+		add_entry(&mut ready, id, value, id_type)?;
+	}
+	Ok(ready)
+}
+
+fn add_entry(
+	ready: &mut VecDeque<Row>,
+	id: DictionaryEntryId,
+	value: Value,
+	id_type: &ValueType,
+) -> Result<(), ValueError> {
+	let id = typed_value(id, id_type)?;
+	push_entry(ready, id, value);
+	Ok(())
+}
+
+fn push_entry(ready: &mut VecDeque<Row>, id: Value, value: Value) {
+	ready.push_back(overlay_row([id, value]));
 }
 
 impl QueryNode for DictionaryScanNode {
@@ -113,19 +151,15 @@ impl QueryNode for DictionaryScanNode {
 
 	#[instrument(name = "volcano::scan::dictionary::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		loop {
-			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
-			}
-			if self.exhausted {
-				return Ok(None);
-			}
+		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
+		let row = self.ready.pop_front();
+		Ok(row)
 	}
 }
 
-fn id_value(id: DictionaryEntryId, id_type: &ValueType) -> Result<Value, ValueError> {
+fn typed_value(id: DictionaryEntryId, id_type: &ValueType) -> Result<Value, ValueError> {
 	let raw = id.to_u128();
 	Ok(match id_type {
 		ValueType::Uint8 => Value::Uint8(raw as u8),

@@ -17,7 +17,9 @@ use reifydb_core::{
 		operation::lookup_outside_deferred_view,
 		query,
 	},
+	expression::Expression,
 	flow::{dag::FlowDag, operator::OperatorDef},
+	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
 use reifydb_evaluate::{expression::udf_extract::extract_udf_calls, stack::SymbolTable};
@@ -30,13 +32,21 @@ use crate::vm::instruction::ddl::create::plan_expressions_and_inputs;
 
 pub(crate) fn ensure_no_script_routine_call(plan: &mut QueryPlan, symbols: &SymbolTable) -> Result<(), ValueError> {
 	let (expressions, inputs) = plan_expressions_and_inputs(plan);
+	refuse_script_routine_calls(expressions, symbols)?;
+	for input in inputs {
+		ensure_no_script_routine_call(input, symbols)?;
+	}
+	Ok(())
+}
+
+fn refuse_script_routine_calls(expressions: Vec<&mut Expression>, symbols: &SymbolTable) -> Result<(), ValueError> {
 	for expression in expressions {
 		let (_, calls) = extract_udf_calls(expression, symbols, &mut 0);
 		if let Some(call) = calls.into_iter().next() {
 			return Err(error!(flow_view_calls_script_routine(&call.name, call.fragment)));
 		}
 	}
-	inputs.into_iter().try_for_each(|input| ensure_no_script_routine_call(input, symbols))
+	Ok(())
 }
 
 pub(crate) fn ensure_no_lookup(plan: &mut QueryPlan) -> Result<(), ValueError> {
@@ -51,13 +61,21 @@ pub(crate) fn ensure_apply_operators_registered(
 	plan: &mut QueryPlan,
 	operators: &OperatorLibrary,
 ) -> Result<(), ValueError> {
+	check_operator_registered(plan, operators)?;
+	let (_, inputs) = plan_expressions_and_inputs(plan);
+	for input in inputs {
+		ensure_apply_operators_registered(input, operators)?;
+	}
+	Ok(())
+}
+
+fn check_operator_registered(plan: &QueryPlan, operators: &OperatorLibrary) -> Result<(), ValueError> {
 	if let QueryPlan::Apply(node) = plan
 		&& operators.get(node.operator.text()).is_none()
 	{
 		return Err(error!(query::unknown_apply_operator(node.operator.clone())));
 	}
-	let (_, inputs) = plan_expressions_and_inputs(plan);
-	inputs.into_iter().try_for_each(|input| ensure_apply_operators_registered(input, operators))
+	Ok(())
 }
 
 pub(crate) fn check_managed_time_requirements(
@@ -91,40 +109,53 @@ pub(crate) fn check_managed_time_requirements(
 
 pub(crate) fn check_operator_with_requirements(flow: &FlowDag, operators: &OperatorLibrary) -> Result<(), ValueError> {
 	for operator_id in flow.topological_order() {
-		let Some(node) = flow.get_operator(operator_id) else {
-			continue;
-		};
-		let OperatorDef::Apply {
-			operator,
-			with,
-			..
-		} = &node.ty
-		else {
-			continue;
-		};
-		let Some(info) = operators.get(operator) else {
-			continue;
-		};
-		match info.class {
-			OperatorClass::Nostate => {
-				if with != &ApplyWith::default() {
-					return Err(error!(flow_operator_with_not_accepted()));
-				}
-			}
-			OperatorClass::Managed => {
-				with.check_forget()?;
-				if with.forget.is_none() {
-					return Err(error!(flow_operator_forget_required()));
-				}
-			}
-			OperatorClass::Unmanaged => with.reject_forget()?,
-			OperatorClass::Windowed => {
-				if with.forget.is_some() {
-					with.check_forget()?;
-				}
+		check_operator_with(flow, operator_id, operators)?;
+	}
+	Ok(())
+}
+
+fn check_operator_with(
+	flow: &FlowDag,
+	operator_id: &OperatorId,
+	operators: &OperatorLibrary,
+) -> Result<(), ValueError> {
+	let Some(node) = flow.get_operator(operator_id) else {
+		return Ok(());
+	};
+	let OperatorDef::Apply {
+		operator,
+		with,
+		..
+	} = &node.ty
+	else {
+		return Ok(());
+	};
+	let Some(info) = operators.get(operator) else {
+		return Ok(());
+	};
+	check_class_requirements(info.class, with)?;
+	check_window_requirements(info.window, with)
+}
+
+fn check_class_requirements(class: OperatorClass, with: &ApplyWith) -> Result<(), ValueError> {
+	match class {
+		OperatorClass::Nostate => {
+			if with != &ApplyWith::default() {
+				return Err(error!(flow_operator_with_not_accepted()));
 			}
 		}
-		check_window_requirements(info.window, with)?;
+		OperatorClass::Managed => {
+			with.check_forget()?;
+			if with.forget.is_none() {
+				return Err(error!(flow_operator_forget_required()));
+			}
+		}
+		OperatorClass::Unmanaged => with.reject_forget()?,
+		OperatorClass::Windowed => {
+			if with.forget.is_some() {
+				with.check_forget()?;
+			}
+		}
 	}
 	Ok(())
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod removal;
 pub(crate) mod rows;
 
 use reifydb_catalog::catalog::Catalog;
@@ -57,6 +58,21 @@ pub(crate) fn load_stored_shape(
 	catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
 		internal_error!("Row shape with fingerprint {:?} not found for table {}", fingerprint, table.name)
 	})
+}
+
+struct StoredShapes<'a> {
+	catalog: &'a Catalog,
+	table: &'a Table,
+}
+
+impl StoredShapes<'_> {
+	fn load(
+		&self,
+		transaction: &mut Transaction<'_>,
+		fingerprint: RowShapeFingerprint,
+	) -> Result<RowShape, ValueError> {
+		load_stored_shape(self.catalog, transaction, self.table, fingerprint)
+	}
 }
 
 pub struct TableInsert<'a> {
@@ -122,8 +138,12 @@ impl TableOperations for CommandTransaction {
 		pres: &[EncodedBytes],
 		catalog: &Catalog,
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
+		let shapes = StoredShapes {
+			catalog,
+			table,
+		};
 		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, fingerprint| {
-			load_stored_shape(catalog, &mut Transaction::Command(txn), table, fingerprint)
+			shapes.load(&mut Transaction::Command(txn), fingerprint)
 		})
 	}
 
@@ -135,8 +155,12 @@ impl TableOperations for CommandTransaction {
 		partitions: &[Partition],
 		displayed: &[EncodedBytes],
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
+		let shapes = StoredShapes {
+			catalog,
+			table,
+		};
 		remove_rows(self, table, ids, partitions, displayed, |txn, fingerprint| {
-			load_stored_shape(catalog, &mut Transaction::Command(txn), table, fingerprint)
+			shapes.load(&mut Transaction::Command(txn), fingerprint)
 		})
 	}
 }
@@ -156,8 +180,12 @@ impl TableOperations for AdminTransaction {
 		pres: &[EncodedBytes],
 		catalog: &Catalog,
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
+		let shapes = StoredShapes {
+			catalog,
+			table,
+		};
 		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, fingerprint| {
-			load_stored_shape(catalog, &mut Transaction::Admin(txn), table, fingerprint)
+			shapes.load(&mut Transaction::Admin(txn), fingerprint)
 		})
 	}
 
@@ -169,8 +197,12 @@ impl TableOperations for AdminTransaction {
 		partitions: &[Partition],
 		displayed: &[EncodedBytes],
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
+		let shapes = StoredShapes {
+			catalog,
+			table,
+		};
 		remove_rows(self, table, ids, partitions, displayed, |txn, fingerprint| {
-			load_stored_shape(catalog, &mut Transaction::Admin(txn), table, fingerprint)
+			shapes.load(&mut Transaction::Admin(txn), fingerprint)
 		})
 	}
 }
