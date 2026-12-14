@@ -258,7 +258,6 @@ fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, star
 		operator.core.tumbling_engine_slot().take().unwrap_or_else(|| {
 			Box::new(TumblingEngine::<Hash128, ByDateTime, RowAccumulator>::new(config))
 		});
-	let slot_key = EncodedKey::new(Vec::new());
 	let windows: Vec<(Hash128, ByDateTime)> = starts
 		.iter()
 		.enumerate()
@@ -275,7 +274,6 @@ fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, star
 			group,
 			window_start: *start,
 			id: GroupId::window(*group, start.to_order()),
-			slot_key: &slot_key,
 			prior: None,
 			new: Some(start.to_order()),
 		})

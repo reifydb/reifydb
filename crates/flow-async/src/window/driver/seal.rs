@@ -4,7 +4,6 @@
 use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::key::operator::state::group::GroupId;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -66,8 +65,7 @@ where
 	if first_admitted <= C::from_order(0) {
 		return Ok(false);
 	}
-	let due = engine.seal_due_within(store, first_admitted.to_order().saturating_sub(1), budget)?;
-	let groups: Vec<GroupId> = due.iter().map(|window| window.group_id).collect();
+	let groups = engine.seal_due_within(store, first_admitted.to_order().saturating_sub(1), budget)?;
 	if may_forget && store.state_forgets_groups() {
 		enqueue_forgotten(store, &groups)?;
 		return Ok(false);

@@ -11,7 +11,7 @@ use std::{
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		operator::state::{OperatorState, StateCodec, decode},
+		operator::state::{StateCodec, decode},
 		pod::EncodedPodRow,
 	},
 };
@@ -55,6 +55,8 @@ pub(crate) struct ResolvedSlot {
 	key: EncodedKey,
 }
 
+const OPENED_PER_ROW: usize = 512;
+
 type SlotResolved<G, S> = HashMap<(G, WindowSpan<S>), ResolvedSlot>;
 
 struct PendingEmit<G, S, Output> {
@@ -64,12 +66,6 @@ struct PendingEmit<G, S, Output> {
 	value: Output,
 	prior: Option<Output>,
 	withdraw: bool,
-}
-
-pub struct DueWindow<G, S> {
-	pub group: G,
-	pub group_id: GroupId,
-	pub window_start: S,
 }
 
 #[operator_state]
@@ -88,11 +84,8 @@ impl<A: HeapSize> HeapSize for WindowSlot<A> {
 
 #[operator_state]
 #[derive(Clone)]
-pub struct TumblingIndexEntry<G, S> {
-	pub(crate) group: G,
-	pub(crate) window_start: S,
-	pub(crate) group_id: GroupId,
-	pub(crate) slot_key: Vec<u8>,
+pub struct TumblingIndexEntry {
+	pub(crate) groups: Vec<GroupId>,
 }
 
 impl<G, S, Accumulator> Forgetter for TumblingEngine<G, S, Accumulator>
@@ -140,7 +133,6 @@ where
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
 	G: StateCodec,
-	TumblingIndexEntry<G, S>: OperatorState,
 {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
 		TumblingEngine::earliest_seal(self, store)
@@ -153,7 +145,6 @@ where
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
 	G: StateCodec,
-	TumblingIndexEntry<G, S>: OperatorState,
 {
 	pub fn new(config: WindowEngineConfig) -> Self {
 		Self {
@@ -195,10 +186,7 @@ where
 				sets.push((
 					tumbling_seal_key(new, owner, order),
 					TumblingIndexEntry {
-						group: entry.group.clone(),
-						window_start: entry.window_start,
-						group_id: entry.id,
-						slot_key: entry.slot_key.as_bytes().to_vec(),
+						groups: vec![entry.id],
 					},
 				));
 				self.earliest = self
@@ -213,6 +201,33 @@ where
 			self.seal.set(store, sets)?;
 		}
 		Ok(())
+	}
+
+	pub fn index_opened(
+		&mut self,
+		store: &mut dyn StateStore,
+		opened: &[(u64, GroupId)],
+	) -> Result<(), ValueError> {
+		let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
+		for (start, id) in opened {
+			by_start.entry(*start).or_default().push(*id);
+		}
+		let Some(first) = by_start.keys().next().copied() else {
+			return Ok(());
+		};
+		self.earliest = self.earliest.map(|known| Some(known.map_or(first, |earliest| earliest.min(first))));
+		let mut sets = Vec::new();
+		for (start, ids) in by_start {
+			for groups in ids.chunks(OPENED_PER_ROW) {
+				sets.push((
+					tumbling_seal_key(start, groups[0].partition(), start),
+					TumblingIndexEntry {
+						groups: groups.to_vec(),
+					},
+				));
+			}
+		}
+		self.seal.set(store, sets)
 	}
 
 	pub fn apply<K, NA>(
@@ -252,18 +267,14 @@ where
 		store: &mut dyn StateStore,
 		threshold: u64,
 		budget: usize,
-	) -> Result<Vec<DueWindow<G, S>>, ValueError> {
-		let due: Vec<(GroupStateKey, TumblingIndexEntry<G, S>)> = self.seal.due(store, threshold, budget)?;
+	) -> Result<Vec<GroupId>, ValueError> {
+		let due: Vec<(GroupStateKey, TumblingIndexEntry)> = self.seal.due(store, threshold, budget)?;
 
-		let mut out: Vec<DueWindow<G, S>> = Vec::with_capacity(due.len());
+		let mut out: Vec<GroupId> = Vec::with_capacity(due.len());
 		let mut index_keys: Vec<GroupStateKey> = Vec::with_capacity(due.len());
 		for (index_key, entry) in due {
 			index_keys.push(index_key);
-			out.push(DueWindow {
-				group: entry.group,
-				group_id: entry.group_id,
-				window_start: entry.window_start,
-			});
+			out.extend(entry.groups);
 		}
 		if !index_keys.is_empty() {
 			store.state_remove(&index_keys)?;
@@ -273,16 +284,17 @@ where
 			self.earliest = None;
 		}
 		reifydb_assertions! {
-			for entry in crate::operator::state::due::due_all::<TumblingSeal, TumblingIndexEntry<G, S>>(store)? {
+			let sealed: std::collections::HashSet<GroupId> = out.iter().copied().collect();
+			for entry in crate::operator::state::due::due_all::<TumblingSeal, TumblingIndexEntry>(store)? {
 				assert!(
-					!out.iter().any(|window| window.group_id == entry.group_id),
+					!entry.groups.iter().any(|group| sealed.contains(group)),
 					"the due index still holds a row for a group that is about to be queued for \
 					 forgetting; a window group must own exactly one index row, or forgetting it orphans \
 					 the rows left behind under a group id nothing resolves again"
 				);
 			}
 		}
-		note_when_due_capped(out.len(), self.due_batch);
+		note_when_due_capped(index_keys.len(), self.due_batch);
 		Ok(out)
 	}
 

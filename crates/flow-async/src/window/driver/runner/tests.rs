@@ -200,7 +200,6 @@ fn a_fired_seal_timer_seals_every_due_window_and_arms_nothing_at_its_instant() {
 fn pages_for_a_seal_burst(windows: u32) -> u64 {
 	let test_engine = TestEngine::new();
 	let (mut runner, mut engine) = pair(256);
-	let slot = EncodedKey::new(Vec::new());
 	let groups: Vec<u32> = (0..windows).collect();
 	let entries: Vec<WindowReindex<'_, u32, ByDateTime>> = groups
 		.iter()
@@ -208,7 +207,6 @@ fn pages_for_a_seal_burst(windows: u32) -> u64 {
 			group,
 			window_start: event_coord_at_millis(0),
 			id: GroupId::window(Hash128(u128::from(*group)), 0),
-			slot_key: &slot,
 			prior: None,
 			new: Some(0),
 		})

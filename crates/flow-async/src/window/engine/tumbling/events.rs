@@ -7,10 +7,7 @@ use std::{
 	hash::Hash,
 };
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::operator::state::{OperatorState, StateCodec},
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::row_number::RowNumber};
 
@@ -21,8 +18,7 @@ use crate::{
 		engine::{
 			EmitKind, WindowResult, WindowStateKey,
 			tumbling::{
-				PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine,
-				TumblingIndexEntry, WindowSlot,
+				PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot,
 			},
 		},
 		span::{WindowAnchor, WindowSpan},
@@ -35,7 +31,6 @@ where
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
 	G: StateCodec,
-	TumblingIndexEntry<G, S>: OperatorState,
 {
 	pub(crate) fn resolve_slots<K>(order: &[(G, WindowSpan<S>)], slot_key: &K) -> SlotResolved<G, S>
 	where

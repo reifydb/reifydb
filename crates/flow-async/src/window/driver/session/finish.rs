@@ -88,7 +88,6 @@ where
 						group: &r.group,
 						window_start: r.span.start,
 						id,
-						slot_key: &identities[&r.group].1,
 						prior: prior_last,
 						new: None,
 					});
@@ -102,7 +101,6 @@ where
 					group: &r.group,
 					window_start: r.span.start,
 					id,
-					slot_key: &identities[&r.group].1,
 					prior: prior_last,
 					new: last_event_time,
 				});
@@ -177,7 +175,6 @@ where
 			group,
 			window_start: span.start,
 			id,
-			slot_key: &identities[group].1,
 			prior: prior_last,
 			new: match gone(group, window_start) {
 				true => None,

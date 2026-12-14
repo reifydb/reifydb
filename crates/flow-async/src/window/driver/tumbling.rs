@@ -16,7 +16,7 @@ use crate::{
 			publish::publish,
 			route::Routed,
 		},
-		engine::{EmitKind, WindowReindex, tumbling::TumblingEngine},
+		engine::{EmitKind, tumbling::TumblingEngine},
 		span::WindowAnchor,
 	},
 };
@@ -71,17 +71,9 @@ where
 				"window {window_start} of group {group:?} has neither a stored nor a routed event time"
 			);
 		}
-		let (id, slot_key) = id_of(group, span.start);
-		entries.push(WindowReindex {
-			group,
-			window_start: span.start,
-			id,
-			slot_key,
-			prior: None,
-			new: Some(window_start),
-		});
+		entries.push((window_start, id_of(group, span.start).0));
 	}
-	engine.reindex_windows(store, &entries)?;
+	engine.index_opened(store, &entries)?;
 
 	let mut emits = WindowEmits::default();
 	for r in results {
