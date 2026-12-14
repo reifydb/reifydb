@@ -70,12 +70,32 @@ where
 		Ok(())
 	}
 
-	pub(crate) fn sessions(gap: C::Span) -> Self {
+	fn new(size: C::Span, slide: Option<C::Span>) -> Self {
 		Self {
-			size: gap,
-			slide: None,
+			size,
+			slide,
 			index: HashMap::new(),
 			windows: Vec::new(),
+		}
+	}
+
+	pub(crate) fn sessions(gap: C::Span) -> Self {
+		Self::new(gap, None)
+	}
+
+	fn push_diff(&mut self, index: usize, diff: &WindowDiff<G, C, X::Item>) -> Result<(), ValueError> {
+		match diff {
+			WindowDiff::Insert(post) => self.push_all(AccumulatorOp::Add, post),
+			WindowDiff::Remove(pre) => self.push_all(AccumulatorOp::Remove, pre),
+			WindowDiff::Update {
+				pre,
+				post,
+			} => self.push_update(index, pre, post),
+			WindowDiff::Retract(_) => {
+				internal_err!(
+					"diff {index} is a session retract, which a tumbling or sliding window cannot route"
+				)
+			}
 		}
 	}
 
@@ -254,26 +274,26 @@ where
 	R::Group: Clone + Ord + Hash,
 	R::Coord: Coord + Hash,
 {
-	let mut routing = Routing {
-		size,
-		slide,
-		index: HashMap::new(),
-		windows: Vec::new(),
-	};
+	let mut routing = Routing::new(size, slide);
 	for diff in 0..rows.diff_count() {
-		match rows.diff(diff)? {
-			WindowDiff::Insert(post) => routing.push_all(AccumulatorOp::Add, &post)?,
-			WindowDiff::Remove(pre) => routing.push_all(AccumulatorOp::Remove, &pre)?,
-			WindowDiff::Update {
-				pre,
-				post,
-			} => routing.push_update(diff, &pre, &post)?,
-			WindowDiff::Retract(_) => {
-				return internal_err!(
-					"diff {diff} is a session retract, which a tumbling or sliding window cannot route"
-				);
-			}
-		}
+		routing.push_diff(diff, &rows.diff(diff)?)?;
+	}
+	Ok(routing.finish())
+}
+
+pub fn route_extracted<G, C, X>(
+	diffs: &[WindowDiff<G, C, X::Item>],
+	size: C::Span,
+	slide: Option<C::Span>,
+) -> Result<Routed<G, C, X>, ValueError>
+where
+	G: Clone + Ord + Hash,
+	C: Coord + Hash,
+	X: Contributions,
+{
+	let mut routing = Routing::new(size, slide);
+	for (index, diff) in diffs.iter().enumerate() {
+		routing.push_diff(index, diff)?;
 	}
 	Ok(routing.finish())
 }

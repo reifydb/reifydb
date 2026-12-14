@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::fmt::Write;
+
+use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata};
+use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarness};
+use reifydb_value::value::datetime::DateTime;
+
+use crate::sdk::members::{carry::carry_probe, input_row, probe, single_with};
+
+const PLAIN_SINGLE: &[&str] = &[
+	"ecfffffffffffffffe8000000218711a00e2a815c0ebc52e78174e1c3267e0affbe81d57ea3f143ad187e8b1e3cd981f5004=010380e888874301000000000000f03f000000000000f03f01",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0280000002cb50ba400099aa06d3014798d86001c324468d497f=00",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffe77ffffffde78ee5ffe2a815c0ebc52e78174e1c3267e0affb7ffffffde78ee5ff=017ffffffde78ee5ff1d57ea3f143ad187e8b1e3cd981f5004",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffee=c0d4e9f38e808080800100",
+	"timer Seal 9223372048855775808 []",
+];
+
+const CARRY_SINGLE: &[&str] = &[
+	"ecfffffffffffffffe8000000218711a00ec9fdb1cd13bcb1266aa0468797a366ee874239ffb86232ad01957ed90c7be6896=01000000000000f03f000000000000f03f01",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0280000002cb50ba400099aa06d3014798d86001c324468d497f=00",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffe77ffffffde78ee5ffec9fdb1cd13bcb1266aa0468797a366e7ffffffde78ee5ff=017ffffffde78ee5ff136024e32ec434ed9955fb978685c991",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffee=c0d4e9f38e808080800100",
+	"ecfffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffff75647554ec213f03c8f4c299c5c08977c=0104034554480180a8d6b9070180a8d6b90701000000000000144000",
+	"ecfffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffff7ec9fdb1cd13bcb1266aa0468797a366e=0104034254430180e888874301000100000000000028400180e8888743010380e88887438090dfc04a01000000000000f03f010342544380b4c4c3a18080808001000000000000f03f00000000000028400180e8888743",
+	"timer Seal 9223372048855775808 []",
+];
+
+fn hex(bytes: &[u8]) -> String {
+	bytes.iter().fold(String::new(), |mut out, byte| {
+		write!(out, "{byte:02x}").expect("writing to a string cannot fail");
+		out
+	})
+}
+
+fn dump<D>(harness: &InProcessOperatorHarness<D>) -> Vec<String>
+where
+	D: MountedOperator + OperatorMetadata + 'static,
+{
+	let mut rows: Vec<String> = harness
+		.snapshot_state()
+		.iter()
+		.map(|(key, value)| format!("{}={}", hex(key.as_slice()), hex(value.as_slice())))
+		.collect();
+	rows.sort();
+	let timers: Vec<String> = harness
+		.armed_timers()
+		.iter()
+		.map(|timer| format!("timer {:?} {} [{}]", timer.kind, timer.due.to_order(), hex(&timer.key)))
+		.collect();
+	rows.into_iter().chain(timers).collect()
+}
+
+fn drive<D>(harness: &mut InProcessOperatorHarness<D>) -> Vec<usize>
+where
+	D: MountedOperator + OperatorMetadata + 'static,
+{
+	let steps = [
+		TestChangeBuilder::new()
+			.insert(input_row(1, "BTC", 0, 10.0))
+			.insert(input_row(2, "ETH", 1_500, 5.0))
+			.build(),
+		TestChangeBuilder::new().update(input_row(1, "BTC", 0, 10.0), input_row(1, "BTC", 0, 12.0)).build(),
+		TestChangeBuilder::new().insert(input_row(3, "BTC", 9_000, 1.0)).build(),
+	];
+	let mut diffs: Vec<usize> = steps
+		.into_iter()
+		.map(|step| harness.apply(step).expect("a single view emits to all").diffs.len())
+		.collect();
+	harness.advance_flow_watermark(DateTime::from_millis(9_000)).expect("the seal timers fire");
+	let late = TestChangeBuilder::new().insert(input_row(4, "BTC", 100, 99.0)).build();
+	diffs.push(harness.apply(late).expect("a single view emits to all").diffs.len());
+	diffs
+}
+
+#[test]
+fn a_single_plain_window_writes_the_keys_timers_and_target_it_wrote_before_member_lists() {
+	// Fails when a single view goes through the member store: its state id, timer key or target changes.
+	let mut plain = probe(1, single_with(1_000, 2_000));
+
+	let diffs = drive(&mut plain);
+
+	assert_eq!(diffs, [1, 1, 1, 0], "every step must reach the one output a single view emits to");
+	assert_eq!(dump(&plain), PLAIN_SINGLE, "state rows and timers were captured from the driver at f2acaea47a");
+}
+
+#[test]
+fn a_single_carry_window_writes_the_keys_timers_and_target_it_wrote_before_member_lists() {
+	// Fails when a single carry view goes through the member store: its state id, timer key or target changes.
+	let mut carry = carry_probe(1, single_with(1_000, 2_000));
+
+	let diffs = drive(&mut carry);
+
+	assert_eq!(diffs, [1, 1, 1, 0], "every step must reach the one output a single view emits to");
+	assert_eq!(dump(&carry), CARRY_SINGLE, "state rows and timers were captured from the driver at f2acaea47a");
+}

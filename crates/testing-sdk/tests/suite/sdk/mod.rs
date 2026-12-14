@@ -36,6 +36,8 @@ mod plain_session;
 
 mod windowed_read_error;
 
+mod members;
+
 fn output_layout(subject: &impl Subject) -> RowLayout {
 	subject.output_layout().expect("output layout").expect("the operator declares its output columns")
 }

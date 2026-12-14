@@ -156,14 +156,14 @@ fn the_span_is_the_declared_size_aligned_down_from_the_coordinate() {
 	let five_minutes = time_driver(&tumbling_time(300, None, None));
 
 	assert_eq!(
-		WindowSpan::for_coord(coord, minute.settings.fixed_size()),
+		WindowSpan::for_coord(coord, minute.members[0].settings.fixed_size()),
 		WindowSpan::new(
 			ByDateTime(DateTime::from_ymd_hms(2024, 1, 15, 10, 30, 0).unwrap()),
 			ByDateTime(DateTime::from_ymd_hms(2024, 1, 15, 10, 31, 0).unwrap())
 		)
 	);
 	assert_eq!(
-		WindowSpan::for_coord(coord, five_minutes.settings.fixed_size()),
+		WindowSpan::for_coord(coord, five_minutes.members[0].settings.fixed_size()),
 		WindowSpan::new(
 			ByDateTime(DateTime::from_ymd_hms(2024, 1, 15, 10, 30, 0).unwrap()),
 			ByDateTime(DateTime::from_ymd_hms(2024, 1, 15, 10, 35, 0).unwrap())
@@ -176,12 +176,12 @@ fn the_accumulator_receives_immutable_from_with_and_none_when_it_is_omitted() {
 	let declared = time_driver(&tumbling_time(60, Some(20), Some(15)));
 	let omitted = time_driver(&tumbling_time(60, Some(20), None));
 
-	declared.aggregator.new_accumulator(&declared.settings);
-	omitted.aggregator.new_accumulator(&omitted.settings);
+	declared.aggregator.new_accumulator(&declared.members[0].settings);
+	omitted.aggregator.new_accumulator(&omitted.members[0].settings);
 
 	assert_eq!(*declared.aggregator.settings_seen.lock(), vec![Some(secs(15))]);
 	assert_eq!(*omitted.aggregator.settings_seen.lock(), vec![None]);
-	assert_eq!(declared.settings.drop, secs(20));
+	assert_eq!(declared.members[0].settings.drop, secs(20));
 }
 
 #[test]
@@ -199,10 +199,13 @@ fn a_slot_sized_driver_takes_its_span_and_immutable_from_the_slots() {
 
 	let driver = PlainDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
 
-	assert_eq!(driver.settings.size, Some(SlotSpan::of(10)));
-	assert_eq!(driver.settings.drop, SlotSpan::of(4));
-	assert_eq!(driver.settings.immutable, Some(SlotSpan::of(2)));
-	assert_eq!(WindowSpan::for_coord(ByU8(23), driver.settings.fixed_size()), WindowSpan::new(ByU8(20), ByU8(30)));
+	assert_eq!(driver.members[0].settings.size, Some(SlotSpan::of(10)));
+	assert_eq!(driver.members[0].settings.drop, SlotSpan::of(4));
+	assert_eq!(driver.members[0].settings.immutable, Some(SlotSpan::of(2)));
+	assert_eq!(
+		WindowSpan::for_coord(ByU8(23), driver.members[0].settings.fixed_size()),
+		WindowSpan::new(ByU8(20), ByU8(30))
+	);
 }
 
 #[test]
@@ -234,11 +237,11 @@ fn a_slot_sized_sliding_window_slides_by_slots() {
 	};
 
 	let driver = PlainDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
-	let slide = driver.settings.slide.expect("a sliding view keeps its slide");
+	let slide = driver.members[0].settings.slide.expect("a sliding view keeps its slide");
 
-	assert_eq!(driver.settings.slide, Some(SlotSpan::of(4)));
+	assert_eq!(driver.members[0].settings.slide, Some(SlotSpan::of(4)));
 	assert_eq!(
-		WindowSpan::covering(ByU8(23), driver.settings.fixed_size(), slide)
+		WindowSpan::covering(ByU8(23), driver.members[0].settings.fixed_size(), slide)
 			.expect("every window around slot 23 ends before the maximum"),
 		vec![WindowSpan::new(ByU8(16), ByU8(26)), WindowSpan::new(ByU8(20), ByU8(30)),]
 	);
@@ -499,7 +502,7 @@ fn an_invertible_rolling_operator_runs_on_a_running_total() {
 	let driver = PlainDriver::<TallyProbe>::create(OperatorId(1), &params(), &with).unwrap();
 
 	assert_eq!(
-		driver.rolling.as_ref().map(|mode| mode.engine.fold()),
+		driver.members[0].rolling.as_ref().map(|mode| mode.engine.fold()),
 		Some(PaneFold::Running),
 		"an invertible operator must fold its rolling panes on a running total"
 	);

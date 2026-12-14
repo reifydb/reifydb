@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod member;
 mod mounted;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
@@ -12,9 +13,7 @@ use reifydb_flow_async::{
 	window::{
 		driver::{
 			rolling::{RollingRunner, RoutedPanes, RowHooks},
-			route::Routed,
 			runner::WindowRunner,
-			session::route_session,
 			store::WindowStore,
 		},
 		engine::{
@@ -36,19 +35,27 @@ use crate::{
 		OperatorMetadata,
 		column::{operator::OperatorColumn, row::Row},
 		context::{GuestContext, Target},
-		view::ChangeView,
 		windowed::{
-			guest_as_host::GuestAsHost,
-			hooks::SdkHooks,
-			operator::{Contribution, Contributions, Emit, WindowedOperator},
+			member::Scope,
+			operator::{Contribution, Emit, WindowedOperator},
 			publish::{Emitted, UpdateRow},
 			rolling_output,
-			rows::SdkRows,
 		},
 	},
 };
 
 type SealSpan<A> = <<A as WindowedOperator>::Coord as SealDomain>::SealSpan;
+
+struct PlainMember<A: Emit> {
+	scope: Scope,
+	engine: TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
+	rolling: Option<RollingMode<A>>,
+	runner: Option<WindowRunner<A::Coord>>,
+	sessions: bool,
+	seal_span: Option<SealSpan<A>>,
+	settings: WindowSettings<A::Coord>,
+}
+
 struct RollingMode<A: Emit> {
 	engine: PaneEngine<A::GroupKey, A::Coord, A::Accumulator>,
 	runner: RollingRunner<A::Coord>,
@@ -70,12 +77,7 @@ where
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
 {
 	aggregator: A,
-	engine: TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
-	rolling: Option<RollingMode<A>>,
-	runner: Option<WindowRunner<A::Coord>>,
-	sessions: bool,
-	seal_span: Option<SealSpan<A>>,
-	settings: WindowSettings<A::Coord>,
+	members: Vec<PlainMember<A>>,
 }
 
 impl<A> PlainDriver<A>
@@ -148,81 +150,22 @@ where
 		Ok(Self::rolling_emitted(emits))
 	}
 
-	#[allow(clippy::too_many_arguments)]
-	fn apply_plain_tumbling<C: GuestContext, V: ChangeView>(
-		aggregator: &A,
-		engine: &mut TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
-		runner: &mut WindowRunner<A::Coord>,
-		settings: &WindowSettings<A::Coord>,
-		ctx: &mut C,
-		change: &V,
-	) -> Result<Emitted<A>, SdkError> {
-		let mut emitted: Emitted<A> = (Vec::new(), Vec::new(), Vec::new());
-		let mut rows = SdkRows::new(aggregator, ctx, change);
-		let routed: Routed<A::GroupKey, A::Coord, Contributions<A>> = runner.route(&mut rows)?;
-		drop(rows);
-		if routed.buckets.is_empty() {
-			return Ok(emitted);
-		}
-		let emits =
-			runner.apply(engine, &mut GuestAsHost(ctx), routed, &mut SdkHooks::new(aggregator, settings))?;
-		emitted.0 = emits.inserts;
-		emitted.1 = emits
-			.updates
-			.into_iter()
-			.map(|(number, pre_time, post_time, pre, post)| (number, pre_time, post_time, Some(pre), post))
-			.collect();
-		emitted.2 = emits.removes;
-		Ok(emitted)
-	}
-
-	fn apply_plain_session<C: GuestContext, V: ChangeView>(
-		aggregator: &A,
-		engine: &mut TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
-		runner: &mut WindowRunner<A::Coord>,
-		settings: &WindowSettings<A::Coord>,
-		ctx: &mut C,
-		change: &V,
-	) -> Result<Emitted<A>, SdkError> {
-		let mut emitted: Emitted<A> = (Vec::new(), Vec::new(), Vec::new());
-		let mut rows = SdkRows::sessions(aggregator, ctx, change);
-		let routed = route_session(&mut rows)?;
-		drop(rows);
-		if routed.ops.is_empty() && routed.refused == 0 {
-			return Ok(emitted);
-		}
-		let emits = runner.apply_session(
-			engine,
-			&mut GuestAsHost(ctx),
-			routed,
-			&mut SdkHooks::new(aggregator, settings),
-		)?;
-		emitted.0 = emits.inserts;
-		emitted.1 = emits
-			.updates
-			.into_iter()
-			.map(|(number, pre_time, post_time, pre, post)| (number, pre_time, post_time, Some(pre), post))
-			.collect();
-		emitted.2 = emits.removes;
-		Ok(emitted)
-	}
-
 	#[inline]
 	fn emit_batches(
-		&self,
 		ctx: &mut impl GuestContext,
+		target: Target,
 		inserts: &[(RowNumber, DateTime, A::Output)],
 		updates: &[UpdateRow<A>],
 		removes: &[(RowNumber, DateTime, A::Output)],
 	) -> Result<(), SdkError> {
 		let row_numbers: Vec<RowNumber> = inserts.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = inserts.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_insert(Target::All, inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_insert(target, inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		let row_numbers: Vec<RowNumber> = updates.iter().map(|(rn, ..)| *rn).collect();
 		let pre_times: Vec<DateTime> = updates.iter().map(|(_, time, ..)| *time).collect();
 		let post_times: Vec<DateTime> = updates.iter().map(|(_, _, time, ..)| *time).collect();
 		ctx.emit_update(
-			Target::All,
+			target,
 			updates.iter().map(|(.., pre, post)| pre.as_ref().unwrap_or(post)),
 			updates.iter().map(|(.., post)| post),
 			&row_numbers,
@@ -231,7 +174,7 @@ where
 		)?;
 		let row_numbers: Vec<RowNumber> = removes.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = removes.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_remove(Target::All, removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_remove(target, removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		Ok(())
 	}
 }

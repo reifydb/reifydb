@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt::Debug;
+use std::{fmt::Debug, mem::take};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
@@ -15,7 +15,7 @@ use reifydb_core::{
 	operator_with::ApplyWith,
 };
 use reifydb_flow_async::{
-	operator::state::seal::domain::SealDomain,
+	operator::state::seal::{coord::Coord, domain::SealDomain},
 	window::{
 		accumulator::AccumulatorOp,
 		driver::carry::CarryRunner,
@@ -41,10 +41,10 @@ use crate::{
 		column::{operator::OperatorColumn, row::Row},
 		context::{GuestContext, Target, Windowed},
 		timer::Timer,
-		view::{ChangeView, ColumnsView, DiffView},
+		view::{ChangeView, DiffView},
 		windowed::{
 			Routing, all_rows, fired_at,
-			guest_as_host::GuestAsHost,
+			member::{Scope, fired_member, member_windows, total_drops},
 			operator::{CarryEmit, Contribution, Contributions, Extracted, WindowedOperator, extract_rows},
 			window_engine_config,
 		},
@@ -68,6 +68,12 @@ type WindowResults<A> = Vec<
 	>,
 >;
 
+type Extracts<A> = Vec<(AccumulatorOp, Extracted<A>)>;
+type Rows<A> = Vec<(RowNumber, DateTime, <A as WindowedOperator>::Output)>;
+type Updates<A> = Vec<(RowNumber, DateTime, Option<<A as WindowedOperator>::Output>, <A as WindowedOperator>::Output)>;
+type SealSpan<A> = <<A as WindowedOperator>::Coord as SealDomain>::SealSpan;
+type IdleForget<A> = <<A as WindowedOperator>::Coord as Coord>::Span;
+
 pub struct CarryDriver<A>
 where
 	A: CarryEmit,
@@ -75,9 +81,34 @@ where
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
 {
 	aggregator: A,
+	members: Vec<CarryMember<A>>,
+}
+
+struct CarryMember<A: CarryEmit> {
+	scope: Scope,
 	engine: CarryEngine<A>,
 	runner: CarryRunner<A::Coord>,
 	settings: WindowSettings<A::Coord>,
+}
+
+struct CarryWindow<A: CarryEmit> {
+	scope: Scope,
+	idle_forget: Option<IdleForget<A>>,
+	seal_span: Option<SealSpan<A>>,
+	settings: WindowSettings<A::Coord>,
+}
+
+impl<A: CarryEmit> CarryWindow<A> {
+	fn read(scope: Scope, with: &ApplyWith) -> Result<Self, SdkError> {
+		let idle_forget = <A::Coord as SealDomain>::idle_forget_of(with)?;
+		with.require_window("tumbling")?;
+		Ok(Self {
+			scope,
+			idle_forget,
+			seal_span: <A::Coord as SealDomain>::seal_span_of(with)?,
+			settings: <A::Coord as SealDomain>::window_settings_of(with)?,
+		})
+	}
 }
 
 impl<A> CarryDriver<A>
@@ -86,18 +117,20 @@ where
 	A::Output: Row,
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
 {
-	fn window_span(&self, coord: A::Coord) -> WindowSpan<A::Coord> {
-		WindowSpan::for_coord(coord, self.settings.fixed_size())
-	}
-
 	fn row_key(group: &A::GroupKey, window_start: A::Coord) -> EncodedKey {
 		window_row_key(group.into_encoded_key(), window_start)
 	}
 
 	#[instrument(name = "flow::operator::tumbling::route", level = "trace", skip_all, fields(operator = A::NAME))]
-	fn route(&self, ctx: &mut impl GuestContext, change: &impl ChangeView) -> Result<Routed<A>, SdkError> {
-		let mut buckets: Routed<A> = Routing::default();
-
+	fn extract(
+		aggregator: &A,
+		ctx: &mut impl GuestContext,
+		change: &impl ChangeView,
+	) -> Result<Extracts<A>, SdkError> {
+		let mut extracts: Extracts<A> = Vec::new();
+		let mut push = |op: AccumulatorOp, rows: Vec<Extracted<A>>| {
+			extracts.extend(rows.into_iter().map(|row| (op, row)));
+		};
 		for di in 0..change.diff_count() {
 			let Some(diff) = change.diff(di) else {
 				continue;
@@ -105,69 +138,49 @@ where
 			match diff.kind() {
 				DiffType::Insert => {
 					if let Some(cols) = diff.post() {
-						self.push_all(ctx, &cols, &mut buckets, true)?;
+						push(
+							AccumulatorOp::Add,
+							extract_rows(aggregator, ctx, &cols, &all_rows(&cols))?,
+						);
 					}
 				}
 				DiffType::Update => {
 					if let (Some(pre), Some(post)) = (diff.pre(), diff.post()) {
-						let before =
-							extract_rows(&self.aggregator, ctx, &pre, &all_rows(&pre))?;
-						let after =
-							extract_rows(&self.aggregator, ctx, &post, &all_rows(&post))?;
-						self.push_extracted(before, &mut buckets, false);
-						self.push_extracted(after, &mut buckets, true);
+						let before = extract_rows(aggregator, ctx, &pre, &all_rows(&pre))?;
+						let after = extract_rows(aggregator, ctx, &post, &all_rows(&post))?;
+						push(AccumulatorOp::Remove, before);
+						push(AccumulatorOp::Add, after);
 					}
 				}
 				DiffType::Remove => {
 					if let Some(cols) = diff.pre() {
-						self.push_all(ctx, &cols, &mut buckets, false)?;
+						push(
+							AccumulatorOp::Remove,
+							extract_rows(aggregator, ctx, &cols, &all_rows(&cols))?,
+						);
 					}
 				}
 			}
 		}
-		Ok(buckets)
-	}
-
-	fn push_all<C: ColumnsView>(
-		&self,
-		ctx: &mut impl GuestContext,
-		cols: &C,
-		buckets: &mut Routed<A>,
-		is_add: bool,
-	) -> Result<(), SdkError> {
-		let extracted = extract_rows(&self.aggregator, ctx, cols, &all_rows(cols))?;
-		self.push_extracted(extracted, buckets, is_add);
-		Ok(())
-	}
-
-	fn push_extracted(&self, extracted: Vec<Extracted<A>>, buckets: &mut Routed<A>, is_add: bool) {
-		for (_, coord, group, contribution) in extracted {
-			let span = self.window_span(coord);
-			let op = if is_add {
-				AccumulatorOp::Add
-			} else {
-				AccumulatorOp::Remove
-			};
-			buckets.push(group, span, op, contribution);
-		}
+		Ok(extracts)
 	}
 
 	#[inline]
 	#[instrument(name = "flow::operator::tumbling::emit", level = "trace", skip_all, fields(operator = A::NAME))]
 	fn emit_batches(
-		&self,
 		ctx: &mut impl GuestContext,
+		target: Target,
 		inserts: &[(RowNumber, DateTime, A::Output)],
 		updates: &[(RowNumber, DateTime, Option<A::Output>, A::Output)],
 		removes: &[(RowNumber, DateTime, A::Output)],
 	) -> Result<(), SdkError> {
 		let row_numbers: Vec<RowNumber> = inserts.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = inserts.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_insert(Target::All, inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_insert(target, inserts.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		let row_numbers: Vec<RowNumber> = updates.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = updates.iter().map(|(_, time, ..)| *time).collect();
 		ctx.emit_update(
-			Target::All,
+			target,
 			updates.iter().map(|(.., pre, post)| pre.as_ref().unwrap_or(post)),
 			updates.iter().map(|(.., post)| post),
 			&row_numbers,
@@ -176,12 +189,12 @@ where
 		)?;
 		let row_numbers: Vec<RowNumber> = removes.iter().map(|(rn, ..)| *rn).collect();
 		let times: Vec<DateTime> = removes.iter().map(|(_, time, _)| *time).collect();
-		ctx.emit_remove(Target::All, removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
+		ctx.emit_remove(target, removes.iter().map(|(.., data)| data), &row_numbers, &times)?;
 		Ok(())
 	}
 }
 
-impl<A> CarryDriver<A>
+impl<A> CarryMember<A>
 where
 	A: CarryEmit + Send + Sync + 'static,
 	A::Output: Row,
@@ -192,29 +205,103 @@ where
 	Contribution<A>: Send + Sync,
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
 {
+	fn build(
+		operator_id: OperatorId,
+		params: &ExtensionParams,
+		aggregator: &A,
+		window: CarryWindow<A>,
+	) -> Result<Self, SdkError> {
+		let CarryWindow {
+			scope,
+			idle_forget,
+			seal_span,
+			settings,
+		} = window;
+		aggregator.check_window(&settings)?;
+		let immutable = match seal_span {
+			Some(_) => None,
+			None => settings.immutable,
+		};
+		if seal_span.is_none() && immutable.is_none() {
+			return Err(ValueError::from(CoreError::OperatorWithWindowNeverCloses).into());
+		}
+		Ok(Self {
+			scope,
+			engine: TumblingCarryEngine::new(
+				TumblingCarryConfig::builder(window_engine_config(params))
+					.immutable(immutable)
+					.idle_forget(idle_forget)
+					.seals(seal_span.is_some())
+					.build(),
+			),
+			runner: CarryRunner::new(scope.state(operator_id), seal_span, idle_forget),
+			settings,
+		})
+	}
+
+	fn route(&self, extracts: Extracts<A>) -> Routed<A> {
+		let mut buckets: Routed<A> = Routing::default();
+		for (op, (_, coord, group, contribution)) in extracts {
+			let span = WindowSpan::for_coord(coord, self.settings.fixed_size());
+			buckets.push(group, span, op, contribution);
+		}
+		buckets
+	}
+
 	#[instrument(name = "flow::operator::tumbling::accumulate", level = "trace", skip_all, fields(operator = A::NAME))]
 	fn accumulate(
 		&mut self,
+		aggregator: &A,
 		ctx: &mut impl GuestContext,
 		buckets: Buckets<A>,
 		order: Vec<(A::GroupKey, WindowSpan<A::Coord>)>,
 	) -> Result<WindowResults<A>, SdkError> {
 		let Self {
-			aggregator,
+			scope,
 			engine,
 			runner,
 			settings,
-		} = &mut *self;
-		Ok(runner.apply(
-			engine,
-			&mut GuestAsHost(ctx),
-			buckets,
-			order,
-			|group, window_start| Self::row_key(group, window_start),
-			|| aggregator.new_accumulator(settings),
-			|group, span, value, prev_carry| aggregator.build_output(group, span, value, prev_carry),
-			|value, prev_carry| aggregator.carry_forward(value, prev_carry),
-		)?)
+		} = self;
+		Ok(scope.store(ctx, |store| {
+			runner.apply(
+				engine,
+				store,
+				buckets,
+				order,
+				|group, window_start| CarryDriver::<A>::row_key(group, window_start),
+				|| aggregator.new_accumulator(settings),
+				|group, span, value, prev_carry| {
+					aggregator.build_output(group, span, value, prev_carry)
+				},
+				|value, prev_carry| aggregator.carry_forward(value, prev_carry),
+			)
+		})?)
+	}
+
+	fn apply(
+		&mut self,
+		aggregator: &A,
+		ctx: &mut impl GuestContext,
+		extracts: Extracts<A>,
+	) -> Result<Option<(Rows<A>, Updates<A>, Rows<A>)>, SdkError> {
+		let routing = self.route(extracts);
+		if routing.is_empty() {
+			return Ok(None);
+		}
+		let (buckets, order) = routing.finish();
+		let results = self.accumulate(aggregator, ctx, buckets, order)?;
+		let mut inserts: Rows<A> = Vec::new();
+		let mut updates: Updates<A> = Vec::new();
+		let mut removes: Rows<A> = Vec::new();
+		for r in results {
+			let time = r.first_time.expect("a carry result carries its first time");
+			match r.kind {
+				EmitKind::Insert => inserts.push((r.row_number, time, r.value)),
+				EmitKind::Update => updates.push((r.row_number, time, r.prior, r.value)),
+				EmitKind::Remove => removes.push((r.row_number, time, r.value)),
+			}
+		}
+		Ok(Some((inserts, updates, removes)))
 	}
 }
 
@@ -253,64 +340,54 @@ where
 	};
 
 	fn sample(&self) -> Option<OperatorSample> {
-		Some(OperatorSample::default().with_drops(self.runner.drops()))
+		Some(OperatorSample::default()
+			.with_drops(total_drops(self.members.iter().map(|member| member.runner.drops()))))
 	}
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
-		let idle_forget = <A::Coord as SealDomain>::idle_forget_of(with)?;
-		with.require_window("tumbling")?;
-		let seal_span = <A::Coord as SealDomain>::seal_span_of(with)?;
-		let settings = <A::Coord as SealDomain>::window_settings_of(with)?;
+		let windows = member_windows(A::NAME, with)?
+			.into_iter()
+			.map(|(scope, with)| CarryWindow::read(scope, &with))
+			.collect::<Result<Vec<_>, SdkError>>()?;
 		let aggregator = A::create(operator_id, params)?;
-		aggregator.check_window(&settings)?;
-		let engine_config = window_engine_config(params);
-		let immutable = match seal_span {
-			Some(_) => None,
-			None => settings.immutable,
-		};
-		if seal_span.is_none() && immutable.is_none() {
-			return Err(ValueError::from(CoreError::OperatorWithWindowNeverCloses).into());
-		}
+		let members = windows
+			.into_iter()
+			.map(|window| CarryMember::build(operator_id, params, &aggregator, window))
+			.collect::<Result<Vec<_>, SdkError>>()?;
 		Ok(Self {
 			aggregator,
-			engine: TumblingCarryEngine::new(
-				TumblingCarryConfig::builder(engine_config)
-					.immutable(immutable)
-					.idle_forget(idle_forget)
-					.seals(seal_span.is_some())
-					.build(),
-			),
-			runner: CarryRunner::new(operator_id, seal_span, idle_forget),
-			settings,
+			members,
 		})
 	}
 
 	fn on_timer(&mut self, ctx: &mut impl GuestContext, timer: Timer<'_>) -> Result<(), SdkError> {
-		Ok(self.runner.on_timer(&mut self.engine, &mut GuestAsHost(ctx), fired_at(&timer), Self::row_key)?)
+		let (member, timer) = fired_member(A::NAME, &mut self.members, |member| member.scope, &timer)?;
+		let CarryMember {
+			scope,
+			engine,
+			runner,
+			..
+		} = member;
+		Ok(scope.store(ctx, |store| runner.on_timer(engine, store, fired_at(&timer), Self::row_key))?)
 	}
 
 	fn apply(&mut self, ctx: &mut impl GuestContext, change: impl ChangeView) -> Result<(), SdkError> {
-		let routing = self.route(ctx, &change)?;
-		if routing.is_empty() {
-			return Ok(());
+		let Self {
+			aggregator,
+			members,
+		} = self;
+		let mut extracts = Self::extract(aggregator, ctx, &change)?;
+		let last = members.len().saturating_sub(1);
+		for (position, member) in members.iter_mut().enumerate() {
+			let extracts = match position == last {
+				true => take(&mut extracts),
+				false => extracts.clone(),
+			};
+			let Some((inserts, updates, removes)) = member.apply(aggregator, ctx, extracts)? else {
+				continue;
+			};
+			Self::emit_batches(ctx, member.scope.target(), &inserts, &updates, &removes)?;
 		}
-		let (buckets, order) = routing.finish();
-
-		let results = self.accumulate(ctx, buckets, order)?;
-
-		let mut inserts: Vec<(RowNumber, DateTime, A::Output)> = Vec::new();
-		let mut updates: Vec<(RowNumber, DateTime, Option<A::Output>, A::Output)> = Vec::new();
-		let mut removes: Vec<(RowNumber, DateTime, A::Output)> = Vec::new();
-		for r in results {
-			let time = r.first_time.expect("a carry result carries its first time");
-			match r.kind {
-				EmitKind::Insert => inserts.push((r.row_number, time, r.value)),
-				EmitKind::Update => updates.push((r.row_number, time, r.prior, r.value)),
-				EmitKind::Remove => removes.push((r.row_number, time, r.value)),
-			}
-		}
-		self.emit_batches(ctx, &inserts, &updates, &removes)?;
-
 		Ok(())
 	}
 }

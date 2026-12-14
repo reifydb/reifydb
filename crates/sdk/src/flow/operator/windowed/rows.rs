@@ -16,6 +16,9 @@ use crate::{
 	},
 };
 
+pub(crate) type ExtractedDiffs<A> =
+	Vec<WindowDiff<<A as WindowedOperator>::GroupKey, <A as WindowedOperator>::Coord, Contribution<A>>>;
+
 pub struct SdkRows<'a, A, C, V> {
 	aggregator: &'a A,
 	ctx: &'a mut C,
@@ -43,6 +46,10 @@ where
 			sessions: true,
 			..Self::new(aggregator, ctx, change)
 		}
+	}
+
+	pub fn extract(mut self) -> Result<ExtractedDiffs<A>, ValueError> {
+		(0..self.change.diff_count()).map(|index| self.diff(index)).collect()
 	}
 }
 

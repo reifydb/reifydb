@@ -26,7 +26,6 @@ use reifydb_flow_async::{
 	operator::{
 		HostOperator,
 		apply::{ApplyOperator, output_layout_of},
-		host::TxnHostContext,
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::FlowTransaction,
@@ -48,11 +47,14 @@ use crate::{
 	builders::TestChangeBuilder,
 	in_process::{
 		counting::{Call, CountingHost},
+		harness::members::{host_of, silent_member_output},
 		transaction::TestFlowTransaction,
 	},
 	laid::assert_change_declared_optional,
 	output::single_change,
 };
+
+mod members;
 
 const ROUNDS_MAX: usize = 8192;
 
@@ -106,17 +108,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, SdkError> {
-		if let Some(layout) = self.input_layout.as_ref() {
-			assert_change_declared_optional(layout, &input);
-		}
-		let forget = self.operator.forget();
 		let version = input.version;
-		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
-		let output = match self.calls.as_mut() {
-			Some(calls) => self.operator.apply(&mut CountingHost::new(host, calls), input)?,
-			None => self.operator.apply(&mut { host }, input)?,
-		};
-		let output = single_change(output, self.operator_id, version)?;
+		let output = single_change(self.run(input)?, self.operator_id, version)?;
 		if let Some(layout) = HostOperator::output_layout(&self.operator)? {
 			assert_change_declared_optional(&layout, &output);
 		}
@@ -130,8 +123,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	}
 
 	pub fn on_timer(&mut self, at: DateTime, kind: TimerKind, key: &[u8]) -> Result<Option<Change>, SdkError> {
-		let forget = self.operator.forget();
-		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
+		let host = host_of(&mut self.txn, &self.operator, self.operator_id);
 		let timer = Timer {
 			due: at,
 			kind,
@@ -142,6 +134,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			None => self.operator.on_timer(&mut { host }, timer)?,
 		};
 		let version = ChangeVersion::from(self.version());
+		let output = output.filter(|output| !silent_member_output(&self.operator, output));
 		let output = output.map(|output| single_change(output, self.operator_id, version)).transpose()?;
 		if let Some(change) = &output {
 			self.history.push(change.clone());

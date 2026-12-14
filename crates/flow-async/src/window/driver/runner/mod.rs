@@ -25,8 +25,8 @@ use crate::{
 		accumulator::{Contributions, WindowAccumulator},
 		driver::{
 			hooks::WindowHooks,
-			route::{Routed, route_sliding, route_tumbling},
-			rows::WindowRows,
+			route::{Routed, route_extracted, route_sliding, route_tumbling},
+			rows::{WindowDiff, WindowRows},
 			seal::{close_through, forget_pass, rearming, seal},
 			session::{
 				SessionOp, SessionPass, SessionRows, finish::finish_session, forget_trackers,
@@ -110,6 +110,14 @@ where
 			Some(slide) => route_sliding(rows, self.size, slide),
 			None => route_tumbling(rows, self.size),
 		}
+	}
+
+	pub fn route_extracted<G, X>(&self, diffs: &[WindowDiff<G, C, X::Item>]) -> Result<Routed<G, C, X>, ValueError>
+	where
+		G: Clone + Ord + Hash,
+		X: Contributions,
+	{
+		route_extracted(diffs, self.size, self.slide)
 	}
 
 	pub fn apply<H>(
