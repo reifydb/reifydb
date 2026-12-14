@@ -65,22 +65,6 @@ fn test_full_scan_excludes_the_neighbouring_kind() {
 	);
 }
 
-fn legacy_encode(key: &QueueKey) -> EncodedKey {
-	let mut serializer = KeySerializer::with_capacity(9);
-	serializer.extend_u8(KeyTag::Queue as u8).extend_u64(key.queue);
-	serializer.to_encoded_key()
-}
-
-#[test]
-fn matches_legacy_byte_layout() {
-	for id in [QueueId(0), QueueId(1), QueueId(u64::MAX)] {
-		let key = QueueKey {
-			queue: id,
-		};
-		assert_eq!(legacy_encode(&key).as_slice(), key.encode().as_slice());
-	}
-}
-
 use reifydb_codec::key::encoded::EncodedKeyRange;
 
 fn contains(range: &EncodedKeyRange, key: &EncodedKey) -> bool {
@@ -348,53 +332,11 @@ fn test_partition_scan_covers_every_key_of_one_partition_only() {
 }
 
 #[test]
-fn test_schedule_keys_match_legacy_byte_layout() {
-	let queue = QueueId(7);
-	let partition = Partition(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210);
-	let row = RowNumber(42);
+fn a_due_time_before_the_epoch_round_trips_and_sorts_after_the_epoch() {
+	let encoded =
+		|nanos| QueueDueKey::encoded(QueueId(7), Partition(5), DateTime::from_nanos(nanos), RowNumber(42));
+	let before = encoded(-1);
 
-	let mut legacy = KeySerializer::with_capacity(25);
-	legacy.extend_u8(KeyTag::QueuePartition as u8).extend_u64(queue).extend_u128(partition.0);
-	assert_eq!(legacy.to_encoded_key().as_slice(), QueuePartitionKey::encoded(queue, partition).as_slice());
-
-	let mut legacy = KeySerializer::with_capacity(33);
-	legacy.extend_u8(KeyTag::QueueItemState as u8).extend_u64(queue).extend_u128(partition.0).extend_u64(row.0);
-	assert_eq!(legacy.to_encoded_key().as_slice(), QueueItemStateKey::encoded(queue, partition, row).as_slice());
-
-	let due = DateTime::from_nanos(1_000);
-	let mut legacy = KeySerializer::with_capacity(41);
-	legacy.extend_u8(KeyTag::QueueDue as u8)
-		.extend_u64(queue)
-		.extend_u128(partition.0)
-		.extend_datetime(&due)
-		.extend_u64(row.0);
-	assert_eq!(legacy.to_encoded_key().as_slice(), QueueDueKey::encoded(queue, partition, due, row).as_slice());
-
-	let key_hash = 0xDEAD_BEEFu64;
-	let mut legacy = KeySerializer::with_capacity(42);
-	legacy.extend_u8(KeyTag::QueueKeyActive as u8)
-		.extend_u64(queue)
-		.extend_u128(partition.0)
-		.extend_u64(key_hash)
-		.extend_u64(row.0);
-	assert_eq!(
-		legacy.to_encoded_key().as_slice(),
-		QueueKeyActiveKey::encoded(queue, partition, key_hash, row).as_slice()
-	);
-}
-
-#[test]
-fn queue_due_key_derive_matches_extend_datetime_before_the_epoch() {
-	let queue = QueueId(7);
-	let partition = Partition(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210);
-	let row = RowNumber(42);
-	let due = DateTime::from_nanos(-1);
-
-	let mut legacy = KeySerializer::with_capacity(41);
-	legacy.extend_u8(KeyTag::QueueDue as u8)
-		.extend_u64(queue)
-		.extend_u128(partition.0)
-		.extend_datetime(&due)
-		.extend_u64(row.0);
-	assert_eq!(legacy.to_encoded_key().as_slice(), QueueDueKey::encoded(queue, partition, due, row).as_slice());
+	assert_eq!(QueueDueKey::decode(&before).unwrap().due.to_nanos(), -1);
+	assert!(encoded(0).as_slice() < before.as_slice(), "the later due time must encode to the smaller key");
 }

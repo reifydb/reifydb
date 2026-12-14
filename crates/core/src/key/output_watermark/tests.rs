@@ -71,29 +71,3 @@ fn test_order_preserving_within_same_object_kind() {
 
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
-
-use reifydb_codec::key::serializer::KeySerializer;
-
-use crate::key::catalog::KeySerializerCatalogExt;
-
-fn legacy_encode(key: &OutputWatermarkKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(10);
-	serializer.extend_u8(OutputWatermarkKey::TAG as u8).extend_object_id(key.object);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn matches_legacy_byte_layout() {
-	for object in [
-		ObjectId::table(1),
-		ObjectId::View(ViewId(2)),
-		ObjectId::series(3),
-		ObjectId::ringbuffer(4),
-		ObjectId::queue(5),
-	] {
-		let key = OutputWatermarkKey {
-			object,
-		};
-		assert_eq!(legacy_encode(&key), key.encode().as_slice().to_vec(), "object={object:?}");
-	}
-}

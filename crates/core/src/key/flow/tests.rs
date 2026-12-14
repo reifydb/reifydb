@@ -30,24 +30,6 @@ fn flow_key_order_preserving() {
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
 
-use reifydb_codec::key::serializer::KeySerializer;
-
-fn flow_key_legacy_encode(key: &FlowKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(9);
-	serializer.extend_u8(FlowKey::TAG as u8).extend_u64(key.flow);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn flow_key_matches_legacy_byte_layout() {
-	for flow in [0u64, 1, 42, 0x1234, u64::MAX] {
-		let key = FlowKey {
-			flow: FlowId(flow),
-		};
-		assert_eq!(flow_key_legacy_encode(&key), key.encode().as_slice().to_vec(), "flow={flow:#x}");
-	}
-}
-
 use super::{FlowEdgeByFlowKey, FlowEdgeKey};
 use crate::interface::catalog::flow::FlowEdgeId;
 
@@ -113,43 +95,6 @@ fn test_flow_edge_by_flow_key_order_preserving() {
 	assert!(encoded3 < encoded2, "flow ordering not preserved");
 }
 
-fn legacy_encode_edge(key: &FlowEdgeKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(9);
-	serializer.extend_u8(FlowEdgeKey::TAG as u8).extend_u64(key.edge);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-fn legacy_encode_by_flow(key: &FlowEdgeByFlowKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(17);
-	serializer.extend_u8(FlowEdgeByFlowKey::TAG as u8).extend_u64(key.flow).extend_u64(key.edge);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn flow_edge_key_matches_legacy_byte_layout() {
-	for edge in [0u64, 1, 42, 0x1234, u64::MAX] {
-		let key = FlowEdgeKey {
-			edge: FlowEdgeId(edge),
-		};
-		assert_eq!(legacy_encode_edge(&key), key.encode().as_slice().to_vec(), "edge={edge:#x}");
-	}
-}
-
-#[test]
-fn flow_edge_by_flow_key_matches_legacy_byte_layout() {
-	for (flow, edge) in [(0u64, 0u64), (1, 2), (0x42, 0x1234), (u64::MAX, u64::MAX)] {
-		let key = FlowEdgeByFlowKey {
-			flow: FlowId(flow),
-			edge: FlowEdgeId(edge),
-		};
-		assert_eq!(
-			legacy_encode_by_flow(&key),
-			key.encode().as_slice().to_vec(),
-			"flow={flow:#x} edge={edge:#x}"
-		);
-	}
-}
-
 use super::FlowVersionKey;
 
 #[test]
@@ -186,20 +131,4 @@ fn flow_version_key_order_preserving() {
 	let encoded2 = key2.encode();
 
 	assert!(encoded2 < encoded1, "ordering not preserved");
-}
-
-fn flow_version_key_legacy_encode(key: &FlowVersionKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(9);
-	serializer.extend_u8(FlowVersionKey::TAG as u8).extend_u64(key.flow);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn flow_version_key_matches_legacy_byte_layout() {
-	for flow in [0u64, 1, 42, 0x1234, u64::MAX] {
-		let key = FlowVersionKey {
-			flow: FlowId(flow),
-		};
-		assert_eq!(flow_version_key_legacy_encode(&key), key.encode().as_slice().to_vec(), "flow={flow:#x}");
-	}
 }

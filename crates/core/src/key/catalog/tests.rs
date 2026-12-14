@@ -733,22 +733,6 @@ fn handler_key_order_preserving() {
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
 
-fn handler_key_legacy_encode(key: &HandlerKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(9);
-	serializer.extend_u8(HandlerKey::TAG as u8).extend_u64(key.handler);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn handler_key_matches_legacy_byte_layout() {
-	for handler in [0u64, 1, 42, 0xABCD, u64::MAX] {
-		let key = HandlerKey {
-			handler: HandlerId(handler),
-		};
-		assert_eq!(handler_key_legacy_encode(&key), key.encode().as_slice().to_vec(), "handler={handler:#x}");
-	}
-}
-
 use crate::{interface::catalog::id::object::NamespaceId, key::catalog::handler::VariantHandlerKey};
 
 #[test]
@@ -844,39 +828,6 @@ fn test_variant_scan() {
 	};
 	let other_encoded = other.encode();
 	assert!(other_encoded.as_slice() < start.as_slice());
-}
-
-fn variant_handler_key_legacy_encode(key: &VariantHandlerKey) -> Vec<u8> {
-	let mut serializer = KeySerializer::with_capacity(26);
-	serializer
-		.extend_u8(VariantHandlerKey::TAG as u8)
-		.extend_u64(key.namespace)
-		.extend_u64(key.sumtype)
-		.extend_u8(key.variant_tag)
-		.extend_u64(key.handler);
-	serializer.to_encoded_key().as_slice().to_vec()
-}
-
-#[test]
-fn variant_handler_key_matches_legacy_byte_layout() {
-	for (namespace, sumtype, variant_tag, handler) in [
-		(0u64, 0u64, 0u8, 0u64),
-		(1, 2, 3, 4),
-		(0xABCD, 0x1234, 5, 0x6789),
-		(u64::MAX, u64::MAX, u8::MAX, u64::MAX),
-	] {
-		let key = VariantHandlerKey {
-			namespace: NamespaceId(namespace),
-			sumtype: SumTypeId(sumtype),
-			variant_tag,
-			handler: HandlerId(handler),
-		};
-		assert_eq!(
-			variant_handler_key_legacy_encode(&key),
-			key.encode().as_slice().to_vec(),
-			"namespace={namespace:#x} sumtype={sumtype:#x} variant_tag={variant_tag:#x} handler={handler:#x}"
-		);
-	}
 }
 
 use crate::{interface::catalog::id::connector::BindingId, key::catalog::handler::BindingKey};

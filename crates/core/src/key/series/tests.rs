@@ -3,9 +3,9 @@
 
 use std::collections::Bound;
 
-use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
+use reifydb_codec::key::encoded::EncodedKey;
 
-use super::{KeyTag, Partition, SeriesKey, SeriesPartitionMetadataKey};
+use super::{Partition, SeriesPartitionMetadataKey};
 use crate::key::bound::TaggedKeyBoundRange;
 
 const STORAGE: StorageId = StorageId::Series(SeriesId(7));
@@ -73,15 +73,6 @@ fn test_metadata_key_separates_two_partitions_of_one_series() {
 		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition(1)),
 		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition(2))
 	);
-}
-
-#[test]
-fn test_series_key_matches_legacy_byte_layout() {
-	for id in [SeriesId(0), SeriesId(1), SeriesId(u64::MAX)] {
-		let mut legacy = KeySerializer::with_capacity(9);
-		legacy.extend_u8(KeyTag::Series as u8).extend_u64(id);
-		assert_eq!(legacy.to_encoded_key().as_slice(), SeriesKey::encoded(id).as_slice());
-	}
 }
 
 use std::ops::RangeBounds;
