@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{ops::Deref, sync::Arc};
+use std::{iter, ops::Deref, sync::Arc};
 
 use reifydb_value::error::ValueError;
 
@@ -131,6 +131,12 @@ impl FlowDag {
 
 	pub fn get_operator_ids(&self) -> impl Iterator<Item = OperatorId> + '_ {
 		self.inner.graph.nodes().map(|e| *e.0)
+	}
+
+	pub fn state_ids(&self) -> impl Iterator<Item = OperatorId> + '_ {
+		self.inner.graph.nodes().flat_map(|(id, node)| {
+			iter::once(*id).chain(node.ty.members().iter().map(|member| member.state))
+		})
 	}
 
 	pub fn sink_views(&self) -> impl Iterator<Item = ViewId> + '_ {

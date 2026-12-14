@@ -110,6 +110,12 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
+	#[error("Windowed view group members must share everything but the window")]
+	WindowedViewGroupMembersDiffer {
+		member: String,
+		fragment: Fragment,
+	},
+
 	#[error("Cannot mix keyed and ordinal rows in the same INSERT")]
 	InsertMixedRowTypes {
 		fragment: Fragment,

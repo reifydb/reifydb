@@ -9,10 +9,10 @@ use crate::interface::{
 	catalog::{column::Column, table::Table, vtable::VTable},
 	resolved::ResolvedNamespace,
 };
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedTable(Arc<ResolvedTableInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedTableInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -65,10 +65,10 @@ impl ResolvedTable {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedTableVirtual(Arc<ResolvedTableVirtualInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedTableVirtualInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,

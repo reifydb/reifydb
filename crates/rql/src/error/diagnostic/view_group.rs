@@ -116,3 +116,23 @@ pub(crate) fn windowed_view_group_window_not_on_main_chain(fragment: Fragment) -
 			operator_chain: None,
 		}
 }
+
+pub(crate) fn windowed_view_group_members_differ(member: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "WINDOW_021".to_string(),
+		rql: None,
+		message: format!(
+			"Windowed view group member {} differs from the first member in more than its window",
+			member
+		),
+		column: None,
+		fragment,
+		label: Some("members differ in the shared part".to_string()),
+		help: Some("Give every member the same steps up to and including the window".to_string()),
+		notes: vec![
+			"Members share one window operator; only the window duration, the pane, immutable and the steps after the window may differ".to_string(),
+		],
+		cause: None,
+		operator_chain: None,
+	}
+}

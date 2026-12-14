@@ -91,7 +91,7 @@ impl FlowSupervisor {
 		let mut owned: Vec<OperatorId> = Vec::new();
 		for flow_id in flows {
 			match self.engine.catalog().find_flow_dag(&mut Transaction::Query(&mut query), *flow_id) {
-				Ok(Some(dag)) => owned.extend(dag.get_operator_ids()),
+				Ok(Some(dag)) => owned.extend(dag.state_ids()),
 				Ok(None) => {}
 				Err(e) => panic!("flow {} dag unreadable while retiring its poison: {e}", flow_id.0),
 			}

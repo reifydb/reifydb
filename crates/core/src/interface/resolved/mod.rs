@@ -13,13 +13,13 @@ pub mod object;
 pub mod table;
 pub mod view;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ResolvedNamespace {
 	Local(Arc<ResolvedNamespaceInner>),
 	Remote(Arc<ResolvedNamespaceInner>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct ResolvedNamespaceInner {
 	identifier: Fragment,
 	def: Namespace,

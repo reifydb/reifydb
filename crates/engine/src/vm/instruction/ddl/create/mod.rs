@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod flow;
+pub(crate) mod group_plan;
 pub(crate) mod requirements;
 
 use reifydb_catalog::{catalog::view::ViewColumnToCreate, store::view::create::ViewStorage};
@@ -164,7 +165,8 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		| QueryPlan::Variable(_)
 		| QueryPlan::Environment(_)
 		| QueryPlan::RunTests(_)
-		| QueryPlan::SharedInput => (Vec::new(), Vec::new()),
+		| QueryPlan::SharedInput
+		| QueryPlan::SharedWindow => (Vec::new(), Vec::new()),
 	}
 }
 

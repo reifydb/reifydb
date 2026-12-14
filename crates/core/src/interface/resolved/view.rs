@@ -9,10 +9,10 @@ use crate::interface::{
 	catalog::{column::Column, view::View},
 	resolved::ResolvedNamespace,
 };
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedView(Arc<ResolvedViewInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedViewInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -61,10 +61,10 @@ impl ResolvedView {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedDeferredView(Arc<ResolvedDeferredViewInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedDeferredViewInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -109,10 +109,10 @@ impl ResolvedDeferredView {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedTransactionalView(Arc<ResolvedTransactionalViewInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedTransactionalViewInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,

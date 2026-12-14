@@ -21,10 +21,10 @@ use crate::error::{
 			time_populator_unknown_column,
 		},
 		view_group::{
-			windowed_view_group_duplicate_duration, windowed_view_group_no_members,
-			windowed_view_group_requires_one_window, windowed_view_group_window_has_duration,
-			windowed_view_group_window_has_immutable, windowed_view_group_window_has_pane,
-			windowed_view_group_window_not_on_main_chain,
+			windowed_view_group_duplicate_duration, windowed_view_group_members_differ,
+			windowed_view_group_no_members, windowed_view_group_requires_one_window,
+			windowed_view_group_window_has_duration, windowed_view_group_window_has_immutable,
+			windowed_view_group_window_has_pane, windowed_view_group_window_not_on_main_chain,
 		},
 		window::{
 			window_immutable_not_smaller_than_drop, window_immutable_not_smaller_than_window,
@@ -107,6 +107,10 @@ impl IntoDiagnostic for RqlError {
 			RqlError::WindowedViewGroupWindowNotOnMainChain {
 				fragment,
 			} => windowed_view_group_window_not_on_main_chain(fragment),
+			RqlError::WindowedViewGroupMembersDiffer {
+				member,
+				fragment,
+			} => windowed_view_group_members_differ(member, fragment),
 			RqlError::InsertWithOnlyForQueues {
 				fragment,
 			} => insert_with_only_for_queues(fragment),

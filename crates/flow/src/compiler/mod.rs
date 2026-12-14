@@ -27,6 +27,7 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::query::QueryPlan;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
+pub mod group;
 pub mod operator;
 pub mod source;
 
@@ -92,6 +93,8 @@ pub(crate) struct FlowCompiler {
 
 	shared_input: Option<OperatorId>,
 
+	shared_window: Option<OperatorId>,
+
 	ephemeral: bool,
 
 	local_node_counter: u64,
@@ -107,6 +110,7 @@ impl FlowCompiler {
 			builder: FlowDag::builder(flow_id),
 			sink: None,
 			shared_input: None,
+			shared_window: None,
 			ephemeral: false,
 			local_node_counter: 0,
 			local_edge_counter: 0,
@@ -122,6 +126,7 @@ impl FlowCompiler {
 			builder,
 			sink: None,
 			shared_input: None,
+			shared_window: None,
 			ephemeral: true,
 			local_node_counter: 0,
 			local_edge_counter: 0,
@@ -351,6 +356,10 @@ impl FlowCompiler {
 				Some(operator_id) => Ok(operator_id),
 				None => internal_err!("shared input reached without a compiled prefix"),
 			},
+			QueryPlan::SharedWindow => match self.shared_window {
+				Some(operator_id) => Ok(operator_id),
+				None => internal_err!("shared window reached without a compiled window node"),
+			},
 		}
 	}
 }
@@ -440,7 +449,8 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		| QueryPlan::Environment(_)
 		| QueryPlan::RunTests(_)
 		| QueryPlan::CallFunction(_)
-		| QueryPlan::SharedInput => vec![],
+		| QueryPlan::SharedInput
+		| QueryPlan::SharedWindow => vec![],
 	}
 }
 

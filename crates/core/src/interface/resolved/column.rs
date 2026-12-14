@@ -13,10 +13,10 @@ use crate::interface::{
 	catalog::{column::Column, property::ColumnPropertyKind},
 	resolved::{ResolvedNamespace, object::ResolvedObject},
 };
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedColumn(Arc<ResolvedColumnInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedColumnInner {
 	pub identifier: Fragment,
 

@@ -46,12 +46,12 @@ pub struct AssertBlockNode {
 	pub message: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RunTestsNode {
 	pub scope: RunTestsScope,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum RunTestsScope {
 	All,
 	Namespace(ResolvedNamespace),
@@ -76,7 +76,7 @@ pub struct DispatchNode {
 	pub fields: Vec<(String, Expression)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct VariableNode {
 	pub variable_expr: VariableExpression,
 }
@@ -100,7 +100,7 @@ impl ScalarNode {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EnvironmentNode {}
 
 #[derive(Debug, Clone)]
@@ -110,7 +110,7 @@ pub struct FunctionParameter {
 	pub type_constraint: Option<TypeConstraint>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AggregateNode {
 	pub input: Box<QueryPlan>,
 	pub by: Vec<Expression>,
@@ -118,40 +118,40 @@ pub struct AggregateNode {
 	pub with: AggregateWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChangesNode {
 	pub input: Box<QueryPlan>,
 	pub with: ChangesWith,
 	pub fragment: Fragment,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DistinctNode {
 	pub input: Box<QueryPlan>,
 	pub columns: Vec<ResolvedColumn>,
 	pub with: DistinctWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AssertNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub conditions: Vec<Expression>,
 	pub message: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FilterNode {
 	pub input: Box<QueryPlan>,
 	pub conditions: Vec<Expression>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GateNode {
 	pub input: Box<QueryPlan>,
 	pub conditions: Vec<Expression>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct JoinInnerNode {
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
@@ -160,7 +160,7 @@ pub struct JoinInnerNode {
 	pub with: JoinWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct JoinLeftNode {
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
@@ -169,7 +169,7 @@ pub struct JoinLeftNode {
 	pub with: JoinWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct JoinNaturalNode {
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
@@ -179,7 +179,7 @@ pub struct JoinNaturalNode {
 	pub with: JoinWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LookupNode {
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
@@ -189,40 +189,40 @@ pub struct LookupNode {
 	pub with: LookupWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AppendQueryNode {
 	pub fragment: Fragment,
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SortNode {
 	pub input: Box<QueryPlan>,
 	pub by: Vec<SortKey>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MapNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub map: Vec<Expression>,
 	pub forward: Vec<SystemColumn>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ExtendNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub extend: Vec<Expression>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PatchNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub assignments: Vec<Expression>,
 	pub forward: Vec<SystemColumn>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ApplyNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub operator: Fragment, // FIXME becomes OperatorIdentifier
@@ -230,18 +230,18 @@ pub struct ApplyNode {
 	pub with: ApplyWith,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct InlineDataNode {
 	pub rows: Vec<Vec<AliasExpression>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IndexScanNode {
 	pub source: ResolvedTable,
 	pub index_name: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RemoteScanNode {
 	pub address: String,
 	pub token: Option<String>,
@@ -251,13 +251,13 @@ pub struct RemoteScanNode {
 	pub variables: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TableScanNode {
 	pub source: ResolvedTable,
 	pub partition: Option<Partition>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ViewScanNode {
 	pub source: ResolvedView,
 	pub partition: Option<Partition>,
@@ -281,7 +281,7 @@ pub enum PartitionKey {
 	},
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PartitionParameterScanNode {
 	pub keys: Vec<PartitionKey>,
 	pub scan: Box<QueryPlan>,
@@ -293,7 +293,7 @@ pub enum SeriesBound {
 	Variable(VariableExpression),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SeriesParameterScanNode {
 	pub starts: Vec<SeriesBound>,
 	pub ends: Vec<SeriesBound>,
@@ -301,23 +301,23 @@ pub struct SeriesParameterScanNode {
 	pub scan: Box<QueryPlan>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RingBufferScanNode {
 	pub source: ResolvedRingBuffer,
 	pub partition: Option<Partition>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct QueueScanNode {
 	pub source: ResolvedQueue,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DictionaryScanNode {
 	pub source: ResolvedDictionary,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SeriesScanNode {
 	pub source: ResolvedSeries,
 	pub key_range_start: Option<u64>,
@@ -326,19 +326,19 @@ pub struct SeriesScanNode {
 	pub partition: Option<Partition>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GeneratorNode {
 	pub name: Fragment,
 	pub expressions: Vec<Expression>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TableVirtualScanNode {
 	pub source: ResolvedTableVirtual,
 	pub pushdown_context: Option<TableVirtualPushdownContext>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TableVirtualPushdownContext {
 	pub filters: Vec<Expression>,
 	pub projections: Vec<Expression>,
@@ -346,7 +346,7 @@ pub struct TableVirtualPushdownContext {
 	pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TakeLimit {
 	Literal(usize),
 	Variable(String),
@@ -361,13 +361,13 @@ impl fmt::Display for TakeLimit {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TakeNode {
 	pub input: Box<QueryPlan>,
 	pub take: TakeLimit,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WindowNode {
 	pub input: Option<Box<QueryPlan>>,
 	pub group_by: Vec<Expression>,
@@ -376,21 +376,21 @@ pub struct WindowNode {
 	pub fragment: Fragment,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowPointLookupNode {
 	pub source: ResolvedObject,
 
 	pub row_number: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowListLookupNode {
 	pub source: ResolvedObject,
 
 	pub row_numbers: Vec<u64>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowRangeScanNode {
 	pub source: ResolvedObject,
 
@@ -415,14 +415,14 @@ pub enum RowKeyPredicate {
 	},
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowParameterLookupNode {
 	pub source: ResolvedObject,
 	pub predicate: RowKeyPredicate,
 	pub fallback: Box<QueryPlan>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CallFunctionNode {
 	pub name: Fragment,
 	pub arguments: Vec<Expression>,

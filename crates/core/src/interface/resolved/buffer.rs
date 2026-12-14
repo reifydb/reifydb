@@ -9,10 +9,10 @@ use crate::interface::{
 	catalog::{column::Column, dictionary::Dictionary, queue::Queue, ringbuffer::RingBuffer, series::Series},
 	resolved::ResolvedNamespace,
 };
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedRingBuffer(Arc<ResolvedRingBufferInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedRingBufferInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -65,10 +65,10 @@ impl ResolvedRingBuffer {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedDictionary(Arc<ResolvedDictionaryInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedDictionaryInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -113,10 +113,10 @@ impl ResolvedDictionary {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedSeries(Arc<ResolvedSeriesInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedSeriesInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,
@@ -169,10 +169,10 @@ impl ResolvedSeries {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedQueue(Arc<ResolvedQueueInner>);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct ResolvedQueueInner {
 	pub identifier: Fragment,
 	pub namespace: ResolvedNamespace,

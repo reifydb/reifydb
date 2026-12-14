@@ -12,7 +12,7 @@ use crate::interface::{
 		view::{ResolvedDeferredView, ResolvedTransactionalView, ResolvedView},
 	},
 };
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ResolvedObject {
 	Table(ResolvedTable),
 	TableVirtual(ResolvedTableVirtual),

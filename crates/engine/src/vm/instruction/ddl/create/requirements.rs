@@ -23,7 +23,7 @@ use reifydb_core::{
 	expression::Expression,
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::flow::OperatorId,
-	operator_with::ApplyWith,
+	operator_with::{ApplyWith, Windows},
 };
 use reifydb_evaluate::{expression::udf_extract::extract_udf_calls, stack::SymbolTable};
 use reifydb_flow::time_domain::source_time_domain;
@@ -164,6 +164,22 @@ fn check_class_requirements(class: OperatorClass, with: &ApplyWith) -> Result<()
 }
 
 fn check_window_requirements(requirements: WindowRequirements, with: &ApplyWith) -> Result<(), ValueError> {
+	let Windows::Members(members) = &with.windows else {
+		return check_one_window_requirements(requirements, with);
+	};
+	members.iter().try_for_each(|member| {
+		check_one_window_requirements(
+			requirements,
+			&ApplyWith {
+				windows: Windows::Single(member.window.clone(), member.immutable),
+				drop: with.drop,
+				forget: with.forget,
+			},
+		)
+	})
+}
+
+fn check_one_window_requirements(requirements: WindowRequirements, with: &ApplyWith) -> Result<(), ValueError> {
 	let kind = match (with.windows.one()?, requirements.takes_window) {
 		(Some((kind, _)), true) => kind,
 		(Some((kind, _)), false) => return Err(error!(flow_operator_with_window_not_supported(kind.name()))),

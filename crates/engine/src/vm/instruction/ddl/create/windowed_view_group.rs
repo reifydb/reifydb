@@ -18,10 +18,14 @@ use reifydb_core::{
 		change::CatalogTrackViewChangeOperations, namespace::Namespace, storage::StorageId, view::View,
 	},
 	internal,
+	operator_with::Windows,
 	row::RowSettings,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_flow::compiler::compile_group_flow;
+use reifydb_flow::compiler::{
+	compile_group_flow,
+	group::{GroupMember, compile_merged_group_flow},
+};
 use reifydb_rql::{error::RqlError, nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
@@ -29,6 +33,7 @@ use reifydb_value::{error, error::ValueError, return_error, value::Value};
 use super::{
 	count_windowed_nodes, extract_view_sort,
 	flow::{check_flow_dag, prepare_flow_plan},
+	group_plan::{MemberCut, cut_member, first_differing_member, merges_into_one_node},
 	split_at_windowed_node, view_storage,
 };
 use crate::vm::{instruction::result::result_rows, services::Services};
@@ -77,7 +82,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 	};
 
 	let mut member_plans: Vec<(QueryPlan, View)> = Vec::with_capacity(plan.members.len());
-	let mut prefix: Option<QueryPlan> = None;
+	let mut prefixes: Vec<QueryPlan> = Vec::with_capacity(plan.members.len());
 	for member in plan.members {
 		let Some(member_ns) = member.namespace.as_ref().or(own.as_ref()) else {
 			return Err(error!(internal!("windowed view group member has no namespace")));
@@ -108,9 +113,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 			Some(None) => return Err(ValueError(Box::new(flow_source_required()))),
 			Some(Some(member_prefix)) => member_prefix,
 		};
-		if prefix.is_none() {
-			prefix = Some(member_prefix);
-		}
+		prefixes.push(member_prefix);
 
 		let sort = extract_view_sort(&as_clause, &plan.columns);
 		let view = services.catalog.create_deferred_view(
@@ -140,17 +143,56 @@ pub(crate) fn create_deferred_windowed_view_group(
 		member_plans.push((as_clause, view));
 	}
 
-	let Some(prefix) = prefix else {
+	if prefixes.is_empty() {
 		return Err(RqlError::WindowedViewGroupNoMembers {
 			fragment: plan.group.clone(),
 		}
 		.into());
-	};
+	}
+	let mut cuts: Vec<MemberCut> = Vec::with_capacity(prefixes.len());
+	for (prefix, (member_plan, _)) in prefixes.into_iter().zip(&member_plans) {
+		let Some(cut) = cut_member(prefix, member_plan) else {
+			return Err(error!(internal!("windowed view group member holds no window on its main chain")));
+		};
+		cuts.push(cut);
+	}
+	if let Some(index) = first_differing_member(&cuts) {
+		return Err(RqlError::WindowedViewGroupMembersDiffer {
+			member: member_plans[index].1.name().to_string(),
+			fragment: plan.group.clone(),
+		}
+		.into());
+	}
 
 	let member_ids = member_plans.iter().map(|(_, view)| view.id()).collect::<Vec<_>>();
 	let member_count = member_ids.len();
 	let flow_id = services.catalog.next_flow_id(txn)?;
-	let dag = compile_group_flow(&services.catalog, &services.routines, txn, prefix, member_plans, flow_id)?;
+	let dag = if merges_into_one_node(&cuts) {
+		let (prefix, window) = match cuts.first() {
+			Some(first) => (first.prefix.clone(), first.window.clone()),
+			None => return Err(error!(internal!("windowed view group holds no member"))),
+		};
+		let mut members = Vec::with_capacity(cuts.len());
+		for (cut, (_, view)) in cuts.into_iter().zip(member_plans) {
+			let Windows::Single(window, immutable) = cut.windows else {
+				return Err(error!(internal!(
+					"a merged windowed view group member holds no single window"
+				)));
+			};
+			members.push(GroupMember {
+				window,
+				immutable,
+				tail: cut.tail,
+				view,
+			});
+		}
+		compile_merged_group_flow(&services.catalog, &services.routines, txn, prefix, window, members, flow_id)?
+	} else {
+		let Some(first) = cuts.into_iter().next() else {
+			return Err(error!(internal!("windowed view group holds no member")));
+		};
+		compile_group_flow(&services.catalog, &services.routines, txn, first.prefix, member_plans, flow_id)?
+	};
 	check_flow_dag(&services.catalog, &services.operators, txn, &dag, &services.ioc)?;
 	let flow = services.catalog.create_flow(
 		txn,

@@ -77,7 +77,7 @@ impl FlowSupervisor {
 					flow_id.0, scan_from.0
 				),
 			};
-			owned.extend(flow.get_operator_ids());
+			owned.extend(flow.state_ids());
 			if self.is_transactional_flow(&flow) {
 				continue;
 			}

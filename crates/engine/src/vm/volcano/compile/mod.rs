@@ -118,6 +118,7 @@ fn compile_in<'a>(
 		RqlQueryPlan::Environment(_) => produce::compile_environment(),
 		RqlQueryPlan::RunTests(node) => produce::compile_run_tests(node, context, rx, mode),
 		RqlQueryPlan::SharedInput => unimplemented!("shared input only exists in flow compilation"),
+		RqlQueryPlan::SharedWindow => unimplemented!("shared window only exists in flow compilation"),
 		RqlQueryPlan::Lookup(node) => unsupported::compile_lookup(node, mode),
 		RqlQueryPlan::Apply(node) => unsupported::compile_apply(node),
 		RqlQueryPlan::Window(node) => unsupported::compile_window(node),

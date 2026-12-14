@@ -16,7 +16,7 @@ use crate::nodes::{
 	TableScanNode, TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum QueryPlan {
 	RemoteScan(RemoteScanNode),
 	TableScan(TableScanNode),
@@ -69,6 +69,8 @@ pub enum QueryPlan {
 	CallFunction(CallFunctionNode),
 
 	SharedInput,
+
+	SharedWindow,
 }
 
 impl QueryPlan {
@@ -114,6 +116,7 @@ impl QueryPlan {
 			QueryPlan::RunTests(_) => "run_tests",
 			QueryPlan::CallFunction(_) => "call_function",
 			QueryPlan::SharedInput => "shared_input",
+			QueryPlan::SharedWindow => "shared_window",
 		}
 	}
 }
