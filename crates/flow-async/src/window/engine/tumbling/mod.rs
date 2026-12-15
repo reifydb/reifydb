@@ -94,6 +94,12 @@ pub struct TumblingIndexEntry {
 	pub(crate) groups: Vec<GroupId>,
 }
 
+impl TumblingIndexEntry {
+	pub fn groups(&self) -> &[GroupId] {
+		&self.groups
+	}
+}
+
 pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(GroupStateKey, TumblingIndexEntry)> {
 	let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
 	for (start, id) in opened {

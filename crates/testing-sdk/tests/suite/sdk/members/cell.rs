@@ -33,7 +33,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
+	in_process::harness::{InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
 	config::ExtensionParams,
