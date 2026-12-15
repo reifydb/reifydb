@@ -33,7 +33,7 @@ impl TakePlan {
 		let schema = row_shape_for(shapes, &post);
 		let row_numbers = post.row_numbers()?;
 		let created = post.created();
-		let encoded = encode_take_rows(&schema, &post);
+		let encoded = encode_take_rows(&schema, &post)?;
 		let mut output = Output::new(schema, Arc::clone(&post.rows), Arc::clone(&post.rows));
 		let mut fresh: Vec<(RowNumber, usize, usize)> = Vec::new();
 		let mut pending: HashMap<RowNumber, usize> = HashMap::new();
@@ -77,7 +77,7 @@ impl TakePlan {
 		let schema = row_shape_for(shapes, &post);
 		let row_numbers = post.row_numbers()?;
 		let created = post.created();
-		let encoded = encode_take_rows(&schema, &post);
+		let encoded = encode_take_rows(&schema, &post)?;
 		let mut output = Output::new(schema, pre.rows, Arc::clone(&post.rows));
 		let mut updated: Vec<(RowNumber, usize)> = Vec::new();
 		let mut fresh: Vec<(RowNumber, usize, usize)> = Vec::new();

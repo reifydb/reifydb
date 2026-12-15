@@ -22,7 +22,6 @@ use reifydb_core::{
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
 	value::{
 		Value,
 		constraint::TypeConstraint,
@@ -46,19 +45,18 @@ struct RowAge {
 }
 
 impl RowAge {
-	fn of(created_at: Option<DateTime>, row: RowNumber) -> Self {
-		reifydb_assertions! {
-			assert!(
-				created_at.is_some(),
-				"row {:?} reached take without a created_at, so it ties with every other stampless row at \
-				 the epoch and the window silently orders by row number alone",
-				row
+	fn of(created_at: Option<DateTime>, row: RowNumber) -> Result<Self, ValueError> {
+		let Some(created_at) = created_at else {
+			return internal_err!(
+				"row {:?} reached take without a {}",
+				row,
+				SystemColumn::CreatedAt.name()
 			);
-		}
-		Self {
-			created_at: created_at.unwrap_or_default(),
+		};
+		Ok(Self {
+			created_at,
 			row,
-		}
+		})
 	}
 }
 
@@ -260,24 +258,37 @@ fn row_shape_for(cache: &mut Option<(Vec<(String, TypeSpec)>, RowShape)>, input:
 	shape
 }
 
-fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Vec<EncodedBytes> {
+fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Result<Vec<EncodedBytes>, ValueError> {
 	let created = system_slot(&input.layout, SystemColumn::CreatedAt);
 	let updated = system_slot(&input.layout, SystemColumn::UpdatedAt);
 	let time = system_slot(&input.layout, SystemColumn::Time);
 	input.rows
 		.iter()
-		.map(|row| {
+		.zip(input.row_numbers()?)
+		.map(|(row, row_number)| {
 			let values: Vec<Value> =
 				input.columns.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
 			shape.set_values(&mut body, &values);
-			let mut envelope = EnvelopeBuilder::new()
-				.created_at(datetime_at(row, created).unwrap_or_default())
-				.updated_at(datetime_at(row, updated).unwrap_or_default());
+			let Some(created_at) = datetime_at(row, created) else {
+				return internal_err!(
+					"row {:?} reached take without a {}",
+					row_number,
+					SystemColumn::CreatedAt.name()
+				);
+			};
+			let Some(updated_at) = datetime_at(row, updated) else {
+				return internal_err!(
+					"row {:?} reached take without a {}",
+					row_number,
+					SystemColumn::UpdatedAt.name()
+				);
+			};
+			let mut envelope = EnvelopeBuilder::new().created_at(created_at).updated_at(updated_at);
 			if let Some(time) = datetime_at(row, time) {
 				envelope = envelope.time(time);
 			}
-			envelope.build(body.freeze().as_slice()).into_bytes()
+			Ok(envelope.build(body.freeze().as_slice()).into_bytes())
 		})
 		.collect()
 }
@@ -293,29 +304,37 @@ fn decode_take_row(
 	let values = output
 		.columns()
 		.iter()
-		.map(|column| match SystemColumn::from_name(&column.name) {
-			Some(SystemColumn::RowNumbers) => Value::Uint64(row_number.0),
-			Some(SystemColumn::CreatedAt) => Value::DateTime(envelope.created_at().unwrap_or_default()),
-			Some(SystemColumn::UpdatedAt) => Value::DateTime(envelope.updated_at().unwrap_or_default()),
-			Some(SystemColumn::Time) => match envelope.time() {
-				Some(time) => Value::DateTime(time),
-				None => none_of(column),
-			},
-			Some(_) => none_of(column),
-			None => match shape.fields().iter().position(|field| field.name == column.name) {
-				Some(index) => enum_value(
-					match shape.get_value(body, index) {
-						Value::None {
-							..
-						} => Value::none_of(shape.fields()[index].constraint.get_type()),
-						value => value,
-					},
-					Some(&column.field_type.value_type),
-				),
-				None => none_of(column),
-			},
+		.map(|column| {
+			Ok(match SystemColumn::from_name(&column.name) {
+				Some(SystemColumn::RowNumbers) => Value::Uint64(row_number.0),
+				Some(SystemColumn::CreatedAt) => match envelope.created_at() {
+					Some(at) => Value::DateTime(at),
+					None => return internal_err!("a stored take row carries no {}", column.name),
+				},
+				Some(SystemColumn::UpdatedAt) => match envelope.updated_at() {
+					Some(at) => Value::DateTime(at),
+					None => return internal_err!("a stored take row carries no {}", column.name),
+				},
+				Some(SystemColumn::Time) => match envelope.time() {
+					Some(time) => Value::DateTime(time),
+					None => none_of(column),
+				},
+				Some(_) => none_of(column),
+				None => match shape.fields().iter().position(|field| field.name == column.name) {
+					Some(index) => enum_value(
+						match shape.get_value(body, index) {
+							Value::None {
+								..
+							} => Value::none_of(shape.fields()[index].constraint.get_type()),
+							value => value,
+						},
+						Some(&column.field_type.value_type),
+					),
+					None => none_of(column),
+				},
+			})
 		})
-		.collect();
+		.collect::<Result<_, ValueError>>()?;
 	Ok(Row::new(Default::default(), values))
 }
 

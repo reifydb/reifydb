@@ -184,9 +184,9 @@ impl TakePlan {
 		let mut fresh: Vec<(RowAge, usize, usize)> = fresh
 			.into_iter()
 			.map(|(row_number, row_idx, count)| {
-				(RowAge::of(created.get(row_idx).copied().flatten(), row_number), row_idx, count)
+				Ok((RowAge::of(created.get(row_idx).copied().flatten(), row_number)?, row_idx, count))
 			})
-			.collect();
+			.collect::<Result<_, ValueError>>()?;
 		fresh.sort_unstable_by(|a, b| b.0.cmp(&a.0));
 		for (age, row_idx, count) in fresh {
 			self.admit_new_row(state, rows, age, count, (row_idx, encoded[row_idx].clone()), output)?;

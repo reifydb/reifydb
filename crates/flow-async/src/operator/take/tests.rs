@@ -147,7 +147,7 @@ fn a_newest_first_feed_never_evicts_a_row_it_just_admitted() {
 fn every_stamp_survives_the_take_row_round_trip_unchanged() {
 	let (layout, input) = take_input(stamped_row(7, 1_000, 2_000, Some(3_000)));
 	let shape = row_shape_for(&mut None, &input);
-	let encoded = encode_take_rows(&shape, &input).remove(0);
+	let encoded = encode_take_rows(&shape, &input).unwrap().remove(0);
 	let decoded = [decode_take_row(&shape, &layout, RowNumber(7), &encoded).unwrap()];
 
 	let read = |column: SystemColumn| row_values(&layout, &decoded, column.name());
@@ -162,7 +162,7 @@ fn every_stamp_survives_the_take_row_round_trip_unchanged() {
 fn a_row_without_a_time_round_trips_with_time_absent_and_both_stamps_present() {
 	let (_, input) = take_input(stamped_row(9, 4_000, 5_000, None));
 	let shape = row_shape_for(&mut None, &input);
-	let encoded = encode_take_rows(&shape, &input).remove(0);
+	let encoded = encode_take_rows(&shape, &input).unwrap().remove(0);
 	let read_through = row_layout();
 	let decoded = [decode_take_row(&shape, &read_through, RowNumber(9), &encoded).unwrap()];
 
@@ -181,8 +181,8 @@ fn a_row_without_a_time_round_trips_with_time_absent_and_both_stamps_present() {
 fn the_take_envelope_header_is_twenty_five_bytes_with_a_time_and_seventeen_without() {
 	let (_, timed) = take_input(stamped_row(1, 1_000, 2_000, Some(3_000)));
 	let (_, timeless) = take_input(stamped_row(2, 1_000, 2_000, None));
-	let timed_bytes = encode_take_rows(&row_shape_for(&mut None, &timed), &timed).remove(0);
-	let timeless_bytes = encode_take_rows(&row_shape_for(&mut None, &timeless), &timeless).remove(0);
+	let timed_bytes = encode_take_rows(&row_shape_for(&mut None, &timed), &timed).unwrap().remove(0);
+	let timeless_bytes = encode_take_rows(&row_shape_for(&mut None, &timeless), &timeless).unwrap().remove(0);
 
 	assert_eq!(Envelope::try_view(EncodedPodRow::view(&timed_bytes)).unwrap().header_size(), 25);
 	assert_eq!(Envelope::try_view(EncodedPodRow::view(&timeless_bytes)).unwrap().header_size(), 17);
