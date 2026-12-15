@@ -48,6 +48,7 @@ mod empty_result_rownum;
 mod enum_column_optional;
 mod enum_name_in_query;
 mod enum_name_update_errors;
+mod enum_partition_column;
 mod enum_ringbuffer;
 mod events;
 mod expression_row_order;

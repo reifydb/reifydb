@@ -20,7 +20,7 @@ use crate::{
 	duration::{DurationBound, compile_duration, invalid_option},
 	plan::logical::{
 		Compiler, LogicalPlan,
-		create::{column::ColumnOwner, node::CreateQueueNode, reject_digest_partition_columns},
+		create::{column::ColumnOwner, node::CreateQueueNode, reject_unsupported_partition_columns},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
@@ -68,8 +68,8 @@ impl<'bump> Compiler<'bump> {
 				.into());
 			}
 		}
-		reject_digest_partition_columns(
-			columns.iter().map(|c| (c.name.text(), c.constraint.get_type())),
+		reject_unsupported_partition_columns(
+			columns.iter().map(|c| (c.name.text(), &c.constraint)),
 			&partition_by,
 		)?;
 

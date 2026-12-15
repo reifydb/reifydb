@@ -11,7 +11,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::logical::{
 	Compiler, LogicalPlan,
-	create::{node::CreateTransactionalViewNode, reject_digest_partition_columns},
+	create::{node::CreateTransactionalViewNode, reject_unsupported_partition_columns},
 };
 
 impl<'bump> Compiler<'bump> {
@@ -52,8 +52,8 @@ impl<'bump> Compiler<'bump> {
 				.into());
 			}
 		}
-		reject_digest_partition_columns(
-			columns.iter().map(|c| (c.name.text(), c.constraint.get_type())),
+		reject_unsupported_partition_columns(
+			columns.iter().map(|c| (c.name.text(), &c.constraint)),
 			partition_by,
 		)?;
 

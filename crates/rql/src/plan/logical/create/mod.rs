@@ -41,7 +41,10 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::{
+		constraint::{Constraint, TypeConstraint},
+		value_type::ValueType,
+	},
 };
 
 use crate::plan::logical::{
@@ -192,16 +195,17 @@ pub(crate) fn check_partition_columns(
 			.into());
 		}
 	}
-	reject_digest_partition_columns(columns.iter().map(|c| (c.name.text(), c.constraint.get_type())), partition_by)
+	reject_unsupported_partition_columns(columns.iter().map(|c| (c.name.text(), &c.constraint)), partition_by)
 }
 
-pub(crate) fn reject_digest_partition_columns<'a>(
-	columns: impl Iterator<Item = (&'a str, ValueType)>,
+pub(crate) fn reject_unsupported_partition_columns<'a>(
+	columns: impl Iterator<Item = (&'a str, &'a TypeConstraint)>,
 	partition_by: &[String],
 ) -> Result<(), ValueError> {
-	for (name, ty) in columns {
-		if matches!(ty, ValueType::Digest { .. }) && partition_by.iter().any(|pb| pb == name) {
-			return Err(PartitionError::DigestPartitionColumn {
+	for (name, constraint) in columns {
+		let ty = partition_key_type(constraint);
+		if holds_unsupported_partition_type(&ty) && partition_by.iter().any(|pb| pb == name) {
+			return Err(PartitionError::UnsupportedPartitionColumn {
 				column: name.to_string(),
 				ty,
 				fragment: Fragment::internal(name),
@@ -211,3 +215,31 @@ pub(crate) fn reject_digest_partition_columns<'a>(
 	}
 	Ok(())
 }
+
+fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
+	match constraint.constraint() {
+		Some(Constraint::SumType(id)) => ValueType::enum_named(id.to_string()),
+		_ => constraint.get_type(),
+	}
+}
+
+fn holds_unsupported_partition_type(ty: &ValueType) -> bool {
+	match ty {
+		ValueType::Digest {
+			..
+		}
+		| ValueType::Any
+		| ValueType::Enum(_) => true,
+		ValueType::List(element) => holds_unsupported_partition_type(&element.spec().value_type),
+		ValueType::Record(fields) => {
+			fields.fields().iter().any(|(_, spec)| holds_unsupported_partition_type(&spec.value_type))
+		}
+		ValueType::Tuple(elements) => {
+			elements.elements().iter().any(|spec| holds_unsupported_partition_type(&spec.value_type))
+		}
+		_ => false,
+	}
+}
+
+#[cfg(test)]
+mod tests;

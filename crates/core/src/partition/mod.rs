@@ -185,7 +185,7 @@ pub enum PartitionError {
 	},
 
 	#[error("cannot partition by column `{column}`: a {ty} value cannot be a partition key")]
-	DigestPartitionColumn {
+	UnsupportedPartitionColumn {
 		column: String,
 		ty: ValueType,
 		fragment: Fragment,
@@ -259,7 +259,7 @@ impl IntoDiagnostic for PartitionError {
 				operator_chain: None,
 			},
 
-			PartitionError::DigestPartitionColumn {
+			PartitionError::UnsupportedPartitionColumn {
 				column,
 				ty,
 				fragment,
@@ -269,9 +269,9 @@ impl IntoDiagnostic for PartitionError {
 				message: format!("cannot partition by column `{}`: a {} value cannot be a partition key", column, ty),
 				column: None,
 				fragment,
-				label: Some("digest partition column".to_string()),
+				label: Some("unsupported partition column".to_string()),
 				help: Some(
-					"a digest has no key encoding and no equality, so it cannot address a partition; partition by a column of another type"
+					"a value of this type has no key encoding, so it cannot address a partition; partition by a column of another type"
 						.to_string(),
 				),
 				notes: vec![],
