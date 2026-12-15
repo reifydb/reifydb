@@ -54,6 +54,7 @@ use reifydb_value::{
 use crate::sdk::read;
 
 mod carry;
+mod carry_row;
 mod cell;
 mod equal;
 mod plain;

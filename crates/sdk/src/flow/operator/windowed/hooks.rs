@@ -29,6 +29,14 @@ impl<'a, A: Emit> SdkHooks<'a, A> {
 	}
 }
 
+pub fn group_identity<G>(group: &G) -> (Hash128, EncodedKey)
+where
+	for<'g> &'g G: IntoEncodedKey,
+{
+	let key = group.into_encoded_key();
+	(xxh3_128(key.as_slice()), key)
+}
+
 impl<A> WindowHooks for SdkHooks<'_, A>
 where
 	A: Emit,
@@ -45,8 +53,7 @@ where
 	}
 
 	fn group_identity(&self, group: &A::GroupKey) -> (Hash128, EncodedKey) {
-		let key = group.into_encoded_key();
-		(xxh3_128(key.as_slice()), key)
+		group_identity(group)
 	}
 
 	fn build(

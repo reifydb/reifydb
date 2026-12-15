@@ -35,7 +35,10 @@ use crate::{
 			store::WindowStore,
 			tumbling::finish_tumbling,
 		},
-		engine::{config::WindowEngineConfig, tumbling::TumblingEngine},
+		engine::{
+			config::WindowEngineConfig,
+			tumbling::{TumblingEngine, stage::Stage},
+		},
 		meta::{RowIndexKey, WindowMeta},
 		prefetch::Prefetched,
 		span::WindowAnchor,
@@ -55,6 +58,7 @@ pub struct WindowRunner<C: SealDomain> {
 	sealed_drops: DropCounter,
 	refused: DropCounter,
 	forget_pass_pending: bool,
+	admitted: Option<C>,
 }
 
 impl<C> WindowRunner<C>
@@ -77,6 +81,7 @@ where
 			sealed_drops: DropCounter::new(operator, "mutations targeting sealed windows"),
 			refused: DropCounter::new(operator, "session rows refused by assignment"),
 			forget_pass_pending: true,
+			admitted: None,
 		}
 	}
 
@@ -120,26 +125,71 @@ where
 		route_extracted(diffs, self.size, self.slide)
 	}
 
+	fn watermark(store: &mut dyn WindowStore, newest: Option<C>, seal_span: C::SealSpan) -> Result<C, ValueError> {
+		if !C::arms_timer()
+			&& let Some(newest) = newest
+		{
+			C::observe(store, newest, seal_span)?;
+		}
+		C::operator_watermark(store)
+	}
+
+	pub fn admit<G, X>(
+		&mut self,
+		store: &mut dyn WindowStore,
+		routed: &Routed<G, C, X>,
+	) -> Result<Option<C>, ValueError> {
+		let Some(seal_span) = self.seal_span else {
+			return Ok(None);
+		};
+		let newest = routed.buckets.keys().map(|(_, span)| span.start).max();
+		let operator_watermark = Self::watermark(store, newest, seal_span)?;
+		self.admitted = Some(operator_watermark);
+		Ok(Some(C::first_admitted(operator_watermark, seal_span)))
+	}
+
 	pub fn apply<H>(
 		&mut self,
 		engine: &mut TumblingEngine<H::Group, C, H::Accumulator>,
 		store: &mut dyn WindowStore,
-		mut routed: Routed<H::Group, C, HookContributions<H>>,
+		routed: Routed<H::Group, C, HookContributions<H>>,
 		hooks: &mut H,
 	) -> Result<H::Out, ValueError>
 	where
 		H: WindowHooks<Coord = C>,
 		H::Group: Clone + Eq + Ord + Hash + Debug + StateCodec,
 	{
+		self.apply_staged(engine, store, routed, |engine, store, routed| {
+			finish_tumbling(engine, store, routed, hooks)
+		})
+	}
+
+	pub fn apply_staged<G, A, St, T>(
+		&mut self,
+		engine: &mut TumblingEngine<G, C, A, St>,
+		store: &mut dyn WindowStore,
+		mut routed: Routed<G, C, A::Contributions>,
+		finish: impl FnOnce(
+			&mut TumblingEngine<G, C, A, St>,
+			&mut dyn WindowStore,
+			Routed<G, C, A::Contributions>,
+		) -> Result<T, ValueError>,
+	) -> Result<T, ValueError>
+	where
+		G: Clone + Eq + Ord + Hash + Debug + StateCodec,
+		A: WindowAccumulator,
+		St: Stage,
+	{
 		let Some(seal_span) = self.seal_span else {
-			return finish_tumbling(engine, store, routed, hooks);
+			return finish(engine, store, routed);
 		};
-		if !C::arms_timer()
-			&& let Some(newest) = routed.buckets.keys().map(|(_, span)| span.start).max()
-		{
-			C::observe(store, newest, seal_span)?;
-		}
-		let operator_watermark = C::operator_watermark(store)?;
+		let operator_watermark = match self.admitted.take() {
+			Some(operator_watermark) => operator_watermark,
+			None => {
+				let newest = routed.buckets.keys().map(|(_, span)| span.start).max();
+				Self::watermark(store, newest, seal_span)?
+			}
+		};
 		let first_admitted = C::first_admitted(operator_watermark, seal_span);
 		engine.seal_below(first_admitted.to_order());
 		let mut dropped = 0u64;
@@ -155,18 +205,16 @@ where
 		routed.arrival.retain(|window| buckets.contains_key(window));
 		self.sealed_drops.note(dropped);
 		if !C::arms_timer() {
-			let out = finish_tumbling(engine, store, routed, hooks)?;
+			let out = finish(engine, store, routed)?;
 			self.close_inline(engine, store, operator_watermark, seal_span)?;
 			return Ok(out);
 		}
-		rearming::<_, C, _>(engine, store, seal_span, |engine, store| {
-			finish_tumbling(engine, store, routed, hooks)
-		})
+		rearming::<_, C, _>(engine, store, seal_span, |engine, store| finish(engine, store, routed))
 	}
 
-	fn close_inline<G, A>(
+	fn close_inline<G, A, St>(
 		&mut self,
-		engine: &mut TumblingEngine<G, C, A>,
+		engine: &mut TumblingEngine<G, C, A, St>,
 		store: &mut dyn WindowStore,
 		operator_watermark: C,
 		seal_span: C::SealSpan,
@@ -174,6 +222,7 @@ where
 	where
 		G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 		A: WindowAccumulator,
+		St: Stage,
 	{
 		if close_through(engine, store, operator_watermark, seal_span, usize::MAX, true)? {
 			self.forget_pass_pending = true;
@@ -184,9 +233,9 @@ where
 		Ok(())
 	}
 
-	pub fn on_timer<G, A>(
+	pub fn on_timer<G, A, St>(
 		&mut self,
-		engine: &mut TumblingEngine<G, C, A>,
+		engine: &mut TumblingEngine<G, C, A, St>,
 		store: &mut dyn WindowStore,
 		kind: TimerKind,
 		fired: FiredAt,
@@ -194,6 +243,7 @@ where
 	where
 		G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 		A: WindowAccumulator,
+		St: Stage,
 	{
 		let Some(seal_span) = self.seal_span else {
 			return Ok(());

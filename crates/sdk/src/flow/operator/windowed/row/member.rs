@@ -44,7 +44,7 @@ use crate::{
 			fired_at,
 			hooks::SdkHooks,
 			member::Scope,
-			operator::{Contribution, Contributions, Emit, KindSet},
+			operator::{Contribution, Contributions, Emit, KindSet, WindowedOperator},
 			publish::Emitted,
 			rolling_engine,
 			row::{PlainMember, RollingInput, RollingMode, RowDriver, SealSpan},
@@ -54,7 +54,7 @@ use crate::{
 	},
 };
 
-pub(crate) struct PlainWindow<A: Emit> {
+pub struct PlainWindow<A: Emit> {
 	scope: Scope,
 	seal_span: Option<SealSpan<A>>,
 	settings: WindowSettings<A::Coord>,
@@ -64,7 +64,7 @@ fn is_kind<A: Emit>(settings: &WindowSettings<A::Coord>, kind: &str) -> bool {
 	settings.kind.name() == kind
 }
 
-fn window_emits<A: Emit>(emits: WindowEmits<A::Output>) -> Emitted<A> {
+pub(crate) fn window_emits<A: WindowedOperator>(emits: WindowEmits<A::Output>) -> Emitted<A> {
 	let updates = emits
 		.updates
 		.into_iter()

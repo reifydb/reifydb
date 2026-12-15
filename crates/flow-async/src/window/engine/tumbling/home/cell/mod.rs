@@ -233,8 +233,6 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 				let group = GroupId::window(slot.group.partition(), section.start);
 				St::list(&mut held.cell.headers, member, section.start);
 				moved.push((WindowStateKey::new(slot.family, group, slot.slot.clone()), section.slot));
-			} else {
-				St::fold_sealed(&mut held.cell.headers, member, section.start, &section.slot.extra);
 			}
 		}
 		let mut rows: Vec<WindowStateKey> = Vec::new();

@@ -17,7 +17,10 @@ use crate::{
 	window::{
 		accumulator::WindowAccumulator,
 		driver::store::WindowStore,
-		engine::{SealOrder, tumbling::TumblingEngine},
+		engine::{
+			SealOrder,
+			tumbling::{TumblingEngine, stage::Stage},
+		},
 		span::WindowAnchor,
 	},
 };
@@ -48,8 +51,8 @@ where
 	C::rearm_seal(store, seal_span, None, earliest)
 }
 
-pub fn close_through<G, C, A>(
-	engine: &mut TumblingEngine<G, C, A>,
+pub fn close_through<G, C, A, St>(
+	engine: &mut TumblingEngine<G, C, A, St>,
 	store: &mut dyn WindowStore,
 	operator_watermark: C,
 	seal_span: C::SealSpan,
@@ -60,6 +63,7 @@ where
 	G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 	C: SealDomain + WindowAnchor + Hash,
 	A: WindowAccumulator,
+	St: Stage,
 {
 	let first_admitted = C::first_admitted(operator_watermark, seal_span);
 	if first_admitted <= C::from_order(0) {
@@ -74,8 +78,8 @@ where
 	Ok(!groups.is_empty())
 }
 
-pub fn seal<G, C, A>(
-	engine: &mut TumblingEngine<G, C, A>,
+pub fn seal<G, C, A, St>(
+	engine: &mut TumblingEngine<G, C, A, St>,
 	store: &mut dyn WindowStore,
 	fired: FiredAt,
 	seal_span: C::SealSpan,
@@ -86,6 +90,7 @@ where
 	G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 	C: SealDomain + WindowAnchor + Hash,
 	A: WindowAccumulator,
+	St: Stage,
 {
 	let ledger = SealLedger::advance_state(store, fired)?;
 	let operator_watermark = C::from_order(fired.at().to_order());
@@ -98,8 +103,8 @@ where
 	rearm_fired::<_, C>(engine, store, seal_span)
 }
 
-pub fn forget_pass<G, C, A>(
-	engine: &mut TumblingEngine<G, C, A>,
+pub fn forget_pass<G, C, A, St>(
+	engine: &mut TumblingEngine<G, C, A, St>,
 	store: &mut dyn WindowStore,
 	fired: FiredAt,
 	budget: usize,
@@ -108,6 +113,7 @@ where
 	G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 	C: SealDomain + WindowAnchor + Hash,
 	A: WindowAccumulator,
+	St: Stage,
 {
 	SealLedger::set_forget_pass_armed(store, None)?;
 	let drained = drain(store, engine, budget)?;

@@ -167,6 +167,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			.collect()
 	}
 
+	pub fn set_flow_watermark(&mut self, at: DateTime) {
+		let flow_watermark = self.txn.flow_watermark().map_or(at, |current| current.max(at));
+		self.txn.set_flow_watermark(flow_watermark);
+	}
+
 	pub fn advance_flow_watermark(&mut self, at: DateTime) -> Result<usize, SdkError> {
 		let flow_watermark = self.txn.flow_watermark().map_or(at, |current| current.max(at));
 		self.txn.set_flow_watermark(flow_watermark);

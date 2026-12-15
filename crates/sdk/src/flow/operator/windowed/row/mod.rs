@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod carry;
 mod member;
 mod mounted;
-
-use std::marker::PhantomData;
+mod plain;
+mod stage;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
@@ -46,13 +47,14 @@ use crate::{
 			operator::{Contribution, Emit, WindowedOperator},
 			publish::{Emitted, UpdateRow},
 			rolling_output,
+			row::stage::StageMember,
 		},
 	},
 };
 
 type SealSpan<A> = <<A as WindowedOperator>::Coord as SealDomain>::SealSpan;
 
-struct PlainMember<A: Emit> {
+pub struct PlainMember<A: Emit> {
 	scope: Scope,
 	state: OperatorId,
 	engine: TumblingEngine<A::GroupKey, A::Coord, A::Accumulator>,
@@ -77,16 +79,18 @@ enum RollingInput<A: WindowedOperator> {
 
 type RollingEmits<A> = Vec<RollingEmit<<A as WindowedOperator>::GroupKey, NoKey, <A as WindowedOperator>::Output>>;
 
+pub struct Carry;
+
 pub struct RowDriver<A, S = NoCarry>
 where
-	A: Emit,
+	A: WindowedOperator,
 	A::Output: Row,
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
+	S: StageMember<A>,
 {
 	aggregator: A,
-	members: Vec<PlainMember<A>>,
+	members: Vec<S::Member>,
 	cells: Option<Housing>,
-	stage: PhantomData<S>,
 }
 
 struct Housing {
@@ -164,7 +168,15 @@ where
 		};
 		Ok(Self::rolling_emitted(emits))
 	}
+}
 
+impl<A, S> RowDriver<A, S>
+where
+	A: WindowedOperator,
+	A::Output: Row,
+	for<'a> &'a A::GroupKey: IntoEncodedKey,
+	S: StageMember<A>,
+{
 	#[inline]
 	fn emit_batches(
 		ctx: &mut impl GuestContext,
@@ -194,11 +206,12 @@ where
 	}
 }
 
-impl<A> OperatorMetadata for RowDriver<A>
+impl<A, S> OperatorMetadata for RowDriver<A, S>
 where
-	A: Emit + 'static,
+	A: WindowedOperator + 'static,
 	A::Output: Row,
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
+	S: StageMember<A>,
 {
 	const NAME: &'static str = A::NAME;
 	const VERSION: &'static str = A::VERSION;
