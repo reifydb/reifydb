@@ -19,7 +19,7 @@ use reifydb_value::error::ValueError;
 use crate::operator::{
 	HostOperator, OperatorOutput,
 	host::HostContext,
-	take::{TakeInput, TakeOperator, TakeRows},
+	take::{TakeOperator, TakeRows, codec::TakeInput},
 };
 
 fn input_of(layout: &RowLayout, rows: Arc<[Row]>) -> Result<TakeInput, ValueError> {

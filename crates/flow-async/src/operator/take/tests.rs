@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::{envelope::Envelope, pod::EncodedPodRow};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::change::Change,
@@ -12,7 +13,10 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use super::*;
+use super::{
+	codec::{TakeInput, decode_take_row, encode_take_rows, row_shape_for},
+	*,
+};
 use crate::{
 	operator::{HostOperator, host::TxnHostContext},
 	transaction::{deferred::DeferredTransaction, tests::FlowTxn},

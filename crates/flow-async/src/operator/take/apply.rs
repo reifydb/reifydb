@@ -11,7 +11,8 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::operator::take::{
-	Kind, Output, TakeInput, TakePlan, TakeRows, TakeState, encode_take_rows, is_timed, row_shape_for,
+	Kind, Output, TakePlan, TakeRows, TakeState,
+	codec::{TakeInput, encode_take_rows, is_timed, row_shape_for},
 };
 
 type ShapeCache = Option<(Vec<(String, TypeSpec)>, RowShape)>;

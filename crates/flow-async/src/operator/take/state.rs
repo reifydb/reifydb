@@ -32,7 +32,7 @@ use crate::{
 	error::FlowAsyncError,
 	operator::{
 		host::HostContext,
-		take::{Kind, Output, RowAge, TakePlan, TakeRows, TakeState, is_timed},
+		take::{Kind, Output, RowAge, TakePlan, TakeRows, TakeState, codec::is_timed},
 	},
 };
 
