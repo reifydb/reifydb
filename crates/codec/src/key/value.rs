@@ -3,7 +3,6 @@
 
 use std::borrow::Cow;
 
-use ethnum::I256;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -35,7 +34,7 @@ use crate::{
 	reader::Reader,
 	tag::{TypeTag, ValueKind},
 	typeinfo::{decode_type_children, decode_type_spec, decode_value_type},
-	unscaled::{NARROW, decode_params, width},
+	unscaled::decode_params,
 };
 
 pub fn extend_value_with_direction(
@@ -184,11 +183,7 @@ impl DirectedReader<'_> {
 		let scale = decode_u8(self.byte()?);
 		let (precision, scale) = decode_params(precision, scale)
 			.map_err(|error| key_error(format!("invalid decimal in key: {error}")))?;
-		let unscaled = if width(precision) == NARROW {
-			I256::new(decode_i128(self.array()?))
-		} else {
-			decode_i256(self.array()?)
-		};
+		let unscaled = decode_i256(self.array()?);
 		Decimal::from_parts(unscaled, scale.value(), precision).ok_or_else(|| {
 			key_error(format!(
 				"decimal {unscaled} in key does not fit precision {} and scale {}",

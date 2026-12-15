@@ -84,7 +84,7 @@ fn utf8(text: &str) -> Value {
 }
 
 #[test]
-fn a_value_of_another_integer_width_hashes_as_the_declared_type() {
+fn a_value_of_another_integer_width_encodes_as_the_declared_type() {
 	let keys = [key("$1", ValueType::Int32)];
 
 	assert_eq!(
@@ -115,7 +115,7 @@ fn a_value_that_cannot_be_the_declared_type_exactly_is_not_pruned() {
 }
 
 #[test]
-fn same_type_keys_and_constants_hash_together_in_column_order() {
+fn same_type_keys_and_constants_encode_together_in_column_order() {
 	let keys = [PartitionKey::Constant(Value::Utf8("eu".to_string())), key("$tier", ValueType::Utf8)];
 
 	assert_eq!(
@@ -128,7 +128,7 @@ fn same_type_keys_and_constants_hash_together_in_column_order() {
 }
 
 #[test]
-fn a_stored_dictionary_key_hashes_as_its_id_like_the_writer() {
+fn a_stored_dictionary_key_encodes_as_its_id_like_the_writer() {
 	let (catalog, mut admin, dictionary) = dictionary_fixture();
 	let id = admin.intern_values(&dictionary, vec![utf8("pool-a")]).unwrap()[0];
 	let constant = [through(&dictionary, PartitionKey::Constant(utf8("pool-a")))];

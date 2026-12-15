@@ -61,7 +61,6 @@ pub struct KeyspaceSpec {
 	pub id: KeyspaceId,
 	pub range_cached: bool,
 	pub columns: &'static [KeyColumn],
-	pub suffix: &'static [KeyColumn],
 }
 
 pub const fn columns_width(columns: &[KeyColumn]) -> usize {
@@ -83,12 +82,6 @@ pub const fn columns_fixed_width(columns: &[KeyColumn]) -> Option<usize> {
 		index += 1;
 	}
 	Some(columns_width(columns))
-}
-
-impl KeyspaceSpec {
-	pub const fn suffix_width(&self) -> Option<usize> {
-		columns_fixed_width(self.suffix)
-	}
 }
 
 struct GroupScoped;
@@ -121,7 +114,6 @@ macro_rules! catalogue {
 				id: <$keyspace as Keyspace>::ID,
 				range_cached: <$keyspace as Keyspace>::RANGE_CACHED,
 				columns: <<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS,
-				suffix: <<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS,
 			}),*
 		];
 

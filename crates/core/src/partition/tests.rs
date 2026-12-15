@@ -25,14 +25,14 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 }
 
 #[test]
-fn a_dictionary_partition_column_hashes_its_entry_id() {
+fn a_dictionary_partition_column_encodes_its_entry_id() {
 	let id = DictionaryEntryId::U32(7).to_value(TypeRef::UTF8);
 	let partition = partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], from_ref(&id)).unwrap();
 	assert_eq!(partition, partition_of_exact_values(&[id]).unwrap());
 }
 
 #[test]
-fn a_plain_partition_column_hashes_its_plain_value() {
+fn a_plain_partition_column_encodes_its_plain_value() {
 	let value = Value::Utf8("aa".to_string());
 	let partition = partition_of(&pool(None), &["pool".to_string()], from_ref(&value)).unwrap();
 	assert_eq!(partition, partition_of_exact_values(&[value]).unwrap());

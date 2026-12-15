@@ -416,7 +416,7 @@ fn a_dictionary_in_list_is_wrapped_as_one_key() {
 }
 
 #[test]
-fn a_plain_constant_still_hashes_at_plan_time_only() {
+fn a_plain_constant_still_encodes_at_plan_time_only() {
 	let columns = vec![col("region", ValueType::Utf8)];
 	let condition = eq(column_ref("region"), text("east"));
 

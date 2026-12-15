@@ -13,7 +13,6 @@ pub enum Width {
 	U16,
 	U32,
 	U64,
-	U128,
 	Varint,
 }
 
@@ -24,7 +23,6 @@ impl Width {
 			Self::U16 => 2,
 			Self::U32 => 4,
 			Self::U64 => 8,
-			Self::U128 => 16,
 			Width::Varint => 0,
 		}
 	}

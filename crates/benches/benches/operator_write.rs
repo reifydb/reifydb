@@ -8,8 +8,8 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::{KEYSPACES, columns_width},
-		state::{GroupStateKey, group::GroupId},
+		keyspace::{KEYSPACES, suffix_width_of},
+		state::{GroupStateKey, KeyspaceId, group::GroupId},
 	},
 };
 use reifydb_runtime::context::clock::Clock;
@@ -21,10 +21,14 @@ const WRITES_DEFAULT: [usize; 3] = [1, 16, 128];
 const BATCHES_DEFAULT: u64 = 200_000;
 const ROW_BYTES: usize = 32;
 
+fn fixed_width_keyspaces() -> Vec<(KeyspaceId, usize)> {
+	KEYSPACES.iter().filter_map(|spec| suffix_width_of(spec.id).map(|width| (spec.id, width))).collect()
+}
+
 fn key(keyspace: usize, row: usize) -> GroupStateKey {
-	let spec = &KEYSPACES[keyspace];
+	let (id, width) = fixed_width_keyspaces()[keyspace];
 	let group = GroupId::from_bytes([row as u8; GroupId::WIDTH]);
-	GroupStateKey::new(group, spec.id, vec![0u8; columns_width(spec.suffix)])
+	GroupStateKey::new(group, id, vec![0u8; width])
 }
 
 fn keys(keyspaces: usize, writes: usize) -> Vec<GroupStateKey> {
@@ -116,8 +120,9 @@ fn main() {
 	let batches = env_u64("BATCHES", BATCHES_DEFAULT);
 
 	let mut report = BenchReport::new("operator_write");
+	let fixed = fixed_width_keyspaces().len();
 	for &keyspaces in &keyspaces {
-		assert!((1..=KEYSPACES.len()).contains(&keyspaces), "there are only {} keyspaces", KEYSPACES.len());
+		assert!((1..=fixed).contains(&keyspaces), "there are only {fixed} fixed-width keyspaces");
 		for &writes in &writes {
 			measure_replace(&mut report, keyspaces, writes, batches);
 			measure_churn(&mut report, keyspaces, writes, batches);

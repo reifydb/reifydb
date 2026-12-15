@@ -13,7 +13,6 @@ use reifydb_core::{
 		namespace::NamespaceRingBufferKey,
 		ringbuffer::{RingBufferKey, RingBufferMetadataKey},
 	},
-	return_internal_error,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::partition::Partition};
@@ -104,15 +103,9 @@ impl CatalogStore {
 			let TaggedKey::RingBufferMetadata(key) = multi.key else {
 				continue;
 			};
-			let Some(partition) = key.partition() else {
-				return_internal_error!(
-					"Ring buffer metadata key for {:?} carries partition bytes that are not a partition hash. This indicates a corrupt metadata key.",
-					key.storage
-				)
-			};
 			results.push(PartitionedMetadata {
 				metadata,
-				partition,
+				partition: key.partition(),
 			});
 		}
 		Ok(results)

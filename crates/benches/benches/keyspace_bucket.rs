@@ -18,7 +18,7 @@ use reifydb_core::{
 		operator::{
 			keyspace::{
 				KEYSPACES, KeyspaceVisitor, columns_fixed_width, columns_width, dispatch,
-				join::JoinLeft, timer::TimerIndex, window::GuestAccumulator,
+				join::JoinLeft, suffix_width_of, timer::TimerIndex, window::GuestAccumulator,
 			},
 			state::group::GroupId,
 			traits::Keyspace,
@@ -312,7 +312,7 @@ impl KeyspaceVisitor for OrderCheck {
 fn main() {
 	let sizes = env_list_usize("KEYS", &[10_000, 100_000]);
 	let repeats = env_usize("REPEATS", REPEATS_DEFAULT);
-	let widest = KEYSPACES.iter().filter_map(|spec| spec.suffix_width()).max().unwrap_or(0);
+	let widest = KEYSPACES.iter().filter_map(|spec| suffix_width_of(spec.id)).max().unwrap_or(0);
 	assert!(widest <= INLINE, "widest suffix is {widest} bytes, inline key holds {INLINE}");
 
 	let checked: usize = KEYSPACES

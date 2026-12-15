@@ -74,11 +74,11 @@ impl RingBufferMetadataKey {
 		Self::of(storage, partition).encode()
 	}
 
-	pub fn partition(&self) -> Option<Option<Partition>> {
+	pub fn partition(&self) -> Option<Partition> {
 		if self.encoded_partition.is_empty() {
-			Some(None)
+			None
 		} else {
-			Some(Some(Partition::from_encoded(&self.encoded_partition)))
+			Some(Partition::from_encoded(&self.encoded_partition))
 		}
 	}
 

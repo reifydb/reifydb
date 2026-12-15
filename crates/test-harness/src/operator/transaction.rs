@@ -11,7 +11,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::KEYSPACES,
+		keyspace::suffix_width_of,
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 };
@@ -34,11 +34,7 @@ pub fn make_row(body: &str) -> EncodedPodRow {
 }
 
 pub fn key(s: &str) -> GroupStateKey {
-	let width = KEYSPACES
-		.iter()
-		.find(|spec| spec.id == KeyspaceId::CUSTOM_UNMANAGED)
-		.expect("the fixture keyspace must appear in the catalogue")
-		.suffix_width()
+	let width = suffix_width_of(KeyspaceId::CUSTOM_UNMANAGED)
 		.expect("the fixture keyspace must declare a fixed suffix width");
 	let mut suffix = vec![0u8; width];
 	for (slot, byte) in suffix.iter_mut().zip(s.as_bytes()) {

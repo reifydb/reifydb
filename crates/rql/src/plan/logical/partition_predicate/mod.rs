@@ -27,7 +27,6 @@ use reifydb_value::{
 
 use crate::nodes::PartitionKey;
 
-#[allow(clippy::disallowed_methods)]
 pub fn extract_partition(condition: &Expression, columns: &[Column], partition_by: &[String]) -> Option<Partition> {
 	if partition_by.is_empty() {
 		return None;
@@ -50,7 +49,6 @@ pub fn extract_partition(condition: &Expression, columns: &[Column], partition_b
 	partition_of(columns, partition_by, &values).ok()
 }
 
-#[allow(clippy::disallowed_methods)]
 pub fn extract_partition_keys(
 	condition: &Expression,
 	columns: &[Column],
@@ -269,5 +267,4 @@ fn partition_value(value_type: &ValueType, fragment: Fragment) -> Option<Value> 
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_methods)]
 mod tests;

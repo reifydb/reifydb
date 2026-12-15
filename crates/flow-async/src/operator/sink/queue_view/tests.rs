@@ -223,7 +223,7 @@ fn stored(sink: &SinkQueueViewOperator, txn: &DeferredTransaction) -> Vec<(u64, 
 }
 
 #[allow(clippy::disallowed_methods)]
-fn hash(value: &str) -> Partition {
+fn partition_of_text(value: &str) -> Partition {
 	partition_of_exact_values(&[Value::Utf8(value.to_string())]).unwrap()
 }
 
@@ -292,8 +292,8 @@ fn the_placement_comes_from_the_row_in_the_item_so_a_moved_value_lands_in_the_ne
 	)
 	.unwrap();
 	let items = txn.pending.queue_items();
-	assert_eq!(items[0].partition, hash("a"));
-	assert_eq!(items[1].partition, hash("b"));
+	assert_eq!(items[0].partition, partition_of_text("a"));
+	assert_eq!(items[1].partition, partition_of_text("b"));
 	assert_eq!(
 		items[1].key_hash,
 		Some(ordered_key_hash(&Value::Utf8("b".to_string()))),

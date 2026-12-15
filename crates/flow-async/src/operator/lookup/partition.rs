@@ -123,12 +123,12 @@ impl<'a> PartitionLookup<'a> {
 	) -> Result<Option<Partition>, ValueError> {
 		if self.partition_by.len() != values.len() {
 			return internal_err!(
-				"lookup hashes {} values against {} partition columns",
+				"lookup keys {} values against {} partition columns",
 				values.len(),
 				self.partition_by.len()
 			);
 		}
-		let mut hashed = Vec::with_capacity(values.len());
+		let mut keyed = Vec::with_capacity(values.len());
 		for ((name, slot), value) in self.partition_by.iter().zip(&self.slots).zip(values) {
 			if matches!(value, Value::None { .. }) {
 				return Ok(None);
@@ -142,13 +142,13 @@ impl<'a> PartitionLookup<'a> {
 			let value = cast_value(value.clone(), &slot.target)?;
 			match slot.dictionary {
 				Some(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0] {
-					Some(id) => hashed.push(id.to_value(slot.decoded)),
+					Some(id) => keyed.push(id.to_value(slot.decoded)),
 					None => return Ok(None),
 				},
-				None => hashed.push(value),
+				None => keyed.push(value),
 			}
 		}
-		Ok(Some(partition_of(self.columns, self.partition_by, &hashed)?))
+		Ok(Some(partition_of(self.columns, self.partition_by, &keyed)?))
 	}
 
 	pub fn keys(
@@ -192,7 +192,7 @@ impl<'a> PartitionLookup<'a> {
 		if self.partition_by.len() != columns.len() {
 			return Ok(None);
 		}
-		let mut hashed: Vec<Vec<Value>> = full.iter().map(|_| Vec::with_capacity(columns.len())).collect();
+		let mut keyed: Vec<Vec<Value>> = full.iter().map(|_| Vec::with_capacity(columns.len())).collect();
 		let mut matched = vec![true; full.len()];
 		for (slot, (field_type, values)) in self.slots.iter().zip(columns) {
 			let Some(slot) = slot else {
@@ -201,7 +201,7 @@ impl<'a> PartitionLookup<'a> {
 			if let Some(id) = field_type.as_ref().and_then(dictionary_column)
 				&& slot.dictionary == Some(id)
 			{
-				for (key, &row) in hashed.iter_mut().zip(full) {
+				for (key, &row) in keyed.iter_mut().zip(full) {
 					key.push(values[row].clone());
 				}
 				continue;
@@ -216,7 +216,7 @@ impl<'a> PartitionLookup<'a> {
 			match slot.dictionary {
 				Some(dictionary) => {
 					let ids = memo.find(host, dictionary, &cast, self.intern)?;
-					for ((key, hit), id) in hashed.iter_mut().zip(matched.iter_mut()).zip(ids) {
+					for ((key, hit), id) in keyed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
 							Some(id) => key.push(id.to_value(slot.decoded)),
 							None => *hit = false,
@@ -224,13 +224,13 @@ impl<'a> PartitionLookup<'a> {
 					}
 				}
 				None => {
-					for (key, value) in hashed.iter_mut().zip(cast) {
+					for (key, value) in keyed.iter_mut().zip(cast) {
 						key.push(value);
 					}
 				}
 			}
 		}
-		Ok(Some(hashed
+		Ok(Some(keyed
 			.into_iter()
 			.zip(matched)
 			.map(|(key, hit)| match hit {

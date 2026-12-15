@@ -3,17 +3,12 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::key::operator::{
-	keyspace::KEYSPACES,
+	keyspace::suffix_width_of,
 	state::{KeyspaceId, OperatorStateKey, group::GroupId},
 };
 
 pub fn suffix_width(keyspace: KeyspaceId) -> usize {
-	KEYSPACES
-		.iter()
-		.find(|spec| spec.id == keyspace)
-		.expect("a fixture keyspace must appear in the catalogue")
-		.suffix_width()
-		.expect("a fixture keyspace must declare a fixed suffix width")
+	suffix_width_of(keyspace).expect("a fixture keyspace must declare a fixed suffix width")
 }
 
 pub fn suffix_bytes(keyspace: KeyspaceId, seed: u64) -> Vec<u8> {

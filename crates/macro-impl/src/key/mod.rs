@@ -24,7 +24,6 @@ pub enum KeyColumn {
 	U16,
 	U32,
 	U64,
-	U128,
 	RowNumber,
 	GroupId,
 	Blob16,

@@ -7,10 +7,7 @@ use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
-		catalog::{
-			column::Column, object::ObjectId, ringbuffer::PartitionedMetadata, storage::StorageId,
-			view::View,
-		},
+		catalog::{column::Column, ringbuffer::PartitionedMetadata, storage::StorageId, view::View},
 		resolved::{buffer::ResolvedRingBuffer, view::ResolvedView},
 	},
 	internal_error,
@@ -43,7 +40,7 @@ pub(crate) struct RingSource {
 	storage: StorageId,
 	name: String,
 	columns: Vec<Column>,
-	registry: Option<ObjectId>,
+	partitioned: bool,
 	only: Option<Partition>,
 	view: Option<ResolvedView>,
 }
@@ -70,7 +67,7 @@ impl RingSource {
 		};
 		let mut listed: Vec<PartitionedMetadata> =
 			found.into_iter().filter(|listed| !listed.metadata.is_empty()).collect();
-		if self.registry.is_some() && listed.len() > 1 {
+		if self.partitioned && listed.len() > 1 {
 			listed.sort_by(|left, right| right.partition.cmp(&left.partition));
 		}
 		Ok(listed)
@@ -143,7 +140,7 @@ fn ring_source(ringbuffer: &ResolvedRingBuffer, partition: Option<Partition>) ->
 		storage: def.id.into(),
 		name: def.name.clone(),
 		columns: ringbuffer.columns().to_vec(),
-		registry: Some(ObjectId::ringbuffer(def.id)),
+		partitioned: true,
 		only: partition,
 		view: None,
 	}
@@ -161,7 +158,7 @@ fn view_source(view: &ResolvedView, partition: Option<Partition>) -> Result<Ring
 		storage: view.def().storage_id(),
 		name: def.name.clone(),
 		columns: def.columns.clone(),
-		registry: None,
+		partitioned: false,
 		only: partition,
 		view: Some(view.clone()),
 	})

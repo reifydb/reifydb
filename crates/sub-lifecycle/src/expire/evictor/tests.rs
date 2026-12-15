@@ -160,9 +160,7 @@ fn partition_metadata_values(engine: &StandardEngine, storage: StorageId) -> Vec
 		.range(RingBufferMetadataKey::full_scan_for_storage(storage), RangeScope::All, 1024)
 		.unwrap()
 		.map(|row| match row.unwrap().key {
-			TaggedKey::RingBufferMetadata(key) => {
-				key.partition().expect("a metadata key written by the sink decodes its partition hash")
-			}
+			TaggedKey::RingBufferMetadata(key) => key.partition(),
 			other => panic!("metadata scan yielded {other:?}"),
 		})
 		.collect();

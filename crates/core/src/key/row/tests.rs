@@ -383,19 +383,6 @@ fn partitioned_row_key_partition_range_contains_only_its_partition() {
 }
 
 #[test]
-fn test_partitioned_row_ident_roundtrip() {
-	let key = PartitionedRowKey {
-		storage: StorageId::Table(TableId(7)),
-		partition: part("us"),
-		row: RowNumber(42),
-	};
-
-	let ident: StoragePartitionedRowKey = key.clone().into();
-	let restored = ident.with_storage(key.storage);
-	assert_eq!(restored, key);
-}
-
-#[test]
 fn test_partitioned_row_ident_keeps_every_partition_byte() {
 	// the long partition must cross the inline size, otherwise only the short form is covered
 	let short = Partition::from_encoded(&u128::to_be_bytes(0x1122334455667788_99AABBCCDDEEFF00));
@@ -405,7 +392,8 @@ fn test_partitioned_row_ident_keeps_every_partition_byte() {
 		assert_eq!(ident.partition(), partition);
 
 		let storage = StorageId::Table(TableId(7));
-		let decoded = PartitionedRowKey::decode(&ident.with_storage(storage).encode()).unwrap();
+		let encoded = PartitionedRowKey::encoded(storage, ident.partition(), ident.row());
+		let decoded = PartitionedRowKey::decode(&encoded).unwrap();
 		assert_eq!(decoded.partition, partition, "the partition must survive the encoded key byte for byte");
 		assert_eq!(StoragePartitionedRowKey::from(decoded), ident);
 	}

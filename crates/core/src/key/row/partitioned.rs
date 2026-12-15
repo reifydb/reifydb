@@ -123,14 +123,6 @@ impl StoragePartitionedRowKey {
 	pub fn row(&self) -> RowNumber {
 		self.row.0
 	}
-
-	pub fn with_storage(&self, storage: StorageId) -> PartitionedRowKey {
-		PartitionedRowKey {
-			storage,
-			partition: self.partition(),
-			row: self.row(),
-		}
-	}
 }
 
 impl From<PartitionedRowKey> for StoragePartitionedRowKey {

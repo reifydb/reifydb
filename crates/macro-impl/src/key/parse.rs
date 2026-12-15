@@ -212,7 +212,6 @@ fn column_type(tokens: &[TokenTree]) -> Option<KeyColumn> {
 		"u16" => Some(KeyColumn::U16),
 		"u32" => Some(KeyColumn::U32),
 		"u64" => Some(KeyColumn::U64),
-		"u128" => Some(KeyColumn::U128),
 		"RowNumber" => Some(KeyColumn::RowNumber),
 		"GroupId" => Some(KeyColumn::GroupId),
 		"TableId" => Some(KeyColumn::TableId),
