@@ -19,13 +19,11 @@ const PLAIN_SINGLE: &[&str] = &[
 ];
 
 const CARRY_SINGLE: &[&str] = &[
-	"ecfffffffffffffffe8000000218711a00ec9fdb1cd13bcb1266aa0468797a366ee874239ffb86232ad01957ed90c7be6896=01000000000000f03f000000000000f03f01",
+	"ecfffffffffffffffeffffffffffffffffe2a815c0ebc52e78174e1c3267e0affbe51d57ea3f143ad187e8b1e3cd981f5004=01010180b4c4c3a1808080800100000180808080808080808001010180b4c4c3a18080808001010380e888874301000000000000f03f000000000000f03f0101000000000000284001000000000000f03f010342544380b4c4c3a18080808001000000000000f03f000000000000284001",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0280000002cb50ba400099aa06d3014798d86001c324468d497f=00",
-	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffe77ffffffde78ee5ffec9fdb1cd13bcb1266aa0468797a366e7ffffffde78ee5ff=017ffffffde78ee5ff136024e32ec434ed9955fb978685c991",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffe77ffffffde78ee5ffe2a815c0ebc52e78174e1c3267e0affb7ffffffde78ee5ff=017ffffffde78ee5ff1d57ea3f143ad187e8b1e3cd981f5004",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffee=c0d4e9f38e808080800100",
-	"ecfffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffff75647554ec213f03c8f4c299c5c08977c=0104034554480180a8d6b9070180a8d6b90701000000000000144000",
-	"ecfffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffff7ec9fdb1cd13bcb1266aa0468797a366e=0104034254430180e888874301000100000000000028400180e8888743010380e88887438090dfc04a01000000000000f03f010342544380b4c4c3a18080808001000000000000f03f00000000000028400180e8888743",
 	"timer Seal 9223372048855775808 []",
 ];
 
@@ -95,5 +93,5 @@ fn a_single_carry_window_writes_the_keys_timers_and_target_it_wrote_before_membe
 	let diffs = drive(&mut carry);
 
 	assert_eq!(diffs, [1, 1, 1, 0], "every step must reach the one output a single view emits to");
-	assert_eq!(dump(&carry), CARRY_SINGLE, "state rows and timers were captured from the driver at f2acaea47a");
+	assert_eq!(dump(&carry), CARRY_SINGLE, "state rows and timers were captured from the row driver at ae0399feed");
 }

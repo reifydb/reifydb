@@ -25,8 +25,8 @@ use reifydb_sdk::{
 		context::{GuestContext, Windowed},
 		view::{ColumnsView, RowView},
 		windowed::{
-			carry::CarryDriver,
 			operator::{CarryEmit, WindowedOperator},
+			row::{Carry, RowDriver},
 		},
 	},
 	row,
@@ -254,7 +254,7 @@ fn sealed_window_with(drop_span: u64) -> ApplyWith {
 fn a_carry_window_folds_past_the_first_admitted_instant_and_drops_its_accumulator_rows() {
 	// Without a fold past the first admitted instant, the store grows with every window the feed crosses.
 	let feed = |windows: u64| {
-		let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<Probe>>::new()
+		let mut h = InProcessOperatorHarnessBuilder::<RowDriver<Probe, Carry>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(sealed_window_with(120))
 			.build()
@@ -280,10 +280,10 @@ fn a_carry_window_folds_past_the_first_admitted_instant_and_drops_its_accumulato
 fn a_carry_window_with_no_immutable_keeps_every_accumulator() {
 	// Without immutable the fold must not run: every window's accumulator row stays, so state grows with the
 	// windows crossed. A default immutable would fold here and hide behind a bounded store.
-	let short = feed_windows!(InProcessOperatorHarnessBuilder<CarryDriver<Probe>>, window_with(), 20)
+	let short = feed_windows!(InProcessOperatorHarnessBuilder<RowDriver<Probe, Carry>>, window_with(), 20)
 		.snapshot_state()
 		.len();
-	let long = feed_windows!(InProcessOperatorHarnessBuilder<CarryDriver<Probe>>, window_with(), 40)
+	let long = feed_windows!(InProcessOperatorHarnessBuilder<RowDriver<Probe, Carry>>, window_with(), 40)
 		.snapshot_state()
 		.len();
 
@@ -311,7 +311,7 @@ fn the_carry_driver_refuses_a_window_that_is_not_tumbling() {
 		forget: None,
 	};
 
-	let Err(err) = InProcessOperatorHarnessBuilder::<CarryDriver<Probe>>::new().with(with).build() else {
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<Probe, Carry>>::new().with(with).build() else {
 		panic!("create must refuse an unsupported window kind");
 	};
 
@@ -322,8 +322,8 @@ fn the_carry_driver_refuses_a_window_that_is_not_tumbling() {
 fn a_seal_frees_every_window_of_a_stopped_carry_group_that_declared_no_immutable() {
 	// Without immutable nothing folds while the feed runs, so the seal is the only thing that can free the
 	// windows; state left behind must not depend on how many windows the group crossed.
-	let mut short = feed_windows!(InProcessOperatorHarnessBuilder<CarryDriver<Probe>>, window_with(), 5);
-	let mut long = feed_windows!(InProcessOperatorHarnessBuilder<CarryDriver<Probe>>, window_with(), 40);
+	let mut short = feed_windows!(InProcessOperatorHarnessBuilder<RowDriver<Probe, Carry>>, window_with(), 5);
+	let mut long = feed_windows!(InProcessOperatorHarnessBuilder<RowDriver<Probe, Carry>>, window_with(), 40);
 	let before = long.snapshot_state().len();
 
 	short.advance_flow_watermark(DateTime::from_millis(10_000_000)).expect("advance watermark");
@@ -338,7 +338,7 @@ fn a_seal_frees_every_window_of_a_stopped_carry_group_that_declared_no_immutable
 fn a_carry_operator_publishes_tumbling_only() {
 	// a carry operator that published rolling would admit views it cannot run
 	assert_eq!(
-		<CarryDriver<Probe> as MountedOperator>::WINDOW,
+		<RowDriver<Probe, Carry> as MountedOperator>::WINDOW,
 		WindowRequirements {
 			takes_window: true,
 			kinds: &["tumbling"],

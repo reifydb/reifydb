@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod carry;
 pub mod guest_as_host;
 pub mod hooks;
 pub(crate) mod member;
@@ -12,19 +11,16 @@ pub mod row;
 pub mod rows;
 pub mod top_k;
 
-use std::collections::{BTreeMap, btree_map::Entry};
-
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
 use reifydb_flow_async::{
 	operator::state::seal::{coord::Coord, ledger::FiredAt},
 	timer::Timer as FlowTimer,
 	window::{
-		accumulator::{AccumulatorEvents, AccumulatorOp, Contributions, CountedAccumulator, WindowAccumulator},
+		accumulator::{CountedAccumulator, WindowAccumulator},
 		engine::{
 			KeyspaceFamily,
 			config::WindowEngineConfig,
 			pane::{PaneEngine, PaneSpans, RollingIndexEntry, RollingPane},
-			tumbling::TumblingBuckets,
 		},
 		settings::WindowSettings,
 		span::WindowSpan,
@@ -48,45 +44,6 @@ pub(crate) fn fired_at(timer: &Timer<'_>) -> FiredAt {
 		kind: timer.kind,
 		key: EncodedKey::new(timer.key),
 	})
-}
-
-pub(crate) struct Routing<G, C, X> {
-	buckets: TumblingBuckets<G, C, X>,
-	order: Vec<(G, WindowSpan<C>)>,
-}
-
-impl<G, C, X> Default for Routing<G, C, X> {
-	fn default() -> Self {
-		Self {
-			buckets: BTreeMap::new(),
-			order: Vec::new(),
-		}
-	}
-}
-
-impl<G, C, X> Routing<G, C, X>
-where
-	G: Clone + Ord,
-	X: Contributions,
-	WindowSpan<C>: Clone + Ord,
-{
-	pub(crate) fn push(&mut self, group: G, span: WindowSpan<C>, op: AccumulatorOp, item: X::Item) {
-		match self.buckets.entry((group, span)) {
-			Entry::Occupied(mut slot) => slot.get_mut().push(op, item),
-			Entry::Vacant(slot) => {
-				self.order.push(slot.key().clone());
-				slot.insert(AccumulatorEvents::new()).push(op, item);
-			}
-		}
-	}
-
-	pub(crate) fn is_empty(&self) -> bool {
-		self.buckets.is_empty()
-	}
-
-	pub(crate) fn finish(self) -> (TumblingBuckets<G, C, X>, Vec<(G, WindowSpan<C>)>) {
-		(self.buckets, self.order)
-	}
 }
 
 pub(crate) fn window_engine_config(_params: &ExtensionParams) -> WindowEngineConfig {

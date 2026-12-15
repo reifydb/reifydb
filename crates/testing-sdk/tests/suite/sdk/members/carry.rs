@@ -19,8 +19,8 @@ use reifydb_sdk::{
 		context::{GuestContext, Windowed},
 		view::{ColumnsView, RowView},
 		windowed::{
-			carry::CarryDriver,
 			operator::{CarryEmit, WindowedOperator},
+			row::{Carry, RowDriver},
 		},
 	},
 	row,
@@ -161,7 +161,7 @@ impl CarryEmit for CarryProbe {
 	}
 }
 
-pub fn carry_probe(node: u64, with: ApplyWith) -> InProcessOperatorHarness<CarryDriver<CarryProbe>> {
+pub fn carry_probe(node: u64, with: ApplyWith) -> InProcessOperatorHarness<RowDriver<CarryProbe, Carry>> {
 	mounted(node, with, input_fields()).expect("the carry probe driver mounts")
 }
 

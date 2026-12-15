@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, fmt::Debug, hash::Hash};
+use std::{fmt::Debug, hash::Hash};
 
-use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
+use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_flow_async::{
 	operator::state::seal::domain::SealDomain,
@@ -23,10 +23,9 @@ use crate::{
 	error::SdkError,
 	flow::operator::{
 		OperatorMetadata,
-		column::row::{OutputRows, Row},
+		column::row::OutputRows,
 		context::{GuestContext, Windowed},
 		view::ColumnsView,
-		windowed::{carry::CarryDriver, row::RowDriver, top_k::TopKDriver},
 	},
 };
 
@@ -248,42 +247,4 @@ impl<T: Emit> KindSet<T> for NoRolling {
 	fn compacts(_accumulator: &T::Accumulator) -> bool {
 		unreachable!("a NoRolling operator never runs a rolling window; create refuses it first")
 	}
-}
-
-pub struct PlainMarker;
-
-pub struct CarryMarker;
-
-pub struct TopKMarker;
-
-pub trait WindowDriver<M>: WindowedOperator {
-	type Driver;
-}
-
-impl<T: Emit> WindowDriver<PlainMarker> for T
-where
-	T::Output: Row,
-	for<'a> &'a T::GroupKey: IntoEncodedKey,
-{
-	type Driver = RowDriver<T>;
-}
-
-impl<T: CarryEmit> WindowDriver<CarryMarker> for T
-where
-	T::Output: Row,
-	for<'a> &'a T::GroupKey: IntoEncodedKey,
-{
-	type Driver = CarryDriver<T>;
-}
-
-impl<T, SK, R> WindowDriver<TopKMarker> for T
-where
-	T: Emit<Output = BTreeMap<SK, R>>,
-	T::Kinds: RollingKinds,
-	SK: Ord,
-	R: Row,
-	for<'a> &'a T::GroupKey: IntoEncodedKey,
-	for<'a> &'a SK: IntoEncodedKey,
-{
-	type Driver = TopKDriver<T>;
 }

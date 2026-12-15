@@ -9,7 +9,7 @@ use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
-use reifydb_sdk::flow::operator::windowed::carry::CarryDriver;
+use reifydb_sdk::flow::operator::windowed::row::{Carry, RowDriver};
 use reifydb_testing_chaos::operator::scenario::{Scenario, SupportedOps};
 use reifydb_testing_sdk::chaos::{
 	ChaosHarness,
@@ -48,7 +48,7 @@ fn price_sampler(none_values: bool) -> ColumnSampler {
 }
 
 fn run(none_values: bool, scenario: Scenario, seed: u64, immutable: Option<u64>) -> ChaosOutcome {
-	ChaosHarness::<CarryDriver<TwapCarry>>::builder()
+	ChaosHarness::<RowDriver<TwapCarry, Carry>>::builder()
 		.with_input_shape(common::carry_shape(none_values))
 		.with_output_shape(common::carry_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)

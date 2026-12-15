@@ -27,8 +27,8 @@ use reifydb_sdk::{
 		context::{GuestContext, Windowed},
 		view::{ColumnsView, RowView},
 		windowed::{
-			carry::CarryDriver,
 			operator::{CarryEmit, WindowedOperator},
+			row::{Carry, RowDriver},
 		},
 	},
 	row,
@@ -217,7 +217,7 @@ fn read(layout: &RowLayout, row: &Row, name: &str) -> Value {
 	row.value(column.slot)
 }
 
-fn published(h: &InProcessOperatorHarness<CarryDriver<LateCarry>>, out: &Change) -> BTreeMap<u64, (f64, f64)> {
+fn published(h: &InProcessOperatorHarness<RowDriver<LateCarry, Carry>>, out: &Change) -> BTreeMap<u64, (f64, f64)> {
 	let layout = Subject::output_layout(h).unwrap().expect("carry declares its output columns");
 	let mut rows = BTreeMap::new();
 	for diff in out.diffs.iter() {
@@ -247,7 +247,7 @@ fn window_order(millis: u64) -> u64 {
 #[test]
 fn a_late_row_inside_drop_lands_in_a_window_older_than_immutable() {
 	// The view admits any row from the first admitted instant on, so folding a window on immutable alone loses it.
-	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<LateCarry, Carry>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(with(WINDOW, 60_000, 59_000))
 		.build()
@@ -275,7 +275,7 @@ fn a_late_row_inside_drop_lands_in_a_window_older_than_immutable() {
 fn a_carry_view_with_immutable_stays_bounded_while_the_flow_watermark_tracks_the_feed() {
 	// Admitting late rows must not unbound state: windows the first admitted instant has passed must still fold.
 	let feed = |windows: u64| {
-		let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+		let mut h = InProcessOperatorHarnessBuilder::<RowDriver<LateCarry, Carry>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(with(60, 60, 59))
 			.build()
@@ -297,8 +297,8 @@ fn a_carry_view_with_immutable_stays_bounded_while_the_flow_watermark_tracks_the
 	assert!(long < 20, "40 windows past a one-window drop must leave few rows, but left {long}");
 }
 
-fn idle_harness(forget: Option<u64>) -> InProcessOperatorHarness<CarryDriver<LateCarry>> {
-	InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+fn idle_harness(forget: Option<u64>) -> InProcessOperatorHarness<RowDriver<LateCarry, Carry>> {
+	InProcessOperatorHarnessBuilder::<RowDriver<LateCarry, Carry>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(idle_with(forget))
 		.build()
@@ -306,21 +306,25 @@ fn idle_harness(forget: Option<u64>) -> InProcessOperatorHarness<CarryDriver<Lat
 }
 
 #[test]
-fn a_time_carry_builds_with_a_forget() {
-	// Carry is the one windowed driver with idle state to free, so it must never refuse a forget.
-	InProcessOperatorHarnessBuilder::<CarryDriver<LateCarry>>::new()
+fn a_time_carry_refuses_a_forget() {
+	// Fails when a carry apply accepts a forget: it would declare a state bound nothing enforces.
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<LateCarry, Carry>>::new()
 		.with(idle_with(Some(3_600_000)))
 		.build()
-		.expect("a time carry must accept a forget");
+	else {
+		panic!("a time carry must refuse a forget");
+	};
+
+	assert!(err.to_string().contains("FLOW_080"), "expected FLOW_080, got: {err}");
 }
 
-fn carry_in_of(h: &InProcessOperatorHarness<CarryDriver<LateCarry>>, out: &Change, window: u64) -> Option<f64> {
+fn carry_in_of(h: &InProcessOperatorHarness<RowDriver<LateCarry, Carry>>, out: &Change, window: u64) -> Option<f64> {
 	published(h, out).get(&window_order(window)).map(|(_, carry_in)| *carry_in)
 }
 
 #[test]
-fn a_group_idle_past_window_and_drop_carries_its_close_into_its_next_window() {
-	// Dropping an idle group's meta loses its sealed carry, so a gap-filling operator would re-warm from nothing.
+fn a_group_idle_past_window_and_drop_starts_its_next_window_with_no_carry() {
+	// Fails when a pair whose windows all sealed keeps its carry: the result would depend on state that is freed.
 	let mut h = idle_harness(None);
 	h.apply(insert(1, 0, 10.0)).expect("apply");
 	h.advance_flow_watermark(DateTime::from_millis(600_000)).expect("advance flow watermark");
@@ -329,85 +333,8 @@ fn a_group_idle_past_window_and_drop_carries_its_close_into_its_next_window() {
 
 	assert_eq!(
 		carry_in_of(&h, &out, 660_000),
-		Some(10.0),
-		"the window after the gap must carry in the close before it"
-	);
-}
-
-#[test]
-fn a_forget_frees_an_idle_group_only_once_it_is_idle_past_the_first_admitted_instant_by_more_than_forget() {
-	// Freeing at the first admitted instant would lose the carry forget keeps, and never freeing leaks it.
-	let mut within = idle_harness(Some(300_000));
-	within.apply(insert(1, 0, 10.0)).expect("apply");
-	within.advance_flow_watermark(DateTime::from_millis(400_000)).expect("advance flow watermark");
-	let kept = within.apply(insert(2, 420_000, 5.0)).expect("apply");
-
-	let mut past = idle_harness(Some(300_000));
-	past.apply(insert(1, 0, 10.0)).expect("apply");
-	past.advance_flow_watermark(DateTime::from_millis(600_000)).expect("advance flow watermark");
-	let dropped = past.apply(insert(2, 660_000, 5.0)).expect("apply");
-
-	assert_eq!(
-		carry_in_of(&within, &kept, 420_000),
-		Some(10.0),
-		"idle by less than the forget past the first admitted instant keeps the carry"
-	);
-	assert_eq!(
-		carry_in_of(&past, &dropped, 660_000),
 		Some(0.0),
-		"idle by more than the forget past the first admitted instant frees it"
-	);
-}
-
-#[test]
-fn a_seal_backlog_larger_than_one_batch_is_drained_by_the_seal_timer_alone() {
-	// The driver must re-arm the seal timer while windows are still due, otherwise a backlog past one batch waits
-	// for the next row.
-	let sealed_by_timers = |pairs: u64| {
-		let mut h = idle_harness(None);
-		for pair in 0..pairs {
-			h.apply(insert_group(pair + 1, &format!("P{pair}"), 0, 10.0)).expect("apply");
-		}
-		let open = h.snapshot_state().len();
-		h.advance_flow_watermark(DateTime::from_millis(200_000)).expect("advance flow watermark");
-		(open, h.snapshot_state().len())
-	};
-
-	let (within_open, within_left) = sealed_by_timers(200);
-	let (past_open, past_left) = sealed_by_timers(300);
-
-	assert!(within_left < within_open, "precondition: a backlog within one batch must seal and free rows");
-	assert!(past_open > within_open, "precondition: more pairs must hold more open rows");
-	assert_eq!(
-		past_left - within_left,
-		100,
-		"a sealed pair keeps one row, so 100 more pairs must leave 100 more rows: 200 left {within_left}, \
-		 300 left {past_left}"
-	);
-}
-
-#[test]
-fn a_forget_bounds_the_state_left_by_groups_that_went_idle() {
-	// Without the forget every idle group keeps a meta forever, so state grows with groups seen.
-	let feed = |groups: u64, forget: Option<u64>| {
-		let mut h = idle_harness(forget);
-		for g in 0..groups {
-			h.apply(insert_group(g + 1, &format!("G{g}"), 0, 10.0)).expect("apply");
-		}
-		h.advance_flow_watermark(DateTime::from_millis(3_600_000)).expect("advance flow watermark");
-		h.snapshot_state().len()
-	};
-
-	let (short, long) = (feed(10, Some(300_000)), feed(40, Some(300_000)));
-	let (kept_short, kept_long) = (feed(10, None), feed(40, None));
-
-	assert_eq!(
-		long, short,
-		"with forget idle groups must leave nothing per group: 10 left {short}, 40 left {long}"
-	);
-	assert!(
-		kept_long >= kept_short + 30,
-		"without forget every idle group keeps its meta: 10 left {kept_short}, 40 left {kept_long}"
+		"the window after the gap must start fresh, its pair's windows have all sealed"
 	);
 }
 
@@ -482,7 +409,7 @@ fn a_slot_carry_refuses_a_forget_it_cannot_measure() {
 		forget: Some(millis(60_000)),
 	};
 
-	let Err(err) = InProcessOperatorHarnessBuilder::<CarryDriver<SlotCarry>>::new().with(with).build() else {
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<SlotCarry, Carry>>::new().with(with).build() else {
 		panic!("a slot carry must refuse a forget");
 	};
 
@@ -504,26 +431,9 @@ fn a_slot_carry_refuses_a_window_that_nothing_closes() {
 		forget: None,
 	};
 
-	let Err(err) = InProcessOperatorHarnessBuilder::<CarryDriver<SlotCarry>>::new().with(with).build() else {
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<SlotCarry, Carry>>::new().with(with).build() else {
 		panic!("a slot carry must refuse a window that never closes");
 	};
 
 	assert!(err.to_string().contains("FLOW_101"), "expected FLOW_101, got: {err}");
-}
-
-#[test]
-fn a_slot_carry_with_only_an_immutable_is_built() {
-	// An immutable closes windows by the group's own newest one, so refusing it would reject a bounded flow.
-	let with = ApplyWith {
-		windows: Windows::Single(
-			WindowKind::Tumbling {
-				size: WindowSize::Slots(10),
-			},
-			Some(WithSpan::Slots(3)),
-		),
-		drop: None,
-		forget: None,
-	};
-
-	assert!(InProcessOperatorHarnessBuilder::<CarryDriver<SlotCarry>>::new().with(with).build().is_ok());
 }

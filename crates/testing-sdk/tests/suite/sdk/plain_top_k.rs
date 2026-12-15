@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{any::TypeId, cmp::Ordering, collections::BTreeMap};
+use std::{cmp::Ordering, collections::BTreeMap};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
@@ -31,7 +31,7 @@ use reifydb_sdk::{
 		context::{GuestContext, Windowed},
 		view::{ColumnsView, RowView},
 		windowed::{
-			operator::{AllKinds, Emit, PlainMarker, TopKMarker, WindowDriver, WindowedOperator},
+			operator::{AllKinds, Emit, WindowedOperator},
 			top_k::TopKDriver,
 		},
 	},
@@ -268,9 +268,6 @@ volume_operator!(
 	|group: &String, span: WindowSpan<ByDateTime>, value: &BTreeMap<u64, f64>| (value.values().sum::<f64>() <= 100.0)
 		.then(|| ranked(group, span, value))
 );
-volume_operator!(LeaderVolume, TopOut, |group: &String, span: WindowSpan<ByDateTime>, value: &BTreeMap<u64, f64>| {
-	ranked(group, span, value).remove(&1)
-});
 
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
@@ -334,18 +331,6 @@ macro_rules! harness {
 			.with($with)
 			.build()
 	};
-}
-
-#[allow(clippy::extra_unused_type_parameters)]
-fn marker_of<T: WindowDriver<M>, M: 'static>() -> TypeId {
-	TypeId::of::<M>()
-}
-
-#[test]
-fn an_operator_whose_output_is_one_row_picks_the_plain_marker_and_a_ranked_map_picks_top_k() {
-	// Both blanket impls must never apply to one operator, or registration cannot infer the driver.
-	assert_eq!(marker_of::<LeaderVolume, _>(), TypeId::of::<PlainMarker>());
-	assert_eq!(marker_of::<TopVolume, _>(), TypeId::of::<TopKMarker>());
 }
 
 #[test]
