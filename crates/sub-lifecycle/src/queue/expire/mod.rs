@@ -9,14 +9,11 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	delta::RemoveVisibility,
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::{buffer::QueueId, object::ViewId},
-			queue::{Queue, QueueItemStatus, decode_queue_attempt, decode_queue_item_state},
-			view::View,
-		},
-		store::SingleVersionRange,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::{buffer::QueueId, object::ViewId},
+		queue::{Queue, QueueItemStatus, decode_queue_attempt, decode_queue_item_state},
+		view::View,
 	},
 	key::{
 		any::TaggedKey,
@@ -28,6 +25,7 @@ use reifydb_core::{
 		progress::Progress,
 		task::LifecycleTask,
 	},
+	retry::is_conflict,
 	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
@@ -47,6 +45,7 @@ use reifydb_value::{
 use tracing::{Span, debug, field::Empty, instrument, warn};
 
 use crate::{
+	engine::LifecycleEngine,
 	expire::handoff::{HandOff, hand_off},
 	plane::LifecyclePlane,
 };
@@ -76,8 +75,8 @@ struct Swept {
 	skipped: bool,
 }
 
-pub struct QueueExpireTask {
-	engine: StandardEngine,
+pub struct QueueExpireTask<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	plane: LifecyclePlane,
 	clock: Clock,
 	config: Arc<dyn GetConfig>,
@@ -85,8 +84,8 @@ pub struct QueueExpireTask {
 	dedup_cursor: HashMap<QueueId, TaggedKey>,
 }
 
-impl QueueExpireTask {
-	pub fn new(engine: StandardEngine, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
+impl<E: LifecycleEngine> QueueExpireTask<E> {
+	pub fn new(engine: E, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
 		Self {
 			engine,
 			plane,
@@ -128,13 +127,7 @@ impl QueueExpireTask {
 			range.start = Bound::Excluded(after.clone());
 		}
 
-		let store = self.engine.single_owned().read_store();
-		let batch = SingleVersionRange::range_batch(
-			&store,
-			&TransactionContext::system(self.engine.runtime_context().clone()),
-			range,
-			limit as u64,
-		)?;
+		let batch = self.engine.single_range(range, limit as u64)?;
 
 		let mut states = Vec::with_capacity(batch.items.len());
 		for item in &batch.items {
@@ -278,7 +271,7 @@ impl QueueExpireTask {
 	}
 }
 
-impl LifecycleTask for QueueExpireTask {
+impl<E: LifecycleEngine> LifecycleTask for QueueExpireTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-expire"
 	}
@@ -298,11 +291,7 @@ impl LifecycleTask for QueueExpireTask {
 
 		let queues = match self.queues() {
 			Ok(queues) => queues,
-			Err(e) => {
-				warn!(error = %e, "queue expire failed to list queues");
-				self.plane.record_reclamation(LifecycleClass::QueueDoneTtl, None, 0, 0);
-				return Progress::Exhausted;
-			}
+			Err(e) => panic!("queue expire failed to list queues: {}", e),
 		};
 
 		let resume = self.item_cursor.take();
@@ -393,9 +382,10 @@ impl LifecycleTask for QueueExpireTask {
 						) {
 							Ok(Some(item)) => doomed.push(item),
 							Ok(None) => {}
-							Err(e) => {
-								warn!(queue = queue.id.0, item = row.0, error = %e, "queue expire failed to classify a terminal item")
-							}
+							Err(e) => panic!(
+								"queue expire failed to classify item {} of queue {}: {}",
+								row.0, queue.id.0, e
+							),
 						}
 					}
 
@@ -405,10 +395,14 @@ impl LifecycleTask for QueueExpireTask {
 								deleted += swept.deleted;
 								queue_skipped |= swept.skipped;
 							}
-							Err(e) => {
-								warn!(queue = queue.id.0, error = %e, "queue expire failed to delete items");
+							Err(e) if is_conflict(&e) => {
+								backlog += 1;
 								doomed.clear();
 							}
+							Err(e) => panic!(
+								"queue expire failed to delete items of queue {}: {}",
+								queue.id.0, e
+							),
 						}
 
 						let rows: Vec<RowNumber> = doomed
@@ -450,9 +444,11 @@ impl LifecycleTask for QueueExpireTask {
 							backlog += 1;
 						}
 					}
-					Err(e) => {
-						warn!(queue = queue.id.0, error = %e, "queue expire failed to sweep deduplication records")
-					}
+					Err(e) if is_conflict(&e) => backlog += 1,
+					Err(e) => panic!(
+						"queue expire failed to sweep deduplication records of queue {}: {}",
+						queue.id.0, e
+					),
 				}
 			}
 		}

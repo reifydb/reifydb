@@ -5,6 +5,7 @@
 #![allow(clippy::tabs_in_doc_comments)]
 
 pub mod actor;
+pub mod engine;
 pub mod expire;
 pub mod factory;
 pub mod gc;

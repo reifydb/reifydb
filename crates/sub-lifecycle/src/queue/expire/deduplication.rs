@@ -13,9 +13,9 @@ use reifydb_value::{
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
-use crate::queue::expire::QueueExpireTask;
+use crate::{engine::LifecycleEngine, queue::expire::QueueExpireTask};
 
-impl QueueExpireTask {
+impl<E: LifecycleEngine> QueueExpireTask<E> {
 	pub(crate) fn sweep_deduplication(
 		&mut self,
 		queue: QueueId,

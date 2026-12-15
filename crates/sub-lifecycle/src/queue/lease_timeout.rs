@@ -8,20 +8,17 @@ use reifydb_codec::{
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::{
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::buffer::QueueId,
-			queue::{
-				AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState,
-				QueueItemStatus, decode_queue_attempt, decode_queue_item_state, encode_queue_attempt,
-				on_failure,
-			},
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::buffer::QueueId,
+		queue::{
+			AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState, QueueItemStatus,
+			decode_queue_attempt, decode_queue_item_state, encode_queue_attempt, on_failure,
 		},
-		store::SingleVersionRange,
 	},
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
 	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	retry::is_conflict,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
@@ -37,9 +34,9 @@ use reifydb_value::{
 		row_number::RowNumber,
 	},
 };
-use tracing::{Span, debug, field::Empty, instrument, warn};
+use tracing::{Span, debug, field::Empty, instrument};
 
-use crate::plane::LifecyclePlane;
+use crate::{engine::LifecycleEngine, plane::LifecyclePlane};
 
 fn releases_work(queue: &Queue, transition: &QueueAckTransition, now: DateTime) -> bool {
 	match transition {
@@ -62,16 +59,16 @@ struct Candidate {
 	state: QueueItemState,
 }
 
-pub struct QueueLeaseTimeoutTask {
-	engine: StandardEngine,
+pub struct QueueLeaseTimeoutTask<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	plane: LifecyclePlane,
 	clock: Clock,
 	config: Arc<dyn GetConfig>,
 	cursor: Option<TimeoutCursor>,
 }
 
-impl QueueLeaseTimeoutTask {
-	pub fn new(engine: StandardEngine, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
+impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
+	pub fn new(engine: E, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
 		Self {
 			engine,
 			plane,
@@ -114,13 +111,7 @@ impl QueueLeaseTimeoutTask {
 			range.start = Bound::Excluded(after.clone());
 		}
 
-		let store = self.engine.single_owned().read_store();
-		let batch = SingleVersionRange::range_batch(
-			&store,
-			&TransactionContext::system(self.engine.runtime_context().clone()),
-			range,
-			limit as u64,
-		)?;
+		let batch = self.engine.single_range(range, limit as u64)?;
 
 		Ok(batch.items
 			.iter()
@@ -248,9 +239,11 @@ impl QueueLeaseTimeoutTask {
 					},
 					transition,
 				)),
-				Err(e) => {
-					warn!(queue = queue.id.0, partition = partition.0, item = candidate.row.0, error = %e, "queue lease timeout failed to transition an expired lease")
-				}
+				Err(e) if is_conflict(&e) => {}
+				Err(e) => panic!(
+					"queue lease timeout failed to transition an expired lease of queue {} partition {} item {}: {}",
+					queue.id.0, partition.0, candidate.row.0, e
+				),
 			}
 		}
 
@@ -280,7 +273,7 @@ impl QueueLeaseTimeoutTask {
 	}
 }
 
-impl LifecycleTask for QueueLeaseTimeoutTask {
+impl<E: LifecycleEngine> LifecycleTask for QueueLeaseTimeoutTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-lease-timeout"
 	}
@@ -300,11 +293,7 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 
 		let queues = match self.queues() {
 			Ok(queues) => queues,
-			Err(e) => {
-				warn!(error = %e, "queue lease timeout failed to list queues");
-				self.plane.record_reclamation(LifecycleClass::QueueLeaseTimeout, None, 0, 0);
-				return Progress::Exhausted;
-			}
+			Err(e) => panic!("queue lease timeout failed to list queues: {}", e),
 		};
 
 		let resume = self.cursor.take();
@@ -347,10 +336,10 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 					let candidates = match self.scan(queue.id, partition, after.as_ref(), remaining)
 					{
 						Ok(candidates) => candidates,
-						Err(e) => {
-							warn!(queue = queue.id.0, partition = partition.0, error = %e, "queue lease timeout failed to scan item state");
-							break;
-						}
+						Err(e) => panic!(
+							"queue lease timeout failed to scan item state of queue {} partition {}: {}",
+							queue.id.0, partition.0, e
+						),
 					};
 					if candidates.is_empty() {
 						break;

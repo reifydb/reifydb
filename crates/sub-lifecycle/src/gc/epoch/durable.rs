@@ -4,10 +4,7 @@
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	event::lifecycle::VersionEpochSampledEvent,
-	interface::{
-		WithEventBus,
-		catalog::config::{ConfigKey, GetConfig},
-	},
+	interface::catalog::config::{ConfigKey, GetConfig},
 	lifecycle::{class::LifecycleClass, gate::LifecycleStartupGate, progress::Progress, task::LifecycleTask},
 };
 use reifydb_engine::engine::StandardEngine;
@@ -17,9 +14,9 @@ use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},
 };
-use tracing::{debug, instrument, warn};
+use tracing::{debug, instrument};
 
-use crate::{gc::epoch::log::EpochLog, plane::horizon::history_horizon};
+use crate::{engine::LifecycleEngine, gc::epoch::log::EpochLog, plane::horizon::history_horizon};
 
 const PRUNE_BUDGET: usize = 1024;
 
@@ -49,16 +46,16 @@ pub fn hydrate_into(engine: &StandardEngine, horizon: Duration, epoch: &VersionE
 	Ok(samples.len())
 }
 
-pub struct EpochLogTask {
-	engine: StandardEngine,
+pub struct EpochLogTask<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	catalog: Catalog,
 	gate: LifecycleStartupGate,
-	log: EpochLog,
+	log: EpochLog<E>,
 	pruned_since_emit: Count,
 }
 
-impl EpochLogTask {
-	pub fn new(engine: StandardEngine, gate: LifecycleStartupGate) -> Self {
+impl<E: LifecycleEngine> EpochLogTask<E> {
+	pub fn new(engine: E, gate: LifecycleStartupGate) -> Self {
 		let catalog = engine.catalog();
 		Self {
 			log: EpochLog::new(engine.clone()),
@@ -86,10 +83,7 @@ impl EpochLogTask {
 	fn emit_sampled(&mut self) {
 		let durable_samples = match self.log.durable_count() {
 			Ok(count) => Count::new(count),
-			Err(e) => {
-				warn!(error = %e, "durable epoch sample count failed; skipping this emit");
-				return;
-			}
+			Err(e) => panic!("durable epoch sample count failed: {}", e),
 		};
 		self.engine.event_bus().emit(VersionEpochSampledEvent::new(durable_samples, self.pruned_since_emit));
 		self.pruned_since_emit = Count::ZERO;
@@ -126,7 +120,7 @@ impl EpochLogTask {
 	}
 }
 
-impl LifecycleTask for EpochLogTask {
+impl<E: LifecycleEngine> LifecycleTask for EpochLogTask<E> {
 	fn name(&self) -> &'static str {
 		"epoch-log"
 	}
@@ -153,19 +147,13 @@ impl LifecycleTask for EpochLogTask {
 
 		let persisted = match self.persist_sample(now) {
 			Ok(persisted) => persisted,
-			Err(e) => {
-				warn!(error = %e, "durable version-epoch sample failed; retrying next slice");
-				return Progress::Exhausted;
-			}
+			Err(e) => panic!("durable version-epoch sample failed: {}", e),
 		};
 
 		let progress = if self.gate.is_open() {
 			match self.prune(now) {
 				Ok(progress) => progress,
-				Err(e) => {
-					warn!(error = %e, "epoch sample pruning failed; retrying next slice");
-					Progress::Exhausted
-				}
+				Err(e) => panic!("epoch sample pruning failed: {}", e),
 			}
 		} else {
 			self.gate.record_skip();
