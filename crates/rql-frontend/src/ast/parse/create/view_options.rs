@@ -10,7 +10,7 @@ use crate::{
 	ast::{
 		ast::{
 			AstStatement,
-			create_object::{AstRowSettings, AstViewWithClause},
+			create_object::{AstPartitionColumn, AstRowSettings, AstViewWithClause},
 			create_view::{AstTimestampPrecision, AstViewStorageKind},
 		},
 		parse::{
@@ -113,7 +113,7 @@ impl<'bump> Parser<'bump> {
 			ViewStorageKindHint::Table => unreachable!(),
 			ViewStorageKindHint::RingBuffer => {
 				let mut capacity: Option<u64> = None;
-				let mut partition_by: Vec<String> = Vec::new();
+				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 				let mut eviction: Option<ParsedEviction<'bump>> = None;
 
 				loop {
@@ -185,7 +185,7 @@ impl<'bump> Parser<'bump> {
 			ViewStorageKindHint::Series => {
 				let mut key_column: Option<String> = None;
 				let mut precision: Option<AstTimestampPrecision> = None;
-				let mut partition_by: Vec<String> = Vec::new();
+				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 				let mut eviction: Option<ParsedEviction<'bump>> = None;
 
 				loop {

@@ -22,7 +22,7 @@ use reifydb_core::{
 		keyspace::ringbuffer::{RingbufferNextRow, RingbufferNextRowKey},
 		state::{GroupStateKey, group::GroupId},
 	},
-	partition::{ordered_by_index, partition_by_indices, partition_types, placement_of},
+	partition::{layout::PartitionLayout, ordered_by_index, placement_of},
 	state::typed::typed_key,
 };
 use reifydb_flow::{
@@ -39,9 +39,7 @@ use reifydb_flow::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
-	},
+	value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -62,8 +60,7 @@ pub struct SinkQueueViewOperator {
 	user_columns: Vec<Column>,
 	columns: Vec<Column>,
 	durable: bool,
-	partition_indices: Vec<usize>,
-	partition_types: Vec<ValueType>,
+	partition_layout: PartitionLayout,
 	ordered_by: Option<usize>,
 	verified_partitions: HashSet<Partition>,
 	runtime_context: RuntimeContext,
@@ -94,8 +91,7 @@ impl SinkQueueViewOperator {
 			operator,
 			storage: view.def().storage_id(),
 			view,
-			partition_indices: partition_by_indices(&queue),
-			partition_types: partition_types(&queue.columns, &queue.partition_by),
+			partition_layout: PartitionLayout::of(&queue.columns, &queue.partition_by),
 			ordered_by: ordered_by_index(&queue)?,
 			queue,
 			shape,
@@ -163,8 +159,8 @@ impl SinkQueueViewOperator {
 		let dict_encoded = dictionary_encode_view_columns(txn, &self.columns, &items.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&items.values);
 		let encoded = encode_rows(&self.shape, &self.columns, source, &items, None)?;
-		if !self.partition_indices.is_empty() {
-			let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
+		if !self.partition_layout.indices().is_empty() {
+			let partitions = partition_rows(txn, &self.partition_layout, source)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -184,7 +180,7 @@ impl SinkQueueViewOperator {
 				let placement = placement_of(
 					&self.shape,
 					EncodedQueueRow::view(row),
-					&self.partition_indices,
+					self.partition_layout.indices(),
 					self.ordered_by,
 				)?;
 				Ok(PendingQueueItem {

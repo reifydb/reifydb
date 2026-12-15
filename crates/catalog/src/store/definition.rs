@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::TimeSource, interface::catalog::series::SeriesEncoding};
+use reifydb_core::{
+	common::TimeSource,
+	interface::catalog::{partition::PartitionColumn, series::SeriesEncoding},
+};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 
 use crate::error::{CatalogError, CatalogObjectKind};
+
+const PARTITION_BY_FIELD: &str = "partition_by";
 
 fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason: &str) -> CatalogError {
 	CatalogError::InvalidDefinition {
@@ -29,6 +34,18 @@ pub(crate) fn reject_invalid_column_list(
 		return Err(invalid(kind, name, field, "must not contain a column name with ','").into());
 	}
 	Ok(())
+}
+
+pub(crate) fn reject_invalid_partition_by(
+	kind: CatalogObjectKind,
+	name: &Fragment,
+	partition_by: &[PartitionColumn],
+) -> Result<(), ValueError> {
+	let columns: Vec<String> = partition_by.iter().map(|column| column.name.clone()).collect();
+	if columns.iter().any(|column| column.contains(':')) {
+		return Err(invalid(kind, name, PARTITION_BY_FIELD, "must not contain a column name with ':'").into());
+	}
+	reject_invalid_column_list(kind, name, PARTITION_BY_FIELD, &columns)
 }
 
 pub(crate) fn reject_invalid_time(

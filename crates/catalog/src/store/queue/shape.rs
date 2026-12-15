@@ -2,9 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::{EncodedCatalogRow, EncodedCatalogRowBuilder};
-use reifydb_core::interface::catalog::queue::{QueueDeduplicate, QueueDispatch};
+use reifydb_core::interface::catalog::{
+	partition::{self, PartitionColumn},
+	queue::{QueueDeduplicate, QueueDispatch},
+};
 use reifydb_macro::catalog_shape;
-use reifydb_value::value::duration::Duration;
+use reifydb_value::{error::ValueError, value::duration::Duration};
 
 catalog_shape! {
 	pub(crate) queue {
@@ -44,11 +47,8 @@ pub(crate) fn encode_dispatch(row: &mut EncodedCatalogRowBuilder, dispatch: &Que
 	queue::set_ordered_by(row, dispatch.ordered_by().unwrap_or(""));
 }
 
-pub(crate) fn decode_partition_by(bytes: &EncodedCatalogRow) -> Vec<String> {
-	match queue::get_partition_by(bytes) {
-		"" => Vec::new(),
-		columns => columns.split(',').map(|column| column.to_string()).collect(),
-	}
+pub(crate) fn decode_partition_by(bytes: &EncodedCatalogRow) -> Result<Vec<PartitionColumn>, ValueError> {
+	partition::decode_partition_by(queue::get_partition_by(bytes))
 }
 
 pub(crate) fn decode_deduplicate(bytes: &EncodedCatalogRow) -> Option<QueueDeduplicate> {

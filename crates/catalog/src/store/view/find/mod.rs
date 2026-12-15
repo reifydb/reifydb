@@ -8,6 +8,7 @@ use reifydb_core::{
 			buffer::QueueId,
 			object::{NamespaceId, ViewId},
 		},
+		partition::{PartitionColumn, decode_partition_by},
 		series::SeriesKey,
 		view::{QueueView, RingBufferView, SeriesView, TableView, View, ViewKind, ViewStorageKind},
 	},
@@ -112,11 +113,7 @@ pub(crate) fn decode_view(
 	let storage_kind = view::get_storage_kind(bytes);
 	let sort = parse_view_sort(view::get_sort(bytes));
 	let partition_by_encoded = view::get_partition_by(bytes);
-	let partition_by: Vec<String> = if partition_by_encoded.is_empty() {
-		Vec::new()
-	} else {
-		partition_by_encoded.split(',').map(|s| s.to_string()).collect()
-	};
+	let partition_by: Vec<PartitionColumn> = decode_partition_by(partition_by_encoded)?;
 
 	Ok(match storage_kind {
 		x if x == ViewStorageKind::Table as u8 => View::Table(TableView {

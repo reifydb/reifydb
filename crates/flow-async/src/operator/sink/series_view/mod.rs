@@ -14,12 +14,15 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::{
-		catalog::{column::view_layout, flow::OperatorId, series::SeriesKey, storage::StorageId, view::View},
+		catalog::{
+			column::view_layout, flow::OperatorId, partition::PartitionColumn, series::SeriesKey,
+			storage::StorageId, view::View,
+		},
 		change::{Change, Diff},
 		flow::OperatorCapability,
 		resolved::view::ResolvedView,
 	},
-	partition::{partition_col_indices, partition_types},
+	partition::layout::PartitionLayout,
 	row::row_shape_from_columns,
 };
 use reifydb_flow::{
@@ -40,7 +43,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -53,8 +56,7 @@ pub struct SinkSeriesViewOperator {
 	shape: RowShape,
 	storage: StorageId,
 	key: SeriesKey,
-	partition_indices: Vec<usize>,
-	partition_types: Vec<ValueType>,
+	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
 	row_ttl: Option<RowTtl>,
 	runtime_context: RuntimeContext,
@@ -66,11 +68,10 @@ impl SinkSeriesViewOperator {
 		operator: OperatorId,
 		view: ResolvedView,
 		key: SeriesKey,
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 		runtime_context: RuntimeContext,
 	) -> Self {
-		let partition_indices = partition_col_indices(view.def().columns(), &partition_by);
-		let partition_types = partition_types(view.def().columns(), &partition_by);
+		let partition_layout = PartitionLayout::of(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
 		let shape = row_shape_from_columns(RowFamily::Series, view.def().columns());
 		Self {
@@ -79,8 +80,7 @@ impl SinkSeriesViewOperator {
 			shape,
 			storage,
 			key,
-			partition_indices,
-			partition_types,
+			partition_layout,
 			verified_partitions: HashSet::new(),
 			row_ttl: None,
 			runtime_context,
@@ -100,7 +100,7 @@ impl SinkSeriesViewOperator {
 
 	#[inline]
 	fn is_partitioned(&self) -> bool {
-		!self.partition_indices.is_empty()
+		!self.partition_layout.indices().is_empty()
 	}
 
 	#[inline]
@@ -171,7 +171,7 @@ impl SinkSeriesViewOperator {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
+		let partitions = partition_rows(txn, &self.partition_layout, source)?;
 		resolve_partitions_flow(txn, object_id.into(), &partitions.distinct, &mut self.verified_partitions)?;
 		Ok(Some(partitions.rows))
 	}
@@ -341,7 +341,7 @@ impl SinkSeriesViewOperator {
 			dictionary_lookup_partition_columns(
 				txn,
 				view.columns(),
-				&self.partition_indices,
+				self.partition_layout.indices(),
 				&rows_pre.values,
 			)?
 		} else {
@@ -360,8 +360,8 @@ impl SinkSeriesViewOperator {
 		let pre_series_keys = self.checked_series_keys(&pre_series_keys)?;
 		let post_series_keys = self.checked_series_keys(&post_series_keys)?;
 		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(&self.partition_indices, &self.partition_types, source_pre)?;
-			let post = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
+			let pre = partition_rows(txn, &self.partition_layout, source_pre)?;
+			let post = partition_rows(txn, &self.partition_layout, source_post)?;
 			resolve_partitions_flow(txn, object_id.into(), &post.distinct, &mut self.verified_partitions)?;
 			Some((pre.rows, post.rows))
 		} else {
@@ -452,7 +452,7 @@ impl SinkSeriesViewOperator {
 		let row_numbers = rows.row_numbers()?;
 		let series_keys = self.series_keys(view, layout, &rows);
 		let partitions = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
+			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
 		} else {
 			None
 		};

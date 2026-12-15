@@ -9,6 +9,7 @@ use crate::{
 		column::Column,
 		id::object::{NamespaceId, TableId},
 		key::PrimaryKey,
+		partition::PartitionColumn,
 	},
 };
 
@@ -19,7 +20,7 @@ pub struct Table {
 	pub name: String,
 	pub columns: Vec<Column>,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 }
 

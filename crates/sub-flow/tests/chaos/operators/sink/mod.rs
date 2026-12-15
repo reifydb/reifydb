@@ -38,6 +38,7 @@ use reifydb_core::{
 				object::{NamespaceId, ViewId},
 			},
 			namespace::Namespace,
+			partition::PartitionColumn,
 			series::SeriesKey,
 			storage::StorageId,
 			view::{RingBufferView, SeriesView, TableView, View, ViewKind},
@@ -117,10 +118,10 @@ pub enum Layout {
 }
 
 impl Layout {
-	fn partition_by(self) -> Vec<String> {
+	fn partition_by(self) -> Vec<PartitionColumn> {
 		match self {
 			Layout::Unpartitioned => vec![],
-			Layout::Partitioned => vec![GROUP_COLUMN.to_string()],
+			Layout::Partitioned => vec![PartitionColumn::stored(GROUP_COLUMN)],
 		}
 	}
 }

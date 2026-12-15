@@ -17,6 +17,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::OperatorId,
+			partition::PartitionColumn,
 			ringbuffer::{RingBufferMetadata, decode_ringbuffer_metadata, encode_ringbuffer_metadata},
 			storage::StorageId,
 			view::View,
@@ -35,7 +36,7 @@ use reifydb_core::{
 		ringbuffer::RingBufferMetadataKey,
 		typed::direction::Asc,
 	},
-	partition::{partition_col_indices, partition_types},
+	partition::layout::PartitionLayout,
 	ring::{Evicted, MetadataWrite, Ring},
 	row::row_shape_from_columns,
 	state::typed::typed_key,
@@ -49,7 +50,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{partition::Partition, row_number::RowNumber, value_type::ValueType},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
@@ -73,8 +74,7 @@ pub struct SinkRingBufferViewOperator {
 	storage: StorageId,
 	capacity: u64,
 	row_ttl: Option<RowTtl>,
-	partition_indices: Vec<usize>,
-	partition_types: Vec<ValueType>,
+	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -93,11 +93,10 @@ impl SinkRingBufferViewOperator {
 		operator: OperatorId,
 		view: ResolvedView,
 		capacity: u64,
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 		runtime_context: RuntimeContext,
 	) -> Self {
-		let partition_indices = partition_col_indices(view.def().columns(), &partition_by);
-		let partition_types = partition_types(view.def().columns(), &partition_by);
+		let partition_layout = PartitionLayout::of(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
 		let shape = row_shape_from_columns(RowFamily::RingBuffer, view.def().columns());
 		let View::RingBuffer(_) = view.def() else {
@@ -113,8 +112,7 @@ impl SinkRingBufferViewOperator {
 			storage,
 			capacity,
 			row_ttl: None,
-			partition_indices,
-			partition_types,
+			partition_layout,
 			verified_partitions: HashSet::new(),
 			runtime_context,
 			input_layout: None,
@@ -133,7 +131,7 @@ impl SinkRingBufferViewOperator {
 
 	#[inline]
 	fn is_partitioned(&self) -> bool {
-		!self.partition_indices.is_empty()
+		!self.partition_layout.indices().is_empty()
 	}
 
 	#[inline]

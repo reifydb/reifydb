@@ -29,7 +29,7 @@ use smallvec::smallvec;
 use crate::{
 	lift::lifted_rows,
 	transaction::operation::{
-		ringbuffer::{moved_partitions, ringbuffer_key},
+		ringbuffer::{ringbuffer_key, stored_partitions},
 		storage::DmlTransaction,
 		table::TableDml,
 	},
@@ -81,11 +81,12 @@ impl RingWrite<'_> {
 		if hooks.is_empty() {
 			return Ok(rows.to_vec());
 		}
+		let stored = stored_partitions(self.ringbuffer, self.shape, rows)?;
 		let mut builders: Vec<_> =
 			rows.iter().map(|bytes| EncodedRingBufferRow::from(bytes.clone()).thaw()).collect();
 		RingBufferRowInterceptor::pre_insert(transaction, self.ringbuffer, &mut builders)?;
 		let written: Vec<EncodedBytes> = builders.into_iter().map(|builder| builder.freeze_bytes()).collect();
-		if moved_partitions(self.ringbuffer, self.shape, self.partitions, &written)? {
+		if stored_partitions(self.ringbuffer, self.shape, &written)? != stored {
 			return Err(PartitionError::PartitionColumnChangedByHook {
 				object: ObjectId::ringbuffer(self.ringbuffer.id),
 			}
@@ -212,11 +213,12 @@ impl RingUpdate<'_> {
 		if hooks.is_empty() {
 			return Ok(rows.to_vec());
 		}
+		let stored = stored_partitions(self.ringbuffer, self.shape, rows)?;
 		let mut builders: Vec<_> =
 			rows.iter().map(|bytes| EncodedRingBufferRow::from(bytes.clone()).thaw()).collect();
 		RingBufferRowInterceptor::pre_update(transaction, self.ringbuffer, self.ids, &mut builders)?;
 		let posts: Vec<EncodedBytes> = builders.into_iter().map(|builder| builder.freeze_bytes()).collect();
-		if moved_partitions(self.ringbuffer, self.shape, self.partitions, &posts)? {
+		if stored_partitions(self.ringbuffer, self.shape, &posts)? != stored {
 			return Err(PartitionError::ImmutablePartitionColumn {
 				object: ObjectId::ringbuffer(self.ringbuffer.id),
 			}

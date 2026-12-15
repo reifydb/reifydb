@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::{id::buffer::RingBufferId, ringbuffer::RingBufferMetadata},
+	interface::catalog::{id::buffer::RingBufferId, partition::PartitionColumn, ringbuffer::RingBufferMetadata},
 	key::ringbuffer::RingBufferMetadataKey,
 	partition::partition_of_exact_values,
 };
@@ -104,7 +104,7 @@ fn test_drop_ringbuffer_removes_all_partition_metadata() {
 				dictionary_id: None,
 			}],
 			capacity: 10,
-			partition_by: vec!["region".to_string()],
+			partition_by: vec![PartitionColumn::stored("region")],
 			time: TimeSource::Processing,
 		},
 	)

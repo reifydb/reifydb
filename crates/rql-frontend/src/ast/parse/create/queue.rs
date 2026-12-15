@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
 
 use crate::{
 	ast::{
 		ast::{
 			create::AstCreate,
 			create_object::{
-				AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueFifo,
-				AstQueueRetry, AstTimeDeclaration,
+				AstCreateQueue, AstPartitionColumn, AstPartitionForm, AstQueueDeduplicate,
+				AstQueueDispatch, AstQueueDone, AstQueueFifo, AstQueueRetry, AstTimeDeclaration,
 			},
 		},
 		identifier::MaybeQualifiedQueueIdentifier,
 		parse::{
 			Parser,
 			create::{
-				QUEUE_DEDUPLICATE_KEYS, QUEUE_DONE_KEYS, QUEUE_FIFO_KEYS, QUEUE_OPTION_KEYS,
-				QUEUE_RETRY_KEYS, TIME_VALUES, duplicate_queue_dispatch, missing_queue_dispatch,
-				unexpected_queue_option,
+				PARTITION_KEY_FORMS, QUEUE_DEDUPLICATE_KEYS, QUEUE_DONE_KEYS, QUEUE_FIFO_KEYS,
+				QUEUE_OPTION_KEYS, QUEUE_RETRY_KEYS, TIME_VALUES, duplicate_queue_dispatch,
+				missing_queue_dispatch, unexpected_queue_option,
 			},
 		},
 	},
@@ -37,7 +40,7 @@ impl<'bump> Parser<'bump> {
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 		let columns = self.parse_columns()?;
 
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut dispatch = None;
 		let mut deduplicate = None;
 		let mut done = None;
@@ -338,8 +341,8 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	pub(crate) fn parse_partition_config(&mut self) -> Result<Vec<String>, ValueError> {
-		let mut partition_by: Vec<String> = Vec::new();
+	pub(crate) fn parse_partition_config(&mut self) -> Result<Vec<AstPartitionColumn>, ValueError> {
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		self.consume_operator(Operator::OpenCurly)?;
 		loop {
 			self.skip_new_line()?;
@@ -358,8 +361,7 @@ impl<'bump> Parser<'bump> {
 						if self.current()?.is_operator(Operator::CloseCurly) {
 							break;
 						}
-						let col = self.consume_identifier()?;
-						partition_by.push(col.fragment.text().to_string());
+						partition_by.push(self.parse_partition_column()?);
 						if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 							break;
 						}
@@ -395,4 +397,59 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 		Ok(partition_by)
 	}
+
+	fn parse_partition_column(&mut self) -> Result<AstPartitionColumn, ValueError> {
+		let mut path = vec![self.consume_identifier()?];
+		while self.consume_if(TokenKind::Operator(Operator::DoubleColon))?.is_some() {
+			path.push(self.consume_identifier()?);
+		}
+		let texts: Vec<&str> = path.iter().map(|token| token.fragment.text()).collect();
+		if self.consume_if(TokenKind::Operator(Operator::OpenParen))?.is_none() {
+			if let [name] = texts.as_slice() {
+				if self.current()?.is_operator(Operator::Colon) {
+					return Err(old_partition_marker(self.current()?, name));
+				}
+				return Ok(AstPartitionColumn {
+					name: name.to_string(),
+					form: AstPartitionForm::Bare,
+				});
+			}
+			return Err(unknown_partition_function(&path));
+		}
+		let form = match texts.as_slice() {
+			["dictionary", "id"] => AstPartitionForm::Id,
+			["dictionary", "value"] => AstPartitionForm::Value,
+			_ => return Err(unknown_partition_function(&path)),
+		};
+		let name = self.consume_identifier()?.fragment.text().to_string();
+		self.consume_operator(Operator::CloseParen)?;
+		Ok(AstPartitionColumn {
+			name,
+			form,
+		})
+	}
+}
+
+fn unknown_partition_function(path: &[Token<'_>]) -> ValueError {
+	let fragment = Fragment::merge_all(path.iter().map(|token| token.fragment.to_owned()));
+	ValueError::from(TypeError::Ast {
+		kind: AstErrorKind::UnexpectedToken {
+			expected: PARTITION_KEY_FORMS.to_string(),
+		},
+		message: format!("expected {} in a partition, found `{}`", PARTITION_KEY_FORMS, fragment.text()),
+		fragment,
+	})
+}
+
+fn old_partition_marker(colon: Token<'_>, name: &str) -> ValueError {
+	ValueError::from(TypeError::Ast {
+		kind: AstErrorKind::UnexpectedToken {
+			expected: "',' or '}'".to_string(),
+		},
+		message: format!(
+			"unexpected `:` after partition column `{}`: key a dictionary column with dictionary::id({}) or dictionary::value({})",
+			name, name, name
+		),
+		fragment: colon.fragment.to_owned(),
+	})
 }

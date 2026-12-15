@@ -6,6 +6,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::{buffer::RingBufferId, column::ColumnId, object::NamespaceId},
+		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		ringbuffer::{RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
 	},
@@ -25,7 +26,7 @@ use crate::{
 	error::{CatalogError, CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_column_list, reject_invalid_time},
+		definition::{reject_invalid_partition_by, reject_invalid_time},
 		ringbuffer::shape::{ringbuffer, ringbuffer_namespace},
 		sequence::system::SystemSequence,
 	},
@@ -47,7 +48,7 @@ pub struct RingBufferToCreate {
 	pub namespace: NamespaceId,
 	pub columns: Vec<RingBufferColumnToCreate>,
 	pub capacity: u64,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 }
 
@@ -81,12 +82,7 @@ impl CatalogStore {
 	}
 
 	fn validate_ringbuffer(to_create: &RingBufferToCreate) -> Result<(), ValueError> {
-		reject_invalid_column_list(
-			CatalogObjectKind::RingBuffer,
-			&to_create.name,
-			"partition_by",
-			&to_create.partition_by,
-		)?;
+		reject_invalid_partition_by(CatalogObjectKind::RingBuffer, &to_create.name, &to_create.partition_by)?;
 		reject_invalid_time(CatalogObjectKind::RingBuffer, &to_create.name, &to_create.time)
 	}
 
@@ -140,7 +136,7 @@ impl CatalogStore {
 		ringbuffer::set_capacity(&mut row, to_create.capacity);
 
 		ringbuffer::set_primary_key(&mut row, 0u64);
-		ringbuffer::set_partition_by(&mut row, to_create.partition_by.join(","));
+		ringbuffer::set_partition_by(&mut row, encode_partition_by(&to_create.partition_by));
 
 		write_time_source(
 			&ringbuffer::SHAPE,

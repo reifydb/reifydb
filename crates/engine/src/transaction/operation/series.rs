@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	series::EncodedSeriesRowBuilder,
@@ -14,7 +15,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	key::any::TaggedKey,
-	partition::{PartitionError, partitions_of_rows},
+	partition::{PartitionError, layout::PartitionLayout, stored_partitions_of_rows},
 };
 use reifydb_flow::writer::series::SeriesWriter;
 use reifydb_transaction::{
@@ -27,7 +28,7 @@ use reifydb_value::{
 };
 use smallvec::smallvec;
 
-use crate::{error::EngineError, transaction::operation::storage::DmlTransaction};
+use crate::{error::EngineError, partition::key_partitions, transaction::operation::storage::DmlTransaction};
 
 pub(crate) struct SeriesRows<'a> {
 	pub keys: Vec<TaggedKey>,
@@ -47,15 +48,24 @@ impl SeriesRows<'_> {
 			return Ok(());
 		}
 		let key_cells = series_key_cells(shape, &self.rows);
+		let stored = stored_series_partitions(series, shape, &self.frozen_rows())?;
 		SeriesRowInterceptor::pre_insert(transaction, series, &mut self.rows)?;
-		self.refuse_moved_partitions(series, shape)?;
+		self.refuse_moved_partitions(series, shape, &stored)?;
 		let hooked_cells = series_key_cells(shape, &self.rows);
 		refuse_changed_keys(series, &key_cells, &hooked_cells)
 	}
 
-	fn refuse_moved_partitions(&self, series: &Series, shape: &RowShape) -> Result<(), ValueError> {
-		let written: Vec<EncodedBytes> = self.rows.iter().map(|row| row.clone().freeze_bytes()).collect();
-		if moved_series_partitions(series, shape, self.partitions, &written)? {
+	fn frozen_rows(&self) -> Vec<EncodedBytes> {
+		self.rows.iter().map(|row| row.clone().freeze_bytes()).collect()
+	}
+
+	fn refuse_moved_partitions(
+		&self,
+		series: &Series,
+		shape: &RowShape,
+		stored: &[Partition],
+	) -> Result<(), ValueError> {
+		if stored_series_partitions(series, shape, &self.frozen_rows())? != stored {
 			return Err(PartitionError::PartitionColumnChangedByHook {
 				object: ObjectId::series(series.id),
 			}
@@ -115,29 +125,38 @@ fn series_partition_indices(series: &Series) -> Vec<usize> {
 	let key_column = series.key.column();
 	series.partition_by
 		.iter()
-		.map(|name| {
-			if name == key_column {
+		.map(|declared| {
+			if declared.name == key_column {
 				0
 			} else {
 				1 + series
 					.data_columns()
-					.position(|c| c.name == *name)
+					.position(|c| c.name == declared.name)
 					.expect("partition column must exist (validated during planning)")
 			}
 		})
 		.collect()
 }
 
-pub(crate) fn moved_series_partitions(
+fn stored_series_partitions(
 	series: &Series,
 	shape: &RowShape,
-	partitions: &[Partition],
 	rows: &[EncodedBytes],
-) -> Result<bool, ValueError> {
-	if series.partition_by.is_empty() {
-		return Ok(false);
-	}
-	Ok(partitions_of_rows(shape, &series_partition_indices(series), rows)? != partitions)
+) -> Result<Vec<Partition>, ValueError> {
+	stored_partitions_of_rows(shape, &series_partition_indices(series), rows)
+}
+
+pub(crate) fn series_partitions_of_rows(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	series: &Series,
+	shape: &RowShape,
+	rows: &[EncodedBytes],
+) -> Result<Vec<Partition>, ValueError> {
+	let layout = PartitionLayout::of(&series.columns, &series.partition_by);
+	let indices = series_partition_indices(series);
+	let keys = rows.iter().map(|row| indices.iter().map(|&index| shape.get_value(row, index)).collect()).collect();
+	Ok(key_partitions(catalog, txn, &layout, keys)?.rows)
 }
 
 pub(crate) fn emit_series_remove_change(txn: &mut Transaction<'_>, series: &Series, pre: Vec<Row>) {

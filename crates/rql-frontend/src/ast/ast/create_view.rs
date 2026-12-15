@@ -8,7 +8,9 @@ use crate::{
 		ast::{
 			AstStatement,
 			column::AstColumnToCreate,
-			create_object::{AstQueueDispatch, AstQueueDone, AstQueueRetry, AstRowSettings},
+			create_object::{
+				AstPartitionColumn, AstQueueDispatch, AstQueueDone, AstQueueRetry, AstRowSettings,
+			},
 			query::AstOperatorWithEntry,
 		},
 		identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
@@ -25,19 +27,19 @@ pub struct AstSubQuery<'bump> {
 #[derive(Debug)]
 pub enum AstViewStorageKind {
 	Table {
-		partition_by: Vec<String>,
+		partition_by: Vec<AstPartitionColumn>,
 	},
 	RingBuffer {
 		capacity: u64,
-		partition_by: Vec<String>,
+		partition_by: Vec<AstPartitionColumn>,
 	},
 	Series {
 		key_column: String,
 		precision: Option<AstTimestampPrecision>,
-		partition_by: Vec<String>,
+		partition_by: Vec<AstPartitionColumn>,
 	},
 	Queue {
-		partition_by: Vec<String>,
+		partition_by: Vec<AstPartitionColumn>,
 		dispatch: QueueDispatch,
 		done: QueueDone,
 		retry: QueueRetry,
@@ -53,7 +55,7 @@ pub struct AstQueueViewOptions<'bump> {
 
 #[derive(Debug, Default)]
 pub struct AstQueueOptions<'bump> {
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 	pub dispatch: Option<AstQueueDispatch<'bump>>,
 	pub done: Option<AstQueueDone<'bump>>,
 	pub retry: Option<AstQueueRetry<'bump>>,

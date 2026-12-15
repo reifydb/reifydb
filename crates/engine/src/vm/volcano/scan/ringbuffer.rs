@@ -16,7 +16,6 @@ use reifydb_core::{
 		bound::TaggedKeyBoundRange,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
-	partition::partition_col_indices,
 };
 use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
@@ -130,7 +129,7 @@ pub struct RingBufferScan {
 
 fn ring_system_columns(ringbuffer: &ResolvedRingBuffer) -> Vec<SystemColumn> {
 	let def = ringbuffer.def();
-	let partitioned = !partition_col_indices(ringbuffer.columns(), &def.partition_by).is_empty();
+	let partitioned = !def.partition_by.is_empty();
 	source_system_columns(partitioned, def.time != TimeSource::None, false, true)
 }
 

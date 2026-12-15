@@ -14,6 +14,7 @@ use reifydb_core::{
 				object::{NamespaceId, ViewId},
 			},
 			namespace::Namespace,
+			partition::PartitionColumn,
 			queue::{QueueDispatch, QueueDone, QueueRetry},
 			view::{QueueView, ViewKind},
 		},
@@ -58,7 +59,7 @@ fn column(index: u8, name: &str, ty: ValueType) -> Column {
 
 #[derive(Default)]
 struct Options {
-	partition_by: Vec<String>,
+	partition_by: Vec<PartitionColumn>,
 	ordered_by: Option<String>,
 	durable: bool,
 }
@@ -282,7 +283,7 @@ fn the_placement_comes_from_the_row_in_the_item_so_a_moved_value_lands_in_the_ne
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let mut sink = sink(Options {
-		partition_by: vec!["tenant".to_string()],
+		partition_by: vec![PartitionColumn::stored("tenant")],
 		ordered_by: Some("tenant".to_string()),
 		..Options::default()
 	});
@@ -304,7 +305,7 @@ fn the_placement_comes_from_the_row_in_the_item_so_a_moved_value_lands_in_the_ne
 			placement_of(
 				&sink.shape,
 				EncodedQueueRow::view(&item.encoded),
-				&sink.partition_indices,
+				sink.partition_layout.indices(),
 				sink.ordered_by
 			)
 			.unwrap(),

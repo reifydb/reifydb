@@ -3,7 +3,7 @@
 
 pub(crate) mod cast;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
@@ -13,9 +13,9 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
-	interface::catalog::{column::Column, object::ObjectId, series::SeriesKey},
+	interface::catalog::{column::Column, object::ObjectId, partition::PartitionColumn, series::SeriesKey},
 	internal_error,
-	partition::{BatchPartitions, partition_col_indices, partition_of_values, partition_types},
+	partition::{BatchPartitions, layout::PartitionLayout},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -24,7 +24,6 @@ use reifydb_value::{
 		Value,
 		constraint::Constraint,
 		dictionary::DictionaryId,
-		partition::Partition,
 		sumtype::SumTypeId,
 		value_type::{
 			interned::{TypeEntry, TypeRef},
@@ -34,7 +33,10 @@ use reifydb_value::{
 };
 
 use super::coerce::InputFragments;
-use crate::{transaction::operation::dictionary::DictionaryOperations, vm::volcano::query::QueryContext};
+use crate::{
+	partition::key_partitions, transaction::operation::dictionary::DictionaryOperations,
+	vm::volcano::query::QueryContext,
+};
 
 pub(crate) struct ColumnPipeline<'a> {
 	pub(crate) columns: &'a [Column],
@@ -206,26 +208,17 @@ pub(crate) fn intern_dictionary_columns(
 }
 
 pub(crate) fn row_partitions<'r>(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
 	columns: &[Column],
-	partition_by: &[String],
+	partition_by: &[PartitionColumn],
 	rows: impl IntoIterator<Item = &'r [Value]>,
 ) -> Result<BatchPartitions, ValueError> {
-	let indices = partition_col_indices(columns, partition_by);
-	if indices.is_empty() {
+	let layout = PartitionLayout::of(columns, partition_by);
+	if layout.is_empty() {
 		return Ok(BatchPartitions::default());
 	}
-	let types = partition_types(columns, partition_by);
-	let mut seen: HashSet<Partition> = HashSet::new();
-	let mut partitions = BatchPartitions::default();
-	for row in rows {
-		let values: Vec<Value> = indices.iter().map(|&index| row[index].clone()).collect();
-		let partition = partition_of_values(&values, &types)?;
-		if seen.insert(partition.clone()) {
-			partitions.distinct.push(partition.clone());
-		}
-		partitions.rows.push(partition);
-	}
-	Ok(partitions)
+	key_partitions(catalog, txn, &layout, layout.keys_of(rows))
 }
 
 #[cfg(test)]

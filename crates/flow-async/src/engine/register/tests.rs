@@ -244,7 +244,7 @@ fn a_lookup_whose_text_left_key_meets_a_dictionary_partition_column_registers() 
 	engine.admin("CREATE DICTIONARY s::syms FOR utf8 AS uint16");
 	engine.admin("CREATE TABLE s::l { mint: utf8, a: int32 }");
 	engine.admin(
-		"CREATE TABLE s::r { mint: utf8 with { dictionary: s::syms }, b: int32 } WITH { partition: { by: { mint } } }",
+		"CREATE TABLE s::r { mint: utf8 with { dictionary: s::syms }, b: int32 } WITH { partition: { by: { dictionary::id(mint) } } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -263,7 +263,7 @@ fn a_lookup_whose_text_left_key_meets_a_dictionary_ringbuffer_partition_column_r
 	engine.admin("CREATE DICTIONARY s::keys FOR utf8 AS uint32");
 	engine.admin("CREATE TABLE s::l { pool: utf8, a: int32 }");
 	engine.admin(
-		"CREATE RINGBUFFER s::info { pool: utf8 with { dictionary: s::keys }, b: int32 } WITH { capacity: 1, partition: { by: { pool } } }",
+		"CREATE RINGBUFFER s::info { pool: utf8 with { dictionary: s::keys }, b: int32 } WITH { capacity: 1, partition: { by: { dictionary::id(pool) } } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");

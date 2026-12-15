@@ -17,12 +17,13 @@ use reifydb_core::{
 				object::{NamespaceId, ViewId},
 			},
 			object::ObjectId,
+			partition::PartitionColumn,
 			view::{TableView, View, ViewKind, ViewSortKey},
 		},
 		change::{Change, Diff},
 	},
 	key::{partition::PartitionKey, sort_run::SortRun},
-	partition::partition_of,
+	partition::layout::PartitionLayout,
 	row::row_shape_from_columns,
 	sort::SortDirection,
 };
@@ -92,7 +93,7 @@ fn view(symbol: Column, sort: Vec<ViewSortKey>, partition_by: &[&str]) -> View {
 		kind: ViewKind::Transactional,
 		columns: vec![symbol, column(1, "qty", TypeConstraint::of(ValueType::Int64), None)],
 		primary_key: None,
-		partition_by: partition_by.iter().map(|name| name.to_string()).collect(),
+		partition_by: partition_by.iter().map(|name| PartitionColumn::stored(*name)).collect(),
 		sort,
 	})
 }
@@ -325,8 +326,12 @@ fn a_partitioned_view_stores_rows_under_their_partition_key_and_registers_the_pa
 	let view = view(plain_symbol(), Vec::new(), &["sym"]);
 	let storage = view.storage_id();
 	let rows = inserted(&[(1, "sol", 10), (2, "eth", 20)]);
-	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]).unwrap();
-	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]).unwrap();
+	let sol = PartitionLayout::of(view.columns(), view.partition_by())
+		.partition_of_constants(&[utf8("sol")])
+		.unwrap();
+	let eth = PartitionLayout::of(view.columns(), view.partition_by())
+		.partition_of_constants(&[utf8("eth")])
+		.unwrap();
 
 	sink(&view).apply(&mut txn, &positions_layout(), change(vec![Diff::insert(rows.clone())])).unwrap();
 
@@ -345,8 +350,12 @@ fn an_update_that_changes_a_rows_partition_moves_the_row_to_the_new_partition() 
 	let mut txn = TestingTx::default();
 	let view = view(plain_symbol(), Vec::new(), &["sym"]);
 	let storage = view.storage_id();
-	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]).unwrap();
-	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]).unwrap();
+	let sol = PartitionLayout::of(view.columns(), view.partition_by())
+		.partition_of_constants(&[utf8("sol")])
+		.unwrap();
+	let eth = PartitionLayout::of(view.columns(), view.partition_by())
+		.partition_of_constants(&[utf8("eth")])
+		.unwrap();
 	let mut sink = sink(&view);
 	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::insert(inserted(&[(1, "sol", 10)]))])).unwrap();
 

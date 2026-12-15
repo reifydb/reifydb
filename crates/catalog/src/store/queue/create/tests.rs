@@ -5,6 +5,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		id::object::NamespaceId,
+		partition::PartitionColumn,
 		queue::{Queue, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts},
 	},
 };
@@ -32,7 +33,7 @@ fn queue_to_create(name: &str) -> QueueToCreate {
 			auto_increment: false,
 			dictionary_id: None,
 		}],
-		partition_by: vec!["payload".to_string()],
+		partition_by: vec![PartitionColumn::stored("payload")],
 		dispatch: QueueDispatch::Fifo {
 			ordered_by: Some("payload".to_string()),
 		},
@@ -60,7 +61,7 @@ fn test_create_queue_round_trips_every_option() {
 
 	assert_eq!(created.name, "jobs");
 	assert_eq!(created.namespace, namespace.id());
-	assert_eq!(created.partition_by, vec!["payload".to_string()]);
+	assert_eq!(created.partition_by, vec![PartitionColumn::stored("payload")]);
 	assert_eq!(created.ordered_by(), Some("payload"));
 	assert_eq!(created.done.ttl, Some(Duration::from_seconds_const(604800)));
 	assert_eq!(created.retry.attempts, 9);

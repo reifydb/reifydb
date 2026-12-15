@@ -199,7 +199,7 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8 WITH { dictionary: app::keys }, p: int64 }");
 	db.admin("CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8 WITH { dictionary: app::keys }, p: int64 } \
-		 WITH { capacity: 1, partition: { by: { k } } } AS { FROM app::price }");
+		 WITH { capacity: 1, partition: { by: { dictionary::id(k) } } } AS { FROM app::price }");
 	db.admin("CREATE DEFERRED VIEW app::joined { k: utf8, rk: Option(utf8), p: Option(int64) } AS { \
 		 FROM app::bar LEFT JOIN { FROM app::current } AS c USING (k, c.k) WITH { latest: true } \
 		 MAP { k: k, rk: c_k, p: c_p } }");

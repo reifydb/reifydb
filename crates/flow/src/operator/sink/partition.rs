@@ -6,35 +6,26 @@ use std::{collections::HashSet, slice};
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	key::partition::PartitionKey,
-	partition::{BatchPartitions, partition_exists_row, partition_of_values},
+	partition::{BatchPartitions, layout::PartitionLayout, partition_exists_row},
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, value_type::ValueType},
+	value::{Value, partition::Partition},
 };
 
-use crate::txn::{FlowBatch, FlowGet};
+use crate::{
+	operator::source::ResolvedIds,
+	txn::{FlowBatch, FlowGet, Resolve},
+};
 
 const VERIFIED_PARTITIONS_CAPACITY: usize = 65_536;
 
-pub fn partition_rows(
-	indices: &[usize],
-	types: &[ValueType],
+pub fn partition_rows<T: Resolve + ?Sized>(
+	txn: &mut T,
+	layout: &PartitionLayout,
 	values: &[Vec<Value>],
 ) -> Result<BatchPartitions, ValueError> {
-	let mut seen: HashSet<Partition> = HashSet::new();
-	let mut partitions = BatchPartitions::default();
-	let mut keys: Vec<Value> = Vec::with_capacity(indices.len());
-	for row in values {
-		keys.clear();
-		keys.extend(indices.iter().map(|&index| row[index].clone()));
-		let partition = partition_of_values(&keys, types)?;
-		if seen.insert(partition.clone()) {
-			partitions.distinct.push(partition.clone());
-		}
-		partitions.rows.push(partition);
-	}
-	Ok(partitions)
+	layout.partitions(&mut ResolvedIds(txn), layout.keys_of(values.iter().map(Vec::as_slice)))
 }
 
 pub fn resolve_partitions_flow<T: FlowGet + FlowBatch + ?Sized>(

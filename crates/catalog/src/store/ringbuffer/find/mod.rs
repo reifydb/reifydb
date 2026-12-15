@@ -5,6 +5,7 @@ use reifydb_codec::row::{catalog::EncodedCatalogRow, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
 		id::{buffer::RingBufferId, object::NamespaceId},
+		partition::decode_partition_by,
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, decode_ringbuffer_metadata},
 		storage::StorageId,
 	},
@@ -41,11 +42,7 @@ impl CatalogStore {
 		let capacity = ringbuffer::get_capacity(&bytes);
 
 		let partition_by_str = ringbuffer::get_partition_by(&bytes);
-		let partition_by = if partition_by_str.is_empty() {
-			vec![]
-		} else {
-			partition_by_str.split(',').map(|s| s.to_string()).collect()
-		};
+		let partition_by = decode_partition_by(partition_by_str)?;
 		Ok(Some(RingBuffer {
 			id,
 			namespace,

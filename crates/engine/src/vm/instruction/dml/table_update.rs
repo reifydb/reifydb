@@ -279,7 +279,14 @@ fn run_table_update(
 	intern_dictionary_columns(&exec.services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
 	let now = exec.services.runtime_context.clock.now();
 	let times = RowTime::new(&target.table.name, &target.table.time, shape);
-	let new_partitions = row_partitions(&target.table.columns, &target.table.partition_by, cast.rows())?.rows;
+	let new_partitions = row_partitions(
+		&exec.services.catalog,
+		txn,
+		&target.table.columns,
+		&target.table.partition_by,
+		cast.rows(),
+	)?
+	.rows;
 
 	let pk_def = primary_key::get_primary_key(&exec.services.catalog, txn, target.table)?;
 	let mut encoder: Option<PrimaryKeyEncoder> = None;

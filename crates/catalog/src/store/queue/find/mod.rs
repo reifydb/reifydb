@@ -43,7 +43,7 @@ impl CatalogStore {
 			namespace,
 			name,
 			columns: Self::list_columns(rx, id)?,
-			partition_by: decode_partition_by(&bytes),
+			partition_by: decode_partition_by(&bytes)?,
 			dispatch: decode_dispatch(&bytes),
 			done,
 			retry,

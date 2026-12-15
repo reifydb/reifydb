@@ -10,7 +10,7 @@ use crate::{
 	ast::{
 		ast::{
 			create::AstCreate,
-			create_object::{AstCreateRingBuffer, AstCreateTable, AstTimeDeclaration},
+			create_object::{AstCreateRingBuffer, AstCreateTable, AstPartitionColumn, AstTimeDeclaration},
 		},
 		identifier::{MaybeQualifiedRingBufferIdentifier, MaybeQualifiedTableIdentifier},
 		parse::{
@@ -44,7 +44,7 @@ impl<'bump> Parser<'bump> {
 		let table = MaybeQualifiedTableIdentifier::new(name).with_namespace(namespace);
 
 		let mut settings = None;
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut eviction = None;
 
@@ -130,7 +130,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut capacity: Option<u64> = None;
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut settings = None;
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut eviction: Option<ParsedEviction<'bump>> = None;

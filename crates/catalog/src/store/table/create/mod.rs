@@ -9,6 +9,7 @@ use reifydb_core::{
 			column::ColumnId,
 			object::{NamespaceId, TableId},
 		},
+		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		table::Table,
 	},
@@ -25,7 +26,7 @@ use crate::{
 	error::{CatalogError, CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_column_list, reject_invalid_time},
+		definition::{reject_invalid_partition_by, reject_invalid_time},
 		sequence::system::SystemSequence,
 		table::shape::{table, table_namespace},
 	},
@@ -46,7 +47,7 @@ pub struct TableToCreate {
 	pub name: Fragment,
 	pub namespace: NamespaceId,
 	pub columns: Vec<TableColumnToCreate>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 }
 
@@ -80,12 +81,7 @@ impl CatalogStore {
 	}
 
 	fn validate_table(to_create: &TableToCreate) -> Result<(), ValueError> {
-		reject_invalid_column_list(
-			CatalogObjectKind::Table,
-			&to_create.name,
-			"partition_by",
-			&to_create.partition_by,
-		)?;
+		reject_invalid_partition_by(CatalogObjectKind::Table, &to_create.name, &to_create.partition_by)?;
 		reject_invalid_time(CatalogObjectKind::Table, &to_create.name, &to_create.time)
 	}
 
@@ -125,7 +121,7 @@ impl CatalogStore {
 		table::set_name(&mut row, to_create.name.text());
 
 		table::set_primary_key(&mut row, 0u64);
-		table::set_partition_by(&mut row, to_create.partition_by.join(","));
+		table::set_partition_by(&mut row, encode_partition_by(&to_create.partition_by));
 		write_time_source(&table::SHAPE, &mut row, table::TIME_DOMAIN, table::TS, &to_create.time);
 
 		txn.set(vec![(TableKey::new(table).into(), row.freeze().into())])?;

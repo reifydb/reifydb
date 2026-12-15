@@ -10,12 +10,13 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{
 	Compiler, LogicalPlan,
 	create::{
-		check_partition_columns,
+		catalog_partition_by, check_partition_columns,
 		deferred::{
 			change_column, queue_view_columns, reject_reserved_queue_view_columns, source_rownum_column,
 		},
 		node::CreateDurableSubscriptionNode,
 		queue::{compile_dispatch, compile_done, compile_retry},
+		reject_value_mode_on_queue,
 	},
 };
 
@@ -33,6 +34,7 @@ impl<'bump> Compiler<'bump> {
 			ast.subscription.name.text(),
 			&columns,
 		)?;
+		reject_value_mode_on_queue(&ast.queue.partition_by)?;
 		check_partition_columns(&columns, &ast.queue.partition_by, &ns_segments)?;
 
 		columns.push(change_column());
@@ -53,7 +55,7 @@ impl<'bump> Compiler<'bump> {
 			subscription: ast.subscription,
 			columns,
 			as_clause,
-			partition_by: ast.queue.partition_by,
+			partition_by: catalog_partition_by(&ast.queue.partition_by),
 			dispatch,
 			done,
 			retry,

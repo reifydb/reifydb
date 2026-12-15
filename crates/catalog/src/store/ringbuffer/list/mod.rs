@@ -6,6 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		id::{buffer::RingBufferId, object::NamespaceId},
+		partition::{PartitionColumn, decode_partition_by},
 		ringbuffer::RingBuffer,
 	},
 	key::{any::TaggedKey, ringbuffer::RingBufferKey},
@@ -18,7 +19,7 @@ use crate::{
 	store::ringbuffer::{decode_ringbuffer_time, shape::ringbuffer},
 };
 
-type RingBufferRow = (RingBufferId, NamespaceId, String, u64, Vec<String>, TimeSource);
+type RingBufferRow = (RingBufferId, NamespaceId, String, u64, Vec<PartitionColumn>, TimeSource);
 
 impl CatalogStore {
 	pub(crate) fn list_ringbuffers(rx: &mut Transaction<'_>) -> Result<Vec<RingBuffer>, ValueError> {
@@ -44,11 +45,7 @@ impl CatalogStore {
 
 					let partition_by_str =
 						ringbuffer::get_partition_by(EncodedCatalogRow::view(&entry.bytes));
-					let partition_by = if partition_by_str.is_empty() {
-						vec![]
-					} else {
-						partition_by_str.split(',').map(|s| s.to_string()).collect()
-					};
+					let partition_by = decode_partition_by(partition_by_str)?;
 
 					let time = decode_ringbuffer_time(EncodedCatalogRow::view(&entry.bytes));
 

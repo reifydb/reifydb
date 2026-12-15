@@ -280,7 +280,13 @@ impl QueueInput<'_> {
 		cast: &CastRows,
 	) -> Result<Vec<Partition>, ValueError> {
 		let queue = self.target.queue;
-		let partitions = row_partitions(&queue.columns, &queue.partition_by, cast.rows())?;
+		let partitions = row_partitions(
+			&self.services.catalog,
+			transaction,
+			&queue.columns,
+			&queue.partition_by,
+			cast.rows(),
+		)?;
 		let object = ObjectId::queue(queue.id);
 		resolve_partitions(transaction, object, &partitions.distinct, &mut HashSet::new())?;
 		Ok(partitions.rows)

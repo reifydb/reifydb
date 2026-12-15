@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{procedure::RunAs, ringbuffer::EvictionVisibility};
+use reifydb_core::interface::catalog::{partition::PartitionColumn, procedure::RunAs, ringbuffer::EvictionVisibility};
 
 use crate::{
 	ast::{
@@ -79,10 +79,32 @@ pub enum AstTimeDeclaration<'bump> {
 	Processing(Token<'bump>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AstPartitionForm {
+	Bare,
+	Id,
+	Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AstPartitionColumn {
+	pub name: String,
+	pub form: AstPartitionForm,
+}
+
+impl AstPartitionColumn {
+	pub fn to_catalog(&self) -> PartitionColumn {
+		match self.form {
+			AstPartitionForm::Bare | AstPartitionForm::Id => PartitionColumn::stored(self.name.as_str()),
+			AstPartitionForm::Value => PartitionColumn::value(self.name.as_str()),
+		}
+	}
+}
+
 #[derive(Debug, Default)]
 pub struct AstViewWithClause<'bump> {
 	pub settings: Option<AstRowSettings<'bump>>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 }
 
 #[derive(Debug)]
@@ -93,7 +115,7 @@ pub struct AstCreateSeries<'bump> {
 	pub tag: Option<MaybeQualifiedSumTypeIdentifier<'bump>>,
 	pub key: Option<BumpFragment<'bump>>,
 	pub precision: Option<AstTimestampPrecision>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings<'bump>>,
 	pub time_declaration: AstTimeDeclaration<'bump>,
 	pub column: Option<AstColumnSettings<'bump>>,
@@ -105,7 +127,7 @@ pub struct AstCreateTable<'bump> {
 	pub table: MaybeQualifiedTableIdentifier<'bump>,
 	pub if_not_exists: bool,
 	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings<'bump>>,
 	pub time_declaration: AstTimeDeclaration<'bump>,
 }
@@ -175,7 +197,7 @@ pub struct AstCreateRingBuffer<'bump> {
 	pub ringbuffer: MaybeQualifiedRingBufferIdentifier<'bump>,
 	pub columns: Vec<AstColumnToCreate<'bump>>,
 	pub capacity: u64,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings<'bump>>,
 	pub time_declaration: AstTimeDeclaration<'bump>,
 }
@@ -185,7 +207,7 @@ pub struct AstCreateQueue<'bump> {
 	pub token: Token<'bump>,
 	pub queue: MaybeQualifiedQueueIdentifier<'bump>,
 	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<AstPartitionColumn>,
 	pub dispatch: AstQueueDispatch<'bump>,
 	pub deduplicate: Option<AstQueueDeduplicate<'bump>>,
 	pub done: Option<AstQueueDone<'bump>>,

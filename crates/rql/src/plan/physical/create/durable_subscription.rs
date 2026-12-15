@@ -7,6 +7,7 @@ use reifydb_catalog::{
 };
 use reifydb_core::interface::catalog::{
 	namespace::Namespace,
+	partition::PartitionColumn,
 	queue::{QueueDispatch, QueueDone, QueueRetry},
 };
 use reifydb_rql_frontend::bump::BumpBox;
@@ -24,7 +25,7 @@ pub struct CreateDurableSubscriptionNode<'bump> {
 	pub subscription: Fragment,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub done: QueueDone,
 	pub retry: QueueRetry,

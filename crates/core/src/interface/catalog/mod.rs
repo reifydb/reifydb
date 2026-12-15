@@ -20,6 +20,7 @@ pub mod layout;
 pub mod migration;
 pub mod namespace;
 pub mod object;
+pub mod partition;
 pub mod policy;
 pub mod procedure;
 pub mod property;

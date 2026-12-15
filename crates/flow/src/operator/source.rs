@@ -25,6 +25,7 @@ use reifydb_core::{
 		identifier::ColumnIdentifier,
 	},
 	internal_error,
+	partition::layout::DecodeIds,
 	value::rows::resolved_values,
 };
 use reifydb_routine_abi::value_call::rows_layout;
@@ -238,6 +239,17 @@ pub fn decode_ids<T: Resolve + ?Sized>(
 		false => txn.resolve(dictionary, &distinct)?,
 	};
 	resolved_values(dictionary, &distinct, picks, found)
+}
+
+pub struct ResolvedIds<'a, T: Resolve + ?Sized>(pub &'a mut T);
+
+impl<T: Resolve + ?Sized> DecodeIds for ResolvedIds<'_, T> {
+	fn decode_ids(&mut self, dictionary: DictionaryId, ids: &[Value]) -> Result<Vec<Value>, ValueError> {
+		let found = self.0.dictionary(dictionary)?.ok_or_else(|| {
+			internal_error!("dictionary {:?} of a partition column is not in the catalog", dictionary)
+		})?;
+		decode_ids(self.0, &found, ids)
+	}
 }
 
 pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {

@@ -7,6 +7,7 @@ use crate::{
 	ast::{
 		ast::{
 			create::AstCreate,
+			create_object::AstPartitionColumn,
 			create_view::{
 				AstCreateDeferredWindowedViewGroup, AstTimestampPrecision, AstViewStorageKind,
 				AstWindowedViewGroupMember,
@@ -78,7 +79,7 @@ impl<'bump> Parser<'bump> {
 		let open = self.consume_operator(Operator::OpenCurly)?;
 
 		let mut members: Option<Vec<AstWindowedViewGroupMember<'bump>>> = None;
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut eviction: Option<ParsedEviction<'bump>> = None;
 		let mut capacity: Option<u64> = None;
 		let mut key_column: Option<String> = None;

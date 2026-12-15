@@ -7,6 +7,7 @@ use reifydb_core::{
 		column::Column,
 		dictionary::Dictionary,
 		namespace::Namespace,
+		partition::declare_partition_by,
 		queue::{Queue, QueueDispatch, retry_attempts::RetryAttempts},
 		ringbuffer::RingBuffer,
 		series::{Series, SeriesKey, TimestampPrecision},
@@ -153,7 +154,10 @@ pub fn render_table(
 	let columns = render_columns_block(&table.columns, resolver, &table.name)?;
 	let mut parts = Vec::new();
 	if !table.partition_by.is_empty() {
-		parts.push(format!("partition: {{ by: {{ {} }} }}", table.partition_by.join(", ")));
+		parts.push(format!(
+			"partition: {{ by: {{ {} }} }}",
+			declare_partition_by(&table.partition_by, &table.columns)
+		));
 	}
 	parts.extend(render_time(&table.time));
 	parts.extend(render_row(row));
@@ -176,7 +180,10 @@ pub fn render_ringbuffer(
 
 	let mut with = format!("capacity: {}", ringbuffer.capacity);
 	if !ringbuffer.partition_by.is_empty() {
-		with.push_str(&format!(", partition: {{ by: {{ {} }} }}", ringbuffer.partition_by.join(", ")));
+		with.push_str(&format!(
+			", partition: {{ by: {{ {} }} }}",
+			declare_partition_by(&ringbuffer.partition_by, &ringbuffer.columns)
+		));
 	}
 	if let Some(eviction) = render_eviction(resolver.visible_ttl.contains(&StorageId::RingBuffer(ringbuffer.id))) {
 		with.push_str(&format!(", {}", eviction));
@@ -192,7 +199,10 @@ pub fn render_queue(queue: &Queue, resolver: &NameResolver) -> Result<String, Ex
 
 	let mut options: Vec<String> = Vec::new();
 	if !queue.partition_by.is_empty() {
-		options.push(format!("partition: {{ by: {{ {} }} }}", queue.partition_by.join(", ")));
+		options.push(format!(
+			"partition: {{ by: {{ {} }} }}",
+			declare_partition_by(&queue.partition_by, &queue.columns)
+		));
 	}
 	options.push(render_queue_dispatch(&queue.dispatch));
 	if let Some(deduplicate) = &queue.deduplicate {
@@ -259,7 +269,10 @@ pub fn render_series(
 	}
 
 	if !series.partition_by.is_empty() {
-		with.push_str(&format!(", partition: {{ by: {{ {} }} }}", series.partition_by.join(", ")));
+		with.push_str(&format!(
+			", partition: {{ by: {{ {} }} }}",
+			declare_partition_by(&series.partition_by, &series.columns)
+		));
 	}
 	push_time_and_row(&mut with, &series.time, row);
 	if let Some(eviction) = render_eviction(resolver.visible_ttl.contains(&StorageId::Series(series.id))) {

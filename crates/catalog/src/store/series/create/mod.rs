@@ -6,6 +6,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		series::{
 			Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata, encode_series_partition_metadata,
@@ -31,7 +32,7 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			reject_invalid_column_list, reject_invalid_encoding, reject_invalid_time, reject_zero_tag,
+			reject_invalid_encoding, reject_invalid_partition_by, reject_invalid_time, reject_zero_tag,
 		},
 		sequence::system::SystemSequence,
 		series::shape::{series, series_namespace},
@@ -54,7 +55,7 @@ pub struct SeriesToCreate {
 	pub columns: Vec<SeriesColumnToCreate>,
 	pub tag: Option<SumTypeId>,
 	pub key: SeriesKey,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 	pub encoding: Option<SeriesEncoding>,
 }
@@ -80,12 +81,7 @@ impl CatalogStore {
 	}
 
 	fn validate_series(to_create: &SeriesToCreate) -> Result<(), ValueError> {
-		reject_invalid_column_list(
-			CatalogObjectKind::Series,
-			&to_create.name,
-			"partition_by",
-			&to_create.partition_by,
-		)?;
+		reject_invalid_partition_by(CatalogObjectKind::Series, &to_create.name, &to_create.partition_by)?;
 		reject_invalid_time(CatalogObjectKind::Series, &to_create.name, &to_create.time)?;
 		reject_zero_tag(CatalogObjectKind::Series, &to_create.name, to_create.tag)?;
 		reject_invalid_encoding(&to_create.name, to_create.encoding.as_ref())
@@ -165,7 +161,7 @@ impl CatalogStore {
 		series::set_key_kind(&mut row, key_kind_u8);
 		series::set_precision(&mut row, precision_u8);
 		series::set_primary_key(&mut row, 0u64);
-		series::set_partition_by(&mut row, to_create.partition_by.join(","));
+		series::set_partition_by(&mut row, encode_partition_by(&to_create.partition_by));
 
 		match &to_create.encoding {
 			Some(encoding) => {

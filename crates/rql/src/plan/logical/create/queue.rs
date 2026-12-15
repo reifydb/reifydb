@@ -20,7 +20,10 @@ use crate::{
 	duration::{DurationBound, compile_duration, invalid_option},
 	plan::logical::{
 		Compiler, LogicalPlan,
-		create::{column::ColumnOwner, node::CreateQueueNode, reject_unsupported_partition_columns},
+		create::{
+			catalog_partition_by, column::ColumnOwner, node::CreateQueueNode,
+			reject_unsupported_partition_columns, reject_value_mode_on_queue,
+		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
@@ -56,21 +59,22 @@ impl<'bump> Compiler<'bump> {
 			});
 		}
 
-		let partition_by: Vec<String> = ast.partition_by.iter().map(|s| s.to_string()).collect();
-		for column in &partition_by {
-			if !columns.iter().any(|c| c.name.text() == column.as_str()) {
+		let partition_by = catalog_partition_by(&ast.partition_by);
+		for column in &ast.partition_by {
+			if !columns.iter().any(|c| c.name.text() == column.name.as_str()) {
 				return Err(CatalogError::NotFound {
 					kind: CatalogObjectKind::Column,
 					namespace: queue_ns_segments.join("::"),
-					name: column.clone(),
-					fragment: Fragment::internal(column.as_str()),
+					name: column.name.clone(),
+					fragment: Fragment::internal(column.name.as_str()),
 				}
 				.into());
 			}
 		}
+		reject_value_mode_on_queue(&ast.partition_by)?;
 		reject_unsupported_partition_columns(
-			columns.iter().map(|c| (c.name.text(), &c.constraint)),
-			&partition_by,
+			columns.iter().map(|c| (c.name.text(), &c.constraint, c.dictionary_id.is_some())),
+			&ast.partition_by,
 		)?;
 
 		let dispatch = compile_dispatch(&ast.dispatch, &columns, &queue_ns_segments)?;

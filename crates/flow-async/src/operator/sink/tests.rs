@@ -17,6 +17,7 @@ use reifydb_core::{
 				column::ColumnId,
 				object::{NamespaceId, ViewId},
 			},
+			partition::PartitionColumn,
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
@@ -424,7 +425,7 @@ fn region_view_sink() -> SinkTableViewOperator {
 			dictionary_id: None,
 		}],
 		primary_key: None,
-		partition_by: vec!["region".to_string()],
+		partition_by: vec![PartitionColumn::stored("region")],
 		sort: vec![],
 	});
 	let sink = TableSink::new(

@@ -8,6 +8,7 @@ use reifydb_core::{
 			id::{buffer::SeriesId, index::PrimaryKeyId, object::NamespaceId},
 			key::PrimaryKey,
 			object::ObjectId,
+			partition::decode_partition_by,
 			series::{Series, SeriesKey},
 		},
 		store::MultiVersionRow,
@@ -70,11 +71,7 @@ fn convert_series<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>)
 	let key = SeriesKey::decode(key_kind_raw, precision_raw, key_column);
 
 	let partition_by_str = series::get_partition_by(&bytes);
-	let partition_by = if partition_by_str.is_empty() {
-		vec![]
-	} else {
-		partition_by_str.split(',').map(|s| s.to_string()).collect()
-	};
+	let partition_by = decode_partition_by(partition_by_str)?;
 
 	Ok(Series {
 		id,

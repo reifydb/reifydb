@@ -43,7 +43,7 @@ use crate::{
 	error::EngineError,
 	lift::lifted_rows,
 	policy::PolicyEvaluator,
-	transaction::operation::{series::moved_series_partitions, storage::DmlTransaction},
+	transaction::operation::{series::series_partitions_of_rows, storage::DmlTransaction},
 	vm::{
 		instruction::dml::{
 			coerce::InputFragments,
@@ -313,7 +313,7 @@ impl UpdateInput<'_> {
 	) -> Result<UpdatedSeriesRows, ValueError> {
 		let series = self.target.series;
 		let posts = intercept_pre_update(transaction, series, stamped.builders)?;
-		self.refuse_moved_partitions(&rows.partitions, &posts)?;
+		self.refuse_moved_partitions(transaction, &rows.partitions, &posts)?;
 		let posts = write_posts(transaction, rows.storage_keys, posts)?;
 		intercept_post_update(transaction, series, &posts, &stamped.pres)?;
 		let updated = UpdatedSeriesRows {
@@ -326,15 +326,17 @@ impl UpdateInput<'_> {
 
 	fn refuse_moved_partitions(
 		&self,
+		transaction: &mut Transaction<'_>,
 		partitions: &[Option<Partition>],
 		posts: &[EncodedBytes],
 	) -> Result<(), ValueError> {
 		let series = self.target.series;
-		let expected: Vec<Partition> = match series.partition_by.is_empty() {
-			true => Vec::new(),
-			false => partitions.iter().filter_map(|partition| partition.clone()).collect(),
-		};
-		if moved_series_partitions(series, self.shape, &expected, posts)? {
+		if series.partition_by.is_empty() {
+			return Ok(());
+		}
+		let expected: Vec<Partition> = partitions.iter().filter_map(|partition| partition.clone()).collect();
+		let catalog = &self.services.catalog;
+		if series_partitions_of_rows(catalog, transaction, series, self.shape, posts)? != expected {
 			return Err(PartitionError::ImmutablePartitionColumn {
 				object: ObjectId::series(series.id),
 			}

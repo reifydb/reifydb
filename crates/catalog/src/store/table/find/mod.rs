@@ -5,6 +5,7 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		id::object::{NamespaceId, TableId},
+		partition::decode_partition_by,
 		table::Table,
 	},
 	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
@@ -31,11 +32,7 @@ impl CatalogStore {
 		let namespace = NamespaceId(table::get_namespace(&bytes));
 		let name = table::get_name(&bytes).to_string();
 		let partition_by_str = table::get_partition_by(&bytes);
-		let partition_by = if partition_by_str.is_empty() {
-			vec![]
-		} else {
-			partition_by_str.split(',').map(|s| s.to_string()).collect()
-		};
+		let partition_by = decode_partition_by(partition_by_str)?;
 		Ok(Some(Table {
 			id,
 			name,

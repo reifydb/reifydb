@@ -11,6 +11,7 @@ use crate::{
 		column::Column,
 		id::{buffer::RingBufferId, object::NamespaceId},
 		key::PrimaryKey,
+		partition::PartitionColumn,
 	},
 	return_internal_error,
 };
@@ -25,7 +26,7 @@ pub struct RingBuffer {
 	pub columns: Vec<Column>,
 	pub capacity: u64,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 }
 

@@ -80,7 +80,7 @@ impl SinkRingBufferViewOperator {
 		if !self.is_partitioned() {
 			return Ok(vec![(None, (0..source.len()).collect())]);
 		}
-		let parts = partition_rows(&self.partition_indices, &self.partition_types, source)?;
+		let parts = partition_rows(txn, &self.partition_layout, source)?;
 		resolve_partitions_flow(txn, self.storage.into(), &parts.distinct, &mut self.verified_partitions)?;
 		let mut groups: Vec<(Option<Partition>, Vec<usize>)> =
 			parts.distinct.iter().map(|partition| (Some(partition.clone()), Vec::new())).collect();

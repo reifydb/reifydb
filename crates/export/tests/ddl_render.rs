@@ -11,6 +11,7 @@ use reifydb_core::{
 			column::ColumnId,
 			object::{NamespaceId, TableId},
 		},
+		partition::PartitionColumn,
 		queue::{Queue, QueueDispatch, QueueDone, QueueRetry},
 		ringbuffer::RingBuffer,
 		series::{Series, SeriesEncoding, SeriesKey, TimestampPrecision},
@@ -192,12 +193,29 @@ fn ring_buffer_with_partition_by() {
 		],
 		capacity: 1000,
 		primary_key: None,
-		partition_by: vec!["region".to_string()],
+		partition_by: vec![PartitionColumn::stored("region")],
 		time: TimeSource::None,
 	};
 	assert_eq!(
 		render_ringbuffer(&rb, None, &resolver()).unwrap(),
 		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } } };"
+	);
+}
+
+#[test]
+fn a_dictionary_partition_column_renders_with_its_key_form() {
+	// both forms must survive the export, otherwise a re-created table is refused or keyed the other way.
+	let mut mint = column(0, "mint", TypeConstraint::of(ValueType::Utf8));
+	mint.dictionary_id = Some(DictionaryId(DICT));
+	let mut pool = column(2, "pool", TypeConstraint::of(ValueType::Utf8));
+	pool.dictionary_id = Some(DictionaryId(DICT));
+	let mut t = table("swaps", vec![mint, column(1, "day", TypeConstraint::of(ValueType::Int32)), pool]);
+	t.partition_by =
+		vec![PartitionColumn::value("mint"), PartitionColumn::stored("day"), PartitionColumn::stored("pool")];
+
+	assert_eq!(
+		render_table(&t, None, &resolver(), false).unwrap(),
+		"CREATE TABLE sales::swaps { mint: utf8 with { dictionary: sales::tokens }, day: int32, pool: utf8 with { dictionary: sales::tokens } } WITH { partition: { by: { dictionary::value(mint), day, dictionary::id(pool) } } };"
 	);
 }
 
@@ -285,7 +303,7 @@ fn ring_buffer_with_partition_time_and_row_ttl() {
 		],
 		capacity: 1000,
 		primary_key: None,
-		partition_by: vec!["region".to_string()],
+		partition_by: vec![PartitionColumn::stored("region")],
 		time: TimeSource::Processing,
 	};
 	assert_eq!(
@@ -475,7 +493,7 @@ fn queue(done: QueueDone, retry: QueueRetry, partition_by: &[&str], ordered_by: 
 			column(1, "id", TypeConstraint::of(ValueType::Int32)),
 			column(2, "kind", TypeConstraint::of(ValueType::Utf8)),
 		],
-		partition_by: partition_by.iter().map(|s| s.to_string()).collect(),
+		partition_by: partition_by.iter().map(|s| PartitionColumn::stored(*s)).collect(),
 		dispatch: QueueDispatch::Fifo {
 			ordered_by: ordered_by.map(|s| s.to_string()),
 		},
@@ -543,7 +561,7 @@ fn ring_buffer_with_visible_ttl_eviction_keeps_partition_before_and_time_and_row
 		],
 		capacity: 1000,
 		primary_key: None,
-		partition_by: vec!["region".to_string()],
+		partition_by: vec![PartitionColumn::stored("region")],
 		time: TimeSource::Processing,
 	};
 	assert_eq!(

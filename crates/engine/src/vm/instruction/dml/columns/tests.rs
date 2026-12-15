@@ -20,11 +20,12 @@ use reifydb_core::{
 		catalog::{
 			column::{Column, ColumnIndex},
 			id::{column::ColumnId, object::NamespaceId},
+			partition::PartitionColumn as DeclaredPartition,
 			table::Table,
 		},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
-	partition::{partition_of_exact_values, partitions_of_rows},
+	partition::{partition_of_exact_values, stored_partitions_of_rows},
 	value::rows::typed_rows,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -576,10 +577,18 @@ fn partition_rows(columns: &[PartitionColumn]) -> Vec<Vec<Value>> {
 }
 
 fn write_path_partitions(columns: &[PartitionColumn]) -> (Vec<Partition>, Vec<Partition>) {
-	let partition_by: Vec<String> = columns.iter().map(|(name, _, _)| name.to_string()).collect();
+	let partition_by: Vec<DeclaredPartition> =
+		columns.iter().map(|(name, _, _)| DeclaredPartition::stored(*name)).collect();
 	let rows = partition_rows(columns);
-	let partitions =
-		row_partitions(&partition_columns(columns), &partition_by, rows.iter().map(Vec::as_slice)).unwrap();
+	let mut txn = create_test_admin_transaction();
+	let partitions = row_partitions(
+		&Services::testing().catalog,
+		&mut Transaction::Admin(&mut txn),
+		&partition_columns(columns),
+		&partition_by,
+		rows.iter().map(Vec::as_slice),
+	)
+	.unwrap();
 	(partitions.rows, partitions.distinct)
 }
 
@@ -599,7 +608,7 @@ fn stored_partitions(columns: &[PartitionColumn]) -> Vec<Partition> {
 		})
 		.collect();
 	let indices: Vec<usize> = (0..columns.len()).collect();
-	partitions_of_rows(&shape, &indices, &rows).unwrap()
+	stored_partitions_of_rows(&shape, &indices, &rows).unwrap()
 }
 
 fn partition_cases() -> Vec<Vec<PartitionColumn>> {

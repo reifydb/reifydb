@@ -205,7 +205,7 @@ fn a_dictionary_partitioned_table_matches_on_both_keys_and_a_miss_does_not_grow_
 	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint32");
 	db.admin(
 		"CREATE TABLE app::pool { pool: utf8 with { dictionary: app::tokens }, pair: utf8 with { dictionary: app::tokens }, fee: int64 } \
-		 WITH { partition: { by: { pool, pair } } }",
+		 WITH { partition: { by: { dictionary::id(pool), dictionary::id(pair) } } }",
 	);
 	db.admin(
 		"CREATE TABLE app::level { id: int32, pool: utf8, pair: utf8, at: datetime } WITH { time: event(at) }",
@@ -242,7 +242,7 @@ fn a_lookup_keyed_on_an_extend_computed_over_dictionary_columns_registers_and_ma
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint32");
 	db.admin(
-		"CREATE TABLE app::price { k: utf8 with { dictionary: app::tokens }, v: int64 } WITH { partition: { by: { k } } }",
+		"CREATE TABLE app::price { k: utf8 with { dictionary: app::tokens }, v: int64 } WITH { partition: { by: { dictionary::id(k) } } }",
 	);
 	db.admin(
 		"CREATE TABLE app::level { id: int32, a: utf8 with { dictionary: app::tokens }, b: Option(utf8) with { dictionary: app::tokens }, at: datetime } \

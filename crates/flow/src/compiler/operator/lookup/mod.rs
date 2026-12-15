@@ -7,7 +7,7 @@ use reifydb_core::{
 	expression::Expression,
 	flow::operator::{LookupObject, OperatorDef},
 	interface::{
-		catalog::{flow::OperatorId, view::View},
+		catalog::{flow::OperatorId, partition::PartitionColumn, view::View},
 		identifier::ColumnObject,
 	},
 	operator_with::{Emit, LookupWith},
@@ -44,7 +44,7 @@ struct LookupRight {
 	object: LookupObject,
 	name: String,
 	fragment: Fragment,
-	partition_by: Vec<String>,
+	partition_by: Vec<PartitionColumn>,
 }
 
 fn lookup_right(plan: &QueryPlan, fallback: &Fragment) -> Result<LookupRight, ValueError> {
@@ -116,7 +116,7 @@ fn order_left_keys(
 
 	let mut slots: Vec<Option<Expression>> = vec![None; right.partition_by.len()];
 	for (name, (left_key, right_key)) in names.iter().zip(left_keys.into_iter().zip(right_keys)) {
-		let Some(index) = right.partition_by.iter().position(|column| column == name) else {
+		let Some(index) = right.partition_by.iter().position(|column| column.name == *name) else {
 			return Err(not_partition(right_key.full_fragment_owned()));
 		};
 		if slots[index].is_some() {

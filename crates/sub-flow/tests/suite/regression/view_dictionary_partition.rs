@@ -68,9 +68,9 @@ fn a_table_backed_view_places_a_dictionary_partition_value_where_its_source_tabl
 	// lookup can match only one.
 	let db = make_db();
 	db.admin("CREATE TABLE test::src { pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { partition: { by: { pool } } }");
+		 WITH { partition: { by: { dictionary::id(pool) } } }");
 	db.admin("CREATE DEFERRED VIEW test::v { pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { partition: { by: { pool } } } AS { FROM test::src }");
+		 WITH { partition: { by: { dictionary::id(pool) } } } AS { FROM test::src }");
 	db.command("INSERT test::src [{ pool: 'aa', n: 1 }]");
 	assert_eq!(
 		db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5)),
@@ -89,10 +89,10 @@ fn a_series_view_places_a_dictionary_partition_value_where_its_source_series_doe
 	// lookup can match only one.
 	let db = make_db();
 	db.admin("CREATE SERIES test::src { ts: int64, pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { key: ts, partition: { by: { pool } } }");
+		 WITH { key: ts, partition: { by: { dictionary::id(pool) } } }");
 	db.admin(
 		"CREATE DEFERRED SERIES VIEW test::v { ts: int64, pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { key: ts, partition: { by: { pool } } } AS { FROM test::src }",
+		 WITH { key: ts, partition: { by: { dictionary::id(pool) } } } AS { FROM test::src }",
 	);
 	db.command("INSERT test::src [{ ts: 1, pool: 'aa', n: 1 }]");
 	assert_eq!(
@@ -112,9 +112,9 @@ fn a_ringbuffer_view_places_a_dictionary_partition_value_where_its_source_ringbu
 	// and a lookup can match only one.
 	let db = make_db();
 	db.admin("CREATE RINGBUFFER test::src { pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { capacity: 10, partition: { by: { pool } } }");
+		 WITH { capacity: 10, partition: { by: { dictionary::id(pool) } } }");
 	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::v { pool: utf8 with { dictionary: test::pools }, n: int32 } \
-		 WITH { capacity: 10, partition: { by: { pool } } } AS { FROM test::src }");
+		 WITH { capacity: 10, partition: { by: { dictionary::id(pool) } } } AS { FROM test::src }");
 	db.command("INSERT test::src [{ pool: 'aa', n: 1 }]");
 	assert_eq!(
 		db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5)),

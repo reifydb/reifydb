@@ -19,6 +19,7 @@ use crate::{
 		column::Column,
 		id::{buffer::SeriesId, object::NamespaceId},
 		key::PrimaryKey,
+		partition::PartitionColumn,
 	},
 	return_internal_error,
 };
@@ -157,7 +158,7 @@ pub struct Series {
 	pub tag: Option<SumTypeId>,
 	pub key: SeriesKey,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 	pub encoding: Option<SeriesEncoding>,
 }

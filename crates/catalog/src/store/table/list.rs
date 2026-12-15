@@ -3,7 +3,11 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::{id::object::NamespaceId, table::Table},
+	interface::catalog::{
+		id::object::NamespaceId,
+		partition::{PartitionColumn, decode_partition_by},
+		table::Table,
+	},
 	key::{any::TaggedKey, catalog::object::TableKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
@@ -31,11 +35,7 @@ impl CatalogStore {
 					let name = table::get_name(EncodedCatalogRow::view(&entry.bytes)).to_string();
 					let partition_by_str =
 						table::get_partition_by(EncodedCatalogRow::view(&entry.bytes));
-					let partition_by: Vec<String> = if partition_by_str.is_empty() {
-						vec![]
-					} else {
-						partition_by_str.split(',').map(|s| s.to_string()).collect()
-					};
+					let partition_by: Vec<PartitionColumn> = decode_partition_by(partition_by_str)?;
 					let time = decode_table_time(EncodedCatalogRow::view(&entry.bytes));
 					table_ids.push((table_id, namespace_id, name, partition_by, time));
 				}

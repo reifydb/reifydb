@@ -6,6 +6,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::{buffer::QueueId, object::NamespaceId},
+		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
 	},
@@ -22,7 +23,9 @@ use crate::{
 	error::{CatalogError, CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_empty_text, reject_invalid_column_list, reject_invalid_time},
+		definition::{
+			reject_empty_text, reject_invalid_column_list, reject_invalid_partition_by, reject_invalid_time,
+		},
 		queue::shape::{encode_deduplicate, encode_dispatch, queue, queue_namespace},
 		sequence::system::SystemSequence,
 	},
@@ -43,7 +46,7 @@ pub struct QueueToCreate {
 	pub name: Fragment,
 	pub namespace: NamespaceId,
 	pub columns: Vec<QueueColumnToCreate>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub deduplicate: Option<QueueDeduplicate>,
 	pub done: QueueDone,
@@ -76,12 +79,7 @@ impl CatalogStore {
 
 	fn validate_queue(to_create: &QueueToCreate) -> Result<(), ValueError> {
 		reject_invalid_time(CatalogObjectKind::Queue, &to_create.name, &to_create.time)?;
-		reject_invalid_column_list(
-			CatalogObjectKind::Queue,
-			&to_create.name,
-			"partition_by",
-			&to_create.partition_by,
-		)?;
+		reject_invalid_partition_by(CatalogObjectKind::Queue, &to_create.name, &to_create.partition_by)?;
 		reject_empty_text(
 			CatalogObjectKind::Queue,
 			&to_create.name,
@@ -158,7 +156,7 @@ impl CatalogStore {
 		queue::set_id(&mut row, u64::from(queue_id));
 		queue::set_namespace(&mut row, u64::from(namespace));
 		queue::set_name(&mut row, to_create.name.text());
-		queue::set_partition_by(&mut row, to_create.partition_by.join(","));
+		queue::set_partition_by(&mut row, encode_partition_by(&to_create.partition_by));
 		encode_dispatch(&mut row, &to_create.dispatch);
 		if let Some(ttl) = to_create.done.ttl {
 			queue::set_done_ttl(&mut row, ttl);

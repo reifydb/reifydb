@@ -128,7 +128,13 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 		})
 		.collect();
 
-	let batch = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?;
+	let batch = row_partitions(
+		catalog,
+		&mut Transaction::Command(txn),
+		&ringbuffer.columns,
+		&ringbuffer.partition_by,
+		cast.rows(),
+	)?;
 	let mut verified = HashSet::new();
 	resolve_partitions(
 		&mut Transaction::Command(txn),

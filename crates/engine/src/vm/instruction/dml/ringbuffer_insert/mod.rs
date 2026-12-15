@@ -244,7 +244,13 @@ impl InsertInput<'_> {
 		cast: &CastRows,
 	) -> Result<Vec<Partition>, ValueError> {
 		let ringbuffer = self.target.ringbuffer;
-		let partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?;
+		let partitions = row_partitions(
+			&self.services.catalog,
+			transaction,
+			&ringbuffer.columns,
+			&ringbuffer.partition_by,
+			cast.rows(),
+		)?;
 		let object = ObjectId::ringbuffer(ringbuffer.id);
 		resolve_partitions(transaction, object, &partitions.distinct, &mut HashSet::new())?;
 		Ok(partitions.rows)

@@ -6,20 +6,60 @@ use std::{
 	ops::Bound,
 };
 
+use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	interface::{
-		catalog::{id::object::TableId, object::ObjectId, storage::StorageId},
+		catalog::{dictionary::Dictionary, id::object::TableId, object::ObjectId, storage::StorageId},
 		store::MultiVersionRow,
 	},
 	key::{any::TaggedKey, partition::PartitionKey, row::partitioned::StoragePartitionedRowKey},
-	partition::partition_exists_row,
+	partition::{BatchPartitions, layout::PartitionLayout, partition_exists_row},
 };
-use reifydb_flow::writer::table::TableRowAddress;
+use reifydb_flow::{operator::source::ResolvedIds, txn::Resolve, writer::table::TableRowAddress};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber},
+	value::{
+		Value,
+		dictionary::{DictionaryEntryId, DictionaryId},
+		partition::Partition,
+		row_number::RowNumber,
+	},
 };
+
+pub(crate) struct CatalogIds<'a, 't> {
+	pub(crate) catalog: &'a Catalog,
+	pub(crate) txn: &'a mut Transaction<'t>,
+}
+
+impl Resolve for CatalogIds<'_, '_> {
+	fn dictionary(&mut self, id: DictionaryId) -> Result<Option<Dictionary>, ValueError> {
+		self.catalog.find_dictionary(self.txn, id)
+	}
+
+	fn resolve(
+		&mut self,
+		dictionary: &Dictionary,
+		ids: &[DictionaryEntryId],
+	) -> Result<Vec<Option<Value>>, ValueError> {
+		self.txn.get_from_dictionary(dictionary, ids)
+	}
+}
+
+pub(crate) fn key_partitions(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	layout: &PartitionLayout,
+	keys: Vec<Vec<Value>>,
+) -> Result<BatchPartitions, ValueError> {
+	layout.partitions(
+		&mut ResolvedIds(&mut CatalogIds {
+			catalog,
+			txn,
+		}),
+		keys,
+	)
+}
 
 pub fn row_key_from_partition(table_id: TableId, partition: Option<Partition>, row_number: RowNumber) -> TaggedKey {
 	TableRowAddress {

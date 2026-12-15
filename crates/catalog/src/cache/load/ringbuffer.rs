@@ -8,6 +8,7 @@ use reifydb_core::{
 			id::{buffer::RingBufferId, index::PrimaryKeyId, object::NamespaceId},
 			key::PrimaryKey,
 			object::ObjectId,
+			partition::decode_partition_by,
 			ringbuffer::RingBuffer,
 		},
 		store::MultiVersionRow,
@@ -59,11 +60,7 @@ fn convert_ringbuffer<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryK
 	let capacity = ringbuffer::get_capacity(&bytes);
 
 	let partition_by_str = ringbuffer::get_partition_by(&bytes);
-	let partition_by = if partition_by_str.is_empty() {
-		vec![]
-	} else {
-		partition_by_str.split(',').map(|s| s.to_string()).collect()
-	};
+	let partition_by = decode_partition_by(partition_by_str)?;
 
 	Ok(RingBuffer {
 		id,

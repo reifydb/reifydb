@@ -9,7 +9,7 @@ use crate::{
 		ast::{
 			AstStatement,
 			create::AstCreate,
-			create_object::{AstQueueDispatch, AstViewWithClause},
+			create_object::{AstPartitionColumn, AstQueueDispatch, AstViewWithClause},
 			create_view::{
 				AstCreateDeferredView, AstCreateTransactionalView, AstQueueOptions,
 				AstQueueViewOptions, AstViewStorageKind,
@@ -193,7 +193,7 @@ impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_queue_options(&mut self) -> Result<AstQueueOptions<'bump>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut dispatch = None;
 		let mut done = None;
 		let mut retry = None;

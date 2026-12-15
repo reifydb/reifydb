@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice};
+use std::collections::HashMap;
 
 use reifydb_catalog::{catalog::table::TableColumnToCreate, error::CatalogObjectKind};
 use reifydb_codec::row::{
@@ -17,7 +17,7 @@ use reifydb_core::{
 		partition::PartitionKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
-	partition::partition_of,
+	partition::layout::PartitionLayout,
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::{AlterTableAction, AlterTableNode};
@@ -28,25 +28,19 @@ use reifydb_transaction::{
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{
-		Value,
-		constraint::Constraint,
-		partition::Partition,
-		row_number::RowNumber,
-		value_type::{ValueType, interned::TypeRef},
-	},
+	value::{Value, constraint::Constraint, partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
-	transaction::operation::{
-		dictionary::DictionaryOperations,
-		table::{TableOperations, load_stored_shape},
-	},
+	transaction::operation::table::{TableOperations, load_stored_shape},
 	vm::{
 		instruction::{
-			ddl::drop::dependent::{
-				Target, find_flow_dependents, find_relationship_dependents, reads_table,
-				refuse_if_in_use,
+			ddl::{
+				alter::table::bound::BoundPartition,
+				drop::dependent::{
+					Target, find_flow_dependents, find_relationship_dependents, reads_table,
+					refuse_if_in_use,
+				},
 			},
 			dml::primary_key::{PrimaryKeyIndex, get_primary_key},
 			result::result_rows,
@@ -54,6 +48,8 @@ use crate::{
 		services::Services,
 	},
 };
+
+mod bound;
 
 const PARTITION_PAGE: usize = 1024;
 const RESHAPE_PAGE: usize = 1024;
@@ -209,13 +205,16 @@ impl TableAlteration<'_> {
 		};
 		let mut part_values = Vec::with_capacity(table.partition_by.len());
 		let mut interned = true;
-		for name in &table.partition_by {
-			match bound.resolve_column(transaction, name)? {
+		for declared in &table.partition_by {
+			match bound.resolve_column(transaction, declared)? {
 				Some(value) => part_values.push(value),
 				None => interned = false,
 			}
 		}
-		interned.then(|| partition_of(&table.columns, &table.partition_by, &part_values)).transpose()
+		interned.then(|| {
+			PartitionLayout::of(&table.columns, &table.partition_by).partition_of_constants(&part_values)
+		})
+		.transpose()
 	}
 
 	fn remove_partition_rows(
@@ -297,41 +296,6 @@ impl TableAlteration<'_> {
 	}
 }
 
-struct BoundPartition<'a> {
-	services: &'a Services,
-	table: &'a Table,
-	values: &'a [(String, String)],
-}
-
-impl BoundPartition<'_> {
-	fn resolve_column(&self, transaction: &mut AdminTransaction, name: &str) -> Result<Option<Value>, ValueError> {
-		let Some((_, text)) = self.values.iter().find(|(bound, _)| bound == name) else {
-			return Err(internal_error!("DROP PARTITION must bind partition column {}", name));
-		};
-		let column = self.table.columns.iter().find(|column| column.name == name);
-		let is_utf8 = column.map(|column| column.constraint.get_type()) == Some(ValueType::Utf8);
-		if !is_utf8 {
-			return Err(internal_error!(
-				"DROP PARTITION currently supports only Utf8 partition columns (column {})",
-				name
-			));
-		}
-		let value = Value::Utf8(text.clone());
-		let Some(dictionary_id) = column.and_then(|column| column.dictionary_id) else {
-			return Ok(Some(value));
-		};
-		let dictionary = self
-			.services
-			.catalog
-			.find_dictionary(&mut Transaction::Admin(transaction), dictionary_id)?
-			.ok_or_else(|| {
-				internal_error!("Dictionary {:?} not found for column {}", dictionary_id, name)
-			})?;
-		let entry = transaction.find_in_dictionary(&dictionary, slice::from_ref(&value))?.remove(0);
-		Ok(entry.map(|entry_id| entry_id.to_value(TypeRef::UTF8)))
-	}
-}
-
 #[derive(Default)]
 struct ScannedRows {
 	ids: Vec<RowNumber>,
@@ -404,7 +368,7 @@ fn list_table_uses(
 	dropped: &Column,
 ) -> Result<Vec<String>, ValueError> {
 	let mut uses = Vec::new();
-	if table.partition_by.contains(&dropped.name) {
+	if table.partition_by.iter().any(|declared| declared.name == dropped.name) {
 		uses.push("the partition of its table".to_string());
 	}
 	let primary_key = services.catalog.find_primary_key(&mut Transaction::Admin(transaction), table.id)?;

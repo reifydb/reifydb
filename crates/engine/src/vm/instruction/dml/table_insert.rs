@@ -144,11 +144,13 @@ pub(crate) struct EncodedTableRows {
 }
 
 pub(crate) fn table_batch_partitions(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
 	table: &Table,
 	cast: &CastRows,
 	encoded: &mut EncodedTableRows,
 ) -> Result<(), ValueError> {
-	let partitions = row_partitions(&table.columns, &table.partition_by, cast.rows())?;
+	let partitions = row_partitions(catalog, txn, &table.columns, &table.partition_by, cast.rows())?;
 	encoded.partitions.extend(partitions.rows);
 	encoded.distinct.extend(partitions.distinct);
 	Ok(())
@@ -260,7 +262,7 @@ impl InsertInput<'_> {
 		intern_dictionary_columns(catalog, transaction, pipeline.columns, pipeline.series_key, &mut cast)?;
 		pipeline.fill_sequences(self.services, transaction, &mut cast)?;
 		let mut encoded = self.encode_rows(&cast)?;
-		table_batch_partitions(self.target.table, &cast, &mut encoded)?;
+		table_batch_partitions(catalog, transaction, self.target.table, &cast, &mut encoded)?;
 		Ok(encoded)
 	}
 

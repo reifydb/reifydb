@@ -4,9 +4,15 @@
 use std::collections::{HashMap, HashSet};
 
 use reifydb_core::{
-	interface::catalog::column::Column, internal_err, partition::partition_of, value::cast::cast_value,
+	interface::catalog::{
+		column::Column,
+		partition::{PartitionColumn, PartitionMode},
+	},
+	internal_err,
+	partition::layout::{DecodeIds, PartitionLayout},
+	value::cast::cast_value,
 };
-use reifydb_flow::operator::source::dictionary_column;
+use reifydb_flow::operator::source::{ResolvedIds, dictionary_column};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -22,7 +28,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::operator::host::HostContext;
+use crate::operator::host::{HostContext, HostFind};
 
 #[derive(Clone)]
 pub enum RowKey {
@@ -80,38 +86,58 @@ impl DictionaryMemo {
 	}
 }
 
+enum SlotKey {
+	Plain,
+	Id(DictionaryId),
+	Decoded(DictionaryId),
+}
+
 struct PartitionSlot {
 	target: ValueType,
-	dictionary: Option<DictionaryId>,
+	key: SlotKey,
 	decoded: TypeRef,
 }
 
 pub struct PartitionLookup<'a> {
-	columns: &'a [Column],
-	partition_by: &'a [String],
+	partition_by: &'a [PartitionColumn],
 	slots: Vec<Option<PartitionSlot>>,
+	layout: Option<PartitionLayout>,
 	intern: bool,
 }
 
 impl<'a> PartitionLookup<'a> {
-	pub fn new(columns: &'a [Column], partition_by: &'a [String], intern: bool) -> Self {
-		let slots = partition_by
+	pub fn new(columns: &'a [Column], partition_by: &'a [PartitionColumn], intern: bool) -> Self {
+		let slots: Vec<Option<PartitionSlot>> = partition_by
 			.iter()
-			.map(|name| {
-				columns.iter().find(|column| column.name == *name).map(|column| PartitionSlot {
+			.map(|declared| {
+				columns.iter().find(|column| column.name == declared.name).map(|column| PartitionSlot {
 					target: column.constraint.get_type(),
-					dictionary: column.dictionary_id,
+					key: match (column.dictionary_id, declared.mode) {
+						(None, _) => SlotKey::Plain,
+						(Some(dictionary), PartitionMode::Stored) => SlotKey::Id(dictionary),
+						(Some(dictionary), PartitionMode::Value) => {
+							SlotKey::Decoded(dictionary)
+						}
+					},
 					decoded: TypeRef::of(TypeEntry::Spec(TypeSpec::bare(
 						column.constraint.get_type(),
 					))),
 				})
 			})
 			.collect();
+		let layout = slots.iter().all(Option::is_some).then(|| PartitionLayout::of(columns, partition_by));
 		Self {
-			columns,
 			partition_by,
 			slots,
+			layout,
 			intern,
+		}
+	}
+
+	fn keyed(&self, key: &[Value]) -> Result<Partition, ValueError> {
+		match &self.layout {
+			Some(layout) => layout.partition_of_constants(key),
+			None => internal_err!("lookup keys a partition column that is not a column of the right side"),
 		}
 	}
 
@@ -129,26 +155,27 @@ impl<'a> PartitionLookup<'a> {
 			);
 		}
 		let mut keyed = Vec::with_capacity(values.len());
-		for ((name, slot), value) in self.partition_by.iter().zip(&self.slots).zip(values) {
+		for ((declared, slot), value) in self.partition_by.iter().zip(&self.slots).zip(values) {
 			if matches!(value, Value::None { .. }) {
 				return Ok(None);
 			}
 			let Some(slot) = slot else {
 				return internal_err!(
 					"lookup partition column {} is not a column of the right side",
-					name
+					declared.name
 				);
 			};
 			let value = cast_value(value.clone(), &slot.target)?;
-			match slot.dictionary {
-				Some(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0] {
+			match slot.key {
+				SlotKey::Id(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0]
+				{
 					Some(id) => keyed.push(id.to_value(slot.decoded)),
 					None => return Ok(None),
 				},
-				None => keyed.push(value),
+				SlotKey::Plain | SlotKey::Decoded(_) => keyed.push(value),
 			}
 		}
-		Ok(Some(partition_of(self.columns, self.partition_by, &keyed)?))
+		Ok(Some(self.keyed(&keyed)?))
 	}
 
 	pub fn keys(
@@ -198,13 +225,23 @@ impl<'a> PartitionLookup<'a> {
 			let Some(slot) = slot else {
 				return Ok(None);
 			};
-			if let Some(id) = field_type.as_ref().and_then(dictionary_column)
-				&& slot.dictionary == Some(id)
-			{
-				for (key, &row) in keyed.iter_mut().zip(full) {
-					key.push(values[row].clone());
+			let supplied = field_type.as_ref().and_then(dictionary_column);
+			match slot.key {
+				SlotKey::Id(dictionary) if supplied == Some(dictionary) => {
+					for (key, &row) in keyed.iter_mut().zip(full) {
+						key.push(values[row].clone());
+					}
+					continue;
 				}
-				continue;
+				SlotKey::Decoded(dictionary) if supplied == Some(dictionary) => {
+					let ids: Vec<Value> = full.iter().map(|&row| values[row].clone()).collect();
+					let decoded = ResolvedIds(&mut HostFind(host)).decode_ids(dictionary, &ids)?;
+					for (key, value) in keyed.iter_mut().zip(decoded) {
+						key.push(value);
+					}
+					continue;
+				}
+				_ => {}
 			}
 			let mut cast = Vec::with_capacity(full.len());
 			for &row in full {
@@ -213,8 +250,8 @@ impl<'a> PartitionLookup<'a> {
 					Err(_) => return Ok(None),
 				}
 			}
-			match slot.dictionary {
-				Some(dictionary) => {
+			match slot.key {
+				SlotKey::Id(dictionary) => {
 					let ids = memo.find(host, dictionary, &cast, self.intern)?;
 					for ((key, hit), id) in keyed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
@@ -223,7 +260,7 @@ impl<'a> PartitionLookup<'a> {
 						}
 					}
 				}
-				None => {
+				SlotKey::Plain | SlotKey::Decoded(_) => {
 					for (key, value) in keyed.iter_mut().zip(cast) {
 						key.push(value);
 					}
@@ -234,7 +271,7 @@ impl<'a> PartitionLookup<'a> {
 			.into_iter()
 			.zip(matched)
 			.map(|(key, hit)| match hit {
-				true => partition_of(self.columns, self.partition_by, &key).map(RowKey::Found),
+				true => self.keyed(&key).map(RowKey::Found),
 				false => Ok(RowKey::Unmatched),
 			})
 			.collect::<Result<_, ValueError>>()?))

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::vtable::VTable;
+use reifydb_core::interface::catalog::{partition::declare_partition_by, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -84,7 +84,7 @@ impl BaseVTable for SystemQueueQueues {
 				if queue.partition_by.is_empty() {
 					Value::none_of(ValueType::Utf8)
 				} else {
-					Value::Utf8(queue.partition_by.join(","))
+					Value::Utf8(declare_partition_by(&queue.partition_by, &queue.columns))
 				},
 				queue.ordered_by()
 					.map(|column| Value::Utf8(column.to_string()))

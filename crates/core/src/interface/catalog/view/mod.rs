@@ -13,6 +13,7 @@ use crate::{
 			object::{NamespaceId, ViewId},
 		},
 		key::PrimaryKey,
+		partition::PartitionColumn,
 		series::SeriesKey,
 		storage::StorageId,
 	},
@@ -59,7 +60,7 @@ pub struct TableView {
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub sort: Vec<ViewSortKey>,
 }
 
@@ -71,7 +72,7 @@ pub struct RingBufferView {
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub capacity: u64,
 	pub sort: Vec<ViewSortKey>,
 }
@@ -84,7 +85,7 @@ pub struct SeriesView {
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub key: SeriesKey,
 	pub tag: Option<SumTypeId>,
 	pub sort: Vec<ViewSortKey>,
@@ -98,7 +99,7 @@ pub struct QueueView {
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
 	pub primary_key: Option<PrimaryKey>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub queue: QueueId,
 	pub sort: Vec<ViewSortKey>,
 }
@@ -208,7 +209,7 @@ impl View {
 		}
 	}
 
-	pub fn partition_by(&self) -> &[String] {
+	pub fn partition_by(&self) -> &[PartitionColumn] {
 		match self {
 			View::Table(t) => &t.partition_by,
 			View::RingBuffer(rb) => &rb.partition_by,

@@ -14,7 +14,6 @@ use reifydb_codec::{
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	fragment::Fragment,
-	reifydb_assertions,
 	util::{cowvec::CowVec, hash::xxh3_64},
 	value::{
 		Value,
@@ -25,9 +24,11 @@ use reifydb_value::{
 };
 
 use crate::{
-	interface::catalog::{column::Column, object::ObjectId, queue::Queue},
+	interface::catalog::{column::Column, object::ObjectId, partition::PartitionColumn, queue::Queue},
 	internal_error,
 };
+
+pub mod layout;
 
 pub const PARTITION_KEY_LIMIT: usize = u16::MAX as usize;
 
@@ -88,18 +89,6 @@ pub fn partition_values(partition: &Partition, types: &[ValueType]) -> Result<Ve
 	Ok(values)
 }
 
-pub fn partition_types(columns: &[Column], partition_by: &[String]) -> Vec<ValueType> {
-	partition_by
-		.iter()
-		.map(|name| {
-			columns.iter()
-				.find(|c| c.name == *name)
-				.expect("partition column must exist (validated during planning)")
-		})
-		.map(|column| partition_key_type(&column.constraint))
-		.collect()
-}
-
 pub fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 	match constraint.constraint() {
 		Some(Constraint::Dictionary(_, id_type)) => *id_type,
@@ -107,11 +96,18 @@ pub fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 	}
 }
 
-pub fn shape_partition_types(shape: &RowShape, indices: &[usize]) -> Vec<ValueType> {
-	indices.iter().map(|&index| partition_key_type(&shape.fields()[index].constraint)).collect()
+pub fn partition_col_indices(columns: &[Column], partition_by: &[PartitionColumn]) -> Vec<usize> {
+	partition_by
+		.iter()
+		.map(|declared| {
+			columns.iter()
+				.position(|column| column.name == declared.name)
+				.expect("partition column must exist (validated during planning)")
+		})
+		.collect()
 }
 
-pub fn partitions_of_rows(
+pub fn stored_partitions_of_rows(
 	shape: &RowShape,
 	indices: &[usize],
 	rows: &[EncodedBytes],
@@ -125,40 +121,8 @@ pub fn partitions_of_rows(
 		.collect()
 }
 
-#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-pub fn partition_of(columns: &[Column], partition_by: &[String], values: &[Value]) -> Result<Partition, ValueError> {
-	reifydb_assertions! {
-		assert_eq!(
-			partition_by.len(),
-			values.len(),
-			"one value per partition column, otherwise the dictionary check skips columns"
-		);
-		for (name, value) in partition_by.iter().zip(values) {
-			let column = columns
-				.iter()
-				.find(|c| c.name == *name)
-				.expect("partition column must exist (validated during planning)");
-			assert!(
-				column.dictionary_id.is_none() || matches!(value, Value::DictionaryId(_, _) | Value::None { .. }),
-				"partition column '{}' is dictionary-encoded but was keyed from {:?}: stored rows key the \
-				 entry id, so a plain value lands in a different partition",
-				name,
-				value
-			);
-		}
-	}
-	partition_of_values(values, &partition_types(columns, partition_by))
-}
-
-pub fn partition_col_indices(columns: &[Column], partition_by: &[String]) -> Vec<usize> {
-	partition_by
-		.iter()
-		.map(|pb| {
-			columns.iter()
-				.position(|c| c.name == *pb)
-				.expect("partition column must exist (validated during planning)")
-		})
-		.collect()
+fn shape_partition_types(shape: &RowShape, indices: &[usize]) -> Vec<ValueType> {
+	indices.iter().map(|&index| partition_key_type(&shape.fields()[index].constraint)).collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -245,6 +209,27 @@ pub enum PartitionError {
 		ty: ValueType,
 		fragment: Fragment,
 	},
+
+	#[error("cannot key partition column `{column}` by {form}: it is not a dictionary column")]
+	KeyFormOnPlainColumn {
+		column: String,
+		form: String,
+		fragment: Fragment,
+	},
+
+	#[error("cannot key partition column `{column}` by value: a queue keys its partitions by the stored value")]
+	ValueModeOnQueue {
+		column: String,
+		fragment: Fragment,
+	},
+
+	#[error(
+		"cannot partition by dictionary column `{column}` without a key form: write dictionary::id({column}) or dictionary::value({column})"
+	)]
+	BareDictionaryColumn {
+		column: String,
+		fragment: Fragment,
+	},
 }
 
 impl IntoDiagnostic for PartitionError {
@@ -325,6 +310,73 @@ impl IntoDiagnostic for PartitionError {
 					"a value of this type has no key encoding, so it cannot address a partition; partition by a column of another type"
 						.to_string(),
 				),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			PartitionError::KeyFormOnPlainColumn {
+				column,
+				form,
+				fragment,
+			} => Diagnostic {
+				code: "PART_008".to_string(),
+				rql: None,
+				message: format!(
+					"cannot key partition column `{}` by {}: it is not a dictionary column",
+					column, form
+				),
+				column: None,
+				fragment,
+				label: Some(format!("dictionary::{}(..) on a plain column", form)),
+				help: Some(format!(
+					"dictionary::id(..) and dictionary::value(..) choose the key of a dictionary column; a plain column is keyed by its own value, so write `{}` alone",
+					column
+				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			PartitionError::ValueModeOnQueue {
+				column,
+				fragment,
+			} => Diagnostic {
+				code: "PART_009".to_string(),
+				rql: None,
+				message: format!(
+					"cannot key partition column `{}` by value: a queue keys its partitions by the stored value",
+					column
+				),
+				column: None,
+				fragment,
+				label: Some("dictionary::value(..) on a queue".to_string()),
+				help: Some(format!(
+					"a queue places an item from its stored row alone, so a dictionary partition column is keyed by its entry id; write dictionary::id({})",
+					column
+				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			PartitionError::BareDictionaryColumn {
+				column,
+				fragment,
+			} => Diagnostic {
+				code: "PART_010".to_string(),
+				rql: None,
+				message: format!(
+					"cannot partition by dictionary column `{}` without a key form: write dictionary::id({}) or dictionary::value({})",
+					column, column, column
+				),
+				column: None,
+				fragment,
+				label: Some("dictionary partition column without a key form".to_string()),
+				help: Some(format!(
+					"dictionary::id({}) keys rows by the dictionary entry id, dictionary::value({}) by the decoded value",
+					column, column
+				)),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

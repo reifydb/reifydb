@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -19,7 +16,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	partition::{BatchPartitions, partition_key_type, partition_of_values},
+	partition::{BatchPartitions, layout::PartitionLayout},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
@@ -34,6 +31,7 @@ use reifydb_value::{
 
 use crate::{
 	error::EngineError,
+	partition::key_partitions,
 	vm::{
 		instruction::dml::{columns::CastRows, context::SeriesTarget},
 		services::Services,
@@ -41,19 +39,8 @@ use crate::{
 	},
 };
 
-pub(crate) fn series_partition_indices(series: &Series) -> Result<Vec<usize>, ValueError> {
-	series.partition_by
-		.iter()
-		.map(|name| {
-			series.columns.iter().position(|c| c.name == *name).ok_or_else(|| {
-				internal_error!("partition column {} missing from series {}", name, series.name)
-			})
-		})
-		.collect()
-}
-
 pub(crate) fn series_key_partitioned(series: &Series) -> bool {
-	series.partition_by.iter().any(|name| name == series.key.column())
+	series.partition_by.iter().any(|declared| declared.name == series.key.column())
 }
 
 pub(crate) fn generate_partition_keys(
@@ -95,31 +82,21 @@ fn refuse_missing_key(series: &Series) -> Result<(), ValueError> {
 }
 
 pub(crate) fn series_row_partitions(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
 	series: &Series,
 	cast: &CastRows,
 	keys: Option<&[u64]>,
 ) -> Result<BatchPartitions, ValueError> {
-	let indices = series_partition_indices(series)?;
-	partition_rows(series, cast, keys, &indices)
-}
-
-fn partition_rows(
-	series: &Series,
-	cast: &CastRows,
-	keys: Option<&[u64]>,
-	indices: &[usize],
-) -> Result<BatchPartitions, ValueError> {
-	let mut partitions = BatchPartitions::default();
-	if indices.is_empty() {
-		return Ok(partitions);
+	let layout = PartitionLayout::of(&series.columns, &series.partition_by);
+	if layout.is_empty() {
+		return Ok(BatchPartitions::default());
 	}
 	let key_column = series.key.column();
-	let types: Vec<ValueType> =
-		indices.iter().map(|&index| partition_key_type(&series.columns[index].constraint)).collect();
-	let mut seen: HashSet<Partition> = HashSet::new();
+	let mut rows = Vec::with_capacity(cast.len());
 	for row in 0..cast.len() {
-		let mut values = Vec::with_capacity(indices.len());
-		for &index in indices {
+		let mut values = Vec::with_capacity(layout.indices().len());
+		for &index in layout.indices() {
 			values.push(match (series.columns[index].name == key_column, keys) {
 				(true, Some(keys)) => series.key_from_u64(keys[row]),
 				(true, None) => {
@@ -132,13 +109,9 @@ fn partition_rows(
 				(false, _) => cast.value(row, index).clone(),
 			});
 		}
-		let partition = partition_of_values(&values, &types)?;
-		if seen.insert(partition.clone()) {
-			partitions.distinct.push(partition.clone());
-		}
-		partitions.rows.push(partition);
+		rows.push(values);
 	}
-	Ok(partitions)
+	key_partitions(catalog, txn, &layout, rows)
 }
 
 pub(crate) struct AssignedKeys {

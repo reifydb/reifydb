@@ -12,7 +12,8 @@ use crate::{
 			create::AstCreate,
 			create_object::{
 				AstCreateDictionary, AstCreateNamespace, AstCreateQueue, AstCreateRingBuffer,
-				AstCreateSeries, AstCreateSumType, AstCreateTable, AstQueueDispatch,
+				AstCreateSeries, AstCreateSumType, AstCreateTable, AstPartitionColumn,
+				AstPartitionForm, AstQueueDispatch,
 			},
 			create_view::{AstCreateDeferredView, AstCreateTransactionalView},
 		},
@@ -1072,7 +1073,7 @@ fn parse_queue_ast(source: &str) -> String {
 				queue.namespace.iter().map(|n| n.text().to_string()).collect::<Vec<_>>(),
 				queue.name.text(),
 				columns.iter().map(|c| c.name.text().to_string()).collect::<Vec<_>>(),
-				partition_by,
+				partition_by.iter().map(|column| column.name.as_str()).collect::<Vec<_>>(),
 				fifo.ordered_by.map(|t| t.fragment.text().to_string()),
 				done.as_ref().map(|r| r.ttl.map(|t| t.fragment.text().to_string())),
 				retry.as_ref().map(|r| (
@@ -1753,7 +1754,7 @@ fn a_plain_group_is_a_table_and_keeps_its_partition() {
 	group(&source, |kind, _| match kind {
 		AstViewStorageKind::Table {
 			partition_by,
-		} => assert_eq!(partition_by, &vec!["a".to_string()]),
+		} => assert_eq!(partition_by, &vec![bare("a")]),
 		other => panic!("expected a table group, got {other:?}"),
 	});
 }
@@ -1769,7 +1770,7 @@ fn a_ringbuffer_group_carries_capacity_and_partition() {
 			partition_by,
 		} => {
 			assert_eq!(*capacity, 5);
-			assert_eq!(partition_by, &vec!["a".to_string()]);
+			assert_eq!(partition_by, &vec![bare("a")]);
 		}
 		other => panic!("expected a ringbuffer group, got {other:?}"),
 	});
@@ -1895,7 +1896,7 @@ fn a_queue_view_carries_every_plain_queue_option_to_the_plan() {
 	else {
 		panic!("expected queue storage, got {:?}", view.storage_kind);
 	};
-	assert_eq!(partition_by, &vec!["id".to_string()]);
+	assert_eq!(partition_by, &vec![bare("id")]);
 	let options = view.queue.expect("the options must reach the logical plan");
 	assert!(options.done.is_some());
 	assert!(options.retry.is_some());
@@ -1990,7 +1991,7 @@ fn a_durable_subscription_takes_an_empty_with_block_and_an_empty_queue_block() {
 fn a_durable_subscription_carries_every_queue_option() {
 	let with = "with { queue: { partition: { by: { kind } }, fifo: { ordered_by: id }, retention: { done: 1h }, retry: { attempts: 3, backoff: 1s } } }";
 	with_durable_subscription(&format!("{with} {QUEUE_VIEW_AS}"), |subscription| {
-		assert_eq!(subscription.queue.partition_by, vec!["kind".to_string()]);
+		assert_eq!(subscription.queue.partition_by, vec![bare("kind")]);
 		assert!(subscription.queue.done.is_some());
 		assert!(subscription.queue.retry.is_some());
 		let Some(AstQueueDispatch::Fifo(fifo)) = subscription.queue.dispatch else {
@@ -2028,4 +2029,178 @@ fn a_durable_subscription_refuses_deduplicate_and_time() {
 fn a_durable_subscription_needs_its_query() {
 	let message = durable_subscription_error("with { queue: {} } ;");
 	assert!(message.contains("'as'"), "{message}");
+}
+
+fn partition_of(source: &str) -> Vec<AstPartitionColumn> {
+	let bump = Bump::new();
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let mut parser = Parser::new(&bump, source, tokens);
+	let mut result = match parser.parse() {
+		Ok(result) => result,
+		Err(err) => panic!("the DDL must be accepted: {source}: {:?}", err.diagnostic()),
+	};
+	let statement = result.pop().unwrap();
+	let Some(Ast::Create(create)) = statement.nodes.into_iter().next() else {
+		panic!("expected CREATE");
+	};
+	let storage_kind = match &*create {
+		AstCreate::Table(table) => return table.partition_by.clone(),
+		AstCreate::Series(series) => return series.partition_by.clone(),
+		AstCreate::RingBuffer(ringbuffer) => return ringbuffer.partition_by.clone(),
+		AstCreate::Queue(queue) => return queue.partition_by.clone(),
+		AstCreate::DurableSubscription(subscription) => return subscription.queue.partition_by.clone(),
+		AstCreate::DeferredView(view) => &view.storage_kind,
+		AstCreate::TransactionalView(view) => &view.storage_kind,
+		AstCreate::DeferredWindowedViewGroup(group) => &group.storage_kind,
+		other => panic!("statement carries no partition: {other:?}"),
+	};
+	match storage_kind {
+		AstViewStorageKind::Table {
+			partition_by,
+		}
+		| AstViewStorageKind::RingBuffer {
+			partition_by,
+			..
+		}
+		| AstViewStorageKind::Series {
+			partition_by,
+			..
+		}
+		| AstViewStorageKind::Queue {
+			partition_by,
+			..
+		} => partition_by.clone(),
+	}
+}
+
+fn bare(name: &str) -> AstPartitionColumn {
+	AstPartitionColumn {
+		name: name.to_string(),
+		form: AstPartitionForm::Bare,
+	}
+}
+
+fn by_id(name: &str) -> AstPartitionColumn {
+	AstPartitionColumn {
+		name: name.to_string(),
+		form: AstPartitionForm::Id,
+	}
+}
+
+fn by_value(name: &str) -> AstPartitionColumn {
+	AstPartitionColumn {
+		name: name.to_string(),
+		form: AstPartitionForm::Value,
+	}
+}
+
+#[test]
+fn each_dictionary_key_form_is_carried_per_column_next_to_bare_columns() {
+	// a form must stick to its own column, otherwise a neighbour is keyed by a value it does not decode.
+	let declared = partition_of(
+		"create table ns::t { mint: utf8, day: int32, pool: utf8 } with { partition: { by: { dictionary::value(mint), day, dictionary::id(pool) } } }",
+	);
+
+	assert_eq!(declared, vec![by_value("mint"), bare("day"), by_id("pool")]);
+}
+
+#[test]
+fn a_dictionary_form_after_a_bare_column_does_not_change_the_first() {
+	// the order of the list must never move a form onto another column.
+	let declared = partition_of(
+		"create table ns::t { mint: utf8, day: int32 } with { partition: { by: { day, dictionary::id(mint) } } }",
+	);
+
+	assert_eq!(declared, vec![bare("day"), by_id("mint")]);
+}
+
+#[test]
+fn every_partitioned_object_parses_both_dictionary_forms() {
+	// every object shares one partition clause, otherwise a form works on tables and is lost elsewhere.
+	let by = "partition: { by: { dictionary::value(mint), dictionary::id(pool) } }";
+	for source in [
+		format!("create table ns::t {{ mint: utf8 }} with {{ {by} }}"),
+		format!("create series ns::s {{ at: datetime, mint: utf8 }} with {{ key: at, {by} }}"),
+		format!("create ringbuffer ns::r {{ mint: utf8 }} with {{ capacity: 4, {by} }}"),
+		format!("create queue ns::q {{ mint: utf8 }} with {{ {by}, fifo: {{}} }}"),
+		format!("create deferred view ns::v {{ mint: utf8 }} with {{ {by} }} as {{ from ns::t }}"),
+		format!("create transactional view ns::v {{ mint: utf8 }} with {{ {by} }} as {{ from ns::t }}"),
+		format!(
+			"create deferred ringbuffer view ns::v {{ mint: utf8 }} with {{ capacity: 4, {by} }} as {{ from ns::t }}"
+		),
+		format!(
+			"create deferred series view ns::v {{ mint: utf8 }} with {{ precision: millisecond, {by} }} as {{ from ns::t }}"
+		),
+		format!(
+			"create deferred windowed view group ns::g {{ mint: utf8 }} with {{ {by}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		),
+		format!(
+			"create durable subscription ns::d {{ mint: utf8 }} with {{ queue: {{ {by} }} }} as {{ from ns::t }}"
+		),
+	] {
+		assert_eq!(partition_of(&source), vec![by_value("mint"), by_id("pool")], "{source}");
+	}
+}
+
+#[test]
+fn a_bare_partition_list_parses_as_bare_columns() {
+	// a bare name must stay bare, otherwise the create check cannot refuse a bare dictionary column.
+	let declared = partition_of("create table ns::t { a: int32, b: int32 } with { partition: { by: { a, b } } }");
+
+	assert_eq!(declared, vec![bare("a"), bare("b")]);
+}
+
+#[test]
+fn the_old_colon_marker_is_refused_and_names_both_forms() {
+	// the `name: value` form is gone, so it must never parse as a bare column or as a form.
+	for marker in ["value", "id", "stored"] {
+		let message = create_error(&format!(
+			"create table ns::t {{ mint: utf8 }} with {{ partition: {{ by: {{ mint: {marker} }} }} }}"
+		));
+
+		assert!(message.contains("unexpected `:` after partition column `mint`"), "{marker}: {message}");
+		assert!(message.contains("dictionary::id(mint) or dictionary::value(mint)"), "{marker}: {message}");
+	}
+}
+
+#[test]
+fn any_other_function_in_a_partition_is_refused_and_names_both_forms() {
+	// only the two namespaced forms exist, otherwise a typo or a bare `id(..)` keys the column some other way.
+	for column in [
+		"id(mint)",
+		"value(mint)",
+		"foo(mint)",
+		"dictionary::ids(mint)",
+		"Dictionary::id(mint)",
+		"dictionary::VALUE(mint)",
+		"Dictionary::Value(mint)",
+		"ns::dictionary::id(mint)",
+		"dictionary::id",
+	] {
+		let message = create_error(&format!(
+			"create table ns::t {{ mint: utf8 }} with {{ partition: {{ by: {{ {column} }} }} }}"
+		));
+
+		assert!(
+			message.contains("expected 'dictionary::id' or 'dictionary::value' in a partition"),
+			"{column}: {message}"
+		);
+	}
+}
+
+#[test]
+fn a_dictionary_form_must_wrap_exactly_one_column() {
+	// a half-written call must never parse, otherwise part of a declaration is silently dropped.
+	for by in [
+		"dictionary::id()",
+		"dictionary::id(mint",
+		"dictionary::id(mint, day)",
+		"dictionary::id(dictionary::value(mint))",
+		"mint: ",
+		"mint: , day",
+	] {
+		rejected(&format!(
+			"create table ns::t {{ mint: utf8, day: int32 }} with {{ partition: {{ by: {{ {by} }} }} }}"
+		));
+	}
 }

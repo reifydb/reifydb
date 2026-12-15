@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_core::interface::catalog::{id::object::NamespaceId, partition::PartitionColumn};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
@@ -107,7 +107,7 @@ fn committed_create_preserves_every_option() {
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
 	let queue = catalog.find_queue_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "jobs").unwrap().unwrap();
 
-	assert_eq!(queue.partition_by, vec!["msg".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("msg")]);
 	assert_eq!(queue.ordered_by(), Some("msg"));
 	assert!(queue.done.ttl.is_some());
 	assert_eq!(queue.retry.attempts, 2);

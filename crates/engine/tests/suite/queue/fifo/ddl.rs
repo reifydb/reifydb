@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::queue::{Queue, retry_attempts::RetryAttempts};
+use reifydb_core::interface::catalog::{
+	partition::PartitionColumn,
+	queue::{Queue, retry_attempts::RetryAttempts},
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::duration::Duration;
@@ -45,7 +48,7 @@ fn test_create_queue_with_all_options_round_trips() {
 
 	let queue = find_queue(&t, "test", "jobs").expect("queue should exist");
 
-	assert_eq!(queue.partition_by, vec!["kind".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("kind")]);
 	assert_eq!(queue.ordered_by(), Some("order_id"));
 	assert_eq!(queue.done.ttl, Some(Duration::from_days(7).unwrap()));
 	assert_eq!(queue.retry.attempts, 9);
@@ -126,6 +129,22 @@ fn test_create_queue_duplicate_name_rejected() {
 }
 
 #[test]
+fn system_queues_shows_the_partition_as_it_was_written() {
+	// the listing must show the key form, otherwise a user cannot tell an id key from the stored text form.
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
+	t.admin(
+		"CREATE QUEUE test::jobs { id: int32, sym: utf8 with { dictionary: test::syms }, kind: utf8 } WITH { partition: { by: { dictionary::id(sym), kind } }, fifo: {} }",
+	);
+
+	let frames = t.query("FROM system::queues");
+	let rows: Vec<_> = frames[0].rows().collect();
+
+	assert_eq!(rows[0].get::<String>("partition_by").unwrap().unwrap(), "dictionary::id(sym), kind");
+}
+
+#[test]
 fn test_system_queues_lists_definitions() {
 	// An undeclared ordered_by must render as none, not as an empty column name.
 	let t = TestEngine::new();
@@ -173,7 +192,7 @@ fn test_dropped_queue_name_can_be_recreated() {
 
 	let second = find_queue(&t, "test", "jobs").unwrap();
 	assert_ne!(second.id, first);
-	assert_eq!(second.partition_by, vec!["id".to_string()]);
+	assert_eq!(second.partition_by, vec![PartitionColumn::stored("id")]);
 }
 
 #[test]

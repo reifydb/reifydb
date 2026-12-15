@@ -15,7 +15,7 @@ use reifydb_core::{
 	expression::Expression,
 	flow::operator::LookupObject,
 	interface::{
-		catalog::{column::Column, flow::OperatorId, storage::StorageId},
+		catalog::{column::Column, flow::OperatorId, partition::PartitionColumn, storage::StorageId},
 		change::ChangeOrigin,
 		flow::OperatorCapability,
 	},
@@ -90,7 +90,7 @@ pub struct LookupConfig {
 	pub deferred: bool,
 	pub storage: StorageId,
 	pub columns: Vec<Column>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub shape: RowShape,
 	pub left: Vec<Expression>,
 	pub left_user_layout: RowLayout,

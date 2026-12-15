@@ -15,6 +15,7 @@ use reifydb_core::{
 			config::{ConfigKey, GetConfig},
 			flow::{FlowId, OperatorId},
 			object::ObjectId,
+			partition::PartitionColumn,
 			storage::StorageId,
 			view::{View, ViewKind},
 		},
@@ -247,7 +248,8 @@ impl FlowEngineInner {
 		let shape = row_shape_from_columns(family, &columns);
 		let right_tags = sumtype_tags(&columns);
 		let right_stored = catalog_layout(&columns)?;
-		let right_keys: Vec<Expression> = partition_by.iter().map(|name| natural_key_expr(name)).collect();
+		let right_keys: Vec<Expression> =
+			partition_by.iter().map(|declared| natural_key_expr(&declared.name)).collect();
 		let (left_kept, right_kept) =
 			kept_dictionary_columns(&left_user_layout, &right_stored, &left, &right_keys, None)?;
 		let left_user_layout = entry_layout(&left_user_layout, &left_decoded, &left_kept)?;
@@ -301,10 +303,10 @@ fn ensure_lookup_key_types(
 	left: &[Expression],
 	left_layout: &RowLayout,
 	columns: &[Column],
-	partition_by: &[String],
+	partition_by: &[PartitionColumn],
 ) -> Result<(), ValueError> {
-	for (key, name) in left.iter().zip(partition_by) {
-		let Some(right_column) = columns.iter().find(|column| &column.name == name) else {
+	for (key, declared) in left.iter().zip(partition_by) {
+		let Some(right_column) = columns.iter().find(|column| column.name == declared.name) else {
 			continue;
 		};
 		let Some(left_type) = key_type(key, left_layout) else {

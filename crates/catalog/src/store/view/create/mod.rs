@@ -8,6 +8,7 @@ use reifydb_core::{
 			buffer::QueueId,
 			object::{NamespaceId, ViewId},
 		},
+		partition::{PartitionColumn, encode_partition_by},
 		ringbuffer::{RingBufferMetadata, encode_ringbuffer_metadata},
 		series::SeriesKey,
 		storage::StorageId,
@@ -33,7 +34,7 @@ use crate::{
 	error::{CatalogError, CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_column_list, reject_zero_tag},
+		definition::{reject_invalid_partition_by, reject_zero_tag},
 		sequence::system::SystemSequence,
 		view::shape::{encode_view_sort, view, view_namespace, view_queue, view_ringbuffer},
 	},
@@ -50,25 +51,25 @@ pub struct ViewColumnToCreate {
 #[derive(Debug, Clone)]
 pub enum ViewStorage {
 	Table {
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 	},
 	RingBuffer {
 		capacity: u64,
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 	},
 	Series {
 		key: SeriesKey,
 		tag: Option<SumTypeId>,
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 	},
 	Queue {
 		queue: QueueId,
-		partition_by: Vec<String>,
+		partition_by: Vec<PartitionColumn>,
 	},
 }
 
 impl ViewStorage {
-	pub fn partition_by(&self) -> &[String] {
+	pub fn partition_by(&self) -> &[PartitionColumn] {
 		match self {
 			ViewStorage::Table {
 				partition_by,
@@ -143,10 +144,9 @@ impl CatalogStore {
 	}
 
 	fn validate_view(to_create: &ViewToCreate) -> Result<(), ValueError> {
-		reject_invalid_column_list(
+		reject_invalid_partition_by(
 			CatalogObjectKind::View,
 			&to_create.name,
-			"partition_by",
 			to_create.storage.partition_by(),
 		)?;
 		if let ViewStorage::Series {
@@ -269,7 +269,7 @@ impl CatalogStore {
 		);
 		view::set_primary_key(&mut row, 0u64);
 		view::set_sort(&mut row, encode_view_sort(&to_create.sort));
-		view::set_partition_by(&mut row, to_create.storage.partition_by().join(","));
+		view::set_partition_by(&mut row, encode_partition_by(to_create.storage.partition_by()));
 
 		match &to_create.storage {
 			ViewStorage::Table {

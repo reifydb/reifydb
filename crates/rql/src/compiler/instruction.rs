@@ -19,7 +19,7 @@ use crate::{
 	instruction::{Addr, Instruction},
 	nodes,
 	nodes::create::CompiledViewStorageKind,
-	plan::physical::PhysicalPlan,
+	plan::{logical::create::catalog_partition_by, physical::PhysicalPlan},
 };
 
 const OUTPUT_COLUMN: &str = "value";
@@ -29,14 +29,14 @@ pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledView
 		AstViewStorageKind::Table {
 			partition_by,
 		} => CompiledViewStorageKind::Table {
-			partition_by,
+			partition_by: catalog_partition_by(&partition_by),
 		},
 		AstViewStorageKind::RingBuffer {
 			capacity,
 			partition_by,
 		} => CompiledViewStorageKind::RingBuffer {
 			capacity,
-			partition_by,
+			partition_by: catalog_partition_by(&partition_by),
 		},
 		AstViewStorageKind::Series {
 			key_column,
@@ -56,7 +56,7 @@ pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledView
 					column: key_column,
 					precision,
 				},
-				partition_by,
+				partition_by: catalog_partition_by(&partition_by),
 			}
 		}
 		AstViewStorageKind::Queue {
@@ -65,7 +65,7 @@ pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledView
 			done,
 			retry,
 		} => CompiledViewStorageKind::Queue {
-			partition_by,
+			partition_by: catalog_partition_by(&partition_by),
 			dispatch,
 			done,
 			retry,

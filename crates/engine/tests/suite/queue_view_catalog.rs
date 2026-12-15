@@ -12,6 +12,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::Column,
 		id::buffer::QueueId,
+		partition::PartitionColumn,
 		queue::Queue,
 		storage::StorageId,
 		view::{QueueView, View, ViewStorageKind},
@@ -68,7 +69,7 @@ fn every_option_reaches_the_queue_the_claim_path_reads() {
 	t.admin(FULL);
 	let (view, queue) = find(&t, "q");
 	let queue = queue.expect("a queue view must own a queue");
-	assert_eq!(queue.partition_by, vec!["kind".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("kind")]);
 	assert_eq!(queue.ordered_by(), Some("id"));
 	assert_eq!(queue.done.ttl, Some(Duration::from_days(7).unwrap()));
 	assert_eq!(queue.retry.attempts, 9);
@@ -78,7 +79,7 @@ fn every_option_reaches_the_queue_the_claim_path_reads() {
 	let view = view.expect("the view must exist");
 	assert_eq!(view.storage_kind(), ViewStorageKind::Queue);
 	assert_eq!(view.storage_id(), StorageId::Queue(queue.id), "the view must read the rows the queue schedules");
-	assert_eq!(view.partition_by(), &["kind".to_string()]);
+	assert_eq!(view.partition_by(), &[PartitionColumn::stored("kind")]);
 }
 
 #[test]

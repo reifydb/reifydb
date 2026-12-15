@@ -103,8 +103,8 @@ fn or(left: Expression, right: Expression) -> Expression {
 	})
 }
 
-fn by(names: &[&str]) -> Vec<String> {
-	names.iter().map(|n| n.to_string()).collect()
+fn by(names: &[&str]) -> Vec<PartitionColumn> {
+	names.iter().map(|n| PartitionColumn::stored(*n)).collect()
 }
 
 #[test]
@@ -421,4 +421,129 @@ fn a_plain_constant_still_encodes_at_plan_time_only() {
 	let condition = eq(column_ref("region"), text("east"));
 
 	assert_eq!(extract_partition_keys(&condition, &columns, &by(&["region"])), None);
+}
+
+fn by_value(name: &str) -> Vec<PartitionColumn> {
+	vec![PartitionColumn::value(name)]
+}
+
+#[test]
+fn a_value_keyed_dictionary_constant_encodes_at_plan_time_without_a_lookup() {
+	// a marked column must be addressed by the string itself, otherwise the read needs the dictionary to prune.
+	let columns = vec![dictionary_col("pool")];
+	let condition = eq(column_ref("pool"), text("pool-a"));
+
+	assert_eq!(
+		extract_partition(&condition, &columns, &by_value("pool")),
+		Some(partition_of_exact_values(&[Value::Utf8("pool-a".to_string())]).unwrap())
+	);
+	assert_eq!(extract_partition_keys(&condition, &columns, &by_value("pool")), None);
+}
+
+#[test]
+fn a_value_keyed_dictionary_variable_is_never_wrapped_with_its_dictionary() {
+	// a wrapped key is looked up to an id, and an id never addresses a partition keyed by the string.
+	let columns = vec![dictionary_col("pool")];
+	let condition = eq(column_ref("pool"), variable("$key"));
+
+	assert_eq!(
+		extract_partition_keys(&condition, &columns, &by_value("pool")),
+		Some(vec![PartitionKey::Variable {
+			variable: VariableExpression {
+				fragment: Fragment::internal("$key"),
+			},
+			ty: ValueType::Utf8,
+		}])
+	);
+}
+
+#[test]
+fn a_value_keyed_dictionary_in_list_is_never_wrapped_with_its_dictionary() {
+	// an in list must encode each string directly, otherwise a string missing from the dictionary is an id miss.
+	let columns = vec![dictionary_col("pool")];
+	let condition =
+		and(in_list(column_ref("pool"), vec![text("a"), variable("$b")]), eq(column_ref("x"), number("1")));
+
+	assert_eq!(
+		extract_partition_keys(&condition, &columns, &by_value("pool")),
+		Some(vec![PartitionKey::In(vec![
+			PartitionKey::Constant(Value::Utf8("a".to_string())),
+			PartitionKey::Variable {
+				variable: VariableExpression {
+					fragment: Fragment::internal("$b"),
+				},
+				ty: ValueType::Utf8,
+			},
+		])])
+	);
+}
+
+#[test]
+fn a_value_keyed_column_declared_as_a_dictionary_id_parses_constants_as_the_decoded_type() {
+	// the constant must be read as the decoded type, otherwise a column typed as an id never prunes.
+	let mut column = col("pool", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	column.dictionary_id = Some(DictionaryId(7));
+	let condition = eq(column_ref("pool"), text("pool-a"));
+
+	assert_eq!(
+		extract_partition(&condition, &[column], &by_value("pool")),
+		Some(partition_of_exact_values(&[Value::Utf8("pool-a".to_string())]).unwrap())
+	);
+}
+
+#[test]
+fn a_value_keyed_column_next_to_an_id_keyed_column_keeps_the_lookup_for_the_id_only() {
+	// the mode is per column, otherwise one marker switches the lookup off for its unmarked neighbour.
+	let columns = vec![dictionary_col("pool"), dictionary_col("pair")];
+	let partition_by = vec![PartitionColumn::value("pool"), PartitionColumn::stored("pair")];
+	let condition = and(eq(column_ref("pool"), text("p")), eq(column_ref("pair"), text("q")));
+
+	assert_eq!(extract_partition(&condition, &columns, &partition_by), None);
+	assert_eq!(
+		extract_partition_keys(&condition, &columns, &partition_by),
+		Some(vec![
+			PartitionKey::Constant(Value::Utf8("p".to_string())),
+			through_seven(PartitionKey::Constant(Value::Utf8("q".to_string()))),
+		])
+	);
+}
+
+#[test]
+fn a_value_keyed_column_and_a_plain_column_prune_as_one_static_partition() {
+	// the static key must hold both parts in declared order, otherwise it addresses another partition.
+	let columns = vec![dictionary_col("pool"), col("tenant", ValueType::Int32)];
+	let partition_by = vec![PartitionColumn::value("pool"), PartitionColumn::stored("tenant")];
+	let condition = and(eq(column_ref("tenant"), number("3")), eq(column_ref("pool"), text("p")));
+
+	assert_eq!(
+		extract_partition(&condition, &columns, &partition_by),
+		Some(partition_of_exact_values(&[Value::Utf8("p".to_string()), Value::Int32(3)]).unwrap())
+	);
+}
+
+#[test]
+fn a_range_on_a_value_keyed_column_does_not_prune() {
+	// only equality and in may prune here, otherwise a range is planned before range pruning exists.
+	let columns = vec![dictionary_col("pool")];
+	let condition = Expression::GreaterThan(GreaterThanExpression {
+		left: Box::new(column_ref("pool")),
+		right: Box::new(text("a")),
+		fragment: Fragment::internal(">"),
+	});
+
+	assert_eq!(extract_partition(&condition, &columns, &by_value("pool")), None);
+	assert_eq!(extract_partition_keys(&condition, &columns, &by_value("pool")), None);
+}
+
+#[test]
+fn an_unmarked_column_declared_as_a_dictionary_id_still_reads_constants_as_the_id_type() {
+	// the marker alone may change how a constant is read, otherwise unmarked columns start to prune differently.
+	let mut column = col("pool", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	column.dictionary_id = Some(DictionaryId(7));
+	let condition = eq(column_ref("pool"), text("pool-a"));
+
+	let columns = [column];
+
+	assert_eq!(extract_partition(&condition, &columns, &by(&["pool"])), None);
+	assert_eq!(extract_partition_keys(&condition, &columns, &by(&["pool"])), None);
 }

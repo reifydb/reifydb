@@ -14,13 +14,13 @@ fn engine() -> TestEngine {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint32");
 	t.admin(
-		"CREATE TABLE test::t { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } }",
+		"CREATE TABLE test::t { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { dictionary::id(pool) } } }",
 	);
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW test::v { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } } AS { FROM test::t }",
+		"CREATE TRANSACTIONAL VIEW test::v { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { dictionary::id(pool) } } } AS { FROM test::t }",
 	);
 	t.admin(
-		"CREATE RINGBUFFER test::rb { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { capacity: 10, partition: { by: { pool } } }",
+		"CREATE RINGBUFFER test::rb { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { capacity: 10, partition: { by: { dictionary::id(pool) } } }",
 	);
 	t.admin(
 		"CREATE RINGBUFFER test::plain { id: int32, pool: utf8 } WITH { capacity: 10, partition: { by: { pool } } }",
@@ -117,6 +117,106 @@ fn a_partition_key_on_a_ringbuffer_plans_the_run_time_partition_scan() {
 
 	let table = explain(&t, "from test::t filter {pool == $1}");
 	assert_eq!(table[1].1, "source=t keys=[pool=dictionary($1)]");
+}
+
+fn value_keyed_engine() -> TestEngine {
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint32");
+	let pool = "pool: utf8 with { dictionary: test::pools }";
+	let by = "partition: { by: { dictionary::value(pool) } }";
+	t.admin(&format!("CREATE TABLE test::t {{ id: int32, {pool} }} WITH {{ {by} }}"));
+	t.admin(&format!(
+		"CREATE TRANSACTIONAL VIEW test::v {{ id: int32, {pool} }} WITH {{ {by} }} AS {{ FROM test::t }}"
+	));
+	t.admin(&format!("CREATE RINGBUFFER test::rb {{ id: int32, {pool} }} WITH {{ capacity: 10, {by} }}"));
+	t.admin("CREATE TABLE test::plain { id: int32, pool: utf8 } WITH { partition: { by: { pool } } }");
+	t.admin(
+		"CREATE RINGBUFFER test::plain_rb { id: int32, pool: utf8 } WITH { capacity: 10, partition: { by: { pool } } }",
+	);
+	for source in ["test::t", "test::rb", "test::plain", "test::plain_rb"] {
+		t.command(&format!("INSERT {source} {ROWS}"));
+	}
+	t
+}
+
+#[test]
+fn a_value_keyed_partition_filter_plans_exactly_as_the_same_filter_on_a_plain_text_column() {
+	// A marked column must prune by the text with no dictionary step, otherwise the plan still needs a lookup.
+	let t = value_keyed_engine();
+	for (marked, plain) in [("t", "plain"), ("rb", "plain_rb")] {
+		for filter in
+			["pool == $1", "pool == 'a'", "pool in ['a', 'never']", "pool in $1", "pool == 'a' and id == 1"]
+		{
+			let renamed: Vec<(String, String)> =
+				explain(&t, &format!("from test::{plain} filter {{{filter}}}"))
+					.into_iter()
+					.map(|(kind, detail)| {
+						let detail = detail.replace(
+							&format!("source={plain} "),
+							&format!("source={marked} "),
+						);
+						(
+							kind,
+							detail.replace(
+								&format!("test::{plain}"),
+								&format!("test::{marked}"),
+							),
+						)
+					})
+					.collect();
+
+			let plan = explain(&t, &format!("from test::{marked} filter {{{filter}}}"));
+
+			assert_eq!(plan, renamed, "{marked}: {filter}");
+			assert!(
+				plan.iter().all(|(_, detail)| !detail.contains("dictionary(")),
+				"{marked}: {filter}: {plan:?}"
+			);
+		}
+	}
+	let pruned = explain(&t, "from test::rb filter {pool == $1}");
+	assert_eq!(pruned[1], ("PartitionParameterScan".to_string(), "source=rb keys=[pool=$1]".to_string()));
+}
+
+#[test]
+fn a_value_keyed_partition_key_answers_exactly_what_the_plain_filter_answers() {
+	// The wrapped filter never prunes, so any difference means the text key pruned to the wrong partition.
+	let t = value_keyed_engine();
+	let keys = [
+		Value::Utf8("a".to_string()),
+		Value::Utf8("b".to_string()),
+		Value::Utf8("never".to_string()),
+		Value::Int32(3),
+		Value::none(),
+	];
+	for source in ["test::t", "test::v", "test::rb"] {
+		for key in &keys {
+			let pruned = run(
+				&t,
+				&format!(
+					"FROM {source} | filter {{ pool == $1 }} | sort {{ id: ASC }} | map {{ v: id }}"
+				),
+				ordinal(vec![key.clone()]),
+			);
+			let plain = run(
+				&t,
+				&format!(
+					"FROM {source} | filter {{ (pool == $1) == true }} | sort {{ id: ASC }} | map {{ v: id }}"
+				),
+				ordinal(vec![key.clone()]),
+			);
+			assert_eq!(pruned, plain, "{source} with {key:?}");
+		}
+		let listed = format!(
+			"FROM {source} | filter {{ pool in ['a', 'never', 'c'] }} | sort {{ id: ASC }} | map {{ v: id }}"
+		);
+		assert_eq!(run(&t, &listed, Params::None), ids(&["1", "3", "4"]), "{source}");
+		let absent = format!("FROM {source} | filter {{ pool == 'never' }} | map {{ v: id }}");
+		assert_eq!(run(&t, &absent, Params::None), ids(&[]), "{source}");
+	}
+	let entries = run(&t, "FROM test::pools | filter { value == 'never' } | map { v: id }", Params::None);
+	assert_eq!(entries, ids(&[]), "a read of an absent text must never intern it");
 }
 
 fn explain(t: &TestEngine, rql: &str) -> Vec<(String, String)> {

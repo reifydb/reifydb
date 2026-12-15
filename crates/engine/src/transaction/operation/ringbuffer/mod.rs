@@ -11,7 +11,7 @@ use reifydb_core::{
 		ringbuffer::{RingBuffer, RingBufferMetadata},
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
-	partition::{partition_col_indices, partitions_of_rows},
+	partition::{partition_col_indices, stored_partitions_of_rows},
 	ring::{Evicted, Placement, Ring},
 };
 use reifydb_flow::writer::ring::{RingCounters, RingMetadata, ring_row_tagged};
@@ -30,14 +30,12 @@ pub fn ringbuffer_key(ringbuffer: &RingBuffer, partition: Option<Partition>, row
 	ring_row_tagged(ringbuffer.id.into(), partition, row_number)
 }
 
-fn moved_partitions(
+fn stored_partitions(
 	ringbuffer: &RingBuffer,
 	shape: &RowShape,
-	partitions: &[Partition],
 	rows: &[EncodedBytes],
-) -> Result<bool, ValueError> {
-	let indices = partition_col_indices(&ringbuffer.columns, &ringbuffer.partition_by);
-	Ok(!indices.is_empty() && partitions_of_rows(shape, &indices, rows)? != partitions)
+) -> Result<Vec<Partition>, ValueError> {
+	stored_partitions_of_rows(shape, &partition_col_indices(&ringbuffer.columns, &ringbuffer.partition_by), rows)
 }
 
 struct CatalogRing<'a> {

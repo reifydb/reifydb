@@ -225,7 +225,13 @@ impl SeriesInput<'_> {
 			generate_partition_keys(self.services, series, &mut given)?;
 			partition_keys = given.iter().cloned().collect();
 		}
-		let batch = series_row_partitions(series, cast, partition_keys.as_deref())?;
+		let batch = series_row_partitions(
+			&self.services.catalog,
+			transaction,
+			series,
+			cast,
+			partition_keys.as_deref(),
+		)?;
 		let object = ObjectId::Series(series.id);
 		resolve_partitions(transaction, object, &batch.distinct, &mut HashSet::new())?;
 		Ok(SeriesRowKeys {

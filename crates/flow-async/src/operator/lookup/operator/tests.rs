@@ -21,6 +21,7 @@ use reifydb_core::{
 			column::ColumnIndex,
 			dictionary::Dictionary,
 			id::{column::ColumnId, object::ViewId},
+			partition::PartitionColumn,
 			ringbuffer::RingBuffer,
 			table::Table,
 			view::{TableView, View, ViewKind},
@@ -29,7 +30,7 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, row::partitioned::StoragePartitionedRowKey},
 	metrics::heap::DropCounts,
-	partition::{partition_of, partition_of_exact_values},
+	partition::{layout::PartitionLayout, partition_of_exact_values},
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
 };
@@ -92,7 +93,7 @@ fn right_table(engine: &TestEngine, dictionary: bool) -> Table {
 	if dictionary {
 		engine.admin("CREATE DICTIONARY t::d FOR utf8 AS uint32");
 		engine.admin(
-			"CREATE TABLE t::r { k: utf8 with { dictionary: t::d }, v: int32 } WITH { partition: { by: { k } } }",
+			"CREATE TABLE t::r { k: utf8 with { dictionary: t::d }, v: int32 } WITH { partition: { by: { dictionary::id(k) } } }",
 		);
 	} else {
 		engine.admin("CREATE TABLE t::r { k: utf8, v: int32 } WITH { partition: { by: { k } } }");
@@ -383,7 +384,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		kind: ViewKind::Deferred,
 		columns: view_columns.clone(),
 		primary_key: None,
-		partition_by: vec!["k".to_string()],
+		partition_by: vec![PartitionColumn::stored("k")],
 		sort: vec![],
 	});
 	let storage = view.storage_id();
@@ -428,7 +429,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	let later = engine.inner().current_version().unwrap();
 	let mut txn = txn_at(&engine, later);
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(OP));
-	let partition = PartitionLookup::new(&view_columns, &["k".to_string()], false)
+	let partition = PartitionLookup::new(&view_columns, &[PartitionColumn::stored("k")], false)
 		.partition(&mut host, &mut DictionaryMemo::default(), &[Value::Utf8("a".to_string())])
 		.unwrap();
 	assert_eq!(partition, Some(stored[0].0.clone()), "the view row must be found under the lookup's partition");
@@ -561,7 +562,9 @@ fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
 	assert_eq!(stored.len(), 1, "the right table must hold the one none-keyed row");
 	assert_eq!(
 		stored[0].0,
-		partition_of(&table.columns, &table.partition_by, &[Value::none()]).unwrap(),
+		PartitionLayout::of(&table.columns, &table.partition_by)
+			.partition_of_constants(&[Value::none()])
+			.unwrap(),
 		"the right row must sit under the plain none partition"
 	);
 
@@ -801,12 +804,9 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 
 	let keys = partitions.keys(&mut host, &mut memo, &[column], 1).unwrap();
 
-	let hashed_as_stored = partition_of(
-		&table.columns,
-		&table.partition_by,
-		&[Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))],
-	)
-	.unwrap();
+	let hashed_as_stored = PartitionLayout::of(&table.columns, &table.partition_by)
+		.partition_of_constants(&[Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))])
+		.unwrap();
 	assert!(
 		!matches!(&keys[0], RowKey::Found(partition) if *partition == hashed_as_stored),
 		"an id from another dictionary must not hash as if it were this dictionary's id"
@@ -1544,7 +1544,7 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	engine.admin("CREATE NAMESPACE t");
 	engine.admin("CREATE DICTIONARY t::d FOR utf8 AS uint32");
 	engine.admin(
-		"CREATE RINGBUFFER t::rb { k: utf8 with { dictionary: t::d }, v: int32 } WITH { capacity: 1, partition: { by: { k } } }",
+		"CREATE RINGBUFFER t::rb { k: utf8 with { dictionary: t::d }, v: int32 } WITH { capacity: 1, partition: { by: { dictionary::id(k) } } }",
 	);
 	let catalog = engine.inner().catalog();
 	let namespace = catalog.cache().find_namespace_by_name_at("t", CommitVersion(u64::MAX)).expect("namespace t");

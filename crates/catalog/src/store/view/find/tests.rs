@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
+use reifydb_core::interface::catalog::{
+	id::object::{NamespaceId, ViewId},
+	partition::PartitionColumn,
+};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 
@@ -191,7 +194,7 @@ fn test_a_queue_view_row_keeps_its_queue_link_and_partition_through_the_store() 
 			}],
 			storage: ViewStorage::Queue {
 				queue: QueueId(4321),
-				partition_by: vec!["k".to_string()],
+				partition_by: vec![PartitionColumn::stored("k")],
 			},
 			sort: vec![],
 		},
@@ -203,6 +206,6 @@ fn test_a_queue_view_row_keeps_its_queue_link_and_partition_through_the_store() 
 		panic!("expected a queue view, got {found:?}");
 	};
 	assert_eq!(view.queue, QueueId(4321));
-	assert_eq!(view.partition_by, vec!["k".to_string()]);
+	assert_eq!(view.partition_by, vec![PartitionColumn::stored("k")]);
 	assert_eq!(found.storage_id(), StorageId::Queue(QueueId(4321)));
 }

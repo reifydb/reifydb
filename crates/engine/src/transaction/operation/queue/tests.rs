@@ -8,6 +8,7 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	interface::catalog::{
 		id::{buffer::QueueId, object::NamespaceId},
+		partition::PartitionColumn,
 		queue::{QueueDispatch, QueueDone, QueueRetry},
 	},
 	key::{any::TaggedKey, row::RowKey},
@@ -24,7 +25,7 @@ fn queue() -> Queue {
 		namespace: NamespaceId(1),
 		name: "q".to_string(),
 		columns: vec![],
-		partition_by: vec!["tenant".to_string()],
+		partition_by: vec![PartitionColumn::stored("tenant")],
 		dispatch: QueueDispatch::default(),
 		deduplicate: None,
 		done: QueueDone::default(),

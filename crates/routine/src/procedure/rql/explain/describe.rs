@@ -325,7 +325,7 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 			let keys = columns
 				.iter()
 				.zip(&node.keys)
-				.map(|(column, key)| format!("{}={}", column, partition_key_text(key)))
+				.map(|(column, key)| format!("{}={}", column.name, partition_key_text(key)))
 				.collect::<Vec<_>>()
 				.join(", ");
 			("PartitionParameterScan", format!("source={} keys=[{}]", source_name, keys))
@@ -350,7 +350,7 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 				let keys = columns
 					.iter()
 					.zip(keys)
-					.map(|(column, key)| format!("{}={}", column, partition_key_text(key)))
+					.map(|(column, key)| format!("{}={}", column.name, partition_key_text(key)))
 					.collect::<Vec<_>>()
 					.join(", ");
 				parts.push(format!("partition=[{}]", keys));

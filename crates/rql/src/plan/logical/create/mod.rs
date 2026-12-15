@@ -33,10 +33,19 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::{
-	interface::catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
+	interface::catalog::{
+		partition::PartitionColumn,
+		property::{ColumnPropertyKind, ColumnSaturationStrategy},
+	},
 	partition::PartitionError,
 };
-use reifydb_rql_frontend::ast::ast::{Ast, create::AstCreate, create_view::AstViewStorageKind, query::AstLiteral};
+use reifydb_rql_frontend::ast::ast::{
+	Ast,
+	create::AstCreate,
+	create_object::{AstPartitionColumn, AstPartitionForm},
+	create_view::AstViewStorageKind,
+	query::AstLiteral,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
@@ -158,7 +167,7 @@ pub(crate) fn check_view_partition(
 	storage_kind: &AstViewStorageKind,
 	view_ns_segments: &[&str],
 ) -> Result<(), ValueError> {
-	let partition_by: &[String] = match storage_kind {
+	let partition_by: &[AstPartitionColumn] = match storage_kind {
 		AstViewStorageKind::Table {
 			partition_by,
 		} => partition_by,
@@ -173,7 +182,10 @@ pub(crate) fn check_view_partition(
 		AstViewStorageKind::Queue {
 			partition_by,
 			..
-		} => partition_by,
+		} => {
+			reject_value_mode_on_queue(partition_by)?;
+			partition_by
+		}
 	};
 
 	check_partition_columns(columns, partition_by, view_ns_segments)
@@ -181,30 +193,48 @@ pub(crate) fn check_view_partition(
 
 pub(crate) fn check_partition_columns(
 	columns: &[ViewColumnToCreate],
-	partition_by: &[String],
+	partition_by: &[AstPartitionColumn],
 	view_ns_segments: &[&str],
 ) -> Result<(), ValueError> {
 	for pb_col in partition_by {
-		if !columns.iter().any(|c| c.name.text() == pb_col.as_str()) {
+		if !columns.iter().any(|c| c.name.text() == pb_col.name.as_str()) {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Column,
 				namespace: view_ns_segments.join("::"),
-				name: pb_col.clone(),
-				fragment: Fragment::internal(pb_col.as_str()),
+				name: pb_col.name.clone(),
+				fragment: Fragment::internal(pb_col.name.as_str()),
 			}
 			.into());
 		}
 	}
-	reject_unsupported_partition_columns(columns.iter().map(|c| (c.name.text(), &c.constraint)), partition_by)
+	reject_unsupported_partition_columns(
+		columns.iter().map(|c| (c.name.text(), &c.constraint, c.dictionary_id.is_some())),
+		partition_by,
+	)
 }
 
 pub(crate) fn reject_unsupported_partition_columns<'a>(
-	columns: impl Iterator<Item = (&'a str, &'a TypeConstraint)>,
-	partition_by: &[String],
+	columns: impl Iterator<Item = (&'a str, &'a TypeConstraint, bool)>,
+	partition_by: &[AstPartitionColumn],
 ) -> Result<(), ValueError> {
-	for (name, constraint) in columns {
-		let ty = partition_key_type(constraint);
-		if holds_unsupported_partition_type(&ty) && partition_by.iter().any(|pb| pb == name) {
+	for (name, constraint, dictionary) in columns {
+		let Some(declared) = partition_by.iter().find(|pb| pb.name == name) else {
+			continue;
+		};
+		let ty = match (declared.form, dictionary) {
+			(AstPartitionForm::Bare, true) => {
+				return Err(PartitionError::BareDictionaryColumn {
+					column: name.to_string(),
+					fragment: Fragment::internal(name),
+				}
+				.into());
+			}
+			(AstPartitionForm::Id, false) => return Err(key_form_on_plain_column(name, "id")),
+			(AstPartitionForm::Value, false) => return Err(key_form_on_plain_column(name, "value")),
+			(AstPartitionForm::Value, true) => decoded_key_type(constraint),
+			(AstPartitionForm::Bare | AstPartitionForm::Id, _) => partition_key_type(constraint),
+		};
+		if holds_unsupported_partition_type(&ty) {
 			return Err(PartitionError::UnsupportedPartitionColumn {
 				column: name.to_string(),
 				ty,
@@ -216,10 +246,41 @@ pub(crate) fn reject_unsupported_partition_columns<'a>(
 	Ok(())
 }
 
+pub(crate) fn catalog_partition_by(partition_by: &[AstPartitionColumn]) -> Vec<PartitionColumn> {
+	partition_by.iter().map(AstPartitionColumn::to_catalog).collect()
+}
+
+pub(crate) fn reject_value_mode_on_queue(partition_by: &[AstPartitionColumn]) -> Result<(), ValueError> {
+	match partition_by.iter().find(|declared| declared.form == AstPartitionForm::Value) {
+		Some(declared) => Err(PartitionError::ValueModeOnQueue {
+			column: declared.name.clone(),
+			fragment: Fragment::internal(declared.name.as_str()),
+		}
+		.into()),
+		None => Ok(()),
+	}
+}
+
+fn key_form_on_plain_column(name: &str, form: &str) -> ValueError {
+	PartitionError::KeyFormOnPlainColumn {
+		column: name.to_string(),
+		form: form.to_string(),
+		fragment: Fragment::internal(name),
+	}
+	.into()
+}
+
 fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 	match constraint.constraint() {
 		Some(Constraint::SumType(id)) => ValueType::enum_named(id.to_string()),
 		_ => constraint.get_type(),
+	}
+}
+
+fn decoded_key_type(constraint: &TypeConstraint) -> ValueType {
+	match constraint.get_type() {
+		ValueType::DictionaryId(decoded) => decoded.spec().value_type,
+		declared => declared,
 	}
 }
 

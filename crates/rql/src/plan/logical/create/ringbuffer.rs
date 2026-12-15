@@ -14,7 +14,10 @@ use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
 		Compiler, LogicalPlan,
-		create::{column::ColumnOwner, node::CreateRingBufferNode, reject_unsupported_partition_columns},
+		create::{
+			catalog_partition_by, column::ColumnOwner, node::CreateRingBufferNode,
+			reject_unsupported_partition_columns,
+		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
@@ -68,22 +71,22 @@ impl<'bump> Compiler<'bump> {
 			});
 		}
 
-		let partition_by: Vec<String> = ast.partition_by.iter().map(|s| s.to_string()).collect();
+		let partition_by = catalog_partition_by(&ast.partition_by);
 
-		for pb_col in &partition_by {
-			if !columns.iter().any(|c| c.name.text() == pb_col.as_str()) {
+		for pb_col in &ast.partition_by {
+			if !columns.iter().any(|c| c.name.text() == pb_col.name.as_str()) {
 				return Err(CatalogError::NotFound {
 					kind: CatalogObjectKind::Column,
 					namespace: ringbuffer_ns_segments.join("::"),
-					name: pb_col.clone(),
-					fragment: Fragment::internal(pb_col.as_str()),
+					name: pb_col.name.clone(),
+					fragment: Fragment::internal(pb_col.name.as_str()),
 				}
 				.into());
 			}
 		}
 		reject_unsupported_partition_columns(
-			columns.iter().map(|c| (c.name.text(), &c.constraint)),
-			&partition_by,
+			columns.iter().map(|c| (c.name.text(), &c.constraint, c.dictionary_id.is_some())),
+			&ast.partition_by,
 		)?;
 
 		let ringbuffer = ast.ringbuffer;

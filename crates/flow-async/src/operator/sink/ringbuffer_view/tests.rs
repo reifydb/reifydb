@@ -17,6 +17,7 @@ use reifydb_core::{
 			},
 			namespace::Namespace,
 			object::ObjectId,
+			partition::PartitionColumn,
 			ringbuffer::EvictionVisibility,
 			view::{RingBufferView, ViewKind},
 		},
@@ -109,7 +110,7 @@ fn view_def(partitioned: bool) -> View {
 		columns,
 		primary_key: None,
 		partition_by: if partitioned {
-			vec!["base".to_string()]
+			vec![PartitionColumn::stored("base")]
 		} else {
 			Vec::new()
 		},
@@ -130,7 +131,7 @@ fn build_op_with(partitioned: bool, ttl: Option<Duration>, eviction: EvictionVis
 		view.clone(),
 	);
 	let partition_by = if partitioned {
-		vec!["base".to_string()]
+		vec![PartitionColumn::stored("base")]
 	} else {
 		Vec::new()
 	};

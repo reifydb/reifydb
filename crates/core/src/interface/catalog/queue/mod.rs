@@ -22,6 +22,7 @@ use crate::{
 	interface::catalog::{
 		column::Column,
 		id::{buffer::QueueId, object::NamespaceId},
+		partition::PartitionColumn,
 	},
 };
 
@@ -31,7 +32,7 @@ pub struct Queue {
 	pub namespace: NamespaceId,
 	pub name: String,
 	pub columns: Vec<Column>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub deduplicate: Option<QueueDeduplicate>,
 	pub done: QueueDone,

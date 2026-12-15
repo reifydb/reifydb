@@ -13,6 +13,7 @@ use reifydb_core::{
 			},
 			namespace::Namespace,
 			object::ObjectId,
+			partition::PartitionColumn,
 			ringbuffer::EvictionVisibility,
 			view::{SeriesView, ViewKind},
 		},
@@ -169,7 +170,7 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		kind: ViewKind::Deferred,
 		columns: vec![column(1, "region", ValueType::Utf8), column(2, "k", ValueType::Int32)],
 		primary_key: None,
-		partition_by: vec!["region".to_string()],
+		partition_by: vec![PartitionColumn::stored("region")],
 		key: key.clone(),
 		tag: None,
 		sort: vec![],
@@ -189,7 +190,7 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		OperatorId(1),
 		resolved,
 		key,
-		vec!["region".to_string()],
+		vec![PartitionColumn::stored("region")],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(region_layout()))

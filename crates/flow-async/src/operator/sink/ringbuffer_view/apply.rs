@@ -258,7 +258,7 @@ impl SinkRingBufferViewOperator {
 			dictionary_lookup_partition_columns(
 				txn,
 				view.columns(),
-				&self.partition_indices,
+				self.partition_layout.indices(),
 				&coerced_pre.values,
 			)?;
 		}
@@ -266,7 +266,7 @@ impl SinkRingBufferViewOperator {
 		let source_post = dict_post.as_deref().unwrap_or(&coerced_post.values);
 		let pre_row_numbers = coerced_pre.row_numbers()?;
 		let post_partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			let post_parts = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
+			let post_parts = partition_rows(txn, &self.partition_layout, source_post)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -376,18 +376,18 @@ impl SinkRingBufferViewOperator {
 		let dict_pre = dictionary_lookup_partition_columns(
 			txn,
 			view.columns(),
-			&self.partition_indices,
+			self.partition_layout.indices(),
 			&coerced_pre.values,
 		)?;
 		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
 		let pre_parts = partition_rows(
-			&self.partition_indices,
-			&self.partition_types,
+			txn,
+			&self.partition_layout,
 			dict_pre.as_deref().unwrap_or(&coerced_pre.values),
 		)?;
 		let post_parts = partition_rows(
-			&self.partition_indices,
-			&self.partition_types,
+			txn,
+			&self.partition_layout,
 			dict_post.as_deref().unwrap_or(&coerced_post.values),
 		)?;
 		Ok(pre_parts
@@ -423,7 +423,7 @@ impl SinkRingBufferViewOperator {
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;
 		let partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
+			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
 		} else {
 			None
 		};

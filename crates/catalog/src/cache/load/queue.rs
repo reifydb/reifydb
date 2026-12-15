@@ -55,7 +55,7 @@ fn convert_queue<K>(multi: MultiVersionRow<K>) -> Result<Queue, ValueError> {
 		namespace,
 		name,
 		columns: vec![],
-		partition_by: decode_partition_by(&bytes),
+		partition_by: decode_partition_by(&bytes)?,
 		dispatch: decode_dispatch(&bytes),
 		done: QueueDone {
 			ttl: queue::try_get_done_ttl(&bytes),

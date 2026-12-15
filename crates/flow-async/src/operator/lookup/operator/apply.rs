@@ -212,7 +212,8 @@ impl LookupOperator {
 	) -> Result<(), ValueError> {
 		let mut columns: Vec<(Option<FieldType>, Vec<Value>)> =
 			Vec::with_capacity(self.config.partition_by.len());
-		for name in &self.config.partition_by {
+		for declared in &self.config.partition_by {
+			let name = &declared.name;
 			let Some(column) = rows.layout().columns().iter().find(|column| column.name == *name) else {
 				return internal_err!("lookup right change carries no partition column {}", name);
 			};

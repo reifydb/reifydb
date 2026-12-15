@@ -40,6 +40,7 @@ use crate::{
 
 const QUEUE_OPTION_KEYS: &str = "'partition', 'fifo', 'deduplicate', 'retention', 'retry', or 'time'";
 const TIME_VALUES: &str = "'none', 'event(<column>)', or 'processing'";
+const PARTITION_KEY_FORMS: &str = "'dictionary::id' or 'dictionary::value'";
 const QUEUE_VIEW_OPTION_KEYS: &str = "'partition', 'fifo', 'retention', or 'retry'";
 const DURABLE_SUBSCRIPTION_OPTION_KEYS: &str = "'queue'";
 const QUEUE_FIFO_KEYS: &str = "'ordered_by'";

@@ -24,16 +24,13 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	partition::{partition_col_indices, partition_types},
+	partition::layout::PartitionLayout,
 	row::row_shape_from_columns,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value, datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn,
-		value_type::ValueType,
-	},
+	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -48,7 +45,7 @@ use crate::{
 			dictionary::{column_dictionaries, encode_dictionary_columns, value_sort_runs},
 		},
 	},
-	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern},
+	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern, Resolve},
 	writer::table::{FlowTableWriter, TableRowAddress},
 };
 
@@ -64,8 +61,7 @@ pub struct TableSink {
 	storage: StorageId,
 	shape: RowShape,
 	sort: Vec<ViewSortKey>,
-	partition_indices: Vec<usize>,
-	partition_types: Vec<ValueType>,
+	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
 	created_at: HashMap<RowNumber, DateTime>,
 	tracks_rows: bool,
@@ -78,8 +74,7 @@ impl TableSink {
 		let storage = view.storage_id();
 		let shape = row_shape_from_columns(RowFamily::Table, view.columns());
 		let sort = view.sort().to_vec();
-		let partition_indices = partition_col_indices(view.columns(), view.partition_by());
-		let partition_types = partition_types(view.columns(), view.partition_by());
+		let partition_layout = PartitionLayout::of(view.columns(), view.partition_by());
 		Self {
 			operator,
 			view,
@@ -87,8 +82,7 @@ impl TableSink {
 			storage,
 			shape,
 			sort,
-			partition_indices,
-			partition_types,
+			partition_layout,
 			verified_partitions: HashSet::new(),
 			created_at: HashMap::new(),
 			tracks_rows: false,
@@ -162,7 +156,7 @@ impl TableSink {
 
 	#[inline]
 	fn is_partitioned(&self) -> bool {
-		!self.partition_indices.is_empty()
+		!self.partition_layout.indices().is_empty()
 	}
 
 	#[inline]
@@ -174,7 +168,7 @@ impl TableSink {
 		}
 	}
 
-	fn resolved_partitions<T: FlowGet + FlowBatch>(
+	fn resolved_partitions<T: FlowGet + FlowBatch + Resolve>(
 		&mut self,
 		txn: &mut T,
 		source: &[Vec<Value>],
@@ -182,7 +176,7 @@ impl TableSink {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
+		let partitions = partition_rows(txn, &self.partition_layout, source)?;
 		resolve_partitions_flow(
 			txn,
 			ObjectId::from(self.storage),
@@ -251,7 +245,7 @@ impl TableSink {
 			dictionary_lookup_partition_columns(
 				txn,
 				self.view.columns(),
-				&self.partition_indices,
+				self.partition_layout.indices(),
 				&rows_pre.values,
 			)?
 		} else {
@@ -266,8 +260,8 @@ impl TableSink {
 		let mut post_runs =
 			value_sort_runs(txn, &self.sort, self.view.columns(), &rows_post.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(&self.partition_indices, &self.partition_types, source_pre)?;
-			let post = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
+			let pre = partition_rows(txn, &self.partition_layout, source_pre)?;
+			let post = partition_rows(txn, &self.partition_layout, source_post)?;
 			resolve_partitions_flow(
 				txn,
 				ObjectId::from(self.storage),
@@ -394,7 +388,7 @@ impl TableSink {
 		let row_numbers = rows.row_numbers()?;
 		let mut runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
+			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
 		} else {
 			None
 		};

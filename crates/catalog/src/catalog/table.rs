@@ -13,6 +13,7 @@ use reifydb_core::{
 			object::{NamespaceId, TableId},
 		},
 		object::ObjectId,
+		partition::PartitionColumn,
 		property::ColumnPropertyKind,
 		table::Table,
 	},
@@ -58,7 +59,7 @@ pub struct TableToCreate {
 	pub columns: Vec<TableColumnToCreate>,
 
 	pub primary_key_columns: Option<Vec<String>>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 }
 

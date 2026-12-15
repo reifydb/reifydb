@@ -15,7 +15,7 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	key::any::TaggedKey,
-	partition::{PartitionError, partition_col_indices, partitions_of_rows},
+	partition::{PartitionError, partition_col_indices, stored_partitions_of_rows},
 	row::row_shape_from_columns,
 };
 use reifydb_flow::writer::table::TableWriter;
@@ -40,6 +40,11 @@ use crate::{
 	},
 };
 
+struct HookedCells {
+	keys: Vec<Value>,
+	stored_partitions: Vec<Partition>,
+}
+
 struct TableRows<'a> {
 	table: &'a Table,
 	shape: &'a RowShape,
@@ -53,7 +58,7 @@ impl TableRows<'_> {
 		&self,
 		transaction: &mut T,
 		rows: &mut [EncodedTableRowBuilder],
-	) -> Result<Option<Vec<Value>>, ValueError>
+	) -> Result<Option<HookedCells>, ValueError>
 	where
 		T: WithInterceptors,
 	{
@@ -61,27 +66,33 @@ impl TableRows<'_> {
 		if hooks.is_empty() {
 			return Ok(None);
 		}
-		let keys = key_cells(self.shape, rows, self.key_columns);
+		let cells = self.hooked_cells(rows)?;
 		TableRowInterceptor::pre_insert(transaction, self.table, self.ids, rows)?;
-		let keys = Some(keys);
-		Ok(keys)
+		Ok(Some(cells))
+	}
+
+	fn hooked_cells(&self, rows: &[EncodedTableRowBuilder]) -> Result<HookedCells, ValueError> {
+		Ok(HookedCells {
+			keys: key_cells(self.shape, rows, self.key_columns),
+			stored_partitions: stored_partitions(self.table, self.shape, &freeze_rows(rows))?,
+		})
 	}
 
 	fn refuse_insert_hook(
 		&self,
 		rows: &[EncodedTableRowBuilder],
 		frozen: &[EncodedBytes],
-		keys: Option<Vec<Value>>,
+		cells: Option<HookedCells>,
 	) -> Result<(), ValueError> {
-		let Some(keys) = keys else {
+		let Some(cells) = cells else {
 			return Ok(());
 		};
-		self.refuse_moved_insert(frozen)?;
-		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &keys)
+		self.refuse_moved_insert(frozen, &cells.stored_partitions)?;
+		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &cells.keys)
 	}
 
-	fn refuse_moved_insert(&self, frozen: &[EncodedBytes]) -> Result<(), ValueError> {
-		if moved_partitions(self.table, self.shape, self.partitions, frozen)? {
+	fn refuse_moved_insert(&self, frozen: &[EncodedBytes], stored: &[Partition]) -> Result<(), ValueError> {
+		if stored_partitions(self.table, self.shape, frozen)? != stored {
 			return Err(PartitionError::PartitionColumnChangedByHook {
 				object: ObjectId::Table(self.table.id),
 			}
@@ -176,7 +187,7 @@ impl TableRows<'_> {
 		&self,
 		transaction: &mut T,
 		rows: &mut [EncodedTableRowBuilder],
-	) -> Result<Option<Vec<Value>>, ValueError>
+	) -> Result<Option<HookedCells>, ValueError>
 	where
 		T: WithInterceptors,
 	{
@@ -184,27 +195,26 @@ impl TableRows<'_> {
 		if hooks.is_empty() {
 			return Ok(None);
 		}
-		let keys = key_cells(self.shape, rows, self.key_columns);
+		let cells = self.hooked_cells(rows)?;
 		TableRowInterceptor::pre_update(transaction, self.table, self.ids, rows)?;
-		let keys = Some(keys);
-		Ok(keys)
+		Ok(Some(cells))
 	}
 
 	fn refuse_update_hook(
 		&self,
 		rows: &[EncodedTableRowBuilder],
 		posts: &[EncodedBytes],
-		keys: Option<Vec<Value>>,
+		cells: Option<HookedCells>,
 	) -> Result<(), ValueError> {
-		let Some(keys) = keys else {
+		let Some(cells) = cells else {
 			return Ok(());
 		};
-		self.refuse_moved_update(posts)?;
-		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &keys)
+		self.refuse_moved_update(posts, &cells.stored_partitions)?;
+		refuse_changed_keys(self.table, self.shape, rows, self.key_columns, &cells.keys)
 	}
 
-	fn refuse_moved_update(&self, posts: &[EncodedBytes]) -> Result<(), ValueError> {
-		if moved_partitions(self.table, self.shape, self.partitions, posts)? {
+	fn refuse_moved_update(&self, posts: &[EncodedBytes], stored: &[Partition]) -> Result<(), ValueError> {
+		if stored_partitions(self.table, self.shape, posts)? != stored {
 			return Err(PartitionError::ImmutablePartitionColumn {
 				object: ObjectId::Table(self.table.id),
 			}
@@ -337,14 +347,8 @@ fn refuse_changed_cells(
 	Ok(())
 }
 
-fn moved_partitions(
-	table: &Table,
-	shape: &RowShape,
-	partitions: &[Partition],
-	rows: &[EncodedBytes],
-) -> Result<bool, ValueError> {
-	let indices = partition_col_indices(&table.columns, &table.partition_by);
-	Ok(!indices.is_empty() && partitions_of_rows(shape, &indices, rows)? != partitions)
+fn stored_partitions(table: &Table, shape: &RowShape, rows: &[EncodedBytes]) -> Result<Vec<Partition>, ValueError> {
+	stored_partitions_of_rows(shape, &partition_col_indices(&table.columns, &table.partition_by), rows)
 }
 
 pub(crate) fn row_keys(table: &Table, ids: &[RowNumber], partitions: &[Partition]) -> Vec<TaggedKey> {

@@ -317,7 +317,7 @@ fn insert_series_rows(
 	let now = writer.now;
 	let times = RowTime::new(&series.name, &series.time, shape);
 
-	let batch = series_row_partitions(series, &cast, Some(&keys))?;
+	let batch = series_row_partitions(catalog, &mut Transaction::Command(txn), series, &cast, Some(&keys))?;
 	for partition in &batch.distinct {
 		register(&mut Transaction::Command(txn), ObjectId::Series(series.id), partition.clone())?;
 	}

@@ -7,8 +7,11 @@ use reifydb_core::{
 		constant::ConstantExpression,
 		reference::{ColumnExpression, ParameterExpression, VariableExpression},
 	},
-	interface::catalog::column::Column,
-	partition::partition_of,
+	interface::catalog::{
+		column::Column,
+		partition::{PartitionColumn, PartitionMode},
+	},
+	partition::layout::PartitionLayout,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -27,7 +30,11 @@ use reifydb_value::{
 
 use crate::nodes::PartitionKey;
 
-pub fn extract_partition(condition: &Expression, columns: &[Column], partition_by: &[String]) -> Option<Partition> {
+pub fn extract_partition(
+	condition: &Expression,
+	columns: &[Column],
+	partition_by: &[PartitionColumn],
+) -> Option<Partition> {
 	if partition_by.is_empty() {
 		return None;
 	}
@@ -36,23 +43,23 @@ pub fn extract_partition(condition: &Expression, columns: &[Column], partition_b
 	flatten_and(condition, &mut conjuncts);
 
 	let mut values: Vec<Value> = Vec::with_capacity(partition_by.len());
-	for col_name in partition_by {
-		let col = columns.iter().find(|c| c.name == *col_name)?;
-		if col.dictionary_id.is_some() {
+	for declared in partition_by {
+		let col = columns.iter().find(|c| c.name == declared.name)?;
+		if keyed_by_id(col, declared) {
 			return None;
 		}
-		let value_type = col.constraint.get_type();
-		let fragment = conjuncts.iter().find_map(|e| eq_literal_for(e, col_name, &value_type))?;
+		let value_type = constant_type(col, declared);
+		let fragment = conjuncts.iter().find_map(|e| eq_literal_for(e, &declared.name, &value_type))?;
 		values.push(partition_value(&value_type, fragment)?);
 	}
 
-	partition_of(columns, partition_by, &values).ok()
+	PartitionLayout::of(columns, partition_by).partition_of_constants(&values).ok()
 }
 
 pub fn extract_partition_keys(
 	condition: &Expression,
 	columns: &[Column],
-	partition_by: &[String],
+	partition_by: &[PartitionColumn],
 ) -> Option<Vec<PartitionKey>> {
 	if partition_by.is_empty() {
 		return None;
@@ -61,22 +68,25 @@ pub fn extract_partition_keys(
 	let mut conjuncts = Vec::new();
 	flatten_and(condition, &mut conjuncts);
 
-	if let [col_name] = partition_by {
-		let col = columns.iter().find(|c| c.name == *col_name)?;
-		let value_type = col.constraint.get_type();
-		let equality = conjuncts.iter().any(|e| eq_key_for(e, col_name, &value_type).is_some());
-		if !equality && let Some(key) = conjuncts.iter().find_map(|e| in_key_for(e, col_name, &value_type)) {
-			return Some(vec![through_dictionary(col, key)]);
+	if let [declared] = partition_by {
+		let col = columns.iter().find(|c| c.name == declared.name)?;
+		let value_type = constant_type(col, declared);
+		let equality = conjuncts.iter().any(|e| eq_key_for(e, &declared.name, &value_type).is_some());
+		if !equality
+			&& let Some(key) = conjuncts.iter().find_map(|e| in_key_for(e, &declared.name, &value_type))
+		{
+			return Some(vec![through_dictionary(col, declared, key)]);
 		}
 	}
 
 	let mut keys = Vec::with_capacity(partition_by.len());
-	for col_name in partition_by {
-		let col = columns.iter().find(|c| c.name == *col_name)?;
-		let value_type = col.constraint.get_type();
+	for declared in partition_by {
+		let col = columns.iter().find(|c| c.name == declared.name)?;
+		let value_type = constant_type(col, declared);
 		keys.push(through_dictionary(
 			col,
-			conjuncts.iter().find_map(|e| eq_key_for(e, col_name, &value_type))?,
+			declared,
+			conjuncts.iter().find_map(|e| eq_key_for(e, &declared.name, &value_type))?,
 		));
 	}
 
@@ -85,13 +95,24 @@ pub fn extract_partition_keys(
 		.then_some(keys)
 }
 
-fn through_dictionary(col: &Column, key: PartitionKey) -> PartitionKey {
+fn keyed_by_id(col: &Column, declared: &PartitionColumn) -> bool {
+	col.dictionary_id.is_some() && declared.mode == PartitionMode::Stored
+}
+
+fn constant_type(col: &Column, declared: &PartitionColumn) -> ValueType {
+	match (declared.mode, col.constraint.get_type()) {
+		(PartitionMode::Value, ValueType::DictionaryId(decoded)) => decoded.spec().value_type,
+		(_, stored) => stored,
+	}
+}
+
+fn through_dictionary(col: &Column, declared: &PartitionColumn, key: PartitionKey) -> PartitionKey {
 	match col.dictionary_id {
-		Some(dictionary) => PartitionKey::Dictionary {
+		Some(dictionary) if keyed_by_id(col, declared) => PartitionKey::Dictionary {
 			dictionary,
 			key: Box::new(key),
 		},
-		None => key,
+		_ => key,
 	}
 }
 

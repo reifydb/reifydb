@@ -14,7 +14,7 @@ use reifydb_core::{
 		storage::StorageId,
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
-	partition::{partition_types, partition_values},
+	partition::layout::PartitionLayout,
 	retry::is_conflict,
 };
 use reifydb_engine::engine::StandardEngine;
@@ -360,13 +360,13 @@ impl SeriesMaterializationActor {
 		series: &Series,
 	) -> Result<Vec<(Partition, Vec<Value>)>, ValueError> {
 		let mut partitions = Vec::new();
-		let types = partition_types(&series.columns, &series.partition_by);
+		let layout = PartitionLayout::of(&series.columns, &series.partition_by);
 		let mut tx = Transaction::Query(query_txn);
 		let stream = tx.range(PartitionKey::full_scan(ObjectId::Series(series.id)), RangeScope::All, 1024)?;
 		for entry in stream {
 			let entry = entry?;
 			if let TaggedKey::Partition(key) = entry.key {
-				let values = partition_values(&key.partition, &types)?;
+				let values = layout.values(&key.partition)?;
 				partitions.push((key.partition, values));
 			}
 		}

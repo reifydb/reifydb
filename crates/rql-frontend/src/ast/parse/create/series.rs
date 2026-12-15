@@ -7,7 +7,7 @@ use crate::{
 	ast::{
 		ast::{
 			create::AstCreate,
-			create_object::{AstCreateSeries, AstTimeDeclaration},
+			create_object::{AstCreateSeries, AstPartitionColumn, AstTimeDeclaration},
 			create_view::AstTimestampPrecision,
 		},
 		identifier::{MaybeQualifiedSeriesIdentifier, MaybeQualifiedSumTypeIdentifier},
@@ -40,7 +40,7 @@ impl<'bump> Parser<'bump> {
 		let mut key_field = None;
 		let mut precision = None;
 		let mut settings = None;
-		let mut partition_by: Vec<String> = Vec::new();
+		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut column = None;
 		let mut eviction = None;

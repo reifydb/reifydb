@@ -7,7 +7,10 @@ use reifydb_core::{
 		constant::AccessObjectExpression,
 		reference::ColumnExpression,
 	},
-	interface::{catalog::id::object::TableId, identifier::ColumnIdentifier},
+	interface::{
+		catalog::{id::object::TableId, partition::PartitionColumn},
+		identifier::ColumnIdentifier,
+	},
 };
 
 use super::*;
@@ -53,7 +56,7 @@ fn pool(partition_by: &[&str]) -> LookupRight {
 		object: LookupObject::Table(TableId(1)),
 		name: "pool".to_string(),
 		fragment: Fragment::None,
-		partition_by: partition_by.iter().map(|column| column.to_string()).collect(),
+		partition_by: partition_by.iter().map(|column| PartitionColumn::stored(*column)).collect(),
 	}
 }
 

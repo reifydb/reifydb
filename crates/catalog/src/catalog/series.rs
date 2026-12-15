@@ -7,6 +7,7 @@ use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackSeriesChangeOperations,
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		partition::PartitionColumn,
 		property::ColumnPropertyKind,
 		series::{Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata},
 	},
@@ -53,7 +54,7 @@ pub struct SeriesToCreate {
 	pub columns: Vec<SeriesColumnToCreate>,
 	pub tag: Option<SumTypeId>,
 	pub key: SeriesKey,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 	pub encoding: Option<SeriesEncoding>,
 }

@@ -7,6 +7,7 @@ use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackQueueChangeOperations,
 		id::{buffer::QueueId, object::NamespaceId},
+		partition::PartitionColumn,
 		property::ColumnPropertyKind,
 		queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
 	},
@@ -50,7 +51,7 @@ pub struct QueueToCreate {
 	pub name: Fragment,
 	pub namespace: NamespaceId,
 	pub columns: Vec<QueueColumnToCreate>,
-	pub partition_by: Vec<String>,
+	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub deduplicate: Option<QueueDeduplicate>,
 	pub done: QueueDone,

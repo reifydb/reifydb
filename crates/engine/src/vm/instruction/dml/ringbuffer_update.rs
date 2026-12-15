@@ -153,7 +153,7 @@ impl UpdateInput<'_> {
 		let stored = self.read_stored_rows(transaction)?;
 		self.enforce_stored_policies(transaction, &compiled, &stored)?;
 		let cast = self.cast_rows(transaction)?;
-		let rows = self.encode_rows(&cast, &stored)?;
+		let rows = self.encode_rows(transaction, &cast, &stored)?;
 		let partitions = stored.list_partitions();
 		let posts = transaction.update_ringbuffer(
 			self.target.ringbuffer,
@@ -279,11 +279,23 @@ impl UpdateInput<'_> {
 		Ok(cast)
 	}
 
-	fn encode_rows(&self, cast: &CastRows, stored: &StoredRows) -> Result<Vec<EncodedBytes>, ValueError> {
+	fn encode_rows(
+		&self,
+		transaction: &mut Transaction<'_>,
+		cast: &CastRows,
+		stored: &StoredRows,
+	) -> Result<Vec<EncodedBytes>, ValueError> {
 		let ringbuffer = self.target.ringbuffer;
 		let now = self.services.runtime_context.clock.now();
 		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, self.shape);
-		let new_partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?.rows;
+		let new_partitions = row_partitions(
+			&self.services.catalog,
+			transaction,
+			&ringbuffer.columns,
+			&ringbuffer.partition_by,
+			cast.rows(),
+		)?
+		.rows;
 		let mut rows = Vec::with_capacity(stored.bytes.len());
 		for (index, bytes) in stored.bytes.iter().enumerate() {
 			let mut builder = self.shape.allocate_ringbuffer();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_core::interface::catalog::{id::object::NamespaceId, partition::PartitionColumn};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
@@ -47,7 +47,7 @@ fn rolled_back_drop_leaves_queue_intact() {
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
 	let queue = catalog.find_queue_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "jobs").unwrap().unwrap();
-	assert_eq!(queue.partition_by, vec!["msg".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("msg")]);
 	assert_eq!(queue.columns.len(), 1);
 }
 
@@ -86,11 +86,11 @@ fn drop_then_recreate_in_same_txn_ends_with_the_new_definition() {
 	assert!(r.error.is_none(), "recreate failed: {:?}", r.error);
 
 	let queue = catalog.find_queue_by_name(&mut Transaction::Admin(&mut txn), ns_id, "jobs").unwrap().unwrap();
-	assert_eq!(queue.partition_by, vec!["msg".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("msg")]);
 
 	txn.commit().unwrap();
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
 	let queue = catalog.find_queue_by_name(&mut Transaction::Admin(&mut txn2), ns_id, "jobs").unwrap().unwrap();
-	assert_eq!(queue.partition_by, vec!["msg".to_string()]);
+	assert_eq!(queue.partition_by, vec![PartitionColumn::stored("msg")]);
 }
