@@ -19,6 +19,7 @@ use reifydb_core::{
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
 	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
 	retry::is_conflict,
+	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
@@ -113,18 +114,26 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 
 		let batch = self.engine.single_range(range, limit as u64)?;
 
-		Ok(batch.items
-			.iter()
-			.filter_map(|item| {
-				let key = QueueItemStateKey::decode(&item.key)?;
-				let state = decode_queue_item_state(EncodedPodRow::view(&item.bytes))?;
-				Some(Candidate {
-					key: item.key.clone(),
-					row: key.row,
-					state,
-				})
-			})
-			.collect())
+		let mut candidates = Vec::with_capacity(batch.items.len());
+		for item in &batch.items {
+			let Some(key) = QueueItemStateKey::decode(&item.key) else {
+				continue;
+			};
+			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
+				return_internal_error!(
+					"queue {} partition {} item {} holds an item state that does not decode",
+					queue.0,
+					partition.0,
+					key.row.0
+				);
+			};
+			candidates.push(Candidate {
+				key: item.key.clone(),
+				row: key.row,
+				state,
+			});
+		}
+		Ok(candidates)
 	}
 
 	fn attempt_record(

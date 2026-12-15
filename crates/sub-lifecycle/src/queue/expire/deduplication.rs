@@ -64,10 +64,15 @@ impl<E: LifecycleEngine> QueueExpireTask<E> {
 			out.scanned += 1;
 			out.last = Some(entry.key.clone());
 
-			if let Some((_, expires_at)) =
+			let Some((_, expires_at)) =
 				decode_queue_deduplication(EncodedQueueDeduplicationRow::view(&entry.bytes))
-				&& expires_at <= now
-			{
+			else {
+				return_internal_error!(
+					"queue deduplication record is {} bytes wide and does not decode",
+					entry.bytes.len()
+				)
+			};
+			if expires_at <= now {
 				let TaggedKey::QueueDeduplication(key) = entry.key else {
 					return_internal_error!(
 						"queue deduplication scan yielded a key that is not a QueueDeduplicationKey"
