@@ -4,7 +4,10 @@
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
-use crate::window::accumulator::{MergeAccumulator, UnmergeAccumulator, WindowAccumulator};
+use crate::window::{
+	accumulator::{MergeAccumulator, TailShare, UnmergeAccumulator, WindowAccumulator},
+	coord::ByDateTime,
+};
 
 #[operator_state]
 #[derive(Clone, Debug, Default)]
@@ -43,6 +46,8 @@ impl WindowAccumulator for SumAccumulator {
 		}
 	}
 }
+
+impl TailShare<ByDateTime> for SumAccumulator {}
 
 impl MergeAccumulator for SumAccumulator {
 	fn merge(&mut self, other: &Self) {

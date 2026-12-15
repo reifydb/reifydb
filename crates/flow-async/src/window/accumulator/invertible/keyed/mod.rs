@@ -7,8 +7,11 @@ use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
-use crate::window::accumulator::{
-	Contribution, Contributions, CountedAccumulator, MergeAccumulator, WindowAccumulator, one,
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{
+		Contribution, Contributions, CountedAccumulator, MergeAccumulator, TailShare, WindowAccumulator, one,
+	},
 };
 
 #[operator_state]
@@ -63,6 +66,8 @@ where
 		(!out.is_empty()).then_some(out)
 	}
 }
+
+impl<C: Coord, K: Ord, A> TailShare<C> for KeyedInvertibleAccumulator<K, A> {}
 
 impl<K, A> MergeAccumulator for KeyedInvertibleAccumulator<K, A>
 where

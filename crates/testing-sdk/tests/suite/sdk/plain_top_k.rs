@@ -17,7 +17,7 @@ use reifydb_core::{
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
-		accumulator::{MergeAccumulator, WindowAccumulator},
+		accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
 		coord::ByDateTime,
 		settings::WindowSettings,
 		span::WindowSpan,
@@ -81,6 +81,8 @@ impl WindowAccumulator for TraderVolumes {
 		(!self.volumes.is_empty()).then(|| self.volumes.clone())
 	}
 }
+
+impl<C: Coord> TailShare<C> for TraderVolumes {}
 
 impl MergeAccumulator for TraderVolumes {
 	fn merge(&mut self, other: &Self) {

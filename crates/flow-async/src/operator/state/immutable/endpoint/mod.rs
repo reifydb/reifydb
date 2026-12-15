@@ -9,7 +9,7 @@ use reifydb_macro::operator_state;
 
 use super::base::ImmutableBase;
 use crate::window::{
-	accumulator::{MergeAccumulator, WindowAccumulator},
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
 	span::{Slot, SlotSpan},
 };
 
@@ -123,6 +123,20 @@ where
 			(Some(o), Some(c)) => Some((o.clone(), c.clone())),
 			_ => None,
 		}
+	}
+}
+
+impl<S: Slot, V: Clone + PartialEq> TailShare<S::Coord> for ImmutableEndpoint<S, V> {
+	fn tail_fits(&self, donor: &Self, start: S::Coord) -> bool {
+		self.base.tail_fits(&donor.base, start)
+	}
+
+	fn clear_tail(&mut self) {
+		self.base.clear_tail();
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: S::Coord) {
+		self.base.borrow_tail(&donor.base, start);
 	}
 }
 

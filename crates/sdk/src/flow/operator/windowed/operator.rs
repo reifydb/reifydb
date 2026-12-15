@@ -9,7 +9,7 @@ use reifydb_flow_async::{
 	operator::state::seal::domain::SealDomain,
 	window::{
 		accumulator::{
-			Contribution as AccumulatorContribution, CountedAccumulator, MergeAccumulator,
+			Contribution as AccumulatorContribution, CountedAccumulator, MergeAccumulator, TailShare,
 			UnmergeAccumulator, WindowAccumulator,
 		},
 		engine::daba::Merge,
@@ -38,7 +38,7 @@ pub type Value<T> = <<T as WindowedOperator>::Accumulator as WindowAccumulator>:
 pub trait WindowedOperator: OperatorMetadata + Send + Sync + Sized {
 	type Coord: WindowAnchor + SealDomain + Hash + StateCodec + HeapSize + Send + Sync;
 	type GroupKey: Clone + Eq + Ord + Hash + Debug + StateCodec;
-	type Accumulator: WindowAccumulator;
+	type Accumulator: WindowAccumulator + TailShare<Self::Coord>;
 	type Output: OutputRows;
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams) -> Result<Self, SdkError>;

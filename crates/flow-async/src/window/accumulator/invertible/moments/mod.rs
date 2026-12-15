@@ -5,7 +5,10 @@ use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 use reifydb_value::reifydb_assertions;
 
-use crate::window::accumulator::{MergeAccumulator, WindowAccumulator};
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+};
 
 #[operator_state]
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -35,6 +38,8 @@ impl WindowAccumulator for Moments {
 		(self.n > 0).then_some(*self)
 	}
 }
+
+impl<C: Coord> TailShare<C> for Moments {}
 
 impl MergeAccumulator for Moments {
 	fn merge(&mut self, other: &Moments) {

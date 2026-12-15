@@ -7,7 +7,10 @@ use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
-use crate::window::accumulator::{MergeAccumulator, Slice, WindowAccumulator};
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{MergeAccumulator, Slice, TailShare, WindowAccumulator},
+};
 
 pub trait Fold<T> {
 	fn fold(&mut self, value: &T);
@@ -76,6 +79,8 @@ where
 		Some(summary)
 	}
 }
+
+impl<C: Coord, A, S> TailShare<C> for FoldedAccumulator<A, S> {}
 
 impl<A, S> MergeAccumulator for FoldedAccumulator<A, S>
 where

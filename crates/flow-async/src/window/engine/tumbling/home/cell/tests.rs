@@ -27,7 +27,7 @@ use crate::{
 				TumblingBuckets, TumblingEngine,
 				home::{
 					SlotHome,
-					cell::{Cell, cell_key},
+					cell::{Cell, cell_key, stored::StoredCell},
 				},
 			},
 		},
@@ -38,7 +38,7 @@ use crate::{
 const SHORT: OperatorId = OperatorId(11);
 const LONG: OperatorId = OperatorId(12);
 const PAIR: u32 = 7;
-const ONE_SECTION: &str = "010b808080808080808080010101000a0101";
+const ONE_SECTION: &str = "0100010b808080808080808080010101000a0101";
 
 type Engine = TumblingEngine<u32, ByDateTime, SumAccumulator>;
 
@@ -119,7 +119,7 @@ fn stored_cell(node: &mut MockStore) -> Option<Cell<SumAccumulator>> {
 		.expect("the node store reads")
 		.pop()
 		.flatten()
-		.map(|row| decode(&row).expect("a cell row decodes"))
+		.map(|row| decode::<StoredCell<SumAccumulator>>(&row).expect("a cell row decodes").into_cell())
 }
 
 fn sections(node: &mut MockStore) -> Vec<(OperatorId, u64, Option<i64>)> {

@@ -26,11 +26,12 @@ use crate::{
 		state_access::{TypedBatch, batch, set},
 	},
 	window::{
-		accumulator::WindowAccumulator,
+		accumulator::{TailShare, WindowAccumulator},
 		engine::{
 			KeyspaceFamily, WindowStateKey,
 			tumbling::{
 				WindowSlot,
+				home::cell::stored::StoredCell,
 				stage::{NoCarry, Stage},
 			},
 		},
@@ -140,11 +141,14 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		}
 	}
 
-	pub(crate) fn preload(
+	pub(crate) fn preload<C: Coord>(
 		&mut self,
 		store: &mut dyn StateStore,
 		pairs: impl IntoIterator<Item = (Hash128, EncodedKey)>,
-	) -> Result<(), ValueError> {
+	) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
 		let mut keys: Vec<GroupStateKey> = Vec::new();
 		let mut asked: HashSet<GroupStateKey> = HashSet::new();
 		for (pair, slot) in pairs {
@@ -162,7 +166,9 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		}
 		for (key, row) in keys.into_iter().zip(rows) {
 			let (cell, stored) = match row {
-				Some(row) => (decode::<Cell<A, St::Extra, St::Headers>>(&row)?, true),
+				Some(row) => {
+					(decode::<StoredCell<A, St::Extra, St::Headers>>(&row)?.into_cell::<C>(), true)
+				}
 				None => (
 					Cell {
 						headers: St::Headers::default(),
@@ -383,7 +389,10 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			.map(|window| GroupId::hashed(window.partition())));
 	}
 
-	fn load_due(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+	fn load_due<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
 		if self.due.is_empty() {
 			return Ok(());
 		}
@@ -399,21 +408,24 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		self.due.clear();
 		for (key, row) in swept.rows {
 			if !self.index.contains_key(&key) {
-				let cell = decode::<Cell<A, St::Extra, St::Headers>>(&row)?;
+				let cell = decode::<StoredCell<A, St::Extra, St::Headers>>(&row)?.into_cell::<C>();
 				self.hold(key, cell, true);
 			}
 		}
 		Ok(())
 	}
 
-	pub(crate) fn flush(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+	pub(crate) fn flush<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
 		if !self.slots.is_empty() || !self.evicted.is_empty() {
 			return internal_err!(
 				"member {:?} left a slot batch open at the end of the call, so its slot writes were lost",
 				self.seated
 			);
 		}
-		self.load_due(store)?;
+		self.load_due::<C>(store)?;
 		let mut sets = Vec::new();
 		let mut removes = Vec::new();
 		for mut held in self.held.drain(..) {
@@ -442,7 +454,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			match (held.dirty, empty, held.stored) {
 				(false, ..) | (true, true, false) => {}
 				(true, true, true) => removes.push(held.key),
-				(true, false, _) => sets.push((held.key, held.cell.encode_state()?)),
+				(true, false, _) => sets.push((held.key, held.cell.into_stored::<C>().encode_state()?)),
 			}
 		}
 		self.index.clear();
@@ -459,5 +471,6 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 }
 
 mod chain;
+pub mod stored;
 #[cfg(test)]
 mod tests;

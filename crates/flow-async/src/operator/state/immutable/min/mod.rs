@@ -9,7 +9,7 @@ use reifydb_macro::operator_state;
 
 use super::base::ImmutableBase;
 use crate::window::{
-	accumulator::{MergeAccumulator, WindowAccumulator},
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
 	span::{Slot, SlotSpan},
 };
 
@@ -107,6 +107,20 @@ where
 
 	fn finalize(&self) -> Option<V> {
 		self.min()
+	}
+}
+
+impl<S: Slot, V: Ord + Clone> TailShare<S::Coord> for ImmutableMin<S, V> {
+	fn tail_fits(&self, donor: &Self, start: S::Coord) -> bool {
+		self.base.tail_fits(&donor.base, start)
+	}
+
+	fn clear_tail(&mut self) {
+		self.base.clear_tail();
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: S::Coord) {
+		self.base.borrow_tail(&donor.base, start);
 	}
 }
 

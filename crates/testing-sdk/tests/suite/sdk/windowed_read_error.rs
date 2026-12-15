@@ -12,7 +12,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::window::{
 	accumulator::{
-		WindowAccumulator,
+		TailShare, WindowAccumulator,
 		invertible::{moments::Moments, ordf64::OrdF64},
 	},
 	coord::ByDateTime,
@@ -74,6 +74,8 @@ impl WindowAccumulator for SumAccumulator {
 		(!self.moments.is_empty()).then(|| OrdF64::new(self.moments.sum()).expect("finite"))
 	}
 }
+
+impl TailShare<ByDateTime> for SumAccumulator {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]

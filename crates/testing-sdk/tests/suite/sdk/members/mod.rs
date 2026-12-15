@@ -17,7 +17,7 @@ use reifydb_core::{
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
-		accumulator::{WindowAccumulator, invertible::moments::Moments},
+		accumulator::{TailShare, WindowAccumulator, invertible::moments::Moments},
 		coord::ByDateTime,
 		settings::WindowSettings,
 		span::WindowSpan,
@@ -126,6 +126,8 @@ impl WindowAccumulator for VolumeAccumulator {
 		(!self.moments.is_empty()).then(|| self.moments.sum())
 	}
 }
+
+impl<C: Coord> TailShare<C> for VolumeAccumulator {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]

@@ -15,7 +15,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	coord::ByU8, engine::tumbling::home::cell::Cell, settings::WindowSettings, span::WindowSpan,
+	coord::ByU8, engine::tumbling::home::cell::stored::StoredCell, settings::WindowSettings, span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -141,8 +141,9 @@ fn sections(harness: &InProcessProbe) -> Vec<Vec<(OperatorId, u64, Vec<u8>)>> {
 			})
 		})
 		.map(|(_, value)| {
-			let cell: Cell<VolumeAccumulator> =
+			let cell: StoredCell<VolumeAccumulator> =
 				decode(&EncodedPodRow::from(value.clone())).expect("a cell row decodes");
+			let cell = cell.into_cell::<ByU8>();
 			cell.sections
 				.iter()
 				.map(|section| {

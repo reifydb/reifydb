@@ -25,7 +25,7 @@ use reifydb_flow_async::{
 	},
 	window::{
 		accumulator::{
-			Contribution, Contributions, MergeAccumulator, WindowAccumulator,
+			Contribution, Contributions, MergeAccumulator, TailShare, WindowAccumulator,
 			invertible::{
 				entry_map::EntryMapAccumulator, keyed::KeyedInvertibleAccumulator, moments::Moments,
 				multiset::Multiset, ordf64::OrdF64,
@@ -156,6 +156,8 @@ impl WindowAccumulator for VolumeAccumulator {
 		(!self.moments.is_empty()).then(|| OrdF64::new(self.moments.sum()).expect("finite"))
 	}
 }
+
+impl<C: Coord> TailShare<C> for VolumeAccumulator {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
@@ -291,6 +293,8 @@ impl WindowAccumulator for MinAccumulator {
 		self.values.min().copied()
 	}
 }
+
+impl<C: Coord> TailShare<C> for MinAccumulator {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
@@ -459,6 +463,8 @@ impl WindowAccumulator for OhlcvAcc {
 		})
 	}
 }
+
+impl<C: Coord> TailShare<C> for OhlcvAcc {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
@@ -640,6 +646,8 @@ impl WindowAccumulator for WindowSum {
 		(!self.moments.is_empty()).then(|| (self.moments.sum(), self.panes()))
 	}
 }
+
+impl<C: Coord> TailShare<C> for WindowSum {}
 
 impl MergeAccumulator for WindowSum {
 	fn merge(&mut self, other: &Self) {

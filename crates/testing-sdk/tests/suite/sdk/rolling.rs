@@ -9,7 +9,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	accumulator::{MergeAccumulator, WindowAccumulator, invertible::moments::Moments},
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator, invertible::moments::Moments},
 	coord::ByDateTime,
 	settings::WindowSettings,
 	span::WindowSpan,
@@ -85,6 +85,8 @@ impl WindowAccumulator for WindowSum {
 		(!self.moments.is_empty()).then(|| (self.moments.sum(), self.panes()))
 	}
 }
+
+impl TailShare<ByDateTime> for WindowSum {}
 
 impl MergeAccumulator for WindowSum {
 	fn merge(&mut self, other: &Self) {
