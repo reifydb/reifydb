@@ -61,7 +61,11 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 }
 
 impl TableInsert<'_> {
-	fn insert_encoded(&self, transaction: &mut CommandTransaction, rows: &[EncodedRowBuilder]) -> Result<(), ValueError> {
+	fn insert_encoded(
+		&self,
+		transaction: &mut CommandTransaction,
+		rows: &[EncodedRowBuilder],
+	) -> Result<(), ValueError> {
 		if rows.is_empty() {
 			return Ok(());
 		}
@@ -74,10 +78,16 @@ impl TableInsert<'_> {
 			));
 		}
 		if !table.partition_by.is_empty() {
-			return Err(internal_error!("encoded insert into {} refused: the table is partitioned", table.name));
+			return Err(internal_error!(
+				"encoded insert into {} refused: the table is partitioned",
+				table.name
+			));
 		}
 		if has_write_policies(self.writer, transaction, self.namespace, &table.name, PolicyTargetType::Table)? {
-			return Err(internal_error!("encoded insert into {} refused: insert policies apply", table.name));
+			return Err(internal_error!(
+				"encoded insert into {} refused: insert policies apply",
+				table.name
+			));
 		}
 		let fingerprint = self.shape.fingerprint();
 		let times = RowTime::new(&table.name, &table.time, self.shape);

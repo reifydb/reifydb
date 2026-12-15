@@ -513,10 +513,16 @@ pub(crate) fn rendered_emits(view: &View, diffs: &[Diff]) -> Vec<String> {
 	let rows = |side: &str, rows: &[Row]| -> Vec<String> {
 		rows.iter()
 			.map(|row| {
+				// A row backed by stored bytes keeps user columns in its base, so the overlay alone
+				// mislabels them.
+				let values: Vec<Value> = match row.bases().is_empty() {
+					true => row.overlay().to_vec(),
+					false => layout.values(row).to_vec(),
+				};
 				let cells: Vec<String> = layout
 					.columns()
 					.iter()
-					.zip(row.overlay())
+					.zip(&values)
 					.map(|(column, value)| format!("{}={}", column.name, value))
 					.collect();
 				format!("{side} {}", cells.join(" "))

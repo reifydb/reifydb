@@ -165,7 +165,7 @@ pub fn carry_probe(node: u64, with: ApplyWith) -> InProcessOperatorHarness<RowDr
 	mounted(node, with, input_fields()).expect("the carry probe driver mounts")
 }
 
-fn carried(layout: &RowLayout, change: &Change) -> Vec<(u64, f64, Option<f64>)> {
+pub fn carried(layout: &RowLayout, change: &Change) -> Vec<(u64, f64, Option<f64>)> {
 	change.diffs
 		.iter()
 		.flat_map(|diff| {

@@ -20,7 +20,7 @@ use reifydb_core::{
 		partition::PartitionKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
-	partition::{partition_col_indices, registry_values},
+	partition::{PartitionError, partition_col_indices, registry_values},
 };
 use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
@@ -81,8 +81,16 @@ impl RingSource {
 			let values: Vec<_> = txn
 				.get(&keys)?
 				.into_iter()
-				.map(|row| row.map(|row| registry_values(&row.bytes)).unwrap_or_default())
-				.collect();
+				.zip(&listed)
+				.map(|(row, listed)| match row {
+					Some(row) => Ok(registry_values(&row.bytes)),
+					None => Err(PartitionError::MissingRegistry {
+						object,
+						partition: listed.partition.unwrap_or_default().0,
+					}
+					.into()),
+				})
+				.collect::<Result<_, ValueError>>()?;
 			let mut ordered: Vec<_> = values.into_iter().zip(listed).collect();
 			ordered.sort_by(|left, right| left.0.cmp(&right.0));
 			listed = ordered.into_iter().map(|(_, listed)| listed).collect();

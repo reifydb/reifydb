@@ -106,7 +106,10 @@ fn insert_ringbuffer_encoded(
 		));
 	}
 	if !ringbuffer.partition_by.is_empty() {
-		return Err(internal_error!("encoded insert into {} refused: the ringbuffer is partitioned", ringbuffer.name));
+		return Err(internal_error!(
+			"encoded insert into {} refused: the ringbuffer is partitioned",
+			ringbuffer.name
+		));
 	}
 	if has_write_policies(writer, txn, namespace, &ringbuffer.name, PolicyTargetType::RingBuffer)? {
 		return Err(internal_error!("encoded insert into {} refused: insert policies apply", ringbuffer.name));

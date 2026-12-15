@@ -190,6 +190,12 @@ pub enum PartitionError {
 		ty: ValueType,
 		fragment: Fragment,
 	},
+
+	#[error("partition {partition:032x} of object {object} has rows but no registry row")]
+	MissingRegistry {
+		object: ObjectId,
+		partition: u128,
+	},
 }
 
 impl IntoDiagnostic for PartitionError {
@@ -272,6 +278,28 @@ impl IntoDiagnostic for PartitionError {
 				label: Some("digest partition column".to_string()),
 				help: Some(
 					"a digest has no key encoding and no equality, so it cannot address a partition; partition by a column of another type"
+						.to_string(),
+				),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			PartitionError::MissingRegistry {
+				object,
+				partition,
+			} => Diagnostic {
+				code: "PART_007".to_string(),
+				rql: None,
+				message: format!(
+					"partition {:032x} of object {} has rows but no registry row",
+					partition, object
+				),
+				column: None,
+				fragment: Fragment::None,
+				label: Some("partition registry row missing".to_string()),
+				help: Some(
+					"the store lost a partition registry row while the partition still has rows; this is data corruption, report it as a bug"
 						.to_string(),
 				),
 				notes: vec![],

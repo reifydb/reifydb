@@ -48,6 +48,25 @@ fn a_pair_that_trades_again_after_all_its_windows_sealed_is_sealed_again() {
 }
 
 #[test]
+fn a_seal_reads_no_window_row_and_no_cell_however_many_pairs_it_seals() {
+	// Otherwise a seal costs one read per pair, and a seal burst grows with every known pair.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	for pair in 1..11 {
+		open(&mut node, &mut members, pair, 0..2);
+	}
+	assert!(seal_rows(&mut members[0]) > 0, "precondition: the opened windows are listed for the seal");
+	node.reset();
+	members[0].store.reset();
+
+	close(&mut node, &mut members, 0, 2);
+
+	assert_eq!(seal_rows(&mut members[0]), 0, "precondition: every opened window sealed");
+	assert!(members[0].store.window_reads().is_empty(), "a seal must read no window row");
+	assert_eq!(node.gets.iter().flatten().count(), 0, "a seal must read no cell");
+}
+
+#[test]
 fn a_pair_lists_each_window_once_per_start_and_batch() {
 	// Without this a window is listed twice, or a seal leaves a due row of a window it closed.
 	let mut node = Counted::default();

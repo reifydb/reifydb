@@ -1286,7 +1286,7 @@ fn a_capturing_ringbuffer_view_gets_the_emitted_rows_of_every_diff_kind_and_of_i
 		vec![
 			"insert n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
 			"insert n=2 sym=2 #rownum=2 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
-			"remove n=1 sym=none",
+			"remove n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=1",
 			"insert n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
 			"update pre n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
 			"update post n=3 sym=4 #rownum=3 #created_at=1970-01-01T00:16:40.000000002Z #updated_at=1970-01-01T00:16:40.000000002Z #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
