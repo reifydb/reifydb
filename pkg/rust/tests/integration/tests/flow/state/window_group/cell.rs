@@ -66,8 +66,8 @@ fn a_group_writes_one_cell_row_per_pair_under_the_node_id_and_no_plain_slot_row(
 			r#"INSERT app::t [
 				{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" },
 				{ id: 2, g: 2, v: 7, ts: "2026-01-01T00:00:00.500Z" },
-				{ id: 3, g: 1, v: 3, ts: "2026-01-01T00:00:01.200Z" },
-				{ id: 4, g: 3, v: 2, ts: "2026-01-01T00:00:02.500Z" }
+				{ id: 3, g: 1, v: 3, ts: "2026-01-01T00:00:00.700Z" },
+				{ id: 4, g: 3, v: 2, ts: "2026-01-01T00:00:00.900Z" }
 			]"#,
 		);
 		db.await_row_count("FROM app::g1", 4, TIMEOUT);
@@ -242,5 +242,40 @@ fn dropping_a_cell_group_leaves_no_cell_row_anywhere() {
 			surface(&db)
 		);
 		db.stop();
+	}
+}
+
+#[test]
+fn a_rollover_moves_the_older_window_out_of_the_cell_into_a_plain_row_under_its_member() {
+	// A cell that keeps every unsealed window is rewritten whole on each trade of a busy pair.
+	for kind in CELL_KINDS {
+		let db = memory();
+		create_input(&db);
+		create_singles(&db, kind, "");
+		create_group(&db, kind, &SIZES, "");
+		let (node, members) = state_ids(&db);
+
+		db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
+		db.await_row_count("FROM app::g1", 1, TIMEOUT);
+		db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 3, ts: "2026-01-01T00:00:01.200Z" }]"#);
+		db.await_row_count("FROM app::g1", 2, TIMEOUT);
+		db.await_row_count("FROM app::s1", 2, TIMEOUT);
+		db.await_all_flows(TIMEOUT);
+
+		assert_eq!(cells(&db, kind, node), 1, "{kind:?}: the pair keeps its one cell row");
+		let moved: Vec<u64> =
+			members.iter().map(|state| db.state_keys(*state, Some(slot_keyspace(kind)))).collect();
+		assert_eq!(
+			moved,
+			[1, 0, 0],
+			"{kind:?}: only the one second member rolled over; surface: {:?}",
+			surface(&db)
+		);
+
+		db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
+		assert_members_equal_singles(&db, kind, "a late row into the moved window");
+		let after: Vec<u64> =
+			members.iter().map(|state| db.state_keys(*state, Some(slot_keyspace(kind)))).collect();
+		assert_eq!(after, [1, 0, 0], "{kind:?}: the late row lands in the plain row and opens no other");
 	}
 }

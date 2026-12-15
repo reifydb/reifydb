@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::{
+	operator::state::{OperatorState, decode},
+	pod::EncodedPodRow,
+};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::KeyspaceId,
@@ -14,8 +18,12 @@ use super::{
 	window_rows,
 };
 use crate::{
-	operator::{HostOperator, state::tests::scan_operator, window::operator::WindowOperator},
+	operator::{
+		HostOperator, aggregation::accumulator::RowAccumulator, state::tests::scan_operator,
+		window::operator::WindowOperator,
+	},
 	transaction::deferred::DeferredTransaction,
+	window::engine::tumbling::home::cell::Cell,
 };
 
 const HOUR_SEALED: i64 = 4_000_000;
@@ -67,6 +75,56 @@ fn rows_without_slots(txn: &mut DeferredTransaction, operator: OperatorId) -> Ve
 	rows
 }
 
+fn assert_member_keeps_the_single_state(
+	group_txn: &mut DeferredTransaction,
+	single_txn: &mut DeferredTransaction,
+	state: OperatorId,
+) {
+	// A member row the single lacks, or a non-slot row the member lacks, means the two states have drifted.
+	let member = window_rows(group_txn, state);
+	let single = window_rows(single_txn, state);
+	for row in &member {
+		assert!(
+			single.contains(row),
+			"state {}: the member holds a row the single window lacks: {row}",
+			state.0
+		);
+	}
+	for row in rows_without_slots(single_txn, state) {
+		assert!(
+			member.contains(&row),
+			"state {}: the member lacks a row the single window keeps: {row}",
+			state.0
+		);
+	}
+}
+
+fn sections(txn: &mut DeferredTransaction) -> Vec<Vec<(OperatorId, u64, String)>> {
+	scan_operator(txn, NODE)
+		.iter()
+		.filter(|row| keyspace_of(&row.key) == Some(KeyspaceId::WINDOW_CELL))
+		.map(|row| {
+			let cell: Cell<RowAccumulator> =
+				decode(&EncodedPodRow::from(row.bytes.clone())).expect("a cell row decodes");
+			cell.sections
+				.iter()
+				.map(|section| {
+					let slot = section.slot.encode_state().expect("a section slot encodes");
+					(section.member, section.start, hex(slot.as_slice()))
+				})
+				.collect()
+		})
+		.collect()
+}
+
+fn cell_bytes(txn: &mut DeferredTransaction) -> usize {
+	scan_operator(txn, NODE)
+		.iter()
+		.filter(|row| keyspace_of(&row.key) == Some(KeyspaceId::WINDOW_CELL))
+		.map(|row| row.bytes.as_slice().len())
+		.sum()
+}
+
 #[test]
 fn a_group_of_three_writes_one_cell_row_per_pair_and_no_plain_slot_row() {
 	// Fails when the group's home falls back to plain rows: each member writes one slot row per window again.
@@ -75,7 +133,7 @@ fn a_group_of_three_writes_one_cell_row_per_pair_and_no_plain_slot_row() {
 	let mut group = group_window();
 
 	apply(&mut txn, &mut group, 0, vec![insert(1, 1, 500, 10), insert(2, 2, 1_500, 5)]);
-	apply(&mut txn, &mut group, 1, vec![insert(3, 1, 70_500, 1)]);
+	apply(&mut txn, &mut group, 1, vec![insert(3, 1, 700, 1)]);
 
 	assert_eq!(rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL).len(), 2, "one cell row per pair under the node");
 	for state in STATES {
@@ -291,11 +349,7 @@ fn an_uneven_cell_group_emits_what_its_two_single_windows_emit_while_the_pair_ke
 			assert_eq!(grouped.target(member), alone.target(0), "step {step}, member {member}");
 			compared += alone.target(0).len();
 		}
-		assert_eq!(
-			window_rows(&mut group_txn, state),
-			rows_without_slots(&mut single_txn, state),
-			"member {member} keeps under its id what the single window keeps, less the slot rows"
-		);
+		assert_member_keeps_the_single_state(&mut group_txn, &mut single_txn, state);
 	}
 	assert_eq!(compared, 11, "the steps must reach open, update, late row, both seals and rollover");
 	assert_eq!(
@@ -303,4 +357,192 @@ fn an_uneven_cell_group_emits_what_its_two_single_windows_emit_while_the_pair_ke
 		1,
 		"the pair that keeps trading keeps its cell, the pair that stopped has none"
 	);
+}
+
+#[test]
+fn a_pair_that_keeps_trading_holds_one_section_per_member_and_its_older_windows_as_plain_rows() {
+	// Fails when a rollover leaves the older section in the cell: every trade rewrites every unsealed window.
+	let group_engine = TestEngine::new();
+	let mut group_txn = txn_at(&group_engine, 1);
+	let mut group = group_window();
+	let single_engine = TestEngine::new();
+	let mut single_txn = txn_at(&single_engine, 1);
+	let mut single = single_window(STATES[0].0, SIZES[0]);
+	let mut flat = None;
+
+	for (step, window) in (0..12i64).enumerate() {
+		let number = u64::try_from(step).expect("a test step fits in u64") + 1;
+		let diffs = vec![insert(number, 1, window * 1_000 + 500, 3)];
+		apply(&mut group_txn, &mut group, step, diffs.clone());
+		apply(&mut single_txn, &mut single, step, diffs);
+
+		let cells = sections(&mut group_txn);
+		assert_eq!(cells.len(), 1, "window {window}: the pair keeps one cell row");
+		let mut members: Vec<OperatorId> = cells[0].iter().map(|(member, ..)| *member).collect();
+		members.sort_unstable();
+		assert_eq!(members, STATES, "window {window}: exactly one section per member");
+		let bytes = cell_bytes(&mut group_txn);
+		if step > 0 {
+			assert_eq!(*flat.get_or_insert(bytes), bytes, "window {window}: the cell row must not grow");
+		}
+		let moved = rows_in(&mut group_txn, STATES[0], KeyspaceId::ACCUMULATOR);
+		assert_eq!(moved.len(), step, "window {window}: every older window of the second is a plain row");
+		let alone = rows_in(&mut single_txn, STATES[0], KeyspaceId::ACCUMULATOR);
+		for row in &moved {
+			assert!(alone.contains(row), "window {window}: a moved row must equal the single window's row");
+		}
+	}
+}
+
+#[test]
+fn a_late_row_for_an_older_window_updates_its_plain_row_and_leaves_the_newer_section_alone() {
+	// Fails when a late row enters the cell: it displaces the newer section or forks the older window's state.
+	let group_engine = TestEngine::new();
+	let mut group_txn = txn_at(&group_engine, 1);
+	let mut group = group_window();
+	let single_engine = TestEngine::new();
+	let mut single_txn = txn_at(&single_engine, 1);
+	let mut single = single_window(STATES[0].0, SIZES[0]);
+	for (step, at_ms) in [500, 1_500].into_iter().enumerate() {
+		let number = u64::try_from(step).expect("a test step fits in u64") + 1;
+		apply(&mut group_txn, &mut group, step, vec![insert(number, 1, at_ms, 10)]);
+		apply(&mut single_txn, &mut single, step, vec![insert(number, 1, at_ms, 10)]);
+	}
+	let section_of_the_second = |txn: &mut DeferredTransaction| -> Vec<(OperatorId, u64, String)> {
+		sections(txn).concat().into_iter().filter(|(member, ..)| *member == STATES[0]).collect()
+	};
+	let newer = section_of_the_second(&mut group_txn);
+	let before = rows_in(&mut group_txn, STATES[0], KeyspaceId::ACCUMULATOR);
+	assert_eq!((newer.len(), before.len()), (1, 1), "the newer window is the section, the older a plain row");
+
+	let late = apply(&mut group_txn, &mut group, 2, vec![insert(3, 1, 600, 5)]);
+	let alone = apply(&mut single_txn, &mut single, 2, vec![insert(3, 1, 600, 5)]);
+
+	assert_eq!(late.target(0), alone.target(0), "the late row emits what the single window emits");
+	assert!(!alone.target(0).is_empty(), "the older window is admitted and publishes its new total");
+	assert_eq!(section_of_the_second(&mut group_txn), newer, "the newer section must stay as it was");
+	let after = rows_in(&mut group_txn, STATES[0], KeyspaceId::ACCUMULATOR);
+	assert_eq!(after.len(), 1, "the late row must not open a second plain row");
+	assert_ne!(after, before, "the late row must land in the older window's plain row");
+	let single_rows = rows_in(&mut single_txn, STATES[0], KeyspaceId::ACCUMULATOR);
+	assert!(single_rows.contains(&after[0]), "the plain row must equal the single window's row");
+}
+
+#[test]
+fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_plain_row() {
+	// Fails when an evicted section is dropped unwritten: an open window loses its total and row number.
+	let group_engine = TestEngine::new();
+	let mut group_txn = txn_at(&group_engine, 1);
+	let mut group = group_window();
+	apply(&mut group_txn, &mut group, 0, vec![insert(1, 1, 500, 10)]);
+	apply(&mut group_txn, &mut group, 1, vec![insert(2, 1, 60_500, 4)]);
+
+	for (state, size) in STATES.into_iter().zip(SIZES).take(2) {
+		let single_engine = TestEngine::new();
+		let mut single_txn = txn_at(&single_engine, 1);
+		let mut single = single_window(state.0, size);
+		apply(&mut single_txn, &mut single, 0, vec![insert(1, 1, 500, 10)]);
+		let older = rows_in(&mut single_txn, state, KeyspaceId::ACCUMULATOR);
+		assert_eq!(
+			rows_in(&mut group_txn, state, KeyspaceId::ACCUMULATOR),
+			older,
+			"state {}: the older window is a plain row with the single window's bytes",
+			state.0
+		);
+	}
+	assert!(rows_in(&mut group_txn, STATES[2], KeyspaceId::ACCUMULATOR).is_empty(), "the hour did not roll over");
+	let cells = sections(&mut group_txn);
+	assert_eq!(cells.len(), 1, "one cell row for the pair");
+	assert_eq!(cells[0].len(), 3, "one section per member");
+}
+
+#[test]
+fn a_sealed_section_that_rolls_over_is_dropped_and_never_written_as_a_plain_row() {
+	// Fails when a sealed section is moved out: its plain row lands after the forget pass and stays for good.
+	let engine = TestEngine::new();
+	let mut txn = txn_at(&engine, 1);
+	let mut group = group_window();
+	apply(&mut txn, &mut group, 0, vec![insert(1, 1, 500, 10)]);
+	advance(&mut txn, &mut group, 5_000);
+
+	apply(&mut txn, &mut group, 1, vec![insert(2, 1, 5_500, 1)]);
+
+	assert!(
+		rows_in(&mut txn, STATES[0], KeyspaceId::ACCUMULATOR).is_empty(),
+		"the sealed second must not come back as a plain row"
+	);
+	let held: Vec<(OperatorId, u64, String)> =
+		sections(&mut txn).concat().into_iter().filter(|(member, ..)| *member == STATES[0]).collect();
+	assert_eq!(held.len(), 1, "the second keeps its newest window only");
+}
+
+fn evicting_steps() -> Vec<Step> {
+	vec![
+		Step::Batch(vec![insert(1, 1, 500, 10), insert(2, 2, 700, 5)]),
+		Step::Batch(vec![update(1, 1, 500, 10, 12)]),
+		Step::Batch(vec![insert(3, 1, 1_500, 7)]),
+		Step::Batch(vec![insert(4, 1, 600, 2)]),
+		Step::Batch(vec![remove(4, 1, 600, 2)]),
+		Step::Watermark(1_500),
+		Step::Batch(vec![insert(5, 1, 650, 99)]),
+		Step::Batch(vec![insert(6, 1, 1_600, 1)]),
+		Step::Watermark(5_000),
+		Step::Batch(vec![insert(7, 1, 1_700, 99)]),
+		Step::Batch(vec![insert(8, 1, 7_000, 3)]),
+		Step::Batch(vec![insert(9, 1, 61_000, 3)]),
+		Step::Batch(vec![insert(10, 1, 7_100, 4)]),
+		Step::Watermark(70_000),
+		Step::Batch(vec![insert(11, 1, 71_000, 1)]),
+	]
+}
+
+#[test]
+fn a_cell_group_equals_its_single_windows_through_rollover_late_rows_and_the_seal_of_moved_windows() {
+	// Fails when a moved window loses its row number, first time or total on its way out of the cell.
+	let group_engine = TestEngine::new();
+	let mut group_txn = txn_at(&group_engine, 1);
+	let mut group = group_window();
+	let run = |txn: &mut DeferredTransaction, operator: &mut WindowOperator| -> Vec<Emitted> {
+		evicting_steps()
+			.into_iter()
+			.enumerate()
+			.map(|(index, step)| match step {
+				Step::Batch(diffs) => apply(txn, operator, index, diffs),
+				Step::Watermark(at) => advance(txn, operator, at),
+			})
+			.collect()
+	};
+	let mut compared = 0;
+
+	let grouped = run(&mut group_txn, &mut group);
+
+	for (member, (state, size)) in STATES.into_iter().zip(SIZES).enumerate() {
+		let single_engine = TestEngine::new();
+		let mut single_txn = txn_at(&single_engine, 1);
+		let mut single = single_window(state.0, size);
+		let alone = run(&mut single_txn, &mut single);
+		for (step, (grouped, alone)) in grouped.iter().zip(&alone).enumerate() {
+			assert_eq!(grouped.target(member), alone.target(0), "step {step}, member {member}");
+			let fired: Vec<(TimerKind, Vec<u8>)> = grouped
+				.fired
+				.iter()
+				.filter_map(|timer| {
+					let (index, rest) = split_member_timer_key(timer.key.as_slice())?;
+					(usize::from(index) == member).then(|| (timer.kind, rest.to_vec()))
+				})
+				.collect();
+			let fired_alone: Vec<(TimerKind, Vec<u8>)> =
+				alone.fired.iter().map(|timer| (timer.kind, timer.key.to_vec())).collect();
+			assert_eq!(fired, fired_alone, "step {step}, member {member} fires what the single fires");
+			compared += alone.target(0).len();
+		}
+		assert_member_keeps_the_single_state(&mut group_txn, &mut single_txn, state);
+		let index = u8::try_from(member).expect("a test member fits in a byte");
+		assert_eq!(
+			armed_of_member(&mut group_txn, index),
+			armed(&mut single_txn, state),
+			"member {member} keeps the timers the single window keeps"
+		);
+	}
+	assert_eq!(compared, 34, "the steps must reach rollover, late rows into moved windows, both seals and reopen");
 }

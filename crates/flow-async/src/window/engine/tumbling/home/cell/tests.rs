@@ -175,12 +175,11 @@ fn a_cell_row_keeps_its_pinned_layout() {
 
 #[test]
 fn the_cell_of_a_pair_that_keeps_trading_stays_bounded() {
-	// Without dropping sealed sections on load every sealed window stays in the cell and the row grows forever.
+	// Fails when a rollover keeps the older section: the cell grows by one section per window forever.
 	let mut node = MockStore::default();
 	let (mut short, mut long) = (member(SHORT), member(LONG));
 	for window in 0..40 {
 		let mut cells = home(&mut node);
-		cells.seal_member_below(SHORT, order(window));
 		fold(&mut cells, &mut short, window, 1);
 		fold(&mut cells, &mut long, 0, 1);
 		cells.flush(&mut node).expect("the cell flushes");
@@ -190,7 +189,11 @@ fn the_cell_of_a_pair_that_keeps_trading_stays_bounded() {
 		assert_eq!(
 			held,
 			[(SHORT, order(window)), (LONG, order(0))],
-			"window {window}: the cell must hold the open windows only"
+			"window {window}: the cell must hold the newest window of each member only"
+		);
+		assert!(
+			(0..window).all(|older| plain_row(&mut short, older)),
+			"window {window}: every older open window must live on as a plain row of its member"
 		);
 	}
 }

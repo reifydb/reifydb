@@ -189,7 +189,7 @@ impl<A: WindowAccumulator> SlotHome<A> {
 	pub(crate) fn open(&mut self, store: &mut dyn StateStore, slots: &[WindowStateKey]) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.open(store, slots),
-			SlotHome::Cell(cells) => cells.open(slots),
+			SlotHome::Cell(cells) => cells.open(store, slots),
 		}
 	}
 
@@ -210,10 +210,7 @@ impl<A: WindowAccumulator> SlotHome<A> {
 	pub(crate) fn close(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.close(store),
-			SlotHome::Cell(cells) => {
-				cells.close();
-				Ok(())
-			}
+			SlotHome::Cell(cells) => cells.close(store),
 		}
 	}
 

@@ -3,14 +3,20 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{
+	operator::state::{OperatorState, decode},
+	pod::EncodedPodRow,
+	shape::RowShapeField,
+};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 };
-use reifydb_flow_async::window::{coord::ByU8, settings::WindowSettings, span::WindowSpan};
+use reifydb_flow_async::window::{
+	coord::ByU8, engine::tumbling::home::cell::Cell, settings::WindowSettings, span::WindowSpan,
+};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -105,6 +111,57 @@ fn without_slots(mut rows: Stored) -> Stored {
 	rows
 }
 
+fn slot_rows(rows: Stored) -> Stored {
+	rows.into_iter().filter(|((_, keyspace, _), _)| *keyspace == KeyspaceId::GUEST_ACCUMULATOR.0).collect()
+}
+
+fn assert_member_keeps_the_single_state(group: &InProcessProbe, state: OperatorId, single: &InProcessProbe) {
+	// A member row the single lacks, or a non-slot row the member lacks, means the two states have drifted.
+	let member = stored(group, state);
+	let alone = stored(single, NODE);
+	for (key, value) in &member {
+		assert_eq!(alone.get(key), Some(value), "state {}: the member holds a row the single lacks", state.0);
+	}
+	for (key, value) in without_slots(alone) {
+		assert_eq!(
+			member.get(&key),
+			Some(&value),
+			"state {}: the member lacks a row the single keeps",
+			state.0
+		);
+	}
+}
+
+fn sections(harness: &InProcessProbe) -> Vec<Vec<(OperatorId, u64, Vec<u8>)>> {
+	harness.group_state()
+		.iter()
+		.filter(|(key, _)| {
+			OperatorStateKey::decode(key).is_some_and(|decoded| {
+				decoded.operator == NODE && decoded.keyspace == KeyspaceId::GUEST_WINDOW_CELL
+			})
+		})
+		.map(|(_, value)| {
+			let cell: Cell<VolumeAccumulator> =
+				decode(&EncodedPodRow::from(value.clone())).expect("a cell row decodes");
+			cell.sections
+				.iter()
+				.map(|section| {
+					let slot = section.slot.encode_state().expect("a section slot encodes");
+					(section.member, section.start, slot.as_slice().to_vec())
+				})
+				.collect()
+		})
+		.collect()
+}
+
+fn cell_bytes(harness: &InProcessProbe) -> usize {
+	stored(harness, NODE)
+		.iter()
+		.filter(|((_, keyspace, _), _)| *keyspace == KeyspaceId::GUEST_WINDOW_CELL.0)
+		.map(|(_, value)| value.len())
+		.sum()
+}
+
 fn insert(harness: &mut InProcessProbe, rn: u64, group: &str, at_ms: u64) -> Vec<Change> {
 	let change = TestChangeBuilder::new().insert(input_row(rn, group, at_ms, 1.0)).build();
 	harness.apply_members(change).expect("a member node emits per member")
@@ -121,7 +178,7 @@ fn a_group_of_three_writes_one_cell_row_per_pair_and_no_plain_slot_row() {
 
 	insert(&mut group, 1, "BTC", 0);
 	insert(&mut group, 2, "ETH", 1_500);
-	insert(&mut group, 3, "BTC", 70_000);
+	insert(&mut group, 3, "BTC", 700);
 
 	assert_eq!(held(&group, NODE, KeyspaceId::GUEST_WINDOW_CELL), 2, "one cell row per pair under the node id");
 	for state in STATES.into_iter().chain([NODE]) {
@@ -353,12 +410,8 @@ fn an_uneven_cell_group_emits_what_its_two_single_views_emit_while_the_pair_keep
 		}
 	}
 	assert_eq!(compared, 11, "the steps must reach open, update, late row, both seals and rollover");
-	for (member, (state, single)) in STATES.into_iter().zip(&singles).enumerate() {
-		assert_eq!(
-			stored(&group, state),
-			without_slots(stored(single, NODE)),
-			"member {member} keeps under its id what the single view keeps, less the slot rows"
-		);
+	for (state, single) in STATES.into_iter().zip(&singles) {
+		assert_member_keeps_the_single_state(&group, state, single);
 	}
 	assert_eq!(
 		held(&group, NODE, KeyspaceId::GUEST_WINDOW_CELL),
@@ -523,4 +576,190 @@ fn a_cell_group_over_slot_windows_equals_its_single_views_and_deletes_the_cell_o
 		}
 	}
 	assert_eq!(compared, 15, "the batches must reach open, update, late row, both seals and rollover");
+}
+
+#[test]
+fn a_pair_that_keeps_trading_holds_one_section_per_member_and_its_older_windows_as_plain_rows() {
+	// Fails when a rollover leaves the older section in the cell: every trade rewrites every unsealed window.
+	let mut group = probe(1, group_with(DROP));
+	let mut single = probe(STATES[0].0, single_with(SIZES[0], DROP));
+	let mut flat = None;
+
+	for window in 0..12u64 {
+		let at_ms = window * 1_000 + 500;
+		insert(&mut group, window + 1, "BTC", at_ms);
+		single.apply(TestChangeBuilder::new().insert(input_row(window + 1, "BTC", at_ms, 1.0)).build())
+			.expect("the single applies");
+
+		let cells = sections(&group);
+		assert_eq!(cells.len(), 1, "window {window}: the pair keeps one cell row");
+		let mut members: Vec<OperatorId> = cells[0].iter().map(|(member, ..)| *member).collect();
+		members.sort_unstable();
+		assert_eq!(members, STATES, "window {window}: exactly one section per member");
+		let bytes = cell_bytes(&group);
+		if window > 0 {
+			assert_eq!(*flat.get_or_insert(bytes), bytes, "window {window}: the cell row must not grow");
+		}
+		let moved = slot_rows(stored(&group, STATES[0]));
+		assert_eq!(
+			moved.len() as u64,
+			window,
+			"window {window}: every older window of the second is a plain row"
+		);
+		let alone = slot_rows(stored(&single, STATES[0]));
+		for (key, value) in &moved {
+			assert_eq!(
+				alone.get(key),
+				Some(value),
+				"window {window}: a moved row equals the single view's row"
+			);
+		}
+	}
+}
+
+#[test]
+fn a_late_row_for_an_older_window_updates_its_plain_row_and_leaves_the_newer_section_alone() {
+	// Fails when a late row enters the cell: it displaces the newer section or forks the older window's state.
+	let mut group = probe(1, group_with(DROP));
+	let mut single = probe(STATES[0].0, single_with(SIZES[0], DROP));
+	for (rn, at_ms) in [(1, 500), (2, 1_500)] {
+		insert(&mut group, rn, "BTC", at_ms);
+		single.apply(TestChangeBuilder::new().insert(input_row(rn, "BTC", at_ms, 1.0)).build())
+			.expect("the single applies");
+	}
+	let section_of_the_second = |harness: &InProcessProbe| -> Vec<(OperatorId, u64, Vec<u8>)> {
+		sections(harness).concat().into_iter().filter(|(member, ..)| *member == STATES[0]).collect()
+	};
+	let newer = section_of_the_second(&group);
+	let before = slot_rows(stored(&group, STATES[0]));
+	assert_eq!((newer.len(), before.len()), (1, 1), "the newer window is the section, the older a plain row");
+
+	let late = insert(&mut group, 3, "BTC", 600);
+	let alone = single
+		.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 600, 1.0)).build())
+		.expect("the single applies");
+
+	assert_eq!(late[0].diffs, alone.diffs, "the late row emits what the single view emits");
+	assert!(!alone.diffs.is_empty(), "the older window is admitted and publishes its new total");
+	assert_eq!(section_of_the_second(&group), newer, "the newer section must stay as it was");
+	let after = slot_rows(stored(&group, STATES[0]));
+	assert_eq!(after.len(), 1, "the late row must not open a second plain row");
+	assert_ne!(after, before, "the late row must land in the older window's plain row");
+	let single_rows = slot_rows(stored(&single, STATES[0]));
+	for (key, value) in &after {
+		assert_eq!(single_rows.get(key), Some(value), "the plain row must equal the single view's row");
+	}
+}
+
+#[test]
+fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_plain_row() {
+	// Fails when an evicted section is dropped unwritten: an open window loses its total and row number.
+	let mut group: InProcessProbe = InProcessOperatorHarnessBuilder::<PlainDriver<Probe>>::new()
+		.with_node_id(NODE)
+		.with_input_layout(operator_layout(input_fields()).expect("the layout builds"))
+		.with(group_with(DROP))
+		.counting()
+		.build()
+		.expect("the probe driver mounts");
+	insert(&mut group, 1, "BTC", 500);
+	group.clear_calls();
+	insert(&mut group, 2, "BTC", 60_500);
+	let mut calls: BTreeMap<&'static str, usize> = BTreeMap::new();
+	for (name, count) in group.calls() {
+		if name.starts_with("state_") {
+			*calls.entry(name).or_default() += count;
+		}
+	}
+
+	for (state, size) in STATES.into_iter().zip(SIZES).take(2) {
+		let mut single = probe(state.0, single_with(size, DROP));
+		single.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 500, 1.0)).build())
+			.expect("the single applies");
+		assert_eq!(
+			slot_rows(stored(&group, state)),
+			slot_rows(stored(&single, state)),
+			"state {}: the older window is a plain row with the single view's bytes",
+			state.0
+		);
+	}
+	assert!(slot_rows(stored(&group, STATES[2])).is_empty(), "the hour did not roll over");
+	let cells = sections(&group);
+	assert_eq!(cells.len(), 1, "one cell row for the pair");
+	assert_eq!(cells[0].len(), 3, "one section per member");
+	assert_eq!(
+		calls,
+		BTreeMap::from([("state_get", 4), ("state_last", 6), ("state_set", 5)]),
+		"a rollover batch must add no read of a plain slot row and write the cell once"
+	);
+}
+
+#[test]
+fn a_sealed_section_that_rolls_over_is_dropped_and_never_written_as_a_plain_row() {
+	// Fails when a sealed section is moved out: its plain row lands after the forget pass and stays for good.
+	let mut group = probe(1, group_with(DROP));
+	insert(&mut group, 1, "BTC", 500);
+	advance(&mut group, 9_000);
+
+	insert(&mut group, 2, "BTC", 9_500);
+
+	assert!(slot_rows(stored(&group, STATES[0])).is_empty(), "the sealed second must not come back as a plain row");
+	let held: Vec<(OperatorId, u64, Vec<u8>)> =
+		sections(&group).concat().into_iter().filter(|(member, ..)| *member == STATES[0]).collect();
+	assert_eq!(held.len(), 1, "the second keeps its newest window only");
+}
+
+fn evicting_steps() -> Vec<Step> {
+	let change = TestChangeBuilder::new;
+	vec![
+		Step::Apply(
+			change().insert(input_row(1, "BTC", 500, 10.0)).insert(input_row(2, "ETH", 700, 5.0)).build(),
+		),
+		Step::Apply(change().update(input_row(1, "BTC", 500, 10.0), input_row(1, "BTC", 500, 12.0)).build()),
+		Step::Apply(change().insert(input_row(3, "BTC", 1_500, 7.0)).build()),
+		Step::Apply(change().insert(input_row(4, "BTC", 600, 2.0)).build()),
+		Step::Apply(change().remove(input_row(4, "BTC", 600, 2.0)).build()),
+		Step::Watermark(3_500),
+		Step::Apply(change().insert(input_row(5, "BTC", 650, 99.0)).build()),
+		Step::Apply(change().insert(input_row(6, "BTC", 1_600, 1.0)).build()),
+		Step::Watermark(9_000),
+		Step::Apply(change().insert(input_row(7, "BTC", 1_700, 99.0)).build()),
+		Step::Apply(change().insert(input_row(8, "BTC", 9_500, 3.0)).build()),
+		Step::Apply(change().insert(input_row(9, "BTC", 61_000, 3.0)).build()),
+		Step::Apply(change().insert(input_row(10, "BTC", 9_600, 4.0)).build()),
+		Step::Watermark(70_000),
+		Step::Apply(change().insert(input_row(11, "BTC", 71_000, 1.0)).build()),
+	]
+}
+
+#[test]
+fn a_cell_group_equals_its_single_views_through_rollover_late_rows_and_the_seal_of_moved_windows() {
+	// Fails when a moved window loses its row number, first time or total on its way out of the cell.
+	let mut group = probe(1, group_with(DROP));
+	let mut singles = SIZES.map(|size| probe(1, single_with(size, DROP)));
+	let mut compared = 0;
+
+	for (at, step) in evicting_steps().into_iter().enumerate() {
+		match step {
+			Step::Apply(change) => {
+				let members =
+					group.apply_members(change.clone()).expect("a member node emits per member");
+				assert_eq!(members.len(), singles.len());
+				for (member, (single, emitted)) in singles.iter_mut().zip(members).enumerate() {
+					let alone = single.apply(change.clone()).expect("a single view emits to all");
+					assert_eq!(emitted.diffs, alone.diffs, "step {at}, member {member}");
+					assert_eq!(emitted.changed_at, alone.changed_at, "step {at}, member {member}");
+					compared += alone.diffs.len();
+				}
+			}
+			Step::Watermark(ms) => {
+				let fired = advance(&mut group, ms);
+				let alone: usize = singles.iter_mut().map(|single| advance(single, ms)).sum();
+				assert_eq!(fired, alone, "step {at}: the group fires the timers its single views fire");
+			}
+		}
+	}
+	assert_eq!(compared, 34, "the steps must reach rollover, late rows into moved windows, both seals and reopen");
+	for (state, single) in STATES.into_iter().zip(&singles) {
+		assert_member_keeps_the_single_state(&group, state, single);
+	}
 }

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{HashMap, HashSet},
+	collections::{BTreeMap, HashMap, HashSet},
+	mem::take,
 	sync::Arc,
 };
 
@@ -20,7 +21,10 @@ use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::{
-	operator::state::seal::coord::Coord,
+	operator::{
+		state::seal::coord::Coord,
+		state_access::{TypedBatch, batch, set},
+	},
 	window::{
 		accumulator::WindowAccumulator,
 		engine::{KeyspaceFamily, WindowStateKey, tumbling::WindowSlot},
@@ -71,8 +75,17 @@ pub struct Cells<A> {
 	sealed_below: HashMap<OperatorId, u64>,
 	index: HashMap<GroupStateKey, usize>,
 	held: Vec<Held<A>>,
-	slots: Vec<(usize, u64)>,
+	slots: Vec<Place>,
+	rows: Option<TypedBatch<WindowSlot<A>>>,
+	older: Vec<Option<WindowSlot<A>>>,
+	evicted: Vec<(WindowStateKey, WindowSlot<A>)>,
 	due: Vec<GroupId>,
+}
+
+#[derive(Clone, Copy)]
+enum Place {
+	Section(usize, u64),
+	Row(usize),
 }
 
 pub(crate) fn cell_key(family: KeyspaceFamily, pair: Hash128, slot: &EncodedKey) -> GroupStateKey {
@@ -94,6 +107,9 @@ impl<A: WindowAccumulator> Cells<A> {
 			index: HashMap::new(),
 			held: Vec::new(),
 			slots: Vec::new(),
+			rows: None,
+			older: Vec::new(),
+			evicted: Vec::new(),
 			due: Vec::new(),
 		}
 	}
@@ -159,10 +175,12 @@ impl<A: WindowAccumulator> Cells<A> {
 		});
 	}
 
-	pub(crate) fn open(&mut self, slots: &[WindowStateKey]) -> Result<(), ValueError> {
+	pub(crate) fn open(&mut self, store: &mut dyn StateStore, slots: &[WindowStateKey]) -> Result<(), ValueError> {
 		let member = self.seated()?;
 		self.slots.clear();
-		for slot in slots {
+		let mut asked: Vec<(usize, u64)> = Vec::with_capacity(slots.len());
+		let mut newest: BTreeMap<usize, (u64, usize)> = BTreeMap::new();
+		for (index, slot) in slots.iter().enumerate() {
 			let Some(start) = slot.group.window_id() else {
 				return internal_err!(
 					"member {} opened group {} in a window cell, which names no window",
@@ -179,46 +197,121 @@ impl<A: WindowAccumulator> Cells<A> {
 					slot.group
 				);
 			};
-			self.slots.push((held, start));
+			asked.push((held, start));
+			let known = newest.entry(held).or_insert((start, index));
+			known.0 = known.0.max(start);
 		}
+		let sealed_below = self.sealed_below.get(&member).copied();
+		let mut moved: Vec<(WindowStateKey, WindowSlot<A>)> = Vec::new();
+		for (held, (newest, index)) in newest.iter_mut() {
+			let held = &mut self.held[*held];
+			let Some(at) = held.cell.sections.iter().position(|section| section.member == member) else {
+				continue;
+			};
+			let start = held.cell.sections[at].start;
+			if start >= *newest {
+				*newest = start;
+				continue;
+			}
+			let section = held.cell.sections.swap_remove(at);
+			held.dirty = true;
+			if sealed_below.is_none_or(|below| section.start >= below) {
+				let slot = &slots[*index];
+				let group = GroupId::window(slot.group.partition(), section.start);
+				moved.push((WindowStateKey::new(slot.family, group, slot.slot.clone()), section.slot));
+			}
+		}
+		let mut rows: Vec<WindowStateKey> = Vec::new();
+		for (slot, (held, start)) in slots.iter().zip(asked) {
+			match newest.get(&held) {
+				Some((newest, _)) if *newest == start => self.slots.push(Place::Section(held, start)),
+				_ => {
+					self.slots.push(Place::Row(rows.len()));
+					rows.push(slot.clone());
+				}
+			}
+		}
+		self.older.clear();
+		if !rows.is_empty() {
+			let mut read: TypedBatch<WindowSlot<A>> = batch(store, &rows)?;
+			for row in 0..rows.len() {
+				self.older.push(read.value(row)?);
+			}
+			for (row, key) in rows.iter().enumerate() {
+				if let Some(at) = moved.iter().position(|(moved, _)| moved == key) {
+					let (_, window) = moved.swap_remove(at);
+					read.set(row, &window)?;
+					self.older[row] = Some(window);
+				}
+			}
+			self.rows = Some(read);
+		}
+		self.evicted.extend(moved);
 		Ok(())
 	}
 
-	fn opened(&self, slot: usize) -> Result<(OperatorId, usize, u64), ValueError> {
+	fn opened(&self, slot: usize) -> Result<(OperatorId, Place), ValueError> {
 		let member = self.seated()?;
 		match self.slots.get(slot) {
-			Some(&(held, start)) => Ok((member, held, start)),
+			Some(place) => Ok((member, *place)),
 			None => internal_err!("slot {slot} of member {} was used outside an open slot batch", member.0),
 		}
 	}
 
 	pub(crate) fn load(&self, slot: usize) -> Result<Option<WindowSlot<A>>, ValueError> {
-		let (member, held, start) = self.opened(slot)?;
-		Ok(self.held[held]
-			.cell
-			.sections
-			.iter()
-			.find(|section| section.member == member && section.start == start)
-			.map(|section| section.slot.clone()))
+		match self.opened(slot)? {
+			(member, Place::Section(held, start)) => Ok(self.held[held]
+				.cell
+				.sections
+				.iter()
+				.find(|section| section.member == member && section.start == start)
+				.map(|section| section.slot.clone())),
+			(_, Place::Row(row)) => Ok(self.older[row].clone()),
+		}
 	}
 
 	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A>) -> Result<(), ValueError> {
-		let (member, held, start) = self.opened(slot)?;
-		let held = &mut self.held[held];
-		held.dirty = true;
-		match held.cell.sections.iter_mut().find(|section| section.member == member && section.start == start) {
-			Some(section) => section.slot = window.clone(),
-			None => held.cell.sections.push(Section {
-				member,
-				start,
-				slot: window.clone(),
-			}),
+		match self.opened(slot)? {
+			(member, Place::Section(held, start)) => {
+				let held = &mut self.held[held];
+				held.dirty = true;
+				match held.cell.sections.iter_mut().find(|section| section.member == member) {
+					Some(section) => {
+						section.start = start;
+						section.slot = window.clone();
+					}
+					None => held.cell.sections.push(Section {
+						member,
+						start,
+						slot: window.clone(),
+					}),
+				}
+				Ok(())
+			}
+			(member, Place::Row(row)) => {
+				let Some(rows) = &mut self.rows else {
+					return internal_err!(
+						"member {} stored an older window outside an open slot batch",
+						member.0
+					);
+				};
+				rows.set(row, window)?;
+				self.older[row] = Some(window.clone());
+				Ok(())
+			}
 		}
-		Ok(())
 	}
 
-	pub(crate) fn close(&mut self) {
+	pub(crate) fn close(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		self.slots.clear();
+		self.older.clear();
+		if let Some(rows) = self.rows.take() {
+			rows.commit(store)?;
+		}
+		if !self.evicted.is_empty() {
+			set(store, take(&mut self.evicted))?;
+		}
+		Ok(())
 	}
 
 	pub(crate) fn seal_member_below(&mut self, member: OperatorId, order: u64) {
@@ -273,7 +366,7 @@ impl<A: WindowAccumulator> Cells<A> {
 	}
 
 	pub(crate) fn flush(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
-		if !self.slots.is_empty() {
+		if !self.slots.is_empty() || !self.evicted.is_empty() {
 			return internal_err!(
 				"member {:?} left a slot batch open at the end of the call, so its slot writes were lost",
 				self.seated
