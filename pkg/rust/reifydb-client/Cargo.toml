@@ -39,7 +39,7 @@ async-trait = { workspace = true }
 reifydb-core = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.151" }
 
 # Async runtime
