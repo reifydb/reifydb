@@ -21,7 +21,11 @@ use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{
+		partition::{Partition, PartitionSpan},
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+	},
 };
 use tracing::instrument;
 
@@ -234,6 +238,12 @@ impl RingBufferScan {
 	pub(crate) fn exhausted(mut self) -> Self {
 		self.partitions = Vec::new();
 		self.merge = None;
+		self
+	}
+
+	pub(crate) fn within(mut self, span: PartitionSpan) -> Self {
+		self.partitions
+			.retain(|listed| listed.partition.as_ref().is_some_and(|partition| span.contains(partition)));
 		self
 	}
 

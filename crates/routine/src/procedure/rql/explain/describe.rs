@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt::Display;
+use std::{fmt::Display, ops::Bound};
 
-use reifydb_core::{common::JoinType, interface::resolved::object::ResolvedObject};
+use reifydb_core::{
+	common::JoinType,
+	interface::{catalog::partition::PartitionColumn, resolved::object::ResolvedObject},
+};
 use reifydb_rql::{
 	nodes::{PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode},
 	plan::physical::{
@@ -322,13 +325,8 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 				}
 				_ => (String::new(), Vec::new()),
 			};
-			let keys = columns
-				.iter()
-				.zip(&node.keys)
-				.map(|(column, key)| format!("{}={}", column.name, partition_key_text(key)))
-				.collect::<Vec<_>>()
-				.join(", ");
-			("PartitionParameterScan", format!("source={} keys=[{}]", source_name, keys))
+			let keys = partition_keys_text(&columns, &node.keys);
+			("PartitionParameterScan", format!("source={} keys={}", source_name, keys))
 		}
 		PhysicalPlan::SeriesParameterScan(node) => {
 			let (source_name, columns) = match &*node.scan {
@@ -347,13 +345,7 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 				parts.push(format!("end=[{}]", ends));
 			}
 			if let Some(keys) = &node.partition_keys {
-				let keys = columns
-					.iter()
-					.zip(keys)
-					.map(|(column, key)| format!("{}={}", column.name, partition_key_text(key)))
-					.collect::<Vec<_>>()
-					.join(", ");
-				parts.push(format!("partition=[{}]", keys));
+				parts.push(format!("partition={}", partition_keys_text(&columns, keys)));
 			}
 			("SeriesParameterScan", parts.join(" "))
 		}
@@ -417,6 +409,20 @@ fn series_bound_text(bound: &SeriesBound) -> String {
 	}
 }
 
+fn partition_keys_text(columns: &[PartitionColumn], keys: &[PartitionKey]) -> String {
+	let (marker, keys) = match keys {
+		[PartitionKey::Prefix(prefix)] => ("prefix", prefix.as_slice()),
+		keys => ("", keys),
+	};
+	let named = columns
+		.iter()
+		.zip(keys)
+		.map(|(column, key)| format!("{}={}", column.name, partition_key_text(key)))
+		.collect::<Vec<_>>()
+		.join(", ");
+	format!("{}[{}]", marker, named)
+}
+
 fn partition_key_text(key: &PartitionKey) -> String {
 	match key {
 		PartitionKey::Constant(value) => value.to_string(),
@@ -435,6 +441,24 @@ fn partition_key_text(key: &PartitionKey) -> String {
 			key,
 			..
 		} => format!("dictionary({})", partition_key_text(key)),
+		PartitionKey::Range {
+			start,
+			end,
+		} => {
+			let edges = [bound_text(start, ">=", ">"), bound_text(end, "<=", "<")];
+			format!("range({})", edges.into_iter().flatten().collect::<Vec<_>>().join(", "))
+		}
+		PartitionKey::Prefix(keys) => {
+			format!("prefix[{}]", keys.iter().map(partition_key_text).collect::<Vec<_>>().join(", "))
+		}
+	}
+}
+
+fn bound_text(bound: &Bound<Box<PartitionKey>>, included: &str, excluded: &str) -> Option<String> {
+	match bound {
+		Bound::Included(key) => Some(format!("{} {}", included, partition_key_text(key))),
+		Bound::Excluded(key) => Some(format!("{} {}", excluded, partition_key_text(key))),
+		Bound::Unbounded => None,
 	}
 }
 

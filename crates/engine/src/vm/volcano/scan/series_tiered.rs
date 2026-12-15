@@ -12,11 +12,13 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 #[cfg(feature = "column")]
-use reifydb_core::interface::catalog::column_block::ColumnBlock;
+use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_core::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
 use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
 use reifydb_transaction::transaction::Transaction;
+#[cfg(feature = "column")]
+use reifydb_value::value::partition::PartitionSpan;
 use reifydb_value::{error::ValueError, reifydb_assertions, value::partition::Partition};
 use tracing::instrument;
 
@@ -161,6 +163,10 @@ impl TieredSeriesScanNode {
 			}
 			None => services.catalog.list_column_blocks_for_series(rx, def.id)?,
 		};
+		let blocks = match &self.rows.span {
+			Some(span) => blocks.into_iter().filter(|block| block_within(block, span)).collect(),
+			None => blocks,
+		};
 		Ok(prune_series_blocks(blocks, self.rows.key_range_start, self.rows.key_range_end))
 	}
 
@@ -179,6 +185,16 @@ impl TieredSeriesScanNode {
 			heads.push(opener.open_head(block)?);
 		}
 		Ok(heads)
+	}
+}
+
+#[cfg(feature = "column")]
+fn block_within(block: &ColumnBlock, span: &PartitionSpan) -> bool {
+	match &block.source {
+		ColumnBlockSource::Series {
+			partition,
+			..
+		} => partition.as_ref().is_some_and(|partition| span.contains(partition)),
 	}
 }
 

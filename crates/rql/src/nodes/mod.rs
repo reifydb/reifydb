@@ -6,7 +6,7 @@ pub mod drop;
 pub mod mutate;
 pub mod security;
 
-use std::fmt;
+use std::{fmt, ops::Bound};
 
 use reifydb_core::{
 	common::JoinType,
@@ -279,6 +279,11 @@ pub enum PartitionKey {
 		dictionary: DictionaryId,
 		key: Box<PartitionKey>,
 	},
+	Range {
+		start: Bound<Box<PartitionKey>>,
+		end: Bound<Box<PartitionKey>>,
+	},
+	Prefix(Vec<PartitionKey>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

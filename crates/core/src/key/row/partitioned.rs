@@ -9,7 +9,10 @@ use reifydb_codec::key::{
 	serializer::KeySerializer,
 };
 use reifydb_macro::KeyCodec;
-use reifydb_value::value::{partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{
+	partition::{Partition, PartitionSpan},
+	row_number::RowNumber,
+};
 
 use crate::{
 	interface::catalog::{object::ObjectId, storage::StorageId},
@@ -122,6 +125,15 @@ impl StoragePartitionedRowKey {
 
 	pub fn row(&self) -> RowNumber {
 		self.row.0
+	}
+
+	pub fn span_bounds(span: &PartitionSpan) -> (Bound<Self>, Bound<Self>) {
+		let start = Bound::Included(Self::new(span.start.clone(), RowNumber(u64::MAX)));
+		let end = match &span.end {
+			Some(end) => Bound::Excluded(Self::new(end.clone(), RowNumber(u64::MAX))),
+			None => Bound::Unbounded,
+		};
+		(start, end)
 	}
 }
 

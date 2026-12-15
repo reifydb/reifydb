@@ -17,7 +17,7 @@ use crate::{
 	plan::{
 		logical,
 		logical::{
-			partition_predicate::{extract_partition, extract_partition_keys},
+			partition_predicate::{extract_partition, range::scan_partition_keys},
 			row_predicate::{RowPredicate, extract_row_key_predicate, extract_row_predicate},
 			series_predicate::{extract_series_bounds, extract_series_predicate},
 			tree::QueryTree,
@@ -184,7 +184,7 @@ impl<'bump> Compiler<'bump> {
 
 			if partitioned
 				&& partition.is_none() && let Some(partition_keys) =
-				extract_partition_keys(&filter.condition, &def.columns, &def.partition_by)
+				scan_partition_keys(&filter.condition, &def.columns, &def.partition_by)?
 			{
 				let (starts, ends) = if def.tag.is_none() {
 					extract_series_bounds(&filter.condition, def.key.column())
@@ -289,7 +289,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			if !def.partition_by.is_empty()
 				&& let Some(keys) =
-					extract_partition_keys(&filter.condition, &def.columns, &def.partition_by)
+					scan_partition_keys(&filter.condition, &def.columns, &def.partition_by)?
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,
@@ -319,7 +319,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			if !def.partition_by.is_empty()
 				&& let Some(keys) =
-					extract_partition_keys(&filter.condition, &def.columns, &def.partition_by)
+					scan_partition_keys(&filter.condition, &def.columns, &def.partition_by)?
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,
@@ -349,7 +349,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			if !def.partition_by().is_empty()
 				&& let Some(keys) =
-					extract_partition_keys(&filter.condition, def.columns(), def.partition_by())
+					scan_partition_keys(&filter.condition, def.columns(), def.partition_by())?
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,

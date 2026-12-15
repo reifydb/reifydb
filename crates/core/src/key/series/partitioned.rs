@@ -8,7 +8,7 @@ use reifydb_codec::key::{
 	encoded::{EncodedKey, EncodedKeyRange},
 };
 use reifydb_macro::KeyCodec;
-use reifydb_value::value::partition::Partition;
+use reifydb_value::value::partition::{Partition, PartitionSpan};
 
 use crate::{
 	interface::catalog::{object::ObjectId, storage::StorageId},
@@ -19,7 +19,7 @@ use crate::{
 		},
 		bound::{OwnedField, TaggedKeyBound, TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
-		partition::partition_field,
+		partition::{partition_field, partition_span_range},
 		series::{lowest_variant_tag, next_variant_tag},
 		tag::KeyTag,
 		typed::{
@@ -120,6 +120,15 @@ impl PartitionedSeriesRowKeyRange {
 		last: Option<&TaggedKey>,
 	) -> TaggedKeyBoundRange {
 		Self::partition_range(storage, partition).resume_after(last)
+	}
+
+	pub fn span_scan_range(
+		storage: impl Into<StorageId>,
+		span: &PartitionSpan,
+		last: Option<&TaggedKey>,
+	) -> TaggedKeyBoundRange {
+		partition_span_range(PartitionedSeriesRowKey::TAG, ObjectId::from(storage.into()), span)
+			.resume_after(last)
 	}
 
 	pub fn scan_range(

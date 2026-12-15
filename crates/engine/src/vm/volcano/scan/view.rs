@@ -24,7 +24,11 @@ use reifydb_core::{
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{
+		partition::{Partition, PartitionSpan},
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+	},
 };
 use tracing::instrument;
 
@@ -49,18 +53,23 @@ enum Resume {
 
 fn partitioned_bounds(
 	partition: Option<Partition>,
+	span: Option<&PartitionSpan>,
 	last: Option<StoragePartitionedRowKey>,
 ) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
+	let (span_start, span_end) = match span {
+		Some(span) => StoragePartitionedRowKey::span_bounds(span),
+		None => (Bound::Unbounded, Bound::Unbounded),
+	};
 	let start = match (last, partition.clone()) {
 		(Some(key), _) => Bound::Excluded(key),
 		(None, Some(partition)) => {
 			Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
 		}
-		(None, None) => Bound::Unbounded,
+		(None, None) => span_start,
 	};
 	let end = match partition {
 		Some(partition) => Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN))),
-		None => Bound::Unbounded,
+		None => span_end,
 	};
 	(start, end)
 }
@@ -84,6 +93,7 @@ pub(crate) struct ViewScanNode {
 	partitioned: bool,
 	series: bool,
 	partition: Option<Partition>,
+	span: Option<PartitionSpan>,
 	system_columns: Vec<SystemColumn>,
 	oldest_first: bool,
 	merge: Option<PartitionMerge>,
@@ -124,6 +134,7 @@ impl ViewScanNode {
 			partitioned,
 			series,
 			partition,
+			span: None,
 			system_columns,
 			oldest_first: false,
 			merge: None,
@@ -142,6 +153,11 @@ impl ViewScanNode {
 
 	pub(crate) fn exhausted(mut self) -> Self {
 		self.exhausted = true;
+		self
+	}
+
+	pub(crate) fn within(mut self, span: PartitionSpan) -> Self {
+		self.span = Some(span);
 		self
 	}
 
@@ -317,7 +333,7 @@ impl ViewScanNode {
 	) -> Result<ScannedBatch, ValueError> {
 		let storage = self.storage();
 		let batch_size = self.batch_size();
-		let (start, end) = partitioned_bounds(self.partition.clone(), last);
+		let (start, end) = partitioned_bounds(self.partition.clone(), self.span.as_ref(), last);
 		let mut stream = rx.range_partitioned_row(storage, start, end, RangeScope::All, batch_size)?;
 		let drained = Self::drain_batch_partitioned(&mut stream, self.context.batch_size)?;
 		let scanned = resume_partitioned(drained);
@@ -387,12 +403,18 @@ impl ViewScanNode {
 			(true, true, Some(partition)) => {
 				PartitionedSeriesRowKeyRange::partition_scan_range(storage, partition, after)
 			}
-			(true, true, None) => PartitionedSeriesRowKeyRange::full_scan_range(storage, after),
+			(true, true, None) => match &self.span {
+				Some(span) => PartitionedSeriesRowKeyRange::span_scan_range(storage, span, after),
+				None => PartitionedSeriesRowKeyRange::full_scan_range(storage, after),
+			},
 			(true, false, _) => SeriesRowKeyRange::scan_range(storage, false, None, None, None, after),
 			(false, true, Some(partition)) if self.sorted => {
 				PartitionedSortedViewRowKey::partition_scan_range(storage, partition, after)
 			}
-			(false, true, None) if self.sorted => PartitionedSortedViewRowKey::scan_range(storage, after),
+			(false, true, None) if self.sorted => match &self.span {
+				Some(span) => PartitionedSortedViewRowKey::span_scan_range(storage, span, after),
+				None => PartitionedSortedViewRowKey::scan_range(storage, after),
+			},
 			(false, false, _) if self.sorted => SortedViewRowKey::scan_range(storage, after),
 			(false, false, _) => RowKeyRange::scan_range(storage, after),
 			(false, true, _) => {

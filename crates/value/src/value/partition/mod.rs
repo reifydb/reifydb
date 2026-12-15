@@ -68,6 +68,14 @@ impl Partition {
 	pub fn is_empty(&self) -> bool {
 		self.as_bytes().is_empty()
 	}
+
+	pub fn prefix_end(&self) -> Option<Partition> {
+		let bytes = self.as_bytes();
+		let last = bytes.iter().rposition(|byte| *byte != 0xff)?;
+		let mut end = bytes[..=last].to_vec();
+		end[last] += 1;
+		Some(Partition::from_encoded(&end))
+	}
 }
 
 impl Default for Partition {
@@ -203,6 +211,40 @@ impl Serialize for HashFields<'_> {
 		S: Serializer,
 	{
 		serializer.collect_seq(self.0.iter().map(|(name, value)| (name, HashKey(value))))
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartitionSpan {
+	pub start: Partition,
+	pub end: Option<Partition>,
+}
+
+impl PartitionSpan {
+	pub fn prefixed(prefix: &Partition) -> Self {
+		Self {
+			start: prefix.clone(),
+			end: prefix.prefix_end(),
+		}
+	}
+
+	pub fn contains(&self, partition: &Partition) -> bool {
+		*partition >= self.start && self.end.as_ref().is_none_or(|end| partition < end)
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.end.as_ref().is_some_and(|end| *end <= self.start)
+	}
+
+	pub fn cover(self, other: PartitionSpan) -> PartitionSpan {
+		let end = match (self.end, other.end) {
+			(Some(left), Some(right)) => Some(left.max(right)),
+			_ => None,
+		};
+		PartitionSpan {
+			start: self.start.min(other.start),
+			end,
+		}
 	}
 }
 

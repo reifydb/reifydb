@@ -10,15 +10,19 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		partition::{Partition, ScanPartitions},
+		partition::{Partition, PartitionSpan, ScanPartitions},
 	},
 };
 
-use crate::vm::volcano::partition_parameter::choose_partition;
+use crate::vm::volcano::partition_parameter::{
+	choose_partition,
+	span::{ChosenSpan, choose_span},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SeriesRange {
 	pub partition: Option<Partition>,
+	pub span: Option<PartitionSpan>,
 	pub start: Option<u64>,
 	pub end: Option<u64>,
 	pub nothing: bool,
@@ -33,15 +37,20 @@ pub(crate) fn choose_series_range(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<Option<SeriesRange>, ValueError> {
-	let chosen = choose_held_partition(partition_keys, catalog, txn, symbols)?;
+	let spanned = choose_held_span(partition_keys, catalog, txn, symbols)?;
 	let start = last_start(starts, key, symbols);
 	let end = first_end(ends, key, symbols);
 	let range = SeriesRange {
 		partition: None,
+		span: None,
 		start,
 		end,
 		nothing: false,
 	};
+	if let Some(spanned) = spanned {
+		return Ok(range.within_span(spanned));
+	}
+	let chosen = choose_held_partition(partition_keys, catalog, txn, symbols)?;
 	let narrowed = range.within(chosen);
 	Ok(narrowed)
 }
@@ -54,15 +63,43 @@ impl SeriesRange {
 				partition: Some(partition),
 				..self
 			}),
-			Some(ScanPartitions::Nothing) => Some(Self {
-				partition: None,
-				start: None,
-				end: None,
-				nothing: true,
-			}),
+			Some(ScanPartitions::Nothing) => Some(Self::nothing()),
 			Some(ScanPartitions::All | ScanPartitions::Many(_)) => None,
 		}
 	}
+
+	fn within_span(self, chosen: ChosenSpan) -> Option<Self> {
+		match chosen {
+			ChosenSpan::Within(span) => Some(Self {
+				span: Some(span),
+				..self
+			}),
+			ChosenSpan::Nothing => Some(Self::nothing()),
+			ChosenSpan::All => None,
+		}
+	}
+
+	fn nothing() -> Self {
+		Self {
+			partition: None,
+			span: None,
+			start: None,
+			end: None,
+			nothing: true,
+		}
+	}
+}
+
+fn choose_held_span(
+	partition_keys: Option<&[PartitionKey]>,
+	catalog: &Catalog,
+	rx: &mut Transaction<'_>,
+	symbols: &SymbolTable,
+) -> Result<Option<ChosenSpan>, ValueError> {
+	let Some(keys) = partition_keys else {
+		return Ok(None);
+	};
+	choose_span(keys, catalog, rx, symbols)
 }
 
 fn choose_held_partition(

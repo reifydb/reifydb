@@ -22,7 +22,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		partition::Partition,
+		partition::{Partition, PartitionSpan},
 		row_number::RowNumber,
 		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
@@ -111,6 +111,7 @@ pub struct SeriesScanNode {
 	pub(crate) key_range_end: Option<u64>,
 	pub(crate) variant_tag: Option<u8>,
 	pub(crate) partition: Option<Partition>,
+	pub(crate) span: Option<PartitionSpan>,
 	pub(crate) context: Arc<QueryContext>,
 	stored: StoredRows,
 	ready: VecDeque<(TaggedKey, Row)>,
@@ -142,6 +143,7 @@ impl SeriesScanNode {
 			key_range_end,
 			variant_tag,
 			partition,
+			span: None,
 			context,
 			stored,
 			ready,
@@ -166,6 +168,11 @@ impl SeriesScanNode {
 
 	pub(crate) fn exhausted(mut self) -> Self {
 		self.exhausted = true;
+		self
+	}
+
+	pub(crate) fn within(mut self, span: PartitionSpan) -> Self {
+		self.span = Some(span);
 		self
 	}
 
@@ -351,7 +358,12 @@ impl SeriesScanNode {
 					self.key_range_end,
 					after,
 				),
-				None => PartitionedSeriesRowKeyRange::full_scan_range(storage, after),
+				None => match &self.span {
+					Some(span) => {
+						PartitionedSeriesRowKeyRange::span_scan_range(storage, span, after)
+					}
+					None => PartitionedSeriesRowKeyRange::full_scan_range(storage, after),
+				},
 			}
 		} else {
 			SeriesRowKeyRange::scan_range(

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod span;
+
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_catalog::catalog::Catalog;
@@ -231,7 +233,11 @@ fn in_values(key: &PartitionKey, symbols: &SymbolTable) -> Option<Vec<Value>> {
 		}
 		| PartitionKey::Dictionary {
 			..
-		} => None,
+		}
+		| PartitionKey::Range {
+			..
+		}
+		| PartitionKey::Prefix(_) => None,
 	}
 }
 
@@ -359,7 +365,11 @@ fn resolve_partition_key(key: &PartitionKey, symbols: &SymbolTable) -> Option<Va
 		}
 		| PartitionKey::Dictionary {
 			..
-		} => None,
+		}
+		| PartitionKey::Range {
+			..
+		}
+		| PartitionKey::Prefix(_) => None,
 	}
 }
 

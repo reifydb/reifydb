@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::borrow::Cow;
+use std::{borrow::Cow, ops::Bound};
 
 use reifydb_codec::key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer};
 use reifydb_macro::KeyCodec;
-use reifydb_value::value::partition::Partition;
+use reifydb_value::value::partition::{Partition, PartitionSpan};
 
 use super::KeyTag;
 use crate::{
@@ -97,6 +97,20 @@ pub fn partition_edge(bytes: &[u8]) -> PartitionEdge<'_> {
 
 pub fn partition_field(partition: &Partition) -> OwnedField {
 	Field::RawAsc(RawEncoding::SortRun, Cow::Owned(partition.as_bytes().to_vec()))
+}
+
+pub fn partition_span_range(kind: KeyTag, object: ObjectId, span: &PartitionSpan) -> TaggedKeyBoundRange {
+	let edge = |partition: &Partition| {
+		TaggedKeyBound::prefix(kind, object_fields(object).into_iter().chain([partition_field(partition)]))
+	};
+	let end = match &span.end {
+		Some(end) => edge(end),
+		None => TaggedKeyBound::prefix_end(kind, object_fields(object)),
+	};
+	TaggedKeyBoundRange {
+		start: Bound::Included(edge(&span.start)),
+		end: Bound::Excluded(end),
+	}
 }
 
 #[cfg(test)]

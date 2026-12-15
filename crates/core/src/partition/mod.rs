@@ -230,6 +230,14 @@ pub enum PartitionError {
 		column: String,
 		fragment: Fragment,
 	},
+
+	#[error(
+		"cannot filter partition column `{column}` by a range: it is keyed by dictionary::id({column}), whose order is not the order of the values"
+	)]
+	RangeOnDictionaryId {
+		column: String,
+		fragment: Fragment,
+	},
 }
 
 impl IntoDiagnostic for PartitionError {
@@ -376,6 +384,28 @@ impl IntoDiagnostic for PartitionError {
 				help: Some(format!(
 					"dictionary::id({}) keys rows by the dictionary entry id, dictionary::value({}) by the decoded value",
 					column, column
+				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			PartitionError::RangeOnDictionaryId {
+				column,
+				fragment,
+			} => Diagnostic {
+				code: "PART_011".to_string(),
+				rql: None,
+				message: format!(
+					"cannot filter partition column `{}` by a range: it is keyed by dictionary::id({}), whose order is not the order of the values",
+					column, column
+				),
+				column: None,
+				fragment,
+				label: Some("range on a partition column keyed by dictionary id".to_string()),
+				help: Some(format!(
+					"dictionary entry ids follow insertion order, so a range over them would return the wrong rows; declare the partition column as dictionary::value({}) to filter it by a range",
+					column
 				)),
 				notes: vec![],
 				cause: None,

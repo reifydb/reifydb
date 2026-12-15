@@ -23,7 +23,11 @@ use reifydb_core::{
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{
+		partition::{Partition, PartitionSpan},
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+	},
 };
 use tracing::instrument;
 
@@ -44,6 +48,8 @@ pub struct TableScanNode {
 	exhausted: bool,
 
 	partition: Option<Partition>,
+
+	span: Option<PartitionSpan>,
 
 	pending: Option<VecDeque<Partition>>,
 
@@ -78,6 +84,7 @@ impl TableScanNode {
 			resume,
 			exhausted: false,
 			partition,
+			span: None,
 			pending: None,
 			advanced: false,
 			system_columns,
@@ -117,6 +124,7 @@ impl TableScanNode {
 			let room = batch_size - batch.rows.len() as u64;
 			let cursor = PartitionCursor {
 				partition: Some(partition),
+				span: None,
 				last,
 			};
 			let (start, end) = cursor.bounds();
@@ -155,6 +163,11 @@ impl TableScanNode {
 	pub(crate) fn exhausted(mut self) -> Self {
 		self.partition = None;
 		self.pending = Some(VecDeque::new());
+		self
+	}
+
+	pub(crate) fn within(mut self, span: PartitionSpan) -> Self {
+		self.span = Some(span);
 		self
 	}
 }
@@ -198,23 +211,28 @@ pub(crate) struct ScannedBatch {
 
 struct PartitionCursor {
 	partition: Option<Partition>,
+	span: Option<PartitionSpan>,
 	last: Option<StoragePartitionedRowKey>,
 }
 
 impl PartitionCursor {
 	fn bounds(&self) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
+		let (span_start, span_end) = match &self.span {
+			Some(span) => StoragePartitionedRowKey::span_bounds(span),
+			None => (Bound::Unbounded, Bound::Unbounded),
+		};
 		let start = match (self.last.clone(), self.partition.clone()) {
 			(Some(key), _) => Bound::Excluded(key),
 			(None, Some(partition)) => {
 				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
 			}
-			(None, None) => Bound::Unbounded,
+			(None, None) => span_start,
 		};
 		let end = match self.partition.clone() {
 			Some(partition) => {
 				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN)))
 			}
-			None => Bound::Unbounded,
+			None => span_end,
 		};
 		(start, end)
 	}
@@ -306,6 +324,7 @@ impl TableScanNode {
 		let storage: StorageId = self.table.def().id.into();
 		let cursor = PartitionCursor {
 			partition: self.partition.clone(),
+			span: self.span.clone(),
 			last,
 		};
 		let (start, end) = cursor.bounds();

@@ -17,15 +17,21 @@ use reifydb_rql::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::partition::{Partition, ScanPartitions},
+	value::partition::{Partition, PartitionSpan, ScanPartitions},
 };
 
 use super::{Mode, compile_in, extract_source_name_from_query};
 use crate::vm::volcano::{
-	partition_parameter::{choose_partition, choose_partitions},
+	partition_parameter::{
+		choose_partition, choose_partitions,
+		span::{ChosenSpan, choose_span},
+	},
 	query::{QueryContext, QueryNode},
 	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys},
-	scan::{ringbuffer::RingBufferScan, series::SeriesScanNode, table::TableScanNode, view::ViewScanNode},
+	scan::{
+		ringbuffer::RingBufferScan, series::SeriesScanNode, series_tiered::TieredSeriesScanNode,
+		table::TableScanNode, view::ViewScanNode,
+	},
 	series_parameter::{SeriesRange, choose_series_range},
 };
 
@@ -35,7 +41,12 @@ pub(crate) fn compile_partition_parameter_scan(
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	let chosen = choose_scan_partitions(&node, rx, &context);
+	let chosen = match choose_scan_span(&node, rx, &context) {
+		Some(ChosenSpan::Within(span)) => return compile_within(*node.scan, span, context, rx, mode),
+		Some(ChosenSpan::Nothing) => ScanPartitions::Nothing,
+		Some(ChosenSpan::All) => ScanPartitions::All,
+		None => choose_scan_partitions(&node, rx, &context),
+	};
 	let scan = pin_partition(*node.scan, &chosen);
 	match (scan, chosen) {
 		(RqlQueryPlan::TableScan(scan), ScanPartitions::Many(partitions)) => {
@@ -47,6 +58,42 @@ pub(crate) fn compile_partition_parameter_scan(
 		(RqlQueryPlan::TableScan(scan), ScanPartitions::Nothing) => compile_exhausted_table(scan, context, rx),
 		(RqlQueryPlan::ViewScan(scan), ScanPartitions::Nothing) => compile_exhausted_view(scan, context, rx),
 		(scan, _) => compile_in(scan, rx, context, mode),
+	}
+}
+
+fn choose_scan_span(
+	node: &RqlPartitionParameterScanNode,
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Option<ChosenSpan> {
+	choose_span(&node.keys, &context.services.catalog, rx, &context.symbols).unwrap_or_else(|error| {
+		let source = extract_source_name_from_query(&node.scan)
+			.map_or_else(String::new, |name| name.text().to_string());
+		panic!("partition key lookup failed for '{source}': {error}")
+	})
+}
+
+fn compile_within(
+	scan: RqlQueryPlan,
+	span: PartitionSpan,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	match scan {
+		RqlQueryPlan::TableScan(node) => {
+			Ok(Box::new(TableScanNode::new(node.source.clone(), None, context, rx)?.within(span)))
+		}
+		RqlQueryPlan::RingBufferScan(node) => {
+			Ok(Box::new(RingBufferScan::new(node.source.clone(), None, context, rx)?.within(span)))
+		}
+		RqlQueryPlan::ViewScan(node) => match node.source.def().storage_kind() {
+			ViewStorageKind::RingBuffer => Ok(Box::new(
+				RingBufferScan::for_view(node.source.clone(), None, context, rx)?.within(span),
+			)),
+			_ => Ok(Box::new(ViewScanNode::new(node.source.clone(), None, context, rx)?.within(span))),
+		},
+		scan => compile_in(scan, rx, context, mode),
 	}
 }
 
@@ -138,6 +185,13 @@ pub(crate) fn compile_series_parameter_scan(
 		(RqlQueryPlan::SeriesScan(scan), Some(range)) if range.nothing => {
 			compile_exhausted_series(scan, context)
 		}
+		(
+			RqlQueryPlan::SeriesScan(scan),
+			Some(SeriesRange {
+				span: Some(span),
+				..
+			}),
+		) => compile_series_within(scan, span, context),
 		(scan, _) => compile_in(scan, rx, context, mode),
 	}
 }
@@ -177,6 +231,22 @@ fn narrow_series(scan: RqlQueryPlan, range: &Option<SeriesRange>) -> RqlQueryPla
 		}),
 		(scan, _) => scan,
 	}
+}
+
+fn compile_series_within(
+	node: RqlSeriesScanNode,
+	span: PartitionSpan,
+	context: Arc<QueryContext>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let scan = SeriesScanNode::new(
+		node.source.clone(),
+		node.key_range_start,
+		node.key_range_end,
+		node.variant_tag,
+		None,
+		context,
+	)?;
+	Ok(Box::new(TieredSeriesScanNode::new(scan.within(span))))
 }
 
 fn compile_exhausted_series(

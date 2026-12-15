@@ -10,7 +10,10 @@ use reifydb_codec::key::{
 	serializer::KeySerializer,
 };
 use reifydb_macro::KeyCodec;
-use reifydb_value::value::{partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{
+	partition::{Partition, PartitionSpan},
+	row_number::RowNumber,
+};
 
 use crate::{
 	interface::catalog::{object::ObjectId, storage::StorageId},
@@ -21,7 +24,7 @@ use crate::{
 		},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
-		partition::partition_field,
+		partition::{partition_field, partition_span_range},
 		sort_run::SortRun,
 		tag::KeyTag,
 		typed::direction::{Asc, Desc},
@@ -237,6 +240,14 @@ impl PartitionedSortedViewRowKey {
 		last: Option<&TaggedKey>,
 	) -> TaggedKeyBoundRange {
 		Self::partition_range(storage, partition).resume_after(last)
+	}
+
+	pub fn span_scan_range(
+		storage: impl Into<StorageId>,
+		span: &PartitionSpan,
+		last: Option<&TaggedKey>,
+	) -> TaggedKeyBoundRange {
+		partition_span_range(Self::TAG, ObjectId::from(storage.into()), span).resume_after(last)
 	}
 
 	pub fn storage_of(key: &EncodedKey) -> Option<StorageId> {
