@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, HashMap},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
@@ -21,7 +21,7 @@ use crate::{
 			WindowStateKey,
 			tumbling::{
 				PendingEmit, TumblingEngine, WindowSlot,
-				stage::{Claimed, Fold, FoldBatch, Folded, Stage},
+				stage::{Claimed, Fold, FoldBatch, Folded},
 			},
 		},
 		span::{WindowAnchor, WindowSpan},
@@ -30,15 +30,6 @@ use crate::{
 
 pub struct Carry<C, O> {
 	_pd: PhantomData<fn() -> (C, O)>,
-}
-
-impl<C, O> Stage for Carry<C, O>
-where
-	C: Clone + Debug + StateCodec + HeapSize,
-	O: Clone + Debug + StateCodec + HeapSize,
-{
-	type Extra = CarrySlot<C, O>;
-	type Carry = C;
 }
 
 #[operator_state]
@@ -90,25 +81,33 @@ pub struct PairPlan<S: Coord, C> {
 	size: S::Span,
 	chain: Chain<C>,
 	slots: BTreeMap<u64, usize>,
+	before: Option<(u64, Option<C>)>,
 }
 
-pub struct CarryFold<NA, BO, CF> {
+pub struct CarryFold<NA, BO, CF, I> {
 	new_accumulator: NA,
 	build_output: BO,
 	carry_forward: CF,
+	immutable: Option<I>,
 }
 
-impl<NA, BO, CF> CarryFold<NA, BO, CF> {
+impl<NA, BO, CF, I> CarryFold<NA, BO, CF, I> {
 	pub fn new(new_accumulator: NA, build_output: BO, carry_forward: CF) -> Self {
 		Self {
 			new_accumulator,
 			build_output,
 			carry_forward,
+			immutable: None,
 		}
+	}
+
+	pub fn immutable(mut self, immutable: Option<I>) -> Self {
+		self.immutable = immutable;
+		self
 	}
 }
 
-impl<G, S, A, C, O, NA, BO, CF> Fold<G, S, A, Carry<C, O>> for CarryFold<NA, BO, CF>
+impl<G, S, A, C, O, NA, BO, CF> Fold<G, S, A, Carry<C, O>> for CarryFold<NA, BO, CF, S::Span>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	S: WindowAnchor + Hash,
@@ -124,7 +123,7 @@ where
 
 	fn widen(
 		&self,
-		engine: &TumblingEngine<G, S, A, Carry<C, O>>,
+		engine: &mut TumblingEngine<G, S, A, Carry<C, O>>,
 		claimed: Claimed<'_, G, S>,
 	) -> Result<Self::Plan, ValueError> {
 		let Claimed {
@@ -157,6 +156,7 @@ where
 						size: span.duration(),
 						chain,
 						slots: BTreeMap::new(),
+						before: None,
 					})
 				}
 			};
@@ -170,8 +170,23 @@ where
 			};
 			let listed = &pair_plan.chain.starts;
 			let mut wanted: Vec<u64> = listed.iter().copied().filter(|start| *start >= earliest).collect();
-			if listed.last().is_none_or(|last| newest > *last) {
-				wanted.extend(listed.iter().copied().rfind(|start| *start < earliest));
+			if listed.last().is_none_or(|last| newest > *last)
+				&& let Some(before) = listed.iter().copied().rfind(|start| *start < earliest)
+			{
+				match engine.home.held(pair_plan.pair, &pair_plan.key, before)? {
+					Some(window) => pair_plan.before = Some((before, window.extra.carry_out)),
+					None => wanted.push(before),
+				}
+			}
+			if let Some(immutable) = self.immutable {
+				let high_water = S::from_order(
+					pair_plan.chain.high_water.map_or(newest, |known| known.max(newest)),
+				);
+				let known: BTreeSet<u64> =
+					listed.iter().chain(pair_plan.slots.keys()).copied().collect();
+				wanted.extend(known
+					.into_iter()
+					.take_while(|start| high_water.span_since(S::from_order(*start)) > immutable));
 			}
 			for start in wanted {
 				if pair_plan.slots.contains_key(&start) {
@@ -258,6 +273,7 @@ where
 		}
 
 		let mut walked: Vec<(PendingEmit<G, S, O>, (usize, WindowSlot<A, CarrySlot<C, O>>))> = Vec::new();
+		let mut dropped: Vec<usize> = Vec::new();
 		for (group, (earliest, before)) in affected {
 			let Some(pair_plan) = plan.remove(&group) else {
 				continue;
@@ -266,8 +282,9 @@ where
 				pair,
 				key,
 				size,
-				chain,
+				mut chain,
 				slots,
+				before: held_before,
 			} = pair_plan;
 			let slot_of = |start: u64| -> Result<usize, ValueError> {
 				match slots.get(&start) {
@@ -293,20 +310,25 @@ where
 					Some(window) => window.extra.carry_in.clone(),
 					None => {
 						return internal_err!(
-							"the carry walk of group {group:?} starts at window {earliest}, which this 							 batch did not change"
+							"the carry walk of group {group:?} starts at window {earliest}, which this batch did not change"
 						);
 					}
 				}
 			} else if let Some(next) = before.iter().copied().find(|start| *start > earliest) {
 				stored(engine, next)?.extra.carry_in
 			} else if let Some(previous) = before.iter().copied().rfind(|start| *start < earliest) {
-				stored(engine, previous)?.extra.carry_out
+				match held_before {
+					Some((held, carry_out)) if held == previous => carry_out,
+					_ => stored(engine, previous)?.extra.carry_out,
+				}
 			} else {
 				chain.immutable_carry.clone()
 			};
 			let mut running = stored_carry.clone();
 
-			for start in chain.starts.iter().copied().filter(|start| *start >= earliest) {
+			let mut carries: HashMap<u64, Option<C>> = HashMap::new();
+			let walk: Vec<u64> = chain.starts.iter().copied().filter(|start| *start >= earliest).collect();
+			for start in walk {
 				let slot = slot_of(start)?;
 				let fresh = touched.remove(&slot);
 				let was_touched = fresh.is_some();
@@ -323,6 +345,7 @@ where
 				if window.extra.last_output.is_none() && !was_touched {
 					window.extra.carry_out = running.clone();
 					stored_carry = window.extra.carry_out.clone();
+					carries.insert(start, stored_carry.clone());
 					engine.home.store(slot, &window)?;
 					continue;
 				}
@@ -339,6 +362,7 @@ where
 							running = carried;
 						}
 						stored_carry = window.extra.carry_out.clone();
+						carries.insert(start, stored_carry.clone());
 						walked.push((
 							PendingEmit {
 								group_id: GroupId::window(pair, start),
@@ -355,6 +379,7 @@ where
 						let withdrawn = window.extra.last_output.take();
 						window.extra.carry_out = running.clone();
 						stored_carry = window.extra.carry_out.clone();
+						carries.insert(start, stored_carry.clone());
 						match withdrawn {
 							Some(previous) => walked.push((
 								PendingEmit {
@@ -372,6 +397,22 @@ where
 					}
 				}
 			}
+			if let (Some(immutable), Some(high_water)) = (self.immutable, chain.high_water) {
+				let high_water = S::from_order(high_water);
+				let folded = chain
+					.starts
+					.iter()
+					.take_while(|start| high_water.span_since(S::from_order(**start)) > immutable)
+					.count();
+				for start in chain.starts.drain(..folded) {
+					chain.immutable_carry = match carries.remove(&start) {
+						Some(carry_out) => carry_out,
+						None => stored(engine, start)?.extra.carry_out,
+					};
+					chain.immutable_up_to = Some(start);
+					dropped.push(slot_of(start)?);
+				}
+			}
 			engine.home.set_chain(pair, &key, chain)?;
 		}
 
@@ -384,9 +425,11 @@ where
 		Ok(Folded {
 			pending,
 			held,
+			dropped,
 		})
 	}
 }
 
+pub mod header;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

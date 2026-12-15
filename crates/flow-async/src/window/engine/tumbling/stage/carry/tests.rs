@@ -11,6 +11,7 @@ use reifydb_codec::{
 	row::{operator::state::decode, pod::EncodedPodRow},
 };
 use reifydb_core::{
+	interface::catalog::flow::OperatorId,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId,
 		group::GroupId,
@@ -27,7 +28,7 @@ use reifydb_value::{
 	error::ValueError,
 	factory::time::millis,
 	util::hash::Hash128,
-	value::{datetime::DateTime, row_number::RowNumber},
+	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 
 use crate::{
@@ -41,7 +42,11 @@ use crate::{
 			config::{TumblingCarryConfig, WindowEngineConfig},
 			tumbling::{
 				TumblingBuckets, TumblingEngine, WindowSlot,
-				stage::carry::{Carry, CarryFold, CarrySlot},
+				home::{
+					SlotHome,
+					cell::{Cell, cell_key},
+				},
+				stage::carry::{Carry, CarryFold, CarrySlot, header::Header},
 			},
 			tumbling_carry::TumblingCarryEngine,
 		},
@@ -49,32 +54,60 @@ use crate::{
 	},
 };
 
-const WINDOW: u64 = 60;
-const BTC: u32 = 1;
-const ETH: u32 = 2;
-const ADD: AccumulatorOp = AccumulatorOp::Add;
-const DEL: AccumulatorOp = AccumulatorOp::Remove;
+pub(crate) const WINDOW: u64 = 60;
+pub(crate) const BTC: u32 = 1;
+pub(crate) const ETH: u32 = 2;
+pub(crate) const ADD: AccumulatorOp = AccumulatorOp::Add;
+pub(crate) const DEL: AccumulatorOp = AccumulatorOp::Remove;
+const TICK: OperatorId = OperatorId(21);
+const MINUTE: OperatorId = OperatorId(22);
+const HOUR: OperatorId = OperatorId(23);
+const LONG: u64 = 8;
 
-type Acc = EntryMapAccumulator<u64, f64>;
-type Out = (f64, Option<f64>);
-type Slot = WindowSlot<Acc, CarrySlot<f64, Out>>;
-type Staged = TumblingEngine<u32, ByDateTime, Acc, Carry<f64, Out>>;
-type Old = TumblingCarryEngine<u32, ByDateTime, Acc, f64, Out>;
-type Buckets = TumblingBuckets<u32, ByDateTime, Vec<(u64, f64)>>;
-type Arrival = Vec<(u32, WindowSpan<ByDateTime>)>;
-type Emitted = (u64, u32, u64, Out, Option<Out>, EmitKind, Option<DateTime>);
-type Event = (AccumulatorOp, u32, u64, u64, f64);
+pub(crate) const STEPS: [(&str, &[Event]); 20] = [
+	("open", &[(ADD, BTC, 0, 1, 10.0)]),
+	("update", &[(ADD, BTC, 0, 2, 11.0)]),
+	("rollover of two pairs against group order", &[(ADD, ETH, 1, 1, 50.0), (ADD, BTC, 1, 1, 12.0)]),
+	("three new windows out of order", &[(ADD, BTC, 4, 1, 15.0), (ADD, BTC, 2, 1, 13.0), (ADD, BTC, 3, 1, 14.0)]),
+	("late row into an older window", &[(ADD, BTC, 1, 2, 12.5)]),
+	("a gap", &[(ADD, BTC, 7, 1, 17.0), (ADD, ETH, 3, 1, 52.0)]),
+	("late row that opens a window in the gap", &[(ADD, BTC, 5, 1, 16.0)]),
+	("late row that opens a window older than the oldest", &[(ADD, ETH, 0, 1, 49.0)]),
+	("retraction of a window that never opened", &[(DEL, BTC, 9, 1, 1.0)]),
+	("remove", &[(DEL, BTC, 3, 1, 14.0)]),
+	("retraction of an emptied window", &[(DEL, BTC, 3, 1, 14.0)]),
+	("late row before an emptied window", &[(ADD, BTC, 2, 2, 13.2)]),
+	("update after an emptied window", &[(ADD, BTC, 4, 2, 15.5)]),
+	("reopen", &[(ADD, BTC, 3, 1, 14.5)]),
+	("a close that carries nothing forward", &[(ADD, BTC, 2, 3, -1.0)]),
+	("update after a stored none carry", &[(ADD, BTC, 3, 2, 14.6)]),
+	("update of the oldest unsealed window", &[(ADD, BTC, 2, 4, 13.5)]),
+	("new windows after a seal", &[(ADD, BTC, 8, 1, 18.0), (ADD, ETH, 4, 1, 51.0)]),
+	("an output built as none", &[(ADD, BTC, 8, 2, -18.0)]),
+	("an output built again", &[(ADD, BTC, 8, 3, 1.0)]),
+];
+pub(crate) const SEAL_STEP: &str = "update of the oldest unsealed window";
+
+pub(crate) type Acc = EntryMapAccumulator<u64, f64>;
+pub(crate) type Out = (f64, Option<f64>);
+pub(crate) type Slot = WindowSlot<Acc, CarrySlot<f64, Out>>;
+pub(crate) type Staged = TumblingEngine<u32, ByDateTime, Acc, Carry<f64, Out>>;
+pub(crate) type Old = TumblingCarryEngine<u32, ByDateTime, Acc, f64, Out>;
+pub(crate) type Buckets = TumblingBuckets<u32, ByDateTime, Vec<(u64, f64)>>;
+pub(crate) type Arrival = Vec<(u32, WindowSpan<ByDateTime>)>;
+pub(crate) type Emitted = (u64, u32, u64, Out, Option<Out>, EmitKind, Option<DateTime>);
+pub(crate) type Event = (AccumulatorOp, u32, u64, u64, f64);
 
 #[derive(Default)]
-struct Counted {
-	inner: MockStore,
-	gets: Vec<Vec<GroupStateKey>>,
-	sets: Vec<GroupStateKey>,
-	removes: Vec<GroupStateKey>,
+pub(crate) struct Counted {
+	pub(crate) inner: MockStore,
+	pub(crate) gets: Vec<Vec<GroupStateKey>>,
+	pub(crate) sets: Vec<GroupStateKey>,
+	pub(crate) removes: Vec<GroupStateKey>,
 }
 
 impl Counted {
-	fn reset(&mut self) {
+	pub(crate) fn reset(&mut self) {
 		self.gets.clear();
 		self.sets.clear();
 		self.removes.clear();
@@ -88,11 +121,11 @@ impl Counted {
 			.collect()
 	}
 
-	fn window_reads(&self) -> Vec<BTreeSet<u64>> {
+	pub(crate) fn window_reads(&self) -> Vec<BTreeSet<u64>> {
 		self.gets.iter().map(|keys| Self::windows(keys)).filter(|windows| !windows.is_empty()).collect()
 	}
 
-	fn windows_written(&self) -> BTreeSet<u64> {
+	pub(crate) fn windows_written(&self) -> BTreeSet<u64> {
 		Self::windows(&self.sets)
 	}
 }
@@ -186,40 +219,49 @@ impl StateStore for Counted {
 	}
 }
 
-fn window_at(window: u64) -> ByDateTime {
+pub(crate) fn window_at(window: u64) -> ByDateTime {
 	event_coord_at_millis(i64::try_from(window * WINDOW).expect("a test window offset fits in i64 milliseconds"))
 }
 
-fn order(window: u64) -> u64 {
+pub(crate) fn order(window: u64) -> u64 {
 	window_at(window).to_order()
 }
 
-fn window_of(start: u64) -> u64 {
+pub(crate) fn window_of(start: u64) -> u64 {
 	(start - order(0)) / (order(1) - order(0))
 }
 
-fn slot(group: &u32, start: ByDateTime) -> (GroupId, EncodedKey) {
+pub(crate) fn slot(group: &u32, start: ByDateTime) -> (GroupId, EncodedKey) {
 	(GroupId::window(Hash128(u128::from(*group)), start.to_order()), EncodedKey::new(Vec::new()))
 }
 
-fn row_key(group: &u32, start: ByDateTime) -> EncodedKey {
+pub(crate) fn row_key(group: &u32, start: ByDateTime) -> EncodedKey {
 	EncodedKey::builder().u32(*group).u64(start.to_order()).build()
 }
 
-fn build(_group: &u32, _span: WindowSpan<ByDateTime>, value: &BTreeMap<u64, f64>, prev: Option<&f64>) -> Option<Out> {
+pub(crate) fn build(
+	_group: &u32,
+	_span: WindowSpan<ByDateTime>,
+	value: &BTreeMap<u64, f64>,
+	prev: Option<&f64>,
+) -> Option<Out> {
 	let sum: f64 = value.values().sum();
 	(sum != 0.0).then(|| (sum, prev.copied()))
 }
 
-fn forward(value: &BTreeMap<u64, f64>, _prev: Option<&f64>) -> Option<f64> {
+pub(crate) fn forward(value: &BTreeMap<u64, f64>, _prev: Option<&f64>) -> Option<f64> {
 	value.last_key_value().map(|(_, close)| *close).filter(|close| *close >= 0.0)
 }
 
-fn route(events: &[Event]) -> (Buckets, Arrival) {
+pub(crate) fn route(events: &[Event]) -> (Buckets, Arrival) {
+	route_sized(events, 1)
+}
+
+pub(crate) fn route_sized(events: &[Event], size: u64) -> (Buckets, Arrival) {
 	let mut buckets: Buckets = BTreeMap::new();
 	let mut arrival: Arrival = Vec::new();
 	for (op, group, window, entry, price) in events {
-		let span = WindowSpan::for_coord(window_at(*window), millis(WINDOW));
+		let span = WindowSpan::for_coord(window_at(*window), millis(size * WINDOW));
 		if !buckets.contains_key(&(*group, span)) {
 			arrival.push((*group, span));
 		}
@@ -228,7 +270,7 @@ fn route(events: &[Event]) -> (Buckets, Arrival) {
 	(buckets, arrival)
 }
 
-fn emitted(results: Vec<WindowResult<u32, ByDateTime, Out>>) -> Vec<Emitted> {
+pub(crate) fn emitted(results: Vec<WindowResult<u32, ByDateTime, Out>>) -> Vec<Emitted> {
 	results.into_iter()
 		.map(|result| {
 			(
@@ -244,11 +286,11 @@ fn emitted(results: Vec<WindowResult<u32, ByDateTime, Out>>) -> Vec<Emitted> {
 		.collect()
 }
 
-fn staged() -> Staged {
+pub(crate) fn staged() -> Staged {
 	TumblingEngine::staged(WindowEngineConfig::builder().build())
 }
 
-fn fold(engine: &mut Staged, store: &mut Counted, events: &[Event]) -> Vec<Emitted> {
+pub(crate) fn fold(engine: &mut Staged, store: &mut Counted, events: &[Event]) -> Vec<Emitted> {
 	let (buckets, arrival) = route(events);
 	let results = engine
 		.apply_with(store, buckets, &arrival, slot, &CarryFold::new(Acc::default, build, forward))
@@ -262,7 +304,7 @@ fn fold(engine: &mut Staged, store: &mut Counted, events: &[Event]) -> Vec<Emitt
 	emitted(results)
 }
 
-fn seal(engine: &mut Staged, store: &mut Counted, first_admitted: u64) {
+pub(crate) fn seal(engine: &mut Staged, store: &mut Counted, first_admitted: u64) {
 	let sealed =
 		engine.seal_due_within(store, order(first_admitted) - 1, usize::MAX).expect("the due windows seal");
 	for group in sealed {
@@ -272,20 +314,20 @@ fn seal(engine: &mut Staged, store: &mut Counted, first_admitted: u64) {
 	}
 }
 
-fn old() -> Old {
+pub(crate) fn old() -> Old {
 	TumblingCarryEngine::new(
 		TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).seals(true).build(),
 	)
 }
 
-fn old_fold(engine: &mut Old, store: &mut MockStore, events: &[Event]) -> Vec<Emitted> {
+pub(crate) fn old_fold(engine: &mut Old, store: &mut MockStore, events: &[Event]) -> Vec<Emitted> {
 	let (buckets, arrival) = route(events);
 	emitted(engine
 		.apply(store, buckets, &arrival, row_key, Acc::default, build, forward)
 		.expect("the old carry engine folds the batch"))
 }
 
-fn stored(store: &mut Counted, group: u32, window: u64) -> Option<Slot> {
+pub(crate) fn stored(store: &mut Counted, group: u32, window: u64) -> Option<Slot> {
 	let (id, key) = slot(&group, window_at(window));
 	let key = (&WindowStateKey::new(KeyspaceFamily::Host, id, key)).into_group_state_key();
 	store.inner
@@ -296,7 +338,7 @@ fn stored(store: &mut Counted, group: u32, window: u64) -> Option<Slot> {
 		.map(|row| decode::<Slot>(&row).expect("a carry slot decodes"))
 }
 
-fn three_closes(engine: &mut Staged, store: &mut Counted, windows: [u64; 3]) -> Vec<u64> {
+pub(crate) fn three_closes(engine: &mut Staged, store: &mut Counted, windows: [u64; 3]) -> Vec<u64> {
 	let mut rows = Vec::new();
 	for (window, price) in windows.into_iter().zip([10.0, 20.0, 30.0]) {
 		rows.push(fold(engine, store, &[(ADD, BTC, window, 1, price)])[0].0);
@@ -308,38 +350,13 @@ fn three_closes(engine: &mut Staged, store: &mut Counted, windows: [u64; 3]) -> 
 #[test]
 fn the_carry_stage_on_the_plain_home_emits_what_the_old_carry_engine_emits() {
 	// Without this the stage may emit a row, row number, first time or carry the old carry engine does not.
-	let steps: [(&str, &[Event]); 20] = [
-		("open", &[(ADD, BTC, 0, 1, 10.0)]),
-		("update", &[(ADD, BTC, 0, 2, 11.0)]),
-		("rollover of two pairs against group order", &[(ADD, ETH, 1, 1, 50.0), (ADD, BTC, 1, 1, 12.0)]),
-		(
-			"three new windows out of order",
-			&[(ADD, BTC, 4, 1, 15.0), (ADD, BTC, 2, 1, 13.0), (ADD, BTC, 3, 1, 14.0)],
-		),
-		("late row into an older window", &[(ADD, BTC, 1, 2, 12.5)]),
-		("a gap", &[(ADD, BTC, 7, 1, 17.0), (ADD, ETH, 3, 1, 52.0)]),
-		("late row that opens a window in the gap", &[(ADD, BTC, 5, 1, 16.0)]),
-		("late row that opens a window older than the oldest", &[(ADD, ETH, 0, 1, 49.0)]),
-		("retraction of a window that never opened", &[(DEL, BTC, 9, 1, 1.0)]),
-		("remove", &[(DEL, BTC, 3, 1, 14.0)]),
-		("retraction of an emptied window", &[(DEL, BTC, 3, 1, 14.0)]),
-		("late row before an emptied window", &[(ADD, BTC, 2, 2, 13.2)]),
-		("update after an emptied window", &[(ADD, BTC, 4, 2, 15.5)]),
-		("reopen", &[(ADD, BTC, 3, 1, 14.5)]),
-		("a close that carries nothing forward", &[(ADD, BTC, 2, 3, -1.0)]),
-		("update after a stored none carry", &[(ADD, BTC, 3, 2, 14.6)]),
-		("update of the oldest unsealed window", &[(ADD, BTC, 2, 4, 13.5)]),
-		("new windows after a seal", &[(ADD, BTC, 8, 1, 18.0), (ADD, ETH, 4, 1, 51.0)]),
-		("an output built as none", &[(ADD, BTC, 8, 2, -18.0)]),
-		("an output built again", &[(ADD, BTC, 8, 3, 1.0)]),
-	];
 	let expected_rows: [usize; 20] = [1, 1, 2, 3, 4, 2, 2, 3, 0, 4, 0, 4, 3, 4, 5, 4, 5, 2, 1, 1];
 	let mut engine = staged();
 	let mut store = Counted::default();
 	let mut reference = old();
 	let mut reference_store = MockStore::default();
-	for (index, ((step, events), rows)) in steps.into_iter().zip(expected_rows).enumerate() {
-		if step == "update of the oldest unsealed window" {
+	for (index, ((step, events), rows)) in STEPS.into_iter().zip(expected_rows).enumerate() {
+		if step == SEAL_STEP {
 			seal(&mut engine, &mut store, 2);
 			reference.seal_due(&mut reference_store, window_at(2), row_key).expect("the old engine seals");
 			assert!(stored(&mut store, BTC, 1).is_none(), "a sealed older carry window must leave no row");
@@ -520,4 +537,472 @@ fn a_late_row_that_opens_an_older_window_takes_the_next_windows_carry_in_and_rea
 	);
 	assert_eq!(oldest[1].3, (15.0, Some(12.0)), "the window after it now carries in the late close");
 	assert_eq!(store.window_reads(), vec![BTreeSet::from([1, 2, 3, 4])]);
+}
+
+type CarryHome = SlotHome<Acc, Carry<f64, Out>>;
+type CarryCell = Cell<Acc, CarrySlot<f64, Out>, Vec<Header<f64>>>;
+type Forward = fn(&BTreeMap<u64, f64>, Option<&f64>) -> Option<f64>;
+
+struct Carried {
+	state: OperatorId,
+	size: u64,
+	engine: Staged,
+	store: Counted,
+	reference: Old,
+	reference_store: MockStore,
+	sealed: Option<u64>,
+	immutable: Option<Duration>,
+	forward: Forward,
+}
+
+fn carried(state: OperatorId, size: u64) -> Carried {
+	Carried {
+		state,
+		size,
+		engine: staged(),
+		store: Counted::default(),
+		reference: old(),
+		reference_store: MockStore::default(),
+		sealed: None,
+		immutable: None,
+		forward,
+	}
+}
+
+fn never_sealing(state: OperatorId, immutable: Duration) -> Carried {
+	Carried {
+		reference: TumblingCarryEngine::new(
+			TumblingCarryConfig::builder(WindowEngineConfig::builder().build())
+				.immutable(Some(immutable))
+				.seals(false)
+				.build(),
+		),
+		immutable: Some(immutable),
+		..carried(state, 1)
+	}
+}
+
+fn running_total(value: &BTreeMap<u64, f64>, prev: Option<&f64>) -> Option<f64> {
+	Some(value.values().sum::<f64>() + prev.copied().unwrap_or(0.0))
+}
+
+fn cells(node: &mut Counted, members: &[Carried], events: &[Event]) -> CarryHome {
+	let mut home: CarryHome = SlotHome::cell(KeyspaceFamily::Host, members.last().map(|longest| longest.state));
+	for member in members {
+		if let Some(first_admitted) = member.sealed {
+			home.seal_member_below(member.state, order(first_admitted));
+		}
+	}
+	let pairs: BTreeSet<u32> = events.iter().map(|event| event.1).collect();
+	home.preload(node, pairs.into_iter().map(|pair| (Hash128(u128::from(pair)), EncodedKey::new(Vec::new()))))
+		.expect("the cells preload");
+	home
+}
+
+fn trade_some(
+	node: &mut Counted,
+	members: &mut [Carried],
+	active: &[usize],
+	events: &[Event],
+) -> Result<Vec<Vec<Emitted>>, ValueError> {
+	let mut home = cells(node, members, events);
+	let mut out = Vec::new();
+	for index in active {
+		let Carried {
+			state,
+			size,
+			engine,
+			store,
+			immutable,
+			forward,
+			..
+		} = &mut members[*index];
+		let (buckets, arrival) = route_sized(events, *size);
+		let stage = CarryFold::new(Acc::default, build, *forward).immutable(*immutable);
+		let results = home.lend(*state, engine, |engine| {
+			let results = engine.apply_with(store, buckets, &arrival, slot, &stage)?;
+			let opened: Vec<(u64, GroupId)> = engine
+				.opened()
+				.iter()
+				.map(|(group, span)| (span.start.to_order(), slot(group, span.start).0))
+				.collect();
+			engine.index_opened(store, &opened)?;
+			Ok::<_, ValueError>(results)
+		})?;
+		out.push(emitted(results));
+	}
+	home.flush(node)?;
+	Ok(out)
+}
+
+fn trade(node: &mut Counted, members: &mut [Carried], events: &[Event]) -> Vec<Vec<Emitted>> {
+	let active: Vec<usize> = (0..members.len()).collect();
+	trade_some(node, members, &active, events).expect("the carry members fold the batch")
+}
+
+fn reference(members: &mut [Carried], events: &[Event]) -> Vec<Vec<Emitted>> {
+	members.iter_mut()
+		.map(|member| {
+			let (buckets, arrival) = route_sized(events, member.size);
+			emitted(member
+				.reference
+				.apply(
+					&mut member.reference_store,
+					buckets,
+					&arrival,
+					row_key,
+					Acc::default,
+					build,
+					member.forward,
+				)
+				.expect("the old carry engine folds the batch"))
+		})
+		.collect()
+}
+
+fn both(node: &mut Counted, members: &mut [Carried], events: &[Event], step: &str) -> Vec<Vec<Emitted>> {
+	let new = trade(node, members, events);
+	let old = reference(members, events);
+	assert_eq!(new, old, "{step}: the stage on the cell home and the old engine emit different rows");
+	new
+}
+
+fn timer(node: &mut Counted, members: &mut [Carried], index: usize) {
+	let mut home = cells(node, members, &[]);
+	let Carried {
+		state,
+		engine,
+		store,
+		reference,
+		reference_store,
+		sealed,
+		..
+	} = &mut members[index];
+	let first_admitted = sealed.expect("a member that seals knows its first admitted window");
+	home.lend(*state, engine, |engine| {
+		let due = engine
+			.seal_due_within(store, order(first_admitted) - 1, usize::MAX)
+			.expect("the due windows seal");
+		for group in due {
+			let swept = store
+				.group_sweep(&[group], usize::MAX, KeyspaceMask::data())
+				.expect("the sweep reads")
+				.rows;
+			engine.forget(store, &swept).expect("a sealed carry slot is forgotten");
+		}
+	});
+	home.flush(node).expect("the cells flush");
+	reference.seal_due(reference_store, window_at(first_admitted), row_key).expect("the old engine seals");
+}
+
+fn cell_address(pair: u32) -> GroupStateKey {
+	cell_key(KeyspaceFamily::Host, Hash128(u128::from(pair)), &EncodedKey::new(Vec::new()))
+}
+
+fn cell(node: &mut Counted, pair: u32) -> Option<CarryCell> {
+	node.inner
+		.state_get(from_ref(&cell_address(pair)))
+		.expect("the node store reads")
+		.pop()
+		.flatten()
+		.map(|row| decode::<CarryCell>(&row).expect("a carry cell decodes"))
+}
+
+fn header(node: &mut Counted, pair: u32, member: OperatorId) -> Header<f64> {
+	cell(node, pair)
+		.expect("the pair cell")
+		.headers
+		.into_iter()
+		.find(|header| header.member == member)
+		.expect("the member header")
+}
+
+fn section(node: &mut Counted, pair: u32, member: OperatorId) -> Option<(u64, Slot)> {
+	cell(node, pair)?
+		.sections
+		.into_iter()
+		.find(|section| section.member == member)
+		.map(|section| (window_of(section.start), section.slot))
+}
+
+fn fresh(emitted: &[Emitted]) -> Vec<Emitted> {
+	emitted.iter()
+		.cloned()
+		.map(|(row, pair, window, (sum, _), prior, kind, time)| {
+			(row, pair, window, (sum, None), prior, kind, time)
+		})
+		.collect()
+}
+
+#[test]
+fn a_single_carry_member_on_the_cell_home_emits_what_the_old_carry_engine_emits() {
+	// Without this a carry view housed in a cell emits rows the old engine does not while its pair keeps trading.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	for (step, events) in STEPS {
+		if step == SEAL_STEP {
+			members[0].sealed = Some(2);
+			timer(&mut node, &mut members, 0);
+		}
+		both(&mut node, &mut members, events, step);
+	}
+
+	members[0].sealed = Some(20);
+	let events: &[Event] = &[(ADD, ETH, 30, 1, 60.0)];
+	let trade_first = trade(&mut node, &mut members, events);
+	let old = reference(&mut members, events);
+	assert_eq!(old[0][0].3, (60.0, Some(51.0)), "precondition: the old engine carries across the pause");
+	assert_eq!(trade_first[0], fresh(&old[0]), "a trade before the seal timer must start a paused pair fresh");
+
+	timer(&mut node, &mut members, 0);
+	assert!(cell(&mut node, BTC).is_none(), "a cell whose every section sealed must be deleted with its header");
+	let events: &[Event] = &[(ADD, BTC, 30, 1, 70.0)];
+	let timer_first = trade(&mut node, &mut members, events);
+	let old = reference(&mut members, events);
+	assert_eq!(old[0][0].3, (70.0, Some(1.0)), "precondition: the old engine carries across the pause");
+	assert_eq!(timer_first[0], fresh(&old[0]), "a trade after the seal timer must start a paused pair fresh");
+
+	both(&mut node, &mut members, &[(ADD, ETH, 31, 1, 61.0), (ADD, BTC, 31, 1, 71.0)], "after the pause");
+}
+
+#[test]
+fn a_carry_group_on_the_cell_home_gives_each_member_what_the_old_carry_engine_gives_it() {
+	// Without this a short member of a group loses or keeps a carry the old engine would not, per seal order.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1), carried(HOUR, LONG)];
+	let steps: [(&str, &[Event]); 7] = [
+		("open", &[(ADD, BTC, 0, 1, 10.0), (ADD, ETH, 0, 1, 50.0)]),
+		("short rollover", &[(ADD, BTC, 1, 2, 11.0), (ADD, ETH, 1, 2, 51.0)]),
+		("short rollover again", &[(ADD, BTC, 2, 3, 12.0), (ADD, ETH, 2, 3, 52.0)]),
+		("late row", &[(ADD, BTC, 1, 4, 11.5), (ADD, ETH, 0, 4, 50.5)]),
+		("remove", &[(DEL, BTC, 2, 3, 12.0)]),
+		("both roll over", &[(ADD, BTC, 9, 5, 19.0), (ADD, ETH, 9, 5, 59.0)]),
+		("update", &[(ADD, BTC, 9, 6, 19.5), (ADD, ETH, 9, 6, 59.5)]),
+	];
+	for (step, events) in steps {
+		both(&mut node, &mut members, events, step);
+	}
+
+	members[0].sealed = Some(12);
+	let trade_first = both(&mut node, &mut members, &[(ADD, ETH, 13, 7, 63.0)], "trade before the short seal");
+	assert_eq!(
+		trade_first[0][0].3,
+		(63.0, Some(59.5)),
+		"the short member keeps its carry while the long window is open"
+	);
+	timer(&mut node, &mut members, 0);
+	let timer_first = both(&mut node, &mut members, &[(ADD, BTC, 13, 7, 23.0)], "trade after the short seal");
+	assert_eq!(
+		timer_first[0][0].3,
+		(23.0, Some(19.5)),
+		"the short member keeps its carry while the long window is open"
+	);
+	both(&mut node, &mut members, &[(ADD, BTC, 14, 8, 24.0), (ADD, ETH, 14, 8, 64.0)], "after the short pause");
+
+	members[0].sealed = Some(40);
+	members[1].sealed = Some(40);
+	let events: &[Event] = &[(ADD, ETH, 50, 9, 80.0)];
+	let paused = trade(&mut node, &mut members, events);
+	let old = reference(&mut members, events);
+	assert!(
+		old.iter().all(|member| member[0].3.1.is_some()),
+		"precondition: the old engine carries across the pause"
+	);
+	assert_eq!(paused, [fresh(&old[0]), fresh(&old[1])], "a pair paused past its longest window must start fresh");
+}
+
+#[test]
+fn a_trade_into_the_newest_window_of_every_carry_member_reads_and_writes_one_cell_and_no_plain_row() {
+	// Without this the walk reads a plain row per member on every trade of a pair that keeps trading.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1), carried(MINUTE, 2), carried(HOUR, LONG)];
+	for window in 0..6 {
+		trade(&mut node, &mut members, &[(ADD, BTC, window, window, 10.0 + window as f64)]);
+	}
+	assert_eq!(header(&mut node, BTC, TICK).starts.len(), 5, "precondition: the short member lists older windows");
+	node.reset();
+	members.iter_mut().for_each(|member| member.store.reset());
+
+	let emitted = trade(&mut node, &mut members, &[(ADD, BTC, 5, 9, 16.0)]);
+	assert!(emitted.iter().all(|member| member.len() == 1), "every member updates its newest window");
+	assert_eq!(node.gets, [vec![cell_address(BTC)]], "the batch must read the pair cell once");
+	assert_eq!(node.sets, [cell_address(BTC)], "the batch must write the pair cell once");
+	assert!(node.removes.is_empty());
+	for member in &members {
+		assert!(member.store.window_reads().is_empty(), "member {:?} read a plain window row", member.state);
+		assert!(
+			member.store.sets.is_empty() && member.store.removes.is_empty(),
+			"member {:?} wrote a state row of its own",
+			member.state
+		);
+	}
+}
+
+#[test]
+fn a_rollover_carries_in_the_leaving_sections_carry_out_with_no_plain_read() {
+	// Without this a rollover reads the row it just wrote, or leaves the older window off the chain.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	trade(&mut node, &mut members, &[(ADD, BTC, 0, 1, 10.0)]);
+	node.reset();
+	members[0].store.reset();
+
+	let rolled = trade(&mut node, &mut members, &[(ADD, BTC, 1, 1, 20.0)]);
+	assert_eq!(rolled[0][0].3, (20.0, Some(10.0)), "the new window carries in the leaving window's close");
+	assert!(members[0].store.window_reads().is_empty(), "a rollover must read no plain window row");
+	assert_eq!(members[0].store.windows_written(), BTreeSet::from([0]), "the leaving section becomes a plain row");
+	let left = stored(&mut members[0].store, BTC, 0).expect("the leaving window's plain row");
+	assert_eq!(left.extra.carry_out, Some(10.0), "the plain row keeps the carry out");
+	assert_eq!(left.extra.last_output, Some((10.0, None)), "the plain row keeps the last output");
+	assert_eq!(header(&mut node, BTC, TICK).starts, [order(0)], "the leaving window's start is listed");
+	let (newest, slot) = section(&mut node, BTC, TICK).expect("the member section");
+	assert_eq!((newest, slot.extra.carry_in), (1, Some(10.0)), "the new section stores its carry in");
+}
+
+#[test]
+fn a_retraction_that_changes_nothing_in_a_new_window_still_lists_the_window_it_pushed_out() {
+	// Without this a window pushed out of the cell by a no-op batch is on no chain and its next row fails.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	both(&mut node, &mut members, &[(ADD, BTC, 0, 1, 10.0)], "open");
+	let nothing = both(&mut node, &mut members, &[(DEL, BTC, 1, 9, 99.0)], "retraction of a row never seen");
+	assert!(nothing[0].is_empty(), "precondition: the retraction changes nothing");
+	assert_eq!(header(&mut node, BTC, TICK).starts, [order(0)], "the pushed out window must be listed");
+	assert!(section(&mut node, BTC, TICK).is_none());
+
+	both(&mut node, &mut members, &[(ADD, BTC, 0, 2, 11.0)], "update of the pushed out window");
+	both(&mut node, &mut members, &[(ADD, BTC, 1, 3, 20.0)], "the window after it");
+}
+
+#[test]
+fn a_late_row_reads_every_later_listed_window_in_one_batch_and_its_carry_reaches_the_section() {
+	// Without this a late row leaves the newest section on a carry the windows before it no longer store.
+	let mut node = Counted::default();
+	let mut members = [Carried {
+		forward: running_total,
+		..carried(TICK, 1)
+	}];
+	for window in 0..4 {
+		both(&mut node, &mut members, &[(ADD, BTC, window, 1, 10.0)], "open");
+	}
+	node.reset();
+	members[0].store.reset();
+
+	let late = both(&mut node, &mut members, &[(ADD, BTC, 0, 2, 5.0)], "late row");
+	assert_eq!(late[0].len(), 4, "the late window and the three after it update");
+	assert_eq!(
+		members[0].store.window_reads(),
+		[BTreeSet::from([0, 1, 2])],
+		"the late window and every later listed window must be read in one slot batch"
+	);
+	assert_eq!(members[0].store.windows_written(), BTreeSet::from([0, 1, 2]));
+	let (newest, slot) = section(&mut node, BTC, TICK).expect("the member section");
+	assert_eq!(newest, 3);
+	assert_eq!(slot.extra.carry_in, Some(35.0), "the carry of the late row must reach the newest section");
+	assert_eq!(slot.extra.last_output, Some((10.0, Some(35.0))));
+	assert_eq!(node.sets, [cell_address(BTC)]);
+}
+
+#[test]
+fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_when_a_trade_loads_the_cell() {
+	// Without this a short member of a group loses its carry while the cell still lives.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1), carried(HOUR, LONG)];
+	trade(&mut node, &mut members, &[(ADD, BTC, 0, 1, 10.0)]);
+	members[0].sealed = Some(3);
+
+	let next = trade(&mut node, &mut members, &[(ADD, BTC, 5, 2, 20.0)]);
+	assert_eq!(next[0][0].3, (20.0, Some(10.0)), "the next window carries in the folded carry");
+	let header = header(&mut node, BTC, TICK);
+	assert_eq!((header.immutable_up_to, header.immutable_carry), (Some(order(0)), Some(10.0)));
+	assert!(header.starts.is_empty(), "a sealed section must not be listed");
+	assert!(stored(&mut members[0].store, BTC, 0).is_none(), "a sealed section must leave no plain row");
+}
+
+#[test]
+fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_at_flush() {
+	// Without this the long member's seal timer drops a sealed short section and throws its carry away.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1), carried(HOUR, LONG)];
+	both(&mut node, &mut members, &[(ADD, BTC, 0, 1, 10.0)], "open");
+	both(&mut node, &mut members, &[(ADD, BTC, 9, 2, 19.0)], "both roll over");
+	members[0].sealed = Some(12);
+	members[1].sealed = Some(LONG);
+
+	timer(&mut node, &mut members, 1);
+	assert!(section(&mut node, BTC, TICK).is_none(), "the flush drops the sealed section");
+	assert!(section(&mut node, BTC, HOUR).is_some(), "precondition: the long window keeps the cell alive");
+	let header = header(&mut node, BTC, TICK);
+	assert_eq!((header.immutable_up_to, header.immutable_carry), (Some(order(9)), Some(19.0)));
+
+	let next = both(&mut node, &mut members, &[(ADD, BTC, 13, 3, 23.0)], "trade after the flush");
+	assert_eq!(next[0][0].3, (23.0, Some(19.0)), "the next window carries in the folded carry");
+}
+
+#[test]
+fn the_header_list_is_trimmed_by_the_sealed_threshold_and_a_listed_window_with_no_row_is_an_error() {
+	// Without this a late row walks a start whose row was forgotten, or skips a window it should rewrite.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	for window in 0..4 {
+		trade(&mut node, &mut members, &[(ADD, BTC, window, 1, 10.0)]);
+	}
+	assert_eq!(header(&mut node, BTC, TICK).starts, [order(0), order(1), order(2)]);
+	members[0].sealed = Some(2);
+	timer(&mut node, &mut members, 0);
+	members[0].store.reset();
+
+	trade(&mut node, &mut members, &[(ADD, BTC, 3, 2, 11.0)]);
+	assert_eq!(header(&mut node, BTC, TICK).starts, [order(2)], "sealed starts must leave the list at load");
+	assert!(members[0].store.window_reads().is_empty(), "trimming the list must read no row");
+
+	let (id, key) = slot(&BTC, window_at(2));
+	let key = (&WindowStateKey::new(KeyspaceFamily::Host, id, key)).into_group_state_key();
+	members[0].store.inner.state_remove(from_ref(&key)).expect("the row is removed behind the engine");
+	let late = trade_some(&mut node, &mut members, &[0], &[(ADD, BTC, 2, 2, 12.0)]);
+	assert!(late.is_err(), "a listed window whose row is missing must fail the batch, never be skipped");
+}
+
+#[test]
+fn a_never_sealing_carry_member_folds_windows_past_its_immutable_span_and_drops_rows_below_them() {
+	// Without this a carry view with no seal keeps a plain row per window for ever.
+	let mut node = Counted::default();
+	let mut members = [never_sealing(TICK, millis(2 * WINDOW))];
+	for window in 0..6 {
+		both(&mut node, &mut members, &[(ADD, BTC, window, 1, 10.0 + window as f64)], "open");
+	}
+	let rows: Vec<u64> = (0..6).filter(|window| stored(&mut members[0].store, BTC, *window).is_some()).collect();
+	assert_eq!(rows, [3, 4], "only the unfolded older windows may keep a plain row");
+	let header = header(&mut node, BTC, TICK);
+	assert_eq!((header.immutable_up_to, header.immutable_carry), (Some(order(2)), Some(12.0)));
+	assert_eq!(header.starts, [order(3), order(4)]);
+	assert_eq!(header.high_water, Some(order(5)));
+
+	members[0].store.reset();
+	let dropped = both(&mut node, &mut members, &[(ADD, BTC, 1, 2, 99.0)], "row below the fold");
+	assert!(dropped[0].is_empty(), "a row at or below the folded windows must be dropped");
+	assert!(members[0].store.sets.is_empty(), "a dropped row must write nothing");
+	both(&mut node, &mut members, &[(ADD, BTC, 3, 2, 1.0)], "late row above the fold");
+}
+
+#[test]
+fn the_forget_pass_decodes_a_carry_slot_and_keeps_its_row_number() {
+	// Without this a sealed carry window fails to decode in the forget pass, or loses the row it published.
+	let mut store = Counted::default();
+	let mut home = CarryHome::default();
+	let (id, key) = slot(&BTC, window_at(0));
+	let address = WindowStateKey::new(KeyspaceFamily::Host, id, key);
+	let key = (&address).into_group_state_key();
+	let mut engine = staged();
+	let row = fold(&mut engine, &mut store, &[(ADD, BTC, 0, 1, 10.0)])[0].0;
+	fold(&mut engine, &mut store, &[(ADD, BTC, 1, 1, 20.0)]);
+	let stored = store.inner.state_get(from_ref(&key)).expect("the store reads").pop().flatten().expect("the row");
+
+	home.forget(&mut store, KeyspaceFamily::Host, &[(key.clone(), stored)]).expect("the carry slot decodes");
+	assert!(store.inner.state_get(from_ref(&key)).expect("the store reads")[0].is_none());
+	assert_eq!(
+		store.get_row_numbers_for_groups(&[id]).expect("the mapping reads"),
+		[Some(RowNumber(row))],
+		"a forgotten carry window must keep the row it published"
+	);
 }

@@ -4,14 +4,17 @@
 use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::metrics::heap::HeapSize;
+use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
 
 use crate::window::{
 	accumulator::{CountedAccumulator, WindowAccumulator},
 	engine::{
 		WindowStateKey,
-		tumbling::{PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot},
+		tumbling::{
+			PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot,
+			stage::carry::Chain,
+		},
 	},
 	span::{WindowAnchor, WindowSpan},
 };
@@ -21,6 +24,21 @@ pub mod carry;
 pub trait Stage: 'static {
 	type Extra: Clone + Debug + StateCodec + HeapSize;
 	type Carry: Clone + Debug + Send + 'static;
+	type Headers: Clone + Debug + Default + StateCodec;
+
+	fn chain_of(headers: &Self::Headers, member: OperatorId) -> Chain<Self::Carry>;
+
+	fn put_chain(headers: &mut Self::Headers, member: OperatorId, chain: Chain<Self::Carry>, section: Option<u64>);
+
+	fn lists(headers: &Self::Headers, member: OperatorId, start: u64) -> bool;
+
+	fn list(headers: &mut Self::Headers, member: OperatorId, start: u64);
+
+	fn fold_sealed(headers: &mut Self::Headers, member: OperatorId, start: u64, extra: &Self::Extra);
+
+	fn trim(headers: &mut Self::Headers, sealed_below: &HashMap<OperatorId, u64>);
+
+	fn lists_any(headers: &Self::Headers) -> bool;
 }
 
 pub struct NoCarry;
@@ -28,6 +46,27 @@ pub struct NoCarry;
 impl Stage for NoCarry {
 	type Extra = ();
 	type Carry = ();
+	type Headers = ();
+
+	fn chain_of(_headers: &(), _member: OperatorId) -> Chain<()> {
+		Chain::default()
+	}
+
+	fn put_chain(_headers: &mut (), _member: OperatorId, _chain: Chain<()>, _section: Option<u64>) {}
+
+	fn lists(_headers: &(), _member: OperatorId, _start: u64) -> bool {
+		false
+	}
+
+	fn list(_headers: &mut (), _member: OperatorId, _start: u64) {}
+
+	fn fold_sealed(_headers: &mut (), _member: OperatorId, _start: u64, _extra: &()) {}
+
+	fn trim(_headers: &mut (), _sealed_below: &HashMap<OperatorId, u64>) {}
+
+	fn lists_any(_headers: &()) -> bool {
+		false
+	}
 }
 
 pub struct Claimed<'a, G, S> {
@@ -48,6 +87,7 @@ pub struct FoldBatch<'a, G, S, A: WindowAccumulator> {
 pub struct Folded<G, S, A, X, Output> {
 	pub(crate) pending: Vec<PendingEmit<G, S, Output>>,
 	pub(crate) held: Vec<(usize, WindowSlot<A, X>)>,
+	pub(crate) dropped: Vec<usize>,
 }
 
 pub trait Fold<G, S, A: WindowAccumulator, St: Stage> {
@@ -56,7 +96,7 @@ pub trait Fold<G, S, A: WindowAccumulator, St: Stage> {
 
 	fn widen(
 		&self,
-		engine: &TumblingEngine<G, S, A, St>,
+		engine: &mut TumblingEngine<G, S, A, St>,
 		claimed: Claimed<'_, G, S>,
 	) -> Result<Self::Plan, ValueError>;
 
@@ -90,7 +130,7 @@ where
 	type Output = A::Output;
 	type Plan = ();
 
-	fn widen(&self, _engine: &TumblingEngine<G, S, A>, _claimed: Claimed<'_, G, S>) -> Result<(), ValueError> {
+	fn widen(&self, _engine: &mut TumblingEngine<G, S, A>, _claimed: Claimed<'_, G, S>) -> Result<(), ValueError> {
 		Ok(())
 	}
 
@@ -191,6 +231,7 @@ where
 		Ok(Folded {
 			pending,
 			held,
+			dropped: Vec::new(),
 		})
 	}
 }

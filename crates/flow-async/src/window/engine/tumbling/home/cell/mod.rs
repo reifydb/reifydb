@@ -47,15 +47,17 @@ pub struct Section<A, X = ()> {
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub struct Cell<A, X = ()> {
+pub struct Cell<A, X = (), H = ()> {
+	pub headers: H,
 	pub sections: Vec<Section<A, X>>,
 }
 
-struct Held<A, X> {
+struct Held<A, X, H> {
 	key: GroupStateKey,
-	cell: Cell<A, X>,
+	cell: Cell<A, X, H>,
 	stored: bool,
 	dirty: bool,
+	settled: bool,
 }
 
 pub type Outlives = Arc<dyn Fn(OperatorId, u64) -> bool + Send + Sync>;
@@ -80,8 +82,9 @@ pub struct Cells<A, St: Stage = NoCarry> {
 	seated: Option<OperatorId>,
 	sealed_below: HashMap<OperatorId, u64>,
 	index: HashMap<GroupStateKey, usize>,
-	held: Vec<Held<A, St::Extra>>,
+	held: Vec<Held<A, St::Extra, St::Headers>>,
 	slots: Vec<Place>,
+	newest: HashMap<usize, u64>,
 	rows: Option<TypedBatch<WindowSlot<A, St::Extra>>>,
 	older: Vec<Option<WindowSlot<A, St::Extra>>>,
 	evicted: Vec<(WindowStateKey, WindowSlot<A, St::Extra>)>,
@@ -113,6 +116,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			index: HashMap::new(),
 			held: Vec::new(),
 			slots: Vec::new(),
+			newest: HashMap::new(),
 			rows: None,
 			older: Vec::new(),
 			evicted: Vec::new(),
@@ -158,9 +162,10 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		}
 		for (key, row) in keys.into_iter().zip(rows) {
 			let (cell, stored) = match row {
-				Some(row) => (decode::<Cell<A, St::Extra>>(&row)?, true),
+				Some(row) => (decode::<Cell<A, St::Extra, St::Headers>>(&row)?, true),
 				None => (
 					Cell {
+						headers: St::Headers::default(),
 						sections: Vec::new(),
 					},
 					false,
@@ -171,19 +176,21 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		Ok(())
 	}
 
-	fn hold(&mut self, key: GroupStateKey, cell: Cell<A, St::Extra>, stored: bool) {
+	fn hold(&mut self, key: GroupStateKey, cell: Cell<A, St::Extra, St::Headers>, stored: bool) {
 		self.index.insert(key.clone(), self.held.len());
 		self.held.push(Held {
 			key,
 			cell,
 			stored,
 			dirty: false,
+			settled: false,
 		});
 	}
 
 	pub(crate) fn open(&mut self, store: &mut dyn StateStore, slots: &[WindowStateKey]) -> Result<(), ValueError> {
 		let member = self.seated()?;
 		self.slots.clear();
+		self.newest.clear();
 		let mut asked: Vec<(usize, u64)> = Vec::with_capacity(slots.len());
 		let mut newest: BTreeMap<usize, (u64, usize)> = BTreeMap::new();
 		for (index, slot) in slots.iter().enumerate() {
@@ -224,13 +231,22 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			if sealed_below.is_none_or(|below| section.start >= below) {
 				let slot = &slots[*index];
 				let group = GroupId::window(slot.group.partition(), section.start);
+				St::list(&mut held.cell.headers, member, section.start);
 				moved.push((WindowStateKey::new(slot.family, group, slot.slot.clone()), section.slot));
+			} else {
+				St::fold_sealed(&mut held.cell.headers, member, section.start, &section.slot.extra);
 			}
 		}
 		let mut rows: Vec<WindowStateKey> = Vec::new();
 		for (slot, (held, start)) in slots.iter().zip(asked) {
 			match newest.get(&held) {
-				Some((newest, _)) if *newest == start => self.slots.push(Place::Section(held, start)),
+				Some((newest, _))
+					if *newest == start
+						&& !St::lists(&self.held[held].cell.headers, member, start) =>
+				{
+					self.newest.insert(held, start);
+					self.slots.push(Place::Section(held, start));
+				}
 				_ => {
 					self.slots.push(Place::Row(rows.len()));
 					rows.push(slot.clone());
@@ -308,8 +324,29 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		}
 	}
 
+	pub(crate) fn remove(&mut self, slot: usize) -> Result<(), ValueError> {
+		match self.opened(slot)? {
+			(member, Place::Section(_, start)) => internal_err!(
+				"member {} asked to remove window {start}, which is the newest window of its cell",
+				member.0
+			),
+			(member, Place::Row(row)) => {
+				let Some(rows) = &mut self.rows else {
+					return internal_err!(
+						"member {} removed an older window outside an open slot batch",
+						member.0
+					);
+				};
+				rows.remove(row);
+				self.older[row] = None;
+				Ok(())
+			}
+		}
+	}
+
 	pub(crate) fn close(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		self.slots.clear();
+		self.newest.clear();
 		self.older.clear();
 		if let Some(rows) = self.rows.take() {
 			rows.commit(store)?;
@@ -364,7 +401,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		self.due.clear();
 		for (key, row) in swept.rows {
 			if !self.index.contains_key(&key) {
-				let cell = decode::<Cell<A, St::Extra>>(&row)?;
+				let cell = decode::<Cell<A, St::Extra, St::Headers>>(&row)?;
 				self.hold(key, cell, true);
 			}
 		}
@@ -384,13 +421,27 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		for mut held in self.held.drain(..) {
 			let before = held.cell.sections.len();
 			let sealed_below = &self.sealed_below;
-			held.cell.sections.retain(|section| {
-				sealed_below.get(&section.member).is_none_or(|below| section.start >= *below)
-			});
+			for section in take(&mut held.cell.sections) {
+				if sealed_below.get(&section.member).is_none_or(|below| section.start >= *below) {
+					held.cell.sections.push(section);
+				} else {
+					St::fold_sealed(
+						&mut held.cell.headers,
+						section.member,
+						section.start,
+						&section.slot.extra,
+					);
+				}
+			}
 			if held.cell.sections.len() != before {
 				held.dirty = true;
 			}
-			match (held.dirty, held.cell.sections.is_empty(), held.stored) {
+			let mut empty = held.cell.sections.is_empty();
+			if empty && held.dirty {
+				St::trim(&mut held.cell.headers, sealed_below);
+				empty = !St::lists_any(&held.cell.headers);
+			}
+			match (held.dirty, empty, held.stored) {
 				(false, ..) | (true, true, false) => {}
 				(true, true, true) => removes.push(held.key),
 				(true, false, _) => sets.push((held.key, held.cell.encode_state()?)),
@@ -409,5 +460,6 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 	}
 }
 
+mod chain;
 #[cfg(test)]
 mod tests;

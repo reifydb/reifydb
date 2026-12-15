@@ -97,6 +97,7 @@ where
 		let Folded {
 			pending,
 			held,
+			dropped,
 		} = fold.fold(
 			self,
 			plan,
@@ -191,6 +192,9 @@ where
 				kind,
 				first_time: Some(first_time),
 			});
+		}
+		for slot in dropped {
+			self.home.remove(slot)?;
 		}
 		if housed {
 			self.home.close(store)?;

@@ -65,6 +65,19 @@ impl<A: WindowAccumulator, St: Stage> Plain<A, St> {
 		}
 	}
 
+	fn remove(&mut self, slot: usize) -> Result<(), ValueError> {
+		match &mut self.batch {
+			Some(batch) => {
+				batch.remove(slot);
+				Ok(())
+			}
+			None => internal_err!(
+				"slot {slot} of member {:?} was removed outside an open slot batch",
+				self.member
+			),
+		}
+	}
+
 	fn close(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
 		match self.batch.take() {
 			Some(batch) => batch.commit(store),
@@ -209,12 +222,10 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		}
 	}
 
-	pub(crate) fn chain(&self, pair: Hash128, slot: &EncodedKey) -> Result<Chain<St::Carry>, ValueError> {
+	pub(crate) fn chain(&mut self, pair: Hash128, slot: &EncodedKey) -> Result<Chain<St::Carry>, ValueError> {
 		match self {
 			SlotHome::Plain(plain) => Ok(plain.chain(pair, slot)),
-			SlotHome::Cell(_) => internal_err!(
-				"a window cell was asked for the carry chain of pair {pair:?}, which a cell does not keep"
-			),
+			SlotHome::Cell(cells) => cells.chain(pair, slot),
 		}
 	}
 
@@ -229,9 +240,26 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 				plain.set_chain(pair, slot, chain);
 				Ok(())
 			}
-			SlotHome::Cell(_) => internal_err!(
-				"a window cell was handed the carry chain of pair {pair:?}, which a cell does not keep"
-			),
+			SlotHome::Cell(cells) => cells.set_chain(pair, slot, chain),
+		}
+	}
+
+	pub(crate) fn held(
+		&self,
+		pair: Hash128,
+		slot: &EncodedKey,
+		start: u64,
+	) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
+		match self {
+			SlotHome::Plain(_) => Ok(None),
+			SlotHome::Cell(cells) => cells.held(pair, slot, start),
+		}
+	}
+
+	pub(crate) fn remove(&mut self, slot: usize) -> Result<(), ValueError> {
+		match self {
+			SlotHome::Plain(plain) => plain.remove(slot),
+			SlotHome::Cell(cells) => cells.remove(slot),
 		}
 	}
 
