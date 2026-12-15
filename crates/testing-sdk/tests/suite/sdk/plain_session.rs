@@ -6,7 +6,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
-use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
+use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,
@@ -296,7 +296,7 @@ fn an_update_that_changes_the_group_moves_the_row_between_groups() {
 #[test]
 fn a_refilled_session_publishes_an_insert() {
 	// Downstream already dropped the removed session, so an update retracting it corrupts every consumer.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumTumblingOnly>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SumTumblingOnly>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(session(10, None))
 		.build()

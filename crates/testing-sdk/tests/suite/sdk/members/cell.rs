@@ -26,7 +26,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 };
@@ -52,7 +52,7 @@ const UNEVEN: [u64; 2] = [120_000, 300_000];
 const SLOT_SIZES: [u64; 2] = [10, 30];
 const SLOT_DROP: u64 = 2;
 
-type InProcessProbe = InProcessOperatorHarness<PlainDriver<Probe>>;
+type InProcessProbe = InProcessOperatorHarness<RowDriver<Probe>>;
 
 type Stored = BTreeMap<(Vec<u8>, u8, Vec<u8>), Vec<u8>>;
 
@@ -281,7 +281,7 @@ fn the_longest_members_seal_deletes_the_cell_of_a_pair_with_no_open_window() {
 fn a_shorter_members_seal_makes_the_host_calls_a_single_views_seal_makes() {
 	// Fails when every member's seal loads the cell: the group's seal adds a sweep and a write per seal.
 	let counted = |with| {
-		InProcessOperatorHarnessBuilder::<PlainDriver<Probe>>::new()
+		InProcessOperatorHarnessBuilder::<RowDriver<Probe>>::new()
 			.with_node_id(NODE)
 			.with_input_layout(operator_layout(input_fields()).expect("the layout builds"))
 			.with(with)
@@ -507,7 +507,7 @@ fn slots(count: u64) -> WindowKind {
 	}
 }
 
-fn slot_probe(windows: Windows) -> InProcessOperatorHarness<PlainDriver<SlotProbe>> {
+fn slot_probe(windows: Windows) -> InProcessOperatorHarness<RowDriver<SlotProbe>> {
 	let with = ApplyWith {
 		windows,
 		drop: Some(WithSpan::Slots(SLOT_DROP)),
@@ -654,7 +654,7 @@ fn a_late_row_for_an_older_window_updates_its_plain_row_and_leaves_the_newer_sec
 #[test]
 fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_plain_row() {
 	// Fails when an evicted section is dropped unwritten: an open window loses its total and row number.
-	let mut group: InProcessProbe = InProcessOperatorHarnessBuilder::<PlainDriver<Probe>>::new()
+	let mut group: InProcessProbe = InProcessOperatorHarnessBuilder::<RowDriver<Probe>>::new()
 		.with_node_id(NODE)
 		.with_input_layout(operator_layout(input_fields()).expect("the layout builds"))
 		.with(group_with(DROP))

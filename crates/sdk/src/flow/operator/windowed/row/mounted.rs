@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::marker::PhantomData;
+
 use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
 	row::operator::state::StateCodec,
@@ -34,14 +36,14 @@ use crate::{
 			hooks::SdkHooks,
 			member::{fired_member, member_windows, total_drops},
 			operator::{Contribution, Emit, KindSet},
-			plain::{Housing, PlainDriver, PlainMember, member::PlainWindow},
+			row::{Housing, PlainMember, RowDriver, member::PlainWindow},
 			rows::SdkRows,
 			window_engine_config,
 		},
 	},
 };
 
-impl<A> MountedOperator for PlainDriver<A>
+impl<A> MountedOperator for RowDriver<A>
 where
 	A: Emit + Send + Sync + 'static,
 	A::Output: Row,
@@ -108,6 +110,7 @@ where
 			aggregator,
 			members,
 			cells,
+			stage: PhantomData,
 		})
 	}
 
@@ -116,6 +119,7 @@ where
 			aggregator,
 			members,
 			cells,
+			..
 		} = self;
 		let mut home = match cells {
 			Some(housing) => {
@@ -146,6 +150,7 @@ where
 			aggregator,
 			members,
 			cells,
+			..
 		} = self;
 		let mut extracted = None;
 		let mut home = SlotHome::default();

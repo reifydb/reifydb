@@ -32,7 +32,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 	row,
@@ -284,7 +284,7 @@ where
 		.build()
 }
 
-pub fn probe(node: u64, with: ApplyWith) -> InProcessOperatorHarness<PlainDriver<Probe>> {
+pub fn probe(node: u64, with: ApplyWith) -> InProcessOperatorHarness<RowDriver<Probe>> {
 	mounted(node, with, input_fields()).expect("the probe driver mounts")
 }
 

@@ -19,7 +19,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
 		view::{ColumnsView, RowView},
-		windowed::operator::{AllKinds, Emit, PlainMarker, WindowedOperator},
+		windowed::operator::{AllKinds, Emit, WindowedOperator},
 	},
 	row,
 };
@@ -195,7 +195,7 @@ fn memory_db() -> TestDb {
 	TestDb::builder().real_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_unmanaged_operator::<GatedPassThroughTimed>()
-				.register_windowed_operator::<FoldWindowProbe, PlainMarker>()
+				.register_windowed_operator::<FoldWindowProbe>()
 		})
 	})
 }

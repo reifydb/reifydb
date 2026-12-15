@@ -69,9 +69,7 @@ impl Kind {
 }
 
 fn configured(builder: EmbeddedBuilder) -> EmbeddedBuilder {
-	builder.with_flow(|f| {
-		f.register_windowed_operator::<GroupPlain, _>().register_windowed_operator::<GroupCarry, _>()
-	})
+	builder.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
 }
 
 pub fn memory() -> TestDb {

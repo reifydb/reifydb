@@ -4,6 +4,8 @@
 mod member;
 mod mounted;
 
+use std::marker::PhantomData;
+
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
 	common::OnEmpty,
@@ -75,7 +77,9 @@ enum RollingInput<A: WindowedOperator> {
 
 type RollingEmits<A> = Vec<RollingEmit<<A as WindowedOperator>::GroupKey, NoKey, <A as WindowedOperator>::Output>>;
 
-pub struct PlainDriver<A>
+pub struct NoCarry;
+
+pub struct RowDriver<A, S = NoCarry>
 where
 	A: Emit,
 	A::Output: Row,
@@ -84,6 +88,7 @@ where
 	aggregator: A,
 	members: Vec<PlainMember<A>>,
 	cells: Option<Housing>,
+	stage: PhantomData<S>,
 }
 
 struct Housing {
@@ -92,7 +97,7 @@ struct Housing {
 	outlives: Option<Outlives>,
 }
 
-impl<A> PlainDriver<A>
+impl<A> RowDriver<A>
 where
 	A: Emit + Send + Sync + 'static,
 	A::Output: Row,
@@ -191,7 +196,7 @@ where
 	}
 }
 
-impl<A> OperatorMetadata for PlainDriver<A>
+impl<A> OperatorMetadata for RowDriver<A>
 where
 	A: Emit + 'static,
 	A::Output: Row,

@@ -25,7 +25,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{AllKinds, Emit, NoRolling, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 	row,
@@ -283,7 +283,7 @@ pub(crate) fn render(layout: &RowLayout, out: &Change) -> Emitted {
 
 macro_rules! harness {
 	($driver:ty, $with:expr) => {
-		InProcessOperatorHarnessBuilder::<PlainDriver<$driver>>::new()
+		InProcessOperatorHarnessBuilder::<RowDriver<$driver>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with($with)
 			.build()
@@ -460,7 +460,7 @@ fn a_withdrawn_rolling_group_leaves_only_its_meta_behind() {
 	// Each withdrawn group may keep its group row and age out entry for the seal to forget; a leaked row number
 	// mapping adds a third.
 	let state_after = |groups: u64| {
-		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+		let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SumAnyKind>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(rolling(3, Some(1), 3_600_000))
 			.build()
@@ -531,7 +531,7 @@ fn a_group_revived_inside_its_window_keeps_its_old_panes() {
 #[test]
 fn a_quiet_stream_frees_every_dead_group() {
 	// Each dead timer must re-arm for the next group, otherwise a quiet stream strands all but the first.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SumAnyKind>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(rolling(3, Some(1), 10))
 		.build()
@@ -595,7 +595,7 @@ fn a_rolling_update_carries_the_last_emitted_value_as_its_pre() {
 fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_alone() {
 	// A fired decay timer must arm again while dead groups are left, otherwise a batch cap strands the rest.
 	let freed_by_timers = |groups: u64| {
-		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+		let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SumAnyKind>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(rolling(3, Some(1), 10))
 			.build()
@@ -623,7 +623,7 @@ fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_al
 #[test]
 fn dead_groups_past_the_old_batch_size_are_all_freed_by_one_decay_fire() {
 	// One fire must free every dead group, otherwise each extra round re-reads the backlog it already freed.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SumAnyKind>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(rolling(3, Some(1), 10))
 		.build()

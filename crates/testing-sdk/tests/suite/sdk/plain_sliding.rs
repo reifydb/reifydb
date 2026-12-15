@@ -6,7 +6,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
-use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
+use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, operator_layout},
 	in_process::harness::InProcessOperatorHarnessBuilder,

@@ -26,7 +26,7 @@ use crate::{
 		column::row::{OutputRows, Row},
 		context::{GuestContext, Windowed},
 		view::ColumnsView,
-		windowed::{carry::CarryDriver, plain::PlainDriver, top_k::TopKDriver},
+		windowed::{carry::CarryDriver, row::RowDriver, top_k::TopKDriver},
 	},
 };
 
@@ -265,7 +265,7 @@ where
 	T::Output: Row,
 	for<'a> &'a T::GroupKey: IntoEncodedKey,
 {
-	type Driver = PlainDriver<T>;
+	type Driver = RowDriver<T>;
 }
 
 impl<T: CarryEmit> WindowDriver<CarryMarker> for T

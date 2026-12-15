@@ -7,8 +7,8 @@ pub mod hooks;
 pub(crate) mod member;
 pub mod member_store;
 pub mod operator;
-pub mod plain;
 pub mod publish;
+pub mod row;
 pub mod rows;
 pub mod top_k;
 

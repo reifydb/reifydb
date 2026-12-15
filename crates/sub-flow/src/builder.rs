@@ -4,6 +4,8 @@
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_codec::key::encoded::IntoEncodedKey;
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_core::interface::flow::to_bitmask;
 use reifydb_core::{
 	common::{OperatorClass, WindowRequirements},
@@ -18,12 +20,24 @@ use reifydb_sdk::flow::operator::mount::mount;
 use reifydb_sdk::flow::operator::{
 	ManagedMount, ManagedOperator, MountedOperator, NostateMount, NostateOperator, UnmanagedMount,
 	UnmanagedOperator,
+	column::row::{OutputRows, Row},
 	context::{ClassValue, Windowed},
-	windowed::operator::WindowDriver,
+	windowed::{
+		carry::CarryDriver,
+		operator::{CarryEmit, Emit, RollingKinds, WindowedOperator},
+		row::RowDriver,
+		top_k::TopKDriver,
+	},
 };
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_sdk::flow::operator::{OperatorMetadata, column::operator::OperatorColumn as SdkOperatorColumn};
 use reifydb_value::{config::ExtensionParams, error::ValueError};
+
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+type TopKey<T> = <<T as WindowedOperator>::Output as OutputRows>::Key;
+
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+type TopRow<T> = <<T as WindowedOperator>::Output as OutputRows>::Row;
 
 pub(crate) type OperatorFactory =
 	Arc<dyn Fn(OperatorId, &ExtensionParams, &ApplyWith) -> Result<BoxedHostOperator, ValueError> + Send + Sync>;
@@ -122,12 +136,38 @@ impl FlowConfigurator {
 	}
 
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-	pub fn register_windowed_operator<T, M>(self) -> Self
+	pub fn register_windowed_operator<T>(self) -> Self
 	where
-		T: WindowDriver<M> + 'static,
-		<T as WindowDriver<M>>::Driver: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
+		T: Emit + 'static,
+		T::Output: Row,
+		for<'a> &'a T::GroupKey: IntoEncodedKey,
+		RowDriver<T>: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
 	{
-		self.register_mounted::<<T as WindowDriver<M>>::Driver>()
+		self.register_mounted::<RowDriver<T>>()
+	}
+
+	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	pub fn register_carry_operator<T>(self) -> Self
+	where
+		T: CarryEmit + 'static,
+		T::Output: Row,
+		for<'a> &'a T::GroupKey: IntoEncodedKey,
+		CarryDriver<T>: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
+	{
+		self.register_mounted::<CarryDriver<T>>()
+	}
+
+	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	pub fn register_top_k_operator<T>(self) -> Self
+	where
+		T: Emit + 'static,
+		T::Kinds: RollingKinds,
+		T::Output: OutputRows + IntoIterator<Item = (TopKey<T>, TopRow<T>)>,
+		for<'a> &'a T::GroupKey: IntoEncodedKey,
+		for<'a> &'a TopKey<T>: IntoEncodedKey,
+		TopKDriver<T>: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
+	{
+		self.register_mounted::<TopKDriver<T>>()
 	}
 
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]

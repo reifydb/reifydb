@@ -145,8 +145,8 @@ fn tumbling_time(size: i64, drop_span: Option<i64>, immutable: Option<i64>) -> A
 	}
 }
 
-fn time_driver(with: &ApplyWith) -> PlainDriver<TimeProbe> {
-	PlainDriver::<TimeProbe>::create(OperatorId(1), &params(), with).unwrap()
+fn time_driver(with: &ApplyWith) -> RowDriver<TimeProbe> {
+	RowDriver::<TimeProbe>::create(OperatorId(1), &params(), with).unwrap()
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn a_slot_sized_driver_takes_its_span_and_immutable_from_the_slots() {
 		forget: None,
 	};
 
-	let driver = PlainDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
+	let driver = RowDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
 
 	assert_eq!(driver.members[0].settings.size, Some(SlotSpan::of(10)));
 	assert_eq!(driver.members[0].settings.drop, SlotSpan::of(4));
@@ -215,7 +215,7 @@ fn a_plain_driver_refuses_a_forget() {
 		..tumbling_time(60, Some(20), None)
 	};
 
-	let Err(err) = PlainDriver::<TimeProbe>::create(OperatorId(1), &params(), &with) else {
+	let Err(err) = RowDriver::<TimeProbe>::create(OperatorId(1), &params(), &with) else {
 		panic!("a plain driver must refuse a forget");
 	};
 
@@ -236,7 +236,7 @@ fn a_slot_sized_sliding_window_slides_by_slots() {
 		forget: None,
 	};
 
-	let driver = PlainDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
+	let driver = RowDriver::<SlotProbe>::create(OperatorId(1), &params(), &with).unwrap();
 	let slide = driver.members[0].settings.slide.expect("a sliding view keeps its slide");
 
 	assert_eq!(driver.members[0].settings.slide, Some(SlotSpan::of(4)));
@@ -263,14 +263,14 @@ fn create_refuses_a_window_that_is_not_tumbling() {
 		forget: None,
 	};
 
-	assert!(PlainDriver::<TimeProbe>::create(OperatorId(1), &params(), &rolling).is_err());
-	assert!(PlainDriver::<TimeProbe>::create(OperatorId(1), &params(), &ApplyWith::default()).is_err());
+	assert!(RowDriver::<TimeProbe>::create(OperatorId(1), &params(), &rolling).is_err());
+	assert!(RowDriver::<TimeProbe>::create(OperatorId(1), &params(), &ApplyWith::default()).is_err());
 }
 
 #[test]
 fn a_plain_operator_with_no_rolling_kinds_publishes_tumbling_sliding_and_session() {
 	assert_eq!(
-		<PlainDriver<TimeProbe> as MountedOperator>::WINDOW,
+		<RowDriver<TimeProbe> as MountedOperator>::WINDOW,
 		WindowRequirements {
 			takes_window: true,
 			kinds: &["tumbling", "sliding", "session"],
@@ -282,13 +282,13 @@ fn a_plain_operator_with_no_rolling_kinds_publishes_tumbling_sliding_and_session
 
 #[test]
 fn a_slot_coordinate_plain_operator_does_not_publish_session() {
-	assert_eq!(<PlainDriver<SlotProbe> as MountedOperator>::WINDOW.kinds, &["tumbling", "sliding"]);
+	assert_eq!(<RowDriver<SlotProbe> as MountedOperator>::WINDOW.kinds, &["tumbling", "sliding"]);
 }
 
 #[test]
 fn a_slot_coordinate_operator_publishes_slots_and_a_time_one_publishes_time() {
-	assert_eq!(<PlainDriver<SlotProbe> as MountedOperator>::WINDOW.domain, WindowSizeDomain::Slots);
-	assert_eq!(<PlainDriver<TimeProbe> as MountedOperator>::WINDOW.domain, WindowSizeDomain::Time);
+	assert_eq!(<RowDriver<SlotProbe> as MountedOperator>::WINDOW.domain, WindowSizeDomain::Slots);
+	assert_eq!(<RowDriver<TimeProbe> as MountedOperator>::WINDOW.domain, WindowSizeDomain::Time);
 }
 
 struct SpanProbe {
@@ -499,7 +499,7 @@ fn an_invertible_rolling_operator_runs_on_a_running_total() {
 		drop: None,
 		forget: None,
 	};
-	let driver = PlainDriver::<TallyProbe>::create(OperatorId(1), &params(), &with).unwrap();
+	let driver = RowDriver::<TallyProbe>::create(OperatorId(1), &params(), &with).unwrap();
 
 	assert_eq!(
 		driver.members[0].rolling.as_ref().map(|mode| mode.engine.fold()),

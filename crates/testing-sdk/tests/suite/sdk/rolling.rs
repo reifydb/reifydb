@@ -23,7 +23,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{AllKinds, Emit, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 	row,
@@ -255,7 +255,7 @@ fn sealed_with() -> ApplyWith {
 
 #[test]
 fn single_insert_emits_insert() {
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -273,7 +273,7 @@ fn single_insert_emits_insert() {
 #[test]
 fn multiple_events_accumulate_within_one_window() {
 	// Two rows sharing a window coordinate must accumulate, not overwrite each other.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -293,7 +293,7 @@ fn multiple_events_accumulate_within_one_window() {
 #[test]
 fn partial_remove_within_window_keeps_window_alive() {
 	// Removing one of two events inside a window must leave the window standing, not drop it.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -313,7 +313,7 @@ fn partial_remove_within_window_keeps_window_alive() {
 
 #[test]
 fn update_within_window_applies_post_minus_pre() {
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -331,7 +331,7 @@ fn update_within_window_applies_post_minus_pre() {
 
 #[test]
 fn buffer_fills_then_evicts_oldest_window() {
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -353,7 +353,7 @@ fn buffer_fills_then_evicts_oldest_window() {
 #[test]
 fn late_window_event_accepted_while_drop_is_open() {
 	// while the drop window has not elapsed, a late event must still merge into its older coordinate
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -367,7 +367,7 @@ fn late_window_event_accepted_while_drop_is_open() {
 fn remove_clears_buffer_emits_remove() {
 	// Emptying the buffer has to withdraw the previously emitted row; leaking a ghost row is
 	// what breaks reorg retraction.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -383,7 +383,7 @@ fn remove_clears_buffer_emits_remove() {
 
 #[test]
 fn multiple_groups_isolate_buffers() {
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -484,7 +484,7 @@ impl Emit for SealedRollingSum {
 fn a_stopped_feed_still_drains_group_meta_on_the_seal_timer() {
 	// A group that stops reporting must still be forgotten, or a high-cardinality group key
 	// grows without bound; nothing moves here after the initial batch except the flow watermark.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SealedRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
 		.build()
@@ -511,7 +511,7 @@ fn a_stopped_feed_still_drains_group_meta_on_the_seal_timer() {
 #[test]
 fn a_rolling_time_window_arms_a_seal_timer() {
 	// a driver with a required window must always arm a seal timer
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(window_with())
 		.build()
@@ -524,9 +524,8 @@ fn a_rolling_time_window_arms_a_seal_timer() {
 #[test]
 fn create_without_a_window_reports_flow_065() {
 	// require_window must refuse a missing window before any row reaches the aggregator
-	let Err(err) = InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new()
-		.with(ApplyWith::default())
-		.build()
+	let Err(err) =
+		InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new().with(ApplyWith::default()).build()
 	else {
 		panic!("create must refuse a missing window");
 	};
@@ -538,7 +537,7 @@ fn a_plain_operator_with_all_kinds_publishes_tumbling_sliding_session_and_rollin
 	// an AllKinds operator that hid sliding or rolling would have those views refused at create
 	// a rolling kind must declare its pane, otherwise create builds a view the constructor then refuses
 	assert_eq!(
-		<PlainDriver<TestRollingSum> as MountedOperator>::WINDOW,
+		<RowDriver<TestRollingSum> as MountedOperator>::WINDOW,
 		WindowRequirements {
 			takes_window: true,
 			kinds: &["tumbling", "sliding", "session", "rolling"],
@@ -642,7 +641,7 @@ fn carried_with() -> ApplyWith {
 #[test]
 fn an_emptied_carried_window_updates_to_the_carried_row_and_the_next_event_updates_it() {
 	// a remove here would drop a quiet pool from the view and the next event would insert it under a new number.
-	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<CarriedRollingSum>>::new()
+	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<CarriedRollingSum>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(carried_with())
 		.build()
@@ -682,8 +681,7 @@ fn an_emptied_carried_window_updates_to_the_carried_row_and_the_next_event_updat
 #[test]
 fn a_carry_on_an_operator_without_a_carried_row_is_refused_with_flow_096() {
 	// an operator that cannot carry would fall back to removing rows the view author asked to keep.
-	let Err(err) =
-		InProcessOperatorHarnessBuilder::<PlainDriver<TestRollingSum>>::new().with(carried_with()).build()
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<TestRollingSum>>::new().with(carried_with()).build()
 	else {
 		panic!("create must refuse a carry the operator cannot honour");
 	};

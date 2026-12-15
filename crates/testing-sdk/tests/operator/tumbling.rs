@@ -9,7 +9,7 @@ use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
-use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
+use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_chaos::operator::scenario::{Scenario, SupportedOps};
 use reifydb_testing_sdk::chaos::{
 	ChaosHarness,
@@ -48,7 +48,7 @@ fn size_sampler(none_values: bool) -> ColumnSampler {
 }
 
 fn run_volume(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
-	ChaosHarness::<PlainDriver<VolumeTumbling>>::builder()
+	ChaosHarness::<RowDriver<VolumeTumbling>>::builder()
 		.with_input_shape(common::tumbling_shape(none_values))
 		.with_output_shape(common::volume_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
@@ -75,7 +75,7 @@ fn run_volume(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome 
 }
 
 fn run_min(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
-	ChaosHarness::<PlainDriver<MinTumbling>>::builder()
+	ChaosHarness::<RowDriver<MinTumbling>>::builder()
 		.with_input_shape(common::tumbling_shape(none_values))
 		.with_output_shape(common::minimum_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
@@ -102,7 +102,7 @@ fn run_ohlcv(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	} else {
 		samplers::f64_range(10.0..500.0)
 	};
-	ChaosHarness::<PlainDriver<OhlcvImmutableTumbling>>::builder()
+	ChaosHarness::<RowDriver<OhlcvImmutableTumbling>>::builder()
 		.with_input_shape(common::ohlcv_shape(none_values))
 		.with_output_shape(common::ohlcv_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)

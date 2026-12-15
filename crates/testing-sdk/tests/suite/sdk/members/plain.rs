@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_sdk::flow::operator::windowed::{carry::CarryDriver, plain::PlainDriver};
+use reifydb_sdk::flow::operator::windowed::{carry::CarryDriver, row::RowDriver};
 use reifydb_testing_sdk::builders::TestChangeBuilder;
 use reifydb_value::{factory::time::millis, value::diff_type::DiffType};
 
@@ -92,7 +92,7 @@ fn check_window_runs_once_per_member_and_one_refusal_fails_the_create() {
 	let _mounted = probe(702, group_with(OPEN));
 	let refused = members_with(vec![tumbling(SIZES[0]), tumbling(SIZES[1]), tumbling(REFUSED_SIZE)], OPEN);
 
-	let Err(err) = mounted::<PlainDriver<Probe>>(703, refused, input_fields()) else {
+	let Err(err) = mounted::<RowDriver<Probe>>(703, refused, input_fields()) else {
 		panic!("create must fail when one member's window is refused");
 	};
 
@@ -112,7 +112,7 @@ fn a_member_list_with_a_rolling_member_is_refused_at_create() {
 	};
 	let with = members_with(vec![tumbling(SIZES[0]), rolling], OPEN);
 
-	let Err(plain) = mounted::<PlainDriver<Probe>>(704, with.clone(), input_fields()) else {
+	let Err(plain) = mounted::<RowDriver<Probe>>(704, with.clone(), input_fields()) else {
 		panic!("a plain driver must refuse a rolling member");
 	};
 	let Err(carry) = mounted::<CarryDriver<CarryProbe>>(705, with, input_fields()) else {
@@ -128,7 +128,7 @@ fn an_empty_member_list_is_refused_at_create() {
 	// Fails when an empty list mounts: the driver would hold no engine and feed no child.
 	let with = members_with(Vec::new(), OPEN);
 
-	let Err(plain) = mounted::<PlainDriver<Probe>>(706, with.clone(), input_fields()) else {
+	let Err(plain) = mounted::<RowDriver<Probe>>(706, with.clone(), input_fields()) else {
 		panic!("a plain driver must refuse an empty member list");
 	};
 	let Err(carry) = mounted::<CarryDriver<CarryProbe>>(707, with, input_fields()) else {

@@ -24,9 +24,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Managed, Nostate, Unmanaged, Windowed},
 		view::{ChangeView, ColumnsView},
-		windowed::operator::{
-			AllKinds, CarryEmit, CarryMarker, Emit, NoRolling, PlainMarker, TopKMarker, WindowedOperator,
-		},
+		windowed::operator::{AllKinds, CarryEmit, Emit, NoRolling, WindowedOperator},
 	},
 	row,
 };
@@ -475,10 +473,10 @@ fn windowed_memory() -> TestDb {
 			f.register_nostate_operator::<NostateProbe>()
 				.register_managed_operator::<ManagedProbe>()
 				.register_unmanaged_operator::<UnmanagedProbe>()
-				.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
-				.register_windowed_operator::<SlotWindowProbe, PlainMarker>()
-				.register_windowed_operator::<RollingProbe, PlainMarker>()
-				.register_windowed_operator::<TopKProbe, TopKMarker>()
+				.register_windowed_operator::<TimeWindowProbe>()
+				.register_windowed_operator::<SlotWindowProbe>()
+				.register_windowed_operator::<RollingProbe>()
+				.register_top_k_operator::<TopKProbe>()
 		})
 	})
 }
@@ -836,9 +834,9 @@ impl CarryEmit for CarryProbe {
 fn forget_memory() -> TestDb {
 	TestDb::builder().real_clock().memory(|builder| {
 		builder.with_flow(|f| {
-			f.register_windowed_operator::<TimeWindowProbe, PlainMarker>()
-				.register_windowed_operator::<RefusingWindowProbe, PlainMarker>()
-				.register_windowed_operator::<CarryProbe, CarryMarker>()
+			f.register_windowed_operator::<TimeWindowProbe>()
+				.register_windowed_operator::<RefusingWindowProbe>()
+				.register_carry_operator::<CarryProbe>()
 		})
 	})
 }
@@ -933,9 +931,9 @@ impl CarryEmit for SlotCarryProbe {
 fn closing_memory() -> TestDb {
 	TestDb::builder().real_clock().memory(|builder| {
 		builder.with_flow(|f| {
-			f.register_windowed_operator::<CarryProbe, CarryMarker>()
-				.register_windowed_operator::<SlotCarryProbe, CarryMarker>()
-				.register_windowed_operator::<SlotWindowProbe, PlainMarker>()
+			f.register_carry_operator::<CarryProbe>()
+				.register_carry_operator::<SlotCarryProbe>()
+				.register_windowed_operator::<SlotWindowProbe>()
 		})
 	})
 }

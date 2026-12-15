@@ -9,7 +9,7 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
-use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
+use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_chaos::operator::scenario::{Scenario, SupportedOps};
 use reifydb_testing_sdk::chaos::{
 	ChaosHarness,
@@ -63,7 +63,7 @@ fn value_sampler(none_values: bool) -> ColumnSampler {
 }
 
 fn run(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
-	ChaosHarness::<PlainDriver<RollingSum>>::builder()
+	ChaosHarness::<RowDriver<RollingSum>>::builder()
 		.with_input_shape(common::rolling_shape(none_values))
 		.with_output_shape(common::rolling_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
@@ -85,7 +85,7 @@ fn run(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 }
 
 fn run_forgetting(seed: u64) -> ChaosOutcome {
-	ChaosHarness::<PlainDriver<RollingSum>>::builder()
+	ChaosHarness::<RowDriver<RollingSum>>::builder()
 		.with_input_shape(common::rolling_shape(false))
 		.with_output_shape(common::rolling_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)

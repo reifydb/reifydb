@@ -152,7 +152,7 @@ fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
 	TestDb::builder()
 		.real_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling, _>()))
+		.memory(|builder| builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling>()))
 }
 
 fn guest_operator(db: &TestDb) -> u64 {

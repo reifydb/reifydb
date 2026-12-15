@@ -17,7 +17,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 	row,
@@ -99,8 +99,8 @@ fn tumbling(size: i64) -> ApplyWith {
 	}
 }
 
-fn create(size: i64) -> Result<PlainDriver<PickyWindow>, SdkError> {
-	PlainDriver::<PickyWindow>::create(
+fn create(size: i64) -> Result<RowDriver<PickyWindow>, SdkError> {
+	RowDriver::<PickyWindow>::create(
 		OperatorId(1),
 		&ExtensionParams::new("picky_window", Default::default()),
 		&tumbling(size),

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use reifydb_core::interface::change::Change;
-use reifydb_sdk::flow::operator::windowed::plain::PlainDriver;
+use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarness};
 use reifydb_value::value::{datetime::DateTime, diff_type::DiffType};
 
@@ -17,7 +17,7 @@ use crate::sdk::{
 
 const DROP: u64 = 2_000;
 
-type InProcessProbe = InProcessOperatorHarness<PlainDriver<Probe>>;
+type InProcessProbe = InProcessOperatorHarness<RowDriver<Probe>>;
 
 enum Step {
 	Apply(Change),

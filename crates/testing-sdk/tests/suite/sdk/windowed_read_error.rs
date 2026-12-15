@@ -28,7 +28,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 		},
 	},
 	row,
@@ -190,7 +190,7 @@ fn float_size_row() -> CoreRow {
 fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {
 	// Skipping would drop the row from every window and emit plausible totals built on missing data.
 	if env::var(CHILD_ENV).is_ok() {
-		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<ReadsSizeAsInt>>::new()
+		let mut h = InProcessOperatorHarnessBuilder::<RowDriver<ReadsSizeAsInt>>::new()
 			.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 			.with(ApplyWith {
 				windows: Windows::Single(

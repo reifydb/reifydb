@@ -22,7 +22,7 @@ use reifydb_sdk::{
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{AllKinds, Emit, WindowedOperator},
-			plain::PlainDriver,
+			row::RowDriver,
 			top_k::TopKDriver,
 		},
 	},
@@ -272,8 +272,7 @@ fn tumbling_with() -> ApplyWith {
 #[test]
 fn a_plain_rolling_window_over_entry_map_partials_reports_flow_092() {
 	// entry map partials keep every sample, so create must refuse them before any group leaks
-	let Err(err) =
-		InProcessOperatorHarnessBuilder::<PlainDriver<EntryMapPlain>>::new().with(rolling_with()).build()
+	let Err(err) = InProcessOperatorHarnessBuilder::<RowDriver<EntryMapPlain>>::new().with(rolling_with()).build()
 	else {
 		panic!("create must refuse a rolling window whose partials never compact");
 	};
@@ -293,7 +292,7 @@ fn a_top_k_rolling_window_over_entry_map_partials_reports_flow_092() {
 #[test]
 fn a_tumbling_window_over_entry_map_partials_is_accepted() {
 	// a tumbling window never merges partials, so the rolling refusal must never reach it
-	InProcessOperatorHarnessBuilder::<PlainDriver<EntryMapPlain>>::new()
+	InProcessOperatorHarnessBuilder::<RowDriver<EntryMapPlain>>::new()
 		.with(tumbling_with())
 		.build()
 		.expect("a tumbling window over entry map partials must be accepted");

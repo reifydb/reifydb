@@ -45,9 +45,9 @@ use crate::{
 			hooks::SdkHooks,
 			member::Scope,
 			operator::{Contribution, Contributions, Emit, KindSet},
-			plain::{PlainDriver, PlainMember, RollingInput, RollingMode, SealSpan},
 			publish::Emitted,
 			rolling_engine,
+			row::{PlainMember, RollingInput, RollingMode, RowDriver, SealSpan},
 			rows::{ExtractedDiffs, SdkRows},
 			window_engine_config,
 		},
@@ -243,7 +243,7 @@ where
 		} = self;
 		let fired = fired_at(&timer);
 		scope.store(ctx, |store| match (timer.kind, rolling, *sessions, runner) {
-			(TimerKind::Seal, Some(mode), _, _) => PlainDriver::run_rolling(
+			(TimerKind::Seal, Some(mode), _, _) => RowDriver::run_rolling(
 				aggregator,
 				mode,
 				settings,
@@ -372,7 +372,7 @@ where
 			return Ok(None);
 		}
 		scope.store(ctx, |store| {
-			PlainDriver::run_rolling(aggregator, mode, settings, store, RollingInput::Batch(routed))
+			RowDriver::run_rolling(aggregator, mode, settings, store, RollingInput::Batch(routed))
 		})
 		.map(Some)
 	}
