@@ -116,7 +116,7 @@ fn dropping_the_view_removes_the_queue_and_its_scheduling_state() {
 		&system_ctx(),
 		&single,
 		queue,
-		Partition(5),
+		Partition::from_encoded(&[5]),
 		&[QueueAdmission {
 			row: RowNumber(1),
 			key_hash: None,
@@ -221,7 +221,8 @@ fn write_item(t: &TestEngine, queue: &Queue, row: u64, track: bool) -> EncodedBy
 			EncodedQueueRow::view(&bytes),
 			&partition_by_indices(queue),
 			ordered_by_index(queue).unwrap(),
-		);
+		)
+		.unwrap();
 		admin.insert_queue(
 			queue,
 			&[QueueInsertRow {
@@ -256,7 +257,7 @@ fn a_slice_admitted_while_the_drop_is_still_open_is_swept_by_the_drop_commit() {
 		&system_ctx(),
 		&single,
 		queue.id,
-		Partition(5),
+		Partition::from_encoded(&[5]),
 		&[QueueAdmission {
 			row: RowNumber(1),
 			key_hash: None,
@@ -300,7 +301,8 @@ fn hydration_admits_view_items_where_the_sink_would_have_placed_them() {
 		EncodedQueueRow::view(&bytes),
 		&partition_by_indices(&queue),
 		ordered_by_index(&queue).unwrap(),
-	);
+	)
+	.unwrap();
 	let counters = queue_partition_counters(&system_ctx(), &single, queue.id).unwrap();
 	assert_eq!(counters.len(), 1);
 	assert_eq!(counters[0].0, placement.partition);

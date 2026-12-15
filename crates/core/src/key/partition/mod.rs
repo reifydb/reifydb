@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::key::encoded::EncodedKey;
+use std::borrow::Cow;
+
+use reifydb_codec::key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer};
 use reifydb_macro::KeyCodec;
 use reifydb_value::value::partition::Partition;
 
@@ -9,9 +11,10 @@ use super::KeyTag;
 use crate::{
 	interface::catalog::object::ObjectId,
 	key::{
-		any::field::{Field, KeyFields, Width},
-		bound::{TaggedKeyBound, TaggedKeyBoundRange, object_fields},
+		any::field::{Field, KeyFields, RawEncoding, Width},
+		bound::{OwnedField, TaggedKeyBound, TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		row::sorted::{SORT_RUN_END, SORT_RUN_MARKER, SORT_RUN_ZERO, encode_sort_run, read_sort_run_bytes},
 	},
 };
 
@@ -41,6 +44,59 @@ impl PartitionKey {
 			TaggedKeyBound::prefix(Self::TAG, object_fields(object.prev())),
 		)
 	}
+}
+
+pub(crate) fn extend_partition(serializer: &mut KeySerializer, partition: &Partition) {
+	encode_sort_run(partition.as_bytes(), serializer);
+}
+
+pub(crate) fn read_partition(de: &mut KeyDeserializer) -> Option<Partition> {
+	read_sort_run_bytes(de).map(|bytes| Partition::from_encoded(&bytes))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PartitionEdge<'a> {
+	Exact {
+		partition: Vec<u8>,
+		rest: &'a [u8],
+	},
+	StartOf(Vec<u8>),
+}
+
+pub fn partition_edge(bytes: &[u8]) -> PartitionEdge<'_> {
+	let mut partition = Vec::new();
+	let mut at = 0;
+	loop {
+		let Some(&byte) = bytes.get(at) else {
+			return PartitionEdge::StartOf(partition);
+		};
+		if byte != SORT_RUN_MARKER {
+			partition.push(byte);
+			at += 1;
+			continue;
+		}
+		match bytes.get(at + 1) {
+			None => return PartitionEdge::StartOf(partition),
+			Some(&SORT_RUN_END) => {
+				return PartitionEdge::Exact {
+					partition,
+					rest: &bytes[at + 2..],
+				};
+			}
+			Some(&SORT_RUN_ZERO) => {
+				partition.push(0x00);
+				at += 2;
+			}
+			Some(_) => {
+				partition.push(0x00);
+				return PartitionEdge::StartOf(partition);
+			}
+		}
+	}
+}
+
+pub fn partition_field(partition: &Partition) -> OwnedField {
+	Field::RawAsc(RawEncoding::SortRun, Cow::Owned(partition.as_bytes().to_vec()))
 }
 
 #[cfg(test)]

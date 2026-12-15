@@ -13,10 +13,7 @@ use reifydb_core::{
 };
 use reifydb_value::{util::cowvec::CowVec, value::datetime::DateTime};
 
-use crate::tier::persistent::sqlite::{
-	schema::{partition_half_to_sql, row_to_sql},
-	series_key::SqliteColumns,
-};
+use crate::tier::persistent::sqlite::{schema::row_to_sql, series_key::SqliteColumns};
 
 pub(crate) fn expiry_stamp(table: EntryKind, value: Option<&CowVec<u8>>) -> Option<DateTime> {
 	match (table, value) {
@@ -75,8 +72,8 @@ pub(crate) fn bound_shape_of<T>(b: &Bound<T>) -> Bound<()> {
 	}
 }
 
-pub(crate) fn partitioned_triple(key: &StoragePartitionedRowKey) -> (i64, i64, i64) {
-	(partition_half_to_sql(key.partition_hi()), partition_half_to_sql(key.partition_lo()), row_to_sql(key.row().0))
+pub(crate) fn partitioned_pair(key: &StoragePartitionedRowKey) -> (Vec<u8>, i64) {
+	(key.partition.0.as_bytes().to_vec(), row_to_sql(key.row().0))
 }
 
 pub(crate) fn series_triple(key: &StorageSeriesKey) -> (i64, i64, i64) {
@@ -84,9 +81,9 @@ pub(crate) fn series_triple(key: &StorageSeriesKey) -> (i64, i64, i64) {
 	(columns.variant_tag, columns.key, columns.sequence)
 }
 
-pub(crate) fn partitioned_series_columns(key: &StoragePartitionedSeriesKey) -> (i64, i64, i64, i64, i64) {
-	let columns = key.to_sql_columns();
-	(columns.partition_hi, columns.partition_lo, columns.variant_tag, columns.key, columns.sequence)
+pub(crate) fn partitioned_series_columns(key: &StoragePartitionedSeriesKey) -> (Vec<u8>, i64, i64, i64) {
+	let columns = key.clone().to_sql_columns();
+	(columns.partition, columns.variant_tag, columns.key, columns.sequence)
 }
 
 pub(crate) fn bound_value_ref<T>(b: &Bound<T>) -> Option<&T> {
@@ -96,7 +93,7 @@ pub(crate) fn bound_value_ref<T>(b: &Bound<T>) -> Option<&T> {
 	}
 }
 
-pub(crate) fn bound_value<T: Copy>(b: Bound<T>) -> Option<T> {
+pub(crate) fn bound_value<T>(b: Bound<T>) -> Option<T> {
 	match b {
 		Bound::Included(v) | Bound::Excluded(v) => Some(v),
 		Bound::Unbounded => None,

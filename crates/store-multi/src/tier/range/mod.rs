@@ -72,7 +72,7 @@ pub type ServedChunk = reifydb_store::coverage::cursor::ServedChunk<RangeBatch>;
 #[derive(Clone, Copy, Debug)]
 pub struct MultiDomain;
 
-pub trait NarrowLayout: DenseKey + Copy {
+pub trait NarrowLayout: DenseKey {
 	type Wide;
 
 	fn kind(storage: StorageId) -> EntryKind;

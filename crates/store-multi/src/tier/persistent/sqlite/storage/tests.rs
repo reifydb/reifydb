@@ -452,7 +452,13 @@ fn partitioned_series_table() -> EntryKind {
 }
 
 fn partitioned_series_key(partition: u128, key: u64, sequence: u64) -> EncodedKey {
-	PartitionedSeriesRowKey::encoded(series_storage(), Partition(partition), None, key, sequence)
+	PartitionedSeriesRowKey::encoded(
+		series_storage(),
+		Partition::from_encoded(&partition.to_be_bytes()),
+		None,
+		key,
+		sequence,
+	)
 }
 
 fn resolved_schema(s: &SqlitePersistentStorage, kind: EntryKind) -> SqliteSchema {
@@ -707,7 +713,11 @@ fn a_fresh_partitioned_series_table_is_created_narrow_and_keeps_its_partitions_a
 	let one = scan_forward(
 		&s,
 		t,
-		&PartitionedSeriesRowKeyRange::partition_range(series_storage(), Partition(1)).encode(),
+		&PartitionedSeriesRowKeyRange::partition_range(
+			series_storage(),
+			Partition::from_encoded(&1u128.to_be_bytes()),
+		)
+		.encode(),
 	);
 	assert_eq!(
 		one,
@@ -1013,11 +1023,19 @@ fn partitioned_table() -> EntryKind {
 }
 
 fn partitioned_key(partition: u128, n: u64) -> EncodedKey {
-	PartitionedRowKey::encoded(StorageId::Table(TableId(2)), Partition(partition), RowNumber(n))
+	PartitionedRowKey::encoded(
+		StorageId::Table(TableId(2)),
+		Partition::from_encoded(&partition.to_be_bytes()),
+		RowNumber(n),
+	)
 }
 
 fn partitioned_cursor(partition: u128, n: u64) -> TaggedKey {
-	TaggedKey::from(PartitionedRowKey::new(StorageId::Table(TableId(2)), Partition(partition), RowNumber(n)))
+	TaggedKey::from(PartitionedRowKey::new(
+		StorageId::Table(TableId(2)),
+		Partition::from_encoded(&partition.to_be_bytes()),
+		RowNumber(n),
+	))
 }
 
 #[test]
@@ -1091,7 +1109,7 @@ fn partitioned_schema_scan_range_mixes_a_full_cursor_bound_with_a_prefix_only_en
 	.unwrap();
 
 	let range =
-		PartitionedRowKey::scan_range(StorageId::Table(TableId(2)), Some(&partitioned_cursor(2, 1))).encode();
+		PartitionedRowKey::scan_range(StorageId::Table(TableId(2)), Some(&partitioned_cursor(1, 2))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Excluded(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an excluded cursor start and an excluded prefix-only end, got {other:?}"),
@@ -1171,7 +1189,7 @@ fn partitioned_expired_keys_resume_breaks_a_shared_stamp_tie_in_encoded_key_orde
 			break;
 		};
 		let decoded = PartitionedRowKey::decode(&k).unwrap();
-		seen.push((decoded.partition.0, decoded.row.0));
+		seen.push((u128::from_be_bytes(decoded.partition.as_bytes().try_into().unwrap()), decoded.row.0));
 		cursor = Some((a, k));
 	}
 
@@ -1180,7 +1198,7 @@ fn partitioned_expired_keys_resume_breaks_a_shared_stamp_tie_in_encoded_key_orde
 		"threading the cursor must walk every candidate once, oldest stamp first and ties broken \
 		 exactly as the encoded keys sort"
 	);
-	assert_eq!(seen[0], (high, 1), "the larger partition encodes lower, so it must lead the tie, not trail it");
+	assert_eq!(seen[0], (low, 2), "partition bytes sort ascending, so the smaller partition must lead the tie");
 }
 
 #[test]
@@ -1312,7 +1330,10 @@ fn paginate_partitioned(
 		.unwrap();
 		for entry in &batch.entries {
 			let decoded = PartitionedRowKey::decode(&entry.key).unwrap();
-			out.push((decoded.partition.0, decoded.row.0));
+			out.push((
+				u128::from_be_bytes(decoded.partition.as_bytes().try_into().unwrap()),
+				decoded.row.0,
+			));
 		}
 		if cursor.is_exhausted() {
 			return out;
@@ -1446,7 +1467,11 @@ fn every_range_shape_runs_its_cached_statement_without_preparing_it_again() {
 	.unwrap();
 
 	let partitioned_scan = PartitionedRowKey::full_scan(StorageId::Table(TableId(2))).encode();
-	let one_partition = PartitionedRowKey::partition_range(StorageId::Table(TableId(2)), Partition(1)).encode();
+	let one_partition = PartitionedRowKey::partition_range(
+		StorageId::Table(TableId(2)),
+		Partition::from_encoded(&1u128.to_be_bytes()),
+	)
+	.encode();
 	let scans = [
 		(table(), RowKey::full_scan(StorageId::Table(TableId(1))).encode(), 6),
 		(partitioned_table(), partitioned_scan, 6),
@@ -1556,10 +1581,16 @@ fn a_reverse_resume_read_of_one_partition_does_not_walk_the_other_partitions() {
 	s.set(CommitVersion(1), HashMap::from([(t, keys.iter().map(|k| (k.clone(), Some(row(b"v")))).collect())]))
 		.unwrap();
 
-	let plain = PartitionedRowKey::partition_range(storage, Partition(1000)).encode();
-	let resume = TaggedKey::from(PartitionedRowKey::new(storage, Partition(1000), RowNumber(999)));
-	let resumed =
-		PartitionedRowKey::partition_range(storage, Partition(1000)).resume_before(Some(&resume)).encode();
+	let plain =
+		PartitionedRowKey::partition_range(storage, Partition::from_encoded(&u128::to_be_bytes(1000))).encode();
+	let resume = TaggedKey::from(PartitionedRowKey::new(
+		storage,
+		Partition::from_encoded(&u128::to_be_bytes(1000)),
+		RowNumber(999),
+	));
+	let resumed = PartitionedRowKey::partition_range(storage, Partition::from_encoded(&u128::to_be_bytes(1000)))
+		.resume_before(Some(&resume))
+		.encode();
 
 	let (plain_rows, plain_steps) = reverse_read_cost(&s, t, &plain);
 	let (resumed_rows, resumed_steps) = reverse_read_cost(&s, t, &resumed);

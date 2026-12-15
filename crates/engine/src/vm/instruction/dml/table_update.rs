@@ -242,7 +242,7 @@ fn run_table_update(
 	let row_keys: Vec<TaggedKey> = row_numbers
 		.iter()
 		.zip(&sidecar_partitions)
-		.map(|(&row_number, &partition)| row_key_from_partition(target.table.id, partition, row_number))
+		.map(|(&row_number, partition)| row_key_from_partition(target.table.id, partition.clone(), row_number))
 		.collect();
 	let old_rows: Vec<EncodedBytes> =
 		txn.get(&row_keys)?.into_iter().map(|row| row.expect("bytes must exist for update").bytes).collect();
@@ -279,7 +279,7 @@ fn run_table_update(
 	intern_dictionary_columns(&exec.services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
 	let now = exec.services.runtime_context.clock.now();
 	let times = RowTime::new(&target.table.name, &target.table.time, shape);
-	let new_partitions = row_partitions(&target.table.columns, &target.table.partition_by, cast.rows()).rows;
+	let new_partitions = row_partitions(&target.table.columns, &target.table.partition_by, cast.rows())?.rows;
 
 	let pk_def = primary_key::get_primary_key(&exec.services.catalog, txn, target.table)?;
 	let mut encoder: Option<PrimaryKeyEncoder> = None;
@@ -290,10 +290,10 @@ fn run_table_update(
 	for (row_idx, &row_number) in row_numbers.iter().enumerate() {
 		let mut row = shape.allocate_table();
 		cast.write(shape, row_idx, &mut row);
-		let partition = sidecar_partitions[row_idx];
+		let partition = sidecar_partitions[row_idx].clone();
 
-		if let Some(old) = partition {
-			if new_partitions[row_idx] != old {
+		if let Some(old) = &partition {
+			if new_partitions[row_idx] != *old {
 				return Err(PartitionError::ImmutablePartitionColumn {
 					object: ObjectId::Table(target.table.id),
 				}

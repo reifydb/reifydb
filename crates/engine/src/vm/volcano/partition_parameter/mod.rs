@@ -4,7 +4,10 @@
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{expression::reference::VariableExpression, interface::catalog::object::ObjectId, internal_error};
+use reifydb_core::{
+	expression::reference::VariableExpression, interface::catalog::object::ObjectId, internal_error,
+	partition::partition_of_exact_values,
+};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::child_plans;
 use reifydb_rql::{
@@ -87,7 +90,7 @@ impl PartitionCollector<'_> {
 	fn record_table(&mut self, node: &TableScanNode, parameter: Option<ScanPartitions>) {
 		self.recorded.record(
 			ObjectId::Table(node.source.def().id),
-			parameter.or(node.partition.map(ScanPartitions::One)).unwrap_or(ScanPartitions::All),
+			parameter.or(node.partition.clone().map(ScanPartitions::One)).unwrap_or(ScanPartitions::All),
 		);
 	}
 
@@ -96,7 +99,7 @@ impl PartitionCollector<'_> {
 			ObjectId::View(node.source.def().id()),
 			match parameter {
 				Some(ScanPartitions::Many(_)) | None => {
-					node.partition.map_or(ScanPartitions::All, ScanPartitions::One)
+					node.partition.clone().map_or(ScanPartitions::All, ScanPartitions::One)
 				}
 				Some(chosen) => chosen,
 			},
@@ -163,7 +166,7 @@ pub(crate) fn choose_partition(
 	if unknown {
 		return Ok(ScanPartitions::All);
 	}
-	Ok(ScanPartitions::One(Partition::of(&values)))
+	Ok(ScanPartitions::One(partition_of_exact_values(&values)?))
 }
 
 pub(crate) fn choose_partitions(
@@ -208,8 +211,9 @@ fn choose_found(found: Vec<Option<Value>>) -> Result<Option<ScanPartitions>, Val
 }
 
 fn choose_many(values: Vec<Value>) -> Result<Option<ScanPartitions>, ValueError> {
-	let mut partitions: Vec<Partition> = values.iter().map(|value| Partition::of(from_ref(value))).collect();
-	partitions.sort_unstable_by(|a, b| b.cmp(a));
+	let mut partitions: Vec<Partition> =
+		values.iter().map(|value| partition_of_exact_values(from_ref(value))).collect::<Result<_, _>>()?;
+	partitions.sort_unstable();
 	partitions.dedup();
 	Ok(Some(ScanPartitions::Many(partitions)))
 }

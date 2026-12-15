@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_codec::{
 	key::serializer::KeySerializer,
@@ -23,7 +26,7 @@ use reifydb_core::{
 		policy::{DataOp, PolicyTargetType},
 	},
 	internal_error,
-	partition::{QueuePlacement, partition_value},
+	partition::{QueuePlacement, ordered_key_hash},
 	value::key::extend_stored_key,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -277,9 +280,9 @@ impl QueueInput<'_> {
 		cast: &CastRows,
 	) -> Result<Vec<Partition>, ValueError> {
 		let queue = self.target.queue;
-		let partitions = row_partitions(&queue.columns, &queue.partition_by, cast.rows());
+		let partitions = row_partitions(&queue.columns, &queue.partition_by, cast.rows())?;
 		let object = ObjectId::queue(queue.id);
-		resolve_partitions(transaction, object, &partitions.distinct, &mut HashMap::new())?;
+		resolve_partitions(transaction, object, &partitions.distinct, &mut HashSet::new())?;
 		Ok(partitions.rows)
 	}
 
@@ -327,10 +330,8 @@ impl QueueInput<'_> {
 		let mut placements = Vec::with_capacity(encoded.len());
 		for index in 0..encoded.len() {
 			let placement = QueuePlacement::new(
-				input.partitions.get(index).copied(),
-				columns.ordered_by.map(|column| {
-					Partition::of(&[partition_value(input.cast.value(index, column))])
-				}),
+				input.partitions.get(index).cloned(),
+				columns.ordered_by.map(|column| ordered_key_hash(input.cast.value(index, column))),
 			);
 			reifydb_assertions! {
 				assert_eq!(
@@ -339,8 +340,10 @@ impl QueueInput<'_> {
 						reifydb_codec::row::queue::EncodedQueueRow::view(&encoded[index]),
 						&crate::queue::partition::partition_by_indices(self.target.queue),
 						columns.ordered_by,
-					),
-					placement,
+					)
+					.ok()
+					.as_ref(),
+					Some(&placement),
 					"a queue row must be placed where hydration places its stored row"
 				);
 			}

@@ -68,8 +68,7 @@ fn harness() -> Harness {
 }
 
 fn key(name: &str) -> PartitionKey {
-	let partition = name.bytes().fold(0u128, |acc, byte| (acc << 8) | u128::from(byte));
-	PartitionKey::new(ObjectId::View(ViewId(1)), Partition(partition))
+	PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(name.as_bytes()))
 }
 
 fn encoded_bytes(value: &str) -> EncodedBytes {

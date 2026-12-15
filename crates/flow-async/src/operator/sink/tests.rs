@@ -21,6 +21,7 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 	},
+	partition::partition_of_exact_values,
 };
 use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
 use reifydb_runtime::context::{
@@ -336,7 +337,7 @@ fn a_view_sink_keeps_ids_only_for_the_column_of_the_same_name_and_dictionary() {
 	assert_eq!(stored(&from_foreign), stored(&from_own), "m stores sol under the target's id either way");
 }
 
-use std::collections::HashMap;
+use std::{collections::HashSet, slice::from_ref};
 
 use reifydb_core::{
 	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
@@ -359,18 +360,22 @@ fn txn() -> DeferredTransaction {
 
 #[test]
 #[allow(clippy::disallowed_methods)]
-fn a_verified_partition_still_detects_hash_collisions() {
+fn two_values_never_share_a_partition_so_each_gets_its_own_registry_row() {
 	let mut txn = txn();
-	let mut verified: HashMap<Partition, Vec<Value>> = HashMap::new();
+	let mut verified: HashSet<Partition> = HashSet::new();
 	let object = ObjectId::table(TableId(1));
-	let values = vec![Value::Utf8("sol".to_string())];
-	let partition = Partition::of(&values);
+	let partition = partition_of_exact_values(&[Value::Utf8("sol".to_string())]).unwrap();
+	let other = partition_of_exact_values(&[Value::Utf8("usdc".to_string())]).unwrap();
+	assert_ne!(partition, other, "two values must never share one partition key");
 
-	resolve_partitions_flow(&mut txn, object, &[(partition, values.clone())], &mut verified).unwrap();
+	resolve_partitions_flow(&mut txn, object, from_ref(&partition), &mut verified).unwrap();
+	assert!(registered(&mut txn, object, partition.clone()));
+	assert!(!registered(&mut txn, object, other.clone()), "a value must not be registered before it is written");
 
-	let colliding = vec![Value::Utf8("usdc".to_string())];
-	let err = resolve_partitions_flow(&mut txn, object, &[(partition, colliding.clone())], &mut verified);
-	assert!(err.is_err(), "different values under a verified partition hash must be a hard error");
+	resolve_partitions_flow(&mut txn, object, &[partition.clone(), other.clone()], &mut verified).unwrap();
+	assert!(registered(&mut txn, object, partition.clone()), "a verified partition must keep its registry row");
+	assert!(registered(&mut txn, object, other.clone()), "a new value must get its own registry row");
+	assert_eq!(verified, HashSet::from([partition, other]));
 }
 
 fn registered(txn: &mut DeferredTransaction, object: ObjectId, partition: Partition) -> bool {
@@ -381,29 +386,21 @@ fn registered(txn: &mut DeferredTransaction, object: ObjectId, partition: Partit
 #[allow(clippy::disallowed_methods)]
 fn a_forgotten_partition_loses_its_registry_row_and_is_registered_again_by_the_next_write() {
 	let mut txn = txn();
-	let mut verified: HashMap<Partition, Vec<Value>> = HashMap::new();
+	let mut verified: HashSet<Partition> = HashSet::new();
 	let object = ObjectId::table(TableId(1));
-	let values = vec![Value::Utf8("sol".to_string())];
-	let partition = Partition::of(&values);
-	let other_values = vec![Value::Utf8("usdc".to_string())];
-	let other = Partition::of(&other_values);
-	resolve_partitions_flow(
-		&mut txn,
-		object,
-		&[(partition, values.clone()), (other, other_values.clone())],
-		&mut verified,
-	)
-	.unwrap();
-	assert!(registered(&mut txn, object, partition));
+	let partition = partition_of_exact_values(&[Value::Utf8("sol".to_string())]).unwrap();
+	let other = partition_of_exact_values(&[Value::Utf8("usdc".to_string())]).unwrap();
+	resolve_partitions_flow(&mut txn, object, &[partition.clone(), other.clone()], &mut verified).unwrap();
+	assert!(registered(&mut txn, object, partition.clone()));
 
-	forget_partition(&mut txn, object, partition, &mut verified).unwrap();
+	forget_partition(&mut txn, object, partition.clone(), &mut verified).unwrap();
 
-	assert!(!registered(&mut txn, object, partition), "a forgotten partition must lose its registry row");
-	assert!(!verified.contains_key(&partition), "a forgotten partition must leave the verified cache");
-	assert!(registered(&mut txn, object, other), "another partition must keep its registry row");
-	assert!(verified.contains_key(&other), "another partition must stay verified");
+	assert!(!registered(&mut txn, object, partition.clone()), "a forgotten partition must lose its registry row");
+	assert!(!verified.contains(&partition), "a forgotten partition must leave the verified cache");
+	assert!(registered(&mut txn, object, other.clone()), "another partition must keep its registry row");
+	assert!(verified.contains(&other), "another partition must stay verified");
 
-	resolve_partitions_flow(&mut txn, object, &[(partition, values)], &mut verified).unwrap();
+	resolve_partitions_flow(&mut txn, object, from_ref(&partition), &mut verified).unwrap();
 	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");
 }
 
@@ -470,19 +467,19 @@ fn a_table_view_partition_whose_last_row_expires_loses_its_registry_row_until_it
 	let mut txn = txn();
 	let mut sink = region_view_sink();
 	let object = ObjectId::view(ViewId(1));
-	let partition = Partition::of(&[Value::Utf8("us".to_string())]);
+	let partition = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	DurableSink::apply(&mut sink, &mut txn, insert(region_row("us", 1, 0))).unwrap();
-	assert!(registered(&mut txn, object, partition), "a written partition must be registered");
+	assert!(registered(&mut txn, object, partition.clone()), "a written partition must be registered");
 
 	let timer = Timer {
 		due: DateTime::from_nanos(HOUR_NANOS),
 		kind: TimerKind::RowTtl,
-		key: hour_row_ttl().timer_key(Some(partition)),
+		key: hour_row_ttl().timer_key(Some(partition.clone())),
 	};
 	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
 
 	assert!(cut.is_some(), "the expired row must be cut");
-	assert!(!registered(&mut txn, object, partition), "an emptied partition must lose its registry row");
+	assert!(!registered(&mut txn, object, partition.clone()), "an emptied partition must lose its registry row");
 
 	DurableSink::apply(&mut sink, &mut txn, insert(region_row("us", 2, HOUR_NANOS))).unwrap();
 	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");

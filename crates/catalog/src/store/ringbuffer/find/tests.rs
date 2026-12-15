@@ -41,21 +41,23 @@ fn a_point_partition_read_answers_what_the_listed_partition_answers() {
 	CatalogStore::save_partition_metadata(
 		&mut tx,
 		&ringbuffer,
-		&[(Some(Partition(9)), filled), (Some(Partition(3)), emptied)],
+		&[(Some(Partition::from_encoded(&[9])), filled), (Some(Partition::from_encoded(&[3])), emptied)],
 	)
 	.unwrap();
 	let listed = CatalogStore::list_ringbuffer_partitions(&mut tx, ringbuffer.id.into()).unwrap();
 
-	for partition in [Partition(9), Partition(3), Partition(8)] {
-		let point = CatalogStore::find_ringbuffer_partition(&mut tx, ringbuffer.id.into(), partition).unwrap();
-		let from_list = listed.iter().find(|entry| entry.partition == Some(partition)).cloned();
+	for partition in [Partition::from_encoded(&[9]), Partition::from_encoded(&[3]), Partition::from_encoded(&[8])] {
+		let point = CatalogStore::find_ringbuffer_partition(&mut tx, ringbuffer.id.into(), partition.clone())
+			.unwrap();
+		let from_list = listed.iter().find(|entry| entry.partition.as_ref() == Some(&partition)).cloned();
 		assert_eq!(point, from_list, "{partition:?}");
 	}
 	assert_eq!(
-		CatalogStore::find_ringbuffer_partition(&mut tx, ringbuffer.id.into(), Partition(9)).unwrap(),
+		CatalogStore::find_ringbuffer_partition(&mut tx, ringbuffer.id.into(), Partition::from_encoded(&[9]))
+			.unwrap(),
 		Some(PartitionedMetadata {
 			metadata: filled,
-			partition: Some(Partition(9)),
+			partition: Some(Partition::from_encoded(&[9])),
 		})
 	);
 }

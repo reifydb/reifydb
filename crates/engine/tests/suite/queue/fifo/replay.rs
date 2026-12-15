@@ -384,7 +384,7 @@ fn test_replay_finds_an_item_in_any_partition() {
 		.iter()
 		.find(|(key, _)| key.partition != Queue::UNPARTITIONED)
 		.expect("a partitioned queue must place its items by value hash");
-	let (partition, item) = (key.partition, key.row);
+	let (partition, item) = (key.partition.clone(), key.row);
 
 	let token = t
 		.command(r#"CALL queue::claim("w1", "test::jobs", 16, duration::seconds(30))"#)

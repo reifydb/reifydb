@@ -48,7 +48,6 @@ fn every_width_is_the_size_of_its_own_byte_array() {
 	assert_eq!(<Time as LeBytes>::ENCODED_SIZE, 8);
 	assert_eq!(<RowNumber as LeBytes>::ENCODED_SIZE, 8);
 	assert_eq!(<Duration as LeBytes>::ENCODED_SIZE, 16);
-	assert_eq!(<Partition as LeBytes>::ENCODED_SIZE, 16);
 	assert_eq!(<Uuid4 as LeBytes>::ENCODED_SIZE, 16);
 	assert_eq!(<Uuid7 as LeBytes>::ENCODED_SIZE, 16);
 	assert_eq!(<IdentityId as LeBytes>::ENCODED_SIZE, 16);
@@ -78,9 +77,6 @@ fn every_implementor_round_trips_through_its_bytes() {
 
 	let time = Time::from_nanos_since_midnight(86_399_999_999_999).unwrap();
 	assert_eq!(Time::from_le_bytes(LeBytes::to_le_bytes(&time)), time);
-
-	let partition = Partition(0xdead_beef_cafe_babe_0123_4567_89ab_cdef);
-	assert_eq!(Partition::from_le_bytes(LeBytes::to_le_bytes(&partition)), partition);
 }
 
 #[test]

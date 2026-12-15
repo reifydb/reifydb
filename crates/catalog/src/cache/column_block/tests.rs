@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_core::{interface::catalog::id::object::NamespaceId, partition::partition_of_exact_values};
 use reifydb_value::value::{Value, datetime::DateTime};
 
 use super::*;
@@ -61,7 +61,7 @@ fn series_blocks_listed_in_bucket_order() {
 #[test]
 fn unpartitioned_listing_does_not_see_a_partitioned_block() {
 	let cat = CatalogCache::new();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 100, us)));
 
 	assert!(cat
@@ -73,10 +73,10 @@ fn unpartitioned_listing_does_not_see_a_partitioned_block() {
 #[test]
 fn partition_scoped_listing_reads_only_its_own_partition() {
 	let cat = CatalogCache::new();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
-	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 0, us)));
-	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(partitioned_series_block(2, 7, 100, us)));
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
+	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 0, us.clone())));
+	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(partitioned_series_block(2, 7, 100, us.clone())));
 	cat.set_column_block(ColumnBlockId(3), CommitVersion(1), Some(partitioned_series_block(3, 7, 0, eu)));
 
 	let scoped = cat.list_column_blocks_for_series_partition_at(SeriesId(7), us, CommitVersion(1)).unwrap();
@@ -91,8 +91,8 @@ fn partition_scoped_listing_reads_only_its_own_partition() {
 #[test]
 fn two_partitions_of_one_bucket_do_not_evict_each_other() {
 	let cat = CatalogCache::new();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 100, us)));
 	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(partitioned_series_block(2, 7, 100, eu)));
 
@@ -112,13 +112,13 @@ fn delete_removes_secondary_indexes() {
 fn a_reader_older_than_a_removal_gets_no_cached_list() {
 	// The list must refuse an older reader, otherwise that reader silently loses the removed block.
 	let cat = CatalogCache::new();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 0, us)));
-	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(partitioned_series_block(2, 7, 100, us)));
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	cat.set_column_block(ColumnBlockId(1), CommitVersion(1), Some(partitioned_series_block(1, 7, 0, us.clone())));
+	cat.set_column_block(ColumnBlockId(2), CommitVersion(1), Some(partitioned_series_block(2, 7, 100, us.clone())));
 	cat.set_column_block(ColumnBlockId(1), CommitVersion(2), None);
 
 	assert!(cat.list_column_blocks_for_series_at(SeriesId(7), CommitVersion(1)).is_none());
-	assert!(cat.list_column_blocks_for_series_partition_at(SeriesId(7), us, CommitVersion(1)).is_none());
+	assert!(cat.list_column_blocks_for_series_partition_at(SeriesId(7), us.clone(), CommitVersion(1)).is_none());
 	assert_eq!(cat.list_column_blocks_for_series_at(SeriesId(7), CommitVersion(2)).unwrap().len(), 1);
 	assert_eq!(cat.list_column_blocks_for_series_partition_at(SeriesId(7), us, CommitVersion(2)).unwrap().len(), 1);
 }

@@ -176,7 +176,7 @@ impl TableAlteration<'_> {
 		values: &[(String, String)],
 	) -> Result<Outcome, ValueError> {
 		let partition = self.resolve_partition(transaction, values)?;
-		let dropped = self.remove_partition_rows(transaction, partition)?;
+		let dropped = self.remove_partition_rows(transaction, partition.clone())?;
 		self.remove_partition_registry(transaction, partition)?;
 		let details = Value::Uint64(dropped);
 		Ok(("DROP PARTITION", details))
@@ -215,7 +215,7 @@ impl TableAlteration<'_> {
 				None => interned = false,
 			}
 		}
-		Ok(interned.then(|| partition_of(&table.columns, &table.partition_by, &part_values)))
+		interned.then(|| partition_of(&table.columns, &table.partition_by, &part_values)).transpose()
 	}
 
 	fn remove_partition_rows(
@@ -226,7 +226,7 @@ impl TableAlteration<'_> {
 		let Some(partition) = partition else {
 			return Ok(0);
 		};
-		let scanned = self.scan_partition(transaction, partition)?;
+		let scanned = self.scan_partition(transaction, partition.clone())?;
 		if scanned.ids.is_empty() {
 			return Ok(0);
 		}
@@ -250,9 +250,9 @@ impl TableAlteration<'_> {
 	) -> Result<ScannedRows, ValueError> {
 		let mut scanned = ScannedRows::default();
 		let mut last_key: Option<TaggedKey> = None;
+		let id = self.table.id;
 		loop {
-			let range =
-				PartitionedRowKey::partition_scan_range(self.table.id, partition, last_key.as_ref());
+			let range = PartitionedRowKey::partition_scan_range(id, partition.clone(), last_key.as_ref());
 			let batch: Vec<_> = transaction
 				.range(range, RangeScope::All, PARTITION_PAGE)?
 				.collect::<Result<Vec<_>, ValueError>>()?;

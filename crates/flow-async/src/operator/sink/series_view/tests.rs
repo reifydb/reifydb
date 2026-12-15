@@ -235,8 +235,8 @@ fn a_series_view_partition_whose_last_row_expires_loses_its_registry_row_until_i
 	let mut sink = region_sink_with_ttl();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	DurableSink::apply(&mut sink, &mut txn, change(Diff::insert(region_row("us", 1, 1, 0)))).unwrap();
-	let partition = *sink.verified_partitions.keys().next().expect("a written partition must be verified");
-	let registry = PartitionKey::encoded(ObjectId::from(sink.storage), partition);
+	let partition = sink.verified_partitions.iter().next().expect("a written partition must be verified").clone();
+	let registry = PartitionKey::encoded(ObjectId::from(sink.storage), partition.clone());
 	assert!(txn.get(&[registry.clone()]).unwrap()[0].is_some(), "a written partition must be registered");
 
 	let timer = Timer {

@@ -15,7 +15,7 @@ use reifydb_core::internal;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, constraint::Constraint, row_number::RowNumber, system_columns::SystemColumn,
+		Value, blob::Blob, constraint::Constraint, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::field::FieldType,
 	},
 };
@@ -47,7 +47,9 @@ fn system_field(column: SystemColumn) -> (String, FieldType) {
 
 fn stamp_value(column: SystemColumn, envelope: &Envelope) -> Value {
 	let value = match column {
-		SystemColumn::Partitions => envelope.partition().map(|partition| Value::Uint128(partition.0)),
+		SystemColumn::Partitions => {
+			envelope.partition().map(|partition| Value::Blob(Blob::from(partition.as_bytes().to_vec())))
+		}
 		SystemColumn::CreatedAt => envelope.created_at().map(Value::DateTime),
 		SystemColumn::UpdatedAt => envelope.updated_at().map(Value::DateTime),
 		SystemColumn::Time => envelope.time().map(Value::DateTime),

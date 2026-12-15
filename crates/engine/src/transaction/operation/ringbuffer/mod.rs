@@ -76,7 +76,7 @@ impl RingCounters<DmlTransaction<'_>> for CatalogRing<'_> {
 		let registry: Vec<_> = partitions
 			.iter()
 			.flatten()
-			.map(|partition| (PartitionKey::new(object, *partition).into(), None))
+			.map(|partition| (PartitionKey::new(object, partition.clone()).into(), None))
 			.collect();
 		if registry.is_empty() {
 			return Ok(());

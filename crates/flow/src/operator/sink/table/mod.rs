@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -24,13 +24,16 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	partition::partition_col_indices,
+	partition::{partition_col_indices, partition_types},
 	row::row_shape_from_columns,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{
+		Value, datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn,
+		value_type::ValueType,
+	},
 };
 use tracing::instrument;
 
@@ -62,7 +65,8 @@ pub struct TableSink {
 	shape: RowShape,
 	sort: Vec<ViewSortKey>,
 	partition_indices: Vec<usize>,
-	verified_partitions: HashMap<Partition, Vec<Value>>,
+	partition_types: Vec<ValueType>,
+	verified_partitions: HashSet<Partition>,
 	created_at: HashMap<RowNumber, DateTime>,
 	tracks_rows: bool,
 	runtime_context: RuntimeContext,
@@ -75,6 +79,7 @@ impl TableSink {
 		let shape = row_shape_from_columns(RowFamily::Table, view.columns());
 		let sort = view.sort().to_vec();
 		let partition_indices = partition_col_indices(view.columns(), view.partition_by());
+		let partition_types = partition_types(view.columns(), view.partition_by());
 		Self {
 			operator,
 			view,
@@ -83,7 +88,8 @@ impl TableSink {
 			shape,
 			sort,
 			partition_indices,
-			verified_partitions: HashMap::new(),
+			partition_types,
+			verified_partitions: HashSet::new(),
 			created_at: HashMap::new(),
 			tracks_rows: false,
 			runtime_context,
@@ -176,7 +182,7 @@ impl TableSink {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(&self.partition_indices, source);
+		let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
 		resolve_partitions_flow(
 			txn,
 			ObjectId::from(self.storage),
@@ -210,8 +216,8 @@ impl TableSink {
 		let partitions = self.resolved_partitions(txn, source)?;
 
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
-			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
-			let key = self.row_address(partition, row_number).encoded(runs.next());
+			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
+			let key = self.row_address(partition.clone(), row_number).encoded(runs.next());
 			if self.tracks_rows {
 				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
 			}
@@ -260,8 +266,8 @@ impl TableSink {
 		let mut post_runs =
 			value_sort_runs(txn, &self.sort, self.view.columns(), &rows_post.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(&self.partition_indices, source_pre);
-			let post = partition_rows(&self.partition_indices, source_post);
+			let pre = partition_rows(&self.partition_indices, &self.partition_types, source_pre)?;
+			let post = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
 			resolve_partitions_flow(
 				txn,
 				ObjectId::from(self.storage),
@@ -276,7 +282,7 @@ impl TableSink {
 		for row_idx in 0..row_count {
 			let (pre_row_number, post_row_number) = (pre_row_numbers[row_idx], post_row_numbers[row_idx]);
 			let (pre_partition, post_partition) = match &partitions {
-				Some((pre, post)) => (Some(pre[row_idx]), Some(post[row_idx])),
+				Some((pre, post)) => (Some(pre[row_idx].clone()), Some(post[row_idx].clone())),
 				None => (None, None),
 			};
 			keys.push((
@@ -335,7 +341,7 @@ impl TableSink {
 		if self.tracks_rows {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, ((pre_key, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
-				let partition = post_partitions.map(|rows| rows[row_idx]);
+				let partition = post_partitions.map(|rows| rows[row_idx].clone());
 				let previous = (present[row_idx] && pre_key == post_key)
 					.then(|| rows_pre.datetime(row_idx, SystemColumn::Time))
 					.flatten();
@@ -388,14 +394,14 @@ impl TableSink {
 		let row_numbers = rows.row_numbers()?;
 		let mut runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, source).rows)
+			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
 		} else {
 			None
 		};
 		let mut cached: Vec<Option<DateTime>> = Vec::with_capacity(row_count);
 		let mut reads: Vec<(EncodedKey, Option<EncodedKey>)> = Vec::new();
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
-			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
+			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
 			let key = self.row_address(partition, row_number).encoded(runs.next());
 			let hit = cached_created_at(&self.created_at, row_number);
 			self.created_at.remove(&row_number);

@@ -70,7 +70,7 @@ fn pin_partition(scan: RqlQueryPlan, chosen: &ScanPartitions) -> RqlQueryPlan {
 	let ScanPartitions::One(partition) = chosen else {
 		return scan;
 	};
-	let partition: Option<Partition> = Some(*partition);
+	let partition: Option<Partition> = Some(partition.clone());
 	match scan {
 		RqlQueryPlan::TableScan(node) => RqlQueryPlan::TableScan(RqlTableScanNode {
 			partition,
@@ -172,7 +172,7 @@ fn narrow_series(scan: RqlQueryPlan, range: &Option<SeriesRange>) -> RqlQueryPla
 				(Some(planned), Some(end)) => Some(planned.min(end)),
 				(planned, end) => planned.or(end),
 			},
-			partition: range.partition.or(node.partition),
+			partition: range.partition.clone().or(node.partition),
 			..node
 		}),
 		(scan, _) => scan,

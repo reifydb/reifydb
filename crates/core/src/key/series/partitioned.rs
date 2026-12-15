@@ -19,9 +19,13 @@ use crate::{
 		},
 		bound::{OwnedField, TaggedKeyBound, TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		partition::partition_field,
 		series::{lowest_variant_tag, next_variant_tag},
 		tag::KeyTag,
-		typed::{BoundedKey, DenseKey, direction::Desc},
+		typed::{
+			BoundedKey, DenseKey,
+			direction::{Asc, Desc},
+		},
 	},
 	metrics::heap::HeapSize,
 };
@@ -167,12 +171,12 @@ impl PartitionedSeriesRowKeyRange {
 
 	fn partition_fields(storage: StorageId, partition: Partition) -> Vec<OwnedField> {
 		let mut fields = object_fields(ObjectId::from(storage)).to_vec();
-		fields.push(Field::UDesc(Width::U128, partition.0));
+		fields.push(partition_field(&partition));
 		fields
 	}
 
 	fn head_fields(&self, tagged: bool) -> Vec<OwnedField> {
-		let mut fields = Self::partition_fields(self.storage, self.partition);
+		let mut fields = Self::partition_fields(self.storage, self.partition.clone());
 		match self.variant_tag {
 			Some(tag) => {
 				fields.push(Field::UDesc(Width::U8, 1));
@@ -203,7 +207,7 @@ impl PartitionedSeriesRowKeyRange {
 			}
 			None => Bound::Excluded(TaggedKeyBound::prefix_end(
 				PartitionedSeriesRowKey::TAG,
-				Self::partition_fields(self.storage, self.partition),
+				Self::partition_fields(self.storage, self.partition.clone()),
 			)),
 		};
 
@@ -214,9 +218,9 @@ impl PartitionedSeriesRowKeyRange {
 	}
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StoragePartitionedSeriesKey {
-	pub partition: Desc<Partition>,
+	pub partition: Asc<Partition>,
 	pub variant_tag: Desc<Option<u8>>,
 	pub key: Desc<u64>,
 	pub sequence: Desc<u64>,
@@ -225,48 +229,30 @@ pub struct StoragePartitionedSeriesKey {
 impl StoragePartitionedSeriesKey {
 	pub fn new(partition: Partition, variant_tag: Option<u8>, key: u64, sequence: u64) -> Self {
 		Self {
-			partition: Desc(partition),
+			partition: Asc(partition),
 			variant_tag: Desc(variant_tag),
 			key: Desc(key),
 			sequence: Desc(sequence),
 		}
 	}
 
-	pub fn partition(self) -> Partition {
-		self.partition.0
+	pub fn partition(&self) -> Partition {
+		self.partition.0.clone()
 	}
 
-	pub fn variant_tag(self) -> Option<u8> {
+	pub fn variant_tag(&self) -> Option<u8> {
 		self.variant_tag.0
 	}
 
-	pub fn key(self) -> u64 {
+	pub fn key(&self) -> u64 {
 		self.key.0
 	}
 
-	pub fn sequence(self) -> u64 {
+	pub fn sequence(&self) -> u64 {
 		self.sequence.0
 	}
 
-	pub fn partition_hi(self) -> u64 {
-		(self.partition().0 >> 64) as u64
-	}
-
-	pub fn partition_lo(self) -> u64 {
-		self.partition().0 as u64
-	}
-
-	pub fn from_halves(
-		partition_hi: u64,
-		partition_lo: u64,
-		variant_tag: Option<u8>,
-		key: u64,
-		sequence: u64,
-	) -> Self {
-		Self::new(Partition(((partition_hi as u128) << 64) | partition_lo as u128), variant_tag, key, sequence)
-	}
-
-	pub fn with_storage(self, storage: StorageId) -> PartitionedSeriesRowKey {
+	pub fn with_storage(&self, storage: StorageId) -> PartitionedSeriesRowKey {
 		PartitionedSeriesRowKey {
 			storage,
 			partition: self.partition(),
@@ -285,14 +271,14 @@ impl From<PartitionedSeriesRowKey> for StoragePartitionedSeriesKey {
 
 impl HeapSize for StoragePartitionedSeriesKey {
 	fn heap_size(&self) -> usize {
-		0
+		self.partition.heap_size()
 	}
 }
 
 impl BoundedKey for StoragePartitionedSeriesKey {
 	fn low() -> Self {
 		Self {
-			partition: <Desc<Partition> as BoundedKey>::low(),
+			partition: <Asc<Partition> as BoundedKey>::low(),
 			variant_tag: lowest_variant_tag(),
 			key: <Desc<u64> as BoundedKey>::low(),
 			sequence: <Desc<u64> as BoundedKey>::low(),
@@ -305,19 +291,19 @@ impl DenseKey for StoragePartitionedSeriesKey {
 		if let Some(sequence) = self.sequence.successor() {
 			return Some(Self {
 				sequence,
-				..*self
+				..self.clone()
 			});
 		}
 		if let Some(key) = self.key.successor() {
 			return Some(Self {
 				key,
 				sequence: <Desc<u64> as BoundedKey>::low(),
-				..*self
+				..self.clone()
 			});
 		}
 		if let Some(variant_tag) = next_variant_tag(self.variant_tag) {
 			return Some(Self {
-				partition: self.partition,
+				partition: self.partition.clone(),
 				variant_tag,
 				key: <Desc<u64> as BoundedKey>::low(),
 				sequence: <Desc<u64> as BoundedKey>::low(),

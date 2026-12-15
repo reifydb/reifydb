@@ -18,6 +18,7 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, row::partitioned::PartitionedRowKey},
 	lifecycle::floor::FlushFloor,
+	partition::partition_of_exact_values,
 };
 use reifydb_runtime::{
 	actor::system::ActorSystem,
@@ -33,7 +34,7 @@ use reifydb_store_multi::{
 };
 use reifydb_value::{
 	util::cowvec::CowVec,
-	value::{Value, partition::Partition, row_number::RowNumber},
+	value::{Value, row_number::RowNumber},
 };
 
 use crate::common::without_wal;
@@ -77,11 +78,11 @@ fn partitioned_rows_route_to_partsource_across_tiers() {
 	let store = without_wal(store);
 
 	let storage = StorageId::Table(TableId(1));
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
-	let k_us1 = TaggedKey::from(PartitionedRowKey::new(storage, us, RowNumber(1)));
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
+	let k_us1 = TaggedKey::from(PartitionedRowKey::new(storage, us.clone(), RowNumber(1)));
 	let k_eu2 = TaggedKey::from(PartitionedRowKey::new(storage, eu, RowNumber(2)));
-	let k_us3 = TaggedKey::from(PartitionedRowKey::new(storage, us, RowNumber(3)));
+	let k_us3 = TaggedKey::from(PartitionedRowKey::new(storage, us.clone(), RowNumber(3)));
 
 	MultiVersionCommit::commit(
 		&store,

@@ -260,7 +260,7 @@ fn test_a_claim_raises_on_a_depth_counter_that_is_too_low() {
 
 	assert!(err.contains("QUEUE_006"), "{err}");
 	assert!(err.contains("counter depth holds 1 and cannot be lowered by 2"), "{err}");
-	assert!(err.contains(&format!("queue {} partition 0", queue.0)), "{err}");
+	assert!(err.contains(&format!("queue {} partition Partition()", queue.0)), "{err}");
 }
 
 #[test]

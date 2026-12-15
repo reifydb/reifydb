@@ -228,7 +228,7 @@ fn forward_horizon_narrow<L: NarrowLayout>(table: EntryKind, cursor: &NarrowRang
 		horizon = Some(L::narrow(table, cursor.commit.last_key()?)?);
 	}
 	if !cursor.persistent.is_exhausted() {
-		let last = *cursor.persistent.last_key()?;
+		let last = cursor.persistent.last_key()?.clone();
 		horizon = Some(match horizon {
 			None => last,
 			Some(prev) => {

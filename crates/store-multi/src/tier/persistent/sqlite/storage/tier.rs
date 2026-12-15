@@ -22,8 +22,9 @@ use crate::tier::{
 			build_get_current_sql, build_get_current_sql_partitioned, build_get_current_sql_row,
 			keyed::build_get_current_sql_keyed, version_from_bytes,
 		},
+		schema::KeyColumn,
 		storage::{
-			GET_CHUNK, SqlitePersistentStorage, TableSql, bucket_key_count, key_params::key_ints,
+			GET_CHUNK, SqlitePersistentStorage, TableSql, bucket_key_count, key_params::key_column_values,
 			range_row::RangeChunkRequest, series_columns,
 		},
 	},
@@ -72,10 +73,10 @@ impl SqlitePersistentStorage {
 		}
 
 		let key_columns = table_sql.schema.key_column_count();
-		let mut index: HashMap<Vec<i64>, usize> = HashMap::with_capacity(keys.len());
-		let mut per_key_params: Vec<Vec<i64>> = Vec::with_capacity(keys.len());
+		let mut index: HashMap<Vec<KeyColumn>, usize> = HashMap::with_capacity(keys.len());
+		let mut per_key_params: Vec<Vec<KeyColumn>> = Vec::with_capacity(keys.len());
 		for (i, &k) in keys.iter().enumerate() {
-			let params = key_ints(table_sql.schema, k).ok_or_else(|| {
+			let params = key_column_values(table_sql.schema, k).ok_or_else(|| {
 				error!(internal(
 					"a get key does not decode under its own table's narrow schema".to_string()
 				))
@@ -111,12 +112,12 @@ impl SqlitePersistentStorage {
 			};
 
 			let pad = chunk[0].clone();
-			let mut padded: Vec<i64> = Vec::with_capacity(bucket * key_columns);
+			let mut padded: Vec<KeyColumn> = Vec::with_capacity(bucket * key_columns);
 			for p in chunk {
-				padded.extend_from_slice(p);
+				padded.extend(p.iter().cloned());
 			}
 			for _ in chunk.len()..bucket {
-				padded.extend_from_slice(&pad);
+				padded.extend(pad.iter().cloned());
 			}
 			let mut rows = stmt
 				.query(params_from_iter(padded))
@@ -126,9 +127,9 @@ impl SqlitePersistentStorage {
 				.next()
 				.map_err(|e| error!(internal(format!("Failed to read persistent get row: {}", e))))?
 			{
-				let key_params: Vec<i64> = (0..key_columns)
+				let key_params: Vec<KeyColumn> = (0..key_columns)
 					.map(|c| {
-						row.get::<_, i64>(c).map_err(|e| {
+						row.get::<_, KeyColumn>(c).map_err(|e| {
 							error!(internal(format!(
 								"Failed to read persistent get key: {}",
 								e

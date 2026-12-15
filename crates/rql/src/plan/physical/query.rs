@@ -242,7 +242,7 @@ impl<'bump> Compiler<'bump> {
 							.as_ref()
 							.and_then(|sp| sp.variant_tag)
 							.or(scan.variant_tag),
-						partition: partition.or(scan.partition),
+						partition: partition.or(scan.partition.clone()),
 					})
 				} else {
 					input

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::partition::partition_of_exact_values;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{Value, partition::Partition};
+use reifydb_value::value::Value;
 
 #[test]
 fn test_ringbuffer_delete_partition_to_zero_removes_partition_metadata() {
@@ -26,7 +27,7 @@ fn test_ringbuffer_delete_partition_to_zero_removes_partition_metadata() {
 
 	assert_eq!(partitions.len(), 1, "expected only the still-live 'eu' partition's metadata, got {partitions:?}");
 	#[allow(clippy::disallowed_methods)]
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
 	assert_eq!(partitions[0].partition, Some(eu));
 }
 

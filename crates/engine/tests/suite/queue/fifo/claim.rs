@@ -97,13 +97,13 @@ where
 	F: FnOnce(&mut SingleWriteTransaction<'_>),
 {
 	let single = t.inner().single();
-	let lock_key = QueuePartitionKey::encoded(queue, partition);
+	let lock_key = QueuePartitionKey::encoded(queue, partition.clone());
 	let mut tx = single
 		.begin_command_ranged(
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue, partition).encode(),
+				QueueItemStateKey::partition_scan(queue, partition.clone()).encode(),
 				QueueDueKey::partition_scan(queue, partition).encode(),
 			],
 		)
@@ -117,7 +117,7 @@ where
 /// entry that disagrees with the state record reproduces that staleness deterministically, which a
 /// single-threaded test otherwise cannot.
 fn plant_stale_due_entry(t: &TestEngine, queue: QueueId, partition: Partition, row: RowNumber, due: DateTime) {
-	with_partition(t, queue, partition, |tx| {
+	with_partition(t, queue, partition.clone(), |tx| {
 		tx.set(vec![(QueueDueKey::new(queue, partition, due, row), EncodedPodRow::new(&[]).into_bytes())])
 			.unwrap();
 	});
@@ -322,7 +322,8 @@ fn test_the_token_addresses_the_item_that_was_leased() {
 	let queue = queue_id(&t, "jobs");
 	let (key, state) = states(&t, queue).into_iter().next().unwrap();
 
-	assert_eq!(token, format!("qt1:{}:{}:{}:{}:w1", queue.0, key.partition.0, key.row.0, state.attempt));
+	let partition: String = key.partition.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect();
+	assert_eq!(token, format!("qt1:{}:{}:{}:{}:w1", queue.0, partition, key.row.0, state.attempt));
 }
 
 #[test]

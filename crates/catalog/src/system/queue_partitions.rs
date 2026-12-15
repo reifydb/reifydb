@@ -33,7 +33,7 @@ pub fn queue_partitions() -> Arc<VTable> {
 				Column {
 					id: PARTITION,
 					name: "partition".to_string(),
-					constraint: TypeConstraint::of(ValueType::Uint128),
+					constraint: TypeConstraint::of(ValueType::Blob),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

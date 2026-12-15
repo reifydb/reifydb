@@ -114,14 +114,14 @@ where
 	F: FnOnce(&mut SingleWriteTransaction<'_>),
 {
 	let single = t.inner().single();
-	let lock_key = QueuePartitionKey::encoded(queue.id, partition);
+	let lock_key = QueuePartitionKey::encoded(queue.id, partition.clone());
 	let mut tx = single
 		.begin_command_ranged(
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue.id, partition).encode(),
-				QueueDueKey::partition_scan(queue.id, partition).encode(),
+				QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
+				QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
 				QueueKeyActiveKey::partition_scan(queue.id, partition).encode(),
 			],
 		)
@@ -132,16 +132,20 @@ where
 
 fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 	for partition in partitions(t, queue) {
-		let keys: Vec<TaggedKey> = keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition).encode())
-			.into_iter()
-			.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, partition).encode()))
-			.chain(keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, partition).encode()))
-			.collect();
+		let keys: Vec<TaggedKey> =
+			keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode())
+				.into_iter()
+				.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, partition.clone()).encode()))
+				.chain(keys_in(
+					t,
+					QueueKeyActiveKey::partition_scan(queue.id, partition.clone()).encode(),
+				))
+				.collect();
 		if keys.is_empty() {
 			continue;
 		}
 
-		with_partition(t, queue, partition, |tx| {
+		with_partition(t, queue, partition.clone(), |tx| {
 			for key in &keys {
 				tx.remove(from_ref(key)).unwrap();
 			}

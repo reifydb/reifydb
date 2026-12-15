@@ -193,25 +193,22 @@ impl SqlitePersistentStorage {
 			params.push(Box::new(columns.1));
 			params.push(Box::new(columns.2));
 			params.push(Box::new(columns.3));
-			params.push(Box::new(columns.4));
 		}
 		params.push(Box::new(version_bytes));
 		let flat: Vec<&dyn ToSql> = params.iter().map(|p| p.as_ref()).collect();
 
 		let raw: Vec<RawEntry<StoragePartitionedSeriesKey>> =
 			match stmt.query_map(params_from_iter(flat), |row| {
-				let partition_hi: i64 = row.get(0)?;
-				let partition_lo: i64 = row.get(1)?;
-				let variant_tag: i64 = row.get(2)?;
-				let key: i64 = row.get(3)?;
-				let sequence: i64 = row.get(4)?;
-				let version_blob: Vec<u8> = row.get(5)?;
-				let value: Option<Vec<u8>> = row.get(6)?;
+				let partition: Vec<u8> = row.get(0)?;
+				let variant_tag: i64 = row.get(1)?;
+				let key: i64 = row.get(2)?;
+				let sequence: i64 = row.get(3)?;
+				let version_blob: Vec<u8> = row.get(4)?;
+				let value: Option<Vec<u8>> = row.get(5)?;
 				Ok(RawEntry {
 					key: StoragePartitionedSeriesKey::from_sql_columns(
 						PartitionedSeriesKeyColumns {
-							partition_hi,
-							partition_lo,
+							partition,
 							variant_tag,
 							key,
 							sequence,
@@ -240,7 +237,7 @@ impl SqlitePersistentStorage {
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
-			cursor.advance(last.key);
+			cursor.advance(last.key.clone());
 		}
 		if !has_more {
 			cursor.finish_with(RangeStop::Scanned);

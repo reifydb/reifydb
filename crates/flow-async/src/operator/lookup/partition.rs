@@ -148,7 +148,7 @@ impl<'a> PartitionLookup<'a> {
 				None => hashed.push(value),
 			}
 		}
-		Ok(Some(partition_of(self.columns, self.partition_by, &hashed)))
+		Ok(Some(partition_of(self.columns, self.partition_by, &hashed)?))
 	}
 
 	pub fn keys(
@@ -234,9 +234,9 @@ impl<'a> PartitionLookup<'a> {
 			.into_iter()
 			.zip(matched)
 			.map(|(key, hit)| match hit {
-				true => RowKey::Found(partition_of(self.columns, self.partition_by, &key)),
-				false => RowKey::Unmatched,
+				true => partition_of(self.columns, self.partition_by, &key).map(RowKey::Found),
+				false => Ok(RowKey::Unmatched),
 			})
-			.collect()))
+			.collect::<Result<_, ValueError>>()?))
 	}
 }

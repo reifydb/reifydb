@@ -27,16 +27,35 @@ pub const ENVELOPE_FLAGS_SIZE: usize = 1;
 
 pub const ENVELOPE_FIELD_SIZE: usize = DateTime::ENCODED_SIZE;
 
-pub const ENVELOPE_PARTITION_SIZE: usize = 16;
+pub const ENVELOPE_PARTITION_LEN_SIZE: usize = 2;
 
 #[inline]
-pub const fn header_size(flags: u8) -> usize {
-	let partition = if flags & HAS_PARTITION != 0 {
-		ENVELOPE_PARTITION_SIZE
-	} else {
-		0
-	};
-	ENVELOPE_FLAGS_SIZE + ENVELOPE_FIELD_SIZE * (flags & !HAS_PARTITION).count_ones() as usize + partition
+const fn fixed_size(flags: u8) -> usize {
+	ENVELOPE_FLAGS_SIZE + ENVELOPE_FIELD_SIZE * (flags & !HAS_PARTITION).count_ones() as usize
+}
+
+#[inline]
+fn header_size(bytes: &[u8]) -> Result<usize, EnvelopeError> {
+	let len = bytes.len();
+	if len < ENVELOPE_FLAGS_SIZE {
+		return Err(EnvelopeError::Truncated {
+			len,
+			required: ENVELOPE_FLAGS_SIZE,
+		});
+	}
+	let flags = bytes[0];
+	let fixed = fixed_size(flags);
+	if flags & HAS_PARTITION == 0 {
+		return Ok(fixed);
+	}
+	let required = fixed + ENVELOPE_PARTITION_LEN_SIZE;
+	if len < required {
+		return Err(EnvelopeError::Truncated {
+			len,
+			required,
+		});
+	}
+	Ok(required + u16::from_le_bytes([bytes[fixed], bytes[fixed + 1]]) as usize)
 }
 
 #[inline]
@@ -70,13 +89,7 @@ impl Envelope {
 	pub fn try_view(row: &EncodedPodRow) -> Result<&Self, EnvelopeError> {
 		let bytes = row.bytes();
 		let len = bytes.len();
-		if len < ENVELOPE_FLAGS_SIZE {
-			return Err(EnvelopeError::Truncated {
-				len,
-				required: ENVELOPE_FLAGS_SIZE,
-			});
-		}
-		let required = header_size(bytes[0]);
+		let required = header_size(bytes)?;
 		if len < required {
 			return Err(EnvelopeError::Truncated {
 				len,
@@ -95,7 +108,7 @@ impl Envelope {
 
 	#[inline]
 	pub fn header_size(&self) -> usize {
-		header_size(self.flags())
+		header_size(&self.0).expect("the envelope header is length-checked")
 	}
 
 	#[inline]
@@ -125,7 +138,12 @@ impl Envelope {
 
 	#[inline]
 	pub fn partition(&self) -> Option<Partition> {
-		self.field(HAS_PARTITION).map(|bytes| Partition(u128::from_le_bytes(bytes)))
+		let flags = self.flags();
+		if flags & HAS_PARTITION == 0 {
+			return None;
+		}
+		let start = fixed_size(flags) + ENVELOPE_PARTITION_LEN_SIZE;
+		Some(Partition::from_encoded(&self.0[start..self.header_size()]))
 	}
 
 	#[inline]
@@ -144,7 +162,7 @@ impl Envelope {
 	}
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnvelopeBuilder {
 	created_at: Option<DateTime>,
 	updated_at: Option<DateTime>,
@@ -214,7 +232,11 @@ impl EnvelopeBuilder {
 
 	pub fn build(self, body: &[u8]) -> EncodedPodRow {
 		let flags = self.flags();
-		let mut buffer = Vec::with_capacity(header_size(flags) + body.len());
+		let partition_size = self
+			.partition
+			.as_ref()
+			.map_or(0, |partition| ENVELOPE_PARTITION_LEN_SIZE + partition.as_bytes().len());
+		let mut buffer = Vec::with_capacity(fixed_size(flags) + partition_size + body.len());
 		buffer.push(flags);
 		for stamp in [self.created_at, self.updated_at, self.time].into_iter().flatten() {
 			buffer.extend_from_slice(&stamp.to_le_bytes());
@@ -226,7 +248,10 @@ impl EnvelopeBuilder {
 			buffer.extend_from_slice(&commit_version.to_le_bytes());
 		}
 		if let Some(partition) = self.partition {
-			buffer.extend_from_slice(&partition.0.to_le_bytes());
+			let bytes = partition.as_bytes();
+			let len = u16::try_from(bytes.len()).expect("an encoded partition is at most 65535 bytes");
+			buffer.extend_from_slice(&len.to_le_bytes());
+			buffer.extend_from_slice(bytes);
 		}
 		buffer.extend_from_slice(body);
 		EncodedPodRow::from(EncodedBytes(CowVec::new(buffer)))

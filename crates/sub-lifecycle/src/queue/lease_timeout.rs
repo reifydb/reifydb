@@ -218,7 +218,7 @@ impl QueueLeaseTimeoutTask {
 		name = "queue::lease_timeout::batch",
 		level = "trace",
 		skip_all,
-		fields(queue = queue.id.0, partition = partition.0, candidates = candidates.len())
+		fields(queue = queue.id.0, partition = ?partition, candidates = candidates.len())
 	)]
 	fn time_out(
 		&self,
@@ -249,7 +249,7 @@ impl QueueLeaseTimeoutTask {
 					transition,
 				)),
 				Err(e) => {
-					warn!(queue = queue.id.0, partition = partition.0, item = candidate.row.0, error = %e, "queue lease timeout failed to transition an expired lease")
+					warn!(queue = queue.id.0, partition = ?partition, item = candidate.row.0, error = %e, "queue lease timeout failed to transition an expired lease")
 				}
 			}
 		}
@@ -326,7 +326,7 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 				})
 				.unwrap_or(0);
 
-			for &partition in &partitions[first_partition..] {
+			for partition in partitions[first_partition..].iter().cloned() {
 				let mut after = resume_here
 					.filter(|cursor| cursor.partition == partition)
 					.map(|cursor| cursor.last.clone());
@@ -344,14 +344,15 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 						break 'queues;
 					}
 
-					let candidates = match self.scan(queue.id, partition, after.as_ref(), remaining)
-					{
-						Ok(candidates) => candidates,
-						Err(e) => {
-							warn!(queue = queue.id.0, partition = partition.0, error = %e, "queue lease timeout failed to scan item state");
-							break;
-						}
-					};
+					let candidates =
+						match self.scan(queue.id, partition.clone(), after.as_ref(), remaining)
+						{
+							Ok(candidates) => candidates,
+							Err(e) => {
+								warn!(queue = queue.id.0, partition = ?partition, error = %e, "queue lease timeout failed to scan item state");
+								break;
+							}
+						};
 					if candidates.is_empty() {
 						break;
 					}
@@ -360,11 +361,11 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 					after = candidates.last().map(|candidate| candidate.key.clone());
 					let drained = candidates.len() < remaining;
 
-					timed_out += match self.time_out(queue, partition, &candidates, now) {
+					timed_out += match self.time_out(queue, partition.clone(), &candidates, now) {
 						Ok(timed_out) => timed_out,
 						Err(e) => panic!(
-							"queue lease timeout failed to transition the expired leases of queue {} partition {}: {}",
-							queue.id.0, partition.0, e
+							"queue lease timeout failed to transition the expired leases of queue {} partition {:?}: {}",
+							queue.id.0, partition, e
 						),
 					};
 

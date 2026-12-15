@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
@@ -220,11 +223,11 @@ impl SeriesInput<'_> {
 		let mut partition_keys: Option<Vec<u64>> = None;
 		if series_key_partitioned(series) {
 			generate_partition_keys(self.services, series, &mut given)?;
-			partition_keys = given.iter().copied().collect();
+			partition_keys = given.iter().cloned().collect();
 		}
 		let batch = series_row_partitions(series, cast, partition_keys.as_deref())?;
 		let object = ObjectId::Series(series.id);
-		resolve_partitions(transaction, object, &batch.distinct, &mut HashMap::new())?;
+		resolve_partitions(transaction, object, &batch.distinct, &mut HashSet::new())?;
 		Ok(SeriesRowKeys {
 			given,
 			partitions: batch.rows,
@@ -251,7 +254,7 @@ impl SeriesInput<'_> {
 		)?;
 		let mut inserted_keys: HashMap<Partition, Vec<u64>> = HashMap::new();
 		for (row, &key) in assigned.keys.iter().enumerate() {
-			let partition = row_keys.partitions.get(row).copied().unwrap_or_default();
+			let partition = row_keys.partitions.get(row).cloned().unwrap_or_default();
 			inserted_keys.entry(partition).or_default().push(key);
 		}
 		Ok(PreparedSeriesRows {

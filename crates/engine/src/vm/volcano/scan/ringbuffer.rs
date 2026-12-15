@@ -17,10 +17,9 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		partition::PartitionKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
-	partition::{partition_col_indices, registry_values},
+	partition::partition_col_indices,
 };
 use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
@@ -63,7 +62,7 @@ impl RingSource {
 		ctx: &QueryContext,
 	) -> Result<Vec<PartitionedMetadata>, ValueError> {
 		let catalog = &ctx.services.catalog;
-		let found = match self.only {
+		let found = match self.only.clone() {
 			Some(partition) => {
 				catalog.find_ringbuffer_partition(txn, self.storage, partition)?.into_iter().collect()
 			}
@@ -71,21 +70,8 @@ impl RingSource {
 		};
 		let mut listed: Vec<PartitionedMetadata> =
 			found.into_iter().filter(|listed| !listed.metadata.is_empty()).collect();
-		if let Some(object) = self.registry
-			&& listed.len() > 1
-		{
-			let keys: Vec<TaggedKey> = listed
-				.iter()
-				.map(|listed| PartitionKey::new(object, listed.partition.unwrap_or_default()).into())
-				.collect();
-			let values: Vec<_> = txn
-				.get(&keys)?
-				.into_iter()
-				.map(|row| row.map(|row| registry_values(&row.bytes)).unwrap_or_default())
-				.collect();
-			let mut ordered: Vec<_> = values.into_iter().zip(listed).collect();
-			ordered.sort_by(|left, right| left.0.cmp(&right.0));
-			listed = ordered.into_iter().map(|(_, listed)| listed).collect();
+		if self.registry.is_some() && listed.len() > 1 {
+			listed.sort_by(|left, right| right.partition.cmp(&left.partition));
 		}
 		Ok(listed)
 	}
@@ -102,7 +88,7 @@ impl RingSource {
 	}
 
 	fn oldest_range(&self, partition: Option<Partition>, after: Option<RowNumber>) -> TaggedKeyBoundRange {
-		let resume = self.resume_key(partition, after);
+		let resume = self.resume_key(partition.clone(), after);
 		let resume = resume.as_ref();
 		let range = ring_row_range(self.storage, partition);
 		range.resume_before(resume)
@@ -263,7 +249,7 @@ impl RingBufferScan {
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 		let listed = &self.partitions[index];
 		let after = head_cursor(listed);
-		let mut loaded = self.source.oldest(txn, listed.partition, after, usize::MAX)?;
+		let mut loaded = self.source.oldest(txn, listed.partition.clone(), after, usize::MAX)?;
 		if self.newest_first {
 			loaded.reverse();
 		}
@@ -301,10 +287,10 @@ impl RingBufferScan {
 	}
 
 	fn take_loaded(&mut self, batch_size: usize, drained: &mut Vec<RingRow>) {
-		let partition = self.partitions[self.current_partition_index].partition;
+		let partition = self.partitions[self.current_partition_index].partition.clone();
 		while drained.len() < batch_size && self.current_partition_cursor < self.current_partition_rows.len() {
 			let (rn, row) = self.current_partition_rows[self.current_partition_cursor].clone();
-			drained.push((partition, rn, row));
+			drained.push((partition.clone(), rn, row));
 			self.current_partition_cursor += 1;
 		}
 		if self.current_partition_cursor >= self.current_partition_rows.len() {

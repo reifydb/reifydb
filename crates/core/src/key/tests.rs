@@ -264,7 +264,10 @@ fn test_namespace_sumtype_key() {
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::fingerprint::RowShapeFingerprint};
 use reifydb_runtime::version_epoch::EpochSeconds;
-use reifydb_value::value::{datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition};
+use reifydb_value::{
+	util::hash::xxh3_64,
+	value::{datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition},
+};
 
 use crate::{
 	interface::catalog::{
@@ -654,7 +657,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::SeriesColumnBlock => SeriesColumnBlockKey {
 			series: SeriesId(1),
-			partition: Partition(1),
+			partition: Partition::from_encoded(&[1]),
 			block: ColumnBlockId(1),
 		}
 		.encode(),
@@ -673,13 +676,13 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::PartitionedRow => PartitionedRowKey {
 			storage: StorageId::table(TableId(1)),
-			partition: Partition(1),
+			partition: Partition::from_encoded(&[1]),
 			row: RowNumber(1),
 		}
 		.encode(),
 		KeyTag::Partition => PartitionKey {
 			object: ObjectId::table(TableId(1)),
-			partition: Partition(1),
+			partition: Partition::from_encoded(&[1]),
 		}
 		.encode(),
 		KeyTag::Queue => QueueKey {
@@ -705,7 +708,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::PartitionedSeriesRow => PartitionedSeriesRowKey {
 			storage: StorageId::series(SeriesId(1)),
-			partition: Partition(1),
+			partition: Partition::from_encoded(&[1]),
 			variant_tag: None,
 			key: 1,
 			sequence: 1,
@@ -713,18 +716,19 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::QueuePartition => QueuePartitionKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			spread: xxh3_64(&[0]).0,
+			partition: Partition::from_encoded(&[0]),
 		}
 		.encode(),
 		KeyTag::QueueItemState => QueueItemStateKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			row: RowNumber(1),
 		}
 		.encode(),
 		KeyTag::QueueDue => QueueDueKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			due: DateTime::from_order(1),
 			row: RowNumber(1),
 		}
@@ -737,7 +741,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::QueueKeyActive => QueueKeyActiveKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			key_hash: 1,
 			row: RowNumber(1),
 		}
@@ -745,7 +749,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		KeyTag::SortedViewRow => SortedViewRowKey::storage_start(StorageId::view(ViewId(1))),
 		KeyTag::SeriesPartitionMetadata => SeriesPartitionMetadataKey {
 			storage: StorageId::series(SeriesId(1)),
-			partition: Partition(1),
+			partition: Partition::from_encoded(&[1]),
 		}
 		.encode(),
 		KeyTag::PartitionedSortedViewRow => {

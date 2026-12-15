@@ -38,7 +38,7 @@ fn test_view_row_key_maps_to_the_view_and_never_to_its_former_backing_table() {
 
 #[test]
 fn test_partitioned_row_key_maps_to_its_storage_object() {
-	let key = PartitionedRowKey::encoded(StorageId::view(8), Partition(5), RowNumber(2));
+	let key = PartitionedRowKey::encoded(StorageId::view(8), Partition::from_encoded(&[5]), RowNumber(2));
 	let target = decoded_target(&key).expect("row target");
 	assert_eq!(target.object, ObjectId::View(ViewId(8)));
 	assert_eq!(target.row, RowNumber(2));
@@ -89,7 +89,7 @@ fn test_series_row_key_on_a_view_storage_maps_to_the_view_never_to_a_series() {
 
 #[test]
 fn test_partitioned_series_row_key_uses_the_sequence_as_row_number() {
-	let key = PartitionedSeriesRowKey::encoded(StorageId::series(4), Partition(1), None, 1_000, 7);
+	let key = PartitionedSeriesRowKey::encoded(StorageId::series(4), Partition::from_encoded(&[1]), None, 1_000, 7);
 	let target = decoded_target(&key).expect("row target");
 	assert_eq!(target.object, ObjectId::Series(SeriesId(4)));
 	assert_eq!(target.row, RowNumber(7));
@@ -97,7 +97,7 @@ fn test_partitioned_series_row_key_uses_the_sequence_as_row_number() {
 
 #[test]
 fn test_partitioned_series_row_key_on_a_view_storage_maps_to_the_view() {
-	let key = PartitionedSeriesRowKey::encoded(StorageId::view(8), Partition(1), Some(2), 5, 3);
+	let key = PartitionedSeriesRowKey::encoded(StorageId::view(8), Partition::from_encoded(&[1]), Some(2), 5, 3);
 	let target = decoded_target(&key).expect("row target");
 	assert_eq!(target.object, ObjectId::View(ViewId(8)));
 	assert_eq!(target.row, RowNumber(3));

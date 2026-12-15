@@ -325,13 +325,13 @@ fn a_partitioned_view_stores_rows_under_their_partition_key_and_registers_the_pa
 	let view = view(plain_symbol(), Vec::new(), &["sym"]);
 	let storage = view.storage_id();
 	let rows = inserted(&[(1, "sol", 10), (2, "eth", 20)]);
-	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]);
-	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]);
+	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]).unwrap();
+	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]).unwrap();
 
 	sink(&view).apply(&mut txn, &positions_layout(), change(vec![Diff::insert(rows.clone())])).unwrap();
 
-	let sol_key = partitioned_key(storage, None, sol, RowNumber(1));
-	let eth_key = partitioned_key(storage, None, eth, RowNumber(2));
+	let sol_key = partitioned_key(storage, None, sol.clone(), RowNumber(1));
+	let eth_key = partitioned_key(storage, None, eth.clone(), RowNumber(2));
 	assert_eq!(stored(&txn, &view, &sol_key), vec![utf8("sol"), Value::Int64(10)]);
 	assert_eq!(stored(&txn, &view, &eth_key), vec![utf8("eth"), Value::Int64(20)]);
 	assert!(!txn.rows.contains_key(&row_key(storage, RowNumber(1))));
@@ -345,8 +345,8 @@ fn an_update_that_changes_a_rows_partition_moves_the_row_to_the_new_partition() 
 	let mut txn = TestingTx::default();
 	let view = view(plain_symbol(), Vec::new(), &["sym"]);
 	let storage = view.storage_id();
-	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]);
-	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]);
+	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]).unwrap();
+	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]).unwrap();
 	let mut sink = sink(&view);
 	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::insert(inserted(&[(1, "sol", 10)]))])).unwrap();
 

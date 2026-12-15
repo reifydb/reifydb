@@ -169,7 +169,7 @@ impl MultiStoreHooks for RecordedReads {
 }
 
 fn view_partition(n: u64) -> EncodedKey {
-	PartitionKey::encoded(ObjectId::View(ViewId(1)), Partition(u128::from(n)))
+	PartitionKey::encoded(ObjectId::View(ViewId(1)), Partition::from_encoded(&u128::to_be_bytes(u128::from(n))))
 }
 
 fn tick_of(pending: Pending, reply: TickCommitReply) -> CommitterMessage {
@@ -200,7 +200,8 @@ fn send_tick(handle: &CommitterHandle, pending: Pending) -> Result<CommitVersion
 }
 
 fn synthetic_key(index: u64) -> EncodedKey {
-	PartitionKey::new(ObjectId::View(ViewId(1)), Partition(u128::from(index))).encode()
+	PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(&u128::to_be_bytes(u128::from(index))))
+		.encode()
 }
 
 fn synthetic_slice(index: u64) -> FlowSlice {
@@ -295,7 +296,7 @@ fn queue_engine() -> (TestEngine, StandardEngine, QueueId) {
 fn queue_items(queue: QueueId, rows: RangeInclusive<u64>) -> Vec<PendingQueueItem> {
 	rows.map(|row| PendingQueueItem {
 		queue,
-		partition: Partition(7),
+		partition: Partition::from_encoded(&[7]),
 		key_hash: None,
 		row_number: RowNumber(row),
 		encoded: EncodedBytes(CowVec::new(vec![1])),
@@ -329,7 +330,7 @@ fn a_committed_slice_admits_its_queue_items_through_the_plain_queue_interceptor(
 	assert!(sent, "send slice");
 	replies.wait();
 
-	assert_eq!(depth(&engine, queue), vec![(Partition(7), 2)]);
+	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 2)]);
 }
 
 #[test]
@@ -354,7 +355,7 @@ fn a_committed_tick_admits_its_queue_items_too() {
 		.is_ok());
 	finished.recv_timeout(StdDuration::from_secs(10)).expect("the tick must reply").expect("the tick commits");
 
-	assert_eq!(depth(&engine, queue), vec![(Partition(7), 3)]);
+	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 3)]);
 }
 
 #[test]
@@ -428,7 +429,7 @@ fn a_retried_slice_admits_its_queue_items_exactly_once() {
 
 	assert_eq!(replies.versions().len(), 2, "both slices must land through their retries");
 	assert_eq!(attempts.reads.load(Ordering::SeqCst), 3, "one failed batch, then one retry per slice");
-	assert_eq!(depth(&engine, queue), vec![(Partition(7), 2)]);
+	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 2)]);
 }
 
 #[test]
@@ -476,7 +477,7 @@ fn a_slice_committing_after_its_queue_was_dropped_leaves_nothing_behind() {
 
 	let mut slice = synthetic_slice(1);
 	let row = RowKey::new(queue, RowNumber(1));
-	let partition = PartitionKey::new(ObjectId::Queue(queue), Partition(7));
+	let partition = PartitionKey::new(ObjectId::Queue(queue), Partition::from_encoded(&[7]));
 	slice.combined.insert(
 		vec![row.encode(), partition.encode()],
 		vec![EncodedBytes(CowVec::new(vec![1])), EncodedBytes(CowVec::new(vec![1]))],
@@ -838,7 +839,8 @@ fn series_row(sequence: u64) -> EncodedKey {
 }
 
 fn index_entry(value: u8) -> EncodedKey {
-	PartitionKey::new(ObjectId::View(ViewId(1)), Partition(u128::from(value))).encode()
+	PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(&u128::to_be_bytes(u128::from(value))))
+		.encode()
 }
 
 fn payload(tag: u8) -> EncodedBytes {

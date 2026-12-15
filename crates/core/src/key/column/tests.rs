@@ -117,7 +117,7 @@ fn contains(range: &TaggedKeyBoundRange, key: &EncodedKey) -> bool {
 fn a_block_key_reports_its_own_kind_from_its_first_byte() {
 	assert_eq!(KeyTag::of(ColumnBlockKey::encoded(ColumnBlockId(1))), Some(KeyTag::ColumnBlock));
 	assert_eq!(
-		KeyTag::of(SeriesColumnBlockKey::encoded(SeriesId(1), Partition(3), ColumnBlockId(2))),
+		KeyTag::of(SeriesColumnBlockKey::encoded(SeriesId(1), Partition::from_encoded(&[3]), ColumnBlockId(2))),
 		Some(KeyTag::SeriesColumnBlock)
 	);
 }
@@ -143,7 +143,7 @@ fn test_column_block_key_full_scan() {
 fn test_series_column_block_key_encode_decode() {
 	let key = SeriesColumnBlockKey {
 		series: SeriesId(42),
-		partition: Partition(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210),
+		partition: Partition::from_encoded(&u128::to_be_bytes(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)),
 		block: ColumnBlockId(99),
 	};
 	let encoded = key.encode();
@@ -155,10 +155,11 @@ fn test_series_column_block_key_encode_decode() {
 
 #[test]
 fn test_series_column_block_partition_scan_excludes_other_partitions() {
-	let range = SeriesColumnBlockKey::partition_scan(SeriesId(42), Partition(7));
-	let inside = SeriesColumnBlockKey::encoded(SeriesId(42), Partition(7), ColumnBlockId(1));
-	let other_partition = SeriesColumnBlockKey::encoded(SeriesId(42), Partition(8), ColumnBlockId(1));
-	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition(7), ColumnBlockId(1));
+	let range = SeriesColumnBlockKey::partition_scan(SeriesId(42), Partition::from_encoded(&[7]));
+	let inside = SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[7]), ColumnBlockId(1));
+	let other_partition =
+		SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[8]), ColumnBlockId(1));
+	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition::from_encoded(&[7]), ColumnBlockId(1));
 
 	assert!(contains(&range, &inside), "the scanned partition must be inside its own range");
 	assert!(!contains(&range, &other_partition), "a different partition must fall outside");
@@ -168,11 +169,15 @@ fn test_series_column_block_partition_scan_excludes_other_partitions() {
 #[test]
 fn test_series_column_block_full_scan_spans_every_partition() {
 	let range = SeriesColumnBlockKey::full_scan(SeriesId(42));
-	for partition in [Partition(0), Partition(7), Partition(u128::MAX)] {
-		let key = SeriesColumnBlockKey::encoded(SeriesId(42), partition, ColumnBlockId(1));
+	for partition in [
+		Partition::from_encoded(&[0]),
+		Partition::from_encoded(&[7]),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	] {
+		let key = SeriesColumnBlockKey::encoded(SeriesId(42), partition.clone(), ColumnBlockId(1));
 		assert!(contains(&range, &key), "partition {:?} must be inside the full scan", partition);
 	}
-	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition(7), ColumnBlockId(1));
+	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition::from_encoded(&[7]), ColumnBlockId(1));
 	assert!(!contains(&range, &other_series), "a different series must fall outside");
 }
 

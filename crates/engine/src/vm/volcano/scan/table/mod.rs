@@ -110,7 +110,7 @@ impl TableScanNode {
 	) -> Result<(ScannedBatch, Option<StoragePartitionedRowKey>), ValueError> {
 		let mut batch = ScannedBatch::default();
 		loop {
-			let Some(partition) = self.partition else {
+			let Some(partition) = self.partition.clone() else {
 				batch.exhausted = true;
 				return Ok((batch, None));
 			};
@@ -181,7 +181,7 @@ fn table_rows(
 	StoredRows::new(format!("table {}", table.def().name), entries)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Resume {
 	Row(Option<StorageRowKey>),
 	Partitioned(Option<StoragePartitionedRowKey>),
@@ -203,14 +203,14 @@ struct PartitionCursor {
 
 impl PartitionCursor {
 	fn bounds(&self) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
-		let start = match (self.last, self.partition) {
+		let start = match (self.last.clone(), self.partition.clone()) {
 			(Some(key), _) => Bound::Excluded(key),
 			(None, Some(partition)) => {
 				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
 			}
 			(None, None) => Bound::Unbounded,
 		};
-		let end = match self.partition {
+		let end = match self.partition.clone() {
 			Some(partition) => {
 				Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN)))
 			}
@@ -254,7 +254,7 @@ impl TableScanNode {
 	}
 
 	fn scan(&mut self, rx: &mut Transaction<'_>) -> Result<(ScannedBatch, Resume), ValueError> {
-		match self.resume {
+		match self.resume.clone() {
 			Resume::Partitioned(last) if self.pending.is_some() => self.scan_pending(rx, last),
 			Resume::Partitioned(_) if self.oldest_first => self.scan_merged(rx),
 			Resume::Partitioned(last) => self.scan_partition(rx, last),
@@ -283,7 +283,7 @@ impl TableScanNode {
 	fn scan_merged(&mut self, rx: &mut Transaction<'_>) -> Result<(ScannedBatch, Resume), ValueError> {
 		let batch_size = self.context.batch_size;
 		let storage: StorageId = self.table.def().id.into();
-		let partition = self.partition;
+		let partition = self.partition.clone();
 		let merge = self.merge.get_or_insert_with(|| {
 			PartitionMerge::new(
 				MergeLayout::Row,
@@ -305,7 +305,7 @@ impl TableScanNode {
 		let batch_size = self.context.batch_size;
 		let storage: StorageId = self.table.def().id.into();
 		let cursor = PartitionCursor {
-			partition: self.partition,
+			partition: self.partition.clone(),
 			last,
 		};
 		let (start, end) = cursor.bounds();

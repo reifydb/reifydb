@@ -229,7 +229,7 @@ fn test_is_empty() {
 fn test_queue_items_survive_taking_the_pending_and_keep_their_order() {
 	let item = |row: u64| PendingQueueItem {
 		queue: QueueId(1),
-		partition: Partition(0),
+		partition: Partition::from_encoded(&[0]),
 		key_hash: None,
 		row_number: RowNumber(row),
 		encoded: make_value("item"),

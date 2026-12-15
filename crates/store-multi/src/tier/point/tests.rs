@@ -364,8 +364,8 @@ fn a_series_row_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 #[test]
 fn a_partitioned_series_row_lands_in_its_own_drawer() {
 	let tier = tier();
-	let one = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition(1), None, 5, 5);
-	let two = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition(2), None, 5, 5);
+	let one = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition::from_encoded(&[1]), None, 5, 5);
+	let two = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition::from_encoded(&[2]), None, 5, 5);
 	assert_eq!(storage_key(&one).0, PART_SERIES, "the router must place a partitioned series row here");
 
 	tier.insert(PART_SERIES, vec![(one.clone(), CommitVersion(1), value("one"))]);
@@ -378,7 +378,8 @@ fn a_partitioned_series_row_lands_in_its_own_drawer() {
 #[test]
 fn a_row_and_a_partitioned_row_at_the_same_number_do_not_share_a_slot() {
 	let tier = tier();
-	let partitioned = PartitionedRowKey::encoded(StorageId::Table(TableId(1)), Partition(7), RowNumber(1));
+	let partitioned =
+		PartitionedRowKey::encoded(StorageId::Table(TableId(1)), Partition::from_encoded(&[7]), RowNumber(1));
 
 	tier.insert(TABLE, vec![(row_key(1), CommitVersion(1), value("plain"))]);
 	tier.insert(PART_ROW, vec![(partitioned.clone(), CommitVersion(1), value("part"))]);

@@ -58,11 +58,11 @@ impl RowTtl {
 		due: DateTime,
 		row: RowNumber,
 	) -> Result<Option<DateTime>, ValueError> {
-		let (keyspace, cursor) = match partition {
+		let (keyspace, cursor) = match &partition {
 			Some(partition) => (
 				KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
 				PartitionedRowTtlEntryKey {
-					partition: Asc(partition),
+					partition: Asc(partition.clone()),
 					due: Asc(due),
 					row: Asc(row),
 				}
@@ -92,7 +92,7 @@ impl RowTtl {
 		if armed == earliest {
 			return Ok(());
 		}
-		let arm_key = self.arm_key(partition);
+		let arm_key = self.arm_key(partition.clone());
 		let key = self.timer_key(partition);
 		if let Some(at) = armed {
 			txn.disarm_timer(
@@ -132,7 +132,7 @@ impl RowTtl {
 		until: Option<DateTime>,
 		limit: usize,
 	) -> Result<Vec<DueEntry>, ValueError> {
-		let (keyspace, start) = match (partition, from) {
+		let (keyspace, start) = match (partition.clone(), from) {
 			(Some(partition), from) => (
 				KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
 				Bound::Included(
@@ -168,7 +168,7 @@ impl RowTtl {
 		until: Option<DateTime>,
 		limit: usize,
 	) -> Result<Vec<DueEntry>, ValueError> {
-		let end = match (partition, until) {
+		let end = match (partition.clone(), until) {
 			(Some(partition), until) => Bound::Included(
 				PartitionedRowTtlEntryKey {
 					partition: Asc(partition),

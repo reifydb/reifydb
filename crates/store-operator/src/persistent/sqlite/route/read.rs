@@ -19,7 +19,7 @@ use crate::{
 	error::StoreOperatorError,
 	persistent::sqlite::{
 		registry::TableMask,
-		route::{encode, lowest, typed_key},
+		route::{Edge, encode, typed_key},
 		typed,
 	},
 };
@@ -85,7 +85,7 @@ impl<R: BatchRead> KeyspaceVisitor for GetMany<'_, R> {
 			if !const { group_scoped::<K>() } && !group.is_root() {
 				continue;
 			}
-			let typed = typed_key::<K>(*group, suffix, lowest::<K>());
+			let typed = typed_key::<K>(*group, suffix, Edge::Low);
 			matcher.push((encode::<K>(&typed), *index));
 			probes.push(typed);
 		}

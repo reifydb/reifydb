@@ -10,7 +10,9 @@ const CURRENT_SUFFIX: &str = "__current";
 
 const SERIES_KEY_COLUMNS: [&str; 3] = ["variant_tag", "key", "sequence"];
 
-const PARTITIONED_SERIES_KEY_COLUMNS: [&str; 5] = ["partition_hi", "partition_lo", "variant_tag", "key", "sequence"];
+const PARTITION_COLUMN: &str = "partition";
+
+const PARTITIONED_SERIES_KEY_COLUMNS: [&str; 4] = [PARTITION_COLUMN, "variant_tag", "key", "sequence"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SqliteSchema {
@@ -25,8 +27,9 @@ impl SqliteSchema {
 	pub(crate) fn key_column_count(self) -> usize {
 		match self {
 			SqliteSchema::Blob | SqliteSchema::Row => 1,
-			SqliteSchema::Partitioned | SqliteSchema::Series => 3,
-			SqliteSchema::PartitionedSeries => 5,
+			SqliteSchema::Partitioned => 2,
+			SqliteSchema::Series => 3,
+			SqliteSchema::PartitionedSeries => 4,
 		}
 	}
 
@@ -68,11 +71,14 @@ pub(crate) fn series_schema_from_columns(narrow: SqliteSchema, columns: &[(Strin
 	if columns.is_empty() {
 		return Some(narrow);
 	}
-	let narrow_columns_present = expected
-		.iter()
-		.all(|name| declared_type(columns, name).is_some_and(|ty| ty.eq_ignore_ascii_case("INTEGER")));
-	let partitioned_columns_present =
-		PARTITIONED_SERIES_KEY_COLUMNS.iter().take(2).any(|name| declared_type(columns, name).is_some());
+	let narrow_columns_present = expected.iter().all(|name| {
+		let stored = match *name == PARTITION_COLUMN {
+			true => "BLOB",
+			false => "INTEGER",
+		};
+		declared_type(columns, name).is_some_and(|ty| ty.eq_ignore_ascii_case(stored))
+	});
+	let partitioned_columns_present = declared_type(columns, PARTITION_COLUMN).is_some();
 	if narrow_columns_present && (narrow == SqliteSchema::PartitionedSeries || !partitioned_columns_present) {
 		return Some(narrow);
 	}

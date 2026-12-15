@@ -1274,9 +1274,10 @@ fn a_paginated_range_over_many_partitions_reaches_every_row() {
 
 	let mut entries = Vec::new();
 	for p in 0u128..64 {
-		let partition = Partition(p.wrapping_mul(0x9E3779B97F4A7C15) ^ 0xA5A5_A5A5_A5A5_A5A5);
+		let scattered = p.wrapping_mul(0x9E3779B97F4A7C15) ^ 0xA5A5_A5A5_A5A5_A5A5;
+		let partition = Partition::from_encoded(&scattered.to_be_bytes());
 		for r in 0u64..2 {
-			let key = TaggedKey::from(PartitionedRowKey::new(STORAGE, partition, RowNumber(r + 1)));
+			let key = TaggedKey::from(PartitionedRowKey::new(STORAGE, partition.clone(), RowNumber(r + 1)));
 			entries.push((key.encode(), value("v")));
 		}
 	}

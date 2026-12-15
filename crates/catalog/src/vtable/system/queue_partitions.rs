@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::vtable::VTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::ValueType},
+	value::{Value, blob::Blob, value_type::ValueType},
 };
 
 use crate::{
@@ -54,7 +54,7 @@ impl BaseVTable for SystemQueuePartitions {
 			for partition in partition_stats(txn, &queue)? {
 				rows.push(vec![
 					Value::uint64(queue.id.0),
-					Value::uint128(partition.partition.0),
+					Value::Blob(Blob::from(partition.partition.as_bytes().to_vec())),
 					Value::uint64(partition.counters.depth),
 					Value::uint64(partition.counters.in_flight),
 					Value::uint64(partition.counters.blocked_keys),

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
@@ -241,9 +244,9 @@ impl InsertInput<'_> {
 		cast: &CastRows,
 	) -> Result<Vec<Partition>, ValueError> {
 		let ringbuffer = self.target.ringbuffer;
-		let partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows());
+		let partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?;
 		let object = ObjectId::ringbuffer(ringbuffer.id);
-		resolve_partitions(transaction, object, &partitions.distinct, &mut HashMap::new())?;
+		resolve_partitions(transaction, object, &partitions.distinct, &mut HashSet::new())?;
 		Ok(partitions.rows)
 	}
 
@@ -281,8 +284,8 @@ pub(crate) fn insert_ringbuffer_chunks(
 		let mut slot_of: HashMap<Option<Partition>, usize> = HashMap::new();
 		let mut end = start;
 		while end < rows.len() {
-			let partition = partitions.get(end).copied();
-			let index = *slot_of.entry(partition).or_insert_with(|| {
+			let partition = partitions.get(end).cloned();
+			let index = *slot_of.entry(partition.clone()).or_insert_with(|| {
 				held.push((partition, Vec::new()));
 				held.len() - 1
 			});
@@ -302,7 +305,10 @@ pub(crate) fn insert_ringbuffer_chunks(
 		let requests: Vec<(Option<Partition>, Vec<RowNumber>)> = held
 			.iter()
 			.map(|(partition, members)| {
-				(*partition, members.iter().map(|&offset| RowNumber(first + offset as u64)).collect())
+				(
+					partition.clone(),
+					members.iter().map(|&offset| RowNumber(first + offset as u64)).collect(),
+				)
 			})
 			.collect();
 		let placed = place_ring_rows(catalog, txn, ringbuffer, ring, &requests)?;

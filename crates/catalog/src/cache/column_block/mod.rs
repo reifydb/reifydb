@@ -57,7 +57,7 @@ impl CatalogCache {
 		}
 		let mut out = Vec::new();
 		for (_bs, p, block_id) in blocks.ids.iter() {
-			if p.unwrap_or_default() == partition
+			if p.clone().unwrap_or_default() == partition
 				&& let Some(block) = self.find_column_block_at(*block_id, version)
 			{
 				out.push(block);
@@ -100,7 +100,7 @@ impl CatalogCache {
 				removed_at: CommitVersion(0),
 			},
 		};
-		existing.ids.insert((*start, *partition, block.id));
+		existing.ids.insert((*start, partition.clone(), block.id));
 		self.column_blocks_for_series.insert(*series_id, existing);
 	}
 
@@ -113,7 +113,7 @@ impl CatalogCache {
 		} = &block.source;
 		if let Some(entry) = self.column_blocks_for_series.get(series_id) {
 			let mut updated = entry.value().clone();
-			updated.ids.remove(&(*start, *partition, block.id));
+			updated.ids.remove(&(*start, partition.clone(), block.id));
 			updated.removed_at = updated.removed_at.max(version);
 			self.column_blocks_for_series.insert(*series_id, updated);
 		}

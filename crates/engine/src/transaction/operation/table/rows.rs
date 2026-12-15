@@ -104,7 +104,7 @@ impl TableRows<'_> {
 			.zip(self.ids)
 			.enumerate()
 			.map(|(row_index, (row, &row_number))| {
-				let partition = self.partitions.get(row_index).copied();
+				let partition = self.partitions.get(row_index).cloned();
 				(row_key_from_partition(self.table.id, partition, row_number), row)
 			})
 			.collect();
@@ -351,7 +351,7 @@ pub(crate) fn row_keys(table: &Table, ids: &[RowNumber], partitions: &[Partition
 	ids.iter()
 		.enumerate()
 		.map(|(index, &row_number)| {
-			row_key_from_partition(table.id, partitions.get(index).copied(), row_number)
+			row_key_from_partition(table.id, partitions.get(index).cloned(), row_number)
 		})
 		.collect()
 }

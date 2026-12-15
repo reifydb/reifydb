@@ -23,7 +23,7 @@ use super::*;
 use crate::txn::{Batch, FlowBatch, FlowGet, Get};
 
 fn live_rows(store: &mut impl RingRead, partition: Option<Partition>) -> Vec<RowNumber> {
-	let Some(metadata) = store.metadata(&[partition]).unwrap().pop().flatten() else {
+	let Some(metadata) = store.metadata(&[partition.clone()]).unwrap().pop().flatten() else {
 		return Vec::new();
 	};
 	let after = metadata.head.checked_sub(1).map(RowNumber);
@@ -196,7 +196,7 @@ impl RingCounters<Memory> for Counters {
 	) -> Result<(), ValueError> {
 		self.saves.set(self.saves.get() + 1);
 		for (partition, metadata) in entries {
-			self.metadata.borrow_mut().insert(*partition, *metadata);
+			self.metadata.borrow_mut().insert(partition.clone(), *metadata);
 		}
 		Ok(())
 	}
@@ -205,7 +205,7 @@ impl RingCounters<Memory> for Counters {
 		self.removes.set(self.removes.get() + 1);
 		for partition in partitions {
 			self.metadata.borrow_mut().remove(partition);
-			self.removed.borrow_mut().push(*partition);
+			self.removed.borrow_mut().push(partition.clone());
 		}
 		Ok(())
 	}
@@ -242,20 +242,22 @@ impl Fixture {
 		let first = RingMetadata::new(&mut self.txn, storage()).reserve(&self.counters, count).unwrap();
 		let rows: Vec<RowNumber> = (first..first + count as u64).map(RowNumber).collect();
 		let placements = RingMetadata::new(&mut self.txn, storage())
-			.place(&self.counters, &mut ring, &[(partition, rows)])
+			.place(&self.counters, &mut ring, &[(partition.clone(), rows)])
 			.unwrap()
 			.remove(0);
 		let victims: Vec<(TaggedKey, EncodedBytes)> = placements
 			.iter()
 			.filter_map(|p| p.evicted.as_ref())
-			.map(|evicted| (ring_row_tagged(storage(), partition, evicted.row), evicted.bytes.clone()))
+			.map(|evicted| {
+				(ring_row_tagged(storage(), partition.clone(), evicted.row), evicted.bytes.clone())
+			})
 			.collect();
 		if !victims.is_empty() {
 			RingWriter::new(&mut self.txn).delete(victims).unwrap();
 		}
 		let rows = placements
 			.iter()
-			.map(|p| (ring_row_tagged(storage(), partition, p.row), row(p.row.0), SetPre::Absent))
+			.map(|p| (ring_row_tagged(storage(), partition.clone(), p.row), row(p.row.0), SetPre::Absent))
 			.collect();
 		RingWriter::new(&mut self.txn).insert(rows).unwrap();
 		RingMetadata::new(&mut self.txn, storage()).save(&self.counters, &ring).unwrap();
@@ -265,13 +267,15 @@ impl Fixture {
 	fn remove(&mut self, partition: Option<Partition>, rows: &[RowNumber]) -> Vec<Option<EncodedBytes>> {
 		let mut ring = Ring::new(self.capacity);
 		let removed = RingMetadata::new(&mut self.txn, storage())
-			.release(&self.counters, &mut ring, &[(partition, rows.to_vec())])
+			.release(&self.counters, &mut ring, &[(partition.clone(), rows.to_vec())])
 			.unwrap()
 			.remove(0);
 		let held = rows
 			.iter()
 			.zip(&removed)
-			.filter_map(|(&row, bytes)| Some((ring_row_tagged(storage(), partition, row), bytes.clone()?)))
+			.filter_map(|(&row, bytes)| {
+				Some((ring_row_tagged(storage(), partition.clone(), row), bytes.clone()?))
+			})
 			.collect();
 		RingWriter::new(&mut self.txn).delete(held).unwrap();
 		RingMetadata::new(&mut self.txn, storage()).save(&self.counters, &ring).unwrap();
@@ -391,20 +395,20 @@ fn row_numbers_only_grow_even_through_an_emptied_unpartitioned_ring() {
 
 #[test]
 fn an_emptied_partition_removes_its_metadata_and_rows() {
-	let partition = Some(Partition(5));
+	let partition = Some(Partition::from_encoded(&[5]));
 	let mut fixture = Fixture::new(2);
-	let first = fixture.insert(partition, 2);
-	fixture.remove(partition, &[first[0].row]);
-	fixture.remove(partition, &[first[1].row]);
+	let first = fixture.insert(partition.clone(), 2);
+	fixture.remove(partition.clone(), &[first[0].row]);
+	fixture.remove(partition.clone(), &[first[1].row]);
 	assert_eq!(*fixture.counters.removed.borrow(), vec![partition]);
 	assert!(fixture.txn.rows.is_empty(), "no row may survive");
 }
 
 #[test]
 fn two_partitions_never_get_the_same_row_number() {
-	let (one, two) = (Some(Partition(1)), Some(Partition(2)));
+	let (one, two) = (Some(Partition::from_encoded(&[1])), Some(Partition::from_encoded(&[2])));
 	let mut fixture = Fixture::new(3);
-	let in_one = fixture.insert(one, 3);
+	let in_one = fixture.insert(one.clone(), 3);
 	let in_two = fixture.insert(two, 3);
 	let again_one = fixture.insert(one, 3);
 	let mut rows: Vec<RowNumber> = in_one.iter().chain(&in_two).chain(&again_one).map(|p| p.row).collect();
@@ -435,13 +439,14 @@ fn save_writes_every_row_and_the_metadata_in_one_call_each() {
 
 #[test]
 fn an_emptied_partition_drops_all_its_rows_and_metadata_in_one_call_each() {
-	let partition = Some(Partition(5));
+	let partition = Some(Partition::from_encoded(&[5]));
 	let mut fixture = Fixture::new(3);
-	let placed = fixture.insert(partition, 3);
+	let placed = fixture.insert(partition.clone(), 3);
 	fixture.txn.seam.clear();
 	let rows: Vec<RowNumber> = placed.iter().map(|p| p.row).collect();
-	fixture.remove(partition, &rows);
-	let held = placed.iter().map(|p| (ring_row_tagged(storage(), partition, p.row), row(p.row.0))).collect();
+	fixture.remove(partition.clone(), &rows);
+	let held =
+		placed.iter().map(|p| (ring_row_tagged(storage(), partition.clone(), p.row), row(p.row.0))).collect();
 	assert_eq!(fixture.txn.seam, vec![Seam::RemoveWithPre(held)]);
 	assert_eq!(fixture.counters.removes.get(), 1);
 	assert_eq!(*fixture.counters.removed.borrow(), vec![partition]);
@@ -497,9 +502,9 @@ fn a_placed_row_keeps_the_sequence_the_ring_gave_it_when_read_back() {
 
 #[test]
 fn the_row_key_is_the_same_tagged_and_encoded_for_each_partition_form() {
-	for partition in [None, Some(Partition(5))] {
+	for partition in [None, Some(Partition::from_encoded(&[5]))] {
 		assert_eq!(
-			ring_row_tagged(storage(), partition, RowNumber(3)).encode().as_slice(),
+			ring_row_tagged(storage(), partition.clone(), RowNumber(3)).encode().as_slice(),
 			ring_row_encoded(storage(), partition, RowNumber(3)).as_slice()
 		);
 	}

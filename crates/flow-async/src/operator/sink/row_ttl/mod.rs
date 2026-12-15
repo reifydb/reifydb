@@ -99,7 +99,7 @@ impl RowTtl {
 				continue;
 			}
 			let due = time.saturating_add(self.ttl);
-			added.entry(write.partition).and_modify(|at| *at = (*at).min(due)).or_insert(due);
+			added.entry(write.partition.clone()).and_modify(|at| *at = (*at).min(due)).or_insert(due);
 			sets.insert(
 				self.entry_key(write.partition, due, write.row),
 				encode_state(&write.key.to_vec(), "RowTtlEntry")?,
@@ -110,7 +110,7 @@ impl RowTtl {
 		}
 
 		for (partition, due) in added {
-			let armed = self.armed_due(txn, partition)?;
+			let armed = self.armed_due(txn, partition.clone())?;
 			if armed.is_none_or(|at| due < at) {
 				self.arm(txn, partition, armed, Some(due))?;
 			}
@@ -155,9 +155,9 @@ impl RowTtl {
 			return Ok(None);
 		}
 		let partition = self.timer_partition(&timer.key)?;
-		let armed = self.armed_due(txn, partition)?;
+		let armed = self.armed_due(txn, partition.clone())?;
 		let from = armed.map_or(timer.due, |at| at.min(timer.due));
-		let due = self.due_entries(txn, partition, Some(from), Some(timer.due), CUT_PAGE)?;
+		let due = self.due_entries(txn, partition.clone(), Some(from), Some(timer.due), CUT_PAGE)?;
 		let last = due.last().map(|entry| (entry.due, entry.row));
 		let view_keys: Vec<EncodedKey> = due.iter().map(|entry| entry.key.clone()).collect();
 		let stored = txn.get(&view_keys)?;
@@ -167,7 +167,7 @@ impl RowTtl {
 		let mut keys = Vec::new();
 		let mut cut_rows = Vec::new();
 		for (entry, stored) in due.into_iter().zip(stored) {
-			removes.push(self.entry_key(partition, entry.due, entry.row));
+			removes.push(self.entry_key(partition.clone(), entry.due, entry.row));
 			let Some(stored) = stored else {
 				continue;
 			};
@@ -180,7 +180,7 @@ impl RowTtl {
 				keys.push(entry.key);
 			} else {
 				sets.push((
-					self.entry_key(partition, at, entry.row),
+					self.entry_key(partition.clone(), at, entry.row),
 					encode_state(&entry.key.to_vec(), "RowTtlEntry")?,
 				));
 			}
@@ -192,13 +192,13 @@ impl RowTtl {
 			txn.state_set(self.operator, sets)?;
 		}
 		let earliest = match last {
-			Some((due, row)) => self.earliest_after(txn, partition, due, row)?,
-			None => self.earliest_from(txn, partition, from)?,
+			Some((due, row)) => self.earliest_after(txn, partition.clone(), due, row)?,
+			None => self.earliest_from(txn, partition.clone(), from)?,
 		};
 		if armed == earliest && earliest == Some(timer.due) {
 			txn.arm_timer(self.operator, timer)?;
 		} else {
-			self.arm(txn, partition, armed, earliest)?;
+			self.arm(txn, partition.clone(), armed, earliest)?;
 		}
 		Ok(Some(DueCut {
 			partition,

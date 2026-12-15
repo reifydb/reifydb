@@ -3,11 +3,11 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::key::{deserializer::KeyDeserializer, encoded::EncodedKey};
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::catalog::storage::StorageId,
 	key::{
-		catalog::KeyDeserializerCatalogExt,
+		partition::{PartitionEdge, partition_edge},
 		row::{
 			RowKey, StorageRowKey,
 			partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
@@ -16,10 +16,13 @@ use reifydb_core::{
 			SeriesRowKey, StorageSeriesKey,
 			partitioned::{PartitionedSeriesRowKey, StoragePartitionedSeriesKey},
 		},
-		tag::KeyTag,
 	},
 };
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};
+use rusqlite::{
+	Result as SqliteResult, ToSql,
+	types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
+};
 
 use crate::tier::{
 	persistent::sqlite::{
@@ -29,8 +32,33 @@ use crate::tier::{
 	range::NarrowLayout,
 };
 
+const ROW_SUFFIX_WIDTHS: [usize; 1] = [8];
 const SERIES_SUFFIX_WIDTHS: [usize; 3] = [2, 8, 8];
-const PARTITIONED_SERIES_SUFFIX_WIDTHS: [usize; 5] = [8, 8, 2, 8, 8];
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum KeyColumn {
+	Int(i64),
+	Bytes(Vec<u8>),
+}
+
+impl ToSql for KeyColumn {
+	fn to_sql(&self) -> SqliteResult<ToSqlOutput<'_>> {
+		match self {
+			KeyColumn::Int(value) => value.to_sql(),
+			KeyColumn::Bytes(bytes) => bytes.to_sql(),
+		}
+	}
+}
+
+impl FromSql for KeyColumn {
+	fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+		match value {
+			ValueRef::Integer(value) => Ok(KeyColumn::Int(value)),
+			ValueRef::Blob(bytes) => Ok(KeyColumn::Bytes(bytes.to_vec())),
+			_ => Err(FromSqlError::InvalidType),
+		}
+	}
+}
 
 pub(crate) fn row_ident_of(key: &[u8]) -> Option<StorageRowKey> {
 	RowKey::decode(&EncodedKey::new(key)).map(StorageRowKey::from)
@@ -44,27 +72,8 @@ pub(crate) fn partitioned_ident_of(key: &[u8]) -> Option<StoragePartitionedRowKe
 	PartitionedRowKey::decode(&EncodedKey::new(key)).map(StoragePartitionedRowKey::from)
 }
 
-pub(crate) fn partitioned_key_for(storage: StorageId, partition_hi: i64, partition_lo: i64, row: i64) -> EncodedKey {
-	let ident = StoragePartitionedRowKey::from_halves(
-		partition_half_from_sql(partition_hi),
-		partition_half_from_sql(partition_lo),
-		RowNumber(row_from_sql(row)),
-	);
-	PartitionedRowKey::encoded(storage, ident.partition(), ident.row())
-}
-
-fn partition_only_of(key: &[u8]) -> Option<Partition> {
-	let mut de = KeyDeserializer::from_bytes(key);
-	let kind: KeyTag = de.read_u8().ok()?.try_into().ok()?;
-	if kind != PartitionedRowKey::TAG {
-		return None;
-	}
-	de.read_object_id().ok()?;
-	let partition = de.read_u128().ok()?;
-	if !de.is_empty() {
-		return None;
-	}
-	Some(Partition(partition))
+pub(crate) fn partitioned_key_for(storage: StorageId, partition: &[u8], row: i64) -> EncodedKey {
+	PartitionedRowKey::encoded(storage, Partition::from_encoded(partition), RowNumber(row_from_sql(row)))
 }
 
 pub(crate) fn row_to_sql(row: u64) -> i64 {
@@ -73,18 +82,6 @@ pub(crate) fn row_to_sql(row: u64) -> i64 {
 
 pub(crate) fn row_from_sql(value: i64) -> u64 {
 	!((value as u64) ^ (1u64 << 63))
-}
-
-pub(crate) fn partition_half_to_sql(half: u64) -> i64 {
-	row_to_sql(half)
-}
-
-pub(crate) fn partition_half_from_sql(value: i64) -> u64 {
-	row_from_sql(value)
-}
-
-fn partition_halves(partition: Partition) -> (i64, i64) {
-	(partition_half_to_sql((partition.0 >> 64) as u64), partition_half_to_sql(partition.0 as u64))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,133 +123,98 @@ pub(crate) fn row_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> RowRan
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PartitionedBoundary {
-	Full(i64, i64, i64),
-	PartitionStart(i64, i64),
-	Unbounded,
-}
-
-fn partitioned_boundary(key: &[u8]) -> PartitionedBoundary {
-	if let Some(ident) = partitioned_ident_of(key) {
-		return PartitionedBoundary::Full(
-			partition_half_to_sql(ident.partition_hi()),
-			partition_half_to_sql(ident.partition_lo()),
-			row_to_sql(ident.row().0),
-		);
-	}
-	match partition_only_of(key) {
-		Some(partition) => {
-			let (hi, lo) = partition_halves(partition);
-			PartitionedBoundary::PartitionStart(hi, lo)
-		}
-		None => PartitionedBoundary::Unbounded,
-	}
-}
-
-fn same_partition_upper_row(prefix: &[u8], end: &[u8], end_excluded: bool) -> Option<Bound<i64>> {
-	if prefix_successor(prefix).as_deref() == Some(end) {
-		return Some(Bound::Unbounded);
-	}
-	match partition_prefix_and_row(end) {
-		Some((end_prefix, Some(row))) if end_prefix == prefix => Some(if end_excluded {
-			Bound::Excluded(row)
-		} else {
-			Bound::Included(row)
-		}),
-		_ => None,
-	}
-}
-
-fn prefix_successor(prefix: &[u8]) -> Option<Vec<u8>> {
-	let i = prefix.iter().rposition(|&b| b != 0xff)?;
-	let mut out = prefix[..i].to_vec();
-	out.push(prefix[i] + 1);
-	Some(out)
-}
-
-fn partition_prefix_and_row(bytes: &[u8]) -> Option<(&[u8], Option<i64>)> {
-	if let Some(ident) = partitioned_ident_of(bytes) {
-		let split = bytes.len() - 8;
-		return Some((&bytes[..split], Some(row_to_sql(ident.row().0))));
-	}
-	if partition_only_of(bytes).is_some() {
-		return Some((bytes, None));
-	}
-	None
-}
-
 pub(crate) enum PartitionedRangeBounds {
+	Empty,
 	ExactPartition {
-		partition_hi: i64,
-		partition_lo: i64,
+		partition: Vec<u8>,
 		lower_row: Bound<i64>,
 		upper_row: Bound<i64>,
 	},
 	Open {
-		lower: Bound<(i64, i64, i64)>,
-		upper: Bound<(i64, i64, i64)>,
+		lower: Bound<(Vec<u8>, i64)>,
+		upper: Bound<(Vec<u8>, i64)>,
 	},
 }
 
-pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> PartitionedRangeBounds {
-	let start_excluded = matches!(start, Bound::Excluded(_));
-	let start_bytes = match start {
-		Bound::Included(k) | Bound::Excluded(k) => Some(k),
-		Bound::Unbounded => None,
-	};
-	let end_bytes = match end {
-		Bound::Included(k) | Bound::Excluded(k) => Some(k),
-		Bound::Unbounded => None,
-	};
-
-	let end_excluded = matches!(end, Bound::Excluded(_));
-	if let Some(sb) = start_bytes
-		&& let Some((prefix, row)) = partition_prefix_and_row(sb)
-		&& let Some(eb) = end_bytes
-		&& let Some(upper_row) = same_partition_upper_row(prefix, eb, end_excluded)
-		&& let Some(partition) = partition_only_of(prefix)
-	{
-		let (partition_hi, partition_lo) = partition_halves(partition);
-		let lower_row = match row {
-			Some(r) if start_excluded => Bound::Excluded(r),
-			Some(r) => Bound::Included(r),
-			None => Bound::Unbounded,
-		};
-		return PartitionedRangeBounds::ExactPartition {
-			partition_hi,
-			partition_lo,
-			lower_row,
-			upper_row,
-		};
+fn partition_and_row(columns: Vec<KeyColumn>) -> (Vec<u8>, i64) {
+	let mut columns = columns.into_iter();
+	match (columns.next(), columns.next()) {
+		(Some(KeyColumn::Bytes(partition)), Some(KeyColumn::Int(row))) => (partition, row),
+		other => panic!("a partitioned row edge must be a partition and a row, got {other:?}"),
 	}
+}
 
-	let lower = match start_bytes.map(partitioned_boundary) {
-		Some(PartitionedBoundary::Full(hi, lo, row)) => {
-			if start_excluded {
-				Bound::Excluded((hi, lo, row))
-			} else {
-				Bound::Included((hi, lo, row))
+fn bound_map<T, U>(bound: Bound<T>, map: impl FnOnce(T) -> U) -> Bound<U> {
+	match bound {
+		Bound::Included(value) => Bound::Included(map(value)),
+		Bound::Excluded(value) => Bound::Excluded(map(value)),
+		Bound::Unbounded => Bound::Unbounded,
+	}
+}
+
+fn ends_right_after(partition: &[u8], upper: &Bound<(Vec<u8>, i64)>) -> bool {
+	match upper {
+		Bound::Excluded((next, row)) => {
+			*row == i64::MIN
+				&& next.len() == partition.len() + 1
+				&& next.starts_with(partition)
+				&& next.ends_with(&[0x00])
+		}
+		_ => false,
+	}
+}
+
+pub(crate) fn partitioned_range_bounds(
+	header: &[u8],
+	start: Bound<&[u8]>,
+	end: Bound<&[u8]>,
+) -> Option<PartitionedRangeBounds> {
+	let (lower, upper) = match series_range_bounds(header, &ROW_SUFFIX_WIDTHS, true, start, end)? {
+		SeriesRangeBounds::Empty => return Some(PartitionedRangeBounds::Empty),
+		SeriesRangeBounds::Range {
+			lower,
+			upper,
+		} => (bound_map(lower, partition_and_row), bound_map(upper, partition_and_row)),
+	};
+	let exact =
+		match (&lower, &upper) {
+			(Bound::Included((partition, _)) | Bound::Excluded((partition, _)), upper)
+				if ends_right_after(partition, upper) =>
+			{
+				Some(Bound::Unbounded)
+			}
+			(
+				Bound::Included((partition, _)) | Bound::Excluded((partition, _)),
+				Bound::Included((end, row)),
+			) if partition == end => Some(Bound::Included(*row)),
+			(
+				Bound::Included((partition, _)) | Bound::Excluded((partition, _)),
+				Bound::Excluded((end, row)),
+			) if partition == end => Some(Bound::Excluded(*row)),
+			_ => None,
+		};
+	Some(match exact {
+		Some(upper_row) => {
+			let (partition, lower_row) = match lower {
+				Bound::Included((partition, row)) => (partition, Bound::Included(row)),
+				Bound::Excluded((partition, row)) => (partition, Bound::Excluded(row)),
+				Bound::Unbounded => unreachable!("an exact partition range has a lower bound"),
+			};
+			PartitionedRangeBounds::ExactPartition {
+				partition,
+				lower_row,
+				upper_row,
 			}
 		}
-		Some(PartitionedBoundary::PartitionStart(hi, lo)) => Bound::Included((hi, lo, i64::MIN)),
-		_ => Bound::Unbounded,
-	};
-	let upper = match end_bytes.map(partitioned_boundary) {
-		Some(PartitionedBoundary::Full(hi, lo, row)) => {
-			if end_excluded {
-				Bound::Excluded((hi, lo, row))
-			} else {
-				Bound::Included((hi, lo, row))
-			}
-		}
-		Some(PartitionedBoundary::PartitionStart(hi, lo)) => Bound::Excluded((hi, lo, i64::MIN)),
-		_ => Bound::Unbounded,
-	};
-	PartitionedRangeBounds::Open {
-		lower,
-		upper,
-	}
+		None => PartitionedRangeBounds::Open {
+			lower,
+			upper,
+		},
+	})
+}
+
+pub(crate) fn partitioned_row_header(storage: StorageId) -> EncodedKey {
+	<StoragePartitionedRowKey as NarrowLayout>::storage_start(storage)
 }
 
 pub(crate) fn series_ident_of(key: &[u8]) -> Option<StorageSeriesKey> {
@@ -275,15 +237,13 @@ pub(crate) fn series_key_for(storage: StorageId, variant_tag: i64, key: i64, seq
 
 pub(crate) fn partitioned_series_key_for(
 	storage: StorageId,
-	partition_hi: i64,
-	partition_lo: i64,
+	partition: Vec<u8>,
 	variant_tag: i64,
 	key: i64,
 	sequence: i64,
 ) -> EncodedKey {
 	StoragePartitionedSeriesKey::from_sql_columns(PartitionedSeriesKeyColumns {
-		partition_hi,
-		partition_lo,
+		partition,
 		variant_tag,
 		key,
 		sequence,
@@ -295,7 +255,7 @@ pub(crate) fn partitioned_series_key_for(
 pub(crate) fn series_suffix_widths(schema: SqliteSchema) -> Option<&'static [usize]> {
 	match schema {
 		SqliteSchema::Series => Some(&SERIES_SUFFIX_WIDTHS),
-		SqliteSchema::PartitionedSeries => Some(&PARTITIONED_SERIES_SUFFIX_WIDTHS),
+		SqliteSchema::PartitionedSeries => Some(&SERIES_SUFFIX_WIDTHS),
 		SqliteSchema::Blob | SqliteSchema::Row | SqliteSchema::Partitioned => None,
 	}
 }
@@ -321,11 +281,11 @@ fn series_column(field: &[u8]) -> i64 {
 	}
 }
 
-fn series_columns_of(suffix: &[u8], widths: &[usize]) -> Vec<i64> {
-	let mut out = Vec::with_capacity(widths.len());
+fn series_columns_of(suffix: &[u8], widths: &[usize]) -> Vec<KeyColumn> {
+	let mut out = Vec::with_capacity(widths.len() + 1);
 	let mut at = 0usize;
 	for width in widths {
-		out.push(series_column(&suffix[at..at + width]));
+		out.push(KeyColumn::Int(series_column(&suffix[at..at + width])));
 		at += width;
 	}
 	out
@@ -334,11 +294,23 @@ fn series_columns_of(suffix: &[u8], widths: &[usize]) -> Vec<i64> {
 enum SeriesEdge {
 	Below,
 	Above,
-	Columns(Vec<i64>, bool),
+	Columns(Vec<KeyColumn>, bool),
 	Malformed,
 }
 
-fn series_edge(header: &[u8], widths: &[usize], bytes: &[u8]) -> SeriesEdge {
+fn padded_columns(partition: Option<Vec<u8>>, suffix: &[u8], widths: &[usize]) -> SeriesEdge {
+	let suffix_len: usize = widths.iter().sum();
+	if suffix.len() > suffix_len {
+		return SeriesEdge::Malformed;
+	}
+	let mut padded = vec![0u8; suffix_len];
+	padded[..suffix.len()].copy_from_slice(suffix);
+	let mut columns: Vec<KeyColumn> = partition.map(KeyColumn::Bytes).into_iter().collect();
+	columns.extend(series_columns_of(&padded, widths));
+	SeriesEdge::Columns(columns, suffix.len() == suffix_len)
+}
+
+fn series_edge(header: &[u8], widths: &[usize], partitioned: bool, bytes: &[u8]) -> SeriesEdge {
 	if !bytes.starts_with(header) {
 		return if bytes < header {
 			SeriesEdge::Below
@@ -347,59 +319,70 @@ fn series_edge(header: &[u8], widths: &[usize], bytes: &[u8]) -> SeriesEdge {
 		};
 	}
 	let suffix = &bytes[header.len()..];
-	let suffix_len: usize = widths.iter().sum();
-	if suffix.len() > suffix_len {
-		return SeriesEdge::Malformed;
+	if !partitioned {
+		return padded_columns(None, suffix, widths);
 	}
-	let mut padded = vec![0u8; suffix_len];
-	padded[..suffix.len()].copy_from_slice(suffix);
-	SeriesEdge::Columns(series_columns_of(&padded, widths), suffix.len() == suffix_len)
+	match partition_edge(suffix) {
+		PartitionEdge::Exact {
+			partition,
+			rest,
+		} => padded_columns(Some(partition), rest, widths),
+		PartitionEdge::StartOf(partition) => match padded_columns(Some(partition), &[], widths) {
+			SeriesEdge::Columns(columns, _) => SeriesEdge::Columns(columns, false),
+			edge => edge,
+		},
+	}
 }
 
 pub(crate) enum SeriesRangeBounds {
 	Empty,
 	Range {
-		lower: Bound<Vec<i64>>,
-		upper: Bound<Vec<i64>>,
+		lower: Bound<Vec<KeyColumn>>,
+		upper: Bound<Vec<KeyColumn>>,
 	},
 }
 
 pub(crate) fn series_range_bounds(
 	header: &[u8],
 	widths: &[usize],
+	partitioned: bool,
 	start: Bound<&[u8]>,
 	end: Bound<&[u8]>,
 ) -> Option<SeriesRangeBounds> {
 	let lower = match start {
 		Bound::Unbounded => Bound::Unbounded,
-		Bound::Included(bytes) | Bound::Excluded(bytes) => match series_edge(header, widths, bytes) {
-			SeriesEdge::Below => Bound::Unbounded,
-			SeriesEdge::Above => return Some(SeriesRangeBounds::Empty),
-			SeriesEdge::Malformed => return None,
-			SeriesEdge::Columns(columns, exact) => {
-				if exact && matches!(start, Bound::Excluded(_)) {
-					Bound::Excluded(columns)
-				} else {
-					Bound::Included(columns)
+		Bound::Included(bytes) | Bound::Excluded(bytes) => {
+			match series_edge(header, widths, partitioned, bytes) {
+				SeriesEdge::Below => Bound::Unbounded,
+				SeriesEdge::Above => return Some(SeriesRangeBounds::Empty),
+				SeriesEdge::Malformed => return None,
+				SeriesEdge::Columns(columns, exact) => {
+					if exact && matches!(start, Bound::Excluded(_)) {
+						Bound::Excluded(columns)
+					} else {
+						Bound::Included(columns)
+					}
 				}
 			}
-		},
+		}
 	};
 
 	let upper = match end {
 		Bound::Unbounded => Bound::Unbounded,
-		Bound::Included(bytes) | Bound::Excluded(bytes) => match series_edge(header, widths, bytes) {
-			SeriesEdge::Above => Bound::Unbounded,
-			SeriesEdge::Below => return Some(SeriesRangeBounds::Empty),
-			SeriesEdge::Malformed => return None,
-			SeriesEdge::Columns(columns, exact) => {
-				if exact && matches!(end, Bound::Included(_)) {
-					Bound::Included(columns)
-				} else {
-					Bound::Excluded(columns)
+		Bound::Included(bytes) | Bound::Excluded(bytes) => {
+			match series_edge(header, widths, partitioned, bytes) {
+				SeriesEdge::Above => Bound::Unbounded,
+				SeriesEdge::Below => return Some(SeriesRangeBounds::Empty),
+				SeriesEdge::Malformed => return None,
+				SeriesEdge::Columns(columns, exact) => {
+					if exact && matches!(end, Bound::Included(_)) {
+						Bound::Included(columns)
+					} else {
+						Bound::Excluded(columns)
+					}
 				}
 			}
-		},
+		}
 	};
 
 	Some(SeriesRangeBounds::Range {

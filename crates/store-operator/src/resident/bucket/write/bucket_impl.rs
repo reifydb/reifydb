@@ -8,13 +8,9 @@ use std::{
 };
 
 use reifydb_core::{
-	key::{
-		operator::{
-			keyspace::columns_width,
-			state::{GroupStateKey, OperatorStateKey, group::GroupId},
-			traits::Keyspace,
-		},
-		typed::layout::KeyLayout,
+	key::operator::{
+		state::{GroupStateKey, OperatorStateKey, group::GroupId},
+		traits::Keyspace,
 	},
 	state::typed::SuffixBytes,
 };
@@ -149,7 +145,5 @@ fn suffix_bound<K: Keyspace>(bound: &Bound<Vec<u8>>, fill: u8) -> Bound<K::Suffi
 }
 
 fn padded<K: Keyspace>(bytes: &[u8], fill: u8) -> K::Suffix {
-	let mut out = bytes.to_vec();
-	out.resize(columns_width(<K::Suffix as KeyLayout>::COLUMNS), fill);
-	K::Suffix::from_suffix_bytes(&out).expect("a padded suffix must decode as its own key type")
+	K::Suffix::from_suffix_prefix(bytes, fill).expect("a padded suffix must decode as its own key type")
 }

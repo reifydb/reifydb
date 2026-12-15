@@ -155,7 +155,7 @@ impl TieredSeriesScanNode {
 	fn list_blocks(&self, rx: &mut Transaction<'_>) -> Result<Vec<ColumnBlock>, ValueError> {
 		let services = &self.rows.context.services;
 		let def = self.rows.series.def();
-		let blocks = match self.rows.partition {
+		let blocks = match self.rows.partition.clone() {
 			Some(partition) => {
 				services.catalog.list_column_blocks_for_series_partition(rx, def.id, partition)?
 			}

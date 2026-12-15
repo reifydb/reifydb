@@ -60,7 +60,9 @@ impl KeyColumn {
 					.to_string()
 			}
 			KeyColumn::Partition => {
-				"vec![Partition(0), Partition(1), Partition(u128::MAX - 1), Partition(u128::MAX)]"
+				"vec![Partition::from_encoded(&[0u8; 0]), Partition::from_encoded(&[0u8]), \
+				 Partition::from_encoded(&[0u8, 255u8]), Partition::from_encoded(&[97u8]), \
+				 Partition::from_encoded(&[255u8; 40])]"
 					.to_string()
 			}
 			KeyColumn::IndexId => "vec![IndexId::primary(0u64), IndexId::primary(1u64), \
@@ -153,6 +155,7 @@ impl KeyColumn {
 			KeyColumn::EscapedBytes => vec![desc("$.as_slice()")],
 			KeyColumn::KeyspaceId => vec![desc("$.0")],
 			KeyColumn::RawTail | KeyColumn::SortRun => vec![asc("$.as_slice()")],
+			KeyColumn::Partition => vec![asc("$.as_bytes()")],
 			KeyColumn::TaggedIndexId => vec![asc("index_tag(&$)"), desc("$.as_u64()")],
 			KeyColumn::VarintU128 => vec![desc("$")],
 			KeyColumn::AscRowNumber => vec![asc("$.0.0")],
@@ -161,7 +164,7 @@ impl KeyColumn {
 			KeyColumn::EpochSeconds => vec![desc("$.seconds()")],
 			KeyColumn::DateTime => vec![desc("$.to_nanos()")],
 			KeyColumn::RowShapeFingerprint | KeyColumn::IndexId => vec![desc("$.as_u64()")],
-			KeyColumn::RowNumber | KeyColumn::Partition => vec![desc("$.0")],
+			KeyColumn::RowNumber => vec![desc("$.0")],
 			KeyColumn::TableId
 			| KeyColumn::ColumnId
 			| KeyColumn::FlowId

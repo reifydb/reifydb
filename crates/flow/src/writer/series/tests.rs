@@ -188,14 +188,14 @@ fn a_flow_update_with_mismatched_lengths_fails_and_writes_nothing() {
 
 #[test]
 fn the_address_builds_the_same_key_tagged_and_encoded_for_each_form() {
-	for partition in [None, Some(Partition(5))] {
+	for partition in [None, Some(Partition::from_encoded(&[5]))] {
 		for variant_tag in [None, Some(2)] {
 			let address = SeriesRowAddress {
-				partition,
+				partition: partition.clone(),
 				variant_tag,
 				..address(3)
 			};
-			assert_eq!(address.tagged().encode().as_slice(), address.encoded().as_slice());
+			assert_eq!(address.clone().tagged().encode().as_slice(), address.encoded().as_slice());
 		}
 	}
 }
@@ -203,7 +203,7 @@ fn the_address_builds_the_same_key_tagged_and_encoded_for_each_form() {
 #[test]
 fn a_partition_changes_the_key_kind_so_a_partitioned_row_never_lands_on_the_plain_key() {
 	let partitioned = SeriesRowAddress {
-		partition: Some(Partition(5)),
+		partition: Some(Partition::from_encoded(&[5])),
 		..address(3)
 	};
 	assert!(matches!(partitioned.tagged(), TaggedKey::PartitionedSeriesRow(_)));

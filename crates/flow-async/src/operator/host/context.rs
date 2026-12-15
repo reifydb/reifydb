@@ -92,8 +92,8 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		query.read_as_of_version_inclusive(version);
 		partitions
 			.iter()
-			.map(|&partition| {
-				let key = |row: u64| StoragePartitionedRowKey::new(partition, RowNumber(row));
+			.map(|partition| {
+				let key = |row: u64| StoragePartitionedRowKey::new(partition.clone(), RowNumber(row));
 				query.range_partitioned_row(
 					&ctx,
 					storage,
@@ -163,7 +163,7 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 			if key.storage != storage || !partitions.contains(&key.partition) {
 				continue;
 			}
-			written.entry(key.partition).or_default().insert(key.row, row.clone());
+			written.entry(key.partition.clone()).or_default().insert(key.row, row.clone());
 		}
 		if let Some(version_floor) = self.txn.lookup_floor()
 			&& base < version_floor
@@ -178,10 +178,10 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		query.read_as_of_version_inclusive(base);
 		partitions
 			.iter()
-			.map(|&partition| {
-				let layered = written.get(&partition);
+			.map(|partition| {
+				let layered = written.get(partition);
 				let skip = layered.map_or(0, BTreeMap::len);
-				let key = |row: u64| StoragePartitionedRowKey::new(partition, RowNumber(row));
+				let key = |row: u64| StoragePartitionedRowKey::new(partition.clone(), RowNumber(row));
 				let mut newest_base = None;
 				for row in query.range_partitioned_row(
 					&ctx,

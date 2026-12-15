@@ -44,7 +44,15 @@ fn hash128_walks_its_whole_domain() {
 
 #[test]
 fn partition_walks_its_whole_domain() {
-	walks_its_whole_domain(Partition(7), Partition(9));
+	let low = Partition::from_encoded(&[7]);
+	let high = Partition::from_encoded(&[9]);
+	assert!(Partition::MIN <= low && high <= Partition::MAX, "the probes must lie inside the declared bounds");
+	assert!(low < high);
+	let next = low.successor().expect("a value below MAX must have a successor");
+	assert!(next > low && next < high);
+	// the successor must be the closest longer key, otherwise a resumed scan skips partitions in between
+	assert_eq!(next.as_bytes(), [7, 0]);
+	assert_eq!(Partition::MAX.successor(), None, "MAX must have no successor");
 }
 
 #[test]
@@ -83,7 +91,7 @@ fn datetime_orders_by_the_bits_the_key_column_stores() {
 #[test]
 fn desc_of_every_new_scalar_starts_at_its_maximum() {
 	assert_eq!(<Desc<Hash128> as BoundedKey>::low(), Desc(Hash128(u128::MAX)));
-	assert_eq!(<Desc<Partition> as BoundedKey>::low(), Desc(Partition(u128::MAX)));
+	assert_eq!(<Desc<Partition> as BoundedKey>::low(), Desc(Partition::PAST_EVERY_ENCODING));
 	assert_eq!(<Desc<ContentVersion> as BoundedKey>::low(), Desc(ContentVersion(u64::MAX)));
 	assert_eq!(<Desc<TimerKind> as BoundedKey>::low(), Desc(TimerKind::ForgetPass));
 }

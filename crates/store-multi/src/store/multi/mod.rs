@@ -220,8 +220,8 @@ impl<L: PersistentRangeLayout> Iterator for NarrowRangeIter<L> {
 				&self.ctx,
 				&mut self.cursor,
 				self.storage,
-				self.start,
-				self.end,
+				self.start.clone(),
+				self.end.clone(),
 				self.scope,
 				self.batch_size as u64,
 			) {

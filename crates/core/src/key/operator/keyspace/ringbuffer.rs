@@ -34,13 +34,13 @@ pub struct RingbufferMetaKey {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RingbufferNextRowKey {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct PartitionedRingbufferEntryKey {
 	pub partition: Asc<Partition>,
 	pub row: Asc<RowNumber>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct PartitionedRingbufferMetaKey {
 	pub partition: Asc<Partition>,
 }
@@ -137,7 +137,7 @@ impl Keyspace for PartitionedRingbufferEntry {
 	type Suffix = PartitionedRingbufferEntryKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
+		(GroupId::ROOT, key.clone())
 	}
 
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
@@ -157,7 +157,7 @@ impl Keyspace for PartitionedRingbufferMeta {
 	type Suffix = PartitionedRingbufferMetaKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
+		(GroupId::ROOT, key.clone())
 	}
 
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {

@@ -21,6 +21,7 @@ use reifydb_core::{
 		any::TaggedKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
+	partition::partition_of_exact_values,
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::{MultiVersionScope, TierBatch};
@@ -168,10 +169,10 @@ fn partitioned_source_removal_hides_only_the_removed_partition_row() {
 	// range scans; the sibling partition is the control that a removal never widens past its own key.
 	let (store, _guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	let storage = StorageId::Table(TableId(2));
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
-	let k_us = partitioned_row_key(2, us, 1);
-	let k_eu = partitioned_row_key(2, eu, 2);
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
+	let k_us = partitioned_row_key(2, us.clone(), 1);
+	let k_eu = partitioned_row_key(2, eu.clone(), 2);
 	persistent_only_set(&store, &k_us, 5, "us-row");
 	persistent_only_set(&store, &k_eu, 5, "eu-row");
 
@@ -179,7 +180,7 @@ fn partitioned_source_removal_hides_only_the_removed_partition_row() {
 
 	assert_eq!(get(&store, &k_us, 9), None);
 	assert!(
-		range_keys(&store, PartitionedRowKey::partition_range(storage, us).encode(), 9).is_empty(),
+		range_keys(&store, PartitionedRowKey::partition_range(storage, us.clone()).encode(), 9).is_empty(),
 		"the removed partition row must not surface above the tombstone"
 	);
 	assert!(

@@ -105,11 +105,17 @@ fn a_bounded_row_range_encodes_the_keys_it_names() {
 	assert_eq!(range.start, Bound::Included(RowKey::encoded(storage(), RowNumber(1))));
 	assert_eq!(range.end, Bound::Excluded(RowKey::encoded(storage(), RowNumber(9))));
 
-	let low = StoragePartitionedRowKey::new(Partition(3), RowNumber(1));
-	let high = StoragePartitionedRowKey::new(Partition(3), RowNumber(9));
+	let low = StoragePartitionedRowKey::new(Partition::from_encoded(&[3]), RowNumber(1));
+	let high = StoragePartitionedRowKey::new(Partition::from_encoded(&[3]), RowNumber(9));
 	let range = partitioned_range_bytes(Bound::Excluded(low), Bound::Included(high));
-	assert_eq!(range.start, Bound::Excluded(PartitionedRowKey::encoded(storage(), Partition(3), RowNumber(1))));
-	assert_eq!(range.end, Bound::Included(PartitionedRowKey::encoded(storage(), Partition(3), RowNumber(9))));
+	assert_eq!(
+		range.start,
+		Bound::Excluded(PartitionedRowKey::encoded(storage(), Partition::from_encoded(&[3]), RowNumber(1)))
+	);
+	assert_eq!(
+		range.end,
+		Bound::Included(PartitionedRowKey::encoded(storage(), Partition::from_encoded(&[3]), RowNumber(9)))
+	);
 }
 
 #[test]
@@ -595,8 +601,11 @@ fn a_commit_with_one_layer_publishes_no_layers() {
 
 	let mut commit = DeferredFlowCommit::new(engine.clone(), Interceptors::new().post_commit, None).unwrap();
 	commit.begin_layer(SourceVersion(10));
-	commit.set(vec![(PartitionKey::new(ObjectId::View(ViewId(1)), Partition(1)).into(), test_bytes("v1"))])
-		.unwrap();
+	commit.set(vec![(
+		PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(&[1])).into(),
+		test_bytes("v1"),
+	)])
+	.unwrap();
 	commit.commit().unwrap();
 	engine.event_bus.wait_for_completion();
 

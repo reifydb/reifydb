@@ -243,7 +243,7 @@ fn test_the_sweep_raises_on_an_item_state_it_cannot_decode_and_leaves_the_row() 
 	assert!(message.contains("queue expire failed to scan the item states"), "{message}");
 	assert!(
 		message.contains(&format!(
-			"queue {} partition 0 item 7 holds an item state that does not decode",
+			"queue {} partition Partition() item 7 holds an item state that does not decode",
 			queue.0
 		)),
 		"{message}"
@@ -273,7 +273,7 @@ fn test_removing_an_item_state_that_does_not_decode_raises_and_leaves_the_row() 
 
 	assert!(
 		err.0.message.contains(&format!(
-			"queue {} partition 0 item 7 holds an item state that does not decode",
+			"queue {} partition Partition() item 7 holds an item state that does not decode",
 			queue.0
 		)),
 		"{}",
@@ -306,7 +306,7 @@ fn test_the_expire_task_panics_when_removing_item_states_fails() {
 
 	assert!(
 		message.contains(&format!(
-			"queue expire failed to remove the item states of queue {} partition 0",
+			"queue expire failed to remove the item states of queue {} partition Partition()",
 			queue.0
 		)),
 		"{message}"
@@ -338,7 +338,7 @@ fn test_the_lease_timeout_task_panics_when_a_transition_fails() {
 
 	assert!(
 		message.contains(&format!(
-			"queue lease timeout failed to transition the expired leases of queue {} partition 0",
+			"queue lease timeout failed to transition the expired leases of queue {} partition Partition()",
 			queue.0
 		)),
 		"{message}"

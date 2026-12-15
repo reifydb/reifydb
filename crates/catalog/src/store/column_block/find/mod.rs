@@ -78,9 +78,8 @@ pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> ColumnBlock {
 	let start = column_block::get_start(bytes);
 	let end = column_block::get_end(bytes);
 	let row_count = column_block::get_row_count(bytes);
-	let partition = column_block::try_get_partition_hi(bytes)
-		.zip(column_block::try_get_partition_lo(bytes))
-		.map(|(hi, lo)| Partition(((hi as u128) << 64) | lo as u128));
+	let stored = column_block::get_partition(bytes);
+	let partition = (!stored.as_bytes().is_empty()).then(|| Partition::from_encoded(stored.as_bytes()));
 
 	let source = match kind {
 		ColumnBlockKind::Series => ColumnBlockSource::Series {

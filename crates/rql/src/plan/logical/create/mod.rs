@@ -229,11 +229,9 @@ fn holds_unsupported_partition_type(ty: &ValueType) -> bool {
 			..
 		}
 		| ValueType::Any
-		| ValueType::Enum(_) => true,
+		| ValueType::Enum(_)
+		| ValueType::Record(_) => true,
 		ValueType::List(element) => holds_unsupported_partition_type(&element.spec().value_type),
-		ValueType::Record(fields) => {
-			fields.fields().iter().any(|(_, spec)| holds_unsupported_partition_type(&spec.value_type))
-		}
 		ValueType::Tuple(elements) => {
 			elements.elements().iter().any(|spec| holds_unsupported_partition_type(&spec.value_type))
 		}

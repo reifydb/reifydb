@@ -74,7 +74,7 @@ impl CatalogStore {
 	) -> Result<Vec<Option<SeriesPartitionMetadata>>, ValueError> {
 		let keys: Vec<TaggedKey> = partitions
 			.iter()
-			.map(|&partition| SeriesPartitionMetadataKey::new(series_id, partition).into())
+			.map(|partition| SeriesPartitionMetadataKey::new(series_id, partition.clone()).into())
 			.collect();
 		let mut found = Vec::with_capacity(keys.len());
 		for multi in rx.get(&keys)? {

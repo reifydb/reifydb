@@ -12,7 +12,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, partition::Partition},
+	value::{Value, blob::Blob, datetime::DateTime, partition::Partition},
 };
 
 use crate::{
@@ -71,7 +71,7 @@ impl CatalogStore {
 				column_block::set_source_id(&mut row, u64::from(*series_id));
 				column_block::set_start(&mut row, *start);
 				column_block::set_end(&mut row, *end);
-				set_partition(&mut row, *partition);
+				set_partition(&mut row, partition.clone());
 			}
 		}
 
@@ -97,7 +97,12 @@ impl CatalogStore {
 				..
 			} => {
 				txn.set(vec![(
-					SeriesColumnBlockKey::new(*series_id, partition.unwrap_or_default(), id).into(),
+					SeriesColumnBlockKey::new(
+						*series_id,
+						partition.clone().unwrap_or_default(),
+						id,
+					)
+					.into(),
 					row.into_bytes(),
 				)])?;
 			}
@@ -110,13 +115,13 @@ impl CatalogStore {
 fn set_partition(row: &mut EncodedCatalogRowBuilder, partition: Option<Partition>) {
 	match partition {
 		Some(partition) => {
-			column_block::set_partition_hi(row, (partition.0 >> 64) as u64);
-			column_block::set_partition_lo(row, partition.0 as u64);
+			assert!(
+				!partition.is_empty(),
+				"a column block partition must hold a value, otherwise it reads back as none"
+			);
+			column_block::set_partition(row, &Blob::from(partition.as_bytes().to_vec()));
 		}
-		None => {
-			column_block::set_partition_hi_none(row);
-			column_block::set_partition_lo_none(row);
-		}
+		None => column_block::set_partition(row, &Blob::from(Vec::new())),
 	}
 }
 

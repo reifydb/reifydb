@@ -1,85 +1,69 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	slice,
-};
+use std::{collections::HashSet, slice};
 
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	key::partition::PartitionKey,
-	partition::{BatchPartitions, PartitionError, partition_value, registry_matches, registry_row},
+	partition::{BatchPartitions, partition_exists_row, partition_of_values},
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition},
+	value::{Value, partition::Partition, value_type::ValueType},
 };
 
 use crate::txn::{FlowBatch, FlowGet};
 
 const VERIFIED_PARTITIONS_CAPACITY: usize = 65_536;
 
-pub fn partition_rows(indices: &[usize], values: &[Vec<Value>]) -> BatchPartitions {
+pub fn partition_rows(
+	indices: &[usize],
+	types: &[ValueType],
+	values: &[Vec<Value>],
+) -> Result<BatchPartitions, ValueError> {
 	let mut seen: HashSet<Partition> = HashSet::new();
 	let mut partitions = BatchPartitions::default();
+	let mut keys: Vec<Value> = Vec::with_capacity(indices.len());
 	for row in values {
-		let keys: Vec<Value> = indices.iter().map(|&index| partition_value(&row[index])).collect();
-		let partition = Partition::of(&keys);
-		if seen.insert(partition) {
-			partitions.distinct.push((partition, keys));
+		keys.clear();
+		keys.extend(indices.iter().map(|&index| row[index].clone()));
+		let partition = partition_of_values(&keys, types)?;
+		if seen.insert(partition.clone()) {
+			partitions.distinct.push(partition.clone());
 		}
 		partitions.rows.push(partition);
 	}
-	partitions
+	Ok(partitions)
 }
 
 pub fn resolve_partitions_flow<T: FlowGet + FlowBatch + ?Sized>(
 	txn: &mut T,
 	object: ObjectId,
-	distinct: &[(Partition, Vec<Value>)],
-	verified: &mut HashMap<Partition, Vec<Value>>,
+	distinct: &[Partition],
+	verified: &mut HashSet<Partition>,
 ) -> Result<(), ValueError> {
-	let collision = |partition: Partition| -> Result<(), ValueError> {
-		Err(PartitionError::PartitionHashCollision {
-			object,
-			hash: partition.0,
-		}
-		.into())
-	};
-	let mut fresh: HashMap<Partition, &[Value]> = HashMap::new();
+	let mut fresh: Vec<&Partition> = Vec::new();
 	let mut keys = Vec::new();
-	let mut rows = Vec::new();
-	for (partition, values) in distinct {
-		let known = verified.get(partition).map(Vec::as_slice).or_else(|| fresh.get(partition).copied());
-		if let Some(known) = known {
-			if known != values.as_slice() {
-				return collision(*partition);
-			}
+	for partition in distinct {
+		if verified.contains(partition) || fresh.contains(&partition) {
 			continue;
 		}
-		let key = PartitionKey::encoded(object, *partition);
-		match txn.get(slice::from_ref(&key))?.pop().flatten() {
-			Some(row) => {
-				if !registry_matches(&row, values) {
-					return collision(*partition);
-				}
-			}
-			None => {
-				keys.push(key);
-				rows.push(registry_row(values));
-			}
+		let key = PartitionKey::encoded(object, partition.clone());
+		if txn.get(slice::from_ref(&key))?.pop().flatten().is_none() {
+			keys.push(key);
 		}
-		fresh.insert(*partition, values);
+		fresh.push(partition);
 	}
 	if !keys.is_empty() {
+		let rows = keys.iter().map(|_| partition_exists_row()).collect();
 		txn.set(keys, rows)?;
 	}
-	for (partition, values) in fresh {
+	for partition in fresh {
 		if verified.len() >= VERIFIED_PARTITIONS_CAPACITY {
 			verified.clear();
 		}
-		verified.insert(partition, values.to_vec());
+		verified.insert(partition.clone());
 	}
 	Ok(())
 }
@@ -88,7 +72,7 @@ pub fn forget_partition<T: FlowBatch + ?Sized>(
 	txn: &mut T,
 	object: ObjectId,
 	partition: Partition,
-	verified: &mut HashMap<Partition, Vec<Value>>,
+	verified: &mut HashSet<Partition>,
 ) -> Result<(), ValueError> {
 	verified.remove(&partition);
 	txn.remove(vec![PartitionKey::encoded(object, partition)])

@@ -7,7 +7,7 @@ use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
 use reifydb_core::{interface::change::Diff, internal_err};
 use reifydb_value::{
 	error::ValueError,
-	util::hash::Hash128,
+	util::hash::xxh3_128,
 	value::{partition::Partition, row_number::RowNumber},
 };
 
@@ -33,8 +33,12 @@ impl LookupOperator {
 			return Ok(());
 		}
 		let now = host.now();
-		let due: Vec<Partition> =
-			self.waiting.iter().filter(|(_, at)| **at <= now).map(|(partition, _)| *partition).collect();
+		let due: Vec<Partition> = self
+			.waiting
+			.iter()
+			.filter(|(_, at)| **at <= now)
+			.map(|(partition, _)| partition.clone())
+			.collect();
 		if due.is_empty() {
 			return Ok(());
 		}
@@ -53,7 +57,7 @@ impl LookupOperator {
 		right: Option<(RowNumber, EncodedBytes)>,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let group = self.left_store.group_of(&Hash128(partition.0));
+		let group = self.left_store.group_of(&xxh3_128(partition.as_bytes()));
 		let mut after = None;
 		loop {
 			let block = self.left_store.rows_for_group(host, group, after.as_ref(), RE_EMIT_PAGE)?;

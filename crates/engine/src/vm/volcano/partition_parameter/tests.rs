@@ -10,6 +10,7 @@ use reifydb_core::{
 	expression::reference::VariableExpression,
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryEntryKey,
+	partition::partition_of_exact_values,
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::transaction::TransactionContext;
@@ -86,9 +87,18 @@ fn utf8(text: &str) -> Value {
 fn a_value_of_another_integer_width_hashes_as_the_declared_type() {
 	let keys = [key("$1", ValueType::Int32)];
 
-	assert_eq!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
-	assert_eq!(chosen(&keys, vec![("1", Value::Uint8(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
-	assert_ne!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int64(3)])));
+	assert_eq!(
+		chosen(&keys, vec![("1", Value::Int64(3))]),
+		ScanPartitions::One(partition_of_exact_values(&[Value::Int32(3)]).unwrap())
+	);
+	assert_eq!(
+		chosen(&keys, vec![("1", Value::Uint8(3))]),
+		ScanPartitions::One(partition_of_exact_values(&[Value::Int32(3)]).unwrap())
+	);
+	assert_ne!(
+		chosen(&keys, vec![("1", Value::Int64(3))]),
+		ScanPartitions::One(partition_of_exact_values(&[Value::Int64(3)]).unwrap())
+	);
 }
 
 #[test]
@@ -110,7 +120,10 @@ fn same_type_keys_and_constants_hash_together_in_column_order() {
 
 	assert_eq!(
 		chosen(&keys, vec![("tier", Value::Utf8("gold".to_string()))]),
-		ScanPartitions::One(Partition::of(&[Value::Utf8("eu".to_string()), Value::Utf8("gold".to_string())]))
+		ScanPartitions::One(
+			partition_of_exact_values(&[Value::Utf8("eu".to_string()), Value::Utf8("gold".to_string())])
+				.unwrap()
+		)
 	);
 }
 
@@ -123,10 +136,10 @@ fn a_stored_dictionary_key_hashes_as_its_id_like_the_writer() {
 	let symbols = symbols(vec![("pool", utf8("pool-a"))]);
 	let mut txn = Transaction::Admin(&mut admin);
 
-	let expected = ScanPartitions::One(Partition::of(&[id.to_value(TypeRef::UTF8)]));
+	let expected = ScanPartitions::One(partition_of_exact_values(&[id.to_value(TypeRef::UTF8)]).unwrap());
 	assert_eq!(choose_partition(&constant, &catalog, &mut txn, &symbols).unwrap(), expected);
 	assert_eq!(choose_partition(&variable, &catalog, &mut txn, &symbols).unwrap(), expected);
-	assert_ne!(expected, ScanPartitions::One(Partition::of(&[utf8("pool-a")])));
+	assert_ne!(expected, ScanPartitions::One(partition_of_exact_values(&[utf8("pool-a")]).unwrap()));
 }
 
 #[test]
@@ -170,8 +183,9 @@ fn a_dictionary_in_list_keeps_its_hits_and_drops_its_misses() {
 	let none_found = [through(&dictionary, PartitionKey::In(vec![PartitionKey::Constant(utf8("never"))]))];
 	let mut txn = Transaction::Admin(&mut admin);
 
-	let mut expected: Vec<Partition> = ids.iter().map(|id| Partition::of(&[id.to_value(TypeRef::UTF8)])).collect();
-	expected.sort_unstable_by(|a, b| b.cmp(a));
+	let mut expected: Vec<Partition> =
+		ids.iter().map(|id| partition_of_exact_values(&[id.to_value(TypeRef::UTF8)]).unwrap()).collect();
+	expected.sort_unstable();
 	assert_eq!(
 		choose_partitions(&some, &catalog, &mut txn, &symbols(vec![])).unwrap(),
 		Some(ScanPartitions::Many(expected))

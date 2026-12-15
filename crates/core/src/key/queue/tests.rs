@@ -126,7 +126,7 @@ fn test_queue_scan_covers_every_item_of_one_queue_only() {
 
 #[test]
 fn queue_item_state_key_a_foreign_kind_does_not_decode() {
-	let foreign = QueueItemStateKey::encoded(QueueId(1), Partition(0), RowNumber(1));
+	let foreign = QueueItemStateKey::encoded(QueueId(1), Partition::from_encoded(&[0]), RowNumber(1));
 
 	assert_eq!(QueueAttemptKey::decode(&foreign), None);
 }
@@ -200,8 +200,12 @@ fn test_a_foreign_or_truncated_key_does_not_decode() {
 
 #[test]
 fn test_partition_key_roundtrips_at_both_partition_bounds() {
-	for partition in [Partition(0), Partition(1), Partition(u128::MAX)] {
-		let encoded = QueuePartitionKey::encoded(QueueId(7), partition);
+	for partition in [
+		Partition::from_encoded(&[0]),
+		Partition::from_encoded(&[1]),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	] {
+		let encoded = QueuePartitionKey::encoded(QueueId(7), partition.clone());
 		let decoded = QueuePartitionKey::decode(&encoded).unwrap();
 		assert_eq!(decoded.queue, QueueId(7));
 		assert_eq!(decoded.partition, partition);
@@ -210,10 +214,10 @@ fn test_partition_key_roundtrips_at_both_partition_bounds() {
 
 #[test]
 fn test_item_state_key_roundtrips() {
-	let encoded = QueueItemStateKey::encoded(QueueId(3), Partition(5), RowNumber(42));
+	let encoded = QueueItemStateKey::encoded(QueueId(3), Partition::from_encoded(&[5]), RowNumber(42));
 	let decoded = QueueItemStateKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.queue, QueueId(3));
-	assert_eq!(decoded.partition, Partition(5));
+	assert_eq!(decoded.partition, Partition::from_encoded(&[5]));
 	assert_eq!(decoded.row, RowNumber(42));
 }
 
@@ -221,24 +225,41 @@ fn test_item_state_key_roundtrips() {
 fn test_due_key_roundtrips_at_epoch_and_far_future() {
 	for nanos in [0i64, 1, 4_102_444_800_000_000_000, i64::MAX] {
 		let due = DateTime::from_nanos(nanos);
-		let encoded = QueueDueKey::encoded(QueueId(1), Partition(2), due, RowNumber(9));
+		let encoded = QueueDueKey::encoded(QueueId(1), Partition::from_encoded(&[2]), due, RowNumber(9));
 		let decoded = QueueDueKey::decode(&encoded).unwrap();
 		assert_eq!(decoded.due.to_nanos(), nanos);
 		assert_eq!(decoded.row, RowNumber(9));
-		assert_eq!(decoded.partition, Partition(2));
+		assert_eq!(decoded.partition, Partition::from_encoded(&[2]));
 	}
 }
 
 #[test]
 fn test_partition_scan_excludes_neighbouring_partitions() {
-	for partition in [Partition(0), Partition(1), Partition(u128::MAX)] {
-		let range = QueueItemStateKey::partition_scan(QueueId(4), partition).encode();
+	for partition in [
+		Partition::from_encoded(&[0]),
+		Partition::from_encoded(&[1]),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	] {
+		let range = QueueItemStateKey::partition_scan(QueueId(4), partition.clone()).encode();
 
-		assert!(contains(&range, &QueueItemStateKey::encoded(QueueId(4), partition, RowNumber(0))));
-		assert!(contains(&range, &QueueItemStateKey::encoded(QueueId(4), partition, RowNumber(u64::MAX))));
+		assert!(contains(&range, &QueueItemStateKey::encoded(QueueId(4), partition.clone(), RowNumber(0))));
+		assert!(contains(
+			&range,
+			&QueueItemStateKey::encoded(QueueId(4), partition.clone(), RowNumber(u64::MAX))
+		));
 
-		for other in [Partition(partition.0.wrapping_sub(1)), Partition(partition.0.wrapping_add(1))] {
-			let neighbour = QueueItemStateKey::encoded(QueueId(4), other, RowNumber(1));
+		let bytes = partition.as_bytes();
+		let (last, head) = bytes.split_last().unwrap();
+		let before = [head, &[last.wrapping_sub(1)]].concat();
+		let after = [head, &[last.wrapping_add(1)]].concat();
+		// an extension of this partition must stay outside, otherwise the scan reads a foreign partition
+		let extended = [bytes, &[0]].concat();
+		for other in [
+			Partition::from_encoded(&before),
+			Partition::from_encoded(&after),
+			Partition::from_encoded(&extended),
+		] {
+			let neighbour = QueueItemStateKey::encoded(QueueId(4), other.clone(), RowNumber(1));
 			assert!(!contains(&range, &neighbour), "partition {other:?} must fall outside {partition:?}");
 		}
 
@@ -251,28 +272,47 @@ fn test_partition_scan_excludes_neighbouring_partitions() {
 fn test_queue_scan_covers_every_partition_of_one_queue_only() {
 	let range = QueueDueKey::queue_scan(QueueId(4)).encode();
 
-	for partition in [Partition(0), Partition(1), Partition(u128::MAX)] {
-		let inside = QueueDueKey::encoded(QueueId(4), partition, DateTime::from_nanos(7), RowNumber(1));
+	for partition in [
+		Partition::from_encoded(&[0]),
+		Partition::from_encoded(&[1]),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	] {
+		let inside = QueueDueKey::encoded(QueueId(4), partition.clone(), DateTime::from_nanos(7), RowNumber(1));
 		assert!(contains(&range, &inside), "partition {partition:?} must fall inside the queue scan");
 	}
 
 	for queue in [QueueId(3), QueueId(5)] {
-		let outside = QueueDueKey::encoded(queue, Partition(0), DateTime::from_nanos(7), RowNumber(1));
+		let outside = QueueDueKey::encoded(
+			queue,
+			Partition::from_encoded(&[0]),
+			DateTime::from_nanos(7),
+			RowNumber(1),
+		);
 		assert!(!contains(&range, &outside), "queue {queue:?} must fall outside queue 4's scan");
 	}
 }
 
 #[test]
 fn test_due_keys_sort_latest_due_first() {
-	let earlier = QueueDueKey::encoded(QueueId(1), Partition(0), DateTime::from_nanos(1_000), RowNumber(1));
-	let later = QueueDueKey::encoded(QueueId(1), Partition(0), DateTime::from_nanos(2_000), RowNumber(1));
+	let earlier = QueueDueKey::encoded(
+		QueueId(1),
+		Partition::from_encoded(&[0]),
+		DateTime::from_nanos(1_000),
+		RowNumber(1),
+	);
+	let later = QueueDueKey::encoded(
+		QueueId(1),
+		Partition::from_encoded(&[0]),
+		DateTime::from_nanos(2_000),
+		RowNumber(1),
+	);
 
 	assert!(later.as_slice() < earlier.as_slice(), "the later due time must encode to the smaller key");
 }
 
 #[test]
 fn queue_partition_key_a_foreign_kind_does_not_decode() {
-	let encoded = QueueItemStateKey::encoded(QueueId(1), Partition(0), RowNumber(1));
+	let encoded = QueueItemStateKey::encoded(QueueId(1), Partition::from_encoded(&[0]), RowNumber(1));
 
 	assert_eq!(QueuePartitionKey::decode(&encoded), None);
 	assert_eq!(QueueDueKey::decode(&encoded), None);
@@ -281,19 +321,24 @@ fn queue_partition_key_a_foreign_kind_does_not_decode() {
 
 #[test]
 fn test_key_active_key_roundtrips() {
-	let encoded = QueueKeyActiveKey::encoded(QueueId(3), Partition(5), 0xDEAD_BEEF_CAFE_F00D, RowNumber(42));
+	let encoded = QueueKeyActiveKey::encoded(
+		QueueId(3),
+		Partition::from_encoded(&[5]),
+		0xDEAD_BEEF_CAFE_F00D,
+		RowNumber(42),
+	);
 	let decoded = QueueKeyActiveKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.queue, QueueId(3));
-	assert_eq!(decoded.partition, Partition(5));
+	assert_eq!(decoded.partition, Partition::from_encoded(&[5]));
 	assert_eq!(decoded.key_hash, 0xDEAD_BEEF_CAFE_F00D);
 	assert_eq!(decoded.row, RowNumber(42));
 }
 
 #[test]
 fn test_key_active_keys_sort_largest_row_first() {
-	let first = QueueKeyActiveKey::encoded(QueueId(1), Partition(0), 77, RowNumber(1));
-	let middle = QueueKeyActiveKey::encoded(QueueId(1), Partition(0), 77, RowNumber(5));
-	let last = QueueKeyActiveKey::encoded(QueueId(1), Partition(0), 77, RowNumber(9));
+	let first = QueueKeyActiveKey::encoded(QueueId(1), Partition::from_encoded(&[0]), 77, RowNumber(1));
+	let middle = QueueKeyActiveKey::encoded(QueueId(1), Partition::from_encoded(&[0]), 77, RowNumber(5));
+	let last = QueueKeyActiveKey::encoded(QueueId(1), Partition::from_encoded(&[0]), 77, RowNumber(9));
 
 	assert!(last.as_slice() < middle.as_slice());
 	assert!(middle.as_slice() < first.as_slice());
@@ -301,40 +346,54 @@ fn test_key_active_keys_sort_largest_row_first() {
 
 #[test]
 fn test_key_scan_excludes_neighbouring_keys_and_partitions() {
-	let range = QueueKeyActiveKey::key_scan(QueueId(4), Partition(2), 77).encode();
+	let range = QueueKeyActiveKey::key_scan(QueueId(4), Partition::from_encoded(&[2]), 77).encode();
 
-	assert!(contains(&range, &QueueKeyActiveKey::encoded(QueueId(4), Partition(2), 77, RowNumber(0))));
-	assert!(contains(&range, &QueueKeyActiveKey::encoded(QueueId(4), Partition(2), 77, RowNumber(u64::MAX))));
+	assert!(contains(
+		&range,
+		&QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[2]), 77, RowNumber(0))
+	));
+	assert!(contains(
+		&range,
+		&QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[2]), 77, RowNumber(u64::MAX))
+	));
 
 	for other_hash in [76u64, 78, 0, u64::MAX] {
-		let neighbour = QueueKeyActiveKey::encoded(QueueId(4), Partition(2), other_hash, RowNumber(1));
+		let neighbour =
+			QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[2]), other_hash, RowNumber(1));
 		assert!(!contains(&range, &neighbour), "key hash {other_hash} must fall outside key 77");
 	}
 
-	let other_partition = QueueKeyActiveKey::encoded(QueueId(4), Partition(3), 77, RowNumber(1));
+	let other_partition = QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[3]), 77, RowNumber(1));
 	assert!(!contains(&range, &other_partition), "partition 3 must fall outside partition 2");
 
-	let other_queue = QueueKeyActiveKey::encoded(QueueId(5), Partition(2), 77, RowNumber(1));
+	let other_queue = QueueKeyActiveKey::encoded(QueueId(5), Partition::from_encoded(&[2]), 77, RowNumber(1));
 	assert!(!contains(&range, &other_queue), "queue 5 must fall outside queue 4");
 }
 
 #[test]
 fn test_partition_scan_covers_every_key_of_one_partition_only() {
-	let range = QueueKeyActiveKey::partition_scan(QueueId(4), Partition(2)).encode();
+	let range = QueueKeyActiveKey::partition_scan(QueueId(4), Partition::from_encoded(&[2])).encode();
 
 	for key_hash in [0u64, 77, u64::MAX] {
-		let inside = QueueKeyActiveKey::encoded(QueueId(4), Partition(2), key_hash, RowNumber(1));
+		let inside =
+			QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[2]), key_hash, RowNumber(1));
 		assert!(contains(&range, &inside), "key hash {key_hash} must fall inside the partition scan");
 	}
 
-	let other_partition = QueueKeyActiveKey::encoded(QueueId(4), Partition(3), 77, RowNumber(1));
+	let other_partition = QueueKeyActiveKey::encoded(QueueId(4), Partition::from_encoded(&[3]), 77, RowNumber(1));
 	assert!(!contains(&range, &other_partition));
 }
 
 #[test]
 fn a_due_time_before_the_epoch_round_trips_and_sorts_after_the_epoch() {
-	let encoded =
-		|nanos| QueueDueKey::encoded(QueueId(7), Partition(5), DateTime::from_nanos(nanos), RowNumber(42));
+	let encoded = |nanos| {
+		QueueDueKey::encoded(
+			QueueId(7),
+			Partition::from_encoded(&[5]),
+			DateTime::from_nanos(nanos),
+			RowNumber(42),
+		)
+	};
 	let before = encoded(-1);
 
 	assert_eq!(QueueDueKey::decode(&before).unwrap().due.to_nanos(), -1);

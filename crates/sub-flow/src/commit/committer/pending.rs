@@ -107,7 +107,7 @@ fn queue_row_changes(combined: &Pending, dropped: &BTreeSet<QueueId>) -> Vec<Row
 		.map(|item| {
 			RowChange::QueueInsert(QueueRowInsertion {
 				queue_id: item.queue,
-				partition: item.partition,
+				partition: item.partition.clone(),
 				key_hash: item.key_hash,
 				row_number: item.row_number,
 				not_before: None,

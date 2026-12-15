@@ -202,7 +202,7 @@ impl SeriesInsert<'_> {
 			return Ok(());
 		}
 		for partition in partitions {
-			self.renumber_partition(transaction, *partition)?;
+			self.renumber_partition(transaction, partition.clone())?;
 		}
 		Ok(())
 	}
@@ -216,7 +216,7 @@ impl SeriesInsert<'_> {
 		transaction: &mut CommandTransaction,
 		partition: Partition,
 	) -> Result<(), ValueError> {
-		let metadata = SeriesPartitionMetadataKey::new(self.series.id, partition);
+		let metadata = SeriesPartitionMetadataKey::new(self.series.id, partition.clone());
 		let key = TaggedKey::from(metadata);
 		let storage = StorageId::series(self.series.id);
 		let rewrite = renumber_series_rows(storage, partition);
@@ -237,7 +237,7 @@ impl InsertedSeries {
 }
 
 fn list_partitions(updates: &[MetadataUpdate]) -> Vec<Partition> {
-	updates.iter().map(|(partition, _, _)| *partition).collect()
+	updates.iter().map(|(partition, _, _)| partition.clone()).collect()
 }
 
 fn load_sumtype(
@@ -318,8 +318,8 @@ fn insert_series_rows(
 	let times = RowTime::new(&series.name, &series.time, shape);
 
 	let batch = series_row_partitions(series, &cast, Some(&keys))?;
-	for (partition, values) in &batch.distinct {
-		register(&mut Transaction::Command(txn), ObjectId::Series(series.id), *partition, values)?;
+	for partition in &batch.distinct {
+		register(&mut Transaction::Command(txn), ObjectId::Series(series.id), partition.clone())?;
 	}
 	let assigned = assign_series_keys(
 		catalog,
@@ -332,7 +332,7 @@ fn insert_series_rows(
 		|_| Err(internal_error!("bulk insert into series {} kept a row without a key", series.name)),
 	)?;
 	for (row, &key) in assigned.keys.iter().enumerate() {
-		inserted_keys.entry(batch.rows.get(row).copied().unwrap_or_default()).or_default().push(key);
+		inserted_keys.entry(batch.rows.get(row).cloned().unwrap_or_default()).or_default().push(key);
 	}
 	for builder in built.iter_mut() {
 		stamp(builder, &times, now)?;

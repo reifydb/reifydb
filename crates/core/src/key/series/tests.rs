@@ -6,7 +6,7 @@ use std::collections::Bound;
 use reifydb_codec::key::encoded::EncodedKey;
 
 use super::{Partition, SeriesPartitionMetadataKey};
-use crate::key::bound::TaggedKeyBoundRange;
+use crate::{key::bound::TaggedKeyBoundRange, partition::partition_of_exact_values};
 
 const STORAGE: StorageId = StorageId::Series(SeriesId(7));
 
@@ -32,7 +32,7 @@ use crate::interface::catalog::{
 fn test_metadata_key_roundtrip_series() {
 	let key = SeriesPartitionMetadataKey {
 		storage: StorageId::Series(SeriesId(7)),
-		partition: Partition(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210),
+		partition: Partition::from_encoded(&u128::to_be_bytes(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)),
 	};
 	assert_eq!(SeriesPartitionMetadataKey::decode(&key.encode()).unwrap(), key);
 }
@@ -57,8 +57,12 @@ fn test_metadata_key_separates_a_series_from_a_view_with_the_same_id() {
 #[test]
 fn test_metadata_full_scan_covers_every_partition_of_one_series() {
 	let range = SeriesPartitionMetadataKey::full_scan(SeriesId(7));
-	for partition in [Partition::default(), Partition(1), Partition(u128::MAX)] {
-		let key = SeriesPartitionMetadataKey::encoded(SeriesId(7), partition);
+	for partition in [
+		Partition::default(),
+		Partition::from_encoded(&[1]),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	] {
+		let key = SeriesPartitionMetadataKey::encoded(SeriesId(7), partition.clone());
 		assert!(in_range(&range, &key), "partition {:?} must be inside the scan", partition);
 	}
 	assert!(
@@ -70,8 +74,8 @@ fn test_metadata_full_scan_covers_every_partition_of_one_series() {
 #[test]
 fn test_metadata_key_separates_two_partitions_of_one_series() {
 	assert_ne!(
-		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition(1)),
-		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition(2))
+		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition::from_encoded(&[1])),
+		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition::from_encoded(&[2]))
 	);
 }
 
@@ -262,7 +266,7 @@ use crate::{interface::catalog::id::object::TableId, key::row::partitioned::Part
 
 #[allow(clippy::disallowed_methods)]
 fn part(v: &str) -> Partition {
-	Partition::of(&[Value::Utf8(v.to_string())])
+	partition_of_exact_values(&[Value::Utf8(v.to_string())]).unwrap()
 }
 
 #[test]
@@ -334,11 +338,18 @@ fn partitioned_row_key_untagged_full_scan_covers_tagged_rows() {
 fn partitioned_row_key_scan_range_brackets_the_rows_it_selects() {
 	let storage = StorageId::Series(SeriesId(1));
 	let partition = part("us");
-	let range =
-		PartitionedSeriesRowKeyRange::scan_range(storage, partition, false, None, Some(100), Some(200), None)
-			.encode();
-	let inside = PartitionedSeriesRowKey::encoded(storage, partition, None, 150, 1);
-	let below = PartitionedSeriesRowKey::encoded(storage, partition, None, 99, 1);
+	let range = PartitionedSeriesRowKeyRange::scan_range(
+		storage,
+		partition.clone(),
+		false,
+		None,
+		Some(100),
+		Some(200),
+		None,
+	)
+	.encode();
+	let inside = PartitionedSeriesRowKey::encoded(storage, partition.clone(), None, 150, 1);
+	let below = PartitionedSeriesRowKey::encoded(storage, partition.clone(), None, 99, 1);
 	let above = PartitionedSeriesRowKey::encoded(storage, partition, None, 201, 1);
 
 	assert!(range.contains(&inside));
@@ -405,8 +416,9 @@ fn test_full_scan_range_without_a_cursor_covers_every_partition() {
 fn test_partition_scan_range_resumes_after_the_cursor() {
 	let storage = StorageId::Series(SeriesId(1));
 	let partition = part("us");
-	let cursor = TaggedKey::from(PartitionedSeriesRowKey::new(storage, partition, None, 200, 0));
-	let range = PartitionedSeriesRowKeyRange::partition_scan_range(storage, partition, Some(&cursor)).encode();
+	let cursor = TaggedKey::from(PartitionedSeriesRowKey::new(storage, partition.clone(), None, 200, 0));
+	let range =
+		PartitionedSeriesRowKeyRange::partition_scan_range(storage, partition.clone(), Some(&cursor)).encode();
 	let next = PartitionedSeriesRowKey::encoded(storage, partition, None, 100, 0);
 
 	assert!(!range.contains(&cursor.encode()));
@@ -520,10 +532,10 @@ fn every_successor_is_the_immediate_next_storage_key() {
 #[test]
 fn partitioned_storage_key_order_matches_the_encoded_byte_order() {
 	let mut keys = [
-		StoragePartitionedSeriesKey::new(Partition(2), None, 5, 1),
-		StoragePartitionedSeriesKey::new(Partition(2), Some(3), 5, 1),
-		StoragePartitionedSeriesKey::new(Partition(1), Some(3), 5, 1),
-		StoragePartitionedSeriesKey::new(Partition(2), Some(3), 5, 2),
+		StoragePartitionedSeriesKey::new(Partition::from_encoded(&[2]), None, 5, 1),
+		StoragePartitionedSeriesKey::new(Partition::from_encoded(&[2]), Some(3), 5, 1),
+		StoragePartitionedSeriesKey::new(Partition::from_encoded(&[1]), Some(3), 5, 1),
+		StoragePartitionedSeriesKey::new(Partition::from_encoded(&[2]), Some(3), 5, 2),
 	];
 	let mut encoded: Vec<_> = keys.iter().map(|it| it.with_storage(STORAGE).encode().to_vec()).collect();
 	keys.sort();
@@ -535,12 +547,17 @@ fn partitioned_storage_key_order_matches_the_encoded_byte_order() {
 
 #[test]
 fn partitioned_successor_carries_into_the_partition() {
-	let last_of_partition = StoragePartitionedSeriesKey::new(Partition(5), None, 0, 0);
+	let last_of_partition = StoragePartitionedSeriesKey::new(Partition::from_encoded(&[5]), None, 0, 0);
 	assert_eq!(
 		last_of_partition.successor(),
-		Some(StoragePartitionedSeriesKey::new(Partition(4), Some(u8::MAX), u64::MAX, u64::MAX))
+		Some(StoragePartitionedSeriesKey::new(
+			Partition::from_encoded(&[5, 0]),
+			Some(u8::MAX),
+			u64::MAX,
+			u64::MAX
+		))
 	);
-	assert_eq!(StoragePartitionedSeriesKey::new(Partition(0), None, 0, 0).successor(), None);
+	assert_eq!(StoragePartitionedSeriesKey::new(Partition::PAST_EVERY_ENCODING, None, 0, 0).successor(), None);
 }
 
 #[test]
@@ -553,6 +570,6 @@ fn a_storage_key_round_trips_through_its_row_key() {
 	};
 	assert_eq!(StorageSeriesKey::from(key.clone()).with_storage(STORAGE), key);
 
-	let partitioned = PartitionedSeriesRowKey::new(STORAGE, Partition(3), None, 900, 12);
+	let partitioned = PartitionedSeriesRowKey::new(STORAGE, Partition::from_encoded(&[3]), None, 900, 12);
 	assert_eq!(StoragePartitionedSeriesKey::from(partitioned.clone()).with_storage(STORAGE), partitioned);
 }

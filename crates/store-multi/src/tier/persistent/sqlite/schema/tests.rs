@@ -4,9 +4,12 @@
 use std::ops::RangeBounds;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_core::key::{
-	any::TaggedKey,
-	series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+use reifydb_core::{
+	key::{
+		any::TaggedKey,
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	},
+	partition::partition_of_exact_values,
 };
 use reifydb_value::value::{Value, partition::Partition};
 
@@ -18,7 +21,7 @@ fn storage() -> StorageId {
 
 #[allow(clippy::disallowed_methods)]
 fn part(v: &str) -> Partition {
-	Partition::of(&[Value::Utf8(v.to_string())])
+	partition_of_exact_values(&[Value::Utf8(v.to_string())]).unwrap()
 }
 
 fn tags() -> Vec<Option<u8>> {
@@ -43,15 +46,28 @@ fn series_universe() -> Vec<EncodedKey> {
 	out
 }
 
+fn partitions() -> Vec<Partition> {
+	vec![
+		Partition::from_encoded(&[0]),
+		Partition::from_encoded(&[0, 0]),
+		Partition::from_encoded(&[0, 0xff]),
+		Partition::from_encoded(&[1]),
+		part("us"),
+		part("eu"),
+		part("a partition value far longer than the inline form can hold"),
+		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
+	]
+}
+
 fn partitioned_universe() -> Vec<EncodedKey> {
 	let mut out = Vec::new();
-	for partition in [Partition(0), part("us"), part("eu"), Partition(u128::MAX)] {
+	for partition in partitions() {
 		for tag in tags() {
 			for key in [0u64, 5, u64::MAX] {
 				for sequence in [0u64, 2, u64::MAX] {
 					out.push(PartitionedSeriesRowKey {
 						storage: storage(),
-						partition,
+						partition: partition.clone(),
 						variant_tag: tag,
 						key,
 						sequence,
@@ -72,17 +88,22 @@ fn byte_bound(bound: &Bound<EncodedKey>) -> Bound<&[u8]> {
 	}
 }
 
-fn columns_of(schema: SqliteSchema, key: &EncodedKey) -> Vec<i64> {
+fn columns_of(schema: SqliteSchema, key: &EncodedKey) -> Vec<KeyColumn> {
 	match schema {
 		SqliteSchema::Series => {
 			let c = series_ident_of(key.as_slice()).expect("a series key decodes").to_sql_columns();
-			vec![c.variant_tag, c.key, c.sequence]
+			vec![KeyColumn::Int(c.variant_tag), KeyColumn::Int(c.key), KeyColumn::Int(c.sequence)]
 		}
 		_ => {
 			let c = partitioned_series_ident_of(key.as_slice())
 				.expect("a partitioned series key decodes")
 				.to_sql_columns();
-			vec![c.partition_hi, c.partition_lo, c.variant_tag, c.key, c.sequence]
+			vec![
+				KeyColumn::Bytes(c.partition),
+				KeyColumn::Int(c.variant_tag),
+				KeyColumn::Int(c.key),
+				KeyColumn::Int(c.sequence),
+			]
 		}
 	}
 }
@@ -90,8 +111,15 @@ fn columns_of(schema: SqliteSchema, key: &EncodedKey) -> Vec<i64> {
 fn selected_by_columns(schema: SqliteSchema, universe: &[EncodedKey], range: &EncodedKeyRange) -> Vec<usize> {
 	let widths = series_suffix_widths(schema).expect("a series schema names its field widths");
 	let header = series_storage_header(schema, storage()).expect("a series schema names its header");
-	let bounds = series_range_bounds(header.as_slice(), widths, byte_bound(&range.start), byte_bound(&range.end))
-		.expect("every bound this suite builds is a bound of the table it names");
+	let partitioned = schema == SqliteSchema::PartitionedSeries;
+	let bounds = series_range_bounds(
+		header.as_slice(),
+		widths,
+		partitioned,
+		byte_bound(&range.start),
+		byte_bound(&range.end),
+	)
+	.expect("every bound this suite builds is a bound of the table it names");
 	let (lower, upper) = match bounds {
 		SeriesRangeBounds::Empty => return Vec::new(),
 		SeriesRangeBounds::Range {
@@ -289,7 +317,7 @@ fn a_bound_that_names_a_different_object_is_read_as_an_edge_not_as_a_key() {
 	let widths = series_suffix_widths(SqliteSchema::Series).unwrap();
 	let header = series_storage_header(SqliteSchema::Series, storage()).unwrap();
 	let end = SeriesRowKeyRange::full_scan(storage(), None).encode().end;
-	let bounds = series_range_bounds(header.as_slice(), widths, Bound::Unbounded, byte_bound(&end)).unwrap();
+	let bounds = series_range_bounds(header.as_slice(), widths, false, Bound::Unbounded, byte_bound(&end)).unwrap();
 	match bounds {
 		SeriesRangeBounds::Range {
 			upper: Bound::Unbounded,
@@ -380,31 +408,36 @@ fn a_full_key_bound_honours_its_own_inclusivity() {
 }
 
 #[test]
-fn a_partitioned_partial_bound_follows_the_same_rule_at_every_field_boundary() {
+fn a_partitioned_partial_bound_follows_the_same_rule_at_every_byte() {
 	let universe = partitioned_universe();
-	let boundary = PartitionedSeriesRowKey {
-		storage: storage(),
-		partition: part("us"),
-		variant_tag: Some(7),
-		key: 5,
-		sequence: 0,
-	}
-	.encode();
-	for prefix_len in [0usize, 8, 16, 18, 26] {
-		let partial = partial_key(SqliteSchema::PartitionedSeries, prefix_len, &boundary);
-		for bound in [Bound::Included(partial.clone()), Bound::Excluded(partial.clone())] {
-			assert_agrees(
-				SqliteSchema::PartitionedSeries,
-				&universe,
-				&EncodedKeyRange::new(bound.clone(), Bound::Unbounded),
-				&format!("partitioned partial lower bound of {prefix_len} bytes"),
-			);
-			assert_agrees(
-				SqliteSchema::PartitionedSeries,
-				&universe,
-				&EncodedKeyRange::new(Bound::Unbounded, bound),
-				&format!("partitioned partial upper bound of {prefix_len} bytes"),
-			);
+	for partition in partitions() {
+		let boundary = PartitionedSeriesRowKey {
+			storage: storage(),
+			partition: partition.clone(),
+			variant_tag: Some(7),
+			key: 5,
+			sequence: 0,
+		}
+		.encode();
+		let header = series_storage_header(SqliteSchema::PartitionedSeries, storage()).unwrap();
+		// a cut inside the partition bytes must select what the byte range selects, never a neighbour
+		// partition.
+		for prefix_len in 0..boundary.len() - header.len() {
+			let partial = partial_key(SqliteSchema::PartitionedSeries, prefix_len, &boundary);
+			for bound in [Bound::Included(partial.clone()), Bound::Excluded(partial.clone())] {
+				assert_agrees(
+					SqliteSchema::PartitionedSeries,
+					&universe,
+					&EncodedKeyRange::new(bound.clone(), Bound::Unbounded),
+					&format!("{partition:?}: partial lower bound of {prefix_len} bytes"),
+				);
+				assert_agrees(
+					SqliteSchema::PartitionedSeries,
+					&universe,
+					&EncodedKeyRange::new(Bound::Unbounded, bound),
+					&format!("{partition:?}: partial upper bound of {prefix_len} bytes"),
+				);
+			}
 		}
 	}
 }
@@ -414,8 +447,8 @@ fn a_start_bound_past_the_end_of_the_table_selects_nothing() {
 	let widths = series_suffix_widths(SqliteSchema::Series).unwrap();
 	let header = series_storage_header(SqliteSchema::Series, storage()).unwrap();
 	let past_the_end = SeriesRowKeyRange::full_scan(storage(), None).encode().end;
-	let bounds =
-		series_range_bounds(header.as_slice(), widths, byte_bound(&past_the_end), Bound::Unbounded).unwrap();
+	let bounds = series_range_bounds(header.as_slice(), widths, false, byte_bound(&past_the_end), Bound::Unbounded)
+		.unwrap();
 	assert!(
 		matches!(bounds, SeriesRangeBounds::Empty),
 		"a start bound above every row must select nothing, not everything"
@@ -433,8 +466,8 @@ fn a_partitioned_full_scan_reaches_every_partition() {
 #[test]
 fn a_partition_prefix_range_admits_exactly_one_partition() {
 	let universe = partitioned_universe();
-	for partition in [Partition(0), part("us"), part("eu"), Partition(u128::MAX)] {
-		let range = PartitionedSeriesRowKeyRange::partition_range(storage(), partition).encode();
+	for partition in partitions() {
+		let range = PartitionedSeriesRowKeyRange::partition_range(storage(), partition.clone()).encode();
 		let selected = assert_agrees(
 			SqliteSchema::PartitionedSeries,
 			&universe,
@@ -540,7 +573,8 @@ fn a_suffix_longer_than_a_key_is_refused_rather_than_truncated() {
 	.encode()
 	.to_vec();
 	too_long.push(0x00);
-	assert!(series_range_bounds(header.as_slice(), widths, Bound::Included(&too_long), Bound::Unbounded).is_none());
+	assert!(series_range_bounds(header.as_slice(), widths, false, Bound::Included(&too_long), Bound::Unbounded)
+		.is_none());
 }
 
 use reifydb_core::interface::{
@@ -555,15 +589,23 @@ fn bound_storage() -> StorageId {
 	StorageId::Table(TableId(2))
 }
 
-fn partition_prefix(partition: u128) -> Vec<u8> {
-	match PartitionedRowKey::partition_range(bound_storage(), Partition(partition)).encode().start {
+fn partition_prefix(partition: u8) -> Vec<u8> {
+	match PartitionedRowKey::partition_range(bound_storage(), Partition::from_encoded(&[partition])).encode().start
+	{
 		Bound::Included(key) | Bound::Excluded(key) => key.as_slice().to_vec(),
 		Bound::Unbounded => panic!("a partition range has no start bound"),
 	}
 }
 
-fn partition_row(partition: u128, row: u64) -> Vec<u8> {
-	PartitionedRowKey::encoded(bound_storage(), Partition(partition), RowNumber(row)).as_slice().to_vec()
+fn partition_row(partition: u8, row: u64) -> Vec<u8> {
+	PartitionedRowKey::encoded(bound_storage(), Partition::from_encoded(&[partition]), RowNumber(row))
+		.as_slice()
+		.to_vec()
+}
+
+fn row_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> PartitionedRangeBounds {
+	let header = partitioned_row_header(bound_storage());
+	partitioned_range_bounds(header.as_slice(), start, end).expect("every bound here names the bound storage")
 }
 
 #[test]
@@ -574,25 +616,24 @@ fn a_partition_prefix_to_a_row_of_the_same_partition_is_an_exact_partition() {
 		(Bound::Excluded(end.as_slice()), Bound::Excluded(row_to_sql(5))),
 		(Bound::Included(end.as_slice()), Bound::Included(row_to_sql(5))),
 	] {
-		match partitioned_range_bounds(Bound::Included(prefix.as_slice()), sent) {
+		match row_bounds(Bound::Included(prefix.as_slice()), sent) {
 			PartitionedRangeBounds::ExactPartition {
-				partition_hi,
-				partition_lo,
+				partition,
 				lower_row,
 				upper_row,
 			} => {
-				assert_eq!((partition_hi, partition_lo), partition_halves(Partition(7)));
-				assert_eq!(lower_row, Bound::Unbounded);
+				assert_eq!(partition, vec![7]);
+				// the prefix start must admit every row of the partition, so it is the lowest stored
+				// row.
+				assert_eq!(lower_row, Bound::Included(i64::MIN));
 				assert_eq!(upper_row, expected);
 			}
-			PartitionedRangeBounds::Open {
-				..
-			} => panic!("a range inside one partition was classified as open"),
+			_ => panic!("a range inside one partition was not classified as an exact partition"),
 		}
 	}
 
 	let start = partition_row(7, 9);
-	match partitioned_range_bounds(Bound::Excluded(start.as_slice()), Bound::Included(end.as_slice())) {
+	match row_bounds(Bound::Excluded(start.as_slice()), Bound::Included(end.as_slice())) {
 		PartitionedRangeBounds::ExactPartition {
 			lower_row,
 			upper_row,
@@ -601,23 +642,39 @@ fn a_partition_prefix_to_a_row_of_the_same_partition_is_an_exact_partition() {
 			assert_eq!(lower_row, Bound::Excluded(row_to_sql(9)));
 			assert_eq!(upper_row, Bound::Included(row_to_sql(5)));
 		}
-		PartitionedRangeBounds::Open {
-			..
-		} => panic!("a row to row range inside one partition was classified as open"),
+		_ => panic!("a row to row range inside one partition was not classified as an exact partition"),
+	}
+}
+
+#[test]
+fn a_whole_partition_range_is_an_exact_partition_with_no_upper_row() {
+	for partition in partitions() {
+		let range = PartitionedRowKey::partition_range(bound_storage(), partition.clone()).encode();
+		match row_bounds(byte_bound(&range.start), byte_bound(&range.end)) {
+			PartitionedRangeBounds::ExactPartition {
+				partition: found,
+				lower_row,
+				upper_row,
+			} => {
+				// a whole partition scan must take the single partition path, otherwise it reads as an
+				// open range.
+				assert_eq!(found, partition.as_bytes());
+				assert_eq!(lower_row, Bound::Included(i64::MIN));
+				assert_eq!(upper_row, Bound::Unbounded);
+			}
+			_ => panic!("the range of {partition:?} was not classified as an exact partition"),
+		}
 	}
 }
 
 #[test]
 fn a_range_ending_at_a_row_of_another_partition_is_not_an_exact_partition() {
 	let prefix = partition_prefix(7);
-	for other in [6u128, 8] {
+	for other in [6u8, 8] {
 		let end = partition_row(other, 5);
 		assert!(
 			matches!(
-				partitioned_range_bounds(
-					Bound::Included(prefix.as_slice()),
-					Bound::Excluded(end.as_slice())
-				),
+				row_bounds(Bound::Included(prefix.as_slice()), Bound::Excluded(end.as_slice())),
 				PartitionedRangeBounds::Open { .. }
 			),
 			"a range from partition 7 to a row of partition {other} must stay open"
@@ -629,20 +686,16 @@ fn a_range_ending_at_a_row_of_another_partition_is_not_an_exact_partition() {
 fn a_partition_prefix_start_on_the_open_path_is_a_real_bound() {
 	let prefix = partition_prefix(7);
 	let end = partition_row(9, 5);
-	let (hi, lo) = partition_halves(Partition(7));
-	let (end_hi, end_lo) = partition_halves(Partition(9));
 	for start in [Bound::Included(prefix.as_slice()), Bound::Excluded(prefix.as_slice())] {
-		match partitioned_range_bounds(start, Bound::Excluded(end.as_slice())) {
+		match row_bounds(start, Bound::Excluded(end.as_slice())) {
 			PartitionedRangeBounds::Open {
 				lower,
 				upper,
 			} => {
-				assert_eq!(lower, Bound::Included((hi, lo, i64::MIN)));
-				assert_eq!(upper, Bound::Excluded((end_hi, end_lo, row_to_sql(5))));
+				assert_eq!(lower, Bound::Included((vec![7], i64::MIN)));
+				assert_eq!(upper, Bound::Excluded((vec![9], row_to_sql(5))));
 			}
-			PartitionedRangeBounds::ExactPartition {
-				..
-			} => panic!("a range across partitions was classified as an exact partition"),
+			_ => panic!("a range across partitions was not classified as open"),
 		}
 	}
 }
@@ -651,20 +704,16 @@ fn a_partition_prefix_start_on_the_open_path_is_a_real_bound() {
 fn a_partition_prefix_end_on_the_open_path_is_a_real_bound() {
 	let start = partition_row(7, 5);
 	let prefix = partition_prefix(9);
-	let (hi, lo) = partition_halves(Partition(7));
-	let (end_hi, end_lo) = partition_halves(Partition(9));
 	for end in [Bound::Included(prefix.as_slice()), Bound::Excluded(prefix.as_slice())] {
-		match partitioned_range_bounds(Bound::Excluded(start.as_slice()), end) {
+		match row_bounds(Bound::Excluded(start.as_slice()), end) {
 			PartitionedRangeBounds::Open {
 				lower,
 				upper,
 			} => {
-				assert_eq!(lower, Bound::Excluded((hi, lo, row_to_sql(5))));
-				assert_eq!(upper, Bound::Excluded((end_hi, end_lo, i64::MIN)));
+				assert_eq!(lower, Bound::Excluded((vec![7], row_to_sql(5))));
+				assert_eq!(upper, Bound::Excluded((vec![9], i64::MIN)));
 			}
-			PartitionedRangeBounds::ExactPartition {
-				..
-			} => panic!("a range across partitions was classified as an exact partition"),
+			_ => panic!("a range across partitions was not classified as open"),
 		}
 	}
 }
@@ -697,16 +746,22 @@ fn the_stored_order_matches_the_encoded_key_order() {
 }
 
 #[test]
-fn both_partition_halves_invert_together() {
-	let low = Partition(1);
-	let high = Partition((1u128 << 64) | 1);
-
-	let low_halves = (partition_half_to_sql((low.0 >> 64) as u64), partition_half_to_sql(low.0 as u64));
-	let high_halves = (partition_half_to_sql((high.0 >> 64) as u64), partition_half_to_sql(high.0 as u64));
-
-	assert!(low_halves > high_halves, "the larger partition must store the lower pair, as rows do");
-	assert_eq!(partition_half_from_sql(low_halves.1), 1);
-	assert_eq!(partition_half_from_sql(high_halves.0), 1);
+fn the_stored_partition_and_row_order_as_the_encoded_key_does() {
+	let mut keys = Vec::new();
+	for partition in partitions() {
+		for row in [0u64, 1, 42, u64::MAX] {
+			keys.push(PartitionedRowKey::encoded(bound_storage(), partition.clone(), RowNumber(row)));
+		}
+	}
+	let stored = |key: &EncodedKey| {
+		let ident = partitioned_ident_of(key.as_slice()).expect("a partitioned row key decodes");
+		(ident.partition().as_bytes().to_vec(), row_to_sql(ident.row().0))
+	};
+	let mut by_key = keys.clone();
+	by_key.sort_by_key(|key| key.as_slice().to_vec());
+	// the key escapes zero bytes and the blob does not, so the two orders must still agree.
+	keys.sort_by_key(stored);
+	assert_eq!(keys, by_key);
 }
 
 #[test]

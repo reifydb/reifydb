@@ -52,7 +52,7 @@ impl SeriesMaterializationActor {
 		let blocks = self.engine.catalog().list_column_blocks_for_series_partition(
 			&mut Transaction::Query(&mut query_txn),
 			series.id,
-			scope.partition,
+			scope.partition.clone(),
 		)?;
 		let mut windows: BTreeMap<u64, Vec<ColumnBlock>> = BTreeMap::new();
 		for block in blocks {
@@ -164,7 +164,7 @@ impl SeriesMaterializationActor {
 		let stored_partition = if series.partition_by.is_empty() {
 			None
 		} else {
-			Some(scope.partition)
+			Some(scope.partition.clone())
 		};
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
 		let catalog = self.engine.catalog();
@@ -213,7 +213,7 @@ impl SeriesMaterializationActor {
 		let stored_partition = if series.partition_by.is_empty() {
 			None
 		} else {
-			Some(scope.partition)
+			Some(scope.partition.clone())
 		};
 		let block = self.engine.catalog().create_column_block(
 			admin,

@@ -109,7 +109,10 @@ impl MultiWriteTransaction {
 					return None;
 				};
 				(decoded.storage == storage).then(|| {
-					(StoragePartitionedRowKey::new(decoded.partition, decoded.row), v.clone())
+					(
+						StoragePartitionedRowKey::new(decoded.partition.clone(), decoded.row),
+						v.clone(),
+					)
 				})
 			})
 			.collect();

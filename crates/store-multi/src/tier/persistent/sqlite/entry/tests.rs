@@ -103,8 +103,7 @@ fn narrow_series_columns() -> Vec<(String, String)> {
 
 fn narrow_partitioned_series_columns() -> Vec<(String, String)> {
 	cols(&[
-		("partition_hi", "INTEGER"),
-		("partition_lo", "INTEGER"),
+		("partition", "BLOB"),
 		("variant_tag", "INTEGER"),
 		("key", "INTEGER"),
 		("sequence", "INTEGER"),

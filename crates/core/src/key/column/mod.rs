@@ -18,6 +18,7 @@ use crate::{
 		any::field::{Field, KeyFields, Width},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		partition::partition_field,
 	},
 };
 
@@ -119,7 +120,7 @@ impl SeriesColumnBlockKey {
 	pub fn partition_scan(series: SeriesId, partition: Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, series.0 as u128), Field::UDesc(Width::U128, partition.0)],
+			[Field::UDesc(Width::U64, series.0 as u128), partition_field(&partition)],
 		)
 	}
 }

@@ -27,8 +27,12 @@ fn v(version: u64) -> CommitVersion {
 
 fn commit(queue: &CommitQueue, version: u64) {
 	let delta = Delta::Set {
-		key: PartitionedRowKey::new(StorageId::RingBuffer(RingBufferId(7)), Partition(1), RowNumber(version))
-			.into(),
+		key: PartitionedRowKey::new(
+			StorageId::RingBuffer(RingBufferId(7)),
+			Partition::from_encoded(&[1]),
+			RowNumber(version),
+		)
+		.into(),
 		bytes: EncodedBytes(CowVec::new(vec![0])),
 		pre: SetPre::Absent,
 	};

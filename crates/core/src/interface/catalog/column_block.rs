@@ -33,7 +33,7 @@ impl TryFrom<u8> for ColumnBlockKind {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ColumnBlockSource {
 	Series {
 		series_id: SeriesId,

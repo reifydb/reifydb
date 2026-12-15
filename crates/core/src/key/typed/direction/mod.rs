@@ -320,24 +320,31 @@ impl KeyScalar for Hash128 {
 }
 
 impl KeyScalar for Partition {
-	const MIN: Self = Partition(u128::MIN);
-	const MAX: Self = Partition(u128::MAX);
-	const COLUMN_TYPE: KeyColumnType = KeyColumnType::Blob16;
+	const MIN: Self = Partition::EMPTY;
+	const MAX: Self = Partition::PAST_EVERY_ENCODING;
+	const COLUMN_TYPE: KeyColumnType = KeyColumnType::Bytes;
 
 	fn successor(&self) -> Option<Self> {
-		self.0.checked_add(1).map(Partition)
+		if *self >= Self::MAX {
+			return None;
+		}
+		let mut bytes = Vec::with_capacity(self.as_bytes().len() + 1);
+		bytes.extend_from_slice(self.as_bytes());
+		bytes.push(0x00);
+		Some(Partition::from_encoded(&bytes))
 	}
 
 	fn predecessor(&self) -> Option<Self> {
-		self.0.checked_sub(1).map(Partition)
+		panic!("an encoded partition has no predecessor: a partition key column must be ascending")
 	}
+
 	fn to_key_value(&self) -> KeyValue {
-		KeyValue::Blob16(self.0.to_be_bytes())
+		KeyValue::Bytes(self.as_bytes().to_vec())
 	}
 
 	fn from_key_value(value: KeyValue) -> Option<Self> {
 		match value {
-			KeyValue::Blob16(v) => Some(Partition(u128::from_be_bytes(v))),
+			KeyValue::Bytes(v) => Some(Partition::from_encoded(&v)),
 			_ => None,
 		}
 	}

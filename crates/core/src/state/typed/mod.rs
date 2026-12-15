@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{key::deserializer::KeyDeserializer, row::pod::EncodedPodRow};
 use reifydb_value::{error::ValueError, reifydb_assertions};
 
 use crate::{
@@ -13,6 +13,7 @@ use crate::{
 			state::{GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange},
 			traits::Keyspace,
 		},
+		row::sorted::{SORT_RUN_MARKER, SORT_RUN_ZERO, encode_sort_run, read_sort_run_bytes},
 		typed::{
 			Key,
 			direction::Direction,
@@ -28,6 +29,10 @@ pub trait SuffixBytes: Key {
 	fn from_suffix_bytes(bytes: &[u8]) -> Option<Self>
 	where
 		Self: Sized;
+
+	fn from_suffix_prefix(prefix: &[u8], fill: u8) -> Option<Self>
+	where
+		Self: Sized;
 }
 
 impl<T: KeyLayout> SuffixBytes for T {
@@ -35,7 +40,7 @@ impl<T: KeyLayout> SuffixBytes for T {
 		let values = self.key_values();
 		let mut out = Vec::with_capacity(columns_width(T::COLUMNS));
 		for (value, column) in values.iter().zip(T::COLUMNS) {
-			push_key_value(&mut out, *value, column.direction);
+			push_key_value(&mut out, value, column.direction);
 		}
 		out
 	}
@@ -44,6 +49,15 @@ impl<T: KeyLayout> SuffixBytes for T {
 		let mut values = Vec::with_capacity(T::COLUMNS.len());
 		let mut rest = bytes;
 		for column in T::COLUMNS {
+			if column.ty == KeyColumnType::Bytes {
+				if column.direction == Direction::Desc {
+					return None;
+				}
+				let mut de = KeyDeserializer::from_bytes(rest);
+				values.push(KeyValue::Bytes(read_sort_run_bytes(&mut de)?));
+				rest = &rest[rest.len() - de.remaining()..];
+				continue;
+			}
 			let width = column.ty.width();
 			if rest.len() < width {
 				return None;
@@ -57,15 +71,90 @@ impl<T: KeyLayout> SuffixBytes for T {
 		}
 		T::from_key_values(&values)
 	}
+
+	fn from_suffix_prefix(prefix: &[u8], fill: u8) -> Option<Self> {
+		let mut values = Vec::with_capacity(T::COLUMNS.len());
+		let mut rest = prefix;
+		let mut cut = false;
+		for column in T::COLUMNS {
+			if column.ty == KeyColumnType::Bytes {
+				if column.direction == Direction::Desc {
+					return None;
+				}
+				if cut || rest.is_empty() {
+					cut = true;
+					values.push(KeyValue::Bytes(filled_bytes(fill)));
+					continue;
+				}
+				let mut de = KeyDeserializer::from_bytes(rest);
+				match read_sort_run_bytes(&mut de) {
+					Some(bytes) => {
+						values.push(KeyValue::Bytes(bytes));
+						rest = &rest[rest.len() - de.remaining()..];
+					}
+					None if fill == 0x00 => {
+						cut = true;
+						values.push(KeyValue::Bytes(cut_sort_run(rest)?));
+						rest = &[];
+					}
+					None => return None,
+				}
+				continue;
+			}
+			let width = column.ty.width();
+			let mut field = vec![fill; width];
+			if !cut {
+				let taken = rest.len().min(width);
+				field[..taken].copy_from_slice(&rest[..taken]);
+				cut = taken < width;
+				rest = &rest[taken..];
+			}
+			values.push(key_value_from_bytes(column.ty, column.direction, &field)?);
+		}
+		if !rest.is_empty() {
+			return None;
+		}
+		T::from_key_values(&values)
+	}
 }
 
-fn push_key_value(out: &mut Vec<u8>, value: KeyValue, direction: Direction) {
+fn filled_bytes(fill: u8) -> Vec<u8> {
+	match fill {
+		0x00 => Vec::new(),
+		_ => vec![fill],
+	}
+}
+
+fn cut_sort_run(bytes: &[u8]) -> Option<Vec<u8>> {
+	let mut run = Vec::with_capacity(bytes.len());
+	let mut at = 0;
+	while at < bytes.len() {
+		if bytes[at] != SORT_RUN_MARKER {
+			run.push(bytes[at]);
+			at += 1;
+			continue;
+		}
+		match bytes.get(at + 1) {
+			None => break,
+			Some(&SORT_RUN_ZERO) => run.push(0x00),
+			Some(_) => return None,
+		}
+		at += 2;
+	}
+	Some(run)
+}
+
+fn push_key_value(out: &mut Vec<u8>, value: &KeyValue, direction: Direction) {
 	let start = out.len();
 	match value {
-		KeyValue::U8(v) => out.push(v),
+		KeyValue::U8(v) => out.push(*v),
 		KeyValue::U64(v) => out.extend_from_slice(&v.to_be_bytes()),
-		KeyValue::Blob16(v) => out.extend_from_slice(&v),
-		KeyValue::Blob24(v) => out.extend_from_slice(&v),
+		KeyValue::Blob16(v) => out.extend_from_slice(v),
+		KeyValue::Blob24(v) => out.extend_from_slice(v),
+		KeyValue::Bytes(v) => {
+			assert!(direction == Direction::Asc, "a variable-length key column must be ascending");
+			encode_sort_run(v, out);
+		}
 	}
 	if direction == Direction::Desc {
 		for byte in &mut out[start..] {
@@ -115,6 +204,7 @@ fn key_value_from_bytes(ty: KeyColumnType, direction: Direction, bytes: &[u8]) -
 			}
 			Some(KeyValue::Blob24(out))
 		}
+		KeyColumnType::Bytes => None,
 	}
 }
 

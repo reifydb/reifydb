@@ -23,7 +23,7 @@ impl CatalogStore {
 			.iter()
 			.map(|(partition, metadata)| {
 				(
-					RingBufferMetadataKey::of(ringbuffer.id, *partition).into(),
+					RingBufferMetadataKey::of(ringbuffer.id, partition.clone()).into(),
 					encode_ringbuffer_metadata(metadata).into_bytes(),
 				)
 			})
@@ -41,7 +41,7 @@ impl CatalogStore {
 		}
 		txn.remove(partitions
 			.iter()
-			.map(|partition| (RingBufferMetadataKey::of(ringbuffer.id, *partition).into(), None))
+			.map(|partition| (RingBufferMetadataKey::of(ringbuffer.id, partition.clone()).into(), None))
 			.collect())
 	}
 }

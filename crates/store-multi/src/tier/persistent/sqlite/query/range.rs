@@ -37,23 +37,22 @@ pub(crate) fn build_range_current_sql_partitioned(
 	descending: bool,
 	limit: i64,
 ) -> String {
-	let mut sql =
-		format!("SELECT partition_hi, partition_lo, row, version, value FROM \"{}\" WHERE 1=1", table_name);
+	let mut sql = format!("SELECT partition, row, version, value FROM \"{}\" WHERE 1=1", table_name);
 	match lower {
-		Bound::Included(()) => sql.push_str(" AND (partition_hi, partition_lo, row) >= (?, ?, ?)"),
-		Bound::Excluded(()) => sql.push_str(" AND (partition_hi, partition_lo, row) > (?, ?, ?)"),
+		Bound::Included(()) => sql.push_str(" AND (partition, row) >= (?, ?)"),
+		Bound::Excluded(()) => sql.push_str(" AND (partition, row) > (?, ?)"),
 		Bound::Unbounded => {}
 	}
 	match upper {
-		Bound::Included(()) => sql.push_str(" AND (partition_hi, partition_lo, row) <= (?, ?, ?)"),
-		Bound::Excluded(()) => sql.push_str(" AND (partition_hi, partition_lo, row) < (?, ?, ?)"),
+		Bound::Included(()) => sql.push_str(" AND (partition, row) <= (?, ?)"),
+		Bound::Excluded(()) => sql.push_str(" AND (partition, row) < (?, ?)"),
 		Bound::Unbounded => {}
 	}
 	sql.push_str(" AND value IS NOT NULL AND version <= ?");
 	if descending {
-		sql.push_str(&format!(" ORDER BY partition_hi DESC, partition_lo DESC, row DESC LIMIT {limit}"));
+		sql.push_str(&format!(" ORDER BY partition DESC, row DESC LIMIT {limit}"));
 	} else {
-		sql.push_str(&format!(" ORDER BY partition_hi ASC, partition_lo ASC, row ASC LIMIT {limit}"));
+		sql.push_str(&format!(" ORDER BY partition ASC, row ASC LIMIT {limit}"));
 	}
 	sql
 }
@@ -66,8 +65,8 @@ pub(crate) fn build_range_current_sql_partitioned_exact(
 	limit: i64,
 ) -> String {
 	let mut sql = format!(
-		"SELECT partition_hi, partition_lo, row, version, value FROM \"{}\" \
-		 WHERE partition_hi = ? AND partition_lo = ?",
+		"SELECT partition, row, version, value FROM \"{}\" \
+		 WHERE partition = ?",
 		table_name
 	);
 	match lower_row {
@@ -151,33 +150,25 @@ pub(crate) fn build_range_current_sql_partitioned_series(
 	limit: i64,
 ) -> String {
 	let mut sql = format!(
-		"SELECT partition_hi, partition_lo, variant_tag, key, sequence, version, value FROM \"{}\" WHERE 1=1",
+		"SELECT partition, variant_tag, key, sequence, version, value FROM \"{}\" WHERE 1=1",
 		table_name
 	);
 	match lower {
-		Bound::Included(()) => {
-			sql.push_str(" AND (partition_hi, partition_lo, variant_tag, key, sequence) >= (?, ?, ?, ?, ?)")
-		}
-		Bound::Excluded(()) => {
-			sql.push_str(" AND (partition_hi, partition_lo, variant_tag, key, sequence) > (?, ?, ?, ?, ?)")
-		}
+		Bound::Included(()) => sql.push_str(" AND (partition, variant_tag, key, sequence) >= (?, ?, ?, ?)"),
+		Bound::Excluded(()) => sql.push_str(" AND (partition, variant_tag, key, sequence) > (?, ?, ?, ?)"),
 		Bound::Unbounded => {}
 	}
 	match upper {
-		Bound::Included(()) => {
-			sql.push_str(" AND (partition_hi, partition_lo, variant_tag, key, sequence) <= (?, ?, ?, ?, ?)")
-		}
-		Bound::Excluded(()) => {
-			sql.push_str(" AND (partition_hi, partition_lo, variant_tag, key, sequence) < (?, ?, ?, ?, ?)")
-		}
+		Bound::Included(()) => sql.push_str(" AND (partition, variant_tag, key, sequence) <= (?, ?, ?, ?)"),
+		Bound::Excluded(()) => sql.push_str(" AND (partition, variant_tag, key, sequence) < (?, ?, ?, ?)"),
 		Bound::Unbounded => {}
 	}
 	sql.push_str(" AND value IS NOT NULL AND version <= ?");
 	if descending {
-		sql.push_str(&format!(" ORDER BY partition_hi DESC, partition_lo DESC, variant_tag DESC, key DESC, \
+		sql.push_str(&format!(" ORDER BY partition DESC, variant_tag DESC, key DESC, \
 			 sequence DESC LIMIT {limit}"));
 	} else {
-		sql.push_str(&format!(" ORDER BY partition_hi ASC, partition_lo ASC, variant_tag ASC, key ASC, \
+		sql.push_str(&format!(" ORDER BY partition ASC, variant_tag ASC, key ASC, \
 			 sequence ASC LIMIT {limit}"));
 	}
 	sql

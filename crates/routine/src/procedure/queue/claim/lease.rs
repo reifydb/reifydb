@@ -25,9 +25,12 @@ use reifydb_transaction::{
 	single::SingleTransaction,
 	transaction::Transaction,
 };
-use reifydb_value::value::{
-	Value, datetime::DateTime, duration::Duration, partition::Partition, queue::claim_count::ClaimCount,
-	row_number::RowNumber,
+use reifydb_value::{
+	util::hash::xxh3_64,
+	value::{
+		datetime::DateTime, duration::Duration, partition::Partition, queue::claim_count::ClaimCount,
+		row_number::RowNumber,
+	},
 };
 use tracing::{debug, instrument};
 
@@ -71,9 +74,7 @@ pub(crate) fn lease_due_items(
 }
 
 fn worker_partition_walk(queue: &Queue, worker: &str) -> [EncodedKeyRange; 2] {
-	#[allow(clippy::disallowed_methods)]
-	let start = Partition::of(&[Value::Utf8(worker.to_string())]);
-	let start_key = QueuePartitionKey::encoded(queue.id, start);
+	let start_key = QueuePartitionKey::spread_start(queue.id, xxh3_64(worker.as_bytes()).0).encode();
 
 	let mut from_start = QueuePartitionKey::queue_scan(queue.id).encode();
 	let mut wrapped = from_start.clone();
@@ -93,7 +94,7 @@ fn lease_from_partition(
 ) -> Result<Vec<Lease>, RoutineError> {
 	let context = tx.context().clone();
 	for _ in 0..=CONTENTION_RETRIES {
-		let candidates = due_candidates(&context, single, queue, partition, now, need)?;
+		let candidates = due_candidates(&context, single, queue, partition.clone(), now, need)?;
 		if candidates.is_empty() {
 			return Ok(Vec::new());
 		}
@@ -103,7 +104,7 @@ fn lease_from_partition(
 			return Ok(Vec::new());
 		}
 
-		let leases = lease_candidates(&context, single, queue, partition, &readable, lease_ttl, now)?;
+		let leases = lease_candidates(&context, single, queue, partition.clone(), &readable, lease_ttl, now)?;
 		if !leases.is_empty() {
 			return Ok(leases);
 		}
@@ -135,7 +136,7 @@ fn readable_candidates(
 	Ok(readable)
 }
 
-#[instrument(name = "queue::claim::scan", level = "trace", skip_all, fields(queue = queue.id.0, partition = partition.0))]
+#[instrument(name = "queue::claim::scan", level = "trace", skip_all, fields(queue = queue.id.0, partition = ?partition))]
 fn due_candidates(
 	context: &Arc<TransactionContext>,
 	single: &SingleTransaction,
@@ -169,24 +170,24 @@ fn lease_candidates(
 	lease_ttl: Duration,
 	now: DateTime,
 ) -> Result<Vec<Lease>, RoutineError> {
-	let lock_key = QueuePartitionKey::new(queue.id, partition);
+	let lock_key = QueuePartitionKey::new(queue.id, partition.clone());
 	let mut tx = single.begin_command_ranged(
 		context,
 		[&lock_key.encode()],
 		vec![
-			QueueItemStateKey::partition_scan(queue.id, partition).encode(),
-			QueueDueKey::partition_scan(queue.id, partition).encode(),
+			QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
+			QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
 		],
 	)?;
 
 	let mut keys: Vec<TaggedKey> =
-		candidates.iter().map(|row| QueueItemStateKey::new(queue.id, partition, *row).into()).collect();
+		candidates.iter().map(|row| QueueItemStateKey::new(queue.id, partition.clone(), *row).into()).collect();
 	keys.push(lock_key.clone().into());
 	tx.get(&keys)?;
 
 	let mut leases = Vec::new();
 	for row in candidates {
-		let state_key = QueueItemStateKey::new(queue.id, partition, *row);
+		let state_key = QueueItemStateKey::new(queue.id, partition.clone(), *row);
 		let Some(stored) = tx.get(slice::from_ref(&state_key))?.remove(0) else {
 			continue;
 		};
@@ -205,10 +206,10 @@ fn lease_candidates(
 		state.lease_deadline = Some(deadline);
 
 		tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
-		tx.remove(slice::from_ref(&QueueDueKey::new(queue.id, partition, due, *row)))?;
+		tx.remove(slice::from_ref(&QueueDueKey::new(queue.id, partition.clone(), due, *row)))?;
 
 		leases.push(Lease {
-			partition,
+			partition: partition.clone(),
 			row: *row,
 			attempt: state.attempt,
 			deadline,

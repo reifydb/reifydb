@@ -460,7 +460,7 @@ impl ByteSink for KeySerializer {
 	}
 }
 
-fn key_error(message: String) -> ValueError {
+pub(crate) fn key_error(message: String) -> ValueError {
 	ValueError::from(TypeError::SerdeKeycode {
 		message,
 	})

@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, thread::scope};
 
-use reifydb_core::interface::catalog::series::SeriesPartitionMetadata;
+use reifydb_core::{interface::catalog::series::SeriesPartitionMetadata, partition::partition_of_exact_values};
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
 use reifydb_transaction::error::TransactionError;
 use reifydb_value::params;
@@ -170,7 +170,7 @@ fn partitioned_series() -> (TestEngine, SeriesMaterializationActor, Series) {
 }
 
 fn region(name: &str) -> Partition {
-	Partition::of(&[Value::Utf8(name.to_string())])
+	partition_of_exact_values(&[Value::Utf8(name.to_string())]).unwrap()
 }
 
 fn region_registered(engine: &StandardEngine, series: &Series, name: &str) -> bool {

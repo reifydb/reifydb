@@ -12,7 +12,12 @@ use reifydb_core::{
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store::coverage::cursor::Cursor;
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeStop, RawEntry};
-use reifydb_value::{error, error::ValueError, util::cowvec::CowVec, value::row_number::RowNumber};
+use reifydb_value::{
+	error,
+	error::ValueError,
+	util::cowvec::CowVec,
+	value::{partition::Partition, row_number::RowNumber},
+};
 use rusqlite::{Error as SqliteError, ToSql, params_from_iter};
 
 use crate::tier::persistent::{
@@ -22,10 +27,10 @@ use crate::tier::persistent::{
 			range::{build_range_current_sql_partitioned, build_range_current_sql_row},
 			version_from_bytes, version_to_bytes,
 		},
-		schema::{partition_half_from_sql, row_from_sql, row_to_sql},
+		schema::{row_from_sql, row_to_sql},
 		storage::{
 			SqlitePersistentStorage,
-			bounds::{bound_shape_of, bound_value, partitioned_triple, resume_bounds},
+			bounds::{bound_shape_of, bound_value, partitioned_pair, resume_bounds},
 		},
 	},
 };
@@ -159,14 +164,14 @@ impl SqlitePersistentStorage {
 		let limit_i64 = req.batch_size as i64;
 
 		let to_sql_bound = |bound: Bound<&StoragePartitionedRowKey>| match bound {
-			Bound::Included(key) => Bound::Included(partitioned_triple(key)),
-			Bound::Excluded(key) => Bound::Excluded(partitioned_triple(key)),
+			Bound::Included(key) => Bound::Included(partitioned_pair(key)),
+			Bound::Excluded(key) => Bound::Excluded(partitioned_pair(key)),
 			Bound::Unbounded => Bound::Unbounded,
 		};
 		let lower = to_sql_bound(req.start);
 		let upper = to_sql_bound(req.end);
 		let (lower, upper) =
-			resume_bounds(lower, upper, cursor.last_key().map(partitioned_triple), req.descending);
+			resume_bounds(lower, upper, cursor.last_key().map(partitioned_pair), req.descending);
 
 		let sql = build_range_current_sql_partitioned(
 			&table_sql.table_name,
@@ -187,29 +192,21 @@ impl SqlitePersistentStorage {
 		};
 
 		let mut params: Vec<Box<dyn ToSql>> = Vec::new();
-		if let Some((hi, lo, row)) = bound_value(lower) {
-			params.push(Box::new(hi));
-			params.push(Box::new(lo));
-			params.push(Box::new(row));
-		}
-		if let Some((hi, lo, row)) = bound_value(upper) {
-			params.push(Box::new(hi));
-			params.push(Box::new(lo));
+		for (partition, row) in [bound_value(lower), bound_value(upper)].into_iter().flatten() {
+			params.push(Box::new(partition));
 			params.push(Box::new(row));
 		}
 		params.push(Box::new(version_bytes));
 		let flat: Vec<&dyn ToSql> = params.iter().map(|p| p.as_ref()).collect();
 
 		let raw: Vec<RawEntry<StoragePartitionedRowKey>> = match stmt.query_map(params_from_iter(flat), |row| {
-			let hi: i64 = row.get(0)?;
-			let lo: i64 = row.get(1)?;
-			let r: i64 = row.get(2)?;
-			let version_blob: Vec<u8> = row.get(3)?;
-			let value: Option<Vec<u8>> = row.get(4)?;
+			let partition: Vec<u8> = row.get(0)?;
+			let r: i64 = row.get(1)?;
+			let version_blob: Vec<u8> = row.get(2)?;
+			let value: Option<Vec<u8>> = row.get(3)?;
 			Ok(RawEntry {
-				key: StoragePartitionedRowKey::from_halves(
-					partition_half_from_sql(hi),
-					partition_half_from_sql(lo),
+				key: StoragePartitionedRowKey::new(
+					Partition::from_encoded(&partition),
 					RowNumber(row_from_sql(r)),
 				),
 				version: version_from_bytes(&version_blob),
@@ -232,7 +229,7 @@ impl SqlitePersistentStorage {
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
-			cursor.advance(last.key);
+			cursor.advance(last.key.clone());
 		}
 		if !has_more {
 			cursor.finish_with(RangeStop::Scanned);

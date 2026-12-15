@@ -5,12 +5,13 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{id::buffer::RingBufferId, ringbuffer::RingBufferMetadata},
 	key::ringbuffer::RingBufferMetadataKey,
+	partition::partition_of_exact_values,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, constraint::TypeConstraint, partition::Partition, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, value_type::ValueType},
 };
 
 use crate::{
@@ -111,7 +112,7 @@ fn test_drop_ringbuffer_removes_all_partition_metadata() {
 
 	for region in ["us", "eu"] {
 		#[allow(clippy::disallowed_methods)]
-		let partition = Partition::of(&[Value::Utf8(region.to_string())]);
+		let partition = partition_of_exact_values(&[Value::Utf8(region.to_string())]).unwrap();
 		let metadata = RingBufferMetadata {
 			count: 3,
 			head: 0,

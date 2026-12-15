@@ -212,7 +212,7 @@ impl QueueWrites {
 		}
 		self.rows.push(QueueInsertRow {
 			row_number,
-			partition: item.placement.partition,
+			partition: item.placement.partition.clone(),
 			key_hash: item.placement.key_hash,
 			not_before: item.not_before.or(Some(writer.now)),
 			encoded: item.encoded.clone(),

@@ -24,7 +24,7 @@ pub struct RowTtlEntryKey {
 	pub row: Asc<RowNumber>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct PartitionedRowTtlEntryKey {
 	pub partition: Asc<Partition>,
 	pub due: Asc<DateTime>,
@@ -34,7 +34,7 @@ pub struct PartitionedRowTtlEntryKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RowTtlArmKey {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct PartitionedRowTtlArmKey {
 	pub partition: Asc<Partition>,
 }
@@ -71,7 +71,7 @@ impl Keyspace for PartitionedRowTtlEntry {
 	type Suffix = PartitionedRowTtlEntryKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
+		(GroupId::ROOT, key.clone())
 	}
 
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
@@ -111,7 +111,7 @@ impl Keyspace for PartitionedRowTtlArm {
 	type Suffix = PartitionedRowTtlArmKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
+		(GroupId::ROOT, key.clone())
 	}
 
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {

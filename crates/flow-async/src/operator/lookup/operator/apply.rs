@@ -7,7 +7,7 @@ use reifydb_core::{common::SourceVersion, interface::change::Diff, internal_err}
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	util::hash::Hash128,
+	util::hash::xxh3_128,
 	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber, value_type::field::FieldType},
 };
 
@@ -32,7 +32,7 @@ impl LookupOperator {
 		resolved: Resolved,
 		output: &mut Output,
 	) -> Result<Published, ValueError> {
-		ledger.store(row_number, StoredRead::new(resolved.right.as_ref(), resolved.key))?;
+		ledger.store(row_number, StoredRead::new(resolved.right.as_ref(), resolved.key.clone()))?;
 		if let Some(key) = resolved.key {
 			output.held.push((left_idx, key));
 		}
@@ -56,10 +56,10 @@ impl LookupOperator {
 			return Ok(None);
 		};
 		output.cleared.push(row_number);
-		if let Some(key) = read.key {
+		if let Some(key) = &read.key {
 			self.left_store.remove_row_in(
 				host,
-				self.left_store.group_of(&Hash128(key.0)),
+				self.left_store.group_of(&xxh3_128(key.as_bytes())),
 				&[row_number],
 			)?;
 		}
@@ -193,7 +193,7 @@ impl LookupOperator {
 			.into_iter()
 			.map(|(left_idx, key)| {
 				(
-					self.left_store.group_of(&Hash128(key.0)),
+					self.left_store.group_of(&xxh3_128(key.as_bytes())),
 					encoded.number(left_idx),
 					encoded.row(left_idx).clone(),
 				)
@@ -255,9 +255,9 @@ impl LookupOperator {
 			return Ok(());
 		}
 		let version = self.read_version(host, source, reads);
-		self.prefetch(host, reads, changed.iter().map(|partition| (*partition, version)).collect())?;
+		self.prefetch(host, reads, changed.iter().map(|partition| (partition.clone(), version)).collect())?;
 		for partition in changed {
-			let right = reads.rows.get(&(partition, version)).cloned().flatten();
+			let right = reads.rows.get(&(partition.clone(), version)).cloned().flatten();
 			self.re_emit(host, partition, right, result)?;
 		}
 		Ok(())

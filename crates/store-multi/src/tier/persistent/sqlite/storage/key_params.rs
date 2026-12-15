@@ -9,7 +9,7 @@ use rusqlite::{Error as SqliteError, Row, ToSql};
 use crate::tier::persistent::sqlite::{
 	entry::SqliteSchema,
 	schema::{
-		partition_half_to_sql, partitioned_ident_of, partitioned_key_for, partitioned_series_ident_of,
+		KeyColumn, partitioned_ident_of, partitioned_key_for, partitioned_series_ident_of,
 		partitioned_series_key_for, row_ident_of, row_key_for, row_to_sql, series_ident_of, series_key_for,
 	},
 	series_key::SqliteColumns,
@@ -41,8 +41,7 @@ pub(crate) fn push_key_params(
 						.to_string()
 				))
 			})?;
-			boxed.push(Box::new(partition_half_to_sql(ident.partition_hi())));
-			boxed.push(Box::new(partition_half_to_sql(ident.partition_lo())));
+			boxed.push(Box::new(ident.partition.0.as_bytes().to_vec()));
 			boxed.push(Box::new(row_to_sql(ident.row().0)));
 		}
 		SqliteSchema::Series => {
@@ -67,8 +66,7 @@ pub(crate) fn push_key_params(
 				))
 			})?;
 			let columns = ident.to_sql_columns();
-			boxed.push(Box::new(columns.partition_hi));
-			boxed.push(Box::new(columns.partition_lo));
+			boxed.push(Box::new(columns.partition));
 			boxed.push(Box::new(columns.variant_tag));
 			boxed.push(Box::new(columns.key));
 			boxed.push(Box::new(columns.sequence));
@@ -80,9 +78,9 @@ pub(crate) fn push_key_params(
 pub(crate) enum ReturnedKey {
 	Blob(Vec<u8>),
 	Row(i64),
-	Partitioned(i64, i64, i64),
+	Partitioned(Vec<u8>, i64),
 	Series(i64, i64, i64),
-	PartitionedSeries(i64, i64, i64, i64, i64),
+	PartitionedSeries(Vec<u8>, i64, i64, i64),
 }
 
 impl ReturnedKey {
@@ -93,10 +91,9 @@ impl ReturnedKey {
 				storage.expect("a row-schema table's entry kind always carries a storage id"),
 				row,
 			),
-			ReturnedKey::Partitioned(hi, lo, row) => partitioned_key_for(
+			ReturnedKey::Partitioned(partition, row) => partitioned_key_for(
 				storage.expect("a partitioned-schema table's entry kind always carries a storage id"),
-				hi,
-				lo,
+				&partition,
 				row,
 			),
 			ReturnedKey::Series(variant_tag, key, sequence) => series_key_for(
@@ -105,14 +102,13 @@ impl ReturnedKey {
 				key,
 				sequence,
 			),
-			ReturnedKey::PartitionedSeries(hi, lo, variant_tag, key, sequence) => {
+			ReturnedKey::PartitionedSeries(partition, variant_tag, key, sequence) => {
 				partitioned_series_key_for(
 					storage.expect(
 						"a partitioned-series-schema table's entry kind always carries a \
 						 storage id",
 					),
-					hi,
-					lo,
+					partition,
 					variant_tag,
 					key,
 					sequence,
@@ -122,29 +118,31 @@ impl ReturnedKey {
 	}
 }
 
-pub(crate) fn key_ints(schema: SqliteSchema, key: &[u8]) -> Option<Vec<i64>> {
+pub(crate) fn key_column_values(schema: SqliteSchema, key: &[u8]) -> Option<Vec<KeyColumn>> {
 	match schema {
 		SqliteSchema::Blob => None,
-		SqliteSchema::Row => row_ident_of(key).map(|ident| vec![row_to_sql(ident.row().0)]),
+		SqliteSchema::Row => row_ident_of(key).map(|ident| vec![KeyColumn::Int(row_to_sql(ident.row().0))]),
 		SqliteSchema::Partitioned => partitioned_ident_of(key).map(|ident| {
 			vec![
-				partition_half_to_sql(ident.partition_hi()),
-				partition_half_to_sql(ident.partition_lo()),
-				row_to_sql(ident.row().0),
+				KeyColumn::Bytes(ident.partition.0.as_bytes().to_vec()),
+				KeyColumn::Int(row_to_sql(ident.row().0)),
 			]
 		}),
 		SqliteSchema::Series => series_ident_of(key).map(|ident| {
 			let columns = ident.to_sql_columns();
-			vec![columns.variant_tag, columns.key, columns.sequence]
+			vec![
+				KeyColumn::Int(columns.variant_tag),
+				KeyColumn::Int(columns.key),
+				KeyColumn::Int(columns.sequence),
+			]
 		}),
 		SqliteSchema::PartitionedSeries => partitioned_series_ident_of(key).map(|ident| {
 			let columns = ident.to_sql_columns();
 			vec![
-				columns.partition_hi,
-				columns.partition_lo,
-				columns.variant_tag,
-				columns.key,
-				columns.sequence,
+				KeyColumn::Bytes(columns.partition),
+				KeyColumn::Int(columns.variant_tag),
+				KeyColumn::Int(columns.key),
+				KeyColumn::Int(columns.sequence),
 			]
 		}),
 	}
@@ -154,14 +152,10 @@ pub(crate) fn read_returned_key(schema: SqliteSchema, row: &Row) -> Result<Retur
 	match schema {
 		SqliteSchema::Blob => Ok(ReturnedKey::Blob(row.get::<_, Vec<u8>>(0)?)),
 		SqliteSchema::Row => Ok(ReturnedKey::Row(row.get::<_, i64>(0)?)),
-		SqliteSchema::Partitioned => Ok(ReturnedKey::Partitioned(row.get(0)?, row.get(1)?, row.get(2)?)),
+		SqliteSchema::Partitioned => Ok(ReturnedKey::Partitioned(row.get(0)?, row.get(1)?)),
 		SqliteSchema::Series => Ok(ReturnedKey::Series(row.get(0)?, row.get(1)?, row.get(2)?)),
-		SqliteSchema::PartitionedSeries => Ok(ReturnedKey::PartitionedSeries(
-			row.get(0)?,
-			row.get(1)?,
-			row.get(2)?,
-			row.get(3)?,
-			row.get(4)?,
-		)),
+		SqliteSchema::PartitionedSeries => {
+			Ok(ReturnedKey::PartitionedSeries(row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+		}
 	}
 }

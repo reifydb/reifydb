@@ -121,7 +121,7 @@ impl SealedSeriesRows {
 			tag,
 			key,
 			sequence,
-			partition,
+			partition: partition.clone(),
 		};
 		let tagged = position.tagged_key(def);
 		let sealed = SealedRow {
@@ -207,9 +207,9 @@ fn required_tag(def: &Series, row: &Row, slot: RowSlot) -> Result<Option<u8>, Va
 }
 
 fn required_partition(def: &Series, row: &Row, slot: RowSlot) -> Result<Option<Partition>, ValueError> {
-	let raw = row.u128(slot);
+	let raw = row.blob(slot);
 	let raw = required(raw, &def.name, "partition")?;
-	let partition = Partition(raw);
+	let partition = Partition::from_encoded(raw);
 	let partition = Some(partition);
 	Ok(partition)
 }
@@ -230,7 +230,7 @@ struct SeriesPosition {
 impl SeriesPosition {
 	fn tagged_key(&self, def: &Series) -> TaggedKey {
 		let storage = StorageId::series(def.id);
-		match self.partition {
+		match self.partition.clone() {
 			Some(partition) => TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
 				storage,
 				partition,

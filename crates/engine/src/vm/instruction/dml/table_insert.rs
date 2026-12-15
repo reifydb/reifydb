@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
@@ -137,13 +140,18 @@ fn build_inserted_images(row_numbers: &[RowNumber], rows: Vec<EncodedTableRowBui
 pub(crate) struct EncodedTableRows {
 	pub(crate) rows: Vec<EncodedTableRowBuilder>,
 	pub(crate) partitions: Vec<Partition>,
-	pub(crate) distinct: Vec<(Partition, Vec<Value>)>,
+	pub(crate) distinct: Vec<Partition>,
 }
 
-pub(crate) fn table_batch_partitions(table: &Table, cast: &CastRows, encoded: &mut EncodedTableRows) {
-	let partitions = row_partitions(&table.columns, &table.partition_by, cast.rows());
+pub(crate) fn table_batch_partitions(
+	table: &Table,
+	cast: &CastRows,
+	encoded: &mut EncodedTableRows,
+) -> Result<(), ValueError> {
+	let partitions = row_partitions(&table.columns, &table.partition_by, cast.rows())?;
 	encoded.partitions.extend(partitions.rows);
 	encoded.distinct.extend(partitions.distinct);
+	Ok(())
 }
 
 pub(crate) fn write_table_rows(
@@ -154,7 +162,7 @@ pub(crate) fn write_table_rows(
 	encoded: &mut EncodedTableRows,
 	violation: &Violation<'_>,
 ) -> Result<Vec<RowNumber>, ValueError> {
-	resolve_partitions(txn, ObjectId::Table(table.id), &encoded.distinct, &mut HashMap::new())?;
+	resolve_partitions(txn, ObjectId::Table(table.id), &encoded.distinct, &mut HashSet::new())?;
 	if encoded.rows.is_empty() {
 		return Ok(Vec::new());
 	}
@@ -252,7 +260,7 @@ impl InsertInput<'_> {
 		intern_dictionary_columns(catalog, transaction, pipeline.columns, pipeline.series_key, &mut cast)?;
 		pipeline.fill_sequences(self.services, transaction, &mut cast)?;
 		let mut encoded = self.encode_rows(&cast)?;
-		table_batch_partitions(self.target.table, &cast, &mut encoded);
+		table_batch_partitions(self.target.table, &cast, &mut encoded)?;
 		Ok(encoded)
 	}
 

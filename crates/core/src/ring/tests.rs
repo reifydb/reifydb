@@ -48,12 +48,14 @@ impl RingRead for MemoryStore {
 		let mut found: Vec<(RowNumber, EncodedBytes)> = self
 			.rows
 			.iter()
-			.filter(|&(&(owner, row), _)| owner == partition && after.is_none_or(|after| row.0 > after.0))
-			.map(|(&(_, row), bytes)| (row, bytes.clone()))
+			.filter(|&(&(ref owner, row), _)| {
+				*owner == partition && after.is_none_or(|after| row.0 > after.0)
+			})
+			.map(|((_, row), bytes)| (*row, bytes.clone()))
 			.collect();
 		found.sort_by_key(|&(row, _)| row.0);
 		found.truncate(limit);
-		self.reads.extend(found.iter().map(|&(row, _)| (partition, row)));
+		self.reads.extend(found.iter().map(|&(row, _)| (partition.clone(), row)));
 		Ok(found)
 	}
 }
@@ -67,7 +69,7 @@ impl RingStore for MemoryStore {
 }
 
 fn live_rows(store: &mut impl RingRead, partition: Option<Partition>) -> Vec<RowNumber> {
-	let Some(metadata) = store.metadata(&[partition]).unwrap().pop().flatten() else {
+	let Some(metadata) = store.metadata(&[partition.clone()]).unwrap().pop().flatten() else {
 		return Vec::new();
 	};
 	let after = metadata.head.checked_sub(1).map(RowNumber);
@@ -92,12 +94,12 @@ fn insert(store: &mut MemoryStore, capacity: u64, partition: Option<Partition>, 
 	let mut ring = Ring::new(capacity);
 	let first = store.reserve(times.len() as u64).unwrap();
 	let rows: Vec<RowNumber> = (first..first + times.len() as u64).map(RowNumber).collect();
-	let placed = ring.place(store, &[(partition, rows)]).unwrap().remove(0);
+	let placed = ring.place(store, &[(partition.clone(), rows)]).unwrap().remove(0);
 	for (placement, &time) in placed.iter().zip(times) {
 		if let Some(evicted) = &placement.evicted {
-			store.rows.remove(&(partition, evicted.row));
+			store.rows.remove(&(partition.clone(), evicted.row));
 		}
-		store.rows.insert((partition, placement.row), row(placement.row.0, Some(time)));
+		store.rows.insert((partition.clone(), placement.row), row(placement.row.0, Some(time)));
 	}
 	apply(store, &ring);
 	placed
@@ -118,9 +120,9 @@ fn apply(store: &mut MemoryStore, ring: &Ring) {
 
 fn delete(store: &mut MemoryStore, capacity: u64, partition: Option<Partition>, rows: &[RowNumber]) {
 	let mut ring = Ring::new(capacity);
-	ring.remove(store, &[(partition, rows.to_vec())]).unwrap();
+	ring.remove(store, &[(partition.clone(), rows.to_vec())]).unwrap();
 	for row in rows {
-		store.rows.remove(&(partition, *row));
+		store.rows.remove(&(partition.clone(), *row));
 	}
 	apply(store, &ring);
 }
@@ -128,14 +130,14 @@ fn delete(store: &mut MemoryStore, capacity: u64, partition: Option<Partition>, 
 #[test]
 fn an_insert_into_a_full_partition_evicts_the_oldest_row_under_a_fresh_row_number() {
 	let mut store = MemoryStore::default();
-	let first = insert(&mut store, 1, Some(Partition(1)), &[10]);
-	let second = insert(&mut store, 1, Some(Partition(1)), &[20]);
+	let first = insert(&mut store, 1, Some(Partition::from_encoded(&[1])), &[10]);
+	let second = insert(&mut store, 1, Some(Partition::from_encoded(&[1])), &[20]);
 	assert_eq!(second.len(), 1);
 	assert_eq!(second[0].row.0, first[0].row.0 + 1, "an eviction hands the new row a fresh row number");
 	let evicted = second[0].evicted.as_ref().expect("an eviction names the evicted row with its bytes");
 	assert_eq!(evicted.row, first[0].row, "the victim keeps its own row number");
 	assert_eq!(sequence_of(&evicted.bytes), first[0].row.0);
-	assert_eq!(store.metadata[&Some(Partition(1))].count, 1, "an eviction keeps the live count");
+	assert_eq!(store.metadata[&Some(Partition::from_encoded(&[1]))].count, 1, "an eviction keeps the live count");
 }
 
 #[test]
@@ -152,23 +154,26 @@ fn with_capacity_three_the_evicted_row_is_the_oldest() {
 #[test]
 fn a_delete_reads_only_the_rows_of_its_own_partition() {
 	let mut store = MemoryStore::default();
-	let a = insert(&mut store, 4, Some(Partition(1)), &[1, 2, 3, 4]);
-	insert(&mut store, 4, Some(Partition(2)), &[1, 2, 3, 4]);
+	let a = insert(&mut store, 4, Some(Partition::from_encoded(&[1])), &[1, 2, 3, 4]);
+	insert(&mut store, 4, Some(Partition::from_encoded(&[2])), &[1, 2, 3, 4]);
 	store.reads.clear();
 
-	delete(&mut store, 4, Some(Partition(1)), &[a[2].row]);
-	assert_eq!(store.reads, vec![(Some(Partition(1)), a[2].row)]);
-	assert_eq!(store.metadata[&Some(Partition(1))].count, 3);
-	assert_eq!(store.metadata[&Some(Partition(2))].count, 4);
+	delete(&mut store, 4, Some(Partition::from_encoded(&[1])), &[a[2].row]);
+	assert_eq!(store.reads, vec![(Some(Partition::from_encoded(&[1])), a[2].row)]);
+	assert_eq!(store.metadata[&Some(Partition::from_encoded(&[1]))].count, 3);
+	assert_eq!(store.metadata[&Some(Partition::from_encoded(&[2]))].count, 4);
 }
 
 #[test]
 fn a_delete_of_another_partitions_row_removes_nothing() {
 	let mut store = MemoryStore::default();
-	insert(&mut store, 2, Some(Partition(1)), &[1, 2]);
-	let foreign = insert(&mut store, 2, Some(Partition(2)), &[3]);
+	insert(&mut store, 2, Some(Partition::from_encoded(&[1])), &[1, 2]);
+	let foreign = insert(&mut store, 2, Some(Partition::from_encoded(&[2])), &[3]);
 	let mut ring = Ring::new(2);
-	let removed = ring.remove(&mut store, &[(Some(Partition(1)), vec![foreign[0].row])]).unwrap().remove(0);
+	let removed = ring
+		.remove(&mut store, &[(Some(Partition::from_encoded(&[1])), vec![foreign[0].row])])
+		.unwrap()
+		.remove(0);
 	assert_eq!(removed, vec![None]);
 	assert!(ring.writes().is_empty(), "nothing removed, nothing to write");
 }
@@ -176,10 +181,10 @@ fn a_delete_of_another_partitions_row_removes_nothing() {
 #[test]
 fn an_emptied_partition_drops_its_metadata_and_returns_with_fresh_row_numbers() {
 	let mut store = MemoryStore::default();
-	let first = insert(&mut store, 2, Some(Partition(1)), &[1]);
-	delete(&mut store, 2, Some(Partition(1)), &[first[0].row]);
-	assert!(!store.metadata.contains_key(&Some(Partition(1))));
-	let again = insert(&mut store, 2, Some(Partition(1)), &[2]);
+	let first = insert(&mut store, 2, Some(Partition::from_encoded(&[1])), &[1]);
+	delete(&mut store, 2, Some(Partition::from_encoded(&[1])), &[first[0].row]);
+	assert!(!store.metadata.contains_key(&Some(Partition::from_encoded(&[1]))));
+	let again = insert(&mut store, 2, Some(Partition::from_encoded(&[1])), &[2]);
 	assert_ne!(again[0].row, first[0].row);
 }
 
@@ -196,8 +201,8 @@ fn an_emptied_unpartitioned_ring_never_reuses_a_row_number() {
 #[test]
 fn rows_in_distinct_partitions_never_share_a_row_number() {
 	let mut store = MemoryStore::default();
-	let a = insert(&mut store, 3, Some(Partition(1)), &[1, 2, 3]);
-	let b = insert(&mut store, 3, Some(Partition(2)), &[1, 2, 3]);
+	let a = insert(&mut store, 3, Some(Partition::from_encoded(&[1])), &[1, 2, 3]);
+	let b = insert(&mut store, 3, Some(Partition::from_encoded(&[2])), &[1, 2, 3]);
 	for left in &a {
 		assert!(b.iter().all(|right| right.row != left.row));
 	}
@@ -324,15 +329,18 @@ fn with_capacity_one_each_insert_evicts_the_previous_row() {
 #[test]
 fn with_capacity_one_interleaved_partitions_evict_their_own_row() {
 	let mut store = MemoryStore::default();
-	insert(&mut store, 1, Some(Partition(1)), &[1]);
-	let other = insert(&mut store, 1, Some(Partition(2)), &[2]);
-	let live = insert(&mut store, 1, Some(Partition(1)), &[3]);
-	let next = insert(&mut store, 1, Some(Partition(1)), &[4]);
+	insert(&mut store, 1, Some(Partition::from_encoded(&[1])), &[1]);
+	let other = insert(&mut store, 1, Some(Partition::from_encoded(&[2])), &[2]);
+	let live = insert(&mut store, 1, Some(Partition::from_encoded(&[1])), &[3]);
+	let next = insert(&mut store, 1, Some(Partition::from_encoded(&[1])), &[4]);
 	let evicted = next[0].evicted.as_ref().expect("a full ring of one evicts");
 	assert_eq!(evicted.row, live[0].row, "partition 1 evicts its own live row");
 	assert_eq!(sequence_of(&evicted.bytes), live[0].row.0);
-	assert!(store.rows.contains_key(&(Some(Partition(2)), other[0].row)), "partition 2 keeps its row");
-	assert_eq!(store.metadata[&Some(Partition(2))].count, 1);
+	assert!(
+		store.rows.contains_key(&(Some(Partition::from_encoded(&[2])), other[0].row)),
+		"partition 2 keeps its row"
+	);
+	assert_eq!(store.metadata[&Some(Partition::from_encoded(&[2]))].count, 1);
 }
 
 #[test]
@@ -384,10 +392,14 @@ fn numbers(store: &mut MemoryStore, count: u64) -> Vec<RowNumber> {
 
 #[test]
 fn a_place_across_partitions_reads_metadata_once() {
-	let (a, b, fresh) = (Some(Partition(1)), Some(Partition(2)), Some(Partition(3)));
+	let (a, b, fresh) = (
+		Some(Partition::from_encoded(&[1])),
+		Some(Partition::from_encoded(&[2])),
+		Some(Partition::from_encoded(&[3])),
+	);
 	let mut store = MemoryStore::default();
-	let in_a = insert(&mut store, 2, a, &[1, 2]);
-	let in_b = insert(&mut store, 2, b, &[1, 2]);
+	let in_a = insert(&mut store, 2, a.clone(), &[1, 2]);
+	let in_b = insert(&mut store, 2, b.clone(), &[1, 2]);
 	let rows = numbers(&mut store, 4);
 	store.metadata_calls = 0;
 	let mut ring = Ring::new(2);
@@ -406,17 +418,18 @@ fn a_place_across_partitions_reads_metadata_once() {
 
 #[test]
 fn a_batched_place_matches_one_place_per_partition() {
-	let (a, b) = (Some(Partition(1)), Some(Partition(2)));
+	let (a, b) = (Some(Partition::from_encoded(&[1])), Some(Partition::from_encoded(&[2])));
 	let mut batched = MemoryStore::default();
-	insert(&mut batched, 3, a, &[1, 2, 3]);
-	insert(&mut batched, 3, b, &[1]);
+	insert(&mut batched, 3, a.clone(), &[1, 2, 3]);
+	insert(&mut batched, 3, b.clone(), &[1]);
 	let mut single = MemoryStore::default();
-	insert(&mut single, 3, a, &[1, 2, 3]);
-	insert(&mut single, 3, b, &[1]);
+	insert(&mut single, 3, a.clone(), &[1, 2, 3]);
+	insert(&mut single, 3, b.clone(), &[1]);
 
 	let rows = numbers(&mut batched, 4);
 	let mut ring = Ring::new(3);
-	let together = ring.place(&mut batched, &[(a, rows[..2].to_vec()), (b, rows[2..].to_vec())]).unwrap();
+	let together =
+		ring.place(&mut batched, &[(a.clone(), rows[..2].to_vec()), (b.clone(), rows[2..].to_vec())]).unwrap();
 	apply(&mut batched, &ring);
 	let mut apart = Vec::new();
 	for partition in [a, b] {
@@ -431,17 +444,25 @@ fn a_batched_place_matches_one_place_per_partition() {
 
 #[test]
 fn a_remove_across_partitions_reads_metadata_once_and_rows_once() {
-	let (a, b, missing) = (Some(Partition(1)), Some(Partition(2)), Some(Partition(3)));
+	let (a, b, missing) = (
+		Some(Partition::from_encoded(&[1])),
+		Some(Partition::from_encoded(&[2])),
+		Some(Partition::from_encoded(&[3])),
+	);
 	let mut store = MemoryStore::default();
-	let in_a = insert(&mut store, 3, a, &[1, 2, 3]);
-	let in_b = insert(&mut store, 3, b, &[1, 2]);
+	let in_a = insert(&mut store, 3, a.clone(), &[1, 2, 3]);
+	let in_b = insert(&mut store, 3, b.clone(), &[1, 2]);
 	store.metadata_calls = 0;
 	store.rows_calls = 0;
 	let mut ring = Ring::new(3);
 	let removed = ring
 		.remove(
 			&mut store,
-			&[(a, vec![in_a[1].row, in_b[0].row]), (missing, vec![in_a[0].row]), (b, vec![in_b[1].row])],
+			&[
+				(a.clone(), vec![in_a[1].row, in_b[0].row]),
+				(missing, vec![in_a[0].row]),
+				(b.clone(), vec![in_b[1].row]),
+			],
 		)
 		.unwrap();
 	assert_eq!(store.metadata_calls, 1);
@@ -450,7 +471,7 @@ fn a_remove_across_partitions_reads_metadata_once_and_rows_once() {
 	assert!(removed[0][1].is_none(), "a row of another partition is never removed from this one");
 	assert_eq!(removed[1], vec![None], "a partition with no metadata holds nothing");
 	assert_eq!(sequence_of(removed[2][0].as_ref().unwrap()), in_b[1].row.0);
-	for (partition, row) in [(a, in_a[1].row), (b, in_b[1].row)] {
+	for (partition, row) in [(a.clone(), in_a[1].row), (b.clone(), in_b[1].row)] {
 		store.rows.remove(&(partition, row));
 	}
 	apply(&mut store, &ring);
@@ -484,15 +505,15 @@ fn a_remove_naming_one_partition_twice_is_refused() {
 
 #[test]
 fn a_preload_reads_every_partition_in_one_call_and_a_remove_reads_no_more_metadata() {
-	let (a, b) = (Some(Partition(1)), Some(Partition(2)));
+	let (a, b) = (Some(Partition::from_encoded(&[1])), Some(Partition::from_encoded(&[2])));
 	let mut store = MemoryStore::default();
-	let oldest_a = insert(&mut store, 2, a, &[10, 20])[0].row;
-	let oldest_b = insert(&mut store, 2, b, &[10, 20])[0].row;
+	let oldest_a = insert(&mut store, 2, a.clone(), &[10, 20])[0].row;
+	let oldest_b = insert(&mut store, 2, b.clone(), &[10, 20])[0].row;
 	store.metadata_calls = 0;
 	let mut ring = Ring::new(2);
-	ring.preload(&mut store, &[a, b, a]).unwrap();
+	ring.preload(&mut store, &[a.clone(), b.clone(), a.clone()]).unwrap();
 	assert_eq!(store.metadata_calls, 1);
-	for (partition, row) in [(a, oldest_a), (b, oldest_b)] {
+	for (partition, row) in [(a.clone(), oldest_a), (b.clone(), oldest_b)] {
 		assert!(ring.remove(&mut store, &[(partition, vec![row])]).unwrap()[0][0].is_some());
 	}
 	ring.preload(&mut store, &[a, b]).unwrap();

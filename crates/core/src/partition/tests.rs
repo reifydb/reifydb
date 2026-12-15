@@ -27,20 +27,20 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 #[test]
 fn a_dictionary_partition_column_hashes_its_entry_id() {
 	let id = DictionaryEntryId::U32(7).to_value(TypeRef::UTF8);
-	let partition = partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], from_ref(&id));
-	assert_eq!(partition, Partition::of(&[id]));
+	let partition = partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], from_ref(&id)).unwrap();
+	assert_eq!(partition, partition_of_exact_values(&[id]).unwrap());
 }
 
 #[test]
 fn a_plain_partition_column_hashes_its_plain_value() {
 	let value = Value::Utf8("aa".to_string());
-	let partition = partition_of(&pool(None), &["pool".to_string()], from_ref(&value));
-	assert_eq!(partition, Partition::of(&[value]));
+	let partition = partition_of(&pool(None), &["pool".to_string()], from_ref(&value)).unwrap();
+	assert_eq!(partition, partition_of_exact_values(&[value]).unwrap());
 }
 
 #[test]
 #[cfg(reifydb_assertions)]
-#[should_panic(expected = "is dictionary-encoded but was hashed from")]
+#[should_panic(expected = "is dictionary-encoded but was keyed from")]
 fn a_plain_value_on_a_dictionary_partition_column_is_refused() {
-	partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], &[Value::Utf8("aa".to_string())]);
+	partition_of(&pool(Some(DictionaryId(1))), &["pool".to_string()], &[Value::Utf8("aa".to_string())]).unwrap();
 }

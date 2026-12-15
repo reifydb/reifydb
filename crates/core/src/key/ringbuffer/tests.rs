@@ -8,22 +8,26 @@ use crate::interface::catalog::id::object::ViewId;
 
 #[test]
 fn test_metadata_key_carries_the_partition_hash_and_an_unpartitioned_key_none() {
-	let key = RingBufferMetadataKey::of(RingBufferId(42), Some(Partition(0xdead_beef)));
+	let key = RingBufferMetadataKey::of(
+		RingBufferId(42),
+		Some(Partition::from_encoded(&u128::to_be_bytes(0xdead_beef))),
+	);
 	let decoded = RingBufferMetadataKey::decode(&key.encode()).unwrap();
-	assert_eq!(decoded.partition(), Some(Some(Partition(0xdead_beef))));
+	assert_eq!(decoded.partition(), Some(Some(Partition::from_encoded(&u128::to_be_bytes(0xdead_beef)))));
 	assert_eq!(RingBufferMetadataKey::new(RingBufferId(42)).partition(), Some(None));
 	assert_eq!(RingBufferMetadataKey::of(RingBufferId(42), None), RingBufferMetadataKey::new(RingBufferId(42)));
 }
 
 #[test]
 fn test_metadata_key_roundtrip_ringbuffer() {
-	let key = RingBufferMetadataKey::of(StorageId::RingBuffer(RingBufferId(42)), Some(Partition(7)));
+	let key =
+		RingBufferMetadataKey::of(StorageId::RingBuffer(RingBufferId(42)), Some(Partition::from_encoded(&[7])));
 	assert_eq!(RingBufferMetadataKey::decode(&key.encode()).unwrap(), key);
 }
 
 #[test]
 fn test_metadata_key_roundtrip_view() {
-	let key = RingBufferMetadataKey::of(StorageId::View(ViewId(42)), Some(Partition(7)));
+	let key = RingBufferMetadataKey::of(StorageId::View(ViewId(42)), Some(Partition::from_encoded(&[7])));
 	assert_eq!(RingBufferMetadataKey::decode(&key.encode()).unwrap(), key);
 }
 

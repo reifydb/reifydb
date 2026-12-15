@@ -66,13 +66,19 @@ impl SeriesMaterializationActor {
 		now: DateTime,
 	) -> Result<bool, ValueError> {
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		if !self.is_still_closed(series, scope.partition, bucket, now)? {
+		if !self.is_still_closed(series, scope.partition.clone(), bucket, now)? {
 			return Ok(false);
 		}
 		let resolved_series = self.resolve_series_target(&mut Transaction::Admin(&mut admin), series)?;
 		let tags = self.bucket_scan_tags(&mut Transaction::Admin(&mut admin), series)?;
-		let Some((columns, newest_updated_at)) =
-			self.scan_bucket_columns(&mut admin, resolved_series, scope.partition, series, bucket, &tags)?
+		let Some((columns, newest_updated_at)) = self.scan_bucket_columns(
+			&mut admin,
+			resolved_series,
+			scope.partition.clone(),
+			series,
+			bucket,
+			&tags,
+		)?
 		else {
 			return Ok(true);
 		};
@@ -94,7 +100,7 @@ impl SeriesMaterializationActor {
 			} else {
 				PartitionedSeriesRowKeyRange::scan_range(
 					storage,
-					scope.partition,
+					scope.partition.clone(),
 					tagged,
 					*tag,
 					Some(bucket.start),
@@ -201,7 +207,7 @@ impl SeriesMaterializationActor {
 				Some(bucket.start),
 				Some(bucket.end),
 				*tag,
-				scan_partition,
+				scan_partition.clone(),
 				Arc::clone(&context),
 			)?
 			.keep_dictionary_ids();

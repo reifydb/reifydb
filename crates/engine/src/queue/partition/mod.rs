@@ -18,7 +18,7 @@ pub fn placement_of(
 	row: &EncodedQueueRow,
 	partition_by: &[usize],
 	ordered_by: Option<usize>,
-) -> QueuePlacement {
+) -> Result<QueuePlacement, ValueError> {
 	partition::placement_of(shape, row, partition_by, ordered_by)
 }
 

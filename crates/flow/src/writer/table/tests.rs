@@ -188,12 +188,12 @@ fn a_transaction_without_pre_images_routes_with_pre_writes_to_its_flow_batch() {
 
 #[test]
 fn the_address_builds_the_same_key_tagged_and_encoded_for_each_partition_form() {
-	for partition in [None, Some(Partition(5))] {
+	for partition in [None, Some(Partition::from_encoded(&[5]))] {
 		let address = TableRowAddress {
 			storage: storage(),
 			partition,
 			row: RowNumber(3),
 		};
-		assert_eq!(address.tagged().encode().as_slice(), address.encoded(None).as_slice());
+		assert_eq!(address.clone().tagged().encode().as_slice(), address.encoded(None).as_slice());
 	}
 }

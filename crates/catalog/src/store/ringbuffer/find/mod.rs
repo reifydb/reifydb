@@ -66,7 +66,7 @@ impl CatalogStore {
 	) -> Result<Vec<Option<RingBufferMetadata>>, ValueError> {
 		let keys: Vec<TaggedKey> = partitions
 			.iter()
-			.map(|&partition| RingBufferMetadataKey::of(ringbuffer.id, partition).into())
+			.map(|partition| RingBufferMetadataKey::of(ringbuffer.id, partition.clone()).into())
 			.collect();
 		rx.get(&keys)?
 			.into_iter()
@@ -82,7 +82,7 @@ impl CatalogStore {
 		storage: StorageId,
 		partition: Partition,
 	) -> Result<Option<PartitionedMetadata>, ValueError> {
-		let key = RingBufferMetadataKey::of(storage, Some(partition)).into();
+		let key = RingBufferMetadataKey::of(storage, Some(partition.clone())).into();
 		let Some(multi) = rx.get(&[key])?.pop().flatten() else {
 			return Ok(None);
 		};

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	column_block::{ColumnBlock, ColumnBlockSource},
-	id::{buffer::SeriesId, object::NamespaceId},
+use reifydb_core::{
+	interface::catalog::{
+		column_block::{ColumnBlock, ColumnBlockSource},
+		id::{buffer::SeriesId, object::NamespaceId},
+	},
+	partition::partition_of_exact_values,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -91,10 +94,10 @@ fn test_list_column_blocks_for_series_isolates_by_series() {
 #[test]
 fn test_partition_scoped_listing_reads_only_its_own_partition() {
 	let mut txn = create_test_admin_transaction();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	let eu = Partition::of(&[Value::Utf8("eu".to_string())]);
-	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 0, us)).unwrap();
-	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 100, us)).unwrap();
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
+	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 0, us.clone())).unwrap();
+	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 100, us.clone())).unwrap();
 	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 0, eu)).unwrap();
 
 	let scoped = CatalogStore::list_column_blocks_for_series_partition(
@@ -112,10 +115,10 @@ fn test_partition_scoped_listing_reads_only_its_own_partition() {
 #[test]
 fn test_partition_scoped_listing_orders_by_bucket_start() {
 	let mut txn = create_test_admin_transaction();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
-	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 200, us)).unwrap();
-	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 0, us)).unwrap();
-	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 100, us)).unwrap();
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
+	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 200, us.clone())).unwrap();
+	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 0, us.clone())).unwrap();
+	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(7, 100, us.clone())).unwrap();
 
 	let scoped = CatalogStore::list_column_blocks_for_series_partition(
 		&mut Transaction::Admin(&mut txn),

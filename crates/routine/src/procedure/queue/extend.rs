@@ -115,14 +115,14 @@ pub fn extend_leases(
 		.into()
 	};
 
-	let lock_key = QueuePartitionKey::new(token.queue, token.partition);
+	let lock_key = QueuePartitionKey::new(token.queue, token.partition.clone());
 	let mut tx = single.begin_command_ranged(
 		&context,
 		[&lock_key.encode()],
-		vec![QueueItemStateKey::partition_scan(token.queue, token.partition).encode()],
+		vec![QueueItemStateKey::partition_scan(token.queue, token.partition.clone()).encode()],
 	)?;
 
-	let state_key = QueueItemStateKey::new(token.queue, token.partition, token.row);
+	let state_key = QueueItemStateKey::new(token.queue, token.partition.clone(), token.row);
 	let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 		return Err(stale("the item has no scheduling state"));
 	};

@@ -23,7 +23,7 @@ use crate::{
 	tier::TierStorage,
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ClassifiedKey<'a> {
 	key: &'a EncodedKey,
 	storage_key: Option<StorageKey>,
@@ -166,7 +166,7 @@ impl StandardMultiStore {
 			let read_hit = self
 				.point
 				.as_ref()
-				.map(|c| c.get(table, table_keys[i].storage_key, table_keys[i].key, version))
+				.map(|c| c.get(table, table_keys[i].storage_key.clone(), table_keys[i].key, version))
 				.unwrap_or(VersionedGetResult::NotFound);
 			match read_hit {
 				VersionedGetResult::Value {

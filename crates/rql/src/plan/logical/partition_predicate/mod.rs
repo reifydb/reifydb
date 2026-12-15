@@ -8,6 +8,7 @@ use reifydb_core::{
 		reference::{ColumnExpression, ParameterExpression, VariableExpression},
 	},
 	interface::catalog::column::Column,
+	partition::partition_of,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -46,7 +47,7 @@ pub fn extract_partition(condition: &Expression, columns: &[Column], partition_b
 		values.push(partition_value(&value_type, fragment)?);
 	}
 
-	Some(Partition::of(&values))
+	partition_of(columns, partition_by, &values).ok()
 }
 
 #[allow(clippy::disallowed_methods)]

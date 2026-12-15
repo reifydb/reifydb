@@ -73,7 +73,7 @@ fn key_partition(
 ) -> Result<Option<Partition>, ValueError> {
 	match key {
 		RowKey::Missing | RowKey::Unmatched => Ok(None),
-		RowKey::Found(partition) => Ok(Some(*partition)),
+		RowKey::Found(partition) => Ok(Some(partition.clone())),
 		RowKey::Values(values) => partitions.partition(host, &mut reads.dictionary, values),
 	}
 }

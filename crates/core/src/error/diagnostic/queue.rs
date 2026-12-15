@@ -16,8 +16,8 @@ pub fn counter_underflow(
 		code: "QUEUE_006".to_string(),
 		rql: None,
 		message: format!(
-			"queue counter underflow: queue {} partition {} counter {} holds {} and cannot be lowered by {}",
-			queue.0, partition.0, counter, current, delta
+			"queue counter underflow: queue {} partition {:?} counter {} holds {} and cannot be lowered by {}",
+			queue.0, partition, counter, current, delta
 		),
 		column: None,
 		fragment: Fragment::None,
@@ -25,7 +25,7 @@ pub fn counter_underflow(
 		help: Some("The stored queue counters no longer match the item states they count".to_string()),
 		notes: vec![
 			format!("queue: {}", queue.0),
-			format!("partition: {}", partition.0),
+			format!("partition: {:?}", partition),
 			format!("counter: {}", counter),
 			format!("current: {}", current),
 			format!("delta: {}", delta),

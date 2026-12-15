@@ -35,7 +35,7 @@ const FORGET_ATTEMPTS: u32 = 3;
 
 fn partition_of(key: &TaggedKey) -> Option<Partition> {
 	match key {
-		TaggedKey::PartitionedRow(row) => Some(row.partition),
+		TaggedKey::PartitionedRow(row) => Some(row.partition.clone()),
 		_ => None,
 	}
 }
@@ -131,7 +131,7 @@ impl Evictor {
 		}
 		for _ in 0..FORGET_ATTEMPTS {
 			let mut txn = self.engine.begin_command(IdentityId::system())?;
-			forget_empty_partitions(&mut Transaction::Command(&mut txn), storage, touched.iter().copied())?;
+			forget_empty_partitions(&mut Transaction::Command(&mut txn), storage, touched.iter().cloned())?;
 			match txn.commit() {
 				Err(error) if is_conflict(&error) => continue,
 				other => return other.map(|_| ()),

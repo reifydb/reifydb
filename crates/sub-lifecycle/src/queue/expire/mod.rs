@@ -123,7 +123,7 @@ impl QueueExpireTask {
 		after: Option<&EncodedKey>,
 		limit: usize,
 	) -> Result<Vec<(EncodedKey, RowNumber, QueueItemStatus, u32)>, ValueError> {
-		let mut range = QueueItemStateKey::partition_scan(queue, partition).encode();
+		let mut range = QueueItemStateKey::partition_scan(queue, partition.clone()).encode();
 		if let Some(after) = after {
 			range.start = Bound::Excluded(after.clone());
 		}
@@ -143,9 +143,9 @@ impl QueueExpireTask {
 			};
 			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
 				return_internal_error!(
-					"queue {} partition {} item {} holds an item state that does not decode",
+					"queue {} partition {:?} item {} holds an item state that does not decode",
 					queue.0,
-					partition.0,
+					partition,
 					key.row.0
 				);
 			};
@@ -340,7 +340,7 @@ impl LifecycleTask for QueueExpireTask {
 				})
 				.unwrap_or(0);
 
-			for &partition in &partitions[first_partition..] {
+			for partition in partitions[first_partition..].iter().cloned() {
 				let mut after = resume_here
 					.filter(|cursor| cursor.partition == partition)
 					.map(|cursor| cursor.last.clone());
@@ -360,14 +360,14 @@ impl LifecycleTask for QueueExpireTask {
 
 					let states = match self.scan_states(
 						queue.id,
-						partition,
+						partition.clone(),
 						after.as_ref(),
 						remaining,
 					) {
 						Ok(states) => states,
 						Err(e) => panic!(
-							"queue expire failed to scan the item states of queue {} partition {}: {}",
-							queue.id.0, partition.0, e
+							"queue expire failed to scan the item states of queue {} partition {:?}: {}",
+							queue.id.0, partition, e
 						),
 					};
 					if states.is_empty() {
@@ -424,12 +424,12 @@ impl LifecycleTask for QueueExpireTask {
 							)),
 							&self.engine.single_owned(),
 							queue.id,
-							partition,
+							partition.clone(),
 							&rows,
 						) {
 							panic!(
-								"queue expire failed to remove the item states of queue {} partition {}: {}",
-								queue.id.0, partition.0, e
+								"queue expire failed to remove the item states of queue {} partition {:?}: {}",
+								queue.id.0, partition, e
 							);
 						}
 					}

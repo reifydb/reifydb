@@ -117,7 +117,7 @@ fn enqueue(t: &TestEngine, queue: &Queue) {
 		queue,
 		&[QueueInsertRow {
 			row_number: RowNumber(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			key_hash: None,
 			not_before: None,
 			encoded: encoded.freeze_bytes(),

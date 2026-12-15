@@ -33,7 +33,7 @@ fn row_changes(queue: &Queue, rows: &[QueueInsertRow]) -> Vec<RowChange> {
 		.map(|row| {
 			RowChange::QueueInsert(QueueRowInsertion {
 				queue_id: queue.id,
-				partition: row.partition,
+				partition: row.partition.clone(),
 				key_hash: row.key_hash,
 				row_number: row.row_number,
 				not_before: row.not_before,

@@ -102,7 +102,7 @@ impl Evictor {
 			let ColumnBlockSource::Series {
 				partition,
 				..
-			} = block.source;
+			} = block.source.clone();
 			*dropped_by_partition.entry(partition.unwrap_or_default()).or_default() += block.row_count;
 		}
 		let dropped = dropped_by_partition.values().sum();
@@ -197,7 +197,7 @@ impl Evictor {
 		let mut deleted_by_partition: HashMap<Partition, SeriesDeleteTally> = HashMap::new();
 		for key in &expired {
 			let (partition, key_value) = match key {
-				TaggedKey::PartitionedSeriesRow(key) => (key.partition, key.key),
+				TaggedKey::PartitionedSeriesRow(key) => (key.partition.clone(), key.key),
 				TaggedKey::SeriesRow(key) => (Partition::default(), key.key),
 				_ => (Partition::default(), 0),
 			};

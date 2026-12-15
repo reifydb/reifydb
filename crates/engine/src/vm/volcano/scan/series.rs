@@ -205,7 +205,7 @@ impl SeriesScanNode {
 			let decoded: Option<(u64, u64, Option<u8>, Option<Partition>)> = if partitioned {
 				match &entry.key {
 					TaggedKey::PartitionedSeriesRow(pk) => {
-						Some((pk.key, pk.sequence, pk.variant_tag, Some(pk.partition)))
+						Some((pk.key, pk.sequence, pk.variant_tag, Some(pk.partition.clone())))
 					}
 					_ => None,
 				}
@@ -341,7 +341,7 @@ impl SeriesScanNode {
 			self.last_key.as_ref()
 		};
 		let range = if partitioned {
-			match self.partition {
+			match self.partition.clone() {
 				Some(partition) => PartitionedSeriesRowKeyRange::scan_range(
 					storage,
 					partition,
@@ -397,7 +397,7 @@ impl SeriesScanNode {
 		range: TaggedKeyBoundRange,
 	) -> Result<Vec<MultiVersionRow<TaggedKey>>, ValueError> {
 		let storage = StorageId::series(self.series.def().id);
-		let fixed = self.partition.map(|_| range);
+		let fixed = self.partition.clone().map(|_| range);
 		let merge = self.merge.get_or_insert_with(|| PartitionMerge::new(MergeLayout::Series, storage, fixed));
 		merge.next(rx, self.context.batch_size)
 	}

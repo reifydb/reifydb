@@ -12,7 +12,7 @@ use crate::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
 		operator::{
-			keyspace::{KeyspaceVisitor, dispatch},
+			keyspace::{KeyspaceVisitor, columns_fixed_width, dispatch},
 			state::{
 				GroupStateKey, KeyspaceId, ManagedKey, OperatorStateKey, UnmanagedKey,
 				group::GroupId,
@@ -187,6 +187,15 @@ fn suffix_at_edge(keyspace: KeyspaceId, suffix: &[u8], edge: SuffixEdge) -> Vec<
 		type Output = Vec<u8>;
 
 		fn visit<K: Keyspace>(self) -> Self::Output {
+			if columns_fixed_width(<K::Suffix as KeyLayout>::COLUMNS).is_none() {
+				let fill = match self.edge {
+					SuffixEdge::Low => 0x00,
+					SuffixEdge::High => 0xFF,
+				};
+				return <K::Suffix as SuffixBytes>::from_suffix_prefix(self.suffix, fill)
+					.expect("a keyspace range bound must decode as its own keyspace layout")
+					.to_suffix_bytes();
+			}
 			let template = match self.edge {
 				SuffixEdge::Low => <K::Suffix as BoundedKey>::low().to_suffix_bytes(),
 				SuffixEdge::High => <K::Suffix as KeyLayout>::high().to_suffix_bytes(),

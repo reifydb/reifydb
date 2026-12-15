@@ -104,7 +104,7 @@ impl RingWrite<'_> {
 			.enumerate()
 			.filter_map(|(index, victim)| {
 				victim.as_ref().map(|victim| {
-					let partition = self.partitions.get(index).copied();
+					let partition = self.partitions.get(index).cloned();
 					(ringbuffer_key(self.ringbuffer, partition, victim.row), victim.bytes.clone())
 				})
 			})
@@ -125,7 +125,7 @@ impl RingWrite<'_> {
 				.zip(written)
 				.enumerate()
 				.map(|(index, (&row_number, row))| {
-					let partition = self.partitions.get(index).copied();
+					let partition = self.partitions.get(index).cloned();
 					(ringbuffer_key(self.ringbuffer, partition, row_number), row, SetPre::Absent)
 				})
 				.collect();
@@ -234,7 +234,7 @@ impl RingUpdate<'_> {
 				.zip(posts)
 				.enumerate()
 				.map(|(index, (&row_number, row))| {
-					let partition = self.partitions.get(index).copied();
+					let partition = self.partitions.get(index).cloned();
 					(ringbuffer_key(self.ringbuffer, partition, row_number), row)
 				})
 				.collect();
@@ -304,7 +304,7 @@ impl RingRemoval<'_> {
 	fn keys(&self) -> Vec<TaggedKey> {
 		self.ids.iter()
 			.enumerate()
-			.map(|(index, &id)| ringbuffer_key(self.ringbuffer, self.partitions.get(index).copied(), id))
+			.map(|(index, &id)| ringbuffer_key(self.ringbuffer, self.partitions.get(index).cloned(), id))
 			.collect()
 	}
 

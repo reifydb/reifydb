@@ -21,6 +21,7 @@ use reifydb_value::{
 	reifydb_assertions,
 	value::{
 		Value,
+		blob::Blob,
 		constraint::Constraint,
 		dictionary::DictionaryId,
 		partition::Partition,
@@ -352,7 +353,9 @@ pub(crate) fn system_stamps(
 	for column in system {
 		match column {
 			SystemColumn::RowNumbers => stamps.push(Value::Uint64(row_number.0)),
-			SystemColumn::Partitions => stamps.push(Value::Uint128(partition.unwrap_or_default().0)),
+			SystemColumn::Partitions => stamps.push(Value::Blob(Blob::from(
+				partition.clone().unwrap_or_default().as_bytes().to_vec(),
+			))),
 			SystemColumn::CommitVersion => match commit_version {
 				Some(version) => stamps.push(Value::Uint64(version)),
 				None => return Err(internal_error!("a scan listed #commit_version without one")),

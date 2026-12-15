@@ -117,8 +117,11 @@ impl Catalog {
 			Transaction::Test(_) => None,
 		};
 		if let Some(version) = version_opt {
-			let cached =
-				self.cache.list_column_blocks_for_series_partition_at(series_id, partition, version);
+			let cached = self.cache.list_column_blocks_for_series_partition_at(
+				series_id,
+				partition.clone(),
+				version,
+			);
 			if let Some(blocks) = cached.filter(|blocks| !blocks.is_empty()) {
 				return Ok(blocks);
 			}

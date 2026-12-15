@@ -332,7 +332,7 @@ impl UpdateInput<'_> {
 		let series = self.target.series;
 		let expected: Vec<Partition> = match series.partition_by.is_empty() {
 			true => Vec::new(),
-			false => partitions.iter().filter_map(|partition| *partition).collect(),
+			false => partitions.iter().filter_map(|partition| partition.clone()).collect(),
 		};
 		if moved_series_partitions(series, self.shape, &expected, posts)? {
 			return Err(PartitionError::ImmutablePartitionColumn {
@@ -351,7 +351,7 @@ impl AddressedRows {
 			.map(|row| {
 				SeriesRowAddress {
 					storage: StorageId::series(series.id),
-					partition: self.partitions[row].filter(|_| partitioned),
+					partition: self.partitions[row].clone().filter(|_| partitioned),
 					variant_tag: self.tags[row],
 					key: self.keys[row],
 					sequence: u64::from(self.row_numbers[row]),

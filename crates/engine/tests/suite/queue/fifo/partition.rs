@@ -111,8 +111,8 @@ fn test_two_partitions_keep_their_scheduling_state_apart() {
 	assert_eq!(placed[&RowNumber(1)].0, placed[&RowNumber(3)].0, "one value must stay in one FIFO");
 	assert_ne!(placed[&RowNumber(1)].0, placed[&RowNumber(2)].0, "two values must not share a FIFO");
 
-	let eu = placed[&RowNumber(1)].0;
-	let us = placed[&RowNumber(2)].0;
+	let eu = placed[&RowNumber(1)].0.clone();
+	let us = placed[&RowNumber(2)].0.clone();
 	let store = t.inner().single().read_store();
 	let due = |partition| {
 		SingleVersionRange::range_batch(
@@ -125,13 +125,13 @@ fn test_two_partitions_keep_their_scheduling_state_apart() {
 		.items
 		.len()
 	};
-	assert_eq!((due(eu), due(us)), (2, 1), "each FIFO must index only its own due items");
+	assert_eq!((due(eu.clone()), due(us.clone())), (2, 1), "each FIFO must index only its own due items");
 
 	let mut counters = queue_partition_counters(&system_ctx(), t.inner().single(), queue).unwrap();
 	counters.sort_by_key(|(_, counters)| counters.depth);
 	assert_eq!(counters.len(), 2);
-	assert_eq!((counters[0].0, counters[0].1.depth), (us, 1));
-	assert_eq!((counters[1].0, counters[1].1.depth), (eu, 2));
+	assert_eq!((&counters[0].0, counters[0].1.depth), (&us, 1));
+	assert_eq!((&counters[1].0, counters[1].1.depth), (&eu, 2));
 }
 
 #[test]
@@ -242,7 +242,7 @@ fn test_key_chains_are_scoped_to_the_partition() {
 		let chain = SingleVersionRange::range_batch(
 			&store,
 			&system_ctx(),
-			QueueKeyActiveKey::key_scan(queue, *partition, state.key_hash).encode(),
+			QueueKeyActiveKey::key_scan(queue, partition.clone(), state.key_hash).encode(),
 			16,
 		)
 		.unwrap();

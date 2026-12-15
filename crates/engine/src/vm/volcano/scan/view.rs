@@ -51,7 +51,7 @@ fn partitioned_bounds(
 	partition: Option<Partition>,
 	last: Option<StoragePartitionedRowKey>,
 ) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
-	let start = match (last, partition) {
+	let start = match (last, partition.clone()) {
 		(Some(key), _) => Bound::Excluded(key),
 		(None, Some(partition)) => {
 			Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)))
@@ -288,9 +288,12 @@ impl ViewScanNode {
 	}
 
 	fn scan(&mut self, rx: &mut Transaction<'_>) -> Result<ScannedBatch, ValueError> {
-		match self.resume {
+		match &self.resume {
 			Resume::Partitioned(_) if self.oldest_first => self.scan_merged_rows(rx),
-			Resume::Partitioned(last) => self.scan_partition(rx, last),
+			Resume::Partitioned(last) => {
+				let last = last.clone();
+				self.scan_partition(rx, last)
+			}
 			Resume::Key(_) if self.oldest_first && self.series && self.partitioned => {
 				self.scan_merged_series(rx)
 			}
@@ -314,7 +317,7 @@ impl ViewScanNode {
 	) -> Result<ScannedBatch, ValueError> {
 		let storage = self.storage();
 		let batch_size = self.batch_size();
-		let (start, end) = partitioned_bounds(self.partition, last);
+		let (start, end) = partitioned_bounds(self.partition.clone(), last);
 		let mut stream = rx.range_partitioned_row(storage, start, end, RangeScope::All, batch_size)?;
 		let drained = Self::drain_batch_partitioned(&mut stream, self.context.batch_size)?;
 		let scanned = resume_partitioned(drained);
@@ -353,7 +356,7 @@ impl ViewScanNode {
 		layout: MergeLayout,
 	) -> Result<Vec<MultiVersionRow<TaggedKey>>, ValueError> {
 		let storage = self.view.def().storage_id();
-		let partition = self.partition;
+		let partition = self.partition.clone();
 		let merge = self.merge.get_or_insert_with(|| {
 			PartitionMerge::new(
 				layout,
@@ -380,7 +383,7 @@ impl ViewScanNode {
 		} else {
 			last
 		};
-		let range = match (self.series, self.partitioned, self.partition) {
+		let range = match (self.series, self.partitioned, self.partition.clone()) {
 			(true, true, Some(partition)) => {
 				PartitionedSeriesRowKeyRange::partition_scan_range(storage, partition, after)
 			}

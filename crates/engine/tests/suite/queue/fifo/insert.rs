@@ -146,7 +146,7 @@ fn test_distinct_partition_values_reach_distinct_partitions() {
 	let rows: Vec<String> = (0..32).map(|i| format!(r#"{{ tenant: "tenant-{i}" }}"#)).collect();
 	t.command(&format!("INSERT test::jobs [{}]", rows.join(", ")));
 
-	let partitions: Vec<Partition> = recorded.queue_inserts().iter().map(|i| i.partition).collect();
+	let partitions: Vec<Partition> = recorded.queue_inserts().iter().map(|i| i.partition.clone()).collect();
 	assert_eq!(partitions.len(), 32);
 
 	let mut distinct = partitions.clone();

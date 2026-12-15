@@ -21,7 +21,7 @@ use crate::{
 	bound::{KeyspaceIds, span, split_bound},
 	persistent::sqlite::{
 		registry::TableMask,
-		route::{encode, highest, lowest, outside_root_only, typed_key, within},
+		route::{Edge, encode, outside_root_only, typed_key, within},
 		typed,
 	},
 };
@@ -47,22 +47,22 @@ impl KeyspaceVisitor for Bounded<'_> {
 		}
 		let start = match (self.start_group, &self.start) {
 			(None, _) => Bound::Unbounded,
-			(Some(group), Bound::Unbounded) => Bound::Included(typed_key::<K>(group, &[], lowest::<K>())),
+			(Some(group), Bound::Unbounded) => Bound::Included(typed_key::<K>(group, &[], Edge::Low)),
 			(Some(group), Bound::Included(suffix)) => {
-				Bound::Included(typed_key::<K>(group, suffix, lowest::<K>()))
+				Bound::Included(typed_key::<K>(group, suffix, Edge::Low))
 			}
 			(Some(group), Bound::Excluded(suffix)) => {
-				Bound::Excluded(typed_key::<K>(group, suffix, highest::<K>()))
+				Bound::Excluded(typed_key::<K>(group, suffix, Edge::High))
 			}
 		};
 		let end = match (self.end_group, &self.end) {
 			(None, _) => Bound::Unbounded,
-			(Some(group), Bound::Unbounded) => Bound::Included(typed_key::<K>(group, &[], highest::<K>())),
+			(Some(group), Bound::Unbounded) => Bound::Included(typed_key::<K>(group, &[], Edge::High)),
 			(Some(group), Bound::Included(suffix)) => {
-				Bound::Included(typed_key::<K>(group, suffix, highest::<K>()))
+				Bound::Included(typed_key::<K>(group, suffix, Edge::High))
 			}
 			(Some(group), Bound::Excluded(suffix)) => {
-				Bound::Excluded(typed_key::<K>(group, suffix, lowest::<K>()))
+				Bound::Excluded(typed_key::<K>(group, suffix, Edge::Low))
 			}
 		};
 		let range = KeyRange::new(start, end);
@@ -212,21 +212,13 @@ impl KeyspaceVisitor for GroupSet<'_> {
 		}
 		let start = match &self.start {
 			Bound::Unbounded => Bound::Unbounded,
-			Bound::Included(suffix) => {
-				Bound::Included(typed_key::<K>(GroupId::ROOT, suffix, lowest::<K>()))
-			}
-			Bound::Excluded(suffix) => {
-				Bound::Excluded(typed_key::<K>(GroupId::ROOT, suffix, highest::<K>()))
-			}
+			Bound::Included(suffix) => Bound::Included(typed_key::<K>(GroupId::ROOT, suffix, Edge::Low)),
+			Bound::Excluded(suffix) => Bound::Excluded(typed_key::<K>(GroupId::ROOT, suffix, Edge::High)),
 		};
 		let end = match &self.end {
 			Bound::Unbounded => Bound::Unbounded,
-			Bound::Included(suffix) => {
-				Bound::Included(typed_key::<K>(GroupId::ROOT, suffix, highest::<K>()))
-			}
-			Bound::Excluded(suffix) => {
-				Bound::Excluded(typed_key::<K>(GroupId::ROOT, suffix, lowest::<K>()))
-			}
+			Bound::Included(suffix) => Bound::Included(typed_key::<K>(GroupId::ROOT, suffix, Edge::High)),
+			Bound::Excluded(suffix) => Bound::Excluded(typed_key::<K>(GroupId::ROOT, suffix, Edge::Low)),
 		};
 		let range = KeyRange::new(start, end);
 		let rows = match (grouped, self.reverse) {

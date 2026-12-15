@@ -38,7 +38,8 @@ pub fn key(s: &str) -> GroupStateKey {
 		.iter()
 		.find(|spec| spec.id == KeyspaceId::CUSTOM_UNMANAGED)
 		.expect("the fixture keyspace must appear in the catalogue")
-		.suffix_width();
+		.suffix_width()
+		.expect("the fixture keyspace must declare a fixed suffix width");
 	let mut suffix = vec![0u8; width];
 	for (slot, byte) in suffix.iter_mut().zip(s.as_bytes()) {
 		*slot = *byte;

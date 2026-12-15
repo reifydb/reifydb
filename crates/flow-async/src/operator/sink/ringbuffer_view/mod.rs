@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 #[cfg(reifydb_assertions)]
 use std::slice;
 
@@ -35,7 +35,7 @@ use reifydb_core::{
 		ringbuffer::RingBufferMetadataKey,
 		typed::direction::Asc,
 	},
-	partition::partition_col_indices,
+	partition::{partition_col_indices, partition_types},
 	ring::{Evicted, MetadataWrite, Ring},
 	row::row_shape_from_columns,
 	state::typed::typed_key,
@@ -49,7 +49,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber, value_type::ValueType},
 };
 
 use crate::{
@@ -74,7 +74,8 @@ pub struct SinkRingBufferViewOperator {
 	capacity: u64,
 	row_ttl: Option<RowTtl>,
 	partition_indices: Vec<usize>,
-	verified_partitions: HashMap<Partition, Vec<Value>>,
+	partition_types: Vec<ValueType>,
+	verified_partitions: HashSet<Partition>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
 }
@@ -96,6 +97,7 @@ impl SinkRingBufferViewOperator {
 		runtime_context: RuntimeContext,
 	) -> Self {
 		let partition_indices = partition_col_indices(view.def().columns(), &partition_by);
+		let partition_types = partition_types(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
 		let shape = row_shape_from_columns(RowFamily::RingBuffer, view.def().columns());
 		let View::RingBuffer(_) = view.def() else {
@@ -112,7 +114,8 @@ impl SinkRingBufferViewOperator {
 			capacity,
 			row_ttl: None,
 			partition_indices,
-			verified_partitions: HashMap::new(),
+			partition_types,
+			verified_partitions: HashSet::new(),
 			runtime_context,
 			input_layout: None,
 		}
@@ -200,7 +203,7 @@ impl SinkRingBufferViewOperator {
 		partitions: &[Option<Partition>],
 	) -> Result<Vec<Option<RingBufferMetadata>>, ValueError> {
 		let mirrors: Vec<GroupStateKey> =
-			partitions.iter().map(|partition| self.meta_key(*partition)).collect();
+			partitions.iter().map(|partition| self.meta_key(partition.clone())).collect();
 		let mut found: Vec<Option<RingBufferMetadata>> = self
 			.state_get(txn, &mirrors)?
 			.into_iter()
@@ -214,14 +217,14 @@ impl SinkRingBufferViewOperator {
 		}
 		let keys: Vec<EncodedKey> = misses
 			.iter()
-			.map(|&index| RingBufferMetadataKey::encoded_of(self.storage, partitions[index]))
+			.map(|&index| RingBufferMetadataKey::encoded_of(self.storage, partitions[index].clone()))
 			.collect();
 		for (index, row) in misses.into_iter().zip(txn.get(&keys)?) {
 			let Some(row) = row else {
 				continue;
 			};
 			let metadata = decode_ringbuffer_metadata(EncodedPodRow::view(&row))?;
-			self.write_meta_mirror(txn, partitions[index], &metadata)?;
+			self.write_meta_mirror(txn, partitions[index].clone(), &metadata)?;
 			found[index] = Some(metadata);
 		}
 		Ok(found)
@@ -237,7 +240,7 @@ impl SinkRingBufferViewOperator {
 		}
 		let keys: Vec<EncodedKey> = entries
 			.iter()
-			.map(|(partition, _)| RingBufferMetadataKey::encoded_of(self.storage, *partition))
+			.map(|(partition, _)| RingBufferMetadataKey::encoded_of(self.storage, partition.clone()))
 			.collect();
 		let rows =
 			entries.iter().map(|(_, metadata)| encode_ringbuffer_metadata(metadata).into_bytes()).collect();
@@ -246,14 +249,14 @@ impl SinkRingBufferViewOperator {
 			.iter()
 			.map(|(partition, metadata)| {
 				(
-					self.meta_key(*partition),
+					self.meta_key(partition.clone()),
 					EncodedPodRow::new(encode_ringbuffer_metadata(metadata).as_slice()),
 				)
 			})
 			.collect();
 		self.state_set(txn, mirrors)?;
 		for ((partition, _), key) in entries.iter().zip(&keys) {
-			self.assert_mirrors_mvcc(txn, *partition, key)?;
+			self.assert_mirrors_mvcc(txn, partition.clone(), key)?;
 		}
 		Ok(())
 	}
@@ -268,14 +271,14 @@ impl SinkRingBufferViewOperator {
 		}
 		let keys: Vec<EncodedKey> = partitions
 			.iter()
-			.map(|partition| RingBufferMetadataKey::encoded_of(self.storage, *partition))
+			.map(|partition| RingBufferMetadataKey::encoded_of(self.storage, partition.clone()))
 			.collect();
 		txn.remove(keys.clone())?;
 		let mirrors: Vec<GroupStateKey> =
-			partitions.iter().map(|partition| self.meta_key(*partition)).collect();
+			partitions.iter().map(|partition| self.meta_key(partition.clone())).collect();
 		self.state_remove(txn, &mirrors)?;
 		for (partition, key) in partitions.iter().zip(&keys) {
-			self.assert_mirrors_mvcc(txn, *partition, key)?;
+			self.assert_mirrors_mvcc(txn, partition.clone(), key)?;
 		}
 		Ok(())
 	}
@@ -349,7 +352,7 @@ impl SinkRingBufferViewOperator {
 		rows: &[(Option<Partition>, RowNumber)],
 	) -> Result<Vec<Option<RowNumber>>, ValueError> {
 		let keys: Vec<GroupStateKey> =
-			rows.iter().map(|(partition, rn)| self.row_entry_key(*partition, *rn)).collect();
+			rows.iter().map(|(partition, rn)| self.row_entry_key(partition.clone(), *rn)).collect();
 		self.state_get(txn, &keys)?
 			.into_iter()
 			.map(|row| row.map(|row| decode_u64(&row, "RingBufferRowEntry").map(RowNumber)).transpose())
@@ -362,11 +365,11 @@ impl SinkRingBufferViewOperator {
 		rows: &[(Option<Partition>, RowNumber)],
 		removes: &mut Vec<GroupStateKey>,
 	) -> Result<(), ValueError> {
-		for (&(partition, rn), source) in rows.iter().zip(self.row_sources(txn, rows)?) {
+		for ((partition, rn), source) in rows.iter().zip(self.row_sources(txn, rows)?) {
 			if let Some(source) = source {
 				removes.push(self.forward_key(source));
 			}
-			removes.push(self.row_entry_key(partition, rn));
+			removes.push(self.row_entry_key(partition.clone(), *rn));
 		}
 		Ok(())
 	}

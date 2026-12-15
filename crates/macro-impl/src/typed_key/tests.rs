@@ -110,7 +110,7 @@ fn every_catalogue_field_type_maps_to_its_declared_width() {
 		("ContentVersion", "U64"),
 		("GroupId", "Blob24"),
 		("Hash128", "Blob16"),
-		("Partition", "Blob16"),
+		("Partition", "Bytes"),
 	] {
 		let out = expand(&format!("struct ProbeKey {{ field: Asc<{inner}> }}"));
 		assert!(!out.contains("compile_error"), "{inner}: {out}");

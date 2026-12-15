@@ -8,7 +8,6 @@ use crate::value::{
 	datetime::DateTime,
 	duration::Duration,
 	identity::{IdentityId, IdentityKind},
-	partition::Partition,
 	row_number::RowNumber,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
@@ -147,20 +146,6 @@ impl LeBytes for RowNumber {
 	#[inline]
 	fn from_le_bytes(bytes: Self::Bytes) -> Self {
 		RowNumber(u64::from_le_bytes(bytes))
-	}
-}
-
-impl LeBytes for Partition {
-	type Bytes = [u8; 16];
-
-	#[inline]
-	fn to_le_bytes(&self) -> Self::Bytes {
-		self.0.to_le_bytes()
-	}
-
-	#[inline]
-	fn from_le_bytes(bytes: Self::Bytes) -> Self {
-		Partition(u128::from_le_bytes(bytes))
 	}
 }
 

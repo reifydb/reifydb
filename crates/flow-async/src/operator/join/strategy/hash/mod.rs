@@ -165,7 +165,7 @@ fn encode_rows(
 			let values: Vec<Value> = slots.iter().map(|slot| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
 			shape.set_values(&mut body, &values);
-			Ok(stamps.stamp(base, row, batch_time)?.build(body.freeze().as_slice()))
+			Ok(stamps.stamp(base.clone(), row, batch_time)?.build(body.freeze().as_slice()))
 		})
 		.collect()
 }
@@ -252,8 +252,10 @@ impl Stamps {
 				}
 				if let Some(slot) = partition {
 					match row.value(*slot) {
-						Value::Uint128(partition) => {
-							envelope = envelope.partition(Partition(partition))
+						Value::Blob(partition) => {
+							envelope = envelope.partition(Partition::from_encoded(
+								partition.as_bytes(),
+							))
 						}
 						Value::None {
 							..

@@ -42,7 +42,7 @@ impl SinkRingBufferViewOperator {
 		let released = RingMetadata::new(&mut *txn, self.storage).release(
 			&*self,
 			&mut ring,
-			&[(cut.partition, cut.rows.clone())],
+			&[(cut.partition.clone(), cut.rows.clone())],
 		)?;
 		let mut rows = Vec::with_capacity(cut.rows.len());
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(cut.rows.len());
@@ -56,7 +56,7 @@ impl SinkRingBufferViewOperator {
 			self.save_ring(txn, &ring)?;
 			return Ok(false);
 		}
-		let released: Vec<_> = rows.iter().map(|&row| (cut.partition, row)).collect();
+		let released: Vec<_> = rows.iter().map(|&row| (cut.partition.clone(), row)).collect();
 		let mut removes = Vec::with_capacity(released.len() * 2);
 		self.release_rows(txn, &released, &mut removes)?;
 		self.state_remove(txn, &removes)?;
@@ -80,12 +80,16 @@ impl SinkRingBufferViewOperator {
 		if !self.is_partitioned() {
 			return Ok(vec![(None, (0..source.len()).collect())]);
 		}
-		let parts = partition_rows(&self.partition_indices, source);
+		let parts = partition_rows(&self.partition_indices, &self.partition_types, source)?;
 		resolve_partitions_flow(txn, self.storage.into(), &parts.distinct, &mut self.verified_partitions)?;
 		let mut groups: Vec<(Option<Partition>, Vec<usize>)> =
-			parts.distinct.iter().map(|(partition, _)| (Some(*partition), Vec::new())).collect();
-		let index: HashMap<Partition, usize> =
-			parts.distinct.iter().enumerate().map(|(group, (partition, _))| (*partition, group)).collect();
+			parts.distinct.iter().map(|partition| (Some(partition.clone()), Vec::new())).collect();
+		let index: HashMap<Partition, usize> = parts
+			.distinct
+			.iter()
+			.enumerate()
+			.map(|(group, partition)| (partition.clone(), group))
+			.collect();
 		for (row_idx, partition) in parts.rows.iter().enumerate() {
 			groups[index[partition]].1.push(row_idx);
 		}

@@ -7,7 +7,9 @@ use std::sync::{
 };
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{interface::catalog::object::ObjectId, key::partition::PartitionKey};
+use reifydb_core::{
+	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{
 	interceptor::{interceptors::Interceptors, series_row::series_row_pre_insert},
@@ -108,7 +110,7 @@ fn bulk_inserted_unpartitioned_series_rows_stay_reachable() {
 }
 
 fn region(name: &str) -> Partition {
-	Partition::of(&[Value::Utf8(name.to_string())])
+	partition_of_exact_values(&[Value::Utf8(name.to_string())]).unwrap()
 }
 
 fn region_registered(t: &TestEngine, name: &str) -> bool {

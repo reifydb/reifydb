@@ -128,13 +128,12 @@ pub(crate) fn build_create_current_sql_row(table_name: &str) -> String {
 pub(crate) fn build_create_current_sql_partitioned(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
-			partition_hi INTEGER NOT NULL,\
-			partition_lo INTEGER NOT NULL,\
+			partition BLOB NOT NULL,\
 			row INTEGER NOT NULL,\
 			version BLOB NOT NULL,\
 			value BLOB,\
 			updated_at INTEGER,\
-			PRIMARY KEY (partition_hi, partition_lo, row)\
+			PRIMARY KEY (partition, row)\
 		) WITHOUT ROWID;\
 		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
 			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
@@ -156,9 +155,9 @@ pub(crate) fn build_upsert_current_sql_row(table_name: &str) -> String {
 
 pub(crate) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (partition_hi, partition_lo, row, version, value, updated_at) \
-		 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
-		 ON CONFLICT(partition_hi, partition_lo, row) DO UPDATE SET \
+		"INSERT INTO \"{0}\" (partition, row, version, value, updated_at) \
+		 VALUES (?1, ?2, ?3, ?4, ?5) \
+		 ON CONFLICT(partition, row) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
 		     updated_at = excluded.updated_at \
@@ -183,15 +182,15 @@ pub(crate) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> St
 
 pub(crate) fn build_chunked_upsert_sql_partitioned(table_name: &str, chunk: usize) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (partition_hi, partition_lo, row, version, value, updated_at) VALUES {1} \
-		 ON CONFLICT(partition_hi, partition_lo, row) DO UPDATE SET \
+		"INSERT INTO \"{0}\" (partition, row, version, value, updated_at) VALUES {1} \
+		 ON CONFLICT(partition, row) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
 		     updated_at = excluded.updated_at \
 		 WHERE excluded.version >= \"{0}\".version \
-		 RETURNING partition_hi, partition_lo, row",
+		 RETURNING partition, row",
 		table_name,
-		values_placeholders(chunk, 6)
+		values_placeholders(chunk, 5)
 	)
 }
 
@@ -211,7 +210,7 @@ fn build_triple_placeholders(key_count: usize) -> String {
 		if i > 0 {
 			out.push_str(" OR ");
 		}
-		out.push_str("(partition_hi = ? AND partition_lo = ? AND row = ?)");
+		out.push_str("(partition = ? AND row = ?)");
 	}
 	out
 }
@@ -219,7 +218,7 @@ fn build_triple_placeholders(key_count: usize) -> String {
 pub(crate) fn build_delete_current_sql_partitioned(table_name: &str, key_count: usize, returning: bool) -> String {
 	let clause = build_triple_placeholders(key_count);
 	let suffix = if returning {
-		" RETURNING partition_hi, partition_lo, row"
+		" RETURNING partition, row"
 	} else {
 		""
 	};
@@ -237,15 +236,15 @@ pub(crate) fn build_current_keys_sql_row(table_name: &str, has_cursor: bool, lim
 pub(crate) fn build_current_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: i64) -> String {
 	if has_cursor {
 		format!(
-			"SELECT partition_hi, partition_lo, row FROM \"{0}\" \
-			 WHERE (partition_hi, partition_lo, row) > (?1, ?2, ?3) \
-			 ORDER BY partition_hi, partition_lo, row LIMIT {1}",
+			"SELECT partition, row FROM \"{0}\" \
+			 WHERE (partition, row) > (?1, ?2) \
+			 ORDER BY partition, row LIMIT {1}",
 			table_name, limit
 		)
 	} else {
 		format!(
-			"SELECT partition_hi, partition_lo, row FROM \"{0}\" \
-			 ORDER BY partition_hi, partition_lo, row LIMIT {1}",
+			"SELECT partition, row FROM \"{0}\" \
+			 ORDER BY partition, row LIMIT {1}",
 			table_name, limit
 		)
 	}
@@ -258,7 +257,7 @@ pub(crate) fn build_get_current_sql_row(table_name: &str, key_count: usize) -> S
 
 pub(crate) fn build_get_current_sql_partitioned(table_name: &str, key_count: usize) -> String {
 	let clause = build_triple_placeholders(key_count);
-	format!("SELECT partition_hi, partition_lo, row, version, value FROM \"{}\" WHERE {}", table_name, clause)
+	format!("SELECT partition, row, version, value FROM \"{}\" WHERE {}", table_name, clause)
 }
 
 pub(crate) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, limit: usize) -> String {
@@ -276,16 +275,14 @@ pub(crate) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, lim
 
 pub(crate) fn build_expired_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
-		"SELECT partition_hi, partition_lo, row, updated_at FROM \"{0}\" \
+		"SELECT partition, row, updated_at FROM \"{0}\" \
 		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
 		table_name
 	);
 	if has_cursor {
-		sql.push_str(
-			" AND (updated_at > ?2 OR (updated_at = ?2 AND (partition_hi, partition_lo, row) > (?3, ?4, ?5)))",
-		);
+		sql.push_str(" AND (updated_at > ?2 OR (updated_at = ?2 AND (partition, row) > (?3, ?4)))");
 	}
-	sql.push_str(&format!(" ORDER BY updated_at, partition_hi, partition_lo, row LIMIT {}", limit));
+	sql.push_str(&format!(" ORDER BY updated_at, partition, row LIMIT {}", limit));
 	sql
 }
 pub(crate) fn build_create_current_sql_series(table_name: &str) -> String {
@@ -308,15 +305,14 @@ pub(crate) fn build_create_current_sql_series(table_name: &str) -> String {
 pub(crate) fn build_create_current_sql_partitioned_series(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
-			partition_hi INTEGER NOT NULL,\
-			partition_lo INTEGER NOT NULL,\
+			partition BLOB NOT NULL,\
 			variant_tag INTEGER NOT NULL,\
 			key INTEGER NOT NULL,\
 			sequence INTEGER NOT NULL,\
 			version BLOB NOT NULL,\
 			value BLOB,\
 			updated_at INTEGER,\
-			PRIMARY KEY (partition_hi, partition_lo, variant_tag, key, sequence)\
+			PRIMARY KEY (partition, variant_tag, key, sequence)\
 		) WITHOUT ROWID;\
 		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
 			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",

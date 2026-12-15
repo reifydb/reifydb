@@ -29,7 +29,7 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, row::partitioned::StoragePartitionedRowKey},
 	metrics::heap::DropCounts,
-	partition::partition_of,
+	partition::{partition_of, partition_of_exact_values},
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
 };
@@ -337,10 +337,10 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	let partition = PartitionLookup::new(&table.columns, &table.partition_by, false)
 		.partition(&mut host, &mut DictionaryMemo::default(), &[Value::Utf8("a".to_string())])
 		.unwrap();
-	assert_eq!(partition, Some(stored[0].0), "the table row must be found under the lookup's partition");
+	assert_eq!(partition, Some(stored[0].0.clone()), "the table row must be found under the lookup's partition");
 	assert_ne!(
 		partition,
-		Some(Partition::of(&[Value::Utf8("a".to_string())])),
+		Some(partition_of_exact_values(&[Value::Utf8("a".to_string())]).unwrap()),
 		"a dictionary column must not hash its plain value"
 	);
 
@@ -431,7 +431,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	let partition = PartitionLookup::new(&view_columns, &["k".to_string()], false)
 		.partition(&mut host, &mut DictionaryMemo::default(), &[Value::Utf8("a".to_string())])
 		.unwrap();
-	assert_eq!(partition, Some(stored[0].0), "the view row must be found under the lookup's partition");
+	assert_eq!(partition, Some(stored[0].0.clone()), "the view row must be found under the lookup's partition");
 	assert_eq!(
 		read_fingerprint(&stored[0].1),
 		row_shape_from_columns(RowFamily::Table, &view_columns).fingerprint(),
@@ -561,7 +561,7 @@ fn a_none_left_key_never_pairs_with_a_right_row_whose_partition_key_is_none() {
 	assert_eq!(stored.len(), 1, "the right table must hold the one none-keyed row");
 	assert_eq!(
 		stored[0].0,
-		Partition::of(&[Value::none()]),
+		partition_of(&table.columns, &table.partition_by, &[Value::none()]).unwrap(),
 		"the right row must sit under the plain none partition"
 	);
 
@@ -805,9 +805,10 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 		&table.columns,
 		&table.partition_by,
 		&[Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))],
-	);
+	)
+	.unwrap();
 	assert!(
-		!matches!(keys[0], RowKey::Found(partition) if partition == hashed_as_stored),
+		!matches!(&keys[0], RowKey::Found(partition) if *partition == hashed_as_stored),
 		"an id from another dictionary must not hash as if it were this dictionary's id"
 	);
 }
@@ -1088,7 +1089,7 @@ fn a_delayed_right_change_sends_nothing_until_its_time_and_then_the_newest_value
 	assert_eq!(op.waiting.len(), 1, "one key waits however many changes arrive");
 	assert!(tick(&mut op, &mut txn).is_empty(), "nothing is due for an hour");
 
-	let due = op.waiting.keys().copied().next().expect("the key waits");
+	let due = op.waiting.keys().cloned().next().expect("the key waits");
 	op.waiting.insert(due, at_millis(1));
 	let out = tick(&mut op, &mut txn);
 
@@ -1121,9 +1122,9 @@ fn a_later_change_never_pushes_a_waiting_key_back() {
 	let newest = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, newest);
 	run_right(&mut op, &mut txn, newest, Diff::insert(right_rows("a")));
-	let due = op.waiting.keys().copied().next().expect("the key waits");
+	let due = op.waiting.keys().cloned().next().expect("the key waits");
 	let first_deadline = op.waiting[&due].add_duration(&Duration::from_hours(1).unwrap()).unwrap();
-	op.waiting.insert(due, first_deadline);
+	op.waiting.insert(due.clone(), first_deadline);
 
 	run_right(&mut op, &mut txn, newest, Diff::insert(right_rows("a")));
 
@@ -1143,7 +1144,7 @@ fn a_due_key_is_also_sent_while_changes_are_arriving() {
 	let newest = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, newest);
 	run_right(&mut op, &mut txn, newest, Diff::insert(right_rows("a")));
-	let due = op.waiting.keys().copied().next().expect("the key waits");
+	let due = op.waiting.keys().cloned().next().expect("the key waits");
 	op.waiting.insert(due, at_millis(1));
 
 	let out = run(&mut op, &mut txn, newest, Diff::insert(rows(&[Some("b")], &[8], at_millis(6))));
@@ -1175,7 +1176,7 @@ fn waiting_after_a_right_change(
 }
 
 fn make_due(op: &mut LookupOperator) {
-	let due = op.waiting.keys().copied().next().expect("the key waits");
+	let due = op.waiting.keys().cloned().next().expect("the key waits");
 	op.waiting.insert(due, at_millis(1));
 }
 

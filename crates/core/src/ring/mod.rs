@@ -72,8 +72,8 @@ impl Ring {
 	) -> Result<(), ValueError> {
 		let missing: Vec<Option<Partition>> = partitions
 			.iter()
-			.copied()
-			.filter(|partition| !self.tracked.contains_key(partition))
+			.filter(|partition| !self.tracked.contains_key(*partition))
+			.cloned()
 			.collect::<IndexSet<_>>()
 			.into_iter()
 			.collect();
@@ -98,7 +98,7 @@ impl Ring {
 		store: &mut impl RingStore,
 		partition: Option<Partition>,
 	) -> Result<Option<RingBufferMetadata>, ValueError> {
-		self.preload(store, &[partition])?;
+		self.preload(store, &[partition.clone()])?;
 		Ok(self.tracked[&partition].current)
 	}
 
@@ -130,13 +130,14 @@ impl Ring {
 		store: &mut impl RingStore,
 		requests: &[(Option<Partition>, Vec<RowNumber>)],
 	) -> Result<Vec<Vec<Placement>>, ValueError> {
-		let partitions: Vec<Option<Partition>> = requests.iter().map(|(partition, _)| *partition).collect();
+		let partitions: Vec<Option<Partition>> =
+			requests.iter().map(|(partition, _)| partition.clone()).collect();
 		assert!(
 			distinct(&partitions),
 			"one placement call must name each partition once, or a later request would evict a row the earlier one already evicted"
 		);
 		self.preload(store, &partitions)?;
-		requests.iter().map(|(partition, rows)| self.place_partition(store, *partition, rows)).collect()
+		requests.iter().map(|(partition, rows)| self.place_partition(store, partition.clone(), rows)).collect()
 	}
 
 	fn place_partition(
@@ -154,7 +155,7 @@ impl Ring {
 			return Ok(Vec::new());
 		}
 		let first = rows[0].0;
-		let mut metadata = match self.metadata(store, partition)? {
+		let mut metadata = match self.metadata(store, partition.clone())? {
 			Some(metadata) => metadata,
 			None => RingBufferMetadata {
 				head: first,
@@ -166,7 +167,7 @@ impl Ring {
 		let victims = if evictions == 0 {
 			Vec::new()
 		} else {
-			self.oldest_live(store, partition, &metadata, head_cursor(&metadata), evictions)?
+			self.oldest_live(store, partition.clone(), &metadata, head_cursor(&metadata), evictions)?
 		};
 		if victims.len() != evictions {
 			return_internal_error!(
@@ -210,7 +211,8 @@ impl Ring {
 		store: &mut impl RingStore,
 		requests: &[(Option<Partition>, Vec<RowNumber>)],
 	) -> Result<Vec<Vec<Option<EncodedBytes>>>, ValueError> {
-		let partitions: Vec<Option<Partition>> = requests.iter().map(|(partition, _)| *partition).collect();
+		let partitions: Vec<Option<Partition>> =
+			requests.iter().map(|(partition, _)| partition.clone()).collect();
 		assert!(
 			distinct(&partitions),
 			"one removal call must name each partition once, or a row would be read and released twice"
@@ -219,7 +221,7 @@ impl Ring {
 		let held: Vec<(Option<Partition>, RowNumber)> = requests
 			.iter()
 			.filter(|(partition, _)| self.tracked[partition].current.is_some())
-			.flat_map(|(partition, rows)| rows.iter().map(move |&row| (*partition, row)))
+			.flat_map(|(partition, rows)| rows.iter().map(move |&row| (partition.clone(), row)))
 			.collect();
 		let mut stored = store.rows(&held)?.into_iter();
 		let mut removals = Vec::with_capacity(requests.len());
@@ -230,7 +232,7 @@ impl Ring {
 			};
 			let removed: Vec<Option<EncodedBytes>> = stored.by_ref().take(rows.len()).collect();
 			metadata.count -= removed.iter().flatten().count() as u64;
-			self.set(*partition, metadata);
+			self.set(partition.clone(), metadata);
 			removals.push(removed);
 		}
 		Ok(removals)
@@ -238,15 +240,15 @@ impl Ring {
 
 	pub fn writes(&self) -> Vec<MetadataWrite> {
 		let mut writes = Vec::new();
-		for (&partition, tracked) in &self.tracked {
+		for (partition, tracked) in &self.tracked {
 			let Some(current) = tracked.current.filter(|current| tracked.loaded != Some(*current)) else {
 				continue;
 			};
 			let dropped = partition.is_some() && current.is_empty();
 			match (dropped, tracked.loaded) {
 				(true, None) => {}
-				(true, Some(_)) => writes.push(MetadataWrite::Remove(partition)),
-				(false, _) => writes.push(MetadataWrite::Save(partition, current)),
+				(true, Some(_)) => writes.push(MetadataWrite::Remove(partition.clone())),
+				(false, _) => writes.push(MetadataWrite::Save(partition.clone(), current)),
 			}
 		}
 		writes

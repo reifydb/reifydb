@@ -32,6 +32,7 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
+	partition::partition_of_exact_values,
 };
 use reifydb_runtime::{
 	actor::{
@@ -146,7 +147,7 @@ fn seed_partition(engine: &StandardEngine, storage: StorageId, values: Vec<Value
 		head: 0,
 	};
 	txn.set(vec![(
-		RingBufferMetadataKey::of(storage, Some(Partition::of(&values))).into(),
+		RingBufferMetadataKey::of(storage, Some(partition_of_exact_values(&values).unwrap())).into(),
 		encode_ringbuffer_metadata(&metadata).into_bytes(),
 	)])
 	.unwrap();
@@ -190,8 +191,12 @@ fn put_partitioned_row(
 	bytes: EncodedBytes,
 ) {
 	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
-	txn.set(vec![(PartitionedRowKey::new(storage, Partition::of(partition_values), row_number).into(), bytes)])
-		.unwrap();
+	txn.set(vec![(
+		PartitionedRowKey::new(storage, partition_of_exact_values(partition_values).unwrap(), row_number)
+			.into(),
+		bytes,
+	)])
+	.unwrap();
 	txn.commit().unwrap();
 }
 
@@ -866,7 +871,7 @@ fn ring_buffer_backed_views_are_skipped_they_are_owned_by_the_sink_operator() {
 
 	assert_eq!(
 		partition_metadata_values(&test, view),
-		vec![Some(Partition::of(&us))],
+		vec![Some(partition_of_exact_values(&us).unwrap())],
 		"the view must hold the seeded partition metadata (guards against a vacuous skip test)"
 	);
 
@@ -881,7 +886,7 @@ fn ring_buffer_backed_views_are_skipped_they_are_owned_by_the_sink_operator() {
 	assert_eq!(storage_rows(&test, view, true).len(), 1, "the expire task must skip ring-buffer-backed views");
 	assert_eq!(
 		partition_metadata_values(&test, view),
-		vec![Some(Partition::of(&us))],
+		vec![Some(partition_of_exact_values(&us).unwrap())],
 		"skipping must leave the view's partition metadata untouched"
 	);
 }
@@ -1372,7 +1377,7 @@ fn ringbuffer_partition_registered(engine: &StandardEngine, name: &str, value: &
 	let ringbuffer = ringbuffer_by_name(engine, name);
 	let key = PartitionKey::new(
 		ObjectId::ringbuffer(ringbuffer.id),
-		Partition::of(&[Value::Utf8(value.to_string())]),
+		partition_of_exact_values(&[Value::Utf8(value.to_string())]).unwrap(),
 	);
 	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
 	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
@@ -1415,7 +1420,10 @@ fn table_partition_registered(engine: &StandardEngine, name: &str, value: &str) 
 	let namespace = catalog.find_namespace_by_name(&mut Transaction::Command(&mut txn), "test").unwrap().unwrap();
 	let table =
 		catalog.find_table_by_name(&mut Transaction::Command(&mut txn), namespace.id(), name).unwrap().unwrap();
-	let key = PartitionKey::new(ObjectId::Table(table.id), Partition::of(&[Value::Utf8(value.to_string())]));
+	let key = PartitionKey::new(
+		ObjectId::Table(table.id),
+		partition_of_exact_values(&[Value::Utf8(value.to_string())]).unwrap(),
+	);
 	let registered = Transaction::Command(&mut txn).get(&[key.into()]).unwrap().pop().flatten().is_some();
 	txn.rollback().unwrap();
 	registered
@@ -1472,7 +1480,7 @@ fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition(
 		txn.rollback().unwrap();
 		StorageId::Table(table.id)
 	};
-	let partition = Partition::of(&[Value::Utf8("us".to_string())]);
+	let partition = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	let expired: Vec<TaggedKey> = {
 		let mut txn = engine.begin_command(IdentityId::system()).unwrap();
 		let keys = Transaction::Command(&mut txn)

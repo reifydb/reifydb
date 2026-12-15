@@ -121,13 +121,16 @@ impl SinkRingBufferViewOperator {
 		let kept: Vec<(Option<Partition>, &[usize])> = groups
 			.iter()
 			.map(|(partition, rows)| {
-				(*partition, &rows[rows.len().saturating_sub(self.capacity as usize)..])
+				(partition.clone(), &rows[rows.len().saturating_sub(self.capacity as usize)..])
 			})
 			.collect();
 		let requests: Vec<(Option<Partition>, Vec<RowNumber>)> = kept
 			.iter()
 			.map(|(partition, rows)| {
-				(*partition, rows.iter().map(|&row_idx| RowNumber(first + row_idx as u64)).collect())
+				(
+					partition.clone(),
+					rows.iter().map(|&row_idx| RowNumber(first + row_idx as u64)).collect(),
+				)
 			})
 			.collect();
 		let placements = RingMetadata::new(&mut *txn, self.storage).place(&*self, ring, &requests)?;
@@ -135,7 +138,7 @@ impl SinkRingBufferViewOperator {
 			for (&row_idx, placement) in kept.iter().zip(placements) {
 				placed.push(Placed {
 					row_idx,
-					partition,
+					partition: partition.clone(),
 					row: placement.row,
 					evicted: placement.evicted,
 				});
@@ -144,13 +147,16 @@ impl SinkRingBufferViewOperator {
 
 		let victims: Vec<(Option<Partition>, RowNumber)> = placed
 			.iter()
-			.filter_map(|placed| placed.evicted.as_ref().map(|evicted| (placed.partition, evicted.row)))
+			.filter_map(|placed| {
+				placed.evicted.as_ref().map(|evicted| (placed.partition.clone(), evicted.row))
+			})
 			.collect();
 		let mut removes = Vec::with_capacity(victims.len() * 2);
 		self.release_rows(txn, &victims, &mut removes)?;
 		self.state_remove(txn, &removes)?;
 		if !victims.is_empty() {
-			let victim_keys = victims.iter().map(|&(partition, row)| self.rb_key(row, partition)).collect();
+			let victim_keys =
+				victims.iter().map(|(partition, row)| self.rb_key(*row, partition.clone())).collect();
 			FlowRingWriter::new(&mut *txn).delete(victim_keys)?;
 		}
 
@@ -168,10 +174,10 @@ impl SinkRingBufferViewOperator {
 			let source_rn = row_numbers[placed.row_idx];
 			sets.push((self.forward_key(source_rn), encode_u64(placed.row.0, "RingBufferForward")?));
 			sets.push((
-				self.row_entry_key(placed.partition, placed.row),
+				self.row_entry_key(placed.partition.clone(), placed.row),
 				encode_u64(source_rn.0, "RingBufferRowEntry")?,
 			));
-			row_keys.push(self.rb_key(placed.row, placed.partition));
+			row_keys.push(self.rb_key(placed.row, placed.partition.clone()));
 			placed_rows.push((placed.partition, placed.row));
 			values.push(with_sequence(encoded[placed.row_idx].clone(), placed.row.0));
 			match placed.evicted {
@@ -189,8 +195,8 @@ impl SinkRingBufferViewOperator {
 		}
 		self.state_set(txn, sets)?;
 		if self.row_ttl.is_some() {
-			for (key, (bytes, &(partition, row))) in row_keys.iter().zip(values.iter().zip(&placed_rows)) {
-				writes.changes.push(RowWrite::of(partition, row, key.clone(), bytes, None));
+			for (key, (bytes, (partition, row))) in row_keys.iter().zip(values.iter().zip(&placed_rows)) {
+				writes.changes.push(RowWrite::of(partition.clone(), *row, key.clone(), bytes, None));
 			}
 		}
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
@@ -260,7 +266,7 @@ impl SinkRingBufferViewOperator {
 		let source_post = dict_post.as_deref().unwrap_or(&coerced_post.values);
 		let pre_row_numbers = coerced_pre.row_numbers()?;
 		let post_partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			let post_parts = partition_rows(&self.partition_indices, source_post);
+			let post_parts = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -276,11 +282,11 @@ impl SinkRingBufferViewOperator {
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(post.len());
 		let mut stored_at: Vec<(Option<Partition>, RowNumber)> = Vec::with_capacity(post.len());
 		for (row_idx, forward) in self.forwards(txn, &pre_row_numbers)?.into_iter().enumerate() {
-			let partition = post_partitions.as_ref().map(|partitions| partitions[row_idx]);
+			let partition = post_partitions.as_ref().map(|partitions| partitions[row_idx].clone());
 			let Some(storage_rn) = forward else {
 				continue;
 			};
-			keys.push(self.rb_key(storage_rn, partition));
+			keys.push(self.rb_key(storage_rn, partition.clone()));
 			applied.push(row_idx);
 			stored_at.push((partition, storage_rn));
 		}
@@ -305,11 +311,17 @@ impl SinkRingBufferViewOperator {
 			.map(|(&row_idx, sequence)| with_sequence(encoded[row_idx].clone(), sequence))
 			.collect();
 		if self.row_ttl.is_some() {
-			for (((key, bytes), &(partition, row)), stored) in
+			for (((key, bytes), (partition, row)), stored) in
 				keys.iter().zip(&rows).zip(&stored_at).zip(&stored)
 			{
 				let previous = stored.as_ref().and_then(|stored| read_storage_time(stored));
-				writes.changes.push(RowWrite::of(partition, row, key.clone(), bytes, previous));
+				writes.changes.push(RowWrite::of(
+					partition.clone(),
+					*row,
+					key.clone(),
+					bytes,
+					previous,
+				));
 			}
 		}
 		if !keys.is_empty() {
@@ -368,10 +380,16 @@ impl SinkRingBufferViewOperator {
 			&coerced_pre.values,
 		)?;
 		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
-		let pre_parts =
-			partition_rows(&self.partition_indices, dict_pre.as_deref().unwrap_or(&coerced_pre.values));
-		let post_parts =
-			partition_rows(&self.partition_indices, dict_post.as_deref().unwrap_or(&coerced_post.values));
+		let pre_parts = partition_rows(
+			&self.partition_indices,
+			&self.partition_types,
+			dict_pre.as_deref().unwrap_or(&coerced_pre.values),
+		)?;
+		let post_parts = partition_rows(
+			&self.partition_indices,
+			&self.partition_types,
+			dict_post.as_deref().unwrap_or(&coerced_post.values),
+		)?;
 		Ok(pre_parts
 			.rows
 			.iter()
@@ -405,7 +423,7 @@ impl SinkRingBufferViewOperator {
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;
 		let partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, source).rows)
+			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
 		} else {
 			None
 		};
@@ -420,9 +438,9 @@ impl SinkRingBufferViewOperator {
 			if !seen.insert(source_rn) {
 				continue;
 			}
-			let partition = partitions.as_ref().map(|partitions| partitions[row_idx]);
+			let partition = partitions.as_ref().map(|partitions| partitions[row_idx].clone());
 			removes.push(self.forward_key(source_rn));
-			removes.push(self.row_entry_key(partition, storage_rn));
+			removes.push(self.row_entry_key(partition.clone(), storage_rn));
 			found.push((row_idx, storage_rn, partition));
 		}
 
@@ -435,7 +453,7 @@ impl SinkRingBufferViewOperator {
 		}
 		let requests: Vec<(Option<Partition>, Vec<RowNumber>)> = grouped
 			.iter()
-			.map(|(partition, rows)| (*partition, rows.iter().map(|(_, rn)| *rn).collect()))
+			.map(|(partition, rows)| (partition.clone(), rows.iter().map(|(_, rn)| *rn).collect()))
 			.collect();
 		let released = RingMetadata::new(&mut *txn, self.storage).release(self, ring, &requests)?;
 		let mut applied: Vec<(usize, RowNumber)> = Vec::with_capacity(row_numbers.len());
@@ -445,7 +463,7 @@ impl SinkRingBufferViewOperator {
 				if removed.is_none() {
 					continue;
 				}
-				keys.push(self.rb_key(storage_rn, partition));
+				keys.push(self.rb_key(storage_rn, partition.clone()));
 				applied.push((row_idx, storage_rn));
 			}
 		}

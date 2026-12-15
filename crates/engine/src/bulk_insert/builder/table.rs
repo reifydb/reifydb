@@ -67,7 +67,7 @@ impl TableInsert<'_> {
 		let mut cast = self.check::<V>(transaction, coerced)?;
 		self.fill(transaction, &mut cast)?;
 		let mut encoded = self.encode(&cast)?;
-		table_batch_partitions(self.table, &cast, &mut encoded);
+		table_batch_partitions(self.table, &cast, &mut encoded)?;
 		self.write(transaction, &mut encoded)
 	}
 

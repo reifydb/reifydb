@@ -212,7 +212,7 @@ impl TableDelete<'_> {
 			.iter()
 			.enumerate()
 			.map(|(index, &row_number)| {
-				row_key_from_partition(self.target.table.id, partitions.get(index).copied(), row_number)
+				row_key_from_partition(self.target.table.id, partitions.get(index).cloned(), row_number)
 			})
 			.collect();
 		let old_rows = transaction.get(&row_keys)?;
@@ -223,7 +223,7 @@ impl TableDelete<'_> {
 				continue;
 			};
 			stored.ids.push(row_number);
-			stored.partitions.extend(partitions.get(index).copied());
+			stored.partitions.extend(partitions.get(index).cloned());
 			stored.bytes.push(old_row.bytes);
 		}
 		Ok(stored)
@@ -251,7 +251,7 @@ impl TableDelete<'_> {
 		partitions: &[Partition],
 	) -> Result<(), ValueError> {
 		let storage = StorageId::Table(self.target.table.id);
-		forget_empty_partitions(transaction, storage, partitions.iter().copied())
+		forget_empty_partitions(transaction, storage, partitions.iter().cloned())
 	}
 }
 

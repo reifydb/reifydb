@@ -49,7 +49,7 @@ use crate::{
 		},
 		typed::{
 			direction::Asc,
-			layout::{KeyColumn, KeyLayout},
+			layout::{KeyColumn, KeyColumnType, KeyLayout},
 		},
 	},
 	state::typed::{SuffixBytes, typed_key},
@@ -74,9 +74,20 @@ pub const fn columns_width(columns: &[KeyColumn]) -> usize {
 	width
 }
 
+pub const fn columns_fixed_width(columns: &[KeyColumn]) -> Option<usize> {
+	let mut index = 0;
+	while index < columns.len() {
+		if matches!(columns[index].ty, KeyColumnType::Bytes) {
+			return None;
+		}
+		index += 1;
+	}
+	Some(columns_width(columns))
+}
+
 impl KeyspaceSpec {
-	pub const fn suffix_width(&self) -> usize {
-		columns_width(self.suffix)
+	pub const fn suffix_width(&self) -> Option<usize> {
+		columns_fixed_width(self.suffix)
 	}
 }
 
@@ -125,7 +136,7 @@ macro_rules! catalogue {
 
 		pub fn suffix_width_of(id: KeyspaceId) -> Option<usize> {
 			$(if id == <$keyspace as Keyspace>::ID {
-				return Some(columns_width(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS));
+				return columns_fixed_width(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS);
 			})*
 			None
 		}

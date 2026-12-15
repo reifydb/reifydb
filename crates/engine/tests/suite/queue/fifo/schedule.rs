@@ -165,7 +165,7 @@ fn test_a_multi_partition_insert_counts_each_partition_separately() {
 
 	let mut per_partition: BTreeMap<Partition, u64> = BTreeMap::new();
 	for (key, _) in &states {
-		*per_partition.entry(key.partition).or_default() += 1;
+		*per_partition.entry(key.partition.clone()).or_default() += 1;
 	}
 
 	let rows = counter_rows(&t, queue);

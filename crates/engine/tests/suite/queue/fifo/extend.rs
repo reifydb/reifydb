@@ -157,8 +157,7 @@ fn test_extend_fails_hard_for_an_item_with_no_scheduling_state() {
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
 
-	let err =
-		t.command_err(&format!(r#"CALL queue::extend("qt1:{}:0:9999:1:w1", duration::seconds(60))"#, queue.0));
+	let err = t.command_err(&format!(r#"CALL queue::extend("qt1:{}::9999:1:w1", duration::seconds(60))"#, queue.0));
 
 	assert!(err.contains("QUEUE_002"), "{err}");
 }
@@ -179,7 +178,7 @@ fn test_extend_is_rejected_outside_a_command_transaction() {
 	// never persisted, which is worse than failing.
 	let t = engine_with_queue(ONE_PARTITION);
 
-	let err = t.query_err(r#"CALL queue::extend("qt1:1:0:1:1:w1", duration::seconds(60))"#);
+	let err = t.query_err(r#"CALL queue::extend("qt1:1::1:1:w1", duration::seconds(60))"#);
 
 	assert!(err.contains("must run in a command transaction"), "{err}");
 }

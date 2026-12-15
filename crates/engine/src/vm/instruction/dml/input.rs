@@ -67,9 +67,11 @@ impl RowAddress {
 	pub(crate) fn partition(&self, row: &Row) -> Result<Option<Partition>, ValueError> {
 		match self.partition {
 			None => Ok(None),
-			Some(slot) => row.u128(slot).map(|value| Some(Partition(value))).ok_or_else(|| {
-				internal_error!("an input row holds none in {}", SystemColumn::Partitions)
-			}),
+			Some(slot) => {
+				row.blob(slot).map(|bytes| Some(Partition::from_encoded(bytes))).ok_or_else(|| {
+					internal_error!("an input row holds none in {}", SystemColumn::Partitions)
+				})
+			}
 		}
 	}
 }

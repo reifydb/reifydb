@@ -40,7 +40,7 @@ pub struct Queue {
 }
 
 impl Queue {
-	pub const UNPARTITIONED: Partition = Partition(0);
+	pub const UNPARTITIONED: Partition = Partition::EMPTY;
 	pub const RETRY_BACKOFF_DEFAULT: Duration = Duration::from_seconds_const(10);
 	pub const RETRY_BACKOFF_CAP_DEFAULT: Duration = Duration::from_hours_const(1);
 

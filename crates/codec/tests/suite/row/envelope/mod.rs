@@ -20,7 +20,10 @@ const FINGERPRINT: RowShapeFingerprint = RowShapeFingerprint::new(0x0123_4567_89
 
 const STAMPED_FLAGS: u8 = ALL_FLAGS | HAS_COMMIT_VERSION | HAS_PARTITION;
 const COMMIT_VERSION: u64 = 0x1122_3344_5566_7788;
-const PARTITION: Partition = Partition(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10);
+
+fn stamped_partition() -> Partition {
+	Partition::from_encoded(&u128::to_be_bytes(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10))
+}
 
 fn created_at() -> DateTime {
 	at_nanos(11)
@@ -217,20 +220,20 @@ fn stamped_builder_for(flags: u8) -> EnvelopeBuilder {
 		builder = builder.commit_version(COMMIT_VERSION);
 	}
 	if flags & HAS_PARTITION != 0 {
-		builder = builder.partition(PARTITION);
+		builder = builder.partition(stamped_partition());
 	}
 	builder
 }
 
 #[test]
 fn every_combination_with_commit_version_and_partition_places_each_field_where_its_flags_imply() {
-	// the partition is 16 bytes, so a header sized at 8 per flag would read the body as its upper half
-	assert_eq!(stamped_builder_for(STAMPED_FLAGS).build(&[]).len(), 57);
+	// the partition is 2 length bytes plus 16, otherwise a header sized at 8 per flag reads the body as partition
+	assert_eq!(stamped_builder_for(STAMPED_FLAGS).build(&[]).len(), 59);
 	for flags in 0..=STAMPED_FLAGS {
 		let row = stamped_builder_for(flags).build(b"payload");
 		let envelope = Envelope::try_view(&row).expect("the builder always writes a complete header");
 		let partition = if flags & HAS_PARTITION != 0 {
-			16
+			18
 		} else {
 			0
 		};
@@ -257,7 +260,7 @@ fn every_combination_with_commit_version_and_partition_places_each_field_where_i
 		);
 		assert_eq!(
 			envelope.partition(),
-			(flags & HAS_PARTITION != 0).then_some(PARTITION),
+			(flags & HAS_PARTITION != 0).then(stamped_partition),
 			"flags {flags:#08b}"
 		);
 
@@ -268,11 +271,18 @@ fn every_combination_with_commit_version_and_partition_places_each_field_where_i
 
 #[test]
 fn try_view_rejects_a_buffer_cut_inside_the_partition_field() {
-	// the partition's upper 8 bytes are header too, so a row cut there must never read body bytes as a stamp
+	// the partition bytes are header too, so a row cut inside them must never read body bytes as a stamp
 	let full = stamped_builder_for(STAMPED_FLAGS).build(b"payload").as_slice().to_vec();
-	let required = 57;
+	let length_end = 43;
+	let required = 59;
 
-	for len in required - 16..required {
+	for len in length_end - 2..required {
+		// a row cut inside the length must ask for the length only, otherwise it reads a length from body bytes
+		let required = if len < length_end {
+			length_end
+		} else {
+			required
+		};
 		let short = EncodedPodRow::new(&full[..len]);
 		assert_eq!(
 			Envelope::try_view(&short).unwrap_err(),
@@ -285,6 +295,6 @@ fn try_view_rejects_a_buffer_cut_inside_the_partition_field() {
 
 	let complete = EncodedPodRow::new(&full[..required]);
 	let envelope = Envelope::try_view(&complete).expect("the exact header length must be accepted");
-	assert_eq!(envelope.partition(), Some(PARTITION));
+	assert_eq!(envelope.partition(), Some(stamped_partition()));
 	assert!(envelope.body().is_empty());
 }

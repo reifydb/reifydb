@@ -24,7 +24,7 @@ use crate::{
 	writer::Written,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TableRowAddress {
 	pub storage: StorageId,
 	pub partition: Option<Partition>,

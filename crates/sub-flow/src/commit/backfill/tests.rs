@@ -129,7 +129,7 @@ fn a_backfill_reset_removes_every_ring_metadata_row_of_the_view() {
 	drop(query);
 	let metadata_keys: [TaggedKey; 2] = [
 		RingBufferMetadataKey::of(storage, None).into(),
-		RingBufferMetadataKey::of(storage, Some(Partition(1))).into(),
+		RingBufferMetadataKey::of(storage, Some(Partition::from_encoded(&[1]))).into(),
 	];
 	let mut seed = engine.begin_command(IdentityId::system()).expect("command");
 	for metadata_key in &metadata_keys {

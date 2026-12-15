@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeSet, HashMap},
+	collections::{BTreeSet, HashSet},
 	ops::Bound,
 };
 
@@ -12,13 +12,13 @@ use reifydb_core::{
 		store::MultiVersionRow,
 	},
 	key::{any::TaggedKey, partition::PartitionKey, row::partitioned::StoragePartitionedRowKey},
-	partition::{PartitionError, registry_matches, registry_row},
+	partition::partition_exists_row,
 };
 use reifydb_flow::writer::table::TableRowAddress;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 pub fn row_key_from_partition(table_id: TableId, partition: Option<Partition>, row_number: RowNumber) -> TaggedKey {
@@ -33,54 +33,20 @@ pub fn row_key_from_partition(table_id: TableId, partition: Option<Partition>, r
 pub fn resolve_partitions(
 	txn: &mut Transaction<'_>,
 	object: ObjectId,
-	distinct: &[(Partition, Vec<Value>)],
-	verified: &mut HashMap<Partition, Vec<Value>>,
+	distinct: &[Partition],
+	verified: &mut HashSet<Partition>,
 ) -> Result<(), ValueError> {
-	for entry in distinct {
-		resolve_partition(txn, object, entry, verified)?;
+	for partition in distinct {
+		if verified.contains(partition) {
+			continue;
+		}
+		let key = PartitionKey::new(object, partition.clone());
+		if read_registry(txn, &key)?.is_none() {
+			write_registry(txn, key)?;
+		}
+		verified.insert(partition.clone());
 	}
 	Ok(())
-}
-
-fn resolve_partition(
-	transaction: &mut Transaction<'_>,
-	object: ObjectId,
-	entry: &(Partition, Vec<Value>),
-	verified: &mut HashMap<Partition, Vec<Value>>,
-) -> Result<(), ValueError> {
-	let (partition, values) = entry;
-	match verified.get(partition) {
-		Some(known) if known != values => reject_collision(object, *partition),
-		Some(_) => Ok(()),
-		None => verify_partition(transaction, object, entry, verified),
-	}
-}
-
-fn verify_partition(
-	transaction: &mut Transaction<'_>,
-	object: ObjectId,
-	entry: &(Partition, Vec<Value>),
-	verified: &mut HashMap<Partition, Vec<Value>>,
-) -> Result<(), ValueError> {
-	let (partition, values) = entry;
-	check_or_register(transaction, object, *partition, values)?;
-	let known = values.clone();
-	verified.insert(*partition, known);
-	Ok(())
-}
-
-fn check_or_register(
-	txn: &mut Transaction<'_>,
-	object: ObjectId,
-	partition: Partition,
-	values: &[Value],
-) -> Result<(), ValueError> {
-	let key = PartitionKey::new(object, partition);
-	match read_registry(txn, &key)? {
-		Some(multi) if !registry_matches(&multi.bytes, values) => reject_collision(object, partition),
-		Some(_) => Ok(()),
-		None => write_registry(txn, key, values),
-	}
 }
 
 fn read_registry(
@@ -90,21 +56,12 @@ fn read_registry(
 	Ok(transaction.get(&[key.clone().into()])?.pop().flatten())
 }
 
-fn write_registry(transaction: &mut Transaction<'_>, key: PartitionKey, values: &[Value]) -> Result<(), ValueError> {
-	transaction.set(vec![(key.into(), registry_row(values))])
+fn write_registry(transaction: &mut Transaction<'_>, key: PartitionKey) -> Result<(), ValueError> {
+	transaction.set(vec![(key.into(), partition_exists_row())])
 }
 
-pub fn register(
-	txn: &mut Transaction<'_>,
-	object: ObjectId,
-	partition: Partition,
-	values: &[Value],
-) -> Result<(), ValueError> {
-	let key = PartitionKey::new(object, partition);
-	match read_registry(txn, &key)? {
-		Some(multi) if !registry_matches(&multi.bytes, values) => reject_collision(object, partition),
-		_ => write_registry(txn, key, values),
-	}
+pub fn register(txn: &mut Transaction<'_>, object: ObjectId, partition: Partition) -> Result<(), ValueError> {
+	write_registry(txn, PartitionKey::new(object, partition))
 }
 
 pub fn forget_empty_partitions(
@@ -115,8 +72,8 @@ pub fn forget_empty_partitions(
 	let distinct: BTreeSet<Partition> = partitions.into_iter().collect();
 	let mut emptied = Vec::new();
 	for partition in distinct {
-		let start = Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MAX)));
-		let end = Bound::Included(StoragePartitionedRowKey::new(partition, RowNumber(u64::MIN)));
+		let start = Bound::Included(StoragePartitionedRowKey::new(partition.clone(), RowNumber(u64::MAX)));
+		let end = Bound::Included(StoragePartitionedRowKey::new(partition.clone(), RowNumber(u64::MIN)));
 		let first = txn.range_partitioned_row(storage, start, end, RangeScope::All, 1)?.next().transpose()?;
 		if first.is_none() {
 			emptied.push((PartitionKey::new(ObjectId::from(storage), partition).into(), None));
@@ -126,12 +83,4 @@ pub fn forget_empty_partitions(
 		return Ok(());
 	}
 	txn.remove(emptied)
-}
-
-fn reject_collision(object: ObjectId, partition: Partition) -> Result<(), ValueError> {
-	Err(PartitionError::PartitionHashCollision {
-		object,
-		hash: partition.0,
-	}
-	.into())
 }

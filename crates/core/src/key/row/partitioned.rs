@@ -21,8 +21,12 @@ use crate::{
 		},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		partition::partition_field,
 		tag::KeyTag,
-		typed::{BoundedKey, DenseKey, direction::Desc},
+		typed::{
+			BoundedKey, DenseKey,
+			direction::{Asc, Desc},
+		},
 	},
 	metrics::heap::HeapSize,
 };
@@ -84,7 +88,7 @@ impl PartitionedRowKey {
 			Self::TAG,
 			object_fields(ObjectId::from(storage.into()))
 				.into_iter()
-				.chain([Field::UDesc(Width::U128, partition.0)])
+				.chain([partition_field(&partition)])
 				.collect::<Vec<_>>(),
 		)
 	}
@@ -98,41 +102,29 @@ impl PartitionedRowKey {
 	}
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StoragePartitionedRowKey {
-	pub partition: Desc<Partition>,
+	pub partition: Asc<Partition>,
 	pub row: Desc<RowNumber>,
 }
 
 impl StoragePartitionedRowKey {
 	pub fn new(partition: Partition, row: RowNumber) -> Self {
 		Self {
-			partition: Desc(partition),
+			partition: Asc(partition),
 			row: Desc(row),
 		}
 	}
 
-	pub fn partition(self) -> Partition {
-		self.partition.0
+	pub fn partition(&self) -> Partition {
+		self.partition.0.clone()
 	}
 
-	pub fn row(self) -> RowNumber {
+	pub fn row(&self) -> RowNumber {
 		self.row.0
 	}
 
-	pub fn partition_hi(self) -> u64 {
-		(self.partition().0 >> 64) as u64
-	}
-
-	pub fn partition_lo(self) -> u64 {
-		self.partition().0 as u64
-	}
-
-	pub fn from_halves(partition_hi: u64, partition_lo: u64, row: RowNumber) -> Self {
-		Self::new(Partition(((partition_hi as u128) << 64) | partition_lo as u128), row)
-	}
-
-	pub fn with_storage(self, storage: StorageId) -> PartitionedRowKey {
+	pub fn with_storage(&self, storage: StorageId) -> PartitionedRowKey {
 		PartitionedRowKey {
 			storage,
 			partition: self.partition(),
@@ -149,14 +141,14 @@ impl From<PartitionedRowKey> for StoragePartitionedRowKey {
 
 impl HeapSize for StoragePartitionedRowKey {
 	fn heap_size(&self) -> usize {
-		0
+		self.partition.heap_size()
 	}
 }
 
 impl BoundedKey for StoragePartitionedRowKey {
 	fn low() -> Self {
 		Self {
-			partition: <Desc<Partition> as BoundedKey>::low(),
+			partition: <Asc<Partition> as BoundedKey>::low(),
 			row: <Desc<RowNumber> as BoundedKey>::low(),
 		}
 	}
@@ -166,7 +158,7 @@ impl DenseKey for StoragePartitionedRowKey {
 	fn successor(&self) -> Option<Self> {
 		if let Some(row) = self.row.successor() {
 			return Some(Self {
-				partition: self.partition,
+				partition: self.partition.clone(),
 				row,
 			});
 		}

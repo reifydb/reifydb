@@ -1,24 +1,156 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{
+	cmp::Ordering,
+	fmt::{self, Debug, Formatter},
+	hash::{Hash, Hasher},
+	sync::Arc,
+};
+
 use postcard::to_extend;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{
+	Deserialize, Deserializer, Serialize, Serializer,
+	de::{Error, Visitor},
+};
 
 use super::Value;
-use crate::util::hash::xxh3_128;
 
-#[repr(transparent)]
-#[derive(Default, Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Partition(pub u128);
+const INLINE_CAP: usize = 23;
+
+#[derive(Clone)]
+pub enum Partition {
+	Inline {
+		len: u8,
+		buf: [u8; INLINE_CAP],
+	},
+	Shared(Arc<[u8]>),
+}
 
 impl Partition {
-	pub fn of(values: &[Value]) -> Self {
-		let mut buf: Vec<u8> = Vec::new();
-		for value in values {
-			buf = extend_hash_key(value, buf);
+	pub const EMPTY: Partition = Partition::Inline {
+		len: 0,
+		buf: [0u8; INLINE_CAP],
+	};
+
+	pub const PAST_EVERY_ENCODING: Partition = Partition::Inline {
+		len: 1,
+		buf: {
+			let mut buf = [0u8; INLINE_CAP];
+			buf[0] = 0xff;
+			buf
+		},
+	};
+
+	pub fn from_encoded(bytes: &[u8]) -> Self {
+		if bytes.len() <= INLINE_CAP {
+			let mut buf = [0u8; INLINE_CAP];
+			buf[..bytes.len()].copy_from_slice(bytes);
+			Partition::Inline {
+				len: bytes.len() as u8,
+				buf,
+			}
+		} else {
+			Partition::Shared(Arc::from(bytes))
 		}
-		Partition(xxh3_128(&buf).0)
+	}
+
+	pub fn as_bytes(&self) -> &[u8] {
+		match self {
+			Partition::Inline {
+				len,
+				buf,
+			} => &buf[..*len as usize],
+			Partition::Shared(bytes) => bytes,
+		}
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.as_bytes().is_empty()
+	}
+}
+
+impl Default for Partition {
+	fn default() -> Self {
+		Partition::EMPTY
+	}
+}
+
+impl Debug for Partition {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.write_str("Partition(")?;
+		for byte in self.as_bytes() {
+			write!(f, "{byte:02x}")?;
+		}
+		f.write_str(")")
+	}
+}
+
+impl PartialEq for Partition {
+	fn eq(&self, other: &Self) -> bool {
+		self.as_bytes() == other.as_bytes()
+	}
+}
+
+impl Eq for Partition {}
+
+impl PartialOrd for Partition {
+	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+		Some(self.cmp(other))
+	}
+}
+
+impl Ord for Partition {
+	fn cmp(&self, other: &Self) -> Ordering {
+		self.as_bytes().cmp(other.as_bytes())
+	}
+}
+
+impl Hash for Partition {
+	fn hash<H: Hasher>(&self, state: &mut H) {
+		self.as_bytes().hash(state)
+	}
+}
+
+impl AsRef<[u8]> for Partition {
+	fn as_ref(&self) -> &[u8] {
+		self.as_bytes()
+	}
+}
+
+impl Serialize for Partition {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: Serializer,
+	{
+		serializer.serialize_bytes(self.as_bytes())
+	}
+}
+
+impl<'de> Deserialize<'de> for Partition {
+	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+	where
+		D: Deserializer<'de>,
+	{
+		struct PartitionVisitor;
+
+		impl<'de> Visitor<'de> for PartitionVisitor {
+			type Value = Partition;
+
+			fn expecting(&self, f: &mut Formatter<'_>) -> fmt::Result {
+				f.write_str("the encoded bytes of a partition")
+			}
+
+			fn visit_bytes<E: Error>(self, bytes: &[u8]) -> Result<Partition, E> {
+				Ok(Partition::from_encoded(bytes))
+			}
+
+			fn visit_byte_buf<E: Error>(self, bytes: Vec<u8>) -> Result<Partition, E> {
+				Ok(Partition::from_encoded(&bytes))
+			}
+		}
+
+		deserializer.deserialize_bytes(PartitionVisitor)
 	}
 }
 
@@ -80,12 +212,6 @@ pub enum ScanPartitions {
 	One(Partition),
 	Many(Vec<Partition>),
 	Nothing,
-}
-
-impl From<u128> for Partition {
-	fn from(value: u128) -> Self {
-		Partition(value)
-	}
 }
 
 #[cfg(test)]

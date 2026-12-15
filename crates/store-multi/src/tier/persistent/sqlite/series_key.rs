@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::key::series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey};
+use reifydb_value::value::partition::Partition;
 
 use super::schema::{row_from_sql, row_to_sql};
 
@@ -14,10 +15,9 @@ pub(crate) struct SeriesKeyColumns {
 	pub(crate) sequence: i64,
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct PartitionedSeriesKeyColumns {
-	pub(crate) partition_hi: i64,
-	pub(crate) partition_lo: i64,
+	pub(crate) partition: Vec<u8>,
 	pub(crate) variant_tag: i64,
 	pub(crate) key: i64,
 	pub(crate) sequence: i64,
@@ -56,8 +56,7 @@ impl SqliteColumns for StoragePartitionedSeriesKey {
 
 	fn to_sql_columns(self) -> PartitionedSeriesKeyColumns {
 		PartitionedSeriesKeyColumns {
-			partition_hi: row_to_sql(self.partition_hi()),
-			partition_lo: row_to_sql(self.partition_lo()),
+			partition: self.partition().as_bytes().to_vec(),
 			variant_tag: series_variant_tag_to_sql(self.variant_tag()),
 			key: row_to_sql(self.key()),
 			sequence: row_to_sql(self.sequence()),
@@ -65,9 +64,8 @@ impl SqliteColumns for StoragePartitionedSeriesKey {
 	}
 
 	fn from_sql_columns(columns: PartitionedSeriesKeyColumns) -> Self {
-		Self::from_halves(
-			row_from_sql(columns.partition_hi),
-			row_from_sql(columns.partition_lo),
+		Self::new(
+			Partition::from_encoded(&columns.partition),
 			series_variant_tag_from_sql(columns.variant_tag),
 			row_from_sql(columns.key),
 			row_from_sql(columns.sequence),

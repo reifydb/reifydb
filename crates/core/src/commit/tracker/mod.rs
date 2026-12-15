@@ -27,11 +27,11 @@ impl Tracked {
 		match self.writes.get(&partition).copied() {
 			Some(held) if held >= version => return,
 			Some(held) => {
-				self.order.remove(&(held, partition));
+				self.order.remove(&(held, partition.clone()));
 			}
 			None => {}
 		}
-		self.writes.insert(partition, version);
+		self.writes.insert(partition.clone(), version);
 		self.order.insert((version, partition));
 		while self.writes.len() > entries {
 			let Some((oldest, evicted)) = self.order.pop_first() else {
@@ -108,7 +108,7 @@ impl WriteTracker {
 		let entries = self.shared.entries;
 		for delta in deltas {
 			let (storage, partition) = match delta.key() {
-				TaggedKey::PartitionedRow(key) => (key.storage, Some(key.partition)),
+				TaggedKey::PartitionedRow(key) => (key.storage, Some(key.partition.clone())),
 				TaggedKey::Row(key) => (key.storage, None),
 				TaggedKey::SeriesRow(key) => (key.storage, None),
 				TaggedKey::PartitionedSeriesRow(key) => (key.storage, None),
@@ -157,7 +157,7 @@ impl TrackerLease {
 		let tracked = inner.storages.get(&self.storage).unwrap_or_else(|| {
 			panic!("a held lease on storage {:?} must keep its registration", self.storage)
 		});
-		partitions.iter().map(|partition| tracked.last_write(*partition)).collect()
+		partitions.iter().map(|partition| tracked.last_write(partition.clone())).collect()
 	}
 }
 

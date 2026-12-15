@@ -464,7 +464,7 @@ fn test_an_ack_is_rejected_outside_a_command_transaction() {
 	// a committing transaction produces.
 	let t = engine_with_queue(ONE_PARTITION);
 
-	let err = t.query_err(r#"CALL queue::ack("qt1:1:0:1:1:w1")"#);
+	let err = t.query_err(r#"CALL queue::ack("qt1:1::1:1:w1")"#);
 
 	assert!(err.contains("must run in a command transaction"), "{err}");
 }

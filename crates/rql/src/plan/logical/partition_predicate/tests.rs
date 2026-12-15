@@ -14,6 +14,7 @@ use reifydb_core::{
 		},
 		identifier::{ColumnIdentifier, ColumnObject},
 	},
+	partition::partition_of_exact_values,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -112,7 +113,7 @@ fn prunes_utf8() {
 	let condition = eq(column_ref("region"), text("east"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["region"])),
-		Some(Partition::of(&[Value::Utf8("east".to_string())]))
+		Some(partition_of_exact_values(&[Value::Utf8("east".to_string())]).unwrap())
 	);
 }
 
@@ -122,7 +123,7 @@ fn prunes_utf8_with_reversed_operands() {
 	let condition = eq(text("east"), column_ref("region"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["region"])),
-		Some(Partition::of(&[Value::Utf8("east".to_string())]))
+		Some(partition_of_exact_values(&[Value::Utf8("east".to_string())]).unwrap())
 	);
 }
 
@@ -130,10 +131,13 @@ fn prunes_utf8_with_reversed_operands() {
 fn prunes_int32_as_declared_type_not_smallest_fitting() {
 	let columns = vec![col("tenant", ValueType::Int32)];
 	let condition = eq(column_ref("tenant"), number("1"));
-	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(1)])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["tenant"])),
+		Some(partition_of_exact_values(&[Value::Int32(1)]).unwrap())
+	);
 	assert_ne!(
 		extract_partition(&condition, &columns, &by(&["tenant"])),
-		Some(Partition::of(&[Value::Int8(1)])),
+		Some(partition_of_exact_values(&[Value::Int8(1)]).unwrap()),
 		"an Int8 hash would point at a partition the writer never wrote"
 	);
 }
@@ -144,7 +148,7 @@ fn prunes_int64() {
 	let condition = eq(column_ref("tenant"), number("9000000000"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["tenant"])),
-		Some(Partition::of(&[Value::Int64(9_000_000_000)]))
+		Some(partition_of_exact_values(&[Value::Int64(9_000_000_000)]).unwrap())
 	);
 }
 
@@ -155,14 +159,20 @@ fn prunes_optional_int32_as_its_bare_type() {
 	tenant.constraint = TypeConstraint::optional_of(ValueType::Int32);
 	let columns = vec![tenant];
 	let condition = eq(column_ref("tenant"), number("5"));
-	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(5)])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["tenant"])),
+		Some(partition_of_exact_values(&[Value::Int32(5)]).unwrap())
+	);
 }
 
 #[test]
 fn prunes_uint64() {
 	let columns = vec![col("tenant", ValueType::Uint64)];
 	let condition = eq(column_ref("tenant"), number("7"));
-	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Uint64(7)])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["tenant"])),
+		Some(partition_of_exact_values(&[Value::Uint64(7)]).unwrap())
+	);
 }
 
 #[test]
@@ -171,7 +181,7 @@ fn prunes_boolean() {
 	let condition = eq(column_ref("active"), bool("true"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["active"])),
-		Some(Partition::of(&[Value::Bool(true)]))
+		Some(partition_of_exact_values(&[Value::Bool(true)]).unwrap())
 	);
 }
 
@@ -180,7 +190,10 @@ fn prunes_date_via_cast() {
 	let columns = vec![col("d", ValueType::Date)];
 	let condition = eq(column_ref("d"), cast(text("2024-06-20"), ValueType::Date));
 	let expected = Value::Date(parse_date(Fragment::internal("2024-06-20")).unwrap());
-	assert_eq!(extract_partition(&condition, &columns, &by(&["d"])), Some(Partition::of(&[expected])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["d"])),
+		Some(partition_of_exact_values(&[expected]).unwrap())
+	);
 }
 
 #[test]
@@ -189,7 +202,10 @@ fn prunes_datetime_via_cast() {
 	let literal = "2024-06-20T10:00:00Z";
 	let condition = eq(column_ref("ts"), cast(text(literal), ValueType::DateTime));
 	let expected = Value::DateTime(parse_datetime(Fragment::internal(literal)).unwrap());
-	assert_eq!(extract_partition(&condition, &columns, &by(&["ts"])), Some(Partition::of(&[expected])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["ts"])),
+		Some(partition_of_exact_values(&[expected]).unwrap())
+	);
 }
 
 #[test]
@@ -198,16 +214,19 @@ fn prunes_uuid4_via_cast() {
 	let literal = "6ba7b810-9dad-41d1-80b4-00c04fd430c8";
 	let condition = eq(column_ref("u"), cast(text(literal), ValueType::Uuid4));
 	let expected = Value::Uuid4(parse_uuid4(Fragment::internal(literal)).unwrap());
-	assert_eq!(extract_partition(&condition, &columns, &by(&["u"])), Some(Partition::of(&[expected])));
+	assert_eq!(
+		extract_partition(&condition, &columns, &by(&["u"])),
+		Some(partition_of_exact_values(&[expected]).unwrap())
+	);
 }
 
 #[test]
 fn prunes_multi_column_in_partition_by_order() {
 	let columns = vec![col("region", ValueType::Utf8), col("tenant", ValueType::Int32)];
-	let expected = Partition::of(&[Value::Utf8("east".to_string()), Value::Int32(1)]);
+	let expected = partition_of_exact_values(&[Value::Utf8("east".to_string()), Value::Int32(1)]).unwrap();
 
 	let forward = and(eq(column_ref("region"), text("east")), eq(column_ref("tenant"), number("1")));
-	assert_eq!(extract_partition(&forward, &columns, &by(&["region", "tenant"])), Some(expected));
+	assert_eq!(extract_partition(&forward, &columns, &by(&["region", "tenant"])), Some(expected.clone()));
 
 	let reversed = and(eq(column_ref("tenant"), number("1")), eq(column_ref("region"), text("east")));
 	assert_eq!(extract_partition(&reversed, &columns, &by(&["region", "tenant"])), Some(expected));

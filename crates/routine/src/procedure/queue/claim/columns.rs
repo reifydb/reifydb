@@ -79,7 +79,7 @@ pub(crate) fn claimed_columns(
 	for (lease, stored) in leases.iter().zip(rows) {
 		tokens.push(ClaimToken {
 			queue: queue.id,
-			partition: lease.partition,
+			partition: lease.partition.clone(),
 			row: lease.row,
 			attempt: lease.attempt,
 			worker: worker.to_string(),

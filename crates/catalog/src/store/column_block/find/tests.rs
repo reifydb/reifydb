@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	column_block::ColumnBlockSource,
-	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
+use reifydb_core::{
+	interface::catalog::{
+		column_block::ColumnBlockSource,
+		id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
+	},
+	partition::partition_of_exact_values,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -79,7 +82,7 @@ fn test_find_column_block_not_exists() {
 #[test]
 fn test_unpartitioned_lookup_does_not_match_a_partitioned_bucket() {
 	let mut txn = create_test_admin_transaction();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(202, 1000, us, "us")).unwrap();
 
 	let result = CatalogStore::list_column_blocks_for_series_partition(
@@ -94,9 +97,10 @@ fn test_unpartitioned_lookup_does_not_match_a_partitioned_bucket() {
 #[test]
 fn test_partition_and_partition_values_and_stats_survive_a_round_trip() {
 	let mut txn = create_test_admin_transaction();
-	let us = Partition::of(&[Value::Utf8("us".to_string())]);
+	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	let created =
-		CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(202, 1000, us, "us")).unwrap();
+		CatalogStore::create_column_block(&mut txn, partitioned_series_to_create(202, 1000, us.clone(), "us"))
+			.unwrap();
 
 	let found = CatalogStore::find_column_block(&mut Transaction::Admin(&mut txn), created.id)
 		.unwrap()

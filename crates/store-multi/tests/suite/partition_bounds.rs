@@ -55,11 +55,14 @@ fn storage() -> StorageId {
 }
 
 fn key(partition: u128, row: u64) -> EncodedKey {
-	PartitionedRowKey::encoded(storage(), Partition(partition), RowNumber(row))
+	PartitionedRowKey::encoded(storage(), Partition::from_encoded(&partition.to_be_bytes()), RowNumber(row))
 }
 
 fn prefix(partition: u128) -> EncodedKey {
-	match PartitionedRowKey::partition_range(storage(), Partition(partition)).encode().start {
+	match PartitionedRowKey::partition_range(storage(), Partition::from_encoded(&partition.to_be_bytes()))
+		.encode()
+		.start
+	{
 		Bound::Included(key) | Bound::Excluded(key) => key,
 		Bound::Unbounded => panic!("a partition range has no start bound"),
 	}
@@ -91,7 +94,7 @@ fn flushed_store(partitions: u128, rows: u64) -> (StandardMultiStore, SqliteTemp
 			deltas.push(Delta::Set {
 				key: TaggedKey::from(PartitionedRowKey::new(
 					storage(),
-					Partition(partition),
+					Partition::from_encoded(&partition.to_be_bytes()),
 					RowNumber(row),
 				)),
 				bytes: EncodedBytes(CowVec::new(vec![1])),

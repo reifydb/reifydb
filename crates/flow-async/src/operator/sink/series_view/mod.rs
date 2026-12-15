@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -19,7 +19,7 @@ use reifydb_core::{
 		flow::OperatorCapability,
 		resolved::view::ResolvedView,
 	},
-	partition::partition_col_indices,
+	partition::{partition_col_indices, partition_types},
 	row::row_shape_from_columns,
 };
 use reifydb_flow::{
@@ -40,7 +40,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn},
+	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn, value_type::ValueType},
 };
 use tracing::instrument;
 
@@ -54,7 +54,8 @@ pub struct SinkSeriesViewOperator {
 	storage: StorageId,
 	key: SeriesKey,
 	partition_indices: Vec<usize>,
-	verified_partitions: HashMap<Partition, Vec<Value>>,
+	partition_types: Vec<ValueType>,
+	verified_partitions: HashSet<Partition>,
 	row_ttl: Option<RowTtl>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -69,6 +70,7 @@ impl SinkSeriesViewOperator {
 		runtime_context: RuntimeContext,
 	) -> Self {
 		let partition_indices = partition_col_indices(view.def().columns(), &partition_by);
+		let partition_types = partition_types(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
 		let shape = row_shape_from_columns(RowFamily::Series, view.def().columns());
 		Self {
@@ -78,7 +80,8 @@ impl SinkSeriesViewOperator {
 			storage,
 			key,
 			partition_indices,
-			verified_partitions: HashMap::new(),
+			partition_types,
+			verified_partitions: HashSet::new(),
 			row_ttl: None,
 			runtime_context,
 			input_layout: None,
@@ -168,7 +171,7 @@ impl SinkSeriesViewOperator {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(&self.partition_indices, source);
+		let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
 		resolve_partitions_flow(txn, object_id.into(), &partitions.distinct, &mut self.verified_partitions)?;
 		Ok(Some(partitions.rows))
 	}
@@ -290,8 +293,8 @@ impl SinkSeriesViewOperator {
 		let series_keys = self.checked_series_keys(&series_keys)?;
 		let partitions = self.resolved_partitions(txn, object_id, source)?;
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
-			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
-			let key = self.row_address(partition, series_keys[row_idx], row_number.0).encoded();
+			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
+			let key = self.row_address(partition.clone(), series_keys[row_idx], row_number.0).encoded();
 			if self.row_ttl.is_some() {
 				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
 			}
@@ -357,8 +360,8 @@ impl SinkSeriesViewOperator {
 		let pre_series_keys = self.checked_series_keys(&pre_series_keys)?;
 		let post_series_keys = self.checked_series_keys(&post_series_keys)?;
 		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(&self.partition_indices, source_pre);
-			let post = partition_rows(&self.partition_indices, source_post);
+			let pre = partition_rows(&self.partition_indices, &self.partition_types, source_pre)?;
+			let post = partition_rows(&self.partition_indices, &self.partition_types, source_post)?;
 			resolve_partitions_flow(txn, object_id.into(), &post.distinct, &mut self.verified_partitions)?;
 			Some((pre.rows, post.rows))
 		} else {
@@ -372,7 +375,7 @@ impl SinkSeriesViewOperator {
 			let post_series_key = post_series_keys[row_idx];
 
 			let (pre_partition, post_partition) = match &partitions {
-				Some((pre, post)) => (Some(pre[row_idx]), Some(post[row_idx])),
+				Some((pre, post)) => (Some(pre[row_idx].clone()), Some(post[row_idx].clone())),
 				None => (None, None),
 			};
 			let pre_key = self.row_address(pre_partition, pre_series_key, pre_row_number.0).encoded();
@@ -398,7 +401,7 @@ impl SinkSeriesViewOperator {
 		if self.row_ttl.is_some() {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
-				let partition = post_partitions.map(|rows| rows[row_idx]);
+				let partition = post_partitions.map(|rows| rows[row_idx].clone());
 				let previous = (present[row_idx] && pre_keys[row_idx] == *post_key)
 					.then(|| rows_pre.datetime(row_idx, SystemColumn::Time))
 					.flatten();
@@ -449,13 +452,13 @@ impl SinkSeriesViewOperator {
 		let row_numbers = rows.row_numbers()?;
 		let series_keys = self.series_keys(view, layout, &rows);
 		let partitions = if self.is_partitioned() {
-			Some(partition_rows(&self.partition_indices, source).rows)
+			Some(partition_rows(&self.partition_indices, &self.partition_types, source)?.rows)
 		} else {
 			None
 		};
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
 			let series_key = self.series_key_at(&series_keys, row_idx)?;
-			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
+			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
 			let key = self.row_address(partition, series_key, row_number.0).encoded();
 			keys.push(key);
 		}

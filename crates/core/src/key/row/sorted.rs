@@ -21,15 +21,16 @@ use crate::{
 		},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		partition::partition_field,
 		sort_run::SortRun,
 		tag::KeyTag,
 		typed::direction::{Asc, Desc},
 	},
 };
 
-const SORT_RUN_MARKER: u8 = 0x00;
-const SORT_RUN_ZERO: u8 = 0xff;
-const SORT_RUN_END: u8 = 0x00;
+pub(crate) const SORT_RUN_MARKER: u8 = 0x00;
+pub(crate) const SORT_RUN_ZERO: u8 = 0xff;
+pub(crate) const SORT_RUN_END: u8 = 0x00;
 
 #[derive(Debug, Clone, PartialEq, KeyCodec, Eq, Hash)]
 #[key(tag = SortedViewRow)]
@@ -122,6 +123,10 @@ fn extend_sort_run(serializer: &mut KeySerializer, run: &SortRun) {
 }
 
 fn read_sort_run(de: &mut KeyDeserializer) -> Option<SortRun> {
+	read_sort_run_bytes(de).map(SortRun::new)
+}
+
+pub(crate) fn read_sort_run_bytes(de: &mut KeyDeserializer) -> Option<Vec<u8>> {
 	let mut run: Vec<u8> = Vec::new();
 	loop {
 		let byte = de.read_raw(1).ok()?[0];
@@ -130,7 +135,7 @@ fn read_sort_run(de: &mut KeyDeserializer) -> Option<SortRun> {
 			continue;
 		}
 		match de.read_raw(1).ok()?[0] {
-			SORT_RUN_END => return Some(SortRun::new(run)),
+			SORT_RUN_END => return Some(run),
 			SORT_RUN_ZERO => run.push(0x00),
 			_ => return None,
 		}
@@ -171,7 +176,7 @@ impl Ord for PartitionedSortedViewRowKey {
 	fn cmp(&self, other: &Self) -> Ordering {
 		storage_order(self.storage)
 			.cmp(&storage_order(other.storage))
-			.then_with(|| Desc(self.partition).cmp(&Desc(other.partition)))
+			.then_with(|| self.partition.cmp(&other.partition))
 			.then_with(|| self.run.cmp(&other.run))
 			.then_with(|| self.row.cmp(&other.row))
 	}
@@ -221,7 +226,7 @@ impl PartitionedSortedViewRowKey {
 			Self::TAG,
 			object_fields(ObjectId::from(storage.into()))
 				.into_iter()
-				.chain([Field::UDesc(Width::U128, partition.0)])
+				.chain([partition_field(&partition)])
 				.collect::<Vec<_>>(),
 		)
 	}

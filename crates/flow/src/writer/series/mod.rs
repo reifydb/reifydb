@@ -21,7 +21,7 @@ use crate::{
 	writer::Written,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeriesRowAddress {
 	pub storage: StorageId,
 	pub partition: Option<Partition>,

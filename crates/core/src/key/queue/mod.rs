@@ -3,14 +3,18 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_macro::KeyCodec;
-use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
+use reifydb_value::{
+	util::hash::xxh3_64,
+	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+};
 
 use super::KeyTag;
 use crate::{
 	interface::catalog::id::buffer::QueueId,
 	key::{
 		any::field::{ByteEncoding, Field, KeyFields, Width},
-		bound::TaggedKeyBoundRange,
+		bound::{TaggedKeyBound, TaggedKeyBoundRange},
+		partition::partition_field,
 	},
 };
 
@@ -101,6 +105,7 @@ impl QueueDeduplicationKey {
 #[key(tag = QueuePartition)]
 pub struct QueuePartitionKey {
 	pub queue: QueueId,
+	pub spread: u64,
 	pub partition: Partition,
 }
 
@@ -108,16 +113,20 @@ impl QueuePartitionKey {
 	pub fn new(queue: impl Into<QueueId>, partition: Partition) -> Self {
 		Self {
 			queue: queue.into(),
+			spread: xxh3_64(partition.as_bytes()).0,
 			partition,
 		}
 	}
 
 	pub fn encoded(queue: impl Into<QueueId>, partition: Partition) -> EncodedKey {
-		Self {
-			queue: queue.into(),
-			partition,
-		}
-		.encode()
+		Self::new(queue, partition).encode()
+	}
+
+	pub fn spread_start(queue: QueueId, spread: u64) -> TaggedKeyBound {
+		TaggedKeyBound::prefix(
+			Self::TAG,
+			[Field::UDesc(Width::U64, queue.0 as u128), Field::UDesc(Width::U64, spread as u128)],
+		)
 	}
 
 	pub fn queue_scan(queue: QueueId) -> TaggedKeyBoundRange {
@@ -158,7 +167,7 @@ impl QueueItemStateKey {
 	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), Field::UDesc(Width::U128, partition.0)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
 		)
 	}
 
@@ -202,7 +211,7 @@ impl QueueDueKey {
 	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), Field::UDesc(Width::U128, partition.0)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
 		)
 	}
 
@@ -254,7 +263,7 @@ impl QueueKeyActiveKey {
 			Self::TAG,
 			[
 				Field::UDesc(Width::U64, queue.0 as u128),
-				Field::UDesc(Width::U128, partition.0),
+				partition_field(&partition),
 				Field::UDesc(Width::U64, key_hash as u128),
 			],
 		)
@@ -263,7 +272,7 @@ impl QueueKeyActiveKey {
 	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), Field::UDesc(Width::U128, partition.0)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
 		)
 	}
 

@@ -13,11 +13,12 @@ use crate::{
 		row::sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		sort_run::SortRun,
 	},
+	partition::partition_of_exact_values,
 };
 
 #[allow(clippy::disallowed_methods)]
 fn part(v: &str) -> Partition {
-	Partition::of(&[Value::Utf8(v.to_string())])
+	partition_of_exact_values(&[Value::Utf8(v.to_string())]).unwrap()
 }
 
 fn sorted_view(storage: StorageId, sort: &[u8], row: RowNumber) -> EncodedKey {
@@ -395,44 +396,46 @@ fn test_partitioned_row_ident_roundtrip() {
 }
 
 #[test]
-fn test_partitioned_row_ident_halves_split_correctly() {
-	let partition = Partition(0x1122334455667788_99AABBCCDDEEFF00);
-	let ident = StoragePartitionedRowKey::new(partition, RowNumber(1));
+fn test_partitioned_row_ident_keeps_every_partition_byte() {
+	// the long partition must cross the inline size, otherwise only the short form is covered
+	let short = Partition::from_encoded(&u128::to_be_bytes(0x1122334455667788_99AABBCCDDEEFF00));
+	let long = Partition::from_encoded(&(0..=40u8).collect::<Vec<u8>>());
+	for partition in [short, long] {
+		let ident = StoragePartitionedRowKey::new(partition.clone(), RowNumber(1));
+		assert_eq!(ident.partition(), partition);
 
-	assert_eq!(ident.partition_hi(), 0x1122334455667788);
-	assert_eq!(ident.partition_lo(), 0x99AABBCCDDEEFF00);
-	assert_eq!(ident.partition(), partition);
-	assert_eq!(
-		StoragePartitionedRowKey::from_halves(ident.partition_hi(), ident.partition_lo(), RowNumber(1)),
-		ident
-	);
+		let storage = StorageId::Table(TableId(7));
+		let decoded = PartitionedRowKey::decode(&ident.with_storage(storage).encode()).unwrap();
+		assert_eq!(decoded.partition, partition, "the partition must survive the encoded key byte for byte");
+		assert_eq!(StoragePartitionedRowKey::from(decoded), ident);
+	}
 }
 
 #[test]
 fn test_partitioned_row_ident_ordering_matches_field_order() {
-	let lower_partition = StoragePartitionedRowKey::new(Partition(1), RowNumber(999));
-	let higher_partition = StoragePartitionedRowKey::new(Partition(2), RowNumber(1));
-	let same_partition_lower_row = StoragePartitionedRowKey::new(Partition(2), RowNumber(1));
-	let same_partition_higher_row = StoragePartitionedRowKey::new(Partition(2), RowNumber(2));
+	let lower_partition = StoragePartitionedRowKey::new(Partition::from_encoded(&[1]), RowNumber(999));
+	let higher_partition = StoragePartitionedRowKey::new(Partition::from_encoded(&[2]), RowNumber(1));
+	let same_partition_lower_row = StoragePartitionedRowKey::new(Partition::from_encoded(&[2]), RowNumber(1));
+	let same_partition_higher_row = StoragePartitionedRowKey::new(Partition::from_encoded(&[2]), RowNumber(2));
 
-	assert!(higher_partition < lower_partition);
+	assert!(lower_partition < higher_partition);
 	assert!(same_partition_higher_row < same_partition_lower_row);
 }
 
 #[test]
 fn test_partitioned_row_ident_successor_carries_into_the_partition() {
-	let last_row = StoragePartitionedRowKey::new(Partition(5), RowNumber(0));
+	let last_row = StoragePartitionedRowKey::new(Partition::from_encoded(&[5]), RowNumber(0));
 	let next = last_row.successor().unwrap();
 
-	assert_eq!(next, StoragePartitionedRowKey::new(Partition(4), RowNumber(u64::MAX)));
+	assert_eq!(next, StoragePartitionedRowKey::new(Partition::from_encoded(&[5, 0]), RowNumber(u64::MAX)));
 	assert!(next > last_row);
 }
 
 #[test]
-fn test_partitioned_row_ident_low_is_the_greatest_partition_and_row() {
+fn test_partitioned_row_ident_low_is_the_empty_partition_and_the_greatest_row() {
 	assert_eq!(
 		<StoragePartitionedRowKey as BoundedKey>::low(),
-		StoragePartitionedRowKey::new(Partition(u128::MAX), RowNumber(u64::MAX))
+		StoragePartitionedRowKey::new(Partition::EMPTY, RowNumber(u64::MAX))
 	);
 }
 
@@ -484,7 +487,7 @@ fn test_an_empty_run_round_trips() {
 fn test_a_partitioned_run_round_trips() {
 	let key = PartitionedSortedViewRowKey::new(
 		StorageId::view(3),
-		Partition(0x1122334455667788_99AABBCCDDEEFF00),
+		Partition::from_encoded(&u128::to_be_bytes(0x1122334455667788_99AABBCCDDEEFF00)),
 		run(&[0x00, 0x00, 0x01]),
 		RowNumber(7),
 	);
@@ -493,8 +496,12 @@ fn test_a_partitioned_run_round_trips() {
 
 #[test]
 fn test_decode_refuses_the_other_kind_and_trailing_bytes() {
-	let partitioned =
-		PartitionedSortedViewRowKey::encoded(StorageId::view(3), Partition(1), run(&[0x10]), RowNumber(1));
+	let partitioned = PartitionedSortedViewRowKey::encoded(
+		StorageId::view(3),
+		Partition::from_encoded(&[1]),
+		run(&[0x10]),
+		RowNumber(1),
+	);
 	assert_eq!(SortedViewRowKey::decode(&partitioned), None);
 
 	let mut longer = SortedViewRowKey::encoded(StorageId::view(3), run(&[0x10]), RowNumber(1)).to_vec();
@@ -525,11 +532,36 @@ fn test_ord_matches_the_encoded_byte_order() {
 #[test]
 fn test_partitioned_ord_matches_the_encoded_byte_order() {
 	let mut keys = [
-		PartitionedSortedViewRowKey::new(StorageId::view(3), Partition(1), run(&[0x10]), RowNumber(1)),
-		PartitionedSortedViewRowKey::new(StorageId::view(3), Partition(2), run(&[0x10]), RowNumber(1)),
-		PartitionedSortedViewRowKey::new(StorageId::view(3), Partition(2), run(&[0x00]), RowNumber(1)),
-		PartitionedSortedViewRowKey::new(StorageId::view(3), Partition(2), run(&[0x10]), RowNumber(0)),
-		PartitionedSortedViewRowKey::new(StorageId::view(4), Partition(2), run(&[0x10]), RowNumber(0)),
+		PartitionedSortedViewRowKey::new(
+			StorageId::view(3),
+			Partition::from_encoded(&[1]),
+			run(&[0x10]),
+			RowNumber(1),
+		),
+		PartitionedSortedViewRowKey::new(
+			StorageId::view(3),
+			Partition::from_encoded(&[2]),
+			run(&[0x10]),
+			RowNumber(1),
+		),
+		PartitionedSortedViewRowKey::new(
+			StorageId::view(3),
+			Partition::from_encoded(&[2]),
+			run(&[0x00]),
+			RowNumber(1),
+		),
+		PartitionedSortedViewRowKey::new(
+			StorageId::view(3),
+			Partition::from_encoded(&[2]),
+			run(&[0x10]),
+			RowNumber(0),
+		),
+		PartitionedSortedViewRowKey::new(
+			StorageId::view(4),
+			Partition::from_encoded(&[2]),
+			run(&[0x10]),
+			RowNumber(0),
+		),
 	];
 	keys.sort();
 
@@ -555,7 +587,12 @@ fn test_the_helpers_still_read_the_new_layout() {
 	assert_eq!(SortedViewRowKey::storage_of(&key), Some(storage));
 	assert_eq!(SortedViewRowKey::row_of(&key), Some(RowNumber(9)));
 
-	let partitioned = PartitionedSortedViewRowKey::encoded(storage, Partition(5), run(&[0x00, 0xAA]), RowNumber(9));
+	let partitioned = PartitionedSortedViewRowKey::encoded(
+		storage,
+		Partition::from_encoded(&[5]),
+		run(&[0x00, 0xAA]),
+		RowNumber(9),
+	);
 	assert_eq!(PartitionedSortedViewRowKey::storage_of(&partitioned), Some(storage));
 	assert_eq!(PartitionedSortedViewRowKey::row_of(&partitioned), Some(RowNumber(9)));
 	assert_eq!(SortedViewRowKey::row_of(&partitioned), None);

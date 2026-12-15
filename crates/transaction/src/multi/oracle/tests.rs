@@ -961,9 +961,9 @@ fn one_set(name: &str) -> CowVec<Delta> {
 fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of_that_partition() {
 	let oracle = create_test_oracle(1);
 	let storage = StorageId::table(TableId(1));
-	let partition = Partition(7);
+	let partition = Partition::from_encoded(&[7]);
 
-	oracle.advance_unchecked(one_set("row"), None, partition_writer(storage, partition))
+	oracle.advance_unchecked(one_set("row"), None, partition_writer(storage, partition.clone()))
 		.expect("the unchecked commit lands");
 
 	let mut reader = ConflictManager::new();
@@ -977,7 +977,7 @@ fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of
 	);
 
 	let mut elsewhere = ConflictManager::new();
-	elsewhere.mark_member_read(storage, Partition(8));
+	elsewhere.mark_member_read(storage, Partition::from_encoded(&[8]));
 	elsewhere.mark_write(&create_test_key("other"));
 	let (result, _) = oracle.new_commit(CommitVersion(1), elsewhere, no_deltas(), None).unwrap();
 	assert!(
@@ -1006,7 +1006,11 @@ fn unchecked_partition_commits_evict_the_windows_no_reader_can_still_need() {
 
 	for round in 0..(PINNED_WINDOW_SIZE * 4) {
 		let (result, _) = oracle
-			.advance_unchecked(one_set("row"), None, partition_writer(storage, Partition(round as u128)))
+			.advance_unchecked(
+				one_set("row"),
+				None,
+				partition_writer(storage, Partition::from_encoded(&u128::to_be_bytes(round as u128))),
+			)
 			.expect("the unchecked commit lands");
 		let CreateCommitResult::Success {
 			version,

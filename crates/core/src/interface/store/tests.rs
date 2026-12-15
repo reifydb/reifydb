@@ -28,10 +28,11 @@ use crate::{
 			},
 		},
 	},
+	partition::partition_of_exact_values,
 };
 
 fn part(v: &str) -> Partition {
-	Partition::of(&[Value::Utf8(v.to_string())])
+	partition_of_exact_values(&[Value::Utf8(v.to_string())]).unwrap()
 }
 
 #[test]
@@ -89,7 +90,7 @@ fn a_series_key_carries_its_own_identity_on_a_series_and_on_a_view() {
 
 	let partitioned = StoragePartitionedSeriesKey::new(part("us"), None, 5, 1);
 	for (storage, expected) in [
-		(StorageId::series(7), StorageKey::PartitionedSeries(partitioned)),
+		(StorageId::series(7), StorageKey::PartitionedSeries(partitioned.clone())),
 		(StorageId::view(7), StorageKey::PartitionedSeriesView(partitioned)),
 	] {
 		let partitioned = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 5, 1);
@@ -287,9 +288,9 @@ fn classify_key_row_is_still_source() {
 fn classify_range_all_partition_forms_are_partitioned_source_for_table_and_view() {
 	for storage in [StorageId::Table(TableId(9)), StorageId::view(9)] {
 		let p = part("us");
-		let last = TaggedKey::from(PartitionedRowKey::new(storage, p, RowNumber(5)));
+		let last = TaggedKey::from(PartitionedRowKey::new(storage, p.clone(), RowNumber(5)));
 		assert_eq!(
-			classify_range(&PartitionedRowKey::partition_range(storage, p).encode()),
+			classify_range(&PartitionedRowKey::partition_range(storage, p.clone()).encode()),
 			Some(EntryKind::PartitionedSource(storage, EntryLayout::Row))
 		);
 		assert_eq!(
@@ -337,7 +338,7 @@ fn classify_key_and_classify_range_agree_for_the_series_kinds() {
 
 		let partitioned = PartitionedSeriesRowKey::encoded(
 			storage,
-			Partition::of(&[Value::Utf8("us".to_string())]),
+			partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap(),
 			None,
 			5,
 			1,

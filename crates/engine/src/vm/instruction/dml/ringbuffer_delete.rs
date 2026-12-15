@@ -188,7 +188,7 @@ fn collect_rows_for_ringbuffer_delete(
 	}
 	for row in &rows {
 		let row = (address.partition(row)?, address.row_number(row)?);
-		if seen.insert(row) {
+		if seen.insert(row.clone()) {
 			rows_to_delete.push(row);
 		}
 	}
@@ -208,7 +208,7 @@ fn delete_ringbuffer_rows(
 	let mut grouped: Vec<(Option<Partition>, Vec<RowNumber>)> = Vec::new();
 	let mut group_index: HashMap<Option<Partition>, usize> = HashMap::new();
 	for (partition, row) in rows_filter {
-		let index = *group_index.entry(partition).or_insert_with(|| {
+		let index = *group_index.entry(partition.clone()).or_insert_with(|| {
 			grouped.push((partition, Vec::new()));
 			grouped.len() - 1
 		});

@@ -81,7 +81,7 @@ impl EntryKind {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum StorageKey {
 	Table(StorageRowKey),
 	RingBuffer(StorageRowKey),
@@ -223,7 +223,7 @@ pub fn storage_key_of(key: &TaggedKey) -> (EntryKind, Option<StorageKey>) {
 			EntryLayout::Row,
 			partitioned_row_storage_key(
 				partitioned_key.storage,
-				StoragePartitionedRowKey::new(partitioned_key.partition, partitioned_key.row),
+				StoragePartitionedRowKey::new(partitioned_key.partition.clone(), partitioned_key.row),
 			),
 		),
 		TaggedKey::PartitionedSeriesRow(partitioned_key) => partitioned_source_entry(

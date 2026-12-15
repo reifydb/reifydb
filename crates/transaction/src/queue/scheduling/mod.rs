@@ -74,11 +74,12 @@ pub fn admit_ready_items(
 		return Ok(0);
 	}
 
-	let lock_key = QueuePartitionKey::new(queue, partition);
-	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
+	let lock_key = QueuePartitionKey::new(queue, partition.clone());
+	let mut tx =
+		single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition.clone()))?;
 
 	let mut keys: Vec<_> =
-		items.iter().map(|item| QueueItemStateKey::new(queue, partition, item.row).into()).collect();
+		items.iter().map(|item| QueueItemStateKey::new(queue, partition.clone(), item.row).into()).collect();
 	keys.push(lock_key.clone().into());
 	tx.get::<TaggedKey>(&keys)?;
 
@@ -86,7 +87,7 @@ pub fn admit_ready_items(
 	let mut admitted = 0u64;
 	let mut blocked_delta = 0i64;
 	for item in items {
-		let state_key = QueueItemStateKey::new(queue, partition, item.row);
+		let state_key = QueueItemStateKey::new(queue, partition.clone(), item.row);
 		if tx.get(from_ref(&state_key))?.remove(0).is_some() {
 			continue;
 		}
@@ -95,7 +96,7 @@ pub fn admit_ready_items(
 		state.key_hash = item.key_hash.unwrap_or_default();
 
 		if let Some(key_hash) = item.key_hash {
-			match chain_peek(ctx, single, &mut overlay, queue, partition, key_hash)? {
+			match chain_peek(ctx, single, &mut overlay, queue, partition.clone(), key_hash)? {
 				ChainHead::Empty => {}
 				ChainHead::Single(_) => {
 					state.status = QueueItemStatus::Parked;
@@ -103,12 +104,12 @@ pub fn admit_ready_items(
 				}
 				ChainHead::Multiple(_) => state.status = QueueItemStatus::Parked,
 			}
-			chain_add(&mut tx, &mut overlay, queue, partition, key_hash, item.row)?;
+			chain_add(&mut tx, &mut overlay, queue, partition.clone(), key_hash, item.row)?;
 		}
 
 		tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
 		if state.status == QueueItemStatus::Ready {
-			expose_due(&mut tx, queue, partition, item.row, &state)?;
+			expose_due(&mut tx, queue, partition.clone(), item.row, &state)?;
 		}
 		admitted += 1;
 	}
@@ -137,22 +138,25 @@ pub fn apply_ack_transitions(
 		return Ok(0);
 	}
 
-	let lock_key = QueuePartitionKey::new(queue, partition);
-	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
+	let lock_key = QueuePartitionKey::new(queue, partition.clone());
+	let mut tx =
+		single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition.clone()))?;
 
-	let mut keys: Vec<_> =
-		acks.iter().map(|ack| QueueItemStateKey::new(queue, partition, ack.row_number).into()).collect();
+	let mut keys: Vec<_> = acks
+		.iter()
+		.map(|ack| QueueItemStateKey::new(queue, partition.clone(), ack.row_number).into())
+		.collect();
 	keys.push(lock_key.clone().into());
 	tx.get::<TaggedKey>(&keys)?;
 
 	let mut overlay = ChainOverlay::default();
 	let mut settled = SettledItems::default();
 	for ack in acks {
-		let state_key = QueueItemStateKey::new(queue, partition, ack.row_number);
+		let state_key = QueueItemStateKey::new(queue, partition.clone(), ack.row_number);
 		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 			debug!(
 				queue = queue.0,
-				partition = partition.0,
+				partition = ?partition,
 				item = ack.row_number.0,
 				"ack has no item state"
 			);
@@ -165,7 +169,7 @@ pub fn apply_ack_transitions(
 		if state.status != QueueItemStatus::Leased || state.attempt != ack.attempt {
 			debug!(
 				queue = queue.0,
-				partition = partition.0,
+				partition = ?partition,
 				item = ack.row_number.0,
 				attempt = ack.attempt,
 				"ack no longer matches the lease it was issued for"
@@ -178,7 +182,7 @@ pub fn apply_ack_transitions(
 			single,
 			&mut tx,
 			&mut overlay,
-			TransitionTarget::for_ack(queue, partition, ack),
+			TransitionTarget::for_ack(queue, partition.clone(), ack),
 			&mut state,
 			&ack.transition,
 		)?;
@@ -213,18 +217,21 @@ pub fn apply_timeout_transitions(
 		return Ok(Vec::new());
 	}
 
-	let lock_key = QueuePartitionKey::new(queue, partition);
-	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
+	let lock_key = QueuePartitionKey::new(queue, partition.clone());
+	let mut tx =
+		single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition.clone()))?;
 
-	let mut keys: Vec<_> =
-		timeouts.iter().map(|(lease, _)| QueueItemStateKey::new(queue, partition, lease.row).into()).collect();
+	let mut keys: Vec<_> = timeouts
+		.iter()
+		.map(|(lease, _)| QueueItemStateKey::new(queue, partition.clone(), lease.row).into())
+		.collect();
 	keys.push(lock_key.clone().into());
 	tx.get::<TaggedKey>(&keys)?;
 
 	let mut overlay = ChainOverlay::default();
 	let mut applied = Vec::with_capacity(timeouts.len());
 	for (lease, transition) in timeouts {
-		let state_key = QueueItemStateKey::new(queue, partition, lease.row);
+		let state_key = QueueItemStateKey::new(queue, partition.clone(), lease.row);
 		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 			applied.push(false);
 			continue;
@@ -241,7 +248,7 @@ pub fn apply_timeout_transitions(
 		{
 			debug!(
 				queue = queue.0,
-				partition = partition.0,
+				partition = ?partition,
 				item = lease.row.0,
 				attempt = lease.attempt,
 				"the lease moved between the lease timeout's scan and its compare-and-set"
@@ -255,7 +262,7 @@ pub fn apply_timeout_transitions(
 			single,
 			&mut tx,
 			&mut overlay,
-			TransitionTarget::for_lease(queue, partition, lease),
+			TransitionTarget::for_lease(queue, partition.clone(), lease),
 			&mut state,
 			transition,
 		)?;
@@ -285,10 +292,11 @@ pub fn apply_replay_transition(
 	row: RowNumber,
 	key_hash: Option<u64>,
 ) -> Result<ReplayOutcome, ValueError> {
-	let lock_key = QueuePartitionKey::new(queue, partition);
-	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
+	let lock_key = QueuePartitionKey::new(queue, partition.clone());
+	let mut tx =
+		single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition.clone()))?;
 
-	let state_key = QueueItemStateKey::new(queue, partition, row);
+	let state_key = QueueItemStateKey::new(queue, partition.clone(), row);
 	let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 		return Ok(ReplayOutcome::Unknown);
 	};
@@ -308,7 +316,7 @@ pub fn apply_replay_transition(
 	let mut overlay = ChainOverlay::default();
 	let mut blocked_delta = 0i64;
 	if let Some(key_hash) = key_hash {
-		match chain_peek(ctx, single, &mut overlay, queue, partition, key_hash)? {
+		match chain_peek(ctx, single, &mut overlay, queue, partition.clone(), key_hash)? {
 			ChainHead::Empty => {}
 			ChainHead::Single(_) => {
 				state.status = QueueItemStatus::Parked;
@@ -316,17 +324,18 @@ pub fn apply_replay_transition(
 			}
 			ChainHead::Multiple(_) => state.status = QueueItemStatus::Parked,
 		}
-		chain_add(&mut tx, &mut overlay, queue, partition, key_hash, row)?;
+		chain_add(&mut tx, &mut overlay, queue, partition.clone(), key_hash, row)?;
 	}
 
 	tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
 	if state.status == QueueItemStatus::Ready {
-		expose_due(&mut tx, queue, partition, row, &state)?;
+		expose_due(&mut tx, queue, partition.clone(), row, &state)?;
 	}
 
 	let mut counters = read_counters(&mut tx, &lock_key)?;
 	counters.depth += 1;
-	counters.blocked_keys = shift_counter(queue, partition, "blocked_keys", counters.blocked_keys, blocked_delta)?;
+	counters.blocked_keys =
+		shift_counter(queue, partition.clone(), "blocked_keys", counters.blocked_keys, blocked_delta)?;
 	counters.dead = lower_counter(queue, partition, "dead", counters.dead, 1)?;
 	tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 
@@ -350,25 +359,27 @@ pub fn remove_item_states(
 		return Ok(0);
 	}
 
-	let lock_key = QueuePartitionKey::new(queue, partition);
-	let mut tx = single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition))?;
+	let lock_key = QueuePartitionKey::new(queue, partition.clone());
+	let mut tx =
+		single.begin_command_ranged(ctx, [&lock_key.encode()], partition_ranges(queue, partition.clone()))?;
 
-	let mut keys: Vec<_> = rows.iter().map(|row| QueueItemStateKey::new(queue, partition, *row).into()).collect();
+	let mut keys: Vec<_> =
+		rows.iter().map(|row| QueueItemStateKey::new(queue, partition.clone(), *row).into()).collect();
 	keys.push(lock_key.clone().into());
 	tx.get::<TaggedKey>(&keys)?;
 
 	let mut dead = 0u64;
 	let mut done = 0u64;
 	for row in rows {
-		let state_key = QueueItemStateKey::new(queue, partition, *row);
+		let state_key = QueueItemStateKey::new(queue, partition.clone(), *row);
 		let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 			continue;
 		};
 		let Some(state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
 			return_internal_error!(
-				"queue {} partition {} item {} holds an item state that does not decode",
+				"queue {} partition {:?} item {} holds an item state that does not decode",
 				queue.0,
-				partition.0,
+				partition,
 				row.0
 			);
 		};
@@ -379,7 +390,7 @@ pub fn remove_item_states(
 			QueueItemStatus::Ready | QueueItemStatus::Leased | QueueItemStatus::Parked => {
 				debug!(
 					queue = queue.0,
-					partition = partition.0,
+					partition = ?partition,
 					item = row.0,
 					"queue expire skipped an item that stopped being terminal under it"
 				);
@@ -392,7 +403,7 @@ pub fn remove_item_states(
 
 	if dead + done > 0 {
 		let mut counters = read_counters(&mut tx, &lock_key)?;
-		counters.dead = lower_counter(queue, partition, "dead", counters.dead, dead)?;
+		counters.dead = lower_counter(queue, partition.clone(), "dead", counters.dead, dead)?;
 		counters.done = lower_counter(queue, partition, "done", counters.done, done)?;
 		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
 	}

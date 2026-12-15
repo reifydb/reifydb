@@ -6,6 +6,7 @@ mod partitioned;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	error::diagnostic::internal::internal,
+	interface::catalog::storage::StorageId,
 	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };
 use reifydb_store_commit::{RangeBatch, RangeCursor, RangeStop, RawEntry};
@@ -22,13 +23,13 @@ use crate::tier::persistent::sqlite::{
 		version_from_bytes, version_to_bytes,
 	},
 	schema::{
-		SeriesRangeBounds, partitioned_series_key_for, row_ident_of, row_key_for, row_range_bounds, row_to_sql,
-		series_key_for, series_range_bounds, series_storage_header, series_suffix_widths,
+		KeyColumn, SeriesRangeBounds, partitioned_series_key_for, row_ident_of, row_key_for, row_range_bounds,
+		row_to_sql, series_key_for, series_range_bounds, series_storage_header, series_suffix_widths,
 	},
 	storage::{
 		SqlitePersistentStorage,
 		bounds::{bound_shape_of, bound_value, bound_value_ref, resume_bounds},
-		key_params::key_ints,
+		key_params::key_column_values,
 		range_chunk::partitioned::range_partitioned,
 		range_row::RangeChunkRequest,
 		source_storage,
@@ -203,16 +204,18 @@ impl SqlitePersistentStorage {
 				let storage_id = storage.expect("series schema entry kinds always carry a storage id");
 				let widths = series_suffix_widths(table_sql.schema)
 					.expect("only the series schemas reach a series range");
+				let partitioned = table_sql.schema == SqliteSchema::PartitionedSeries;
 				let header = series_storage_header(table_sql.schema, storage_id)
 					.expect("only the series schemas reach a series range");
-				let bounds = series_range_bounds(header.as_slice(), widths, req.start, req.end)
-					.ok_or_else(|| {
-						error!(internal(
+				let bounds =
+					series_range_bounds(header.as_slice(), widths, partitioned, req.start, req.end)
+						.ok_or_else(|| {
+							error!(internal(
 							"a range bound is not a key of the series table it was \
 							 routed to"
 								.to_string()
 						))
-					})?;
+						})?;
 				let (lower, upper) = match bounds {
 					SeriesRangeBounds::Empty => {
 						cursor.finish_with(RangeStop::Scanned);
@@ -226,7 +229,7 @@ impl SqlitePersistentStorage {
 				let last_columns = cursor
 					.last_key()
 					.map(|k| {
-						key_ints(table_sql.schema, k.as_slice()).ok_or_else(|| {
+						key_column_values(table_sql.schema, k.as_slice()).ok_or_else(|| {
 							error!(internal(
 								"a range cursor does not decode as a key of its \
 								 own series table"
@@ -236,7 +239,6 @@ impl SqlitePersistentStorage {
 					})
 					.transpose()?;
 				let (lower, upper) = resume_bounds(lower, upper, last_columns, req.descending);
-				let partitioned = table_sql.schema == SqliteSchema::PartitionedSeries;
 				let sql = if partitioned {
 					build_range_current_sql_partitioned_series(
 						&table_sql.table_name,
@@ -271,7 +273,7 @@ impl SqlitePersistentStorage {
 				for columns in [bound_value_ref(&lower), bound_value_ref(&upper)].into_iter().flatten()
 				{
 					for column in columns {
-						params.push(Box::new(*column));
+						params.push(Box::new(column.clone()));
 					}
 				}
 				params.push(Box::new(version_bytes.clone()));
@@ -280,18 +282,11 @@ impl SqlitePersistentStorage {
 				match stmt.query_map(params_from_iter(flat), |row| {
 					let mut columns = Vec::with_capacity(key_columns);
 					for column in 0..key_columns {
-						columns.push(row.get::<_, i64>(column)?);
+						columns.push(row.get::<_, KeyColumn>(column)?);
 					}
 					let version_blob: Vec<u8> = row.get(key_columns)?;
 					let value: Option<Vec<u8>> = row.get(key_columns + 1)?;
-					let key = if partitioned {
-						partitioned_series_key_for(
-							storage_id, columns[0], columns[1], columns[2], columns[3],
-							columns[4],
-						)
-					} else {
-						series_key_for(storage_id, columns[0], columns[1], columns[2])
-					};
+					let key = series_key_of(storage_id, columns)?;
 					Ok(RawEntry {
 						key,
 						version: version_from_bytes(&version_blob),
@@ -333,4 +328,22 @@ impl SqlitePersistentStorage {
 			has_more,
 		})
 	}
+}
+
+fn series_key_of(storage: StorageId, columns: Vec<KeyColumn>) -> Result<EncodedKey, SqliteError> {
+	let mut ints = Vec::with_capacity(3);
+	let mut partition = None;
+	for column in columns {
+		match column {
+			KeyColumn::Int(value) => ints.push(value),
+			KeyColumn::Bytes(bytes) => partition = Some(bytes),
+		}
+	}
+	let [variant_tag, key, sequence] = ints[..] else {
+		return Err(SqliteError::InvalidQuery);
+	};
+	Ok(match partition {
+		Some(partition) => partitioned_series_key_for(storage, partition, variant_tag, key, sequence),
+		None => series_key_for(storage, variant_tag, key, sequence),
+	})
 }

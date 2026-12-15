@@ -99,7 +99,12 @@ impl KeyColumn {
 			KeyColumn::U128 => u("U128", format!("self.{field}")),
 			KeyColumn::ReprU8 => u("U8", format!("self.{field} as u8")),
 			KeyColumn::RowNumber => u("U64", format!("self.{field}.0")),
-			KeyColumn::Partition => u("U128", format!("self.{field}.0")),
+			KeyColumn::Partition => {
+				vec![format!(
+					"Field::RawAsc(crate::key::any::field::RawEncoding::SortRun, {})",
+					cow(format!("self.{field}.as_bytes()"))
+				)]
+			}
 			KeyColumn::ProcedureId => u("U64", format!("*self.{field}")),
 			KeyColumn::EpochSeconds => u("U64", format!("self.{field}.seconds()")),
 			KeyColumn::DateTime => u("U64", format!("self.{field}.to_order()")),
@@ -204,7 +209,9 @@ impl KeyColumn {
 			KeyColumn::EpochSeconds => format!("serializer.extend_u64(self.{field}.seconds());"),
 			KeyColumn::DateTime => format!("serializer.extend_datetime(&self.{field});"),
 			KeyColumn::RowShapeFingerprint => format!("serializer.extend_u64(self.{field}.as_u64());"),
-			KeyColumn::Partition => format!("serializer.extend_u128(self.{field}.0);"),
+			KeyColumn::Partition => {
+				format!("crate::key::partition::extend_partition(&mut serializer, &self.{field});")
+			}
 			KeyColumn::IndexId => format!("serializer.extend_u64(self.{field}.as_u64());"),
 			KeyColumn::ObjectId | KeyColumn::StorageId => {
 				format!("serializer.extend_object_id(self.{field});")
@@ -277,7 +284,7 @@ impl KeyColumn {
 			KeyColumn::EpochSeconds => "EpochSeconds::new(de.read_u64().ok()?)".to_string(),
 			KeyColumn::DateTime => "de.read_datetime().ok()?".to_string(),
 			KeyColumn::RowShapeFingerprint => "RowShapeFingerprint::new(de.read_u64().ok()?)".to_string(),
-			KeyColumn::Partition => "Partition(de.read_u128().ok()?)".to_string(),
+			KeyColumn::Partition => "crate::key::partition::read_partition(&mut de)?".to_string(),
 			KeyColumn::IndexId => "IndexId::Primary(PrimaryKeyId(de.read_u64().ok()?))".to_string(),
 			KeyColumn::ObjectId => "de.read_object_id().ok()?".to_string(),
 			KeyColumn::StorageId => "StorageId::from_object(de.read_object_id().ok()?)?".to_string(),

@@ -66,9 +66,7 @@ impl RingBufferMetadataKey {
 	pub fn of(storage: impl Into<StorageId>, partition: Option<Partition>) -> Self {
 		Self {
 			storage: storage.into(),
-			encoded_partition: partition
-				.map(|partition| partition.0.to_be_bytes().to_vec())
-				.unwrap_or_default(),
+			encoded_partition: partition.map(|partition| partition.as_bytes().to_vec()).unwrap_or_default(),
 		}
 	}
 
@@ -77,12 +75,10 @@ impl RingBufferMetadataKey {
 	}
 
 	pub fn partition(&self) -> Option<Option<Partition>> {
-		match self.encoded_partition.len() {
-			0 => Some(None),
-			16 => Some(Some(Partition(u128::from_be_bytes(
-				self.encoded_partition.as_slice().try_into().ok()?,
-			)))),
-			_ => None,
+		if self.encoded_partition.is_empty() {
+			Some(None)
+		} else {
+			Some(Some(Partition::from_encoded(&self.encoded_partition)))
 		}
 	}
 

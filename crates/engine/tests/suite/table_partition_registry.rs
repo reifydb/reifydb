@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::object::ObjectId, key::partition::PartitionKey, retry::is_conflict};
+use reifydb_core::{
+	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
+	retry::is_conflict,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
-use reifydb_value::{
-	params,
-	value::{Value, partition::Partition},
-};
+use reifydb_value::{params, value::Value};
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -23,7 +23,10 @@ fn registered(t: &TestEngine, region: &str) -> bool {
 	let mut txn = Transaction::Query(&mut query_txn);
 	let namespace = catalog.find_namespace_by_name(&mut txn, "test").unwrap().unwrap();
 	let table = catalog.find_table_by_name(&mut txn, namespace.id(), "t").unwrap().unwrap();
-	let key = PartitionKey::new(ObjectId::Table(table.id), Partition::of(&[Value::Utf8(region.to_string())]));
+	let key = PartitionKey::new(
+		ObjectId::Table(table.id),
+		partition_of_exact_values(&[Value::Utf8(region.to_string())]).unwrap(),
+	);
 	txn.get(&[key.into()]).unwrap().pop().flatten().is_some()
 }
 

@@ -63,7 +63,7 @@ impl LookupCache {
 		if held.is_empty() {
 			return hits;
 		}
-		let asked: Vec<Partition> = held.iter().map(|(at, _)| partitions[*at]).collect();
+		let asked: Vec<Partition> = held.iter().map(|(at, _)| partitions[*at].clone()).collect();
 		for ((at, cached), last) in held.into_iter().zip(lease.last_writes(&asked)) {
 			if last <= cached.version.min(read) {
 				hits[at] = Some(cached.row.clone());
@@ -81,7 +81,7 @@ impl LookupCache {
 		}
 		let stamp = self.next;
 		self.next += 1;
-		self.order.insert(stamp, partition);
+		self.order.insert(stamp, partition.clone());
 		self.rows.insert(
 			partition,
 			Cached {

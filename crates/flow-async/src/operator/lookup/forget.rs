@@ -5,7 +5,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{key::operator::state::group::GroupId, state::timer::TimerKind};
 use reifydb_value::{
 	error::ValueError,
-	util::hash::Hash128,
+	util::hash::xxh3_128,
 	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 
@@ -88,7 +88,11 @@ impl LookupForget {
 					..
 				}) = ledger.take(entry.row_number)?
 				{
-					left.remove_row_in(host, left.group_of(&Hash128(key.0)), &[entry.row_number])?;
+					left.remove_row_in(
+						host,
+						left.group_of(&xxh3_128(key.as_bytes())),
+						&[entry.row_number],
+					)?;
 				}
 			}
 			ledger.commit(host)?;

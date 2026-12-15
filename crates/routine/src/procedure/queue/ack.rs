@@ -207,7 +207,7 @@ pub(crate) fn outcome_columns() -> Vec<(String, TypeSpec)> {
 fn live_state(tx: &Transaction<'_>, token: &ClaimToken) -> Result<Option<QueueItemState>, RoutineError> {
 	let single = tx.single();
 	let store = single.read_store();
-	let key = QueueItemStateKey::encoded(token.queue, token.partition, token.row);
+	let key = QueueItemStateKey::encoded(token.queue, token.partition.clone(), token.row);
 
 	let Some(stored) = SingleVersionGet::get(&store, tx.context(), slice::from_ref(&key))?.pop().flatten() else {
 		return Ok(None);
@@ -260,7 +260,7 @@ fn track(
 
 	tx.track_row_change(&[RowChange::QueueAck(QueueRowAck {
 		queue_id: token.queue,
-		partition: token.partition,
+		partition: token.partition.clone(),
 		key_hash: queue.ordered_by().is_some().then_some(state.key_hash),
 		row_number: token.row,
 		attempt: token.attempt,

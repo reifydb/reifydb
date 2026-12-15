@@ -180,8 +180,10 @@ fn locate(
 		.into_iter()
 		.map(|(partition, _)| partition)
 		.collect();
-	let keys: Vec<_> =
-		partitions.iter().map(|partition| QueueItemStateKey::encoded(queue.id, *partition, row)).collect();
+	let keys: Vec<_> = partitions
+		.iter()
+		.map(|partition| QueueItemStateKey::encoded(queue.id, partition.clone(), row))
+		.collect();
 	let states = SingleVersionGet::get(&store, context, &keys)?;
 	for (partition, stored) in partitions.into_iter().zip(states) {
 		let Some(stored) = stored else {

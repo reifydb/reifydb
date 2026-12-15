@@ -55,7 +55,7 @@ impl OldestFirstMerge {
 		partitions
 			.iter()
 			.map(|listed| MergeHead {
-				partition: listed.partition,
+				partition: listed.partition.clone(),
 				after: head_cursor(listed),
 				exhausted: false,
 				buffer: VecDeque::new(),
@@ -77,14 +77,14 @@ impl OldestFirstMerge {
 	fn enqueue(&mut self, txn: &mut Transaction<'_>, source: &RingSource, index: usize) -> Result<(), ValueError> {
 		let head = &mut self.heads[index];
 		if head.buffer.is_empty() && !head.exhausted {
-			let window = source.oldest(txn, head.partition, head.after, MERGE_WINDOW)?;
+			let window = source.oldest(txn, head.partition.clone(), head.after, MERGE_WINDOW)?;
 			head.exhausted = window.len() < MERGE_WINDOW;
 			head.after = window.last().map(|&(row, _)| row).or(head.after);
 			head.buffer.extend(window);
 		}
 		if let Some((_, bytes)) = head.buffer.front() {
 			let row = EncodedRingBufferRow::view(bytes);
-			self.queue.push(Reverse(((row.created_at(), head.partition, row.sequence()), index)));
+			self.queue.push(Reverse(((row.created_at(), head.partition.clone(), row.sequence()), index)));
 		}
 		Ok(())
 	}
@@ -121,6 +121,6 @@ impl OldestFirstMerge {
 		let Some((row, bytes)) = head.buffer.pop_front() else {
 			return Err(internal_error!("a queued ring buffer merge head had no buffered row").into());
 		};
-		Ok((head.partition, row, bytes))
+		Ok((head.partition.clone(), row, bytes))
 	}
 }

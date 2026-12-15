@@ -313,7 +313,7 @@ impl SeriesDelete<'_> {
 			};
 			let key = SeriesRowAddress {
 				storage: StorageId::series(series.id),
-				partition: partitioned.then_some(partition),
+				partition: partitioned.then_some(partition.clone()),
 				variant_tag: tag_slot.and_then(|slot| row.u8(slot)),
 				key: *key_value,
 				sequence: u64::from(row_number),

@@ -16,14 +16,17 @@ fn test_saved_metadata_is_found_under_its_own_partition_only() {
 		head: 2,
 	};
 	let mut tx = Transaction::Admin(&mut txn);
-	CatalogStore::save_partition_metadata(&mut tx, &ringbuffer, &[(Some(Partition(9)), metadata)]).unwrap();
+	CatalogStore::save_partition_metadata(&mut tx, &ringbuffer, &[(Some(Partition::from_encoded(&[9])), metadata)])
+		.unwrap();
 
 	assert_eq!(
-		CatalogStore::find_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition(9))]).unwrap()[0],
+		CatalogStore::find_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition::from_encoded(&[9]))])
+			.unwrap()[0],
 		Some(metadata)
 	);
 	assert_eq!(
-		CatalogStore::find_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition(8))]).unwrap()[0],
+		CatalogStore::find_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition::from_encoded(&[8]))])
+			.unwrap()[0],
 		None
 	);
 }
@@ -37,9 +40,10 @@ fn test_removed_metadata_disappears_from_the_partition_list() {
 		count: 0,
 		head: 0,
 	};
-	CatalogStore::save_partition_metadata(&mut tx, &ringbuffer, &[(Some(Partition(1)), metadata)]).unwrap();
-	CatalogStore::remove_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition(1))]).unwrap();
+	CatalogStore::save_partition_metadata(&mut tx, &ringbuffer, &[(Some(Partition::from_encoded(&[1])), metadata)])
+		.unwrap();
+	CatalogStore::remove_partition_metadata(&mut tx, &ringbuffer, &[Some(Partition::from_encoded(&[1]))]).unwrap();
 
 	let listed = CatalogStore::list_ringbuffer_partitions(&mut tx, ringbuffer.id.into()).unwrap();
-	assert!(listed.iter().all(|entry| entry.partition != Some(Partition(1))));
+	assert!(listed.iter().all(|entry| entry.partition != Some(Partition::from_encoded(&[1]))));
 }

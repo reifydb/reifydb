@@ -20,7 +20,7 @@ use reifydb_core::{
 		resolved::ResolvedNamespace,
 	},
 	key::{any::TaggedKey, row::RowKey},
-	partition::QueuePlacement,
+	partition::{QueuePlacement, ordered_key_hash, partition_of_exact_values},
 	row::row_shape_from_columns,
 };
 use reifydb_runtime::context::{
@@ -224,7 +224,7 @@ fn stored(sink: &SinkQueueViewOperator, txn: &DeferredTransaction) -> Vec<(u64, 
 
 #[allow(clippy::disallowed_methods)]
 fn hash(value: &str) -> Partition {
-	Partition::of(&[Value::Utf8(value.to_string())])
+	partition_of_exact_values(&[Value::Utf8(value.to_string())]).unwrap()
 }
 
 #[test]
@@ -294,7 +294,11 @@ fn the_placement_comes_from_the_row_in_the_item_so_a_moved_value_lands_in_the_ne
 	let items = txn.pending.queue_items();
 	assert_eq!(items[0].partition, hash("a"));
 	assert_eq!(items[1].partition, hash("b"));
-	assert_eq!(items[1].key_hash, Some(hash("b").0 as u64), "the key must follow the post row too");
+	assert_eq!(
+		items[1].key_hash,
+		Some(ordered_key_hash(&Value::Utf8("b".to_string()))),
+		"the key must follow the post row too"
+	);
 	for item in items {
 		assert_eq!(
 			placement_of(
@@ -302,9 +306,10 @@ fn the_placement_comes_from_the_row_in_the_item_so_a_moved_value_lands_in_the_ne
 				EncodedQueueRow::view(&item.encoded),
 				&sink.partition_indices,
 				sink.ordered_by
-			),
+			)
+			.unwrap(),
 			QueuePlacement {
-				partition: item.partition,
+				partition: item.partition.clone(),
 				key_hash: item.key_hash,
 			},
 			"admission must match what hydration recomputes from the stored row"

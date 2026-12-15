@@ -213,7 +213,9 @@ impl UpdateInput<'_> {
 		let keys: Vec<TaggedKey> = row_numbers
 			.iter()
 			.zip(&partitions)
-			.map(|(&row_number, &partition)| ringbuffer_key(self.target.ringbuffer, partition, row_number))
+			.map(|(&row_number, partition)| {
+				ringbuffer_key(self.target.ringbuffer, partition.clone(), row_number)
+			})
 			.collect();
 		let bytes: Vec<EncodedBytes> = transaction
 			.get(&keys)?
@@ -281,7 +283,7 @@ impl UpdateInput<'_> {
 		let ringbuffer = self.target.ringbuffer;
 		let now = self.services.runtime_context.clock.now();
 		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, self.shape);
-		let new_partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows()).rows;
+		let new_partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?.rows;
 		let mut rows = Vec::with_capacity(stored.bytes.len());
 		for (index, bytes) in stored.bytes.iter().enumerate() {
 			let mut builder = self.shape.allocate_ringbuffer();
@@ -293,7 +295,7 @@ impl UpdateInput<'_> {
 				builder.set_time(time);
 			}
 			if !ringbuffer.partition_by.is_empty()
-				&& Some(new_partitions[index]) != stored.partitions[index]
+				&& Some(new_partitions[index].clone()) != stored.partitions[index]
 			{
 				return Err(PartitionError::ImmutablePartitionColumn {
 					object: ObjectId::ringbuffer(ringbuffer.id),
@@ -308,7 +310,7 @@ impl UpdateInput<'_> {
 
 impl StoredRows {
 	fn list_partitions(&self) -> Vec<Partition> {
-		self.partitions.iter().flatten().copied().collect()
+		self.partitions.iter().flatten().cloned().collect()
 	}
 }
 

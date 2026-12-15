@@ -89,9 +89,15 @@ fn a_flow_commit_of_view_keys_and_owned_queue_keys_commits() {
 			row: RowNumber(1),
 		}
 		.into(),
-		PartitionedRowKey::new(view, Partition(1), RowNumber(1)).into(),
+		PartitionedRowKey::new(view, Partition::from_encoded(&[1]), RowNumber(1)).into(),
 		SortedViewRowKey::new(view, SortRun::new([0x10u8]), RowNumber(1)).into(),
-		PartitionedSortedViewRowKey::new(view, Partition(1), SortRun::new([0x10u8]), RowNumber(1)).into(),
+		PartitionedSortedViewRowKey::new(
+			view,
+			Partition::from_encoded(&[1]),
+			SortRun::new([0x10u8]),
+			RowNumber(1),
+		)
+		.into(),
 		SeriesRowKey {
 			storage: view,
 			variant_tag: None,
@@ -99,16 +105,16 @@ fn a_flow_commit_of_view_keys_and_owned_queue_keys_commits() {
 			sequence: 0,
 		}
 		.into(),
-		PartitionedSeriesRowKey::new(view, Partition(1), None, 0, 0).into(),
-		PartitionKey::new(ObjectId::View(ViewId(1)), Partition(1)).into(),
+		PartitionedSeriesRowKey::new(view, Partition::from_encoded(&[1]), None, 0, 0).into(),
+		PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(&[1])).into(),
 		RingBufferMetadataKey::new(view).into(),
-		SeriesPartitionMetadataKey::new(view, Partition(1)).into(),
+		SeriesPartitionMetadataKey::new(view, Partition::from_encoded(&[1])).into(),
 		RowKey {
 			storage: StorageId::queue(QueueId(1)),
 			row: RowNumber(1),
 		}
 		.into(),
-		PartitionKey::new(ObjectId::Queue(QueueId(1)), Partition(1)).into(),
+		PartitionKey::new(ObjectId::Queue(QueueId(1)), Partition::from_encoded(&[1])).into(),
 	];
 
 	let mut commit = batch();

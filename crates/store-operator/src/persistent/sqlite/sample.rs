@@ -98,7 +98,7 @@ pub(crate) fn sample_changes(
 		let forgotten: HashSet<(OperatorId, u64)> = batch
 			.forgotten
 			.iter()
-			.map(|(operator, group)| (*operator, column_hash(KeyValue::Blob24(*group.as_bytes()))))
+			.map(|(operator, group)| (*operator, column_hash(&KeyValue::Blob24(*group.as_bytes()))))
 			.collect();
 		samples.remove_where(&(), &mut change, |entry| {
 			forgotten.contains(&(entry.operator, entry.first_column))
@@ -131,16 +131,17 @@ impl KeyspaceVisitor for FirstColumn<'_> {
 	fn visit<K: Keyspace>(self) -> u64 {
 		let suffix = <K::Suffix as SuffixBytes>::from_suffix_bytes(self.suffix)
 			.expect("an operator state suffix must decode as its own keyspace layout");
-		K::join(self.group, suffix).key_values().first().map_or(0, |column| column_hash(*column))
+		K::join(self.group, suffix).key_values().first().map_or(0, |column| column_hash(column))
 	}
 }
 
-fn column_hash(column: KeyValue) -> u64 {
+fn column_hash(column: &KeyValue) -> u64 {
 	match column {
-		KeyValue::U8(value) => xxh3_64(&[value]),
+		KeyValue::U8(value) => xxh3_64(&[*value]),
 		KeyValue::U64(value) => xxh3_64(&value.to_be_bytes()),
-		KeyValue::Blob16(value) => xxh3_64(&value),
-		KeyValue::Blob24(value) => xxh3_64(&value),
+		KeyValue::Blob16(value) => xxh3_64(value),
+		KeyValue::Blob24(value) => xxh3_64(value),
+		KeyValue::Bytes(value) => xxh3_64(value),
 	}
 	.0
 }

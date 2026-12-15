@@ -154,7 +154,7 @@ fn pinned() -> Vec<Pin> {
 		(
 			"column_block::column_block",
 			&*COLUMN_BLOCK_SHAPE,
-			0xe11acff9d3d53a5c,
+			0xcdf1bb84fd11b10c,
 			&[
 				"id",
 				"namespace",
@@ -162,8 +162,7 @@ fn pinned() -> Vec<Pin> {
 				"source_id",
 				"start",
 				"end",
-				"partition_hi",
-				"partition_lo",
+				"partition",
 				"row_count",
 				"partition_values",
 				"newest_updated_at",

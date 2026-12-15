@@ -8,7 +8,7 @@ const PROCEDURE: &str = "queue::test";
 fn token(worker: &str) -> ClaimToken {
 	ClaimToken {
 		queue: QueueId(9),
-		partition: Partition(u128::MAX),
+		partition: Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
 		row: RowNumber(17),
 		attempt: 2,
 		worker: worker.to_string(),
@@ -36,7 +36,7 @@ fn test_a_worker_id_containing_colons_survives() {
 fn test_the_boundary_values_of_every_numeric_field_survive() {
 	let original = ClaimToken {
 		queue: QueueId(u64::MAX),
-		partition: Partition(u128::MAX),
+		partition: Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
 		row: RowNumber(u64::MAX),
 		attempt: u32::MAX,
 		worker: "w".to_string(),

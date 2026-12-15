@@ -40,9 +40,11 @@ impl MergeLayout {
 
 	fn locate(self, key: &TaggedKey) -> Result<(Partition, MergeOrder), ValueError> {
 		match (self, key) {
-			(MergeLayout::Row, TaggedKey::PartitionedRow(key)) => Ok((key.partition, (None, key.row.0, 0))),
+			(MergeLayout::Row, TaggedKey::PartitionedRow(key)) => {
+				Ok((key.partition.clone(), (None, key.row.0, 0)))
+			}
 			(MergeLayout::Series, TaggedKey::PartitionedSeriesRow(key)) => {
-				Ok((key.partition, (key.variant_tag, key.key, key.sequence)))
+				Ok((key.partition.clone(), (key.variant_tag, key.key, key.sequence)))
 			}
 			(_, key) => internal_err!("a partitioned oldest-first scan yielded a foreign key {:?}", key),
 		}

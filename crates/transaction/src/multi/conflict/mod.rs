@@ -204,10 +204,10 @@ impl ConflictManager {
 	pub fn mark_write(&mut self, key: &TaggedKey) {
 		match key {
 			TaggedKey::PartitionedRow(row) => {
-				self.member_writes.insert((row.storage, row.partition));
+				self.member_writes.insert((row.storage, row.partition.clone()));
 			}
 			TaggedKey::PartitionedSeriesRow(row) => {
-				self.member_writes.insert((row.storage, row.partition));
+				self.member_writes.insert((row.storage, row.partition.clone()));
 			}
 			_ => {}
 		}

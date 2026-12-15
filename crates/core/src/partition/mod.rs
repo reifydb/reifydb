@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::borrow::Cow;
 
-use postcard::{from_bytes, to_stdvec};
-use reifydb_codec::row::{
-	bytes::{EncodedBytes, RowBuilder},
-	queue::EncodedQueueRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+use reifydb_codec::{
+	key::{
+		serializer::KeySerializer,
+		sort::SortOrder,
+		value::{extend_value_with_direction, read_value_with_direction},
+	},
+	row::{bytes::EncodedBytes, queue::EncodedQueueRow, shape::RowShape},
 };
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, blob::Blob, partition::Partition, value_type::ValueType},
+	util::{cowvec::CowVec, hash::xxh3_64},
+	value::{
+		Value,
+		constraint::{Constraint, TypeConstraint},
+		partition::{Partition, extend_hash_key},
+		value_type::ValueType,
+	},
 };
 
 use crate::{
@@ -21,43 +29,86 @@ use crate::{
 	internal_error,
 };
 
-static REGISTRY_SHAPE: LazyLock<RowShape> =
-	LazyLock::new(|| RowShape::new(RowFamily::Pod, vec![RowShapeField::of("values", ValueType::Blob)]));
+pub const PARTITION_KEY_LIMIT: usize = u16::MAX as usize;
 
 #[derive(Debug, Default)]
 pub struct BatchPartitions {
 	pub rows: Vec<Partition>,
-	pub distinct: Vec<(Partition, Vec<Value>)>,
+	pub distinct: Vec<Partition>,
 }
 
-fn registry_blob(values: &[Value]) -> Value {
-	Value::Blob(Blob::from(to_stdvec(values).expect("value postcard is total")))
+pub fn partition_exists_row() -> EncodedBytes {
+	EncodedBytes(CowVec::new(Vec::new()))
 }
 
-pub fn registry_row(values: &[Value]) -> EncodedBytes {
-	let mut row = REGISTRY_SHAPE.allocate_pod();
-	REGISTRY_SHAPE.set_value(&mut row, 0, &registry_blob(values));
-	row.freeze_bytes()
+pub fn partition_of_values(values: &[Value], types: &[ValueType]) -> Result<Partition, ValueError> {
+	assert_eq!(values.len(), types.len(), "one type per partition value, otherwise a value is left out of the key");
+	let mut serializer = KeySerializer::new();
+	for (value, ty) in values.iter().zip(types) {
+		let fitted = match value {
+			Value::Decimal(_)
+			| Value::None {
+				..
+			}
+			| Value::List(..)
+			| Value::Record(..)
+			| Value::Tuple(..) => Cow::Owned(value.clone().adopt(ty)?),
+			value => Cow::Borrowed(value),
+		};
+		extend_value_with_direction(&mut serializer, &fitted, ty, SortOrder::Desc)?;
+	}
+	let encoded = serializer.finish();
+	if encoded.len() > PARTITION_KEY_LIMIT {
+		return Err(PartitionError::PartitionKeyTooLarge {
+			bytes: encoded.len(),
+		}
+		.into());
+	}
+	Ok(Partition::from_encoded(&encoded))
 }
 
-pub fn registry_matches(row: &[u8], values: &[Value]) -> bool {
-	REGISTRY_SHAPE.get_value(row, 0) == registry_blob(values)
+pub fn partition_of_exact_values(values: &[Value]) -> Result<Partition, ValueError> {
+	assert!(
+		values.iter().all(|value| !matches!(value, Value::None { .. } | Value::Decimal(_))),
+		"a value keyed by its own type must not need the column type, otherwise it lands in a different partition"
+	);
+	let types: Vec<ValueType> = values.iter().map(Value::get_type).collect();
+	partition_of_values(values, &types)
 }
 
-pub fn registry_values(row: &[u8]) -> Vec<Value> {
-	match REGISTRY_SHAPE.get_value(row, 0) {
-		Value::Blob(blob) => from_bytes(blob.as_bytes()).expect("partition registry values must decode"),
-		other => panic!("partition registry row holds {other:?} where a blob is required"),
+pub fn partition_values(partition: &Partition, types: &[ValueType]) -> Result<Vec<Value>, ValueError> {
+	let mut input = partition.as_bytes();
+	let values = types
+		.iter()
+		.map(|ty| read_value_with_direction(&mut input, ty, SortOrder::Desc))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	if !input.is_empty() {
+		return Err(internal_error!("a partition key holds {} bytes past its last value", input.len()));
+	}
+	Ok(values)
+}
+
+pub fn partition_types(columns: &[Column], partition_by: &[String]) -> Vec<ValueType> {
+	partition_by
+		.iter()
+		.map(|name| {
+			columns.iter()
+				.find(|c| c.name == *name)
+				.expect("partition column must exist (validated during planning)")
+		})
+		.map(|column| partition_key_type(&column.constraint))
+		.collect()
+}
+
+pub fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
+	match constraint.constraint() {
+		Some(Constraint::Dictionary(_, id_type)) => *id_type,
+		_ => constraint.get_type(),
 	}
 }
 
-pub fn partition_value(value: &Value) -> Value {
-	match value {
-		Value::None {
-			..
-		} => Value::none(),
-		value => value.clone(),
-	}
+pub fn shape_partition_types(shape: &RowShape, indices: &[usize]) -> Vec<ValueType> {
+	indices.iter().map(|&index| partition_key_type(&shape.fields()[index].constraint)).collect()
 }
 
 pub fn partitions_of_rows(
@@ -65,18 +116,17 @@ pub fn partitions_of_rows(
 	indices: &[usize],
 	rows: &[EncodedBytes],
 ) -> Result<Vec<Partition>, ValueError> {
-	Ok(rows.iter()
+	let types = shape_partition_types(shape, indices);
+	rows.iter()
 		.map(|row| {
-			let values: Vec<Value> =
-				indices.iter().map(|&index| partition_value(&shape.get_value(row, index))).collect();
-			Partition::of(&values)
+			let values: Vec<Value> = indices.iter().map(|&index| shape.get_value(row, index)).collect();
+			partition_of_values(&values, &types)
 		})
-		.collect())
+		.collect()
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-#[allow(clippy::disallowed_methods)]
-pub fn partition_of(columns: &[Column], partition_by: &[String], values: &[Value]) -> Partition {
+pub fn partition_of(columns: &[Column], partition_by: &[String], values: &[Value]) -> Result<Partition, ValueError> {
 	reifydb_assertions! {
 		assert_eq!(
 			partition_by.len(),
@@ -90,14 +140,14 @@ pub fn partition_of(columns: &[Column], partition_by: &[String], values: &[Value
 				.expect("partition column must exist (validated during planning)");
 			assert!(
 				column.dictionary_id.is_none() || matches!(value, Value::DictionaryId(_, _) | Value::None { .. }),
-				"partition column '{}' is dictionary-encoded but was hashed from {:?}: stored rows hash the \
+				"partition column '{}' is dictionary-encoded but was keyed from {:?}: stored rows key the \
 				 entry id, so a plain value lands in a different partition",
 				name,
 				value
 			);
 		}
 	}
-	Partition::of(values)
+	partition_of_values(values, &partition_types(columns, partition_by))
 }
 
 pub fn partition_col_indices(columns: &[Column], partition_by: &[String]) -> Vec<usize> {
@@ -111,19 +161,29 @@ pub fn partition_col_indices(columns: &[Column], partition_by: &[String]) -> Vec
 		.collect()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueuePlacement {
 	pub partition: Partition,
 	pub key_hash: Option<u64>,
 }
 
 impl QueuePlacement {
-	pub fn new(partition: Option<Partition>, ordered: Option<Partition>) -> Self {
+	pub fn new(partition: Option<Partition>, key_hash: Option<u64>) -> Self {
 		Self {
 			partition: partition.unwrap_or(Queue::UNPARTITIONED),
-			key_hash: ordered.map(|hash| hash.0 as u64),
+			key_hash,
 		}
 	}
+}
+
+pub fn ordered_key_hash(value: &Value) -> u64 {
+	let plain = match value {
+		Value::None {
+			..
+		} => Value::none(),
+		value => value.clone(),
+	};
+	xxh3_64(&extend_hash_key(&plain, Vec::new())).0
 }
 
 pub fn ordered_by_index(queue: &Queue) -> Result<Option<usize>, ValueError> {
@@ -145,21 +205,19 @@ pub fn placement_of(
 	row: &EncodedQueueRow,
 	partition_by: &[usize],
 	ordered_by: Option<usize>,
-) -> QueuePlacement {
-	QueuePlacement::new(
-		stored_hash(shape, row, partition_by),
-		ordered_by.and_then(|index| stored_hash(shape, row, &[index])),
-	)
-}
-
-#[allow(clippy::disallowed_methods)]
-fn stored_hash(shape: &RowShape, row: &EncodedQueueRow, indices: &[usize]) -> Option<Partition> {
-	if indices.is_empty() {
-		return None;
-	}
-	let values: Vec<Value> =
-		indices.iter().map(|&index| partition_value(&shape.get_value(row.as_slice(), index))).collect();
-	Some(Partition::of(&values))
+) -> Result<QueuePlacement, ValueError> {
+	let partition = match partition_by.is_empty() {
+		true => None,
+		false => {
+			let values: Vec<Value> =
+				partition_by.iter().map(|&index| shape.get_value(row.as_slice(), index)).collect();
+			Some(partition_of_values(&values, &shape_partition_types(shape, partition_by))?)
+		}
+	};
+	Ok(QueuePlacement::new(
+		partition,
+		ordered_by.map(|index| ordered_key_hash(&shape.get_value(row.as_slice(), index))),
+	))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -169,16 +227,13 @@ pub enum PartitionError {
 		object: ObjectId,
 	},
 
-	#[error(
-		"partition hash collision on object {object}: hash {hash:032x} maps to two distinct partition value tuples"
-	)]
-	PartitionHashCollision {
-		object: ObjectId,
-		hash: u128,
+	#[error("partition key of {bytes} bytes is over the limit of 65535 bytes")]
+	PartitionKeyTooLarge {
+		bytes: usize,
 	},
 
 	#[error(
-		"partition column changed by a pre-insert hook on object {object}: the row no longer hashes to its partition"
+		"partition column changed by a pre-insert hook on object {object}: the row no longer belongs to its partition"
 	)]
 	PartitionColumnChangedByHook {
 		object: ObjectId,
@@ -216,21 +271,17 @@ impl IntoDiagnostic for PartitionError {
 				operator_chain: None,
 			},
 
-			PartitionError::PartitionHashCollision {
-				object,
-				hash,
+			PartitionError::PartitionKeyTooLarge {
+				bytes,
 			} => Diagnostic {
-				code: "PART_003".to_string(),
+				code: "PART_007".to_string(),
 				rql: None,
-				message: format!(
-					"partition hash collision on object {}: hash {:032x} maps to two distinct partition value tuples",
-					object, hash
-				),
+				message: format!("partition key of {} bytes is over the limit of 65535 bytes", bytes),
 				column: None,
 				fragment: Fragment::None,
-				label: Some("128-bit hash collision".to_string()),
+				label: Some("partition key too large".to_string()),
 				help: Some(
-					"two distinct partition value tuples produced the same 128-bit hash; this is astronomically unlikely and points to a hashing bug or data corruption, report it as a bug"
+					"the values of the partition columns are stored in every row key; partition by shorter values or fewer columns"
 						.to_string(),
 				),
 				notes: vec![],
@@ -244,7 +295,7 @@ impl IntoDiagnostic for PartitionError {
 				code: "PART_006".to_string(),
 				rql: None,
 				message: format!(
-					"partition column changed by a pre-insert hook on object {}: the row no longer hashes to its partition",
+					"partition column changed by a pre-insert hook on object {}: the row no longer belongs to its partition",
 					object
 				),
 				column: None,

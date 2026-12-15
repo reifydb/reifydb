@@ -24,7 +24,12 @@ impl ClaimToken {
 	pub fn format(&self) -> String {
 		format!(
 			"{}:{}:{}:{}:{}:{}",
-			PREFIX, self.queue.0, self.partition.0, self.row.0, self.attempt, self.worker
+			PREFIX,
+			self.queue.0,
+			encode_hex(self.partition.as_bytes()),
+			self.row.0,
+			self.attempt,
+			self.worker
 		)
 	}
 
@@ -44,7 +49,7 @@ impl ClaimToken {
 		}
 
 		let queue = parts.next()?.parse::<u64>().ok()?;
-		let partition = Partition(parts.next()?.parse::<u128>().ok()?);
+		let partition = Partition::from_encoded(&decode_hex(parts.next()?)?);
 		let row = parts.next()?.parse::<u64>().ok()?;
 		let attempt = parts.next()?.parse::<u32>().ok()?;
 		let worker = parts.next()?;
@@ -61,6 +66,17 @@ impl ClaimToken {
 			worker: worker.to_string(),
 		})
 	}
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+	bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn decode_hex(text: &str) -> Option<Vec<u8>> {
+	if text.len() % 2 != 0 || !text.is_ascii() {
+		return None;
+	}
+	(0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).ok()).collect()
 }
 
 #[cfg(test)]

@@ -109,8 +109,10 @@ impl<T: StorageTransaction + Range, C: RingCounters<T>> RingRead for RingAdapter
 		if rows.is_empty() {
 			return Ok(Vec::new());
 		}
-		let keys: Vec<TaggedKey> =
-			rows.iter().map(|&(partition, row)| ring_row_tagged(self.storage, partition, row)).collect();
+		let keys: Vec<TaggedKey> = rows
+			.iter()
+			.map(|(partition, row)| ring_row_tagged(self.storage, partition.clone(), *row))
+			.collect();
 		self.txn.get_tagged(&keys)
 	}
 
@@ -120,8 +122,8 @@ impl<T: StorageTransaction + Range, C: RingCounters<T>> RingRead for RingAdapter
 		after: Option<RowNumber>,
 		limit: usize,
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
-		let resume = after.map(|row| ring_row_tagged(self.storage, partition, row));
-		let range = ring_row_range(self.storage, partition).resume_before(resume.as_ref());
+		let resume = after.map(|row| ring_row_tagged(self.storage, partition.clone(), row));
+		let range = ring_row_range(self.storage, partition.clone()).resume_before(resume.as_ref());
 		let rows = collect_ring_rows(self.txn.range_rev_untracked(range.clone(), limit)?, limit)?;
 		let marked = match rows.last() {
 			Some(&(last, _)) if rows.len() == limit => TaggedKeyBoundRange {

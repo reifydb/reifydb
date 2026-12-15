@@ -15,7 +15,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	interface::catalog::{column::Column, object::ObjectId, series::SeriesKey},
 	internal_error,
-	partition::{BatchPartitions, partition_col_indices, partition_value},
+	partition::{BatchPartitions, partition_col_indices, partition_of_values, partition_types},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -209,22 +209,23 @@ pub(crate) fn row_partitions<'r>(
 	columns: &[Column],
 	partition_by: &[String],
 	rows: impl IntoIterator<Item = &'r [Value]>,
-) -> BatchPartitions {
+) -> Result<BatchPartitions, ValueError> {
 	let indices = partition_col_indices(columns, partition_by);
 	if indices.is_empty() {
-		return BatchPartitions::default();
+		return Ok(BatchPartitions::default());
 	}
+	let types = partition_types(columns, partition_by);
 	let mut seen: HashSet<Partition> = HashSet::new();
 	let mut partitions = BatchPartitions::default();
 	for row in rows {
-		let values: Vec<Value> = indices.iter().map(|&index| partition_value(&row[index])).collect();
-		let partition = Partition::of(&values);
-		if seen.insert(partition) {
-			partitions.distinct.push((partition, values));
+		let values: Vec<Value> = indices.iter().map(|&index| row[index].clone()).collect();
+		let partition = partition_of_values(&values, &types)?;
+		if seen.insert(partition.clone()) {
+			partitions.distinct.push(partition.clone());
 		}
 		partitions.rows.push(partition);
 	}
-	partitions
+	Ok(partitions)
 }
 
 #[cfg(test)]

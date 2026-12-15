@@ -187,32 +187,35 @@ fn test_writes_only_drops_reads_and_plain_key_writes() {
 #[test]
 fn test_writes_only_keeps_the_partition_of_a_partitioned_table_row() {
 	let storage = StorageId::table(TableId(1));
-	let partition = Partition(7);
+	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
 	writer.set_writes_only();
-	writer.mark_write(&TaggedKey::PartitionedRow(PartitionedRowKey::new(storage, partition, RowNumber(1))));
+	writer.mark_write(&TaggedKey::PartitionedRow(PartitionedRowKey::new(storage, partition.clone(), RowNumber(1))));
 
 	assert!(writer.get_write_keys().is_empty(), "the row key itself must not be kept");
-	assert!(writer.get_member_writes().contains(&(storage, partition)), "the written partition must be kept");
+	assert!(
+		writer.get_member_writes().contains(&(storage, partition.clone())),
+		"the written partition must be kept"
+	);
 
 	let mut reader = ConflictManager::new();
 	reader.mark_member_read(storage, partition);
 	assert!(reader.has_conflict(&writer), "a reader of that whole partition must conflict");
 
 	let mut other = ConflictManager::new();
-	other.mark_member_read(storage, Partition(8));
+	other.mark_member_read(storage, Partition::from_encoded(&[8]));
 	assert!(!other.has_conflict(&writer), "a reader of another partition must not conflict");
 }
 
 #[test]
 fn test_writes_only_keeps_the_partition_of_a_partitioned_series_row() {
 	let storage = StorageId::Series(SeriesId(1));
-	let partition = Partition(7);
+	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
 	writer.set_writes_only();
 	writer.mark_write(&TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
 		storage,
-		partition,
+		partition: partition.clone(),
 		variant_tag: None,
 		key: 1,
 		sequence: 1,

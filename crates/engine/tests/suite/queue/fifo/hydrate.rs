@@ -106,14 +106,14 @@ where
 	F: FnOnce(&mut SingleWriteTransaction<'_>),
 {
 	let single = t.inner().single();
-	let lock_key = QueuePartitionKey::encoded(queue.id, partition);
+	let lock_key = QueuePartitionKey::encoded(queue.id, partition.clone());
 	let mut tx = single
 		.begin_command_ranged(
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue.id, partition).encode(),
-				QueueDueKey::partition_scan(queue.id, partition).encode(),
+				QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
+				QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
 				QueueKeyActiveKey::partition_scan(queue.id, partition).encode(),
 			],
 		)
@@ -124,14 +124,14 @@ where
 
 fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 	for partition in partitions(t, queue) {
-		let state_keys = keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition).encode());
-		let due_keys = keys_in(t, QueueDueKey::partition_scan(queue.id, partition).encode());
-		let chain_keys = keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, partition).encode());
+		let state_keys = keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode());
+		let due_keys = keys_in(t, QueueDueKey::partition_scan(queue.id, partition.clone()).encode());
+		let chain_keys = keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, partition.clone()).encode());
 		if state_keys.is_empty() && due_keys.is_empty() {
 			continue;
 		}
 
-		with_partition(t, queue, partition, |tx| {
+		with_partition(t, queue, partition.clone(), |tx| {
 			for key in state_keys.iter().chain(due_keys.iter()).chain(chain_keys.iter()) {
 				tx.remove(from_ref(key)).unwrap();
 			}
@@ -141,13 +141,13 @@ fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 }
 
 fn lose_item(t: &TestEngine, queue: &Queue, row: RowNumber) {
-	let (partition, _) = states(t, queue)[&row];
+	let partition = states(t, queue)[&row].0.clone();
 	let due = dues(t, queue)[&row].clone();
-	let mut counters = counters(t, queue, partition);
+	let mut counters = counters(t, queue, partition.clone());
 	counters.depth -= 1;
 
-	with_partition(t, queue, partition, |tx| {
-		tx.remove(from_ref(&QueueItemStateKey::new(queue.id, partition, row))).unwrap();
+	with_partition(t, queue, partition.clone(), |tx| {
+		tx.remove(from_ref(&QueueItemStateKey::new(queue.id, partition.clone(), row))).unwrap();
 		tx.remove(from_ref(&due)).unwrap();
 		tx.set(vec![(QueuePartitionKey::new(queue.id, partition), encode_queue_partition_counters(&counters))])
 			.unwrap();
@@ -320,12 +320,13 @@ fn test_hydration_recomputes_the_original_partition_of_an_ordered_item() {
 
 	let queue = find_queue(&t, "jobs");
 	let before: BTreeMap<RowNumber, Partition> =
-		states(&t, &queue).iter().map(|(row, (p, _))| (*row, *p)).collect();
+		states(&t, &queue).iter().map(|(row, (p, _))| (*row, p.clone())).collect();
 	crash_before_handoff(&t, &queue);
 
 	assert_eq!(hydrate_queues(t.inner()).unwrap(), 4);
 
-	let after: BTreeMap<RowNumber, Partition> = states(&t, &queue).iter().map(|(row, (p, _))| (*row, *p)).collect();
+	let after: BTreeMap<RowNumber, Partition> =
+		states(&t, &queue).iter().map(|(row, (p, _))| (*row, p.clone())).collect();
 	assert_eq!(after, before, "every recovered item must land in the partition it was enqueued to");
 
 	let dues = dues(&t, &queue);

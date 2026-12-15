@@ -5,9 +5,12 @@ use std::{borrow::Cow, cmp::Ordering};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::fingerprint::RowShapeFingerprint};
 use reifydb_runtime::version_epoch::EpochSeconds;
-use reifydb_value::value::{
-	datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition,
-	row_number::RowNumber, sumtype::SumTypeId,
+use reifydb_value::{
+	util::hash::xxh3_64,
+	value::{
+		datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition,
+		row_number::RowNumber, sumtype::SumTypeId,
+	},
 };
 use smallvec::SmallVec;
 
@@ -138,7 +141,7 @@ fn test_cross_kind_order_reverses_the_discriminant() {
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(1))),
 		probe(PartitionedSortedViewRowKey::new(
 			StorageId::view(1),
-			Partition(1),
+			Partition::from_encoded(&[1]),
 			SortRun::new([0x10u8]),
 			RowNumber(1),
 		)),
@@ -185,7 +188,7 @@ fn test_series_row_variant_tag_polarity() {
 fn test_partitioned_series_row_variant_tag_polarity() {
 	let partitioned = |variant_tag| PartitionedSeriesRowKey {
 		storage: StorageId::series(1),
-		partition: Partition(1),
+		partition: Partition::from_encoded(&[1]),
 		variant_tag,
 		key: 0,
 		sequence: 0,
@@ -302,33 +305,39 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 		probe(series_row(None)),
 		probe(QueueDueKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			due: DateTime::from_order(1),
 			row: RowNumber(1),
 		}),
 		probe(QueueDueKey {
 			queue: QueueId(1),
-			partition: Partition(0),
+			partition: Partition::from_encoded(&[0]),
 			due: DateTime::from_order(2),
 			row: RowNumber(1),
 		}),
 		probe_encodable(QueueDeduplicationKey::new(QueueId(1), [0x01u8])),
 		probe_encodable(QueueDeduplicationKey::new(QueueId(1), [0x01u8, 0x02])),
 		probe_encodable(RingBufferMetadataKey::new(StorageId::ringbuffer(1))),
-		probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(1), Some(Partition(1)))),
-		probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(1), Some(Partition(2)))),
+		probe_encodable(RingBufferMetadataKey::of(
+			StorageId::ringbuffer(1),
+			Some(Partition::from_encoded(&[1])),
+		)),
+		probe_encodable(RingBufferMetadataKey::of(
+			StorageId::ringbuffer(1),
+			Some(Partition::from_encoded(&[2])),
+		)),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(1))),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(2))),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x20u8]), RowNumber(1))),
 		probe(PartitionedSortedViewRowKey::new(
 			StorageId::view(1),
-			Partition(1),
+			Partition::from_encoded(&[1]),
 			SortRun::new([0x10u8]),
 			RowNumber(1),
 		)),
 		probe(PartitionedSortedViewRowKey::new(
 			StorageId::view(1),
-			Partition(2),
+			Partition::from_encoded(&[2]),
 			SortRun::new([0x10u8]),
 			RowNumber(1),
 		)),
@@ -557,9 +566,18 @@ fn every_hand_written_key_projects_to_the_order_its_encoder_produces() {
 	);
 	assert_projection_matches_bytes(
 		vec![
-			probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(1), Some(Partition(1)))),
-			probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(1), Some(Partition(2)))),
-			probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(2), Some(Partition(1)))),
+			probe_encodable(RingBufferMetadataKey::of(
+				StorageId::ringbuffer(1),
+				Some(Partition::from_encoded(&[1])),
+			)),
+			probe_encodable(RingBufferMetadataKey::of(
+				StorageId::ringbuffer(1),
+				Some(Partition::from_encoded(&[2])),
+			)),
+			probe_encodable(RingBufferMetadataKey::of(
+				StorageId::ringbuffer(2),
+				Some(Partition::from_encoded(&[1])),
+			)),
 		],
 		"RingBufferMetadataKey",
 	);
@@ -577,31 +595,31 @@ fn every_hand_written_key_projects_to_the_order_its_encoder_produces() {
 		vec![
 			probe(PartitionedSortedViewRowKey::new(
 				StorageId::view(1),
-				Partition(1),
+				Partition::from_encoded(&[1]),
 				SortRun::new([0x10u8]),
 				RowNumber(1),
 			)),
 			probe(PartitionedSortedViewRowKey::new(
 				StorageId::view(1),
-				Partition(1),
+				Partition::from_encoded(&[1]),
 				SortRun::new([0x10u8]),
 				RowNumber(2),
 			)),
 			probe(PartitionedSortedViewRowKey::new(
 				StorageId::view(1),
-				Partition(1),
+				Partition::from_encoded(&[1]),
 				SortRun::new([0x20u8]),
 				RowNumber(1),
 			)),
 			probe(PartitionedSortedViewRowKey::new(
 				StorageId::view(1),
-				Partition(2),
+				Partition::from_encoded(&[2]),
 				SortRun::new([0x10u8]),
 				RowNumber(1),
 			)),
 			probe(PartitionedSortedViewRowKey::new(
 				StorageId::view(2),
-				Partition(1),
+				Partition::from_encoded(&[1]),
 				SortRun::new([0x10u8]),
 				RowNumber(1),
 			)),
@@ -677,7 +695,10 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			namespace: NamespaceId(26),
 			ringbuffer: RingBufferId(27),
 		}),
-		probe_encodable(RingBufferMetadataKey::of(StorageId::ringbuffer(28), Some(Partition(3)))),
+		probe_encodable(RingBufferMetadataKey::of(
+			StorageId::ringbuffer(28),
+			Some(Partition::from_encoded(&[3])),
+		)),
 		probe(FlowKey {
 			flow: FlowId(29),
 		}),
@@ -753,7 +774,9 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe(SeriesPartitionMetadataKey {
 			storage: StorageId::series(62),
-			partition: Partition(0x0000_0001_0000_0002_0000_0003_0000_0004),
+			partition: Partition::from_encoded(&u128::to_be_bytes(
+				0x0000_0001_0000_0002_0000_0003_0000_0004,
+			)),
 		}),
 		probe(IdentityKey {
 			identity: IdentityId::anonymous(),
@@ -838,7 +861,9 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe(SeriesColumnBlockKey {
 			series: SeriesId(89),
-			partition: Partition(0xDEAD_BEEF_0000_0001_0000_0000_0000_0002),
+			partition: Partition::from_encoded(&u128::to_be_bytes(
+				0xDEAD_BEEF_0000_0001_0000_0000_0000_0002,
+			)),
 			block: ColumnBlockId(90),
 		}),
 		probe(VersionEpochKey {
@@ -853,12 +878,12 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe(PartitionedRowKey {
 			storage: StorageId::table(96),
-			partition: Partition(97),
+			partition: Partition::from_encoded(&[97]),
 			row: RowNumber(98),
 		}),
 		probe(PartitionKey {
 			object: ObjectId::table(99),
-			partition: Partition(100),
+			partition: Partition::from_encoded(&[100]),
 		}),
 		probe(QueueKey {
 			queue: QueueId(101),
@@ -879,23 +904,24 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe(PartitionedSeriesRowKey {
 			storage: StorageId::series(109),
-			partition: Partition(110),
+			partition: Partition::from_encoded(&[110]),
 			variant_tag: None,
 			key: 111,
 			sequence: 112,
 		}),
 		probe(QueuePartitionKey {
 			queue: QueueId(113),
-			partition: Partition(114),
+			spread: xxh3_64(&[114]).0,
+			partition: Partition::from_encoded(&[114]),
 		}),
 		probe(QueueItemStateKey {
 			queue: QueueId(115),
-			partition: Partition(116),
+			partition: Partition::from_encoded(&[116]),
 			row: RowNumber(117),
 		}),
 		probe(QueueDueKey {
 			queue: QueueId(118),
-			partition: Partition(119),
+			partition: Partition::from_encoded(&[119]),
 			due: DateTime::from_order(120),
 			row: RowNumber(121),
 		}),
@@ -906,14 +932,14 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe(QueueKeyActiveKey {
 			queue: QueueId(125),
-			partition: Partition(126),
+			partition: Partition::from_encoded(&[126]),
 			key_hash: 127,
 			row: RowNumber(128),
 		}),
 		probe(SortedViewRowKey::new(StorageId::view(129), SortRun::new([0x00u8, 0xFF, 0x10]), RowNumber(130))),
 		probe(PartitionedSortedViewRowKey::new(
 			StorageId::view(131),
-			Partition(132),
+			Partition::from_encoded(&[132]),
 			SortRun::new([0x10u8]),
 			RowNumber(133),
 		)),
@@ -1061,8 +1087,8 @@ fn test_index_entry_with_an_empty_suffix_round_trips() {
 #[test]
 fn test_any_key_fits_two_machine_words_beyond_an_encoded_key() {
 	assert_eq!(size_of::<EncodedKey>(), 48);
-	assert_eq!(size_of::<TaggedKey>(), 96);
-	assert_eq!(size_of::<PartitionedSortedViewRowKey>(), size_of::<TaggedKey>());
+	assert_eq!(size_of::<TaggedKey>(), 112);
+	assert_eq!(size_of::<PartitionedSortedViewRowKey>(), 104);
 }
 
 #[test]
@@ -1074,9 +1100,15 @@ fn flow_storage_names_the_storage_of_every_flow_key_and_none_for_the_rest() {
 			row: RowNumber(1),
 		}
 		.into(),
-		PartitionedRowKey::new(view, Partition(1), RowNumber(1)).into(),
+		PartitionedRowKey::new(view, Partition::from_encoded(&[1]), RowNumber(1)).into(),
 		SortedViewRowKey::new(view, SortRun::new([0x10u8]), RowNumber(1)).into(),
-		PartitionedSortedViewRowKey::new(view, Partition(1), SortRun::new([0x10u8]), RowNumber(1)).into(),
+		PartitionedSortedViewRowKey::new(
+			view,
+			Partition::from_encoded(&[1]),
+			SortRun::new([0x10u8]),
+			RowNumber(1),
+		)
+		.into(),
 		SeriesRowKey {
 			storage: view,
 			variant_tag: None,
@@ -1084,16 +1116,17 @@ fn flow_storage_names_the_storage_of_every_flow_key_and_none_for_the_rest() {
 			sequence: 0,
 		}
 		.into(),
-		PartitionedSeriesRowKey::new(view, Partition(1), None, 0, 0).into(),
-		PartitionKey::new(ObjectId::View(ViewId(1)), Partition(1)).into(),
+		PartitionedSeriesRowKey::new(view, Partition::from_encoded(&[1]), None, 0, 0).into(),
+		PartitionKey::new(ObjectId::View(ViewId(1)), Partition::from_encoded(&[1])).into(),
 		RingBufferMetadataKey::new(view).into(),
-		SeriesPartitionMetadataKey::new(view, Partition(1)).into(),
+		SeriesPartitionMetadataKey::new(view, Partition::from_encoded(&[1])).into(),
 	];
 	for key in on_the_view {
 		assert_eq!(key.flow_storage(), Some(view), "{key:?} is a key a flow writes on its view");
 	}
 
-	let queue_partition: TaggedKey = PartitionKey::new(ObjectId::Queue(QueueId(1)), Partition(1)).into();
+	let queue_partition: TaggedKey =
+		PartitionKey::new(ObjectId::Queue(QueueId(1)), Partition::from_encoded(&[1])).into();
 	assert_eq!(
 		queue_partition.flow_storage(),
 		Some(StorageId::queue(QueueId(1))),

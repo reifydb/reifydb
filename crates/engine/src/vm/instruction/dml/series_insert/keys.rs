@@ -19,7 +19,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	partition::{BatchPartitions, partition_value},
+	partition::{BatchPartitions, partition_key_type, partition_of_values},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
@@ -114,6 +114,8 @@ fn partition_rows(
 		return Ok(partitions);
 	}
 	let key_column = series.key.column();
+	let types: Vec<ValueType> =
+		indices.iter().map(|&index| partition_key_type(&series.columns[index].constraint)).collect();
 	let mut seen: HashSet<Partition> = HashSet::new();
 	for row in 0..cast.len() {
 		let mut values = Vec::with_capacity(indices.len());
@@ -127,12 +129,12 @@ fn partition_rows(
 						key_column
 					));
 				}
-				(false, _) => partition_value(cast.value(row, index)),
+				(false, _) => cast.value(row, index).clone(),
 			});
 		}
-		let partition = Partition::of(&values);
-		if seen.insert(partition) {
-			partitions.distinct.push((partition, values));
+		let partition = partition_of_values(&values, &types)?;
+		if seen.insert(partition.clone()) {
+			partitions.distinct.push(partition.clone());
 		}
 		partitions.rows.push(partition);
 	}
@@ -168,7 +170,7 @@ pub(crate) fn assign_series_keys(
 		row_numbers: Vec::with_capacity(keys.len()),
 	};
 	let mut missing: Vec<Partition> = (0..keys.len())
-		.map(|row| partitions.get(row).copied().unwrap_or_default())
+		.map(|row| partitions.get(row).cloned().unwrap_or_default())
 		.filter(|partition| !metadata.contains_key(partition))
 		.collect();
 	missing.sort_unstable();
@@ -180,8 +182,8 @@ pub(crate) fn assign_series_keys(
 		}
 	}
 	for (row, (given, &variant_tag)) in keys.into_iter().zip(tags).enumerate() {
-		let partition = partitions.get(row).copied().unwrap_or_default();
-		let partition_metadata = metadata.entry(partition).or_default();
+		let partition = partitions.get(row).cloned().unwrap_or_default();
+		let partition_metadata = metadata.entry(partition.clone()).or_default();
 		let key_value = match given {
 			Some(key_value) => key_value,
 			None => generate(partition_metadata)?,

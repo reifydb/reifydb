@@ -3,10 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::{
-	key::encode_u128_asc,
-	row::{layout::RowLayout, view::Row},
-};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -33,7 +30,8 @@ use reifydb_core::{
 		partition::PartitionKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
-	state::timer::TimerKind,
+	partition::partition_of_exact_values,
+	state::{timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -45,6 +43,7 @@ use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
+		Value,
 		constraint::TypeConstraint,
 		datetime::DateTime,
 		duration::Duration,
@@ -282,7 +281,7 @@ fn fire(
 
 #[allow(clippy::disallowed_methods)]
 fn partition_of_values(values: &[Value]) -> Option<Partition> {
-	(!values.is_empty()).then(|| Partition::of(values))
+	(!values.is_empty()).then(|| partition_of_exact_values(values).unwrap())
 }
 
 fn keyspace_count(
@@ -294,13 +293,13 @@ fn keyspace_count(
 	let mut txn = deferred_txn(engine);
 	let (start, end) = match partition {
 		None => (Bound::Unbounded, Bound::Unbounded),
-		Some(partition) => (
-			Bound::Included(encode_u128_asc(partition.0).to_vec()),
-			match partition.0.checked_add(1) {
-				Some(next) => Bound::Excluded(encode_u128_asc(next).to_vec()),
-				None => Bound::Unbounded,
-			},
-		),
+		Some(partition) => {
+			let at = |row: u64| PartitionedRingbufferEntryKey {
+				partition: Asc(partition.clone()),
+				row: Asc(RowNumber(row)),
+			};
+			(Bound::Included(at(0).to_suffix_bytes()), Bound::Included(at(u64::MAX).to_suffix_bytes()))
+		}
 	};
 	let range = GroupStateRange::Keyspace {
 		group: GroupId::ROOT,
@@ -318,13 +317,13 @@ fn keyspace_count(
 #[allow(clippy::disallowed_methods)]
 fn every_ringbuffer_state_key_lives_in_the_root_group_in_its_own_keyspace() {
 	let op = build_op(true, None);
-	let partition = Partition::of(&[Value::Utf8("sol".to_string())]);
+	let partition = partition_of_exact_values(&[Value::Utf8("sol".to_string())]).unwrap();
 
 	for (key, expected) in [
 		(op.forward_key(RowNumber(42)), KeyspaceId::RINGBUFFER_FORWARD),
 		(op.row_entry_key(None, RowNumber(42)), KeyspaceId::RINGBUFFER_ENTRY),
 		(op.meta_key(None), KeyspaceId::RINGBUFFER_META),
-		(op.row_entry_key(Some(partition), RowNumber(42)), KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY),
+		(op.row_entry_key(Some(partition.clone()), RowNumber(42)), KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY),
 		(op.meta_key(Some(partition)), KeyspaceId::PARTITIONED_RINGBUFFER_META),
 	] {
 		let (group, keyspace, _) = OperatorStateKey::decode_inner(key.as_bytes())

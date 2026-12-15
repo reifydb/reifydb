@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{
-			keyspace::{KeyspaceVisitor, dispatch},
+			keyspace::{KeyspaceVisitor, columns_fixed_width, dispatch},
 			state::{KeyspaceId, OperatorStateKey, group::GroupId},
 			traits::{Keyspace, group_scoped},
 		},
@@ -26,29 +26,38 @@ use crate::{
 	persistent::sqlite::{registry::TableMask, typed},
 };
 
+#[derive(Clone, Copy)]
+pub(crate) enum Edge {
+	Low,
+	High,
+}
+
 fn encode<K: Keyspace>(key: &K::GroupedKey) -> EncodedKey {
 	let (group, suffix) = K::split(key);
 	OperatorStateKey::inner_encoded(group, K::ID, suffix.to_suffix_bytes()).into_encoded()
 }
 
-fn typed_key<K: Keyspace>(group: GroupId, suffix: &[u8], edge: K::Suffix) -> K::GroupedKey {
-	let template = edge.to_suffix_bytes();
-	let mut bytes = suffix.to_vec();
-	bytes.truncate(template.len());
-	bytes.extend_from_slice(&template[bytes.len()..]);
-	K::join(
-		group,
-		<K::Suffix as SuffixBytes>::from_suffix_bytes(&bytes)
-			.expect("an operator state suffix must decode as its own keyspace layout"),
-	)
-}
-
-fn lowest<K: Keyspace>() -> K::Suffix {
-	<K::Suffix as BoundedKey>::low()
-}
-
-fn highest<K: Keyspace>() -> K::Suffix {
-	<K::Suffix as KeyLayout>::high()
+fn typed_key<K: Keyspace>(group: GroupId, suffix: &[u8], edge: Edge) -> K::GroupedKey {
+	let decoded = match columns_fixed_width(<K::Suffix as KeyLayout>::COLUMNS) {
+		Some(_) => {
+			let template = match edge {
+				Edge::Low => <K::Suffix as BoundedKey>::low().to_suffix_bytes(),
+				Edge::High => <K::Suffix as KeyLayout>::high().to_suffix_bytes(),
+			};
+			let mut bytes = suffix.to_vec();
+			bytes.truncate(template.len());
+			bytes.extend_from_slice(&template[bytes.len()..]);
+			<K::Suffix as SuffixBytes>::from_suffix_bytes(&bytes)
+		}
+		None => {
+			let fill = match edge {
+				Edge::Low => 0x00,
+				Edge::High => 0xFF,
+			};
+			<K::Suffix as SuffixBytes>::from_suffix_prefix(suffix, fill)
+		}
+	};
+	K::join(group, decoded.expect("an operator state suffix must decode as its own keyspace layout"))
 }
 
 fn within(range: &EncodedKeyRange, key: &EncodedKey) -> bool {
@@ -172,7 +181,7 @@ impl KeyspaceVisitor for KeysAfter<'_> {
 		}
 		let cursor = self.after.map(|key| {
 			let (group, _, suffix) = parts(key);
-			typed_key::<K>(group, suffix, lowest::<K>())
+			typed_key::<K>(group, suffix, Edge::Low)
 		});
 		typed::keys_after::<K>(self.conn, self.operator, cursor.as_ref(), self.limit)
 			.iter()

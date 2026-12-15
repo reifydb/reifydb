@@ -4,7 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_value::util::hash::Hash128;
+use reifydb_value::{
+	util::hash::Hash128,
+	value::{partition::Partition, row_number::RowNumber},
+};
 
 use super::{EncodedKey, KeySerializer, KeyspaceId, OperatorStateKey, group_inner_prefix};
 use crate::{
@@ -13,7 +16,9 @@ use crate::{
 	key::{
 		operator::{
 			keyspace::{
-				KEYSPACES, suffix_width_of,
+				KEYSPACES,
+				ringbuffer::PartitionedRingbufferEntryKey,
+				suffix_width_of,
 				window::{GuestWindowCell, WindowCell},
 			},
 			state::{
@@ -30,7 +35,7 @@ use crate::{
 		},
 		typed::direction::Asc,
 	},
-	state::typed::typed_key,
+	state::typed::{SuffixBytes, typed_key},
 };
 
 const NODES: [u64; 4] = [1, 17, 300, 70_000];
@@ -690,4 +695,41 @@ fn a_window_cell_key_round_trips_and_sorts_inside_its_operator() {
 			"{keyspace:?}: the sweep of one window of the pair must not reach the pair cell"
 		);
 	}
+}
+
+#[test]
+fn a_partitioned_ring_range_keeps_the_whole_partition_in_both_bounds() {
+	// A bound cut to the fixed-column width must never drop the partition bytes, otherwise the range leaves its
+	// partition.
+	let suffix = |partition: &[u8], row: u64| {
+		PartitionedRingbufferEntryKey {
+			partition: Asc(Partition::from_encoded(partition)),
+			row: Asc(RowNumber(row)),
+		}
+		.to_suffix_bytes()
+	};
+	let key = |partition: &[u8], row: u64| {
+		OperatorStateKey::root(OperatorId(17), KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, suffix(partition, row))
+			.encode()
+	};
+	let sol: &[u8] = &[0x09, 0x8c, 0x90, 0x93, 0xff, 0xff];
+	let eth: &[u8] = &[0x09, 0x9a, 0x8b, 0x97, 0xff, 0xff];
+	let range = GroupStateRange::Keyspace {
+		group: GroupId::ROOT,
+		keyspace: KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY,
+		start: Bound::Included(suffix(sol, 2)),
+		end: Bound::Included(suffix(sol, 4)),
+	}
+	.for_operator(OperatorId(17))
+	.encode();
+
+	for row in 2..=4 {
+		assert!(
+			contains(&range, key(sol, row).as_slice()),
+			"row {row} of the bounded partition must be in range"
+		);
+	}
+	assert!(!contains(&range, key(sol, 1).as_slice()), "a row below the start must stay out");
+	assert!(!contains(&range, key(sol, 5).as_slice()), "a row above the end must stay out");
+	assert!(!contains(&range, key(eth, 3).as_slice()), "a row of another partition must stay out");
 }

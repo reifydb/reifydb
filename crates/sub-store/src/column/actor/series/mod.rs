@@ -14,7 +14,7 @@ use reifydb_core::{
 		storage::StorageId,
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
-	partition::registry_values,
+	partition::{partition_types, partition_values},
 	retry::is_conflict,
 };
 use reifydb_engine::engine::StandardEngine;
@@ -75,7 +75,7 @@ pub struct SeriesMaterializationActor {
 
 #[derive(Clone, Copy)]
 pub(crate) struct PartitionScope<'a> {
-	partition: Partition,
+	partition: &'a Partition,
 	values: &'a [Value],
 	metadata: &'a SeriesPartitionMetadata,
 }
@@ -159,7 +159,7 @@ impl SeriesMaterializationActor {
 		now: DateTime,
 	) -> Result<(), ValueError> {
 		let partitions = self.partitions_of(state, query_txn, series)?;
-		let ids: Vec<Partition> = partitions.iter().map(|(partition, _)| *partition).collect();
+		let ids: Vec<Partition> = partitions.iter().map(|(partition, _)| partition.clone()).collect();
 		let found = catalog.find_series_metadata(&mut Transaction::Query(&mut *query_txn), series.id, &ids)?;
 		for ((partition, partition_values), metadata) in partitions.into_iter().zip(found) {
 			let Some(metadata) = metadata else {
@@ -173,12 +173,12 @@ impl SeriesMaterializationActor {
 			let last = bucket_for(metadata.newest_key, self.bucket_width);
 			let live = first.start..last.end;
 			if metadata.dirty_from_key < live.start || metadata.dirty_to_key > live.end {
-				self.drop_blocks_outside(series, partition, live.clone())?;
+				self.drop_blocks_outside(series, partition.clone(), live.clone())?;
 			}
 			let dirty = metadata.dirty_from_key.max(live.start)..metadata.dirty_to_key.min(live.end);
 			let mut deferred = false;
 			let scope = PartitionScope {
-				partition,
+				partition: &partition.clone(),
 				values: &partition_values,
 				metadata: &metadata,
 			};
@@ -209,8 +209,8 @@ impl SeriesMaterializationActor {
 	}
 
 	fn drop_partition_blocks(&self, series: &Series, partition: Partition) -> Result<(), ValueError> {
-		if self.drop_blocks_outside(series, partition, 0..0)? {
-			self.reset_dirty_mark(series, partition)?;
+		if self.drop_blocks_outside(series, partition.clone(), 0..0)? {
+			self.reset_dirty_mark(series, partition.clone())?;
 		}
 		skip_on_conflict(self.forget_empty_partition(series, partition))
 	}
@@ -232,10 +232,10 @@ impl SeriesMaterializationActor {
 		series: &Series,
 		partition: Partition,
 	) -> Result<bool, ValueError> {
-		admin.mark_partition_read(StorageId::Series(series.id), partition)?;
+		admin.mark_partition_read(StorageId::Series(series.id), partition.clone())?;
 		let catalog = self.engine.catalog();
 		let mut tx = Transaction::Admin(admin);
-		let found = catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten();
+		let found = catalog.find_series_metadata(&mut tx, series.id, &[partition.clone()])?.pop().flatten();
 		if found.is_none_or(|metadata| metadata.row_count != 0) {
 			return Ok(false);
 		}
@@ -265,7 +265,7 @@ impl SeriesMaterializationActor {
 					start,
 					end,
 					..
-				} = block.source;
+				} = block.source.clone();
 				partition == stored_partition && (end <= live.start || start >= live.end)
 			})
 			.collect();
@@ -284,7 +284,7 @@ impl SeriesMaterializationActor {
 		let catalog = self.engine.catalog();
 		let mut tx = Transaction::Admin(&mut admin);
 		let Some(mut metadata) =
-			catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten()
+			catalog.find_series_metadata(&mut tx, series.id, &[partition.clone()])?.pop().flatten()
 		else {
 			return Ok(());
 		};
@@ -315,7 +315,7 @@ impl SeriesMaterializationActor {
 		let catalog = self.engine.catalog();
 		let mut tx = Transaction::Admin(&mut admin);
 		let Some(mut metadata) =
-			catalog.find_series_metadata(&mut tx, series.id, &[partition])?.pop().flatten()
+			catalog.find_series_metadata(&mut tx, series.id, &[partition.clone()])?.pop().flatten()
 		else {
 			return Ok(());
 		};
@@ -360,12 +360,14 @@ impl SeriesMaterializationActor {
 		series: &Series,
 	) -> Result<Vec<(Partition, Vec<Value>)>, ValueError> {
 		let mut partitions = Vec::new();
+		let types = partition_types(&series.columns, &series.partition_by);
 		let mut tx = Transaction::Query(query_txn);
 		let stream = tx.range(PartitionKey::full_scan(ObjectId::Series(series.id)), RangeScope::All, 1024)?;
 		for entry in stream {
 			let entry = entry?;
 			if let TaggedKey::Partition(key) = entry.key {
-				partitions.push((key.partition, registry_values(&entry.bytes)));
+				let values = partition_values(&key.partition, &types)?;
+				partitions.push((key.partition, values));
 			}
 		}
 		Ok(partitions)

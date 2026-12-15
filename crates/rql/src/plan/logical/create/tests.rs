@@ -32,13 +32,18 @@ fn every_unsupported_top_level_type_is_refused() {
 }
 
 #[test]
-fn a_record_holding_an_enum_field_is_refused() {
-	// Without the walk into fields the enum inside must fail only at insert time.
-	let record = ValueType::record(vec![
-		("a".to_string(), TypeSpec::bare(ValueType::Utf8)),
-		("b".to_string(), TypeSpec::bare(ValueType::enum_named("test::Status"))),
-	]);
+fn a_record_of_supported_types_is_refused() {
+	// A record must never reach the key encoder: its field names can begin with the container end byte.
+	let record = ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Utf8))]);
 	assert_eq!(check(record, &["c"]), refused());
+}
+
+#[test]
+fn a_record_inside_a_list_inside_a_tuple_is_refused() {
+	// The walk must recurse, otherwise a record two levels down is never seen.
+	let record = ValueType::record(vec![("a".to_string(), TypeSpec::bare(ValueType::Int32))]);
+	let tuple = ValueType::tuple(vec![TypeSpec::bare(ValueType::list_of(record))]);
+	assert_eq!(check(tuple, &["c"]), refused());
 }
 
 #[test]
@@ -49,21 +54,21 @@ fn a_tuple_holding_an_any_element_is_refused() {
 }
 
 #[test]
-fn a_list_inside_a_record_holding_a_digest_is_refused() {
+fn a_list_inside_a_tuple_holding_a_digest_is_refused() {
 	// The walk must recurse, otherwise a refused type two levels down is never seen.
 	let list = ValueType::list_of(ValueType::digest(ValueType::Float64, 10_000));
-	let record = ValueType::record(vec![("items".to_string(), TypeSpec::bare(list))]);
-	assert_eq!(check(record, &["c"]), refused());
+	let tuple = ValueType::tuple(vec![TypeSpec::bare(list)]);
+	assert_eq!(check(tuple, &["c"]), refused());
 }
 
 #[test]
-fn a_record_of_supported_types_is_allowed() {
-	// The walk must refuse only the unsupported leaves, never containers as such.
-	let record = ValueType::record(vec![
-		("a".to_string(), TypeSpec::bare(ValueType::Utf8)),
-		("b".to_string(), TypeSpec::bare(ValueType::list_of(ValueType::Int64))),
+fn a_tuple_of_supported_types_is_allowed() {
+	// The walk must refuse only the unsupported leaves and records, never lists and tuples as such.
+	let tuple = ValueType::tuple(vec![
+		TypeSpec::bare(ValueType::Utf8),
+		TypeSpec::bare(ValueType::list_of(ValueType::Int64)),
 	]);
-	assert_eq!(check(record, &["c"]), Ok(()));
+	assert_eq!(check(tuple, &["c"]), Ok(()));
 }
 
 #[test]

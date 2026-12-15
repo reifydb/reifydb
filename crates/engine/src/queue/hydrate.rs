@@ -127,7 +127,7 @@ impl<'a> QueueHydration<'a> {
 			return Ok(());
 		}
 		let shape = load_shape(&self.hydrator.catalog, transaction, self.queue, &page[0].1)?;
-		let placements = self.place(&shape, &page);
+		let placements = self.place(&shape, &page)?;
 		let states = self.read_states(&page, &placements)?;
 		self.admit_unscheduled(&page, &placements, &states)
 	}
@@ -153,7 +153,11 @@ impl<'a> QueueHydration<'a> {
 		Ok(page)
 	}
 
-	fn place(&self, shape: &RowShape, page: &[(RowNumber, EncodedQueueRow)]) -> Vec<QueuePlacement> {
+	fn place(
+		&self,
+		shape: &RowShape,
+		page: &[(RowNumber, EncodedQueueRow)],
+	) -> Result<Vec<QueuePlacement>, ValueError> {
 		page.iter()
 			.map(|(_, encoded)| placement_of(shape, encoded, &self.partition_by, self.ordered_by))
 			.collect()
@@ -169,7 +173,7 @@ impl<'a> QueueHydration<'a> {
 			.iter()
 			.zip(placements)
 			.map(|((row_number, _), placement)| {
-				QueueItemStateKey::encoded(self.queue.id, placement.partition, *row_number)
+				QueueItemStateKey::encoded(self.queue.id, placement.partition.clone(), *row_number)
 			})
 			.collect();
 		SingleVersionGet::get(&store, &self.hydrator.context, &state_keys)
@@ -186,7 +190,7 @@ impl<'a> QueueHydration<'a> {
 				continue;
 			}
 
-			let items = self.pending.entry(placement.partition).or_default();
+			let items = self.pending.entry(placement.partition.clone()).or_default();
 			items.push(QueueAdmission {
 				row: *row_number,
 				key_hash: placement.key_hash,
@@ -195,7 +199,8 @@ impl<'a> QueueHydration<'a> {
 
 			let is_full = items.len() >= HYDRATE_BATCH;
 			if is_full {
-				self.admitted += self.hydrator.flush(self.queue.id, placement.partition, items)?;
+				self.admitted +=
+					self.hydrator.flush(self.queue.id, placement.partition.clone(), items)?;
 			}
 		}
 		Ok(())
@@ -203,7 +208,7 @@ impl<'a> QueueHydration<'a> {
 
 	fn flush_pending(&mut self) -> Result<(), ValueError> {
 		for (partition, items) in self.pending.iter_mut() {
-			self.admitted += self.hydrator.flush(self.queue.id, *partition, items)?;
+			self.admitted += self.hydrator.flush(self.queue.id, partition.clone(), items)?;
 		}
 		Ok(())
 	}

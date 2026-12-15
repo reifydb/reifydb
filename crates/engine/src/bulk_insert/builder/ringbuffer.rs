@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use reifydb_catalog::{
 	catalog::Catalog,
@@ -128,8 +128,8 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 		})
 		.collect();
 
-	let batch = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows());
-	let mut verified = HashMap::new();
+	let batch = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows())?;
+	let mut verified = HashSet::new();
 	resolve_partitions(
 		&mut Transaction::Command(txn),
 		ObjectId::ringbuffer(ringbuffer.id),

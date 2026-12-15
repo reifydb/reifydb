@@ -24,7 +24,7 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
-	partition::partitions_of_rows,
+	partition::{partition_of_exact_values, partitions_of_rows},
 	value::rows::typed_rows,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -575,10 +575,11 @@ fn partition_rows(columns: &[PartitionColumn]) -> Vec<Vec<Value>> {
 	(0..columns[0].2.len()).map(|row| columns.iter().map(|(_, _, values)| values[row].clone()).collect()).collect()
 }
 
-fn write_path_partitions(columns: &[PartitionColumn]) -> (Vec<Partition>, Vec<(Partition, Vec<Value>)>) {
+fn write_path_partitions(columns: &[PartitionColumn]) -> (Vec<Partition>, Vec<Partition>) {
 	let partition_by: Vec<String> = columns.iter().map(|(name, _, _)| name.to_string()).collect();
 	let rows = partition_rows(columns);
-	let partitions = row_partitions(&partition_columns(columns), &partition_by, rows.iter().map(Vec::as_slice));
+	let partitions =
+		row_partitions(&partition_columns(columns), &partition_by, rows.iter().map(Vec::as_slice)).unwrap();
 	(partitions.rows, partitions.distinct)
 }
 
@@ -653,7 +654,7 @@ fn partition_cases() -> Vec<Vec<PartitionColumn>> {
 
 #[test]
 fn batch_partitions_equal_the_partitions_of_the_stored_rows() {
-	// a write-path hash unlike the stored-row hash files a row where update and delete never find it.
+	// the write-path key must equal the stored-row key, otherwise update and delete never find the row.
 	for columns in partition_cases() {
 		let (rows, _) = write_path_partitions(&columns);
 
@@ -664,23 +665,16 @@ fn batch_partitions_equal_the_partitions_of_the_stored_rows() {
 
 #[test]
 fn each_distinct_partition_is_listed_once_in_first_seen_order() {
-	// a repeated or reordered distinct partition costs a registry read per row and misreports collisions.
+	// a distinct partition must be listed once, otherwise it costs a registry read per row.
 	let columns: [PartitionColumn; 1] = [(
 		"s",
 		TypeConstraint::of(ValueType::Utf8),
 		["b", "a", "b", "c", "a"].into_iter().map(Value::utf8).collect(),
 	)];
-	let of = |s: &str| Partition::of(&[Value::utf8(s)]);
+	let of = |s: &str| partition_of_exact_values(&[Value::utf8(s)]).unwrap();
 
 	let (rows, distinct) = write_path_partitions(&columns);
 
 	assert_eq!(rows, vec![of("b"), of("a"), of("b"), of("c"), of("a")]);
-	assert_eq!(
-		distinct,
-		vec![
-			(of("b"), vec![Value::utf8("b")]),
-			(of("a"), vec![Value::utf8("a")]),
-			(of("c"), vec![Value::utf8("c")])
-		]
-	);
+	assert_eq!(distinct, vec![of("b"), of("a"), of("c")]);
 }

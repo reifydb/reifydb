@@ -17,7 +17,7 @@ pub(crate) fn primary_key(columns: &[KeyColumn]) -> String {
 pub(crate) fn sql_type(ty: KeyColumnType) -> &'static str {
 	match ty {
 		KeyColumnType::U8 => "INTEGER",
-		KeyColumnType::U64 | KeyColumnType::Blob16 | KeyColumnType::Blob24 => "BLOB",
+		KeyColumnType::U64 | KeyColumnType::Blob16 | KeyColumnType::Blob24 | KeyColumnType::Bytes => "BLOB",
 	}
 }
 
@@ -38,6 +38,10 @@ pub fn to_sql(value: KeyValue, direction: Direction) -> Value {
 		KeyValue::U64(v) => Value::Blob(flipped(direction, &v.to_be_bytes())),
 		KeyValue::Blob16(v) => Value::Blob(flipped(direction, &v)),
 		KeyValue::Blob24(v) => Value::Blob(flipped(direction, &v)),
+		KeyValue::Bytes(v) => {
+			assert_eq!(direction, Direction::Asc, "a variable-length key column must be ascending");
+			Value::Blob(v)
+		}
 	}
 }
 
@@ -62,5 +66,6 @@ pub fn from_sql(row: &Row<'_>, at: usize, column: &KeyColumn) -> Option<KeyValue
 			let blob: Vec<u8> = row.get(at).ok()?;
 			<[u8; 24]>::try_from(flipped(column.direction, &blob).as_slice()).ok().map(KeyValue::Blob24)
 		}
+		KeyColumnType::Bytes => row.get::<_, Vec<u8>>(at).ok().map(KeyValue::Bytes),
 	}
 }

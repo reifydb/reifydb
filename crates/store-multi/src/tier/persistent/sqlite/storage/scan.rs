@@ -15,7 +15,7 @@ use crate::tier::persistent::sqlite::{
 	},
 	storage::{
 		SqlitePersistentStorage,
-		key_params::{key_ints, read_returned_key},
+		key_params::{key_column_values, read_returned_key},
 		series_columns, source_storage,
 	},
 };
@@ -57,15 +57,17 @@ impl SqlitePersistentStorage {
 			match table_sql.schema {
 				SqliteSchema::Blob => params.push(Box::new(key.to_vec())),
 				_ => {
-					let ints = key_ints(table_sql.schema, key.as_slice()).ok_or_else(|| {
-						error!(internal(
+					let columns = key_column_values(table_sql.schema, key.as_slice()).ok_or_else(
+						|| {
+							error!(internal(
 							"a current-key cursor does not decode under its own table's \
 							 narrow schema"
 								.to_string()
 						))
-					})?;
-					for i in ints {
-						params.push(Box::new(i));
+						},
+					)?;
+					for column in columns {
+						params.push(Box::new(column));
 					}
 				}
 			}
@@ -165,15 +167,15 @@ impl SqlitePersistentStorage {
 			match table_sql.schema {
 				SqliteSchema::Blob => params.push(Box::new(key.to_vec())),
 				_ => {
-					let ints = key_ints(table_sql.schema, key).ok_or_else(|| {
+					let columns = key_column_values(table_sql.schema, key).ok_or_else(|| {
 						error!(internal(
 							"an expired-keys cursor does not decode under its own \
 							 table's narrow schema"
 								.to_string()
 						))
 					})?;
-					for i in ints {
-						params.push(Box::new(i));
+					for column in columns {
+						params.push(Box::new(column));
 					}
 				}
 			}

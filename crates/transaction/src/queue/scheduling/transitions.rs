@@ -92,16 +92,16 @@ pub(crate) fn apply_state_transition(
 		} => {
 			state.status = QueueItemStatus::Ready;
 			state.backoff_until = Some(*backoff_until);
-			expose_due(tx, queue, partition, row, state)?;
+			expose_due(tx, queue, partition.clone(), row, state)?;
 			TransitionEnd::Requeued
 		}
 	};
 
-	tx.set(vec![(QueueItemStateKey::new(queue, partition, row), encode_queue_item_state(state))])?;
+	tx.set(vec![(QueueItemStateKey::new(queue, partition.clone(), row), encode_queue_item_state(state))])?;
 
 	let blocked_delta = match (&end, key_hash) {
 		(TransitionEnd::Done | TransitionEnd::Dead, Some(key_hash)) => {
-			chain_remove(tx, overlay, queue, partition, key_hash, row)?;
+			chain_remove(tx, overlay, queue, partition.clone(), key_hash, row)?;
 			promote_next(ctx, single, tx, overlay, queue, partition, key_hash)?
 		}
 		_ => 0,
@@ -122,17 +122,17 @@ fn promote_next(
 	partition: Partition,
 	key_hash: u64,
 ) -> Result<i64, ValueError> {
-	let (successor, blocked_delta) = match chain_peek(ctx, single, overlay, queue, partition, key_hash)? {
+	let (successor, blocked_delta) = match chain_peek(ctx, single, overlay, queue, partition.clone(), key_hash)? {
 		ChainHead::Empty => return Ok(0),
 		ChainHead::Single(row) => (row, -1),
 		ChainHead::Multiple(row) => (row, 0),
 	};
 
-	let state_key = QueueItemStateKey::new(queue, partition, successor);
+	let state_key = QueueItemStateKey::new(queue, partition.clone(), successor);
 	let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
 		debug!(
 			queue = queue.0,
-			partition = partition.0,
+			partition = ?partition,
 			item = successor.0,
 			"the successor of a key has no item state"
 		);
@@ -145,7 +145,7 @@ fn promote_next(
 	if state.status != QueueItemStatus::Parked {
 		debug!(
 			queue = queue.0,
-			partition = partition.0,
+			partition = ?partition,
 			item = successor.0,
 			"the successor of a key was not parked when its predecessor finished"
 		);
@@ -210,9 +210,9 @@ pub(crate) fn adjust_counters(
 	settled: &SettledItems,
 ) -> Result<(), ValueError> {
 	let queue = lock_key.queue;
-	let partition = lock_key.partition;
+	let partition = lock_key.partition.clone();
 	let mut counters = read_counters(tx, lock_key)?;
-	counters.in_flight = lower_counter(queue, partition, "in_flight", counters.in_flight, settled.applied)?;
+	counters.in_flight = lower_counter(queue, partition.clone(), "in_flight", counters.in_flight, settled.applied)?;
 	counters.depth += settled.requeued;
 	counters.blocked_keys =
 		shift_counter(queue, partition, "blocked_keys", counters.blocked_keys, settled.blocked_delta)?;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice};
+use std::{collections::HashSet, slice};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, queue::EncodedQueueRow, shape::RowShape, view::Row};
 use reifydb_core::{
@@ -22,7 +22,7 @@ use reifydb_core::{
 		keyspace::ringbuffer::{RingbufferNextRow, RingbufferNextRowKey},
 		state::{GroupStateKey, group::GroupId},
 	},
-	partition::{ordered_by_index, partition_by_indices, placement_of},
+	partition::{ordered_by_index, partition_by_indices, partition_types, placement_of},
 	state::typed::typed_key,
 };
 use reifydb_flow::{
@@ -39,7 +39,9 @@ use reifydb_flow::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{
+		Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+	},
 };
 use tracing::instrument;
 
@@ -61,8 +63,9 @@ pub struct SinkQueueViewOperator {
 	columns: Vec<Column>,
 	durable: bool,
 	partition_indices: Vec<usize>,
+	partition_types: Vec<ValueType>,
 	ordered_by: Option<usize>,
-	verified_partitions: HashMap<Partition, Vec<Value>>,
+	verified_partitions: HashSet<Partition>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
 }
@@ -92,13 +95,14 @@ impl SinkQueueViewOperator {
 			storage: view.def().storage_id(),
 			view,
 			partition_indices: partition_by_indices(&queue),
+			partition_types: partition_types(&queue.columns, &queue.partition_by),
 			ordered_by: ordered_by_index(&queue)?,
 			queue,
 			shape,
 			user_columns,
 			columns,
 			durable,
-			verified_partitions: HashMap::new(),
+			verified_partitions: HashSet::new(),
 			runtime_context,
 			input_layout: None,
 		})
@@ -160,7 +164,7 @@ impl SinkQueueViewOperator {
 		let source = dict_encoded.as_deref().unwrap_or(&items.values);
 		let encoded = encode_rows(&self.shape, &self.columns, source, &items, None)?;
 		if !self.partition_indices.is_empty() {
-			let partitions = partition_rows(&self.partition_indices, source);
+			let partitions = partition_rows(&self.partition_indices, &self.partition_types, source)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -182,16 +186,16 @@ impl SinkQueueViewOperator {
 					EncodedQueueRow::view(row),
 					&self.partition_indices,
 					self.ordered_by,
-				);
-				PendingQueueItem {
+				)?;
+				Ok(PendingQueueItem {
 					queue: self.queue.id,
 					partition: placement.partition,
 					key_hash: placement.key_hash,
 					row_number: *row_number,
 					encoded: row.clone(),
-				}
+				})
 			})
-			.collect();
+			.collect::<Result<_, ValueError>>()?;
 		QueueWriter::new(txn, self.storage).insert(numbered)?;
 		txn.pending.admit_queue_items(admitted);
 		let items = items.with_values(dict_encoded);

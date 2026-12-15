@@ -38,16 +38,19 @@ impl ScheduledWork {
 		for change in row_changes {
 			match change {
 				RowChange::QueueInsert(insertion) => {
-					admissions.entry((insertion.queue_id, insertion.partition)).or_default().push(
-						QueueAdmission {
+					admissions
+						.entry((insertion.queue_id, insertion.partition.clone()))
+						.or_default()
+						.push(QueueAdmission {
 							row: insertion.row_number,
 							key_hash: insertion.key_hash,
 							not_before: insertion.not_before,
-						},
-					);
+						});
 				}
 				RowChange::QueueAck(ack) => {
-					acks.entry((ack.queue_id, ack.partition)).or_default().push(ack.clone());
+					acks.entry((ack.queue_id, ack.partition.clone()))
+						.or_default()
+						.push(ack.clone());
 				}
 				RowChange::TableInsert(_) => {}
 			}
@@ -78,7 +81,7 @@ impl QueueSchedulingInterceptor {
 		name = "queue::interceptor::enqueue",
 		level = "debug",
 		skip_all,
-		fields(queue = queue.0, partition = partition.0, items = items.len())
+		fields(queue = queue.0, partition = ?partition, items = items.len())
 	)]
 	fn admit(&self, queue: QueueId, partition: Partition, items: &[QueueAdmission]) -> Result<(), ValueError> {
 		admit_ready_items(&self.ctx, &self.single, queue, partition, items)?;
@@ -91,7 +94,7 @@ impl QueueSchedulingInterceptor {
 		name = "queue::interceptor::ack",
 		level = "debug",
 		skip_all,
-		fields(queue = queue.0, partition = partition.0, items = items.len())
+		fields(queue = queue.0, partition = ?partition, items = items.len())
 	)]
 	fn ack(&self, queue: QueueId, partition: Partition, items: &[QueueRowAck]) -> Result<(), ValueError> {
 		apply_ack_transitions(&self.ctx, &self.single, queue, partition, items)?;
@@ -102,20 +105,20 @@ impl QueueSchedulingInterceptor {
 
 	fn admit_committed(&self, target: (QueueId, Partition), items: &[QueueAdmission], version: CommitVersion) {
 		let (queue, partition) = target;
-		if let Err(err) = self.admit(queue, partition, items) {
+		if let Err(err) = self.admit(queue, partition.clone(), items) {
 			panic!(
-				"queue admit failed after commit: queue {} partition {} version {}: {}",
-				queue.0, partition.0, version.0, err
+				"queue admit failed after commit: queue {} partition {:?} version {}: {}",
+				queue.0, partition, version.0, err
 			);
 		}
 	}
 
 	fn ack_committed(&self, target: (QueueId, Partition), items: &[QueueRowAck], version: CommitVersion) {
 		let (queue, partition) = target;
-		if let Err(err) = self.ack(queue, partition, items) {
+		if let Err(err) = self.ack(queue, partition.clone(), items) {
 			panic!(
-				"queue ack failed after commit: queue {} partition {} version {}: {}",
-				queue.0, partition.0, version.0, err
+				"queue ack failed after commit: queue {} partition {:?} version {}: {}",
+				queue.0, partition, version.0, err
 			);
 		}
 	}

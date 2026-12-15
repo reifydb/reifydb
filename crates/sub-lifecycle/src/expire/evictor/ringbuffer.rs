@@ -105,7 +105,7 @@ impl Evictor {
 		for key in &expired {
 			match key {
 				TaggedKey::PartitionedRow(decoded) => {
-					groups.entry(Some(decoded.partition)).or_default().push(decoded.row)
+					groups.entry(Some(decoded.partition.clone())).or_default().push(decoded.row)
 				}
 				TaggedKey::Row(decoded) => groups.entry(None).or_default().push(decoded.row),
 				_ => {}
@@ -127,7 +127,7 @@ impl Evictor {
 				.iter()
 				.zip(removed)
 				.filter(|(_, removed)| removed.is_some())
-				.map(|(&row, _)| ringbuffer_key(&ringbuffer, partition, row))
+				.map(|(&row, _)| ringbuffer_key(&ringbuffer, partition.clone(), row))
 				.collect();
 			remove_expired(&mut txn, &keys, eviction)?;
 			evicted += keys.len() as u64;

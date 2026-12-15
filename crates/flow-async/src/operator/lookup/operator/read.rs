@@ -122,8 +122,8 @@ impl LookupOperator {
 		let Some(partition) = key_partition(host, partitions, reads, key)? else {
 			return Ok(None);
 		};
-		if !reads.rows.contains_key(&(partition, version)) {
-			self.prefetch(host, reads, vec![(partition, version)])?;
+		if !reads.rows.contains_key(&(partition.clone(), version)) {
+			self.prefetch(host, reads, vec![(partition.clone(), version)])?;
 		}
 		Ok(reads.rows.get(&(partition, version)).cloned().flatten())
 	}
@@ -137,7 +137,9 @@ impl LookupOperator {
 		let mut queued = HashSet::new();
 		let mut groups: Vec<(LookupAt, Vec<Partition>)> = Vec::new();
 		for (partition, version) in wanted {
-			if reads.rows.contains_key(&(partition, version)) || !queued.insert((partition, version)) {
+			if reads.rows.contains_key(&(partition.clone(), version))
+				|| !queued.insert((partition.clone(), version))
+			{
 				continue;
 			}
 			match groups.iter_mut().find(|(at, _)| *at == version) {
@@ -154,7 +156,7 @@ impl LookupOperator {
 			if let LookupAt::Commit(read) = version {
 				let mut cache = self.cache.borrow_mut();
 				for (partition, row) in partitions.iter().zip(&rows) {
-					cache.store(read, *partition, row.clone());
+					cache.store(read, partition.clone(), row.clone());
 				}
 			}
 			reads.rows.extend(partitions.into_iter().map(|partition| (partition, version)).zip(rows));
@@ -207,7 +209,7 @@ impl LookupOperator {
 		keys.iter()
 			.filter_map(|key| match key {
 				RowKey::Found(partition) => {
-					Some((*partition, self.left_version(host, source, reads, key)))
+					Some((partition.clone(), self.left_version(host, source, reads, key)))
 				}
 				_ => None,
 			})
