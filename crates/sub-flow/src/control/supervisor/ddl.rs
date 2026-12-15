@@ -166,6 +166,7 @@ impl FlowSupervisor {
 		} else {
 			BTreeMap::new()
 		};
+		let joined: Vec<FlowId> = to_spawn.iter().map(|(flow, _, _, _)| flow.id).collect();
 		let mut prepared: Vec<PreparedFlow> = Vec::with_capacity(to_spawn.len());
 		for (flow, version, lsn, lease) in to_spawn {
 			let flow_id = flow.id;
@@ -186,6 +187,9 @@ impl FlowSupervisor {
 			let flow_id = flow.id;
 			self.spawn_flow(state, flow, Vec::new(), source_objects, completeness_objects, start, ctx);
 			debug!(flow_id = flow_id.0, "spawned new deferred flow actor");
+		}
+		if !joined.is_empty() {
+			self.poison_readers_of_poisoned(state, &joined, ctx);
 		}
 
 		if changed {

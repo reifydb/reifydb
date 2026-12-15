@@ -113,6 +113,7 @@ impl FlowSupervisor {
 		self.control.store(scan_cursor);
 
 		let registered: BTreeSet<FlowId> = to_spawn.iter().map(|(f, _)| f.id).collect();
+		let spawned: Vec<FlowId> = registered.iter().copied().collect();
 		let resumed: Vec<(FlowId, FlowCheckpoint)> =
 			to_spawn.iter().filter_map(|(flow, checkpoint)| checkpoint.map(|at| (flow.id, at))).collect();
 		let units = self.form_units(state, &to_spawn);
@@ -177,6 +178,9 @@ impl FlowSupervisor {
 				.unwrap_or_default();
 			self.spawn_flow(state, flow, members, source_objects, completeness_objects, start, ctx);
 			debug!(flow_id = flow_id.0, checkpoint = ?checkpoint, "spawned deferred flow actor");
+		}
+		if !spawned.is_empty() {
+			self.poison_readers_of_poisoned(state, &spawned, ctx);
 		}
 		state.wake_sets = wake_sets(&state.sources, &self.flow_tracker);
 		self.polled_through.store(scan_cursor);
