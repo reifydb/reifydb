@@ -3,15 +3,16 @@
 
 use crate::{common::CommitVersion, define_event, interface::catalog::source::Source};
 
-define_event! {
-	pub struct CatalogChangedEvent {
-		pub version: CommitVersion,
-	}
+#[derive(Debug, Clone)]
+pub enum CatalogChangedEventPayload {
+	SourceCreated {
+		source: Source,
+	},
 }
 
 define_event! {
-	pub struct SourceCreatedEvent {
+	pub struct CatalogChangedEvent {
 		pub version: CommitVersion,
-		pub source: Source,
+		pub payloads: Vec<CatalogChangedEventPayload>,
 	}
 }

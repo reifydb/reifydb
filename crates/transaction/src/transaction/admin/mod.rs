@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	event::{
 		EventBus,
-		catalog::{CatalogChangedEvent, SourceCreatedEvent},
+		catalog::{CatalogChangedEvent, CatalogChangedEventPayload},
 	},
 	execution::ExecutionResult,
 	interface::{
@@ -228,12 +228,19 @@ impl AdminTransaction {
 					);
 				}
 			} else if catalog_changed {
-				event_bus.emit_inline(CatalogChangedEvent::new(version));
-				for change in &changes.source {
-					if let (OperationType::Create, Some(source)) = (change.op, &change.post) {
-						event_bus.emit_inline(SourceCreatedEvent::new(version, source.clone()));
-					}
-				}
+				let payloads = changes
+					.source
+					.iter()
+					.filter_map(|change| match (change.op, &change.post) {
+						(OperationType::Create, Some(source)) => {
+							Some(CatalogChangedEventPayload::SourceCreated {
+								source: source.clone(),
+							})
+						}
+						_ => None,
+					})
+					.collect();
+				event_bus.emit_inline(CatalogChangedEvent::new(version, payloads));
 			}
 		})?;
 		let _self_lease = multi.take_self_lease();
