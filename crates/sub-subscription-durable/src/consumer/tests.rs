@@ -201,25 +201,32 @@ fn outcomes_keep_the_order_accept_release_reject() {
 
 #[test]
 fn an_idle_consumer_waits_until_the_next_due_time() {
-	let wait = idle_wait(Some(at(103)), at(100), Duration::from_seconds_const(60));
+	let wait = idle_wait(Some(at(103)), at(100), Duration::from_seconds_const(60), Duration::from_seconds_const(5));
 
 	assert_eq!(wait, Duration::from_seconds_const(3));
 }
 
 #[test]
 fn a_due_time_past_the_idle_cap_waits_the_idle_cap() {
-	let wait = idle_wait(Some(at(1_000)), at(100), Duration::from_seconds_const(60));
+	let wait =
+		idle_wait(Some(at(1_000)), at(100), Duration::from_seconds_const(60), Duration::from_seconds_const(5));
 
 	assert_eq!(wait, Duration::from_seconds_const(60));
 }
 
 #[test]
-fn a_due_time_not_after_now_waits_the_idle_cap_not_zero() {
+fn a_due_time_not_after_now_polls_at_the_lease_timeout_interval_never_zero() {
+	// A passed due time can come from a backoff that ended after the claim; the full cap would strand it.
 	let cap = Duration::from_seconds_const(60);
+	let poll = Duration::from_seconds_const(5);
 
-	assert_eq!(idle_wait(Some(at(90)), at(100), cap), cap);
-	assert_eq!(idle_wait(Some(at(100)), at(100), cap), cap);
-	assert_eq!(idle_wait(None, at(100), cap), cap);
+	assert_eq!(idle_wait(Some(at(90)), at(100), cap, poll), poll);
+	assert_eq!(idle_wait(Some(at(100)), at(100), cap, poll), poll);
+	assert_eq!(idle_wait(None, at(100), cap, poll), cap);
+	assert_eq!(
+		idle_wait(Some(at(90)), at(100), Duration::from_seconds_const(2), poll),
+		Duration::from_seconds_const(2)
+	);
 }
 
 #[test]

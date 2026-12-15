@@ -261,18 +261,15 @@ fn idle_check(engine: &StandardEngine, shared: &ConsumerShared) -> Result<Idle, 
 	let Some(queue) = catalog.find_queue(&mut tx, shared.queue)? else {
 		return Ok(Idle::Recheck);
 	};
-	let due = catalog.queue_next_due_at(&mut tx, &queue)?;
 	let in_flight = queue_partition_counters(tx.context(), tx.single(), queue.id)?
 		.into_iter()
 		.map(|(_, counters)| counters.in_flight)
 		.sum();
-	let cap = idle_cap(
-		catalog.get_config_duration(ConfigKey::DurableSubscriptionIdleCap),
-		in_flight,
-		catalog.get_config_duration(ConfigKey::QueueLeaseTimeoutInterval),
-	);
+	let due = catalog.queue_next_due_at(&mut tx, &queue)?;
+	let poll = catalog.get_config_duration(ConfigKey::QueueLeaseTimeoutInterval);
+	let cap = idle_cap(catalog.get_config_duration(ConfigKey::DurableSubscriptionIdleCap), in_flight, poll);
 
-	Ok(Idle::Wait(idle_wait(due, engine.clock().now(), cap)))
+	Ok(Idle::Wait(idle_wait(due, engine.clock().now(), cap, poll)))
 }
 
 pub(crate) fn idle_cap(idle_cap: Duration, in_flight: u64, lease_timeout_interval: Duration) -> Duration {
@@ -283,10 +280,11 @@ pub(crate) fn idle_cap(idle_cap: Duration, in_flight: u64, lease_timeout_interva
 	}
 }
 
-pub(crate) fn idle_wait(due: Option<DateTime>, now: DateTime, cap: Duration) -> Duration {
+pub(crate) fn idle_wait(due: Option<DateTime>, now: DateTime, cap: Duration, poll: Duration) -> Duration {
 	match due {
 		Some(due) if due > now => due.saturating_duration_since(now).min(cap),
-		_ => cap,
+		Some(_) => cap.min(poll),
+		None => cap,
 	}
 }
 
