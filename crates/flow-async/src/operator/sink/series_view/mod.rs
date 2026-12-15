@@ -300,7 +300,9 @@ impl SinkSeriesViewOperator {
 		}
 		FlowSeriesWriter::new(txn).append(keys, encoded_bytes_list)?;
 		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))?;
+		txn.emit(view.id(), rows.len(), |_| {
+			Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
+		})?;
 		Ok(())
 	}
 
@@ -412,14 +414,16 @@ impl SinkSeriesViewOperator {
 			}
 		}
 		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
-		let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
-		let rows_pre = rows_pre.with_values(ids_pre);
-		let rows_post = rows_post.with_values(dict_post);
-		let emit = view_layout(view)?;
-		txn.emit(
-			view.id(),
-			Diff::update(rows_pre.emitted(view.columns(), &emit), rows_post.emitted(view.columns(), &emit)),
-		)?;
+		txn.emit(view.id(), rows_post.len(), |txn| {
+			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
+			let rows_pre = rows_pre.with_values(ids_pre);
+			let rows_post = rows_post.with_values(dict_post);
+			let emit = view_layout(view)?;
+			Ok(Diff::update(
+				rows_pre.emitted(view.columns(), &emit),
+				rows_post.emitted(view.columns(), &emit),
+			))
+		})?;
 		Ok(())
 	}
 
@@ -461,7 +465,9 @@ impl SinkSeriesViewOperator {
 		}
 		FlowSeriesWriter::new(txn).delete(keys)?;
 		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))?;
+		txn.emit(view.id(), rows.len(), |_| {
+			Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
+		})?;
 		Ok(())
 	}
 }

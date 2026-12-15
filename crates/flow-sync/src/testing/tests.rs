@@ -206,7 +206,7 @@ fn a_refused_write_returns_the_injected_error_and_leaves_the_rows_untouched() {
 fn a_refused_emit_returns_the_injected_error_and_records_no_entry_or_emission() {
 	let mut txn = TestingTxn::over(TestingTx::default(), Arc::new(RefuseEmits));
 
-	assert_eq!(txn.emit(VIEW, Diff::insert(no_rows())), Err(refused()));
+	assert_eq!(txn.emit(VIEW, 0, |_| Ok(Diff::insert(no_rows()))), Err(refused()));
 
 	assert!(txn.txn().entries.is_empty());
 	assert!(txn.txn().emitted.is_empty());
@@ -262,7 +262,7 @@ fn only_set_remove_emit_and_intern_count_as_calls() {
 	txn.get(&[key(1)]).unwrap();
 	txn.set(vec![key(1)], vec![row(1)]).unwrap();
 	txn.remove(vec![key(1)]).unwrap();
-	txn.emit(VIEW, Diff::insert(no_rows())).unwrap();
+	txn.emit(VIEW, 0, |_| Ok(Diff::insert(no_rows()))).unwrap();
 	let sol = txn.intern(&symbols(), &[utf8("sol")]).unwrap()[0];
 	txn.resolve(&symbols(), &[sol]).unwrap();
 	txn.transactional_flows().unwrap();
@@ -306,7 +306,7 @@ fn no_faults_over_a_memory_transaction_behaves_exactly_like_the_bare_memory_tran
 	assert_eq!(txn.get(&[key(1)]), bare.get(&[key(1)]));
 	assert_eq!(txn.set(vec![key(1)], vec![row(1)]), bare.set(vec![key(1)], vec![row(1)]));
 	assert_eq!(txn.remove(vec![key(1)]), bare.remove(vec![key(1)]));
-	assert_eq!(txn.emit(VIEW, diff.clone()), bare.emit(VIEW, diff));
+	assert_eq!(txn.emit(VIEW, 1, |_| Ok(diff.clone())), bare.emit(VIEW, 1, |_| Ok(diff)));
 	let sol = txn.intern(&symbols(), &[utf8("sol")]);
 	let bare_sol = bare.intern(&symbols(), &[utf8("sol")]);
 	assert_eq!(sol, bare_sol);

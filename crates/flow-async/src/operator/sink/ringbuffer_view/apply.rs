@@ -196,20 +196,27 @@ impl SinkRingBufferViewOperator {
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
 
 		let coerced = coerced.with_values(dict_encoded);
-		let emit = view_layout(view)?;
 		if !fresh.is_empty() {
-			let mut rows = coerced.retain(&fresh);
-			rows.set_row_numbers(&fresh_rows);
-			txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &emit)))?;
+			txn.emit(view.id(), fresh.len(), |_| {
+				let mut rows = coerced.retain(&fresh);
+				rows.set_row_numbers(&fresh_rows);
+				Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
+			})?;
 		}
 		if !evicting.is_empty() {
-			txn.emit(
-				view.id(),
-				Diff::remove(stored_rows(&emit, &self.shape, &victim_rows, &evicted_rows)),
-			)?;
-			let mut rows = coerced.retain(&evicting);
-			rows.set_row_numbers(&evicting_rows);
-			txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &emit)))?;
+			txn.emit(view.id(), victim_rows.len(), |_| {
+				Ok(Diff::remove(stored_rows(
+					&view_layout(view)?,
+					&self.shape,
+					&victim_rows,
+					&evicted_rows,
+				)))
+			})?;
+			txn.emit(view.id(), evicting.len(), |_| {
+				let mut rows = coerced.retain(&evicting);
+				rows.set_row_numbers(&evicting_rows);
+				Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
+			})?;
 		}
 		Ok(())
 	}
@@ -316,22 +323,21 @@ impl SinkRingBufferViewOperator {
 			FlowRingWriter::new(&mut *txn).update(keys, rows)?;
 		}
 		if !applied.is_empty() {
-			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre.values)?;
-			let coerced_pre = coerced_pre.with_values(ids_pre);
-			let coerced_post = coerced_post.with_values(dict_post);
-			let emit = view_layout(view)?;
-			let stored: Vec<RowNumber> = stored_at.iter().map(|&(_, row)| row).collect();
-			let mut pre_rows = coerced_pre.retain(&applied);
-			pre_rows.set_row_numbers(&stored);
-			let mut post_rows = coerced_post.retain(&applied);
-			post_rows.set_row_numbers(&stored);
-			txn.emit(
-				view.id(),
-				Diff::update(
+			txn.emit(view.id(), applied.len(), |txn| {
+				let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre.values)?;
+				let coerced_pre = coerced_pre.with_values(ids_pre);
+				let coerced_post = coerced_post.with_values(dict_post);
+				let emit = view_layout(view)?;
+				let stored: Vec<RowNumber> = stored_at.iter().map(|&(_, row)| row).collect();
+				let mut pre_rows = coerced_pre.retain(&applied);
+				pre_rows.set_row_numbers(&stored);
+				let mut post_rows = coerced_post.retain(&applied);
+				post_rows.set_row_numbers(&stored);
+				Ok(Diff::update(
 					pre_rows.emitted(view.columns(), &emit),
 					post_rows.emitted(view.columns(), &emit),
-				),
-			)?;
+				))
+			})?;
 		}
 		Ok(())
 	}
@@ -456,9 +462,11 @@ impl SinkRingBufferViewOperator {
 		self.state_remove(txn, &removes)?;
 		if !applied.is_empty() {
 			let (picks, stored): (Vec<usize>, Vec<RowNumber>) = applied.into_iter().unzip();
-			let mut rows = coerced.with_values(dict_encoded).retain(&picks);
-			rows.set_row_numbers(&stored);
-			txn.emit(view.id(), Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))?;
+			txn.emit(view.id(), picks.len(), |_| {
+				let mut rows = coerced.with_values(dict_encoded).retain(&picks);
+				rows.set_row_numbers(&stored);
+				Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
+			})?;
 		}
 		Ok(())
 	}

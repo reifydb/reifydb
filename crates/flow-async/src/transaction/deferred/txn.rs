@@ -290,7 +290,15 @@ impl Range for DeferredTransaction {
 }
 
 impl Emit for DeferredTransaction {
-	fn emit(&mut self, view: ViewId, diff: Diff) -> Result<(), ValueError> {
+	fn emit<F>(&mut self, view: ViewId, rows: usize, build: F) -> Result<(), ValueError>
+	where
+		F: FnOnce(&mut Self) -> Result<Diff, ValueError>,
+	{
+		if self.captured.is_none() {
+			self.emitted |= rows > 0;
+			return Ok(());
+		}
+		let diff = build(self)?;
 		self.emitted |= diff.row_count() > 0;
 		if let Some(captured) = &mut self.captured {
 			captured.push((view, diff));

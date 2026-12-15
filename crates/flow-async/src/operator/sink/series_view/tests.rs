@@ -7,6 +7,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
+			dictionary::Dictionary,
 			id::{
 				column::ColumnId,
 				object::{NamespaceId, ViewId},
@@ -39,7 +40,10 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::{deferred::tests::StorageCounts, tests::FlowTxn};
+use crate::{
+	operator::sink::tests::{emit_sym_column, emit_syms, rendered_emits},
+	transaction::{deferred::tests::StorageCounts, tests::FlowTxn},
+};
 
 const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
 
@@ -256,4 +260,124 @@ fn a_series_view_partition_whose_last_row_expires_loses_its_registry_row_until_i
 
 	DurableSink::apply(&mut sink, &mut txn, change(Diff::insert(region_row("us", 2, 2, HOUR_NANOS)))).unwrap();
 	assert!(txn.get(&[registry]).unwrap()[0].is_some(), "the next write must register the partition again");
+}
+
+fn sym_series(dictionary: &Dictionary) -> SinkSeriesViewOperator {
+	let key = SeriesKey::Integer {
+		column: "k".to_string(),
+	};
+	let k = Column {
+		id: ColumnId(1),
+		name: "k".to_string(),
+		constraint: TypeConstraint::of(ValueType::Int32),
+		properties: vec![],
+		index: ColumnIndex(0),
+		auto_increment: false,
+		dictionary_id: None,
+	};
+	let def = View::Series(SeriesView {
+		id: ViewId(1),
+		namespace: NamespaceId(1),
+		name: "s".to_string(),
+		kind: ViewKind::Deferred,
+		columns: vec![k, emit_sym_column(2, 1, dictionary)],
+		primary_key: None,
+		partition_by: vec![],
+		key: key.clone(),
+		tag: None,
+		sort: vec![],
+	});
+	let namespace = Namespace::Local {
+		id: NamespaceId(1),
+		name: "n".to_string(),
+		local_name: "n".to_string(),
+		parent_id: NamespaceId::ROOT,
+	};
+	let resolved = ResolvedView::new(
+		Fragment::internal("s"),
+		ResolvedNamespace::new(Fragment::internal("n"), namespace),
+		def,
+	);
+	SinkSeriesViewOperator::new(
+		OperatorId(1),
+		resolved,
+		key,
+		vec![],
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	)
+	.with_input_layout(Some(sym_layout()))
+}
+
+fn sym_layout() -> RowLayout {
+	layout_of(&[
+		("k", TypeSpec::bare(ValueType::Int32)),
+		("sym", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn sym_row(sym: &str, time: i64) -> Vec<Row> {
+	let stamp = Value::DateTime(DateTime::from_nanos(time));
+	rows_of(
+		&sym_layout(),
+		vec![vec![
+			("k", Value::Int32(1)),
+			("sym", Value::Utf8(sym.to_string())),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
+	)
+}
+
+#[test]
+fn a_capturing_series_view_gets_the_emitted_rows_of_every_diff_kind() {
+	// A fused reader must get exactly the rows a series view captured before the emit build became lazy.
+	let engine = TestEngine::new();
+	let dictionary = emit_syms(&engine);
+	let mut sink = sym_series(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	txn.capture_emits();
+	for diff in [
+		Diff::insert(sym_row("sol", 1_000)),
+		Diff::update(sym_row("sol", 1_000), sym_row("usdc", 5_000)),
+		Diff::remove(sym_row("usdc", 5_000)),
+	] {
+		DurableSink::apply(&mut sink, &mut txn, change(diff)).unwrap();
+	}
+	let emitted = txn.take_emits(ViewId(1));
+	assert_eq!(
+		rendered_emits(sink.view.def(), &emitted),
+		vec![
+			"insert k=1 sym=1 #rownum=1 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"update pre k=1 sym=1 #rownum=1 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"update post k=1 sym=2 #rownum=1 #created_at=1970-01-01T00:00:00.000005000Z #updated_at=1970-01-01T00:00:00.000005000Z #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
+			"remove k=1 sym=2 #rownum=1 #created_at=1970-01-01T00:00:00.000005000Z #updated_at=1970-01-01T00:00:00.000005000Z #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
+		]
+	);
+}
+
+#[test]
+fn a_non_capturing_series_view_update_builds_no_emitted_rows() {
+	// The pre row dictionary lookup only feeds the emitted rows, so it must run exactly when a reader captures
+	// them.
+	let engine = TestEngine::new();
+	let dictionary = emit_syms(&engine);
+	let mut sink = sym_series(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	DurableSink::apply(&mut sink, &mut txn, change(Diff::insert(sym_row("sol", 1_000)))).unwrap();
+	let never_interned = || change(Diff::update(sym_row("ghost", 1_000), sym_row("usdc", 5_000)));
+
+	DurableSink::apply(&mut sink, &mut txn, never_interned())
+		.expect("a non-capturing update must not look up its pre rows in the dictionary");
+	assert!(txn.emitted, "a non-capturing update must still mark the transaction emitted");
+
+	txn.capture_emits();
+	let err = DurableSink::apply(&mut sink, &mut txn, never_interned())
+		.expect_err("a capturing update must look up its pre rows in the dictionary");
+	assert_eq!(err.code, "FLOW_088", "expected FLOW_088, got {:?}: {}", err.code, err.message);
 }

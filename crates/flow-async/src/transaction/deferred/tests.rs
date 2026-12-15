@@ -64,11 +64,11 @@ fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 
-	txn.emit(ViewId(1), Diff::insert(Vec::<Row>::new())).unwrap();
+	txn.emit(ViewId(1), 0, |_| Ok(Diff::insert(Vec::<Row>::new()))).unwrap();
 	assert!(!txn.emitted, "an empty diff must not mark the transaction emitted");
 
 	let layout = layout_of(&[("c", TypeSpec::bare(ValueType::Int32))]);
-	txn.emit(ViewId(1), Diff::insert(rows_of(&layout, vec![vec![("c", Value::Int32(1))]]))).unwrap();
+	txn.emit(ViewId(1), 1, |_| Ok(Diff::insert(rows_of(&layout, vec![vec![("c", Value::Int32(1))]])))).unwrap();
 	assert!(txn.emitted, "a diff with a row must mark the transaction emitted");
 }
 

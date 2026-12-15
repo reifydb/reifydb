@@ -94,7 +94,10 @@ pub trait FlowStorageTransaction: FlowGet + FlowBatch {}
 impl<T: FlowGet + FlowBatch> FlowStorageTransaction for T {}
 
 pub trait Emit {
-	fn emit(&mut self, view: ViewId, diff: Diff) -> Result<(), ValueError>;
+	fn emit<F>(&mut self, view: ViewId, rows: usize, build: F) -> Result<(), ValueError>
+	where
+		Self: Sized,
+		F: FnOnce(&mut Self) -> Result<Diff, ValueError>;
 }
 
 pub trait Resolve {

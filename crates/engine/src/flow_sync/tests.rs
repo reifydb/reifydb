@@ -46,7 +46,7 @@ fn an_emitted_view_diff_lands_after_the_cursor_and_moving_the_cursor_skips_it() 
 	let at = sync.cursor();
 	let layout = layout_of(&[("id", TypeSpec::bare(ValueType::Int32))]);
 	let diff = Diff::insert(rows_of(&layout, vec![vec![("id", Value::Int32(1))]]));
-	sync.emit(ViewId(7), diff.clone()).unwrap();
+	sync.emit(ViewId(7), 1, |_| Ok(diff.clone())).unwrap();
 	assert_eq!(sync.entries_from(at), vec![(ObjectId::view(ViewId(7)), diff)]);
 	sync.set_cursor(at + 1);
 	assert!(sync.entries_from(sync.cursor()).is_empty());
