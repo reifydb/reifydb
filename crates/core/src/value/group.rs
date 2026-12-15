@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	iter::{Enumerate, FilterMap},
+	iter::{Enumerate, FusedIterator},
 	mem,
 	vec::IntoIter as VecIntoIter,
 };
@@ -105,15 +105,53 @@ fn occupied_slot<T>((index, slot): (usize, Option<T>)) -> Option<(GroupId, T)> {
 
 impl<T> IntoIterator for GroupSlots<T> {
 	type Item = (GroupId, T);
-	type IntoIter = FilterMap<Enumerate<VecIntoIter<Option<T>>>, fn((usize, Option<T>)) -> Option<(GroupId, T)>>;
+	type IntoIter = OccupiedSlots<T>;
 
 	fn into_iter(self) -> Self::IntoIter {
-		self.slots
-			.into_iter()
-			.enumerate()
-			.filter_map(occupied_slot as fn((usize, Option<T>)) -> Option<(GroupId, T)>)
+		OccupiedSlots {
+			slots: self.slots.into_iter().enumerate(),
+		}
 	}
 }
+
+pub struct OccupiedSlots<T> {
+	slots: Enumerate<VecIntoIter<Option<T>>>,
+}
+
+impl<T> Iterator for OccupiedSlots<T> {
+	type Item = (GroupId, T);
+
+	fn next(&mut self) -> Option<(GroupId, T)> {
+		self.slots.find_map(occupied_slot)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.slots.size_hint();
+		(0, upper)
+	}
+
+	fn fold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (GroupId, T)) -> B,
+	{
+		self.slots.filter_map(occupied_slot).fold(init, step)
+	}
+}
+
+impl<T> DoubleEndedIterator for OccupiedSlots<T> {
+	fn next_back(&mut self) -> Option<(GroupId, T)> {
+		self.slots.by_ref().rev().find_map(occupied_slot)
+	}
+
+	fn rfold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (GroupId, T)) -> B,
+	{
+		self.slots.filter_map(occupied_slot).rfold(init, step)
+	}
+}
+
+impl<T> FusedIterator for OccupiedSlots<T> {}
 
 #[derive(Debug, Default, Clone)]
 pub struct GroupKeyDict {

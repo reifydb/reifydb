@@ -67,7 +67,7 @@ const RULES: [(&str, Rule); 7] = [
 	("F10", f10::breaches),
 ];
 
-const FILE_RULES: [(&str, FileRule); 29] = [
+const FILE_RULES: [(&str, FileRule); 30] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -97,6 +97,7 @@ const FILE_RULES: [(&str, FileRule); 29] = [
 	("F1", f1::breaches),
 	("F11", f11::breaches),
 	("I4", i4::breaches),
+	("G4", g4::alias_breaches),
 ];
 
 const FINISHED: [&str; 11] = ["M1", "M2", "M3", "M4", "T2", "T3", "P1", "P2", "V2", "V3", "I4"];

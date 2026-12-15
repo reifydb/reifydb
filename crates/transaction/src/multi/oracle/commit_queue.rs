@@ -20,8 +20,11 @@ use std::{
 use reifydb_core::{common::CommitVersion, delta::Delta};
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec};
 
-use super::{CommitRebase, CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared, SpanTiming};
-use crate::multi::{conflict::ConflictManager, transaction::version::VersionProvider};
+use super::{CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared, SpanTiming};
+use crate::multi::{
+	conflict::ConflictManager,
+	transaction::{version::VersionProvider, write::commit::CommitRebase},
+};
 
 const QUEUED: u32 = 0;
 const DONE: u32 = 1;
@@ -34,7 +37,7 @@ struct CommitPayload {
 	lsn_step: u64,
 	conflicts: Option<ConflictManager>,
 	deltas: Option<CowVec<Delta>>,
-	rebase: Option<CommitRebase>,
+	rebase: Option<Box<CommitRebase>>,
 	prepared: Option<Prepared>,
 	result: Option<Result<CreateCommitResult, ValueError>>,
 	evicted: Vec<CommittedWindow>,
@@ -59,7 +62,7 @@ impl CommitRequest {
 		lsn_step: u64,
 		conflicts: ConflictManager,
 		deltas: CowVec<Delta>,
-		rebase: Option<CommitRebase>,
+		rebase: Option<Box<CommitRebase>>,
 		prepared: Option<Prepared>,
 	) -> Self {
 		Self {
@@ -228,7 +231,7 @@ where
 		version: CommitVersion,
 		conflicts: ConflictManager,
 		deltas: CowVec<Delta>,
-		rebase: Option<CommitRebase>,
+		rebase: Option<Box<CommitRebase>>,
 		prepared: Option<Prepared>,
 		window_size: u64,
 		lsn_step: u64,

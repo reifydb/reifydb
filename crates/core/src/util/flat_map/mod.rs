@@ -4,7 +4,7 @@
 use std::{
 	collections::{VecDeque, vec_deque},
 	fmt::{self, Formatter},
-	iter::Map,
+	iter::FusedIterator,
 	marker::PhantomData,
 	mem,
 };
@@ -22,7 +22,9 @@ pub struct FlatMap<K, V> {
 	entries: VecDeque<(K, V)>,
 }
 
-pub type Iter<'a, K, V> = Map<vec_deque::Iter<'a, (K, V)>, fn(&'a (K, V)) -> (&'a K, &'a V)>;
+pub struct Iter<'a, K, V> {
+	entries: vec_deque::Iter<'a, (K, V)>,
+}
 
 pub struct Entry<'a, K, V> {
 	entries: &'a mut VecDeque<(K, V)>,
@@ -81,7 +83,9 @@ impl<K, V> FlatMap<K, V> {
 	}
 
 	pub fn iter(&self) -> Iter<'_, K, V> {
-		self.entries.iter().map(pair as fn(&(K, V)) -> (&K, &V))
+		Iter {
+			entries: self.entries.iter(),
+		}
 	}
 
 	pub fn keys(&self) -> impl DoubleEndedIterator<Item = &K> + ExactSizeIterator {
@@ -178,6 +182,46 @@ impl<'a, K, V> IntoIterator for &'a FlatMap<K, V> {
 		self.iter()
 	}
 }
+
+impl<'a, K, V> Iterator for Iter<'a, K, V> {
+	type Item = (&'a K, &'a V);
+
+	fn next(&mut self) -> Option<(&'a K, &'a V)> {
+		self.entries.next().map(pair)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.entries.size_hint()
+	}
+
+	fn fold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (&'a K, &'a V)) -> B,
+	{
+		self.entries.map(pair).fold(init, step)
+	}
+}
+
+impl<'a, K, V> DoubleEndedIterator for Iter<'a, K, V> {
+	fn next_back(&mut self) -> Option<(&'a K, &'a V)> {
+		self.entries.next_back().map(pair)
+	}
+
+	fn rfold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (&'a K, &'a V)) -> B,
+	{
+		self.entries.map(pair).rfold(init, step)
+	}
+}
+
+impl<K, V> ExactSizeIterator for Iter<'_, K, V> {
+	fn len(&self) -> usize {
+		self.entries.len()
+	}
+}
+
+impl<K, V> FusedIterator for Iter<'_, K, V> {}
 
 impl<K, V> IntoIterator for FlatMap<K, V> {
 	type Item = (K, V);

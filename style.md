@@ -1648,13 +1648,18 @@ where
 
 **Rule.** A return type is always a named type, never `impl Trait`. An iterator gets its
 own struct. A function does not return a closure: the captured values become a struct,
-and the behaviour a method on it.
+and the behaviour a method on it. A `type` alias whose type holds a std iterator adaptor,
+such as `Map` or `Filter`, is no name either.
 
 **Why.** A named type can be looked up, kept in a field and written in another
 signature. `impl Trait` hides from the caller what it holds.
 
 **Bad.**
 ```rust
+use std::iter::Filter;
+
+type LiveRows<'rows> = Filter<Iter<'rows, Row>, fn(&&Row) -> bool>;
+
 fn live_rows(&self) -> impl Iterator<Item = &Row> {
 	self.rows.iter().filter(|row| row.is_live())
 }

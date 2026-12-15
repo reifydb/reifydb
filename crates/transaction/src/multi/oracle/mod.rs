@@ -39,8 +39,10 @@ use tracing::{Span, field, instrument};
 
 use crate::{
 	multi::{
-		conflict::ConflictManager, done_until::done_until::DoneUntil, lease::VersionLeases,
-		transaction::version::VersionProvider,
+		conflict::ConflictManager,
+		done_until::done_until::DoneUntil,
+		lease::VersionLeases,
+		transaction::{version::VersionProvider, write::commit::CommitRebase},
 	},
 	wal::CommitWal,
 };
@@ -118,8 +120,6 @@ pub(crate) struct CommittedTxn {
 	version: CommitVersion,
 	conflict_manager: Option<ConflictManager>,
 }
-
-pub(crate) type CommitRebase = Box<dyn FnOnce(&mut CowVec<Delta>, CommitVersion) -> Result<(), ValueError> + Send>;
 
 pub(crate) enum CreateCommitResult {
 	Success {
@@ -287,7 +287,7 @@ where
 		version: CommitVersion,
 		conflicts: ConflictManager,
 		deltas: CowVec<Delta>,
-		rebase: CommitRebase,
+		rebase: Box<CommitRebase>,
 		prepared: Option<Prepared>,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
 		let window_size = self.shared.config.get_config_uint64(ConfigKey::OracleWindowSize);
@@ -340,14 +340,14 @@ where
 	pub(crate) fn advance_unchecked(
 		&self,
 		mut deltas: CowVec<Delta>,
-		rebase: Option<CommitRebase>,
+		rebase: Option<Box<CommitRebase>>,
 		conflicts: ConflictManager,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
 		let window_size = self.config.get_config_uint64(ConfigKey::OracleWindowSize);
 		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		let mut inner = self.inner.write();
 		if let Some(rebase) = rebase {
-			rebase(&mut deltas, self.versions.current()?)?;
+			rebase.run(&mut deltas, self.versions.current()?)?;
 		}
 		let (version, lsn, at) =
 			self.allocate_commit_version(&inner, SpanTiming::current(), &mut deltas, None, None, false)?;
