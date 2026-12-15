@@ -84,7 +84,7 @@ impl From<EncodedBytes> for EncodedTableRow {
 pub struct EncodedTableRowBuilder(EncodedRowBuilder);
 
 impl EncodedTableRowBuilder {
-	pub(crate) fn wrap(builder: EncodedRowBuilder) -> Self {
+	pub fn wrap(builder: EncodedRowBuilder) -> Self {
 		Self(builder)
 	}
 

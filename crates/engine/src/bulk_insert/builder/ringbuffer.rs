@@ -7,11 +7,16 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape};
+use reifydb_codec::row::{
+	bytes::{EncodedRowBuilder, RowBuilder},
+	ringbuffer::EncodedRingBufferRowBuilder,
+	shape::RowShape,
+};
 use reifydb_core::{
 	interface::catalog::{
 		namespace::Namespace, object::ObjectId, policy::PolicyTargetType, ringbuffer::RingBuffer,
 	},
+	internal_error,
 	ring::Ring,
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
@@ -22,7 +27,7 @@ use crate::{
 		RingBufferInsertResult,
 		builder::{
 			ValidationMode, Writer,
-			checks::{Checked, Checks, check_rows, enforce_write_policies, stamp},
+			checks::{Checked, Checks, check_rows, enforce_write_policies, has_write_policies, stamp},
 			table::resolve_namespace,
 		},
 		storage::ringbuffer::PendingRingBufferInsert,
@@ -47,7 +52,8 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let mut transaction = Transaction::Command(txn);
 	let shape = catalog.get_or_create_ringbuffer_shape(&mut transaction, &ringbuffer)?;
 	let coerced = coerce_rows(&pending.rows, &ringbuffer.columns, false, &ringbuffer.name, &writer.coercer)?;
-	let inserted = insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
+	let mut inserted = insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
+	inserted += insert_ringbuffer_encoded(writer, txn, &namespace, &ringbuffer, &shape, &pending.encoded)?;
 	let result = build_result(pending, inserted);
 	Ok(result)
 }
@@ -79,6 +85,61 @@ fn build_result(pending: &PendingRingBufferInsert, inserted: u64) -> RingBufferI
 		ringbuffer: pending.ringbuffer.clone(),
 		inserted,
 	}
+}
+
+fn insert_ringbuffer_encoded(
+	writer: &Writer<'_>,
+	txn: &mut CommandTransaction,
+	namespace: &Namespace,
+	ringbuffer: &RingBuffer,
+	shape: &RowShape,
+	rows: &[EncodedRowBuilder],
+) -> Result<u64, ValueError> {
+	if rows.is_empty() {
+		return Ok(0);
+	}
+	if let Some(column) = ringbuffer.columns.iter().find(|c| c.dictionary_id.is_some()) {
+		return Err(internal_error!(
+			"encoded insert into {} refused: column {} needs a dictionary",
+			ringbuffer.name,
+			column.name
+		));
+	}
+	if !ringbuffer.partition_by.is_empty() {
+		return Err(internal_error!("encoded insert into {} refused: the ringbuffer is partitioned", ringbuffer.name));
+	}
+	if has_write_policies(writer, txn, namespace, &ringbuffer.name, PolicyTargetType::RingBuffer)? {
+		return Err(internal_error!("encoded insert into {} refused: insert policies apply", ringbuffer.name));
+	}
+	let fingerprint = shape.fingerprint();
+	let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, shape);
+	let mut entries = Vec::with_capacity(rows.len());
+	for (index, row) in rows.iter().enumerate() {
+		let mut builder = EncodedRingBufferRowBuilder::wrap(row.clone());
+		if builder.fingerprint() != fingerprint {
+			return Err(internal_error!(
+				"encoded insert into {}: row {} was built for another shape",
+				ringbuffer.name,
+				index
+			));
+		}
+		stamp(&mut builder, &times, writer.now)?;
+		entries.push(builder.freeze_bytes());
+	}
+	let catalog = writer.catalog;
+	let mut ring = Ring::new(ringbuffer.capacity);
+	let inserted = insert_ringbuffer_chunks(
+		catalog,
+		&mut Transaction::Command(txn),
+		ringbuffer,
+		shape,
+		&entries,
+		&[],
+		&mut ring,
+		None,
+	)?;
+	save_ring(catalog, &mut Transaction::Command(txn), ringbuffer, &ring)?;
+	Ok(inserted)
 }
 
 fn insert_ringbuffer_rows<V: ValidationMode>(

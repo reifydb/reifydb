@@ -18,7 +18,7 @@ use crate::row::{
 };
 
 impl RowShape {
-	fn allocate(&self) -> EncodedRowBuilder {
+	pub fn allocate(&self) -> EncodedRowBuilder {
 		let total_size = self.get_cached_layout();
 		let mut row = EncodedRowBuilder::zeroed(total_size);
 		match self.family {

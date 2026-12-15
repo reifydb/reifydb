@@ -7,7 +7,12 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape};
+use reifydb_codec::row::{
+	bytes::{EncodedBytes, EncodedRowBuilder, RowBuilder},
+	pod::EncodedPodRow,
+	series::EncodedSeriesRowBuilder,
+	shape::RowShape,
+};
 use reifydb_core::{
 	delta::Delta,
 	interface::catalog::{
@@ -32,7 +37,7 @@ use crate::{
 		SeriesInsertResult,
 		builder::{
 			ValidationMode, Writer,
-			checks::{Checked, Checks, check_rows, enforce_write_policies, key_column_index, stamp},
+			checks::{Checked, Checks, check_rows, enforce_write_policies, has_write_policies, key_column_index, stamp},
 			table::resolve_namespace,
 		},
 		storage::series::PendingSeriesInsert,
@@ -41,6 +46,7 @@ use crate::{
 	partition::register,
 	transaction::operation::series::{SeriesRows, write_series_rows},
 	vm::instruction::dml::{
+		coerce::key_out_of_range,
 		columns::{intern_dictionary_columns, sumtype_variant_tags},
 		series_insert::{
 			keys::{assign_series_keys, series_row_partitions},
@@ -84,7 +90,13 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 		sumtype: &sumtype,
 	};
 	let coerced = insert.coerce(pending)?;
-	let inserted = insert.insert_rows::<V>(txn, coerced)?;
+	let mut inserted = insert.insert_rows::<V>(txn, coerced)?;
+	inserted.rows += insert.insert_encoded(
+		txn,
+		&pending.encoded,
+		&mut inserted.metadata_by_partition,
+		&mut inserted.keys_by_partition,
+	)?;
 	let rows = inserted.rows;
 	insert.write_metadata::<V>(txn, inserted)?;
 	let result = build_result(pending, rows);
@@ -92,6 +104,83 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 }
 
 impl SeriesInsert<'_> {
+	fn insert_encoded(
+		&self,
+		txn: &mut CommandTransaction,
+		rows: &[EncodedRowBuilder],
+		metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
+		inserted_keys: &mut HashMap<Partition, Vec<u64>>,
+	) -> Result<u64, ValueError> {
+		if rows.is_empty() {
+			return Ok(0);
+		}
+		let series = self.series;
+		let shape = self.shape;
+		if let Some(column) = series.columns.iter().find(|c| c.dictionary_id.is_some()) {
+			return Err(internal_error!(
+				"encoded insert into {} refused: column {} needs a dictionary",
+				series.name,
+				column.name
+			));
+		}
+		if !series.partition_by.is_empty() {
+			return Err(internal_error!("encoded insert into {} refused: the series is partitioned", series.name));
+		}
+		if series.tag.is_some() || self.sumtype.is_some() {
+			return Err(internal_error!("encoded insert into {} refused: the series is tagged", series.name));
+		}
+		if has_write_policies(self.writer, txn, self.namespace, &series.name, PolicyTargetType::Series)? {
+			return Err(internal_error!("encoded insert into {} refused: insert policies apply", series.name));
+		}
+		let fingerprint = shape.fingerprint();
+		let mut built = Vec::with_capacity(rows.len());
+		let mut keys = Vec::with_capacity(rows.len());
+		for (index, row) in rows.iter().enumerate() {
+			let builder = EncodedSeriesRowBuilder::wrap(row.clone());
+			if builder.fingerprint() != fingerprint {
+				return Err(internal_error!(
+					"encoded insert into {}: row {} was built for another shape",
+					series.name,
+					index
+				));
+			}
+			if !shape.is_defined(builder.as_slice(), 0) {
+				return Err(internal_error!("encoded insert into {}: row {} has no key", series.name, index));
+			}
+			let value = shape.get_value(builder.as_slice(), 0);
+			let key = series.key.key_to_u64(value.clone()).ok_or_else(|| key_out_of_range(&series.key, &value))?;
+			keys.push(Some(key));
+			built.push(builder);
+		}
+		let tags = vec![None; keys.len()];
+		let assigned = assign_series_keys(
+			self.writer.catalog,
+			&mut Transaction::Command(txn),
+			series,
+			&[],
+			keys,
+			&tags,
+			metadata_by_partition,
+			|_| Err(internal_error!("encoded insert into series {} kept a row without a key", series.name)),
+		)?;
+		inserted_keys.entry(Partition::default()).or_default().extend(assigned.keys.iter().copied());
+		let times = RowTime::new(&series.name, &series.time, shape);
+		for builder in built.iter_mut() {
+			stamp(builder, &times, self.writer.now)?;
+		}
+		let written = write_series_rows(
+			&mut Transaction::Command(txn),
+			series,
+			shape,
+			SeriesRows {
+				keys: assigned.storage,
+				partitions: &[],
+				rows: built,
+			},
+		)?;
+		Ok(written.len() as u64)
+	}
+
 	fn coerce(&self, pending: &PendingSeriesInsert) -> Result<CoercedRows, ValueError> {
 		let series = self.series;
 		coerce_rows(&pending.rows, &series.columns, self.sumtype.is_some(), &series.name, &self.writer.coercer)
