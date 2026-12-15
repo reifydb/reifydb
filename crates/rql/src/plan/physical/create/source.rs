@@ -58,7 +58,7 @@ impl<'bump> Compiler<'bump> {
 			.iter()
 			.map(|pair| ConfigPair {
 				key: self.interner.intern_fragment(&pair.key),
-				value: Fragment::internal(format!("{:?}", pair.value)),
+				value: Fragment::internal(pair.value.value().to_string()),
 			})
 			.collect();
 
