@@ -6,7 +6,10 @@ use std::{mem::take, sync::Arc};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::CommitVersion,
-	event::{EventBus, catalog::CatalogChangedEvent},
+	event::{
+		EventBus,
+		catalog::{CatalogChangedEvent, SourceCreatedEvent},
+	},
 	execution::ExecutionResult,
 	interface::{
 		catalog::object::ObjectId,
@@ -24,7 +27,7 @@ use tracing::instrument;
 use crate::{
 	TransactionId,
 	accumulator::ChangeAccumulator,
-	change::{RowChange, TransactionalCatalogChanges, TransactionalChanges},
+	change::{OperationType, RowChange, TransactionalCatalogChanges, TransactionalChanges},
 	dictionary::{DictionaryAllocatorRegistry, store::remove_dictionary_entries},
 	error::TransactionError,
 	interceptor::{
@@ -226,6 +229,11 @@ impl AdminTransaction {
 				}
 			} else if catalog_changed {
 				event_bus.emit_inline(CatalogChangedEvent::new(version));
+				for change in &changes.source {
+					if let (OperationType::Create, Some(source)) = (change.op, &change.post) {
+						event_bus.emit_inline(SourceCreatedEvent::new(version, source.clone()));
+					}
+				}
 			}
 		})?;
 		let _self_lease = multi.take_self_lease();
