@@ -62,8 +62,6 @@ impl KeyspaceId {
 
 	pub const DISTINCT_ENTRY: Self = Self(0x07);
 
-	pub const WINDOW_META: Self = Self(0x08);
-
 	pub const JOIN_LEFT: Self = Self(0x09);
 
 	pub const JOIN_RIGHT: Self = Self(0x0A);
@@ -147,7 +145,6 @@ impl KeyspaceId {
 			Self::ROLLING_META => "ROLLING_META",
 			Self::ENGINE_META => "ENGINE_META",
 			Self::DISTINCT_ENTRY => "DISTINCT_ENTRY",
-			Self::WINDOW_META => "WINDOW_META",
 			Self::JOIN_LEFT => "JOIN_LEFT",
 			Self::JOIN_RIGHT => "JOIN_RIGHT",
 			Self::JOIN_SCHEMA => "JOIN_SCHEMA",

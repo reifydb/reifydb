@@ -35,7 +35,14 @@ fn the_runner_reports_sealed_and_refused_drops_under_their_own_reasons() {
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{key::operator::state::group::GroupId, metrics::scan::PageRequests, state::timer::TimerKind};
+use reifydb_core::{
+	key::operator::{
+		keyspace::due::TumblingSeal,
+		state::{group::GroupId, mask::KeyspaceMask},
+	},
+	metrics::scan::PageRequests,
+	state::timer::{StateStore, TimerKind},
+};
 use reifydb_store_operator::actor::resident_flush::flush_now;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
@@ -49,7 +56,8 @@ use crate::{
 	operator::{
 		host::TxnHostContext,
 		state::{
-			seal::ledger::FiredAt,
+			due::due_all,
+			seal::{coord::Coord, ledger::FiredAt},
 			tests::{MockStore, RecordedTimer},
 		},
 	},
@@ -66,7 +74,7 @@ use crate::{
 		},
 		engine::{
 			WindowReindex,
-			tumbling::{TumblingBuckets, TumblingEngine},
+			tumbling::{TumblingBuckets, TumblingEngine, TumblingIndexEntry},
 		},
 		span::WindowSpan,
 	},
@@ -74,7 +82,10 @@ use crate::{
 
 type Engine = TumblingEngine<u32, ByDateTime, SumAccumulator>;
 
-struct SumHooks;
+#[derive(Default)]
+struct SumHooks {
+	published: usize,
+}
 
 impl WindowHooks for SumHooks {
 	type Group = u32;
@@ -95,7 +106,8 @@ impl WindowHooks for SumHooks {
 		Some(*value)
 	}
 
-	fn emit(&mut self, _emits: WindowEmits<i64>) -> Result<(), ValueError> {
+	fn emit(&mut self, emits: WindowEmits<i64>) -> Result<(), ValueError> {
+		self.published += emits.inserts.len() + emits.updates.len() + emits.removes.len();
 		Ok(())
 	}
 }
@@ -125,7 +137,39 @@ fn seal_timers(store: &MockStore) -> Vec<RecordedTimer> {
 		.collect()
 }
 
-fn feed(runner: &mut WindowRunner<ByDateTime>, engine: &mut Engine, store: &mut MockStore, group: u32, start: u64) {
+fn window_order(start: u64) -> u64 {
+	event_coord_at_millis(i64::try_from(start).expect("test window offset fits in i64")).to_order()
+}
+
+fn other_timers(store: &MockStore) -> Vec<TimerKind> {
+	store.timers()
+		.iter()
+		.map(|recorded| {
+			let (RecordedTimer::Armed(timer) | RecordedTimer::Disarmed(timer)) = recorded;
+			timer.kind
+		})
+		.filter(|kind| *kind != TimerKind::Seal)
+		.collect()
+}
+
+fn held(store: &mut MockStore, group: u32, starts: impl Iterator<Item = u64>) -> (usize, usize) {
+	let mut rows = 0;
+	let mut mappings = 0;
+	for start in starts {
+		let id = GroupId::window(Hash128(u128::from(group)), window_order(start));
+		rows += store.group_sweep(&[id], usize::MAX, KeyspaceMask::data()).expect("the sweep reads").rows.len();
+		mappings += usize::from(store.contains_row_mapping(id));
+	}
+	(rows, mappings)
+}
+
+fn feed(
+	runner: &mut WindowRunner<ByDateTime>,
+	engine: &mut Engine,
+	store: &mut MockStore,
+	group: u32,
+	start: u64,
+) -> usize {
 	let ws = event_coord_at_millis(i64::try_from(start).expect("test window offset fits in i64"));
 	let span = WindowSpan::for_coord(ws, millis(WINDOW));
 	let mut buckets: TumblingBuckets<u32, ByDateTime, Vec<i64>> = BTreeMap::new();
@@ -135,7 +179,9 @@ fn feed(runner: &mut WindowRunner<ByDateTime>, engine: &mut Engine, store: &mut 
 		arrival: vec![(group, span)],
 		window_max_coord: HashMap::from([((group, span), ws)]),
 	};
-	runner.apply(engine, store, routed, &mut SumHooks).expect("apply");
+	let mut hooks = SumHooks::default();
+	runner.apply(engine, store, routed, &mut hooks).expect("apply");
+	hooks.published
 }
 
 #[test]
@@ -195,6 +241,168 @@ fn a_fired_seal_timer_seals_every_due_window_and_arms_nothing_at_its_instant() {
 		"all five windows sealed in one fire, so nothing may be armed again"
 	);
 	assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), None, "no window may be left due");
+}
+
+#[test]
+fn a_window_that_nothing_seals_gets_no_seal_index_row_and_no_timer() {
+	// Without this a plain or carry view with no seal span writes one seal index row per window that no one
+	// removes.
+	let mut store = MockStore::recording_timers();
+	let config = WindowEngineConfig::builder().build();
+	let mut runner = WindowRunner::new(OperatorId(1), millis(WINDOW), None, None, &config);
+	let mut engine = Engine::new(config);
+
+	for start in [0, WINDOW, 2 * WINDOW] {
+		for group in [1, 2] {
+			assert_eq!(
+				feed(&mut runner, &mut engine, &mut store, group, start),
+				1,
+				"precondition: every window must publish"
+			);
+		}
+	}
+
+	let listed = due_all::<TumblingSeal, TumblingIndexEntry>(&mut store).expect("the due rows read").len();
+	assert_eq!(listed, 0, "a window nothing ever seals must not be listed in the seal index");
+	assert!(store.timers().is_empty(), "a runner with no seal span must arm no timer");
+	assert_eq!(
+		held(&mut store, 1, [0, WINDOW, 2 * WINDOW].into_iter()).0,
+		3,
+		"the window rows must still be stored"
+	);
+}
+
+#[test]
+fn a_window_that_seals_is_listed_in_the_seal_index_when_it_opens() {
+	// Without this the never-sealing skip also drops the index rows of windows that do seal, so they never close.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	feed(&mut runner, &mut engine, &mut store, 1, WINDOW);
+
+	let listed = due_all::<TumblingSeal, TumblingIndexEntry>(&mut store).expect("the due rows read").len();
+	assert_eq!(listed, 2, "every opened window of a sealing runner must be listed");
+}
+
+#[test]
+fn an_apply_on_a_time_window_seals_nothing_itself() {
+	// Without this an apply seals inline and a window closes before its own timer fires.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	let mut store = store.with_flow_watermark(at_millis(10_000));
+
+	feed(&mut runner, &mut engine, &mut store, 1, 9_960);
+
+	assert_eq!(
+		engine.earliest_seal(&mut store).expect("earliest"),
+		Some(window_order(0)),
+		"the window below the watermark must stay open until its timer fires"
+	);
+}
+
+#[test]
+fn a_row_for_a_window_below_the_watermark_is_still_dropped_on_apply() {
+	// Without this a row lands in a window the watermark already passed and republishes a closed row.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	let mut store = store.with_flow_watermark(at_millis(10_000));
+
+	let published = feed(&mut runner, &mut engine, &mut store, 1, WINDOW);
+
+	assert_eq!(published, 0, "a dropped row must publish nothing");
+	assert_eq!(runner.drops().rows_in_sealed_windows, Some(1));
+	assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(window_order(0)));
+}
+
+#[test]
+fn the_seal_timer_seals_the_windows_an_apply_left_open() {
+	// Without this a window an apply left open below the watermark is never sealed.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	let mut store = store.with_flow_watermark(at_millis(10_000));
+	feed(&mut runner, &mut engine, &mut store, 1, 9_960);
+
+	runner.on_timer(&mut engine, &mut store, TimerKind::Seal, FiredAt::of(&seal_timer(0))).expect("timer");
+
+	assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(window_order(9_960)));
+	assert_eq!(
+		seal_timers(&store),
+		vec![RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(9_960))],
+		"the timer must move on to the next open window"
+	);
+	assert_eq!(other_timers(&store), vec![TimerKind::ForgetPass], "the seal must arm one forget pass");
+}
+
+#[test]
+fn a_fired_seal_timer_seals_through_its_own_instant_not_the_flow_watermark() {
+	// Without this one fire seals every window below the flow watermark, also those due later.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	feed(&mut runner, &mut engine, &mut store, 1, WINDOW);
+	let mut store = store.with_flow_watermark(at_millis(10_000));
+
+	runner.on_timer(&mut engine, &mut store, TimerKind::Seal, FiredAt::of(&seal_timer(0))).expect("timer");
+
+	assert_eq!(
+		engine.earliest_seal(&mut store).expect("earliest"),
+		Some(window_order(WINDOW)),
+		"the window due later must stay open for its own timer"
+	);
+}
+
+#[test]
+fn a_window_left_by_a_fired_timer_has_the_timer_armed_at_its_instant() {
+	// Without this the window a fire left open has no timer and never seals.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	feed(&mut runner, &mut engine, &mut store, 1, 0);
+	feed(&mut runner, &mut engine, &mut store, 1, WINDOW);
+	let mut store = store.with_flow_watermark(at_millis(10_000));
+
+	runner.on_timer(&mut engine, &mut store, TimerKind::Seal, FiredAt::of(&seal_timer(0))).expect("timer");
+
+	assert_eq!(
+		seal_timers(&store),
+		vec![RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(WINDOW))]
+	);
+	assert_eq!(other_timers(&store), vec![TimerKind::ForgetPass], "the seal must arm one forget pass");
+}
+
+#[test]
+fn a_window_folded_by_a_seal_takes_no_further_events() {
+	// Without this a late row recreates the rows of a window the seal and the forget pass already freed.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	for window in 0..10 {
+		feed(&mut runner, &mut engine, &mut store, 1, window * WINDOW);
+	}
+	runner.on_timer(&mut engine, &mut store, TimerKind::Seal, FiredAt::of(&seal_timer(4 * WINDOW))).expect("timer");
+	let forget_pass = store
+		.timers()
+		.iter()
+		.find_map(|recorded| match recorded {
+			RecordedTimer::Armed(timer) if timer.kind == TimerKind::ForgetPass => Some(timer.clone()),
+			_ => None,
+		})
+		.expect("the seal arms a forget pass");
+	runner.on_timer(&mut engine, &mut store, TimerKind::ForgetPass, FiredAt::of(&forget_pass)).expect("timer");
+	let before = held(&mut store, 1, (0..10).map(|window| window * WINDOW));
+	assert_eq!(before, (5, 0), "precondition: the five windows below the fired instant are freed");
+
+	let published = feed(&mut runner, &mut engine, &mut store, 1, 2 * WINDOW);
+
+	assert_eq!(published, 0, "a folded window must not publish again");
+	assert_eq!(runner.drops().rows_in_sealed_windows, Some(1));
+	assert_eq!(
+		held(&mut store, 1, (0..10).map(|window| window * WINDOW)),
+		before,
+		"a late event for a folded window must not recreate its rows"
+	);
 }
 
 fn pages_for_a_seal_burst(windows: u32) -> u64 {

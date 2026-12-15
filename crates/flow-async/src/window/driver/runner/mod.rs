@@ -181,6 +181,7 @@ where
 		St: Stage,
 	{
 		let Some(seal_span) = self.seal_span else {
+			engine.never_seals();
 			return finish(engine, store, routed);
 		};
 		let operator_watermark = match self.admitted.take() {

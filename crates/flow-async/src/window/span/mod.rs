@@ -3,7 +3,7 @@
 
 use std::fmt::Debug;
 
-use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
+use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 use reifydb_value::value::datetime::DateTime;
@@ -135,10 +135,6 @@ where
 			end: self.end.add_span(span),
 		}
 	}
-}
-
-pub fn window_row_key<C: Coord>(group: EncodedKey, start: C) -> EncodedKey {
-	start.extend_key(EncodedKey::builder().raw(group.as_slice())).build()
 }
 
 #[cfg(test)]

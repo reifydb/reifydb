@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
+use reifydb_value::value::row_number::RowNumber;
 
 use crate::{
 	key::{
@@ -60,17 +60,6 @@ pub struct RowIndexKey {
 pub struct SessionMemberKey {
 	pub group: Desc<GroupId>,
 	pub row: Asc<RowNumber>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct WindowMetaKey {
-	pub group: Desc<GroupId>,
-	pub window: Desc<Hash128>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct WindowMetaSuffix {
-	pub window: Desc<Hash128>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
@@ -266,34 +255,6 @@ impl Keyspace for SessionMember {
 		SessionMemberKey {
 			group: Desc(group),
 			row: suffix,
-		}
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WindowMeta;
-
-impl Keyspace for WindowMeta {
-	const ID: KeyspaceId = KeyspaceId::WINDOW_META;
-	const NAME: &'static str = "WINDOW_META";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = WindowMetaKey;
-	type Suffix = WindowMetaSuffix;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(
-			key.group.0,
-			WindowMetaSuffix {
-				window: key.window,
-			},
-		)
-	}
-
-	fn join(group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		WindowMetaKey {
-			group: Desc(group),
-			window: suffix.window,
 		}
 	}
 }

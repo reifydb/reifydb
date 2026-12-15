@@ -6,33 +6,24 @@ pub mod daba;
 pub mod pane;
 pub mod publish;
 pub mod tumbling;
-pub mod tumbling_carry;
-
-use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::{
 	key::{decode_u64_asc, encode_u64_asc, encoded::EncodedKey},
-	row::{
-		operator::state::{StateCodec, encode},
-		pod::EncodedPodRow,
-	},
+	row::operator::state::{StateCodec, encode},
 };
 use reifydb_core::{
 	key::{
 		operator::{
-			keyspace::window::{Emit, WindowMeta, WindowMetaSuffix},
+			keyspace::window::Emit,
 			state::{
 				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
 				group_key::IntoGroupStateKey,
 			},
 		},
-		typed::direction::{Asc, Desc},
+		typed::direction::Asc,
 	},
 	metrics::heap::HeapSize,
-	state::{
-		timer::StateStore,
-		typed::{TypedStateStore, typed_key},
-	},
+	state::{timer::StateStore, typed::typed_key},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -41,9 +32,7 @@ use reifydb_value::{
 };
 use tracing::debug;
 
-use crate::{operator::state_access::remove, window::span::WindowSpan};
-
-const META_SWEEP_PAGE: usize = 1024;
+use crate::window::span::WindowSpan;
 
 pub trait SealOrder {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>;
@@ -78,85 +67,6 @@ pub struct WindowResult<G, Coord, Output> {
 	pub prior: Option<Output>,
 	pub kind: EmitKind,
 	pub first_time: Option<DateTime>,
-}
-
-#[derive(Default)]
-pub(crate) struct MetaSweep {
-	low_water: Option<u64>,
-	cursor: Option<WindowMetaSuffix>,
-	surviving: Option<u64>,
-}
-
-pub(crate) enum MetaFate {
-	Stale,
-	Survives(u64),
-	Ignored,
-}
-
-impl MetaSweep {
-	pub(crate) fn lower_low_water(&mut self, high_water: u64) {
-		self.low_water = self.low_water.map(|low| low.min(high_water));
-		if self.cursor.is_some() {
-			self.surviving = Some(self.surviving.map_or(high_water, |low| low.min(high_water)));
-		}
-	}
-
-	pub(crate) fn sweep_with<V>(
-		&mut self,
-		store: &mut dyn StateStore,
-		threshold: u64,
-		mut visit: V,
-	) -> Result<usize, ValueError>
-	where
-		V: FnMut(&mut dyn StateStore, MetaKey, &EncodedPodRow) -> Result<MetaFate, ValueError>,
-	{
-		if self.cursor.is_none() && self.low_water.is_some_and(|lw| lw >= threshold) {
-			return Ok(0);
-		}
-		let cursor = self.cursor.take();
-		let page = store.state_scan_in::<WindowMeta>(
-			GroupId::ROOT,
-			match &cursor {
-				Some(key) => Bound::Excluded(key),
-				None => Bound::Unbounded,
-			},
-			Some(META_SWEEP_PAGE),
-		)?;
-		let visited = page.len();
-		let mut stale: Vec<MetaKey> = Vec::new();
-		let mut surviving = self.surviving;
-		let mut furthest: Option<WindowMetaSuffix> = None;
-		for (suffix, bytes) in page {
-			match visit(store, MetaKey(suffix), &bytes)? {
-				MetaFate::Stale => stale.push(MetaKey(suffix)),
-				MetaFate::Survives(low) => surviving = Some(surviving.map_or(low, |m| m.min(low))),
-				MetaFate::Ignored => {}
-			}
-			furthest = Some(suffix);
-		}
-		if visited < META_SWEEP_PAGE {
-			self.low_water = surviving;
-			self.surviving = None;
-		} else {
-			self.low_water = None;
-			self.surviving = surviving;
-			self.cursor = furthest;
-		}
-		let count = stale.len();
-		for key in &stale {
-			remove(store, from_ref(key))?;
-		}
-		Ok(count)
-	}
-}
-
-#[derive(Clone, Hash, PartialEq, Eq)]
-pub struct MetaKey(pub WindowMetaSuffix);
-
-impl HeapSize for MetaKey {
-	fn heap_size(&self) -> usize {
-		self.0.heap_size()
-	}
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -280,21 +190,6 @@ impl IntoGroupStateKey for &EmitKey {
 	}
 }
 
-impl IntoGroupStateKey for &MetaKey {
-	fn into_group_state_key(self) -> GroupStateKey {
-		typed_key::<WindowMeta>(GroupId::ROOT, &self.0)
-	}
-}
-
 pub(crate) fn group_hash<G: StateCodec>(group: &G) -> Result<Hash128, ValueError> {
 	Ok(xxh3_128(encode(group)?.body()))
 }
-
-pub fn meta_key_for(group: Hash128) -> MetaKey {
-	MetaKey(WindowMetaSuffix {
-		window: Desc(group),
-	})
-}
-
-#[cfg(test)]
-mod tests;

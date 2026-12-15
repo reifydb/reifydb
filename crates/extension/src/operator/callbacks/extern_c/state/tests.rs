@@ -624,7 +624,7 @@ fn each_class_writes_and_removes_only_the_keyspaces_it_owns() {
 			KeyspaceId::CUSTOM_MANAGED,
 			KeyspaceId::CUSTOM_UNMANAGED,
 			KeyspaceId::GUEST_ACCUMULATOR,
-			KeyspaceId::WINDOW_META,
+			KeyspaceId::GUEST_WINDOW_CELL,
 			KeyspaceId::JOIN_ROW_FORGET,
 		] {
 			let owns = match class {
@@ -632,7 +632,10 @@ fn each_class_writes_and_removes_only_the_keyspaces_it_owns() {
 				OperatorClass::Unmanaged => keyspace == KeyspaceId::CUSTOM_UNMANAGED,
 				OperatorClass::Nostate => false,
 				OperatorClass::Windowed => {
-					matches!(keyspace, KeyspaceId::GUEST_ACCUMULATOR | KeyspaceId::WINDOW_META)
+					matches!(
+						keyspace,
+						KeyspaceId::GUEST_ACCUMULATOR | KeyspaceId::GUEST_WINDOW_CELL
+					)
 				}
 			};
 			let key = framed(keyspace);
@@ -668,7 +671,7 @@ fn each_class_writes_and_removes_only_the_keyspaces_it_owns() {
 
 #[test]
 fn a_windowed_guest_reads_its_window_and_identity_keyspaces_and_nothing_else() {
-	let meta = framed(KeyspaceId::WINDOW_META);
+	let cell = framed(KeyspaceId::GUEST_WINDOW_CELL);
 	let custom = framed(KeyspaceId::CUSTOM_UNMANAGED);
 	let get = |key: &[u8]| {
 		let keys = [ExternCKeyRef {
@@ -684,7 +687,7 @@ fn a_windowed_guest_reads_its_window_and_identity_keyspaces_and_nothing_else() {
 		}
 		outcome
 	};
-	assert_eq!(get(&meta), (EXTERN_C_OK, true), "an owned key must reach the host");
+	assert_eq!(get(&cell), (EXTERN_C_OK, true), "an owned key must reach the host");
 	assert_eq!(get(&custom), (EXTERN_C_ERROR_INTERNAL, false), "a custom key must be refused");
 
 	let range =

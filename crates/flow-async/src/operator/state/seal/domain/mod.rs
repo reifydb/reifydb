@@ -83,11 +83,6 @@ pub trait SealDomain: Coord {
 	) -> Result<(), ValueError>;
 
 	fn retry_forget_pass(store: &mut dyn WindowStore, fired: DateTime) -> Result<(), ValueError>;
-
-	fn idle_forget_of(with: &ApplyWith) -> Result<Option<Self::Span>, ValueError> {
-		with.reject_forget()?;
-		Ok(None)
-	}
 }
 
 impl SealDomain for ByDateTime {
@@ -108,11 +103,6 @@ impl SealDomain for ByDateTime {
 		}
 		let drop_span = with.drop_duration()?.unwrap_or_else(Duration::zero);
 		Ok(SealRule::for_window(kind, drop_span).map(|rule| rule.seal_span().duration()))
-	}
-
-	fn idle_forget_of(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
-		with.check_forget()?;
-		Ok(with.forget)
 	}
 
 	fn window_settings_of(with: &ApplyWith) -> Result<WindowSettings<Self>, ValueError> {

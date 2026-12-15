@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
-
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::decode, pod::EncodedPodRow},
@@ -35,8 +33,6 @@ pub mod cell;
 pub struct Plain<A, St: Stage = NoCarry> {
 	member: Option<OperatorId>,
 	batch: Option<TypedBatch<WindowSlot<A, St::Extra>>>,
-	chains: HashMap<(Hash128, EncodedKey), Chain<St::Carry>>,
-	sealed_below: Option<u64>,
 }
 
 impl<A: WindowAccumulator, St: Stage> Plain<A, St> {
@@ -118,20 +114,12 @@ impl<A: WindowAccumulator, St: Stage> Plain<A, St> {
 		}
 	}
 
-	fn seal_below(&mut self, order: u64) {
-		self.sealed_below = Some(self.sealed_below.map_or(order, |known| known.max(order)));
-	}
-
-	fn chain(&self, pair: Hash128, slot: &EncodedKey) -> Chain<St::Carry> {
-		let mut chain = self.chains.get(&(pair, slot.clone())).cloned().unwrap_or_default();
-		if let Some(below) = self.sealed_below {
-			chain.starts.retain(|start| *start >= below);
-		}
-		chain
-	}
-
-	fn set_chain(&mut self, pair: Hash128, slot: &EncodedKey, chain: Chain<St::Carry>) {
-		self.chains.insert((pair, slot.clone()), chain);
+	fn refuse_chain<T>(&self, pair: Hash128) -> Result<T, ValueError> {
+		internal_err!(
+			"member {:?} asked the plain slot home for the carry chain of pair {:?}; a carry stage needs the cell home",
+			self.member,
+			pair
+		)
 	}
 }
 
@@ -145,8 +133,6 @@ impl<A, St: Stage> Default for SlotHome<A, St> {
 		SlotHome::Plain(Plain {
 			member: None,
 			batch: None,
-			chains: HashMap::new(),
-			sealed_below: None,
 		})
 	}
 }
@@ -210,21 +196,21 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 
 	pub(crate) fn seal_below(&mut self, order: u64) {
 		match self {
-			SlotHome::Plain(plain) => plain.seal_below(order),
+			SlotHome::Plain(_) => {}
 			SlotHome::Cell(cells) => cells.seal_below(order),
 		}
 	}
 
 	pub(crate) fn sealed(&mut self, through: u64, windows: &[GroupId]) {
 		match self {
-			SlotHome::Plain(plain) => plain.seal_below(through.saturating_add(1)),
+			SlotHome::Plain(_) => {}
 			SlotHome::Cell(cells) => cells.sealed(through, windows),
 		}
 	}
 
 	pub(crate) fn chain(&mut self, pair: Hash128, slot: &EncodedKey) -> Result<Chain<St::Carry>, ValueError> {
 		match self {
-			SlotHome::Plain(plain) => Ok(plain.chain(pair, slot)),
+			SlotHome::Plain(plain) => plain.refuse_chain(pair),
 			SlotHome::Cell(cells) => cells.chain(pair, slot),
 		}
 	}
@@ -236,10 +222,7 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		chain: Chain<St::Carry>,
 	) -> Result<(), ValueError> {
 		match self {
-			SlotHome::Plain(plain) => {
-				plain.set_chain(pair, slot, chain);
-				Ok(())
-			}
+			SlotHome::Plain(plain) => plain.refuse_chain(pair),
 			SlotHome::Cell(cells) => cells.set_chain(pair, slot, chain),
 		}
 	}

@@ -21,7 +21,7 @@ const OPERATOR: OperatorId = OperatorId(1);
 const SEEDED: [(KeyspaceId, u8); 5] = [
 	(KeyspaceId::GUEST_ACCUMULATOR, 1),
 	(KeyspaceId::GUEST_ACCUMULATOR, 2),
-	(KeyspaceId::WINDOW_META, 1),
+	(KeyspaceId::GUEST_WINDOW_CELL, 1),
 	(KeyspaceId::EMIT, 1),
 	(KeyspaceId::GUEST_ROW_MAPPING, 1),
 ];

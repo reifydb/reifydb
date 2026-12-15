@@ -3,7 +3,6 @@
 
 use std::fmt::Debug;
 
-use reifydb_codec::key::encoded::EncodedKeyBuilder;
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 use crate::window::coord::ByDateTime;
@@ -28,8 +27,6 @@ pub trait Coord: Copy + Ord + Debug {
 	fn to_order(self) -> u64;
 
 	fn from_order(order: u64) -> Self;
-
-	fn extend_key(self, builder: EncodedKeyBuilder) -> EncodedKeyBuilder;
 }
 
 impl Coord for ByDateTime {
@@ -67,10 +64,6 @@ impl Coord for ByDateTime {
 
 	fn from_order(order: u64) -> Self {
 		Self(DateTime::from_order(order))
-	}
-
-	fn extend_key(self, builder: EncodedKeyBuilder) -> EncodedKeyBuilder {
-		builder.datetime(&self.0)
 	}
 }
 

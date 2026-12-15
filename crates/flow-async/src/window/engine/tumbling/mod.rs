@@ -135,6 +135,7 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	opened: Vec<(G, WindowSpan<S>)>,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
+	seals: bool,
 	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
 }
@@ -148,6 +149,10 @@ impl<G, S, Accumulator, St: Stage> TumblingEngine<G, S, Accumulator, St> {
 impl<G, S, Accumulator: WindowAccumulator, St: Stage> TumblingEngine<G, S, Accumulator, St> {
 	pub(crate) fn seal_below(&mut self, order: u64) {
 		self.home.seal_below(order);
+	}
+
+	pub(crate) fn never_seals(&mut self) {
+		self.seals = false;
 	}
 }
 
@@ -207,6 +212,7 @@ where
 			opened: Vec::new(),
 			seal: DueIndex::default(),
 			earliest: None,
+			seals: true,
 			home: SlotHome::default(),
 			_pd: PhantomData,
 		}
@@ -262,6 +268,9 @@ where
 		store: &mut dyn StateStore,
 		opened: &[(u64, GroupId)],
 	) -> Result<(), ValueError> {
+		if !self.seals {
+			return Ok(());
+		}
 		let Some(first) = opened.iter().map(|(start, _)| *start).min() else {
 			return Ok(());
 		};

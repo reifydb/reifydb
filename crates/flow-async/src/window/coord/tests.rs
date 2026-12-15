@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::encode};
+use reifydb_codec::row::operator::state::encode;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	operator_with::{Windows, WithSpan},
@@ -226,22 +226,6 @@ fn a_by_datetime_span_encodes_to_the_same_bytes_as_the_raw_datetime_span_it_repl
 	.expect("encode");
 
 	assert_eq!(wrapped.body(), bare.body(), "the newtype changed the persisted span layout");
-}
-
-#[test]
-fn a_by_datetime_writes_the_same_key_bytes_as_the_raw_datetime() {
-	let at = DateTime::from_ymd_hms(2024, 1, 15, 10, 30, 25).unwrap();
-
-	let key = ByDateTime(at).extend_key(EncodedKey::builder().u32(7u32)).build();
-
-	assert_eq!(key, EncodedKey::builder().u32(7u32).datetime(&at).build());
-}
-
-#[test]
-fn a_by_u8_writes_the_same_key_bytes_as_the_bare_u64() {
-	let key = ByU8(42).extend_key(EncodedKey::builder().u32(7u32)).build();
-
-	assert_eq!(key, EncodedKey::builder().u32(7u32).u64(42u64).build());
 }
 
 #[test]

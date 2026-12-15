@@ -76,7 +76,7 @@ fn assert_every_view_carried(db: &TestDb, group: i32, total: i64, carried_in: i6
 }
 
 #[test]
-fn a_carry_view_and_a_carry_group_hold_one_cell_row_per_pair_and_no_window_meta_row() {
+fn a_carry_view_and_a_carry_group_hold_one_cell_row_per_pair() {
 	// A builder that mounts the old carry driver writes a window row and a meta row per pair and member again.
 	let db = memory();
 	create_carry_views(&db);
@@ -95,7 +95,6 @@ fn a_carry_view_and_a_carry_group_hold_one_cell_row_per_pair_and_no_window_meta_
 	db.await_row_count("FROM app::g4", 2, TIMEOUT);
 	db.await_all_flows(TIMEOUT);
 
-	assert_eq!(state_keys(&db, State::Everywhere(KeyspaceId::WINDOW_META)), 0, "surface: {:?}", surface(&db));
 	assert_eq!(keys(&db, solo, CELL), 2, "the single view holds one cell row per pair: {:?}", surface(&db));
 	assert_eq!(keys(&db, node, CELL), 2, "the group holds one cell row per pair: {:?}", surface(&db));
 	for state in members.iter().chain([&solo, &node]) {
@@ -135,7 +134,6 @@ fn a_carry_view_and_a_carry_group_keep_their_carry_and_their_state_rows_across_a
 	assert_eq!(keys(&db, node, CELL), 1, "the group cell survived under the node id: {:?}", surface(&db));
 	let moved: Vec<u64> = members.iter().map(|state| keys(&db, *state, SLOT)).collect();
 	assert_eq!(moved, [1, 0, 0], "the rolled over window stays under its member: {:?}", surface(&db));
-	assert_eq!(state_keys(&db, State::Everywhere(KeyspaceId::WINDOW_META)), 0, "surface: {:?}", surface(&db));
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 2, ts: "2026-01-01T00:00:02.500Z" }]"#);
 	db.await_row_count(&format!("FROM app::{SOLO}"), 3, TIMEOUT);

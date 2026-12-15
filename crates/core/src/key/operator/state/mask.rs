@@ -9,11 +9,10 @@ use crate::{
 	},
 };
 
-const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
+const WINDOWED_KEYSPACES: [KeyspaceId; 14] = [
 	KeyspaceId::GUEST_ACCUMULATOR,
 	KeyspaceId::GUEST_WINDOW_CELL,
 	KeyspaceId::EMIT,
-	KeyspaceId::WINDOW_META,
 	KeyspaceId::SEAL_LEDGER,
 	KeyspaceId::ROLLING_AGE_OUT,
 	KeyspaceId::TUMBLING_SEAL,

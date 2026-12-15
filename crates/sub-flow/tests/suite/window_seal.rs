@@ -559,8 +559,6 @@ fn a_tumbling_window_keeps_no_group_meta() {
 		1,
 		"the window's accumulator must be visible"
 	);
-
-	assert_eq!(keyspace_keys(&db, "WINDOW_META"), 0, "a tumbling window must write no group meta");
 }
 
 #[test]

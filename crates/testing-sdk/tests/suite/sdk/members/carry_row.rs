@@ -985,8 +985,8 @@ fn a_trade_into_the_newest_window_reads_and_writes_one_cell_and_no_plain_or_meta
 }
 
 #[test]
-fn the_row_driver_never_writes_a_window_meta_row() {
-	// Fails when the carry state still lives in a meta row per pair next to the cell.
+fn the_row_driver_keeps_its_carry_state_in_the_cell() {
+	// Fails when the carry state of a pair never reaches its cell row.
 	let mut single = new(single_with(SIZES[0], DROP));
 	let (observed, _) = run_single(&mut single, trading_steps());
 	assert_pinned("trading", &observed, TRADING);
@@ -995,7 +995,6 @@ fn the_row_driver_never_writes_a_window_meta_row() {
 	assert_pinned("group", &observed, GROUP);
 
 	for new in [single, group] {
-		assert_eq!(held(&new, KeyspaceId::WINDOW_META), 0, "the row driver must write no meta row");
 		assert!(held(&new, KeyspaceId::GUEST_WINDOW_CELL) > 0, "the carry state lives in the cell");
 	}
 }
@@ -1285,7 +1284,6 @@ fn slot_carry_views_on_the_row_driver_emit_what_the_old_driver_emits_and_start_f
 	for (member, fresh) in fresh.iter().enumerate() {
 		assert_eq!(carried(&layout, fresh)[0].2, None, "member {member} of a paused slot pair starts fresh");
 	}
-	assert_eq!(held(&new_group, KeyspaceId::WINDOW_META), 0);
 }
 
 #[test]
@@ -1312,4 +1310,23 @@ fn a_never_sealing_slot_carry_view_folds_past_its_immutable_span_as_the_old_driv
 	let folded = TestChangeBuilder::new().insert(slot_row(9, "BTC", 4, 99.0)).build();
 	let fresh = new.apply(folded).expect("the row driver applies");
 	assert!(fresh.diffs.is_empty(), "a row below the folded windows must be dropped");
+}
+
+#[test]
+fn a_never_sealing_slot_carry_view_writes_no_seal_index_row() {
+	// Fails when a view with no seal lists its windows in the seal index: nothing ever reads or removes those rows.
+	let with = ApplyWith {
+		windows: Windows::Single(slots(10), Some(WithSpan::Slots(15))),
+		drop: None,
+		forget: None,
+	};
+	let mut new: NewSlots = mounted(NODE.0, with, slot_fields()).expect("the row driver mounts");
+	let mut opened = 0;
+	for (rn, slot) in [3, 12, 25, 38, 55, 41].into_iter().enumerate() {
+		let trade = TestChangeBuilder::new().insert(slot_row(rn as u64 + 1, "BTC", slot, 1.0)).build();
+		opened += new.apply(trade).expect("the row driver applies").diffs.len();
+	}
+	assert_eq!(opened, 7, "precondition: five windows open and a late row updates two");
+	assert!(held(&new, KeyspaceId::GUEST_WINDOW_CELL) > 0, "precondition: the view holds its carry state");
+	assert_eq!(held(&new, KeyspaceId::TUMBLING_SEAL), 0, "a view that never seals must hold no seal index row");
 }

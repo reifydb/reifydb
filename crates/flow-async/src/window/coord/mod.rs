@@ -3,7 +3,7 @@
 
 use std::fmt::Debug;
 
-use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyBuilder};
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::{WindowKind, WindowSizeDomain},
 	error::CoreError,
@@ -124,10 +124,6 @@ impl Coord for ByU8 {
 
 	fn from_order(order: u64) -> Self {
 		Self(order)
-	}
-
-	fn extend_key(self, builder: EncodedKeyBuilder) -> EncodedKeyBuilder {
-		builder.u64(self.0)
 	}
 }
 

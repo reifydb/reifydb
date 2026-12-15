@@ -89,17 +89,6 @@ fn an_output_watermark_leaves_the_window_exactly_at_the_boundary_unsealed() {
 }
 
 #[test]
-fn window_row_key_puts_the_group_before_the_coordinate() {
-	let start = ByDateTime(DateTime::from_ymd_hms(2024, 1, 15, 10, 30, 0).unwrap());
-	let group = EncodedKey::builder().u32(3u32).u32(9u32).build();
-
-	let expected = EncodedKey::builder().u32(3u32).u32(9u32).datetime(&start.0).build();
-	assert_eq!(window_row_key(group.clone(), start), expected);
-
-	assert!(window_row_key(group.clone(), start).as_slice().starts_with(group.as_slice()));
-}
-
-#[test]
 fn covering_returns_every_window_that_holds_the_coord() {
 	let spans = WindowSpan::covering(event_coord_at_millis(5_000), millis(1_000), millis(250))
 		.expect("every window around 5s ends before the maximum");
