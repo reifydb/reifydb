@@ -1187,7 +1187,8 @@ fn sweep(&mut self) { .. }
 fn drop_expired_rows(&mut self) { .. }
 ```
 
-**Exception.** `// SAFETY:` on `unsafe`, see C2. License headers and tool directives.
+**Exception.** `// SAFETY:` on `unsafe`, see C2. License headers and tool directives. A
+`//` or `/* */` comment that starts with `TODO` or `FIXME`. Every file in `pkg/rust/examples`.
 
 **Enforced by.** `tidy`.
 

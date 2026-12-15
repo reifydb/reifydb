@@ -10,6 +10,7 @@ use syn::{
 use crate::rule::{SourceFile, comment::Scan, position::Line, syntax::DocLine};
 
 const SAFETY_HEADING: &str = "# Safety";
+const EXAMPLES: &str = "pkg/rust/examples/";
 
 struct Finder {
 	lines: Vec<Line>,
@@ -19,6 +20,9 @@ struct Finder {
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_test_file() {
+		return Vec::new();
+	}
+	if file.has_path_part(EXAMPLES) {
 		return Vec::new();
 	}
 	let mut finder = Finder {
