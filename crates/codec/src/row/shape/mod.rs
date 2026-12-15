@@ -10,6 +10,7 @@ use std::{
 	fmt::Debug,
 	iter,
 	ops::Deref,
+	slice::Iter,
 	sync::{Arc, OnceLock},
 };
 
@@ -231,8 +232,10 @@ impl RowShape {
 		self.fields.get(index)
 	}
 
-	pub fn field_names(&self) -> impl Iterator<Item = &str> {
-		self.fields.iter().map(|f| f.name.as_str())
+	pub fn field_names(&self) -> FieldNames<'_> {
+		FieldNames {
+			fields: self.fields.iter(),
+		}
 	}
 
 	fn compute_layout(family: RowFamily, mut fields: Vec<RowShapeField>) -> Vec<RowShapeField> {
@@ -438,5 +441,21 @@ impl RowShape {
 				.map(|(i, t)| RowShapeField::of(format!("f{}", i), t.clone()))
 				.collect(),
 		)
+	}
+}
+
+pub struct FieldNames<'shape> {
+	fields: Iter<'shape, RowShapeField>,
+}
+
+impl<'shape> Iterator for FieldNames<'shape> {
+	type Item = &'shape str;
+
+	fn next(&mut self) -> Option<&'shape str> {
+		self.fields.next().map(|field| field.name.as_str())
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.fields.size_hint()
 	}
 }

@@ -59,19 +59,24 @@ impl Compressor {
 		array: ArrayRef,
 	) -> Result<ColumnChunks, ValueError> {
 		let mut ctx = self.session.create_execution_ctx();
-		let nones = array.invalid_count(&mut ctx).map_err(vortex("compress"))?;
+		let nones = array.invalid_count(&mut ctx).map_err(|error| vortex("compress").into_error(error))?;
 		let compressed = match constant(&array, nones, &mut ctx)? {
 			Some(folded) => folded,
-			None => self.compressor.compress(&array, &mut ctx).map_err(vortex("compress"))?,
+			None => self
+				.compressor
+				.compress(&array, &mut ctx)
+				.map_err(|error| vortex("compress").into_error(error))?,
 		};
 		Ok(ColumnChunks::single(ty, nullable(&field_type), field_type, compressed))
 	}
 }
 
 fn constant(array: &ArrayRef, nones: usize, ctx: &mut ExecutionCtx) -> Result<Option<ArrayRef>, ValueError> {
-	if array.len() < 2 || nones > 0 || !is_constant(array, ctx).map_err(vortex("constant"))? {
+	if array.len() < 2
+		|| nones > 0 || !is_constant(array, ctx).map_err(|error| vortex("constant").into_error(error))?
+	{
 		return Ok(None);
 	}
-	let value = array.execute_scalar(0, ctx).map_err(vortex("constant"))?;
+	let value = array.execute_scalar(0, ctx).map_err(|error| vortex("constant").into_error(error))?;
 	Ok(Some(ConstantArray::new(value, array.len()).into_array()))
 }

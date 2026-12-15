@@ -31,10 +31,6 @@ impl IfExpression {
 	pub fn full_fragment_owned(&self) -> Fragment {
 		self.fragment.clone()
 	}
-
-	pub fn lazy_fragment(&self) -> impl Fn() -> Fragment {
-		move || self.full_fragment_owned()
-	}
 }
 
 impl Display for IfExpression {

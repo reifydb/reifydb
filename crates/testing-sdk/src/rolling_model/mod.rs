@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, BTreeSet},
+	collections::{BTreeMap, BTreeSet, btree_map},
 	mem::take,
 };
 
@@ -210,16 +210,30 @@ impl<G: Ord + Clone, C: Coord, V: Clone> RollingModel<G, C, V> {
 		}
 	}
 
-	pub fn groups(&self) -> impl Iterator<Item = (&G, Vec<(&C, &V)>)> {
-		self.groups.iter().filter(|(_, state)| !state.is_empty()).map(|(group, state)| {
-			let held = state
-				.rows
-				.values()
-				.chain(state.leftovers.iter())
-				.map(|(pane, value)| (pane, value))
-				.collect();
-			(group, held)
-		})
+	pub fn groups(&self) -> RollingGroups<'_, G, C, V> {
+		RollingGroups {
+			groups: self.groups.iter(),
+		}
+	}
+}
+
+pub struct RollingGroups<'model, G, C, V> {
+	groups: btree_map::Iter<'model, G, RollingModelGroup<C, V>>,
+}
+
+impl<'model, G, C, V> Iterator for RollingGroups<'model, G, C, V> {
+	type Item = (&'model G, Vec<(&'model C, &'model V)>);
+
+	fn next(&mut self) -> Option<(&'model G, Vec<(&'model C, &'model V)>)> {
+		let (group, state) = self.groups.find(|(_, state)| !state.is_empty())?;
+		let held =
+			state.rows.values().chain(state.leftovers.iter()).map(|(pane, value)| (pane, value)).collect();
+		Some((group, held))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.groups.size_hint();
+		(0, upper)
 	}
 }
 

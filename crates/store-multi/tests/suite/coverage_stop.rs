@@ -25,6 +25,7 @@ use reifydb_runtime::{
 	context::{RuntimeContext, transaction::TransactionContext},
 	shutdown::Shutdown,
 };
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, RangeStop};
 use reifydb_store_multi::{
 	store::{StandardMultiStore, multi::MultiVersionRangeCursor},
@@ -51,7 +52,7 @@ impl FlushFloor for StaticFlushFloor {
 	}
 }
 
-fn store() -> (StandardMultiStore, impl Drop) {
+fn store() -> (StandardMultiStore, SqliteTempPathGuard) {
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	(without_wal(store), guard)
 }
@@ -95,7 +96,7 @@ fn chunk(store: &StandardMultiStore, cursor: &mut MultiVersionRangeCursor, read:
 	(batch.items.len(), batch.has_more)
 }
 
-fn tier_with_rows(rows: u64, version: u64) -> (MultiPersistentTier, impl Drop) {
+fn tier_with_rows(rows: u64, version: u64) -> (MultiPersistentTier, SqliteTempPathGuard) {
 	let (tier, guard) = MultiPersistentTier::sqlite_in_memory();
 	if rows > 0 {
 		let mut batch = HashMap::new();

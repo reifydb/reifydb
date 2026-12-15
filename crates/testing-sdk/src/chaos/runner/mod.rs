@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{slice::Iter, sync::Arc};
 
 use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata};
 use reifydb_testing_chaos::{
@@ -38,6 +38,33 @@ pub struct ChaosOutcome {
 	pub divergence: Option<String>,
 }
 
+pub struct ChaosEvents<'outcome> {
+	batches: Iter<'outcome, ChaosBatch>,
+	events: Iter<'outcome, ChaosEvent>,
+}
+
+impl<'outcome> Iterator for ChaosEvents<'outcome> {
+	type Item = &'outcome ChaosEvent;
+
+	fn next(&mut self) -> Option<&'outcome ChaosEvent> {
+		loop {
+			if let Some(event) = self.events.next() {
+				return Some(event);
+			}
+			let batch = self.batches.next()?;
+			self.events = batch.iter();
+		}
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let lower = self.events.len();
+		match self.batches.len() {
+			0 => (lower, Some(lower)),
+			_ => (lower, None),
+		}
+	}
+}
+
 impl ChaosOutcome {
 	pub fn is_match(&self) -> bool {
 		self.comparison.is_match() && self.comparison.is_coherent() && self.divergence.is_none()
@@ -56,8 +83,11 @@ impl ChaosOutcome {
 		self.batches.iter().map(|b| b.len()).sum()
 	}
 
-	pub fn events(&self) -> impl Iterator<Item = &ChaosEvent> {
-		self.batches.iter().flat_map(|b| b.iter())
+	pub fn events(&self) -> ChaosEvents<'_> {
+		ChaosEvents {
+			batches: self.batches.iter(),
+			events: [].iter(),
+		}
 	}
 
 	pub fn assert_matches(&self) {

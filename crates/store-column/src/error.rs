@@ -176,20 +176,40 @@ impl IntoDiagnostic for StoreColumnError {
 	}
 }
 
-pub(crate) fn vortex(operation: &'static str) -> impl FnOnce(VortexError) -> ValueError {
-	move |err| {
+pub(crate) struct VortexOperation {
+	operation: &'static str,
+}
+
+pub(crate) struct FsOperation {
+	operation: &'static str,
+}
+
+pub(crate) fn vortex(operation: &'static str) -> VortexOperation {
+	VortexOperation {
+		operation,
+	}
+}
+
+pub(crate) fn fs(operation: &'static str) -> FsOperation {
+	FsOperation {
+		operation,
+	}
+}
+
+impl VortexOperation {
+	pub(crate) fn into_error(self, err: VortexError) -> ValueError {
 		StoreColumnError::Vortex {
-			operation,
+			operation: self.operation,
 			reason: err.to_string(),
 		}
 		.into()
 	}
 }
 
-pub(crate) fn fs(operation: &'static str) -> impl FnOnce(FsError) -> ValueError {
-	move |source| {
+impl FsOperation {
+	pub(crate) fn into_error(self, source: FsError) -> ValueError {
 		StoreColumnError::Fs {
-			operation,
+			operation: self.operation,
 			source,
 		}
 		.into()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{iter, ops::Deref, sync::Arc};
+use std::{collections::btree_map, ops::Deref, slice::Iter, sync::Arc};
 
 use reifydb_value::error::ValueError;
 
@@ -15,6 +15,7 @@ use crate::{
 		id::object::ViewId,
 	},
 	internal,
+	operator_with::MemberWith,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -129,18 +130,104 @@ impl FlowDag {
 		self.inner.graph.get_node(node_id)
 	}
 
-	pub fn get_operator_ids(&self) -> impl Iterator<Item = OperatorId> + '_ {
-		self.inner.graph.nodes().map(|e| *e.0)
+	pub fn get_operator_ids(&self) -> OperatorIds<'_> {
+		OperatorIds {
+			nodes: self.inner.graph.nodes(),
+		}
 	}
 
-	pub fn state_ids(&self) -> impl Iterator<Item = OperatorId> + '_ {
-		self.inner.graph.nodes().flat_map(|(id, node)| {
-			iter::once(*id).chain(node.ty.members().iter().map(|member| member.state))
-		})
+	pub fn state_ids(&self) -> StateIds<'_> {
+		StateIds {
+			nodes: self.inner.graph.nodes(),
+			operator: None,
+			members: [].iter(),
+		}
 	}
 
-	pub fn sink_views(&self) -> impl Iterator<Item = ViewId> + '_ {
-		self.get_operator_ids().filter_map(|id| match self.get_operator(&id).map(|operator| &operator.ty) {
+	pub fn sink_views(&self) -> SinkViews<'_> {
+		let operators = self.get_operator_ids();
+		SinkViews {
+			dag: self,
+			operators,
+		}
+	}
+
+	pub fn node_count(&self) -> usize {
+		self.inner.graph.node_count()
+	}
+
+	pub fn edge_count(&self) -> usize {
+		self.inner.graph.edge_count()
+	}
+
+	pub fn ticks(&self) -> bool {
+		self.get_operator_ids().any(|id| self.get_operator(&id).is_some_and(|n| n.ty.ticks()))
+	}
+
+	pub fn has_timed_source(&self) -> bool {
+		self.get_operator_ids().any(|id| self.get_operator(&id).is_some_and(|n| n.ty.declares_time()))
+	}
+}
+
+pub struct OperatorIds<'dag> {
+	nodes: btree_map::Iter<'dag, OperatorId, FlowNode>,
+}
+
+impl Iterator for OperatorIds<'_> {
+	type Item = OperatorId;
+
+	fn next(&mut self) -> Option<OperatorId> {
+		self.nodes.next().map(|(id, _)| *id)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.nodes.size_hint()
+	}
+}
+
+pub struct StateIds<'dag> {
+	nodes: btree_map::Iter<'dag, OperatorId, FlowNode>,
+	operator: Option<OperatorId>,
+	members: Iter<'dag, MemberWith>,
+}
+
+impl Iterator for StateIds<'_> {
+	type Item = OperatorId;
+
+	fn next(&mut self) -> Option<OperatorId> {
+		loop {
+			if let Some(id) = self.operator.take() {
+				return Some(id);
+			}
+			if let Some(member) = self.members.next() {
+				return Some(member.state);
+			}
+			let (id, node) = self.nodes.next()?;
+			self.operator = Some(*id);
+			self.members = node.ty.members().iter();
+		}
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let lower = self.members.len().saturating_add(usize::from(self.operator.is_some()));
+		match self.nodes.len() {
+			0 => (lower, Some(lower)),
+			_ => (lower, None),
+		}
+	}
+}
+
+pub struct SinkViews<'dag> {
+	dag: &'dag FlowDag,
+	operators: OperatorIds<'dag>,
+}
+
+impl Iterator for SinkViews<'_> {
+	type Item = ViewId;
+
+	fn next(&mut self) -> Option<ViewId> {
+		let dag = self.dag;
+		self.operators.find_map(|id| match dag.get_operator(&id).map(|operator| &operator.ty) {
 			Some(OperatorDef::SinkTableView {
 				view,
 				..
@@ -160,19 +247,8 @@ impl FlowDag {
 		})
 	}
 
-	pub fn node_count(&self) -> usize {
-		self.inner.graph.node_count()
-	}
-
-	pub fn edge_count(&self) -> usize {
-		self.inner.graph.edge_count()
-	}
-
-	pub fn ticks(&self) -> bool {
-		self.get_operator_ids().any(|id| self.get_operator(&id).is_some_and(|n| n.ty.ticks()))
-	}
-
-	pub fn has_timed_source(&self) -> bool {
-		self.get_operator_ids().any(|id| self.get_operator(&id).is_some_and(|n| n.ty.declares_time()))
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.operators.size_hint();
+		(0, upper)
 	}
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::array::IntoIter;
+
 use proc_macro2::{Delimiter, Group, Ident, Literal, Punct, Spacing, Span, TokenStream, TokenTree};
 
 pub fn ident(name: &str) -> TokenTree {
@@ -52,7 +54,7 @@ pub fn brackets(tokens: impl IntoIterator<Item = TokenTree>) -> TokenTree {
 	group(Delimiter::Bracket, tokens)
 }
 
-pub fn path_sep() -> impl Iterator<Item = TokenTree> {
+pub fn path_sep() -> IntoIter<TokenTree, 2> {
 	[punct_joint(':'), punct(':')].into_iter()
 }
 
@@ -91,11 +93,11 @@ pub fn path(segments: &[&str]) -> Vec<TokenTree> {
 	tokens
 }
 
-pub fn arrow() -> impl Iterator<Item = TokenTree> {
+pub fn arrow() -> IntoIter<TokenTree, 2> {
 	[punct_joint('-'), punct('>')].into_iter()
 }
 
-pub fn fat_arrow() -> impl Iterator<Item = TokenTree> {
+pub fn fat_arrow() -> IntoIter<TokenTree, 2> {
 	[punct_joint('='), punct('>')].into_iter()
 }
 

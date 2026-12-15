@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map};
 
 use crate::{
 	error::{TypeError, ValueError},
@@ -60,7 +60,7 @@ impl ExtensionParams {
 		self.values.contains_key(key)
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = (&String, &Value)> {
+	pub fn iter(&self) -> hash_map::Iter<'_, String, Value> {
 		self.values.iter()
 	}
 

@@ -12,6 +12,7 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	pool::{PoolConfig, Pools},
 };
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_multi::{
 	config::{MultiStoreConfig, PersistentConfig},
 	store::StandardMultiStore,
@@ -21,14 +22,14 @@ use reifydb_value::{byte_size::ByteSize, error::ValueError, util::cowvec::CowVec
 
 /// Commit buffer + SQLite persistent + read tiers on sync_only pools, so the timer-driven flush and
 /// compaction actors never fire on their own and the run stays a pure function of the seed.
-pub fn sync_persistent_store() -> (StandardMultiStore, impl Drop) {
+pub fn sync_persistent_store() -> (StandardMultiStore, SqliteTempPathGuard) {
 	sync_persistent_store_with_tiers(MultiPointConfig::testing(), MultiRangeConfig::testing())
 }
 
 pub fn sync_persistent_store_with_tiers(
 	point: MultiPointConfig,
 	range: MultiRangeConfig,
-) -> (StandardMultiStore, impl Drop) {
+) -> (StandardMultiStore, SqliteTempPathGuard) {
 	let pools = Pools::new(PoolConfig::sync_only());
 	let clock = Clock::testing();
 	let actor_system = ActorSystem::new(pools, clock.clone());

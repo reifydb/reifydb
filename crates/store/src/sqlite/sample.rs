@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::HashMap,
+	collections::{HashMap, hash_map},
 	hash::{BuildHasherDefault, Hash, Hasher},
 };
 
@@ -155,6 +155,34 @@ pub struct Samples<D: SampleDomain> {
 	listed: usize,
 }
 
+pub struct SampleEstimates<'samples, D>
+where
+	D: SampleDomain,
+{
+	samples: hash_map::Iter<'samples, D::Key, Sample<D>>,
+}
+
+impl<'samples, D> Iterator for SampleEstimates<'samples, D>
+where
+	D: SampleDomain,
+{
+	type Item = (&'samples D::Key, Count, ByteSize);
+
+	fn next(&mut self) -> Option<(&'samples D::Key, Count, ByteSize)> {
+		self.samples.next().map(|(key, sample)| {
+			(
+				key,
+				Count::new((sample.entries.len() as u64) << sample.level),
+				ByteSize::from_bytes(sample.bytes << sample.level),
+			)
+		})
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.samples.size_hint()
+	}
+}
+
 impl<D: SampleDomain> Samples<D> {
 	pub fn create_table(conn: &Connection) -> Result<(), ValueError> {
 		conn.execute_batch(&format!(
@@ -194,14 +222,10 @@ impl<D: SampleDomain> Samples<D> {
 		samples
 	}
 
-	pub fn estimates(&self) -> impl Iterator<Item = (&D::Key, Count, ByteSize)> {
-		self.samples.iter().map(|(key, sample)| {
-			(
-				key,
-				Count::new((sample.entries.len() as u64) << sample.level),
-				ByteSize::from_bytes(sample.bytes << sample.level),
-			)
-		})
+	pub fn estimates(&self) -> SampleEstimates<'_, D> {
+		SampleEstimates {
+			samples: self.samples.iter(),
+		}
 	}
 
 	pub fn change_of(&self, key: &D::Key) -> SampleChange<D> {

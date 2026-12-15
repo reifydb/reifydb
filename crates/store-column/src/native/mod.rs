@@ -133,7 +133,11 @@ pub fn column_values(
 	let len = array.len();
 	let bare = field_type.value_type.clone();
 	let mut ctx = session.create_execution_ctx();
-	let mask = array.validity().map_err(vortex("read"))?.execute_mask(len, &mut ctx).map_err(vortex("read"))?;
+	let mask = array
+		.validity()
+		.map_err(|error| vortex("read").into_error(error))?
+		.execute_mask(len, &mut ctx)
+		.map_err(|error| vortex("read").into_error(error))?;
 	let valid: Vec<bool> = (0..len).map(|index| mask.value(index)).collect();
 	let none = Value::None {
 		inner: bare.clone(),
@@ -144,8 +148,11 @@ pub fn column_values(
 	};
 	match &bare {
 		ValueType::Bool => {
-			let bits =
-				array.clone().execute::<BoolArray>(&mut ctx).map_err(vortex("read"))?.into_bit_buffer();
+			let bits = array
+				.clone()
+				.execute::<BoolArray>(&mut ctx)
+				.map_err(|error| vortex("read").into_error(error))?
+				.into_bit_buffer();
 			cells.collect(|index| Ok(Value::Bool(bits.value(index))))
 		}
 		ValueType::Int8 => primitive_values::<i8>(array, &mut ctx, &cells),
@@ -182,7 +189,10 @@ pub fn column_values(
 			})
 		}
 		ValueType::Duration => {
-			let parts = array.clone().execute::<StructArray>(&mut ctx).map_err(vortex("read"))?;
+			let parts = array
+				.clone()
+				.execute::<StructArray>(&mut ctx)
+				.map_err(|error| vortex("read").into_error(error))?;
 			let months = primitive(parts.unmasked_field(0), &mut ctx)?;
 			let days = primitive(parts.unmasked_field(1), &mut ctx)?;
 			let nanos = primitive(parts.unmasked_field(2), &mut ctx)?;
@@ -235,7 +245,10 @@ pub fn column_values(
 			precision,
 			scale,
 		} => {
-			let decimals = array.clone().execute::<DecimalArray>(&mut ctx).map_err(vortex("read"))?;
+			let decimals = array
+				.clone()
+				.execute::<DecimalArray>(&mut ctx)
+				.map_err(|error| vortex("read").into_error(error))?;
 			let unscaled = match_each_decimal_value_type!(decimals.values_type(), |T| {
 				decimals.buffer::<T>()
 					.iter()

@@ -3,6 +3,7 @@
 
 use std::mem::size_of;
 
+use compared::ComparedValues;
 use overlay::{overlay_blob, overlay_dictionary_id, overlay_read, overlay_utf8};
 use reifydb_value::{
 	encoding::RowField,
@@ -31,6 +32,7 @@ use crate::row::{bytes::EncodedBytes, shape::RowShape};
 
 mod base;
 mod check;
+mod compared;
 mod overlay;
 mod thin;
 
@@ -346,11 +348,8 @@ impl PartialEq for Row {
 }
 
 impl Row {
-	fn compared_values(&self) -> impl Iterator<Item = Value> + '_ {
-		self.bases
-			.iter()
-			.flat_map(|base| (0..base.shape.field_count()).map(move |index| base.value(index as u16)))
-			.chain(self.overlay().iter().cloned())
+	fn compared_values(&self) -> ComparedValues<'_> {
+		ComparedValues::new(self)
 	}
 }
 

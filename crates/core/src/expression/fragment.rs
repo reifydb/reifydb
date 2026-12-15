@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 use reifydb_value::{
 	error::ValueError,
-	fragment::Fragment,
+	fragment::{Fragment, LazyFragment},
 	value::{
 		Value,
 		boolean::parse::parse_bool,
@@ -19,9 +19,21 @@ use crate::expression::{
 	reference::ParameterExpression,
 };
 
+pub struct ExpressionFragment<'expression> {
+	expression: &'expression Expression,
+}
+
 impl Expression {
-	pub fn lazy_fragment(&self) -> impl Fn() -> Fragment {
-		move || match self {
+	pub fn lazy_fragment(&self) -> ExpressionFragment<'_> {
+		ExpressionFragment {
+			expression: self,
+		}
+	}
+}
+
+impl LazyFragment for ExpressionFragment<'_> {
+	fn fragment(&self) -> Fragment {
+		match self.expression {
 			Expression::AccessSource(expr) => expr.full_fragment_owned(),
 			Expression::Alias(expr) => expr.expression.full_fragment_owned(),
 			Expression::Cast(CastExpression {
@@ -219,6 +231,6 @@ impl RemExpression {
 
 impl Expression {
 	pub fn full_fragment_owned(&self) -> Fragment {
-		self.lazy_fragment()()
+		self.lazy_fragment().fragment()
 	}
 }

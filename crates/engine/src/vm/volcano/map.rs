@@ -23,7 +23,7 @@ use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	fragment::Fragment,
+	fragment::{Fragment, LazyFragment},
 	value::{
 		Value,
 		system_columns::SystemColumn,
@@ -58,7 +58,7 @@ impl Projection {
 		let target = keep_needed_cast(target, &bound);
 		let field_type = written_type(bound, &target);
 		let build_fragment = expression.lazy_fragment();
-		let fragment = build_fragment();
+		let fragment = build_fragment.fragment();
 		let projection = Self {
 			fragment,
 			expr,

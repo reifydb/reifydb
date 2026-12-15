@@ -69,14 +69,41 @@ impl Versions {
 		}
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = (CommitVersion, &Value)> {
-		let (one, many) = match self {
-			Versions::One(held, value) => (Some((*held, value)), None),
-			Versions::Many(versions) => {
-				(None, Some(versions.iter().map(|(Reverse(version), value)| (*version, value))))
-			}
-		};
-		one.into_iter().chain(many.into_iter().flatten())
+	pub fn iter(&self) -> VersionValues<'_> {
+		match self {
+			Versions::One(held, value) => VersionValues {
+				one: Some((*held, value)),
+				many: None,
+			},
+			Versions::Many(versions) => VersionValues {
+				one: None,
+				many: Some(versions.iter()),
+			},
+		}
+	}
+}
+
+pub(crate) struct VersionValues<'rows> {
+	one: Option<(CommitVersion, &'rows Value)>,
+	many: Option<btree_map::Iter<'rows, Reverse<CommitVersion>, Value>>,
+}
+
+impl<'rows> Iterator for VersionValues<'rows> {
+	type Item = (CommitVersion, &'rows Value);
+
+	fn next(&mut self) -> Option<(CommitVersion, &'rows Value)> {
+		self.one.take().or_else(|| {
+			self.many.as_mut().and_then(Iterator::next).map(|(Reverse(version), value)| (*version, value))
+		})
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let count = self
+			.many
+			.as_ref()
+			.map_or(0, ExactSizeIterator::len)
+			.saturating_add(usize::from(self.one.is_some()));
+		(count, Some(count))
 	}
 }
 
