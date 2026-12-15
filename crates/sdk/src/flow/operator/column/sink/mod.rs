@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod in_process;
+pub mod value;
 
 use reifydb_codec::tag::{TypeTag, ValueKind};
 use reifydb_value::value::{
@@ -11,7 +12,10 @@ use reifydb_value::value::{
 
 use crate::{
 	error::SdkError,
-	flow::operator::{column::operator::OperatorColumn, view::ColumnsView},
+	flow::operator::{
+		column::{operator::OperatorColumn, sink::value::SinkValue},
+		view::ColumnsView,
+	},
 };
 
 pub trait ColumnWriter<T: ?Sized> {
@@ -32,27 +36,32 @@ impl<T: ?Sized, W: ColumnWriter<T> + ?Sized> ColumnWriter<T> for &mut W {
 }
 
 pub trait RowSink {
-	fn u8_column(&mut self, col: usize) -> Result<impl ColumnWriter<u8> + '_, SdkError>;
-	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError>;
-	fn u32_column(&mut self, col: usize) -> Result<impl ColumnWriter<u32> + '_, SdkError>;
-	fn u64_column(&mut self, col: usize) -> Result<impl ColumnWriter<u64> + '_, SdkError>;
-	fn u128_column(&mut self, col: usize) -> Result<impl ColumnWriter<u128> + '_, SdkError>;
-	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError>;
-	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError>;
-	fn i32_column(&mut self, col: usize) -> Result<impl ColumnWriter<i32> + '_, SdkError>;
-	fn i64_column(&mut self, col: usize) -> Result<impl ColumnWriter<i64> + '_, SdkError>;
-	fn i128_column(&mut self, col: usize) -> Result<impl ColumnWriter<i128> + '_, SdkError>;
-	fn f32_column(&mut self, col: usize) -> Result<impl ColumnWriter<f32> + '_, SdkError>;
-	fn f64_column(&mut self, col: usize) -> Result<impl ColumnWriter<f64> + '_, SdkError>;
-	fn date_column(&mut self, col: usize) -> Result<impl ColumnWriter<Date> + '_, SdkError>;
-	fn datetime_column(&mut self, col: usize) -> Result<impl ColumnWriter<DateTime> + '_, SdkError>;
-	fn time_column(&mut self, col: usize) -> Result<impl ColumnWriter<Time> + '_, SdkError>;
-	fn duration_column(&mut self, col: usize) -> Result<impl ColumnWriter<Duration> + '_, SdkError>;
-	fn bool_column(&mut self, col: usize) -> Result<impl ColumnWriter<bool> + '_, SdkError>;
-	fn utf8_column(&mut self, col: usize) -> Result<impl ColumnWriter<str> + '_, SdkError>;
-	fn blob_column(&mut self, col: usize) -> Result<impl ColumnWriter<[u8]> + '_, SdkError>;
-	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError>;
-	fn dictionary_id_column(&mut self, col: usize) -> Result<impl ColumnWriter<DictionaryEntryId> + '_, SdkError>;
+	type Writer<'a, T>: ColumnWriter<T>
+	where
+		Self: 'a,
+		T: ?Sized + SinkValue + 'a;
+
+	fn u8_column(&mut self, col: usize) -> Result<Self::Writer<'_, u8>, SdkError>;
+	fn u16_column(&mut self, col: usize) -> Result<Self::Writer<'_, u16>, SdkError>;
+	fn u32_column(&mut self, col: usize) -> Result<Self::Writer<'_, u32>, SdkError>;
+	fn u64_column(&mut self, col: usize) -> Result<Self::Writer<'_, u64>, SdkError>;
+	fn u128_column(&mut self, col: usize) -> Result<Self::Writer<'_, u128>, SdkError>;
+	fn i8_column(&mut self, col: usize) -> Result<Self::Writer<'_, i8>, SdkError>;
+	fn i16_column(&mut self, col: usize) -> Result<Self::Writer<'_, i16>, SdkError>;
+	fn i32_column(&mut self, col: usize) -> Result<Self::Writer<'_, i32>, SdkError>;
+	fn i64_column(&mut self, col: usize) -> Result<Self::Writer<'_, i64>, SdkError>;
+	fn i128_column(&mut self, col: usize) -> Result<Self::Writer<'_, i128>, SdkError>;
+	fn f32_column(&mut self, col: usize) -> Result<Self::Writer<'_, f32>, SdkError>;
+	fn f64_column(&mut self, col: usize) -> Result<Self::Writer<'_, f64>, SdkError>;
+	fn date_column(&mut self, col: usize) -> Result<Self::Writer<'_, Date>, SdkError>;
+	fn datetime_column(&mut self, col: usize) -> Result<Self::Writer<'_, DateTime>, SdkError>;
+	fn time_column(&mut self, col: usize) -> Result<Self::Writer<'_, Time>, SdkError>;
+	fn duration_column(&mut self, col: usize) -> Result<Self::Writer<'_, Duration>, SdkError>;
+	fn bool_column(&mut self, col: usize) -> Result<Self::Writer<'_, bool>, SdkError>;
+	fn utf8_column(&mut self, col: usize) -> Result<Self::Writer<'_, str>, SdkError>;
+	fn blob_column(&mut self, col: usize) -> Result<Self::Writer<'_, [u8]>, SdkError>;
+	fn decimal_column(&mut self, col: usize) -> Result<Self::Writer<'_, Decimal>, SdkError>;
+	fn dictionary_id_column(&mut self, col: usize) -> Result<Self::Writer<'_, DictionaryEntryId>, SdkError>;
 	fn push_none(&mut self, col: usize) -> Result<(), SdkError>;
 	fn pass_through(
 		&mut self,
@@ -76,24 +85,6 @@ pub trait RowSink {
 	}
 	fn push_utf8(&mut self, col: usize, v: &str) -> Result<(), SdkError> {
 		self.utf8_column(col)?.push(v)
-	}
-}
-
-pub(crate) struct NoneOnNan<W>(pub(crate) W);
-
-impl<F: Copy + Into<f64>, W: ColumnWriter<F>> ColumnWriter<F> for NoneOnNan<W> {
-	#[inline]
-	fn push(&mut self, value: &F) -> Result<(), SdkError> {
-		if (*value).into().is_nan() {
-			self.0.push_none()
-		} else {
-			self.0.push(value)
-		}
-	}
-
-	#[inline]
-	fn push_none(&mut self) -> Result<(), SdkError> {
-		self.0.push_none()
 	}
 }
 

@@ -96,12 +96,17 @@ pub trait RowView {
 }
 
 pub trait ColumnsView {
+	type Row<'a>: RowView
+	where
+		Self: 'a;
+	type Cursor<'c, T>: ColumnCursor<T>
+	where
+		Self: 'c,
+		T: CursorValue<'c> + 'c;
+
 	fn row_count(&self) -> usize;
-	fn row(&self, index: usize) -> Option<impl RowView + '_>;
-	fn column<'c, T: CursorValue<'c> + 'c>(
-		&'c self,
-		name: &str,
-	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError>;
+	fn row(&self, index: usize) -> Option<Self::Row<'_>>;
+	fn column<'c, T: CursorValue<'c> + 'c>(&'c self, name: &str) -> Result<Option<Self::Cursor<'c, T>>, SdkError>;
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError>;
 	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError>;
 	fn row_numbers(&self) -> RowNumbers<'_>;
@@ -109,12 +114,20 @@ pub trait ColumnsView {
 }
 
 pub trait DiffView {
+	type Columns<'a>: ColumnsView
+	where
+		Self: 'a;
+
 	fn kind(&self) -> DiffType;
-	fn pre(&self) -> Option<impl ColumnsView + '_>;
-	fn post(&self) -> Option<impl ColumnsView + '_>;
+	fn pre(&self) -> Option<Self::Columns<'_>>;
+	fn post(&self) -> Option<Self::Columns<'_>>;
 }
 
 pub trait ChangeView {
+	type Diff<'a>: DiffView
+	where
+		Self: 'a;
+
 	fn diff_count(&self) -> usize;
-	fn diff(&self, index: usize) -> Option<impl DiffView + '_>;
+	fn diff(&self, index: usize) -> Option<Self::Diff<'_>>;
 }

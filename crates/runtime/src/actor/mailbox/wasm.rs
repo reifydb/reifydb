@@ -11,11 +11,11 @@ use std::{
 	},
 };
 
-use super::{ActorRef, SendError};
+use super::{ActorRef, Processor, SendError};
 use crate::actor::timers::drain_due_timers;
 
 pub struct ActorRefInner<M> {
-	pub(crate) processor: Rc<RefCell<Option<Box<dyn FnMut(M)>>>>,
+	pub(crate) processor: Rc<RefCell<Processor<M>>>,
 
 	pub(crate) alive: Arc<AtomicBool>,
 
@@ -43,7 +43,7 @@ impl<M> fmt::Debug for ActorRefInner<M> {
 
 impl<M> ActorRefInner<M> {
 	pub(crate) fn new(
-		processor: Rc<RefCell<Option<Box<dyn FnMut(M)>>>>,
+		processor: Rc<RefCell<Processor<M>>>,
 		alive: Arc<AtomicBool>,
 		queue: Rc<RefCell<Vec<M>>>,
 		processing: Rc<Cell<bool>>,
@@ -70,11 +70,9 @@ impl<M> ActorRefInner<M> {
 
 		{
 			let mut processor_ref = self.processor.borrow_mut();
-			if let Some(ref mut processor) = *processor_ref {
-				processor(msg);
-			} else {
+			if let Some(message) = processor_ref.process(msg) {
 				self.processing.set(false);
-				return Err(SendError::Closed(msg));
+				return Err(SendError::Closed(message));
 			}
 		}
 
@@ -82,10 +80,8 @@ impl<M> ActorRefInner<M> {
 			let next_msg = self.queue.borrow_mut().pop();
 			match next_msg {
 				Some(queued_msg) => {
-					let mut processor_ref = self.processor.borrow_mut();
-					if let Some(ref mut processor) = *processor_ref {
-						processor(queued_msg);
-					}
+					let unhandled = self.processor.borrow_mut().process(queued_msg);
+					drop(unhandled);
 				}
 				None => break,
 			}
@@ -119,7 +115,7 @@ impl<M> ActorRefInner<M> {
 
 pub(crate) fn create_actor_ref<M>() -> ActorRef<M> {
 	ActorRef::from_inner(ActorRefInner {
-		processor: Rc::new(RefCell::new(None)),
+		processor: Rc::new(RefCell::new(Processor::default())),
 		alive: Arc::new(AtomicBool::new(true)),
 		queue: Rc::new(RefCell::new(Vec::new())),
 		processing: Rc::new(Cell::new(false)),

@@ -3,7 +3,7 @@
 
 mod cell;
 
-use std::{any::type_name, collections::HashMap, marker::PhantomData, rc::Rc};
+use std::{any::type_name, collections::HashMap, marker::PhantomData, ops::Range, rc::Rc};
 
 use reifydb_codec::tag::ValueKind;
 use reifydb_core::internal_error;
@@ -268,29 +268,57 @@ impl<'a> BorrowedColumns<'a> {
 		})
 	}
 
-	pub fn rows(self) -> impl Iterator<Item = ExternCRowView<'a>> {
+	pub fn rows(self) -> ExternCRowViewIter<'a> {
 		let count = self.row_count();
 		let names = ExternCNames::new(self, None);
-		(0..count).map(move |index| ExternCRowView {
-			names: Rc::clone(&names),
-			index,
-		})
+		ExternCRowViewIter {
+			names,
+			indices: 0..count,
+		}
 	}
 }
 
-struct ExternCColumnsView<'a> {
+pub struct ExternCRowViewIter<'a> {
+	names: Rc<ExternCNames<'a>>,
+	indices: Range<usize>,
+}
+
+impl<'a> Iterator for ExternCRowViewIter<'a> {
+	type Item = ExternCRowView<'a>;
+
+	fn next(&mut self) -> Option<ExternCRowView<'a>> {
+		let index = self.indices.next()?;
+		Some(ExternCRowView {
+			names: Rc::clone(&self.names),
+			index,
+		})
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.indices.size_hint()
+	}
+}
+
+pub struct ExternCColumnsView<'a> {
 	names: Rc<ExternCNames<'a>>,
 }
 
 impl<'a> ColumnsView for ExternCColumnsView<'a> {
+	type Row<'r>
+		= ExternCRowView<'r>
+	where
+		Self: 'r;
+	type Cursor<'c, T>
+		= ExternCCursor<'c, T>
+	where
+		Self: 'c,
+		T: CursorValue<'c> + 'c;
+
 	fn row_count(&self) -> usize {
 		self.names.columns.row_count()
 	}
 
-	fn column<'c, T: CursorValue<'c> + 'c>(
-		&'c self,
-		name: &str,
-	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
+	fn column<'c, T: CursorValue<'c> + 'c>(&'c self, name: &str) -> Result<Option<ExternCCursor<'c, T>>, SdkError> {
 		Ok(self.names.column(name).map(|(col, entries)| ExternCCursor {
 			col,
 			entries,
@@ -298,7 +326,7 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 		}))
 	}
 
-	fn row(&self, index: usize) -> Option<impl RowView + '_> {
+	fn row(&self, index: usize) -> Option<ExternCRowView<'_>> {
 		if index >= self.names.columns.row_count() {
 			return None;
 		}
@@ -326,14 +354,21 @@ impl<'a> ColumnsView for ExternCColumnsView<'a> {
 }
 
 impl<'a> ColumnsView for BorrowedColumns<'a> {
+	type Row<'r>
+		= ExternCRowView<'r>
+	where
+		Self: 'r;
+	type Cursor<'c, T>
+		= ExternCCursor<'c, T>
+	where
+		Self: 'c,
+		T: CursorValue<'c> + 'c;
+
 	fn row_count(&self) -> usize {
 		BorrowedColumns::row_count(self)
 	}
 
-	fn column<'c, T: CursorValue<'c> + 'c>(
-		&'c self,
-		name: &str,
-	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
+	fn column<'c, T: CursorValue<'c> + 'c>(&'c self, name: &str) -> Result<Option<ExternCCursor<'c, T>>, SdkError> {
 		Ok(BorrowedColumns::column(self, name).map(|col| ExternCCursor {
 			col,
 			entries: None,
@@ -341,7 +376,7 @@ impl<'a> ColumnsView for BorrowedColumns<'a> {
 		}))
 	}
 
-	fn row(&self, index: usize) -> Option<impl RowView + '_> {
+	fn row(&self, index: usize) -> Option<ExternCRowView<'_>> {
 		self.clone().row(index)
 	}
 
@@ -376,17 +411,22 @@ impl<'a> ExternCChangeView<'a> {
 	}
 }
 
-struct ExternCDiffView<'a> {
+pub struct ExternCDiffView<'a> {
 	diff: BorrowedDiff<'a>,
 	dictionary: Option<&'a [DictionaryValues; 2]>,
 }
 
 impl<'a> DiffView for ExternCDiffView<'a> {
+	type Columns<'c>
+		= ExternCColumnsView<'c>
+	where
+		Self: 'c;
+
 	fn kind(&self) -> DiffType {
 		self.diff.kind()
 	}
 
-	fn pre(&self) -> Option<impl ColumnsView + '_> {
+	fn pre(&self) -> Option<ExternCColumnsView<'_>> {
 		match self.diff.kind() {
 			DiffType::Update | DiffType::Remove => Some(ExternCColumnsView {
 				names: ExternCNames::new(self.diff.pre(), self.dictionary.map(|[pre, _]| pre)),
@@ -395,7 +435,7 @@ impl<'a> DiffView for ExternCDiffView<'a> {
 		}
 	}
 
-	fn post(&self) -> Option<impl ColumnsView + '_> {
+	fn post(&self) -> Option<ExternCColumnsView<'_>> {
 		match self.diff.kind() {
 			DiffType::Insert | DiffType::Update => Some(ExternCColumnsView {
 				names: ExternCNames::new(self.diff.post(), self.dictionary.map(|[_, post]| post)),
@@ -406,11 +446,16 @@ impl<'a> DiffView for ExternCDiffView<'a> {
 }
 
 impl<'a> ChangeView for ExternCChangeView<'a> {
+	type Diff<'d>
+		= ExternCDiffView<'d>
+	where
+		Self: 'd;
+
 	fn diff_count(&self) -> usize {
 		self.change.diff_count()
 	}
 
-	fn diff(&self, index: usize) -> Option<impl DiffView + '_> {
+	fn diff(&self, index: usize) -> Option<ExternCDiffView<'_>> {
 		self.change.diff_at(index).map(|diff| ExternCDiffView {
 			diff,
 			dictionary: self.dictionary.get(index),

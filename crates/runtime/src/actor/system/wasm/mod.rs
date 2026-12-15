@@ -14,7 +14,7 @@ use tracing::{debug, trace, warn};
 use crate::{
 	actor::{
 		context::{CancellationToken, Context},
-		mailbox::ActorRef,
+		mailbox::{ActorRef, Processor},
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -182,7 +182,7 @@ impl ActorSystem {
 
 		{
 			let mut processor_ref = actor_ref.processor().borrow_mut();
-			*processor_ref = Some(Box::new(processor));
+			processor_ref.install(Box::new(processor));
 		}
 
 		{
@@ -217,7 +217,7 @@ impl ActorSystem {
 						.processor()
 						.try_borrow_mut()
 						.ok()
-						.and_then(|mut p| p.take());
+						.map(|mut p| p.take());
 					drop(processor);
 				}),
 			});
@@ -367,7 +367,7 @@ impl fmt::Display for WasmJoinError {
 impl error::Error for WasmJoinError {}
 
 struct ActorRefInner<M> {
-	processor: Rc<RefCell<Option<Box<dyn FnMut(M)>>>>,
+	processor: Rc<RefCell<Processor<M>>>,
 	alive: Arc<AtomicBool>,
 	queue: Rc<RefCell<Vec<M>>>,
 	processing: Rc<Cell<bool>>,
@@ -386,7 +386,7 @@ impl<M> Clone for ActorRefInner<M> {
 
 fn create_actor_ref<M>() -> ActorRef<M> {
 	let inner = ActorRefInner {
-		processor: Rc::new(RefCell::new(None)),
+		processor: Rc::new(RefCell::new(Processor::default())),
 		alive: Arc::new(AtomicBool::new(true)),
 		queue: Rc::new(RefCell::new(Vec::new())),
 		processing: Rc::new(Cell::new(false)),

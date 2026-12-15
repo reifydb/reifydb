@@ -330,11 +330,21 @@ impl<'a> InProcessColumnsView<'a> {
 }
 
 impl<'a> ColumnsView for InProcessColumnsView<'a> {
+	type Row<'r>
+		= InProcessRowView<'r>
+	where
+		Self: 'r;
+	type Cursor<'c, T>
+		= InProcessCursor<'c, T>
+	where
+		Self: 'c,
+		T: CursorValue<'c> + 'c;
+
 	fn row_count(&self) -> usize {
 		self.columns.rows.len()
 	}
 
-	fn row(&self, index: usize) -> Option<impl RowView + '_> {
+	fn row(&self, index: usize) -> Option<InProcessRowView<'_>> {
 		if index >= self.columns.rows.len() {
 			return None;
 		}
@@ -347,7 +357,7 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 	fn column<'c, T: CursorValue<'c> + 'c>(
 		&'c self,
 		name: &str,
-	) -> Result<Option<impl ColumnCursor<T> + 'c>, SdkError> {
+	) -> Result<Option<InProcessCursor<'c, T>>, SdkError> {
 		let columns: &'c RowColumns<'c> = &self.columns;
 		Ok(columns.column(name).map(|(position, column)| InProcessCursor {
 			columns,
@@ -400,17 +410,22 @@ impl<'a> InProcessDiffView<'a> {
 }
 
 impl<'a> DiffView for InProcessDiffView<'a> {
+	type Columns<'c>
+		= InProcessColumnsView<'c>
+	where
+		Self: 'c;
+
 	fn kind(&self) -> DiffType {
 		self.kind
 	}
 
-	fn pre(&self) -> Option<impl ColumnsView + '_> {
+	fn pre(&self) -> Option<InProcessColumnsView<'_>> {
 		self.pre.as_ref().map(|columns| InProcessColumnsView {
 			columns: Rc::clone(columns),
 		})
 	}
 
-	fn post(&self) -> Option<impl ColumnsView + '_> {
+	fn post(&self) -> Option<InProcessColumnsView<'_>> {
 		self.post.as_ref().map(|columns| InProcessColumnsView {
 			columns: Rc::clone(columns),
 		})
@@ -440,11 +455,16 @@ impl<'a> InProcessChangeView<'a> {
 }
 
 impl<'a> ChangeView for InProcessChangeView<'a> {
+	type Diff<'d>
+		= InProcessDiffView<'d>
+	where
+		Self: 'd;
+
 	fn diff_count(&self) -> usize {
 		self.diffs.len()
 	}
 
-	fn diff(&self, index: usize) -> Option<impl DiffView + '_> {
+	fn diff(&self, index: usize) -> Option<InProcessDiffView<'_>> {
 		self.diffs.get(index).cloned()
 	}
 }
