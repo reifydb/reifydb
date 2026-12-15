@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod guest_context;
 mod guest_state;
 mod target;
 
 use core::ffi::c_void;
+use std::marker::PhantomData;
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -41,8 +43,8 @@ use crate::{
 		change::{decode_shape, read_buffer},
 		column::row::Row,
 		context::{
-			ClassState, CustomClass, GuestBound, GuestContext, GuestEmit, GuestEmitContext, GuestState,
-			GuestUpdateEmit, Target, WindowClass, check_class_batch, class_framed, class_keyspace,
+			GuestBound, GuestEmit, GuestEmitContext, GuestState, GuestUpdateEmit, Target,
+			check_class_batch, class_framed, class_keyspace,
 		},
 		extern_c::{
 			binding::{
@@ -271,6 +273,11 @@ pub struct ClassFramedState<'a> {
 	class: OperatorClass,
 }
 
+pub struct ExternCClassState<'a, C> {
+	state: ClassFramedState<'a>,
+	_class: PhantomData<fn() -> C>,
+}
+
 impl GuestState for ClassFramedState<'_> {
 	fn get<T: OperatorState>(&self, keys: &[GroupStateKey]) -> Result<Vec<Option<T>>, SdkError> {
 		for key in keys {
@@ -462,36 +469,5 @@ impl GuestEmitContext for ExternCContext {
 			emitter: self.emitter(target),
 			sink,
 		})
-	}
-}
-
-impl<C> GuestContext<C> for ExternCContext {
-	fn state(&mut self) -> impl ClassState<C> + '_
-	where
-		C: CustomClass,
-	{
-		ClassFramedState {
-			state: ExternCContext::state(self),
-			class: C::CLASS,
-		}
-	}
-	fn window_state(&mut self) -> impl GuestState + '_
-	where
-		C: WindowClass,
-	{
-		ClassFramedState {
-			state: ExternCContext::state(self),
-			class: C::CLASS,
-		}
-	}
-	fn forget_group_identities(
-		&mut self,
-		groups: &[GroupId],
-		limit: usize,
-	) -> Result<Vec<ForgetPassOutcome>, SdkError>
-	where
-		C: WindowClass,
-	{
-		ExternCContext::forget_group_identities(self, groups, limit)
 	}
 }
