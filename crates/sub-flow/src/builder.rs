@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use std::fmt::Debug;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_codec::key::encoded::IntoEncodedKey;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_core::interface::flow::to_bitmask;
+use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
 	common::{OperatorClass, WindowRequirements},
 	event::operator::OperatorColumn,
 	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_core::{interface::flow::to_bitmask, metrics::heap::HeapSize};
 use reifydb_flow_async::operator::BoxedHostOperator;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_sdk::flow::operator::mount::mount;
@@ -23,9 +25,8 @@ use reifydb_sdk::flow::operator::{
 	column::row::{OutputRows, Row},
 	context::{ClassValue, Windowed},
 	windowed::{
-		carry::CarryDriver,
 		operator::{CarryEmit, Emit, RollingKinds, WindowedOperator},
-		row::RowDriver,
+		row::{Carry, RowDriver},
 		top_k::TopKDriver,
 	},
 };
@@ -150,11 +151,11 @@ impl FlowConfigurator {
 	pub fn register_carry_operator<T>(self) -> Self
 	where
 		T: CarryEmit + 'static,
-		T::Output: Row,
+		T::Output: Row + Clone + Debug + StateCodec + HeapSize,
 		for<'a> &'a T::GroupKey: IntoEncodedKey,
-		CarryDriver<T>: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
+		RowDriver<T, Carry>: MountedOperator<Class = Windowed> + OperatorMetadata + 'static,
 	{
-		self.register_mounted::<CarryDriver<T>>()
+		self.register_mounted::<RowDriver<T, Carry>>()
 	}
 
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]

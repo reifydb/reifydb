@@ -103,7 +103,7 @@ where
 	const HOUSED_ALONE: bool = true;
 
 	fn read(scope: Scope, with: &ApplyWith) -> Result<CarryWindow<A>, SdkError> {
-		<A::Coord as SealDomain>::idle_forget_of(with)?;
+		with.reject_forget()?;
 		with.require_window("tumbling")?;
 		Ok(CarryWindow {
 			scope,

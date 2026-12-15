@@ -127,8 +127,8 @@ pub fn flow_operator_with_forget_not_supported() -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_080",
 		"this operator takes no 'forget'".to_string(),
-		"Only managed operators and carry operators over a time window free state by forget; every other \
-		 operator refuses it. Remove forget from the with block.",
+		"Only managed operators free state by forget; every other operator refuses it. Remove forget from \
+		 the with block.",
 	)
 }
 

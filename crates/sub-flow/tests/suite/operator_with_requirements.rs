@@ -44,6 +44,9 @@ const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	dictionary_of: None,
 }];
 
+const FORGET_HELP: &str = "Only managed operators free state by forget; every other operator refuses it. Remove forget from the with \
+                           block.";
+
 const NOSTATE_VIEW: &str =
 	"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY nostate_probe{} WITH { drop: 2s } }";
 
@@ -856,15 +859,30 @@ fn a_windowed_driver_that_refuses_its_create_fails_the_view_create() {
 }
 
 #[test]
-fn a_forget_on_a_carry_apply_creates_while_a_plain_windowed_apply_still_refuses_it() {
-	// Only the carry driver bounds idle state by forget; any other windowed driver accepting it would ignore it.
+fn a_forget_on_a_carry_apply_is_refused_like_on_every_other_windowed_apply() {
+	// A carry driver that accepts forget would ignore it, since a carry cell now goes with its last window.
 	let db = forget_memory();
 	event_time_source(&db);
 
 	let carry = view("carry_v", "carry_probe{} WITH { window: tumbling, duration: 1m, drop: 2s, forget: 1h }");
-	if let Err(err) = db.try_admin(&carry) {
-		panic!("a carry apply with a forget must create: {carry}: {:?}", err.diagnostic());
-	}
+	let Err(err) = db.try_admin(&carry) else {
+		panic!("a carry apply with a forget must be refused at create: {carry}");
+	};
+	let diagnostic = err.diagnostic();
+	assert_eq!(diagnostic.code, "FLOW_080", "{diagnostic:?}");
+	assert_eq!(diagnostic.message, "this operator takes no 'forget'", "{diagnostic:?}");
+	assert_eq!(diagnostic.help.as_deref(), Some(FORGET_HELP), "{diagnostic:?}");
+	assert_eq!(flow_rows(&db, "carry_v"), 0, "a refused carry forget must register no flow");
+
+	let group = "create deferred windowed view group app::grp { g: int32 } with { members: [ { view: app::g1, \
+	             duration: 1m }, { view: app::g2, duration: 5m } ] } as { FROM app::t | apply carry_probe{} with \
+	             { window: tumbling, drop: 2s, forget: 1h } }";
+	let Err(err) = db.try_admin(group) else {
+		panic!("a carry group with a forget must be refused at create: {group}");
+	};
+	let diagnostic = err.diagnostic();
+	assert_eq!(diagnostic.code, "FLOW_080", "{diagnostic:?}");
+
 	assert_eq!(
 		refused_code(&db, "carry_probe{} WITH { window: tumbling, duration: 1m, drop: 2s, forget: 1s }"),
 		"AST_005"

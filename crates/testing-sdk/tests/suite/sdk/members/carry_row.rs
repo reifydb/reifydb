@@ -57,6 +57,7 @@ use crate::sdk::{
 	output_layout, read,
 };
 
+const FORGET_REFUSED: &str = "Error FLOW_080\n  this operator takes no 'forget'\n";
 const DROP: u64 = 2_000;
 const NODE: OperatorId = OperatorId(1);
 const PAUSED: u64 = 60_000;
@@ -764,7 +765,13 @@ fn the_row_driver_refuses_at_create_what_the_old_carry_driver_refuses_with_the_s
 	for (case, with, builds) in time_cases {
 		let old = create_outcome::<CarryDriver<CarryProbe>>(&with, input_fields());
 		let new = create_outcome::<RowDriver<CarryProbe, Carry>>(&with, input_fields());
-		assert_eq!(new, old, "{case}");
+		match with.forget {
+			Some(_) => assert!(
+				new.as_ref().is_err_and(|text| text.contains(FORGET_REFUSED)),
+				"{case}: a carry apply must refuse forget like every windowed apply, got {new:?}"
+			),
+			None => assert_eq!(new, old, "{case}"),
+		}
 		assert_eq!(old.is_ok(), builds, "{case}: precondition on the old driver, got {old:?}");
 	}
 
