@@ -27,27 +27,33 @@ use crate::{
 	},
 	window::{
 		accumulator::WindowAccumulator,
-		engine::{KeyspaceFamily, WindowStateKey, tumbling::WindowSlot},
+		engine::{
+			KeyspaceFamily, WindowStateKey,
+			tumbling::{
+				WindowSlot,
+				stage::{NoCarry, Stage},
+			},
+		},
 	},
 };
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub struct Section<A> {
+pub struct Section<A, X = ()> {
 	pub member: OperatorId,
 	pub start: u64,
-	pub slot: WindowSlot<A>,
+	pub slot: WindowSlot<A, X>,
 }
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub struct Cell<A> {
-	pub sections: Vec<Section<A>>,
+pub struct Cell<A, X = ()> {
+	pub sections: Vec<Section<A, X>>,
 }
 
-struct Held<A> {
+struct Held<A, X> {
 	key: GroupStateKey,
-	cell: Cell<A>,
+	cell: Cell<A, X>,
 	stored: bool,
 	dirty: bool,
 }
@@ -67,18 +73,18 @@ where
 	})
 }
 
-pub struct Cells<A> {
+pub struct Cells<A, St: Stage = NoCarry> {
 	family: KeyspaceFamily,
 	longest: Option<OperatorId>,
 	outlives: Option<Outlives>,
 	seated: Option<OperatorId>,
 	sealed_below: HashMap<OperatorId, u64>,
 	index: HashMap<GroupStateKey, usize>,
-	held: Vec<Held<A>>,
+	held: Vec<Held<A, St::Extra>>,
 	slots: Vec<Place>,
-	rows: Option<TypedBatch<WindowSlot<A>>>,
-	older: Vec<Option<WindowSlot<A>>>,
-	evicted: Vec<(WindowStateKey, WindowSlot<A>)>,
+	rows: Option<TypedBatch<WindowSlot<A, St::Extra>>>,
+	older: Vec<Option<WindowSlot<A, St::Extra>>>,
+	evicted: Vec<(WindowStateKey, WindowSlot<A, St::Extra>)>,
 	due: Vec<GroupId>,
 }
 
@@ -96,7 +102,7 @@ pub(crate) fn cell_key(family: KeyspaceFamily, pair: Hash128, slot: &EncodedKey)
 	)
 }
 
-impl<A: WindowAccumulator> Cells<A> {
+impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 	pub(crate) fn new(family: KeyspaceFamily, longest: Option<OperatorId>) -> Self {
 		Self {
 			family,
@@ -152,7 +158,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		}
 		for (key, row) in keys.into_iter().zip(rows) {
 			let (cell, stored) = match row {
-				Some(row) => (decode::<Cell<A>>(&row)?, true),
+				Some(row) => (decode::<Cell<A, St::Extra>>(&row)?, true),
 				None => (
 					Cell {
 						sections: Vec::new(),
@@ -165,7 +171,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		Ok(())
 	}
 
-	fn hold(&mut self, key: GroupStateKey, cell: Cell<A>, stored: bool) {
+	fn hold(&mut self, key: GroupStateKey, cell: Cell<A, St::Extra>, stored: bool) {
 		self.index.insert(key.clone(), self.held.len());
 		self.held.push(Held {
 			key,
@@ -202,7 +208,7 @@ impl<A: WindowAccumulator> Cells<A> {
 			known.0 = known.0.max(start);
 		}
 		let sealed_below = self.sealed_below.get(&member).copied();
-		let mut moved: Vec<(WindowStateKey, WindowSlot<A>)> = Vec::new();
+		let mut moved: Vec<(WindowStateKey, WindowSlot<A, St::Extra>)> = Vec::new();
 		for (held, (newest, index)) in newest.iter_mut() {
 			let held = &mut self.held[*held];
 			let Some(at) = held.cell.sections.iter().position(|section| section.member == member) else {
@@ -233,7 +239,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		}
 		self.older.clear();
 		if !rows.is_empty() {
-			let mut read: TypedBatch<WindowSlot<A>> = batch(store, &rows)?;
+			let mut read: TypedBatch<WindowSlot<A, St::Extra>> = batch(store, &rows)?;
 			for row in 0..rows.len() {
 				self.older.push(read.value(row)?);
 			}
@@ -258,7 +264,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		}
 	}
 
-	pub(crate) fn load(&self, slot: usize) -> Result<Option<WindowSlot<A>>, ValueError> {
+	pub(crate) fn load(&self, slot: usize) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
 		match self.opened(slot)? {
 			(member, Place::Section(held, start)) => Ok(self.held[held]
 				.cell
@@ -270,7 +276,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		}
 	}
 
-	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A>) -> Result<(), ValueError> {
+	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A, St::Extra>) -> Result<(), ValueError> {
 		match self.opened(slot)? {
 			(member, Place::Section(held, start)) => {
 				let held = &mut self.held[held];
@@ -358,7 +364,7 @@ impl<A: WindowAccumulator> Cells<A> {
 		self.due.clear();
 		for (key, row) in swept.rows {
 			if !self.index.contains_key(&key) {
-				let cell = decode::<Cell<A>>(&row)?;
+				let cell = decode::<Cell<A, St::Extra>>(&row)?;
 				self.hold(key, cell, true);
 			}
 		}

@@ -46,6 +46,7 @@ fn slot_after(adds: &[i64]) -> WindowSlot<SumAccumulator> {
 		row: Some(RowNumber(1)),
 		first_time: DateTime::from_epoch_millis(0).expect("representable"),
 		acc,
+		extra: (),
 	}
 }
 

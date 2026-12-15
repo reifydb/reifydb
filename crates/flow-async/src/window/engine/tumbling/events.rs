@@ -12,20 +12,24 @@ use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::ti
 use reifydb_value::{error::ValueError, reifydb_assertions, value::row_number::RowNumber};
 
 use crate::window::{
-	accumulator::{CountedAccumulator, WindowAccumulator},
+	accumulator::WindowAccumulator,
 	engine::{
 		EmitKind, WindowResult, WindowStateKey,
-		tumbling::{PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot},
+		tumbling::{
+			ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine,
+			stage::{Claimed, Fold, FoldBatch, Folded, Stage},
+		},
 	},
 	span::{WindowAnchor, WindowSpan},
 };
 
-impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator>
+impl<G, S, Accumulator, St> TumblingEngine<G, S, Accumulator, St>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
 	G: StateCodec,
+	St: Stage,
 {
 	pub(crate) fn resolve_slots<K>(order: &[(G, WindowSpan<S>)], slot_key: &K) -> SlotResolved<G, S>
 	where
@@ -45,19 +49,17 @@ where
 		resolved
 	}
 
-	pub(crate) fn apply_events<NA>(
+	pub(crate) fn apply_events<F>(
 		&mut self,
 		store: &mut dyn StateStore,
-		mut buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
+		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
 		order: &[(G, WindowSpan<S>)],
 		slot_resolved: &SlotResolved<G, S>,
-		new_accumulator: &NA,
-	) -> Result<Vec<WindowResult<G, S, Accumulator::Output>>, ValueError>
+		fold: &F,
+	) -> Result<Vec<WindowResult<G, S, F::Output>>, ValueError>
 	where
-		NA: Fn() -> Accumulator,
+		F: Fold<G, S, Accumulator, St>,
 	{
-		let mut pending: Vec<PendingEmit<G, S, Accumulator::Output>> = Vec::new();
-
 		let mut keys: Vec<WindowStateKey> = Vec::new();
 		let mut slots: HashMap<(G, WindowSpan<S>), usize> = HashMap::new();
 		let mut claimed: HashSet<WindowStateKey> = HashSet::new();
@@ -78,90 +80,34 @@ where
 			slots.insert(ordered.clone(), keys.len());
 			keys.push(state_key);
 		}
+		let plan = fold.widen(
+			self,
+			Claimed {
+				order,
+				resolved: slot_resolved,
+				slots: &slots,
+				keys: &mut keys,
+			},
+		)?;
 		let batch_time = store.batch_time();
 		let housed = !keys.is_empty();
 		if housed {
 			self.home.open(store, &keys)?;
 		}
-		let mut held: Vec<(usize, WindowSlot<Accumulator>)> = Vec::new();
-
-		for ordered in order {
-			let Some(events) = buckets.remove(ordered) else {
-				continue;
-			};
-			let (group, span) = ordered.clone();
-
-			let Some(ResolvedSlot {
-				group: id,
-				..
-			}) = slot_resolved.get(&(group.clone(), span)).cloned()
-			else {
-				continue;
-			};
-			let Some(&slot) = slots.get(&(group.clone(), span)) else {
-				continue;
-			};
-
-			let mut window = match self.home.load(slot)? {
-				Some(window) => window,
-				None => {
-					self.opened.push((group.clone(), span));
-					WindowSlot {
-						row: None,
-						first_time: span.start.as_time().unwrap_or(batch_time),
-						acc: CountedAccumulator::new(new_accumulator()),
-					}
-				}
-			};
-			let was_empty_before = window.acc.is_empty();
-			let prior = if was_empty_before {
-				None
-			} else {
-				window.acc.finalize()
-			};
-
-			self.dropped_retractions += window.acc.apply(&events).dropped;
-
-			let value = window.acc.finalize();
-
-			match value {
-				Some(value) => {
-					pending.push(PendingEmit {
-						group_id: id,
-						group,
-						span,
-						value,
-						prior,
-						withdraw: false,
-					});
-					held.push((slot, window));
-				}
-				None => match prior.clone() {
-					Some(p) => {
-						pending.push(PendingEmit {
-							group_id: id,
-							group,
-							span,
-							value: p,
-							prior,
-							withdraw: true,
-						});
-						held.push((slot, window));
-					}
-					None => {
-						self.home.store(slot, &window)?;
-					}
-				},
-			}
-		}
-		reifydb_assertions! {
-			assert!(
-				buckets.is_empty(),
-				"the resolution order must drain every bucket; a leftover bucket's events were \
-				 silently dropped and its window never gets a row number (leftovers={})",
-				buckets.len()
-			);
-		}
+		let Folded {
+			pending,
+			held,
+		} = fold.fold(
+			self,
+			plan,
+			FoldBatch {
+				buckets,
+				order,
+				resolved: slot_resolved,
+				slots: &slots,
+				batch_time,
+			},
+		)?;
 
 		let unnumbered: Vec<usize> = pending
 			.iter()
@@ -201,7 +147,7 @@ where
 			}
 		}
 
-		let mut results: Vec<WindowResult<G, S, Accumulator::Output>> = Vec::with_capacity(pending.len());
+		let mut results: Vec<WindowResult<G, S, F::Output>> = Vec::with_capacity(pending.len());
 		let mut withdrawn: Vec<GroupId> = Vec::new();
 		for (index, (emit, (slot, mut window))) in pending.into_iter().zip(held).enumerate() {
 			let (row_number, kind) = if emit.withdraw {

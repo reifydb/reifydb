@@ -36,8 +36,13 @@ use crate::{
 	window::{
 		accumulator::{AccumulatorEvents, CountedAccumulator, WindowAccumulator},
 		engine::{
-			KeyspaceFamily, SealOrder, WindowReindex, WindowResult, config::WindowEngineConfig, group_hash,
-			note_when_due_capped, tumbling::home::SlotHome,
+			KeyspaceFamily, SealOrder, WindowReindex, WindowResult,
+			config::WindowEngineConfig,
+			group_hash, note_when_due_capped,
+			tumbling::{
+				home::SlotHome,
+				stage::{Fold, NoCarry, PlainFold, Stage},
+			},
 		},
 		span::{WindowAnchor, WindowSpan},
 	},
@@ -47,6 +52,7 @@ const OPENED_PER_ROW: usize = 512;
 
 mod events;
 pub mod home;
+pub mod stage;
 
 pub type TumblingBuckets<G, S, X> = BTreeMap<(G, WindowSpan<S>), AccumulatorEvents<X>>;
 
@@ -58,7 +64,7 @@ pub(crate) struct ResolvedSlot {
 
 type SlotResolved<G, S> = HashMap<(G, WindowSpan<S>), ResolvedSlot>;
 
-struct PendingEmit<G, S, Output> {
+pub(crate) struct PendingEmit<G, S, Output> {
 	group_id: GroupId,
 	group: G,
 	span: WindowSpan<S>,
@@ -69,15 +75,16 @@ struct PendingEmit<G, S, Output> {
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub struct WindowSlot<A> {
+pub struct WindowSlot<A, X = ()> {
 	pub row: Option<RowNumber>,
 	pub first_time: DateTime,
 	pub acc: CountedAccumulator<A>,
+	pub extra: X,
 }
 
-impl<A: HeapSize> HeapSize for WindowSlot<A> {
+impl<A: HeapSize, X: HeapSize> HeapSize for WindowSlot<A, X> {
 	fn heap_size(&self) -> usize {
-		self.acc.heap_size()
+		self.acc.heap_size() + self.extra.heap_size()
 	}
 }
 
@@ -106,10 +113,11 @@ pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(GroupStateKey
 	sets
 }
 
-impl<G, S, Accumulator> Forgetter for TumblingEngine<G, S, Accumulator>
+impl<G, S, Accumulator, St> Forgetter for TumblingEngine<G, S, Accumulator, St>
 where
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
+	St: Stage,
 {
 	fn forget(
 		&mut self,
@@ -120,35 +128,36 @@ where
 	}
 }
 
-pub struct TumblingEngine<G, S, Accumulator> {
+pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	family: KeyspaceFamily,
 	due_batch: usize,
 	dropped_retractions: u64,
 	opened: Vec<(G, WindowSpan<S>)>,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
-	home: SlotHome<Accumulator>,
+	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
 }
 
-impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator> {
-	pub(crate) fn swap_home(&mut self, home: &mut SlotHome<Accumulator>) {
+impl<G, S, Accumulator, St: Stage> TumblingEngine<G, S, Accumulator, St> {
+	pub(crate) fn swap_home(&mut self, home: &mut SlotHome<Accumulator, St>) {
 		swap(&mut self.home, home);
 	}
 }
 
-impl<G, S, Accumulator: WindowAccumulator> TumblingEngine<G, S, Accumulator> {
+impl<G, S, Accumulator: WindowAccumulator, St: Stage> TumblingEngine<G, S, Accumulator, St> {
 	pub(crate) fn seal_below(&mut self, order: u64) {
 		self.home.seal_below(order);
 	}
 }
 
-impl<G, S, Accumulator> SealOrder for TumblingEngine<G, S, Accumulator>
+impl<G, S, Accumulator, St> SealOrder for TumblingEngine<G, S, Accumulator, St>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	S: WindowAnchor + Hash,
 	Accumulator: WindowAccumulator,
 	G: StateCodec,
+	St: Stage,
 {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
 		TumblingEngine::earliest_seal(self, store)
@@ -163,6 +172,34 @@ where
 	G: StateCodec,
 {
 	pub fn new(config: WindowEngineConfig) -> Self {
+		Self::staged(config)
+	}
+
+	pub fn apply<K, NA>(
+		&mut self,
+		store: &mut dyn StateStore,
+		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
+		order: &[(G, WindowSpan<S>)],
+		slot_key: K,
+		new_accumulator: NA,
+	) -> Result<Vec<WindowResult<G, S, Accumulator::Output>>, ValueError>
+	where
+		K: Fn(&G, S) -> (GroupId, EncodedKey),
+		NA: Fn() -> Accumulator,
+	{
+		self.apply_with(store, buckets, order, slot_key, &PlainFold::new(new_accumulator))
+	}
+}
+
+impl<G, S, Accumulator, St> TumblingEngine<G, S, Accumulator, St>
+where
+	G: Clone + Eq + Ord + Hash + Debug,
+	S: WindowAnchor + Hash,
+	Accumulator: WindowAccumulator,
+	G: StateCodec,
+	St: Stage,
+{
+	pub fn staged(config: WindowEngineConfig) -> Self {
 		Self {
 			family: config.family(),
 			due_batch: config.due_batch(),
@@ -232,17 +269,17 @@ where
 		self.seal.set(store, opened_index_rows(opened))
 	}
 
-	pub fn apply<K, NA>(
+	pub fn apply_with<K, F>(
 		&mut self,
 		store: &mut dyn StateStore,
 		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
 		order: &[(G, WindowSpan<S>)],
 		slot_key: K,
-		new_accumulator: NA,
-	) -> Result<Vec<WindowResult<G, S, Accumulator::Output>>, ValueError>
+		fold: &F,
+	) -> Result<Vec<WindowResult<G, S, F::Output>>, ValueError>
 	where
 		K: Fn(&G, S) -> (GroupId, EncodedKey),
-		NA: Fn() -> Accumulator,
+		F: Fold<G, S, Accumulator, St>,
 	{
 		self.dropped_retractions = 0;
 		self.opened.clear();
@@ -261,7 +298,7 @@ where
 				 (order={ordered}, buckets={bucketed})"
 			);
 		}
-		self.apply_events(store, buckets, order, &slot_resolved, &new_accumulator)
+		self.apply_events(store, buckets, order, &slot_resolved, fold)
 	}
 
 	pub fn seal_due_within(

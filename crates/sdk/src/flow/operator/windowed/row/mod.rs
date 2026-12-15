@@ -24,7 +24,7 @@ use reifydb_flow_async::{
 		engine::{
 			KeyspaceFamily,
 			pane::{PaneEngine, RollingEmit},
-			tumbling::{TumblingEngine, home::cell::Outlives},
+			tumbling::{TumblingEngine, home::cell::Outlives, stage::NoCarry},
 		},
 		meta::NoKey,
 		settings::WindowSettings,
@@ -76,8 +76,6 @@ enum RollingInput<A: WindowedOperator> {
 }
 
 type RollingEmits<A> = Vec<RollingEmit<<A as WindowedOperator>::GroupKey, NoKey, <A as WindowedOperator>::Output>>;
-
-pub struct NoCarry;
 
 pub struct RowDriver<A, S = NoCarry>
 where
