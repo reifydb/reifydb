@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::mem::size_of;
+
+use overlay::{overlay_blob, overlay_dictionary_id, overlay_read, overlay_utf8};
 use reifydb_value::{
 	encoding::RowField,
 	error::{Diagnostic, ValueError},
@@ -22,13 +25,16 @@ use reifydb_value::{
 	},
 };
 use smallvec::SmallVec;
+use thin::ThinValues;
 
 use crate::row::{bytes::EncodedBytes, shape::RowShape};
 
 mod base;
 mod check;
+mod overlay;
+mod thin;
 
-pub const OVERLAY_INLINE_CAP: usize = 4;
+pub const OVERLAY_INLINE_CAP: usize = 2;
 const BASE_COUNT_MAX: usize = u8::MAX as usize + 1;
 const OVERLAY_COUNT_MAX: usize = u16::MAX as usize + 1;
 
@@ -114,57 +120,16 @@ enum Located<'row> {
 	Header(Value),
 }
 
-#[derive(Debug, Clone)]
-pub struct Row {
-	bases: SmallVec<[RowBase; 2]>,
-	overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]>,
-}
-
 impl Row {
-	pub fn new(bases: SmallVec<[RowBase; 2]>, overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]>) -> Self {
-		let is_base_count_over = bases.len() > BASE_COUNT_MAX;
-		if is_base_count_over {
-			panic!("a row holds {} bases, more than a base number can name", bases.len());
-		}
-		let is_overlay_count_over = overlay.len() > OVERLAY_COUNT_MAX;
-		if is_overlay_count_over {
-			panic!("a row holds {} overlay values, more than an overlay index can name", overlay.len());
-		}
-		Self {
-			bases,
-			overlay,
-		}
-	}
-
-	pub fn bases(&self) -> &[RowBase] {
-		&self.bases
-	}
-
-	pub fn overlay(&self) -> &[Value] {
-		&self.overlay
-	}
-
-	pub fn into_parts(self) -> (SmallVec<[RowBase; 2]>, SmallVec<[Value; OVERLAY_INLINE_CAP]>) {
-		(self.bases, self.overlay)
-	}
-
 	pub fn charge_size(&self) -> usize {
-		let base_bytes: usize = self.bases.iter().map(|base| base.bytes.len()).sum();
+		let base_bytes: usize = self.bases().iter().map(|base| base.bytes.len()).sum();
 		base_bytes + self.overlay_size()
 	}
 
-	pub fn overlay_size(&self) -> usize {
-		let spilled = match self.overlay.spilled() {
-			true => self.overlay.capacity() * size_of::<Value>(),
-			false => 0,
-		};
-		size_of::<Row>() + spilled + self.overlay.iter().map(value_heap_size).sum::<usize>()
-	}
-
 	pub fn row_number(&self, base: u8) -> RowNumber {
-		match self.bases.get(usize::from(base)) {
+		match self.bases().get(usize::from(base)) {
 			Some(row_base) => row_base.row_number,
-			None => panic!("base {base} is past the {} bases of the row", self.bases.len()),
+			None => panic!("base {base} is past the {} bases of the row", self.bases().len()),
 		}
 	}
 
@@ -347,23 +312,26 @@ impl Row {
 			RowSlot::Base {
 				base,
 				index,
-			} => match self.bases.get(usize::from(base)) {
+			} => match self.bases().get(usize::from(base)) {
 				Some(row_base) => Located::Field {
 					base: row_base,
 					index,
 				},
-				None => panic!("{slot:?} is past the {} bases of the row", self.bases.len()),
+				None => panic!("{slot:?} is past the {} bases of the row", self.bases().len()),
 			},
-			RowSlot::Overlay(index) => match self.overlay.get(usize::from(index)) {
+			RowSlot::Overlay(index) => match self.overlay().get(usize::from(index)) {
 				Some(value) => Located::Overlay(value),
-				None => panic!("{slot:?} is past the {} overlay values of the row", self.overlay.len()),
+				None => panic!(
+					"{slot:?} is past the {} overlay values of the row",
+					self.overlay().len()
+				),
 			},
 			RowSlot::Header {
 				base,
 				value,
-			} => match self.bases.get(usize::from(base)) {
+			} => match self.bases().get(usize::from(base)) {
 				Some(row_base) => Located::Header(row_base.header(value)),
-				None => panic!("{slot:?} is past the {} bases of the row", self.bases.len()),
+				None => panic!("{slot:?} is past the {} bases of the row", self.bases().len()),
 			},
 		}
 	}
@@ -382,7 +350,7 @@ impl Row {
 		self.bases
 			.iter()
 			.flat_map(|base| (0..base.shape.field_count()).map(move |index| base.value(index as u16)))
-			.chain(self.overlay.iter().cloned())
+			.chain(self.overlay().iter().cloned())
 	}
 }
 
@@ -418,48 +386,80 @@ fn value_heap_size(value: &Value) -> usize {
 	}
 }
 
-fn overlay_read<T>(slot: RowSlot, value: &Value) -> Option<T>
-where
-	T: TryFromValue,
-{
-	match value {
-		Value::None {
-			..
-		} => None,
-		defined => match T::try_from_value(defined) {
-			Ok(read) => Some(read),
-			Err(error) => panic!("{slot:?} holds a {} value: {error}", defined.get_type()),
-		},
+fn check_counts(bases: usize, overlay: usize) {
+	if bases > BASE_COUNT_MAX {
+		panic!("a row holds {} bases, more than a base number can name", bases);
+	}
+	if overlay > OVERLAY_COUNT_MAX {
+		panic!("a row holds {} overlay values, more than an overlay index can name", overlay);
 	}
 }
 
-fn overlay_utf8(slot: RowSlot, value: &Value) -> Option<&str> {
-	match value {
-		Value::Utf8(text) => Some(text.as_str()),
-		Value::None {
-			..
-		} => None,
-		other => panic!("{slot:?} holds a {} value, read as {}", other.get_type(), ValueType::Utf8),
-	}
+#[derive(Debug, Clone)]
+pub struct Row {
+	bases: SmallVec<[RowBase; 1]>,
+	overlay: ThinValues,
 }
 
-fn overlay_blob(slot: RowSlot, value: &Value) -> Option<&[u8]> {
-	match value {
-		Value::Blob(blob) => Some(blob.as_bytes()),
-		Value::None {
-			..
-		} => None,
-		other => panic!("{slot:?} holds a {} value, read as {}", other.get_type(), ValueType::Blob),
+impl Row {
+	pub fn new(bases: SmallVec<[RowBase; 2]>, overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]>) -> Self {
+		check_counts(bases.len(), overlay.len());
+		Self {
+			bases: bases.into_iter().collect(),
+			overlay: ThinValues::from_smallvec(overlay),
+		}
 	}
-}
 
-fn overlay_dictionary_id(slot: RowSlot, value: &Value) -> Option<DictionaryEntryId> {
-	match value {
-		Value::DictionaryId(id, _) => Some(*id),
-		Value::None {
-			..
-		} => None,
-		other => panic!("{slot:?} holds a {} value, read as a dictionary id", other.get_type()),
+	pub fn single(base: RowBase, overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]>) -> Self {
+		check_counts(1, overlay.len());
+		let mut bases = SmallVec::new();
+		bases.push(base);
+		Self {
+			bases,
+			overlay: ThinValues::from_smallvec(overlay),
+		}
+	}
+
+	pub fn bases(&self) -> &[RowBase] {
+		&self.bases
+	}
+
+	pub fn overlay(&self) -> &[Value] {
+		self.overlay.as_slice()
+	}
+
+	pub fn into_parts(self) -> (SmallVec<[RowBase; 2]>, SmallVec<[Value; OVERLAY_INLINE_CAP]>) {
+		(self.bases.into_iter().collect(), self.overlay.into_smallvec())
+	}
+
+	pub fn truncate_overlay(&mut self, len: usize) {
+		self.overlay.truncate(len);
+	}
+
+	pub fn reserve_overlay(&mut self, additional: usize) {
+		if additional > 0 {
+			self.overlay.reserve_exact(additional);
+		}
+	}
+
+	pub fn push_overlay(&mut self, value: Value) {
+		self.overlay.push(value);
+		check_counts(self.bases.len(), self.overlay.len());
+	}
+
+	pub fn extend_overlay<I: IntoIterator<Item = Value>>(&mut self, values: I) {
+		self.overlay.extend(values);
+		check_counts(self.bases.len(), self.overlay.len());
+	}
+
+	pub fn overlay_size(&self) -> usize {
+		let spilled_bases = match self.bases.spilled() {
+			true => self.bases.capacity() * size_of::<RowBase>(),
+			false => 0,
+		};
+		size_of::<Row>()
+			+ spilled_bases + self.overlay.heap_size()
+			+ self.overlay().iter().map(value_heap_size).sum::<usize>()
 	}
 }
 

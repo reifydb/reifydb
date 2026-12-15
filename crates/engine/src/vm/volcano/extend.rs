@@ -194,11 +194,10 @@ impl QueryNode for ExtendNode {
 impl ExtendNode {
 	fn extend_row(&self, kept: Row) -> Result<Row, ValueError> {
 		let mut current = kept;
+		current.reserve_overlay(self.projections.len());
 		for projection in &self.projections {
 			let value = projection.eval(&current, &self.context, false)?;
-			let (bases, mut overlay) = current.into_parts();
-			overlay.push(value);
-			current = Row::new(bases, overlay);
+			current.push_overlay(value);
 		}
 		Ok(current)
 	}
@@ -220,17 +219,16 @@ pub(crate) fn overlay_len(layout: &RowLayout) -> usize {
 		.unwrap_or(0)
 }
 
-pub(crate) fn kept_row(row: Row, kept: usize) -> Result<Row, ValueError> {
-	let (bases, mut overlay) = row.into_parts();
-	if overlay.len() < kept {
+pub(crate) fn kept_row(mut row: Row, kept: usize) -> Result<Row, ValueError> {
+	if row.overlay().len() < kept {
 		return Err(internal_error!(
 			"input row holds {} overlay values, its layout addresses {}",
-			overlay.len(),
+			row.overlay().len(),
 			kept
 		));
 	}
-	overlay.truncate(kept);
-	Ok(Row::new(bases, overlay))
+	row.truncate_overlay(kept);
+	Ok(row)
 }
 
 pub(crate) struct ExtendWithoutInputNode {

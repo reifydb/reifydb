@@ -29,7 +29,6 @@ use reifydb_value::{
 	error::ValueError,
 	value::{Value, row_number::RowNumber},
 };
-use smallvec::smallvec;
 
 use crate::lift::layer::LayerLift;
 
@@ -288,20 +287,18 @@ pub(crate) fn lifted_row(
 	commit: CommitVersion,
 	keyed: bool,
 ) -> Row {
-	let row = Row::new(
-		smallvec![RowBase::new(bytes, shape, id)],
-		smallvec![Value::Uint64(id.0), Value::Uint64(commit.0)],
-	);
+	let mut row = Row::single(RowBase::new(bytes, shape, id), Default::default());
+	let stamps = [Value::Uint64(id.0), Value::Uint64(commit.0)];
 	if !keyed {
+		row.extend_overlay(stamps);
 		return row;
 	}
 	let key = row.value(RowSlot::Base {
 		base: 0,
 		index: 0,
 	});
-	let (bases, mut overlay) = row.into_parts();
-	overlay.insert(0, key);
-	Row::new(bases, overlay)
+	row.extend_overlay([key].into_iter().chain(stamps));
+	row
 }
 
 #[cfg(test)]

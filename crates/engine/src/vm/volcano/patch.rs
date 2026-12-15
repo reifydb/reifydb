@@ -204,8 +204,8 @@ impl QueryNode for PatchNode {
 		for projection in &self.projections {
 			values.push(projection.eval(&row, &self.context, true)?);
 		}
-		let (bases, mut overlay) = kept_row(row, self.kept)?.into_parts();
-		overlay.extend(values);
-		Ok(Some(Row::new(bases, overlay)))
+		let mut row = kept_row(row, self.kept)?;
+		row.extend_overlay(values);
+		Ok(Some(row))
 	}
 }

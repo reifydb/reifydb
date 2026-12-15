@@ -77,7 +77,7 @@ pub(crate) fn stored_rows(
 		.iter()
 		.zip(bytes)
 		.map(|(row_number, bytes)| {
-			let values: SmallVec<[Value; 4]> = overlay
+			let values: SmallVec<[Value; 2]> = overlay
 				.iter()
 				.map(|(_, value_type)| match value_type {
 					None => Value::Uint64(row_number.0),

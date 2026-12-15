@@ -214,19 +214,16 @@ impl StoredRows {
 		} in fetched
 		{
 			let shape = self.shapes.resolve(rx, ctx, read_fingerprint(&bytes))?;
-			let mut bases = SmallVec::new();
-			bases.push(RowBase::new(bytes, shape, row_number));
-			rows.push(Row::new(bases, stamps));
+			rows.push(Row::single(RowBase::new(bytes, shape, row_number), stamps));
 		}
 		let decoded = self.decode_dictionaries(rx, ctx, &rows)?;
 		Ok(rows.into_iter()
 			.enumerate()
-			.map(|(position, row)| match decoded.is_empty() {
+			.map(|(position, mut row)| match decoded.is_empty() {
 				true => row,
 				false => {
-					let (bases, mut overlay) = row.into_parts();
-					overlay.extend(decoded.iter().map(|values| values[position].clone()));
-					Row::new(bases, overlay)
+					row.extend_overlay(decoded.iter().map(|values| values[position].clone()));
+					row
 				}
 			})
 			.collect())
