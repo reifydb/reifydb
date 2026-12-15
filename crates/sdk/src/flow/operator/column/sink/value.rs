@@ -24,12 +24,14 @@ mod sealed {
 pub trait SinkValue: sealed::Sealed {
 	type Fit: Copy;
 
+	#[inline]
 	fn writes_none(&self) -> bool {
 		false
 	}
 
 	fn build_value(&self, fit: Self::Fit, column: usize) -> Result<Value, SdkError>;
 
+	#[inline]
 	fn check_field(&self, _shape: &RowShape, _index: usize) -> Result<(), SdkError> {
 		Ok(())
 	}
@@ -44,10 +46,12 @@ macro_rules! fixed_value {
 		impl SinkValue for $t {
 			type Fit = ();
 
+			#[inline]
 			fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 				Ok($value(*self))
 			}
 
+			#[inline]
 			fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 				shape.set::<$t>(row, index, *self);
 			}
@@ -62,14 +66,17 @@ macro_rules! float_value {
 		impl SinkValue for $t {
 			type Fit = ();
 
+			#[inline]
 			fn writes_none(&self) -> bool {
 				self.is_nan()
 			}
 
+			#[inline]
 			fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 				Ok($value(*self))
 			}
 
+			#[inline]
 			fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 				shape.set::<$t>(row, index, *self);
 			}
@@ -102,10 +109,12 @@ impl sealed::Sealed for str {}
 impl SinkValue for str {
 	type Fit = ();
 
+	#[inline]
 	fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 		Ok(Value::Utf8(self.to_string()))
 	}
 
+	#[inline]
 	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 		shape.set_utf8(row, index, self);
 	}
@@ -116,10 +125,12 @@ impl sealed::Sealed for [u8] {}
 impl SinkValue for [u8] {
 	type Fit = ();
 
+	#[inline]
 	fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 		Ok(Value::Blob(Blob::new(self.to_vec())))
 	}
 
+	#[inline]
 	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 		shape.set_blob_from_slice(row, index, self);
 	}
@@ -130,6 +141,7 @@ impl sealed::Sealed for Decimal {}
 impl SinkValue for Decimal {
 	type Fit = (Precision, Scale);
 
+	#[inline]
 	fn build_value(&self, (precision, scale): (Precision, Scale), column: usize) -> Result<Value, SdkError> {
 		let fitted = self.fits(precision.value(), scale.value()).ok_or_else(|| {
 			SdkError::InvalidInput(format!(
@@ -141,6 +153,7 @@ impl SinkValue for Decimal {
 		Ok(Value::Decimal(fitted))
 	}
 
+	#[inline]
 	fn check_field(&self, shape: &RowShape, index: usize) -> Result<(), SdkError> {
 		if shape.decimal_fits(index, self) {
 			return Ok(());
@@ -152,6 +165,7 @@ impl SinkValue for Decimal {
 		)))
 	}
 
+	#[inline]
 	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 		shape.set_decimal(row, index, self);
 	}
@@ -162,10 +176,12 @@ impl sealed::Sealed for DictionaryEntryId {}
 impl SinkValue for DictionaryEntryId {
 	type Fit = TypeRef;
 
+	#[inline]
 	fn build_value(&self, decoded: TypeRef, _column: usize) -> Result<Value, SdkError> {
 		Ok(DictionaryEntryId::to_value(*self, decoded))
 	}
 
+	#[inline]
 	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
 		shape.set_dictionary_id(row, index, self);
 	}
