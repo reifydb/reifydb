@@ -87,7 +87,16 @@ pub fn read_value_with_direction(
 		},
 	};
 	let value = reader.value()?;
-	*input = reader.rest;
+	let rest = reader.rest;
+	let consumed = &input[..input.len() - rest.len()];
+	let mut canonical = KeySerializer::with_capacity(consumed.len());
+	extend_value_with_direction(&mut canonical, &value, key_type, direction)?;
+	if canonical.finish().as_slice() != consumed {
+		return Err(key_error(format!(
+			"non-canonical key bytes for a value of type {key_type}: {value:?} is never written this way"
+		)));
+	}
+	*input = rest;
 	Ok(value)
 }
 
@@ -221,7 +230,7 @@ impl DirectedReader<'_> {
 		let value = match kind {
 			ValueKind::None => {
 				let inner = self.typed(decode_value_type)?;
-				if ValueKind::of_type(&inner) == ValueKind::Digest {
+				if !keycode_type_descending(&inner) {
 					return Err(key_error(format!(
 						"a none of type {inner} cannot be read from a key"
 					)));

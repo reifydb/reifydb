@@ -694,7 +694,7 @@ fn directed_values_round_trip_in_both_directions() {
 }
 
 #[test]
-fn directed_decimal_reads_narrow_and_wide_unscaled_widths() {
+fn directed_decimal_reads_only_the_precision_the_encoder_writes() {
 	let decimal = Decimal::parse("-123.45").unwrap();
 	for (precision, payload) in [(10u8, 16usize), (38, 16), (39, 32), (76, 32)] {
 		for direction in DIRECTIONS {
@@ -709,7 +709,15 @@ fn directed_decimal_reads_narrow_and_wide_unscaled_widths() {
 			assert_eq!(encoded.len(), 3 + payload + 1, "precision {precision} wrote an unexpected width");
 
 			let mut input = encoded.as_slice();
-			let decoded = read_value_with_direction(&mut input, &ValueType::DECIMAL, direction).unwrap();
+			let decoded = read_value_with_direction(&mut input, &ValueType::DECIMAL, direction);
+			if precision != Precision::MAX.value() {
+				// a precision the encoder never writes must never decode, otherwise one decimal has two
+				// keys.
+				assert!(decoded.is_err(), "precision {precision} must never decode in {direction:?}");
+				assert_eq!(input, encoded.as_slice());
+				continue;
+			}
+			let decoded = decoded.unwrap();
 			let Value::Decimal(decoded) = decoded else {
 				panic!("precision {precision} decoded to {decoded:?}");
 			};
@@ -913,6 +921,54 @@ fn directed_read_rejects_enum_and_record_kinds() {
 			);
 			assert_eq!(input, encoded.as_slice());
 		}
+	}
+}
+
+#[test]
+fn directed_read_rejects_a_none_whose_inner_type_cannot_be_written_back() {
+	// A none of type any must never decode, otherwise the value read does not encode back to the bytes it came
+	// from.
+	let cases = [(SortOrder::Desc, [0x00, 0x18]), (SortOrder::Asc, [0xff, 0xe7])];
+	for (direction, bytes) in cases {
+		let mut input = bytes.as_slice();
+		assert!(
+			read_value_with_direction(&mut input, &ValueType::Int32, direction).is_err(),
+			"{bytes:02x?} must never decode in {direction:?}"
+		);
+		assert_eq!(input, bytes.as_slice());
+	}
+}
+
+#[test]
+fn directed_read_rejects_bytes_the_encoder_never_writes() {
+	// Non-canonical bytes must never decode, otherwise two different keys hold one value.
+	let duration =
+		[0x12, 0x17, 0x0b, 0xb1, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01];
+	let mut input = duration.as_slice();
+	assert!(read_value_with_direction(&mut input, &ValueType::Duration, SortOrder::Desc).is_err());
+	assert_eq!(input, duration.as_slice());
+
+	for direction in DIRECTIONS {
+		let zero = directed(&Value::float64(0.0), &ValueType::Float64, direction);
+		let split = zero.len() - 8;
+		let bits = u64::from_be_bytes(zero[split..].try_into().unwrap());
+		let refused = [bits.wrapping_sub(1), bits.wrapping_add(1)]
+			.into_iter()
+			.filter(|neighbour| {
+				let mut bytes = zero[..split].to_vec();
+				bytes.extend_from_slice(&neighbour.to_be_bytes());
+				let mut input = bytes.as_slice();
+				read_value_with_direction(&mut input, &ValueType::Float64, direction).is_err()
+			})
+			.count();
+		assert_eq!(refused, 1, "the negative zero next to zero must never decode in {direction:?}");
+
+		let none = directed(&Value::none_of(ValueType::Int32), &ValueType::Int32, direction);
+		let mut input = none.as_slice();
+		assert!(
+			read_value_with_direction(&mut input, &ValueType::Int64, direction).is_err(),
+			"a none of another type must never decode in {direction:?}"
+		);
 	}
 }
 
