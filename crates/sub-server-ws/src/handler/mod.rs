@@ -27,7 +27,7 @@ use tokio::{
 	select,
 	sync::{mpsc, watch},
 	task::JoinHandle,
-	time::timeout,
+	time::{Instant, interval, sleep, timeout},
 };
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 use tracing::{debug, error, warn};
@@ -99,6 +99,10 @@ pub async fn handle_connection<S>(
 
 	let mut shutting_down = false;
 
+	let idle_limit = state.keepalive_interval().to_std() + state.keepalive_timeout().to_std();
+	let mut keepalive = interval(state.keepalive_interval().to_std());
+	let mut deadline = Box::pin(sleep(idle_limit));
+
 	loop {
 		claim_tasks.retain(|handle| !handle.is_finished());
 		hydration_tasks.retain(|handle| !handle.is_finished());
@@ -145,7 +149,20 @@ pub async fn handle_connection<S>(
 				}
 			}
 
+			_ = &mut deadline => {
+				debug!("WebSocket peer {:?} missed keepalive, closing", peer);
+				break;
+			}
+
+			_ = keepalive.tick() => {
+				if sender.send(Message::Ping(Default::default())).await.is_err() {
+					debug!("Failed to send keepalive ping to {:?}", peer);
+					break;
+				}
+			}
+
 			msg = receiver.next() => {
+				deadline.as_mut().reset(Instant::now() + idle_limit);
 				match msg {
 					Some(Ok(Message::Text(text))) => {
 						let response = process_message(

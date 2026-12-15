@@ -26,7 +26,7 @@ use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{accept::accept_admitted, state::AppState};
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::duration::Duration};
 use tokio::{
 	io::{AsyncRead, AsyncWrite, ReadBuf},
 	net::{TcpListener, TcpStream},
@@ -174,11 +174,13 @@ impl GrpcSubsystem {
 		let semaphore = self.connection_semaphore.clone();
 		let running = self.running.clone();
 		let durable = self.durable.clone();
+		let keepalive = Keepalive::from_state(&state);
 		self.handle.spawn(async move {
 			running.store(true, Ordering::SeqCst);
 			let server_state = GrpcServerState::new(state);
 			let service = ReifyDbService::new(server_state, false, registry, durable, sub_shutdown_rx);
-			let served = serve_grpc(listener, service, semaphore, shutdown_rx, "gRPC server").await;
+			let served =
+				serve_grpc(listener, service, semaphore, shutdown_rx, keepalive, "gRPC server").await;
 			let _ = poller_stop_tx.send(true);
 			running.store(false, Ordering::SeqCst);
 			let _ = complete_tx.send(served);
@@ -201,6 +203,7 @@ impl GrpcSubsystem {
 		let (admin_shutdown_tx, admin_shutdown_rx) = oneshot::channel();
 		let (admin_complete_tx, admin_complete_rx) = oneshot::channel();
 		let admin_server_state = GrpcServerState::new(self.state.clone());
+		let keepalive = Keepalive::from_state(&self.state);
 		let admin_registry = self.registry.lock().as_ref().unwrap().clone();
 		let admin_sub_shutdown_rx =
 			self.ephemeral_subscription_shutdown_tx.lock().as_ref().unwrap().subscribe();
@@ -214,9 +217,15 @@ impl GrpcSubsystem {
 				admin_durable,
 				admin_sub_shutdown_rx,
 			);
-			let served =
-				serve_grpc(listener, admin_service, semaphore, admin_shutdown_rx, "gRPC admin server")
-					.await;
+			let served = serve_grpc(
+				listener,
+				admin_service,
+				semaphore,
+				admin_shutdown_rx,
+				keepalive,
+				"gRPC admin server",
+			)
+			.await;
 			let _ = admin_complete_tx.send(served);
 			info!("gRPC admin server stopped");
 		});
@@ -352,15 +361,33 @@ fn local_addr_or_err(listener: &TcpListener) -> Result<SocketAddr, ValueError> {
 	})
 }
 
+#[derive(Clone, Copy)]
+struct Keepalive {
+	interval: Duration,
+	timeout: Duration,
+}
+
+impl Keepalive {
+	fn from_state(state: &AppState) -> Self {
+		Self {
+			interval: state.keepalive_interval(),
+			timeout: state.keepalive_timeout(),
+		}
+	}
+}
+
 async fn serve_grpc(
 	listener: TcpListener,
 	service: ReifyDbService,
 	semaphore: Arc<Semaphore>,
 	shutdown_rx: oneshot::Receiver<()>,
+	keepalive: Keepalive,
 	name: &'static str,
 ) -> Result<(), TonicError> {
 	let incoming = limited_incoming(listener, semaphore, name);
 	Server::builder()
+		.http2_keepalive_interval(Some(keepalive.interval.to_std()))
+		.http2_keepalive_timeout(Some(keepalive.timeout.to_std()))
 		.add_service(ReifyDbServer::new(service))
 		.serve_with_incoming_shutdown(incoming, async {
 			shutdown_rx.await.ok();

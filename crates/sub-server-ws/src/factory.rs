@@ -41,6 +41,9 @@ pub struct WsConfigurator {
 	runtime: Option<Handle>,
 
 	poll_batch_size: usize,
+
+	keepalive_interval: Duration,
+	keepalive_timeout: Duration,
 }
 
 impl Default for WsConfigurator {
@@ -54,6 +57,8 @@ impl Default for WsConfigurator {
 			frame_size_max: ByteSize::from_mib(16),
 			runtime: None,
 			poll_batch_size: 100,
+			keepalive_interval: Duration::from_seconds(30).unwrap(),
+			keepalive_timeout: Duration::from_seconds(20).unwrap(),
 		}
 	}
 }
@@ -103,6 +108,16 @@ impl WsConfigurator {
 		self
 	}
 
+	pub fn keepalive_interval(mut self, interval: Duration) -> Self {
+		self.keepalive_interval = interval;
+		self
+	}
+
+	pub fn keepalive_timeout(mut self, timeout: Duration) -> Self {
+		self.keepalive_timeout = timeout;
+		self
+	}
+
 	pub(crate) fn configure(self) -> WsConfig {
 		WsConfig {
 			bind_addr: self.bind_addr,
@@ -113,6 +128,8 @@ impl WsConfigurator {
 			frame_size_max: self.frame_size_max,
 			runtime: self.runtime,
 			poll_batch_size: self.poll_batch_size,
+			keepalive_interval: self.keepalive_interval,
+			keepalive_timeout: self.keepalive_timeout,
 		}
 	}
 }
@@ -134,6 +151,10 @@ pub struct WsConfig {
 	pub runtime: Option<Handle>,
 
 	pub poll_batch_size: usize,
+
+	pub keepalive_interval: Duration,
+
+	pub keepalive_timeout: Duration,
 }
 
 impl Default for WsConfig {
@@ -170,7 +191,9 @@ impl SubsystemFactory for WsSubsystemFactory {
 		let query_config = StateConfig::new()
 			.query_timeout(config.query_timeout)
 			.connections_max(config.connections_max)
-			.claim_wait_max(config.claim_wait_max);
+			.claim_wait_max(config.claim_wait_max)
+			.keepalive_interval(config.keepalive_interval)
+			.keepalive_timeout(config.keepalive_timeout);
 
 		let interceptors = ioc.resolve::<RequestInterceptorChain>().unwrap_or_default();
 		let handle = config.runtime.unwrap_or(ioc_handle);
