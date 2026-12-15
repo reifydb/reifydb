@@ -27,7 +27,7 @@ use tokio::{
 	select,
 	sync::{mpsc, watch},
 	task::JoinHandle,
-	time::{Instant, interval, sleep, timeout},
+	time::{Instant, interval_at, sleep, timeout},
 };
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 use tracing::{debug, error, warn};
@@ -99,8 +99,9 @@ pub async fn handle_connection<S>(
 
 	let mut shutting_down = false;
 
-	let idle_limit = state.keepalive_interval().to_std() + state.keepalive_timeout().to_std();
-	let mut keepalive = interval(state.keepalive_interval().to_std());
+	let period = state.keepalive_interval().to_std();
+	let idle_limit = period + state.keepalive_timeout().to_std();
+	let mut keepalive = interval_at(Instant::now() + period, period);
 	let mut deadline = Box::pin(sleep(idle_limit));
 
 	loop {
