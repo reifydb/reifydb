@@ -6,10 +6,7 @@ pub(crate) mod encode;
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{
-	bytes::{EncodedBytes, RowBuilder},
-	shape::RowShape,
-};
+use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
 	interface::{
@@ -118,7 +115,6 @@ pub(crate) fn insert_queue(
 	let row_numbers = reserve_row_numbers(services, txn, queue.id, fresh)?;
 	let writer = QueueWriter {
 		queue: &queue,
-		shape: &shape,
 		pending: &pending,
 		now,
 	};
@@ -163,7 +159,6 @@ fn reserve_row_numbers(
 
 struct QueueWriter<'a> {
 	queue: &'a Queue,
-	shape: &'a RowShape,
 	pending: &'a [PendingItem],
 	now: DateTime,
 }
@@ -194,7 +189,7 @@ impl QueueWriter<'_> {
 				} => writes.returned.push(ReturnedRow {
 					created: false,
 					row_number,
-					encoded: encoded.unwrap_or_else(|| self.shape.allocate_queue().freeze_bytes()),
+					encoded,
 				}),
 				Outcome::DuplicateInBatch {
 					origin,
@@ -220,7 +215,7 @@ impl QueueWrites {
 		self.returned.push(ReturnedRow {
 			created: true,
 			row_number,
-			encoded: item.encoded.clone(),
+			encoded: Some(item.encoded.clone()),
 		});
 	}
 

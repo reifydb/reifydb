@@ -5,7 +5,11 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::{
 	key::serializer::KeySerializer,
-	row::{bytes::EncodedBytes, queue_deduplication::EncodedQueueDeduplicationRow, shape::RowShape},
+	row::{
+		bytes::{EncodedBytes, RowBuilder},
+		queue_deduplication::EncodedQueueDeduplicationRow,
+		shape::RowShape,
+	},
 };
 use reifydb_core::{
 	expression::Expression,
@@ -58,7 +62,7 @@ pub(crate) enum Outcome {
 pub(crate) struct ReturnedRow {
 	pub(crate) created: bool,
 	pub(crate) row_number: RowNumber,
-	pub(crate) encoded: EncodedBytes,
+	pub(crate) encoded: Option<EncodedBytes>,
 }
 
 pub(crate) fn deduplication_record(
@@ -163,12 +167,20 @@ pub(crate) fn project_returning(
 	returned: &[ReturnedRow],
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
-	let posts = same_shape_images(shape, returned.iter().map(|row| (row.row_number, row.encoded.clone())));
-	let images = image_rows(&services.catalog, txn, shape, &queue.columns, posts, PreImage::Absent)?.with_column(
-		QUEUE_CREATED_COLUMN,
-		FieldType::from(ValueType::Bool),
-		returned.iter().map(|row| Value::Bool(row.created)),
-	)?;
+	let posts = same_shape_images(
+		shape,
+		returned.iter().map(|row| {
+			(row.row_number, row.encoded.clone().unwrap_or_else(|| shape.allocate_queue().freeze_bytes()))
+		}),
+	);
+	let absent: Vec<bool> = returned.iter().map(|row| row.encoded.is_none()).collect();
+	let images = image_rows(&services.catalog, txn, shape, &queue.columns, posts, PreImage::Absent)?
+		.with_absent(&absent)?
+		.with_column(
+			QUEUE_CREATED_COLUMN,
+			FieldType::from(ValueType::Bool),
+			returned.iter().map(|row| Value::Bool(row.created)),
+		)?;
 	let statement = txn.context().statement;
 	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
