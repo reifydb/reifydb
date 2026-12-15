@@ -325,7 +325,7 @@ impl QueueInput<'_> {
 		encoded: &[EncodedBytes],
 	) -> Vec<QueuePlacement> {
 		let mut placements = Vec::with_capacity(encoded.len());
-		for (index, row) in encoded.iter().enumerate() {
+		for index in 0..encoded.len() {
 			let placement = QueuePlacement::new(
 				input.partitions.get(index).copied(),
 				columns.ordered_by.map(|column| {
@@ -336,7 +336,7 @@ impl QueueInput<'_> {
 				assert_eq!(
 					crate::queue::partition::placement_of(
 						self.shape,
-						reifydb_codec::row::queue::EncodedQueueRow::view(row),
+						reifydb_codec::row::queue::EncodedQueueRow::view(&encoded[index]),
 						&crate::queue::partition::partition_by_indices(self.target.queue),
 						columns.ordered_by,
 					),
