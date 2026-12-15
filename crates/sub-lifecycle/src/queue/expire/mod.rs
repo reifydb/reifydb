@@ -132,7 +132,11 @@ impl<E: LifecycleEngine> QueueExpireTask<E> {
 		let mut states = Vec::with_capacity(batch.items.len());
 		for item in &batch.items {
 			let Some(key) = QueueItemStateKey::decode(&item.key) else {
-				continue;
+				return_internal_error!(
+					"queue {} partition {} holds an item state key that does not decode",
+					queue.0,
+					partition.0
+				);
 			};
 			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
 				return_internal_error!(
@@ -167,11 +171,18 @@ impl<E: LifecycleEngine> QueueExpireTask<E> {
 		expiry_floor: DateTime,
 	) -> Result<Option<Doomed>, ValueError> {
 		let mut query_txn = self.engine.begin_query(IdentityId::system())?;
-		let record = query_txn
-			.get(&[QueueAttemptKey::new(queue, row, attempt).into()])?
-			.pop()
-			.flatten()
-			.and_then(|stored| decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes)));
+		let record = match query_txn.get(&[QueueAttemptKey::new(queue, row, attempt).into()])?.pop().flatten() {
+			None => None,
+			Some(stored) => match decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes)) {
+				Some(record) => Some(record),
+				None => return_internal_error!(
+					"queue {} item {} attempt {} holds an attempt record that does not decode",
+					queue.0,
+					row.0,
+					attempt
+				),
+			},
+		};
 
 		if let Some(record) = record {
 			if record.finished_at >= expiry_floor {

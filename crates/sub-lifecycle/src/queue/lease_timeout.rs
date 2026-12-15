@@ -117,7 +117,11 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 		let mut candidates = Vec::with_capacity(batch.items.len());
 		for item in &batch.items {
 			let Some(key) = QueueItemStateKey::decode(&item.key) else {
-				continue;
+				return_internal_error!(
+					"queue {} partition {} holds an item state key that does not decode",
+					queue.0,
+					partition.0
+				);
 			};
 			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
 				return_internal_error!(
