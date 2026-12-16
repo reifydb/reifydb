@@ -32,10 +32,16 @@ print_digest() {
 	echo ""
 	echo "==> failed target:"
 	grep -E '\*\*\* \[' "$2" | head -n 3
-	echo "==> error lines:"
-	grep -E 'error(\[E[0-9]+\])?:|panicked at|test result: FAILED|^FAIL ' "$2" | tail -n 20
-	echo "==> last 40 lines of $1:"
-	tail -n 40 "$2"
+	failures=$(awk '/^failures:$/{p=1} p{print} /^test result: FAILED/{p=0}' "$2" | head -n 150)
+	compile=$(grep -E -A 15 '^error(\[E[0-9]+\])?:' "$2" | head -n 150)
+	panics=$(grep -E -A 20 'panicked at' "$2" | head -n 150)
+	[ -n "$failures" ] && printf '==> test failures:\n%s\n' "$failures"
+	[ -n "$compile" ] && printf '==> compile errors:\n%s\n' "$compile"
+	[ -z "$failures" ] && [ -n "$panics" ] && printf '==> panics:\n%s\n' "$panics"
+	if [ -z "$failures$compile$panics" ]; then
+		echo "==> last 40 lines of $1:"
+		tail -n 40 "$2"
+	fi
 }
 
 print_logs() {

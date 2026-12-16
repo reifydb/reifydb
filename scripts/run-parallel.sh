@@ -15,12 +15,23 @@ for command in "$@"; do
 	index=$((index + 1))
 done
 
+commands=("$@")
 failed=0
+failed_indexes=()
 index=0
 for pid in "${pids[@]}"; do
-	wait "$pid" || failed=1
+	if ! wait "$pid"; then
+		failed=1
+		failed_indexes+=("$index")
+	fi
 	cat "$dir/$index.out"
 	index=$((index + 1))
+done
+
+for index in "${failed_indexes[@]}"; do
+	echo ""
+	echo "==> FAILED: ${commands[$index]}"
+	tail -n 40 "$dir/$index.out"
 done
 
 exit $failed
