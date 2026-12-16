@@ -69,4 +69,12 @@ impl QueryNode for RowPointLookupNode {
 		let found = fetched(&self.system_columns, multi_values.bytes, row_number, multi_values.version.0)?;
 		Ok(self.stored.rows(rx, &self.context, vec![found])?.pop_front())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RowPointLookupNode", self.source.name().to_string())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

@@ -67,4 +67,12 @@ impl QueryNode for VirtualScanNode {
 			}
 		}
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("VirtualScanNode", self.source.clone())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

@@ -3,10 +3,10 @@
 
 use std::{
 	array::from_fn,
-	ops::Sub,
+	ops::{Add, Sub},
 	sync::{
 		Arc,
-		atomic::{AtomicU64, Ordering::Relaxed},
+		atomic::{AtomicU64, Ordering},
 	},
 };
 
@@ -46,6 +46,26 @@ pub struct CountersSnapshot {
 impl CountersSnapshot {
 	pub fn keys_read(&self) -> u64 {
 		self.gets + self.committed_gets + self.contains
+	}
+}
+
+impl Add for CountersSnapshot {
+	type Output = Self;
+
+	fn add(self, other: Self) -> Self {
+		Self {
+			gets: self.gets + other.gets,
+			committed_gets: self.committed_gets + other.committed_gets,
+			contains: self.contains + other.contains,
+			sets: self.sets + other.sets,
+			removes: self.removes + other.removes,
+			get_calls: self.get_calls + other.get_calls,
+			get_committed_calls: self.get_committed_calls + other.get_committed_calls,
+			contains_calls: self.contains_calls + other.contains_calls,
+			set_calls: self.set_calls + other.set_calls,
+			remove_calls: self.remove_calls + other.remove_calls,
+			ranges: self.ranges + other.ranges,
+		}
 	}
 }
 
@@ -127,78 +147,78 @@ impl Counters {
 	pub fn snapshot(&self) -> CountersSnapshot {
 		let totals = &self.inner.totals;
 		CountersSnapshot {
-			gets: totals.gets.load(Relaxed),
-			committed_gets: totals.committed_gets.load(Relaxed),
-			contains: totals.contains.load(Relaxed),
-			sets: totals.sets.load(Relaxed),
-			removes: totals.removes.load(Relaxed),
-			get_calls: totals.get_calls.load(Relaxed),
-			get_committed_calls: totals.get_committed_calls.load(Relaxed),
-			contains_calls: totals.contains_calls.load(Relaxed),
-			set_calls: totals.set_calls.load(Relaxed),
-			remove_calls: totals.remove_calls.load(Relaxed),
-			ranges: totals.ranges.load(Relaxed),
+			gets: totals.gets.load(Ordering::Relaxed),
+			committed_gets: totals.committed_gets.load(Ordering::Relaxed),
+			contains: totals.contains.load(Ordering::Relaxed),
+			sets: totals.sets.load(Ordering::Relaxed),
+			removes: totals.removes.load(Ordering::Relaxed),
+			get_calls: totals.get_calls.load(Ordering::Relaxed),
+			get_committed_calls: totals.get_committed_calls.load(Ordering::Relaxed),
+			contains_calls: totals.contains_calls.load(Ordering::Relaxed),
+			set_calls: totals.set_calls.load(Ordering::Relaxed),
+			remove_calls: totals.remove_calls.load(Ordering::Relaxed),
+			ranges: totals.ranges.load(Ordering::Relaxed),
 		}
 	}
 
 	pub fn of(&self, tag: KeyTag) -> KeyCounts {
 		let counts = self.tag(tag);
 		KeyCounts {
-			gets: counts.gets.load(Relaxed),
-			committed_gets: counts.committed_gets.load(Relaxed),
-			contains: counts.contains.load(Relaxed),
-			sets: counts.sets.load(Relaxed),
-			removes: counts.removes.load(Relaxed),
-			get_calls: counts.get_calls.load(Relaxed),
-			committed_get_calls: counts.committed_get_calls.load(Relaxed),
-			contains_calls: counts.contains_calls.load(Relaxed),
-			set_calls: counts.set_calls.load(Relaxed),
-			remove_calls: counts.remove_calls.load(Relaxed),
+			gets: counts.gets.load(Ordering::Relaxed),
+			committed_gets: counts.committed_gets.load(Ordering::Relaxed),
+			contains: counts.contains.load(Ordering::Relaxed),
+			sets: counts.sets.load(Ordering::Relaxed),
+			removes: counts.removes.load(Ordering::Relaxed),
+			get_calls: counts.get_calls.load(Ordering::Relaxed),
+			committed_get_calls: counts.committed_get_calls.load(Ordering::Relaxed),
+			contains_calls: counts.contains_calls.load(Ordering::Relaxed),
+			set_calls: counts.set_calls.load(Ordering::Relaxed),
+			remove_calls: counts.remove_calls.load(Ordering::Relaxed),
 		}
 	}
 
 	pub(crate) fn set_call(&self, kinds: impl IntoIterator<Item = KeyTag>) {
 		let totals = &self.inner.totals;
-		totals.set_calls.fetch_add(1, Relaxed);
+		totals.set_calls.fetch_add(1, Ordering::Relaxed);
 		let keys = self.per_kind(kinds, |c| &c.sets, |c| &c.set_calls);
-		totals.sets.fetch_add(keys, Relaxed);
+		totals.sets.fetch_add(keys, Ordering::Relaxed);
 	}
 
 	pub(crate) fn get_call(&self, kinds: impl IntoIterator<Item = KeyTag>) {
 		let totals = &self.inner.totals;
-		totals.get_calls.fetch_add(1, Relaxed);
+		totals.get_calls.fetch_add(1, Ordering::Relaxed);
 		let keys = self.per_kind(kinds, |c| &c.gets, |c| &c.get_calls);
-		totals.gets.fetch_add(keys, Relaxed);
+		totals.gets.fetch_add(keys, Ordering::Relaxed);
 	}
 
 	pub(crate) fn get_committed_call(&self, kinds: impl IntoIterator<Item = KeyTag>) {
 		let totals = &self.inner.totals;
-		totals.get_committed_calls.fetch_add(1, Relaxed);
+		totals.get_committed_calls.fetch_add(1, Ordering::Relaxed);
 		let keys = self.per_kind(kinds, |c| &c.committed_gets, |c| &c.committed_get_calls);
-		totals.committed_gets.fetch_add(keys, Relaxed);
+		totals.committed_gets.fetch_add(keys, Ordering::Relaxed);
 	}
 
 	pub(crate) fn contains_call(&self, kinds: impl IntoIterator<Item = KeyTag>) {
 		let totals = &self.inner.totals;
-		totals.contains_calls.fetch_add(1, Relaxed);
+		totals.contains_calls.fetch_add(1, Ordering::Relaxed);
 		let keys = self.per_kind(kinds, |c| &c.contains, |c| &c.contains_calls);
-		totals.contains.fetch_add(keys, Relaxed);
+		totals.contains.fetch_add(keys, Ordering::Relaxed);
 	}
 
 	pub(crate) fn remove_call(&self, kinds: impl IntoIterator<Item = KeyTag>) {
 		let totals = &self.inner.totals;
-		totals.remove_calls.fetch_add(1, Relaxed);
+		totals.remove_calls.fetch_add(1, Ordering::Relaxed);
 		let keys = self.per_kind(kinds, |c| &c.removes, |c| &c.remove_calls);
-		totals.removes.fetch_add(keys, Relaxed);
+		totals.removes.fetch_add(keys, Ordering::Relaxed);
 	}
 
 	pub(crate) fn remove_key(&self, kind: KeyTag) {
-		self.tag(kind).removes.fetch_add(1, Relaxed);
-		self.inner.totals.removes.fetch_add(1, Relaxed);
+		self.tag(kind).removes.fetch_add(1, Ordering::Relaxed);
+		self.inner.totals.removes.fetch_add(1, Ordering::Relaxed);
 	}
 
 	pub(crate) fn range_call(&self) {
-		self.inner.totals.ranges.fetch_add(1, Relaxed);
+		self.inner.totals.ranges.fetch_add(1, Ordering::Relaxed);
 	}
 
 	fn tag(&self, tag: KeyTag) -> &TagCounts {
@@ -216,10 +236,10 @@ impl Counters {
 		for kind in kinds {
 			let slot = u8::from(kind) as usize;
 			let counts = &self.inner.per_tag[slot];
-			per_key(counts).fetch_add(1, Relaxed);
+			per_key(counts).fetch_add(1, Ordering::Relaxed);
 			if !seen[slot] {
 				seen[slot] = true;
-				per_call(counts).fetch_add(1, Relaxed);
+				per_call(counts).fetch_add(1, Ordering::Relaxed);
 			}
 			keys += 1;
 		}

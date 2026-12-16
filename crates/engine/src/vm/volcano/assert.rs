@@ -131,6 +131,14 @@ impl QueryNode for AssertNode {
 		let verified = Some(row);
 		Ok(verified)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("AssertNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }
 
 pub(crate) struct AssertWithoutInputNode {
@@ -178,6 +186,14 @@ impl QueryNode for AssertWithoutInputNode {
 		let row = empty_row();
 		verify(&self.checks, &row, &self.message, &self.context)?;
 		Ok(None)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("AssertWithoutInputNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }
 

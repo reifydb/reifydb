@@ -3,6 +3,7 @@
 
 pub mod ast;
 pub mod explain;
+pub mod explain_analyze;
 pub mod logical;
 pub mod tokenize;
 

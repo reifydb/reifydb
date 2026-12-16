@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+pub mod analyze;
 pub mod context;
 pub mod error;
 pub mod literal_arguments;

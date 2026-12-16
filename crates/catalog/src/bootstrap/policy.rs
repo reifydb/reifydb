@@ -20,11 +20,12 @@ use crate::CatalogStore;
 
 const OPEN_CALL_BODY: &str = "filter { true }";
 
-const OPEN_CALL_POLICIES: [(&str, &str, &str); 5] = [
+const OPEN_CALL_POLICIES: [(&str, &str, &str); 6] = [
 	("system_call_rql_tokenize", "rql", "tokenize"),
 	("system_call_rql_ast", "rql", "ast"),
 	("system_call_rql_logical", "rql", "logical"),
 	("system_call_rql_explain", "rql", "explain"),
+	("system_call_rql_explain_analyze", "rql", "explain_analyze"),
 	("system_call_graphql_explain", "graphql", "explain"),
 ];
 

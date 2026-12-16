@@ -27,6 +27,7 @@ pub struct Test<'a> {
 	pub params: Params,
 }
 
+pub mod analyze;
 pub(crate) mod callable;
 pub(crate) mod exec;
 pub mod executor;

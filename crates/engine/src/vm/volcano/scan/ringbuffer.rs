@@ -323,6 +323,14 @@ impl QueryNode for RingBufferScan {
 		let row = self.ready.pop_front();
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RingBufferScan", self.source.name.clone())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }
 
 impl RingBufferScan {

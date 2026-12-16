@@ -23,6 +23,8 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, identity::IdentityId},
 };
 
+use crate::no_analyzer::NoAnalyzer;
+
 fn bootstrapped() -> TestEngine {
 	let t = TestEngine::new();
 	let services = t.inner().services();
@@ -94,6 +96,7 @@ fn run_directly(t: &TestEngine, identity: IdentityId, args: Vec<Value>) -> Resul
 		catalog: &catalog,
 		routines: &services.routines,
 		ioc: &services.ioc,
+		analyzer: &NoAnalyzer,
 	};
 	let procedure = StorageAdvanceProcedure::new();
 	let output = procedure.execute(&mut ctx, &[])?;
@@ -327,6 +330,7 @@ fn advance_in(
 		catalog: &catalog,
 		routines: &services.routines,
 		ioc: &services.ioc,
+		analyzer: &NoAnalyzer,
 	};
 	let procedure = StorageAdvanceProcedure::new();
 	let output = procedure.execute(&mut ctx, &[])?;

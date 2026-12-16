@@ -115,4 +115,12 @@ impl QueryNode for RowListLookupNode {
 		let row = self.ready.pop_front();
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RowListLookupNode", self.source.name().to_string())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

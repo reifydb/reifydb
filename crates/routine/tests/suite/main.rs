@@ -15,6 +15,7 @@ mod is_none_some_nullability;
 mod math_decimal_family;
 mod math_int128;
 mod math_value_forms;
+mod no_analyzer;
 mod procedure_declared_output;
 mod procedure_none_arguments;
 mod queue;

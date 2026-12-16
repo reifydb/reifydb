@@ -62,4 +62,12 @@ impl QueryNode for IndexScanNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		unimplemented!()
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("IndexScanNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

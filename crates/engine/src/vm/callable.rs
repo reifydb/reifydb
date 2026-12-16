@@ -32,7 +32,10 @@ use reifydb_value::{
 	},
 };
 
-use crate::{policy::PolicyEvaluator, vm::services::Services};
+use crate::{
+	policy::PolicyEvaluator,
+	vm::{analyze::analyzer::Analyzer, services::Services},
+};
 
 pub(crate) enum CallSite<'a> {
 	Named,
@@ -74,6 +77,7 @@ fn execute_routine(
 	caller: IdentityId,
 	call: &ProcedureCall<'_>,
 ) -> Result<ProcedureOutput, ValueError> {
+	let analyzer = Analyzer::new(services);
 	let mut context = ProcedureContext {
 		fragment: call.fragment.clone(),
 		identity: caller,
@@ -84,6 +88,7 @@ fn execute_routine(
 		catalog: &services.catalog,
 		routines: &services.routines,
 		ioc: &services.ioc,
+		analyzer: &analyzer,
 	};
 	call.routine.execute(&mut context, &[]).map_err(|error| error.with_context(call.fragment.clone(), true))
 }

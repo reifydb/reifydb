@@ -20,6 +20,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
+	compile::Mode,
 	extend::{kept_row, overlay_len},
 	inline::{
 		enum_param::take_flat_fields,
@@ -49,11 +50,13 @@ impl PatchNode {
 		source: Option<ResolvedObject>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
 		let source = source.as_ref();
 		let (mut expressions, tag_marks) = expand_sumtypes(expressions, source, &context, rx)?;
 		resolve_enums(&mut expressions, source, &context, rx)?;
-		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let (input, expressions, udf_names) =
+			UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx, mode)?;
 		let input_layout = input.layout();
 		let mut bound = bind_patches(&expressions, input_layout, &context)?;
 		let names = PatchNames {
@@ -207,5 +210,13 @@ impl QueryNode for PatchNode {
 		let mut row = kept_row(row, self.kept)?;
 		row.extend_overlay(values);
 		Ok(Some(row))
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("PatchNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
 	}
 }

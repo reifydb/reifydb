@@ -41,11 +41,16 @@ pub(crate) fn compile_partition_parameter_scan(
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	let chosen = match choose_scan_span(&node, rx, &context) {
-		Some(ChosenSpan::Within(span)) => return compile_within(*node.scan, span, context, rx, mode),
+	let chosen = match booked(mode, || choose_scan_span(&node, rx, &context)) {
+		Some(ChosenSpan::Within(span)) => {
+			if let Mode::Analyze(recorder) = mode {
+				recorder.book_span();
+			}
+			return compile_within(*node.scan, span, context, rx, mode);
+		}
 		Some(ChosenSpan::Nothing) => ScanPartitions::Nothing,
 		Some(ChosenSpan::All) => ScanPartitions::All,
-		None => choose_scan_partitions(&node, rx, &context),
+		None => booked(mode, || choose_scan_partitions(&node, rx, &context)),
 	};
 	let scan = pin_partition(*node.scan, &chosen);
 	match (scan, chosen) {
@@ -59,6 +64,16 @@ pub(crate) fn compile_partition_parameter_scan(
 		(RqlQueryPlan::ViewScan(scan), ScanPartitions::Nothing) => compile_exhausted_view(scan, context, rx),
 		(scan, _) => compile_in(scan, rx, context, mode),
 	}
+}
+
+fn booked<T>(mode: Mode<'_>, choose: impl FnOnce() -> T) -> T {
+	let Mode::Analyze(recorder) = mode else {
+		return choose();
+	};
+	let before = recorder.snapshot();
+	let chosen = choose();
+	recorder.book_compile(recorder.snapshot() - before);
+	chosen
 }
 
 fn choose_scan_span(
@@ -179,7 +194,7 @@ pub(crate) fn compile_series_parameter_scan(
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	let range = choose_scan_range(&node, rx, &context);
+	let range = booked(mode, || choose_scan_range(&node, rx, &context));
 	let scan = narrow_series(*node.scan, &range);
 	match (scan, range) {
 		(RqlQueryPlan::SeriesScan(scan), Some(range)) if range.nothing => {
@@ -191,7 +206,12 @@ pub(crate) fn compile_series_parameter_scan(
 				span: Some(span),
 				..
 			}),
-		) => compile_series_within(scan, span, context),
+		) => {
+			if let Mode::Analyze(recorder) = mode {
+				recorder.book_span();
+			}
+			compile_series_within(scan, span, context)
+		}
 		(scan, _) => compile_in(scan, rx, context, mode),
 	}
 }

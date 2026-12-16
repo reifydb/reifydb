@@ -33,6 +33,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
+	compile::Mode,
 	inline::enum_param::enum_operand,
 	layout::forwarded,
 	query::{QueryContext, QueryNode, eval_context_from_query},
@@ -291,10 +292,11 @@ impl MapNode {
 		source: Option<ResolvedObject>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
 		let source = source.as_ref();
 		resolve_enums(&mut expressions, source, &context, rx)?;
-		let (input, expressions, _) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let (input, expressions, _) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx, mode)?;
 		let input_layout = input.layout();
 		let (binder, mut columns) = bind_projections(&expressions, input_layout, &context);
 		let system = forward_system_columns(&mut columns, input_layout, forward);
@@ -354,6 +356,14 @@ impl QueryNode for MapNode {
 		values.extend(self.system.iter().map(|slot| row.value(*slot)));
 		Ok(Some(overlay_row(values)))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("MapNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }
 
 pub(crate) struct MapWithoutInputNode {
@@ -408,5 +418,13 @@ impl QueryNode for MapWithoutInputNode {
 			.map(|expr| expr.eval(&self.source, &self.context.statement))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Some(overlay_row(values)))
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("MapWithoutInputNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }

@@ -347,4 +347,12 @@ impl QueryNode for TieredSeriesScanNode {
 		let _ = key;
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("TieredSeriesScanNode", self.rows.describe().1)
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

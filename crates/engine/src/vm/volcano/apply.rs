@@ -31,4 +31,12 @@ impl QueryNode for UnsupportedApplyNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Err(ValueError(Box::new(unknown_apply_operator(self.fragment.clone()))))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UnsupportedApplyNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

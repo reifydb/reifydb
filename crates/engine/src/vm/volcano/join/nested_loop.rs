@@ -123,4 +123,12 @@ impl QueryNode for NestedLoopJoinNode {
 		}
 		Ok(None)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("NestedLoopJoinNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.left.as_ref(), self.right.as_ref()]
+	}
 }

@@ -19,6 +19,7 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_t
 use tracing::instrument;
 
 use crate::vm::volcano::{
+	compile::Mode,
 	map::{ExpressionBinder, Projection, ProjectionBinder, no_input_source, resolve_enums, unbound_column},
 	query::{QueryContext, QueryNode},
 	udf::UdfEvalNode,
@@ -41,11 +42,13 @@ impl ExtendNode {
 		source: Option<ResolvedObject>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
 		let written = list_labels(&expressions);
 		let source = source.as_ref();
 		resolve_enums(&mut expressions, source, &context, rx)?;
-		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let (input, expressions, udf_names) =
+			UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx, mode)?;
 		let input_layout = input.layout();
 		let mut binder = ExtendBinder::new(input_layout, &context);
 		binder.bind_all(&expressions)?;
@@ -189,6 +192,14 @@ impl QueryNode for ExtendNode {
 		let extended = Some(extended);
 		Ok(extended)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("ExtendNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }
 
 impl ExtendNode {
@@ -298,6 +309,14 @@ impl QueryNode for ExtendWithoutInputNode {
 			.map(|expr| expr.eval(&self.source, &self.context.statement))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Some(overlay_row(values)))
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("ExtendWithoutInputNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }
 

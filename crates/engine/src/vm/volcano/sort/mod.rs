@@ -225,6 +225,14 @@ impl QueryNode for SortNode {
 		let row = self.take_row();
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("SortNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }
 
 #[cfg(test)]

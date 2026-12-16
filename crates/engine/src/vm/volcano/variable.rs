@@ -112,4 +112,12 @@ impl QueryNode for VariableNode {
 		self.next += row.is_some() as usize;
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("VariableNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

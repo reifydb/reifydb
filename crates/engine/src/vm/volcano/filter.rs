@@ -11,6 +11,7 @@ use reifydb_value::{error::ValueError, value::Value};
 use tracing::instrument;
 
 use crate::vm::volcano::{
+	compile::Mode,
 	map::resolve_enums,
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::UdfEvalNode,
@@ -31,8 +32,9 @@ impl FilterNode {
 		operator: &'static str,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
-		Self::with_source(input, expressions, None, operator, context, rx)
+		Self::with_source(input, expressions, None, operator, context, rx, mode)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::filter::compile")]
@@ -43,9 +45,11 @@ impl FilterNode {
 		_operator: &'static str,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
 		resolve_enums(&mut expressions, source.as_ref(), &context, rx)?;
-		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let (input, expressions, udf_names) =
+			UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx, mode)?;
 		let session = eval_context_from_query(&context);
 		let bind_ctx = session.with_eval_empty();
 		let (conditions, unbound) = match expressions
@@ -105,5 +109,13 @@ impl QueryNode for FilterNode {
 			}
 		}
 		Ok(None)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("FilterNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
 	}
 }

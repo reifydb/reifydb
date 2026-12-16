@@ -155,13 +155,13 @@ fn compile_builtin_vtable(namespace: NamespaceId, name: &str, context: &QueryCon
 fn compile_unknown(source: &ResolvedTableVirtual, mode: Mode<'_>) -> Result<Box<dyn QueryNode>, ValueError> {
 	let namespace = source.namespace().def();
 	let table = source.def();
-	match mode {
-		Mode::Type(_) => return_error!(virtual_table_not_found(namespace.name(), &table.name)),
-		Mode::Run => Ok(Box::new(UnknownVirtualScanNode {
-			namespace: namespace.name().to_string(),
-			name: table.name.clone(),
-		})),
+	if !mode.runs() {
+		return_error!(virtual_table_not_found(namespace.name(), &table.name));
 	}
+	Ok(Box::new(UnknownVirtualScanNode {
+		namespace: namespace.name().to_string(),
+		name: table.name.clone(),
+	}))
 }
 
 fn compile_layout(virtual_table: &VTables) -> Result<Box<dyn QueryNode>, ValueError> {
@@ -486,5 +486,13 @@ impl QueryNode for UnknownVirtualScanNode {
 
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		return_error!(virtual_table_not_found(&self.namespace, &self.name));
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UnknownVirtualScanNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }

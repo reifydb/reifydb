@@ -31,4 +31,12 @@ impl QueryNode for UnsupportedChangesNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Err(ValueError(Box::new(changes_requires_deferred_view(self.fragment.clone()))))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UnsupportedChangesNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

@@ -33,7 +33,7 @@ use tracing::instrument;
 
 use super::{
 	merge::{MergeLayout, PartitionMerge},
-	source_system_columns, storage_partitioned_row, storage_row,
+	scan_detail, source_system_columns, storage_partitioned_row, storage_row,
 	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
 use crate::vm::volcano::query::{QueryContext, QueryNode};
@@ -250,6 +250,14 @@ impl QueryNode for TableScanNode {
 		}
 		let row = self.ready.pop_front();
 		Ok(row)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("TableScanNode", scan_detail(self.table.fully_qualified_name(), self.span.as_ref()))
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }
 

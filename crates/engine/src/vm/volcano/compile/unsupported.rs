@@ -16,9 +16,10 @@ use crate::vm::volcano::{
 
 pub(crate) fn compile_lookup(node: RqlLookupNode, mode: Mode<'_>) -> Result<Box<dyn QueryNode>, ValueError> {
 	let alias = node.alias.unwrap_or(Fragment::None);
-	match mode {
-		Mode::Run => Err(ValueError(Box::new(lookup_outside_deferred_view(alias)))),
-		Mode::Type(_) => Ok(Box::new(UnsupportedLookupNode::new(alias))),
+	if mode.runs() {
+		Err(ValueError(Box::new(lookup_outside_deferred_view(alias))))
+	} else {
+		Ok(Box::new(UnsupportedLookupNode::new(alias)))
 	}
 }
 

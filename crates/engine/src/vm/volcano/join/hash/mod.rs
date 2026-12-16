@@ -284,4 +284,12 @@ impl QueryNode for HashJoinNode {
 		}
 		self.join_next(rx, ctx)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("HashJoinNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.left.as_ref(), self.right.as_ref()]
+	}
 }

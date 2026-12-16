@@ -52,4 +52,12 @@ impl QueryNode for RunTestsQueryNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(self.rows.next())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RunTestsQueryNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

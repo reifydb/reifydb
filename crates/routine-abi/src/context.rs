@@ -12,7 +12,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
 };
 
-use super::{Context, internal, output::ProcedureOutput, registry::Routines};
+use super::{Context, analyze::QueryAnalyzer, internal, output::ProcedureOutput, registry::Routines};
 
 pub struct FunctionContext<'a> {
 	pub fragment: Fragment,
@@ -52,6 +52,7 @@ pub struct ProcedureContext<'a, 'tx> {
 	pub catalog: &'a Catalog,
 	pub routines: &'a Routines,
 	pub ioc: &'a IocContainer,
+	pub analyzer: &'a dyn QueryAnalyzer,
 }
 
 impl internal::Internal for ProcedureContext<'_, '_> {}

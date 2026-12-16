@@ -20,6 +20,8 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
 };
 
+use crate::no_analyzer::NoAnalyzer;
+
 fn run_set(
 	t: &TestEngine,
 	tx: &mut Transaction<'_>,
@@ -39,6 +41,7 @@ fn run_set(
 		catalog: &catalog,
 		routines: &services.routines,
 		ioc: t.ioc(),
+		analyzer: &NoAnalyzer,
 	};
 	let procedure = SetIdentityAttribute::new();
 	let output = procedure.execute(&mut ctx, &[])?;
@@ -65,6 +68,7 @@ fn run_remove(
 		catalog: &catalog,
 		routines: &services.routines,
 		ioc: t.ioc(),
+		analyzer: &NoAnalyzer,
 	};
 	let procedure = RemoveIdentityAttribute::new();
 	let output = procedure.execute(&mut ctx, &[])?;

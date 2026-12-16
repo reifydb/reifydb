@@ -35,7 +35,7 @@ use tracing::instrument;
 use super::{
 	guard_view_read,
 	merge::{MergeLayout, PartitionMerge},
-	source_system_columns, storage_partitioned_row,
+	scan_detail, source_system_columns, storage_partitioned_row,
 	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
 use crate::vm::volcano::query::{QueryContext, QueryNode};
@@ -288,6 +288,14 @@ impl QueryNode for ViewScanNode {
 		}
 		let row = self.ready.pop_front();
 		Ok(row)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("ViewScanNode", scan_detail(self.view.fully_qualified_name(), self.span.as_ref()))
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }
 

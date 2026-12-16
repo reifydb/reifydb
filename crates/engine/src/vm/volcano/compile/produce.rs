@@ -34,12 +34,10 @@ pub(crate) fn compile_generator(
 	rx: &mut Transaction<'_>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	match mode {
-		Mode::Run => Ok(Box::new(GeneratorNode::new(node.name, node.expressions, &context, rx)?)),
-		Mode::Type(typing) => {
-			Ok(Box::new(GeneratorNode::typed(node.name, node.expressions, &context, typing)?))
-		}
+	if let Mode::Type(typing) = mode {
+		return Ok(Box::new(GeneratorNode::typed(node.name, node.expressions, &context, typing)?));
 	}
+	Ok(Box::new(GeneratorNode::new(node.name, node.expressions, &context, rx)?))
 }
 
 pub(crate) fn compile_call(
@@ -48,10 +46,10 @@ pub(crate) fn compile_call(
 	rx: &mut Transaction<'_>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	match mode {
-		Mode::Run => Ok(Box::new(GeneratorNode::new(node.name, node.arguments, &context, rx)?)),
-		Mode::Type(typing) => Ok(Box::new(GeneratorNode::typed(node.name, node.arguments, &context, typing)?)),
+	if let Mode::Type(typing) = mode {
+		return Ok(Box::new(GeneratorNode::typed(node.name, node.arguments, &context, typing)?));
 	}
+	Ok(Box::new(GeneratorNode::new(node.name, node.arguments, &context, rx)?))
 }
 
 pub(crate) fn compile_variable(

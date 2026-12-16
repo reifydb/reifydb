@@ -218,4 +218,12 @@ impl QueryNode for NaturalJoinNode {
 		}
 		self.join_next()
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("NaturalJoinNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.left.as_ref(), self.right.as_ref()]
+	}
 }

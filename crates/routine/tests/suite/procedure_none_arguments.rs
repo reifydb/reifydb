@@ -17,6 +17,8 @@ use reifydb_value::{
 	},
 };
 
+use crate::no_analyzer::NoAnalyzer;
+
 struct ReportsNoneArguments {
 	info: RoutineInfo,
 }
@@ -73,6 +75,7 @@ fn call_with(arg: Value) -> ProcedureOutput {
 		catalog: &catalog,
 		routines: &services.routines,
 		ioc: &services.ioc,
+		analyzer: &NoAnalyzer,
 	};
 	let procedure = ReportsNoneArguments {
 		info: RoutineInfo::new("reports_none_arguments"),

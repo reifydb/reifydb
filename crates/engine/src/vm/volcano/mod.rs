@@ -17,6 +17,14 @@ impl QueryNode for NoopNode {
 	fn next<'a>(&mut self, _: &mut Transaction<'a>, _: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(None)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("NoopNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }
 
 pub mod aggregate;

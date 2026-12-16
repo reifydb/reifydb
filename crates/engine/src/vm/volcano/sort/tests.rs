@@ -53,6 +53,14 @@ impl QueryNode for RowsNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(self.rows.next())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RowsNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }
 
 fn source(data: (ValueType, Vec<Value>)) -> Box<dyn QueryNode> {

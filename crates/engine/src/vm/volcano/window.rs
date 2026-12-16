@@ -31,4 +31,12 @@ impl QueryNode for UnsupportedWindowNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Err(ValueError(Box::new(window_requires_deferred_view(self.fragment.clone()))))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UnsupportedWindowNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

@@ -105,6 +105,14 @@ impl QueryNode for NegativeZeroNode {
 		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
 		Ok(Some(Row::new(smallvec![base], SmallVec::new())))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("NegativeZeroNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }
 
 #[test]

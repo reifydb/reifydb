@@ -31,4 +31,12 @@ impl QueryNode for UnsupportedAppendNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Err(ValueError(Box::new(append_requires_deferred_view(self.fragment.clone()))))
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UnsupportedAppendNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

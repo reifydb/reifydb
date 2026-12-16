@@ -40,7 +40,7 @@ pub(crate) fn compile_filter<'a>(
 ) -> Result<Box<dyn QueryNode>, ValueError> {
 	let source = extract_resolved_source(&node.input);
 	let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
-	Ok(Box::new(FilterNode::with_source(input_node, node.conditions, source, "filter", context, rx)?))
+	Ok(Box::new(FilterNode::with_source(input_node, node.conditions, source, "filter", context, rx, mode)?))
 }
 
 pub(crate) fn compile_map<'a>(
@@ -52,13 +52,12 @@ pub(crate) fn compile_map<'a>(
 	if let Some(input) = node.input {
 		let source = extract_resolved_source(&input);
 		let input_node = compile_in(*input, rx, context.clone(), mode)?;
-		return Ok(Box::new(MapNode::new(input_node, node.map, &node.forward, source, context, rx)?));
+		return Ok(Box::new(MapNode::new(input_node, node.map, &node.forward, source, context, rx, mode)?));
 	}
-	match mode {
-		Mode::Run => Ok(Box::new(MapWithoutInputNode::new(node.map, context, rx)?)),
-		Mode::Type(_) => {
-			Ok(Box::new(MapNode::new(Box::new(NoopNode), node.map, &node.forward, None, context, rx)?))
-		}
+	if mode.runs() {
+		Ok(Box::new(MapWithoutInputNode::new(node.map, context, rx)?))
+	} else {
+		Ok(Box::new(MapNode::new(Box::new(NoopNode), node.map, &node.forward, None, context, rx, mode)?))
 	}
 }
 
@@ -71,9 +70,9 @@ pub(crate) fn compile_extend<'a>(
 	if let Some(input) = node.input {
 		let source = extract_resolved_source(&input);
 		let input_node = compile_in(*input, rx, context.clone(), mode)?;
-		Ok(Box::new(ExtendNode::new(input_node, node.extend, source, context, rx)?))
+		Ok(Box::new(ExtendNode::new(input_node, node.extend, source, context, rx, mode)?))
 	} else if let Mode::Type(_) = mode {
-		Ok(Box::new(ExtendNode::new(Box::new(NoopNode), node.extend, None, context, rx)?))
+		Ok(Box::new(ExtendNode::new(Box::new(NoopNode), node.extend, None, context, rx, mode)?))
 	} else {
 		Ok(Box::new(ExtendWithoutInputNode::new(node.extend, context, rx)?))
 	}
@@ -88,7 +87,7 @@ pub(crate) fn compile_patch<'a>(
 	let input = node.input.expect("Patch requires input");
 	let source = extract_resolved_source(&input);
 	let input_node = compile_in(*input, rx, context.clone(), mode)?;
-	Ok(Box::new(PatchNode::new(input_node, node.assignments, &node.forward, source, context, rx)?))
+	Ok(Box::new(PatchNode::new(input_node, node.assignments, &node.forward, source, context, rx, mode)?))
 }
 
 pub(crate) fn compile_aggregate(
@@ -98,7 +97,7 @@ pub(crate) fn compile_aggregate(
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
 	let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
-	Ok(Box::new(AggregateNode::new(input_node, node.by, node.map, context, rx)?))
+	Ok(Box::new(AggregateNode::new(input_node, node.by, node.map, context, rx, mode)?))
 }
 
 pub(crate) fn compile_distinct(
@@ -118,7 +117,7 @@ pub(crate) fn compile_gate(
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
 	let input_node = compile_in(*node.input, rx, context.clone(), mode)?;
-	Ok(Box::new(FilterNode::new(input_node, node.conditions, "gate", context, rx)?))
+	Ok(Box::new(FilterNode::new(input_node, node.conditions, "gate", context, rx, mode)?))
 }
 
 pub(crate) fn compile_sort(

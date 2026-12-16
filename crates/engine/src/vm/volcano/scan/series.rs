@@ -32,7 +32,7 @@ use tracing::instrument;
 
 use super::{
 	merge::{MergeLayout, PartitionMerge},
-	source_system_columns,
+	scan_detail, source_system_columns,
 	stored::{Fetched, ScanEntry, StoredRead, StoredRows, stored_entries, system_entries, system_stamps},
 };
 use crate::vm::volcano::query::{QueryContext, QueryNode};
@@ -287,6 +287,14 @@ impl QueryNode for SeriesScanNode {
 		let keyed = self.next_keyed(rx)?;
 		let row = keyed.map(drop_key);
 		Ok(row)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("SeriesScanNode", scan_detail(self.series.fully_qualified_name(), self.span.as_ref()))
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
 	}
 }
 

@@ -23,6 +23,7 @@ use tracing::instrument;
 use crate::vm::{
 	exec::call::return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
 	volcano::{
+		compile::{Mode, built},
 		query::{QueryContext, QueryNode, eval_context_from_query},
 		udf::{
 			bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
@@ -79,6 +80,7 @@ impl UdfEvalNode {
 		expressions: &[Expression],
 		context: &Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<(Box<dyn QueryNode>, Vec<Expression>, Vec<String>), ValueError> {
 		let (rewritten, udf_calls) = extract_calls(expressions, context);
 		if udf_calls.is_empty() {
@@ -88,7 +90,7 @@ impl UdfEvalNode {
 		let context = context.clone();
 		let (node, spliced) = UdfEvalNode::new(input, udf_calls, context, rx)?;
 		let rewritten = splice_expressions(&rewritten, &spliced);
-		Ok((node, rewritten, names))
+		Ok((built(node, mode, false), rewritten, names))
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::call")]
@@ -251,6 +253,14 @@ impl QueryNode for UdfEvalNode {
 		let extended = overlay_row(values);
 		let extended = Some(extended);
 		Ok(extended)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("UdfEvalNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
 	}
 }
 

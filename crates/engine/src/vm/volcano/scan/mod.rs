@@ -21,7 +21,10 @@ use reifydb_core::{
 };
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_transaction::{error::TransactionError, transaction::Transaction};
-use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
+use reifydb_value::{
+	error::ValueError,
+	value::{partition::PartitionSpan, system_columns::SystemColumn},
+};
 
 use crate::vm::services::Services;
 
@@ -48,6 +51,13 @@ pub(crate) mod stored;
 pub mod table;
 pub mod view;
 pub mod vtable;
+
+pub(crate) fn scan_detail(name: String, span: Option<&PartitionSpan>) -> String {
+	match span {
+		Some(span) => format!("{name} span={span:?}"),
+		None => name,
+	}
+}
 
 pub(crate) fn source_system_columns(
 	partitioned: bool,

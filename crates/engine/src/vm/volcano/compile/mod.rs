@@ -20,9 +20,12 @@ use tracing::instrument;
 
 use crate::{
 	error::EngineError,
-	vm::volcano::{
-		compile::source::extract_source_name_from_query,
-		query::{QueryContext, QueryNode},
+	vm::{
+		analyze::{Analyzed, Recorder},
+		volcano::{
+			compile::source::extract_source_name_from_query,
+			query::{QueryContext, QueryNode},
+		},
 	},
 };
 
@@ -39,6 +42,29 @@ pub(crate) fn compile<'a>(
 pub(crate) enum Mode<'u> {
 	Run,
 	Type(&'u Typing<'u>),
+	Analyze(&'u Recorder),
+}
+
+impl Mode<'_> {
+	pub(crate) fn runs(&self) -> bool {
+		!matches!(self, Mode::Type(_))
+	}
+}
+
+pub(crate) fn compile_analyzed<'a>(
+	plan: RqlQueryPlan,
+	rx: &mut Transaction<'a>,
+	context: Arc<QueryContext>,
+	recorder: &Recorder,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile_in(plan, rx, context, Mode::Analyze(recorder))
+}
+
+pub(crate) fn built(node: Box<dyn QueryNode>, mode: Mode<'_>, scan: bool) -> Box<dyn QueryNode> {
+	match mode {
+		Mode::Analyze(recorder) if node.analyzed().is_none() => Box::new(Analyzed::new(node, recorder, scan)),
+		Mode::Run | Mode::Type(_) | Mode::Analyze(_) => node,
+	}
 }
 
 pub(crate) struct Typing<'u> {
@@ -71,6 +97,36 @@ pub(crate) fn plan_layout<'a>(
 }
 
 fn compile_in<'a>(
+	plan: RqlQueryPlan,
+	rx: &mut Transaction<'a>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let scan = reads_a_source(&plan);
+	let node = compile_plan(plan, rx, context, mode)?;
+	Ok(built(node, mode, scan))
+}
+
+fn reads_a_source(plan: &RqlQueryPlan) -> bool {
+	matches!(
+		plan,
+		RqlQueryPlan::TableScan(_)
+			| RqlQueryPlan::ViewScan(_)
+			| RqlQueryPlan::RingBufferScan(_)
+			| RqlQueryPlan::QueueScan(_)
+			| RqlQueryPlan::DictionaryScan(_)
+			| RqlQueryPlan::SeriesScan(_)
+			| RqlQueryPlan::IndexScan(_)
+			| RqlQueryPlan::RowPointLookup(_)
+			| RqlQueryPlan::RowListLookup(_)
+			| RqlQueryPlan::RowRangeScan(_)
+			| RqlQueryPlan::PartitionParameterScan(_)
+			| RqlQueryPlan::SeriesParameterScan(_)
+			| RqlQueryPlan::RowParameterLookup(_)
+	)
+}
+
+fn compile_plan<'a>(
 	plan: RqlQueryPlan,
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,

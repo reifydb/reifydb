@@ -24,6 +24,7 @@ use reifydb_value::{
 #[cfg(not(reifydb_single_threaded))]
 use crate::vm::exec::call::frame_variable;
 use crate::vm::{
+	analyze::analyzer::Analyzer,
 	callable::{CallSite, enforce_call_policy, number_rows, procedure_rows},
 	exec::call::{
 		CallContext, collect_call_result, parameter_variable, return_column::unknown_procedure_error,
@@ -108,6 +109,7 @@ impl<'a> Vm<'a> {
 			.into());
 		};
 		let params = Params::Ordinal(Arc::new(call.args));
+		let analyzer = Analyzer::new(&context.services);
 		let mut procedure_context = RoutineProcedureContext {
 			fragment: call.name.clone(),
 			identity: self.identity,
@@ -118,6 +120,7 @@ impl<'a> Vm<'a> {
 			catalog: &context.services.catalog,
 			routines: &context.services.routines,
 			ioc: &context.services.ioc,
+			analyzer: &analyzer,
 		};
 		let attach_metadata = routine.attaches_row_metadata();
 		let output = routine

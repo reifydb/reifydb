@@ -45,4 +45,12 @@ impl QueryNode for TakeNode {
 		}
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("TakeNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }

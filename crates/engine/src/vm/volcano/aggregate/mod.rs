@@ -38,6 +38,7 @@ use crate::vm::volcano::{
 		bind::{BoundSlot, GroupKey, Output, ParsedAggregate, SlotRead, bind_aggregate},
 		parse::parse_keys_and_aggregates,
 	},
+	compile::Mode,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	udf::UdfEvalNode,
 };
@@ -190,10 +191,11 @@ impl AggregateNode {
 		map: Vec<Expression>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
+		mode: Mode<'_>,
 	) -> Result<Self, ValueError> {
 		let (keys, projections, slots, inputs) =
 			parse_keys_and_aggregates(&by, &map, &context.services.routines, &context)?;
-		let (input, inputs, _) = UdfEvalNode::wrap_if_needed(input, &inputs, &context, rx)?;
+		let (input, inputs, _) = UdfEvalNode::wrap_if_needed(input, &inputs, &context, rx, mode)?;
 		let parsed = ParsedAggregate {
 			keys,
 			projections,
@@ -328,6 +330,14 @@ impl QueryNode for AggregateNode {
 		}
 		let row = self.take_row();
 		Ok(row)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("AggregateNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
 	}
 }
 

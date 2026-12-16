@@ -90,4 +90,12 @@ impl QueryNode for RemoteFetchNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(self.rows.pop_front())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("RemoteFetchNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

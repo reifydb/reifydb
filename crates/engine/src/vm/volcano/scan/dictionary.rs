@@ -157,6 +157,14 @@ impl QueryNode for DictionaryScanNode {
 		let row = self.ready.pop_front();
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("DictionaryScanNode", self.dictionary.fully_qualified_name())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }
 
 fn typed_value(id: DictionaryEntryId, id_type: &ValueType) -> Result<Value, ValueError> {

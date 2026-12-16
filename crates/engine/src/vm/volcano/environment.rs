@@ -38,4 +38,12 @@ impl QueryNode for EnvironmentNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(self.rows.next())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("EnvironmentNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

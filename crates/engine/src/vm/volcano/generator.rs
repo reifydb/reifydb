@@ -252,4 +252,12 @@ impl QueryNode for GeneratorNode {
 	fn next<'a>(&mut self, _txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Ok(self.rows.next())
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("GeneratorNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

@@ -186,4 +186,12 @@ impl QueryNode for DistinctNode {
 		let distinct = Some(row);
 		Ok(distinct)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("DistinctNode", String::new())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		vec![self.input.as_ref()]
+	}
 }

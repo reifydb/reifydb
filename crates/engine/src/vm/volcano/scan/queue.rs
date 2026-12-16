@@ -169,4 +169,12 @@ impl QueryNode for QueueScan {
 		let row = self.ready.pop_front();
 		Ok(row)
 	}
+
+	fn describe(&self) -> (&'static str, String) {
+		("QueueScan", self.queue.fully_qualified_name())
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		Vec::new()
+	}
 }

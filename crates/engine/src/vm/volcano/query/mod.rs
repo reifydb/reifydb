@@ -22,7 +22,7 @@ use reifydb_value::{
 	byte_size::ByteSize, error, error::ValueError, params::Params, reifydb_assertions, value::identity::IdentityId,
 };
 
-use crate::vm::services::Services;
+use crate::vm::{analyze::NodeStats, services::Services};
 
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
 	let limit = services.catalog.get_config_uint64(ConfigKey::QueryBytes);
@@ -48,6 +48,14 @@ pub trait QueryNode: Send + Sync {
 	fn layout(&self) -> &RowLayout;
 
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError>;
+
+	fn describe(&self) -> (&'static str, String);
+
+	fn children(&self) -> Vec<&dyn QueryNode>;
+
+	fn analyzed(&self) -> Option<&NodeStats> {
+		None
+	}
 }
 
 #[derive(Clone)]
@@ -80,6 +88,18 @@ impl QueryNode for Box<dyn QueryNode> {
 			}
 		}
 		Ok(result)
+	}
+
+	fn describe(&self) -> (&'static str, String) {
+		(**self).describe()
+	}
+
+	fn children(&self) -> Vec<&dyn QueryNode> {
+		(**self).children()
+	}
+
+	fn analyzed(&self) -> Option<&NodeStats> {
+		(**self).analyzed()
 	}
 }
 
