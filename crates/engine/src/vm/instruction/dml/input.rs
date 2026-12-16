@@ -12,6 +12,8 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 
+#[cfg(test)]
+use crate::vm::volcano::query::pending::pausing;
 use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
 
 pub(crate) struct DmlInput {
@@ -23,7 +25,7 @@ pub(crate) struct DmlInput {
 impl DmlInput {
 	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
 		#[cfg(test)]
-		let node = crate::vm::volcano::query::pending::pausing(node);
+		let node = pausing(node);
 		Self {
 			node,
 			ctx,

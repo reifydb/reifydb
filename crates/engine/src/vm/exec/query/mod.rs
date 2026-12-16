@@ -20,6 +20,8 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, system_columns::SystemColumn},
 };
 
+#[cfg(test)]
+use crate::vm::volcano::query::pending::pausing;
 use crate::vm::{
 	services::Services,
 	vm::{
@@ -106,7 +108,7 @@ pub(crate) struct QueryInput {
 impl QueryInput {
 	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
 		#[cfg(test)]
-		let node = crate::vm::volcano::query::pending::pausing(node);
+		let node = pausing(node);
 		Self {
 			node,
 			ctx,

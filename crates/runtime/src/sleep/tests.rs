@@ -6,7 +6,11 @@ use std::{
 	time::Duration,
 };
 
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
+use super::SchedulerSleeper;
 use super::{ClockSleeper, Sleep, Sleeper};
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
+use crate::actor::system::ActorSystem;
 use crate::context::clock::{Clock, MockClock};
 
 fn poll(sleep: &mut Sleep) -> Poll<()> {
@@ -31,7 +35,6 @@ fn a_clock_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the_dea
 #[test]
 fn a_scheduler_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the_deadline() {
 	// A scheduler sleep that fired on real time would make mock-clock tests depend on wall time.
-	use crate::{actor::system::ActorSystem, sleep::SchedulerSleeper};
 	let mock = MockClock::from_millis(1000);
 	let system = ActorSystem::testing(Clock::Mock(mock.clone()));
 	let mut sleep = SchedulerSleeper::new(&system).sleep(Duration::from_millis(50));

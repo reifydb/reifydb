@@ -19,6 +19,10 @@ use std::{
 	task::Waker,
 };
 
+#[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
+use crate::actor::timers::wasi::schedule_once;
+#[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
+use crate::actor::timers::wasm::schedule_once;
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
 use crate::actor::{system::ActorSystem, timers::scheduler::SchedulerHandle};
 use crate::context::clock::{Clock, Instant};
@@ -104,7 +108,7 @@ impl Sleeper for TimerSleeper {
 	fn sleep(&self, duration: Duration) -> Sleep {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = wakeup.clone();
-		crate::actor::timers::wasm::schedule_once(duration, move || fire.fire());
+		schedule_once(duration, move || fire.fire());
 		Box::pin(TimerSleep(wakeup))
 	}
 }
@@ -114,7 +118,7 @@ impl Sleeper for TimerSleeper {
 	fn sleep(&self, duration: Duration) -> Sleep {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = wakeup.clone();
-		crate::actor::timers::wasi::schedule_once(duration, move || fire.fire());
+		schedule_once(duration, move || fire.fire());
 		Box::pin(TimerSleep(wakeup))
 	}
 }

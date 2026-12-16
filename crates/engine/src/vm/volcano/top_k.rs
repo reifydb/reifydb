@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, collections::BinaryHeap, vec::IntoIter};
+use std::{cmp::Ordering, collections::BinaryHeap, mem, vec::IntoIter};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -125,7 +125,7 @@ impl TopKNode {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		Ok(Ok(std::mem::take(&mut self.ranked).into_sorted_vec()))
+		Ok(Ok(mem::take(&mut self.ranked).into_sorted_vec()))
 	}
 }
 

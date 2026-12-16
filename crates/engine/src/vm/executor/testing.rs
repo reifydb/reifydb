@@ -11,6 +11,8 @@ use reifydb_transaction::transaction::{TestTransaction, Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
 use tracing::instrument;
 
+#[cfg(not(reifydb_single_threaded))]
+use super::forwarded_result;
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
@@ -87,7 +89,7 @@ impl Executor {
 			rql,
 			params.clone(),
 		) {
-			return super::forwarded_result(frames);
+			return forwarded_result(frames);
 		}
 		error_result(err, ExecutionMetrics::default())
 	}

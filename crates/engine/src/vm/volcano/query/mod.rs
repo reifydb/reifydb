@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
@@ -117,7 +117,7 @@ impl Drain {
 	}
 
 	pub(crate) fn take(&mut self) -> Vec<Row> {
-		std::mem::take(&mut self.rows)
+		mem::take(&mut self.rows)
 	}
 }
 
