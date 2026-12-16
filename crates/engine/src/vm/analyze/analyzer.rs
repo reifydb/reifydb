@@ -30,6 +30,7 @@ use super::{
 	report::{ReportRow, report},
 };
 use crate::vm::{
+	executor::symbols::{populate_identity, populate_symbols},
 	services::Services,
 	volcano::{
 		compile::compile_analyzed,
@@ -54,14 +55,18 @@ impl<'s> Analyzer<'s> {
 		&self,
 		tx: &mut Transaction<'_>,
 		plan: QueryPlan,
+		params: Params,
 		recorder: &Recorder,
 	) -> Result<Vec<ReportRow>, ValueError> {
+		let mut symbols = SymbolTable::new();
+		populate_symbols(&mut symbols, &params)?;
+		populate_identity(&mut symbols, &self.services.catalog, tx)?;
 		let context = Arc::new(QueryContext {
 			services: self.services.clone(),
 			source: None,
 			batch_size: self.services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
-			params: Params::default(),
-			symbols: SymbolTable::new(),
+			params,
+			symbols,
 			identity: tx.identity(),
 			memory: query_budget(self.services),
 			statement: tx.context().statement,
@@ -75,8 +80,13 @@ impl<'s> Analyzer<'s> {
 }
 
 impl QueryAnalyzer for Analyzer<'_> {
-	fn analyze(&self, tx: &mut Transaction<'_>, rql: &str) -> Result<ProcedureOutput, RoutineError> {
-		self.analyze_counted(tx, rql, Counters::new())
+	fn analyze(
+		&self,
+		tx: &mut Transaction<'_>,
+		rql: &str,
+		params: Params,
+	) -> Result<ProcedureOutput, RoutineError> {
+		self.analyze_counted(tx, rql, params, Counters::new())
 	}
 }
 
@@ -85,12 +95,13 @@ impl Analyzer<'_> {
 		&self,
 		tx: &mut Transaction<'_>,
 		rql: &str,
+		params: Params,
 		counters: Counters,
 	) -> Result<ProcedureOutput, RoutineError> {
 		let compiled = self.services.compiler.compile_with_policy(tx, rql, inject_from_policies)?;
 		let plan = plan_of(compiled)?;
 		tx.attach_counters(counters.clone());
-		let analyzed = self.run(tx, plan, &Recorder::new(counters));
+		let analyzed = self.run(tx, plan, params, &Recorder::new(counters));
 		tx.detach_counters();
 		Ok(ProcedureOutput {
 			columns: explain_analyze_columns(),

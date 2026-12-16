@@ -2,12 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
+use reifydb_value::{
+	params::Params,
+	value::value_type::{ValueType, type_spec::TypeSpec},
+};
 
 use crate::{error::RoutineError, output::ProcedureOutput};
 
 pub trait QueryAnalyzer: Send + Sync {
-	fn analyze(&self, tx: &mut Transaction<'_>, rql: &str) -> Result<ProcedureOutput, RoutineError>;
+	fn analyze(&self, tx: &mut Transaction<'_>, rql: &str, params: Params)
+	-> Result<ProcedureOutput, RoutineError>;
 }
 
 pub fn explain_analyze_columns() -> Vec<(String, TypeSpec)> {

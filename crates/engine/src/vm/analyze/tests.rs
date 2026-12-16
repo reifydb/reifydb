@@ -262,7 +262,7 @@ fn an_analyze_reports_every_node_of_the_plan() {
 	let mut admin = create_test_admin_transaction();
 	let mut rx = Transaction::Admin(&mut admin);
 	let output = Analyzer::new(&services)
-		.analyze_counted(&mut rx, "from [{a: 1}, {a: 2}] filter { a == 2 }", Counters::new())
+		.analyze_counted(&mut rx, "from [{a: 1}, {a: 2}] filter { a == 2 }", Params::None, Counters::new())
 		.expect("the query is analyzed");
 
 	let kinds: Vec<_> = output.rows.iter().map(|row| row.value(overlay(3))).collect();
@@ -277,8 +277,12 @@ fn a_failed_analyze_leaves_no_counters_attached() {
 	let mut admin = create_test_admin_transaction();
 	let mut rx = Transaction::Admin(&mut admin);
 	let counters = Counters::new();
-	let failed =
-		Analyzer::new(&services).analyze_counted(&mut rx, "from [{a: 1}] assert { a == 2 }", counters.clone());
+	let failed = Analyzer::new(&services).analyze_counted(
+		&mut rx,
+		"from [{a: 1}] assert { a == 2 }",
+		Params::None,
+		counters.clone(),
+	);
 	assert!(failed.is_err(), "the assert fails while the query runs");
 
 	let after_run = counters.snapshot().keys_read();
