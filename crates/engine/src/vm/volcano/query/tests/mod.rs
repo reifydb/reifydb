@@ -2,6 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod pending;
+#[cfg(feature = "column")]
+pub(crate) mod pool;
 
 #[cfg(reifydb_assertions)]
 use reifydb_codec::row::layout::{LayoutColumn, RowLayout};

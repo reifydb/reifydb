@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod pool;
+
 use std::{
 	future::Future,
 	pin::pin,
@@ -348,13 +350,12 @@ fn a_sealed_scan_through_the_sync_driver_pauses_once_per_window_and_matches_the_
 }
 
 #[test]
-fn a_sealed_scan_through_the_async_session_reads_on_the_polling_thread_and_matches_the_inline_rows() {
+fn a_sealed_scan_through_the_async_session_serves_every_window_and_matches_the_inline_rows() {
 	// An async driver that yielded without serving the requests would spin forever or lose the window.
 	let (engine, _) = batched();
 	let want = inline(&engine);
-	let (result, pending) = block_on(AsyncSession::trusted(engine, IdentityId::root()).query(SCAN, Params::None));
+	let (result, _) = block_on(AsyncSession::trusted(engine, IdentityId::root()).query(SCAN, Params::None));
 	assert_eq!(user_rows(&result), want, "the async session lost, repeated or reordered rows");
-	assert_eq!(pending, windows(), "each window must cost exactly one yield of the async session");
 }
 
 #[test]

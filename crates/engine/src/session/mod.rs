@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(feature = "column")]
+mod reads;
+
 use std::{
 	collections::HashMap,
 	future::Future,
@@ -24,6 +27,8 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
+#[cfg(feature = "column")]
+use crate::session::reads::PoolReads;
 use crate::{
 	engine::{
 		StandardEngine,
@@ -178,7 +183,7 @@ impl AsyncSession {
 	#[instrument(name = "async_session::query", level = "debug", skip(self, params), fields(rql = %rql))]
 	pub async fn query(&self, rql: &str, params: impl Into<Params>) -> ExecutionResult {
 		let run = self.engine.begin_query_run(self.identity, rql, params.into());
-		run_async(run).await
+		run_async(&self.engine, run).await
 	}
 
 	#[instrument(name = "async_session::command", level = "debug", skip(self, params), fields(rql = %rql))]
@@ -199,7 +204,7 @@ async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut()
 	let strategy = RetryStrategy::default();
 	let mut attempt = 0;
 	loop {
-		let result = run_async(begin()).await;
+		let result = run_async(engine, begin()).await;
 		if !result.error.as_ref().is_some_and(|error| strategy.is_retryable(error)) {
 			return result;
 		}
@@ -214,16 +219,30 @@ async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut()
 	}
 }
 
-async fn run_async(mut run: QueryRun) -> ExecutionResult {
+async fn run_async(engine: &StandardEngine, mut run: QueryRun) -> ExecutionResult {
 	loop {
 		match run.step() {
-			Step::Wait(_) => {
-				run.read_requests();
-				YieldOnce::default().await
-			}
+			Step::Wait(_) => serve(engine, &mut run).await,
 			Step::Done(result) => return result,
 		}
 	}
+}
+
+#[cfg(feature = "column")]
+async fn serve(engine: &StandardEngine, run: &mut QueryRun) {
+	let requests = run.requests();
+	if requests.is_empty() {
+		return YieldOnce::default().await;
+	}
+	let reads = PoolReads::spawn(&engine.spawner().pools(), requests);
+	for (id, read) in reads.await {
+		run.complete(id, read);
+	}
+}
+
+#[cfg(not(feature = "column"))]
+async fn serve(_engine: &StandardEngine, _run: &mut QueryRun) {
+	YieldOnce::default().await
 }
 
 #[derive(Default)]
