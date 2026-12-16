@@ -57,23 +57,23 @@ impl RowTtl {
 		}
 	}
 
-	pub(crate) fn arm_key(&self, partition: Option<Partition>) -> GroupStateKey {
+	pub(crate) fn arm_key(&self, partition: &Option<Partition>) -> GroupStateKey {
 		match partition {
 			Some(partition) => typed_key::<PartitionedRowTtlArm>(
 				GroupId::ROOT,
 				&PartitionedRowTtlArmKey {
-					partition: Asc(partition),
+					partition: Asc(partition.clone()),
 				},
 			),
 			None => typed_key::<RowTtlArm>(GroupId::ROOT, &RowTtlArmKey {}),
 		}
 	}
 
-	pub(crate) fn timer_key(&self, partition: Option<Partition>) -> EncodedKey {
+	pub(crate) fn timer_key(&self, partition: &Option<Partition>) -> EncodedKey {
 		match partition {
 			Some(partition) => EncodedKey::new(
 				PartitionedRowTtlArmKey {
-					partition: Asc(partition),
+					partition: Asc(partition.clone()),
 				}
 				.to_suffix_bytes(),
 			),

@@ -299,7 +299,7 @@ fn a_row_updated_after_its_number_was_given_up_still_expires() {
 	let timer = |due| Timer {
 		due: DateTime::from_nanos(due),
 		kind: TimerKind::RowTtl,
-		key: ttl.timer_key(None),
+		key: ttl.timer_key(&None),
 	};
 	let (first, second) = (timer(T0 + HOUR), timer(later + HOUR));
 	let mut sink = SinkTableViewOperator::new(test_sink().with_input_layout(Some(input_layout())), ttl);

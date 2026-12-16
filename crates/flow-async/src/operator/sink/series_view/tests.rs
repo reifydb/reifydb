@@ -247,7 +247,7 @@ fn a_series_view_partition_whose_last_row_expires_loses_its_registry_row_until_i
 	let timer = Timer {
 		due: DateTime::from_nanos(HOUR_NANOS),
 		kind: TimerKind::RowTtl,
-		key: sink.row_ttl.as_ref().unwrap().timer_key(Some(partition)),
+		key: sink.row_ttl.as_ref().unwrap().timer_key(&Some(partition)),
 	};
 	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
 

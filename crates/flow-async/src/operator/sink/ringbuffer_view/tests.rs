@@ -269,7 +269,7 @@ fn fire(
 	let mut txn = deferred_txn(engine);
 	let key = op.row_ttl.as_ref().map_or_else(
 		|| EncodedKey::new(Vec::new()),
-		|row_ttl| row_ttl.timer_key(partition_of_values(partition_values)),
+		|row_ttl| row_ttl.timer_key(&partition_of_values(partition_values)),
 	);
 	let out = op
 		.on_timer(
@@ -421,7 +421,7 @@ fn ttl_expiry_forgets_state_but_never_announces_downstream() {
 	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.row_ttl.as_ref().unwrap().timer_key(partition_of_values(&base("us")));
+	let key = op.row_ttl.as_ref().unwrap().timer_key(&partition_of_values(&base("us")));
 	let out = op
 		.on_timer(
 			&mut txn,
@@ -575,7 +575,7 @@ fn a_ring_view_write_makes_exactly_the_reads_it_has_always_made() {
 		counted(&engine, &mut op, Diff::insert(columns_at(partitioned, &rows, 1, T0)))
 	};
 	assert_eq!(fresh(false), counts(1, 3, 0));
-	assert_eq!(eviction_counts(false, 1), counts(0, 4, 1));
+	assert_eq!(eviction_counts(false, 1), counts(0, 3, 1));
 	assert_eq!(update_counts(false, 1), counts(1, 1, 0));
 }
 
@@ -661,7 +661,7 @@ fn expiry_counts(partitioned: bool, expired: usize) -> StorageCounts {
 	} else {
 		Vec::new()
 	};
-	let key = op.row_ttl.as_ref().unwrap().timer_key(partition_of_values(&partition));
+	let key = op.row_ttl.as_ref().unwrap().timer_key(&partition_of_values(&partition));
 	op.on_timer(
 		&mut txn,
 		Timer {
@@ -941,7 +941,7 @@ fn row_removes_of_a_ttl_expiry(ttl_eviction: EvictionVisibility) -> Vec<PendingW
 	insert_at(&engine, &mut op, false, &[("us", 1), ("us", 2)], 1, T0);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.row_ttl.as_ref().unwrap().timer_key(None);
+	let key = op.row_ttl.as_ref().unwrap().timer_key(&None);
 	op.on_timer(
 		&mut txn,
 		Timer {

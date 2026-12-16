@@ -44,6 +44,7 @@ pub struct RowTtl {
 	ttl: Duration,
 	eviction: EvictionVisibility,
 	partitioned: bool,
+	armed: HashMap<Option<Partition>, Option<DateTime>>,
 }
 
 pub struct TimerOutcome {
@@ -79,10 +80,11 @@ impl RowTtl {
 			ttl,
 			eviction,
 			partitioned,
+			armed: HashMap::new(),
 		}
 	}
 
-	pub fn track(&self, txn: &mut DeferredTransaction, writes: RowWrites) -> Result<(), ValueError> {
+	pub fn track(&mut self, txn: &mut DeferredTransaction, writes: RowWrites) -> Result<(), ValueError> {
 		if writes.is_empty() {
 			return Ok(());
 		}
@@ -122,7 +124,7 @@ impl RowTtl {
 		self.eviction
 	}
 
-	pub fn on_timer(&self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<TimerOutcome, ValueError> {
+	pub fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<TimerOutcome, ValueError> {
 		let Some(cut) = self.due_cut(txn, timer)? else {
 			return Ok(TimerOutcome {
 				output: None,
@@ -150,7 +152,7 @@ impl RowTtl {
 		})
 	}
 
-	pub fn due_cut(&self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<Option<DueCut>, ValueError> {
+	pub fn due_cut(&mut self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<Option<DueCut>, ValueError> {
 		if timer.kind != TimerKind::RowTtl {
 			return Ok(None);
 		}

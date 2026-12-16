@@ -113,7 +113,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 		}
 
 		self.save_ring(txn, &ring)?;
-		if let Some(row_ttl) = &self.row_ttl {
+		if let Some(row_ttl) = &mut self.row_ttl {
 			row_ttl.track(txn, writes)?;
 		}
 
@@ -125,7 +125,7 @@ impl DurableSink for SinkRingBufferViewOperator {
 		txn: &mut DeferredTransaction,
 		timer: Timer,
 	) -> Result<Option<OperatorOutput>, ValueError> {
-		let Some(row_ttl) = &self.row_ttl else {
+		let Some(row_ttl) = &mut self.row_ttl else {
 			return Ok(None);
 		};
 		let Some(cut) = row_ttl.due_cut(txn, &timer)? else {

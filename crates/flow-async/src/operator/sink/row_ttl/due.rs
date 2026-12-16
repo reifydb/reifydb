@@ -31,15 +31,20 @@ use crate::{
 
 impl RowTtl {
 	pub(crate) fn armed_due(
-		&self,
+		&mut self,
 		txn: &mut DeferredTransaction,
 		partition: Option<Partition>,
 	) -> Result<Option<DateTime>, ValueError> {
-		let arm_key = self.arm_key(partition);
-		match txn.state_get(self.operator, slice::from_ref(&arm_key))?.pop().flatten() {
-			Some(row) => Ok(Some(DateTime::from_nanos(decode_state::<i64>(&row, "RowTtlArm")?))),
-			None => Ok(None),
+		if let Some(armed) = self.armed.get(&partition) {
+			return Ok(*armed);
 		}
+		let arm_key = self.arm_key(&partition);
+		let armed = match txn.state_get(self.operator, slice::from_ref(&arm_key))?.pop().flatten() {
+			Some(row) => Some(DateTime::from_nanos(decode_state::<i64>(&row, "RowTtlArm")?)),
+			None => None,
+		};
+		self.armed.insert(partition, armed);
+		Ok(armed)
 	}
 
 	pub(crate) fn earliest_from(
@@ -83,7 +88,7 @@ impl RowTtl {
 	}
 
 	pub(crate) fn arm(
-		&self,
+		&mut self,
 		txn: &mut DeferredTransaction,
 		partition: Option<Partition>,
 		armed: Option<DateTime>,
@@ -92,8 +97,8 @@ impl RowTtl {
 		if armed == earliest {
 			return Ok(());
 		}
-		let arm_key = self.arm_key(partition.clone());
-		let key = self.timer_key(partition);
+		let arm_key = self.arm_key(&partition);
+		let key = self.timer_key(&partition);
 		if let Some(at) = armed {
 			txn.disarm_timer(
 				self.operator,
@@ -121,6 +126,7 @@ impl RowTtl {
 			}
 			None => txn.state_remove(self.operator, &[arm_key])?,
 		}
+		self.armed.insert(partition, earliest);
 		Ok(())
 	}
 

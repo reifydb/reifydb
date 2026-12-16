@@ -230,7 +230,7 @@ impl DurableSink for SinkSeriesViewOperator {
 				} => self.apply_series_view_remove(txn, view, &layout, pre)?,
 			}
 		}
-		if let Some(row_ttl) = &self.row_ttl {
+		if let Some(row_ttl) = &mut self.row_ttl {
 			row_ttl.track(txn, writes)?;
 		}
 
@@ -242,7 +242,7 @@ impl DurableSink for SinkSeriesViewOperator {
 		txn: &mut DeferredTransaction,
 		timer: Timer,
 	) -> Result<Option<OperatorOutput>, ValueError> {
-		let Some(row_ttl) = &self.row_ttl else {
+		let Some(row_ttl) = &mut self.row_ttl else {
 			return Ok(None);
 		};
 		let outcome = row_ttl.on_timer(txn, &timer)?;
