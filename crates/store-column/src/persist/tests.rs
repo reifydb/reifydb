@@ -38,7 +38,7 @@ fn chunks(
 	for value in values {
 		writer.append_value(value).unwrap();
 	}
-	ColumnChunks::single(ty, nullable, field_type, writer.finish())
+	ColumnChunks::new(ty, nullable, field_type, vec![writer.finish()])
 }
 
 fn plain(ty: ValueType, values: impl IntoIterator<Item = Value>) -> ColumnChunks {
@@ -442,7 +442,7 @@ fn chunk_stats_skip_none_and_leave_all_none_and_unordered_chunks_without_a_range
 fn a_nan_cell_is_left_out_of_the_chunk_range() {
 	// A NaN reads back as none, so a range that counted it would not match what the scan sees.
 	let array = PrimitiveArray::from_iter(vec![1.5f64, f64::NAN, -4.0]).into_array();
-	let column = ColumnChunks::single(ValueType::Float64, false, FieldType::from(ValueType::Float64), array);
+	let column = ColumnChunks::new(ValueType::Float64, false, FieldType::from(ValueType::Float64), vec![array]);
 	let handle =
 		handle_of(&BlockData::new(Arc::new(vec![("x".to_string(), ValueType::Float64, false)]), vec![column]));
 	let range = handle.find_chunk_stats("x").unwrap()[0].range.cloned().expect("finite cells give a range");

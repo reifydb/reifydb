@@ -166,9 +166,7 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 		(ValueType::Uint128, Value::Uint16(v)) => Value::Uint128(*v as u128),
 		(ValueType::Uint128, Value::Uint32(v)) => Value::Uint128(*v as u128),
 		(ValueType::Uint128, Value::Uint64(v)) => Value::Uint128(*v as u128),
-		(ValueType::Float64, Value::Decimal(v)) => {
-			unscaled_to_f64(v.unscaled(), 10f64.powi(i32::from(v.scale()))).into_value()
-		}
+		(ValueType::Float64, Value::Decimal(v)) => unscaled::to_f64(v.unscaled(), v.scale()).into_value(),
 		(ValueType::Utf8, Value::Enum(v, _)) => Value::Utf8(v.variant.clone()),
 		(
 			ValueType::Decimal {
@@ -260,22 +258,8 @@ fn float32_to_f64(value: f32) -> f64 {
 	OrderedF64::canonical(value as f64)
 }
 
-fn unscaled_to_f64(unscaled: I256, divisor: f64) -> f64 {
-	i256_to_f64(unscaled) / divisor
-}
-
 fn rescale128(unscaled: i128, factor: i128) -> i128 {
 	unscaled.wrapping_mul(factor)
-}
-
-fn i256_to_f64(value: I256) -> f64 {
-	match i128::try_from(value).ok() {
-		Some(narrow) => narrow as f64,
-		None => {
-			let (high, low) = value.into_words();
-			high as f64 * 2f64.powi(128) + low as u128 as f64
-		}
-	}
 }
 
 fn upscale_or_beyond(value: I256, by: u8) -> I256 {

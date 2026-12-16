@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_value::{
@@ -11,6 +11,8 @@ use reifydb_value::{
 };
 use serde::{Deserialize, Serialize};
 use vortex_array::ArrayRef;
+
+pub const CHUNK_ROWS: usize = 8_192;
 
 #[derive(Clone)]
 pub struct ColumnChunks {
@@ -27,15 +29,6 @@ impl ColumnChunks {
 			nullable,
 			field_type,
 			chunks,
-		}
-	}
-
-	pub fn single(ty: ValueType, nullable: bool, field_type: FieldType, array: ArrayRef) -> Self {
-		Self {
-			ty,
-			nullable,
-			field_type,
-			chunks: vec![array],
 		}
 	}
 
@@ -71,6 +64,10 @@ impl ColumnChunks {
 		}
 		out
 	}
+}
+
+pub fn chunk_ranges(rows: usize) -> Vec<Range<usize>> {
+	(0..rows.max(1)).step_by(CHUNK_ROWS).map(|start| start..(start + CHUNK_ROWS).min(rows)).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

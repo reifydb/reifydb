@@ -14,7 +14,11 @@ use vortex_btrblocks::schemes::{float::PcoScheme as FloatPcoScheme, integer::Pco
 use vortex_btrblocks::{BtrBlocksCompressor, BtrBlocksCompressorBuilder};
 use vortex_session::VortexSession;
 
-use crate::{block::ColumnChunks, error::vortex, native::nullable};
+use crate::{
+	block::{ColumnChunks, chunk_ranges},
+	error::vortex,
+	native::nullable,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressionProfile {
@@ -58,16 +62,28 @@ impl Compressor {
 		field_type: FieldType,
 		array: ArrayRef,
 	) -> Result<ColumnChunks, ValueError> {
+		let ranges = chunk_ranges(array.len());
+		let mut chunks = Vec::with_capacity(ranges.len());
+		for rows in ranges {
+			let chunk = match rows.len() == array.len() {
+				true => array.clone(),
+				false => array.slice(rows).map_err(|error| vortex("compress").into_error(error))?,
+			};
+			chunks.push(self.compress_chunk(chunk)?);
+		}
+		Ok(ColumnChunks::new(ty, nullable(&field_type), field_type, chunks))
+	}
+
+	fn compress_chunk(&self, array: ArrayRef) -> Result<ArrayRef, ValueError> {
 		let mut ctx = self.session.create_execution_ctx();
 		let nones = array.invalid_count(&mut ctx).map_err(|error| vortex("compress").into_error(error))?;
-		let compressed = match constant(&array, nones, &mut ctx)? {
-			Some(folded) => folded,
+		match constant(&array, nones, &mut ctx)? {
+			Some(folded) => Ok(folded),
 			None => self
 				.compressor
 				.compress(&array, &mut ctx)
-				.map_err(|error| vortex("compress").into_error(error))?,
-		};
-		Ok(ColumnChunks::single(ty, nullable(&field_type), field_type, compressed))
+				.map_err(|error| vortex("compress").into_error(error)),
+		}
 	}
 }
 

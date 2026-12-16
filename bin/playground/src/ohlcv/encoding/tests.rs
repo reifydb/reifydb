@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Range;
+
 use reifydb::{
+	column::block::{CHUNK_ROWS, chunk_ranges},
 	extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored},
 	value::{
 		error::ValueError,
@@ -190,4 +193,44 @@ fn ohlcv_needs_only_the_stored_columns_of_the_asked_prices() {
 	let close = bound.decode_range(1, &["close"], picked, 0..3).unwrap();
 	assert_eq!(close.len(), 1);
 	assert_eq!(primitive(&close[0]).as_slice::<i64>(), primitive(&block[4]).as_slice::<i64>());
+}
+
+fn chained_bars(rows: usize) -> Vec<ArrayRef> {
+	let bar = |i: i64| {
+		let (open, close) = (1_000 + (i * 37) % 101, 1_000 + (i * 53) % 97);
+		[i, open, open.max(close) + i % 5, open.min(close) - i % 7, close]
+	};
+	bars(&(0..rows as i64).rev().map(bar).collect::<Vec<_>>())
+}
+
+fn sliced(block: &[ArrayRef], rows: Range<usize>) -> Vec<ArrayRef> {
+	block.iter().map(|array| array.slice(rows.clone()).unwrap()).collect()
+}
+
+#[test]
+fn ohlcv_chunks_encoded_from_their_own_first_row_decode_alone_at_and_after_the_chunk_start() {
+	// A chunk's first close must use its own open, otherwise it is unreadable once the previous chunk is pruned.
+	let bound = OhlcvEncoding.bind(&fields(), &config()).unwrap();
+	let block = chained_bars(2 * CHUNK_ROWS + 100);
+	let user = fields();
+	let names: Vec<&str> = user.iter().map(|field| field.name.as_str()).collect();
+	let Lookback::Rows(lookback) = bound.lookback() else {
+		panic!("ohlcv must declare a row lookback");
+	};
+	for rows in chunk_ranges(block[0].len()) {
+		let chunk = sliced(&block, rows.clone());
+		let stored = bound.encode(chunk.clone()).unwrap();
+		assert_eq!(contents(&decode_whole(&*bound, 1, stored.clone()).unwrap()), contents(&chunk), "{rows:?}");
+		let picked = select_stored("ohlcv", &bound.stored_fields(), &stored, &bound.needs(&names)).unwrap();
+		for (a, b) in [(0usize, 3), (1, 4), (2, 6)] {
+			let start = a.saturating_sub(lookback);
+			let window = sliced(&picked, start..b);
+			let decoded = contents(&bound.decode_range(1, &names, window, a - start..b - start).unwrap());
+			assert_eq!(decoded, contents(&sliced(&chunk, a..b)), "{rows:?} window {a}..{b}");
+		}
+	}
+	let whole = bound.encode(block.clone()).unwrap();
+	let second = chunk_ranges(block[0].len())[1].clone();
+	let unanchored = contents(&decode_whole(&*bound, 1, sliced(&whole, second.clone())).unwrap());
+	assert_ne!(unanchored, contents(&sliced(&block, second)), "without an anchor the chunk must decode wrong");
 }

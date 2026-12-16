@@ -110,7 +110,7 @@ impl BoundBlockEncoding for BoundDelta {
 	}
 
 	fn lookback(&self) -> Lookback {
-		Lookback::Block
+		Lookback::Chunk
 	}
 
 	fn needs(&self, user: &[&str]) -> Vec<String> {

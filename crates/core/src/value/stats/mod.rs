@@ -4,11 +4,13 @@
 use std::mem;
 
 use reifydb_value::value::{
-	Value, decimal::Decimal, ordered_f32::OrderedF32, ordered_f64::OrderedF64, value_type::ValueType,
+	Value,
+	decimal::{Decimal, unscaled},
+	ordered_f32::OrderedF32,
+	ordered_f64::OrderedF64,
+	value_type::ValueType,
 };
 use serde::{Deserialize, Serialize};
-
-const DECIMAL_BASE: f64 = 10.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ValueRange {
@@ -126,14 +128,9 @@ fn float64_of(value: &Value) -> Option<f64> {
 	match value {
 		Value::Float64(float) => Some(float.value()),
 		Value::Float32(float) => Some(OrderedF64::canonical(f64::from(float.value()))),
-		Value::Decimal(decimal) => decimal_float(decimal),
+		Value::Decimal(decimal) => Some(unscaled::to_f64(decimal.unscaled(), decimal.scale())),
 		value => Whole::of(value).map(Whole::float),
 	}
-}
-
-fn decimal_float(decimal: &Decimal) -> Option<f64> {
-	let unscaled = i128::try_from(decimal.unscaled()).ok()?;
-	Some(unscaled as f64 / DECIMAL_BASE.powi(i32::from(decimal.scale())))
 }
 
 fn float32_of(value: &Value) -> Option<OrderedF32> {

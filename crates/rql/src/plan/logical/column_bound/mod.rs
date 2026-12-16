@@ -10,14 +10,9 @@ use reifydb_core::{
 	interface::catalog::column::Column,
 	value::stats::{BoundOp, ValueRange, bound_value},
 };
-use reifydb_value::{
-	fragment::Fragment,
-	value::{
-		Value,
-		temporal::parse::{
-			date::parse_date, datetime::parse_datetime, duration::parse_duration, time::parse_time,
-		},
-	},
+use reifydb_value::value::{
+	Value,
+	temporal::parse::{duration::parse_duration, parse_temporal},
 };
 
 use crate::{
@@ -89,7 +84,7 @@ fn constant_value(constant: &ConstantExpression) -> Option<Value> {
 	match constant {
 		ConstantExpression::Temporal {
 			fragment,
-		} => temporal_value(fragment.clone()),
+		} => parse_temporal(fragment.clone()).ok(),
 		ConstantExpression::Number {
 			..
 		}
@@ -105,19 +100,6 @@ fn constant_value(constant: &ConstantExpression) -> Option<Value> {
 		| ConstantExpression::None {
 			..
 		} => None,
-	}
-}
-
-fn temporal_value(fragment: Fragment) -> Option<Value> {
-	let text = fragment.text();
-	if text.starts_with(['P', 'p']) {
-		return parse_duration(fragment).ok().map(Value::Duration);
-	}
-	match (text.contains(':'), text.contains('-')) {
-		(true, true) => parse_datetime(fragment).ok().map(Value::DateTime),
-		(false, true) => parse_date(fragment).ok().map(Value::Date),
-		(true, false) => parse_time(fragment).ok().map(Value::Time),
-		(false, false) => None,
 	}
 }
 

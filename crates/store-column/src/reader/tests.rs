@@ -32,7 +32,7 @@ fn array(ty: ValueType, nullable: bool, values: Vec<Value>) -> VortexArrayRef {
 }
 
 fn single(ty: ValueType, values: Vec<Value>) -> ColumnChunks {
-	ColumnChunks::single(ty.clone(), false, field_type(ty.clone(), false), array(ty, false, values))
+	ColumnChunks::new(ty.clone(), false, field_type(ty.clone(), false), vec![array(ty, false, values)])
 }
 
 fn multi(ty: ValueType, nullable: bool, parts: Vec<Vec<Value>>) -> ColumnChunks {
@@ -194,11 +194,11 @@ fn a_read_dictionary_column_keeps_its_dictionary_id() {
 	for entry in [DictionaryEntryId::U32(1), DictionaryEntryId::U32(2), DictionaryEntryId::U32(3)] {
 		writer.append_value(Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))).unwrap();
 	}
-	let d_col = ColumnChunks::single(
+	let d_col = ColumnChunks::new(
 		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
 		false,
 		d_field_type,
-		writer.finish(),
+		vec![writer.finish()],
 	);
 	let a_col = single(ValueType::Int32, int32s(&[0, 1, 2]));
 	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![

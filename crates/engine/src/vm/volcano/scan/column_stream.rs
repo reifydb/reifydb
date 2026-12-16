@@ -249,9 +249,10 @@ impl BlockStream {
 	}
 
 	fn stored(&self, window: &Range<usize>) -> Range<usize> {
+		let chunk_start = self.handle.chunk_start(window.start);
 		let start = match self.lookback {
-			Lookback::Rows(back) => window.start.saturating_sub(back),
-			Lookback::Block => 0,
+			Lookback::Rows(back) => window.start.saturating_sub(back).max(chunk_start),
+			Lookback::Chunk => chunk_start,
 		};
 		start..window.end
 	}

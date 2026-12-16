@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod chunks;
+mod pair;
 mod pool;
 mod prune;
 

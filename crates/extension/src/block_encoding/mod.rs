@@ -52,7 +52,7 @@ pub trait BoundBlockEncoding: Send + Sync {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lookback {
 	Rows(usize),
-	Block,
+	Chunk,
 }
 
 pub fn select_stored(

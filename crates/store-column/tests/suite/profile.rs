@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 
 use reifydb_runtime::io::fs::{Create, Open, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
-	block::{BlockData, ColumnChunks},
+	block::{BlockData, ColumnChunks, chunk_ranges},
 	compress::Compressor,
 	native::ColumnWriter,
 	persist::{BlockHandle, serialize_block},
@@ -136,8 +136,12 @@ fn the_default_profile_compresses_exactly_like_plain_btrblocks() {
 			.compress(ty.clone(), field_type.clone(), imported.clone())
 			.unwrap();
 		let mut ctx = session.create_execution_ctx();
-		let plain = BtrBlocksCompressorBuilder::default().build().compress(&imported, &mut ctx).unwrap();
-		let expected = ColumnChunks::single(ty.clone(), false, field_type, plain);
+		let plain = BtrBlocksCompressorBuilder::default().build();
+		let chunks = chunk_ranges(imported.len())
+			.into_iter()
+			.map(|rows| plain.compress(&imported.slice(rows).unwrap(), &mut ctx).unwrap())
+			.collect();
+		let expected = ColumnChunks::new(ty.clone(), false, field_type, chunks);
 		let schema = Arc::new(vec![(column.0.clone(), ty, false)]);
 		assert_eq!(
 			serialize_block(&BlockData::new(schema.clone(), vec![actual]), &session).unwrap(),

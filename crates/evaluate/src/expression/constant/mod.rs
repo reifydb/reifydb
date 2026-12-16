@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod temporal;
-
 use reifydb_core::expression::constant::ConstantExpression;
 use reifydb_value::{
 	error::ValueError,
@@ -14,11 +12,10 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::parse::parse_decimal,
 		number::parse::{parse_primitive_int, parse_primitive_uint},
-		temporal::parse::duration::parse_duration,
+		temporal::parse::{duration::parse_duration, parse_temporal},
 		value_type::{ValueType, field::FieldType},
 	},
 };
-use temporal::TemporalParser;
 
 pub(crate) fn constant_value(expr: &ConstantExpression) -> Result<(Value, FieldType), ValueError> {
 	Ok(match expr {
@@ -36,7 +33,7 @@ pub(crate) fn constant_value(expr: &ConstantExpression) -> Result<(Value, FieldT
 		} => typed(Value::Utf8(fragment.text().to_string())),
 		ConstantExpression::Temporal {
 			fragment,
-		} => typed(TemporalParser::parse_temporal(fragment.clone())?),
+		} => typed(parse_temporal(fragment.clone())?),
 		ConstantExpression::Duration {
 			fragment,
 		} => typed(Value::Duration(parse_duration(fragment.clone())?)),

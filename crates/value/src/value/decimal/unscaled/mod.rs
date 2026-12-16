@@ -54,6 +54,17 @@ const fn negated(value: I256) -> I256 {
 	I256::from_words((!high).wrapping_add(carry), next_low as i128)
 }
 
+pub fn to_f64(value: I256, scale: u8) -> f64 {
+	let whole = match i128::try_from(value).ok() {
+		Some(narrow) => narrow as f64,
+		None => {
+			let (high, low) = value.into_words();
+			high as f64 * 2f64.powi(128) + low as u128 as f64
+		}
+	};
+	whole / 10f64.powi(i32::from(scale))
+}
+
 pub fn pow10(exponent: u8) -> Option<I256> {
 	POWERS.get(exponent as usize).copied()
 }

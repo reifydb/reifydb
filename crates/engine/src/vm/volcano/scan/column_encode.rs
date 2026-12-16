@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{iter::once, sync::Arc};
+use std::{iter::once, ops::Range, sync::Arc};
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
 use reifydb_core::interface::catalog::series::{Series, SeriesEncoding};
 use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, error::BlockEncodingError, registry::BlockEncodings, select_stored,
+	BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError, registry::BlockEncodings,
+	select_stored,
 };
 use reifydb_store_column::{
-	block::{BlockData, BlockEncodingHeader, BlockUserColumn},
+	block::{BlockData, BlockEncodingHeader, BlockUserColumn, chunk_ranges},
 	compress::Compressor,
+	error::StoreColumnError,
 	native::{NativeColumn, column_values, dtype_of, nullable, with_nullable},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::system_columns::SystemColumn};
-use vortex_array::ArrayRef;
+use vortex_array::{ArrayRef, IntoArray, arrays::ChunkedArray};
 use vortex_session::VortexSession;
 
 pub fn compress_columns(columns: Vec<NativeColumn>, compressor: &Compressor) -> Result<BlockData, ValueError> {
@@ -115,6 +117,33 @@ impl SeriesEncoder<'_> {
 		let config = deserialize_encoding_config(&self.encoding.name, &self.encoding.config)?;
 		let bound = block_encoding.bind(&given.fields, &config)?;
 		let fields = bound.stored_fields();
+		let mut parts: Vec<Vec<ArrayRef>> = vec![Vec::new(); fields.len()];
+		for rows in chunk_ranges(given.rows) {
+			let chunk = given.slice(rows)?;
+			let stored = self.encode_chunk(&*block_encoding, &*bound, &chunk)?;
+			for (part, array) in parts.iter_mut().zip(stored.arrays) {
+				part.push(array);
+			}
+		}
+		let arrays = fields
+			.iter()
+			.zip(parts)
+			.map(|(field, part)| join_chunks(field, part))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(StoredBlock {
+			version: block_encoding.version(),
+			fields,
+			arrays,
+		})
+	}
+
+	fn encode_chunk(
+		&self,
+		block_encoding: &dyn BlockEncoding,
+		bound: &dyn BoundBlockEncoding,
+		given: &UserBlock,
+	) -> Result<StoredBlock, ValueError> {
+		let fields = bound.stored_fields();
 		let arrays = given.arrays.clone();
 		let arrays = bound.encode(arrays)?;
 		let version = block_encoding.version();
@@ -140,7 +169,7 @@ impl SeriesEncoder<'_> {
 				})?;
 			assert!(
 				lossless,
-				"block encoding '{name}' is lossy: decode(encode(block)) differs from the sealed block, so a column read would return rows that were never written"
+				"block encoding '{name}' is lossy: decode(encode(chunk)) differs from the sealed chunk, so a column read would return rows that were never written"
 			);
 		}
 		Ok(stored)
@@ -229,6 +258,26 @@ impl UserBlock {
 		}
 	}
 
+	fn slice(&self, rows: Range<usize>) -> Result<Self, ValueError> {
+		if rows.len() == self.rows {
+			return Ok(Self {
+				rows: self.rows,
+				fields: self.fields.clone(),
+				arrays: self.arrays.clone(),
+			});
+		}
+		let arrays = self
+			.arrays
+			.iter()
+			.map(|array| array.slice(rows.clone()).map_err(|error| vortex_failed(&error)))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Self {
+			rows: rows.len(),
+			fields: self.fields.clone(),
+			arrays,
+		})
+	}
+
 	fn adopt_names(&mut self, expected: &[BlockField]) {
 		if self.rows > 0 {
 			return;
@@ -258,6 +307,22 @@ fn merge_columns(stored: StoredBlock, system: Vec<NativeColumn>) -> Vec<NativeCo
 	}
 	merged.extend(system);
 	merged
+}
+
+fn join_chunks(field: &BlockField, mut parts: Vec<ArrayRef>) -> Result<ArrayRef, ValueError> {
+	if parts.len() == 1 {
+		return Ok(parts.remove(0));
+	}
+	let dtype = dtype_of(&field.field_type, field.nullable);
+	Ok(ChunkedArray::try_new(parts, dtype).map_err(|error| vortex_failed(&error))?.into_array())
+}
+
+fn vortex_failed(error: &impl ToString) -> ValueError {
+	StoreColumnError::Vortex {
+		operation: "encode",
+		reason: error.to_string(),
+	}
+	.into()
 }
 
 fn stored_arrays_match(fields: &[BlockField], arrays: &[ArrayRef]) -> bool {

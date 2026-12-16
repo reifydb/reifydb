@@ -136,7 +136,7 @@ fn delta_stores_the_column_as_column_delta() {
 fn delta_range_decode_from_row_zero_matches_the_whole_block() {
 	// A prefix sum needs every row from the block start, so the encoding must declare a whole-block lookback.
 	let bound = bound();
-	assert_eq!(bound.lookback(), Lookback::Block);
+	assert_eq!(bound.lookback(), Lookback::Chunk);
 	let user = batch(vec![5, 4, 3, 2, 1], vec![10, -3, 7, i64::MAX, 2]);
 	let stored = bound.encode(user.clone()).unwrap();
 	let names = ["k", "value"];

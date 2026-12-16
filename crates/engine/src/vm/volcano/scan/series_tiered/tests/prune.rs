@@ -10,9 +10,7 @@ use reifydb_core::{
 	interface::catalog::{column_block::ColumnBlockSource, config::ConfigKey, series::Series},
 	util::ioc::IocContainer,
 };
-use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, error::BlockEncodingError, registry::BlockEncodings,
-};
+use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::{
@@ -30,18 +28,15 @@ use reifydb_test_harness::{
 };
 use reifydb_transaction::{interceptor::factory::InterceptorFactory, transaction::Transaction};
 use reifydb_value::{
-	error::ValueError,
 	params::Params,
 	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn, value_type::ValueType},
 };
-use vortex_array::{
-	ArrayRef, IntoArray, VortexSessionExecute,
-	arrays::PrimitiveArray,
-	dtype::{DType, PType},
-	legacy_session,
-};
+use vortex_array::ArrayRef;
 
-use super::{column, drive};
+use super::{
+	column, drive,
+	pair::{PAIR, PairEncoding},
+};
 use crate::{
 	engine::StandardEngine,
 	vm::{
@@ -53,12 +48,11 @@ use crate::{
 const BLOCKS: [(u64, u64); 3] = [(100, 110), (110, 120), (120, 130)];
 const LIVE: Range<u64> = 130..134;
 const EPOCH_SECONDS: i64 = 1_767_225_600;
-const PAIR: &str = "pair";
 const KEY_CHUNK: usize = 4;
 const TIME_CHUNK: usize = 3;
 const VALUE_CHUNK: usize = 5;
 
-fn at(key: u64) -> DateTime {
+pub(crate) fn at(key: u64) -> DateTime {
 	DateTime::from_nanos((EPOCH_SECONDS + key as i64) * 1_000_000_000)
 }
 
@@ -66,7 +60,7 @@ fn literal(key: u64) -> String {
 	format!("@2026-01-01T00:{:02}:{:02}Z", key / 60, key % 60)
 }
 
-fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore) {
+pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore) {
 	// Every txn must share one store, so the seed txn only lends its store handles.
 	let store = ColumnStore::memory().unwrap();
 	let mut seed = create_test_admin_transaction();
@@ -151,18 +145,55 @@ fn rechunk(mut data: BlockData) -> BlockData {
 	data
 }
 
+fn anchored(columns: Vec<NativeColumn>, encode: impl Fn(Vec<NativeColumn>) -> BlockData) -> BlockData {
+	// Encoded chunks must each start at an anchor, so every KEY_CHUNK rows are encoded on their own as a seal does.
+	let rows = columns[0].array.len();
+	let parts: Vec<BlockData> = (0..rows)
+		.step_by(KEY_CHUNK)
+		.map(|start| {
+			let end = (start + KEY_CHUNK).min(rows);
+			encode(columns
+				.iter()
+				.map(|column| NativeColumn {
+					name: column.name.clone(),
+					ty: column.ty.clone(),
+					field_type: column.field_type.clone(),
+					array: column.array.slice(start..end).unwrap(),
+				})
+				.collect())
+		})
+		.collect();
+	let mut whole = parts[0].clone();
+	whole.columns.iter_mut().for_each(|column| column.chunks.clear());
+	for part in parts {
+		for (column, piece) in whole.columns.iter_mut().zip(part.columns) {
+			column.chunks.extend(piece.chunks);
+		}
+	}
+	whole
+}
+
 fn seal_chain(engine: &StandardEngine, store: &ColumnStore, keys: (u64, u64)) {
+	seal_with(engine, store, keys, |series, columns, compressor| match &series.encoding {
+		None => rechunk(compress_columns(columns, compressor).unwrap()),
+		Some(encoding) => anchored(columns, |part| {
+			encode_series_block(part, series, encoding, &engine.services().block_encodings, compressor)
+				.unwrap()
+		}),
+	});
+}
+
+pub(crate) fn seal_with(
+	engine: &StandardEngine,
+	store: &ColumnStore,
+	keys: (u64, u64),
+	build: impl FnOnce(&Series, Vec<NativeColumn>, &Compressor) -> BlockData,
+) -> BlockFileKey {
 	let series = series(engine);
 	let columns = chain_columns(keys);
 	let stats = build_column_stats(&columns, store.session()).unwrap();
 	let compressor = Compressor::new(store.session().clone());
-	let data = match &series.encoding {
-		None => compress_columns(columns, &compressor).unwrap(),
-		Some(encoding) => {
-			encode_series_block(columns, &series, encoding, &engine.services().block_encodings, &compressor)
-				.unwrap()
-		}
-	};
+	let data = build(&series, columns, &compressor);
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	let block = engine
 		.catalog()
@@ -183,8 +214,10 @@ fn seal_chain(engine: &StandardEngine, store: &ColumnStore, keys: (u64, u64)) {
 			},
 		)
 		.unwrap();
-	store.write(&BlockFileKey::of(&block), &rechunk(data)).unwrap();
+	let key = BlockFileKey::of(&block);
+	store.write(&key, &data).unwrap();
 	admin.commit().unwrap();
+	key
 }
 
 fn insert(engine: &StandardEngine, keys: impl Iterator<Item = u64>, value: impl Fn(u64) -> i64) {
@@ -205,11 +238,11 @@ fn sealed_chain(encoding: Option<&str>) -> StandardEngine {
 	engine
 }
 
-type ChainRow = (u64, DateTime, i64);
+pub(crate) type ChainRow = (u64, DateTime, i64);
 
-struct Scanned {
-	rows: Vec<ChainRow>,
-	reads: usize,
+pub(crate) struct Scanned {
+	pub(crate) rows: Vec<ChainRow>,
+	pub(crate) reads: usize,
 	blocks: BTreeSet<(u64, u64)>,
 }
 
@@ -231,7 +264,7 @@ fn chain_rows(result: &ExecutionResult) -> Vec<ChainRow> {
 	rows
 }
 
-fn scan(engine: &StandardEngine, rql: &str) -> Scanned {
+pub(crate) fn scan(engine: &StandardEngine, rql: &str) -> Scanned {
 	let mut run = engine.begin_query_run(IdentityId::root(), rql, Params::None);
 	let mut reads = 0;
 	let mut blocks = BTreeSet::new();
@@ -371,101 +404,4 @@ fn a_key_in_a_pruned_sealed_block_and_in_the_live_tier_resolves_to_the_live_row(
 	let sealed = scan(&engine, "FROM ns::chain FILTER { block_number == 115 }");
 	assert_eq!(sealed.rows, oracle(&engine, |(key, _, _)| *key == 115));
 	assert_eq!(sealed.rows.len(), 2, "the sealed and the live row of key 115 must both come back");
-}
-
-struct PairEncoding;
-
-struct BoundPair {
-	index: usize,
-	fields: Vec<BlockField>,
-}
-
-impl BlockEncoding for PairEncoding {
-	fn version(&self) -> u32 {
-		1
-	}
-
-	fn bind(
-		&self,
-		user: &[BlockField],
-		_config: &[(String, Value)],
-	) -> Result<Box<dyn BoundBlockEncoding>, ValueError> {
-		let index = user
-			.iter()
-			.position(|field| field.name == "value")
-			.ok_or_else(|| invalid("no value column"))?;
-		Ok(Box::new(BoundPair {
-			index,
-			fields: user.to_vec(),
-		}))
-	}
-}
-
-impl BoundBlockEncoding for BoundPair {
-	fn stored_fields(&self) -> Vec<BlockField> {
-		self.fields.clone()
-	}
-
-	fn encode(&self, mut user: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError> {
-		// Stored row i is stored row i-1 minus value i, so stored numbers never look like values and need one
-		// row back.
-		let values = int64s(&user[self.index])?;
-		let mut stored: Vec<i64> = Vec::with_capacity(values.len());
-		for (index, value) in values.iter().enumerate() {
-			stored.push(match index {
-				0 => value.wrapping_neg(),
-				_ => stored[index - 1].wrapping_sub(*value),
-			});
-		}
-		user[self.index] = PrimitiveArray::from_iter(stored).into_array();
-		Ok(user)
-	}
-
-	fn lookback(&self) -> Lookback {
-		Lookback::Rows(1)
-	}
-
-	fn needs(&self, user: &[&str]) -> Vec<String> {
-		user.iter().map(|name| name.to_string()).collect()
-	}
-
-	fn decode_range(
-		&self,
-		_version: u32,
-		user: &[&str],
-		mut stored: Vec<ArrayRef>,
-		emit: Range<usize>,
-	) -> Result<Vec<ArrayRef>, ValueError> {
-		if let Some(index) = user.iter().position(|name| *name == "value") {
-			let pairs = int64s(&stored[index])?;
-			let values: Vec<i64> = (0..pairs.len())
-				.map(|row| match row {
-					0 => pairs[0].wrapping_neg(),
-					_ => pairs[row - 1].wrapping_sub(pairs[row]),
-				})
-				.collect();
-			stored[index] = PrimitiveArray::from_iter(values).into_array();
-		}
-		stored.into_iter()
-			.map(|array| array.slice(emit.clone()).map_err(|error| invalid(&error.to_string()).into()))
-			.collect()
-	}
-}
-
-fn int64s(array: &ArrayRef) -> Result<Vec<i64>, ValueError> {
-	if !matches!(array.dtype(), DType::Primitive(PType::I64, _)) {
-		return Err(invalid("value is not int64").into());
-	}
-	let primitive = array
-		.clone()
-		.execute::<PrimitiveArray>(&mut legacy_session().create_execution_ctx())
-		.map_err(|error| invalid(&error.to_string()))?;
-	Ok(primitive.as_slice::<i64>().to_vec())
-}
-
-fn invalid(reason: &str) -> BlockEncodingError {
-	BlockEncodingError::InvalidConfig {
-		name: PAIR.to_string(),
-		reason: reason.to_string(),
-	}
 }

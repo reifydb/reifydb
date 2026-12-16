@@ -224,6 +224,18 @@ impl<R: Pread + Len> BlockHandle<R> {
 			.map_or(0, |column| column.chunks.iter().map(|chunk| chunk.rows as usize).sum())
 	}
 
+	pub fn chunk_start(&self, row: usize) -> usize {
+		let mut first_row = 0usize;
+		for chunk in self.header.columns.first().map_or(&[][..], |column| column.chunks.as_slice()) {
+			let end = first_row + chunk.rows as usize;
+			if row < end {
+				return first_row;
+			}
+			first_row = end;
+		}
+		first_row
+	}
+
 	pub fn find_chunk_stats(&self, column: &str) -> Option<Vec<ChunkStats<'_>>> {
 		let column = self.header.columns.iter().find(|stored| stored.name == column)?;
 		let mut first_row = 0usize;

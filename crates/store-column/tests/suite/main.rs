@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod borg;
+mod chunking;
 mod ordering;
 mod profile;
 mod reader;

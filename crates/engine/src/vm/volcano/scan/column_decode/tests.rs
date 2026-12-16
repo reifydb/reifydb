@@ -89,7 +89,7 @@ fn native(ty: ValueType, values: Vec<Value>) -> VortexArrayRef {
 }
 
 fn chunks(ty: ValueType, values: Vec<Value>) -> ColumnChunks {
-	ColumnChunks::single(ty.clone(), false, FieldType::from(ty.clone()), native(ty, values))
+	ColumnChunks::new(ty.clone(), false, FieldType::from(ty.clone()), vec![native(ty, values)])
 }
 
 pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> BlockData {
@@ -121,11 +121,11 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 	let mut schema = Vec::new();
 	let mut columns = Vec::new();
 	for (field, array) in bound.stored_fields().into_iter().zip(stored) {
-		columns.push(ColumnChunks::single(
+		columns.push(ColumnChunks::new(
 			field.field_type.value_type.clone(),
 			field.nullable,
 			field.field_type.clone(),
-			array,
+			vec![array],
 		));
 		schema.push((field.name.clone(), ValueType::Int64, false));
 	}
