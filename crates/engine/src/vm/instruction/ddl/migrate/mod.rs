@@ -4,3 +4,159 @@
 #[allow(clippy::module_inception)]
 pub mod migrate;
 pub mod rollback;
+
+use std::sync::Arc;
+
+use reifydb_catalog::error::CatalogError;
+use reifydb_core::{
+	error::diagnostic::engine::admin_session_required,
+	interface::catalog::migration::{Migration, MigrationAction},
+	internal_error,
+};
+use reifydb_evaluate::stack::Variable;
+use reifydb_rql::{
+	compiler::{CompilationResult, Compiled, IncrementalCompilation},
+	instruction::Instruction,
+};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
+
+use crate::vm::{
+	instruction::result::result_rows,
+	services::Services,
+	vm::{
+		Vm,
+		frame::{CallFrame, CallKind, Resume},
+	},
+};
+
+pub(crate) struct MigrationFrame {
+	migrations: Vec<Migration>,
+	action: MigrationAction,
+	next: usize,
+	running: Option<MigrationUnits>,
+}
+
+enum MigrationUnits {
+	Ready {
+		units: Arc<Vec<Compiled>>,
+		next: usize,
+	},
+	Incremental(IncrementalCompilation),
+}
+
+impl MigrationFrame {
+	pub(crate) fn new(migrations: Vec<Migration>, action: MigrationAction) -> Self {
+		Self {
+			migrations,
+			action,
+			next: 0,
+			running: None,
+		}
+	}
+
+	fn body<'a>(&self, migration: &'a Migration) -> Result<&'a str, ValueError> {
+		match self.action {
+			MigrationAction::Applied => Ok(&migration.body),
+			MigrationAction::Rollback => match &migration.rollback_body {
+				Some(body) if !body.is_empty() => Ok(body),
+				_ => Err(CatalogError::MigrationNoRollbackBody {
+					name: migration.name.clone(),
+					fragment: Fragment::None,
+				}
+				.into()),
+			},
+		}
+	}
+
+	fn result(&self) -> Result<Variable, ValueError> {
+		let column = match self.action {
+			MigrationAction::Applied => "migrations_applied",
+			MigrationAction::Rollback => "migrations_rolled_back",
+		};
+		result_rows(&[column], vec![vec![Value::Uint32(self.migrations.len() as u32)]])
+	}
+}
+
+impl MigrationUnits {
+	fn next_unit(
+		&mut self,
+		services: &Arc<Services>,
+		txn: &mut AdminTransaction,
+	) -> Result<Option<Arc<[Instruction]>>, ValueError> {
+		match self {
+			MigrationUnits::Ready {
+				units,
+				next,
+			} => {
+				let unit = units.get(*next).map(|unit| Arc::clone(&unit.instructions));
+				*next += 1;
+				Ok(unit)
+			}
+			MigrationUnits::Incremental(state) => Ok(services
+				.compiler
+				.compile_next(&mut Transaction::Admin(&mut *txn), state)?
+				.map(|unit| unit.instructions)),
+		}
+	}
+}
+
+#[inline]
+pub(crate) fn require_admin_txn<'a>(
+	tx: &'a mut Transaction<'_>,
+	message: &str,
+) -> Result<&'a mut AdminTransaction, ValueError> {
+	match tx {
+		Transaction::Admin(txn) => Ok(txn),
+		Transaction::Test(t) => Ok(&mut *t.inner),
+		_ => Err(ValueError(Box::new(admin_session_required(message)))),
+	}
+}
+
+impl Vm {
+	pub(crate) fn advance_migration(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+	) -> Result<Resume, ValueError> {
+		let txn = require_admin_txn(tx, "MIGRATE requires an admin transaction")?;
+		loop {
+			let Some(CallFrame {
+				body,
+				kind: CallKind::Migration(migration),
+				..
+			}) = self.frames.last_mut()
+			else {
+				return Err(internal_error!("VM migration frame missing"));
+			};
+			if let Some(running) = &mut migration.running {
+				if let Some(unit) = running.next_unit(services, txn)? {
+					*body = unit;
+					self.ip = 0;
+					return Ok(Resume::Running);
+				}
+				let finished = &migration.migrations[migration.next - 1];
+				services.catalog.create_migration_event(txn, finished, migration.action)?;
+				migration.running = None;
+			}
+			let Some(next) = migration.migrations.get(migration.next) else {
+				break;
+			};
+			let source = migration.body(next)?;
+			let compiled = services.compiler.compile(&mut Transaction::Admin(&mut *txn), source)?;
+			migration.next += 1;
+			migration.running = Some(match compiled {
+				CompilationResult::Ready(units) => MigrationUnits::Ready {
+					units,
+					next: 0,
+				},
+				CompilationResult::Incremental(state) => MigrationUnits::Incremental(state),
+			});
+		}
+		let CallKind::Migration(migration) = self.pop_body_frame()? else {
+			return Err(internal_error!("VM migration frame missing"));
+		};
+		self.stack.push(migration.result()?);
+		Ok(self.resume_caller())
+	}
+}

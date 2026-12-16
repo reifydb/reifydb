@@ -376,7 +376,7 @@ fn compile_body(
 	}
 }
 
-fn first_unit(units: &[Compiled]) -> Arc<[Instruction]> {
+pub(crate) fn first_unit(units: &[Compiled]) -> Arc<[Instruction]> {
 	match units.first() {
 		Some(unit) => Arc::clone(&unit.instructions),
 		None => Arc::from([]),

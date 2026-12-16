@@ -21,16 +21,34 @@ use reifydb_value::{
 use crate::{
 	error::EngineError,
 	vm::{
-		exec::call::CallContext,
+		exec::call::procedure::first_unit,
 		instruction::{
-			ddl::migrate::{migrate::execute_migrate, rollback::execute_rollback_migration},
-			dml::dispatch::dispatch,
+			ddl::migrate::{migrate::migrate_frame, rollback::rollback_frame},
+			dml::dispatch::dispatch_frame,
 			result::result_rows,
 		},
 		services::Services,
-		vm::Vm,
+		vm::{
+			Vm,
+			frame::{CallFrame, CallKind, Resume},
+		},
 	},
 };
+
+pub(crate) struct AssertFrame {
+	node: AssertBlockNode,
+	units: Arc<Vec<Compiled>>,
+	unit: usize,
+}
+
+impl AssertFrame {
+	pub(crate) fn caught(self, error: ValueError) -> Result<Variable, ValueError> {
+		match self.node.expect_error {
+			true => diagnostic_result(&error.0),
+			false => Err(fail_on_error(&self.node, &error)),
+		}
+	}
+}
 
 impl Vm {
 	pub(crate) fn exec_dispatch(
@@ -43,11 +61,18 @@ impl Vm {
 		if matches!(tx, Transaction::Query(_)) {
 			return Err(internal_error!("DISPATCH requires a command or admin transaction"));
 		}
-		let depth = self.dispatch_depth;
+		self.check_call_depth()?;
+		let previous = Arc::clone(tx.context());
+		tx.set_context(previous.with_current(self.identity));
+		let dispatch = match dispatch_frame(self, services, tx, node, params, &previous) {
+			Ok(dispatch) => dispatch,
+			Err(error) => {
+				tx.set_context(previous);
+				return Err(error);
+			}
+		};
 		self.dispatch_depth += 1;
-		let result = dispatch(self, services, tx, node.clone(), params, depth)?;
-		self.dispatch_depth -= 1;
-		self.stack.push(result);
+		self.push_body_frame(Arc::from([]), CallKind::Dispatch(Box::new(dispatch)));
 		Ok(())
 	}
 
@@ -57,8 +82,9 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &MigrateNode,
 	) -> Result<(), ValueError> {
-		let result = execute_migrate(self, services, tx, node.clone())?;
-		self.stack.push(result);
+		let migration = migrate_frame(services, tx, node)?;
+		self.check_call_depth()?;
+		self.push_body_frame(Arc::from([]), CallKind::Migration(Box::new(migration)));
 		Ok(())
 	}
 
@@ -68,8 +94,9 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &RollbackMigrationNode,
 	) -> Result<(), ValueError> {
-		let result = execute_rollback_migration(self, services, tx, node.clone())?;
-		self.stack.push(result);
+		let migration = rollback_frame(services, tx, node)?;
+		self.check_call_depth()?;
+		self.push_body_frame(Arc::from([]), CallKind::Migration(Box::new(migration)));
 		Ok(())
 	}
 
@@ -79,78 +106,52 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &AssertBlockNode,
 	) -> Result<(), ValueError> {
-		let context = CallContext {
-			services,
-			tx,
+		let compiled = services.compiler.compile_with_policy(tx, &node.rql, inject_from_policies);
+		let compiled = match (compiled, node.expect_error) {
+			(Err(error), true) => return self.push_diagnostic(&error.0),
+			(compiled, _) => compiled?,
 		};
-		match node.expect_error {
-			true => self.assert_block_fails(context, node),
-			false => self.assert_block_passes(context, node),
-		}
+		let units = ready_units(compiled)?;
+		self.check_call_depth()?;
+		let body = first_unit(&units);
+		let assert = AssertFrame {
+			node: node.clone(),
+			units,
+			unit: 0,
+		};
+		self.push_body_frame(body, CallKind::Assert(Box::new(assert)));
+		Ok(())
 	}
 
-	fn assert_block_fails(
-		&mut self,
-		context: CallContext<'_, '_>,
-		node: &AssertBlockNode,
-	) -> Result<(), ValueError> {
-		let compiled =
-			context.services.compiler.compile_with_policy(context.tx, &node.rql, inject_from_policies);
-		match compiled {
-			Err(error) => self.push_diagnostic(&error.0),
-			Ok(compiled) => self.assert_run_fails(context, node, compiled),
+	pub(crate) fn advance_assert(&mut self) -> Result<Resume, ValueError> {
+		let Some(CallFrame {
+			body,
+			kind: CallKind::Assert(assert),
+			..
+		}) = self.frames.last_mut()
+		else {
+			return Err(internal_error!("VM assert frame missing"));
+		};
+		if let Some(next) = assert.units.get(assert.unit + 1) {
+			assert.unit += 1;
+			*body = Arc::clone(&next.instructions);
+			self.emitted_scalar = None;
+			self.ip = 0;
+			return Ok(Resume::Running);
 		}
+		let CallKind::Assert(assert) = self.pop_body_frame()? else {
+			return Err(internal_error!("VM assert frame missing"));
+		};
+		if assert.node.expect_error {
+			return Err(fail_on_success(&assert.node));
+		}
+		Ok(self.resume_caller())
 	}
 
 	fn push_diagnostic(&mut self, diagnostic: &Diagnostic) -> Result<(), ValueError> {
 		let result = diagnostic_result(diagnostic)?;
 		self.stack.push(result);
 		Ok(())
-	}
-
-	fn assert_run_fails(
-		&mut self,
-		context: CallContext<'_, '_>,
-		node: &AssertBlockNode,
-		compiled: CompilationResult,
-	) -> Result<(), ValueError> {
-		let units = ready_units(compiled)?;
-		let failure = self.run_block(context, &units);
-		match failure {
-			Some(error) => self.push_diagnostic(&error.0),
-			None => fail_on_success(node),
-		}
-	}
-
-	fn run_block(&mut self, context: CallContext<'_, '_>, units: &[Compiled]) -> Option<ValueError> {
-		for unit in units {
-			let saved_ip = self.ip;
-			self.ip = 0;
-			let mut discard = Vec::new();
-			let outer_emit = self.emitted_scalar.take();
-			let executed = self.run(context.services, context.tx, &unit.instructions, &mut discard);
-			self.emitted_scalar = outer_emit;
-			self.ip = saved_ip;
-			if let Err(error) = executed {
-				return Some(error);
-			}
-		}
-		None
-	}
-
-	fn assert_block_passes(
-		&mut self,
-		context: CallContext<'_, '_>,
-		node: &AssertBlockNode,
-	) -> Result<(), ValueError> {
-		let compiled =
-			context.services.compiler.compile_with_policy(context.tx, &node.rql, inject_from_policies)?;
-		let units = ready_units(compiled)?;
-		let failure = self.run_block(context, &units);
-		match failure {
-			Some(error) => fail_on_error(node, &error),
-			None => Ok(()),
-		}
 	}
 }
 
@@ -180,25 +181,25 @@ fn ready_units(compiled: CompilationResult) -> Result<Arc<Vec<Compiled>>, ValueE
 	}
 }
 
-fn fail_on_success(node: &AssertBlockNode) -> Result<(), ValueError> {
+fn fail_on_success(node: &AssertBlockNode) -> ValueError {
 	let message = node.message.as_deref().unwrap_or("expected error but block succeeded");
-	Err(EngineError::AssertionFailed {
+	EngineError::AssertionFailed {
 		fragment: Fragment::None,
 		message: message.to_string(),
 		expression: Some(node.rql.clone()),
 	}
-	.into())
+	.into()
 }
 
-fn fail_on_error(node: &AssertBlockNode, error: &ValueError) -> Result<(), ValueError> {
+fn fail_on_error(node: &AssertBlockNode, error: &ValueError) -> ValueError {
 	let message = match node.message.as_deref() {
 		None | Some("") => format!("{}", error),
 		Some(message) => message.to_string(),
 	};
-	Err(EngineError::AssertionFailed {
+	EngineError::AssertionFailed {
 		fragment: Fragment::None,
 		message,
 		expression: Some(node.rql.clone()),
 	}
-	.into())
+	.into()
 }

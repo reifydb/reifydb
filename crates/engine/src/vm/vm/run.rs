@@ -54,7 +54,10 @@ use crate::vm::{
 		},
 	},
 	services::Services,
-	vm::Vm,
+	vm::{
+		Vm,
+		frame::{CallKind, Resume},
+	},
 };
 
 enum Step {
@@ -73,8 +76,8 @@ impl Vm {
 		let base = self.frames.len();
 		self.push_base_frame(Arc::clone(instructions));
 		let outcome = self.run_frames(services, tx, base, result);
-		if outcome.is_err() {
-			self.unwind_call_frames(tx, base + 1);
+		if let Err(error) = &outcome {
+			self.unwind_call_frames(tx, base + 1, error);
 		}
 		self.frames.truncate(base);
 		outcome
@@ -87,24 +90,84 @@ impl Vm {
 		base: usize,
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
+		let mut resume = Resume::Running;
 		loop {
-			let top = self.frames.len() - 1;
-			let body = Arc::clone(&self.frames[top].body);
-			let step = if top == base {
-				self.run_body(services, tx, &body, result)?
-			} else {
-				let mut frame_result = mem::take(&mut self.frames[top].result);
-				let step = self.run_body(services, tx, &body, &mut frame_result)?;
-				self.frames[top].result = frame_result;
-				step
-			};
-			if let Step::Finished = step {
-				if top == base {
-					return Ok(());
-				}
-				self.finish_call_frame(tx)?;
+			match self.step_frames(services, tx, base, result, resume) {
+				Ok(()) => return Ok(()),
+				Err(error) => resume = self.catch_in_assert_frame(tx, base, error)?,
 			}
 		}
+	}
+
+	fn step_frames(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		base: usize,
+		result: &mut Vec<Frame>,
+		mut resume: Resume,
+	) -> Result<(), ValueError> {
+		loop {
+			while let Resume::Finished = resume {
+				if self.frames.len() - 1 == base {
+					return Ok(());
+				}
+				resume = self.with_body_tx(tx, |vm, tx| vm.finish_call_frame(services, tx))?;
+			}
+			let step = self.with_body_tx(tx, |vm, tx| vm.run_top_body(services, tx, base, result))?;
+			if let Step::Finished = step {
+				resume = Resume::Finished;
+			}
+		}
+	}
+
+	fn run_top_body(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		base: usize,
+		result: &mut Vec<Frame>,
+	) -> Result<Step, ValueError> {
+		let top = self.frames.len() - 1;
+		let body = Arc::clone(&self.frames[top].body);
+		if top == base {
+			return self.run_body(services, tx, &body, result);
+		}
+		let mut frame_result = mem::take(&mut self.frames[top].result);
+		let step = self.run_body(services, tx, &body, &mut frame_result)?;
+		self.frames[top].result = frame_result;
+		Ok(step)
+	}
+
+	fn catch_in_assert_frame(
+		&mut self,
+		tx: &mut Transaction<'_>,
+		base: usize,
+		mut error: ValueError,
+	) -> Result<Resume, ValueError> {
+		while let Some(index) = self.innermost_assert_frame(base) {
+			self.unwind_call_frames(tx, index + 1, &error);
+			if let Some(CallKind::Assert(assert)) = self.unwind_top_frame(tx, &error) {
+				match assert.caught(error) {
+					Ok(diagnostic) => {
+						self.stack.push(diagnostic);
+						return Ok(self.resume_caller());
+					}
+					Err(rethrown) => error = rethrown,
+				}
+			}
+		}
+		Err(error)
+	}
+
+	fn innermost_assert_frame(&self, base: usize) -> Option<usize> {
+		self.frames
+			.iter()
+			.enumerate()
+			.skip(base + 1)
+			.rev()
+			.find(|(_, frame)| matches!(frame.kind, CallKind::Assert(_)))
+			.map(|(index, _)| index)
 	}
 
 	fn run_body(
@@ -513,10 +576,30 @@ impl Vm {
 					})?
 				}
 
-				Instruction::Dispatch(n) => self.exec_dispatch(services, tx, n, params)?,
-				Instruction::Migrate(n) => self.exec_migrate(services, tx, n)?,
-				Instruction::RollbackMigration(n) => self.exec_rollback_migration(services, tx, n)?,
-				Instruction::AssertBlock(n) => self.exec_assert_block(services, tx, n)?,
+				Instruction::Dispatch(n) => {
+					self.exec_dispatch(services, tx, n, params)?;
+					if self.frames.len() != depth {
+						return Ok(Step::Entered);
+					}
+				}
+				Instruction::Migrate(n) => {
+					self.exec_migrate(services, tx, n)?;
+					if self.frames.len() != depth {
+						return Ok(Step::Entered);
+					}
+				}
+				Instruction::RollbackMigration(n) => {
+					self.exec_rollback_migration(services, tx, n)?;
+					if self.frames.len() != depth {
+						return Ok(Step::Entered);
+					}
+				}
+				Instruction::AssertBlock(n) => {
+					self.exec_assert_block(services, tx, n)?;
+					if self.frames.len() != depth {
+						return Ok(Step::Entered);
+					}
+				}
 			}
 
 			self.ip += 1;

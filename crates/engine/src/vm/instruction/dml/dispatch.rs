@@ -3,55 +3,69 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{internal_error, testing::CapturedInvocation};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::{interface::catalog::procedure::Procedure, internal_error, testing::CapturedInvocation};
 use reifydb_evaluate::{
 	expression::context::EvalContext,
-	stack::Variable,
+	stack::{SymbolTable, Variable},
 	tree::row::{eval_constant, overlay_row},
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{compiler::CompilationResult, nodes::DispatchNode};
+use reifydb_rql::{
+	compiler::{CompilationResult, Compiled},
+	nodes::DispatchNode,
+};
+use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, duration::Duration, sumtype::VariantRef},
+	value::{Value, duration::Duration, identity::IdentityId, sumtype::VariantRef},
 };
 
 use crate::vm::{
 	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
+	exec::call::procedure::first_unit,
 	instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 	services::Services,
-	vm::Vm,
+	vm::{
+		Vm,
+		frame::{CallFrame, CallKind, Resume},
+	},
 };
 
-pub(crate) fn dispatch(
-	vm: &mut Vm,
-	services: &Arc<Services>,
-	tx: &mut Transaction<'_>,
-	plan: DispatchNode,
-	params: &Params,
-	dispatch_depth: u8,
-) -> Result<Variable, ValueError> {
-	let context = tx.context();
-	let prev = context.clone();
-	let current = prev.with_current(vm.identity);
-	tx.set_context(current);
-	let result = fire_handlers(vm, services, tx, plan, params, dispatch_depth);
-	tx.set_context(prev);
-	result
+pub(crate) struct DispatchFrame {
+	namespace: String,
+	event: String,
+	variant: String,
+	variant_ref: VariantRef,
+	procedures: Vec<Procedure>,
+	next_handler: usize,
+	handler: Option<RunningHandler>,
+	event_fields: Vec<(String, Variable)>,
+	event_layout: RowLayout,
+	event_row: Row,
+	pub(crate) previous: Arc<TransactionContext>,
+	pub(crate) dispatch_depth: u8,
 }
 
-fn fire_handlers(
-	vm: &mut Vm,
+struct RunningHandler {
+	name: String,
+	start: Instant,
+	units: Arc<Vec<Compiled>>,
+	unit: usize,
+}
+
+pub(crate) fn dispatch_frame(
+	vm: &Vm,
 	services: &Arc<Services>,
 	tx: &mut Transaction<'_>,
-	plan: DispatchNode,
+	plan: &DispatchNode,
 	params: &Params,
-	dispatch_depth: u8,
-) -> Result<Variable, ValueError> {
+	previous: &Arc<TransactionContext>,
+) -> Result<DispatchFrame, ValueError> {
+	let dispatch_depth = vm.dispatch_depth;
 	if dispatch_depth >= DispatchDepth::MAX.depth() {
 		return Err(internal_error!(
 			"Max dispatch depth ({}) exceeded for event variant '{}'",
@@ -84,8 +98,6 @@ fn fire_handlers(
 		let mut tx_tmp = tx.reborrow();
 		services.catalog.list_procedures_for_variant(&mut tx_tmp, variant_ref)?
 	};
-
-	let handler_count = procedures.len();
 
 	let statement = tx.context().statement;
 	let base = EvalContext {
@@ -120,7 +132,30 @@ fn fire_handlers(
 		event_row.clone(),
 	);
 
-	for procedure in &procedures {
+	Ok(DispatchFrame {
+		namespace: plan.namespace.name().to_string(),
+		event: sumtype.name,
+		variant: plan.variant_name.clone(),
+		variant_ref,
+		procedures,
+		next_handler: 0,
+		handler: None,
+		event_fields,
+		event_layout,
+		event_row,
+		previous: Arc::clone(previous),
+		dispatch_depth,
+	})
+}
+
+impl DispatchFrame {
+	fn compile_handler(
+		&self,
+		services: &Arc<Services>,
+		symbols: &SymbolTable,
+		tx: &mut Transaction<'_>,
+		procedure: &Procedure,
+	) -> Result<Arc<Vec<Compiled>>, ValueError> {
 		let handler_namespace = {
 			let mut tx_tmp = tx.reborrow();
 			services.catalog.get_namespace(&mut tx_tmp, procedure.namespace())?.name().to_string()
@@ -129,13 +164,13 @@ fn fire_handlers(
 		let session = tx.context().identity.session;
 		enforce_call_policy(
 			services,
-			&vm.symbols,
+			symbols,
 			tx,
 			session,
 			&handler_name,
 			CallSite::EventHandler {
-				event: &sumtype.name,
-				variant: &plan.variant_name,
+				event: &self.event,
+				variant: &self.variant,
 			},
 		)?;
 
@@ -146,91 +181,148 @@ fn fire_handlers(
 		)?;
 
 		match compiled {
-			CompilationResult::Ready(compiled_list) => {
-				let handler_start = services.runtime_context.clock.instant();
-				let saved_ip = vm.ip;
-
-				vm.symbols.enter_scope();
-				for (var_name, variable) in &event_fields {
-					vm.symbols.set(var_name.clone(), variable.clone(), true)?;
-				}
-
-				let mut handler_result = Vec::new();
-				let outer_emit = vm.emitted_scalar.take();
-				for compiled_unit in compiled_list.iter() {
-					vm.ip = 0;
-					if let Err(e) =
-						vm.run(services, tx, &compiled_unit.instructions, &mut handler_result)
-					{
-						tx.record_test_handler(CapturedInvocation {
-							sequence: 0,
-							namespace: plan.namespace.name().to_string(),
-							handler: procedure.name().to_string(),
-							event: sumtype.name.clone(),
-							variant: plan.variant_name.clone(),
-							duration: Duration::from_std(handler_start.elapsed()),
-							outcome: "error".to_string(),
-							message: format!("{}", e),
-						});
-						return Err(e);
-					}
-				}
-
-				vm.ip = saved_ip;
-				vm.emitted_scalar = outer_emit;
-				let _ = vm.symbols.exit_scope();
-
-				tx.record_test_handler(CapturedInvocation {
-					sequence: 0,
-					namespace: plan.namespace.name().to_string(),
-					handler: procedure.name().to_string(),
-					event: sumtype.name.clone(),
-					variant: plan.variant_name.clone(),
-					duration: Duration::from_std(handler_start.elapsed()),
-					outcome: "success".to_string(),
-					message: String::new(),
-				});
-			}
+			CompilationResult::Ready(compiled_list) => Ok(compiled_list),
 			CompilationResult::Incremental(_) => {
-				return Err(internal_error!("Handler body requires more input during dispatch"));
+				Err(internal_error!("Handler body requires more input during dispatch"))
 			}
 		}
 	}
 
-	let native_handlers = services.get_handlers(tx, variant_ref);
-	let native_count = native_handlers.len();
-	if !native_handlers.is_empty() {
-		let named_map: HashMap<String, Value> = event_layout
-			.columns()
-			.iter()
-			.map(|column| column.name.clone())
-			.zip(event_layout.values(&event_row))
-			.collect();
-		let call_params = Params::Named(Arc::new(named_map));
-
-		for native_proc in native_handlers {
-			let handler_fragment =
-				Fragment::internal(format!("handler for {}::{}", sumtype.name, plan.variant_name));
-			let handler_name = native_proc.info().name.clone();
-			let _result = invoke_procedure_routine(
-				services,
-				&vm.symbols,
-				tx,
-				vm.identity,
-				ProcedureCall {
-					routine: &native_proc,
-					fragment: &handler_fragment,
-					target: &handler_name,
-					params: &call_params,
-				},
-				CallSite::EventHandler {
-					event: &sumtype.name,
-					variant: &plan.variant_name,
-				},
-			)?;
+	fn invocation(&self, handler: &RunningHandler, outcome: &str, message: String) -> CapturedInvocation {
+		CapturedInvocation {
+			sequence: 0,
+			namespace: self.namespace.clone(),
+			handler: handler.name.clone(),
+			event: self.event.clone(),
+			variant: self.variant.clone(),
+			duration: Duration::from_std(handler.start.elapsed()),
+			outcome: outcome.to_string(),
+			message,
 		}
 	}
 
-	let total_fired = handler_count + native_count;
-	result_rows(&["handlers_fired"], vec![vec![Value::Uint8(total_fired as u8)]])
+	fn finish_handler(&mut self, tx: &mut Transaction<'_>) {
+		if let Some(handler) = self.handler.take() {
+			tx.record_test_handler(self.invocation(&handler, "success", String::new()));
+		}
+	}
+
+	pub(crate) fn record_failure(&self, tx: &mut Transaction<'_>, error: &ValueError) {
+		if let Some(handler) = &self.handler {
+			tx.record_test_handler(self.invocation(handler, "error", format!("{}", error)));
+		}
+	}
+
+	fn fire_native_handlers(
+		&self,
+		services: &Arc<Services>,
+		symbols: &SymbolTable,
+		tx: &mut Transaction<'_>,
+		identity: IdentityId,
+	) -> Result<usize, ValueError> {
+		let native_handlers = services.get_handlers(tx, self.variant_ref);
+		let native_count = native_handlers.len();
+		if !native_handlers.is_empty() {
+			let named_map: HashMap<String, Value> = self
+				.event_layout
+				.columns()
+				.iter()
+				.map(|column| column.name.clone())
+				.zip(self.event_layout.values(&self.event_row))
+				.collect();
+			let call_params = Params::Named(Arc::new(named_map));
+
+			for native_proc in native_handlers {
+				let handler_fragment =
+					Fragment::internal(format!("handler for {}::{}", self.event, self.variant));
+				let handler_name = native_proc.info().name.clone();
+				let _result = invoke_procedure_routine(
+					services,
+					symbols,
+					tx,
+					identity,
+					ProcedureCall {
+						routine: &native_proc,
+						fragment: &handler_fragment,
+						target: &handler_name,
+						params: &call_params,
+					},
+					CallSite::EventHandler {
+						event: &self.event,
+						variant: &self.variant,
+					},
+				)?;
+			}
+		}
+		Ok(native_count)
+	}
+}
+
+impl Vm {
+	pub(crate) fn advance_dispatch(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+	) -> Result<Resume, ValueError> {
+		loop {
+			let Some(CallFrame {
+				body,
+				kind: CallKind::Dispatch(dispatch),
+				result,
+				..
+			}) = self.frames.last_mut()
+			else {
+				return Err(internal_error!("VM dispatch frame missing"));
+			};
+			if let Some(handler) = &mut dispatch.handler {
+				if let Some(next) = handler.units.get(handler.unit + 1) {
+					handler.unit += 1;
+					*body = Arc::clone(&next.instructions);
+					self.ip = 0;
+					return Ok(Resume::Running);
+				}
+				let _ = self.symbols.exit_scope();
+				self.emitted_scalar = None;
+				result.clear();
+				dispatch.finish_handler(tx);
+			}
+			let Some(procedure) = dispatch.procedures.get(dispatch.next_handler) else {
+				break;
+			};
+			let units = dispatch.compile_handler(services, &self.symbols, tx, procedure)?;
+			let name = procedure.name().to_string();
+			dispatch.next_handler += 1;
+			let start = services.runtime_context.clock.instant();
+			self.symbols.enter_scope();
+			for (var_name, variable) in &dispatch.event_fields {
+				self.symbols.set(var_name.clone(), variable.clone(), true)?;
+			}
+			*body = first_unit(&units);
+			dispatch.handler = Some(RunningHandler {
+				name,
+				start,
+				units,
+				unit: 0,
+			});
+			self.ip = 0;
+			return Ok(Resume::Running);
+		}
+		let Some(CallFrame {
+			kind: CallKind::Dispatch(dispatch),
+			..
+		}) = self.frames.last()
+		else {
+			return Err(internal_error!("VM dispatch frame missing"));
+		};
+		let native_count = dispatch.fire_native_handlers(services, &self.symbols, tx, self.identity)?;
+		let total_fired = dispatch.procedures.len() + native_count;
+		let fired = result_rows(&["handlers_fired"], vec![vec![Value::Uint8(total_fired as u8)]])?;
+		let CallKind::Dispatch(dispatch) = self.pop_body_frame()? else {
+			return Err(internal_error!("VM dispatch frame missing"));
+		};
+		tx.set_context(dispatch.previous);
+		self.dispatch_depth = dispatch.dispatch_depth;
+		self.stack.push(fired);
+		Ok(self.resume_caller())
+	}
 }
