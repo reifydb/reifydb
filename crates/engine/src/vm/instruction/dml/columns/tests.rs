@@ -434,6 +434,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 		identity: IdentityId::system(),
 		memory: query_budget(&services),
 		statement: txn.context().statement,
+		io: None,
 	};
 	Fixture {
 		services,

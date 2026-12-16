@@ -278,6 +278,7 @@ fn build_insert_table_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
+		io: None,
 	})
 }
 

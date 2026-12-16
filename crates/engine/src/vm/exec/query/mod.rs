@@ -30,7 +30,7 @@ use crate::vm::{
 	},
 	volcano::{
 		compile::compile,
-		query::{Drain, QueryContext, QueryNode, WaitId, query_budget},
+		query::{Drain, QueryContext, QueryNode, WaitId, io::IoSlot, query_budget},
 	},
 };
 
@@ -46,7 +46,15 @@ impl Vm {
 		let mut std_txn = tx.reborrow();
 		let plan = plan.clone();
 		let params = params.clone();
-		let input = compile_query_plan(services, &mut std_txn, plan, params, &self.symbols, self.identity)?;
+		let input = compile_query_plan(
+			services,
+			&mut std_txn,
+			plan,
+			params,
+			&self.symbols,
+			self.identity,
+			self.io.clone(),
+		)?;
 		Ok(Suspended::Query {
 			input,
 			then,
@@ -83,6 +91,7 @@ fn compile_query_plan(
 	params: Params,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<QueryInput, ValueError> {
 	let context = Arc::new(QueryContext {
 		services: services.clone(),
@@ -93,6 +102,7 @@ fn compile_query_plan(
 		identity,
 		memory: query_budget(services),
 		statement: txn.context().statement,
+		io,
 	});
 
 	let query_node = compile(plan, txn, context.clone())?;

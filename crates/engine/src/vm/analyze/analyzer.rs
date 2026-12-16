@@ -70,6 +70,7 @@ impl<'s> Analyzer<'s> {
 			identity: tx.identity(),
 			memory: query_budget(self.services),
 			statement: tx.context().statement,
+			io: None,
 		});
 		let mut node = compile_analyzed(plan, tx, context.clone(), recorder)?;
 		recorder.finish()?;

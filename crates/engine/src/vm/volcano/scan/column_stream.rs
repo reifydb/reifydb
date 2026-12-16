@@ -20,7 +20,15 @@ use vortex_session::VortexSession;
 
 #[cfg(test)]
 use crate::vm::volcano::query::tests::pending::read_pause;
-use crate::vm::volcano::{query::WaitId, scan::column_decode::BlockDecoder};
+use crate::vm::volcano::{
+	query::{
+		WaitId,
+		io::{IoRequest, IoSlot},
+	},
+	scan::column_decode::BlockDecoder,
+};
+
+type Fetched = Result<Vec<(ChunkRead, ByteBuffer)>, WaitId>;
 
 pub(crate) enum Window {
 	Rows(Vec<Row>),
@@ -28,13 +36,22 @@ pub(crate) enum Window {
 	Done,
 }
 
-struct InFlight {
-	planned: VecDeque<ChunkRead>,
-	fetched: Vec<(ChunkRead, ByteBuffer)>,
+enum InFlight {
+	Inline {
+		planned: VecDeque<ChunkRead>,
+		fetched: Vec<(ChunkRead, ByteBuffer)>,
+	},
+	Requested {
+		io: IoSlot,
+		reads: Vec<ChunkRead>,
+		ids: Vec<WaitId>,
+	},
 }
 
 pub(crate) struct BlockStream {
-	handle: BlockHandle<File>,
+	key: BlockFileKey,
+	handle: Arc<BlockHandle<File>>,
+	io: Option<IoSlot>,
 	decoder: BlockDecoder,
 	lookback: Lookback,
 	batch_size: usize,
@@ -49,8 +66,10 @@ impl BlockStream {
 		decoder: BlockDecoder,
 		block: &ColumnBlock,
 		batch_size: usize,
+		io: Option<IoSlot>,
 	) -> Result<Self, ValueError> {
-		let handle = store.open(&BlockFileKey::of(block))?.ok_or_else(|| {
+		let key = BlockFileKey::of(block);
+		let handle = store.open(&key)?.ok_or_else(|| {
 			ValueError(Box::new(internal(format!(
 				"column block {} is missing from the column store",
 				block.id
@@ -59,7 +78,9 @@ impl BlockStream {
 		let lookback = decoder.lookback(handle.block_encoding())?;
 		let remaining = 0..handle.rows();
 		Ok(Self {
-			handle,
+			key,
+			handle: Arc::new(handle),
+			io,
 			decoder,
 			lookback,
 			batch_size: batch_size.max(1),
@@ -96,27 +117,91 @@ impl BlockStream {
 			return Ok(Window::Done);
 		}
 		let stored = self.stored(&window);
-		let mut in_flight = match self.in_flight.take() {
+		let in_flight = match self.in_flight.take() {
 			Some(in_flight) => in_flight,
-			None => InFlight {
-				planned: self.handle.plan_rows(None, stored.clone())?.into(),
-				fetched: Vec::new(),
-			},
+			None => self.plan(stored.clone())?,
 		};
-		while let Some(chunk) = in_flight.planned.pop_front() {
+		let fetched = match in_flight {
+			InFlight::Inline {
+				planned,
+				fetched,
+			} => self.fetch_inline(planned, fetched)?,
+			InFlight::Requested {
+				io,
+				reads,
+				ids,
+			} => self.collect_requested(io, reads, ids)?,
+		};
+		let fetched = match fetched {
+			Ok(fetched) => fetched,
+			Err(wait) => return Ok(Window::Pending(wait)),
+		};
+		let loaded = self.handle.load_rows(None, stored.clone(), fetched)?;
+		Ok(Window::Rows(self.rows(loaded, window, stored.start)?))
+	}
+
+	fn plan(&self, stored: Range<usize>) -> Result<InFlight, ValueError> {
+		let planned = self.handle.plan_rows(None, stored)?;
+		let Some(io) = &self.io else {
+			return Ok(InFlight::Inline {
+				planned: planned.into(),
+				fetched: Vec::new(),
+			});
+		};
+		let requests = planned
+			.iter()
+			.map(|read| IoRequest::new(self.key.clone(), read.clone(), Arc::clone(&self.handle)))
+			.collect();
+		Ok(InFlight::Requested {
+			ids: io.request(requests),
+			io: io.clone(),
+			reads: planned,
+		})
+	}
+
+	fn fetch_inline(
+		&mut self,
+		mut planned: VecDeque<ChunkRead>,
+		mut fetched: Vec<(ChunkRead, ByteBuffer)>,
+	) -> Result<Fetched, ValueError> {
+		while let Some(chunk) = planned.pop_front() {
 			let paused: Option<WaitId> = None;
 			#[cfg(test)]
 			let paused = paused.or_else(read_pause);
 			if let Some(wait) = paused {
-				in_flight.planned.push_front(chunk);
-				self.in_flight = Some(in_flight);
-				return Ok(Window::Pending(wait));
+				planned.push_front(chunk);
+				self.in_flight = Some(InFlight::Inline {
+					planned,
+					fetched,
+				});
+				return Ok(Err(wait));
 			}
 			let bytes = self.handle.fetch(&chunk)?;
-			in_flight.fetched.push((chunk, bytes));
+			fetched.push((chunk, bytes));
 		}
-		let loaded = self.handle.load_rows(None, stored.clone(), in_flight.fetched)?;
-		Ok(Window::Rows(self.rows(loaded, window, stored.start)?))
+		Ok(Ok(fetched))
+	}
+
+	fn collect_requested(
+		&mut self,
+		io: IoSlot,
+		reads: Vec<ChunkRead>,
+		ids: Vec<WaitId>,
+	) -> Result<Fetched, ValueError> {
+		let Some(results) = io.take(&ids) else {
+			let wait = ids[0];
+			self.in_flight = Some(InFlight::Requested {
+				io,
+				reads,
+				ids,
+			});
+			return Ok(Err(wait));
+		};
+		let mut fetched = Vec::with_capacity(reads.len());
+		for (read, bytes) in reads.into_iter().zip(results) {
+			fetched.push((read, bytes?));
+		}
+		Ok(Ok(fetched))
 	}
 
 	fn stored(&self, window: &Range<usize>) -> Range<usize> {

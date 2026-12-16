@@ -103,6 +103,7 @@ fn drain(mut node: impl QueryNode) -> Vec<usize> {
 		identity: IdentityId::system(),
 		memory: query_budget(&services),
 		statement: txn.context().statement,
+		io: None,
 	};
 	let index = node.layout().position("i").expect("the index column survives the node");
 	let slot = node.layout().columns()[index].slot;

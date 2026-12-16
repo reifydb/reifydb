@@ -206,6 +206,7 @@ fn build_series_delete_query_context(
 		identity,
 		memory: query_budget(exec.services),
 		statement,
+		io: None,
 	}
 }
 

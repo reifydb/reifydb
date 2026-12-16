@@ -22,6 +22,7 @@ use reifydb_value::{
 	byte_size::ByteSize, error, error::ValueError, params::Params, reifydb_assertions, value::identity::IdentityId,
 };
 
+use self::io::IoSlot;
 use crate::vm::{analyze::NodeStats, services::Services};
 
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
@@ -131,6 +132,7 @@ pub struct QueryContext {
 	pub identity: IdentityId,
 	pub memory: Arc<MemoryBudget>,
 	pub statement: StatementContext,
+	pub io: Option<IoSlot>,
 }
 
 impl QueryNode for Box<dyn QueryNode> {
@@ -205,6 +207,8 @@ pub fn eval_context_from_query<'a>(ctx: &'a QueryContext) -> EvalContext<'a> {
 		identity: ctx.identity,
 	}
 }
+
+pub mod io;
 
 #[cfg(test)]
 pub(crate) mod tests;

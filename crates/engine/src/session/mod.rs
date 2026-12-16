@@ -217,7 +217,10 @@ async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut()
 async fn run_async(mut run: QueryRun) -> ExecutionResult {
 	loop {
 		match run.step() {
-			Step::Wait(_) => YieldOnce::default().await,
+			Step::Wait(_) => {
+				run.read_requests();
+				YieldOnce::default().await
+			}
 			Step::Done(result) => return result,
 		}
 	}

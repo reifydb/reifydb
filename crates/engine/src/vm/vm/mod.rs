@@ -24,6 +24,7 @@ use super::{
 	exec::bound::BoundOps,
 	services::Services,
 	stack::{ControlFlow, Stack},
+	volcano::query::io::IoSlot,
 };
 
 pub static EMPTY_PARAMS: LazyLock<Arc<Params>> = LazyLock::new(|| Arc::new(Params::None));
@@ -46,6 +47,7 @@ pub struct Vm {
 	pub(crate) params_hidden: bool,
 	pub(crate) services: Arc<Services>,
 	pub(crate) identity: IdentityId,
+	pub(crate) io: Option<IoSlot>,
 }
 
 impl Vm {
@@ -71,6 +73,7 @@ impl Vm {
 			params_hidden: false,
 			services: Arc::clone(services),
 			identity,
+			io: None,
 		}
 	}
 

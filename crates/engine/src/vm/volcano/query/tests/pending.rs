@@ -12,6 +12,10 @@ use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
 thread_local! {
 	static EVERY: Cell<Option<usize>> = const { Cell::new(None) };
 	static PAUSES: Cell<u64> = const { Cell::new(0) };
+}
+
+#[cfg(feature = "column")]
+thread_local! {
 	static READS: Cell<bool> = const { Cell::new(false) };
 	static HELD: Cell<bool> = const { Cell::new(false) };
 }
@@ -30,8 +34,10 @@ pub(crate) fn pause_every(rows: usize) -> PauseGuard {
 	PauseGuard
 }
 
+#[cfg(feature = "column")]
 pub(crate) struct ReadPauseGuard;
 
+#[cfg(feature = "column")]
 impl Drop for ReadPauseGuard {
 	fn drop(&mut self) {
 		READS.set(false);
@@ -39,6 +45,7 @@ impl Drop for ReadPauseGuard {
 	}
 }
 
+#[cfg(feature = "column")]
 pub(crate) fn pause_reads() -> ReadPauseGuard {
 	READS.set(true);
 	HELD.set(false);
@@ -46,6 +53,7 @@ pub(crate) fn pause_reads() -> ReadPauseGuard {
 	ReadPauseGuard
 }
 
+#[cfg(feature = "column")]
 pub(crate) fn read_pause() -> Option<WaitId> {
 	if !READS.get() || HELD.replace(false) {
 		return None;

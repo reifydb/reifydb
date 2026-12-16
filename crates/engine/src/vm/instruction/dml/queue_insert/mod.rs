@@ -320,6 +320,7 @@ fn build_insert_queue_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
+		io: None,
 	})
 }
 

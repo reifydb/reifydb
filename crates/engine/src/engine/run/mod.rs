@@ -7,12 +7,18 @@ use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::Sessi
 use reifydb_transaction::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };
+#[cfg(feature = "column")]
+use reifydb_value::error::ValueError;
 use reifydb_value::{params::Params, reifydb_assertions};
+#[cfg(feature = "column")]
+use vortex_buffer::ByteBuffer;
 
+#[cfg(feature = "column")]
+use crate::vm::volcano::query::io::IoRequest;
 use crate::vm::{
 	executor::{Executor, Started, units::UnitCursor},
 	vm::suspend::Outcome,
-	volcano::query::WaitId,
+	volcano::query::{WaitId, io::IoSlot},
 };
 
 pub(crate) enum RunTransaction {
@@ -65,6 +71,7 @@ pub struct QueryRun {
 	rql: String,
 	params: Arc<Params>,
 	state: State,
+	io: IoSlot,
 }
 
 enum State {
@@ -81,6 +88,7 @@ impl QueryRun {
 			rql: rql.to_string(),
 			params: Arc::new(params),
 			state: State::Start(transaction),
+			io: IoSlot::default(),
 		}
 	}
 
@@ -90,6 +98,7 @@ impl QueryRun {
 			rql: String::new(),
 			params: Arc::new(Params::None),
 			state: State::Ended(result),
+			io: IoSlot::default(),
 		}
 	}
 
@@ -104,7 +113,9 @@ impl QueryRun {
 					Some(operation),
 				);
 				match started {
-					Started::Units(cursor) => self.drive(transaction, cursor),
+					Started::Units(cursor) => {
+						self.drive(transaction, cursor.with_io(self.io.clone()))
+					}
 					Started::Finished(result) => Step::Done(self.end(transaction, result)),
 				}
 			}
@@ -114,10 +125,28 @@ impl QueryRun {
 		}
 	}
 
+	#[cfg(feature = "column")]
+	pub fn requests(&self) -> Vec<(WaitId, IoRequest)> {
+		self.io.requests()
+	}
+
+	#[cfg(feature = "column")]
+	pub fn complete(&self, id: WaitId, result: Result<ByteBuffer, ValueError>) {
+		self.io.complete(id, result);
+	}
+
+	pub(crate) fn read_requests(&self) {
+		#[cfg(feature = "column")]
+		for (id, request) in self.requests() {
+			self.complete(id, request.read());
+		}
+	}
+
 	pub fn run_to_end(mut self) -> ExecutionResult {
 		loop {
-			if let Step::Done(result) = self.step() {
-				return result;
+			match self.step() {
+				Step::Wait(_) => self.read_requests(),
+				Step::Done(result) => return result,
 			}
 		}
 	}

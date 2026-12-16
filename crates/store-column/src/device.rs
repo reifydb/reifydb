@@ -27,6 +27,7 @@ pub trait ListBlocks: Device {
 	fn list(&self) -> Result<Vec<BlockFileKey>, ValueError>;
 }
 
+#[derive(Clone)]
 pub struct BlockFileKey {
 	pub dir: u64,
 	pub name: u64,

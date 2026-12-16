@@ -157,6 +157,7 @@ fn build_insert_dictionary_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
+		io: None,
 	})
 }
 

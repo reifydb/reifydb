@@ -27,6 +27,7 @@ use tracing::instrument;
 use crate::vm::{
 	services::Services,
 	vm::{Vm, suspend::Outcome},
+	volcano::query::io::IoSlot,
 };
 
 #[derive(Default)]
@@ -78,6 +79,7 @@ pub(crate) struct UnitCursor {
 	output: Emitted,
 	saw_output: bool,
 	metrics: Vec<StatementMetrics>,
+	io: Option<IoSlot>,
 }
 
 enum Source {
@@ -144,7 +146,13 @@ impl UnitCursor {
 			output: Emitted::default(),
 			saw_output: false,
 			metrics: Vec::new(),
+			io: None,
 		}
+	}
+
+	pub(crate) fn with_io(mut self, io: IoSlot) -> Self {
+		self.io = Some(io);
+		self
 	}
 
 	pub(crate) fn run_to_end(mut self, services: &Arc<Services>, tx: &mut Transaction<'_>) -> ExecutionResult {
@@ -215,7 +223,8 @@ impl UnitCursor {
 		tx.set_context(tx.context().with_statement(statement));
 		let symbols =
 			self.symbols.take().ok_or_else(|| internal_error!("unit cursor lost its symbol table"))?;
-		let vm = Vm::from_services(symbols, services, Arc::clone(&self.params), tx.identity());
+		let mut vm = Vm::from_services(symbols, services, Arc::clone(&self.params), tx.identity());
+		vm.io = self.io.clone();
 		Ok(Some(ActiveUnit {
 			unit,
 			compile_duration,

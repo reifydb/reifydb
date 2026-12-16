@@ -190,6 +190,7 @@ impl SeriesMaterializationActor {
 			identity: IdentityId::system(),
 			memory,
 			statement: admin.context().statement,
+			io: None,
 		});
 
 		let scan_partition = if series.partition_by.is_empty() {

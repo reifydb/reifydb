@@ -183,6 +183,7 @@ impl<'a> TransactionScan<'a> {
 			identity: self.tx.identity(),
 			memory: query_budget(&self.services),
 			statement: self.tx.context().statement,
+			io: None,
 		})
 	}
 

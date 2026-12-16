@@ -456,6 +456,7 @@ fn build_insert_ringbuffer_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
+		io: None,
 	})
 }
 

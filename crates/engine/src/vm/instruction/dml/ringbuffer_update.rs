@@ -410,6 +410,7 @@ fn build_update_ringbuffer_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
+		io: None,
 	}
 }
 

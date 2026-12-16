@@ -260,10 +260,8 @@ impl<R: Pread + Len> BlockHandle<R> {
 		Ok(reads)
 	}
 
-	pub fn aligned(&self, bytes: &[u8]) -> ByteBuffer {
-		let mut buffer = ByteBufferMut::zeroed_aligned(bytes.len(), Alignment::new(self.header.align as usize));
-		buffer.as_mut_slice().copy_from_slice(bytes);
-		buffer.freeze()
+	pub fn aligned(&self, bytes: ByteBuffer) -> ByteBuffer {
+		bytes.aligned(Alignment::new(self.header.align as usize))
 	}
 
 	pub fn load_rows(

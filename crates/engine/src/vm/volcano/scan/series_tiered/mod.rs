@@ -235,6 +235,7 @@ impl BlockOpener<'_> {
 			self.decoder.clone(),
 			block,
 			self.rows.context.batch_size as usize,
+			self.rows.context.io.clone(),
 		)?;
 		let sealed =
 			SealedSeriesRows::new(self.rows.series.def(), block, &stream.layout()?, self.shape.clone())?;

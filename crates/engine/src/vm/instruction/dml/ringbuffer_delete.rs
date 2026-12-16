@@ -91,6 +91,7 @@ pub(crate) fn prepare_delete_ringbuffer(
 		identity: caller,
 		memory: query_budget(services),
 		statement: txn.context().statement,
+		io: None,
 	};
 	let input_node = compile(*input, txn, Arc::new(context.clone()))?;
 	let input = DmlInput::new(input_node, context);
