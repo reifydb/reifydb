@@ -82,8 +82,16 @@ impl Source<'_> {
 					&def.time,
 				)
 			}
-			Source::View(_) => matches!(column, SystemColumn::Partitions | SystemColumn::CommitVersion)
-				.then(|| format!("views have no {column}")),
+			Source::View(view) => {
+				let partitioned = !view.def().partition_by().is_empty()
+					&& view.def().storage_kind() != ViewStorageKind::Queue;
+				let lacks = match column {
+					SystemColumn::Partitions => !partitioned,
+					SystemColumn::CommitVersion => true,
+					_ => false,
+				};
+				lacks.then(|| format!("views have no {column}"))
+			}
 			Source::RingBuffer(ringbuffer) => {
 				if column == SystemColumn::CommitVersion {
 					return Some(format!("ringbuffers have no {column}"));

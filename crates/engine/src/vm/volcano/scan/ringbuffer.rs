@@ -186,7 +186,7 @@ impl RingBufferScan {
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
 		let source = view_source(&view, partition)?;
-		let system_columns = source_system_columns(false, true, false, true);
+		let system_columns = source_system_columns(!view.def().partition_by().is_empty(), true, false, true);
 		Self::over(source, system_columns, true, context, rx)
 	}
 

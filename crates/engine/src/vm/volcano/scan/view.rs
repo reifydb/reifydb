@@ -40,11 +40,12 @@ use super::{
 };
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 
-type DrainedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<TaggedKey>, bool);
+type DrainedBatch = (Vec<EncodedBytes>, Vec<(RowNumber, Option<Partition>)>, Option<TaggedKey>, bool);
 
-type DrainedPartitionedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<StoragePartitionedRowKey>, bool);
+type DrainedPartitionedBatch =
+	(Vec<EncodedBytes>, Vec<(RowNumber, Option<Partition>)>, Option<StoragePartitionedRowKey>, bool);
 
-type ScannedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Resume, bool);
+type ScannedBatch = (Vec<EncodedBytes>, Vec<(RowNumber, Option<Partition>)>, Resume, bool);
 
 enum Resume {
 	Key(Option<TaggedKey>),
@@ -107,15 +108,15 @@ impl ViewScanNode {
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
 		guard_view_read(&view, rx, &context.services)?;
-		let system_columns = source_system_columns(false, true, false, false);
+		let partitioned =
+			!view.def().partition_by().is_empty() && view.def().storage_kind() != ViewStorageKind::Queue;
+		let system_columns = source_system_columns(partitioned, true, false, false);
 		let dictionaries = find_dictionaries(view.columns(), &context, rx)?;
 		let mut entries = stored_entries(view.columns(), 0, stored_reads(view.columns(), dictionaries))?;
 		entries.extend(system_entries(&system_columns));
 		let stored = StoredRows::new(format!("view {}", view.def().name()), entries)?;
 		let series = view.def().storage_kind() == ViewStorageKind::Series;
 		let sorted = !view.def().sort().is_empty() && view.def().storage_kind() == ViewStorageKind::Table;
-		let partitioned =
-			!view.def().partition_by().is_empty() && view.def().storage_kind() != ViewStorageKind::Queue;
 
 		let resume = if partitioned && !series && !sorted {
 			Resume::Partitioned(None)
@@ -192,14 +193,17 @@ impl ViewScanNode {
 					let row = if self.series {
 						if self.partitioned {
 							match &multi.key {
-								TaggedKey::PartitionedSeriesRow(key) => {
-									RowNumber(key.sequence)
-								}
+								TaggedKey::PartitionedSeriesRow(key) => (
+									RowNumber(key.sequence),
+									Some(key.partition.clone()),
+								),
 								_ => continue,
 							}
 						} else {
 							match &multi.key {
-								TaggedKey::SeriesRow(key) => RowNumber(key.sequence),
+								TaggedKey::SeriesRow(key) => {
+									(RowNumber(key.sequence), None)
+								}
 								_ => continue,
 							}
 						}
@@ -207,13 +211,15 @@ impl ViewScanNode {
 						let row = if self.partitioned {
 							match &multi.key {
 								TaggedKey::PartitionedSortedViewRow(key) => {
-									Some(key.row.0)
+									Some((key.row.0, Some(key.partition.clone())))
 								}
 								_ => None,
 							}
 						} else {
 							match &multi.key {
-								TaggedKey::SortedViewRow(key) => Some(key.row.0),
+								TaggedKey::SortedViewRow(key) => {
+									Some((key.row.0, None))
+								}
 								_ => None,
 							}
 						};
@@ -222,7 +228,7 @@ impl ViewScanNode {
 							None => continue,
 						}
 					} else if let TaggedKey::Row(key) = &multi.key {
-						key.row
+						(key.row, None)
 					} else {
 						continue;
 					};
@@ -255,7 +261,7 @@ impl ViewScanNode {
 			match stream.next() {
 				Some(Ok(multi)) => {
 					batch.push(multi.bytes);
-					row_numbers.push(multi.key.row());
+					row_numbers.push((multi.key.row(), Some(multi.key.partition())));
 					new_last_key = Some(multi.key);
 				}
 				Some(Err(e)) => return Err(e),
@@ -436,13 +442,17 @@ impl ViewScanNode {
 		self.exhausted = true;
 	}
 
-	fn stamp_rows(&self, rows: Vec<EncodedBytes>, row_numbers: Vec<RowNumber>) -> Result<Vec<Fetched>, ValueError> {
+	fn stamp_rows(
+		&self,
+		rows: Vec<EncodedBytes>,
+		row_numbers: Vec<(RowNumber, Option<Partition>)>,
+	) -> Result<Vec<Fetched>, ValueError> {
 		let mut fetched = Vec::with_capacity(rows.len());
-		for (bytes, row_number) in rows.into_iter().zip(row_numbers) {
+		for (bytes, (row_number, partition)) in rows.into_iter().zip(row_numbers) {
 			fetched.push(Fetched {
 				bytes,
 				row_number,
-				stamps: system_stamps(&self.system_columns, row_number, None, None)?,
+				stamps: system_stamps(&self.system_columns, row_number, partition, None)?,
 			});
 		}
 		Ok(fetched)
