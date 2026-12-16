@@ -81,7 +81,7 @@ fn a_queued_group_round_trips_through_its_key() {
 	enqueue(&mut store, &[doomed_group()]).unwrap();
 	enqueue(&mut store, &[bystander_group()]).unwrap();
 
-	let mut got = queued(&mut store, 256).unwrap().groups;
+	let mut got = queued(&mut store, 256, None).unwrap().groups;
 	got.sort();
 
 	assert_eq!(
@@ -102,7 +102,7 @@ fn draining_frees_a_queued_group_and_clears_its_queue_entry() {
 
 	assert_eq!(freed, 1);
 	assert!(!present(&mut store, &accumulator), "the queued group's data must be gone");
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "a fully drained group must leave the queue");
+	assert!(queued(&mut store, 256, None).unwrap().groups.is_empty(), "a fully drained group must leave the queue");
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn draining_named_groups_never_consults_the_queue() {
 	assert!(!present(&mut store, &named), "the named group's data must be gone");
 	assert!(present(&mut store, &unnamed), "a group the caller did not name must be left alone");
 	assert_eq!(
-		queued(&mut store, 256).unwrap().groups,
+		queued(&mut store, 256, None).unwrap().groups,
 		vec![bystander_group()],
 		"only the named group may leave the queue"
 	);
@@ -140,7 +140,7 @@ fn a_group_that_hits_the_budget_stays_queued_for_the_next_tick() {
 
 	assert_eq!(freed, 2, "the drain stops at the budget");
 	assert_eq!(
-		queued(&mut store, 256).unwrap().groups,
+		queued(&mut store, 256, None).unwrap().groups,
 		vec![doomed_group()],
 		"a partly forgotten group must stay queued"
 	);
@@ -148,7 +148,10 @@ fn a_group_that_hits_the_budget_stays_queued_for_the_next_tick() {
 	let rest = drain(&mut store, &mut StoreForgetter, 256).unwrap().freed;
 
 	assert_eq!(rest, 3, "the next tick takes what the budget deferred");
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "the group leaves the queue once it is drained");
+	assert!(
+		queued(&mut store, 256, None).unwrap().groups.is_empty(),
+		"the group leaves the queue once it is drained"
+	);
 }
 
 #[test]
@@ -165,7 +168,10 @@ fn draining_frees_the_identity_phase_once_the_data_phase_is_gone() {
 	assert_eq!(freed, 2, "both phases spend from the same budget");
 	assert!(!present(&mut store, &accumulator), "the data phase goes first");
 	assert!(!present(&mut store, &mapping), "and the identity phase must follow it in the same drain");
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "a group drained of both phases leaves the queue");
+	assert!(
+		queued(&mut store, 256, None).unwrap().groups.is_empty(),
+		"a group drained of both phases leaves the queue"
+	);
 }
 
 #[test]
@@ -182,7 +188,7 @@ fn a_budget_spent_on_the_data_phase_defers_identity_to_the_next_tick() {
 
 	assert_eq!(freed, 2, "the budget is spent entirely on data");
 	assert!(present(&mut store, &mapping), "identity must survive a tick that could not finish the data");
-	assert_eq!(queued(&mut store, 256).unwrap().groups, vec![doomed_group()], "so the group stays queued");
+	assert_eq!(queued(&mut store, 256, None).unwrap().groups, vec![doomed_group()], "so the group stays queued");
 
 	drain(&mut store, &mut StoreForgetter, 256).unwrap();
 
@@ -245,7 +251,7 @@ fn a_group_larger_than_the_budget_still_drains_the_queue_to_empty() {
 	}
 
 	assert!(keys.iter().all(|k| !present(&mut store, k)), "every data key must be gone");
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "and the queue must be empty");
+	assert!(queued(&mut store, 256, None).unwrap().groups.is_empty(), "and the queue must be empty");
 }
 
 #[test]
@@ -442,7 +448,7 @@ fn the_batched_sweep_visits_groups_in_the_same_order_the_queue_hands_them_over()
 		enqueue(&mut store, &[group]).unwrap();
 	}
 
-	let queue = queued(&mut store, 256).unwrap().groups;
+	let queue = queued(&mut store, 256, None).unwrap().groups;
 
 	assert_eq!(queue, sweep_order(&queue), "the forget pass queue must already be in sweep order");
 }
@@ -459,7 +465,7 @@ fn a_batch_that_drains_every_queued_group_empties_the_queue_in_one_tick() {
 
 	assert_eq!(outcome.freed, 3, "one row from each of the three groups");
 	assert!(outcome.still_queued.is_empty(), "nothing may be deferred when the budget covers the whole batch");
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty());
+	assert!(queued(&mut store, 256, None).unwrap().groups.is_empty());
 }
 
 #[test]
@@ -490,7 +496,7 @@ fn a_queued_group_holding_no_rows_still_leaves_the_queue_in_a_batched_drain() {
 
 	drain(&mut store, &mut StoreForgetter, 256).unwrap();
 
-	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "the rowless group must be dequeued too");
+	assert!(queued(&mut store, 256, None).unwrap().groups.is_empty(), "the rowless group must be dequeued too");
 }
 
 #[test]

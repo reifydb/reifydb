@@ -126,6 +126,8 @@ impl KeyspaceId {
 
 	pub const PARTITIONED_ROW_TTL_ENTRY: Self = Self(0x28);
 
+	pub const FORGET_CURSOR: Self = Self(0x29);
+
 	pub const ROW_TTL_ARM: Self = Self(0x2B);
 
 	pub const PARTITIONED_ROW_TTL_ARM: Self = Self(0x2C);
@@ -161,6 +163,7 @@ impl KeyspaceId {
 			Self::JOIN_PIN => "JOIN_PIN",
 			Self::RINGBUFFER_META => "RINGBUFFER_META",
 			Self::FORGET_PASS_QUEUE => "FORGET_PASS_QUEUE",
+			Self::FORGET_CURSOR => "FORGET_CURSOR",
 			Self::JOIN_ROW_FORGET => "JOIN_ROW_FORGET",
 			Self::JOIN_FORGET_DUE => "JOIN_FORGET_DUE",
 			Self::GUEST_ACCUMULATOR => "GUEST_ACCUMULATOR",

@@ -243,7 +243,7 @@ impl JoinOperator {
 		if (self.forget_pass_fires.get() as u64).is_multiple_of(QUEUE_SWEEP_EVERY) {
 			let drained = drain(host, &mut StoreForgetter, FORGET_PASS_BATCH)?;
 			stalled = if drained.more {
-				!queued(host, FORGET_PASS_BATCH)?.groups.is_empty()
+				!queued(host, FORGET_PASS_BATCH, None)?.groups.is_empty()
 			} else {
 				!drained.still_queued.is_empty()
 			};

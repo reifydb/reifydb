@@ -3,11 +3,15 @@
 
 use std::{collections::HashMap, ops::Bound, slice::from_ref};
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::{
+	operator::state::{OperatorState, decode},
+	pod::EncodedPodRow,
+};
 use reifydb_core::{
+	internal_err,
 	key::{
 		operator::{
-			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
+			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetCursor, ForgetPassQueue, ForgetPassQueueKey},
 			state::{GroupStateKey, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::Desc,
@@ -91,6 +95,7 @@ pub fn enqueue_forgotten(store: &mut dyn StateStore, groups: &[GroupId]) -> Resu
 pub struct Queued {
 	pub groups: Vec<GroupId>,
 	pub more: bool,
+	pub next: Option<GroupId>,
 }
 
 pub struct DrainOutcome {
@@ -105,15 +110,48 @@ impl DrainOutcome {
 	}
 }
 
-pub fn queued(store: &mut dyn StateStore, limit: usize) -> Result<Queued, ValueError> {
-	let page =
-		store.state_scan_in::<ForgetPassQueue>(GroupId::ROOT, Bound::Unbounded, Some(limit.saturating_add(1)))?;
+pub fn queued(store: &mut dyn StateStore, limit: usize, from: Option<GroupId>) -> Result<Queued, ValueError> {
+	let start = from.map(|group| ForgetPassQueueKey {
+		group: Desc(group),
+	});
+	let bound = match &start {
+		Some(key) => Bound::Included(key),
+		None => Bound::Unbounded,
+	};
+	let page = store.state_scan_in::<ForgetPassQueue>(GroupId::ROOT, bound, Some(limit.saturating_add(1)))?;
 	let more = page.len() > limit;
+	let next = page.get(limit).map(|(suffix, _)| suffix.group.0);
 	let groups = page.into_iter().take(limit).map(|(suffix, _)| suffix.group.0).collect();
 	Ok(Queued {
 		groups,
 		more,
+		next,
 	})
+}
+
+fn read_cursor(store: &mut dyn StateStore) -> Result<Option<GroupId>, ValueError> {
+	let Some(row) = store.state_get_in::<ForgetCursor>(GroupId::ROOT, &[()])?.pop().flatten() else {
+		return Ok(None);
+	};
+	let bytes: Vec<u8> = decode(&row)?;
+	match <[u8; GroupId::WIDTH]>::try_from(bytes.as_slice()) {
+		Ok(bytes) => Ok(Some(GroupId::from_bytes(bytes))),
+		Err(_) => internal_err!(
+			"the forget cursor holds {} bytes where a group id needs {}",
+			bytes.len(),
+			GroupId::WIDTH
+		),
+	}
+}
+
+fn write_cursor(store: &mut dyn StateStore, at: Option<GroupId>) -> Result<(), ValueError> {
+	match at {
+		Some(group) => store.state_set_in::<ForgetCursor>(
+			GroupId::ROOT,
+			vec![((), group.as_bytes().to_vec().encode_state()?)],
+		),
+		None => store.state_remove_in::<ForgetCursor>(GroupId::ROOT, &[()]),
+	}
 }
 
 pub struct GroupDrain {
@@ -259,9 +297,22 @@ pub fn drain<R>(
 where
 	R: Forgetter,
 {
-	let scan = queued(store, budget)?;
+	let from = read_cursor(store)?;
+	let scan = queued(store, budget, from)?;
 	let mut outcome = drain_groups(store, &scan.groups, forgetter, budget)?;
 	outcome.more = scan.more;
+	let next = match (outcome.still_queued.iter().max(), scan.more, from) {
+		(Some(group), _, _) => Some(*group),
+		(None, true, _) => scan.next,
+		(None, false, Some(_)) => {
+			outcome.more = true;
+			None
+		}
+		(None, false, None) => None,
+	};
+	if next != from {
+		write_cursor(store, next)?;
+	}
 	Ok(outcome)
 }
 

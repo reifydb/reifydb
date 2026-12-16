@@ -930,7 +930,7 @@ fn earliest(member: &mut Carried) -> Option<u64> {
 }
 
 fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
-	let groups = queued(&mut member.store, usize::MAX - 1).expect("the queue reads").groups.len();
+	let groups = queued(&mut member.store, usize::MAX - 1, None).expect("the queue reads").groups.len();
 	let rows = member
 		.store
 		.inner
