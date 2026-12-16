@@ -69,7 +69,6 @@ pub fn chain_peek(
 ) -> Result<ChainHead, ValueError> {
 	let budget = 2 + ChainOverlay::of_key(&overlay.removed, key_hash).count() as u64;
 	if !overlay.stored.contains_key(&(key_hash, budget)) {
-		#[cfg(feature = "testing")]
 		single.range_call();
 		let store = single.read_store();
 		let batch = SingleVersionRangeRev::range_rev_batch(

@@ -22,10 +22,9 @@ use reifydb_core::{
 };
 use reifydb_value::error::ValueError;
 
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
 use crate::{
 	change::RowChange,
+	counting::Counters,
 	multi::{
 		RangeScope,
 		transaction::write::{Rebase, Rewrite},
@@ -99,9 +98,18 @@ impl CommandTransaction {
 		self.cmd.as_mut().unwrap().set_with_pre(entries)
 	}
 
-	#[cfg(feature = "testing")]
-	pub fn op_counts(&self) -> OpCounts {
-		self.cmd.as_ref().map(|cmd| cmd.op_counts.clone()).unwrap_or_else(|| self.committed_op_counts.clone())
+	pub fn attach_counters(&mut self, counters: Counters) {
+		if let Some(cmd) = self.cmd.as_mut() {
+			cmd.counters = Some(counters.clone());
+		}
+		self.single.attach_counters(counters);
+	}
+
+	pub fn detach_counters(&mut self) {
+		if let Some(cmd) = self.cmd.as_mut() {
+			cmd.counters = None;
+		}
+		self.single.detach_counters();
 	}
 
 	#[inline]

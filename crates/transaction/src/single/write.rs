@@ -20,7 +20,7 @@ use reifydb_value::{
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
-use crate::{error::TransactionError, wal::check_record_size};
+use crate::{counting::Counters, error::TransactionError, wal::check_record_size};
 
 pub struct KeyWriteLock {
 	_guard: OwnedRwLockWriteGuard<()>,
@@ -43,6 +43,7 @@ pub struct SingleWriteTransaction<'a> {
 	pending: IndexMap<EncodedKey, Delta>,
 	fetched: HashMap<EncodedKey, Option<EncodedBytes>>,
 	completed: bool,
+	counters: Option<Counters>,
 }
 
 impl<'a> SingleWriteTransaction<'a> {
@@ -52,6 +53,7 @@ impl<'a> SingleWriteTransaction<'a> {
 		keys: Vec<EncodedKey>,
 		ranges: Vec<EncodedKeyRange>,
 		key_locks: Vec<KeyWriteLock>,
+		counters: Option<Counters>,
 	) -> Self {
 		Self {
 			inner,
@@ -62,6 +64,7 @@ impl<'a> SingleWriteTransaction<'a> {
 			pending: IndexMap::new(),
 			fetched: HashMap::new(),
 			completed: false,
+			counters,
 		}
 	}
 
@@ -83,7 +86,6 @@ impl<'a> SingleWriteTransaction<'a> {
 	) -> Result<Vec<Option<SingleVersionRow>>, ValueError> {
 		let mut encoded_keys = Vec::with_capacity(keys.len());
 		let mut missing = Vec::new();
-		#[cfg(feature = "testing")]
 		let mut kinds = Vec::new();
 		for key in keys {
 			let key: TaggedKey = key.clone().into();
@@ -92,17 +94,16 @@ impl<'a> SingleWriteTransaction<'a> {
 			if !self.pending.contains_key(&encoded) && !self.fetched.contains_key(&encoded) {
 				self.fetched.insert(encoded.clone(), None);
 				missing.push(encoded.clone());
-				#[cfg(feature = "testing")]
-				kinds.push(key.kind());
+				if self.counters.is_some() {
+					kinds.push(key.kind());
+				}
 			}
 			encoded_keys.push(encoded);
 		}
 
 		if !missing.is_empty() {
-			#[cfg(feature = "testing")]
-			{
-				let mut counts = self.inner.op_counts.lock().unwrap();
-				counts.get_call(kinds);
+			if let Some(counters) = &self.counters {
+				counters.get_call(kinds);
 			}
 			let store = self.inner.store.read().clone();
 			for (key, row) in missing.iter().zip(SingleVersionGet::get(&store, &self.ctx, &missing)?) {

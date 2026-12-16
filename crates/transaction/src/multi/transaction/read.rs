@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(feature = "testing")]
-use std::sync::Mutex;
 use std::{ops::Bound, sync::Arc};
 
 use reifydb_core::{
@@ -21,10 +19,9 @@ use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::error::ValueError;
 
 use super::{MultiTransaction, manager::TransactionManagerQuery, version::StandardVersionProvider};
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
 use crate::{
 	TransactionId,
+	counting::Counters,
 	multi::{RangeScope, lease::VersionLeaseGuard, types::TransactionValue},
 };
 
@@ -33,8 +30,7 @@ pub struct MultiReadTransaction {
 	pub(crate) tm: TransactionManagerQuery<StandardVersionProvider>,
 	#[allow(dead_code)]
 	pub(crate) lease: Option<VersionLeaseGuard>,
-	#[cfg(feature = "testing")]
-	op_counts: Mutex<OpCounts>,
+	counters: Option<Counters>,
 }
 
 impl MultiReadTransaction {
@@ -48,8 +44,7 @@ impl MultiReadTransaction {
 			engine,
 			tm,
 			lease: None,
-			#[cfg(feature = "testing")]
-			op_counts: Mutex::default(),
+			counters: None,
 		})
 	}
 
@@ -64,8 +59,7 @@ impl MultiReadTransaction {
 			engine,
 			tm,
 			lease: Some(lease),
-			#[cfg(feature = "testing")]
-			op_counts: Mutex::default(),
+			counters: None,
 		})
 	}
 }
@@ -83,9 +77,12 @@ impl MultiReadTransaction {
 		self.read_as_of_version_exclusive(CommitVersion(version.0 + 1))
 	}
 
-	#[cfg(feature = "testing")]
-	pub fn op_counts(&self) -> OpCounts {
-		self.op_counts.lock().unwrap().clone()
+	pub fn attach_counters(&mut self, counters: Counters) {
+		self.counters = Some(counters);
+	}
+
+	pub fn detach_counters(&mut self) {
+		self.counters = None;
 	}
 
 	pub fn get(
@@ -96,10 +93,8 @@ impl MultiReadTransaction {
 		if keys.is_empty() {
 			return Ok(Vec::new());
 		}
-		#[cfg(feature = "testing")]
-		{
-			let mut counts = self.op_counts.lock().unwrap();
-			counts.get_call(keys.iter().map(TaggedKey::kind));
+		if let Some(counters) = &self.counters {
+			counters.get_call(keys.iter().map(TaggedKey::kind));
 		}
 		let version = self.tm.version();
 		Ok(self.engine.get(ctx, keys, version)?.into_iter().map(|found| found.map(Into::into)).collect())
@@ -126,8 +121,9 @@ impl MultiReadTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.lock().unwrap().range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.tm.version());
 		Box::new(self.engine.store.range(ctx, range.encode(), multi_scope, batch_size))
 	}
@@ -141,8 +137,9 @@ impl MultiReadTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<StorageRowKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.lock().unwrap().range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.tm.version());
 		Box::new(self.engine.store.range_row(ctx, storage, start, end, multi_scope, batch_size))
 	}
@@ -156,8 +153,9 @@ impl MultiReadTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<StoragePartitionedRowKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.lock().unwrap().range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.tm.version());
 		Box::new(self.engine.store.range_partitioned_row(ctx, storage, start, end, multi_scope, batch_size))
 	}
@@ -169,8 +167,9 @@ impl MultiReadTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.lock().unwrap().range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.tm.version());
 		Box::new(self.engine.store.range_rev(ctx, range.encode(), multi_scope, batch_size))
 	}
@@ -182,8 +181,7 @@ impl Clone for MultiReadTransaction {
 			engine: self.engine.clone(),
 			tm: self.tm.clone(),
 			lease: None,
-			#[cfg(feature = "testing")]
-			op_counts: Mutex::default(),
+			counters: None,
 		}
 	}
 }

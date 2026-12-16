@@ -18,10 +18,9 @@ use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{error::ValueError, params::Params};
 use tracing::instrument;
 
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
 use crate::{
 	TransactionId,
+	counting::Counters,
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
 	single::{SingleTransaction, read::SingleReadTransaction},
@@ -92,9 +91,14 @@ impl QueryTransaction {
 		self.multi.tm.id()
 	}
 
-	#[cfg(feature = "testing")]
-	pub fn op_counts(&self) -> OpCounts {
-		self.multi.op_counts()
+	pub fn attach_counters(&mut self, counters: Counters) {
+		self.multi.attach_counters(counters.clone());
+		self.single.attach_counters(counters);
+	}
+
+	pub fn detach_counters(&mut self) {
+		self.multi.detach_counters();
+		self.single.detach_counters();
 	}
 
 	#[inline]

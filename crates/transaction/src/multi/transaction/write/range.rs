@@ -31,8 +31,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let encoded = range.encode();
 		let (mut marker, pw) = self.marker_with_pending_writes();
@@ -58,8 +59,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<StorageRowKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let range = row_bounds_to_typed(storage, &start, &end);
 		let (mut marker, pw) = self.marker_with_pending_writes();
@@ -90,8 +92,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<StoragePartitionedRowKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let range = partitioned_row_bounds_to_typed(storage, &start, &end);
 		let whole_partition = whole_partition(&start, &end);
@@ -130,8 +133,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let encoded = range.encode();
 		let (mut marker, pw) = self.marker_with_pending_writes();
@@ -155,8 +159,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let encoded = range.encode();
 		let (mut marker, pw) = self.marker_with_pending_writes();
@@ -181,8 +186,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let encoded = range.encode();
 		let (_, pw) = self.marker_with_pending_writes();
@@ -205,8 +211,9 @@ impl MultiWriteTransaction {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		#[cfg(feature = "testing")]
-		self.op_counts.range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 		let multi_scope = scope.into_multi(self.version());
 		let encoded = range.encode();
 		let (mut marker, pw) = self.marker_with_pending_writes();

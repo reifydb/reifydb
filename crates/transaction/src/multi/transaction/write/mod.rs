@@ -24,10 +24,9 @@ use reifydb_value::{
 use tracing::{instrument, warn};
 
 use super::{MultiTransaction, version::StandardVersionProvider};
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
 use crate::{
 	TransactionId,
+	counting::Counters,
 	multi::{
 		conflict::ConflictManager, lease::VersionLeaseGuard, marker::Marker, oracle::Oracle,
 		pending::PendingWrites, types::DeltaEntry,
@@ -91,8 +90,7 @@ pub struct MultiWriteTransaction {
 
 	pub(crate) self_lease: Option<VersionLeaseGuard>,
 
-	#[cfg(feature = "testing")]
-	pub(crate) op_counts: OpCounts,
+	pub(crate) counters: Option<Counters>,
 
 	pending_query_pin: Option<CommitVersion>,
 }
@@ -121,8 +119,7 @@ impl MultiWriteTransaction {
 			phase: Phase::Active,
 			self_lease: None,
 			pending_query_pin: None,
-			#[cfg(feature = "testing")]
-			op_counts: OpCounts::default(),
+			counters: None,
 		})
 	}
 

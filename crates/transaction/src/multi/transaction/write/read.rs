@@ -33,9 +33,8 @@ impl MultiWriteTransaction {
 		if self.phase == Phase::Discarded {
 			return Err(TransactionError::RolledBack.into());
 		}
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.get_committed_call(keys.iter().map(TaggedKey::kind));
+		if let Some(counters) = &self.counters {
+			counters.get_committed_call(keys.iter().map(TaggedKey::kind));
 		}
 		let version = self.version();
 		let encoded: Vec<EncodedKey> = keys.iter().map(TaggedKey::encode).collect();
@@ -75,9 +74,8 @@ impl MultiWriteTransaction {
 		if keys.is_empty() {
 			return Ok(Vec::new());
 		}
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.get_call(keys.iter().map(TaggedKey::kind));
+		if let Some(counters) = &self.counters {
+			counters.get_call(keys.iter().map(TaggedKey::kind));
 		}
 		self.read_many(ctx, keys)
 	}
@@ -93,9 +91,8 @@ impl MultiWriteTransaction {
 		if keys.is_empty() {
 			return Ok(Vec::new());
 		}
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.contains_call(keys.iter().map(TaggedKey::kind));
+		if let Some(counters) = &self.counters {
+			counters.contains_call(keys.iter().map(TaggedKey::kind));
 		}
 		Ok(self.read_many(ctx, keys)?.iter().map(Option::is_some).collect())
 	}

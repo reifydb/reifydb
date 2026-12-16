@@ -89,9 +89,8 @@ impl MultiWriteTransaction {
 				version,
 			})
 			.collect();
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.set_call(pending.iter().map(|entry| entry.key().kind()));
+		if let Some(counters) = &self.counters {
+			counters.set_call(pending.iter().map(|entry| entry.key().kind()));
 		}
 		reifydb_assertions! {
 			for entry in &pending {
@@ -138,9 +137,8 @@ impl MultiWriteTransaction {
 		if entries.is_empty() {
 			return Ok(());
 		}
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.remove_call(entries.iter().map(|(key, _)| key.kind()));
+		if let Some(counters) = &self.counters {
+			counters.remove_call(entries.iter().map(|(key, _)| key.kind()));
 		}
 		let version = self.base_version();
 		let mut removed: BTreeSet<&TaggedKey> = BTreeSet::new();
@@ -204,9 +202,8 @@ impl MultiWriteTransaction {
 		if self.phase == Phase::Discarded {
 			return Err(TransactionError::RolledBack.into());
 		}
-		#[cfg(feature = "testing")]
-		{
-			self.op_counts.key(key.kind()).removes += 1;
+		if let Some(counters) = &self.counters {
+			counters.remove_key(key.kind());
 		}
 		let announce = match self.get(ctx, &[key.clone()])?.pop().flatten() {
 			Some(found) => RemoveAnnounce::Unobserved {
@@ -264,10 +261,9 @@ impl MultiWriteTransaction {
 				version,
 			})
 			.collect();
-		#[cfg(feature = "testing")]
-		{
+		if let Some(counters) = &self.counters {
 			for entry in &pending {
-				self.op_counts.key(entry.key().kind()).removes += 1;
+				counters.remove_key(entry.key().kind());
 			}
 		}
 		reifydb_assertions! {

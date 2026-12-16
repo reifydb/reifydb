@@ -2,8 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::sync::Arc;
-#[cfg(feature = "testing")]
-use std::sync::Mutex;
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_codec::{
@@ -26,13 +24,15 @@ use reifydb_value::error::ValueError;
 use reifydb_wal::sync::WalMode;
 use write::{KeyWriteLock, SingleWriteTransaction};
 
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
-use crate::wal::{CommitWal, memory_wal};
+use crate::{
+	counting::Counters,
+	wal::{CommitWal, memory_wal},
+};
 
 #[derive(Clone)]
 pub struct SingleTransaction {
 	inner: Arc<SingleTransactionInner>,
+	counters: Option<Counters>,
 }
 
 pub(crate) struct SingleTransactionInner {
@@ -41,8 +41,6 @@ pub(crate) struct SingleTransactionInner {
 	pub(crate) wal: CommitWal,
 	pub(crate) clock: Clock,
 	pub(crate) key_locks: SkipMap<EncodedKey, ArcRwLock<()>>,
-	#[cfg(feature = "testing")]
-	pub(crate) op_counts: Mutex<OpCounts>,
 }
 
 impl SingleTransactionInner {
@@ -64,20 +62,23 @@ impl SingleTransaction {
 				wal,
 				clock,
 				key_locks: SkipMap::new(),
-				#[cfg(feature = "testing")]
-				op_counts: Mutex::new(OpCounts::default()),
 			}),
+			counters: None,
 		}
 	}
 
-	#[cfg(feature = "testing")]
-	pub fn op_counts(&self) -> OpCounts {
-		self.inner.op_counts.lock().unwrap().clone()
+	pub fn attach_counters(&mut self, counters: Counters) {
+		self.counters = Some(counters);
 	}
 
-	#[cfg(feature = "testing")]
+	pub fn detach_counters(&mut self) {
+		self.counters = None;
+	}
+
 	pub(crate) fn range_call(&self) {
-		self.inner.op_counts.lock().unwrap().range_call();
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
 	}
 
 	pub fn commit_log_enabled(&self) -> bool {
@@ -192,7 +193,14 @@ impl SingleTransaction {
 			locks.push(KeyWriteLock::new(lock));
 		}
 
-		Ok(SingleWriteTransaction::new(&self.inner, ctx.clone(), keys_vec, ranges, locks))
+		Ok(SingleWriteTransaction::new(
+			&self.inner,
+			ctx.clone(),
+			keys_vec,
+			ranges,
+			locks,
+			self.counters.clone(),
+		))
 	}
 }
 

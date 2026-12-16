@@ -24,6 +24,7 @@ use crate::{
 	TransactionId,
 	accumulator::FlowDiffNeed,
 	change::savepoint::CatalogChangesSavepoint,
+	counting::Counters,
 	multi::transaction::write::WriteSavepoint,
 	single::{SingleTransaction, read::SingleReadTransaction, write::SingleWriteTransaction},
 	transaction::{
@@ -190,6 +191,24 @@ impl<'a> Transaction<'a> {
 			Transaction::Admin(txn) => txn.id(),
 			Transaction::Query(txn) => txn.id(),
 			Transaction::Test(t) => t.inner.id(),
+		}
+	}
+
+	pub fn attach_counters(&mut self, counters: Counters) {
+		match self {
+			Transaction::Command(txn) => txn.attach_counters(counters),
+			Transaction::Admin(txn) => txn.attach_counters(counters),
+			Transaction::Query(txn) => txn.attach_counters(counters),
+			Transaction::Test(t) => t.inner.attach_counters(counters),
+		}
+	}
+
+	pub fn detach_counters(&mut self) {
+		match self {
+			Transaction::Command(txn) => txn.detach_counters(),
+			Transaction::Admin(txn) => txn.detach_counters(),
+			Transaction::Query(txn) => txn.detach_counters(),
+			Transaction::Test(t) => t.inner.detach_counters(),
 		}
 	}
 }

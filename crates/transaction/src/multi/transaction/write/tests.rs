@@ -23,8 +23,8 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	commit::DeferredFlowCommit, error::TransactionError, interceptor::interceptors::Interceptors,
-	multi::transaction::MultiTransaction,
+	commit::DeferredFlowCommit, counting::Counters, error::TransactionError,
+	interceptor::interceptors::Interceptors, multi::transaction::MultiTransaction,
 };
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -223,6 +223,7 @@ fn a_key_with_a_known_pre_image_is_neither_read_nor_changed() {
 	committed_with(&engine, &[("known", "v1")]);
 
 	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	let txn_counters = counted(&mut txn);
 	txn.set_with_pre(vec![(test_key("known").into(), test_bytes("v2"), SetPre::Present(test_bytes("v1")))])
 		.unwrap();
 	txn.remove(&system_ctx(), vec![(test_key("known").into(), None)]).unwrap();
@@ -231,32 +232,31 @@ fn a_key_with_a_known_pre_image_is_neither_read_nor_changed() {
 		resolved_deltas(&mut txn),
 		vec![Delta::remove_announced(test_key("known").into(), test_bytes("v1"))]
 	);
-	#[cfg(feature = "testing")]
-	assert_eq!(txn.op_counts.get_committed_calls(), 0);
+	assert_eq!(txn_counters.snapshot().get_committed_calls, 0);
 }
 
-#[cfg(feature = "testing")]
 #[test]
 fn an_unchecked_commit_reads_a_tagged_set_then_remove_instead_of_trusting_the_tag() {
 	let engine = MultiTransaction::testing();
 	committed_with(&engine, &[("tagged", "v1")]);
 
 	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	let txn_counters = counted(&mut txn);
 	txn.set_with_pre(vec![(test_key("tagged").into(), test_bytes("v2"), SetPre::Present(test_bytes("v1")))])
 		.unwrap();
 	txn.remove(&system_ctx(), vec![(test_key("tagged").into(), None)]).unwrap();
 	txn.commit_unchecked().unwrap();
 
-	assert_eq!(txn.op_counts.get_committed_calls(), 1);
+	assert_eq!(txn_counters.snapshot().get_committed_calls, 1);
 }
 
-#[cfg(feature = "testing")]
 #[test]
 fn every_set_then_remove_of_a_commit_is_resolved_by_one_read() {
 	let engine = MultiTransaction::testing();
 	committed_with(&engine, &[("a", "a1"), ("b", "b1")]);
 
 	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	let txn_counters = counted(&mut txn);
 	for key in ["a", "b", "c"] {
 		txn.set(vec![(test_key(key).into(), test_bytes("new"))]).unwrap();
 		txn.remove(&system_ctx(), vec![(test_key(key).into(), None)]).unwrap();
@@ -264,13 +264,14 @@ fn every_set_then_remove_of_a_commit_is_resolved_by_one_read() {
 	txn.set(vec![(test_key("a").into(), test_bytes("again"))]).unwrap();
 	txn.remove(&system_ctx(), vec![(test_key("a").into(), None)]).unwrap();
 	resolved_deltas(&mut txn);
-	assert_eq!(txn.op_counts.get_committed_calls(), 1);
+	assert_eq!(txn_counters.snapshot().get_committed_calls, 1);
 
 	let mut plain = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	let plain_counters = counted(&mut plain);
 	plain.set(vec![(test_key("d").into(), test_bytes("d1"))]).unwrap();
 	plain.remove(&system_ctx(), vec![(test_key("a").into(), None)]).unwrap();
 	resolved_deltas(&mut plain);
-	assert_eq!(plain.op_counts.get_committed_calls(), 0);
+	assert_eq!(plain_counters.snapshot().get_committed_calls, 0);
 }
 
 #[test]
@@ -309,6 +310,7 @@ fn a_set_then_remove_rolled_back_to_a_savepoint_is_neither_read_nor_conflicted()
 	committed_with(&engine, &[("rolled_back", "v1")]);
 
 	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	let txn_counters = counted(&mut txn);
 	let savepoint = txn.savepoint();
 	txn.set(vec![(test_key("rolled_back").into(), test_bytes("v2"))]).unwrap();
 	txn.remove(&system_ctx(), vec![(test_key("rolled_back").into(), None)]).unwrap();
@@ -317,9 +319,14 @@ fn a_set_then_remove_rolled_back_to_a_savepoint_is_neither_read_nor_conflicted()
 	committed_with(&engine, &[("rolled_back", "v3")]);
 
 	assert!(txn.commit().is_ok(), "the rolled-back key must not take part in conflict detection");
-	#[cfg(feature = "testing")]
-	assert_eq!(txn.op_counts.get_committed_calls(), 0);
+	assert_eq!(txn_counters.snapshot().get_committed_calls, 0);
 	assert_eq!(stored(&engine, "rolled_back"), Some(test_bytes("v3")));
+}
+
+fn counted(txn: &mut MultiWriteTransaction) -> Counters {
+	let counters = Counters::new();
+	txn.counters = Some(counters.clone());
+	counters
 }
 
 fn unchecked_with(engine: &MultiTransaction, writes: &[(&str, &str)]) {

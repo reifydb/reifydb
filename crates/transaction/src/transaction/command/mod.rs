@@ -26,8 +26,6 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-#[cfg(feature = "testing")]
-use crate::counting::OpCounts;
 use crate::{
 	TransactionId,
 	accumulator::ChangeAccumulator,
@@ -72,9 +70,6 @@ pub struct CommandTransaction {
 	marker_source: Option<(IocContainer, Clock)>,
 
 	pending_markers: Option<Box<PendingMarkers>>,
-
-	#[cfg(feature = "testing")]
-	committed_op_counts: OpCounts,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -110,8 +105,6 @@ impl CommandTransaction {
 			poison_cause: None,
 			marker_source: None,
 			pending_markers: None,
-			#[cfg(feature = "testing")]
-			committed_op_counts: OpCounts::default(),
 		}
 	}
 
@@ -243,10 +236,6 @@ impl CommandTransaction {
 		version: CommitVersion,
 	) -> Result<(), ValueError> {
 		let changes = TransactionalCatalogChanges::default();
-		#[cfg(feature = "testing")]
-		{
-			self.committed_op_counts = multi.op_counts.clone();
-		}
 		let self_lease = multi.take_self_lease();
 		self.run_post_commit(PostCommitContext::new(multi.id(), version, changes, row_changes))?;
 		release_multi(self_lease, multi);
