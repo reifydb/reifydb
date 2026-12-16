@@ -68,20 +68,6 @@ use crate::{
 	},
 };
 
-#[instrument(name = "mutate::ringbuffer::insert", level = "trace", skip_all)]
-pub(crate) fn insert_ringbuffer(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: InsertRingBufferNode,
-	params: Params,
-	symbols: &SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_insert_ringbuffer(services, txn, plan, params, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct RingBufferInsertWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,
@@ -93,6 +79,7 @@ pub(crate) struct RingBufferInsertWrite {
 	caller: IdentityId,
 }
 
+#[instrument(name = "mutate::ringbuffer::insert", level = "trace", skip_all)]
 pub(crate) fn prepare_insert_ringbuffer(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,

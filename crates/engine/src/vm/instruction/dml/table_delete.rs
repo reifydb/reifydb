@@ -52,19 +52,6 @@ use crate::{
 	},
 };
 
-pub(crate) fn delete(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: DeleteTableNode,
-	params: Params,
-	symbols: &SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_delete_table(services, txn, plan, params, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct TableDeleteWrite {
 	target: ResolvedTable,
 	namespace: Namespace,

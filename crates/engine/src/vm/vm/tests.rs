@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::policy::SessionOp;
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::compiler::CompilationResult;
+use reifydb_rql::{compiler::CompilationResult, instruction::Instruction};
 use reifydb_test_harness::engine::{TestEngine, create_test_admin_transaction};
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
@@ -16,7 +16,11 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId},
 };
 
-use crate::vm::{services::Services, vm::Vm};
+use crate::vm::{
+	services::Services,
+	vm::{Vm, frame::CallKind, suspend::Outcome},
+	volcano::query::pending::{pause_every, pauses},
+};
 
 fn column(frames: &[Frame], name: &str) -> Value {
 	let frame = frames.last().expect("script must emit a frame");
@@ -33,17 +37,67 @@ fn run_script(services: &Arc<Services>, tx: &mut Transaction<'_>, vm: &mut Vm, r
 		CompilationResult::Ready(units) => {
 			for unit in units.iter() {
 				vm.ip = 0;
-				vm.run(services, tx, &unit.instructions, &mut result)?;
+				vm.run(services, tx, &unit.instructions, &mut result)?.expect_done();
 			}
 		}
 		CompilationResult::Incremental(mut state) => {
 			while let Some(unit) = services.compiler.compile_next(tx, &mut state)? {
 				vm.ip = 0;
-				vm.run(services, tx, &unit.instructions, &mut result)?;
+				vm.run(services, tx, &unit.instructions, &mut result)?.expect_done();
 			}
 		}
 	}
 	Ok(())
+}
+
+fn run_paused(
+	services: &Arc<Services>,
+	tx: &mut Transaction<'_>,
+	vm: &mut Vm,
+	rql: &str,
+	mut on_pause: impl FnMut(&mut Vm, &mut Transaction<'_>),
+) -> Result<Vec<Frame>, ValueError> {
+	let mut result = Vec::new();
+	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql)? else {
+		panic!("script must compile at once");
+	};
+	for unit in units.iter() {
+		vm.ip = 0;
+		let mut outcome = vm.run(services, tx, &unit.instructions, &mut result)?;
+		while let Outcome::Paused(_) = outcome {
+			// A paused instruction must still sit at ip, otherwise resume would skip or repeat work.
+			let top = vm.frames.last().expect("a paused run keeps its frames");
+			assert!(is_resumable(&top.body[vm.ip]), "paused at a non-resumable instruction");
+			assert!(vm.suspended.is_some(), "a pause must keep its suspended work");
+			let (ip, depth) = (vm.ip, vm.frames.len());
+			on_pause(vm, tx);
+			assert_eq!((vm.ip, vm.frames.len()), (ip, depth), "nothing may move the paused frames");
+			outcome = vm.resume(services, tx, &mut result)?;
+		}
+		assert!(vm.suspended.is_none(), "a finished run must leave no suspended work");
+	}
+	Ok(result)
+}
+
+fn is_resumable(instruction: &Instruction) -> bool {
+	matches!(
+		instruction,
+		Instruction::Query(_)
+			| Instruction::EvalScalar(_)
+			| Instruction::InsertTable(_)
+			| Instruction::Update(_)
+			| Instruction::Delete(_)
+	)
+}
+
+fn new_vm(services: &Arc<Services>) -> Vm {
+	Vm::from_services(SymbolTable::new(), services, Arc::new(Params::None), IdentityId::root())
+}
+
+fn row_count(services: &Arc<Services>, tx: &mut Transaction<'_>, rql: &str) -> usize {
+	let mut vm = new_vm(services);
+	let frames = run_paused(services, tx, &mut vm, rql, |_, _| {}).expect("count query must run");
+	frames.last().map(|frame| frame.rows.len()).unwrap_or(0)
 }
 
 #[test]
@@ -166,4 +220,148 @@ fn a_migration_inside_a_test_transaction_runs_its_body_as_admin() {
 	// Only the dispatch outside the migration body may be captured, so exactly one event and one handler run.
 	assert_eq!(events.len(), 1);
 	assert_eq!(invocations.len(), 1);
+}
+
+#[test]
+fn a_query_in_a_function_in_a_procedure_resumes_in_place_to_the_same_frames() {
+	// Resume must continue the nested frames where they paused, otherwise the result differs from an unpaused run.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	let mut vm = new_vm(&services);
+	run_script(
+		&services,
+		&mut tx,
+		&mut vm,
+		"CREATE NAMESPACE ns; \
+		 CREATE TABLE ns::t { n: int32 }; \
+		 INSERT ns::t [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }, { n: 5 }]; \
+		 CREATE PROCEDURE ns::p { k: int32 } AS { let $f = ($m) { FROM ns::t | map { v: n * $m } }; $f($k) }",
+	)
+	.expect("setup must succeed");
+	let script = "CALL ns::p(10)";
+	let unpaused = run_paused(&services, &mut tx, &mut new_vm(&services), script, |_, _| {}).expect("runs");
+	let _pause = pause_every(2);
+	let mut nested = 0;
+	let paused = run_paused(&services, &mut tx, &mut vm, script, |vm, _| {
+		if vm.frames.iter().any(|frame| matches!(frame.kind, CallKind::Function { .. }))
+			&& vm.frames.iter().any(|frame| matches!(frame.kind, CallKind::Procedure { .. }))
+		{
+			nested += 1;
+		}
+	})
+	.expect("paused run must finish");
+	// Several pauses must land inside the function frame, or the test proves nothing about nested resume.
+	assert!(nested >= 3, "only {nested} pauses inside the nested call");
+	assert_eq!(paused, unpaused);
+	assert_eq!(paused.last().expect("rows emitted").rows.len(), 5);
+	assert!(vm.frames.is_empty());
+}
+
+#[test]
+fn an_insert_from_a_paused_query_writes_exactly_once_after_the_last_resume() {
+	// A write before the input is drained would store a partial row set; a write per resume would store copies.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	let mut vm = new_vm(&services);
+	run_script(
+		&services,
+		&mut tx,
+		&mut vm,
+		"CREATE NAMESPACE ns; \
+		 CREATE TABLE ns::src { n: int32 }; \
+		 CREATE TABLE ns::dst { n: int32 }; \
+		 INSERT ns::src [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }, { n: 5 }]",
+	)
+	.expect("setup must succeed");
+	let mut guard = Some(pause_every(2));
+	let mut seen = 0;
+	run_paused(&services, &mut tx, &mut vm, "INSERT ns::dst FROM ns::src", |_, tx| {
+		seen += 1;
+		guard = None;
+		assert_eq!(row_count(&services, tx, "FROM ns::dst"), 0, "no row may be written while the input pauses");
+		guard = Some(pause_every(2));
+	})
+	.expect("insert must finish");
+	drop(guard);
+	assert!(seen >= 3, "the input paused only {seen} times");
+	assert_eq!(row_count(&services, &mut tx, "FROM ns::dst"), 5);
+}
+
+#[test]
+fn a_pause_inside_assert_error_still_lets_the_later_error_be_caught() {
+	// A pause is not an error: the assert frame must survive it and still catch the body error after resume.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	let mut vm = new_vm(&services);
+	run_script(
+		&services,
+		&mut tx,
+		&mut vm,
+		"CREATE NAMESPACE ns; \
+		 CREATE TABLE ns::t { n: int32 }; \
+		 CREATE TABLE ns::strict { n: int32 }; \
+		 INSERT ns::t [{ n: 1 }, { n: 2 }, { n: 3 }]",
+	)
+	.expect("setup must succeed");
+	let scope_depth = vm.symbols.scope_depth();
+	let _pause = pause_every(1);
+	let mut in_assert = 0;
+	let frames = run_paused(
+		&services,
+		&mut tx,
+		&mut vm,
+		"LET $before = 1; \
+		 ASSERT ERROR { LET $rows = FROM ns::t; INSERT ns::strict [{ n: \"not a number\" }] }; \
+		 MAP { after: 3 }",
+		|vm, _| {
+			if vm.frames.iter().any(|frame| matches!(frame.kind, CallKind::Assert(_))) {
+				in_assert += 1;
+			}
+		},
+	)
+	.expect("the body error must be caught by the assert block");
+	assert!(in_assert >= 2, "only {in_assert} pauses inside the assert body");
+	assert!(pauses() >= in_assert);
+	assert_eq!(column(&frames, "after"), Value::Int8(3));
+	assert_eq!(vm.symbols.scope_depth(), scope_depth);
+	assert!(vm.frames.is_empty());
+}
+
+#[test]
+fn a_pause_inside_a_dispatch_handler_restores_depth_and_caller_context_after_resume() {
+	// Resuming the handler must still pop the dispatch frame, otherwise depth and handler identity would leak.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	let mut vm = new_vm(&services);
+	run_script(
+		&services,
+		&mut tx,
+		&mut vm,
+		"CREATE NAMESPACE ns; \
+		 CREATE TABLE ns::audit { id: int32 }; \
+		 CREATE EVENT ns::ev { Hit { id: int32 } }; \
+		 CREATE HANDLER ns::on_hit ON ns::ev::Hit { INSERT ns::audit [{ id: $event_id }]; FROM ns::audit }",
+	)
+	.expect("setup must succeed");
+	let caller = tx.context().with_current(IdentityId::system());
+	tx.set_context(caller);
+	let _pause = pause_every(1);
+	let mut in_handler = 0;
+	run_paused(&services, &mut tx, &mut vm, "DISPATCH ns::ev::Hit { id: 1 }; LET $after = 1", |vm, _| {
+		if vm.frames.iter().any(|frame| matches!(frame.kind, CallKind::Dispatch(_))) {
+			assert_eq!(vm.dispatch_depth, 1, "the handler runs one dispatch deep");
+			in_handler += 1;
+		}
+	})
+	.expect("dispatch must finish");
+	assert!(in_handler >= 2, "only {in_handler} pauses inside the handler body");
+	assert_eq!(vm.dispatch_depth, 0);
+	assert_eq!(tx.context().identity.current, IdentityId::system());
+	assert!(vm.frames.is_empty());
+	drop(_pause);
+	assert_eq!(row_count(&services, &mut tx, "FROM ns::audit"), 1);
 }

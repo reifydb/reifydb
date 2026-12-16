@@ -31,7 +31,7 @@ use crate::{
 				select_frames, unexecuted_result,
 			},
 		},
-		vm::Vm,
+		vm::{Vm, suspend::Outcome},
 	},
 };
 
@@ -167,7 +167,8 @@ impl Executor {
 			tx.set_context(tx.context().with_statement(statement));
 			let mut vm = Vm::from_services(symbols, &self.0, Arc::clone(&params), tx.identity());
 			let start_execute = self.0.runtime_context.clock.instant();
-			let run_result = vm.run(&self.0, &mut tx, &compiled.instructions, &mut result);
+			let run_result =
+				vm.run(&self.0, &mut tx, &compiled.instructions, &mut result).map(Outcome::expect_done);
 			let execute_duration = Duration::from_std(start_execute.elapsed());
 			symbols = vm.symbols;
 

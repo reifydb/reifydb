@@ -64,19 +64,6 @@ pub(crate) struct QueueTarget<'a> {
 	queue: &'a Queue,
 }
 
-#[instrument(name = "mutate::queue::insert", level = "trace", skip_all)]
-pub(crate) fn insert_queue(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: InsertQueueNode,
-	symbols: &mut SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_insert_queue(services, txn, plan, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct QueueInsertWrite {
 	namespace: Namespace,
 	queue: Queue,
@@ -89,6 +76,7 @@ pub(crate) struct QueueInsertWrite {
 	caller: IdentityId,
 }
 
+#[instrument(name = "mutate::queue::insert", level = "trace", skip_all)]
 pub(crate) fn prepare_insert_queue(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,

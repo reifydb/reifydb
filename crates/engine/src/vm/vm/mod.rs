@@ -3,6 +3,7 @@
 
 pub(crate) mod frame;
 pub(crate) mod run;
+pub(crate) mod suspend;
 
 #[cfg(test)]
 mod tests;
@@ -21,7 +22,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId},
 };
 
-use self::frame::CallFrame;
+use self::{frame::CallFrame, suspend::Suspended};
 use super::{
 	exec::bound::BoundOps,
 	services::Services,
@@ -40,6 +41,7 @@ pub struct Vm {
 	pub(crate) dispatch_depth: u8,
 	pub(crate) emitted_scalar: Option<(Variable, String)>,
 	pub(crate) call_result_column: Option<String>,
+	pub(crate) suspended: Option<Suspended>,
 
 	pub(crate) ops: BoundOps,
 
@@ -66,6 +68,7 @@ impl Vm {
 			dispatch_depth: 0,
 			emitted_scalar: None,
 			call_result_column: None,
+			suspended: None,
 			ops: BoundOps::new(),
 			params,
 			params_hidden: false,

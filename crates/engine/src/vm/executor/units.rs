@@ -19,7 +19,10 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::{services::Services, vm::Vm};
+use crate::vm::{
+	services::Services,
+	vm::{Vm, suspend::Outcome},
+};
 
 type CompiledUnitsResult = (Emitted, Emitted, bool, SymbolTable, Vec<StatementMetrics>);
 
@@ -119,7 +122,8 @@ impl UnitRunner<'_, '_> {
 		self.tx.set_context(self.tx.context().with_statement(statement));
 		let mut vm = Vm::from_services(symbols, self.services, Arc::clone(&self.params), self.tx.identity());
 		let start = clock.instant();
-		let run_result = vm.run(self.services, self.tx, &compiled.instructions, result);
+		let run_result =
+			vm.run(self.services, self.tx, &compiled.instructions, result).map(Outcome::expect_done);
 		let execute_duration = Duration::from_std(start.elapsed());
 		RunUnitOutcome {
 			symbols: vm.symbols,

@@ -208,3 +208,6 @@ pub fn eval_context_from_query<'a>(ctx: &'a QueryContext) -> EvalContext<'a> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) mod pending;

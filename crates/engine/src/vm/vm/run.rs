@@ -4,11 +4,13 @@
 use std::{mem, sync::Arc};
 
 use reifydb_codec::frame::Frame;
+use reifydb_core::internal_error;
 use reifydb_rql::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::vm::{
+	exec::dml::DmlWrite,
 	instruction::{
 		ddl::{
 			alter::{
@@ -46,23 +48,27 @@ use crate::vm::{
 			revoke::revoke,
 		},
 		dml::{
-			dictionary_insert::insert_dictionary, queue_insert::insert_queue,
-			ringbuffer_delete::delete_ringbuffer, ringbuffer_insert::insert_ringbuffer,
-			ringbuffer_update::update_ringbuffer, series_delete::delete_series,
-			series_insert::insert_series, series_update::update_series, table_delete::delete,
-			table_insert::insert_table, table_update::update_table,
+			dictionary_insert::prepare_insert_dictionary, queue_insert::prepare_insert_queue,
+			ringbuffer_delete::prepare_delete_ringbuffer, ringbuffer_insert::prepare_insert_ringbuffer,
+			ringbuffer_update::prepare_update_ringbuffer, series_delete::prepare_delete_series,
+			series_insert::prepare_insert_series, series_update::prepare_update_series,
+			table_delete::prepare_delete_table, table_insert::prepare_insert_table,
+			table_update::prepare_update_table,
 		},
 	},
 	services::Services,
 	vm::{
 		Vm,
 		frame::{CallKind, Resume},
+		suspend::{Outcome, QueryThen},
 	},
+	volcano::query::WaitId,
 };
 
 enum Step {
 	Finished,
 	Entered,
+	Paused(WaitId),
 }
 
 impl Vm {
@@ -72,12 +78,41 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		instructions: &Arc<[Instruction]>,
 		result: &mut Vec<Frame>,
-	) -> Result<(), ValueError> {
+	) -> Result<Outcome, ValueError> {
 		let base = self.frames.len();
 		self.push_base_frame(Arc::clone(instructions));
+		self.drive(services, tx, base, result)
+	}
+
+	pub(crate) fn resume(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		result: &mut Vec<Frame>,
+	) -> Result<Outcome, ValueError> {
+		if self.suspended.is_none() {
+			return Err(internal_error!("VM has no paused work to resume"));
+		}
+		let base = self
+			.frames
+			.iter()
+			.rposition(|frame| matches!(frame.kind, CallKind::Base))
+			.ok_or_else(|| internal_error!("VM has no paused run to resume"))?;
+		self.drive(services, tx, base, result)
+	}
+
+	fn drive(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		base: usize,
+		result: &mut Vec<Frame>,
+	) -> Result<Outcome, ValueError> {
 		let outcome = self.run_frames(services, tx, base, result);
-		if let Err(error) = &outcome {
-			self.unwind_call_frames(tx, base + 1, error);
+		match &outcome {
+			Ok(Outcome::Paused(_)) => return outcome,
+			Ok(Outcome::Done) => {}
+			Err(error) => self.unwind_call_frames(tx, base + 1, error),
 		}
 		self.frames.truncate(base);
 		outcome
@@ -89,11 +124,11 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		base: usize,
 		result: &mut Vec<Frame>,
-	) -> Result<(), ValueError> {
+	) -> Result<Outcome, ValueError> {
 		let mut resume = Resume::Running;
 		loop {
 			match self.step_frames(services, tx, base, result, resume) {
-				Ok(()) => return Ok(()),
+				Ok(outcome) => return Ok(outcome),
 				Err(error) => resume = self.catch_in_assert_frame(tx, base, error)?,
 			}
 		}
@@ -106,17 +141,18 @@ impl Vm {
 		base: usize,
 		result: &mut Vec<Frame>,
 		mut resume: Resume,
-	) -> Result<(), ValueError> {
+	) -> Result<Outcome, ValueError> {
 		loop {
 			while let Resume::Finished = resume {
 				if self.frames.len() - 1 == base {
-					return Ok(());
+					return Ok(Outcome::Done);
 				}
 				resume = self.with_body_tx(tx, |vm, tx| vm.finish_call_frame(services, tx))?;
 			}
-			let step = self.with_body_tx(tx, |vm, tx| vm.run_top_body(services, tx, base, result))?;
-			if let Step::Finished = step {
-				resume = Resume::Finished;
+			match self.with_body_tx(tx, |vm, tx| vm.run_top_body(services, tx, base, result))? {
+				Step::Finished => resume = Resume::Finished,
+				Step::Entered => {}
+				Step::Paused(wait) => return Ok(Outcome::Paused(wait)),
 			}
 		}
 	}
@@ -182,6 +218,12 @@ impl Vm {
 		let statement = tx.context().statement;
 		let depth = self.frames.len();
 		while self.ip < instructions.len() {
+			if let Some(work) = self.suspended.take() {
+				if let Some(wait) = self.continue_suspended(services, tx, work, result)? {
+					return Ok(Step::Paused(wait));
+				}
+				continue;
+			}
 			match &instructions[self.ip] {
 				Instruction::Halt => return Ok(Step::Finished),
 				Instruction::Nop => {}
@@ -325,16 +367,22 @@ impl Vm {
 					target,
 				} => self.exec_append(target, &statement)?,
 
-				Instruction::Query(plan) => match instructions.get(self.ip + 1) {
-					Some(Instruction::Emit {
-						..
-					}) => {
-						self.exec_query_emit(services, tx, plan, params, result)?;
-						self.ip += 1;
+				Instruction::Query(plan) => {
+					let then = match instructions.get(self.ip + 1) {
+						Some(Instruction::Emit {
+							..
+						}) => QueryThen::Emit,
+						_ => QueryThen::Push,
+					};
+					self.suspended = Some(self.exec_query(services, tx, plan, params, then)?);
+					continue;
+				}
+				Instruction::EvalScalar(node) => {
+					if let Some(work) = self.exec_eval_scalar(services, tx, node, params)? {
+						self.suspended = Some(work);
+						continue;
 					}
-					_ => self.exec_query(services, tx, plan, params)?,
-				},
-				Instruction::EvalScalar(node) => self.exec_eval_scalar(services, tx, node, params)?,
+				}
 
 				Instruction::CreateNamespace(n) => {
 					self.exec_ddl(services, tx, |s, t| create_namespace(s, t, n.clone()))?
@@ -521,59 +569,99 @@ impl Vm {
 				}
 
 				Instruction::Delete(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						delete(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_delete_table(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::TableDelete(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::DeleteRingBuffer(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						delete_ringbuffer(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_delete_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| {
+								(input, DmlWrite::RingBufferDelete(write))
+							})
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::DeleteSeries(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						delete_series(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_delete_series(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::SeriesDelete(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::Update(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						update_table(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_update_table(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::TableUpdate(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::UpdateRingBuffer(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						update_ringbuffer(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_update_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| {
+								(input, DmlWrite::RingBufferUpdate(write))
+							})
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::UpdateSeries(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						update_series(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_update_series(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::SeriesUpdate(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::InsertTable(n) => {
-					self.exec_dml_with_mut_symbols(services, tx, |s, t, sym, caller| {
-						insert_table(s, t, n.clone(), sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_insert_table(s, t, n.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::TableInsert(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::InsertDictionary(n) => {
-					self.exec_dml_with_mut_symbols(services, tx, |s, t, sym, caller| {
-						insert_dictionary(s, t, n.clone(), sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_insert_dictionary(s, t, n.clone(), sym, caller).map(
+							|(input, write)| (input, DmlWrite::DictionaryInsert(write)),
+						)
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::InsertQueue(n) => {
-					self.exec_dml_with_mut_symbols(services, tx, |s, t, sym, caller| {
-						insert_queue(s, t, n.clone(), sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_insert_queue(s, t, n.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::QueueInsert(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::InsertRingBuffer(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						insert_ringbuffer(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_insert_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| {
+								(input, DmlWrite::RingBufferInsert(write))
+							})
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 				Instruction::InsertSeries(n) => {
-					self.exec_dml_with_params(services, tx, params, |s, t, p, sym, caller| {
-						insert_series(s, t, n.clone(), p, sym, caller)
-					})?
+					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
+						prepare_insert_series(s, t, n.clone(), params.clone(), sym, caller)
+							.map(|(input, write)| (input, DmlWrite::SeriesInsert(write)))
+					})?;
+					self.suspended = Some(work);
+					continue;
 				}
 
 				Instruction::Dispatch(n) => {

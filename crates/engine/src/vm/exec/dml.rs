@@ -3,14 +3,25 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
+use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
 	flow_sync::{load_flow_diff_need, sync_transactional_views},
-	vm::{services::Services, vm::Vm},
+	vm::{
+		instruction::dml::{
+			dictionary_insert::DictionaryInsertWrite, input::DmlInput, queue_insert::QueueInsertWrite,
+			ringbuffer_delete::RingBufferDeleteWrite, ringbuffer_insert::RingBufferInsertWrite,
+			ringbuffer_update::RingBufferUpdateWrite, series_delete::SeriesDeleteWrite,
+			series_insert::SeriesInsertWrite, series_update::SeriesUpdateWrite,
+			table_delete::TableDeleteWrite, table_insert::TableInsertWrite, table_update::TableUpdateWrite,
+		},
+		services::Services,
+		vm::{Vm, suspend::Suspended},
+	},
 };
 
 fn reject_query_txn(tx: &Transaction<'_>) -> Result<(), ValueError> {
@@ -20,52 +31,80 @@ fn reject_query_txn(tx: &Transaction<'_>) -> Result<(), ValueError> {
 	Ok(())
 }
 
+pub(crate) enum DmlWrite {
+	TableInsert(TableInsertWrite),
+	TableUpdate(TableUpdateWrite),
+	TableDelete(TableDeleteWrite),
+	DictionaryInsert(DictionaryInsertWrite),
+	QueueInsert(QueueInsertWrite),
+	RingBufferInsert(RingBufferInsertWrite),
+	RingBufferUpdate(RingBufferUpdateWrite),
+	RingBufferDelete(RingBufferDeleteWrite),
+	SeriesInsert(SeriesInsertWrite),
+	SeriesUpdate(SeriesUpdateWrite),
+	SeriesDelete(SeriesDeleteWrite),
+}
+
+impl DmlWrite {
+	fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &mut SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		match self {
+			DmlWrite::TableInsert(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::TableUpdate(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::TableDelete(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::DictionaryInsert(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::QueueInsert(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::RingBufferInsert(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::RingBufferUpdate(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::RingBufferDelete(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::SeriesInsert(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::SeriesUpdate(write) => write.write(services, txn, symbols, layout, rows),
+			DmlWrite::SeriesDelete(write) => write.write(services, txn, symbols, layout, rows),
+		}
+	}
+}
+
 impl Vm {
-	pub(crate) fn exec_dml_with_params<F>(
+	pub(crate) fn exec_dml<F>(
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		params: &Params,
-		handler: F,
-	) -> Result<(), ValueError>
+		prepare: F,
+	) -> Result<Suspended, ValueError>
 	where
 		F: FnOnce(
 			&Arc<Services>,
 			&mut Transaction<'_>,
-			Params,
 			&SymbolTable,
 			IdentityId,
-		) -> Result<Variable, ValueError>,
+		) -> Result<(DmlInput, DmlWrite), ValueError>,
 	{
 		reject_query_txn(tx)?;
 		let mut txn = tx.reborrow();
 		load_flow_diff_need(&services.catalog, &mut txn)?;
-		let params = params.clone();
-		let result = handler(services, &mut txn, params, &self.symbols, self.identity)?;
-		sync_transactional_views(services, txn)?;
-		self.stack.push(result);
-		Ok(())
+		let (input, write) = prepare(services, &mut txn, &self.symbols, self.identity)?;
+		Ok(Suspended::Dml {
+			input,
+			write,
+		})
 	}
 
-	pub(crate) fn exec_dml_with_mut_symbols<F>(
+	pub(crate) fn finish_dml(
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		handler: F,
-	) -> Result<(), ValueError>
-	where
-		F: FnOnce(
-			&Arc<Services>,
-			&mut Transaction<'_>,
-			&mut SymbolTable,
-			IdentityId,
-		) -> Result<Variable, ValueError>,
-	{
-		reject_query_txn(tx)?;
+		input: DmlInput,
+		write: DmlWrite,
+	) -> Result<(), ValueError> {
+		let (node, rows) = input.finish();
 		let mut txn = tx.reborrow();
-		load_flow_diff_need(&services.catalog, &mut txn)?;
-		let caller = self.identity;
-		let result = handler(services, &mut txn, &mut self.symbols, caller)?;
+		let result = write.write(services, &mut txn, &mut self.symbols, node.layout(), &rows)?;
 		sync_transactional_views(services, txn)?;
 		self.stack.push(result);
 		Ok(())

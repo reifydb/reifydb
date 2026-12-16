@@ -66,19 +66,6 @@ use crate::{
 	},
 };
 
-pub(crate) fn update_ringbuffer(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: UpdateRingBufferNode,
-	params: Params,
-	symbols: &SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_update_ringbuffer(services, txn, plan, params, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct RingBufferUpdateWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,

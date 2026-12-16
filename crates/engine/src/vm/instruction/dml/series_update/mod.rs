@@ -51,20 +51,6 @@ use crate::vm::{
 	},
 };
 
-#[instrument(name = "mutate::series::update", level = "trace", skip_all)]
-pub(crate) fn update_series(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: UpdateSeriesNode,
-	params: Params,
-	symbols: &SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_update_series(services, txn, plan, params, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct SeriesUpdateWrite {
 	namespace: Namespace,
 	series: Series,
@@ -74,6 +60,7 @@ pub(crate) struct SeriesUpdateWrite {
 	caller: IdentityId,
 }
 
+#[instrument(name = "mutate::series::update", level = "trace", skip_all)]
 pub(crate) fn prepare_update_series(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,

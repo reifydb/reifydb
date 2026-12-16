@@ -29,7 +29,11 @@ use reifydb_value::{
 
 use crate::{
 	run_tests::result::{TestOutcome, classify_outcome},
-	vm::{instruction::result::result_rows, services::Services, vm::Vm},
+	vm::{
+		instruction::result::result_rows,
+		services::Services,
+		vm::{Vm, suspend::Outcome},
+	},
 };
 
 const RESULT_COLUMNS: [&str; 5] = ["name", "namespace", "outcome", "duration", "message"];
@@ -220,8 +224,9 @@ fn run_single(
 				for compiled_unit in compiled_list.iter() {
 					vm.ip = 0;
 					let mut test_result = Vec::new();
-					if let Err(e) =
-						vm.run(services, txn, &compiled_unit.instructions, &mut test_result)
+					if let Err(e) = vm
+						.run(services, txn, &compiled_unit.instructions, &mut test_result)
+						.map(Outcome::expect_done)
 					{
 						exec_error = Some(e);
 						break;
@@ -269,7 +274,7 @@ fn resolve_params(
 
 			for compiled_unit in compiled_list.iter() {
 				vm.ip = 0;
-				vm.run(services, txn, &compiled_unit.instructions, &mut frames)?;
+				vm.run(services, txn, &compiled_unit.instructions, &mut frames)?.expect_done();
 			}
 
 			vm.ip = saved_ip;

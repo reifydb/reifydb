@@ -22,6 +22,8 @@ pub(crate) struct DmlInput {
 
 impl DmlInput {
 	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
+		#[cfg(test)]
+		let node = crate::vm::volcano::query::pending::pausing(node);
 		Self {
 			node,
 			ctx,
@@ -41,13 +43,6 @@ impl DmlInput {
 
 	pub(crate) fn finish(self) -> (Box<dyn QueryNode>, Vec<Row>) {
 		(self.node, self.rows)
-	}
-
-	pub(crate) fn drain(mut self, txn: &mut Transaction<'_>) -> Result<(Box<dyn QueryNode>, Vec<Row>), ValueError> {
-		if let Some(wait) = self.fill(txn)? {
-			panic!("volcano returned pending {wait:?} without an async shell");
-		}
-		Ok(self.finish())
 	}
 }
 

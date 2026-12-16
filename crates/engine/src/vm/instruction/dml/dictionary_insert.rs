@@ -58,18 +58,6 @@ use crate::{
 	},
 };
 
-pub(crate) fn insert_dictionary(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: InsertDictionaryNode,
-	symbols: &mut SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_insert_dictionary(services, txn, plan, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct DictionaryInsertWrite {
 	target: ResolvedDictionary,
 	namespace: Namespace,

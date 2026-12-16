@@ -22,7 +22,10 @@ use reifydb_value::{
 
 use crate::vm::{
 	services::Services,
-	vm::Vm,
+	vm::{
+		Vm,
+		suspend::{QueryThen, Suspended},
+	},
 	volcano::{
 		compile::compile,
 		query::{Drain, QueryContext, QueryNode, WaitId, query_budget},
@@ -36,44 +39,39 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		plan: &QueryPlan,
 		params: &Params,
-	) -> Result<(), ValueError> {
-		let mut std_txn = tx.reborrow();
-		let plan = plan.clone();
-		let params = params.clone();
-		let (layout, rows) =
-			run_query_plan(services, &mut std_txn, plan, params, &mut self.symbols, self.identity)?;
-		let rows = Arc::new(rows);
-		let answered = Variable::rows(layout, rows);
-		self.stack.push(answered);
-		Ok(())
-	}
-
-	pub(crate) fn exec_query_emit(
-		&mut self,
-		services: &Arc<Services>,
-		tx: &mut Transaction<'_>,
-		plan: &QueryPlan,
-		params: &Params,
-		result: &mut Vec<Frame>,
-	) -> Result<(), ValueError> {
+		then: QueryThen,
+	) -> Result<Suspended, ValueError> {
 		let mut std_txn = tx.reborrow();
 		let plan = plan.clone();
 		let params = params.clone();
 		let input = compile_query_plan(services, &mut std_txn, plan, params, &self.symbols, self.identity)?;
-		let (layout, rows) = input.collect(&mut std_txn)?;
-		self.emit_rows(&layout, rows, services, tx, result)
+		Ok(Suspended::Query {
+			input,
+			then,
+		})
 	}
-}
 
-pub(crate) fn run_query_plan(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: QueryPlan,
-	params: Params,
-	symbols: &mut SymbolTable,
-	identity: IdentityId,
-) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
-	compile_query_plan(services, txn, plan, params, symbols, identity)?.collect(txn)
+	pub(crate) fn finish_query(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		input: QueryInput,
+		then: QueryThen,
+		result: &mut Vec<Frame>,
+	) -> Result<(), ValueError> {
+		let (layout, rows) = input.finish();
+		match then {
+			QueryThen::Push => {
+				self.stack.push(Variable::rows(layout, Arc::new(rows)));
+				Ok(())
+			}
+			QueryThen::RowScalar => {
+				self.stack.push(Variable::rows(layout, Arc::new(rows)));
+				self.replace_with_row_scalar()
+			}
+			QueryThen::Emit => self.emit_rows(&layout, rows, services, tx, result),
+		}
+	}
 }
 
 fn compile_query_plan(
@@ -107,6 +105,8 @@ pub(crate) struct QueryInput {
 
 impl QueryInput {
 	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
+		#[cfg(test)]
+		let node = crate::vm::volcano::query::pending::pausing(node);
 		Self {
 			node,
 			ctx,
@@ -133,13 +133,6 @@ impl QueryInput {
 			_ => self.node.layout().clone(),
 		};
 		(Arc::new(layout), rows)
-	}
-
-	pub(crate) fn collect(mut self, txn: &mut Transaction<'_>) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
-		if let Some(wait) = self.fill(txn)? {
-			panic!("volcano returned pending {wait:?} without an async shell");
-		}
-		Ok(self.finish())
 	}
 }
 

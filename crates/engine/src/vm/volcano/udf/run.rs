@@ -30,7 +30,7 @@ pub(crate) fn run_on_vm(
 	let symbols = bind_symbols(context, udf, arguments, parameter_types)?;
 	let mut vm = Vm::from_services(symbols, &context.services, EMPTY_PARAMS.clone(), context.identity);
 	let mut emitted: Vec<Frame> = Vec::new();
-	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?;
+	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?.expect_done();
 	let result = collect_call_result(&mut vm, &mut emitted)?;
 	let value = returned_value(result);
 	Ok(value)

@@ -120,8 +120,9 @@ fn test_drive_with_negative_zero_panics() {
 		rows: vec![],
 	}));
 	let mut txn = Transaction::Admin(&mut txn);
-	let input = DmlInput::new(Box::new(NegativeZeroNode::new()), (*context).clone());
-	let (input_node, rows) = input.drain(&mut txn).expect("the input drains");
+	let mut input = DmlInput::new(Box::new(NegativeZeroNode::new()), (*context).clone());
+	assert!(input.fill(&mut txn).expect("the input drains").is_none(), "the input never pauses");
+	let (input_node, rows) = input.finish();
 	let _ = drive_ringbuffer_insert(
 		&services,
 		&mut txn,

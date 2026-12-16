@@ -9,7 +9,13 @@ use reifydb_rql::nodes::ScalarNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 
-use crate::vm::{exec::call::CallContext, services::Services, vm::Vm};
+use crate::vm::{
+	services::Services,
+	vm::{
+		Vm,
+		suspend::{QueryThen, Suspended},
+	},
+};
 
 impl Vm {
 	pub(crate) fn exec_eval_scalar(
@@ -18,16 +24,12 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &ScalarNode,
 		params: &Params,
-	) -> Result<(), ValueError> {
-		let context = CallContext {
-			services,
-			tx,
-		};
+	) -> Result<Option<Suspended>, ValueError> {
 		let Some(scalar) = self.find_stored_scalar(node) else {
-			return self.query_scalar(context, node, params);
+			return self.query_scalar(services, tx, node, params).map(Some);
 		};
 		self.stack.push(scalar);
-		Ok(())
+		Ok(None)
 	}
 
 	fn find_stored_scalar(&self, node: &ScalarNode) -> Option<Variable> {
@@ -44,20 +46,21 @@ impl Vm {
 
 	fn query_scalar(
 		&mut self,
-		context: CallContext<'_, '_>,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
 		node: &ScalarNode,
 		params: &Params,
-	) -> Result<(), ValueError> {
+	) -> Result<Suspended, ValueError> {
 		let node_plan = node.clone();
 		let plan = node_plan.into_query_plan();
-		self.exec_query(context.services, context.tx, &plan, params)?;
-		match node {
-			ScalarNode::Expression(_) => self.replace_with_row_scalar(),
-			_ => Ok(()),
-		}
+		let then = match node {
+			ScalarNode::Expression(_) => QueryThen::RowScalar,
+			_ => QueryThen::Push,
+		};
+		self.exec_query(services, tx, &plan, params, then)
 	}
 
-	fn replace_with_row_scalar(&mut self) -> Result<(), ValueError> {
+	pub(crate) fn replace_with_row_scalar(&mut self) -> Result<(), ValueError> {
 		let answered = self.stack.pop()?;
 		let scalar = row_scalar(answered)?;
 		self.stack.push(scalar);

@@ -56,19 +56,6 @@ use crate::{
 	},
 };
 
-pub(crate) fn delete_ringbuffer(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: DeleteRingBufferNode,
-	params: Params,
-	symbols: &SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_delete_ringbuffer(services, txn, plan, params, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct RingBufferDeleteWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,

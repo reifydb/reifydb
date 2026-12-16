@@ -66,19 +66,6 @@ use crate::{
 	},
 };
 
-#[instrument(name = "mutate::table::insert", level = "trace", skip_all)]
-pub(crate) fn insert_table(
-	services: &Arc<Services>,
-	txn: &mut Transaction<'_>,
-	plan: InsertTableNode,
-	symbols: &mut SymbolTable,
-	caller: IdentityId,
-) -> Result<Variable, ValueError> {
-	let (input, write) = prepare_insert_table(services, txn, plan, symbols, caller)?;
-	let (input_node, rows) = input.drain(txn)?;
-	write.write(services, txn, symbols, input_node.layout(), &rows)
-}
-
 pub(crate) struct TableInsertWrite {
 	target: ResolvedTable,
 	namespace: Namespace,
@@ -90,6 +77,7 @@ pub(crate) struct TableInsertWrite {
 	caller: IdentityId,
 }
 
+#[instrument(name = "mutate::table::insert", level = "trace", skip_all)]
 pub(crate) fn prepare_insert_table(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
