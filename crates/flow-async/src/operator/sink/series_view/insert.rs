@@ -36,6 +36,7 @@ impl SinkSeriesViewOperator {
 			return Ok(());
 		}
 		let rows = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			post,

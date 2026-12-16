@@ -38,7 +38,7 @@ impl TableSink {
 		if pre.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(&self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(&mut self.plan, &self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
 		let dict_encoded =
 			dictionary_lookup_view_columns(txn, self.view.columns(), &rows.values, &mut self.known_ids)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);

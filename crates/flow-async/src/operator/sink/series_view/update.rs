@@ -48,6 +48,7 @@ impl SinkSeriesViewOperator {
 			return Ok(());
 		}
 		let rows_pre = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			pre,
@@ -55,6 +56,7 @@ impl SinkSeriesViewOperator {
 			&self.runtime_context,
 		)?;
 		let rows_post = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			post,

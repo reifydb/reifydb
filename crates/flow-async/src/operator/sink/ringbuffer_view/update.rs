@@ -62,6 +62,7 @@ impl SinkRingBufferViewOperator {
 			return Ok(());
 		}
 		let coerced_pre = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			pre,
@@ -69,6 +70,7 @@ impl SinkRingBufferViewOperator {
 			&self.runtime_context,
 		)?;
 		let coerced_post = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			post,
@@ -188,6 +190,7 @@ impl SinkRingBufferViewOperator {
 			return Ok(Vec::new());
 		}
 		let coerced_pre = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			pre,
@@ -195,6 +198,7 @@ impl SinkRingBufferViewOperator {
 			&self.runtime_context,
 		)?;
 		let coerced_post = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			post,

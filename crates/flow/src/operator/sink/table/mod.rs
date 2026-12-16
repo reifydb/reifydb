@@ -29,7 +29,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::sink::{
-		RowWrites,
+		RowWrites, SinkPlan,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 		table::dictionary::{KnownIds, column_dictionaries, encode_dictionary_columns},
 	},
@@ -53,6 +53,7 @@ pub struct TableSink {
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
 	known_ids: KnownIds,
+	plan: Option<SinkPlan>,
 	created_at: HashMap<RowNumber, DateTime>,
 	tracks_rows: bool,
 	runtime_context: RuntimeContext,
@@ -75,6 +76,7 @@ impl TableSink {
 			partition_layout,
 			verified_partitions: HashSet::new(),
 			known_ids: KnownIds::default(),
+			plan: None,
 			created_at: HashMap::new(),
 			tracks_rows: false,
 			runtime_context,

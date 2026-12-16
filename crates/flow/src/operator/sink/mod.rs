@@ -197,7 +197,42 @@ fn stamp_index(column: SystemColumn) -> usize {
 	SystemColumn::ALL.iter().position(|found| *found == column).unwrap_or(0)
 }
 
+pub struct SinkPlan {
+	layout: RowLayout,
+	sources: Vec<Option<RowSlot>>,
+	stamps: Vec<Option<RowSlot>>,
+}
+
+impl SinkPlan {
+	fn new(layout: RowLayout, columns: &[CatalogColumn]) -> Self {
+		let sources = columns
+			.iter()
+			.map(|column| {
+				layout.user_columns()
+					.filter(|input| input.name == column.name)
+					.last()
+					.map(|input| input.slot)
+			})
+			.collect();
+		let stamps = SystemColumn::ALL
+			.iter()
+			.map(|system| {
+				layout.columns()
+					.iter()
+					.find(|found| found.name == system.name())
+					.map(|found| found.slot)
+			})
+			.collect();
+		Self {
+			layout,
+			sources,
+			stamps,
+		}
+	}
+}
+
 pub fn sink_rows(
+	plan: &mut Option<SinkPlan>,
 	object: &str,
 	layout: &RowLayout,
 	rows: &[Row],
@@ -205,16 +240,10 @@ pub fn sink_rows(
 	runtime_context: &RuntimeContext,
 ) -> Result<SinkRows, ValueError> {
 	let layout = rows_layout(layout, rows)?;
-	let sources: Vec<Option<RowSlot>> = columns
-		.iter()
-		.map(|column| {
-			layout.user_columns().filter(|input| input.name == column.name).last().map(|input| input.slot)
-		})
-		.collect();
-	let stamps: Vec<Option<RowSlot>> = SystemColumn::ALL
-		.iter()
-		.map(|system| layout.columns().iter().find(|found| found.name == system.name()).map(|found| found.slot))
-		.collect();
+	let plan = match plan {
+		Some(plan) if plan.layout == layout => plan,
+		slot => slot.insert(SinkPlan::new(layout, columns)),
+	};
 	let statement = StatementContext {
 		time: runtime_context.clock.now(),
 	};
@@ -234,7 +263,7 @@ pub fn sink_rows(
 	for row in rows {
 		values.push(columns
 			.iter()
-			.zip(&sources)
+			.zip(&plan.sources)
 			.map(|(column, slot)| match slot {
 				Some(slot) => coerce_value(&mut ctx, object, row.value(*slot), column),
 				None if !column.constraint.is_optional() => Err(none_not_allowed(object, column)),
@@ -243,7 +272,7 @@ pub fn sink_rows(
 			.collect::<Result<Vec<_>, ValueError>>()?);
 		stamped.push(SystemColumn::ALL
 			.iter()
-			.zip(&stamps)
+			.zip(&plan.stamps)
 			.map(|(system, slot)| match slot {
 				Some(slot) => row.value(*slot),
 				None => Value::none_of(system.ty()),

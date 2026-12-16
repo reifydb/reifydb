@@ -212,6 +212,7 @@ impl Db {
 		let mut kept = BTreeSet::new();
 		for batch in &current {
 			let sink = sink_rows(
+				&mut None,
 				&format!("ns::{view}"),
 				&batch.layout,
 				&batch.rows,

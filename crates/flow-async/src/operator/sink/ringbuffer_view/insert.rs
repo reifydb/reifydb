@@ -47,6 +47,7 @@ impl SinkRingBufferViewOperator {
 			return Ok(());
 		}
 		let coerced = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			post,

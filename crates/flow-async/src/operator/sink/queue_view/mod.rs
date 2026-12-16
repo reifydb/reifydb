@@ -28,7 +28,7 @@ use reifydb_core::{
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
-		encode_rows,
+		SinkPlan, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
 		table::{dictionary::KnownIds, dictionary_encode_view_columns},
@@ -64,6 +64,7 @@ pub struct SinkQueueViewOperator {
 	ordered_by: Option<usize>,
 	verified_partitions: HashSet<Partition>,
 	known_ids: KnownIds,
+	plan: Option<SinkPlan>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
 }
@@ -101,6 +102,7 @@ impl SinkQueueViewOperator {
 			durable,
 			verified_partitions: HashSet::new(),
 			known_ids: KnownIds::default(),
+			plan: None,
 			runtime_context,
 			input_layout: None,
 		})
@@ -138,6 +140,7 @@ impl SinkQueueViewOperator {
 			return Ok(());
 		}
 		let mut items = sink_rows(
+			&mut self.plan,
 			&self.view.fully_qualified_name(),
 			layout,
 			rows,

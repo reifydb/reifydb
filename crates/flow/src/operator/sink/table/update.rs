@@ -50,8 +50,8 @@ impl TableSink {
 		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let rows_pre = sink_rows(&self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
-		let rows_post = sink_rows(&self.object, layout, post, self.view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(&mut self.plan, &self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows_post = sink_rows(&mut self.plan, &self.object, layout, post, self.view.columns(), &self.runtime_context)?;
 		let dict_pre = if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,
