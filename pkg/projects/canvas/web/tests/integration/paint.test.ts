@@ -3,7 +3,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { BlobValue } from '@reifydb/core'
-import { attach } from '../../public/paint.mjs'
+import { attach, seeded } from '../../public/paint.mjs'
 import type { Area, Canvas } from '../../public/paint.mjs'
 import { TILE_BYTES, transform } from '@/pixels'
 import { loadBackend, userClient, type TestDb, type TestFactory } from '../support/backend'
@@ -36,7 +36,7 @@ beforeEach(async () => {
   db = create()
   await seedAll(db)
   await markReady(db)
-  canvas = attach(await userClient(db))
+  canvas = attach(await userClient(db), { random: seeded(42) })
 })
 
 describe('paint helper against the canvas backend', () => {
