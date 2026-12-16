@@ -324,7 +324,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 		Ok(BlockData::new(Arc::new(schema), out).with_block_encoding(self.header.block_encoding.clone()))
 	}
 
-	fn fetch(&self, read: &ChunkRead) -> Result<ByteBuffer, ValueError> {
+	pub fn fetch(&self, read: &ChunkRead) -> Result<ByteBuffer, ValueError> {
 		let mut buffer =
 			ByteBufferMut::zeroed_aligned(read.len as usize, Alignment::new(self.header.align as usize));
 		if !read_exact(&self.file, read.offset, buffer.as_mut_slice())

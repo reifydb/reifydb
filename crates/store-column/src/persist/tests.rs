@@ -18,6 +18,7 @@ use reifydb_value::value::{
 	dictionary::{DictionaryEntryId, DictionaryId},
 	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
+use vortex_array::ArrayRef;
 
 use super::*;
 use crate::{
@@ -324,4 +325,54 @@ fn encodings_field_still_holds_only_vortex_ids() {
 	let encoded = stored_header(&int64_block().with_block_encoding(Some(encoded_header())));
 	assert_eq!(plain.encodings, encoded.encodings);
 	assert!(!encoded.encodings.iter().any(|id| id == "delta"));
+}
+
+fn written(ty: ValueType, values: impl IntoIterator<Item = Value>) -> ArrayRef {
+	let mut writer = ColumnWriter::new(&FieldType::from(ty));
+	for value in values {
+		writer.append_value(value).unwrap();
+	}
+	writer.finish()
+}
+
+fn three_chunk_handle() -> BlockHandle<impl Pread + Len> {
+	let ints = |range: Range<i64>| written(ValueType::Int64, range.map(Value::Int64));
+	let texts = |range: Range<i64>| written(ValueType::Utf8, range.map(|n| Value::Utf8(format!("t{n}"))));
+	let schema =
+		Arc::new(vec![("a".to_string(), ValueType::Int64, false), ("b".to_string(), ValueType::Utf8, false)]);
+	let columns = vec![
+		ColumnChunks::new(
+			ValueType::Int64,
+			false,
+			FieldType::from(ValueType::Int64),
+			vec![ints(0..4), ints(4..8), ints(8..12)],
+		),
+		ColumnChunks::new(
+			ValueType::Utf8,
+			false,
+			FieldType::from(ValueType::Utf8),
+			vec![texts(0..4), texts(4..8), texts(8..12)],
+		),
+	];
+	let session = new_session();
+	let bytes = serialize_block(&BlockData::new(schema, columns), &session).unwrap();
+	let fs = MemoryFs::new();
+	let path = Path::new("/block.borg");
+	fs.create(path, bytes.len() as u64).unwrap().pwrite(0, &bytes).unwrap();
+	BlockHandle::open(fs.open(path).unwrap(), session).unwrap()
+}
+
+#[test]
+fn a_planned_fetched_and_loaded_range_matches_read_rows_and_the_written_rows() {
+	// A split read that sliced a chunk wrongly or relied on fetch order would hand the scan wrong rows.
+	let handle = three_chunk_handle();
+	let rows = 3..9;
+	let reads = handle.plan_rows(None, rows.clone()).unwrap();
+	assert_eq!(reads.len(), 6, "rows 3..9 must touch all three chunks of both columns");
+	let mut fetched: Vec<_> = reads.iter().map(|read| (read.clone(), handle.fetch(read).unwrap())).collect();
+	fetched.reverse();
+	let split = handle.load_rows(None, rows.clone(), fetched).unwrap();
+	assert_eq!(block_values(&split), block_values(&handle.read_rows(None, rows.clone()).unwrap()));
+	assert_eq!(block_values(&split)[0], rows.clone().map(|n| Value::Int64(n as i64)).collect::<Vec<_>>());
+	assert_eq!(block_values(&split)[1], rows.map(|n| Value::Utf8(format!("t{n}"))).collect::<Vec<_>>());
 }

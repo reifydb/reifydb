@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
+use std::{cmp::Reverse, collections::BinaryHeap};
 #[cfg(feature = "column")]
 use std::{collections::VecDeque, sync::Arc};
 
@@ -28,10 +28,10 @@ use super::{
 	column_decode::BlockDecoder,
 	column_prune::prune_series_blocks,
 	column_sealed::{SealedSeriesRows, column_store},
-	column_stream::BlockStream,
+	column_stream::{BlockStream, Window},
 	stored::Fetched,
 };
-use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum MergeKey {
@@ -39,11 +39,25 @@ enum MergeKey {
 	Oldest(Option<u8>, u64, u64, Option<Partition>),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+	Load,
+	Prime(usize),
+	Merge,
+}
+
+enum Pulled {
+	Row(TaggedKey, Row),
+	#[cfg(feature = "column")]
+	Pending(WaitId),
+	Done,
+}
+
 pub struct TieredSeriesScanNode {
 	rows: SeriesScanNode,
 	#[cfg(feature = "column")]
 	blocks: Vec<BlockHead>,
-	opened: bool,
+	phase: Phase,
 	heads: BinaryHeap<Reverse<(MergeKey, usize)>>,
 	pending: Vec<Option<Row>>,
 	#[cfg(reifydb_assertions)]
@@ -56,7 +70,7 @@ impl TieredSeriesScanNode {
 			rows,
 			#[cfg(feature = "column")]
 			blocks: Vec::new(),
-			opened: false,
+			phase: Phase::Load,
 			heads: BinaryHeap::new(),
 			pending: Vec::new(),
 			#[cfg(reifydb_assertions)]
@@ -64,17 +78,25 @@ impl TieredSeriesScanNode {
 		}
 	}
 
-	fn open<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
-		#[cfg(feature = "column")]
-		if !self.rows.exhausted {
-			self.load_blocks(rx)?;
+	fn open<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<Option<WaitId>, ValueError> {
+		if self.phase == Phase::Load {
+			#[cfg(feature = "column")]
+			if !self.rows.exhausted {
+				self.load_blocks(rx)?;
+			}
+			self.reset_pending();
+			self.phase = Phase::Prime(0);
 		}
-		self.reset_pending();
-		for source in self.source_indexes() {
-			self.pull(rx, source)?;
+		while let Phase::Prime(source) = self.phase {
+			if let Some(wait) = self.pull(rx, source)? {
+				return Ok(Some(wait));
+			}
+			self.phase = match source + 1 < self.pending.len() {
+				true => Phase::Prime(source + 1),
+				false => Phase::Merge,
+			};
 		}
-		self.opened = true;
-		Ok(())
+		Ok(None)
 	}
 
 	#[cfg(feature = "column")]
@@ -90,10 +112,6 @@ impl TieredSeriesScanNode {
 		self.pending.resize_with(count, Option::default);
 	}
 
-	fn source_indexes(&self) -> Range<usize> {
-		0..self.pending.len()
-	}
-
 	fn sources(&self) -> usize {
 		#[cfg(feature = "column")]
 		let blocks = self.blocks.len();
@@ -102,26 +120,29 @@ impl TieredSeriesScanNode {
 		1 + blocks
 	}
 
-	fn pull<'a>(&mut self, rx: &mut Transaction<'a>, source: usize) -> Result<(), ValueError> {
-		let Some((key, row)) = self.next_row(rx, source)? else {
-			return Ok(());
-		};
-		let key = self.merge_key(key)?;
-		self.hold(source, key, row);
-		Ok(())
+	fn pull<'a>(&mut self, rx: &mut Transaction<'a>, source: usize) -> Result<Option<WaitId>, ValueError> {
+		match self.next_row(rx, source)? {
+			Pulled::Row(key, row) => {
+				let key = self.merge_key(key)?;
+				self.hold(source, key, row);
+				Ok(None)
+			}
+			#[cfg(feature = "column")]
+			Pulled::Pending(wait) => Ok(Some(wait)),
+			Pulled::Done => Ok(None),
+		}
 	}
 
-	fn next_row(
-		&mut self,
-		rx: &mut Transaction<'_>,
-		source: usize,
-	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
+	fn next_row(&mut self, rx: &mut Transaction<'_>, source: usize) -> Result<Pulled, ValueError> {
 		match source {
-			0 => self.rows.next_keyed(rx),
+			0 => Ok(match self.rows.next_keyed(rx)? {
+				Some((key, row)) => Pulled::Row(key, row),
+				None => Pulled::Done,
+			}),
 			#[cfg(feature = "column")]
 			block => self.blocks[block - 1].next(rx, &mut self.rows),
 			#[cfg(not(feature = "column"))]
-			_ => Ok(None),
+			_ => Ok(Pulled::Done),
 		}
 	}
 
@@ -241,39 +262,38 @@ struct BlockHead {
 
 #[cfg(feature = "column")]
 impl BlockHead {
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		rows: &mut SeriesScanNode,
-	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, rows: &mut SeriesScanNode) -> Result<Pulled, ValueError> {
 		loop {
 			let keyed = match rows.oldest_first {
 				true => self.ready.pop_back(),
 				false => self.ready.pop_front(),
 			};
-			if let Some(keyed) = keyed {
-				return Ok(Some(keyed));
+			if let Some((key, row)) = keyed {
+				return Ok(Pulled::Row(key, row));
 			}
-			if !self.fill(rx, rows)? {
-				return Ok(None);
+			let window = match rows.oldest_first {
+				true => self.stream.next_back()?,
+				false => self.stream.next_front()?,
+			};
+			match window {
+				Window::Rows(batch) => self.fill(rx, rows, batch)?,
+				Window::Pending(wait) => return Ok(Pulled::Pending(wait)),
+				Window::Done => return Ok(Pulled::Done),
 			}
 		}
 	}
 
-	fn fill<'a>(&mut self, rx: &mut Transaction<'a>, rows: &mut SeriesScanNode) -> Result<bool, ValueError> {
-		let batch = match rows.oldest_first {
-			true => self.stream.next_back(),
-			false => self.stream.next_front(),
-		};
-		let Some(batch) = batch else {
-			return Ok(false);
-		};
-		let batch = batch?;
+	fn fill<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		rows: &mut SeriesScanNode,
+		batch: Vec<Row>,
+	) -> Result<(), ValueError> {
 		let encoded = self.encode_batch(rows, batch)?;
 		if !encoded.fetched.is_empty() {
 			self.store_rows(rx, rows, encoded)?;
 		}
-		Ok(true)
+		Ok(())
 	}
 
 	fn store_rows(
@@ -322,14 +342,18 @@ impl QueryNode for TieredSeriesScanNode {
 
 	#[instrument(name = "volcano::scan::series_tiered::next", level = "trace", skip_all)]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
-		if !self.opened {
-			self.open(rx)?;
+		if let Some(wait) = self.open(rx)? {
+			return Ok(Next::Pending(wait));
 		}
 		let Some(Reverse((key, source))) = self.heads.pop() else {
 			return Ok(Next::Done);
 		};
 		let row = self.pending[source].take();
-		self.pull(rx, source)?;
+		if let Some(wait) = self.pull(rx, source)? {
+			self.pending[source] = row;
+			self.heads.push(Reverse((key, source)));
+			return Ok(Next::Pending(wait));
+		}
 		reifydb_assertions! {
 			assert!(
 				self.last.as_ref().is_none_or(|last| *last < key),
@@ -351,3 +375,6 @@ impl QueryNode for TieredSeriesScanNode {
 		Vec::new()
 	}
 }
+
+#[cfg(all(test, feature = "column"))]
+mod tests;

@@ -12,6 +12,8 @@ use super::{Next, QueryContext, QueryNode, WaitId};
 thread_local! {
 	static EVERY: Cell<Option<usize>> = const { Cell::new(None) };
 	static PAUSES: Cell<u64> = const { Cell::new(0) };
+	static READS: Cell<bool> = const { Cell::new(false) };
+	static HELD: Cell<bool> = const { Cell::new(false) };
 }
 
 pub(crate) struct PauseGuard;
@@ -26,6 +28,32 @@ pub(crate) fn pause_every(rows: usize) -> PauseGuard {
 	EVERY.set(Some(rows.max(1)));
 	PAUSES.set(0);
 	PauseGuard
+}
+
+pub(crate) struct ReadPauseGuard;
+
+impl Drop for ReadPauseGuard {
+	fn drop(&mut self) {
+		READS.set(false);
+		HELD.set(false);
+	}
+}
+
+pub(crate) fn pause_reads() -> ReadPauseGuard {
+	READS.set(true);
+	HELD.set(false);
+	PAUSES.set(0);
+	ReadPauseGuard
+}
+
+pub(crate) fn read_pause() -> Option<WaitId> {
+	if !READS.get() || HELD.replace(false) {
+		return None;
+	}
+	HELD.set(true);
+	let wait = PAUSES.get() + 1;
+	PAUSES.set(wait);
+	Some(WaitId(wait))
 }
 
 pub(crate) fn pauses() -> u64 {
