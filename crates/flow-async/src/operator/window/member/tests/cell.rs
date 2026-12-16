@@ -23,7 +23,7 @@ use crate::{
 		window::operator::WindowOperator,
 	},
 	transaction::deferred::DeferredTransaction,
-	window::engine::tumbling::home::cell::Cell,
+	window::engine::tumbling::home::cell::stored::StoredCell,
 };
 
 const HOUR_SEALED: i64 = 4_000_000;
@@ -104,8 +104,9 @@ fn sections(txn: &mut DeferredTransaction) -> Vec<Vec<(OperatorId, u64, String)>
 		.iter()
 		.filter(|row| keyspace_of(&row.key) == Some(KeyspaceId::WINDOW_CELL))
 		.map(|row| {
-			let cell: Cell<RowAccumulator> =
+			let cell: StoredCell<RowAccumulator> =
 				decode(&EncodedPodRow::from(row.bytes.clone())).expect("a cell row decodes");
+			let cell = cell.into_cell();
 			cell.sections
 				.iter()
 				.map(|section| {

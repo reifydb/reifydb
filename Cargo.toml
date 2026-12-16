@@ -425,7 +425,7 @@ sha2 = { version = "=0.11.0" }
 xxhash-rust = { version = "=0.8.19", features = ["xxh3"] }
 
 # serde
-serde = { version = "=1.0.229", features = ["derive", "rc"] }
+serde = { version = "=1.0.230", features = ["derive", "rc"] }
 serde_bytes = { version = "=0.11.19" }
 serde_json = { version = "=1.0.151" }
 postcard = { version = "=1.1.3", features = ["use-std"] }

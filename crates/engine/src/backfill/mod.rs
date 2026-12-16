@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
+	mem::replace,
 	num::NonZeroU64,
 	sync::Arc,
 };
@@ -29,7 +30,7 @@ use reifydb_evaluate::stack::SymbolTable;
 #[cfg(feature = "testing")]
 use reifydb_flow::backfill::testing::{InstalledScanHooks, TestingScan};
 use reifydb_flow::{
-	backfill::{Scan, backfill_partitioned},
+	backfill::{Scan, ScanSources, backfill_partitioned},
 	operator::source::series_layout,
 };
 use reifydb_routine_abi::value_call::{border_layout, storage_value};
@@ -90,6 +91,65 @@ pub fn run_partitioned<'a>(
 		);
 	}
 	backfill_partitioned(&mut scan, sources, batch_size, &mut consume)
+}
+
+pub struct BackfillCursor {
+	services: Arc<Services>,
+	sources: ScanSources,
+	parked: Parked,
+}
+
+enum Parked {
+	Plain(Option<Opened>),
+	#[cfg(feature = "testing")]
+	Testing(TestingScan<Option<Opened>>),
+}
+
+impl BackfillCursor {
+	pub fn new(services: &Arc<Services>, sources: &[ObjectId]) -> Self {
+		let parked = Parked::Plain(None);
+		#[cfg(feature = "testing")]
+		let parked = match services.ioc.try_resolve::<InstalledScanHooks>() {
+			Some(InstalledScanHooks(hooks)) => Parked::Testing(TestingScan::over(None, hooks)),
+			None => parked,
+		};
+		Self {
+			services: Arc::clone(services),
+			sources: ScanSources::new(sources.iter().map(|&source| (source, ScanPartitions::All))),
+			parked,
+		}
+	}
+
+	pub fn next(
+		&mut self,
+		tx: Transaction<'_>,
+		batch_size: NonZeroU64,
+	) -> Result<Option<(Change, RowLayout)>, ValueError> {
+		let services = Arc::clone(&self.services);
+		match replace(&mut self.parked, Parked::Plain(None)) {
+			Parked::Plain(opened) => {
+				let mut scan = TransactionScan {
+					services,
+					tx,
+					opened,
+				};
+				let next = self.sources.next_change(&mut scan, batch_size);
+				self.parked = Parked::Plain(scan.opened);
+				next
+			}
+			#[cfg(feature = "testing")]
+			Parked::Testing(testing) => {
+				let mut scan = testing.map(|opened| TransactionScan {
+					services,
+					tx,
+					opened,
+				});
+				let next = self.sources.next_change(&mut scan, batch_size);
+				self.parked = Parked::Testing(scan.map(|scan| scan.opened));
+				next
+			}
+		}
+	}
 }
 
 pub struct TransactionScan<'a> {

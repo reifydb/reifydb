@@ -32,7 +32,7 @@ pub(crate) fn partition_stats(txn: &mut Transaction<'_>, queue: &Queue) -> Resul
 		let batch = SingleVersionRangeRev::range_rev_batch(
 			&store,
 			ctx,
-			QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
+			QueueDueKey::partition_scan(queue.id, &partition).encode(),
 			1,
 		)?;
 		let oldest_due_at =

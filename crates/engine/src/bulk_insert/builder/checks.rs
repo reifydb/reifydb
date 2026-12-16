@@ -304,6 +304,19 @@ pub(crate) fn key_column_index(series: &Series) -> Result<usize, ValueError> {
 		.ok_or_else(|| internal_error!("series {} key column {} not found", series.name, key_col_name))
 }
 
+pub(crate) fn has_write_policies(
+	writer: &Writer<'_>,
+	txn: &mut CommandTransaction,
+	namespace: &Namespace,
+	object: &str,
+	target: PolicyTargetType,
+) -> Result<bool, ValueError> {
+	let symbols = SymbolTable::new();
+	let evaluator = PolicyEvaluator::new(writer.services, &symbols);
+	let mut txn = Transaction::Command(txn);
+	Ok(evaluator.compile_write_policies(&mut txn, namespace.name(), object, DataOp::Insert, target)?.is_some())
+}
+
 pub(crate) fn enforce_write_policies(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,

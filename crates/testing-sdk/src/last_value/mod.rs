@@ -5,7 +5,10 @@ use std::fmt::Debug;
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
-use reifydb_flow_async::window::accumulator::{MergeAccumulator, WindowAccumulator};
+use reifydb_flow_async::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+};
 use reifydb_macro::operator_state;
 
 #[operator_state]
@@ -66,6 +69,8 @@ where
 		self.value.clone()
 	}
 }
+
+impl<C: Coord, V> TailShare<C> for LastValue<V> {}
 
 impl<V: Clone + Debug> MergeAccumulator for LastValue<V>
 where

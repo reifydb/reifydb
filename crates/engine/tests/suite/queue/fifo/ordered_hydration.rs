@@ -120,9 +120,9 @@ where
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
-				QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
-				QueueKeyActiveKey::partition_scan(queue.id, partition).encode(),
+				QueueItemStateKey::partition_scan(queue.id, &partition).encode(),
+				QueueDueKey::partition_scan(queue.id, &partition).encode(),
+				QueueKeyActiveKey::partition_scan(queue.id, &partition).encode(),
 			],
 		)
 		.unwrap();
@@ -133,12 +133,12 @@ where
 fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 	for partition in partitions(t, queue) {
 		let keys: Vec<TaggedKey> =
-			keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode())
+			keys_in(t, QueueItemStateKey::partition_scan(queue.id, &partition).encode())
 				.into_iter()
-				.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, partition.clone()).encode()))
+				.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, &partition).encode()))
 				.chain(keys_in(
 					t,
-					QueueKeyActiveKey::partition_scan(queue.id, partition.clone()).encode(),
+					QueueKeyActiveKey::partition_scan(queue.id, &partition).encode(),
 				))
 				.collect();
 		if keys.is_empty() {
@@ -156,13 +156,13 @@ fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 
 fn lose_items(t: &TestEngine, queue: &Queue, rows: &[u64], blocked_delta: u64) {
 	let doomed: Vec<TaggedKey> =
-		keys_in(t, QueueItemStateKey::partition_scan(queue.id, Queue::UNPARTITIONED).encode())
+		keys_in(t, QueueItemStateKey::partition_scan(queue.id, &Queue::UNPARTITIONED).encode())
 			.into_iter()
 			.filter(|key| matches!(key, TaggedKey::QueueItemState(key) if rows.contains(&key.row.0)))
-			.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, Queue::UNPARTITIONED).encode())
+			.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, &Queue::UNPARTITIONED).encode())
 				.into_iter()
 				.filter(|key| matches!(key, TaggedKey::QueueDue(key) if rows.contains(&key.row.0))))
-			.chain(keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, Queue::UNPARTITIONED).encode())
+			.chain(keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, &Queue::UNPARTITIONED).encode())
 				.into_iter()
 				.filter(
 					|key| matches!(key, TaggedKey::QueueKeyActive(key) if rows.contains(&key.row.0)),

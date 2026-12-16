@@ -4,7 +4,7 @@
 use std::{
 	collections::{BTreeMap, btree_map},
 	iter::once,
-	mem::take,
+	mem::{replace, take},
 	ops::{Bound, RangeBounds},
 };
 
@@ -42,6 +42,7 @@ pub struct Pending {
 	queue_items: Vec<PendingQueueItem>,
 	below: Vec<Pending>,
 	below_index: BTreeMap<EncodedKey, usize>,
+	bytes: usize,
 }
 
 impl Pending {
@@ -54,6 +55,7 @@ impl Pending {
 			queue_items: Vec::new(),
 			below: Vec::new(),
 			below_index: BTreeMap::new(),
+			bytes: 0,
 		}
 	}
 
@@ -80,7 +82,7 @@ impl Pending {
 	pub fn merged(layers: Vec<Pending>) -> Pending {
 		let mut merged = Pending::new();
 		for layer in layers.into_iter().flat_map(Pending::into_layers) {
-			merged.state.extend(layer.state);
+			merged.put(layer.state.into_iter().collect());
 			merged.put(layer.entries);
 			for (key, pre) in layer.pre {
 				merged.pre.entry(key).or_insert(pre);
@@ -112,17 +114,26 @@ impl Pending {
 
 	pub fn put(&mut self, writes: Vec<(EncodedKey, PendingWrite)>) {
 		for (key, write) in writes {
+			self.bytes += key.len() + write_bytes(&write);
 			if is_state_key(&key) {
-				self.state.insert(key, write);
+				let key_bytes = key.len();
+				if let Some(replaced) = self.state.insert(key, write) {
+					self.bytes -= key_bytes + write_bytes(&replaced);
+				}
 				continue;
 			}
 			if let Some(&slot) = self.index.get(&key) {
-				self.entries[slot].1 = write;
+				let replaced = replace(&mut self.entries[slot].1, write);
+				self.bytes -= key.len() + write_bytes(&replaced);
 				continue;
 			}
 			self.index.insert(key.clone(), self.entries.len());
 			self.entries.push((key, write));
 		}
+	}
+
+	pub fn bytes(&self) -> usize {
+		self.layers().map(|layer| layer.bytes).sum()
 	}
 
 	pub fn write_at(&self, key: &EncodedKey) -> Option<&PendingWrite> {
@@ -260,6 +271,15 @@ impl Pending {
 		end: Bound<&[u8]>,
 	) -> Option<btree_map::Range<'_, EncodedKey, usize>> {
 		holds_keys(start, end).then(|| self.index.range::<[u8], _>((start, end)))
+	}
+}
+
+fn write_bytes(write: &PendingWrite) -> usize {
+	match write {
+		PendingWrite::Set(value) => value.len(),
+		PendingWrite::Remove {
+			..
+		} => 0,
 	}
 }
 

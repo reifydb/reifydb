@@ -5,8 +5,11 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_codec::row::shape::RowShape;
-use reifydb_core::interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table};
+use reifydb_codec::row::{bytes::EncodedRowBuilder, shape::RowShape, table::EncodedTableRowBuilder};
+use reifydb_core::{
+	interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table},
+	internal_error,
+};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -15,7 +18,7 @@ use crate::{
 		TableInsertResult,
 		builder::{
 			ValidationMode, Writer,
-			checks::{Checks, check_rows, enforce_write_policies, stamp},
+			checks::{Checks, check_rows, enforce_write_policies, has_write_policies, stamp},
 		},
 		storage::table::PendingTableInsert,
 		validation::{CoercedRows, coerce_rows},
@@ -52,11 +55,58 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 		shape: &shape,
 	};
 	insert.insert_rows::<V>(txn, coerced)?;
+	insert.insert_encoded(txn, &pending.encoded)?;
 	let result = build_result(pending);
 	Ok(result)
 }
 
 impl TableInsert<'_> {
+	fn insert_encoded(
+		&self,
+		transaction: &mut CommandTransaction,
+		rows: &[EncodedRowBuilder],
+	) -> Result<(), ValueError> {
+		if rows.is_empty() {
+			return Ok(());
+		}
+		let table = self.table;
+		if let Some(column) = table.columns.iter().find(|c| c.dictionary_id.is_some() || c.auto_increment) {
+			return Err(internal_error!(
+				"encoded insert into {} refused: column {} needs a dictionary or a sequence",
+				table.name,
+				column.name
+			));
+		}
+		if !table.partition_by.is_empty() {
+			return Err(internal_error!(
+				"encoded insert into {} refused: the table is partitioned",
+				table.name
+			));
+		}
+		if has_write_policies(self.writer, transaction, self.namespace, &table.name, PolicyTargetType::Table)? {
+			return Err(internal_error!(
+				"encoded insert into {} refused: insert policies apply",
+				table.name
+			));
+		}
+		let fingerprint = self.shape.fingerprint();
+		let times = RowTime::new(&table.name, &table.time, self.shape);
+		let mut encoded = EncodedTableRows::default();
+		for (index, row) in rows.iter().enumerate() {
+			let mut row = EncodedTableRowBuilder::wrap(row.clone());
+			if row.fingerprint() != fingerprint {
+				return Err(internal_error!(
+					"encoded insert into {}: row {} was built for another shape",
+					table.name,
+					index
+				));
+			}
+			stamp(&mut row, &times, self.writer.now)?;
+			encoded.rows.push(row);
+		}
+		self.write(transaction, &mut encoded)
+	}
+
 	fn insert_rows<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<(), ValueError>
 	where
 		V: ValidationMode,

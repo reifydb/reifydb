@@ -12,7 +12,7 @@ use reifydb_core::{
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
-		accumulator::{MergeAccumulator, WindowAccumulator},
+		accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
 		coord::ByDateTime,
 		settings::WindowSettings,
 	},
@@ -33,7 +33,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::builder::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -72,6 +72,8 @@ impl WindowAccumulator for PaneSum {
 		(self.count > 0).then_some(self.sum)
 	}
 }
+
+impl<C: Coord> TailShare<C> for PaneSum {}
 
 impl MergeAccumulator for PaneSum {
 	fn merge(&mut self, other: &Self) {

@@ -8,7 +8,10 @@ use reifydb_macro::operator_state;
 
 use crate::{
 	operator::state::seal::coord::Coord,
-	window::span::{Slot, SlotSpan},
+	window::{
+		accumulator::TailShare,
+		span::{Slot, SlotSpan},
+	},
 };
 
 #[operator_state]
@@ -125,6 +128,22 @@ impl<S: Slot, V> ImmutableBase<S, V> {
 
 	pub fn immutable(&self) -> Option<SlotSpan<S>> {
 		self.immutable
+	}
+}
+
+impl<S: Slot, V: Clone + PartialEq> TailShare<S::Coord> for ImmutableBase<S, V> {
+	fn tail_fits(&self, donor: &Self, start: S::Coord) -> bool {
+		self.tail.iter().eq(donor.tail.iter().filter(|(slot, _)| slot.order_key() >= start))
+	}
+
+	fn clear_tail(&mut self) {
+		self.tail = FlatMap::new();
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: S::Coord) {
+		for (slot, value) in donor.tail.iter().filter(|(slot, _)| slot.order_key() >= start) {
+			self.tail.insert(*slot, value.clone());
+		}
 	}
 }
 

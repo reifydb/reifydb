@@ -208,7 +208,7 @@ function edit(tx, ty, box, shade) {
 
 const retryable = (e) => e?.code === 'TXN_001' || String(e?.message ?? e).includes('canvas not ready')
 
-async function commit(client, bytes, tx, ty) {
+async function commit(client, bytes, tx, ty, random) {
   const tiles = new ListValue([new BlobValue(bytes)], 'Blob')
   for (let attempt = 1, wait = 50; ; attempt++, wait *= 2) {
     try {
@@ -217,12 +217,12 @@ async function commit(client, bytes, tx, ty) {
     } catch (e) {
       if (!retryable(e) || attempt >= MAX_ATTEMPTS)
         throw new Error(`tile (${tx},${ty}) failed after ${attempt} attempts: ${e?.code ?? ''} ${e?.message ?? e}`)
-      await new Promise((resolve) => setTimeout(resolve, Math.min(wait, 5000) * (1 + Math.random())))
+      await new Promise((resolve) => setTimeout(resolve, Math.min(wait, 5000) * (1 + random())))
     }
   }
 }
 
-async function paint(client, area, shade, options = {}) {
+async function paint(client, area, shade, options = {}, random) {
   const box = clip(area)
   const band = options.blend ?? 0
   if (!Number.isInteger(band) || band < 0) throw new Error(`blend ${band} must be a whole number of pixels, 0 or more`)
@@ -258,7 +258,7 @@ async function paint(client, area, shade, options = {}) {
         const [tx, ty] = queue.shift()
         const bytes = edit(tx, ty, box, shade)
         if (!bytes) continue
-        stats.retries += await commit(client, bytes, tx, ty)
+        stats.retries += await commit(client, bytes, tx, ty, random)
         stats.tiles++
         stats.pixels += (bytes.length - 2) / 3
       }
@@ -382,16 +382,16 @@ function decodeBlocks(bytes) {
   return { width, blocks }
 }
 
-function cellSize() {
+function cellSize(random) {
   for (;;) {
-    const w = Math.round((CELL_W + CELL_W_SPREAD * Math.random() ** 2) / BLOCK) * BLOCK
-    const h = Math.round((CELL_H + CELL_H_SPREAD * Math.random() ** 2) / BLOCK) * BLOCK
+    const w = Math.round((CELL_W + CELL_W_SPREAD * random() ** 2) / BLOCK) * BLOCK
+    const h = Math.round((CELL_H + CELL_H_SPREAD * random() ** 2) / BLOCK) * BLOCK
     if (w / h >= CELL_RATIO_MIN && w / h <= CELL_RATIO_MAX) return { w, h }
   }
 }
 
-async function cell(client) {
-  const { w, h } = cellSize()
+async function cell(client, random) {
+  const { w, h } = cellSize(random)
   const grid = (v) => Math.floor(v / BLOCK) * BLOCK
   const { width, blocks } = decodeBlocks(await png(client, { x0: 0, y0: 0, x1: SIZE, y1: SIZE }, BLOCK))
   const blank = (c) => {
@@ -401,13 +401,13 @@ async function cell(client) {
   }
   let last
   for (let i = 0; i < CELL_TRIES; i++) {
-    last = { x: grid(Math.random() * (SIZE - w)), y: grid(Math.random() * (SIZE - h)), w, h }
+    last = { x: grid(random() * (SIZE - w)), y: grid(random() * (SIZE - h)), w, h }
     if (blank(last)) return last
   }
   return last
 }
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)]
+const pick = (list, random) => list[Math.floor(random() * list.length)]
 
 let fontList = null
 
@@ -490,7 +490,7 @@ async function signs(client) {
   return rows.slice(-SIGN_LOG).reverse()
 }
 
-async function svg(client, area, markup, sign) {
+async function svg(client, area, markup, sign, random) {
   if (typeof sign?.topic !== 'string' || typeof sign?.joke !== 'string')
     throw new Error('svg(area, markup, { topic, joke }) needs the topic you make fun of and the joke text on the sign')
   const inlined = await inlineIcons(markup)
@@ -506,7 +506,7 @@ async function svg(client, area, markup, sign) {
   const stats = await paint(client, area, (x, y) => {
     const i = ((y - area.y) * area.w + (x - area.x)) * 4
     return rgba[i + 3] >= OPAQUE ? [rgba[i], rgba[i + 1], rgba[i + 2]] : null
-  })
+  }, {}, random)
   await client.command(
     'CALL canvas::record_sign($topic, $joke, $x, $y, $w, $h)',
     {
@@ -533,16 +533,16 @@ async function readableFonts() {
   return (await fonts()).filter((f) => !UNREADABLE_FONTS.has(f.family))
 }
 
-async function style() {
+async function style(random) {
   const readable = await readableFonts()
   const loud = readable.filter((f) => f.category === 'display')
   const plain = readable.filter((f) => f.category === 'sans-serif' || f.category === 'serif')
-  const count = 2 + Math.floor(Math.random() * 3)
+  const count = 2 + Math.floor(random() * 3)
   let colors
   do {
-    colors = [...new Set(Array.from({ length: count }, () => Math.floor(Math.random() * PALETTE.length)))]
+    colors = [...new Set(Array.from({ length: count }, () => Math.floor(random() * PALETTE.length)))]
   } while (colors.length !== count || !colors.some((i) => (pal[i][0] * 299 + pal[i][1] * 587 + pal[i][2] * 114) / 1000 < DARK))
-  return { era: pick(ERAS), surface: pick(SURFACES), shape: pick(SHAPES), fonts: [pick(loud).family, pick(plain).family], colors }
+  return { era: pick(ERAS, random), surface: pick(SURFACES, random), shape: pick(SHAPES, random), fonts: [pick(loud, random).family, pick(plain, random).family], colors }
 }
 
 export async function connect({ url, name, password }) {
@@ -551,15 +551,26 @@ export async function connect({ url, name, password }) {
   return attach(client)
 }
 
-export function attach(client) {
+export function seeded(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function attach(client, { random = Math.random } = {}) {
   return {
-    paint: (area, shade, options) => paint(client, area, shade, options),
+    paint: (area, shade, options) => paint(client, area, shade, options, random),
     look: (area, scale, file) => look(client, area, scale, file),
     read: (area) => read(client, area),
-    cell: () => cell(client),
-    svg: (area, markup, sign) => svg(client, area, markup, sign),
+    cell: () => cell(client, random),
+    svg: (area, markup, sign) => svg(client, area, markup, sign, random),
     signs: () => signs(client),
-    style: () => style(),
+    style: () => style(random),
     readableFonts: async () => (await readableFonts()).map((f) => f.family),
     measure: (text, family, size, weight) => measure(text, family, size, weight),
     close: () => client.disconnect(),

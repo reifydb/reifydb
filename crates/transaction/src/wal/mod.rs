@@ -191,13 +191,13 @@ impl WalConfigurator {
 	}
 }
 
+pub fn commit_record_limit(wal: &CommitWal) -> ByteSize {
+	wal.device().record_limit().unwrap_or_else(|err| panic!("commit log segment size could not be read: {err}"))
+}
+
 pub(crate) fn check_record_size(wal: &CommitWal, encoded: &[u8]) -> Result<(), ValueError> {
 	let bytes = (HEADER_BYTES + encoded.len()) as u64;
-	let limit = wal
-		.device()
-		.record_limit()
-		.unwrap_or_else(|err| panic!("commit log segment size could not be read: {err}"))
-		.as_bytes();
+	let limit = commit_record_limit(wal).as_bytes();
 	if bytes > limit {
 		return Err(TransactionError::CommitTooLarge {
 			bytes,

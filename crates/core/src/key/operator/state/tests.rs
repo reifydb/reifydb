@@ -49,7 +49,7 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 48] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 49] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
 	("TIMER_WHEEL", KeyspaceId::TIMER_WHEEL, Phase::Identity, true),
@@ -65,6 +65,7 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 48] = [
 	("ROLLING_META", KeyspaceId::ROLLING_META, Phase::Data, true),
 	("ENGINE_META", KeyspaceId::ENGINE_META, Phase::Data, true),
 	("DISTINCT_ENTRY", KeyspaceId::DISTINCT_ENTRY, Phase::Data, true),
+	("EXTREMUM", KeyspaceId::EXTREMUM, Phase::Data, true),
 	("JOIN_LEFT", KeyspaceId::JOIN_LEFT, Phase::Data, true),
 	("JOIN_RIGHT", KeyspaceId::JOIN_RIGHT, Phase::Data, true),
 	("JOIN_SCHEMA", KeyspaceId::JOIN_SCHEMA, Phase::Data, true),

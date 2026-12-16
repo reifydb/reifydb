@@ -105,6 +105,54 @@ pub(crate) struct ImageRows {
 }
 
 impl ImageRows {
+	pub(crate) fn with_absent(self, absent: &[bool]) -> Result<Self, ValueError> {
+		if !absent.contains(&true) {
+			return Ok(self);
+		}
+		if absent.len() != self.rows.len() {
+			return internal_err!("{} absent flags for {} image rows", absent.len(), self.rows.len());
+		}
+		let columns = self
+			.layout
+			.columns()
+			.iter()
+			.enumerate()
+			.map(|(index, column)| {
+				Ok(LayoutColumn {
+					name: column.name.clone(),
+					field_type: column.field_type.clone(),
+					slot: RowSlot::Overlay(RowOverlayIndex::try_from(index)?),
+				})
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		let rows = self
+			.rows
+			.iter()
+			.zip(absent)
+			.map(|(row, &absent)| {
+				let values: Overlay = self
+					.layout
+					.columns()
+					.iter()
+					.map(|column| {
+						match absent
+							&& SystemColumn::from_name(&column.name)
+								!= Some(SystemColumn::RowNumbers)
+						{
+							true => Value::none_of(column.field_type.value_type.clone()),
+							false => row.value(column.slot),
+						}
+					})
+					.collect();
+				Row::new(SmallVec::new(), values)
+			})
+			.collect();
+		Ok(Self {
+			layout: RowLayout::new(columns),
+			rows,
+		})
+	}
+
 	pub(crate) fn with_column(
 		self,
 		name: &str,

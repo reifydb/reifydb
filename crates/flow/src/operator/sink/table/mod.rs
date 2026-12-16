@@ -52,8 +52,6 @@ use crate::{
 mod created_at;
 pub mod dictionary;
 
-const CREATED_AT_CACHE_CAPACITY: usize = 16_384;
-
 pub struct TableSink {
 	operator: OperatorId,
 	view: View,
@@ -223,7 +221,8 @@ impl TableSink {
 		FlowTableWriter::new(txn).insert(keys, encoded_bytes_list)?;
 
 		let rows = rows.with_values(dict_encoded);
-		txn.emit(self.view.id(), Diff::insert(rows.emitted(self.view.columns(), &view_layout(&self.view)?)))
+		let view = &self.view;
+		txn.emit(view.id(), rows.len(), |_| Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?))))
 	}
 
 	#[inline]
@@ -285,11 +284,10 @@ impl TableSink {
 			));
 		}
 
-		let may_clear = self.created_at.len() + row_count >= CREATED_AT_CACHE_CAPACITY;
 		let mut reads: Vec<(EncodedKey, Option<EncodedKey>)> = Vec::new();
 		let mut read_slots: Vec<Option<usize>> = Vec::with_capacity(row_count);
 		for (row_idx, (pre_key, post_key)) in keys.iter().enumerate() {
-			if !may_clear && cached_created_at(&self.created_at, post_row_numbers[row_idx]).is_some() {
+			if cached_created_at(&self.created_at, post_row_numbers[row_idx]).is_some() {
 				read_slots.push(None);
 				continue;
 			}
@@ -354,19 +352,19 @@ impl TableSink {
 			.map(|((pre, post), row)| (pre, post, row))
 			.collect())?;
 
-		let ids_pre = dictionary_lookup_view_columns(txn, self.view.columns(), &rows_pre.values)?;
-		let mut rows_pre = rows_pre.with_values(ids_pre);
-		let mut rows_post = rows_post.with_values(dict_post);
-		rows_pre.set_created_at(&created);
-		rows_post.set_created_at(&created);
-		let emit = view_layout(&self.view)?;
-		txn.emit(
-			self.view.id(),
-			Diff::update(
-				rows_pre.emitted(self.view.columns(), &emit),
-				rows_post.emitted(self.view.columns(), &emit),
-			),
-		)
+		let view = &self.view;
+		txn.emit(view.id(), rows_post.len(), |txn| {
+			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
+			let mut rows_pre = rows_pre.with_values(ids_pre);
+			let mut rows_post = rows_post.with_values(dict_post);
+			rows_pre.set_created_at(&created);
+			rows_post.set_created_at(&created);
+			let emit = view_layout(view)?;
+			Ok(Diff::update(
+				rows_pre.emitted(view.columns(), &emit),
+				rows_post.emitted(view.columns(), &emit),
+			))
+		})
 	}
 
 	#[inline]
@@ -425,8 +423,11 @@ impl TableSink {
 		FlowTableWriter::new(txn).delete(keys)?;
 
 		let mut rows = rows.with_values(dict_encoded);
-		rows.set_created_at(&created);
-		txn.emit(self.view.id(), Diff::remove(rows.emitted(self.view.columns(), &view_layout(&self.view)?)))
+		let view = &self.view;
+		txn.emit(view.id(), rows.len(), |_| {
+			rows.set_created_at(&created);
+			Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
+		})
 	}
 }
 

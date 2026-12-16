@@ -7,6 +7,8 @@ use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
+use crate::operator::state::seal::coord::Coord;
+
 pub mod invertible;
 
 pub trait ContributionSlice: Copy {
@@ -83,6 +85,16 @@ pub trait WindowAccumulator: Clone + Debug + Default + OperatorState + StateCode
 	fn rows(&self) -> Option<u64> {
 		None
 	}
+}
+
+pub trait TailShare<C: Coord> {
+	fn tail_fits(&self, _donor: &Self, _start: C) -> bool {
+		false
+	}
+
+	fn clear_tail(&mut self) {}
+
+	fn borrow_tail(&mut self, _donor: &Self, _start: C) {}
 }
 
 pub fn one<X: Contributions>(item: X::Item) -> X {
@@ -211,6 +223,10 @@ impl<A> CountedAccumulator<A> {
 		&self.acc
 	}
 
+	pub fn inner_mut(&mut self) -> &mut A {
+		&mut self.acc
+	}
+
 	pub fn live(&self) -> u64 {
 		self.live
 	}
@@ -317,6 +333,20 @@ where
 			return None;
 		}
 		self.acc.finalize()
+	}
+}
+
+impl<C: Coord, A: TailShare<C>> TailShare<C> for CountedAccumulator<A> {
+	fn tail_fits(&self, donor: &Self, start: C) -> bool {
+		self.acc.tail_fits(&donor.acc, start)
+	}
+
+	fn clear_tail(&mut self) {
+		self.acc.clear_tail();
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: C) {
+		self.acc.borrow_tail(&donor.acc, start);
 	}
 }
 

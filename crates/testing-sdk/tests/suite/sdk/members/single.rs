@@ -7,7 +7,13 @@ use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata};
 use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarness};
 use reifydb_value::value::datetime::DateTime;
 
-use crate::sdk::members::{carry::carry_probe, input_row, probe, single_with};
+use crate::sdk::{
+	members::{
+		carry::{carried, carry_probe},
+		input_row, probe, single_with, window_order,
+	},
+	output_layout,
+};
 
 const PLAIN_SINGLE: &[&str] = &[
 	"ecfffffffffffffffe8000000218711a00e2a815c0ebc52e78174e1c3267e0affbe81d57ea3f143ad187e8b1e3cd981f5004=010380e888874301000000000000f03f000000000000f03f01",
@@ -19,7 +25,7 @@ const PLAIN_SINGLE: &[&str] = &[
 ];
 
 const CARRY_SINGLE: &[&str] = &[
-	"ecfffffffffffffffeffffffffffffffffe2a815c0ebc52e78174e1c3267e0affbe51d57ea3f143ad187e8b1e3cd981f5004=01010180b4c4c3a1808080800100000180808080808080808001010180b4c4c3a18080808001010380e888874301000000000000f03f000000000000f03f0101000000000000284001000000000000f03f010342544380b4c4c3a18080808001000000000000f03f000000000000284001",
+	"ecfffffffffffffffeffffffffffffffffe2a815c0ebc52e78174e1c3267e0affbe51d57ea3f143ad187e8b1e3cd981f5004=010001010180b4c4c3a1808080800100000180808080808080808001010180b4c4c3a18080808001010380e888874301000000000000f03f000000000000f03f0101000000000000284001000000000000f03f010342544380b4c4c3a18080808001000000000000f03f000000000000284001",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0280000002cb50ba400099aa06d3014798d86001c324468d497f=00",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffe77ffffffde78ee5ffe2a815c0ebc52e78174e1c3267e0affb7ffffffde78ee5ff=017ffffffde78ee5ff1d57ea3f143ad187e8b1e3cd981f5004",
@@ -94,4 +100,27 @@ fn a_single_carry_window_writes_the_keys_timers_and_target_it_wrote_before_membe
 
 	assert_eq!(diffs, [1, 1, 1, 0], "every step must reach the one output a single view emits to");
 	assert_eq!(dump(&carry), CARRY_SINGLE, "state rows and timers were captured from the row driver at ae0399feed");
+
+	// The dump pins bytes only; these trades prove the stored cell still means window 0 closed at 12 and window
+	// 9000 at 1.
+	let layout = output_layout(&carry);
+	let mut trade = |rn: u64, at_ms: u64, size: f64| {
+		let change = TestChangeBuilder::new().insert(input_row(rn, "BTC", at_ms, size)).build();
+		carried(&layout, &carry.apply(change).expect("a single carry view emits"))
+	};
+	assert_eq!(
+		trade(5, 7_500, 3.0),
+		[(window_order(7_000), 3.0, Some(12.0)), (window_order(9_000), 1.0, Some(3.0))],
+		"a window opened after the seal must carry in the sealed window's stored close"
+	);
+	assert_eq!(
+		trade(6, 9_500, 1.0),
+		[(window_order(9_000), 2.0, Some(3.0))],
+		"the open window keeps its re-walked carry"
+	);
+	assert_eq!(
+		trade(7, 10_000, 2.0),
+		[(window_order(10_000), 2.0, Some(2.0))],
+		"the next window carries in the open window's value"
+	);
 }

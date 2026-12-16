@@ -9,7 +9,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	accumulator::{MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
+	accumulator::{MergeAccumulator, TailShare, UnmergeAccumulator, WindowAccumulator},
 	coord::{ByDateTime, ByU8, SlotSpan},
 	driver::rolling::rolling_cutoff,
 	engine::pane::PaneFold,
@@ -420,6 +420,8 @@ impl WindowAccumulator for Tally {
 		(self.rows > 0).then_some(self.total)
 	}
 }
+
+impl TailShare<ByDateTime> for Tally {}
 
 impl MergeAccumulator for Tally {
 	fn merge(&mut self, other: &Self) {

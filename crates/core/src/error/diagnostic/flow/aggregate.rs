@@ -106,3 +106,12 @@ pub fn flow_percentile_out_of_range(output: &str, function: &str) -> Diagnostic 
 		 pick a p between 0 and 1 inclusive.",
 	)
 }
+
+pub fn flow_extremum_input_rejected(function: &str, input: ValueType) -> Diagnostic {
+	flow_diagnostic(
+		"FLOW_102",
+		format!("{} cannot take a {} input", function, input),
+		"min and max keep their values ordered in a key, so they take scalar inputs only: not any, type, \
+		 digest, list, tuple or record.",
+	)
+}

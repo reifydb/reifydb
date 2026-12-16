@@ -11,6 +11,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column as CatalogColumn, ColumnIndex, view_layout},
+			dictionary::Dictionary,
 			id::{
 				column::ColumnId,
 				object::{NamespaceId, ViewId},
@@ -58,7 +59,11 @@ use super::*;
 use crate::{
 	operator::{
 		OperatorOutput,
-		sink::{DurableSink, row_ttl::RowTtl},
+		sink::{
+			DurableSink,
+			row_ttl::RowTtl,
+			tests::{emit_sym_column, emit_syms, rendered_emits},
+		},
 	},
 	timer::Timer,
 	transaction::{
@@ -1186,4 +1191,129 @@ fn every_emit_names_the_ring_storage_row_the_view_cdc_carries() {
 
 	let fresh = captured(&engine, &mut op, vec![Diff::insert(columns_at(false, &[("", 7)], 3000, T0))]);
 	assert_eq!(fresh, vec![("insert", rows(&[5]))], "a fresh insert names its storage row");
+}
+
+fn sym_ring(dictionary: &Dictionary) -> (View, SinkRingBufferViewOperator) {
+	let n = CatalogColumn {
+		id: ColumnId(1),
+		name: "n".to_string(),
+		constraint: TypeConstraint::of(ValueType::Int32),
+		properties: vec![],
+		index: ColumnIndex(0),
+		auto_increment: false,
+		dictionary_id: None,
+	};
+	let view = View::RingBuffer(RingBufferView {
+		id: ViewId(1),
+		namespace: NamespaceId(1),
+		name: "rb".to_string(),
+		kind: ViewKind::Deferred,
+		columns: vec![n, emit_sym_column(2, 1, dictionary)],
+		primary_key: None,
+		partition_by: Vec::new(),
+		capacity: 2,
+		sort: vec![],
+	});
+	let resolved = ResolvedView::new(
+		Fragment::internal("rb"),
+		ResolvedNamespace::new(Fragment::internal("test"), Namespace::system()),
+		view.clone(),
+	);
+	let op = SinkRingBufferViewOperator::new(
+		OperatorId(1),
+		resolved,
+		2,
+		Vec::new(),
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	)
+	.with_input_layout(Some(sym_layout()));
+	(view, op)
+}
+
+fn sym_layout() -> RowLayout {
+	layout_of(&[
+		("n", TypeSpec::bare(ValueType::Int32)),
+		("sym", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn sym_rows(rows: &[(u64, &str)], time: i64) -> Vec<Row> {
+	let at = Value::DateTime(DateTime::from_nanos(time));
+	row_values(
+		&sym_layout(),
+		rows.iter()
+			.map(|&(rn, sym)| {
+				vec![
+					("n", Value::Int32(rn as i32)),
+					("sym", Value::Utf8(sym.to_string())),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(rn)),
+					(SystemColumn::CreatedAt.name(), at.clone()),
+					(SystemColumn::UpdatedAt.name(), at.clone()),
+					(SystemColumn::Time.name(), at.clone()),
+				]
+			})
+			.collect(),
+	)
+}
+
+fn sym_change(diff: Diff) -> Change {
+	Change::from_flow(OperatorId(1), ChangeVersion::from(CommitVersion(1)), vec![diff], DateTime::from_nanos(T0))
+}
+
+#[test]
+fn a_capturing_ringbuffer_view_gets_the_emitted_rows_of_every_diff_kind_and_of_its_evictions() {
+	// A fused reader must get exactly the rows a ring buffer captured before the emit build became lazy.
+	let engine = TestEngine::new();
+	let dictionary = emit_syms(&engine);
+	let (view, mut op) = sym_ring(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	txn.capture_emits();
+	for diff in [
+		Diff::insert(sym_rows(&[(1, "sol"), (2, "eth")], T0)),
+		Diff::insert(sym_rows(&[(3, "btc")], T0 + 1)),
+		Diff::update(sym_rows(&[(3, "btc")], T0 + 1), sym_rows(&[(3, "usdc")], T0 + 2)),
+		Diff::remove(sym_rows(&[(3, "usdc")], T0 + 2)),
+	] {
+		op.apply(&mut txn, sym_change(diff)).unwrap();
+	}
+	let emitted = txn.take_emits(ViewId(1));
+	assert_eq!(
+		rendered_emits(&view, &emitted),
+		vec![
+			"insert n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
+			"insert n=2 sym=2 #rownum=2 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
+			"remove n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=1",
+			"insert n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
+			"update pre n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
+			"update post n=3 sym=4 #rownum=3 #created_at=1970-01-01T00:16:40.000000002Z #updated_at=1970-01-01T00:16:40.000000002Z #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
+			"remove n=3 sym=4 #rownum=3 #created_at=1970-01-01T00:16:40.000000002Z #updated_at=1970-01-01T00:16:40.000000002Z #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
+		]
+	);
+}
+
+#[test]
+fn a_non_capturing_ringbuffer_view_update_builds_no_emitted_rows() {
+	// The pre row dictionary lookup only feeds the emitted rows, so it must run exactly when a reader captures
+	// them.
+	let engine = TestEngine::new();
+	let dictionary = emit_syms(&engine);
+	let (_, mut op) = sym_ring(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	op.apply(&mut txn, sym_change(Diff::insert(sym_rows(&[(1, "sol")], T0)))).unwrap();
+	let never_interned =
+		|| sym_change(Diff::update(sym_rows(&[(1, "ghost")], T0), sym_rows(&[(1, "usdc")], T0 + 1)));
+
+	op.apply(&mut txn, never_interned())
+		.expect("a non-capturing update must not look up its pre rows in the dictionary");
+	assert!(txn.emitted, "a non-capturing update must still mark the transaction emitted");
+
+	txn.capture_emits();
+	let err = op
+		.apply(&mut txn, never_interned())
+		.expect_err("a capturing update must look up its pre rows in the dictionary");
+	assert_eq!(err.code, "FLOW_088", "expected FLOW_088, got {:?}: {}", err.code, err.message);
 }

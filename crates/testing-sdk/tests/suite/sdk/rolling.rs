@@ -9,7 +9,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	accumulator::{MergeAccumulator, WindowAccumulator, invertible::moments::Moments},
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator, invertible::moments::Moments},
 	coord::ByDateTime,
 	settings::WindowSettings,
 	span::WindowSpan,
@@ -31,7 +31,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::builder::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -85,6 +85,8 @@ impl WindowAccumulator for WindowSum {
 		(!self.moments.is_empty()).then(|| (self.moments.sum(), self.panes()))
 	}
 }
+
+impl TailShare<ByDateTime> for WindowSum {}
 
 impl MergeAccumulator for WindowSum {
 	fn merge(&mut self, other: &Self) {

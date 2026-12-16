@@ -177,10 +177,14 @@ impl<T: FlowBatch> FlowBatch for TestingTxn<T> {
 }
 
 impl<T: Emit> Emit for TestingTxn<T> {
-	fn emit(&mut self, view: ViewId, diff: Diff) -> Result<(), ValueError> {
+	fn emit<F>(&mut self, view: ViewId, rows: usize, build: F) -> Result<(), ValueError>
+	where
+		F: FnOnce(&mut Self) -> Result<Diff, ValueError>,
+	{
+		let diff = build(self)?;
 		self.call();
 		match self.hooks.on_emit(view) {
-			Outcome::Land => self.txn.emit(view, diff),
+			Outcome::Land => self.txn.emit(view, rows, |_| Ok(diff)),
 			Outcome::Err(error) => Err(error),
 		}
 	}
@@ -361,7 +365,11 @@ impl FlowBatch for TestingTx {
 
 #[cfg(any(test, feature = "testing"))]
 impl Emit for TestingTx {
-	fn emit(&mut self, view: ViewId, diff: Diff) -> Result<(), ValueError> {
+	fn emit<F>(&mut self, view: ViewId, _rows: usize, build: F) -> Result<(), ValueError>
+	where
+		F: FnOnce(&mut Self) -> Result<Diff, ValueError>,
+	{
+		let diff = build(self)?;
 		self.entries.push((ObjectId::view(view), diff.clone()));
 		self.emitted.push((view, diff));
 		Ok(())

@@ -149,7 +149,7 @@ fn due_candidates(
 	let batch = SingleVersionRangeRev::range_rev_batch(
 		&store,
 		context,
-		QueueDueKey::partition_scan(queue.id, partition).encode(),
+		QueueDueKey::partition_scan(queue.id, &partition).encode(),
 		need as u64,
 	)?;
 
@@ -175,8 +175,8 @@ fn lease_candidates(
 		context,
 		[&lock_key.encode()],
 		vec![
-			QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
-			QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
+			QueueItemStateKey::partition_scan(queue.id, &partition).encode(),
+			QueueDueKey::partition_scan(queue.id, &partition).encode(),
 		],
 	)?;
 

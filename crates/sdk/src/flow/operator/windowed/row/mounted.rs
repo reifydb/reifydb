@@ -104,7 +104,7 @@ where
 		}
 		let (member, timer) = fired_member(A::NAME, members, S::scope, &timer)?;
 		let emitted = S::on_timer(member, aggregator, ctx, timer, &mut home)?;
-		home.flush(&mut GuestAsHost(ctx))?;
+		home.flush::<A::Coord>(&mut GuestAsHost(ctx))?;
 		let Some((inserts, updates, removes)) = emitted else {
 			return Ok(());
 		};
@@ -124,7 +124,7 @@ where
 			let diffs = extracted.insert(SdkRows::new(aggregator, ctx, &change).extract()?);
 			let pairs: Vec<(Hash128, EncodedKey)> =
 				diffs.iter().flat_map(WindowDiff::groups).map(group_identity).collect();
-			home.preload(&mut GuestAsHost(ctx), pairs)?;
+			home.preload::<A::Coord>(&mut GuestAsHost(ctx), pairs)?;
 			S::admit(members, ctx, diffs, &mut home)?;
 		}
 		for member in members {
@@ -135,7 +135,7 @@ where
 			};
 			Self::emit_batches(ctx, S::scope(member).target(), &inserts, &updates, &removes)?;
 		}
-		home.flush(&mut GuestAsHost(ctx))?;
+		home.flush::<A::Coord>(&mut GuestAsHost(ctx))?;
 		Ok(())
 	}
 }

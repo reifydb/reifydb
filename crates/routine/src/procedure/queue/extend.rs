@@ -119,7 +119,7 @@ pub fn extend_leases(
 	let mut tx = single.begin_command_ranged(
 		&context,
 		[&lock_key.encode()],
-		vec![QueueItemStateKey::partition_scan(token.queue, token.partition.clone()).encode()],
+		vec![QueueItemStateKey::partition_scan(token.queue, &token.partition).encode()],
 	)?;
 
 	let state_key = QueueItemStateKey::new(token.queue, token.partition.clone(), token.row);

@@ -4,7 +4,10 @@
 use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
+use reifydb_core::{
+	interface::catalog::flow::OperatorId, key::operator::state::group::GroupId, metrics::heap::HeapSize,
+	state::timer::StateStore,
+};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
 
 use crate::window::{
@@ -77,6 +80,7 @@ pub struct Claimed<'a, G, S> {
 }
 
 pub struct FoldBatch<'a, G, S, A: WindowAccumulator> {
+	pub(crate) store: &'a mut dyn StateStore,
 	pub(crate) buckets: TumblingBuckets<G, S, A::Contributions>,
 	pub(crate) order: &'a [(G, WindowSpan<S>)],
 	pub(crate) resolved: &'a SlotResolved<G, S>,
@@ -108,24 +112,57 @@ pub trait Fold<G, S, A: WindowAccumulator, St: Stage> {
 	) -> Result<Folded<G, S, A, St::Extra, Self::Output>, ValueError>;
 }
 
-pub struct PlainFold<NA> {
+pub trait Settle<A> {
+	fn settle(&self, store: &mut dyn StateStore, group: GroupId, acc: &mut A) -> Result<(), ValueError>;
+}
+
+pub struct NoSettle;
+
+impl<A> Settle<A> for NoSettle {
+	fn settle(&self, _store: &mut dyn StateStore, _group: GroupId, _acc: &mut A) -> Result<(), ValueError> {
+		Ok(())
+	}
+}
+
+impl<A, F> Settle<A> for F
+where
+	F: Fn(&mut dyn StateStore, GroupId, &mut A) -> Result<(), ValueError>,
+{
+	fn settle(&self, store: &mut dyn StateStore, group: GroupId, acc: &mut A) -> Result<(), ValueError> {
+		self(store, group, acc)
+	}
+}
+
+pub struct PlainFold<NA, SE = NoSettle> {
 	new_accumulator: NA,
+	settle: SE,
 }
 
 impl<NA> PlainFold<NA> {
 	pub fn new(new_accumulator: NA) -> Self {
 		Self {
 			new_accumulator,
+			settle: NoSettle,
 		}
 	}
 }
 
-impl<G, S, A, NA> Fold<G, S, A, NoCarry> for PlainFold<NA>
+impl<NA, SE> PlainFold<NA, SE> {
+	pub fn settled(new_accumulator: NA, settle: SE) -> Self {
+		Self {
+			new_accumulator,
+			settle,
+		}
+	}
+}
+
+impl<G, S, A, NA, SE> Fold<G, S, A, NoCarry> for PlainFold<NA, SE>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	S: WindowAnchor + Hash,
 	A: WindowAccumulator,
 	NA: Fn() -> A,
+	SE: Settle<A>,
 {
 	type Output = A::Output;
 	type Plan = ();
@@ -141,6 +178,7 @@ where
 		batch: FoldBatch<'_, G, S, A>,
 	) -> Result<Folded<G, S, A, (), A::Output>, ValueError> {
 		let FoldBatch {
+			store,
 			mut buckets,
 			order,
 			resolved,
@@ -187,6 +225,7 @@ where
 			};
 
 			engine.dropped_retractions += window.acc.apply(&events).dropped;
+			self.settle.settle(&mut *store, id, window.acc.inner_mut())?;
 
 			let value = window.acc.finalize();
 

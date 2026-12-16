@@ -28,6 +28,8 @@ use reifydb_value::{
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
+#[cfg(reifydb_assertions)]
+use crate::operator::state::due::due_earliest;
 use crate::{
 	operator::state::{
 		due::{DueIndex, tumbling_seal_key},
@@ -41,7 +43,7 @@ use crate::{
 			group_hash, note_when_due_capped,
 			tumbling::{
 				home::SlotHome,
-				stage::{Fold, NoCarry, PlainFold, Stage},
+				stage::{Fold, NoCarry, PlainFold, Settle, Stage},
 			},
 		},
 		span::{WindowAnchor, WindowSpan},
@@ -94,6 +96,12 @@ pub struct TumblingIndexEntry {
 	pub(crate) groups: Vec<GroupId>,
 }
 
+impl TumblingIndexEntry {
+	pub fn groups(&self) -> &[GroupId] {
+		&self.groups
+	}
+}
+
 pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(GroupStateKey, TumblingIndexEntry)> {
 	let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
 	for (start, id) in opened {
@@ -135,6 +143,8 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	opened: Vec<(G, WindowSpan<S>)>,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
+	#[cfg(reifydb_assertions)]
+	ungrounded: bool,
 	seals: bool,
 	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
@@ -194,6 +204,23 @@ where
 	{
 		self.apply_with(store, buckets, order, slot_key, &PlainFold::new(new_accumulator))
 	}
+
+	pub fn apply_settled<K, NA, SE>(
+		&mut self,
+		store: &mut dyn StateStore,
+		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
+		order: &[(G, WindowSpan<S>)],
+		slot_key: K,
+		new_accumulator: NA,
+		settle: SE,
+	) -> Result<Vec<WindowResult<G, S, Accumulator::Output>>, ValueError>
+	where
+		K: Fn(&G, S) -> (GroupId, EncodedKey),
+		NA: Fn() -> Accumulator,
+		SE: Settle<Accumulator>,
+	{
+		self.apply_with(store, buckets, order, slot_key, &PlainFold::settled(new_accumulator, settle))
+	}
 }
 
 impl<G, S, Accumulator, St> TumblingEngine<G, S, Accumulator, St>
@@ -212,6 +239,8 @@ where
 			opened: Vec::new(),
 			seal: DueIndex::default(),
 			earliest: None,
+			#[cfg(reifydb_assertions)]
+			ungrounded: false,
 			seals: true,
 			home: SlotHome::default(),
 			_pd: PhantomData,
@@ -260,6 +289,9 @@ where
 		if !sets.is_empty() {
 			self.seal.set(store, sets)?;
 		}
+		reifydb_assertions! {
+			self.ungrounded = true;
+		}
 		Ok(())
 	}
 
@@ -275,7 +307,11 @@ where
 			return Ok(());
 		};
 		self.earliest = self.earliest.map(|known| Some(known.map_or(first, |earliest| earliest.min(first))));
-		self.seal.set(store, opened_index_rows(opened))
+		self.seal.set(store, opened_index_rows(opened))?;
+		reifydb_assertions! {
+			self.ungrounded = true;
+		}
+		Ok(())
 	}
 
 	pub fn apply_with<K, F>(
@@ -350,18 +386,32 @@ where
 	pub fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
 		if let Some(known) = self.earliest {
 			reifydb_assertions! {
-				let grounded = crate::operator::state::due::due_earliest::<TumblingSeal>(store)?;
-				assert!(
-					known == grounded,
-					"the earliest seal held in memory is {known:?} but the index holds {grounded:?}; \
-					 one above the index seals its earliest window late, one below seals early"
-				);
+				if self.ungrounded {
+					self.assert_earliest_grounded(store)?;
+					self.ungrounded = false;
+				}
 			}
 			return Ok(known);
 		}
 		let earliest = self.seal.earliest(store)?;
 		self.earliest = Some(earliest);
+		reifydb_assertions! {
+			self.ungrounded = false;
+		}
 		Ok(earliest)
+	}
+
+	#[cfg(reifydb_assertions)]
+	fn assert_earliest_grounded(&self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+		if let Some(known) = self.earliest {
+			let grounded = due_earliest::<TumblingSeal>(store)?;
+			assert!(
+				known == grounded,
+				"the earliest seal held in memory is {known:?} but the index holds {grounded:?}; \
+				 one above the index seals its earliest window late, one below seals early"
+			);
+		}
+		Ok(())
 	}
 }
 

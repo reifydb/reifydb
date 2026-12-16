@@ -9,8 +9,6 @@
 // The original Apache License can be found at:
 //   http://www.apache.org/licenses/LICENSE-2.0
 
-use ethnum::I256;
-
 pub mod buf;
 pub mod deserializer;
 pub mod encoded;
@@ -26,6 +24,12 @@ use reifydb_value::error::{TypeError, ValueError};
 use crate::key::buf::KeyBuf;
 
 pub const CONTAINER_END: u8 = 0xff;
+
+pub(crate) const DECIMAL_NEGATIVE: u8 = 0x01;
+pub(crate) const DECIMAL_ZERO: u8 = 0x02;
+pub(crate) const DECIMAL_POSITIVE: u8 = 0x03;
+pub(crate) const DECIMAL_TERMINATOR: u8 = 0x00;
+pub(crate) const DECIMAL_EXPONENT_BIAS: u16 = 0x8000;
 
 pub trait ByteSink {
 	fn push(&mut self, byte: u8);
@@ -58,31 +62,12 @@ pub fn encode_bool(value: bool) -> u8 {
 	}
 }
 
-pub fn decode_bool(byte: u8) -> Result<bool, ValueError> {
-	match byte {
-		0x00 => Ok(true),
-		0x01 => Ok(false),
-		other => Err(ValueError::from(TypeError::SerdeKeycode {
-			message: format!("invalid bool byte 0x{other:02x} in key"),
-		})),
-	}
-}
-
 pub fn encode_f32(value: f32) -> [u8; 4] {
 	let bits = value.to_bits();
 	if value.is_sign_negative() {
 		bits.to_be_bytes()
 	} else {
 		(!(bits ^ 0x80000000)).to_be_bytes()
-	}
-}
-
-pub fn decode_f32(bytes: [u8; 4]) -> f32 {
-	let bits = u32::from_be_bytes(bytes);
-	if bits & 0x80000000 != 0 {
-		f32::from_bits(bits)
-	} else {
-		f32::from_bits(!bits ^ 0x80000000)
 	}
 }
 
@@ -95,37 +80,16 @@ pub fn encode_f64(value: f64) -> [u8; 8] {
 	}
 }
 
-pub fn decode_f64(bytes: [u8; 8]) -> f64 {
-	let bits = u64::from_be_bytes(bytes);
-	if bits & 0x8000000000000000 != 0 {
-		f64::from_bits(bits)
-	} else {
-		f64::from_bits(!bits ^ 0x8000000000000000)
-	}
-}
-
 pub fn encode_i8(value: i8) -> [u8; 1] {
 	(!(value as u8 ^ 0x80)).to_be_bytes()
-}
-
-pub fn decode_i8(bytes: [u8; 1]) -> i8 {
-	(!u8::from_be_bytes(bytes) ^ 0x80) as i8
 }
 
 pub fn encode_i16(value: i16) -> [u8; 2] {
 	(!(value as u16 ^ 0x8000)).to_be_bytes()
 }
 
-pub fn decode_i16(bytes: [u8; 2]) -> i16 {
-	(!u16::from_be_bytes(bytes) ^ 0x8000) as i16
-}
-
 pub fn encode_i32(value: i32) -> [u8; 4] {
 	(!(value as u32 ^ 0x80000000)).to_be_bytes()
-}
-
-pub fn decode_i32(bytes: [u8; 4]) -> i32 {
-	(!u32::from_be_bytes(bytes) ^ 0x80000000) as i32
 }
 
 pub fn encode_i64(value: i64) -> [u8; 8] {
@@ -138,22 +102,6 @@ pub fn decode_i64(bytes: [u8; 8]) -> i64 {
 
 pub fn encode_i128(value: i128) -> [u8; 16] {
 	(!(value as u128 ^ 0x80000000000000000000000000000000)).to_be_bytes()
-}
-
-pub fn decode_i128(bytes: [u8; 16]) -> i128 {
-	(!u128::from_be_bytes(bytes) ^ 0x80000000000000000000000000000000) as i128
-}
-
-pub fn encode_i256(value: I256) -> [u8; 32] {
-	let mut bytes = value.to_be_bytes();
-	bytes[0] ^= 0x80;
-	bytes.map(|byte| !byte)
-}
-
-pub fn decode_i256(bytes: [u8; 32]) -> I256 {
-	let mut bytes = bytes.map(|byte| !byte);
-	bytes[0] ^= 0x80;
-	I256::from_be_bytes(bytes)
 }
 
 pub fn encode_u8(value: u8) -> u8 {

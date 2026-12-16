@@ -365,3 +365,19 @@ pub fn procedure_has_live_bindings(fragment: Fragment, namespace: &str, binding_
 		operator_chain: None,
 	}
 }
+
+pub fn index_not_supported() -> Diagnostic {
+	Diagnostic {
+		code: "CA_135".to_string(),
+		rql: None,
+		message: "secondary indexes are not supported yet".to_string(),
+		fragment: Fragment::None,
+		label: None,
+		help: Some("query the table without an index; a primary key is supported via CREATE PRIMARY KEY"
+			.to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

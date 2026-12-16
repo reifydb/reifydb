@@ -205,7 +205,11 @@ impl FlowBatch for FlowTransaction<'_> {
 }
 
 impl Emit for FlowTransaction<'_> {
-	fn emit(&mut self, view: ViewId, diff: Diff) -> Result<(), ValueError> {
+	fn emit<F>(&mut self, view: ViewId, _rows: usize, build: F) -> Result<(), ValueError>
+	where
+		F: FnOnce(&mut Self) -> Result<Diff, ValueError>,
+	{
+		let diff = build(self)?;
 		let object = ObjectId::view(view);
 		self.tx.touch_flow_object(object);
 		if self.tx.wants_flow_diff(object) {

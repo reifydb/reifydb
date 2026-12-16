@@ -15,7 +15,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	coord::ByU8, engine::tumbling::home::cell::Cell, settings::WindowSettings, span::WindowSpan,
+	coord::ByU8, engine::tumbling::home::cell::stored::StoredCell, settings::WindowSettings, span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -33,7 +33,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
+	in_process::harness::{InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -141,8 +141,9 @@ fn sections(harness: &InProcessProbe) -> Vec<Vec<(OperatorId, u64, Vec<u8>)>> {
 			})
 		})
 		.map(|(_, value)| {
-			let cell: Cell<VolumeAccumulator> =
+			let cell: StoredCell<VolumeAccumulator> =
 				decode(&EncodedPodRow::from(value.clone())).expect("a cell row decodes");
+			let cell = cell.into_cell::<ByU8>();
 			cell.sections
 				.iter()
 				.map(|section| {
@@ -688,7 +689,7 @@ fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_pl
 	assert_eq!(cells[0].len(), 3, "one section per member");
 	assert_eq!(
 		calls,
-		BTreeMap::from([("state_get", 4), ("state_last", 6), ("state_set", 5)]),
+		BTreeMap::from([("state_get", 4), ("state_last", 2), ("state_set", 5)]),
 		"a rollover batch must add no read of a plain slot row and write the cell once"
 	);
 }

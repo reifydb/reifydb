@@ -10,7 +10,7 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::{Column, ColumnIndex, view_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -484,4 +484,64 @@ fn a_table_view_partition_whose_last_row_expires_loses_its_registry_row_until_it
 
 	DurableSink::apply(&mut sink, &mut txn, insert(region_row("us", 2, HOUR_NANOS))).unwrap();
 	assert!(registered(&mut txn, object, partition), "the next write must register the partition again");
+}
+
+pub(crate) fn emit_syms(engine: &TestEngine) -> Dictionary {
+	engine.admin("CREATE NAMESPACE test");
+	syms(engine, "emit_syms")
+}
+
+pub(crate) fn emit_sym_column(id: u64, index: u8, dictionary: &Dictionary) -> Column {
+	Column {
+		id: ColumnId(id),
+		name: "sym".to_string(),
+		constraint: TypeConstraint::with_constraint(
+			ValueType::Utf8,
+			Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
+		),
+		properties: vec![],
+		index: ColumnIndex(index),
+		auto_increment: false,
+		dictionary_id: Some(dictionary.id),
+	}
+}
+
+pub(crate) fn rendered_emits(view: &View, diffs: &[Diff]) -> Vec<String> {
+	let layout = view_layout(view).unwrap();
+	let rows = |side: &str, rows: &[Row]| -> Vec<String> {
+		rows.iter()
+			.map(|row| {
+				// A row backed by stored bytes keeps user columns in its base, so the overlay alone
+				// mislabels them.
+				let values: Vec<Value> = match row.bases().is_empty() {
+					true => row.overlay().to_vec(),
+					false => layout.values(row).to_vec(),
+				};
+				let cells: Vec<String> = layout
+					.columns()
+					.iter()
+					.zip(&values)
+					.map(|(column, value)| format!("{}={}", column.name, value))
+					.collect();
+				format!("{side} {}", cells.join(" "))
+			})
+			.collect()
+	};
+	diffs.iter()
+		.flat_map(|diff| match diff {
+			Diff::Insert {
+				post,
+				..
+			} => rows("insert", post),
+			Diff::Update {
+				pre,
+				post,
+				..
+			} => [rows("update pre", pre), rows("update post", post)].concat(),
+			Diff::Remove {
+				pre,
+				..
+			} => rows("remove", pre),
+		})
+		.collect()
 }

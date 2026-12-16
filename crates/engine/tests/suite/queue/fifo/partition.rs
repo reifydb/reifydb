@@ -118,7 +118,7 @@ fn test_two_partitions_keep_their_scheduling_state_apart() {
 		SingleVersionRange::range_batch(
 			&store,
 			&system_ctx(),
-			QueueDueKey::partition_scan(queue, partition).encode(),
+			QueueDueKey::partition_scan(queue, &partition).encode(),
 			16,
 		)
 		.unwrap()

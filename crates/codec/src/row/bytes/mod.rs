@@ -69,7 +69,7 @@ impl Deref for EncodedBytes {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct EncodedRowBuilder(Vec<u8>);
+pub struct EncodedRowBuilder(Vec<u8>);
 
 impl EncodedRowBuilder {
 	pub(crate) fn zeroed(size: usize) -> Self {

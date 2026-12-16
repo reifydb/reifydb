@@ -229,7 +229,10 @@ pub(crate) fn apply_member_engines(
 	let extracted = extracted?;
 	let mut outputs: Vec<Diffs> = Vec::with_capacity(operator.members.len());
 	let mut home = operator.slot_home();
-	home.preload(host, extracted.iter().flat_map(WindowDiff::groups).map(|group| (*group, empty_key())))?;
+	home.preload::<ByDateTime>(
+		host,
+		extracted.iter().flat_map(WindowDiff::groups).map(|group| (*group, empty_key())),
+	)?;
 	for index in 0..operator.members.len() {
 		let member = operator.member(index)?;
 		let state = member.state;
@@ -242,7 +245,7 @@ pub(crate) fn apply_member_engines(
 		})?;
 		outputs.push(diffs.into());
 	}
-	home.flush(host)?;
+	home.flush::<ByDateTime>(host)?;
 	Ok(OperatorOutput::targeted(TargetedDiffs::PerMember(outputs), change.changed_at))
 }
 
@@ -274,7 +277,7 @@ pub(crate) fn fire_member_timer(
 			_ => seal_member(operator, usize::from(index), store, fired),
 		})
 	})?;
-	home.flush(host)?;
+	home.flush::<ByDateTime>(host)?;
 	Ok(None)
 }
 

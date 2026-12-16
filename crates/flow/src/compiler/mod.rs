@@ -33,17 +33,20 @@ pub mod source;
 
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 
-use crate::compiler::{
-	operator::{
-		aggregate::AggregateCompiler, append::AppendCompiler, apply::ApplyCompiler, changes::ChangesCompiler,
-		distinct::DistinctCompiler, extend::ExtendCompiler, filter::FilterCompiler, gate::GateCompiler,
-		join::JoinCompiler, lookup::LookupCompiler, map::MapCompiler, sort::SortCompiler, take::TakeCompiler,
-		window::WindowCompiler,
+use crate::{
+	compiler::{
+		operator::{
+			aggregate::AggregateCompiler, append::AppendCompiler, apply::ApplyCompiler,
+			changes::ChangesCompiler, distinct::DistinctCompiler, extend::ExtendCompiler,
+			filter::FilterCompiler, gate::GateCompiler, join::JoinCompiler, lookup::LookupCompiler,
+			map::MapCompiler, sort::SortCompiler, take::TakeCompiler, window::WindowCompiler,
+		},
+		source::{
+			inline_data::InlineDataCompiler, ringbuffer_scan::RingBufferScanCompiler,
+			series_scan::SeriesScanCompiler, table_scan::TableScanCompiler, view_scan::ViewScanCompiler,
+		},
 	},
-	source::{
-		inline_data::InlineDataCompiler, ringbuffer_scan::RingBufferScanCompiler,
-		series_scan::SeriesScanCompiler, table_scan::TableScanCompiler, view_scan::ViewScanCompiler,
-	},
+	error::FlowGraphError,
 };
 
 pub fn compile_flow(
@@ -283,10 +286,10 @@ impl FlowCompiler {
 		plan: QueryPlan,
 	) -> Result<OperatorId, ValueError> {
 		match plan {
-			QueryPlan::IndexScan(_index_scan) => {
-				// TODO: Implement IndexScanCompiler for flow
-				unimplemented!("IndexScan compilation not yet implemented for flow")
+			QueryPlan::IndexScan(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "index scan",
 			}
+			.into()),
 			QueryPlan::TableScan(table_scan) => TableScanCompiler::from(table_scan).compile(self, txn),
 			QueryPlan::ViewScan(view_scan) => ViewScanCompiler::from(view_scan).compile(self, txn),
 			QueryPlan::InlineData(inline_data) => InlineDataCompiler::from(inline_data).compile(self, txn),
@@ -305,18 +308,19 @@ impl FlowCompiler {
 			QueryPlan::JoinNatural(join) => JoinCompiler::from(join).compile(self, txn),
 			QueryPlan::Lookup(lookup) => LookupCompiler::from(lookup).compile(self, txn),
 			QueryPlan::Append(append) => AppendCompiler::from(append).compile(self, txn),
-			QueryPlan::Patch(_) => {
-				unimplemented!("Patch compilation not yet implemented for flow")
+			QueryPlan::Patch(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "patch",
 			}
-			QueryPlan::TableVirtualScan(_scan) => {
-				// TODO: Implement VirtualScanCompiler
-				unimplemented!("VirtualScan compilation not yet implemented")
+			.into()),
+			QueryPlan::TableVirtualScan(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "virtual table scan",
 			}
+			.into()),
 			QueryPlan::RingBufferScan(scan) => RingBufferScanCompiler::from(scan).compile(self, txn),
-			QueryPlan::Generator(_generator) => {
-				// TODO: Implement GeneratorCompiler for flow
-				unimplemented!("Generator compilation not yet implemented for flow")
+			QueryPlan::Generator(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "generator",
 			}
+			.into()),
 			QueryPlan::Window(window) => WindowCompiler::from(window).compile(self, txn),
 			QueryPlan::Variable(_) => {
 				panic!("Variable references are not supported in flow graphs");
@@ -327,23 +331,24 @@ impl FlowCompiler {
 			QueryPlan::RowParameterLookup(node) => self.compile_plan(txn, *node.fallback),
 			QueryPlan::PartitionParameterScan(node) => self.compile_plan(txn, *node.scan),
 			QueryPlan::SeriesParameterScan(node) => self.compile_plan(txn, *node.scan),
-			QueryPlan::RowPointLookup(_) => {
-				// TODO: Implement optimized row point lookup for flow graphs
-				unimplemented!("RowPointLookup compilation not yet implemented for flow")
+			QueryPlan::RowPointLookup(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "row point lookup",
 			}
-			QueryPlan::RowListLookup(_) => {
-				// TODO: Implement optimized row list lookup for flow graphs
-				unimplemented!("RowListLookup compilation not yet implemented for flow")
+			.into()),
+			QueryPlan::RowListLookup(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "row list lookup",
 			}
-			QueryPlan::RowRangeScan(_) => {
-				// TODO: Implement optimized row range scan for flow graphs
-				unimplemented!("RowRangeScan compilation not yet implemented for flow")
+			.into()),
+			QueryPlan::RowRangeScan(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "row range scan",
 			}
+			.into()),
 			QueryPlan::DictionaryScan(_) => Err(ValueError(Box::new(flow_dictionary_source_unsupported()))),
 			QueryPlan::QueueScan(_) => Err(ValueError(Box::new(flow_queue_source_unsupported()))),
-			QueryPlan::Assert(_) => {
-				unimplemented!("Assert compilation not yet implemented for flow")
+			QueryPlan::Assert(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "assert",
 			}
+			.into()),
 			QueryPlan::SeriesScan(series_scan) => SeriesScanCompiler::from(series_scan).compile(self, txn),
 			QueryPlan::RemoteScan(_) => Err(ValueError(Box::new(flow_remote_source_unsupported()))),
 			QueryPlan::RunTests(_) => {

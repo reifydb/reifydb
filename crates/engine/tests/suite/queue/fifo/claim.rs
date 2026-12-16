@@ -103,8 +103,8 @@ where
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue, partition.clone()).encode(),
-				QueueDueKey::partition_scan(queue, partition).encode(),
+				QueueItemStateKey::partition_scan(queue, &partition).encode(),
+				QueueDueKey::partition_scan(queue, &partition).encode(),
 			],
 		)
 		.unwrap();

@@ -155,7 +155,7 @@ fn test_series_column_block_key_encode_decode() {
 
 #[test]
 fn test_series_column_block_partition_scan_excludes_other_partitions() {
-	let range = SeriesColumnBlockKey::partition_scan(SeriesId(42), Partition::from_encoded(&[7]));
+	let range = SeriesColumnBlockKey::partition_scan(SeriesId(42), &Partition::from_encoded(&[7]));
 	let inside = SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[7]), ColumnBlockId(1));
 	let other_partition =
 		SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[8]), ColumnBlockId(1));

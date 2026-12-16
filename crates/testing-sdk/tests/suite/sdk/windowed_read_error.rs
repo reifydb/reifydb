@@ -12,7 +12,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::window::{
 	accumulator::{
-		WindowAccumulator,
+		TailShare, WindowAccumulator,
 		invertible::{moments::Moments, ordf64::OrdF64},
 	},
 	coord::ByDateTime,
@@ -36,7 +36,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::builder::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -74,6 +74,8 @@ impl WindowAccumulator for SumAccumulator {
 		(!self.moments.is_empty()).then(|| OrdF64::new(self.moments.sum()).expect("finite"))
 	}
 }
+
+impl TailShare<ByDateTime> for SumAccumulator {}
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]

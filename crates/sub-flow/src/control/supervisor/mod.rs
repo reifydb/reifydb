@@ -385,6 +385,10 @@ fn downstream_units(state: &SupervisorState, flows: &[FlowId]) -> Vec<(Vec<FlowI
 			}
 		}
 	}
+	reader_units(state, readers)
+}
+
+fn reader_units(state: &SupervisorState, readers: BTreeMap<FlowId, ViewId>) -> Vec<(Vec<FlowId>, ViewId)> {
 	let mut units: BTreeMap<FlowId, (Vec<FlowId>, ViewId)> = BTreeMap::new();
 	for (reader, view) in readers {
 		let unit = state

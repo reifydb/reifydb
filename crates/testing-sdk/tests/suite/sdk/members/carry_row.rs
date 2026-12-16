@@ -40,7 +40,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::{ArmedTimer, InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
+	in_process::harness::{ArmedTimer, InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -978,8 +978,8 @@ fn a_trade_into_the_newest_window_reads_and_writes_one_cell_and_no_plain_or_meta
 		);
 		assert_eq!(
 			state_calls(&driver),
-			BTreeMap::from([("state_get", 1 + members), ("state_last", 2 * members), ("state_set", 1)]),
-			"{members} members: one cell read and one seal ledger read per member, one cell write"
+			BTreeMap::from([("state_get", 1 + members), ("state_set", 1)]),
+			"{members} members: one cell read per member and one cell write, the seal ledger answered from memory"
 		);
 	}
 }

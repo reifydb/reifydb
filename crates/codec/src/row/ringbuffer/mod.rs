@@ -90,7 +90,7 @@ impl From<EncodedBytes> for EncodedRingBufferRow {
 pub struct EncodedRingBufferRowBuilder(EncodedRowBuilder);
 
 impl EncodedRingBufferRowBuilder {
-	pub(crate) fn wrap(builder: EncodedRowBuilder) -> Self {
+	pub fn wrap(builder: EncodedRowBuilder) -> Self {
 		Self(builder)
 	}
 

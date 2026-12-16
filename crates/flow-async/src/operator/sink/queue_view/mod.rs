@@ -195,7 +195,8 @@ impl SinkQueueViewOperator {
 		QueueWriter::new(txn, self.storage).insert(numbered)?;
 		txn.pending.admit_queue_items(admitted);
 		let items = items.with_values(dict_encoded);
-		txn.emit(view.id(), Diff::insert(items.emitted(&self.columns, &view_layout(view)?)))
+		let columns = &self.columns;
+		txn.emit(view.id(), items.len(), |_| Ok(Diff::insert(items.emitted(columns, &view_layout(view)?))))
 	}
 }
 

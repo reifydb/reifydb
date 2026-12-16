@@ -9,7 +9,7 @@ use reifydb::{
 };
 
 use crate::flow::state::{
-	State, await_state_keys, state_keys, surface,
+	State, await_state_keys, state_keys, surface, surface_of,
 	window_group::{
 		Kind, MEMBERS, SINGLES, SIZES, TIMEOUT, create_group, create_input, create_singles, group_dag, memory,
 		sqlite_at, view_id, view_rows, window_nodes,
@@ -51,6 +51,10 @@ fn group_ids(db: &TestDb) -> (OperatorId, Vec<OperatorId>) {
 	let nodes = window_nodes(&dag);
 	assert_eq!(nodes.len(), 1, "one window node feeds the carry group");
 	(nodes[0].id, nodes[0].ty.members().iter().map(|member| member.state).collect())
+}
+
+fn held(db: &TestDb, operator: OperatorId) -> Vec<&'static str> {
+	surface_of(db, operator.0).into_iter().map(|(name, _)| name).collect()
 }
 
 fn keys(db: &TestDb, operator: OperatorId, keyspace: KeyspaceId) -> u64 {
@@ -103,6 +107,22 @@ fn a_carry_view_and_a_carry_group_hold_one_cell_row_per_pair() {
 	for state in &members {
 		assert_eq!(keys(&db, *state, CELL), 0, "a cell lives under the node id only");
 	}
+	assert_eq!(
+		held(&db, solo),
+		["GUEST_WINDOW_CELL", "NODE_COUNTER", "TIMER_WHEEL", "TUMBLING_SEAL"],
+		"a carry view keeps nothing per pair outside its cell: {:?}",
+		surface(&db)
+	);
+	assert_eq!(held(&db, node), ["GUEST_WINDOW_CELL", "TIMER_WHEEL"], "a carry group node: {:?}", surface(&db));
+	for state in &members {
+		assert_eq!(
+			held(&db, *state),
+			["NODE_COUNTER", "TUMBLING_SEAL"],
+			"member {}: {:?}",
+			state.0,
+			surface(&db)
+		);
+	}
 }
 
 #[test]
@@ -134,6 +154,24 @@ fn a_carry_view_and_a_carry_group_keep_their_carry_and_their_state_rows_across_a
 	assert_eq!(keys(&db, node, CELL), 1, "the group cell survived under the node id: {:?}", surface(&db));
 	let moved: Vec<u64> = members.iter().map(|state| keys(&db, *state, SLOT)).collect();
 	assert_eq!(moved, [1, 0, 0], "the rolled over window stays under its member: {:?}", surface(&db));
+	assert_eq!(
+		held(&db, solo),
+		["GUEST_ACCUMULATOR", "GUEST_WINDOW_CELL", "NODE_COUNTER", "TIMER_WHEEL", "TUMBLING_SEAL"],
+		"after a restart a carry view keeps only its cell and its rolled over window: {:?}",
+		surface(&db)
+	);
+	assert_eq!(held(&db, node), ["GUEST_WINDOW_CELL", "TIMER_WHEEL"], "a carry group node: {:?}", surface(&db));
+	let member_sets: Vec<Vec<&str>> = members.iter().map(|state| held(&db, *state)).collect();
+	assert_eq!(
+		member_sets,
+		[
+			vec!["GUEST_ACCUMULATOR", "NODE_COUNTER", "TUMBLING_SEAL"],
+			vec!["NODE_COUNTER", "TUMBLING_SEAL"],
+			vec!["NODE_COUNTER", "TUMBLING_SEAL"]
+		],
+		"members keep only their rolled over window and bookkeeping: {:?}",
+		surface(&db)
+	);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 2, ts: "2026-01-01T00:00:02.500Z" }]"#);
 	db.await_row_count(&format!("FROM app::{SOLO}"), 3, TIMEOUT);

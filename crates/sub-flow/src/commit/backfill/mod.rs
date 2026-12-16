@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod clear;
+mod runs;
+
 use std::{
-	collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+	collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
 	iter::once,
 	num::NonZeroU64,
 	sync::Arc,
 };
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{
-		layout::RowLayout,
-		view::{Row, RowSlot},
-	},
-};
+use clear::{clear_views, query_batch_size};
 use reifydb_core::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
@@ -29,41 +26,26 @@ use reifydb_core::{
 			id::object::ViewId,
 			object::ObjectId,
 		},
-		change::{Change, Diff},
+		change::Change,
 		operator::FlowCheckpoint,
-		store::WalkStep,
-	},
-	internal_err, internal_error,
-	key::{
-		ringbuffer::RingBufferMetadataKey,
-		row::{
-			RowKey,
-			partitioned::PartitionedRowKey,
-			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
-		},
-		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 };
-use reifydb_engine::{backfill::run, engine::StandardEngine, lift::entry_changed_objects};
-use reifydb_flow::txn::FlowBatch;
+use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	operator::InputOrder,
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	multi::{RangeScope, lease::VersionLeaseGuard},
-	transaction::Transaction,
+	multi::lease::VersionLeaseGuard,
+	transaction::{Transaction, query::QueryTransaction},
+	wal::commit_record_limit,
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn},
-};
+use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use reifydb_wal::lsn::Lsn;
+use runs::time_runs;
 use rustc_hash::FxHashSet;
-use smallvec::smallvec;
 
 use crate::{
 	commit::{committer::FlowSlice, merge::StreamRead, slice::process_unit},
@@ -219,18 +201,84 @@ pub(crate) fn upstream_write_after(
 		.find(|entry| entry_changed_objects(entry).iter().any(|object| views.contains(object)))
 		.map(|entry| CommitVersion(entry.version.commit.0 - 1))
 }
-pub(crate) fn compute_unit_backfill(
+pub(crate) struct BackfillProgress {
+	reads: VecDeque<(CommitVersion, Vec<ObjectId>)>,
+	open: Option<OpenRead>,
+	replay: VecDeque<Vec<Change>>,
+	clearing: bool,
+	budget: u64,
+	pub(crate) inflight: Option<Piece>,
+}
+
+struct OpenRead {
+	cursor: BackfillCursor,
+	query: QueryTransaction,
+}
+
+pub(crate) struct Piece {
+	pub(crate) consumed: Vec<Vec<Change>>,
+	pub(crate) removed: bool,
+	pub(crate) cleared: bool,
+	pub(crate) last: bool,
+}
+
+impl BackfillProgress {
+	pub(crate) fn new(reads: Vec<(CommitVersion, Vec<ObjectId>)>, budget: u64) -> Self {
+		Self {
+			reads: reads.into(),
+			open: None,
+			replay: VecDeque::new(),
+			clearing: true,
+			budget,
+			inflight: None,
+		}
+	}
+
+	pub(crate) fn budget(&self) -> u64 {
+		self.budget
+	}
+
+	#[cfg(reifydb_assertions)]
+	pub(crate) fn non_final_in_flight(&self) -> bool {
+		self.inflight.as_ref().is_some_and(|piece| !piece.last)
+	}
+
+	pub(crate) fn landed(&mut self) -> Option<bool> {
+		self.inflight.take().map(|piece| piece.last)
+	}
+
+	pub(crate) fn split(&mut self) -> Option<bool> {
+		let piece = self.inflight.take()?;
+		if piece.cleared {
+			self.clearing = true;
+		}
+		let splittable = (piece.consumed.len() > 1 || piece.removed) && self.budget > 1;
+		for batch in piece.consumed.into_iter().rev() {
+			self.replay.push_front(batch);
+		}
+		self.budget = (self.budget / 2).max(1);
+		Some(splittable)
+	}
+}
+
+pub(crate) fn piece_budget(engine: &StandardEngine) -> u64 {
+	let configured = engine.catalog().get_config_uint64(ConfigKey::FlowBackfillPieceBytes);
+	let capped = commit_record_limit(engine.multi().wal()).as_bytes() / 2;
+	configured.min(capped).max(1)
+}
+
+pub(crate) fn compute_backfill_piece(
 	engine: &StandardEngine,
 	flow_engine: &mut FlowEngineInner,
 	flow: &FlowDag,
 	members: &[(FlowDag, ViewId)],
 	snapshot: &Snapshot,
-	reads: &[(CommitVersion, Vec<ObjectId>)],
+	progress: &mut BackfillProgress,
 ) -> Result<(FlowSlice, OutputWatermarkHolds), ValueError> {
 	let version = snapshot.version;
 	let fed: Vec<(FlowId, ViewId)> = members.iter().map(|(member, view)| (member.id, *view)).collect();
 	let batch_size = query_batch_size(engine)?;
-	let services = engine.services();
+	let (_, state_lease) = engine.acquire_current_snapshot_lease()?;
 	let mut txn = DeferredTransaction::new(DeferredParams {
 		ctx: Arc::new(TransactionContext::system(engine.runtime_context().clone())),
 		version,
@@ -240,7 +288,7 @@ pub(crate) fn compute_unit_backfill(
 			.begin_query_at_version(engine.multi().generate_transaction_id(), &snapshot.lease)?),
 		state_query: Some(engine
 			.multi()
-			.begin_query_at_version(engine.multi().generate_transaction_id(), &snapshot.lease)?),
+			.begin_query_at_version(engine.multi().generate_transaction_id(), &state_lease)?),
 		catalog: engine.catalog(),
 		interceptors: engine.create_interceptors(),
 		clock: engine.clock().clone(),
@@ -248,45 +296,53 @@ pub(crate) fn compute_unit_backfill(
 		lookup: None,
 	});
 
-	clear_views(engine, &mut txn, flow, &snapshot.lease, batch_size)?;
-	for (member, _) in members {
-		clear_views(engine, &mut txn, member, &snapshot.lease, batch_size)?;
-	}
-
-	for (at, sources) in reads {
-		let lease = if *at == version {
-			snapshot.lease.clone()
-		} else {
-			engine.acquire_version_lease(*at)?
-		};
-		let mut query = engine.begin_query_at_version(&lease, IdentityId::system())?;
-		for source in sources {
-			run(
-				&services,
-				Transaction::Query(&mut query),
-				&BTreeSet::from([*source]),
-				batch_size,
-				|_, mut change, layout| {
-					change.version = ChangeVersion::from(version);
-					for piece in time_runs(change, layout)? {
-						process_unit(flow_engine, &mut txn, flow.id, &fed, vec![piece])?;
-					}
-					Ok(())
-				},
-			)?;
+	let mut piece = Piece {
+		consumed: Vec::new(),
+		removed: false,
+		cleared: false,
+		last: false,
+	};
+	let mut cleared = !progress.clearing;
+	if progress.clearing {
+		cleared = true;
+		for dag in once(flow).chain(members.iter().map(|(member, _)| member)) {
+			if !clear_views(engine, &mut txn, dag, &snapshot.lease, batch_size, progress.budget)? {
+				cleared = false;
+				break;
+			}
+		}
+		piece.removed = !txn.pending.is_empty();
+		if cleared {
+			progress.clearing = false;
+			piece.cleared = true;
 		}
 	}
 
-	let mut holds = flow_engine.holds(&mut txn, flow.id)?;
-	for (member, _) in &fed {
-		holds.extend(flow_engine.holds(&mut txn, *member)?);
+	if cleared {
+		while (txn.pending.bytes() as u64) < progress.budget {
+			let Some(batch) = next_batch(engine, snapshot, progress, batch_size)? else {
+				piece.last = true;
+				break;
+			};
+			for change in batch.iter().cloned() {
+				process_unit(flow_engine, &mut txn, flow.id, &fed, vec![change])?;
+			}
+			piece.consumed.push(batch);
+		}
+	}
+
+	let mut holds = OutputWatermarkHolds::new();
+	if piece.last {
+		holds.extend(flow_engine.holds(&mut txn, flow.id)?);
+		for (member, _) in &fed {
+			holds.extend(flow_engine.holds(&mut txn, *member)?);
+		}
 	}
 	let emitted = txn.emitted;
 	flow_engine.record_reads(&mut txn);
 
-	let slice = FlowSlice {
-		combined: txn.take_pending(),
-		checkpoints: once(flow.id)
+	let checkpoints = match piece.last {
+		true => once(flow.id)
 			.chain(fed.iter().map(|(member, _)| *member))
 			.map(|id| {
 				(
@@ -298,6 +354,11 @@ pub(crate) fn compute_unit_backfill(
 				)
 			})
 			.collect(),
+		false => Vec::new(),
+	};
+	let slice = FlowSlice {
+		combined: txn.take_pending(),
+		checkpoints,
 		checkpoint_deletes: Vec::new(),
 		emitted,
 		source: Some(SourceVersion(version.0)),
@@ -308,118 +369,44 @@ pub(crate) fn compute_unit_backfill(
 		layers: Vec::new(),
 		owned_queues: Arc::default(),
 	};
+	progress.inflight = Some(piece);
 	Ok((slice, holds))
 }
 
-fn time_runs(change: Change, layout: &RowLayout) -> Result<Vec<Change>, ValueError> {
-	let mut pieces = Vec::new();
-	for diff in change.diffs {
-		let Diff::Insert {
-			post,
-			origin,
-		} = diff
-		else {
-			return internal_err!(
-				"a snapshot change from {:?} holds a diff that is not an insert",
-				change.origin
-			);
-		};
-		if post.is_empty() {
-			continue;
-		}
-		let layout = rows_layout(layout, &post)?;
-		let updated_at = stamp_slot(&layout, SystemColumn::UpdatedAt).ok_or_else(|| {
-			internal_error!("system column {} is missing", SystemColumn::UpdatedAt.name())
-		})?;
-		for (start, end) in equal_time_rows(&layout, &post) {
-			let rows = post[start..end].to_vec();
-			let Some(changed_at) = rows
-				.iter()
-				.map(|row| match row.value(updated_at) {
-					Value::DateTime(at) => Ok(at),
-					Value::None {
-						..
-					} => Ok(DateTime::default()),
-					other => internal_err!("system column #updated_at holds {:?}", other),
-				})
-				.collect::<Result<Vec<_>, ValueError>>()?
-				.into_iter()
-				.max()
-			else {
-				return internal_err!(
-					"a snapshot run from {:?} has no updated_at stamps",
-					change.origin
-				);
-			};
-			pieces.push(Change {
-				origin: change.origin.clone(),
-				diffs: smallvec![Diff::Insert {
-					post: rows.into(),
-					origin: origin.clone(),
-				}],
-				version: change.version,
-				changed_at,
-			});
-		}
-	}
-	Ok(pieces)
-}
-
-fn stamp_slot(layout: &RowLayout, column: SystemColumn) -> Option<RowSlot> {
-	layout.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
-}
-
-fn equal_time_rows(layout: &RowLayout, post: &[Row]) -> Vec<(usize, usize)> {
-	let Some(time) = stamp_slot(layout, SystemColumn::Time) else {
-		return vec![(0, post.len())];
-	};
-	let at = |row: usize| post[row].value(time);
-	let mut runs = Vec::new();
-	let mut start = 0;
-	for row in 1..=post.len() {
-		if row == post.len() || at(row) != at(start) {
-			runs.push((start, row));
-			start = row;
-		}
-	}
-	runs
-}
-
-fn clear_views(
+fn next_batch(
 	engine: &StandardEngine,
-	txn: &mut DeferredTransaction,
-	flow: &FlowDag,
-	lease: &VersionLeaseGuard,
+	snapshot: &Snapshot,
+	progress: &mut BackfillProgress,
 	batch_size: NonZeroU64,
-) -> Result<(), ValueError> {
-	let catalog = engine.catalog();
-	let mut query = engine.begin_query_at_version(lease, IdentityId::system())?;
-	let mut keys: Vec<EncodedKey> = Vec::new();
-	for view in flow.sink_views() {
-		let storage = catalog.get_view(&mut Transaction::Query(&mut query), view)?.storage_id();
-		let ranges = [
-			RowKey::full_scan(storage),
-			PartitionedRowKey::full_scan(storage),
-			SortedViewRowKey::storage_scan(storage),
-			PartitionedSortedViewRowKey::storage_scan(storage),
-			SeriesRowKeyRange::full_scan(storage, None),
-			PartitionedSeriesRowKeyRange::full_scan(storage),
-			RingBufferMetadataKey::full_scan_for_storage(storage),
-		];
-		for range in ranges {
-			for row in txn.range(range, RangeScope::All, WalkStep::of(batch_size.get())) {
-				keys.push(row?.key.encode());
-			}
-		}
+) -> Result<Option<Vec<Change>>, ValueError> {
+	if let Some(batch) = progress.replay.pop_front() {
+		return Ok(Some(batch));
 	}
-	txn.remove(keys)?;
-	Ok(())
-}
-
-fn query_batch_size(engine: &StandardEngine) -> Result<NonZeroU64, ValueError> {
-	match NonZeroU64::new(u64::from(engine.catalog().get_config_uint16(ConfigKey::QueryRowBatchSize))) {
-		Some(batch_size) => Ok(batch_size),
-		None => internal_err!("QUERY_ROW_BATCH_SIZE is 0, which its config validation rejects"),
+	loop {
+		let open = match progress.open.as_mut() {
+			Some(open) => open,
+			None => {
+				let Some((at, sources)) = progress.reads.pop_front() else {
+					return Ok(None);
+				};
+				let lease = if at == snapshot.version {
+					snapshot.lease.clone()
+				} else {
+					engine.acquire_version_lease(at)?
+				};
+				progress.open.insert(OpenRead {
+					cursor: BackfillCursor::new(&engine.services(), &sources),
+					query: engine.begin_query_at_version(&lease, IdentityId::system())?,
+				})
+			}
+		};
+		match open.cursor.next(Transaction::Query(&mut open.query), batch_size)? {
+			Some((mut change, layout)) => {
+				change.version = ChangeVersion::from(snapshot.version);
+				return Ok(Some(time_runs(change, &layout)?));
+			}
+			None => progress.open = None,
+		}
 	}
 }
 

@@ -41,7 +41,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::tests::FlowTxn;
+use crate::{operator::sink::tests::rendered_emits, transaction::tests::FlowTxn};
 
 const QUEUE: QueueId = QueueId(9);
 
@@ -469,4 +469,44 @@ fn ordering_by_the_source_row_number_keys_every_change_of_one_source_row_alike()
 	assert!(keys[0].is_some(), "an ordered item must carry a key");
 	assert_eq!(keys[0], keys[2], "the update must queue behind the insert of the same source row");
 	assert_ne!(keys[0], keys[1], "two source rows must not block each other");
+}
+
+#[test]
+fn a_capturing_queue_view_gets_the_emitted_item_of_every_change_kind() {
+	// A fused reader must get exactly the items a queue view captured before the emit build became lazy.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	txn.capture_emits();
+	let mut sink = sink(Options::default());
+	sink.apply(
+		&mut txn,
+		change(vec![
+			Diff::insert(rows(&[(1, "a"), (2, "b")])),
+			Diff::update(rows(&[(1, "a")]), rows(&[(1, "c")])),
+			Diff::remove(rows(&[(2, "b")])),
+		]),
+	)
+	.unwrap();
+	let emitted = txn.take_emits(ViewId(1));
+	assert_eq!(
+		rendered_emits(sink.view.def(), &emitted),
+		vec![
+			"insert id=1 tenant=a change=insert #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=2 tenant=b change=insert #rownum=101 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=1 tenant=c change=update #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=2 tenant=b change=remove #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+		]
+	);
+}
+
+#[test]
+fn a_non_capturing_queue_view_still_marks_the_transaction_emitted() {
+	// Skipping the item build must not hide the write from the committer, which keys on the emitted flag.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut sink = sink(Options::default());
+	sink.apply(&mut txn, change(vec![Diff::insert(rows(&[(1, "a")]))])).unwrap();
+	assert!(txn.emitted, "an item written by a non-capturing transaction must mark it emitted");
+	assert!(txn.captured.is_none());
+	assert_eq!(stored(&sink, &txn), vec![(1, 1, "a".to_string(), "insert".to_string())]);
 }

@@ -136,7 +136,7 @@ fn plant_undecodable_state(t: &TestEngine, queue: QueueId, row: u64) {
 		.begin_command_ranged(
 			&system_ctx(),
 			[&lock_key.encode()],
-			vec![QueueItemStateKey::partition_scan(queue, Queue::UNPARTITIONED).encode()],
+			vec![QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()],
 		)
 		.unwrap();
 	tx.set(vec![(state_key.clone(), state.freeze())]).unwrap();

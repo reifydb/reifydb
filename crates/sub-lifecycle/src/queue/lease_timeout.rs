@@ -8,20 +8,18 @@ use reifydb_codec::{
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::{
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::buffer::QueueId,
-			queue::{
-				AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState,
-				QueueItemStatus, decode_queue_attempt, decode_queue_item_state, encode_queue_attempt,
-				on_failure,
-			},
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::buffer::QueueId,
+		queue::{
+			AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState, QueueItemStatus,
+			decode_queue_attempt, decode_queue_item_state, encode_queue_attempt, on_failure,
 		},
-		store::SingleVersionRange,
 	},
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
 	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	retry::is_conflict,
+	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
@@ -37,9 +35,9 @@ use reifydb_value::{
 		row_number::RowNumber,
 	},
 };
-use tracing::{Span, debug, field::Empty, instrument, warn};
+use tracing::{Span, debug, field::Empty, instrument};
 
-use crate::plane::LifecyclePlane;
+use crate::{engine::LifecycleEngine, plane::LifecyclePlane};
 
 fn releases_work(queue: &Queue, transition: &QueueAckTransition, now: DateTime) -> bool {
 	match transition {
@@ -62,16 +60,16 @@ struct Candidate {
 	state: QueueItemState,
 }
 
-pub struct QueueLeaseTimeoutTask {
-	engine: StandardEngine,
+pub struct QueueLeaseTimeoutTask<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	plane: LifecyclePlane,
 	clock: Clock,
 	config: Arc<dyn GetConfig>,
 	cursor: Option<TimeoutCursor>,
 }
 
-impl QueueLeaseTimeoutTask {
-	pub fn new(engine: StandardEngine, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
+impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
+	pub fn new(engine: E, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
 		Self {
 			engine,
 			plane,
@@ -109,31 +107,37 @@ impl QueueLeaseTimeoutTask {
 		after: Option<&EncodedKey>,
 		limit: usize,
 	) -> Result<Vec<Candidate>, ValueError> {
-		let mut range = QueueItemStateKey::partition_scan(queue, partition).encode();
+		let mut range = QueueItemStateKey::partition_scan(queue, &partition).encode();
 		if let Some(after) = after {
 			range.start = Bound::Excluded(after.clone());
 		}
 
-		let store = self.engine.single_owned().read_store();
-		let batch = SingleVersionRange::range_batch(
-			&store,
-			&TransactionContext::system(self.engine.runtime_context().clone()),
-			range,
-			limit as u64,
-		)?;
+		let batch = self.engine.single_range(range, limit as u64)?;
 
-		Ok(batch.items
-			.iter()
-			.filter_map(|item| {
-				let key = QueueItemStateKey::decode(&item.key)?;
-				let state = decode_queue_item_state(EncodedPodRow::view(&item.bytes))?;
-				Some(Candidate {
-					key: item.key.clone(),
-					row: key.row,
-					state,
-				})
-			})
-			.collect())
+		let mut candidates = Vec::with_capacity(batch.items.len());
+		for item in &batch.items {
+			let Some(key) = QueueItemStateKey::decode(&item.key) else {
+				return_internal_error!(
+					"queue {:?} partition {:?} holds an item state key that does not decode",
+					queue,
+					partition
+				);
+			};
+			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
+				return_internal_error!(
+					"queue {:?} partition {:?} item {} holds an item state that does not decode",
+					queue,
+					partition,
+					key.row.0
+				);
+			};
+			candidates.push(Candidate {
+				key: item.key.clone(),
+				row: key.row,
+				state,
+			});
+		}
+		Ok(candidates)
 	}
 
 	fn attempt_record(
@@ -248,9 +252,11 @@ impl QueueLeaseTimeoutTask {
 					},
 					transition,
 				)),
-				Err(e) => {
-					warn!(queue = queue.id.0, partition = ?partition, item = candidate.row.0, error = %e, "queue lease timeout failed to transition an expired lease")
-				}
+				Err(e) if is_conflict(&e) => {}
+				Err(e) => panic!(
+					"queue lease timeout failed to transition an expired lease of queue {} partition {:?} item {}: {}",
+					queue.id.0, partition, candidate.row.0, e
+				),
 			}
 		}
 
@@ -280,7 +286,7 @@ impl QueueLeaseTimeoutTask {
 	}
 }
 
-impl LifecycleTask for QueueLeaseTimeoutTask {
+impl<E: LifecycleEngine> LifecycleTask for QueueLeaseTimeoutTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-lease-timeout"
 	}
@@ -300,11 +306,7 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 
 		let queues = match self.queues() {
 			Ok(queues) => queues,
-			Err(e) => {
-				warn!(error = %e, "queue lease timeout failed to list queues");
-				self.plane.record_reclamation(LifecycleClass::QueueLeaseTimeout, None, 0, 0);
-				return Progress::Exhausted;
-			}
+			Err(e) => panic!("queue lease timeout failed to list queues: {}", e),
 		};
 
 		let resume = self.cursor.take();
@@ -348,10 +350,10 @@ impl LifecycleTask for QueueLeaseTimeoutTask {
 						match self.scan(queue.id, partition.clone(), after.as_ref(), remaining)
 						{
 							Ok(candidates) => candidates,
-							Err(e) => {
-								warn!(queue = queue.id.0, partition = ?partition, error = %e, "queue lease timeout failed to scan item state");
-								break;
-							}
+							Err(e) => panic!(
+								"queue lease timeout failed to scan item state of queue {} partition {:?}: {}",
+								queue.id.0, partition, e
+							),
 						};
 					if candidates.is_empty() {
 						break;

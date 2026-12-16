@@ -14,6 +14,8 @@ use reifydb_runtime::version_epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
+use crate::engine::LifecycleEngine;
+
 const RANGE_BATCH: usize = 256;
 
 const SAMPLE_WIDTH: usize = 16;
@@ -24,14 +26,14 @@ pub struct Sample {
 	pub version: u64,
 }
 
-pub struct EpochLog {
-	engine: StandardEngine,
+pub struct EpochLog<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	catalog: Catalog,
 	last: Option<(EpochSeconds, u64)>,
 }
 
-impl EpochLog {
-	pub fn new(engine: StandardEngine) -> Self {
+impl<E: LifecycleEngine> EpochLog<E> {
+	pub fn new(engine: E) -> Self {
 		let catalog = engine.catalog();
 		Self {
 			engine,

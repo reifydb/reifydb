@@ -52,7 +52,7 @@ pub(crate) fn announce_removed(
 		let Some(shape) = txn.catalog().cache().find_row_shape(fingerprint) else {
 			return internal_err!("view {view:?} row shape {fingerprint:?} is not in the catalog cache");
 		};
-		txn.emit(view, Diff::remove(stored_rows(&layout, &shape, &ids, &encoded)))?;
+		txn.emit(view, ids.len(), |_| Ok(Diff::remove(stored_rows(&layout, &shape, &ids, &encoded))))?;
 	}
 	Ok(())
 }

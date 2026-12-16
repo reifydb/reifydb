@@ -96,8 +96,8 @@ pub fn queue_partition_counters(
 
 pub(crate) fn partition_ranges(queue: QueueId, partition: Partition) -> Vec<EncodedKeyRange> {
 	vec![
-		QueueItemStateKey::partition_scan(queue, partition.clone()).encode(),
-		QueueDueKey::partition_scan(queue, partition.clone()).encode(),
-		QueueKeyActiveKey::partition_scan(queue, partition).encode(),
+		QueueItemStateKey::partition_scan(queue, &partition).encode(),
+		QueueDueKey::partition_scan(queue, &partition).encode(),
+		QueueKeyActiveKey::partition_scan(queue, &partition).encode(),
 	]
 }

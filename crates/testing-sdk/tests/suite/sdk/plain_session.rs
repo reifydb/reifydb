@@ -9,7 +9,7 @@ use reifydb_core::{
 use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, operator_layout},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::builder::InProcessOperatorHarnessBuilder,
 };
 use reifydb_value::{
 	factory::time::millis,

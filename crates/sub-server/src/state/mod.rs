@@ -39,6 +39,10 @@ pub struct StateConfig {
 	pub claim_lease_ttl: Duration,
 
 	pub claim_max_parked: usize,
+
+	pub keepalive_interval: Duration,
+
+	pub keepalive_timeout: Duration,
 }
 
 impl Default for StateConfig {
@@ -54,6 +58,8 @@ impl Default for StateConfig {
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
 			claim_lease_ttl: Duration::from_seconds(30).unwrap(),
 			claim_max_parked: 10_000,
+			keepalive_interval: Duration::from_seconds(30).unwrap(),
+			keepalive_timeout: Duration::from_seconds(20).unwrap(),
 		}
 	}
 }
@@ -110,6 +116,16 @@ impl StateConfig {
 
 	pub fn claim_max_parked(mut self, max: usize) -> Self {
 		self.claim_max_parked = max;
+		self
+	}
+
+	pub fn keepalive_interval(mut self, interval: Duration) -> Self {
+		self.keepalive_interval = interval;
+		self
+	}
+
+	pub fn keepalive_timeout(mut self, timeout: Duration) -> Self {
+		self.keepalive_timeout = timeout;
 		self
 	}
 }
@@ -191,6 +207,16 @@ impl AppState {
 	#[inline]
 	pub fn connections_max(&self) -> Connections {
 		self.config.connections_max
+	}
+
+	#[inline]
+	pub fn keepalive_interval(&self) -> Duration {
+		self.config.keepalive_interval
+	}
+
+	#[inline]
+	pub fn keepalive_timeout(&self) -> Duration {
+		self.config.keepalive_timeout
 	}
 
 	#[inline]

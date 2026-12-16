@@ -9,14 +9,11 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	delta::RemoveVisibility,
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::{buffer::QueueId, object::ViewId},
-			queue::{Queue, QueueItemStatus, decode_queue_attempt, decode_queue_item_state},
-			view::View,
-		},
-		store::SingleVersionRange,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::{buffer::QueueId, object::ViewId},
+		queue::{Queue, QueueItemStatus, decode_queue_attempt, decode_queue_item_state},
+		view::View,
 	},
 	key::{
 		any::TaggedKey,
@@ -28,6 +25,7 @@ use reifydb_core::{
 		progress::Progress,
 		task::LifecycleTask,
 	},
+	retry::is_conflict,
 	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
@@ -47,6 +45,7 @@ use reifydb_value::{
 use tracing::{Span, debug, field::Empty, instrument, warn};
 
 use crate::{
+	engine::LifecycleEngine,
 	expire::handoff::{HandOff, hand_off},
 	plane::LifecyclePlane,
 };
@@ -76,8 +75,8 @@ struct Swept {
 	skipped: bool,
 }
 
-pub struct QueueExpireTask {
-	engine: StandardEngine,
+pub struct QueueExpireTask<E: LifecycleEngine = StandardEngine> {
+	engine: E,
 	plane: LifecyclePlane,
 	clock: Clock,
 	config: Arc<dyn GetConfig>,
@@ -85,8 +84,8 @@ pub struct QueueExpireTask {
 	dedup_cursor: HashMap<QueueId, TaggedKey>,
 }
 
-impl QueueExpireTask {
-	pub fn new(engine: StandardEngine, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
+impl<E: LifecycleEngine> QueueExpireTask<E> {
+	pub fn new(engine: E, plane: LifecyclePlane, clock: Clock, config: Arc<dyn GetConfig>) -> Self {
 		Self {
 			engine,
 			plane,
@@ -123,28 +122,26 @@ impl QueueExpireTask {
 		after: Option<&EncodedKey>,
 		limit: usize,
 	) -> Result<Vec<(EncodedKey, RowNumber, QueueItemStatus, u32)>, ValueError> {
-		let mut range = QueueItemStateKey::partition_scan(queue, partition.clone()).encode();
+		let mut range = QueueItemStateKey::partition_scan(queue, &partition).encode();
 		if let Some(after) = after {
 			range.start = Bound::Excluded(after.clone());
 		}
 
-		let store = self.engine.single_owned().read_store();
-		let batch = SingleVersionRange::range_batch(
-			&store,
-			&TransactionContext::system(self.engine.runtime_context().clone()),
-			range,
-			limit as u64,
-		)?;
+		let batch = self.engine.single_range(range, limit as u64)?;
 
 		let mut states = Vec::with_capacity(batch.items.len());
 		for item in &batch.items {
 			let Some(key) = QueueItemStateKey::decode(&item.key) else {
-				continue;
+				return_internal_error!(
+					"queue {:?} partition {:?} holds an item state key that does not decode",
+					queue,
+					partition
+				);
 			};
 			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
 				return_internal_error!(
-					"queue {} partition {:?} item {} holds an item state that does not decode",
-					queue.0,
+					"queue {:?} partition {:?} item {} holds an item state that does not decode",
+					queue,
 					partition,
 					key.row.0
 				);
@@ -174,11 +171,18 @@ impl QueueExpireTask {
 		expiry_floor: DateTime,
 	) -> Result<Option<Doomed>, ValueError> {
 		let mut query_txn = self.engine.begin_query(IdentityId::system())?;
-		let record = query_txn
-			.get(&[QueueAttemptKey::new(queue, row, attempt).into()])?
-			.pop()
-			.flatten()
-			.and_then(|stored| decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes)));
+		let record = match query_txn.get(&[QueueAttemptKey::new(queue, row, attempt).into()])?.pop().flatten() {
+			None => None,
+			Some(stored) => match decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes)) {
+				Some(record) => Some(record),
+				None => return_internal_error!(
+					"queue {} item {} attempt {} holds an attempt record that does not decode",
+					queue.0,
+					row.0,
+					attempt
+				),
+			},
+		};
 
 		if let Some(record) = record {
 			if record.finished_at >= expiry_floor {
@@ -278,7 +282,7 @@ impl QueueExpireTask {
 	}
 }
 
-impl LifecycleTask for QueueExpireTask {
+impl<E: LifecycleEngine> LifecycleTask for QueueExpireTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-expire"
 	}
@@ -298,11 +302,7 @@ impl LifecycleTask for QueueExpireTask {
 
 		let queues = match self.queues() {
 			Ok(queues) => queues,
-			Err(e) => {
-				warn!(error = %e, "queue expire failed to list queues");
-				self.plane.record_reclamation(LifecycleClass::QueueDoneTtl, None, 0, 0);
-				return Progress::Exhausted;
-			}
+			Err(e) => panic!("queue expire failed to list queues: {}", e),
 		};
 
 		let resume = self.item_cursor.take();
@@ -393,9 +393,10 @@ impl LifecycleTask for QueueExpireTask {
 						) {
 							Ok(Some(item)) => doomed.push(item),
 							Ok(None) => {}
-							Err(e) => {
-								warn!(queue = queue.id.0, item = row.0, error = %e, "queue expire failed to classify a terminal item")
-							}
+							Err(e) => panic!(
+								"queue expire failed to classify item {} of queue {}: {}",
+								row.0, queue.id.0, e
+							),
 						}
 					}
 
@@ -405,10 +406,14 @@ impl LifecycleTask for QueueExpireTask {
 								deleted += swept.deleted;
 								queue_skipped |= swept.skipped;
 							}
-							Err(e) => {
-								warn!(queue = queue.id.0, error = %e, "queue expire failed to delete items");
+							Err(e) if is_conflict(&e) => {
+								backlog += 1;
 								doomed.clear();
 							}
+							Err(e) => panic!(
+								"queue expire failed to delete items of queue {}: {}",
+								queue.id.0, e
+							),
 						}
 
 						let rows: Vec<RowNumber> = doomed
@@ -450,9 +455,11 @@ impl LifecycleTask for QueueExpireTask {
 							backlog += 1;
 						}
 					}
-					Err(e) => {
-						warn!(queue = queue.id.0, error = %e, "queue expire failed to sweep deduplication records")
-					}
+					Err(e) if is_conflict(&e) => backlog += 1,
+					Err(e) => panic!(
+						"queue expire failed to sweep deduplication records of queue {}: {}",
+						queue.id.0, e
+					),
 				}
 			}
 		}

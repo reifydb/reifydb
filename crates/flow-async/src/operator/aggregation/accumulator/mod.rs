@@ -13,19 +13,20 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		aggregation::core::SlotRow,
+		aggregation::{accumulator::keyed::KeyedExtremum, core::SlotRow},
 		state::immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
 	},
 	window::{
 		accumulator::{
-			ContributionSlice, Contributions, MergeAccumulator, UnmergeAccumulator, WindowAccumulator,
-			invertible::multiset::Multiset,
+			ContributionSlice, Contributions, MergeAccumulator, TailShare, UnmergeAccumulator,
+			WindowAccumulator, invertible::multiset::Multiset,
 		},
 		coord::ByDateTime,
 		span::Slot,
 	},
 };
 
+pub(crate) mod keyed;
 mod merge;
 pub(crate) mod numeric;
 mod slot;
@@ -81,6 +82,8 @@ pub enum AggregateSlot {
 	},
 	Min(Multiset<Value>),
 	Max(Multiset<Value>),
+	KeyedMin(KeyedExtremum),
+	KeyedMax(KeyedExtremum),
 	MinImmutable(ImmutableMin<WindowSlotKey, Value>),
 	MaxImmutable(ImmutableMax<WindowSlotKey, Value>),
 	First(ImmutableEndpoint<WindowSlotKey, Value>),
@@ -263,6 +266,82 @@ impl WindowAccumulator for RowAccumulator {
 
 	fn finalize(&self) -> Option<Self::Output> {
 		Some(self.slots.iter().map(AggregateSlot::finalize).collect())
+	}
+}
+
+impl AggregateSlot {
+	fn tail_fits(&self, donor: &Self, start: ByDateTime) -> Option<bool> {
+		self.refuse_keyed("tail share");
+		match (self, donor) {
+			(AggregateSlot::MinImmutable(mine), AggregateSlot::MinImmutable(donor)) => {
+				Some(mine.tail_fits(donor, start))
+			}
+			(AggregateSlot::MaxImmutable(mine), AggregateSlot::MaxImmutable(donor)) => {
+				Some(mine.tail_fits(donor, start))
+			}
+			(AggregateSlot::First(mine), AggregateSlot::First(donor))
+			| (AggregateSlot::Last(mine), AggregateSlot::Last(donor)) => Some(mine.tail_fits(donor, start)),
+			(
+				AggregateSlot::MinImmutable(_)
+				| AggregateSlot::MaxImmutable(_)
+				| AggregateSlot::First(_)
+				| AggregateSlot::Last(_),
+				_,
+			) => Some(false),
+			_ => None,
+		}
+	}
+
+	fn clear_tail(&mut self) {
+		self.refuse_keyed("tail clear");
+		match self {
+			AggregateSlot::MinImmutable(mine) => mine.clear_tail(),
+			AggregateSlot::MaxImmutable(mine) => mine.clear_tail(),
+			AggregateSlot::First(mine) | AggregateSlot::Last(mine) => mine.clear_tail(),
+			_ => {}
+		}
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: ByDateTime) {
+		self.refuse_keyed("tail borrow");
+		match (self, donor) {
+			(AggregateSlot::MinImmutable(mine), AggregateSlot::MinImmutable(donor)) => {
+				mine.borrow_tail(donor, start)
+			}
+			(AggregateSlot::MaxImmutable(mine), AggregateSlot::MaxImmutable(donor)) => {
+				mine.borrow_tail(donor, start)
+			}
+			(AggregateSlot::First(mine), AggregateSlot::First(donor))
+			| (AggregateSlot::Last(mine), AggregateSlot::Last(donor)) => mine.borrow_tail(donor, start),
+			_ => {}
+		}
+	}
+}
+
+impl TailShare<ByDateTime> for RowAccumulator {
+	fn tail_fits(&self, donor: &Self, start: ByDateTime) -> bool {
+		if self.slots.len() != donor.slots.len() {
+			return false;
+		}
+		let mut fits = self
+			.slots
+			.iter()
+			.zip(&donor.slots)
+			.filter_map(|(slot, donor)| slot.tail_fits(donor, start))
+			.peekable();
+		fits.peek().is_some() && fits.all(|fits| fits)
+	}
+
+	fn clear_tail(&mut self) {
+		for slot in &mut self.slots {
+			slot.clear_tail();
+		}
+	}
+
+	fn borrow_tail(&mut self, donor: &Self, start: ByDateTime) {
+		for (slot, donor) in self.slots.iter_mut().zip(&donor.slots) {
+			slot.borrow_tail(donor, start);
+		}
 	}
 }
 

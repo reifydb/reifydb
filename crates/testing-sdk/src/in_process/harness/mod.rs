@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, marker::PhantomData, ops::Index};
+use std::{
+	collections::{BTreeSet, HashMap},
+	marker::PhantomData,
+	ops::Index,
+};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, layout::RowLayout, pod::EncodedPodRow},
+	row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	common::{ChangeVersion, CommitVersion},
 	interface::{
-		catalog::{dictionary::Dictionary, flow::OperatorId},
+		catalog::flow::OperatorId,
 		change::{Change, Diffs},
 	},
 	key::operator::{
@@ -29,8 +33,8 @@ use reifydb_flow_async::{
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::FlowTransaction,
+	window::engine::tumbling::TumblingIndexEntry,
 };
-use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{MountedOperator, OperatorMetadata, mount::mount, state::decode_payload},
@@ -47,13 +51,17 @@ use crate::{
 	builders::TestChangeBuilder,
 	in_process::{
 		counting::{Call, CountingHost},
-		harness::members::{host_of, silent_member_output},
+		harness::{
+			builder::InProcessOperatorHarnessBuilder,
+			members::{host_of, silent_member_output},
+		},
 		transaction::TestFlowTransaction,
 	},
 	laid::assert_change_declared_optional,
 	output::single_change,
 };
 
+pub mod builder;
 mod members;
 
 const ROUNDS_MAX: usize = 8192;
@@ -72,15 +80,15 @@ pub struct ArmedTimer {
 }
 
 pub struct InProcessOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
-	operator: ApplyOperator,
-	input_layout: Option<RowLayout>,
-	txn: TestFlowTransaction,
-	params: HashMap<String, Value>,
-	with: ApplyWith,
-	operator_id: OperatorId,
-	history: Vec<Change>,
-	calls: Option<Vec<Call>>,
-	_phantom: PhantomData<C>,
+	pub(crate) operator: ApplyOperator,
+	pub(crate) input_layout: Option<RowLayout>,
+	pub(crate) txn: TestFlowTransaction,
+	pub(crate) params: HashMap<String, Value>,
+	pub(crate) with: ApplyWith,
+	pub(crate) operator_id: OperatorId,
+	pub(crate) history: Vec<Change>,
+	pub(crate) calls: Option<Vec<Call>>,
+	pub(crate) _phantom: PhantomData<C>,
 }
 
 impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C> {
@@ -88,7 +96,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		InProcessOperatorHarnessBuilder::new()
 	}
 
-	fn mount_operator(
+	pub(crate) fn mount_operator(
 		operator_id: OperatorId,
 		params: &HashMap<String, Value>,
 		with: &ApplyWith,
@@ -311,6 +319,23 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			.collect()
 	}
 
+	pub fn group_state_without_seal(&self) -> HashMap<EncodedKey, EncodedBytes> {
+		self.group_state().into_iter().filter(|(key, _)| !is_tumbling_seal(key)).collect()
+	}
+
+	pub fn seal_members(&self) -> BTreeSet<GroupId> {
+		self.group_state()
+			.into_iter()
+			.filter(|(key, _)| is_tumbling_seal(key))
+			.flat_map(|(_, bytes)| {
+				decode::<TumblingIndexEntry>(&EncodedPodRow::from(bytes))
+					.expect("tumbling seal row decodes")
+					.groups()
+					.to_vec()
+			})
+			.collect()
+	}
+
 	pub fn restore_state(&mut self, snapshot: HashMap<EncodedKey, EncodedBytes>) {
 		let pending = self.txn.pending_mut();
 		*pending = Pending::new();
@@ -380,114 +405,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Index<usize> for InProcess
 	}
 }
 
-pub struct InProcessOperatorHarnessBuilder<C: MountedOperator + OperatorMetadata + 'static> {
-	params: HashMap<String, Value>,
-	with: ApplyWith,
-	operator_id: OperatorId,
-	version: CommitVersion,
-	clock: Clock,
-	dictionaries: Vec<(Dictionary, Vec<Value>)>,
-	counting: bool,
-	input_layout: Option<RowLayout>,
-	_phantom: PhantomData<C>,
-}
-
-impl<C: MountedOperator + OperatorMetadata + 'static> Default for InProcessOperatorHarnessBuilder<C> {
-	fn default() -> Self {
-		Self::new()
-	}
-}
-
-impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBuilder<C> {
-	pub fn new() -> Self {
-		Self {
-			params: HashMap::new(),
-			with: ApplyWith::default(),
-			operator_id: OperatorId(1),
-			version: CommitVersion(1),
-			clock: Clock::Mock(MockClock::new(0)),
-			dictionaries: Vec::new(),
-			counting: false,
-			input_layout: None,
-			_phantom: PhantomData,
-		}
-	}
-
-	pub fn with_clock(mut self, clock: Clock) -> Self {
-		self.clock = clock;
-		self
-	}
-
-	pub fn with_params<I, K>(mut self, params: I) -> Self
-	where
-		I: IntoIterator<Item = (K, Value)>,
-		K: Into<String>,
-	{
-		self.params = params.into_iter().map(|(k, v)| (k.into(), v)).collect();
-		self
-	}
-
-	pub fn add_param(mut self, key: impl Into<String>, value: Value) -> Self {
-		self.params.insert(key.into(), value);
-		self
-	}
-
-	pub fn with(mut self, with: ApplyWith) -> Self {
-		self.with = with;
-		self
-	}
-
-	pub fn with_node_id(mut self, operator_id: OperatorId) -> Self {
-		self.operator_id = operator_id;
-		self
-	}
-
-	pub fn with_version(mut self, version: CommitVersion) -> Self {
-		self.version = version;
-		self
-	}
-
-	pub fn with_dictionary(mut self, dictionary: Dictionary, values: Vec<Value>) -> Self {
-		self.dictionaries.push((dictionary, values));
-		self
-	}
-
-	pub fn counting(mut self) -> Self {
-		self.counting = true;
-		self
-	}
-
-	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
-		self.input_layout = Some(layout);
-		self
-	}
-
-	pub fn build(self) -> Result<InProcessOperatorHarness<C>, SdkError> {
-		let txn = TestFlowTransaction::new(self.version, self.clock);
-		for (dictionary, values) in &self.dictionaries {
-			txn.catalog().cache().set_dictionary(dictionary.id, CommitVersion(1), Some(dictionary.clone()));
-			txn.dictionary_allocators().intern_batch(dictionary, values)?;
-		}
-
-		let operator = InProcessOperatorHarness::<C>::mount_operator(
-			self.operator_id,
-			&self.params,
-			&self.with,
-			self.input_layout.as_ref(),
-		)?;
-
-		Ok(InProcessOperatorHarness {
-			operator,
-			input_layout: self.input_layout,
-			txn,
-			params: self.params,
-			with: self.with,
-			operator_id: self.operator_id,
-			history: Vec::new(),
-			calls: self.counting.then(Vec::new),
-			_phantom: PhantomData,
-		})
-	}
+fn is_tumbling_seal(key: &EncodedKey) -> bool {
+	OperatorStateKey::decode(key).is_some_and(|decoded| decoded.keyspace == KeyspaceId::TUMBLING_SEAL)
 }
 
 #[cfg(test)]

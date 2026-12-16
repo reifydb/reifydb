@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem::take;
+use std::{collections::BTreeMap, mem::take};
 
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	interface::catalog::{
-		flow::{FlowId, OperatorId},
+		flow::{FlowId, FlowStatus, OperatorId},
 		id::object::ViewId,
 	},
 	retry::RetryStrategy,
@@ -21,7 +21,7 @@ use crate::control::{
 	health::StallWatch,
 	supervisor::{
 		FLOW_STALL_CHECK_INTERVAL_MS, FLOW_STALL_TIMEOUT_MS, FlowSupervisor, FlowSupervisorMessage,
-		SupervisorState, downstream_units, flow_log_floor,
+		SupervisorState, downstream_units, flow_log_floor, reader_units,
 	},
 };
 
@@ -55,6 +55,54 @@ impl FlowSupervisor {
 			});
 			if sent.is_err() && !ctx.is_cancelled() {
 				panic!("flow supervisor could not queue the downstream poison of view {}", view.0);
+			}
+		}
+	}
+
+	pub(crate) fn poison_readers_of_poisoned(
+		&self,
+		state: &SupervisorState,
+		flows: &[FlowId],
+		ctx: &Context<FlowSupervisorMessage>,
+	) {
+		let graph = state.analyzer.get_dependency_graph();
+		let catalog = self.engine.catalog();
+		let mut query = self.engine.begin_query(IdentityId::system()).unwrap_or_else(|e| {
+			panic!("flow supervisor cannot open a snapshot to check the upstreams of flows {flows:?}: {e}")
+		});
+		let mut readers: BTreeMap<FlowId, ViewId> = BTreeMap::new();
+		for (view, view_readers) in graph.source_views.iter().chain(graph.lookup_views.iter()) {
+			let joined: Vec<FlowId> =
+				view_readers.iter().copied().filter(|reader| flows.contains(reader)).collect();
+			if joined.is_empty() {
+				continue;
+			}
+			let mut txn = Transaction::Query(&mut query);
+			let found = catalog.find_view(&mut txn, *view).unwrap_or_else(|e| {
+				panic!("view {} unreadable while checking its producer: {e}", view.0)
+			});
+			let Some(found) = found else {
+				continue;
+			};
+			let producer = catalog
+				.find_flow_by_name(&mut txn, found.namespace(), found.name())
+				.unwrap_or_else(|e| panic!("producer of view {} unreadable: {e}", view.0));
+			if !matches!(producer.map(|flow| flow.status), Some(FlowStatus::Poisoned { .. })) {
+				continue;
+			}
+			for reader in joined {
+				readers.entry(reader).or_insert(*view);
+			}
+		}
+		drop(query);
+		for (unit, view) in reader_units(state, readers) {
+			let reason = format!("upstream {} is poisoned", self.view_name(view));
+			let sent = ctx.self_ref().send(FlowSupervisorMessage::Poisoned {
+				flows: unit,
+				reason,
+			});
+			if sent.is_err() && !ctx.is_cancelled() {
+				panic!("flow supervisor could not queue the poison of the readers of view {}", view.0);
 			}
 		}
 	}

@@ -55,7 +55,7 @@ use crate::{
 				TumblingBuckets, TumblingEngine, TumblingIndexEntry, WindowSlot,
 				home::{
 					SlotHome,
-					cell::{Cell, cell_key},
+					cell::{Cell, cell_key, stored::StoredCell},
 				},
 				stage::carry::{Carry, CarryFold, CarrySlot, header::Header},
 			},
@@ -739,6 +739,7 @@ fn a_late_row_that_opens_an_older_window_takes_the_next_windows_carry_in_and_rea
 
 type CarryHome = SlotHome<Acc, Carry<f64, Out>>;
 type CarryCell = Cell<Acc, CarrySlot<f64, Out>, Vec<Header<f64>>>;
+type StoredCarryCell = StoredCell<Acc, CarrySlot<f64, Out>, Vec<Header<f64>>>;
 type Forward = fn(&BTreeMap<u64, f64>, Option<&f64>) -> Option<f64>;
 type Build = fn(&u32, WindowSpan<ByDateTime>, &BTreeMap<u64, f64>, Option<&f64>) -> Option<Out>;
 
@@ -785,8 +786,11 @@ fn cells(node: &mut Counted, members: &[Carried], events: &[Event]) -> CarryHome
 		}
 	}
 	let pairs: BTreeSet<u32> = events.iter().map(|event| event.1).collect();
-	home.preload(node, pairs.into_iter().map(|pair| (Hash128(u128::from(pair)), EncodedKey::new(Vec::new()))))
-		.expect("the cells preload");
+	home.preload::<ByDateTime>(
+		node,
+		pairs.into_iter().map(|pair| (Hash128(u128::from(pair)), EncodedKey::new(Vec::new()))),
+	)
+	.expect("the cells preload");
 	home
 }
 
@@ -823,7 +827,7 @@ fn trade_some(
 		})?;
 		out.push(emitted(results));
 	}
-	home.flush(node)?;
+	home.flush::<ByDateTime>(node)?;
 	Ok(out)
 }
 
@@ -867,7 +871,7 @@ fn timer(node: &mut Counted, members: &mut [Carried], index: usize) {
 			engine.forget(store, &swept).expect("a sealed carry slot is forgotten");
 		}
 	});
-	home.flush(node).expect("the cells flush");
+	home.flush::<ByDateTime>(node).expect("the cells flush");
 }
 
 fn close(node: &mut Counted, members: &mut [Carried], index: usize, first_admitted: u64) -> bool {
@@ -887,7 +891,7 @@ fn close(node: &mut Counted, members: &mut [Carried], index: usize, first_admitt
 			close_through(engine, store, watermark, millis(SEAL_SPAN), usize::MAX, true)
 		})
 		.expect("the due windows close");
-	home.flush(node).expect("the cells flush");
+	home.flush::<ByDateTime>(node).expect("the cells flush");
 	pending
 }
 
@@ -901,7 +905,7 @@ fn forget_pass(node: &mut Counted, members: &mut [Carried], index: usize) {
 	} = &mut members[index];
 	let drained = home.lend(*state, engine, |engine| drain(store, engine, usize::MAX)).expect("the queue drains");
 	assert!(drained.queue_is_empty(), "an unbounded forget pass must leave nothing queued");
-	home.flush(node).expect("the cells flush");
+	home.flush::<ByDateTime>(node).expect("the cells flush");
 }
 
 fn kept(node: &mut Counted, member: &mut Carried, pair: u32, windows: Range<u64>) -> Vec<u64> {
@@ -946,7 +950,7 @@ fn cell(node: &mut Counted, pair: u32) -> Option<CarryCell> {
 		.expect("the node store reads")
 		.pop()
 		.flatten()
-		.map(|row| decode::<CarryCell>(&row).expect("a carry cell decodes"))
+		.map(|row| decode::<StoredCarryCell>(&row).expect("a carry cell decodes").into_cell::<ByDateTime>())
 }
 
 fn header(node: &mut Counted, pair: u32, member: OperatorId) -> Header<f64> {

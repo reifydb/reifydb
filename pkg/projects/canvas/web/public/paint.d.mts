@@ -31,4 +31,5 @@ export interface Canvas {
 export const PALETTE: readonly number[]
 export function dither(r: number, g: number, b: number, x: number, y: number): number
 export function connect(options: { url: string; name?: string; password?: string }): Promise<Canvas>
-export function attach(client: { query: Function; command: Function; disconnect?: Function }): Canvas
+export function seeded(seed: number): () => number
+export function attach(client: { query: Function; command: Function; disconnect?: Function }, options?: { random?: () => number }): Canvas

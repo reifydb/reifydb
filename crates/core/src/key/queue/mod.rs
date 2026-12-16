@@ -164,10 +164,10 @@ impl QueueItemStateKey {
 		.encode()
 	}
 
-	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
+	pub fn partition_scan(queue: QueueId, partition: &Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(partition)],
 		)
 	}
 
@@ -208,10 +208,10 @@ impl QueueDueKey {
 		Self::new(queue, partition, due, row).encode()
 	}
 
-	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
+	pub fn partition_scan(queue: QueueId, partition: &Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(partition)],
 		)
 	}
 
@@ -269,10 +269,10 @@ impl QueueKeyActiveKey {
 		)
 	}
 
-	pub fn partition_scan(queue: QueueId, partition: Partition) -> TaggedKeyBoundRange {
+	pub fn partition_scan(queue: QueueId, partition: &Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(&partition)],
+			[Field::UDesc(Width::U64, queue.0 as u128), partition_field(partition)],
 		)
 	}
 

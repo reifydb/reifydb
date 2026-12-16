@@ -112,9 +112,9 @@ where
 			&system_ctx(),
 			[&lock_key],
 			vec![
-				QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode(),
-				QueueDueKey::partition_scan(queue.id, partition.clone()).encode(),
-				QueueKeyActiveKey::partition_scan(queue.id, partition).encode(),
+				QueueItemStateKey::partition_scan(queue.id, &partition).encode(),
+				QueueDueKey::partition_scan(queue.id, &partition).encode(),
+				QueueKeyActiveKey::partition_scan(queue.id, &partition).encode(),
 			],
 		)
 		.unwrap();
@@ -124,9 +124,9 @@ where
 
 fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 	for partition in partitions(t, queue) {
-		let state_keys = keys_in(t, QueueItemStateKey::partition_scan(queue.id, partition.clone()).encode());
-		let due_keys = keys_in(t, QueueDueKey::partition_scan(queue.id, partition.clone()).encode());
-		let chain_keys = keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, partition.clone()).encode());
+		let state_keys = keys_in(t, QueueItemStateKey::partition_scan(queue.id, &partition).encode());
+		let due_keys = keys_in(t, QueueDueKey::partition_scan(queue.id, &partition).encode());
+		let chain_keys = keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, &partition).encode());
 		if state_keys.is_empty() && due_keys.is_empty() {
 			continue;
 		}

@@ -240,7 +240,7 @@ fn test_partition_scan_excludes_neighbouring_partitions() {
 		Partition::from_encoded(&[1]),
 		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
 	] {
-		let range = QueueItemStateKey::partition_scan(QueueId(4), partition.clone()).encode();
+		let range = QueueItemStateKey::partition_scan(QueueId(4), &partition).encode();
 
 		assert!(contains(&range, &QueueItemStateKey::encoded(QueueId(4), partition.clone(), RowNumber(0))));
 		assert!(contains(
@@ -372,7 +372,7 @@ fn test_key_scan_excludes_neighbouring_keys_and_partitions() {
 
 #[test]
 fn test_partition_scan_covers_every_key_of_one_partition_only() {
-	let range = QueueKeyActiveKey::partition_scan(QueueId(4), Partition::from_encoded(&[2])).encode();
+	let range = QueueKeyActiveKey::partition_scan(QueueId(4), &Partition::from_encoded(&[2])).encode();
 
 	for key_hash in [0u64, 77, u64::MAX] {
 		let inside =

@@ -110,6 +110,40 @@ impl KeyColumnType {
 			KeyColumnType::Bytes => 0,
 		}
 	}
+
+	pub const fn is_variable(self) -> bool {
+		matches!(self, KeyColumnType::Bytes)
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LayoutFault {
+	VariableDescending,
+}
+
+impl KeyColumn {
+	pub const fn layout_fault(columns: &[KeyColumn]) -> Option<LayoutFault> {
+		let mut index = 0;
+		while index < columns.len() {
+			let column = columns[index];
+			if column.ty.is_variable() {
+				if matches!(column.direction, Direction::Desc) {
+					return Some(LayoutFault::VariableDescending);
+				}
+			}
+			index += 1;
+		}
+		None
+	}
+
+	pub const fn assert_layout(columns: &[KeyColumn]) {
+		match Self::layout_fault(columns) {
+			None => {}
+			Some(LayoutFault::VariableDescending) => {
+				panic!("a variable width key column must be ascending")
+			}
+		}
+	}
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

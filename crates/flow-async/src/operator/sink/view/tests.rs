@@ -10,7 +10,8 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column as CatalogColumn, ColumnIndex},
+			column::{Column as CatalogColumn, ColumnIndex, view_layout},
+			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
 				column::ColumnId,
@@ -37,8 +38,9 @@ use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
 	Value,
-	constraint::TypeConstraint,
+	constraint::{Constraint, TypeConstraint},
 	datetime::DateTime,
+	dictionary::DictionaryEntryId,
 	duration::Duration,
 	identity::IdentityId,
 	row_number::RowNumber,
@@ -322,4 +324,215 @@ fn a_row_updated_after_its_number_was_given_up_still_expires() {
 	assert!(sink.on_timer(&mut txn, second).unwrap().is_some(), "both rows are due");
 	let stored = txn.get(&keys).unwrap();
 	assert!(stored.iter().all(Option::is_none), "no row may outlive its ttl: {stored:?}");
+}
+
+fn syms_dictionary(engine: &TestEngine) -> Dictionary {
+	engine.admin("CREATE NAMESPACE test");
+	engine.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
+	let catalog = engine.inner().catalog();
+	let namespace =
+		catalog.cache().find_namespace_by_name_at("test", CommitVersion(u64::MAX)).expect("namespace test");
+	catalog.cache()
+		.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+		.expect("dictionary syms")
+}
+
+fn sym_view_def(dictionary: &Dictionary) -> View {
+	let mut view = test_view_def();
+	let View::Table(table) = &mut view else {
+		unreachable!("test_view_def is a table view")
+	};
+	table.columns.push(CatalogColumn {
+		id: ColumnId(2),
+		name: "sym".to_string(),
+		constraint: TypeConstraint::with_constraint(
+			ValueType::Utf8,
+			Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
+		),
+		properties: vec![],
+		index: ColumnIndex(1),
+		auto_increment: false,
+		dictionary_id: Some(dictionary.id),
+	});
+	view
+}
+
+fn sym_sink(dictionary: &Dictionary) -> TableSink {
+	TableSink::new(
+		OperatorId(1),
+		sym_view_def(dictionary),
+		"ns::view".to_string(),
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	)
+}
+
+fn sym_layout() -> RowLayout {
+	layout_of(&[
+		("v", TypeSpec::bare(ValueType::Float64)),
+		("sym", TypeSpec::bare(ValueType::Utf8)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	])
+}
+
+fn sym_row(v: f64, sym: &str, ts_nanos: i64) -> Vec<Row> {
+	let stamp = Value::DateTime(DateTime::from_nanos(ts_nanos));
+	rows_of(
+		&sym_layout(),
+		vec![vec![
+			("v", Value::float64(v)),
+			("sym", Value::Utf8(sym.to_string())),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
+	)
+}
+
+fn flow_change(diff: Diff) -> Change {
+	Change::from_flow(OperatorId(1), ChangeVersion::from(CommitVersion(1)), vec![diff], DateTime::from_nanos(0))
+}
+
+fn named_rows(view: &View, rows: &[Row]) -> Vec<Vec<(String, Value)>> {
+	let layout = view_layout(view).unwrap();
+	rows.iter()
+		.map(|row| {
+			layout.columns()
+				.iter()
+				.map(|column| column.name.clone())
+				.zip(row.overlay().iter().cloned())
+				.collect()
+		})
+		.collect()
+}
+
+fn named_diff(view: &View, diff: &Diff) -> (&'static str, Vec<Vec<(String, Value)>>, Vec<Vec<(String, Value)>>) {
+	match diff {
+		Diff::Insert {
+			post,
+			..
+		} => ("insert", Vec::new(), named_rows(view, post)),
+		Diff::Update {
+			pre,
+			post,
+			..
+		} => ("update", named_rows(view, pre), named_rows(view, post)),
+		Diff::Remove {
+			pre,
+			..
+		} => ("remove", named_rows(view, pre), Vec::new()),
+	}
+}
+
+fn sym_values(v: f64, sym: u16, created: i64, updated: i64) -> Vec<(String, Value)> {
+	vec![
+		("v".to_string(), Value::float64(v)),
+		("sym".to_string(), Value::dictionary_id(DictionaryEntryId::U16(sym), TypeSpec::bare(ValueType::Utf8))),
+		(SystemColumn::RowNumbers.name().to_string(), Value::Uint64(1)),
+		(SystemColumn::CreatedAt.name().to_string(), Value::DateTime(DateTime::from_nanos(created))),
+		(SystemColumn::UpdatedAt.name().to_string(), Value::DateTime(DateTime::from_nanos(updated))),
+		(SystemColumn::Time.name().to_string(), Value::DateTime(DateTime::from_nanos(updated))),
+		(SystemColumn::CommitVersion.name().to_string(), Value::none_of(ValueType::Uint64)),
+	]
+}
+
+#[test]
+fn a_capturing_transaction_gets_the_emitted_rows_of_every_diff_kind() {
+	// A fused reader must get exactly the rows captured before the emit build became lazy, created_at kept from the
+	// insert.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let view = sym_view_def(&dictionary);
+	let mut sink = sym_sink(&dictionary);
+	let mut captured = Vec::new();
+	for diff in [
+		Diff::insert(sym_row(1.0, "sol", 1_000)),
+		Diff::update(sym_row(1.0, "sol", 1_000), sym_row(2.0, "usdc", 5_000)),
+		Diff::remove(sym_row(2.0, "usdc", 5_000)),
+	] {
+		let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+		txn.capture_emits();
+		sink.apply(&mut txn, &sym_layout(), flow_change(diff)).unwrap();
+		assert!(txn.emitted, "every non-empty diff must mark the transaction emitted");
+		captured.extend(txn.take_emits(view.id()));
+		commit_flow_pending(&engine, &mut txn);
+	}
+	let named: Vec<_> = captured.iter().map(|diff| named_diff(&view, diff)).collect();
+	assert_eq!(
+		named,
+		vec![
+			("insert", vec![], vec![sym_values(1.0, 1, 1_000, 1_000)]),
+			("update", vec![sym_values(1.0, 1, 1_000, 1_000)], vec![sym_values(2.0, 2, 1_000, 5_000)]),
+			("remove", vec![sym_values(2.0, 2, 1_000, 5_000)], vec![]),
+		]
+	);
+}
+
+#[test]
+fn a_non_capturing_transaction_builds_no_emitted_rows() {
+	// The pre row dictionary lookup only feeds the emitted rows, so it must run exactly when a reader captures
+	// them.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let mut sink = sym_sink(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	sink.apply(&mut txn, &sym_layout(), flow_change(Diff::insert(sym_row(1.0, "sol", 1_000)))).unwrap();
+	commit_flow_pending(&engine, &mut txn);
+	let never_interned = || Diff::update(sym_row(1.0, "ghost", 1_000), sym_row(2.0, "usdc", 5_000));
+
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	sink.apply(&mut txn, &sym_layout(), flow_change(never_interned()))
+		.expect("a non-capturing update must not look up its pre rows in the dictionary");
+	assert!(txn.emitted, "a non-capturing update must still mark the transaction emitted");
+	assert!(txn.captured.is_none());
+
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	txn.capture_emits();
+	let err = sink
+		.apply(&mut txn, &sym_layout(), flow_change(never_interned()))
+		.expect_err("a capturing update must look up its pre rows in the dictionary");
+	assert_eq!(err.code, "FLOW_088", "expected FLOW_088, got {:?}: {}", err.code, err.message);
+}
+
+#[test]
+fn an_update_after_more_rows_than_the_old_cache_keeps_created_at_without_a_store_read() {
+	// created_at must come from the operator cache for every live row, however many rows the view holds.
+	let engine = TestEngine::new();
+	let mut sink = test_sink();
+	let layout = input_layout();
+	let inserted: Vec<Row> = (1..=20_000u64)
+		.map(|row| {
+			let stamp = Value::DateTime(DateTime::from_nanos(1_000 + row as i64));
+			rows_of(
+				&layout,
+				vec![vec![
+					("v", Value::float64(row as f64)),
+					(SystemColumn::RowNumbers.name(), Value::Uint64(row)),
+					(SystemColumn::CreatedAt.name(), stamp.clone()),
+					(SystemColumn::UpdatedAt.name(), stamp.clone()),
+					(SystemColumn::Time.name(), stamp),
+				]],
+			)
+			.remove(0)
+		})
+		.collect();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	sink.apply(&mut txn, &layout, flow_change(Diff::insert(inserted))).unwrap();
+	commit_flow_pending(&engine, &mut txn);
+
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	sink.apply(
+		&mut txn,
+		&layout,
+		flow_change(Diff::update(numbered_row(1, 1.0, 1_001), numbered_row(1, 2.0, 50_000))),
+	)
+	.unwrap();
+	assert_eq!(txn.storage_counts, StorageCounts::default(), "the update must not read created_at from the store");
+	commit_flow_pending(&engine, &mut txn);
+	let stored = stored_view_bytes(&engine, 1);
+	assert_eq!(stored.created_at(), DateTime::from_nanos(1_001), "created_at must survive the update");
+	assert_eq!(stored.updated_at(), DateTime::from_nanos(50_000));
 }

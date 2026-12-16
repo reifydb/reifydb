@@ -7,7 +7,10 @@ use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
-use crate::window::accumulator::{MergeAccumulator, WindowAccumulator};
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+};
 
 #[operator_state]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,6 +99,8 @@ where
 		Some(self.map.len() as u64)
 	}
 }
+
+impl<C: Coord, K: Ord, V> TailShare<C> for EntryMapAccumulator<K, V> {}
 
 impl<K, V> MergeAccumulator for EntryMapAccumulator<K, V>
 where

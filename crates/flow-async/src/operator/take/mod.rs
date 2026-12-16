@@ -8,10 +8,8 @@ use std::{
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
-	envelope::{Envelope, EnvelopeBuilder},
 	layout::{LayoutColumn, RowLayout},
-	pod::EncodedPodRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::RowShape,
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
@@ -22,7 +20,6 @@ use reifydb_core::{
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
 	value::{
 		Value,
 		constraint::TypeConstraint,
@@ -35,8 +32,11 @@ use reifydb_value::{
 };
 
 mod apply;
+mod codec;
 mod host;
 mod state;
+
+use codec::decode_take_row;
 
 #[operator_state]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, HeapSize)]
@@ -46,19 +46,18 @@ struct RowAge {
 }
 
 impl RowAge {
-	fn of(created_at: Option<DateTime>, row: RowNumber) -> Self {
-		reifydb_assertions! {
-			assert!(
-				created_at.is_some(),
-				"row {:?} reached take without a created_at, so it ties with every other stampless row at \
-				 the epoch and the window silently orders by row number alone",
-				row
+	fn of(created_at: Option<DateTime>, row: RowNumber) -> Result<Self, ValueError> {
+		let Some(created_at) = created_at else {
+			return internal_err!(
+				"row {:?} reached take without a {}",
+				row,
+				SystemColumn::CreatedAt.name()
 			);
-		}
-		Self {
-			created_at: created_at.unwrap_or_default(),
+		};
+		Ok(Self {
+			created_at,
 			row,
-		}
+		})
 	}
 }
 
@@ -210,117 +209,6 @@ fn datetime_at(row: &Row, slot: Option<RowSlot>) -> Option<DateTime> {
 		Some(Value::DateTime(at)) => Some(at),
 		_ => None,
 	}
-}
-
-pub(crate) struct TakeInput {
-	layout: RowLayout,
-	rows: Arc<[Row]>,
-	columns: Vec<(String, TypeSpec, RowSlot)>,
-}
-
-impl TakeInput {
-	pub(crate) fn new(layout: RowLayout, rows: Arc<[Row]>) -> Result<Self, ValueError> {
-		let columns = layout
-			.user_columns()
-			.map(|column| Ok((column.name.clone(), stored_type(column, &rows)?, column.slot)))
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Self {
-			layout,
-			rows,
-			columns,
-		})
-	}
-
-	fn len(&self) -> usize {
-		self.rows.len()
-	}
-
-	fn row_numbers(&self) -> Result<Vec<RowNumber>, ValueError> {
-		row_numbers_of(&self.layout, &self.rows)
-	}
-
-	fn created(&self) -> Vec<Option<DateTime>> {
-		let slot = system_slot(&self.layout, SystemColumn::CreatedAt);
-		self.rows.iter().map(|row| datetime_at(row, slot)).collect()
-	}
-}
-
-fn row_shape_for(cache: &mut Option<(Vec<(String, TypeSpec)>, RowShape)>, input: &TakeInput) -> RowShape {
-	let key: Vec<(String, TypeSpec)> =
-		input.columns.iter().map(|(name, typ, _)| (name.clone(), typ.clone())).collect();
-	if let Some((known, shape)) = cache.as_ref()
-		&& *known == key
-	{
-		return shape.clone();
-	}
-	let fields: Vec<RowShapeField> =
-		key.iter().map(|(name, typ)| RowShapeField::new(name.clone(), stored_constraint(typ))).collect();
-	let shape = RowShape::new(RowFamily::Pod, fields);
-	*cache = Some((key, shape.clone()));
-	shape
-}
-
-fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Vec<EncodedBytes> {
-	let created = system_slot(&input.layout, SystemColumn::CreatedAt);
-	let updated = system_slot(&input.layout, SystemColumn::UpdatedAt);
-	let time = system_slot(&input.layout, SystemColumn::Time);
-	input.rows
-		.iter()
-		.map(|row| {
-			let values: Vec<Value> =
-				input.columns.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
-			let mut body = shape.allocate_pod();
-			shape.set_values(&mut body, &values);
-			let mut envelope = EnvelopeBuilder::new()
-				.created_at(datetime_at(row, created).unwrap_or_default())
-				.updated_at(datetime_at(row, updated).unwrap_or_default());
-			if let Some(time) = datetime_at(row, time) {
-				envelope = envelope.time(time);
-			}
-			envelope.build(body.freeze().as_slice()).into_bytes()
-		})
-		.collect()
-}
-
-fn decode_take_row(
-	shape: &RowShape,
-	output: &RowLayout,
-	row_number: RowNumber,
-	encoded: &EncodedBytes,
-) -> Result<Row, ValueError> {
-	let envelope = Envelope::try_view(EncodedPodRow::view(encoded))?;
-	let body = envelope.body();
-	let values = output
-		.columns()
-		.iter()
-		.map(|column| match SystemColumn::from_name(&column.name) {
-			Some(SystemColumn::RowNumbers) => Value::Uint64(row_number.0),
-			Some(SystemColumn::CreatedAt) => Value::DateTime(envelope.created_at().unwrap_or_default()),
-			Some(SystemColumn::UpdatedAt) => Value::DateTime(envelope.updated_at().unwrap_or_default()),
-			Some(SystemColumn::Time) => match envelope.time() {
-				Some(time) => Value::DateTime(time),
-				None => none_of(column),
-			},
-			Some(_) => none_of(column),
-			None => match shape.fields().iter().position(|field| field.name == column.name) {
-				Some(index) => enum_value(
-					match shape.get_value(body, index) {
-						Value::None {
-							..
-						} => Value::none_of(shape.fields()[index].constraint.get_type()),
-						value => value,
-					},
-					Some(&column.field_type.value_type),
-				),
-				None => none_of(column),
-			},
-		})
-		.collect();
-	Ok(Row::new(Default::default(), values))
-}
-
-fn is_timed(encoded: &EncodedBytes) -> Result<bool, ValueError> {
-	Ok(Envelope::try_view(EncodedPodRow::view(encoded))?.time().is_some())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

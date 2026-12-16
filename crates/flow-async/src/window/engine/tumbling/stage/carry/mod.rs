@@ -210,6 +210,7 @@ where
 		batch: FoldBatch<'_, G, S, A>,
 	) -> Result<Folded<G, S, A, CarrySlot<C, O>, O>, ValueError> {
 		let FoldBatch {
+			store: _,
 			mut buckets,
 			order,
 			resolved,

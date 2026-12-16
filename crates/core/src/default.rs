@@ -141,6 +141,9 @@ pub mod flow {
 	pub const LOAD_BATCH: ByteSize = ByteSize::from_mib(8);
 	pub const LOAD_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
 
+	pub const BACKFILL_PIECE: ByteSize = ByteSize::from_mib(8);
+	pub const BACKFILL_PIECE_TESTING: ByteSize = ByteSize::from_kib(16);
+
 	pub const JOIN_PROBE_BLOCK_SIZE: u64 = 1024;
 	pub const JOIN_PROBE_BLOCK_SIZE_TESTING: u64 = 16;
 

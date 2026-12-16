@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod encoded;
+
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::{
@@ -84,7 +86,13 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 		sumtype: &sumtype,
 	};
 	let coerced = insert.coerce(pending)?;
-	let inserted = insert.insert_rows::<V>(txn, coerced)?;
+	let mut inserted = insert.insert_rows::<V>(txn, coerced)?;
+	inserted.rows += insert.insert_encoded(
+		txn,
+		&pending.encoded,
+		&mut inserted.metadata_by_partition,
+		&mut inserted.keys_by_partition,
+	)?;
 	let rows = inserted.rows;
 	insert.write_metadata::<V>(txn, inserted)?;
 	let result = build_result(pending, rows);

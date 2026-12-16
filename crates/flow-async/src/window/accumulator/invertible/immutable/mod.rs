@@ -7,7 +7,10 @@ use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
 
-use crate::window::accumulator::{MergeAccumulator, WindowAccumulator};
+use crate::{
+	operator::state::seal::coord::Coord,
+	window::accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+};
 
 pub trait Summary<K, V> {
 	fn push(&mut self, key: &K, value: &V);
@@ -82,6 +85,8 @@ where
 		Some(summary)
 	}
 }
+
+impl<C: Coord, K: Ord, V, S> TailShare<C> for ImmutableAccumulator<K, V, S> {}
 
 impl<K, V, S> MergeAccumulator for ImmutableAccumulator<K, V, S>
 where

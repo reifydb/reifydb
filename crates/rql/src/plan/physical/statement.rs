@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::diagnostic::catalog::namespace_not_found, interface::resolved::ResolvedNamespace};
+use reifydb_core::{
+	error::diagnostic::catalog::{index_not_supported, namespace_not_found},
+	interface::resolved::ResolvedNamespace,
+};
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
@@ -182,6 +185,8 @@ impl<'bump> Compiler<'bump> {
 			LogicalPlan::DefineClosure(closure_node) => self.compile_define_closure(rx, closure_node),
 
 			LogicalPlan::Scalar(scalar) => self.compile_scalar(scalar),
+
+			LogicalPlan::CreateIndex(_) => return_error!(index_not_supported()),
 
 			_ => unimplemented!(),
 		}

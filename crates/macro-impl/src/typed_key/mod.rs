@@ -213,6 +213,7 @@ fn column_type(inner: &[TokenTree]) -> Option<&'static str> {
 		"Hash128" => Some("Blob16"),
 		"Partition" => Some("Bytes"),
 		"GroupId" => Some("Blob24"),
+		"KeyBytes" => Some("Bytes"),
 		_ => None,
 	}
 }
@@ -334,6 +335,7 @@ fn expand(name: &str, fields: &[KeyField]) -> TokenStream {
 	out.push_str(&format!("#[automatically_derived]\nimpl DenseKey for {name} {{\n"));
 	out.push_str("\tfn successor(&self) -> Option<Self> {\n");
 	out.push_str(&format!("{successor}\n\t}}\n}}"));
+	out.push_str(&format!("\n\nconst _: () = KeyColumn::assert_layout(<{name} as KeyLayout>::COLUMNS);"));
 	out.push_str(&sealed);
 
 	out.parse().expect("derived KeyLayout impl must be valid Rust")

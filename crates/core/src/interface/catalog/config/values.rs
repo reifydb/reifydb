@@ -44,6 +44,7 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes,
 			ConfigKey::FlowPullBatchBytes,
 			ConfigKey::FlowLoadBatchBytes,
+			ConfigKey::FlowBackfillPieceBytes,
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes,
 			ConfigKey::EphemeralSubscriptionWaitTimeout,
 			ConfigKey::FlowJoinProbeBlockSize,
@@ -144,6 +145,7 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH.as_bytes()),
+			ConfigKey::FlowBackfillPieceBytes => Value::Uint64(default::flow::BACKFILL_PIECE.as_bytes()),
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
 				Value::Uint64(default::ephemeral_subscription::LOAD_BATCH.as_bytes())
 			}
@@ -264,6 +266,9 @@ impl ConfigKey {
 			}
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH_TESTING.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH_TESTING.as_bytes()),
+			ConfigKey::FlowBackfillPieceBytes => {
+				Value::Uint64(default::flow::BACKFILL_PIECE_TESTING.as_bytes())
+			}
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
 				Value::Uint64(default::ephemeral_subscription::LOAD_BATCH_TESTING.as_bytes())
 			}

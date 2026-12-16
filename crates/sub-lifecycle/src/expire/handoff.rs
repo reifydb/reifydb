@@ -3,15 +3,16 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{actors::flow::FlowActorMessage, delta::RemoveVisibility, interface::catalog::id::object::ViewId};
-use reifydb_engine::engine::StandardEngine;
+
+use crate::engine::LifecycleEngine;
 
 pub(crate) enum HandOff {
 	Sent,
 	Skipped,
 }
 
-pub(crate) fn hand_off(
-	engine: &StandardEngine,
+pub(crate) fn hand_off<E: LifecycleEngine>(
+	engine: &E,
 	view: ViewId,
 	keys: Vec<EncodedKey>,
 	visibility: RemoveVisibility,

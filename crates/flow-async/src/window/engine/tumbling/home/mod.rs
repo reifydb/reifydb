@@ -14,9 +14,12 @@ use reifydb_core::{
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
-	operator::state_access::{TypedBatch, batch},
+	operator::{
+		state::seal::coord::Coord,
+		state_access::{TypedBatch, batch},
+	},
 	window::{
-		accumulator::WindowAccumulator,
+		accumulator::{TailShare, WindowAccumulator},
 		engine::{
 			KeyspaceFamily, WindowStateKey,
 			tumbling::{
@@ -149,14 +152,17 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		}
 	}
 
-	pub fn preload(
+	pub fn preload<C: Coord>(
 		&mut self,
 		store: &mut dyn StateStore,
 		pairs: impl IntoIterator<Item = (Hash128, EncodedKey)>,
-	) -> Result<(), ValueError> {
+	) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
 		match self {
 			SlotHome::Plain(_) => Ok(()),
-			SlotHome::Cell(cells) => cells.preload(store, pairs),
+			SlotHome::Cell(cells) => cells.preload::<C>(store, pairs),
 		}
 	}
 
@@ -180,10 +186,13 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		out
 	}
 
-	pub fn flush(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+	pub fn flush<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
 		match self {
 			SlotHome::Plain(plain) => plain.flush(store),
-			SlotHome::Cell(cells) => cells.flush(store),
+			SlotHome::Cell(cells) => cells.flush::<C>(store),
 		}
 	}
 

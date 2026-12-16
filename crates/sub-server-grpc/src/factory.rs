@@ -32,6 +32,8 @@ pub struct GrpcConfigurator {
 	query_timeout: Duration,
 	request_timeout: Duration,
 	poll_batch_size: usize,
+	keepalive_interval: Duration,
+	keepalive_timeout: Duration,
 }
 
 impl Default for GrpcConfigurator {
@@ -49,6 +51,8 @@ impl GrpcConfigurator {
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			request_timeout: Duration::from_seconds(60).unwrap(),
 			poll_batch_size: 100,
+			keepalive_interval: Duration::from_seconds(30).unwrap(),
+			keepalive_timeout: Duration::from_seconds(20).unwrap(),
 		}
 	}
 
@@ -82,6 +86,16 @@ impl GrpcConfigurator {
 		self
 	}
 
+	pub fn keepalive_interval(mut self, interval: Duration) -> Self {
+		self.keepalive_interval = interval;
+		self
+	}
+
+	pub fn keepalive_timeout(mut self, timeout: Duration) -> Self {
+		self.keepalive_timeout = timeout;
+		self
+	}
+
 	pub(crate) fn configure(self) -> GrpcConfig {
 		GrpcConfig {
 			bind_addr: self.bind_addr,
@@ -90,6 +104,8 @@ impl GrpcConfigurator {
 			query_timeout: self.query_timeout,
 			request_timeout: self.request_timeout,
 			poll_batch_size: self.poll_batch_size,
+			keepalive_interval: self.keepalive_interval,
+			keepalive_timeout: self.keepalive_timeout,
 		}
 	}
 }
@@ -103,6 +119,8 @@ pub struct GrpcConfig {
 	pub query_timeout: Duration,
 	pub request_timeout: Duration,
 	pub poll_batch_size: usize,
+	pub keepalive_interval: Duration,
+	pub keepalive_timeout: Duration,
 }
 
 impl Default for GrpcConfig {
@@ -210,7 +228,9 @@ impl GrpcSubsystemFactory {
 		let query_config = StateConfig::new()
 			.query_timeout(config.query_timeout)
 			.request_timeout(config.request_timeout)
-			.connections_max(config.connections_max);
+			.connections_max(config.connections_max)
+			.keepalive_interval(config.keepalive_interval)
+			.keepalive_timeout(config.keepalive_timeout);
 
 		AppState::new(spawner, engine, auth_service, query_config, interceptors, clock.clone(), rng.clone())
 	}
