@@ -6,8 +6,10 @@ pub(crate) mod keys;
 
 use std::sync::Arc;
 
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -36,7 +38,7 @@ use crate::vm::{
 			coerce::InputFragments,
 			context::SeriesTarget,
 			event_time::reject_event_time_assignment,
-			input::drain_rows,
+			input::DmlInput,
 			returning::{PreImage, evaluate_returning, image_rows},
 			series_update::{input::UpdateInput, keys::reject_series_row_key_assignment},
 		},
@@ -58,6 +60,28 @@ pub(crate) fn update_series(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_update_series(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct SeriesUpdateWrite {
+	namespace: Namespace,
+	series: Series,
+	context: QueryContext,
+	fragments: InputFragments,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_update_series(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: UpdateSeriesNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, SeriesUpdateWrite), ValueError> {
 	let UpdateSeriesNode {
 		input,
 		target,
@@ -74,32 +98,56 @@ pub(crate) fn update_series(
 	let statement = transaction_context.statement;
 	let context = build_update_series_query_context(services, &target_data, &params, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_update_series_input(*input, txn, &context)?;
-	let rows = drain_rows(&mut input_node, txn, &context)?;
-	let layout = input_node.layout();
-	let shape = services.catalog.get_or_create_series_shape(txn, &series)?;
-	let update = UpdateInput {
-		services,
-		symbols,
-		target: &target_data,
-		shape: &shape,
-		context: &context,
-		fragments: &fragments,
-		layout,
-		rows: &rows,
+	let input_node = compile_update_series_input(*input, txn, &context)?;
+	let input = DmlInput::new(input_node, context.clone());
+	let write = SeriesUpdateWrite {
+		namespace,
+		series,
+		context,
+		fragments,
+		returning,
+		caller,
 	};
-	let updated = update.run(txn)?;
-	let updated_count = updated.count();
+	Ok((input, write))
+}
 
-	let Some(returning_exprs) = &returning else {
-		return update_series_result(&target_data, updated_count);
-	};
-	let (posts, pres) = updated.into_images(&shape);
-	let pre = PreImage::Stored(pres);
-	let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, pre)?;
-	let returning_context = txn.context();
-	let returning_statement = returning_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &returning_statement)
+impl SeriesUpdateWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = SeriesTarget {
+			namespace: &self.namespace,
+			series: &self.series,
+		};
+		let shape = services.catalog.get_or_create_series_shape(txn, &self.series)?;
+		let update = UpdateInput {
+			services,
+			symbols,
+			target: &target_data,
+			shape: &shape,
+			context: &self.context,
+			fragments: &self.fragments,
+			layout,
+			rows,
+		};
+		let updated = update.run(txn)?;
+		let updated_count = updated.count();
+
+		let Some(returning_exprs) = &self.returning else {
+			return update_series_result(&target_data, updated_count);
+		};
+		let (posts, pres) = updated.into_images(&shape);
+		let pre = PreImage::Stored(pres);
+		let images = image_rows(&services.catalog, txn, &shape, &self.series.columns, posts, pre)?;
+		let returning_context = txn.context();
+		let returning_statement = returning_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+	}
 }
 
 fn compile_update_series_input(

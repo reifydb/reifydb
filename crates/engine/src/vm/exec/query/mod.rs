@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use reifydb_codec::{
 	frame::Frame,
-	row::{layout::RowLayout, view::Row},
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 };
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_evaluate::stack::{SymbolTable, Variable};
@@ -22,7 +25,7 @@ use crate::vm::{
 	vm::Vm,
 	volcano::{
 		compile::compile,
-		query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
+		query::{Drain, QueryContext, QueryNode, WaitId, query_budget},
 	},
 };
 
@@ -56,9 +59,8 @@ impl Vm {
 		let mut std_txn = tx.reborrow();
 		let plan = plan.clone();
 		let params = params.clone();
-		let (mut node, mut context) =
-			compile_query_plan(services, &mut std_txn, plan, params, &self.symbols, self.identity)?;
-		let (layout, rows) = collect_rows(&mut node, &mut std_txn, &mut context)?;
+		let input = compile_query_plan(services, &mut std_txn, plan, params, &self.symbols, self.identity)?;
+		let (layout, rows) = input.collect(&mut std_txn)?;
 		self.emit_rows(&layout, rows, services, tx, result)
 	}
 }
@@ -71,8 +73,7 @@ pub(crate) fn run_query_plan(
 	symbols: &mut SymbolTable,
 	identity: IdentityId,
 ) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
-	let (mut query_node, mut context) = compile_query_plan(services, txn, plan, params, symbols, identity)?;
-	collect_rows(&mut query_node, txn, &mut context)
+	compile_query_plan(services, txn, plan, params, symbols, identity)?.collect(txn)
 }
 
 fn compile_query_plan(
@@ -82,7 +83,7 @@ fn compile_query_plan(
 	params: Params,
 	symbols: &SymbolTable,
 	identity: IdentityId,
-) -> Result<(Box<dyn QueryNode>, QueryContext), ValueError> {
+) -> Result<QueryInput, ValueError> {
 	let context = Arc::new(QueryContext {
 		services: services.clone(),
 		source: None,
@@ -95,44 +96,55 @@ fn compile_query_plan(
 	});
 
 	let query_node = compile(plan, txn, context.clone())?;
-	Ok((query_node, (*context).clone()))
+	Ok(QueryInput::new(query_node, (*context).clone()))
 }
 
-fn collect_rows(
-	node: &mut Box<dyn QueryNode>,
-	txn: &mut Transaction<'_>,
-	ctx: &mut QueryContext,
-) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
-	let time = node
-		.layout()
-		.columns()
-		.iter()
-		.position(|column| SystemColumn::from_name(&column.name) == Some(SystemColumn::Time));
-	let mut timed = false;
-	let mut rows = Vec::new();
-	let mut held = 0usize;
-	let mut charged = 0usize;
-	while let Some(row) = match node.next(txn, ctx)? {
-		Next::Row(row) => Some(row),
-		Next::Done => None,
-		Next::Pending(wait) => panic!("volcano returned pending {wait:?} without an async shell"),
-	} {
-		if let Some(index) = time {
-			timed |= !matches!(row.value(node.layout().columns()[index].slot), Value::None { .. });
+pub(crate) struct QueryInput {
+	node: Box<dyn QueryNode>,
+	ctx: QueryContext,
+	drain: Drain,
+}
+
+impl QueryInput {
+	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
+		Self {
+			node,
+			ctx,
+			drain: Drain::default(),
 		}
-		held += row.charge_size();
-		rows.push(row);
-		charge_query_memory_bytes(&ctx.memory, &mut charged, held)?;
 	}
-	let layout = match time {
-		Some(index) if !timed && !rows.is_empty() => {
-			let mut columns = node.layout().columns().to_vec();
-			columns.remove(index);
-			RowLayout::new(columns)
+
+	pub(crate) fn fill(&mut self, txn: &mut Transaction<'_>) -> Result<Option<WaitId>, ValueError> {
+		self.drain.fill(&mut self.node, txn, &mut self.ctx)
+	}
+
+	pub(crate) fn finish(mut self) -> (Arc<RowLayout>, Vec<Row>) {
+		let rows = self.drain.take();
+		let columns = self.node.layout().columns();
+		let time = columns
+			.iter()
+			.position(|column| SystemColumn::from_name(&column.name) == Some(SystemColumn::Time));
+		let layout = match time {
+			Some(index) if !rows.is_empty() && !has_time(&rows, columns[index].slot) => {
+				let mut columns = columns.to_vec();
+				columns.remove(index);
+				RowLayout::new(columns)
+			}
+			_ => self.node.layout().clone(),
+		};
+		(Arc::new(layout), rows)
+	}
+
+	pub(crate) fn collect(mut self, txn: &mut Transaction<'_>) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
+		if let Some(wait) = self.fill(txn)? {
+			panic!("volcano returned pending {wait:?} without an async shell");
 		}
-		_ => node.layout().clone(),
-	};
-	Ok((Arc::new(layout), rows))
+		Ok(self.finish())
+	}
+}
+
+fn has_time(rows: &[Row], slot: RowSlot) -> bool {
+	rows.iter().any(|row| !matches!(row.value(slot), Value::None { .. }))
 }
 
 #[cfg(test)]

@@ -10,9 +10,11 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::EncodedBytes,
+		layout::RowLayout,
 		pod::EncodedPodRow,
 		shape::RowShape,
 		table::{EncodedTableRow, EncodedTableRowBuilder},
+		view::Row,
 	},
 };
 use reifydb_core::{
@@ -22,6 +24,7 @@ use reifydb_core::{
 		index::primary_key_violation,
 		query::column_not_found,
 	},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -55,7 +58,7 @@ use super::{
 	},
 	context::{TableTarget, WriteExecCtx},
 	event_time::reject_event_time_assignment,
-	input::{RowAddress, drain_rows, unknown_column},
+	input::{DmlInput, RowAddress, unknown_column},
 	primary_key::{self, PrimaryKeyEncoder},
 	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, table_images},
 };
@@ -85,6 +88,30 @@ pub(crate) fn update_table(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_update_table(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct TableUpdateWrite {
+	target: ResolvedTable,
+	namespace: Namespace,
+	table: Table,
+	shape: RowShape,
+	context: QueryContext,
+	fragments: InputFragments,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_update_table(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: UpdateTableNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, TableUpdateWrite), ValueError> {
 	let UpdateTableNode {
 		input,
 		target,
@@ -93,45 +120,73 @@ pub(crate) fn update_table(
 	let (namespace, table) = resolve_update_table_target(services, txn, &target)?;
 	reject_event_time_assignment("table", &namespace, &table.name, &table.time, &input)?;
 	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
-	let fragment = target.identifier();
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
-		fragment,
+		fragment: target.identifier(),
 	};
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
 	let context = build_update_table_query_context(services, &target_data, &params, symbols, caller, statement);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_update_table_input(*input, txn, &context)?;
-
-	let exec = WriteExecCtx {
-		services,
-		symbols,
+	let input_node = compile_update_table_input(*input, txn, &context)?;
+	let input = DmlInput::new(input_node, context.clone());
+	let write = TableUpdateWrite {
+		target,
+		namespace,
+		table,
+		shape,
+		context,
+		fragments,
+		returning,
+		caller,
 	};
-	let has_returning = returning.is_some();
-	let (updated_count, returned_rows, pre_rows) = run_table_update(
-		&exec,
-		txn,
-		&mut input_node,
-		&fragments,
-		&target_data,
-		&shape,
-		&context,
-		has_returning,
-	)?;
+	Ok((input, write))
+}
 
-	let Some(returning_exprs) = &returning else {
-		return update_table_result(&target_data, updated_count);
-	};
-	let posts = same_shape_images(&shape, returned_rows);
-	let pres = table_images(&services.catalog, txn, &table, &shape, pre_rows)?;
-	let pre = PreImage::Stored(pres);
-	let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, pre)?;
-	let transaction_context = txn.context();
-	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+impl TableUpdateWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = TableTarget {
+			namespace: &self.namespace,
+			table: &self.table,
+			fragment: self.target.identifier(),
+		};
+		let exec = WriteExecCtx {
+			services,
+			symbols,
+		};
+		let has_returning = self.returning.is_some();
+		let (updated_count, returned_rows, pre_rows) = run_table_update(
+			&exec,
+			txn,
+			layout,
+			rows,
+			&self.fragments,
+			&target_data,
+			&self.shape,
+			&self.context,
+			has_returning,
+		)?;
+
+		let Some(returning_exprs) = &self.returning else {
+			return update_table_result(&target_data, updated_count);
+		};
+		let posts = same_shape_images(&self.shape, returned_rows);
+		let pres = table_images(&services.catalog, txn, &self.table, &self.shape, pre_rows)?;
+		let pre = PreImage::Stored(pres);
+		let images = image_rows(&services.catalog, txn, &self.shape, &self.table.columns, posts, pre)?;
+		let transaction_context = txn.context();
+		let statement = transaction_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+	}
 }
 
 #[inline]
@@ -191,18 +246,17 @@ type ReturnedRows = Vec<(RowNumber, EncodedBytes)>;
 fn run_table_update(
 	exec: &WriteExecCtx<'_>,
 	txn: &mut Transaction<'_>,
-	input_node: &mut Box<dyn QueryNode>,
+	layout: &RowLayout,
+	input: &[Row],
 	fragments: &InputFragments,
 	target: &TableTarget<'_>,
 	shape: &RowShape,
 	context: &QueryContext,
 	has_returning: bool,
 ) -> Result<(u64, ReturnedRows, ReturnedRows), ValueError> {
-	let input = drain_rows(input_node, txn, context)?;
 	if input.is_empty() {
 		return Ok((0, Vec::new(), Vec::new()));
 	}
-	let layout = input_node.layout();
 	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
 	let compiled = evaluator.compile_write_policies(
 		txn,
@@ -213,7 +267,7 @@ fn run_table_update(
 	)?;
 	if let Some(compiled) = &compiled {
 		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
-		for row in &input {
+		for row in input {
 			policies.enforce(row)?;
 		}
 	}
@@ -235,7 +289,7 @@ fn run_table_update(
 
 	let mut row_numbers: Vec<RowNumber> = Vec::with_capacity(input.len());
 	let mut sidecar_partitions: Vec<Option<Partition>> = Vec::with_capacity(input.len());
-	for row in &input {
+	for row in input {
 		row_numbers.push(address.row_number(row)?);
 		sidecar_partitions.push(address.partition(row)?);
 	}
@@ -273,7 +327,7 @@ fn run_table_update(
 	};
 	let slots = input_slots(layout, &target.table.columns);
 	let mut cast = CastRows::default();
-	for row in &input {
+	for row in input {
 		pipeline.cast_row(row, &slots, &mut cast)?;
 	}
 	intern_dictionary_columns(&exec.services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;

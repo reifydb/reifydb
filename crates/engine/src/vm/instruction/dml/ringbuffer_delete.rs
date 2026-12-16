@@ -6,12 +6,13 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row};
 use reifydb_core::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
 		engine,
 	},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -25,7 +26,7 @@ use reifydb_core::{
 	ring::Ring,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
+use reifydb_rql::nodes::mutate::DeleteRingBufferNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -39,7 +40,7 @@ use reifydb_value::{
 
 use super::{
 	context::{RingBufferTarget, WriteExecCtx},
-	input::{RowAddress, drain_rows},
+	input::{DmlInput, RowAddress},
 	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
@@ -50,7 +51,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			query::{QueryContext, query_budget},
 		},
 	},
 };
@@ -63,6 +64,27 @@ pub(crate) fn delete_ringbuffer(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_delete_ringbuffer(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct RingBufferDeleteWrite {
+	namespace: Namespace,
+	ringbuffer: RingBuffer,
+	shape: RowShape,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_delete_ringbuffer(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: DeleteRingBufferNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, RingBufferDeleteWrite), ValueError> {
 	let DeleteRingBufferNode {
 		input,
 		target,
@@ -70,38 +92,70 @@ pub(crate) fn delete_ringbuffer(
 	} = plan;
 	let (namespace, ringbuffer) = resolve_delete_ringbuffer_target(services, txn, &target)?;
 	let resolved_source = build_delete_ringbuffer_resolved_source(&namespace, &ringbuffer);
-	let target_data = RingBufferTarget {
-		namespace: &namespace,
-		ringbuffer: &ringbuffer,
-	};
 	let shape = services.catalog.get_or_create_ringbuffer_shape(txn, &ringbuffer)?;
 
-	let exec = WriteExecCtx {
-		services,
-		symbols,
+	let batch_size = services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64;
+	let context = QueryContext {
+		services: services.clone(),
+		source: resolved_source,
+		batch_size,
+		params,
+		symbols: symbols.clone(),
+		identity: caller,
+		memory: query_budget(services),
+		statement: txn.context().statement,
 	};
-	let rows_filter = collect_rows_for_ringbuffer_delete(
-		&exec,
-		txn,
-		*input,
-		&target_data,
-		&resolved_source,
-		&params,
+	let input_node = compile(*input, txn, Arc::new(context.clone()))?;
+	let input = DmlInput::new(input_node, context);
+	let write = RingBufferDeleteWrite {
+		namespace,
+		ringbuffer,
+		shape,
+		returning,
 		caller,
-	)?;
-
-	let has_returning = returning.is_some();
-	let (deleted_count, returned_rows) =
-		delete_ringbuffer_rows(services, txn, &target_data, rows_filter, has_returning)?;
-
-	let Some(returning_exprs) = &returning else {
-		return delete_ringbuffer_result(&target_data, deleted_count);
 	};
-	let posts = same_shape_images(&shape, returned_rows);
-	let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Same)?;
-	let transaction_context = txn.context();
-	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+	Ok((input, write))
+}
+
+impl RingBufferDeleteWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = RingBufferTarget {
+			namespace: &self.namespace,
+			ringbuffer: &self.ringbuffer,
+		};
+		let exec = WriteExecCtx {
+			services,
+			symbols,
+		};
+		let rows_filter = collect_rows_for_ringbuffer_delete(&exec, txn, &target_data, layout, rows)?;
+
+		let has_returning = self.returning.is_some();
+		let (deleted_count, returned_rows) =
+			delete_ringbuffer_rows(services, txn, &target_data, rows_filter, has_returning)?;
+
+		let Some(returning_exprs) = &self.returning else {
+			return delete_ringbuffer_result(&target_data, deleted_count);
+		};
+		let posts = same_shape_images(&self.shape, returned_rows);
+		let images = image_rows(
+			&services.catalog,
+			txn,
+			&self.shape,
+			&self.ringbuffer.columns,
+			posts,
+			PreImage::Same,
+		)?;
+		let transaction_context = txn.context();
+		let statement = transaction_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+	}
 }
 
 #[inline]
@@ -134,33 +188,17 @@ fn build_delete_ringbuffer_resolved_source(namespace: &Namespace, ringbuffer: &R
 fn collect_rows_for_ringbuffer_delete(
 	exec: &WriteExecCtx<'_>,
 	txn: &mut Transaction<'_>,
-	input_plan: QueryPlan,
 	target: &RingBufferTarget<'_>,
-	resolved_source: &Option<ResolvedObject>,
-	params: &Params,
-	caller: IdentityId,
+	layout: &RowLayout,
+	rows: &[Row],
 ) -> Result<Vec<(Option<Partition>, RowNumber)>, ValueError> {
 	let mut seen = HashSet::new();
 	let mut rows_to_delete = Vec::new();
 	let partitioned = !target.ringbuffer.partition_by.is_empty();
 
-	let batch_size = exec.services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64;
-	let context = QueryContext {
-		services: exec.services.clone(),
-		source: resolved_source.clone(),
-		batch_size,
-		params: params.clone(),
-		symbols: exec.symbols.clone(),
-		identity: caller,
-		memory: query_budget(exec.services),
-		statement: txn.context().statement,
-	};
-	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()))?;
-	let rows = drain_rows(&mut input_node, txn, &context)?;
 	if rows.is_empty() {
 		return Ok(rows_to_delete);
 	}
-	let layout = input_node.layout();
 	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
 	let compiled = evaluator.compile_write_policies(
 		txn,
@@ -171,7 +209,7 @@ fn collect_rows_for_ringbuffer_delete(
 	)?;
 	if let Some(compiled) = &compiled {
 		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
-		for row in &rows {
+		for row in rows {
 			policies.enforce(row)?;
 		}
 	}
@@ -186,7 +224,7 @@ fn collect_rows_for_ringbuffer_delete(
 			SystemColumn::Partitions
 		);
 	}
-	for row in &rows {
+	for row in rows {
 		let row = (address.partition(row)?, address.row_number(row)?);
 		if seen.insert(row.clone()) {
 			rows_to_delete.push(row);

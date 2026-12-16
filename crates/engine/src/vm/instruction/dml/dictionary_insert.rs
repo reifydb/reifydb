@@ -9,6 +9,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	error::diagnostic::catalog::{dictionary_not_found, namespace_not_found},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -41,7 +42,7 @@ use reifydb_value::{
 };
 
 use super::{
-	input::drain_rows,
+	input::DmlInput,
 	returning::{ImageRows, evaluate_returning},
 };
 use crate::{
@@ -64,6 +65,26 @@ pub(crate) fn insert_dictionary(
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_insert_dictionary(services, txn, plan, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct DictionaryInsertWrite {
+	target: ResolvedDictionary,
+	namespace: Namespace,
+	dictionary: Dictionary,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_insert_dictionary(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: InsertDictionaryNode,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, DictionaryInsertWrite), ValueError> {
 	let (namespace, dictionary) = resolve_insert_dictionary_target(services, txn, &plan.target)?;
 
 	let transaction_context = txn.context();
@@ -71,28 +92,47 @@ pub(crate) fn insert_dictionary(
 	let execution_context = build_insert_dictionary_query_context(services, symbols, caller, statement);
 
 	let input_context = execution_context.clone();
-	let mut input_node = compile(*plan.input, txn, input_context)?;
-	let rows = drain_rows(&mut input_node, txn, &execution_context)?;
-	let layout = input_node.layout();
-	let input = DictionaryInput {
-		services,
-		symbols,
-		target: &plan.target,
-		layout,
-		rows: &rows,
+	let input_node = compile(*plan.input, txn, input_context)?;
+	let input = DmlInput::new(input_node, (*execution_context).clone());
+	let write = DictionaryInsertWrite {
+		target: plan.target,
+		namespace,
+		dictionary,
+		returning: plan.returning,
+		caller,
 	};
-	let values = input.read_values(txn, &dictionary.value_type)?;
+	Ok((input, write))
+}
 
-	let interned = values.clone();
-	let ids = txn.intern_values(&dictionary, interned)?;
+impl DictionaryInsertWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let input = DictionaryInput {
+			services,
+			symbols,
+			target: &self.target,
+			layout,
+			rows,
+		};
+		let values = input.read_values(txn, &self.dictionary.value_type)?;
 
-	let Some(returning_exprs) = &plan.returning else {
-		return insert_dictionary_result(&namespace, &dictionary, &ids, values);
-	};
-	let images = build_dictionary_images(&dictionary, &ids, &values)?;
-	let transaction_context = txn.context();
-	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+		let interned = values.clone();
+		let ids = txn.intern_values(&self.dictionary, interned)?;
+
+		let Some(returning_exprs) = &self.returning else {
+			return insert_dictionary_result(&self.namespace, &self.dictionary, &ids, values);
+		};
+		let images = build_dictionary_images(&self.dictionary, &ids, &values)?;
+		let transaction_context = txn.context();
+		let statement = transaction_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+	}
 }
 
 fn resolve_insert_dictionary_target(

@@ -8,7 +8,7 @@ pub(crate) mod variant_tag;
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	expression::Expression,
@@ -36,7 +36,7 @@ use crate::{
 			coerce::InputFragments,
 			columns::{ColumnPipeline, sumtype_variant_tags},
 			context::SeriesTarget,
-			input::drain_rows,
+			input::DmlInput,
 			returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 			series_insert::{
 				input::SeriesInput, keys::build_insert_series_query_context,
@@ -60,6 +60,29 @@ pub(crate) fn insert_series(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_insert_series(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct SeriesInsertWrite {
+	namespace: Namespace,
+	series: Series,
+	context: Arc<QueryContext>,
+	fragments: InputFragments,
+	tag: Option<SumType>,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_insert_series(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: InsertSeriesNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, SeriesInsertWrite), ValueError> {
 	let InsertSeriesNode {
 		input,
 		target,
@@ -74,48 +97,74 @@ pub(crate) fn insert_series(
 	let statement = transaction_context.statement;
 	let context = build_insert_series_query_context(services, &target_data, &params, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_series_input(*input, txn, &context)?;
+	let input_node = compile_series_input(*input, txn, &context)?;
 	let tag = read_tag_sumtype(services, txn, &series)?;
-	let rows = drain_rows(&mut input_node, txn, &context)?;
-	let layout = input_node.layout();
-	let shape = services.catalog.get_or_create_series_shape(txn, &series)?;
-	let variant_tags = sumtype_variant_tags(&services.catalog, txn, &series.columns)?;
-	let pipeline = build_series_pipeline(&series, &fragments, &context, &variant_tags);
-	let object = ObjectId::series(series.id);
-	let wants_diff = txn.wants_flow_diff(object);
-	let insert = SeriesInput {
-		services,
-		symbols,
-		target: &target_data,
-		tag: &tag,
-		shape: &shape,
-		pipeline,
-		layout,
-		rows: &rows,
-		wants_diff,
+	let input = DmlInput::new(input_node, (*context).clone());
+	let write = SeriesInsertWrite {
+		namespace,
+		series,
+		context,
+		fragments,
+		tag,
+		returning,
+		caller,
 	};
-	let cast = insert.cast_input(txn)?;
-	let prepared = insert.prepare(txn, &cast)?;
-	let series_rows = SeriesRows {
-		keys: prepared.storage,
-		partitions: &prepared.partitions,
-		rows: prepared.builders,
-	};
-	let written = write_series_rows(txn, &series, &shape, series_rows)?;
-	insert.track_written(txn, &prepared.row_numbers, &written);
-	let inserted_count = count_inserted(&written);
-	let returned_rows = collect_returned_rows(&returning, &prepared.row_numbers, &written);
-	insert.write_metadata(txn, prepared.metadata, prepared.inserted_keys)?;
+	Ok((input, write))
+}
 
-	let namespace_name = namespace.name();
-	let Some(returning_exprs) = &returning else {
-		return insert_series_result(namespace_name, &series.name, inserted_count);
-	};
-	let posts = same_shape_images(&shape, returned_rows);
-	let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Absent)?;
-	let returning_context = txn.context();
-	let returning_statement = returning_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &returning_statement)
+impl SeriesInsertWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let series = &self.series;
+		let target_data = SeriesTarget {
+			namespace: &self.namespace,
+			series,
+		};
+		let shape = services.catalog.get_or_create_series_shape(txn, series)?;
+		let variant_tags = sumtype_variant_tags(&services.catalog, txn, &series.columns)?;
+		let pipeline = build_series_pipeline(series, &self.fragments, &self.context, &variant_tags);
+		let object = ObjectId::series(series.id);
+		let wants_diff = txn.wants_flow_diff(object);
+		let insert = SeriesInput {
+			services,
+			symbols,
+			target: &target_data,
+			tag: &self.tag,
+			shape: &shape,
+			pipeline,
+			layout,
+			rows,
+			wants_diff,
+		};
+		let cast = insert.cast_input(txn)?;
+		let prepared = insert.prepare(txn, &cast)?;
+		let series_rows = SeriesRows {
+			keys: prepared.storage,
+			partitions: &prepared.partitions,
+			rows: prepared.builders,
+		};
+		let written = write_series_rows(txn, series, &shape, series_rows)?;
+		insert.track_written(txn, &prepared.row_numbers, &written);
+		let inserted_count = count_inserted(&written);
+		let returned_rows = collect_returned_rows(&self.returning, &prepared.row_numbers, &written);
+		insert.write_metadata(txn, prepared.metadata, prepared.inserted_keys)?;
+
+		let namespace_name = self.namespace.name();
+		let Some(returning_exprs) = &self.returning else {
+			return insert_series_result(namespace_name, &series.name, inserted_count);
+		};
+		let posts = same_shape_images(&shape, returned_rows);
+		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Absent)?;
+		let returning_context = txn.context();
+		let returning_statement = returning_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+	}
 }
 
 fn compile_series_input(

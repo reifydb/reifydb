@@ -16,6 +16,7 @@ use reifydb_core::{
 		engine,
 		query::column_not_found,
 	},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -49,7 +50,7 @@ use super::{
 	},
 	context::RingBufferTarget,
 	event_time::reject_event_time_assignment,
-	input::{RowAddress, drain_rows, unknown_column},
+	input::{DmlInput, RowAddress, unknown_column},
 	returning::{Image, PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
@@ -73,6 +74,29 @@ pub(crate) fn update_ringbuffer(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_update_ringbuffer(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct RingBufferUpdateWrite {
+	namespace: Namespace,
+	ringbuffer: RingBuffer,
+	shape: RowShape,
+	context: QueryContext,
+	fragments: InputFragments,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_update_ringbuffer(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: UpdateRingBufferNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, RingBufferUpdateWrite), ValueError> {
 	let UpdateRingBufferNode {
 		input,
 		target,
@@ -91,31 +115,56 @@ pub(crate) fn update_ringbuffer(
 		build_update_ringbuffer_query_context(services, &target_data, &params, symbols, caller, statement);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_update_ringbuffer_input(*input, txn, &context)?;
-	let rows = drain_rows(&mut input_node, txn, &context)?;
-	let layout = input_node.layout();
-	let update = UpdateInput {
-		services,
-		symbols,
-		target: &target_data,
-		shape: &shape,
-		context: &context,
-		fragments: &fragments,
-		layout,
-		rows: &rows,
+	let input_node = compile_update_ringbuffer_input(*input, txn, &context)?;
+	let input = DmlInput::new(input_node, context.clone());
+	let write = RingBufferUpdateWrite {
+		namespace,
+		ringbuffer,
+		shape,
+		context,
+		fragments,
+		returning,
+		caller,
 	};
-	let updated = update.run(txn)?;
-	let updated_count = updated.row_numbers.len();
+	Ok((input, write))
+}
 
-	let Some(returning_exprs) = &returning else {
-		return update_ringbuffer_result(&target_data, updated_count);
-	};
-	let (posts, pres) = updated.into_images(&shape);
-	let pre = PreImage::Stored(pres);
-	let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, pre)?;
-	let transaction_context = txn.context();
-	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+impl RingBufferUpdateWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = RingBufferTarget {
+			namespace: &self.namespace,
+			ringbuffer: &self.ringbuffer,
+		};
+		let update = UpdateInput {
+			services,
+			symbols,
+			target: &target_data,
+			shape: &self.shape,
+			context: &self.context,
+			fragments: &self.fragments,
+			layout,
+			rows,
+		};
+		let updated = update.run(txn)?;
+		let updated_count = updated.row_numbers.len();
+
+		let Some(returning_exprs) = &self.returning else {
+			return update_ringbuffer_result(&target_data, updated_count);
+		};
+		let (posts, pres) = updated.into_images(&self.shape);
+		let pre = PreImage::Stored(pres);
+		let images = image_rows(&services.catalog, txn, &self.shape, &self.ringbuffer.columns, posts, pre)?;
+		let transaction_context = txn.context();
+		let statement = transaction_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+	}
 }
 
 struct UpdateInput<'a> {

@@ -13,6 +13,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -43,7 +44,7 @@ use tracing::instrument;
 
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
-	input::{RowAddress, drain_rows},
+	input::{DmlInput, RowAddress},
 	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 	series_update::keys::series_tag_slot,
 };
@@ -71,6 +72,27 @@ pub(crate) fn delete_series(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_delete_series(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct SeriesDeleteWrite {
+	namespace: Namespace,
+	series: Series,
+	wants_diff: bool,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_delete_series(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: DeleteSeriesNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, SeriesDeleteWrite), ValueError> {
 	let DeleteSeriesNode {
 		input,
 		target,
@@ -88,30 +110,59 @@ pub(crate) fn delete_series(
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
 	let context = build_series_delete_query_context(&exec, &target_data, &params, caller, statement);
-	let mut input_node = compile_series_delete_input(txn, *input, &context)?;
+	let input_node = compile_series_delete_input(txn, *input, &context)?;
 	let object = ObjectId::series(series.id);
 	let wants_diff = txn.wants_flow_diff(object);
-	let has_returning = returning.is_some();
-	let delete = SeriesDelete {
-		exec: &exec,
-		target: &target_data,
-		context: &context,
-		has_returning,
+	let input = DmlInput::new(input_node, context);
+	let write = SeriesDeleteWrite {
+		namespace,
+		series,
 		wants_diff,
+		returning,
+		caller,
 	};
-	let deleted = delete.run(txn, &mut input_node)?;
-	let count = deleted.count();
-	write_deleted_metadata(services, txn, &series, deleted.by_partition)?;
+	Ok((input, write))
+}
 
-	let Some(returning_exprs) = &returning else {
-		return delete_series_result(&target_data, count);
-	};
-	let shape = services.catalog.get_or_create_series_shape(txn, &series)?;
-	let posts = same_shape_images(&shape, deleted.returned);
-	let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
-	let returning_context = txn.context();
-	let returning_statement = returning_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &returning_statement)
+impl SeriesDeleteWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let series = &self.series;
+		let target_data = SeriesTarget {
+			namespace: &self.namespace,
+			series,
+		};
+		let exec = WriteExecCtx {
+			services,
+			symbols,
+		};
+		let has_returning = self.returning.is_some();
+		let delete = SeriesDelete {
+			exec: &exec,
+			target: &target_data,
+			has_returning,
+			wants_diff: self.wants_diff,
+		};
+		let deleted = delete.run(txn, layout, rows)?;
+		let count = deleted.count();
+		write_deleted_metadata(services, txn, series, deleted.by_partition)?;
+
+		let Some(returning_exprs) = &self.returning else {
+			return delete_series_result(&target_data, count);
+		};
+		let shape = services.catalog.get_or_create_series_shape(txn, series)?;
+		let posts = same_shape_images(&shape, deleted.returned);
+		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
+		let returning_context = txn.context();
+		let returning_statement = returning_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+	}
 }
 
 fn write_deleted_metadata(
@@ -206,7 +257,6 @@ fn compile_series_delete_input(
 struct SeriesDelete<'a> {
 	exec: &'a WriteExecCtx<'a>,
 	target: &'a SeriesTarget<'a>,
-	context: &'a QueryContext,
 	has_returning: bool,
 	wants_diff: bool,
 }
@@ -234,18 +284,17 @@ impl SeriesDelete<'_> {
 	fn run(
 		&self,
 		transaction: &mut Transaction<'_>,
-		input_node: &mut Box<dyn QueryNode>,
+		layout: &RowLayout,
+		rows: &[Row],
 	) -> Result<DeletedSeriesRows, ValueError> {
 		let deleted = DeletedSeriesRows::default();
-		let rows = drain_rows(input_node, transaction, self.context)?;
 		if rows.is_empty() {
 			return Ok(deleted);
 		}
-		let layout = input_node.layout();
-		self.enforce_policies(transaction, layout, &rows)?;
+		self.enforce_policies(transaction, layout, rows)?;
 		self.refuse_missing_partition(layout)?;
-		let keys = series_delete_keys(self.target.series, layout, &rows)?;
-		let candidates = self.build_candidates(layout, &rows, &keys)?;
+		let keys = series_delete_keys(self.target.series, layout, rows)?;
+		let candidates = self.build_candidates(layout, rows, &keys)?;
 		let found = self.read_stored(transaction, candidates)?;
 		let committed = read_committed(transaction, &found)?;
 		let removal = self.collect_removal(found, committed);

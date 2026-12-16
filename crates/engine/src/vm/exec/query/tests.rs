@@ -24,7 +24,7 @@ use reifydb_value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-use super::collect_rows;
+use super::QueryInput;
 use crate::vm::{
 	services::Services,
 	volcano::query::{Next, QueryContext, QueryNode, query_budget},
@@ -92,10 +92,10 @@ fn source(timed: impl Fn(usize) -> bool) -> Box<dyn QueryNode> {
 	})
 }
 
-fn collect(mut node: Box<dyn QueryNode>) -> Result<(RowLayout, Vec<Row>), ValueError> {
+fn collect(node: Box<dyn QueryNode>) -> Result<(RowLayout, Vec<Row>), ValueError> {
 	let services = Services::testing();
 	let mut txn = create_test_admin_transaction();
-	let mut ctx = QueryContext {
+	let ctx = QueryContext {
 		services: services.clone(),
 		source: None,
 		batch_size: 1024,
@@ -105,7 +105,7 @@ fn collect(mut node: Box<dyn QueryNode>) -> Result<(RowLayout, Vec<Row>), ValueE
 		memory: query_budget(&services),
 		statement: txn.context().statement,
 	};
-	let (layout, rows) = collect_rows(&mut node, &mut Transaction::Admin(&mut txn), &mut ctx)?;
+	let (layout, rows) = QueryInput::new(node, ctx).collect(&mut Transaction::Admin(&mut txn))?;
 	Ok(((*layout).clone(), rows))
 }
 

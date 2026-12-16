@@ -12,23 +12,43 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 
-use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
 
-pub(crate) fn drain_rows(
-	node: &mut Box<dyn QueryNode>,
-	txn: &mut Transaction<'_>,
-	context: &QueryContext,
-) -> Result<Vec<Row>, ValueError> {
-	let mut ctx = context.clone();
-	let mut rows = Vec::new();
-	while let Some(row) = match node.next(txn, &mut ctx)? {
-		Next::Row(row) => Some(row),
-		Next::Done => None,
-		Next::Pending(wait) => panic!("volcano returned pending {wait:?} without an async shell"),
-	} {
-		rows.push(row);
+pub(crate) struct DmlInput {
+	node: Box<dyn QueryNode>,
+	ctx: QueryContext,
+	rows: Vec<Row>,
+}
+
+impl DmlInput {
+	pub(crate) fn new(node: Box<dyn QueryNode>, ctx: QueryContext) -> Self {
+		Self {
+			node,
+			ctx,
+			rows: Vec::new(),
+		}
 	}
-	Ok(rows)
+
+	pub(crate) fn fill(&mut self, txn: &mut Transaction<'_>) -> Result<Option<WaitId>, ValueError> {
+		loop {
+			match self.node.next(txn, &mut self.ctx)? {
+				Next::Row(row) => self.rows.push(row),
+				Next::Done => return Ok(None),
+				Next::Pending(wait) => return Ok(Some(wait)),
+			}
+		}
+	}
+
+	pub(crate) fn finish(self) -> (Box<dyn QueryNode>, Vec<Row>) {
+		(self.node, self.rows)
+	}
+
+	pub(crate) fn drain(mut self, txn: &mut Transaction<'_>) -> Result<(Box<dyn QueryNode>, Vec<Row>), ValueError> {
+		if let Some(wait) = self.fill(txn)? {
+			panic!("volcano returned pending {wait:?} without an async shell");
+		}
+		Ok(self.finish())
+	}
 }
 
 pub(crate) fn unknown_column<'l>(layout: &'l RowLayout, known: impl Fn(&str) -> bool) -> Option<&'l str> {

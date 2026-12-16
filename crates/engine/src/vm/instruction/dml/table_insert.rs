@@ -15,6 +15,7 @@ use reifydb_core::{
 		catalog::{namespace_not_found, table_not_found},
 		query::column_not_found,
 	},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -44,7 +45,7 @@ use super::{
 		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
 	},
 	context::TableTarget,
-	input::{drain_rows, unknown_column},
+	input::{DmlInput, unknown_column},
 	primary_key::{self, PrimaryKeyEncoder, Violation, checked_primary_keys, primary_key_index},
 	returning::{Image, PreImage, evaluate_returning, image_rows},
 };
@@ -73,6 +74,29 @@ pub(crate) fn insert_table(
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_insert_table(services, txn, plan, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct TableInsertWrite {
+	target: ResolvedTable,
+	namespace: Namespace,
+	table: Table,
+	shape: RowShape,
+	context: Arc<QueryContext>,
+	fragments: InputFragments,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_insert_table(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: InsertTableNode,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, TableInsertWrite), ValueError> {
 	let InsertTableNode {
 		input,
 		target,
@@ -80,47 +104,74 @@ pub(crate) fn insert_table(
 	} = plan;
 	let (namespace, table) = resolve_insert_table_target(services, txn, &target)?;
 	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
-	let fragment = target.identifier();
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
-		fragment,
+		fragment: target.identifier(),
 	};
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
 	let context = build_insert_table_query_context(services, &target_data, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
-	let input_context = context.clone();
-	let mut input_node = compile(*input, txn, input_context)?;
-	let rows = drain_rows(&mut input_node, txn, &context)?;
-	let layout = input_node.layout();
-
-	let insert = InsertInput {
-		services,
-		symbols,
-		target: &target_data,
-		shape: &shape,
-		context: &context,
-		fragments: &fragments,
-		layout,
-		rows: &rows,
+	let input_node = compile(*input, txn, context.clone())?;
+	let input = DmlInput::new(input_node, (*context).clone());
+	let write = TableInsertWrite {
+		target,
+		namespace,
+		table,
+		shape,
+		context,
+		fragments,
+		returning,
+		caller,
 	};
-	let mut encoded = insert.encode(txn)?;
-	let violation = Violation::At(fragment);
-	let row_numbers = write_table_rows(&services.catalog, txn, &table, &shape, &mut encoded, &violation)?;
-	let total_rows = encoded.rows.len();
-	if total_rows == 0 {
-		return insert_table_result(&target_data, 0);
+	Ok((input, write))
+}
+
+impl TableInsertWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let fragment = self.target.identifier();
+		let target_data = TableTarget {
+			namespace: &self.namespace,
+			table: &self.table,
+			fragment,
+		};
+		let insert = InsertInput {
+			services,
+			symbols,
+			target: &target_data,
+			shape: &self.shape,
+			context: &self.context,
+			fragments: &self.fragments,
+			layout,
+			rows,
+		};
+		let mut encoded = insert.encode(txn)?;
+		let violation = Violation::At(fragment);
+		let row_numbers =
+			write_table_rows(&services.catalog, txn, &self.table, &self.shape, &mut encoded, &violation)?;
+		let total_rows = encoded.rows.len();
+		if total_rows == 0 {
+			return insert_table_result(&target_data, 0);
+		}
+
+		let Some(returning_exprs) = &self.returning else {
+			return insert_table_result(&target_data, total_rows);
+		};
+		let posts = build_inserted_images(&row_numbers, encoded.rows, &self.shape);
+		let images =
+			image_rows(&services.catalog, txn, &self.shape, &self.table.columns, posts, PreImage::Absent)?;
+		let transaction_context = txn.context();
+		let statement = transaction_context.statement;
+		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
 	}
-
-	let Some(returning_exprs) = &returning else {
-		return insert_table_result(&target_data, total_rows);
-	};
-	let posts = build_inserted_images(&row_numbers, encoded.rows, &shape);
-	let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Absent)?;
-	let transaction_context = txn.context();
-	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
 
 fn build_inserted_images(row_numbers: &[RowNumber], rows: Vec<EncodedTableRowBuilder>, shape: &RowShape) -> Vec<Image> {

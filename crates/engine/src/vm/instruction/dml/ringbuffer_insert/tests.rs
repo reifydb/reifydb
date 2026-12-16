@@ -30,7 +30,10 @@ use reifydb_value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-use super::{InputFragments, Ring, RingBufferTarget, build_insert_ringbuffer_query_context, drive_ringbuffer_insert};
+use super::{
+	DmlInput, InputFragments, Ring, RingBufferTarget, build_insert_ringbuffer_query_context,
+	drive_ringbuffer_insert,
+};
 use crate::vm::{
 	services::Services,
 	volcano::query::{Next, QueryContext, QueryNode},
@@ -116,14 +119,18 @@ fn test_drive_with_negative_zero_panics() {
 	let fragments = InputFragments::of(&QueryPlan::InlineData(InlineDataNode {
 		rows: vec![],
 	}));
+	let mut txn = Transaction::Admin(&mut txn);
+	let input = DmlInput::new(Box::new(NegativeZeroNode::new()), (*context).clone());
+	let (input_node, rows) = input.drain(&mut txn).expect("the input drains");
 	let _ = drive_ringbuffer_insert(
 		&services,
-		&mut Transaction::Admin(&mut txn),
+		&mut txn,
 		&symbols,
 		&target,
 		&shape,
 		&context,
-		&mut (Box::new(NegativeZeroNode::new()) as Box<dyn QueryNode>),
+		input_node.layout(),
+		&rows,
 		&fragments,
 		false,
 		&mut Ring::new(1),

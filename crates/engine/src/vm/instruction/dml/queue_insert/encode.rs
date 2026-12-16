@@ -56,7 +56,7 @@ use crate::{
 				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions,
 				sumtype_variant_tags,
 			},
-			input::{drain_rows, unknown_column},
+			input::unknown_column,
 			queue_insert::{
 				QueueTarget,
 				dedup::{PendingItem, declared_key_indices, declared_keys},
@@ -64,7 +64,7 @@ use crate::{
 			time::RowTime,
 		},
 		services::Services,
-		volcano::query::{QueryContext, QueryNode},
+		volcano::query::QueryContext,
 	},
 };
 
@@ -76,12 +76,12 @@ pub(crate) fn validate_and_encode_input_rows(
 	shape: &RowShape,
 	context: &Arc<QueryContext>,
 	symbols: &SymbolTable,
-	input_node: &mut Box<dyn QueryNode>,
+	layout: &RowLayout,
+	input: &[Row],
 	fragments: &InputFragments,
 	has_deduplication: bool,
 	has_not_before: bool,
 ) -> Result<Vec<PendingItem>, ValueError> {
-	let input = drain_rows(input_node, txn, context)?;
 	if input.is_empty() {
 		return Ok(Vec::new());
 	}
@@ -92,8 +92,8 @@ pub(crate) fn validate_and_encode_input_rows(
 		shape,
 		context,
 		fragments,
-		layout: input_node.layout(),
-		rows: &input,
+		layout,
+		rows: input,
 		has_deduplication,
 		has_not_before,
 	};

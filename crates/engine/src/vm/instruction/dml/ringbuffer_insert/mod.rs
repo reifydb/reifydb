@@ -51,7 +51,7 @@ use super::{
 		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
 	},
 	context::RingBufferTarget,
-	input::{drain_rows, unknown_column},
+	input::{DmlInput, unknown_column},
 	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
@@ -63,7 +63,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			query::{QueryContext, query_budget},
 		},
 	},
 };
@@ -77,6 +77,30 @@ pub(crate) fn insert_ringbuffer(
 	symbols: &SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_insert_ringbuffer(services, txn, plan, params, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct RingBufferInsertWrite {
+	namespace: Namespace,
+	ringbuffer: RingBuffer,
+	shape: RowShape,
+	context: Arc<QueryContext>,
+	fragments: InputFragments,
+	ring: Ring,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_insert_ringbuffer(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: InsertRingBufferNode,
+	params: Params,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, RingBufferInsertWrite), ValueError> {
 	let InsertRingBufferNode {
 		input,
 		target,
@@ -93,35 +117,64 @@ pub(crate) fn insert_ringbuffer(
 		build_insert_ringbuffer_query_context(services, &target_data, &params, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
 	let input_context = context.clone();
-	let mut input_node = compile(*input, txn, input_context)?;
+	let input_node = compile(*input, txn, input_context)?;
+	let input = DmlInput::new(input_node, (*context).clone());
 
-	let mut ring = Ring::new(ringbuffer.capacity);
-	let has_returning = returning.is_some();
-	let (inserted_count, returned_rows) = drive_ringbuffer_insert(
-		services,
-		txn,
-		symbols,
-		&target_data,
-		&shape,
-		&context,
-		&mut input_node,
-		&fragments,
-		has_returning,
-		&mut ring,
-	)?;
-
-	finalize_ringbuffer_insert(
-		services,
-		txn,
-		&target_data,
-		&shape,
-		symbols,
-		&returning,
-		&ring,
-		returned_rows,
-		inserted_count,
+	let ring = Ring::new(ringbuffer.capacity);
+	let write = RingBufferInsertWrite {
+		namespace,
+		ringbuffer,
+		shape,
+		context,
+		fragments,
+		ring,
+		returning,
 		caller,
-	)
+	};
+	Ok((input, write))
+}
+
+impl RingBufferInsertWrite {
+	pub(crate) fn write(
+		mut self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = RingBufferTarget {
+			namespace: &self.namespace,
+			ringbuffer: &self.ringbuffer,
+		};
+		let has_returning = self.returning.is_some();
+		let (inserted_count, returned_rows) = drive_ringbuffer_insert(
+			services,
+			txn,
+			symbols,
+			&target_data,
+			&self.shape,
+			&self.context,
+			layout,
+			rows,
+			&self.fragments,
+			has_returning,
+			&mut self.ring,
+		)?;
+
+		finalize_ringbuffer_insert(
+			services,
+			txn,
+			&target_data,
+			&self.shape,
+			symbols,
+			&self.returning,
+			&self.ring,
+			returned_rows,
+			inserted_count,
+			self.caller,
+		)
+	}
 }
 
 #[inline]
@@ -133,17 +186,16 @@ fn drive_ringbuffer_insert(
 	target_data: &RingBufferTarget<'_>,
 	shape: &RowShape,
 	context: &Arc<QueryContext>,
-	input_node: &mut Box<dyn QueryNode>,
+	layout: &RowLayout,
+	input: &[Row],
 	fragments: &InputFragments,
 	has_returning: bool,
 	ring: &mut Ring,
 ) -> Result<(u64, Vec<(RowNumber, EncodedBytes)>), ValueError> {
 	let mut returned_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-	let input = drain_rows(input_node, txn, context)?;
 	if input.is_empty() {
 		return Ok((0, returned_rows));
 	}
-	let layout = input_node.layout();
 	let insert = InsertInput {
 		services,
 		symbols,
@@ -152,7 +204,7 @@ fn drive_ringbuffer_insert(
 		context,
 		fragments,
 		layout,
-		rows: &input,
+		rows: input,
 	};
 	let (rows, partitions) = insert.encode(txn)?;
 	let returned = has_returning.then_some(&mut returned_rows);

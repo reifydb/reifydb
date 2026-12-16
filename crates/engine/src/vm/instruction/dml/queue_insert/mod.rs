@@ -6,9 +6,10 @@ pub(crate) mod encode;
 
 use std::sync::Arc;
 
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
+	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -39,6 +40,7 @@ use crate::{
 		instruction::{
 			dml::{
 				coerce::InputFragments,
+				input::DmlInput,
 				queue_insert::{
 					dedup::{
 						Outcome, PendingItem, ReturnedRow, deduplication_record,
@@ -70,6 +72,30 @@ pub(crate) fn insert_queue(
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
+	let (input, write) = prepare_insert_queue(services, txn, plan, symbols, caller)?;
+	let (input_node, rows) = input.drain(txn)?;
+	write.write(services, txn, symbols, input_node.layout(), &rows)
+}
+
+pub(crate) struct QueueInsertWrite {
+	namespace: Namespace,
+	queue: Queue,
+	shape: RowShape,
+	context: Arc<QueryContext>,
+	fragments: InputFragments,
+	has_deduplication: bool,
+	has_not_before: bool,
+	returning: Option<Vec<Expression>>,
+	caller: IdentityId,
+}
+
+pub(crate) fn prepare_insert_queue(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: InsertQueueNode,
+	symbols: &SymbolTable,
+	caller: IdentityId,
+) -> Result<(DmlInput, QueueInsertWrite), ValueError> {
 	let InsertQueueNode {
 		input,
 		target,
@@ -89,44 +115,82 @@ pub(crate) fn insert_queue(
 	let statement = transaction_context.statement;
 	let context = build_insert_queue_query_context(services, &target_data, symbols, caller, statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_queue_input(*input, txn, &context)?;
-
-	let pending = validate_and_encode_input_rows(
-		services,
-		txn,
-		&target_data,
-		&shape,
-		&context,
-		symbols,
-		&mut input_node,
-		&fragments,
+	let input_node = compile_queue_input(*input, txn, &context)?;
+	let input = DmlInput::new(input_node, (*context).clone());
+	let write = QueueInsertWrite {
+		namespace,
+		queue,
+		shape,
+		context,
+		fragments,
 		has_deduplication,
 		has_not_before,
-	)?;
+		returning,
+		caller,
+	};
+	Ok((input, write))
+}
 
-	if pending.is_empty() {
-		return insert_queue_result(&target_data, 0, 0);
+impl QueueInsertWrite {
+	pub(crate) fn write(
+		self,
+		services: &Arc<Services>,
+		txn: &mut Transaction<'_>,
+		symbols: &mut SymbolTable,
+		layout: &RowLayout,
+		rows: &[Row],
+	) -> Result<Variable, ValueError> {
+		let target_data = QueueTarget {
+			namespace: &self.namespace,
+			queue: &self.queue,
+		};
+		let pending = validate_and_encode_input_rows(
+			services,
+			txn,
+			&target_data,
+			&self.shape,
+			&self.context,
+			symbols,
+			layout,
+			rows,
+			&self.fragments,
+			self.has_deduplication,
+			self.has_not_before,
+		)?;
+
+		if pending.is_empty() {
+			return insert_queue_result(&target_data, 0, 0);
+		}
+
+		let now = services.runtime_context.clock.now();
+		let outcomes = resolve_duplicates(txn, &self.queue, &pending, now)?;
+		let fresh = count_fresh(&outcomes);
+		let duplicates = count_duplicates(&outcomes, fresh);
+		let row_numbers = reserve_row_numbers(services, txn, self.queue.id, fresh)?;
+		let writer = QueueWriter {
+			queue: &self.queue,
+			pending: &pending,
+			now,
+		};
+		let writes = writer.build_writes(outcomes, row_numbers);
+
+		txn.set(writes.records)?;
+		txn.insert_queue(&self.queue, &writes.rows)?;
+
+		let Some(returning_exprs) = &self.returning else {
+			return insert_queue_result(&target_data, fresh, duplicates);
+		};
+		project_returning(
+			services,
+			txn,
+			symbols,
+			&self.queue,
+			&self.shape,
+			returning_exprs,
+			&writes.returned,
+			self.caller,
+		)
 	}
-
-	let now = services.runtime_context.clock.now();
-	let outcomes = resolve_duplicates(txn, &queue, &pending, now)?;
-	let fresh = count_fresh(&outcomes);
-	let duplicates = count_duplicates(&outcomes, fresh);
-	let row_numbers = reserve_row_numbers(services, txn, queue.id, fresh)?;
-	let writer = QueueWriter {
-		queue: &queue,
-		pending: &pending,
-		now,
-	};
-	let writes = writer.build_writes(outcomes, row_numbers);
-
-	txn.set(writes.records)?;
-	txn.insert_queue(&queue, &writes.rows)?;
-
-	let Some(returning_exprs) = &returning else {
-		return insert_queue_result(&target_data, fresh, duplicates);
-	};
-	project_returning(services, txn, symbols, &queue, &shape, returning_exprs, &writes.returned, caller)
 }
 
 fn compile_queue_input(
