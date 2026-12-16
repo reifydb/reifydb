@@ -17,7 +17,7 @@ use crate::{
 		Test,
 		executor::{
 			Executor,
-			units::{Emitted, UnitCursor, error_result, unexecuted_result},
+			units::{UnitCursor, error_result, unexecuted_result},
 		},
 	},
 };
@@ -87,7 +87,7 @@ impl Executor {
 			rql,
 			params.clone(),
 		) {
-			return Emitted::forwarded(frames).into_result(ExecutionMetrics::default());
+			return super::forwarded_result(frames);
 		}
 		error_result(err, ExecutionMetrics::default())
 	}
