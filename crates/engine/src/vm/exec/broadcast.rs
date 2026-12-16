@@ -14,7 +14,7 @@ use reifydb_value::{
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn pop_operand(&mut self) -> Result<(Value, FieldType), ValueError> {
 		match self.stack.pop()? {
 			Variable::Scalar {
@@ -51,10 +51,10 @@ impl<'a> Vm<'a> {
 		statement: &StatementContext,
 	) -> Result<(), ValueError> {
 		let ctx = EvalContext {
-			params: self.params,
+			params: Self::visible_params(&self.params, self.params_hidden),
 			symbols: &self.symbols,
-			routines: self.routines,
-			runtime_context: self.runtime_context,
+			routines: &self.services.routines,
+			runtime_context: &self.services.runtime_context,
 			statement,
 			identity: self.identity,
 			target: None,

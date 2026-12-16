@@ -26,7 +26,7 @@ use crate::vm::{
 	},
 };
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_query(
 		&mut self,
 		services: &Arc<Services>,

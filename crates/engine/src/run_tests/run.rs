@@ -77,15 +77,15 @@ impl TestCases<'_> {
 	}
 }
 
-struct TestRun<'a, 'v> {
-	vm: &'a mut Vm<'v>,
+struct TestRun<'a> {
+	vm: &'a mut Vm,
 	services: &'a Arc<Services>,
 	admin: &'a mut AdminTransaction,
 	captured: Captured,
 	rows: Vec<Vec<Value>>,
 }
 
-impl TestRun<'_, '_> {
+impl TestRun<'_> {
 	fn run_test(&mut self, test: &Test) -> Result<(), ValueError> {
 		let namespace = self.namespace_name(test);
 		match &test.cases {

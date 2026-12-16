@@ -12,7 +12,7 @@ use reifydb_value::{
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_between(&mut self, statement: &StatementContext) -> Result<(), ValueError> {
 		let upper = self.pop_operand()?;
 		let lower = self.pop_operand()?;

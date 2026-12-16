@@ -23,7 +23,7 @@ use crate::vm::{
 	vm::Vm,
 };
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn call_callable(
 		&mut self,
 		services: &Arc<Services>,

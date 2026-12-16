@@ -10,7 +10,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::vm::{instruction::result::result_rows, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_for_init(&mut self, variable_name: &Fragment) -> Result<(), ValueError> {
 		let (layout, rows) = match self.stack.pop()? {
 			Variable::Rows {

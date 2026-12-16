@@ -39,7 +39,7 @@ pub(crate) struct CallContext<'a, 'b> {
 	pub tx: &'a mut Transaction<'b>,
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn coerce_return_value(
 		&self,
 		result: Variable,
@@ -241,7 +241,7 @@ fn parameter_variable(value: Value, declared: Option<&TypeConstraint>) -> Variab
 	)
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_call(
 		&mut self,
 		services: &Arc<Services>,

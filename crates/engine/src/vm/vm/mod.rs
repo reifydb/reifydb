@@ -11,9 +11,8 @@ use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 };
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::Instruction;
-use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -27,9 +26,9 @@ use super::{
 	stack::{ControlFlow, Stack},
 };
 
-pub static EMPTY_PARAMS: LazyLock<Params> = LazyLock::new(|| Params::None);
+pub static EMPTY_PARAMS: LazyLock<Arc<Params>> = LazyLock::new(|| Arc::new(Params::None));
 
-pub struct Vm<'a> {
+pub struct Vm {
 	pub(crate) ip: usize,
 	pub(crate) iteration_count: usize,
 	pub(crate) stack: Stack,
@@ -41,17 +40,17 @@ pub struct Vm<'a> {
 
 	pub(crate) ops: BoundOps,
 
-	pub(crate) params: &'a Params,
-	pub(crate) routines: &'a Routines,
-	pub(crate) runtime_context: &'a RuntimeContext,
+	pub(crate) params: Arc<Params>,
+	pub(crate) params_hidden: bool,
+	pub(crate) services: Arc<Services>,
 	pub(crate) identity: IdentityId,
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub fn from_services(
 		symbols: SymbolTable,
-		services: &'a Services,
-		params: &'a Params,
+		services: &Arc<Services>,
+		params: Arc<Params>,
 		identity: IdentityId,
 	) -> Self {
 		Self {
@@ -65,18 +64,30 @@ impl<'a> Vm<'a> {
 			call_result_column: None,
 			ops: BoundOps::new(),
 			params,
-			routines: &services.routines,
-			runtime_context: &services.runtime_context,
+			params_hidden: false,
+			services: Arc::clone(services),
 			identity,
 		}
 	}
 
+	pub(crate) fn visible_params(params: &Arc<Params>, hidden: bool) -> &Arc<Params> {
+		if hidden {
+			&EMPTY_PARAMS
+		} else {
+			params
+		}
+	}
+
+	pub(crate) fn params(&self) -> &Arc<Params> {
+		Self::visible_params(&self.params, self.params_hidden)
+	}
+
 	pub(crate) fn eval_ctx<'s>(&'s self, statement: &'s StatementContext) -> EvalContext<'s> {
 		EvalContext {
-			params: self.params,
+			params: self.params(),
 			symbols: &self.symbols,
-			routines: self.routines,
-			runtime_context: self.runtime_context,
+			routines: &self.services.routines,
+			runtime_context: &self.services.runtime_context,
 			statement,
 			identity: self.identity,
 			target: None,
@@ -91,10 +102,10 @@ impl<'a> Vm<'a> {
 		instructions: &[Instruction],
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
-		let saved = self.params;
-		self.params = &EMPTY_PARAMS;
+		let saved = self.params_hidden;
+		self.params_hidden = true;
 		let run_result = self.run(services, tx, instructions, result);
-		self.params = saved;
+		self.params_hidden = saved;
 		run_result
 	}
 

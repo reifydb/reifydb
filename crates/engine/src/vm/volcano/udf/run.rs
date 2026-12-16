@@ -28,7 +28,7 @@ pub(crate) fn run_on_vm(
 	parameter_types: &[FieldType],
 ) -> Result<Value, ValueError> {
 	let symbols = bind_symbols(context, udf, arguments, parameter_types)?;
-	let mut vm = Vm::from_services(symbols, &context.services, &EMPTY_PARAMS, context.identity);
+	let mut vm = Vm::from_services(symbols, &context.services, EMPTY_PARAMS.clone(), context.identity);
 	let mut emitted: Vec<Frame> = Vec::new();
 	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?;
 	let result = collect_call_result(&mut vm, &mut emitted)?;

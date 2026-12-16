@@ -57,7 +57,7 @@ use crate::vm::{
 	vm::Vm,
 };
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn run(
 		&mut self,
 		services: &Arc<Services>,
@@ -65,7 +65,8 @@ impl<'a> Vm<'a> {
 		instructions: &[Instruction],
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
-		let params = self.params;
+		let params = Arc::clone(self.params());
+		let params = params.as_ref();
 		let statement = tx.context().statement;
 		while self.ip < instructions.len() {
 			match &instructions[self.ip] {
@@ -294,7 +295,6 @@ impl<'a> Vm<'a> {
 					self.exec_ddl(services, tx, |s, t| create_migration(s, t, n.clone()))?
 				}
 				Instruction::CreateIdentity(n) => {
-					let params = self.params;
 					self.exec_ddl(services, tx, |s, t| create_identity(s, t, n.clone(), params))?
 				}
 				Instruction::CreateIdentityAttribute(n) => {
@@ -324,7 +324,6 @@ impl<'a> Vm<'a> {
 					self.exec_ddl(services, tx, |s, t| alter_table_sequence(s, t, n.clone()))?
 				}
 				Instruction::AlterIdentity(n) => {
-					let params = self.params;
 					self.exec_ddl(services, tx, |s, t| alter_identity(s, t, n.clone(), params))?
 				}
 				Instruction::AlterPolicy(n) => {

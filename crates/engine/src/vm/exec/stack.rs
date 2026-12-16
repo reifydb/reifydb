@@ -26,7 +26,7 @@ struct EmitSink<'a, 'b> {
 	column: &'a str,
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_make_list(&mut self, count: usize) -> Result<(), ValueError> {
 		let items = self.pop_scalars(count)?;
 		let list = Value::list_literal(items);

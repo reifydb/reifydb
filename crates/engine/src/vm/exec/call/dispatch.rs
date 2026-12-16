@@ -11,7 +11,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, v
 
 use crate::vm::{exec::call::CallContext, services::Services, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	#[inline]
 	pub(crate) fn pop_scalar_args(&mut self, arity: usize) -> Result<Vec<Value>, ValueError> {
 		let mut args = Vec::with_capacity(arity);

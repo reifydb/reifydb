@@ -11,7 +11,7 @@ use reifydb_value::{error::ValueError, params::Params, value::Value};
 
 use crate::vm::{exec::call::CallContext, services::Services, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_eval_scalar(
 		&mut self,
 		services: &Arc<Services>,

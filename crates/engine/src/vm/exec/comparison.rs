@@ -10,7 +10,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_cmp_eq(&mut self, statement: &StatementContext) -> Result<(), ValueError> {
 		self.exec_binary_op(VmOp::CmpEq, statement)
 	}

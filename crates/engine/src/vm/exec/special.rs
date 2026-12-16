@@ -32,7 +32,7 @@ use crate::{
 	},
 };
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_dispatch(
 		&mut self,
 		services: &Arc<Services>,

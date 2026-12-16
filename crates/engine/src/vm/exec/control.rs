@@ -24,7 +24,7 @@ fn value_is_truthy(value: &Value) -> bool {
 	}
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_jump(&mut self, addr: usize) -> Result<(), ValueError> {
 		self.iteration_count += 1;
 		if self.iteration_count > Iterations::MAX.iterations() {

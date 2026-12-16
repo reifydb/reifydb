@@ -27,7 +27,7 @@ pub(crate) fn ddl_requires_admin_txn() -> ValueError {
 	ValueError(Box::new(admin_session_required("DDL operations require an admin transaction")))
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_ddl<F>(
 		&mut self,
 		services: &Arc<Services>,

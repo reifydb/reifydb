@@ -25,7 +25,7 @@ use crate::{
 	},
 };
 
-impl<'a> Vm<'a> {
+impl Vm {
 	#[inline]
 	pub(crate) fn call_procedure_routine(
 		&mut self,

@@ -20,7 +20,7 @@ fn reject_query_txn(tx: &Transaction<'_>) -> Result<(), ValueError> {
 	Ok(())
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_dml_with_params<F>(
 		&mut self,
 		services: &Arc<Services>,

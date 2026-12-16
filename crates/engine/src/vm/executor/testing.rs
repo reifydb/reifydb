@@ -147,6 +147,7 @@ impl Executor {
 		let mut saw_output = false;
 		let mut symbols = symbols;
 		let mut metrics = Vec::new();
+		let params = Arc::new(params.clone());
 		loop {
 			let start_incr = self.0.runtime_context.clock.instant();
 			let next = match self.compiler.compile_next_with_policy(
@@ -169,7 +170,7 @@ impl Executor {
 				time: self.0.runtime_context.clock.now(),
 			};
 			tx.set_context(tx.context().with_statement(statement));
-			let mut vm = Vm::from_services(symbols, &self.0, params, tx.identity());
+			let mut vm = Vm::from_services(symbols, &self.0, Arc::clone(&params), tx.identity());
 			let start_execute = self.0.runtime_context.clock.instant();
 			let run_result = vm.run(&self.0, &mut tx, &compiled.instructions, &mut result);
 			let execute_duration = Duration::from_std(start_execute.elapsed());

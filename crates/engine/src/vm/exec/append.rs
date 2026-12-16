@@ -27,7 +27,7 @@ use crate::vm::{exec::bound::VmOp, vm::Vm};
 
 type RowSet = (Arc<RowLayout>, Arc<Vec<Row>>);
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_append(
 		&mut self,
 		target: &Fragment,

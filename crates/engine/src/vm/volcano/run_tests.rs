@@ -27,8 +27,12 @@ pub(crate) struct RunTestsQueryNode {
 impl RunTestsQueryNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::run_tests::compile")]
 	pub fn new(node: RunTestsNode, context: &QueryContext, rx: &mut Transaction<'_>) -> Result<Self, ValueError> {
-		let mut vm =
-			Vm::from_services(context.symbols.clone(), &context.services, &EMPTY_PARAMS, context.identity);
+		let mut vm = Vm::from_services(
+			context.symbols.clone(),
+			&context.services,
+			EMPTY_PARAMS.clone(),
+			context.identity,
+		);
 		let Variable::Rows {
 			layout,
 			rows,

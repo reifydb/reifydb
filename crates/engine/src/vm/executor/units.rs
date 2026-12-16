@@ -91,7 +91,7 @@ pub(crate) fn execute_compiled_units(
 	let runner = UnitRunner {
 		services,
 		tx,
-		params,
+		params: Arc::new(params.clone()),
 	};
 	let symbols = run_units(&mut units, runner, symbols)?;
 	let finished = units.finish(symbols);
@@ -101,7 +101,7 @@ pub(crate) fn execute_compiled_units(
 struct UnitRunner<'a, 'b> {
 	services: &'a Arc<Services>,
 	tx: &'a mut Transaction<'b>,
-	params: &'a Params,
+	params: Arc<Params>,
 }
 
 impl UnitRunner<'_, '_> {
@@ -117,7 +117,7 @@ impl UnitRunner<'_, '_> {
 			time: clock.now(),
 		};
 		self.tx.set_context(self.tx.context().with_statement(statement));
-		let mut vm = Vm::from_services(symbols, self.services, self.params, self.tx.identity());
+		let mut vm = Vm::from_services(symbols, self.services, Arc::clone(&self.params), self.tx.identity());
 		let start = clock.instant();
 		let run_result = vm.run(self.services, self.tx, &compiled.instructions, result);
 		let execute_duration = Duration::from_std(start.elapsed());

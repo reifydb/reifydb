@@ -6,7 +6,7 @@ use reifydb_value::error::ValueError;
 
 use crate::vm::{exec::bound::VmOp, vm::Vm};
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_add(&mut self, statement: &StatementContext) -> Result<(), ValueError> {
 		self.exec_binary_op(VmOp::Add, statement)
 	}

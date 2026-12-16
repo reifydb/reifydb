@@ -23,7 +23,7 @@ struct Record<'a> {
 	row: Option<&'a Row>,
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn exec_load_var(&mut self, fragment: &Fragment) -> Result<(), ValueError> {
 		let name = strip_dollar_prefix(fragment.text());
 		match self.symbols.get(name) {

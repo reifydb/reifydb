@@ -40,7 +40,7 @@ struct LocalCall<'a> {
 	name: &'a Fragment,
 }
 
-impl<'a> Vm<'a> {
+impl Vm {
 	pub(crate) fn call_local_procedure(
 		&mut self,
 		ctx: CallContext<'_, '_>,
@@ -215,12 +215,12 @@ impl<'a> Vm<'a> {
 		args: Vec<Value>,
 		name: &Fragment,
 	) -> Result<Vec<Value>, ValueError> {
-		let (Params::Named(_), [], [_, ..]) = (self.params, args.as_slice(), params) else {
+		let (Params::Named(_), [], [_, ..]) = (self.params().as_ref(), args.as_slice(), params) else {
 			return Ok(args);
 		};
 		let named: Vec<Value> = params
 			.iter()
-			.filter_map(|param| self.params.get_named(strip_dollar_prefix(&param.name)).cloned())
+			.filter_map(|param| self.params().get_named(strip_dollar_prefix(&param.name)).cloned())
 			.collect();
 		if named.len() != params.len() {
 			return Err(TypeError::Function {
