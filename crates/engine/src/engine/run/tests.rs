@@ -18,7 +18,7 @@ use reifydb_transaction::{
 use reifydb_value::params::Params;
 
 use super::{QueryRun, RunTransaction, Step};
-use crate::vm::{executor::Executor, volcano::query::pending::pause_every};
+use crate::vm::{executor::Executor, volcano::query::tests::pending::pause_every};
 
 const SETUP: &str = "CREATE NAMESPACE ns; \
 	 CREATE TABLE ns::src { n: int32 }; \

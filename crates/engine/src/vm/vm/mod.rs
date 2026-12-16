@@ -5,9 +5,6 @@ pub(crate) mod frame;
 pub(crate) mod run;
 pub(crate) mod suspend;
 
-#[cfg(test)]
-mod tests;
-
 use std::sync::{Arc, LazyLock};
 
 use reifydb_core::internal_error;
@@ -112,3 +109,6 @@ impl Vm {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

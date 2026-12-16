@@ -21,7 +21,7 @@ use reifydb_value::{
 };
 
 #[cfg(test)]
-use crate::vm::volcano::query::pending::pausing;
+use crate::vm::volcano::query::tests::pending::pausing;
 use crate::vm::{
 	services::Services,
 	vm::{

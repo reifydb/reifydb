@@ -7,7 +7,7 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use super::{Next, QueryContext, QueryNode, WaitId};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
 
 thread_local! {
 	static EVERY: Cell<Option<usize>> = const { Cell::new(None) };

@@ -18,7 +18,7 @@ use crate::vm::{
 	vm::Vm,
 };
 
-pub(crate) const MAX_CALL_DEPTH: usize = 1024;
+pub(crate) const CALL_DEPTH_MAX: usize = 1024;
 
 pub(crate) struct CallFrame {
 	pub(crate) body: Arc<[Instruction]>,
@@ -55,8 +55,8 @@ pub(crate) enum Resume {
 
 impl Vm {
 	pub(crate) fn check_call_depth(&self) -> Result<(), ValueError> {
-		if self.frames.len() >= MAX_CALL_DEPTH {
-			return Err(internal_error!("Max call depth ({}) exceeded", MAX_CALL_DEPTH));
+		if self.frames.len() >= CALL_DEPTH_MAX {
+			return Err(internal_error!("Max call depth ({}) exceeded", CALL_DEPTH_MAX));
 		}
 		Ok(())
 	}

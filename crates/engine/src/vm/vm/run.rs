@@ -10,52 +10,6 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::vm::{
-	exec::dml::DmlWrite,
-	instruction::{
-		ddl::{
-			alter::{
-				authentication_method::alter_authentication_method, identity::alter_identity,
-				policy::alter_policy, remote_namespace::alter_remote_namespace,
-				sequence::alter_table_sequence, table::execute_alter_table,
-			},
-			create::{
-				authentication::create_authentication,
-				authentication_method::create_authentication_method, binding::create_binding,
-				deferred::create_deferred_view, dictionary::create_dictionary,
-				durable_subscription::create_durable_subscription, event::create_event,
-				identity::create_identity, identity_attribute::create_identity_attribute,
-				migration::create_migration, namespace::create_namespace, policy::create_policy,
-				primary_key::create_primary_key, procedure::create_procedure,
-				property::create_column_property, queue::create_queue,
-				relationship::create_relationship, remote_namespace::create_remote_namespace,
-				ringbuffer::create_ringbuffer, role::create_role, series::create_series,
-				sink::create_sink, source::create_source, sumtype::create_sumtype, table::create_table,
-				test::create_test, transactional::create_transactional_view,
-				windowed_view_group::create_deferred_windowed_view_group,
-			},
-			drop::{
-				authentication::drop_authentication, authentication_method::drop_authentication_method,
-				binding::drop_binding, dictionary::drop_dictionary,
-				durable_subscription::drop_durable_subscription, handler::drop_handler,
-				identity::drop_identity, identity_attribute::drop_identity_attribute,
-				namespace::drop_namespace, policy::drop_policy, procedure::drop_procedure,
-				queue::drop_queue, relationship::drop_relationship, ringbuffer::drop_ringbuffer,
-				role::drop_role, series::drop_series, sink::drop_sink, source::drop_source,
-				sumtype::drop_sumtype, table::drop_table, test::drop_test, view::drop_view,
-				windowed_view_group::drop_windowed_view_group,
-			},
-			grant::grant,
-			revoke::revoke,
-		},
-		dml::{
-			dictionary_insert::prepare_insert_dictionary, queue_insert::prepare_insert_queue,
-			ringbuffer_delete::prepare_delete_ringbuffer, ringbuffer_insert::prepare_insert_ringbuffer,
-			ringbuffer_update::prepare_update_ringbuffer, series_delete::prepare_delete_series,
-			series_insert::prepare_insert_series, series_update::prepare_update_series,
-			table_delete::prepare_delete_table, table_insert::prepare_insert_table,
-			table_update::prepare_update_table,
-		},
-	},
 	services::Services,
 	vm::{
 		Vm,
@@ -384,283 +338,79 @@ impl Vm {
 					}
 				}
 
-				Instruction::CreateNamespace(n) => {
-					self.exec_ddl(services, tx, |s, t| create_namespace(s, t, n.clone()))?
-				}
-				Instruction::CreateRemoteNamespace(n) => {
-					self.exec_ddl(services, tx, |s, t| create_remote_namespace(s, t, n.clone()))?
-				}
-				Instruction::CreateTable(n) => {
-					self.exec_ddl(services, tx, |s, t| create_table(s, t, n.clone()))?
-				}
-				Instruction::CreateRingBuffer(n) => {
-					self.exec_ddl(services, tx, |s, t| create_ringbuffer(s, t, n.clone()))?
-				}
-				Instruction::CreateQueue(n) => {
-					self.exec_ddl(services, tx, |s, t| create_queue(s, t, n.clone()))?
-				}
-				Instruction::CreateDeferredView(n) => {
-					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
-						create_deferred_view(s, t, sym, n.clone())
-					})?
-				}
-				Instruction::CreateDeferredWindowedViewGroup(n) => {
-					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
-						create_deferred_windowed_view_group(s, t, sym, n.clone())
-					})?
-				}
-				Instruction::CreateDurableSubscription(n) => {
-					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
-						create_durable_subscription(s, t, sym, n.clone())
-					})?
-				}
-				Instruction::CreateTransactionalView(n) => {
-					self.exec_ddl_with_symbols(services, tx, |s, t, sym| {
-						create_transactional_view(s, t, sym, n.clone())
-					})?
-				}
-				Instruction::CreateDictionary(n) => {
-					self.exec_ddl(services, tx, |s, t| create_dictionary(s, t, n.clone()))?
-				}
-				Instruction::CreateSumType(n) => {
-					self.exec_ddl(services, tx, |s, t| create_sumtype(s, t, n.clone()))?
-				}
-				Instruction::CreatePrimaryKey(n) => {
-					self.exec_ddl(services, tx, |s, t| create_primary_key(s, t, n.clone()))?
-				}
-				Instruction::CreateColumnProperty(n) => {
-					self.exec_ddl(services, tx, |s, t| create_column_property(s, t, n.clone()))?
-				}
-				Instruction::CreateProcedure(n) => {
-					self.exec_ddl(services, tx, |s, t| create_procedure(s, t, n.clone()))?
-				}
-				Instruction::CreateSeries(n) => {
-					self.exec_ddl(services, tx, |s, t| create_series(s, t, n.clone()))?
-				}
-				Instruction::CreateEvent(n) => {
-					self.exec_ddl(services, tx, |s, t| create_event(s, t, n.clone()))?
-				}
-				Instruction::CreateSource(n) => {
-					self.exec_ddl(services, tx, |s, t| create_source(s, t, n.clone()))?
-				}
-				Instruction::CreateSink(n) => {
-					self.exec_ddl(services, tx, |s, t| create_sink(s, t, n.clone()))?
-				}
-				Instruction::CreateBinding(n) => {
-					self.exec_ddl(services, tx, |s, t| create_binding(s, t, n.clone()))?
-				}
-				Instruction::CreateRelationship(n) => {
-					self.exec_ddl(services, tx, |s, t| create_relationship(s, t, n.clone()))?
-				}
-				Instruction::CreateTest(n) => {
-					self.exec_ddl(services, tx, |s, t| create_test(s, t, n.clone()))?
-				}
-				Instruction::CreateMigration(n) => {
-					self.exec_ddl(services, tx, |s, t| create_migration(s, t, n.clone()))?
-				}
-				Instruction::CreateIdentity(n) => {
-					self.exec_ddl(services, tx, |s, t| create_identity(s, t, n.clone(), params))?
-				}
-				Instruction::CreateIdentityAttribute(n) => {
-					self.exec_ddl(services, tx, |s, t| create_identity_attribute(s, t, n.clone()))?
-				}
-				Instruction::CreateRole(n) => {
-					self.exec_ddl(services, tx, |s, t| create_role(s, t, n.clone()))?
-				}
-				Instruction::CreatePolicy(n) => {
-					self.exec_ddl(services, tx, |s, t| create_policy(s, t, n.clone()))?
-				}
-				Instruction::CreateAuthentication(n) => {
-					self.exec_ddl(services, tx, |s, t| create_authentication(s, t, n.clone()))?
-				}
-				Instruction::Grant(n) => self.exec_ddl(services, tx, |s, t| grant(s, t, n.clone()))?,
-				Instruction::Revoke(n) => {
-					self.exec_ddl(services, tx, |s, t| revoke(s, t, n.clone()))?
-				}
+				instruction @ (Instruction::CreateNamespace(_)
+				| Instruction::CreateRemoteNamespace(_)
+				| Instruction::CreateTable(_)
+				| Instruction::CreateRingBuffer(_)
+				| Instruction::CreateQueue(_)
+				| Instruction::CreateDeferredView(_)
+				| Instruction::CreateDeferredWindowedViewGroup(_)
+				| Instruction::CreateDurableSubscription(_)
+				| Instruction::CreateTransactionalView(_)
+				| Instruction::CreateDictionary(_)
+				| Instruction::CreateSumType(_)
+				| Instruction::CreatePrimaryKey(_)
+				| Instruction::CreateColumnProperty(_)
+				| Instruction::CreateProcedure(_)
+				| Instruction::CreateSeries(_)
+				| Instruction::CreateEvent(_)
+				| Instruction::CreateSource(_)
+				| Instruction::CreateSink(_)
+				| Instruction::CreateBinding(_)
+				| Instruction::CreateRelationship(_)
+				| Instruction::CreateTest(_)
+				| Instruction::CreateMigration(_)
+				| Instruction::CreateIdentity(_)
+				| Instruction::CreateIdentityAttribute(_)
+				| Instruction::CreateRole(_)
+				| Instruction::CreatePolicy(_)
+				| Instruction::CreateAuthentication(_)
+				| Instruction::Grant(_)
+				| Instruction::Revoke(_)
+				| Instruction::AlterTable(_)
+				| Instruction::AlterRemoteNamespace(_)
+				| Instruction::AlterSequence(_)
+				| Instruction::AlterIdentity(_)
+				| Instruction::AlterPolicy(_)
+				| Instruction::DropNamespace(_)
+				| Instruction::DropTable(_)
+				| Instruction::DropView(_)
+				| Instruction::DropRingBuffer(_)
+				| Instruction::DropQueue(_)
+				| Instruction::DropSeries(_)
+				| Instruction::DropDictionary(_)
+				| Instruction::DropSumType(_)
+				| Instruction::DropSource(_)
+				| Instruction::DropSink(_)
+				| Instruction::DropWindowedViewGroup(_)
+				| Instruction::DropDurableSubscription(_)
+				| Instruction::DropProcedure(_)
+				| Instruction::DropHandler(_)
+				| Instruction::DropTest(_)
+				| Instruction::DropBinding(_)
+				| Instruction::DropRelationship(_)
+				| Instruction::DropIdentity(_)
+				| Instruction::DropIdentityAttribute(_)
+				| Instruction::DropRole(_)
+				| Instruction::DropPolicy(_)
+				| Instruction::DropAuthentication(_)
+				| Instruction::CreateAuthenticationMethod(_)
+				| Instruction::AlterAuthenticationMethod(_)
+				| Instruction::DropAuthenticationMethod(_)) => self.exec_ddl_instruction(services, tx, instruction, params)?,
 
-				Instruction::AlterTable(n) => {
-					self.exec_ddl(services, tx, |s, t| execute_alter_table(s, t, n.clone()))?
-				}
-				Instruction::AlterRemoteNamespace(n) => {
-					self.exec_ddl(services, tx, |s, t| alter_remote_namespace(s, t, n.clone()))?
-				}
-				Instruction::AlterSequence(n) => {
-					self.exec_ddl(services, tx, |s, t| alter_table_sequence(s, t, n.clone()))?
-				}
-				Instruction::AlterIdentity(n) => {
-					self.exec_ddl(services, tx, |s, t| alter_identity(s, t, n.clone(), params))?
-				}
-				Instruction::AlterPolicy(n) => {
-					self.exec_ddl(services, tx, |s, t| alter_policy(s, t, n.clone()))?
-				}
-
-				Instruction::DropNamespace(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_namespace(s, t, n.clone()))?
-				}
-				Instruction::DropTable(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_table(s, t, n.clone()))?
-				}
-				Instruction::DropView(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_view(s, t, n.clone()))?
-				}
-				Instruction::DropRingBuffer(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_ringbuffer(s, t, n.clone()))?
-				}
-				Instruction::DropQueue(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_queue(s, t, n.clone()))?
-				}
-				Instruction::DropSeries(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_series(s, t, n.clone()))?
-				}
-				Instruction::DropDictionary(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_dictionary(s, t, n.clone()))?
-				}
-				Instruction::DropSumType(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_sumtype(s, t, n.clone()))?
-				}
-				Instruction::DropSource(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_source(s, t, n.clone()))?
-				}
-				Instruction::DropSink(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_sink(s, t, n.clone()))?
-				}
-				Instruction::DropWindowedViewGroup(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_windowed_view_group(s, t, n.clone()))?
-				}
-				Instruction::DropDurableSubscription(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_durable_subscription(s, t, n.clone()))?
-				}
-				Instruction::DropProcedure(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_procedure(s, t, n.clone()))?
-				}
-				Instruction::DropHandler(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_handler(s, t, n.clone()))?
-				}
-				Instruction::DropTest(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_test(s, t, n.clone()))?
-				}
-				Instruction::DropBinding(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_binding(s, t, n.clone()))?
-				}
-				Instruction::DropRelationship(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_relationship(s, t, n.clone()))?
-				}
-				Instruction::DropIdentity(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_identity(s, t, n.clone()))?
-				}
-				Instruction::DropIdentityAttribute(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_identity_attribute(s, t, n.clone()))?
-				}
-				Instruction::DropRole(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_role(s, t, n.clone()))?
-				}
-				Instruction::DropPolicy(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_policy(s, t, n.clone()))?
-				}
-				Instruction::DropAuthentication(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_authentication(s, t, n.clone()))?
-				}
-				Instruction::CreateAuthenticationMethod(n) => self
-					.exec_ddl(services, tx, |s, t| create_authentication_method(s, t, n.clone()))?,
-				Instruction::AlterAuthenticationMethod(n) => self
-					.exec_ddl(services, tx, |s, t| alter_authentication_method(s, t, n.clone()))?,
-				Instruction::DropAuthenticationMethod(n) => {
-					self.exec_ddl(services, tx, |s, t| drop_authentication_method(s, t, n.clone()))?
-				}
-
-				Instruction::Delete(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_delete_table(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::TableDelete(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::DeleteRingBuffer(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_delete_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| {
-								(input, DmlWrite::RingBufferDelete(write))
-							})
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::DeleteSeries(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_delete_series(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::SeriesDelete(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::Update(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_update_table(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::TableUpdate(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::UpdateRingBuffer(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_update_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| {
-								(input, DmlWrite::RingBufferUpdate(write))
-							})
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::UpdateSeries(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_update_series(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::SeriesUpdate(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::InsertTable(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_insert_table(s, t, n.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::TableInsert(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::InsertDictionary(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_insert_dictionary(s, t, n.clone(), sym, caller).map(
-							|(input, write)| (input, DmlWrite::DictionaryInsert(write)),
-						)
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::InsertQueue(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_insert_queue(s, t, n.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::QueueInsert(write)))
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::InsertRingBuffer(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_insert_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| {
-								(input, DmlWrite::RingBufferInsert(write))
-							})
-					})?;
-					self.suspended = Some(work);
-					continue;
-				}
-				Instruction::InsertSeries(n) => {
-					let work = self.exec_dml(services, tx, |s, t, sym, caller| {
-						prepare_insert_series(s, t, n.clone(), params.clone(), sym, caller)
-							.map(|(input, write)| (input, DmlWrite::SeriesInsert(write)))
-					})?;
-					self.suspended = Some(work);
+				instruction @ (Instruction::Delete(_)
+				| Instruction::DeleteRingBuffer(_)
+				| Instruction::DeleteSeries(_)
+				| Instruction::Update(_)
+				| Instruction::UpdateRingBuffer(_)
+				| Instruction::UpdateSeries(_)
+				| Instruction::InsertTable(_)
+				| Instruction::InsertDictionary(_)
+				| Instruction::InsertQueue(_)
+				| Instruction::InsertRingBuffer(_)
+				| Instruction::InsertSeries(_)) => {
+					self.suspended =
+						Some(self.exec_dml_instruction(services, tx, instruction, params)?);
 					continue;
 				}
 

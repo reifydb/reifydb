@@ -6,18 +6,26 @@ use std::sync::Arc;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
 use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 
 use crate::{
 	flow_sync::{load_flow_diff_need, sync_transactional_views},
 	vm::{
 		instruction::dml::{
-			dictionary_insert::DictionaryInsertWrite, input::DmlInput, queue_insert::QueueInsertWrite,
-			ringbuffer_delete::RingBufferDeleteWrite, ringbuffer_insert::RingBufferInsertWrite,
-			ringbuffer_update::RingBufferUpdateWrite, series_delete::SeriesDeleteWrite,
-			series_insert::SeriesInsertWrite, series_update::SeriesUpdateWrite,
-			table_delete::TableDeleteWrite, table_insert::TableInsertWrite, table_update::TableUpdateWrite,
+			dictionary_insert::{DictionaryInsertWrite, prepare_insert_dictionary},
+			input::DmlInput,
+			queue_insert::{QueueInsertWrite, prepare_insert_queue},
+			ringbuffer_delete::{RingBufferDeleteWrite, prepare_delete_ringbuffer},
+			ringbuffer_insert::{RingBufferInsertWrite, prepare_insert_ringbuffer},
+			ringbuffer_update::{RingBufferUpdateWrite, prepare_update_ringbuffer},
+			series_delete::{SeriesDeleteWrite, prepare_delete_series},
+			series_insert::{SeriesInsertWrite, prepare_insert_series},
+			series_update::{SeriesUpdateWrite, prepare_update_series},
+			table_delete::{TableDeleteWrite, prepare_delete_table},
+			table_insert::{TableInsertWrite, prepare_insert_table},
+			table_update::{TableUpdateWrite, prepare_update_table},
 		},
 		services::Services,
 		vm::{Vm, suspend::Suspended},
@@ -108,5 +116,61 @@ impl Vm {
 		sync_transactional_views(services, txn)?;
 		self.stack.push(result);
 		Ok(())
+	}
+
+	pub(crate) fn exec_dml_instruction(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		instruction: &Instruction,
+		params: &Params,
+	) -> Result<Suspended, ValueError> {
+		match instruction {
+			Instruction::Delete(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_delete_table(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::TableDelete(write)))
+			}),
+			Instruction::DeleteRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_delete_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::RingBufferDelete(write)))
+			}),
+			Instruction::DeleteSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_delete_series(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::SeriesDelete(write)))
+			}),
+			Instruction::Update(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_update_table(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::TableUpdate(write)))
+			}),
+			Instruction::UpdateRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_update_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::RingBufferUpdate(write)))
+			}),
+			Instruction::UpdateSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_update_series(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::SeriesUpdate(write)))
+			}),
+			Instruction::InsertTable(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_insert_table(s, t, n.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::TableInsert(write)))
+			}),
+			Instruction::InsertDictionary(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_insert_dictionary(s, t, n.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::DictionaryInsert(write)))
+			}),
+			Instruction::InsertQueue(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_insert_queue(s, t, n.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::QueueInsert(write)))
+			}),
+			Instruction::InsertRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_insert_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::RingBufferInsert(write)))
+			}),
+			Instruction::InsertSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
+				prepare_insert_series(s, t, n.clone(), params.clone(), sym, caller)
+					.map(|(input, write)| (input, DmlWrite::SeriesInsert(write)))
+			}),
+			_ => Err(internal_error!("Instruction is not a DML instruction")),
+		}
 	}
 }

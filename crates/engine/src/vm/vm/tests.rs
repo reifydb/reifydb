@@ -19,7 +19,7 @@ use reifydb_value::{
 use crate::vm::{
 	services::Services,
 	vm::{Vm, frame::CallKind, suspend::Outcome},
-	volcano::query::pending::{pause_every, pauses},
+	volcano::query::tests::pending::{pause_every, pauses},
 };
 
 fn column(frames: &[Frame], name: &str) -> Value {

@@ -19,7 +19,7 @@ use vortex_buffer::ByteBuffer;
 use vortex_session::VortexSession;
 
 #[cfg(test)]
-use crate::vm::volcano::query::pending::read_pause;
+use crate::vm::volcano::query::tests::pending::read_pause;
 use crate::vm::volcano::{query::WaitId, scan::column_decode::BlockDecoder};
 
 pub(crate) enum Window {
@@ -104,7 +104,10 @@ impl BlockStream {
 			},
 		};
 		while let Some(chunk) = in_flight.planned.pop_front() {
-			if let Some(wait) = pause() {
+			let paused: Option<WaitId> = None;
+			#[cfg(test)]
+			let paused = paused.or_else(read_pause);
+			if let Some(wait) = paused {
 				in_flight.planned.push_front(chunk);
 				self.in_flight = Some(in_flight);
 				return Ok(Window::Pending(wait));
@@ -129,14 +132,4 @@ impl BlockStream {
 		let mut reader = BlockReader::new(Arc::new(data), window.len(), self.session.clone());
 		reader.next().unwrap_or_else(|| Ok(Vec::new()))
 	}
-}
-
-#[cfg(test)]
-fn pause() -> Option<WaitId> {
-	read_pause()
-}
-
-#[cfg(not(test))]
-fn pause() -> Option<WaitId> {
-	None
 }

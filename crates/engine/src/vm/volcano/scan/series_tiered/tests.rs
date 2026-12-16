@@ -48,9 +48,8 @@ use crate::{
 		services::EngineConfig,
 		volcano::{
 			query::{
-				Next, QueryContext, QueryNode,
-				pending::{pause_reads, pauses},
-				query_budget,
+				Next, QueryContext, QueryNode, query_budget,
+				tests::pending::{pause_reads, pauses},
 			},
 			scan::{column_encode::compress_columns, series::SeriesScanNode},
 		},

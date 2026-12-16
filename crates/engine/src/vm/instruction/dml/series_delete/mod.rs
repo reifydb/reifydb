@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod metadata;
+
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
@@ -20,7 +22,7 @@ use reifydb_core::{
 			namespace::Namespace,
 			object::ObjectId,
 			policy::{DataOp, PolicyTargetType},
-			series::{Series, SeriesPartitionMetadata},
+			series::Series,
 			storage::StorageId,
 		},
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries, object::ResolvedObject},
@@ -29,7 +31,7 @@ use reifydb_core::{
 	key::any::TaggedKey,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress, apply_series_metadata_after_delete};
+use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress};
 use reifydb_rql::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -38,7 +40,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
-	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
+	value::{identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use tracing::instrument;
 
@@ -46,6 +48,7 @@ use super::{
 	context::{SeriesTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
 	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	series_delete::metadata::{delete_series_result, write_deleted_metadata},
 	series_update::keys::series_tag_slot,
 };
 use crate::{
@@ -54,7 +57,6 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::series::{emit_series_remove_change, remove_series_rows},
 	vm::{
-		instruction::result::result_rows,
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -150,31 +152,6 @@ impl SeriesDeleteWrite {
 		let returning_statement = returning_context.statement;
 		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
 	}
-}
-
-fn write_deleted_metadata(
-	services: &Services,
-	transaction: &mut Transaction<'_>,
-	series: &Series,
-	deleted: HashMap<Partition, SeriesDeleteTally>,
-) -> Result<(), ValueError> {
-	let (partitions, tallies): (Vec<Partition>, Vec<SeriesDeleteTally>) = deleted.into_iter().unzip();
-	let found = services.catalog.find_series_metadata(transaction, series.id, &partitions)?;
-	let updates: Vec<_> = partitions
-		.into_iter()
-		.zip(tallies)
-		.zip(found)
-		.filter_map(|((partition, tally), metadata)| {
-			let mut metadata = metadata?;
-			apply_series_metadata_after_delete(&mut metadata, &tally);
-			let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-				apply_series_metadata_after_delete(latest, &tally);
-				Ok(())
-			};
-			Some((partition, metadata, change))
-		})
-		.collect();
-	services.catalog.update_series_metadata_rebased_txn(transaction, series.id, updates)
 }
 
 #[inline]
@@ -508,18 +485,6 @@ fn removed_rows(
 			Ok(lifted_row(shape, *row_number, bytes, CommitVersion(0), true))
 		})
 		.collect()
-}
-
-#[inline]
-fn delete_series_result(target: &SeriesTarget<'_>, deleted: u64) -> Result<Variable, ValueError> {
-	result_rows(
-		&["namespace", "series", "deleted"],
-		vec![vec![
-			Value::Utf8(target.namespace.name().to_string()),
-			Value::Utf8(target.series.name.to_string()),
-			Value::Uint64(deleted),
-		]],
-	)
 }
 
 #[cfg(test)]

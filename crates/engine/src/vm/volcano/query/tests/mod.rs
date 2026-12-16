@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod pending;
+
 #[cfg(reifydb_assertions)]
 use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
 #[cfg(reifydb_assertions)]

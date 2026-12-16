@@ -37,7 +37,7 @@ use crate::{
 	engine::StandardEngine,
 	vm::{
 		services::EngineConfig,
-		volcano::query::pending::{pause_every, pauses},
+		volcano::query::tests::pending::{pause_every, pauses},
 	},
 };
 
