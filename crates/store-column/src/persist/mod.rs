@@ -4,6 +4,7 @@
 use std::{collections::HashMap, ops::Range, path::Path, sync::Arc};
 
 use postcard::{from_bytes, to_stdvec};
+use reifydb_core::value::stats::ValueRange;
 use reifydb_runtime::io::fs::{FsError, Len, Pread, Pwrite};
 use reifydb_value::{
 	error::ValueError,
@@ -27,6 +28,7 @@ use crate::{
 	block::{BlockData, BlockEncodingHeader, ColumnChunks},
 	error::{StoreColumnError, fs, vortex},
 	native::{dtype_of, nullable},
+	stats::build_range,
 };
 
 const MAGIC: &[u8; 4] = b"BORG";
@@ -56,6 +58,7 @@ struct BorgChunk {
 	offset: u64,
 	len: u64,
 	rows: u64,
+	range: Option<ValueRange>,
 }
 
 pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<u8>, ValueError> {
@@ -84,7 +87,8 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 			if let Some(first) = parts.first() {
 				align = align.max(first.alignment().as_usize());
 			}
-			chunks.push((parts, chunk.len()));
+			let range = build_range(chunk, &column.field_type, session)?;
+			chunks.push((parts, chunk.len(), range));
 		}
 		serialized.push((dtype, chunks));
 	}
@@ -92,7 +96,7 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 	let mut columns = Vec::with_capacity(data.columns.len());
 	for (((name, ty, nullable), column), (dtype, chunks)) in data.schema.iter().zip(&data.columns).zip(serialized) {
 		let mut borg_chunks = Vec::with_capacity(chunks.len());
-		for (parts, rows) in chunks {
+		for (parts, rows, range) in chunks {
 			body.resize(align_up(body.len(), align), 0);
 			let offset = body.len();
 			reifydb_assertions! {
@@ -109,6 +113,7 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 				offset: offset as u64,
 				len: (body.len() - offset) as u64,
 				rows: rows as u64,
+				range,
 			});
 		}
 		columns.push(BorgColumn {
@@ -217,6 +222,21 @@ impl<R: Pread + Len> BlockHandle<R> {
 			.columns
 			.first()
 			.map_or(0, |column| column.chunks.iter().map(|chunk| chunk.rows as usize).sum())
+	}
+
+	pub fn find_chunk_stats(&self, column: &str) -> Option<Vec<ChunkStats<'_>>> {
+		let column = self.header.columns.iter().find(|stored| stored.name == column)?;
+		let mut first_row = 0usize;
+		let mut stats = Vec::with_capacity(column.chunks.len());
+		for chunk in &column.chunks {
+			let end = first_row + chunk.rows as usize;
+			stats.push(ChunkStats {
+				rows: first_row..end,
+				range: chunk.range.as_ref(),
+			});
+			first_row = end;
+		}
+		Some(stats)
 	}
 
 	pub fn read(&self, columns: Option<&[&str]>) -> Result<BlockData, ValueError> {
@@ -368,6 +388,12 @@ impl<R: Pread + Len> BlockHandle<R> {
 		}
 		Ok(())
 	}
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChunkStats<'a> {
+	pub rows: Range<usize>,
+	pub range: Option<&'a ValueRange>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

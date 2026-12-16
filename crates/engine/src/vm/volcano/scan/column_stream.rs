@@ -4,7 +4,9 @@
 use std::{collections::VecDeque, ops::Range, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock};
+use reifydb_core::{
+	error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock, value::stats::ColumnBound,
+};
 use reifydb_extension::block_encoding::Lookback;
 use reifydb_runtime::io::fs::File;
 use reifydb_store_column::{
@@ -25,7 +27,10 @@ use crate::vm::volcano::{
 		WaitId,
 		io::{IoRequest, IoSlot},
 	},
-	scan::column_decode::BlockDecoder,
+	scan::{
+		column_decode::BlockDecoder,
+		column_prune::{intersect_rows, push_coalesced},
+	},
 };
 
 type Fetched = Result<Vec<(ChunkRead, ByteBuffer)>, WaitId>;
@@ -56,7 +61,7 @@ pub(crate) struct BlockStream {
 	lookback: Lookback,
 	batch_size: usize,
 	session: VortexSession,
-	remaining: Range<usize>,
+	remaining: VecDeque<Range<usize>>,
 	in_flight: Option<InFlight>,
 }
 
@@ -76,7 +81,7 @@ impl BlockStream {
 			))))
 		})?;
 		let lookback = decoder.lookback(handle.block_encoding())?;
-		let remaining = 0..handle.rows();
+		let remaining = [0..handle.rows()].into_iter().filter(|rows| !rows.is_empty()).collect();
 		Ok(Self {
 			key,
 			handle: Arc::new(handle),
@@ -94,20 +99,59 @@ impl BlockStream {
 		self.decoder.decode_window(self.handle.read_rows(None, 0..0)?, 0..0)?.layout()
 	}
 
+	pub(crate) fn prune(&mut self, bounds: &[ColumnBound], passthrough: &[&str]) {
+		let mut rows: Vec<Range<usize>> = self.remaining.iter().cloned().collect();
+		for bound in bounds.iter().filter(|bound| self.has_stored_values(&bound.column, passthrough)) {
+			let Some(chunks) = self.handle.find_chunk_stats(&bound.column) else {
+				continue;
+			};
+			let mut kept = Vec::with_capacity(chunks.len());
+			for chunk in chunks
+				.into_iter()
+				.filter(|chunk| !chunk.range.is_some_and(|range| bound.excludes(range)))
+			{
+				push_coalesced(&mut kept, chunk.rows);
+			}
+			rows = intersect_rows(&rows, &kept);
+		}
+		self.remaining = rows.into_iter().filter(|rows| !rows.is_empty()).collect();
+	}
+
+	fn has_stored_values(&self, column: &str, passthrough: &[&str]) -> bool {
+		match self.handle.block_encoding() {
+			None => true,
+			Some(encoding) => {
+				passthrough.contains(&column) || !encoding.user.iter().any(|user| user.name == column)
+			}
+		}
+	}
+
 	pub(crate) fn next_front(&mut self) -> Result<Window, ValueError> {
-		let end = (self.remaining.start + self.batch_size).min(self.remaining.end);
-		let window = self.read(self.remaining.start..end)?;
-		if let Window::Rows(_) = window {
-			self.remaining.start = end;
+		let Some(front) = self.remaining.front().cloned() else {
+			return Ok(Window::Done);
+		};
+		let end = (front.start + self.batch_size).min(front.end);
+		let window = self.read(front.start..end)?;
+		if let (Window::Rows(_), Some(front)) = (&window, self.remaining.front_mut()) {
+			front.start = end;
+		}
+		if self.remaining.front().is_some_and(|front| front.is_empty()) {
+			self.remaining.pop_front();
 		}
 		Ok(window)
 	}
 
 	pub(crate) fn next_back(&mut self) -> Result<Window, ValueError> {
-		let start = self.remaining.end.saturating_sub(self.batch_size).max(self.remaining.start);
-		let window = self.read(start..self.remaining.end)?;
-		if let Window::Rows(_) = window {
-			self.remaining.end = start;
+		let Some(back) = self.remaining.back().cloned() else {
+			return Ok(Window::Done);
+		};
+		let start = back.end.saturating_sub(self.batch_size).max(back.start);
+		let window = self.read(start..back.end)?;
+		if let (Window::Rows(_), Some(back)) = (&window, self.remaining.back_mut()) {
+			back.end = start;
+		}
+		if self.remaining.back().is_some_and(|back| back.is_empty()) {
+			self.remaining.pop_back();
 		}
 		Ok(window)
 	}

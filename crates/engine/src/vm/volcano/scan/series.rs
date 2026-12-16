@@ -4,6 +4,8 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
+#[cfg(feature = "column")]
+use reifydb_core::value::stats::ColumnBound;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -112,6 +114,8 @@ pub struct SeriesScanNode {
 	pub(crate) variant_tag: Option<u8>,
 	pub(crate) partition: Option<Partition>,
 	pub(crate) span: Option<PartitionSpan>,
+	#[cfg(feature = "column")]
+	pub(crate) bounds: Vec<ColumnBound>,
 	pub(crate) context: Arc<QueryContext>,
 	stored: StoredRows,
 	ready: VecDeque<(TaggedKey, Row)>,
@@ -144,6 +148,8 @@ impl SeriesScanNode {
 			variant_tag,
 			partition,
 			span: None,
+			#[cfg(feature = "column")]
+			bounds: Vec::new(),
 			context,
 			stored,
 			ready,
@@ -173,6 +179,12 @@ impl SeriesScanNode {
 
 	pub(crate) fn within(mut self, span: PartitionSpan) -> Self {
 		self.span = Some(span);
+		self
+	}
+
+	#[cfg(feature = "column")]
+	pub(crate) fn with_bounds(mut self, bounds: Vec<ColumnBound>) -> Self {
+		self.bounds = bounds;
 		self
 	}
 

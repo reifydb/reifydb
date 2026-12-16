@@ -17,6 +17,7 @@ pub mod native;
 pub mod persist;
 pub mod reader;
 pub mod session;
+pub mod stats;
 pub mod store;
 #[cfg(feature = "testing")]
 pub mod testing;

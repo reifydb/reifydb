@@ -21,6 +21,8 @@ use reifydb_value::{
 };
 
 use super::{Mode, compile_in, extract_source_name_from_query};
+#[cfg(feature = "column")]
+use crate::vm::volcano::scan::column_prune::resolve_column_bounds;
 use crate::vm::volcano::{
 	partition_parameter::{
 		choose_partition, choose_partitions,
@@ -321,6 +323,8 @@ fn compile_series_within(
 	span: PartitionSpan,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
+	#[cfg(feature = "column")]
+	let bounds = resolve_column_bounds(&node.column_bounds, &context.symbols);
 	let scan = SeriesScanNode::new(
 		node.source.clone(),
 		node.key_range_start,
@@ -329,6 +333,8 @@ fn compile_series_within(
 		None,
 		context,
 	)?;
+	#[cfg(feature = "column")]
+	let scan = scan.with_bounds(bounds);
 	Ok(Box::new(TieredSeriesScanNode::new(scan.within(span))))
 }
 

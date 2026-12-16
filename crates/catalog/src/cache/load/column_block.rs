@@ -16,7 +16,7 @@ pub(crate) fn load_column_blocks(rx: &mut Transaction<'_>, catalog: &CatalogCach
 	for entry in stream {
 		let multi = entry?;
 		let version = multi.version;
-		let block = decode_column_block(EncodedCatalogRow::view(&multi.bytes));
+		let block = decode_column_block(EncodedCatalogRow::view(&multi.bytes))?;
 		catalog.set_column_block(block.id, version, Some(block));
 	}
 

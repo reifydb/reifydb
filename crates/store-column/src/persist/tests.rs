@@ -16,9 +16,10 @@ use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	decimal::Decimal,
 	dictionary::{DictionaryEntryId, DictionaryId},
+	ordered_f64::OrderedF64,
 	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
-use vortex_array::ArrayRef;
+use vortex_array::{ArrayRef, IntoArray, arrays::PrimitiveArray};
 
 use super::*;
 use crate::{
@@ -375,4 +376,96 @@ fn a_planned_fetched_and_loaded_range_matches_read_rows_and_the_written_rows() {
 	assert_eq!(block_values(&split), block_values(&handle.read_rows(None, rows.clone()).unwrap()));
 	assert_eq!(block_values(&split)[0], rows.clone().map(|n| Value::Int64(n as i64)).collect::<Vec<_>>());
 	assert_eq!(block_values(&split)[1], rows.map(|n| Value::Utf8(format!("t{n}"))).collect::<Vec<_>>());
+}
+
+fn ranged(min: Value, max: Value) -> ValueRange {
+	ValueRange {
+		min,
+		max,
+	}
+}
+
+fn handle_of(data: &BlockData) -> BlockHandle<impl Pread + Len + use<>> {
+	let session = new_session();
+	let bytes = serialize_block(data, &session).unwrap();
+	let fs = MemoryFs::new();
+	let path = Path::new("/block.borg");
+	fs.create(path, bytes.len() as u64).unwrap().pwrite(0, &bytes).unwrap();
+	BlockHandle::open(fs.open(path).unwrap(), session).unwrap()
+}
+
+#[test]
+fn chunk_stats_round_trip_through_the_header_with_their_row_ranges() {
+	// A range written for the wrong chunk or row span would let the scan skip rows that match.
+	let handle = three_chunk_handle();
+	let stats = handle.find_chunk_stats("a").expect("column a has chunk stats");
+	let rows: Vec<Range<usize>> = stats.iter().map(|chunk| chunk.rows.clone()).collect();
+	assert_eq!(rows, vec![0..4, 4..8, 8..12]);
+	let ranges: Vec<Option<ValueRange>> = stats.iter().map(|chunk| chunk.range.cloned()).collect();
+	assert_eq!(
+		ranges,
+		vec![
+			Some(ranged(Value::Int64(0), Value::Int64(3))),
+			Some(ranged(Value::Int64(4), Value::Int64(7))),
+			Some(ranged(Value::Int64(8), Value::Int64(11))),
+		]
+	);
+	let texts = handle.find_chunk_stats("b").unwrap();
+	assert_eq!(texts[1].range.cloned(), Some(ranged(Value::Utf8("t4".into()), Value::Utf8("t7".into()))));
+	assert!(handle.find_chunk_stats("missing").is_none(), "an unknown column must report no stats");
+}
+
+#[test]
+fn chunk_stats_skip_none_and_leave_all_none_and_unordered_chunks_without_a_range() {
+	// A none inside a range, or a range on an all-none chunk, would compare a bound against none.
+	let mut sparse = chunks(ValueType::Int32, true, optional_of(ValueType::Int32), []);
+	sparse.chunks = vec![
+		written_optional(
+			ValueType::Int32,
+			vec![Value::none_of(ValueType::Int32), Value::Int32(7), Value::Int32(-2)],
+		),
+		written_optional(ValueType::Int32, vec![Value::none_of(ValueType::Int32); 3]),
+	];
+	let mut flags = plain(ValueType::Bool, []);
+	flags.chunks = vec![written(ValueType::Bool, [Value::Bool(true), Value::Bool(false), Value::Bool(true)])];
+	flags.chunks.push(written(ValueType::Bool, [Value::Bool(true), Value::Bool(true), Value::Bool(true)]));
+	let schema =
+		Arc::new(vec![("n".to_string(), ValueType::Int32, true), ("f".to_string(), ValueType::Bool, false)]);
+	let handle = handle_of(&BlockData::new(schema, vec![sparse, flags]));
+	let numbers: Vec<Option<ValueRange>> =
+		handle.find_chunk_stats("n").unwrap().iter().map(|chunk| chunk.range.cloned()).collect();
+	assert_eq!(numbers, vec![Some(ranged(Value::Int32(-2), Value::Int32(7))), None]);
+	assert!(handle.find_chunk_stats("f").unwrap().iter().all(|chunk| chunk.range.is_none()));
+}
+
+#[test]
+fn a_nan_cell_is_left_out_of_the_chunk_range() {
+	// A NaN reads back as none, so a range that counted it would not match what the scan sees.
+	let array = PrimitiveArray::from_iter(vec![1.5f64, f64::NAN, -4.0]).into_array();
+	let column = ColumnChunks::single(ValueType::Float64, false, FieldType::from(ValueType::Float64), array);
+	let handle =
+		handle_of(&BlockData::new(Arc::new(vec![("x".to_string(), ValueType::Float64, false)]), vec![column]));
+	let range = handle.find_chunk_stats("x").unwrap()[0].range.cloned().expect("finite cells give a range");
+	assert_eq!(
+		range,
+		ranged(
+			Value::Float64(OrderedF64::try_from(-4.0).unwrap()),
+			Value::Float64(OrderedF64::try_from(1.5).unwrap())
+		)
+	);
+}
+
+fn optional_of(ty: ValueType) -> FieldType {
+	FieldType {
+		optional: true,
+		..FieldType::from(ty)
+	}
+}
+
+fn written_optional(ty: ValueType, values: Vec<Value>) -> ArrayRef {
+	let mut writer = ColumnWriter::new(&optional_of(ty));
+	for value in values {
+		writer.append_value(value).unwrap();
+	}
+	writer.finish()
 }

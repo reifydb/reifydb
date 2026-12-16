@@ -15,6 +15,8 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::Mode;
+#[cfg(feature = "column")]
+use crate::vm::volcano::scan::column_prune::resolve_column_bounds;
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode},
 	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode},
@@ -73,6 +75,8 @@ pub(crate) fn compile_series_scan(
 	node: RqlSeriesScanNode,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
+	#[cfg(feature = "column")]
+	let bounds = resolve_column_bounds(&node.column_bounds, &context.symbols);
 	let scan = SeriesScanNode::new(
 		node.source.clone(),
 		node.key_range_start,
@@ -81,6 +85,8 @@ pub(crate) fn compile_series_scan(
 		node.partition,
 		context,
 	)?;
+	#[cfg(feature = "column")]
+	let scan = scan.with_bounds(bounds);
 	Ok(Box::new(TieredSeriesScanNode::new(scan)))
 }
 

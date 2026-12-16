@@ -3,10 +3,11 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		column_block::ColumnBlockSource,
+		column_block::{ColumnBlockSource, ColumnStats},
 		id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
 	},
 	partition::partition_of_exact_values,
+	value::stats::ValueRange,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -31,6 +32,7 @@ fn partitioned_series_to_create(
 		row_count: 0,
 		partition_values: vec![Value::Utf8(region.to_string())],
 		newest_updated_at: DateTime::default(),
+		stats: Vec::new(),
 	}
 }
 
@@ -46,6 +48,7 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 		row_count: 0,
 		partition_values: Vec::new(),
 		newest_updated_at: DateTime::default(),
+		stats: Vec::new(),
 	}
 }
 
@@ -130,4 +133,39 @@ fn test_unpartitioned_block_decodes_partition_as_none() {
 			..
 		} => assert_eq!(partition, None),
 	}
+}
+
+#[test]
+fn test_column_stats_survive_a_catalog_round_trip() {
+	// Stats lost or reordered on the catalog row would let the scan prune by a range that was never sealed.
+	let mut txn = create_test_admin_transaction();
+	let stats = vec![
+		ColumnStats {
+			column: "block_number".to_string(),
+			range: ValueRange {
+				min: Value::Uint64(21_000_000),
+				max: Value::Uint64(21_000_099),
+			},
+		},
+		ColumnStats {
+			column: "block_time".to_string(),
+			range: ValueRange {
+				min: Value::DateTime(DateTime::from_nanos(1_000)),
+				max: Value::DateTime(DateTime::from_nanos(9_000)),
+			},
+		},
+	];
+	let to_create = ColumnBlockToCreate {
+		stats: stats.clone(),
+		..series_to_create(303, 0)
+	};
+	let created = CatalogStore::create_column_block(&mut txn, to_create).unwrap();
+	let found = CatalogStore::find_column_block(&mut Transaction::Admin(&mut txn), created.id)
+		.unwrap()
+		.expect("block should exist");
+	assert_eq!(found.stats, stats);
+	assert_eq!(found.find_stats("block_time"), Some(&stats[1].range));
+	assert_eq!(found.find_stats("other"), None);
+	let listed = CatalogStore::list_column_blocks(&mut Transaction::Admin(&mut txn)).unwrap();
+	assert_eq!(listed.iter().find(|block| block.id == created.id).map(|block| &block.stats), Some(&stats));
 }

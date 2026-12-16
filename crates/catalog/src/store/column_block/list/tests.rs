@@ -26,6 +26,7 @@ fn partitioned_series_to_create(series: u64, bucket_start: u64, partition: Parti
 		row_count: 0,
 		partition_values: Vec::new(),
 		newest_updated_at: DateTime::default(),
+		stats: Vec::new(),
 	}
 }
 
@@ -41,6 +42,7 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 		row_count: 0,
 		partition_values: Vec::new(),
 		newest_updated_at: DateTime::default(),
+		stats: Vec::new(),
 	}
 }
 

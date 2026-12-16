@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::variables::extract_variable_names,
+	expression::{Expression, variables::extract_variable_names},
 	interface::{catalog::view::ViewStorageKind, resolved::object::ResolvedObject},
 };
 use reifydb_rql_frontend::bump::BumpBox;
@@ -17,6 +17,7 @@ use crate::{
 	plan::{
 		logical,
 		logical::{
+			column_bound::extract_column_bounds,
 			partition_predicate::{extract_partition, range::scan_partition_keys},
 			row_predicate::{RowPredicate, extract_row_key_predicate, extract_row_predicate},
 			series_predicate::{extract_series_bounds, extract_series_predicate},
@@ -173,6 +174,7 @@ impl<'bump> Compiler<'bump> {
 			}
 		}
 
+		let input = bound_series_scan(input, &filter.condition);
 		if let PhysicalPlan::SeriesScan(ref scan) = input {
 			let def = scan.source.def();
 			let partitioned = !def.partition_by.is_empty();
@@ -243,6 +245,7 @@ impl<'bump> Compiler<'bump> {
 							.and_then(|sp| sp.variant_tag)
 							.or(scan.variant_tag),
 						partition: partition.or(scan.partition.clone()),
+						column_bounds: scan.column_bounds.clone(),
 					})
 				} else {
 					input
@@ -397,5 +400,16 @@ impl<'bump> Compiler<'bump> {
 			name: self.interner.intern_fragment(&generator.name),
 			expressions: generator.expressions,
 		}));
+	}
+}
+
+fn bound_series_scan<'bump>(input: PhysicalPlan<'bump>, condition: &Expression) -> PhysicalPlan<'bump> {
+	match input {
+		PhysicalPlan::SeriesScan(mut scan) => {
+			let bounds = extract_column_bounds(condition, &scan.source.def().columns);
+			scan.column_bounds.extend(bounds);
+			PhysicalPlan::SeriesScan(scan)
+		}
+		other => other,
 	}
 }

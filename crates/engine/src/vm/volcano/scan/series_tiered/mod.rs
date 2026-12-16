@@ -26,7 +26,7 @@ use super::series::SeriesScanNode;
 #[cfg(feature = "column")]
 use super::{
 	column_decode::BlockDecoder,
-	column_prune::prune_series_blocks,
+	column_prune::{prune_by_bounds, prune_series_blocks},
 	column_sealed::{SealedSeriesRows, column_store},
 	column_stream::{BlockStream, Window},
 	stored::Fetched,
@@ -188,7 +188,8 @@ impl TieredSeriesScanNode {
 			Some(span) => blocks.into_iter().filter(|block| block_within(block, span)).collect(),
 			None => blocks,
 		};
-		Ok(prune_series_blocks(blocks, self.rows.key_range_start, self.rows.key_range_end))
+		let blocks = prune_series_blocks(blocks, self.rows.key_range_start, self.rows.key_range_end);
+		Ok(prune_by_bounds(blocks, &self.rows.bounds))
 	}
 
 	#[cfg(feature = "column")]
@@ -230,13 +231,19 @@ struct BlockOpener<'a> {
 #[cfg(feature = "column")]
 impl BlockOpener<'_> {
 	fn open_head(&self, block: &ColumnBlock) -> Result<BlockHead, ValueError> {
-		let stream = BlockStream::open(
+		let mut stream = BlockStream::open(
 			&self.store,
 			self.decoder.clone(),
 			block,
 			self.rows.context.batch_size as usize,
 			self.rows.context.io.clone(),
 		)?;
+		if !self.rows.bounds.is_empty() {
+			let def = self.rows.series.def();
+			let passthrough: Vec<&str> =
+				[def.key.column()].into_iter().chain(def.tag.map(|_| "tag")).collect();
+			stream.prune(&self.rows.bounds, &passthrough);
+		}
 		let sealed =
 			SealedSeriesRows::new(self.rows.series.def(), block, &stream.layout()?, self.shape.clone())?;
 		Ok(BlockHead {

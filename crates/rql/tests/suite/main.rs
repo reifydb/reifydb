@@ -6,3 +6,4 @@ mod lookup;
 mod missing_input;
 mod pushdown;
 mod scripts;
+mod series_bounds;

@@ -25,10 +25,10 @@ use reifydb_engine::vm::volcano::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_store_column::{
-	block::BlockData,
 	bucket::{Bucket, is_closed},
 	device::BlockFileKey,
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
+	stats::build_column_stats,
 };
 use reifydb_transaction::{
 	multi::RangeScope,
@@ -51,7 +51,7 @@ use reifydb_value::{
 
 use crate::column::{
 	actor::series::{
-		PartitionScope, SeriesMaterializationActor, SeriesMaterializationState, commit_admin,
+		EncodedBlock, PartitionScope, SeriesMaterializationActor, SeriesMaterializationState, commit_admin,
 		missing_namespace, scan_output_schema,
 	},
 	error::SubStoreError,
@@ -113,25 +113,17 @@ impl SeriesMaterializationActor {
 			}
 		}
 
-		let data = self.encode_columns(series, columns)?;
+		let block = self.encode_columns(series, columns)?;
 
 		reifydb_assertions! {
 			assert_eq!(
 				keys.len(),
-				data.len(),
+				block.data.len(),
 				"the seal must drain exactly the rows its block holds, otherwise rows are lost or stored twice"
 			);
 		}
 
-		self.create_block_and_drain_rows(
-			&mut admin,
-			series,
-			scope,
-			bucket,
-			&keys,
-			Arc::new(data),
-			newest_updated_at,
-		)?;
+		self.create_block_and_drain_rows(&mut admin, series, scope, bucket, &keys, block, newest_updated_at)?;
 		commit_admin(admin)?;
 		Ok(true)
 	}
@@ -316,13 +308,18 @@ impl SeriesMaterializationActor {
 		&self,
 		series: &Series,
 		columns: Vec<NativeColumn>,
-	) -> Result<BlockData, ValueError> {
-		match &series.encoding {
-			None => compress_columns(columns, &self.compressor),
+	) -> Result<EncodedBlock, ValueError> {
+		let stats = build_column_stats(&columns, self.compressor.session())?;
+		let data = match &series.encoding {
+			None => compress_columns(columns, &self.compressor)?,
 			Some(encoding) => {
-				encode_series_block(columns, series, encoding, &self.block_encodings, &self.compressor)
+				encode_series_block(columns, series, encoding, &self.block_encodings, &self.compressor)?
 			}
-		}
+		};
+		Ok(EncodedBlock {
+			data,
+			stats,
+		})
 	}
 
 	pub(crate) fn sweep_unnamed_files(

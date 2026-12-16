@@ -33,7 +33,7 @@ use reifydb_value::{
 };
 
 use crate::column::{
-	actor::series::{PartitionScope, SeriesMaterializationActor, commit_admin},
+	actor::series::{EncodedBlock, PartitionScope, SeriesMaterializationActor, commit_admin},
 	error::SubStoreError,
 };
 
@@ -151,11 +151,11 @@ impl SeriesMaterializationActor {
 			});
 		}
 		let row_count: u64 = inputs.iter().map(|block| block.row_count).sum();
-		let data = self.encode_columns(series, sorted)?;
+		let encoded = self.encode_columns(series, sorted)?;
 
 		reifydb_assertions! {
 			assert_eq!(
-				data.len() as u64,
+				encoded.data.len() as u64,
 				row_count,
 				"a merge must keep every input row exactly once, otherwise rows are lost or duplicated"
 			);
@@ -189,12 +189,13 @@ impl SeriesMaterializationActor {
 					.iter()
 					.map(|input| input.newest_updated_at)
 					.fold(inputs[0].newest_updated_at, Ord::max),
+				stats: encoded.stats,
 			},
 		)?;
 		for input in inputs {
 			catalog.drop_column_block(&mut admin, input.id)?;
 		}
-		self.block_store.write(&BlockFileKey::of(&block), &data)?;
+		self.block_store.write(&BlockFileKey::of(&block), &encoded.data)?;
 		commit_admin(admin)
 	}
 
@@ -207,7 +208,7 @@ impl SeriesMaterializationActor {
 		scope: PartitionScope<'_>,
 		bucket: &Bucket,
 		keys: &[TaggedKey],
-		data: Arc<BlockData>,
+		encoded: EncodedBlock,
 		newest_updated_at: DateTime,
 	) -> Result<(), ValueError> {
 		let stored_partition = if series.partition_by.is_empty() {
@@ -225,13 +226,14 @@ impl SeriesMaterializationActor {
 					start: bucket.start,
 					end: bucket.end,
 				},
-				row_count: data.len() as u64,
+				row_count: encoded.data.len() as u64,
 				partition_values: scope.values.to_vec(),
 				newest_updated_at,
+				stats: encoded.stats,
 			},
 		)?;
 		admin.remove_silent(keys.to_vec())?;
-		self.block_store.write(&BlockFileKey::of(&block), data.as_ref())
+		self.block_store.write(&BlockFileKey::of(&block), &encoded.data)
 	}
 }
 

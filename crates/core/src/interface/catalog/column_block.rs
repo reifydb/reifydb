@@ -7,7 +7,10 @@ use reifydb_value::{
 };
 use serde::{Deserialize, Serialize, de};
 
-use crate::interface::catalog::id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId};
+use crate::{
+	interface::catalog::id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
+	value::stats::ValueRange,
+};
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -61,10 +64,21 @@ pub struct ColumnBlock {
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
 	pub newest_updated_at: DateTime,
+	pub stats: Vec<ColumnStats>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ColumnStats {
+	pub column: String,
+	pub range: ValueRange,
 }
 
 impl ColumnBlock {
 	pub fn kind(&self) -> ColumnBlockKind {
 		self.source.kind()
+	}
+
+	pub fn find_stats(&self, column: &str) -> Option<&ValueRange> {
+		self.stats.iter().find(|stats| stats.column == column).map(|stats| &stats.range)
 	}
 }

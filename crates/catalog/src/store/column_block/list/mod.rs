@@ -25,7 +25,7 @@ impl CatalogStore {
 		let mut stream = rx.range(ColumnBlockKey::full_scan(), RangeScope::All, 1024)?;
 		for entry in stream.by_ref() {
 			let multi = entry?;
-			out.push(decode_column_block(EncodedCatalogRow::view(&multi.bytes)));
+			out.push(decode_column_block(EncodedCatalogRow::view(&multi.bytes))?);
 		}
 		drop(stream);
 		Ok(out)

@@ -117,6 +117,7 @@ impl<'bump> Compiler<'bump> {
 					key_range_end: None,
 					variant_tag: None,
 					partition: None,
+					column_bounds: Vec::new(),
 				}));
 			}
 			ResolvedObject::Queue(resolved_queue) => {

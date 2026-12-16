@@ -7,7 +7,7 @@ use reifydb::{
 	Frame, WithSubsystem,
 	testing::db::{TestDb, poll_until},
 };
-use reifydb_core::interface::catalog::column_block::ColumnBlock;
+use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
@@ -19,6 +19,8 @@ use reifydb_value::{
 const SEALED: u64 = 19;
 const INSERTED: u64 = 25;
 const SYMBOLS: [&str; 3] = ["btc", "eth", "sol"];
+
+const PRUNING_SERIES: &str = "CREATE SERIES test::s { k: uint64, t: datetime, value: int64, name: utf8, flag: bool, gone: Option(int64) } WITH { key: k }";
 
 type Rows = Vec<Vec<(String, Value)>>;
 
@@ -323,4 +325,92 @@ fn a_deferred_view_over_sealed_rows_holds_them() {
 		let want: Vec<(u64, Value)> = (1..=INSERTED).map(|k| (k, Value::Int64(value_of(k)))).collect();
 		assert_eq!(found, want, "{view}");
 	}
+}
+
+fn stamp(k: u64) -> String {
+	format!("@2026-01-01T00:{:02}:{:02}Z", k / 60, k % 60)
+}
+
+fn ranged(block: &ColumnBlock, column: &str) -> Option<(Value, Value)> {
+	block.find_stats(column).map(|range| (range.min.clone(), range.max.clone()))
+}
+
+fn pruning_extra(k: u64) -> String {
+	format!(", t: {}, name: 'n{k:02}', flag: {}, gone: none", stamp(k), k % 2 == 0)
+}
+
+#[test]
+fn a_seal_records_min_and_max_for_every_ordered_column_in_the_catalog() {
+	// A block without stats is never pruned, and a range on bool or an all-none column would prune by nothing real.
+	let db = db(true, 0);
+	db.admin(PRUNING_SERIES);
+	db.command(&insert(1..=INSERTED, pruning_extra));
+	let sealed = await_sealed(&db, SEALED);
+	for block in &sealed {
+		let ColumnBlockSource::Series {
+			start,
+			end,
+			..
+		} = block.source;
+		let keys: Vec<u64> = (start.max(1)..end).collect();
+		let values: Vec<i64> = keys.iter().map(|k| value_of(*k)).collect();
+		let (first, last) = (keys[0], keys[keys.len() - 1]);
+		assert_eq!(ranged(block, "k"), Some((Value::Uint64(first), Value::Uint64(last))));
+		let value_range =
+			(Value::Int64(*values.iter().min().unwrap()), Value::Int64(*values.iter().max().unwrap()));
+		assert_eq!(ranged(block, "value"), Some(value_range));
+		let t = ranged(block, "t").expect("a datetime column has a range");
+		assert!(t.0 < t.1, "the time range must span the block");
+		assert_eq!(
+			ranged(block, "name"),
+			Some((Value::Utf8(format!("n{first:02}")), Value::Utf8(format!("n{last:02}"))))
+		);
+		assert_eq!(ranged(block, "flag"), None, "bool has no range");
+		assert_eq!(ranged(block, "gone"), None, "an all-none column has no range");
+	}
+}
+
+#[test]
+fn an_encoded_block_and_a_merged_block_carry_stats_of_the_user_values() {
+	// Stats taken after the delta encoding would hold step sizes, not values, and prune matching rows.
+	let db = db(true, 2);
+	db.admin("CREATE SERIES test::s { k: uint64, value: int64 } WITH { key: k, column: { encoding: { delta: { column: value } } } }");
+	db.command(&insert(1..=5, plain));
+	db.command(&insert([12], plain));
+	await_sealed(&db, 5);
+	db.command(&insert([22], plain));
+	let merged =
+		await_blocks(&db, "the merge of both buckets", |found| found.len() == 1 && found[0].row_count == 6);
+	let values: Vec<i64> = [1, 2, 3, 4, 5, 12].iter().map(|k| value_of(*k)).collect();
+	let want = (Value::Int64(*values.iter().min().unwrap()), Value::Int64(*values.iter().max().unwrap()));
+	assert_eq!(ranged(&merged[0], "value"), Some(want));
+	assert_eq!(ranged(&merged[0], "k"), Some((Value::Uint64(1), Value::Uint64(12))));
+}
+
+#[test]
+fn filters_on_any_ordered_column_answer_the_same_after_sealing() {
+	// Block and chunk pruning may only skip rows that cannot match, so every filter must match the live twin.
+	let twins = Twins::new(&[PRUNING_SERIES]);
+	twins.command(&insert(1..=INSERTED, pruning_extra));
+	await_sealed(&twins.sealed, SEALED);
+	let filters = [
+		format!("t >= {} and t < {}", stamp(12), stamp(15)),
+		format!("t > {}", stamp(19)),
+		"k >= 15".to_string(),
+		"k == 3".to_string(),
+		"value > 300".to_string(),
+		"value <= -400 and k < 22".to_string(),
+		"name == 'n07'".to_string(),
+		"name >= 'n18'".to_string(),
+		"200 < value".to_string(),
+		"value > 300 or k == 2".to_string(),
+		"value == 99999".to_string(),
+	];
+	for filter in filters {
+		let sealed = twins.same(&format!("from test::s filter {{ {filter} }}"));
+		let all = twins.same("from test::s");
+		assert!(sealed.len() <= all.len(), "{filter}");
+	}
+	let none = twins.same("from test::s filter { value == 99999 }");
+	assert!(none.is_empty());
 }

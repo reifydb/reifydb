@@ -7,4 +7,5 @@ pub mod group;
 pub mod index;
 pub mod key;
 pub mod rows;
+pub mod stats;
 pub mod write;

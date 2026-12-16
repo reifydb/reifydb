@@ -7,7 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		column_block::{ColumnBlock, ColumnBlockSource},
+		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
 		id::buffer::SeriesId,
 		object::ObjectId,
 		series::{Series, SeriesPartitionMetadata},
@@ -29,6 +29,7 @@ use reifydb_runtime::{
 	sync::waiter::WaiterHandle,
 };
 use reifydb_store_column::{
+	block::BlockData,
 	bucket::{Bucket, bucket_for, is_closed},
 	compress::Compressor,
 	store::ColumnStore,
@@ -71,6 +72,11 @@ pub struct SeriesMaterializationActor {
 	merge_buckets: u64,
 	merge_file_delay: Duration,
 	ready: Arc<WaiterHandle>,
+}
+
+pub(crate) struct EncodedBlock {
+	data: BlockData,
+	stats: Vec<ColumnStats>,
 }
 
 #[derive(Clone, Copy)]

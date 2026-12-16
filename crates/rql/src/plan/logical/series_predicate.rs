@@ -113,7 +113,7 @@ fn series_bound(expr: &Expression) -> Option<SeriesBound> {
 	}
 }
 
-fn flatten_and<'a>(expr: &'a Expression, out: &mut Vec<&'a Expression>) {
+pub(crate) fn flatten_and<'a>(expr: &'a Expression, out: &mut Vec<&'a Expression>) {
 	match expr {
 		Expression::And(and) => {
 			flatten_and(&and.left, out);

@@ -24,6 +24,7 @@ use reifydb_core::{
 	},
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, JoinWith, LookupWith, WindowWith},
 	sort::SortKey,
+	value::stats::BoundOp,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -299,6 +300,20 @@ pub enum SeriesBound {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum ColumnBoundValue {
+	Constant(Value),
+	Variable(VariableExpression),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColumnBoundNode {
+	pub column: String,
+	pub ty: ValueType,
+	pub op: BoundOp,
+	pub value: ColumnBoundValue,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct SeriesParameterScanNode {
 	pub starts: Vec<SeriesBound>,
 	pub ends: Vec<SeriesBound>,
@@ -329,6 +344,7 @@ pub struct SeriesScanNode {
 	pub key_range_end: Option<u64>,
 	pub variant_tag: Option<u8>,
 	pub partition: Option<Partition>,
+	pub column_bounds: Vec<ColumnBoundNode>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

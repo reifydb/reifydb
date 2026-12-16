@@ -69,6 +69,7 @@ use crate::{
 pub mod alter;
 pub mod append;
 pub mod authentication_method;
+pub mod column_bound;
 pub(crate) mod compile;
 pub(crate) mod control;
 pub mod create;

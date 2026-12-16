@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod pool;
+mod prune;
 
 use std::{
 	future::Future,
@@ -32,6 +33,7 @@ use reifydb_store_column::{
 	compress::Compressor,
 	device::BlockFileKey,
 	native::{ColumnWriter, NativeColumn},
+	stats::build_column_stats,
 	store::ColumnStore,
 };
 use reifydb_store_operator::store::OperatorStore;
@@ -146,6 +148,7 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 			(keys.0..keys.1).rev().map(|_| Value::Uint64(1)),
 		),
 	];
+	let stats = build_column_stats(&columns, store.session()).unwrap();
 	let data = compress_columns(columns, &Compressor::new(store.session().clone())).unwrap();
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	let block = engine
@@ -163,6 +166,7 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 				row_count: keys.1 - keys.0,
 				partition_values: Vec::new(),
 				newest_updated_at: DateTime::from_nanos(keys.1 as i64 * 1_000),
+				stats,
 			},
 		)
 		.unwrap();

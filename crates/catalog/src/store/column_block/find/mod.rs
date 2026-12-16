@@ -15,7 +15,7 @@ use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
 	CatalogStore,
-	store::column_block::shape::{column_block, deserialize_partition_values},
+	store::column_block::shape::{column_block, deserialize_column_stats, deserialize_partition_values},
 };
 
 fn decode_block_link(row: &EncodedPodRow) -> Result<u64, ValueError> {
@@ -36,7 +36,7 @@ impl CatalogStore {
 		let Some(multi) = rx.get(&[ColumnBlockKey::new(id).into()])?.pop().flatten() else {
 			return Ok(None);
 		};
-		Ok(Some(decode_column_block(EncodedCatalogRow::view(&multi.bytes))))
+		decode_column_block(EncodedCatalogRow::view(&multi.bytes)).map(Some)
 	}
 }
 
@@ -70,7 +70,7 @@ pub(crate) fn collect_series_partition_block_ids(
 	Ok(ids)
 }
 
-pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> ColumnBlock {
+pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> Result<ColumnBlock, ValueError> {
 	let id = ColumnBlockId(column_block::get_id(bytes));
 	let namespace = NamespaceId(column_block::get_namespace(bytes));
 	let kind_byte = column_block::get_kind(bytes);
@@ -91,14 +91,15 @@ pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> ColumnBlock {
 		},
 	};
 
-	ColumnBlock {
+	Ok(ColumnBlock {
 		id,
 		namespace,
 		source,
 		row_count,
 		partition_values: deserialize_partition_values(&column_block::get_partition_values(bytes)),
 		newest_updated_at: column_block::get_newest_updated_at(bytes),
-	}
+		stats: deserialize_column_stats(&column_block::get_stats(bytes))?,
+	})
 }
 
 #[cfg(test)]
