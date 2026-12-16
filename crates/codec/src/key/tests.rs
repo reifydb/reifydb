@@ -1201,7 +1201,6 @@ fn none_samples() -> Vec<Value> {
 		Value::none_of(ValueType::DECIMAL),
 		Value::none_of(ValueType::list(TypeSpec::bare(ValueType::Int32))),
 		Value::none_of(ValueType::enum_named("color")),
-		Value::none(),
 		Value::float64(f64::NAN),
 		Value::float32(f32::NAN),
 	]

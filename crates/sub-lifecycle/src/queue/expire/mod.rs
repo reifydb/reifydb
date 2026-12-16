@@ -133,15 +133,15 @@ impl<E: LifecycleEngine> QueueExpireTask<E> {
 		for item in &batch.items {
 			let Some(key) = QueueItemStateKey::decode(&item.key) else {
 				return_internal_error!(
-					"queue {:?} partition {:?} holds an item state key that does not decode",
-					queue,
+					"queue {} partition {:?} holds an item state key that does not decode",
+					queue.0,
 					partition
 				);
 			};
 			let Some(state) = decode_queue_item_state(EncodedPodRow::view(&item.bytes)) else {
 				return_internal_error!(
-					"queue {:?} partition {:?} item {} holds an item state that does not decode",
-					queue,
+					"queue {} partition {:?} item {} holds an item state that does not decode",
+					queue.0,
 					partition,
 					key.row.0
 				);
