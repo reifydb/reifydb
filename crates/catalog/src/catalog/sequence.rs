@@ -74,7 +74,7 @@ impl Catalog {
 		self.reserve_row_number_batch(txn, StorageId::from(queue), count)
 	}
 
-	#[instrument(name = "catalog::sequence::write_back_row_sequences", level = "debug", skip_all)]
+	#[instrument(name = "catalog::sequence::write_back_row_sequences", level = "info", skip_all)]
 	pub fn write_back_row_sequences(
 		&self,
 		single: &SingleTransaction,

@@ -135,7 +135,7 @@ impl<L> TransactionManager<L>
 where
 	L: VersionProvider,
 {
-	#[instrument(name = "transaction::manager::query", level = "debug", skip(self), fields(as_of_version = ?version))]
+	#[instrument(name = "transaction::manager::query", level = "trace", skip(self), fields(as_of_version = ?version))]
 	pub fn query(
 		&self,
 		id: TransactionId,

@@ -79,7 +79,7 @@ impl QueueSchedulingInterceptor {
 
 	#[instrument(
 		name = "queue::interceptor::enqueue",
-		level = "trace",
+		level = "debug",
 		skip_all,
 		fields(queue = queue.0, partition = ?partition, items = items.len())
 	)]
@@ -92,7 +92,7 @@ impl QueueSchedulingInterceptor {
 
 	#[instrument(
 		name = "queue::interceptor::ack",
-		level = "trace",
+		level = "debug",
 		skip_all,
 		fields(queue = queue.0, partition = ?partition, items = items.len())
 	)]
