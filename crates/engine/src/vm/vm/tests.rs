@@ -365,3 +365,77 @@ fn a_pause_inside_a_dispatch_handler_restores_depth_and_caller_context_after_res
 	drop(_pause);
 	assert_eq!(row_count(&services, &mut tx, "FROM ns::audit"), 1);
 }
+
+fn texts(frames: &[Frame], name: &str) -> Vec<String> {
+	let frame = frames.last().expect("query must emit a frame");
+	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap_or_else(|| panic!("column {name} missing"));
+	values.iter().map(|value| value.to_string()).collect()
+}
+
+fn count_pauses(services: &Arc<Services>, tx: &mut Transaction<'_>, rql: &str) -> (Vec<Frame>, usize) {
+	let mut count = 0;
+	let frames = run_paused(services, tx, &mut new_vm(services), rql, |_, _| count += 1)
+		.expect("paused run must finish");
+	(frames, count)
+}
+
+fn setup_rows(services: &Arc<Services>, tx: &mut Transaction<'_>) {
+	run_script(
+		services,
+		tx,
+		&mut new_vm(services),
+		"CREATE NAMESPACE ns; \
+		 CREATE TABLE ns::t { id: int32, n: int32 }; \
+		 CREATE TABLE ns::u { k: int32, w: int32 }; \
+		 CREATE TABLE ns::log { tag: int32, n: int32 }; \
+		 INSERT ns::t [{ id: 1, n: 1 }, { id: 2, n: 2 }, { id: 3, n: 3 }, { id: 4, n: 4 }, { id: 5, n: 5 }]; \
+		 INSERT ns::u [{ k: 1, w: 10 }, { k: 2, w: 20 }, { k: 3, w: 30 }, { k: 4, w: 40 }, { k: 5, w: 50 }]",
+	)
+	.expect("setup must succeed");
+}
+
+#[test]
+fn a_udf_body_query_paused_on_every_row_resumes_to_the_same_rows() {
+	// A paused UDF body must resume on the same row, otherwise rows would be lost, repeated or reordered.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	setup_rows(&services, &mut tx);
+	let script = "UDF f ($x) { FROM ns::u | filter { k == $x } | map { w } }; \
+		 FROM ns::t | sort { id: ASC } | map { id, v: f(n) }";
+	let (unpaused, _) = count_pauses(&services, &mut tx, script);
+	let _pause = pause_every(2);
+	let (_, outer) = count_pauses(&services, &mut tx, "FROM ns::t | sort { id: ASC } | map { id, v: n * 10 }");
+	let (paused, total) = count_pauses(&services, &mut tx, script);
+	// Each of the five bodies pauses at least once, or the test never drives a pause through the UDF node.
+	assert!(total >= outer + 5, "{total} pauses, {outer} from the outer plan alone");
+	assert_eq!(paused, unpaused);
+	assert_eq!(texts(&paused, "v"), ["10", "20", "30", "40", "50"]);
+	assert_eq!(texts(&paused, "id"), ["1", "2", "3", "4", "5"]);
+}
+
+#[test]
+fn a_pause_in_the_second_udf_call_of_a_row_resumes_that_call_and_never_reruns_the_first() {
+	// Resume must restart at the paused call index, otherwise the first body would insert its log row twice.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	setup_rows(&services, &mut tx);
+	let script = "UDF f ($x: int32): int32 { INSERT ns::log [{ tag: 1, n: $x }]; RETURN $x + 1 }; \
+		 UDF g ($x: int32): int32 { INSERT ns::log [{ tag: 2, n: $x }]; FROM ns::u | filter { k == $x } | map { w } }; \
+		 FROM ns::t | sort { id: ASC } | map { id, a: f(n), b: g(n) }";
+	let guard = pause_every(1);
+	let (_, outer) = count_pauses(&services, &mut tx, "FROM ns::t | sort { id: ASC } | map { id, a: n, b: n }");
+	let (paused, total) = count_pauses(&services, &mut tx, script);
+	drop(guard);
+	// Two bodies per row pause at least three times together, so pauses land in the second call too.
+	assert!(total >= outer + 15, "{total} pauses, {outer} from the outer plan alone");
+	assert_eq!(texts(&paused, "a"), ["2", "3", "4", "5", "6"]);
+	assert_eq!(texts(&paused, "b"), ["10", "20", "30", "40", "50"]);
+	// A rerun body would write a second log row for its tag, so each tag must hold exactly one row per input row.
+	assert_eq!(row_count(&services, &mut tx, "FROM ns::log | filter { tag == 1 }"), 5);
+	assert_eq!(row_count(&services, &mut tx, "FROM ns::log | filter { tag == 2 }"), 5);
+}

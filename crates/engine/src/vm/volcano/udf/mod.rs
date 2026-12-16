@@ -22,13 +22,14 @@ use tracing::instrument;
 
 use crate::vm::{
 	exec::call::return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
+	vm::suspend::Outcome,
 	volcano::{
 		compile::{Mode, built},
-		query::{Next, QueryContext, QueryNode, eval_context_from_query, pull},
+		query::{Next, QueryContext, QueryNode, WaitId, eval_context_from_query, pull},
 		udf::{
 			bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
 			no_input::NoInputCalls,
-			run::run_on_vm,
+			run::UdfRun,
 		},
 	},
 };
@@ -45,6 +46,7 @@ pub(crate) struct UdfEvalNode {
 	unbound: Option<ValueError>,
 	context: Arc<QueryContext>,
 	layout: RowLayout,
+	paused: Option<PausedCall>,
 }
 
 impl UdfEvalNode {
@@ -70,6 +72,7 @@ impl UdfEvalNode {
 			unbound: bound.unbound,
 			layout,
 			context,
+			paused: None,
 		};
 		let node: Box<dyn QueryNode> = Box::new(node);
 		Ok((node, bound.spliced))
@@ -94,12 +97,18 @@ impl UdfEvalNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::call")]
-	fn call<'a>(&self, rx: &mut Transaction<'a>, call: &BoundUdfCall, current: &Row) -> Result<Value, ValueError> {
+	fn start_call(&self, call: &BoundUdfCall, current: &Row) -> Result<UdfRun, ValueError> {
 		let values = self.eval_arguments(call, current)?;
 		let session = eval_context_from_query(&self.context);
 		let eval_context = session.with_eval_empty();
 		let arguments = cast_arguments(&eval_context, &call.udf, values)?;
-		let result = run_on_vm(rx, &self.context, &call.udf, arguments, &call.parameter_types)?;
+		UdfRun::new(&self.context, &call.udf, arguments, &call.parameter_types)
+	}
+
+	fn finish_call(&self, call: &BoundUdfCall, run: UdfRun) -> Result<Value, ValueError> {
+		let result = run.finish()?;
+		let session = eval_context_from_query(&self.context);
+		let eval_context = session.with_eval_empty();
 		declared_return_value(&eval_context, result, &call.return_type, &call.udf.name, &call.udf.fragment)
 	}
 
@@ -111,17 +120,51 @@ impl UdfEvalNode {
 		Ok(values)
 	}
 
-	fn append_call<'a>(
-		&self,
-		rx: &mut Transaction<'a>,
-		call: &BoundUdfCall,
-		values: &mut Vec<Value>,
-	) -> Result<(), ValueError> {
-		let current = copy_row(values);
-		let value = self.call(rx, call, &current)?;
-		values.push(value);
-		Ok(())
+	fn append_calls(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		mut values: Vec<Value>,
+		first: usize,
+	) -> Result<Next, ValueError> {
+		for index in first..self.calls.len() {
+			let call = &self.calls[index];
+			let current = copy_row(&values);
+			let mut run = self.start_call(call, &current)?;
+			match run.start(rx, &self.context, &call.udf)? {
+				Outcome::Paused(wait) => return Ok(self.pause(values, index, run, wait)),
+				Outcome::Done => values.push(self.finish_call(call, run)?),
+			}
+		}
+		Ok(Next::Row(overlay_row(values)))
 	}
+
+	fn resume_call(&mut self, rx: &mut Transaction<'_>, paused: PausedCall) -> Result<Next, ValueError> {
+		let PausedCall {
+			mut values,
+			index,
+			mut run,
+		} = paused;
+		if let Outcome::Paused(wait) = run.resume(rx, &self.context)? {
+			return Ok(self.pause(values, index, run, wait));
+		}
+		values.push(self.finish_call(&self.calls[index], run)?);
+		self.append_calls(rx, values, index + 1)
+	}
+
+	fn pause(&mut self, values: Vec<Value>, index: usize, run: UdfRun, wait: WaitId) -> Next {
+		self.paused = Some(PausedCall {
+			values,
+			index,
+			run,
+		});
+		Next::Pending(wait)
+	}
+}
+
+struct PausedCall {
+	values: Vec<Value>,
+	index: usize,
+	run: UdfRun,
 }
 
 struct DeferredCalls {
@@ -242,17 +285,14 @@ impl QueryNode for UdfEvalNode {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
+		if let Some(paused) = self.paused.take() {
+			return self.resume_call(rx, paused);
+		}
 		let Some(row) = pull!(self.input.next(rx, ctx)) else {
 			return Ok(Next::Done);
 		};
-		let layout = self.input.layout();
-		let mut values = list_values(layout, &row);
-		for call in &self.calls {
-			self.append_call(rx, call, &mut values)?;
-		}
-		let extended = overlay_row(values);
-		let extended = Some(extended);
-		Ok(extended.into())
+		let values = list_values(self.input.layout(), &row);
+		self.append_calls(rx, values, 0)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

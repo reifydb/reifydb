@@ -15,11 +15,55 @@ use tracing::instrument;
 
 use crate::vm::{
 	exec::call::collect_call_result,
-	vm::{EMPTY_PARAMS, Vm},
+	vm::{EMPTY_PARAMS, Vm, suspend::Outcome},
 	volcano::query::QueryContext,
 };
 
-#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vm")]
+pub(crate) struct UdfRun {
+	vm: Vm,
+	emitted: Vec<Frame>,
+}
+
+impl UdfRun {
+	pub(crate) fn new(
+		context: &QueryContext,
+		udf: &ExtractedUdf,
+		arguments: Vec<Value>,
+		parameter_types: &[FieldType],
+	) -> Result<Self, ValueError> {
+		let symbols = bind_symbols(context, udf, arguments, parameter_types)?;
+		let vm = Vm::from_services(symbols, &context.services, EMPTY_PARAMS.clone(), context.identity);
+		Ok(Self {
+			vm,
+			emitted: Vec::new(),
+		})
+	}
+
+	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vm")]
+	pub(crate) fn start(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		context: &QueryContext,
+		udf: &ExtractedUdf,
+	) -> Result<Outcome, ValueError> {
+		self.vm.run(&context.services, rx, &udf.callable.body, &mut self.emitted)
+	}
+
+	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vm_resume")]
+	pub(crate) fn resume(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		context: &QueryContext,
+	) -> Result<Outcome, ValueError> {
+		self.vm.resume(&context.services, rx, &mut self.emitted)
+	}
+
+	pub(crate) fn finish(mut self) -> Result<Value, ValueError> {
+		let result = collect_call_result(&mut self.vm, &mut self.emitted)?;
+		Ok(returned_value(result))
+	}
+}
+
 pub(crate) fn run_on_vm(
 	rx: &mut Transaction<'_>,
 	context: &QueryContext,
@@ -27,13 +71,9 @@ pub(crate) fn run_on_vm(
 	arguments: Vec<Value>,
 	parameter_types: &[FieldType],
 ) -> Result<Value, ValueError> {
-	let symbols = bind_symbols(context, udf, arguments, parameter_types)?;
-	let mut vm = Vm::from_services(symbols, &context.services, EMPTY_PARAMS.clone(), context.identity);
-	let mut emitted: Vec<Frame> = Vec::new();
-	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?.expect_done();
-	let result = collect_call_result(&mut vm, &mut emitted)?;
-	let value = returned_value(result);
-	Ok(value)
+	let mut run = UdfRun::new(context, udf, arguments, parameter_types)?;
+	run.start(rx, context, udf)?.expect_done();
+	run.finish()
 }
 
 fn bind_symbols(
