@@ -22,7 +22,10 @@ use reifydb_core::{
 		},
 		typed::direction::{Asc, KeyBytes},
 	},
-	state::{timer::StateStore, typed::typed_key},
+	state::{
+		timer::StateStore,
+		typed::{SuffixBytes, typed_key},
+	},
 };
 use reifydb_flow::aggregate::SlotKind;
 use reifydb_macro::operator_state;
@@ -206,13 +209,14 @@ fn scan_extremum(
 	let Some((_, _, suffix)) = OperatorStateKey::decode_inner(key.as_encoded().as_bytes()) else {
 		return internal_err!("keyed extremum row of slot {slot} carries no suffix");
 	};
-	let Some((&found, keycode)) = suffix.split_first() else {
-		return internal_err!("keyed extremum row of slot {slot} carries an empty suffix");
+	let Some(suffix) = <ExtremumSuffix as SuffixBytes>::from_suffix_bytes(suffix) else {
+		return internal_err!("keyed extremum row of slot {slot} carries a suffix that does not decode");
 	};
+	let found = suffix.slot.0;
 	if found != slot {
 		return internal_err!("keyed extremum scan of slot {slot} returned a row of slot {found}");
 	}
-	let mut rest = keycode;
+	let mut rest = suffix.value.0.as_bytes();
 	let value = read_value_with_direction(&mut rest, &decode_type(declared, stale), extreme.order())?;
 	if !rest.is_empty() {
 		return internal_err!("keyed extremum row of slot {slot} carries {} bytes after its value", rest.len());
