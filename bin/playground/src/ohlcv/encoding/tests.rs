@@ -2,11 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	extension::block_encoding::{BlockEncoding, BlockField},
-	value::value::{
-		Value,
-		constraint::{precision::Precision, scale::Scale},
-		value_type::{ValueType, field::FieldType},
+	extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored},
+	value::{
+		error::ValueError,
+		value::{
+			Value,
+			constraint::{precision::Precision, scale::Scale},
+			value_type::{ValueType, field::FieldType},
+		},
 	},
 };
 use vortex_array::{ArrayRef, IntoArray, VortexSessionExecute, arrays::PrimitiveArray, legacy_session};
@@ -33,6 +36,18 @@ fn fields() -> Vec<BlockField> {
 	}
 	fields.push(field("volume", ValueType::Uint64));
 	fields
+}
+
+fn decode_whole(
+	bound: &dyn BoundBlockEncoding,
+	version: u32,
+	stored: Vec<ArrayRef>,
+) -> Result<Vec<ArrayRef>, ValueError> {
+	let user = fields();
+	let names: Vec<&str> = user.iter().map(|field| field.name.as_str()).collect();
+	let picked = select_stored("ohlcv", &bound.stored_fields(), &stored, &bound.needs(&names))?;
+	let rows = stored.first().map_or(0, |array| array.len());
+	bound.decode_range(version, &names, picked, 0..rows)
 }
 
 fn primitive(array: &ArrayRef) -> PrimitiveArray {
@@ -71,7 +86,7 @@ fn ohlcv_round_trips_a_block_in_key_desc_order() {
 	let block = bars_desc();
 	assert!(block[0].len() > 1, "the fixture must span several rows");
 	let stored = bound.encode(block.clone()).unwrap();
-	assert_eq!(contents(&bound.decode(1, stored).unwrap()), contents(&block));
+	assert_eq!(contents(&decode_whole(&*bound, 1, stored).unwrap()), contents(&block));
 }
 
 #[test]
@@ -104,7 +119,7 @@ fn ohlcv_gap_is_zero_where_a_bar_opens_at_the_previous_close() {
 	let block = bars(&[[300, 102, 104, 101, 103], [200, 101, 103, 100, 102], [100, 100, 102, 99, 101]]);
 	let stored = bound.encode(block.clone()).unwrap();
 	assert_eq!(stored_gap(&stored), vec![1, 0, 0], "only the newest bar may carry a nonzero gap");
-	assert_eq!(contents(&bound.decode(1, stored).unwrap()), contents(&block));
+	assert_eq!(contents(&decode_whole(&*bound, 1, stored).unwrap()), contents(&block));
 }
 
 #[test]
@@ -115,7 +130,7 @@ fn ohlcv_round_trips_a_bar_that_opens_away_from_the_previous_close() {
 	let block = bars(&[[300, 102, 104, 101, 103], [200, 101, 106, 100, 105], [100, 100, 102, 99, 101]]);
 	let stored = bound.encode(block.clone()).unwrap();
 	assert_eq!(stored_gap(&stored), vec![1, 3, 0], "the jump must be kept as a nonzero gap");
-	assert_eq!(contents(&bound.decode(1, stored).unwrap()), contents(&block));
+	assert_eq!(contents(&decode_whole(&*bound, 1, stored).unwrap()), contents(&block));
 }
 
 #[test]
@@ -126,4 +141,53 @@ fn ohlcv_bind_rejects_a_decimal_price() {
 	let err = OhlcvEncoding.bind(&fields, &config()).err().expect("bind must reject a decimal open");
 	assert_eq!(err.0.code, "BENC_008");
 	assert!(err.0.message.contains("open"), "the error must name the column: {}", err.0.message);
+}
+
+#[test]
+fn ohlcv_range_decode_matches_the_whole_block_at_every_window() {
+	// A window without its lookback row rebuilds the first close from the wrong open.
+	let bound = OhlcvEncoding.bind(&fields(), &config()).unwrap();
+	let block = bars(&[
+		[600, 105, 108, 104, 107],
+		[500, 103, 106, 102, 105],
+		[400, 104, 105, 101, 103],
+		[300, 102, 104, 101, 103],
+		[200, 101, 103, 100, 102],
+		[100, 100, 102, 99, 101],
+	]);
+	let stored = bound.encode(block).unwrap();
+	let whole = contents(&decode_whole(&*bound, 1, stored.clone()).unwrap());
+	let user = fields();
+	let names: Vec<&str> = user.iter().map(|field| field.name.as_str()).collect();
+	let picked = select_stored("ohlcv", &bound.stored_fields(), &stored, &bound.needs(&names)).unwrap();
+	let Lookback::Rows(lookback) = bound.lookback() else {
+		panic!("ohlcv must declare a row lookback");
+	};
+	for a in 0usize..6 {
+		for b in a + 1..=6 {
+			let start = a.saturating_sub(lookback);
+			let window: Vec<ArrayRef> = picked.iter().map(|array| array.slice(start..b).unwrap()).collect();
+			let decoded = contents(&bound.decode_range(1, &names, window, a - start..b - start).unwrap());
+			let expected = (
+				whole.0.iter().map(|column| column[a..b].to_vec()).collect::<Vec<_>>(),
+				whole.1[a..b].to_vec(),
+			);
+			assert_eq!(decoded, expected, "window {a}..{b}");
+		}
+	}
+}
+
+#[test]
+fn ohlcv_needs_only_the_stored_columns_of_the_asked_prices() {
+	// Asking for close must never fetch the wicks, otherwise a narrow read pays for every column.
+	let bound = OhlcvEncoding.bind(&fields(), &config()).unwrap();
+	assert_eq!(bound.needs(&["close"]), vec!["open", "gap"]);
+	assert_eq!(bound.needs(&["high", "close"]), vec!["open", "gap", "upper"]);
+	assert_eq!(bound.needs(&["ts"]), vec!["ts"]);
+	let block = bars(&[[300, 102, 104, 101, 103], [200, 101, 103, 100, 102], [100, 100, 102, 99, 101]]);
+	let stored = bound.encode(block.clone()).unwrap();
+	let picked = select_stored("ohlcv", &bound.stored_fields(), &stored, &bound.needs(&["close"])).unwrap();
+	let close = bound.decode_range(1, &["close"], picked, 0..3).unwrap();
+	assert_eq!(close.len(), 1);
+	assert_eq!(primitive(&close[0]).as_slice::<i64>(), primitive(&block[4]).as_slice::<i64>());
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Range;
+
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
@@ -8,7 +10,9 @@ use reifydb_core::interface::catalog::{
 	series::{Series, SeriesEncoding, SeriesKey},
 };
 use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
-use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
+use reifydb_extension::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
+};
 use reifydb_store_column::{
 	block::BlockData,
 	compress::Compressor,
@@ -90,17 +94,32 @@ impl BoundBlockEncoding for BoundFaulty {
 		}
 	}
 
-	fn decode(&self, _version: u32, stored: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
-		match self.fault {
+	fn lookback(&self) -> Lookback {
+		Lookback::Rows(0)
+	}
+
+	fn needs(&self, user: &[&str]) -> Vec<String> {
+		user.iter().map(|name| name.to_string()).collect()
+	}
+
+	fn decode_range(
+		&self,
+		_version: u32,
+		_user: &[&str],
+		stored: Vec<VortexArrayRef>,
+		emit: Range<usize>,
+	) -> Result<Vec<VortexArrayRef>, ValueError> {
+		let columns = match self.fault {
 			Fault::Lossy => {
 				let index = self.index_of("value");
 				let rows = stored[0].len();
 				let mut columns = stored;
 				columns[index] = PrimitiveArray::from_iter(vec![0i64; rows]).into_array();
-				Ok(columns)
+				columns
 			}
-			_ => Ok(stored),
-		}
+			_ => stored,
+		};
+		Ok(columns.into_iter().map(|array| array.slice(emit.clone()).unwrap()).collect())
 	}
 }
 

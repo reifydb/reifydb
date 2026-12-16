@@ -22,7 +22,7 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub struct DictionaryScanNode {
 	dictionary: ResolvedDictionary,
@@ -150,12 +150,12 @@ impl QueryNode for DictionaryScanNode {
 	}
 
 	#[instrument(name = "volcano::scan::dictionary::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		while self.needs_batch() {
 			self.fetch(rx)?;
 		}
 		let row = self.ready.pop_front();
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError};
+use std::ops::Range;
+
+use reifydb_extension::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, error::BlockEncodingError,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -105,13 +109,38 @@ impl BoundBlockEncoding for BoundDelta {
 		reshape(user, self.width, self.index, &self.column, encode_deltas)
 	}
 
-	fn decode(&self, version: u32, stored: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError> {
+	fn lookback(&self) -> Lookback {
+		Lookback::Block
+	}
+
+	fn needs(&self, user: &[&str]) -> Vec<String> {
+		user.iter()
+			.map(|name| match *name == self.column {
+				true => self.stored_name.clone(),
+				false => name.to_string(),
+			})
+			.collect()
+	}
+
+	fn decode_range(
+		&self,
+		version: u32,
+		user: &[&str],
+		stored: Vec<ArrayRef>,
+		emit: Range<usize>,
+	) -> Result<Vec<ArrayRef>, ValueError> {
 		if version == 0 || version > self.version {
 			return Err(
 				invalid(format!("cannot decode version {version}, knows 1 to {}", self.version)).into()
 			);
 		}
-		reshape(stored, self.width, self.index, &self.stored_name, decode_deltas)
+		let decoded = match user.iter().position(|name| *name == self.column) {
+			Some(index) => reshape(stored, user.len(), index, &self.stored_name, decode_deltas)?,
+			None => stored,
+		};
+		decoded.into_iter()
+			.map(|array| array.slice(emit.clone()).map_err(|err| invalid(err.to_string()).into()))
+			.collect()
 	}
 }
 

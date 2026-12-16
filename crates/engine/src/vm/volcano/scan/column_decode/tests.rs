@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_codec::row::view::Row;
-use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
+use reifydb_extension::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
+};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn, ColumnChunks},
 	native::ColumnWriter,
@@ -53,10 +55,24 @@ impl BoundBlockEncoding for BoundTruncating {
 		self.0.encode(user)
 	}
 
-	fn decode(&self, version: u32, stored: Vec<VortexArrayRef>) -> Result<Vec<VortexArrayRef>, ValueError> {
-		let mut user = self.0.decode(version, stored)?;
-		user.truncate(1);
-		Ok(user)
+	fn lookback(&self) -> Lookback {
+		self.0.lookback()
+	}
+
+	fn needs(&self, user: &[&str]) -> Vec<String> {
+		self.0.needs(user)
+	}
+
+	fn decode_range(
+		&self,
+		version: u32,
+		user: &[&str],
+		stored: Vec<VortexArrayRef>,
+		emit: Range<usize>,
+	) -> Result<Vec<VortexArrayRef>, ValueError> {
+		let mut decoded = self.0.decode_range(version, user, stored, emit)?;
+		decoded.truncate(1);
+		Ok(decoded)
 	}
 }
 

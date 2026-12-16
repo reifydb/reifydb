@@ -13,7 +13,7 @@ use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	query::{Next, QueryContext, QueryNode, WaitId, charge_query_memory_bytes},
 	sort::OrderKeys,
 };
 
@@ -49,6 +49,10 @@ pub(crate) struct TopKNode {
 	keys: Option<OrderKeys>,
 	unbound: Option<ValueError>,
 	limit: usize,
+	ranked: BinaryHeap<Ranked>,
+	charged: usize,
+	total: usize,
+	arrival: usize,
 	best: Option<IntoIter<Ranked>>,
 }
 
@@ -63,6 +67,10 @@ impl TopKNode {
 			keys,
 			unbound,
 			limit,
+			ranked: BinaryHeap::with_capacity(limit),
+			charged: 0,
+			total: 0,
+			arrival: 0,
 			best: None,
 		})
 	}
@@ -72,16 +80,19 @@ impl TopKNode {
 		&mut self,
 		rx: &mut Transaction<'a>,
 		ctx: &mut QueryContext,
-	) -> Result<Vec<Ranked>, ValueError> {
+	) -> Result<Result<Vec<Ranked>, WaitId>, ValueError> {
 		if self.limit == 0 {
-			self.input.next(rx, ctx)?;
-			return Ok(Vec::new());
+			if let Next::Pending(wait) = self.input.next(rx, ctx)? {
+				return Ok(Err(wait));
+			}
+			return Ok(Ok(Vec::new()));
 		}
-		let mut best: BinaryHeap<Ranked> = BinaryHeap::with_capacity(self.limit);
-		let mut charged = 0usize;
-		let mut total = 0usize;
-		let mut arrival = 0usize;
-		while let Some(row) = self.input.next(rx, ctx)? {
+		loop {
+			let row = match self.input.next(rx, ctx)? {
+				Next::Row(row) => row,
+				Next::Done => break,
+				Next::Pending(wait) => return Ok(Err(wait)),
+			};
 			if self.unbound.is_some() {
 				continue;
 			}
@@ -93,37 +104,44 @@ impl TopKNode {
 			let size = row.charge_size();
 			let entry = Ranked {
 				key: keys.encode(&row)?,
-				arrival,
+				arrival: self.arrival,
 				size,
 				row,
 			};
-			arrival += 1;
-			if best.len() < self.limit {
-				total += size;
-				best.push(entry);
-			} else if let Some(mut worst) = best.peek_mut()
+			self.arrival += 1;
+			if self.ranked.len() < self.limit {
+				self.total += size;
+				self.ranked.push(entry);
+			} else if let Some(mut worst) = self.ranked.peek_mut()
 				&& entry < *worst
 			{
-				total = total - worst.size + size;
+				self.total = self.total - worst.size + size;
 				*worst = entry;
 			} else {
 				continue;
 			}
-			charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
+			charge_query_memory_bytes(&ctx.memory, &mut self.charged, self.total)?;
 		}
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		Ok(best.into_sorted_vec())
+		Ok(Ok(std::mem::take(&mut self.ranked).into_sorted_vec()))
 	}
 }
 
 impl TopKNode {
-	fn fill_best<'a>(&mut self, rx: &mut Transaction<'a>, context: &mut QueryContext) -> Result<(), ValueError> {
-		let best = self.collect_best(rx, context)?;
+	fn fill_best<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		context: &mut QueryContext,
+	) -> Result<Option<WaitId>, ValueError> {
+		let best = match self.collect_best(rx, context)? {
+			Ok(best) => best,
+			Err(wait) => return Ok(Some(wait)),
+		};
 		let best = best.into_iter();
 		self.best.replace(best);
-		Ok(())
+		Ok(None)
 	}
 
 	fn take_row(&mut self) -> Option<Row> {
@@ -137,12 +155,14 @@ impl QueryNode for TopKNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::top_k::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		if self.best.is_none() {
-			self.fill_best(rx, ctx)?;
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		if self.best.is_none()
+			&& let Some(wait) = self.fill_best(rx, ctx)?
+		{
+			return Ok(Next::Pending(wait));
 		}
 		let row = self.take_row();
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
 use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, error::BlockEncodingError, registry::BlockEncodings,
+	BlockEncoding, BlockField, Lookback, error::BlockEncodingError, registry::BlockEncodings, select_stored,
 };
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, ColumnChunks},
@@ -21,6 +21,7 @@ use vortex_array::{ArrayRef, IntoArray, arrays::ChunkedArray};
 
 type SystemEntry = ((String, ValueType, bool), ColumnChunks);
 
+#[derive(Clone)]
 pub struct BlockDecoder {
 	encodings: BlockEncodings,
 }
@@ -33,20 +34,38 @@ impl BlockDecoder {
 	}
 
 	pub fn decode(&self, data: BlockData) -> Result<BlockData, ValueError> {
+		let rows = data.len();
+		self.decode_window(data, 0..rows)
+	}
+
+	pub fn decode_window(&self, data: BlockData, emit: Range<usize>) -> Result<BlockData, ValueError> {
 		let Some(header) = data.block_encoding.clone() else {
-			return Ok(data);
+			return slice_block(data, emit);
 		};
 		let encoding = self.resolve_encoding(&header)?;
-		let rows = data.len();
 		let (stored, system) = split_stored(&data)?;
 		let user_fields = list_user_fields(&header);
 		let config = deserialize_encoding_config(&header.name, &header.config)?;
 		let bound = encoding.bind(&user_fields, &config)?;
-		let user = bound.decode(header.version, stored)?;
-		refuse_row_change(&header, rows, &user)?;
+		let names: Vec<&str> = user_fields.iter().map(|field| field.name.as_str()).collect();
+		let picked = select_stored(&header.name, &bound.stored_fields(), &stored, &bound.needs(&names))?;
+		let user = bound.decode_range(header.version, &names, picked, emit.clone())?;
+		refuse_row_change(&header, emit.len(), &user)?;
 		refuse_field_change(&header, &user_fields, &user)?;
-		let block = assemble_block(header, user, system);
-		Ok(block)
+		let system = system
+			.into_iter()
+			.map(|(entry, chunks)| Ok((entry, slice_chunks(&chunks, emit.clone())?)))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(assemble_block(header, user, system))
+	}
+
+	pub fn lookback(&self, header: Option<&BlockEncodingHeader>) -> Result<Lookback, ValueError> {
+		let Some(header) = header else {
+			return Ok(Lookback::Rows(0));
+		};
+		let encoding = self.resolve_encoding(header)?;
+		let config = deserialize_encoding_config(&header.name, &header.config)?;
+		Ok(encoding.bind(&list_user_fields(header), &config)?.lookback())
 	}
 
 	fn resolve_encoding(&self, header: &BlockEncodingHeader) -> Result<Box<dyn BlockEncoding>, ValueError> {
@@ -76,7 +95,7 @@ impl SplitColumns {
 	fn add(&mut self, entry: &(String, ValueType, bool), chunks: &ColumnChunks) -> Result<(), ValueError> {
 		match SystemColumn::from_name(&entry.0) {
 			Some(_) => self.add_system(entry, chunks),
-			None => self.add_stored(entry, chunks)?,
+			None => self.add_stored(chunks)?,
 		}
 		Ok(())
 	}
@@ -85,8 +104,8 @@ impl SplitColumns {
 		self.system.push((entry.clone(), chunks.clone()));
 	}
 
-	fn add_stored(&mut self, entry: &(String, ValueType, bool), chunks: &ColumnChunks) -> Result<(), ValueError> {
-		let array = join_parts(chunks, &entry.0)?;
+	fn add_stored(&mut self, chunks: &ColumnChunks) -> Result<(), ValueError> {
+		let array = join_parts(chunks)?;
 		self.stored.push(array);
 		Ok(())
 	}
@@ -163,15 +182,34 @@ fn decoded_arrays_match(fields: &[BlockField], arrays: &[ArrayRef]) -> bool {
 		})
 }
 
-fn join_parts(column: &ColumnChunks, name: &str) -> Result<ArrayRef, ValueError> {
+fn slice_block(data: BlockData, emit: Range<usize>) -> Result<BlockData, ValueError> {
+	if emit.start == 0 && emit.end == data.len() {
+		return Ok(data);
+	}
+	let columns =
+		data.columns.iter().map(|column| slice_chunks(column, emit.clone())).collect::<Result<Vec<_>, _>>()?;
+	Ok(BlockData::new(data.schema.clone(), columns).with_block_encoding(data.block_encoding.clone()))
+}
+
+fn slice_chunks(column: &ColumnChunks, emit: Range<usize>) -> Result<ColumnChunks, ValueError> {
+	let mut parts = Vec::new();
+	for (index, start, end) in column.iter_range_chunks(emit.start, emit.end) {
+		parts.push(column.chunks[index].slice(start..end).map_err(|error| StoreColumnError::Vortex {
+			operation: "decode",
+			reason: error.to_string(),
+		})?);
+	}
+	Ok(ColumnChunks::new(column.ty.clone(), column.nullable, column.field_type.clone(), parts))
+}
+
+fn join_parts(column: &ColumnChunks) -> Result<ArrayRef, ValueError> {
 	match column.chunks.as_slice() {
 		[single] => Ok(single.clone()),
 		parts => {
-			let dtype = parts.first().map(|part| part.dtype().clone()).ok_or_else(|| {
-				StoreColumnError::PersistDeserialize {
-					reason: format!("column '{name}' holds no chunks"),
-				}
-			})?;
+			let dtype = match parts.first() {
+				Some(part) => part.dtype().clone(),
+				None => dtype_of(&column.field_type, column.nullable),
+			};
 			Ok(ChunkedArray::try_new(parts.iter().cloned(), dtype)
 				.map_err(|error| StoreColumnError::Vortex {
 					operation: "decode",

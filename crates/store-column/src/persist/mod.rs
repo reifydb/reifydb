@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{path::Path, sync::Arc};
+use std::{collections::HashMap, ops::Range, path::Path, sync::Arc};
 
 use postcard::{from_bytes, to_stdvec};
 use reifydb_runtime::io::fs::{FsError, Len, Pread, Pwrite};
@@ -16,7 +16,7 @@ use vortex_array::{
 	dtype::DType,
 	serde::{SerializeOptions, SerializedArray},
 };
-use vortex_buffer::{Alignment, ByteBufferMut};
+use vortex_buffer::{Alignment, ByteBuffer, ByteBufferMut};
 use vortex_flatbuffers::{FlatBuffer, WriteFlatBufferExt};
 use vortex_session::{
 	VortexSession,
@@ -208,7 +208,134 @@ impl<R: Pread + Len> BlockHandle<R> {
 		})
 	}
 
+	pub fn block_encoding(&self) -> Option<&BlockEncodingHeader> {
+		self.header.block_encoding.as_ref()
+	}
+
+	pub fn rows(&self) -> usize {
+		self.header
+			.columns
+			.first()
+			.map_or(0, |column| column.chunks.iter().map(|chunk| chunk.rows as usize).sum())
+	}
+
 	pub fn read(&self, columns: Option<&[&str]>) -> Result<BlockData, ValueError> {
+		self.read_rows(columns, 0..self.rows())
+	}
+
+	pub fn read_rows(&self, columns: Option<&[&str]>, rows: Range<usize>) -> Result<BlockData, ValueError> {
+		let reads = self.plan_rows(columns, rows.clone())?;
+		let mut fetched = Vec::with_capacity(reads.len());
+		for read in reads {
+			let bytes = self.fetch(&read)?;
+			fetched.push((read, bytes));
+		}
+		self.load_rows(columns, rows, fetched)
+	}
+
+	pub fn plan_rows(&self, columns: Option<&[&str]>, rows: Range<usize>) -> Result<Vec<ChunkRead>, ValueError> {
+		let selected = self.select(columns)?;
+		if rows.start > rows.end || rows.end > self.rows() {
+			return Err(corrupt("row range runs past the end of the block"));
+		}
+		let whole = rows.start == 0 && rows.end == self.rows();
+		let mut reads = Vec::new();
+		for column in selected {
+			let mut first_row = 0usize;
+			for (chunk, stored) in self.header.columns[column].chunks.iter().enumerate() {
+				let end = first_row + stored.rows as usize;
+				if whole || (first_row < rows.end && end > rows.start) {
+					reads.push(ChunkRead {
+						column,
+						chunk,
+						offset: self.data_start + stored.offset,
+						len: stored.len,
+						first_row,
+						rows: stored.rows as usize,
+					});
+				}
+				first_row = end;
+			}
+		}
+		Ok(reads)
+	}
+
+	pub fn aligned(&self, bytes: &[u8]) -> ByteBuffer {
+		let mut buffer = ByteBufferMut::zeroed_aligned(bytes.len(), Alignment::new(self.header.align as usize));
+		buffer.as_mut_slice().copy_from_slice(bytes);
+		buffer.freeze()
+	}
+
+	pub fn load_rows(
+		&self,
+		columns: Option<&[&str]>,
+		rows: Range<usize>,
+		fetched: Vec<(ChunkRead, ByteBuffer)>,
+	) -> Result<BlockData, ValueError> {
+		let mut fetched: HashMap<(usize, usize), (ChunkRead, ByteBuffer)> =
+			fetched.into_iter().map(|(read, bytes)| ((read.column, read.chunk), (read, bytes))).collect();
+		let read_ctx = ReadContext::new(self.header.encodings.iter().map(|id| Id::new(id)).collect::<Vec<_>>());
+		let selected = self.select(columns)?;
+		let mut schema = Vec::with_capacity(selected.len());
+		let mut out = Vec::with_capacity(selected.len());
+		for column in &selected {
+			let column = &self.header.columns[*column];
+			self.check_dtype(column)?;
+			schema.push((column.name.clone(), column.ty.clone(), column.nullable));
+			out.push(ColumnChunks::new(
+				column.ty.clone(),
+				column.nullable,
+				column.field_type.clone(),
+				Vec::new(),
+			));
+		}
+		for read in self.plan_rows(columns, rows.clone())? {
+			let (fetched_read, bytes) = fetched
+				.remove(&(read.column, read.chunk))
+				.ok_or_else(|| corrupt("a planned chunk was not fetched"))?;
+			if fetched_read != read || bytes.len() as u64 != read.len {
+				return Err(corrupt("a fetched chunk differs from its plan"));
+			}
+			let column = &self.header.columns[read.column];
+			let stored = DType::from_flatbuffer(FlatBuffer::copy_from(&column.dtype), &self.session)
+				.map_err(|error| vortex("persist").into_error(error))?;
+			let serialized = SerializedArray::try_from(bytes)
+				.map_err(|error| vortex("persist").into_error(error))?;
+			let array = serialized
+				.decode(&stored, read.rows, &read_ctx, &self.session)
+				.map_err(|error| vortex("persist").into_error(error))?;
+			let start = rows.start.max(read.first_row).min(read.first_row + read.rows) - read.first_row;
+			let end = rows.end.min(read.first_row + read.rows).max(read.first_row) - read.first_row;
+			let array = match (start, end) {
+				(0, end) if end == read.rows => array,
+				(start, end) => {
+					array.slice(start..end).map_err(|error| vortex("persist").into_error(error))?
+				}
+			};
+			let position = selected
+				.iter()
+				.position(|index| *index == read.column)
+				.ok_or_else(|| corrupt("a planned chunk belongs to an unselected column"))?;
+			out[position].chunks.push(array);
+		}
+		if !fetched.is_empty() {
+			return Err(corrupt("a fetched chunk was never planned"));
+		}
+		Ok(BlockData::new(Arc::new(schema), out).with_block_encoding(self.header.block_encoding.clone()))
+	}
+
+	fn fetch(&self, read: &ChunkRead) -> Result<ByteBuffer, ValueError> {
+		let mut buffer =
+			ByteBufferMut::zeroed_aligned(read.len as usize, Alignment::new(self.header.align as usize));
+		if !read_exact(&self.file, read.offset, buffer.as_mut_slice())
+			.map_err(|error| fs("read").into_error(error))?
+		{
+			return Err(corrupt("chunk runs past the end of the block"));
+		}
+		Ok(buffer.freeze())
+	}
+
+	fn select(&self, columns: Option<&[&str]>) -> Result<Vec<usize>, ValueError> {
 		if let Some(names) = columns
 			&& let Some(missing) = names
 				.iter()
@@ -220,49 +347,39 @@ impl<R: Pread + Len> BlockHandle<R> {
 			}
 			.into());
 		}
-		let alignment = Alignment::new(self.header.align as usize);
-		let read_ctx = ReadContext::new(self.header.encodings.iter().map(|id| Id::new(id)).collect::<Vec<_>>());
-		let mut schema = Vec::new();
-		let mut out = Vec::new();
-		for column in &self.header.columns {
-			if columns.is_some_and(|names| !names.contains(&column.name.as_str())) {
-				continue;
-			}
-			let stored = DType::from_flatbuffer(FlatBuffer::copy_from(&column.dtype), &self.session)
-				.map_err(|error| vortex("persist").into_error(error))?;
-			let expected = expected_dtype(&column.field_type);
-			if stored != expected {
-				return Err(StoreColumnError::DTypeMismatch {
-					column: column.name.clone(),
-					stored: stored.to_string(),
-					expected: expected.to_string(),
-				}
-				.into());
-			}
-			let mut chunks = Vec::with_capacity(column.chunks.len());
-			for chunk in &column.chunks {
-				let mut buffer = ByteBufferMut::zeroed_aligned(chunk.len as usize, alignment);
-				if !read_exact(&self.file, self.data_start + chunk.offset, buffer.as_mut_slice())
-					.map_err(|error| fs("read").into_error(error))?
-				{
-					return Err(corrupt("chunk runs past the end of the block"));
-				}
-				let serialized = SerializedArray::try_from(buffer.freeze())
-					.map_err(|error| vortex("persist").into_error(error))?;
-				chunks.push(serialized
-					.decode(&stored, chunk.rows as usize, &read_ctx, &self.session)
-					.map_err(|error| vortex("persist").into_error(error))?);
-			}
-			schema.push((column.name.clone(), column.ty.clone(), column.nullable));
-			out.push(ColumnChunks::new(
-				column.ty.clone(),
-				column.nullable,
-				column.field_type.clone(),
-				chunks,
-			));
-		}
-		Ok(BlockData::new(Arc::new(schema), out).with_block_encoding(self.header.block_encoding.clone()))
+		Ok(self.header
+			.columns
+			.iter()
+			.enumerate()
+			.filter(|(_, column)| columns.is_none_or(|names| names.contains(&column.name.as_str())))
+			.map(|(index, _)| index)
+			.collect())
 	}
+
+	fn check_dtype(&self, column: &BorgColumn) -> Result<(), ValueError> {
+		let stored = DType::from_flatbuffer(FlatBuffer::copy_from(&column.dtype), &self.session)
+			.map_err(|error| vortex("persist").into_error(error))?;
+		let expected = expected_dtype(&column.field_type);
+		if stored != expected {
+			return Err(StoreColumnError::DTypeMismatch {
+				column: column.name.clone(),
+				stored: stored.to_string(),
+				expected: expected.to_string(),
+			}
+			.into());
+		}
+		Ok(())
+	}
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChunkRead {
+	pub column: usize,
+	pub chunk: usize,
+	pub offset: u64,
+	pub len: u64,
+	pub first_row: usize,
+	pub rows: usize,
 }
 
 fn expected_dtype(field_type: &FieldType) -> DType {

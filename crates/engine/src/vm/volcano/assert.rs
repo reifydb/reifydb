@@ -17,7 +17,7 @@ use crate::{
 	error::EngineError,
 	vm::volcano::{
 		layout::NO_COLUMNS,
-		query::{QueryContext, QueryNode, eval_context_from_query},
+		query::{Next, QueryContext, QueryNode, eval_context_from_query, pull},
 	},
 };
 
@@ -120,16 +120,16 @@ impl QueryNode for AssertNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::assert::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		let Some(row) = self.input.next(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.input.next(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		verify(&self.checks, &row, &self.message, &self.context)?;
 		let verified = Some(row);
-		Ok(verified)
+		Ok(verified.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -175,9 +175,9 @@ impl QueryNode for AssertWithoutInputNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.done {
-			return Ok(None);
+			return Ok(Next::Done);
 		}
 		self.done = true;
 		if let Some(error) = self.unbound.take() {
@@ -185,7 +185,7 @@ impl QueryNode for AssertWithoutInputNode {
 		}
 		let row = empty_row();
 		verify(&self.checks, &row, &self.message, &self.context)?;
-		Ok(None)
+		Ok(Next::Done)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

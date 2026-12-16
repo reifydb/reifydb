@@ -35,7 +35,7 @@ use super::{
 	scan_detail, source_system_columns,
 	stored::{Fetched, ScanEntry, StoredRead, StoredRows, stored_entries, system_entries, system_stamps},
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> Result<Vec<ScanEntry>, ValueError> {
 	let mut entries = vec![ScanEntry::Stamp(
@@ -283,10 +283,10 @@ impl QueryNode for SeriesScanNode {
 	}
 
 	#[instrument(name = "volcano::scan::series::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let keyed = self.next_keyed(rx)?;
 		let row = keyed.map(drop_key);
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

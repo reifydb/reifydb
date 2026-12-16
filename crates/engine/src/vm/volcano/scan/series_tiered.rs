@@ -15,7 +15,7 @@ use reifydb_codec::{
 use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_core::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
-use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
+use reifydb_store_column::store::ColumnStore;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(feature = "column")]
 use reifydb_value::value::partition::PartitionSpan;
@@ -25,13 +25,13 @@ use tracing::instrument;
 use super::series::SeriesScanNode;
 #[cfg(feature = "column")]
 use super::{
-	column_block_sequence::load_block,
 	column_decode::BlockDecoder,
 	column_prune::prune_series_blocks,
 	column_sealed::{SealedSeriesRows, column_store},
+	column_stream::BlockStream,
 	stored::Fetched,
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum MergeKey {
@@ -209,17 +209,18 @@ struct BlockOpener<'a> {
 #[cfg(feature = "column")]
 impl BlockOpener<'_> {
 	fn open_head(&self, block: &ColumnBlock) -> Result<BlockHead, ValueError> {
-		let data = load_block(&self.store, &self.decoder, block)?;
-		let sealed = SealedSeriesRows::new(self.rows.series.def(), block, &data.layout()?, self.shape.clone())?;
+		let stream = BlockStream::open(
+			&self.store,
+			self.decoder.clone(),
+			block,
+			self.rows.context.batch_size as usize,
+		)?;
+		let sealed =
+			SealedSeriesRows::new(self.rows.series.def(), block, &stream.layout()?, self.shape.clone())?;
 		Ok(BlockHead {
-			reader: BlockReader::new(
-				Arc::new(data),
-				self.rows.context.batch_size as usize,
-				self.store.session().clone(),
-			),
+			stream,
 			sealed,
 			ready: VecDeque::new(),
-			done: false,
 		})
 	}
 }
@@ -233,10 +234,9 @@ struct EncodedRows {
 
 #[cfg(feature = "column")]
 struct BlockHead {
-	reader: BlockReader,
+	stream: BlockStream,
 	sealed: SealedSeriesRows,
 	ready: VecDeque<(TaggedKey, Row)>,
-	done: bool,
 }
 
 #[cfg(feature = "column")]
@@ -246,12 +246,12 @@ impl BlockHead {
 		rx: &mut Transaction<'a>,
 		rows: &mut SeriesScanNode,
 	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
-		if rows.oldest_first {
-			while self.fill(rx, rows)? {}
-			return Ok(self.ready.pop_back());
-		}
 		loop {
-			if let Some(keyed) = self.ready.pop_front() {
+			let keyed = match rows.oldest_first {
+				true => self.ready.pop_back(),
+				false => self.ready.pop_front(),
+			};
+			if let Some(keyed) = keyed {
 				return Ok(Some(keyed));
 			}
 			if !self.fill(rx, rows)? {
@@ -261,10 +261,11 @@ impl BlockHead {
 	}
 
 	fn fill<'a>(&mut self, rx: &mut Transaction<'a>, rows: &mut SeriesScanNode) -> Result<bool, ValueError> {
-		if self.done {
-			return Ok(false);
-		}
-		let Some(batch) = self.next_batch() else {
+		let batch = match rows.oldest_first {
+			true => self.stream.next_back(),
+			false => self.stream.next_front(),
+		};
+		let Some(batch) = batch else {
 			return Ok(false);
 		};
 		let batch = batch?;
@@ -273,12 +274,6 @@ impl BlockHead {
 			self.store_rows(rx, rows, encoded)?;
 		}
 		Ok(true)
-	}
-
-	fn next_batch(&mut self) -> Option<Result<Vec<Row>, ValueError>> {
-		let batch = self.reader.next();
-		self.done = batch.is_none();
-		batch
 	}
 
 	fn store_rows(
@@ -326,12 +321,12 @@ impl QueryNode for TieredSeriesScanNode {
 	}
 
 	#[instrument(name = "volcano::scan::series_tiered::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if !self.opened {
 			self.open(rx)?;
 		}
 		let Some(Reverse((key, source))) = self.heads.pop() else {
-			return Ok(None);
+			return Ok(Next::Done);
 		};
 		let row = self.pending[source].take();
 		self.pull(rx, source)?;
@@ -345,7 +340,7 @@ impl QueryNode for TieredSeriesScanNode {
 			self.last = Some(key.clone());
 		}
 		let _ = key;
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

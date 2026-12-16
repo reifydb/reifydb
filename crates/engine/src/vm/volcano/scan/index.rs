@@ -3,10 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{layout::RowLayout, view::Row},
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::interface::catalog::{id::index::IndexId, table::Table};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -15,7 +12,7 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) struct IndexScanNode {
 	_table: Table, // FIXME needs to work with different sources
@@ -59,7 +56,7 @@ impl QueryNode for IndexScanNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::index::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		unimplemented!()
 	}
 

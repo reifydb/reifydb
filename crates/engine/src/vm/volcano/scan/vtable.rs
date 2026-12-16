@@ -10,7 +10,7 @@ use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 	scan::stored::{StoredRead, overlay_layout, split_against, stored_entries},
 };
 
@@ -49,10 +49,10 @@ impl QueryNode for VirtualScanNode {
 	}
 
 	#[instrument(name = "volcano::scan::virtual::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		loop {
 			if let Some(row) = self.ready.pop_front() {
-				return Ok(Some(row));
+				return Ok(Next::Row(row));
 			}
 			match self.virtual_table.next(rx)? {
 				Some(vtable_batch) => {
@@ -63,7 +63,7 @@ impl QueryNode for VirtualScanNode {
 						&self.source,
 					)?
 				}
-				None => return Ok(None),
+				None => return Ok(Next::Done),
 			}
 		}
 	}

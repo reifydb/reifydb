@@ -27,7 +27,7 @@ use smallvec::{SmallVec, smallvec};
 use super::collect_rows;
 use crate::vm::{
 	services::Services,
-	volcano::query::{QueryContext, QueryNode, query_budget},
+	volcano::query::{Next, QueryContext, QueryNode, query_budget},
 };
 
 const ROWS: usize = 300;
@@ -43,8 +43,8 @@ impl QueryNode for TimedRows {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.next())
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.next().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

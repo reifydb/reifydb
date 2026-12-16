@@ -44,10 +44,41 @@ pub(crate) fn charge_query_memory_bytes(
 	Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct WaitId(pub u64);
+
+pub enum Next {
+	Row(Row),
+	Done,
+	Pending(WaitId),
+}
+
+impl From<Option<Row>> for Next {
+	fn from(row: Option<Row>) -> Self {
+		match row {
+			Some(row) => Next::Row(row),
+			None => Next::Done,
+		}
+	}
+}
+
+macro_rules! pull {
+	($next:expr) => {
+		match $next? {
+			$crate::vm::volcano::query::Next::Row(row) => Some(row),
+			$crate::vm::volcano::query::Next::Done => None,
+			$crate::vm::volcano::query::Next::Pending(wait) => {
+				return Ok($crate::vm::volcano::query::Next::Pending(wait));
+			}
+		}
+	};
+}
+pub(crate) use pull;
+
 pub trait QueryNode: Send + Sync {
 	fn layout(&self) -> &RowLayout;
 
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError>;
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError>;
 
 	fn describe(&self) -> (&'static str, String);
 
@@ -55,6 +86,38 @@ pub trait QueryNode: Send + Sync {
 
 	fn analyzed(&self) -> Option<&NodeStats> {
 		None
+	}
+}
+
+#[derive(Default)]
+pub(crate) struct Drain {
+	rows: Vec<Row>,
+	charged: usize,
+	total: usize,
+}
+
+impl Drain {
+	pub(crate) fn fill<'a>(
+		&mut self,
+		node: &mut Box<dyn QueryNode>,
+		rx: &mut Transaction<'a>,
+		ctx: &mut QueryContext,
+	) -> Result<Option<WaitId>, ValueError> {
+		loop {
+			match node.next(rx, ctx)? {
+				Next::Row(row) => {
+					self.total += row.charge_size();
+					charge_query_memory_bytes(&ctx.memory, &mut self.charged, self.total)?;
+					self.rows.push(row);
+				}
+				Next::Done => return Ok(None),
+				Next::Pending(wait) => return Ok(Some(wait)),
+			}
+		}
+	}
+
+	pub(crate) fn take(&mut self) -> Vec<Row> {
+		std::mem::take(&mut self.rows)
 	}
 }
 
@@ -76,9 +139,9 @@ impl QueryNode for Box<dyn QueryNode> {
 	}
 
 	#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let result = (**self).next(rx, ctx)?;
-		if let Some(ref row) = result {
+		if let Next::Row(ref row) = result {
 			let layout = (**self).layout();
 			if layout.is_empty() {
 				return Err(internal_error!("a node emitted a row with no columns"));

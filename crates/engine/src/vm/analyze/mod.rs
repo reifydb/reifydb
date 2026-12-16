@@ -18,7 +18,7 @@ use reifydb_value::{
 	value::{Value, blob::Blob, system_columns::SystemColumn},
 };
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 #[derive(Clone, Debug, Default)]
 pub struct NodeStats {
@@ -89,18 +89,18 @@ impl QueryNode for Analyzed {
 		self.inner.layout()
 	}
 
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let before = self.counters.snapshot();
 		let start = ctx.services.runtime_context.clock.instant();
-		let row = self.inner.next(rx, ctx)?;
+		let next = self.inner.next(rx, ctx)?;
 		self.stats.total_time += start.elapsed();
 		self.stats.total = self.stats.total + (self.counters.snapshot() - before);
 		self.stats.calls += 1;
-		if let Some(row) = &row {
+		if let Next::Row(row) = &next {
 			self.stats.rows_out += 1;
 			self.track_partition(row);
 		}
-		Ok(row)
+		Ok(next)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

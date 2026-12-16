@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::error::diagnostic::query::unknown_apply_operator;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::volcano::{
 	layout::NO_COLUMNS,
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 };
 
 pub(crate) struct UnsupportedApplyNode {
@@ -28,7 +28,7 @@ impl QueryNode for UnsupportedApplyNode {
 		&NO_COLUMNS
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		Err(ValueError(Box::new(unknown_apply_operator(self.fragment.clone()))))
 	}
 

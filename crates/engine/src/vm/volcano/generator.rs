@@ -25,7 +25,7 @@ use crate::{
 		callable::{CallSite, ProcedureCall, invoke_procedure_routine},
 		volcano::{
 			compile::Typing,
-			query::{QueryContext, QueryNode, eval_context_from_query},
+			query::{Next, QueryContext, QueryNode, eval_context_from_query},
 		},
 	},
 };
@@ -249,8 +249,8 @@ impl QueryNode for GeneratorNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::generator::next")]
-	fn next<'a>(&mut self, _txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.next())
+	fn next<'a>(&mut self, _txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.next().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

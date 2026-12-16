@@ -14,7 +14,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 	rows::records_rows,
 };
 
@@ -107,10 +107,10 @@ impl QueryNode for VariableNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::variable::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let row = self.rows.get(self.next).cloned();
 		self.next += row.is_some() as usize;
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

@@ -12,7 +12,7 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) fn drain_rows(
 	node: &mut Box<dyn QueryNode>,
@@ -21,7 +21,11 @@ pub(crate) fn drain_rows(
 ) -> Result<Vec<Row>, ValueError> {
 	let mut ctx = context.clone();
 	let mut rows = Vec::new();
-	while let Some(row) = node.next(txn, &mut ctx)? {
+	while let Some(row) = match node.next(txn, &mut ctx)? {
+		Next::Row(row) => Some(row),
+		Next::Done => None,
+		Next::Pending(wait) => panic!("volcano returned pending {wait:?} without an async shell"),
+	} {
 		rows.push(row);
 	}
 	Ok(rows)

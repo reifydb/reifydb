@@ -34,7 +34,7 @@ use smallvec::{SmallVec, smallvec};
 
 use super::charge_query_memory_bytes;
 #[cfg(reifydb_assertions)]
-use super::{QueryContext, QueryNode, query_budget};
+use super::{Next, QueryContext, QueryNode, query_budget};
 #[cfg(reifydb_assertions)]
 use crate::vm::services::Services;
 
@@ -97,13 +97,13 @@ impl QueryNode for NegativeZeroNode {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		// A -0.0 left in the stored bytes must reach the Box wrapper, since Row reads do no cleanup.
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
 		let mut builder = shape.allocate_table();
 		shape.set::<f64>(&mut builder, 0, -0.0);
 		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
-		Ok(Some(Row::new(smallvec![base], SmallVec::new())))
+		Ok(Next::Row(Row::new(smallvec![base], SmallVec::new())))
 	}
 
 	fn describe(&self) -> (&'static str, String) {

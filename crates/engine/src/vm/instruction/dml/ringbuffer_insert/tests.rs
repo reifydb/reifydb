@@ -33,7 +33,7 @@ use smallvec::{SmallVec, smallvec};
 use super::{InputFragments, Ring, RingBufferTarget, build_insert_ringbuffer_query_context, drive_ringbuffer_insert};
 use crate::vm::{
 	services::Services,
-	volcano::query::{QueryContext, QueryNode},
+	volcano::query::{Next, QueryContext, QueryNode},
 };
 
 struct NegativeZeroNode {
@@ -60,12 +60,12 @@ impl QueryNode for NegativeZeroNode {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
 		let mut builder = shape.allocate_table();
 		shape.set::<f64>(&mut builder, 0, -0.0);
 		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
-		Ok(Some(Row::new(smallvec![base], SmallVec::new())))
+		Ok(Next::Row(Row::new(smallvec![base], SmallVec::new())))
 	}
 
 	fn describe(&self) -> (&'static str, String) {

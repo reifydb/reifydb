@@ -10,8 +10,8 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use super::common::{JoinCondition, JoinMode, JoinShape, load_all};
-use crate::vm::volcano::query::{QueryContext, QueryNode, eval_context_from_query};
+use super::common::{JoinCondition, JoinMode, JoinShape};
+use crate::vm::volcano::query::{Drain, Next, QueryContext, QueryNode, eval_context_from_query};
 
 struct Loaded {
 	left: Vec<Row>,
@@ -27,6 +27,8 @@ pub struct NestedLoopJoinNode {
 	mode: JoinMode,
 	shape: JoinShape,
 	on: JoinCondition,
+	left_rows: Drain,
+	right_rows: Drain,
 	loaded: Option<Loaded>,
 	emitted: u64,
 }
@@ -72,6 +74,8 @@ impl NestedLoopJoinNode {
 			mode,
 			shape,
 			on,
+			left_rows: Drain::default(),
+			right_rows: Drain::default(),
 			loaded: None,
 			emitted: 0,
 		})
@@ -84,10 +88,16 @@ impl QueryNode for NestedLoopJoinNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::nested_loop::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.loaded.is_none() {
-			let left = load_all(&mut self.left, rx, ctx)?;
-			let right = load_all(&mut self.right, rx, ctx)?;
+			if let Some(wait) = self.left_rows.fill(&mut self.left, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
+			if let Some(wait) = self.right_rows.fill(&mut self.right, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
+			let left = self.left_rows.take();
+			let right = self.right_rows.take();
 			self.loaded = Some(Loaded {
 				left,
 				right,
@@ -97,7 +107,7 @@ impl QueryNode for NestedLoopJoinNode {
 			});
 		}
 		let Some(loaded) = self.loaded.as_mut() else {
-			return Ok(None);
+			return Ok(Next::Done);
 		};
 		while loaded.left_index < loaded.left.len() {
 			let left = &loaded.left[loaded.left_index];
@@ -108,7 +118,7 @@ impl QueryNode for NestedLoopJoinNode {
 				if self.on.holds_evaluating_all(&joined, &ctx.statement)? {
 					loaded.matched = true;
 					self.emitted += 1;
-					return Ok(Some(joined));
+					return Ok(Next::Row(joined));
 				}
 			}
 			let unmatched = self.mode == JoinMode::Left && !loaded.matched;
@@ -118,10 +128,10 @@ impl QueryNode for NestedLoopJoinNode {
 			loaded.matched = false;
 			if unmatched {
 				self.emitted += 1;
-				return Ok(Some(self.shape.join(&loaded.left[left_index], None, self.emitted)?));
+				return Ok(Next::Row(self.shape.join(&loaded.left[left_index], None, self.emitted)?));
 			}
 		}
-		Ok(None)
+		Ok(Next::Done)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

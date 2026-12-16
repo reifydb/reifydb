@@ -21,7 +21,7 @@ use tracing::instrument;
 use crate::vm::volcano::{
 	compile::Mode,
 	map::{ExpressionBinder, Projection, ProjectionBinder, no_input_source, resolve_enums, unbound_column},
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode, pull},
 	udf::UdfEvalNode,
 };
 
@@ -180,17 +180,17 @@ impl QueryNode for ExtendNode {
 	}
 
 	#[instrument(name = "volcano::extend::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		let Some(row) = self.input.next(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.input.next(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		let kept = kept_row(row, self.kept)?;
 		let extended = self.extend_row(kept)?;
 		let extended = Some(extended);
-		Ok(extended)
+		Ok(extended.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -295,12 +295,12 @@ impl QueryNode for ExtendWithoutInputNode {
 	}
 
 	#[instrument(name = "volcano::extend::noinput::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
 		if self.done {
-			return Ok(None);
+			return Ok(Next::Done);
 		}
 		self.done = true;
 		let values = self
@@ -308,7 +308,7 @@ impl QueryNode for ExtendWithoutInputNode {
 			.iter()
 			.map(|expr| expr.eval(&self.source, &self.context.statement))
 			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Some(overlay_row(values)))
+		Ok(Next::Row(overlay_row(values)))
 	}
 
 	fn describe(&self) -> (&'static str, String) {

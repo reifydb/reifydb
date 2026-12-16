@@ -17,7 +17,7 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, split_bound,
+	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, split_bound,
 	user_columns,
 };
 use crate::vm::volcano::{
@@ -25,7 +25,7 @@ use crate::vm::volcano::{
 		equi::{EquiJoinAnalysis, EquiKeyPair},
 		probe::split_key_names,
 	},
-	query::{QueryContext, QueryNode, eval_context_from_query},
+	query::{Drain, Next, QueryContext, QueryNode, eval_context_from_query, pull},
 };
 
 type KeyTable = HashMap<EncodedKey, Vec<usize>>;
@@ -125,6 +125,7 @@ pub(crate) struct HashJoinNode {
 	keys: Option<(JoinKey, JoinKey)>,
 	unbound: Option<ValueError>,
 	residual: JoinCondition,
+	right_rows: Drain,
 	build: Option<Build>,
 	probe: Option<Probe>,
 	emitted: u64,
@@ -175,6 +176,7 @@ impl HashJoinNode {
 			keys,
 			unbound,
 			residual,
+			right_rows: Drain::default(),
 			build: None,
 			probe: None,
 			emitted: 0,
@@ -183,8 +185,8 @@ impl HashJoinNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::build")]
-	fn build<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Build, ValueError> {
-		let rows = load_all(&mut self.right, rx, ctx)?;
+	fn build(&mut self) -> Result<Build, ValueError> {
+		let rows = self.right_rows.take();
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
@@ -206,17 +208,13 @@ impl HashJoinNode {
 		})
 	}
 
-	fn load_build(&mut self, rx: &mut Transaction<'_>, context: &mut QueryContext) -> Result<(), ValueError> {
-		let build = self.build(rx, context)?;
+	fn load_build(&mut self) -> Result<(), ValueError> {
+		let build = self.build()?;
 		self.build.replace(build);
 		Ok(())
 	}
 
-	fn join_next(
-		&mut self,
-		rx: &mut Transaction<'_>,
-		context: &mut QueryContext,
-	) -> Result<Option<Row>, ValueError> {
+	fn join_next(&mut self, rx: &mut Transaction<'_>, context: &mut QueryContext) -> Result<Next, ValueError> {
 		loop {
 			if let Some(mut probe) = self.probe.take() {
 				let build = self.build.as_ref().ok_or_else(|| {
@@ -234,15 +232,15 @@ impl HashJoinNode {
 					probe.matched = true;
 					self.emitted += 1;
 					self.probe = Some(probe);
-					return Ok(Some(joined));
+					return Ok(Next::Row(joined));
 				}
 				if self.mode == JoinMode::Left && !probe.matched {
 					self.emitted += 1;
-					return Ok(Some(self.shape.join(&probe.row, None, self.emitted)?));
+					return Ok(Next::Row(self.shape.join(&probe.row, None, self.emitted)?));
 				}
 			}
-			let Some(row) = self.left.next(rx, context)? else {
-				return Ok(None);
+			let Some(row) = pull!(self.left.next(rx, context)) else {
+				return Ok(Next::Done);
 			};
 			let build = self
 				.build
@@ -278,9 +276,12 @@ impl QueryNode for HashJoinNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.build.is_none() {
-			self.load_build(rx, ctx)?;
+			if let Some(wait) = self.right_rows.fill(&mut self.right, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
+			self.load_build()?;
 		}
 		self.join_next(rx, ctx)
 	}

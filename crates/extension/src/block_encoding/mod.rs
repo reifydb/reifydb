@@ -4,11 +4,15 @@
 pub mod error;
 pub mod registry;
 
+use std::ops::Range;
+
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::field::FieldType},
 };
 use vortex_array::ArrayRef;
+
+use crate::block_encoding::error::BlockEncodingError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockField {
@@ -32,5 +36,46 @@ pub trait BoundBlockEncoding: Send + Sync {
 
 	fn encode(&self, user: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError>;
 
-	fn decode(&self, version: u32, stored: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError>;
+	fn lookback(&self) -> Lookback;
+
+	fn needs(&self, user: &[&str]) -> Vec<String>;
+
+	fn decode_range(
+		&self,
+		version: u32,
+		user: &[&str],
+		stored: Vec<ArrayRef>,
+		emit: Range<usize>,
+	) -> Result<Vec<ArrayRef>, ValueError>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lookback {
+	Rows(usize),
+	Block,
+}
+
+pub fn select_stored(
+	name: &str,
+	fields: &[BlockField],
+	arrays: &[ArrayRef],
+	needs: &[String],
+) -> Result<Vec<ArrayRef>, ValueError> {
+	let differ = || -> ValueError {
+		BlockEncodingError::StoredFieldsDiffer {
+			name: name.to_string(),
+		}
+		.into()
+	};
+	if fields.len() != arrays.len() {
+		return Err(differ());
+	}
+	needs.iter()
+		.map(|need| {
+			fields.iter()
+				.position(|field| field.name == *need)
+				.map(|index| arrays[index].clone())
+				.ok_or_else(differ)
+		})
+		.collect()
 }

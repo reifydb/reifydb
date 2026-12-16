@@ -34,7 +34,7 @@ use crate::vm::{
 	services::Services,
 	volcano::{
 		compile::compile_analyzed,
-		query::{QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
+		query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
 	},
 };
 
@@ -152,11 +152,16 @@ fn query_of(unit: &Compiled) -> Result<QueryPlan, RoutineError> {
 fn drain(node: &mut Box<dyn QueryNode>, tx: &mut Transaction<'_>, ctx: &mut QueryContext) -> Result<(), ValueError> {
 	let mut held = 0usize;
 	let mut charged = 0usize;
-	while let Some(row) = node.next(tx, ctx)? {
-		held += row.charge_size();
-		charge_query_memory_bytes(&ctx.memory, &mut charged, held)?;
+	loop {
+		match node.next(tx, ctx)? {
+			Next::Row(row) => {
+				held += row.charge_size();
+				charge_query_memory_bytes(&ctx.memory, &mut charged, held)?;
+			}
+			Next::Done => return Ok(()),
+			Next::Pending(wait) => panic!("volcano returned pending {wait:?} without an async shell"),
+		}
 	}
-	Ok(())
 }
 
 fn uint(value: u64) -> Value {

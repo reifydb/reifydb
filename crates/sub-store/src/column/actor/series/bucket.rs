@@ -17,7 +17,7 @@ use reifydb_core::{
 	lifecycle::floor::QueryFloor,
 };
 use reifydb_engine::vm::volcano::{
-	query::{QueryContext, QueryNode, query_budget},
+	query::{Next, QueryContext, QueryNode, query_budget},
 	scan::{
 		column_encode::{compress_columns, encode_series_block},
 		series::SeriesScanNode,
@@ -211,7 +211,13 @@ impl SeriesMaterializationActor {
 				Arc::clone(&context),
 			)?
 			.keep_dictionary_ids();
-			while let Some(row) = scan.next(&mut tx, &mut ctx)? {
+			while let Some(row) = match scan.next(&mut tx, &mut ctx)? {
+				Next::Row(row) => Some(row),
+				Next::Done => None,
+				Next::Pending(wait) => {
+					panic!("volcano returned pending {wait:?} without an async shell")
+				}
+			} {
 				rows.push(row);
 			}
 			if layout.is_none() {

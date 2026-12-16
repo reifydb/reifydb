@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Range;
+
 use reifydb::{
-	extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError},
+	extension::block_encoding::{
+		BlockEncoding, BlockField, BoundBlockEncoding, Lookback, error::BlockEncodingError,
+	},
 	value::{
 		error::ValueError,
 		value::{
@@ -139,48 +143,133 @@ impl BoundBlockEncoding for BoundOhlcv {
 		Ok(columns)
 	}
 
-	fn decode(&self, version: u32, stored: Vec<ArrayRef>) -> Result<Vec<ArrayRef>, ValueError> {
+	fn lookback(&self) -> Lookback {
+		Lookback::Rows(1)
+	}
+
+	fn needs(&self, user: &[&str]) -> Vec<String> {
+		let mut needs: Vec<String> = Vec::new();
+		for name in user {
+			let wanted: Vec<&str> = match *name {
+				name if name == self.high => vec![&self.open, "gap", "upper"],
+				name if name == self.low => vec![&self.open, "gap", "lower"],
+				name if name == self.close => vec![&self.open, "gap"],
+				name => vec![name],
+			};
+			for want in wanted {
+				if !needs.iter().any(|need| need == want) {
+					needs.push(want.to_string());
+				}
+			}
+		}
+		needs
+	}
+
+	fn decode_range(
+		&self,
+		version: u32,
+		user: &[&str],
+		stored: Vec<ArrayRef>,
+		emit: Range<usize>,
+	) -> Result<Vec<ArrayRef>, ValueError> {
 		if version != 1 {
 			return Err(invalid(format!("cannot decode version {version}, knows 1")).into());
 		}
-		let open = int64(&self.stored, &stored, &self.open)?;
-		let gap = int64(&self.stored, &stored, "gap")?;
-		let upper = uint64(&self.stored, &stored, "upper")?;
-		let lower = uint64(&self.stored, &stored, "lower")?;
-		let rows = open.len();
-		let mut high = Vec::with_capacity(rows);
-		let mut low = Vec::with_capacity(rows);
-		let mut close = Vec::with_capacity(rows);
-		for i in 0..rows {
+		let fields = self
+			.needs(user)
+			.iter()
+			.map(|name| {
+				self.stored
+					.iter()
+					.find(|field| field.name == *name)
+					.cloned()
+					.ok_or_else(|| invalid(format!("block has no column `{name}`")))
+			})
+			.collect::<Result<Vec<_>, _>>()?;
+		let derives = user.iter().any(|name| *name == self.high || *name == self.low || *name == self.close);
+		let prices = match derives {
+			true => Some(self.prices(&fields, &stored, emit.clone())?),
+			false => None,
+		};
+		let mut columns: Vec<ArrayRef> = Vec::with_capacity(user.len());
+		for name in user {
+			columns.push(match (*name, &prices) {
+				(name, Some(prices)) if name == self.close => {
+					PrimitiveArray::from_iter(prices.close.clone()).into_array()
+				}
+				(
+					name,
+					Some(Prices {
+						high: Some(high),
+						..
+					}),
+				) if name == self.high => PrimitiveArray::from_iter(high.clone()).into_array(),
+				(
+					name,
+					Some(Prices {
+						low: Some(low),
+						..
+					}),
+				) if name == self.low => PrimitiveArray::from_iter(low.clone()).into_array(),
+				(name, _) => copied(&fields, &stored, name)?
+					.slice(emit.clone())
+					.map_err(|err| invalid(err.to_string()))?,
+			});
+		}
+		Ok(columns)
+	}
+}
+
+struct Prices {
+	high: Option<Vec<i64>>,
+	low: Option<Vec<i64>>,
+	close: Vec<i64>,
+}
+
+impl BoundOhlcv {
+	fn prices(&self, fields: &[BlockField], stored: &[ArrayRef], emit: Range<usize>) -> Result<Prices, ValueError> {
+		let has = |name: &str| fields.iter().any(|field| field.name == name);
+		let open = int64(fields, stored, &self.open)?;
+		let gap = int64(fields, stored, "gap")?;
+		let upper = match has("upper") {
+			true => Some(uint64(fields, stored, "upper")?),
+			false => None,
+		};
+		let lower = match has("lower") {
+			true => Some(uint64(fields, stored, "lower")?),
+			false => None,
+		};
+		let mut high = upper.as_ref().map(|_| Vec::with_capacity(emit.len()));
+		let mut low = lower.as_ref().map(|_| Vec::with_capacity(emit.len()));
+		let mut close = Vec::with_capacity(emit.len());
+		for i in emit {
 			let next_open = open[i.saturating_sub(1)];
 			let c = next_open
 				.checked_add(gap[i])
 				.ok_or_else(|| invalid(format!("close overflows at row {i}")))?;
-			let above =
-				i64::try_from(upper[i]).map_err(|_| invalid(format!("upper overflows at row {i}")))?;
-			let below =
-				i64::try_from(lower[i]).map_err(|_| invalid(format!("lower overflows at row {i}")))?;
-			high.push(open[i]
-				.max(c)
-				.checked_add(above)
-				.ok_or_else(|| invalid(format!("high overflows at row {i}")))?);
-			low.push(open[i]
-				.min(c)
-				.checked_sub(below)
-				.ok_or_else(|| invalid(format!("low overflows at row {i}")))?);
+			if let (Some(upper), Some(high)) = (&upper, &mut high) {
+				let above = i64::try_from(upper[i])
+					.map_err(|_| invalid(format!("upper overflows at row {i}")))?;
+				high.push(open[i]
+					.max(c)
+					.checked_add(above)
+					.ok_or_else(|| invalid(format!("high overflows at row {i}")))?);
+			}
+			if let (Some(lower), Some(low)) = (&lower, &mut low) {
+				let below = i64::try_from(lower[i])
+					.map_err(|_| invalid(format!("lower overflows at row {i}")))?;
+				low.push(open[i]
+					.min(c)
+					.checked_sub(below)
+					.ok_or_else(|| invalid(format!("low overflows at row {i}")))?);
+			}
 			close.push(c);
 		}
-		let mut columns: Vec<ArrayRef> = Vec::with_capacity(self.user.len());
-		for field in &self.user {
-			let name = &field.name;
-			columns.push(match name {
-				_ if *name == self.high => PrimitiveArray::from_iter(high.clone()).into_array(),
-				_ if *name == self.low => PrimitiveArray::from_iter(low.clone()).into_array(),
-				_ if *name == self.close => PrimitiveArray::from_iter(close.clone()).into_array(),
-				_ => copied(&self.stored, &stored, name)?,
-			});
-		}
-		Ok(columns)
+		Ok(Prices {
+			high,
+			low,
+			close,
+		})
 	}
 }
 

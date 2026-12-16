@@ -36,7 +36,7 @@ use crate::vm::volcano::{
 	compile::Mode,
 	inline::enum_param::enum_operand,
 	layout::forwarded,
-	query::{QueryContext, QueryNode, eval_context_from_query},
+	query::{Next, QueryContext, QueryNode, eval_context_from_query, pull},
 	udf::{UdfEvalNode, evaluate_udfs_no_input},
 };
 
@@ -342,19 +342,19 @@ impl QueryNode for MapNode {
 	}
 
 	#[instrument(name = "volcano::map::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		let Some(row) = self.input.next(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.input.next(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		let mut values = Vec::with_capacity(self.projections.len() + self.system.len());
 		for projection in &self.projections {
 			values.push(projection.eval(&row, &self.context, false)?);
 		}
 		values.extend(self.system.iter().map(|slot| row.value(*slot)));
-		Ok(Some(overlay_row(values)))
+		Ok(Next::Row(overlay_row(values)))
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -404,12 +404,12 @@ impl QueryNode for MapWithoutInputNode {
 	}
 
 	#[instrument(name = "volcano::map::noinput::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
 		if self.done {
-			return Ok(None);
+			return Ok(Next::Done);
 		}
 		self.done = true;
 		let values = self
@@ -417,7 +417,7 @@ impl QueryNode for MapWithoutInputNode {
 			.iter()
 			.map(|expr| expr.eval(&self.source, &self.context.statement))
 			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Some(overlay_row(values)))
+		Ok(Next::Row(overlay_row(values)))
 	}
 
 	fn describe(&self) -> (&'static str, String) {

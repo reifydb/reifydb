@@ -46,7 +46,7 @@ use smallvec::SmallVec;
 use crate::vm::{
 	services::Services,
 	volcano::{
-		query::{QueryContext, QueryNode, query_budget},
+		query::{Next, QueryContext, QueryNode, query_budget},
 		scan::{
 			ringbuffer::RingBufferScan, series::SeriesScanNode, series_tiered::TieredSeriesScanNode,
 			table::TableScanNode, view::ViewScanNode,
@@ -313,8 +313,11 @@ impl Scan for TransactionScan<'_> {
 		let mut scanned = Vec::new();
 		while (scanned.len() as u64) < opened.context.batch_size.max(1) {
 			match opened.node.next(&mut self.tx, &mut opened.context)? {
-				Some(row) => scanned.push(row),
-				None => break,
+				Next::Row(row) => scanned.push(row),
+				Next::Done => break,
+				Next::Pending(wait) => {
+					panic!("volcano returned pending {wait:?} without an async shell")
+				}
 			}
 		}
 		if scanned.is_empty() {

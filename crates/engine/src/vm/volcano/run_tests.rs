@@ -15,7 +15,7 @@ use crate::{
 	run_tests::run::run_tests,
 	vm::{
 		vm::{EMPTY_PARAMS, Vm},
-		volcano::query::{QueryContext, QueryNode},
+		volcano::query::{Next, QueryContext, QueryNode},
 	},
 };
 
@@ -49,8 +49,8 @@ impl QueryNode for RunTestsQueryNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::run_tests::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.next())
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.next().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

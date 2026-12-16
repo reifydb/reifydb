@@ -17,7 +17,6 @@ use reifydb_core::{
 };
 use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,
@@ -26,31 +25,12 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::{
-	join::common::shape::JoinSides,
-	query::{QueryContext, QueryNode, charge_query_memory_bytes},
-};
+use crate::vm::volcano::join::common::shape::JoinSides;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum JoinMode {
 	Inner,
 	Left,
-}
-
-pub(crate) fn load_all<'a>(
-	node: &mut Box<dyn QueryNode>,
-	rx: &mut Transaction<'a>,
-	ctx: &mut QueryContext,
-) -> Result<Vec<Row>, ValueError> {
-	let mut rows = Vec::new();
-	let mut charged = 0usize;
-	let mut total = 0usize;
-	while let Some(row) = node.next(rx, ctx)? {
-		total += row.charge_size();
-		charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
-		rows.push(row);
-	}
-	Ok(rows)
 }
 
 pub(crate) fn user_columns(layout: &RowLayout) -> Vec<&LayoutColumn> {

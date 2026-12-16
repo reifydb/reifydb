@@ -39,7 +39,7 @@ use crate::vm::volcano::{
 		parse::parse_keys_and_aggregates,
 	},
 	compile::Mode,
-	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	query::{Next, QueryContext, QueryNode, WaitId, charge_query_memory_bytes},
 	udf::UdfEvalNode,
 };
 
@@ -180,6 +180,7 @@ pub(crate) struct AggregateNode {
 	outputs: Vec<Output>,
 	unbound: Option<ValueError>,
 	layout: RowLayout,
+	tally: Option<Tally>,
 	rows: Option<IntoIter<Row>>,
 }
 
@@ -211,6 +212,7 @@ impl AggregateNode {
 			outputs: bound.outputs,
 			unbound: bound.unbound,
 			layout: bound.layout,
+			tally: None,
 			rows: None,
 		})
 	}
@@ -220,16 +222,23 @@ impl AggregateNode {
 		&mut self,
 		rx: &mut Transaction<'a>,
 		ctx: &mut QueryContext,
-	) -> Result<GroupKeyDict, ValueError> {
-		let mut tally = Tally::new();
-		while let Some(row) = self.input.next(rx, ctx)? {
-			self.accumulate_row(&mut tally, &row, ctx)?;
+	) -> Result<Result<GroupKeyDict, WaitId>, ValueError> {
+		let mut tally = self.tally.take().unwrap_or_else(Tally::new);
+		loop {
+			match self.input.next(rx, ctx)? {
+				Next::Row(row) => self.accumulate_row(&mut tally, &row, ctx)?,
+				Next::Done => break,
+				Next::Pending(wait) => {
+					self.tally = Some(tally);
+					return Ok(Err(wait));
+				}
+			}
 		}
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
 		self.charge(&mut tally, ctx)?;
-		Ok(tally.groups)
+		Ok(Ok(tally.groups))
 	}
 
 	fn accumulate_row(&mut self, tally: &mut Tally, row: &Row, context: &QueryContext) -> Result<(), ValueError> {
@@ -303,14 +312,23 @@ impl AggregateNode {
 		Ok(rows)
 	}
 
-	fn fill_rows<'a>(&mut self, rx: &mut Transaction<'a>, context: &mut QueryContext) -> Result<(), ValueError> {
-		let empty = IntoIter::default();
-		self.rows.replace(empty);
-		let groups = self.accumulate(rx, context)?;
+	fn fill_rows<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		context: &mut QueryContext,
+	) -> Result<Option<WaitId>, ValueError> {
+		let gathered = self.accumulate(rx, context);
+		if !matches!(gathered, Ok(Err(_))) {
+			self.rows.replace(IntoIter::default());
+		}
+		let groups = match gathered? {
+			Ok(groups) => groups,
+			Err(wait) => return Ok(Some(wait)),
+		};
 		let rows = self.finalize(&groups, context)?;
 		let rows = rows.into_iter();
 		self.rows.replace(rows);
-		Ok(())
+		Ok(None)
 	}
 
 	fn take_row(&mut self) -> Option<Row> {
@@ -324,12 +342,14 @@ impl QueryNode for AggregateNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::aggregate::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		if self.rows.is_none() {
-			self.fill_rows(rx, ctx)?;
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		if self.rows.is_none()
+			&& let Some(wait) = self.fill_rows(rx, ctx)?
+		{
+			return Ok(Next::Pending(wait));
 		}
 		let row = self.take_row();
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

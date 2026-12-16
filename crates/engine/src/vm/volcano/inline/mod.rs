@@ -25,7 +25,7 @@ use crate::vm::volcano::{
 			rows_need_sumtype_expansion,
 		},
 	},
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 };
 
 pub(crate) struct InlineDataNode {
@@ -202,8 +202,8 @@ impl QueryNode for InlineDataNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::inline::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.next())
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.next().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

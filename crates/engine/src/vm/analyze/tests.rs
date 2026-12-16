@@ -31,7 +31,7 @@ use crate::vm::{
 	services::Services,
 	volcano::{
 		compile::{Mode, built},
-		query::{QueryContext, QueryNode, query_budget},
+		query::{Next, QueryContext, QueryNode, pull, query_budget},
 	},
 };
 
@@ -74,13 +74,13 @@ impl QueryNode for Reader {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let Some(value) = self.values.get(self.at).cloned() else {
-			return Ok(None);
+			return Ok(Next::Done);
 		};
 		self.at += 1;
 		read_one(rx, self.at as u64)?;
-		Ok(Some(Row::new(SmallVec::new(), smallvec![value])))
+		Ok(Next::Row(Row::new(SmallVec::new(), smallvec![value])))
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -103,11 +103,11 @@ impl QueryNode for Pair {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		read_one(rx, 100)?;
-		let left = self.left.next(rx, ctx)?;
-		let right = self.right.next(rx, ctx)?;
-		Ok(left.or(right))
+		let left = pull!(self.left.next(rx, ctx));
+		let right = pull!(self.right.next(rx, ctx));
+		Ok(left.or(right).into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -147,8 +147,12 @@ fn drain(node: &mut Box<dyn QueryNode>, counters: &Counters) -> u64 {
 		statement: rx.context().statement,
 	};
 	let mut rows = 0;
-	while node.next(&mut rx, &mut ctx).expect("the node runs").is_some() {
-		rows += 1;
+	loop {
+		match node.next(&mut rx, &mut ctx).expect("the node runs") {
+			Next::Row(_) => rows += 1,
+			Next::Done => break,
+			Next::Pending(wait) => panic!("test node paused on {wait:?}"),
+		}
 	}
 	rx.detach_counters();
 	rows

@@ -71,7 +71,7 @@ use reifydb_catalog::vtable::{
 	},
 	tables::VTables,
 };
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	error::diagnostic::catalog::virtual_table_not_found,
 	interface::{catalog::id::object::NamespaceId, resolved::table::ResolvedTableVirtual},
@@ -92,7 +92,7 @@ use super::Mode;
 use crate::vm::volcano::{
 	generator::GeneratorNode,
 	layout::NO_COLUMNS,
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 	scan::vtable::VirtualScanNode,
 };
 
@@ -484,7 +484,7 @@ impl QueryNode for UnknownVirtualScanNode {
 		&NO_COLUMNS
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		return_error!(virtual_table_not_found(&self.namespace, &self.name));
 	}
 

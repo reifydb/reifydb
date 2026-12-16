@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::internal_error;
 use reifydb_rql::query::QueryPlan as RqlQueryPlan;
 use reifydb_transaction::transaction::Transaction;
@@ -11,7 +11,7 @@ use reifydb_value::error::ValueError;
 
 use crate::vm::volcano::{
 	compile::{Mode, compile_in},
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode, pull},
 };
 
 pub(crate) struct PartitionListNode {
@@ -53,13 +53,13 @@ impl QueryNode for PartitionListNode {
 		self.current.layout()
 	}
 
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		loop {
-			if let Some(row) = self.current.next(rx, ctx)? {
-				return Ok(Some(row));
+			if let Some(row) = pull!(self.current.next(rx, ctx)) {
+				return Ok(Next::Row(row));
 			}
 			let Some(plan) = self.rest.pop_front() else {
-				return Ok(None);
+				return Ok(Next::Done);
 			};
 			self.current = compile_in(plan, rx, self.context.clone(), Mode::Run)?;
 		}

@@ -35,7 +35,7 @@ use super::{
 	source_system_columns,
 	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 const SCAN_BATCH: usize = 1024;
 
@@ -316,12 +316,12 @@ impl QueryNode for RingBufferScan {
 	}
 
 	#[instrument(name = "volcano::scan::ringbuffer::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		while self.needs_batch() {
 			self.fetch(txn)?;
 		}
 		let row = self.ready.pop_front();
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

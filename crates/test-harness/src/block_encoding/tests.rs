@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding};
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, field::FieldType},
+use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 use vortex_array::{ArrayRef, IntoArray, VortexSessionExecute, arrays::PrimitiveArray, legacy_session};
 
@@ -36,6 +39,18 @@ fn batch(keys: Vec<u64>, values: Vec<i64>) -> Vec<ArrayRef> {
 	vec![PrimitiveArray::from_iter(keys).into_array(), PrimitiveArray::from_iter(values).into_array()]
 }
 
+fn decode_whole(
+	bound: &dyn BoundBlockEncoding,
+	version: u32,
+	stored: Vec<ArrayRef>,
+) -> Result<Vec<ArrayRef>, ValueError> {
+	let user = fields(&[("value", ValueType::Int64, false)]);
+	let names: Vec<&str> = user.iter().map(|field| field.name.as_str()).collect();
+	let picked = select_stored("delta", &bound.stored_fields(), &stored, &bound.needs(&names))?;
+	let rows = stored.first().map_or(0, |array| array.len());
+	bound.decode_range(version, &names, picked, 0..rows)
+}
+
 fn primitive(array: &ArrayRef) -> PrimitiveArray {
 	array.clone().execute::<PrimitiveArray>(&mut legacy_session().create_execution_ctx()).unwrap()
 }
@@ -59,7 +74,7 @@ fn delta_round_trips_values_with_overflowing_steps() {
 	let user = batch(vec![3, 2, 1], vec![i64::MAX, i64::MIN, 7]);
 	let bound = bound();
 	let stored = bound.encode(user.clone()).unwrap();
-	let decoded = bound.decode(1, stored).unwrap();
+	let decoded = decode_whole(&*bound, 1, stored).unwrap();
 	assert_eq!(decoded.len(), user.len());
 	assert_eq!(uint64(&decoded, 0), uint64(&user, 0));
 	assert_eq!(int64(&decoded, 1), int64(&user, 1));
@@ -84,7 +99,7 @@ fn delta_rejects_a_version_it_never_wrote() {
 		.bind(&fields(&[("value", ValueType::Int64, false)]), &config("value"))
 		.unwrap();
 	let stored = bound.encode(batch(vec![1], vec![1])).unwrap();
-	assert!(bound.decode(2, stored).is_err());
+	assert!(decode_whole(&*bound, 2, stored).is_err());
 }
 
 #[test]
@@ -115,4 +130,23 @@ fn delta_stores_the_column_as_column_delta() {
 	assert_eq!(names, vec!["k", "value_delta"]);
 	let stored = bound.encode(batch(vec![1, 2, 3], vec![10, 13, 9])).unwrap();
 	assert_eq!(stored.len(), names.len());
+}
+
+#[test]
+fn delta_range_decode_from_row_zero_matches_the_whole_block() {
+	// A prefix sum needs every row from the block start, so the encoding must declare a whole-block lookback.
+	let bound = bound();
+	assert_eq!(bound.lookback(), Lookback::Block);
+	let user = batch(vec![5, 4, 3, 2, 1], vec![10, -3, 7, i64::MAX, 2]);
+	let stored = bound.encode(user.clone()).unwrap();
+	let names = ["k", "value"];
+	let picked = select_stored("delta", &bound.stored_fields(), &stored, &bound.needs(&names)).unwrap();
+	for a in 0..5 {
+		for b in a + 1..=5 {
+			let window: Vec<ArrayRef> = picked.iter().map(|array| array.slice(0..b).unwrap()).collect();
+			let decoded = bound.decode_range(1, &names, window, a..b).unwrap();
+			assert_eq!(uint64(&decoded, 0), uint64(&user, 0)[a..b].to_vec(), "keys of window {a}..{b}");
+			assert_eq!(int64(&decoded, 1), int64(&user, 1)[a..b].to_vec(), "values of window {a}..{b}");
+		}
+	}
 }

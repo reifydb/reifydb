@@ -6,7 +6,7 @@ use std::{iter::once, sync::Arc};
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
 use reifydb_core::interface::catalog::series::{Series, SeriesEncoding};
 use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, error::BlockEncodingError, registry::BlockEncodings,
+	BlockEncoding, BlockField, error::BlockEncodingError, registry::BlockEncodings, select_stored,
 };
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn},
@@ -128,7 +128,10 @@ impl SeriesEncoder<'_> {
 		self.refuse_changed_columns(given, &stored)?;
 		reifydb_assertions! {
 			let name = self.encoding.name.as_str();
-			let decoded = bound.decode(block_encoding.version(), stored.arrays.clone())?;
+			let names: Vec<&str> = given.fields.iter().map(|field| field.name.as_str()).collect();
+			let picked = select_stored(name, &stored.fields, &stored.arrays, &bound.needs(&names))?;
+			let rows = given.arrays.first().map_or(0, |array| array.len());
+			let decoded = bound.decode_range(block_encoding.version(), &names, picked, 0..rows)?;
 			let lossless = decoded.len() == given.fields.len()
 				&& given.fields.iter().zip(decoded).zip(&given.arrays).try_fold(true, |same, ((field, array), original)| {
 					let restored = column_values(&array, &field.field_type, self.session)?;

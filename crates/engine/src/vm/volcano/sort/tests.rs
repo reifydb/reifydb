@@ -35,7 +35,7 @@ use super::SortNode;
 use crate::vm::{
 	services::Services,
 	volcano::{
-		query::{QueryContext, QueryNode, query_budget},
+		query::{Next, QueryContext, QueryNode, query_budget},
 		top_k::TopKNode,
 	},
 };
@@ -50,8 +50,8 @@ impl QueryNode for RowsNode {
 		&self.layout
 	}
 
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.next())
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.next().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -107,7 +107,8 @@ fn drain(mut node: impl QueryNode) -> Vec<usize> {
 	let index = node.layout().position("i").expect("the index column survives the node");
 	let slot = node.layout().columns()[index].slot;
 	let mut order = Vec::new();
-	while let Some(row) = node.next(&mut Transaction::Admin(&mut txn), &mut ctx).expect("ranking must succeed") {
+	while let Next::Row(row) = node.next(&mut Transaction::Admin(&mut txn), &mut ctx).expect("ranking must succeed")
+	{
 		match row.value(slot) {
 			Value::Int32(position) => order.push(position as usize),
 			other => panic!("the index column must read back as int32, got {other:?}"),

@@ -20,7 +20,7 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_t
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, pull},
 	sort::sumtype_tag_position,
 };
 
@@ -125,22 +125,30 @@ impl DistinctNode {
 		error: ValueError,
 		rx: &mut Transaction<'a>,
 		context: &mut QueryContext,
-	) -> Result<Option<Row>, ValueError> {
-		while self.input.next(rx, context)?.is_some() {}
-		Err(error)
+	) -> Result<Next, ValueError> {
+		loop {
+			match self.input.next(rx, context)? {
+				Next::Row(_) => {}
+				Next::Done => return Err(error),
+				Next::Pending(wait) => {
+					self.unbound = Some(error);
+					return Ok(Next::Pending(wait));
+				}
+			}
+		}
 	}
 
 	fn read_distinct<'a>(
 		&mut self,
 		rx: &mut Transaction<'a>,
 		context: &mut QueryContext,
-	) -> Result<Option<Row>, ValueError> {
-		while let Some(row) = self.input.next(rx, context)? {
+	) -> Result<Next, ValueError> {
+		while let Some(row) = pull!(self.input.next(rx, context)) {
 			if self.is_unseen(&row)? {
-				return Ok(Some(row));
+				return Ok(Next::Row(row));
 			}
 		}
-		Ok(None)
+		Ok(Next::Done)
 	}
 
 	fn is_unseen(&mut self, row: &Row) -> Result<bool, ValueError> {
@@ -172,19 +180,19 @@ impl QueryNode for DistinctNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::distinct::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return self.refuse_unbound(error, rx, ctx);
 		}
 		if self.keys.is_empty() && self.emitted {
-			return Ok(None);
+			return Ok(Next::Done);
 		}
-		let Some(row) = self.read_distinct(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.read_distinct(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		self.charge(&row, ctx)?;
 		let distinct = Some(row);
-		Ok(distinct)
+		Ok(distinct.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

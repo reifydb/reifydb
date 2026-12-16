@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) struct TakeNode {
 	input: Box<dyn QueryNode>,
@@ -30,20 +30,22 @@ impl QueryNode for TakeNode {
 	}
 
 	#[instrument(name = "volcano::take::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.remaining == 0 {
 			if !self.pulled {
+				if let Next::Pending(wait) = self.input.next(rx, ctx)? {
+					return Ok(Next::Pending(wait));
+				}
 				self.pulled = true;
-				self.input.next(rx, ctx)?;
 			}
-			return Ok(None);
+			return Ok(Next::Done);
 		}
 		self.pulled = true;
-		let row = self.input.next(rx, ctx)?;
-		if row.is_some() {
+		let next = self.input.next(rx, ctx)?;
+		if matches!(next, Next::Row(_)) {
 			self.remaining -= 1;
 		}
-		Ok(row)
+		Ok(next)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

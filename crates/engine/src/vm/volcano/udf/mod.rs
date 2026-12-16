@@ -24,7 +24,7 @@ use crate::vm::{
 	exec::call::return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
 	volcano::{
 		compile::{Mode, built},
-		query::{QueryContext, QueryNode, eval_context_from_query},
+		query::{Next, QueryContext, QueryNode, eval_context_from_query, pull},
 		udf::{
 			bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
 			no_input::NoInputCalls,
@@ -238,12 +238,12 @@ impl QueryNode for UdfEvalNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		let Some(row) = self.input.next(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.input.next(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		let layout = self.input.layout();
 		let mut values = list_values(layout, &row);
@@ -252,7 +252,7 @@ impl QueryNode for UdfEvalNode {
 		}
 		let extended = overlay_row(values);
 		let extended = Some(extended);
-		Ok(extended)
+		Ok(extended.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

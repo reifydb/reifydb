@@ -16,9 +16,9 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, split_bound, user_columns,
+	JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, split_bound, user_columns,
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Drain, Next, QueryContext, QueryNode};
 
 type KeyIndex = HashMap<EncodedKey, Vec<usize>>;
 
@@ -52,6 +52,8 @@ pub struct NaturalJoinNode {
 	shape: JoinShape,
 	keys: Option<NaturalKeys>,
 	unbound: Option<ValueError>,
+	left_rows: Drain,
+	right_rows: Drain,
 	loaded: Option<Loaded>,
 	emitted: u64,
 }
@@ -130,6 +132,8 @@ impl NaturalJoinNode {
 			shape,
 			keys,
 			unbound,
+			left_rows: Drain::default(),
+			right_rows: Drain::default(),
 			loaded: None,
 			emitted: 0,
 		};
@@ -137,9 +141,9 @@ impl NaturalJoinNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::natural::build")]
-	fn load<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Loaded, ValueError> {
-		let left = load_all(&mut self.left, rx, ctx)?;
-		let right = load_all(&mut self.right, rx, ctx)?;
+	fn load(&mut self) -> Result<Loaded, ValueError> {
+		let left = self.left_rows.take();
+		let right = self.right_rows.take();
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
@@ -167,8 +171,8 @@ impl NaturalJoinNode {
 		})
 	}
 
-	fn load_sides(&mut self, rx: &mut Transaction<'_>, context: &mut QueryContext) -> Result<(), ValueError> {
-		let loaded = self.load(rx, context)?;
+	fn load_sides(&mut self) -> Result<(), ValueError> {
+		let loaded = self.load()?;
 		self.loaded.replace(loaded);
 		Ok(())
 	}
@@ -212,11 +216,17 @@ impl QueryNode for NaturalJoinNode {
 	}
 
 	#[instrument(name = "volcano::join::natural::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.loaded.is_none() {
-			self.load_sides(rx, ctx)?;
+			if let Some(wait) = self.left_rows.fill(&mut self.left, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
+			if let Some(wait) = self.right_rows.fill(&mut self.right, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
+			self.load_sides()?;
 		}
-		self.join_next()
+		Ok(self.join_next()?.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

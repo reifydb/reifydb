@@ -13,7 +13,7 @@ use tracing::instrument;
 use crate::vm::volcano::{
 	compile::Mode,
 	map::resolve_enums,
-	query::{QueryContext, QueryNode, eval_context_from_query},
+	query::{Next, QueryContext, QueryNode, eval_context_from_query, pull},
 	udf::UdfEvalNode,
 };
 
@@ -99,16 +99,16 @@ impl QueryNode for FilterNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::filter::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		while let Some(row) = self.input.next(rx, ctx)? {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		while let Some(row) = pull!(self.input.next(rx, ctx)) {
 			if let Some(error) = self.unbound.take() {
 				return Err(error);
 			}
 			if self.keeps(&row)? {
-				return Ok(Some(row));
+				return Ok(Next::Row(row));
 			}
 		}
-		Ok(None)
+		Ok(Next::Done)
 	}
 
 	fn describe(&self) -> (&'static str, String) {

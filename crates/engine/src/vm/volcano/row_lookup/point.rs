@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{interface::resolved::object::ResolvedObject, key::row::RowKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -13,7 +13,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode},
 	row_lookup::{fetched, get_object_id, lookup_rows},
 	scan::stored::StoredRows,
 };
@@ -53,9 +53,9 @@ impl QueryNode for RowPointLookupNode {
 	}
 
 	#[instrument(name = "volcano::lookup::point::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.exhausted {
-			return Ok(None);
+			return Ok(Next::Done);
 		}
 		self.exhausted = true;
 
@@ -64,10 +64,10 @@ impl QueryNode for RowPointLookupNode {
 		let encoded_key = RowKey::new(object_id, row_number);
 
 		let Some(multi_values) = rx.get(&[encoded_key.into()])?.pop().flatten() else {
-			return Ok(None);
+			return Ok(Next::Done);
 		};
 		let found = fetched(&self.system_columns, multi_values.bytes, row_number, multi_values.version.0)?;
-		Ok(self.stored.rows(rx, &self.context, vec![found])?.pop_front())
+		Ok(self.stored.rows(rx, &self.context, vec![found])?.pop_front().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

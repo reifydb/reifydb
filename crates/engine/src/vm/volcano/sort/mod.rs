@@ -26,7 +26,7 @@ use tracing::instrument;
 
 use crate::vm::{
 	services::Services,
-	volcano::query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	volcano::query::{Drain, Next, QueryContext, QueryNode},
 };
 
 struct OrderKey {
@@ -153,6 +153,7 @@ pub(crate) struct SortNode {
 	input: Box<dyn QueryNode>,
 	keys: Option<OrderKeys>,
 	unbound: Option<ValueError>,
+	drained: Drain,
 	sorted: Option<IntoIter<(EncodedKey, Row)>>,
 }
 
@@ -165,6 +166,7 @@ impl SortNode {
 			input,
 			keys,
 			unbound,
+			drained: Drain::default(),
 			sorted: None,
 		};
 		Ok(node)
@@ -176,14 +178,7 @@ impl SortNode {
 		rx: &mut Transaction<'a>,
 		ctx: &mut QueryContext,
 	) -> Result<Vec<(EncodedKey, Row)>, ValueError> {
-		let mut rows = Vec::new();
-		let mut charged = 0usize;
-		let mut total = 0usize;
-		while let Some(row) = self.input.next(rx, ctx)? {
-			total += row.charge_size();
-			charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
-			rows.push(row);
-		}
+		let rows = self.drained.take();
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
@@ -218,12 +213,15 @@ impl QueryNode for SortNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::sort::next")]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if self.sorted.is_none() {
+			if let Some(wait) = self.drained.fill(&mut self.input, rx, ctx)? {
+				return Ok(Next::Pending(wait));
+			}
 			self.fill_sorted(rx, ctx)?;
 		}
 		let row = self.take_row();
-		Ok(row)
+		Ok(row.into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

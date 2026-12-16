@@ -22,7 +22,7 @@ use crate::vm::{
 	vm::Vm,
 	volcano::{
 		compile::compile,
-		query::{QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
+		query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
 	},
 };
 
@@ -112,7 +112,11 @@ fn collect_rows(
 	let mut rows = Vec::new();
 	let mut held = 0usize;
 	let mut charged = 0usize;
-	while let Some(row) = node.next(txn, ctx)? {
+	while let Some(row) = match node.next(txn, ctx)? {
+		Next::Row(row) => Some(row),
+		Next::Done => None,
+		Next::Pending(wait) => panic!("volcano returned pending {wait:?} without an async shell"),
+	} {
 		if let Some(index) = time {
 			timed |= !matches!(row.value(node.layout().columns()[index].slot), Value::None { .. });
 		}

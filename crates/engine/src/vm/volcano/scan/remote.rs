@@ -18,7 +18,7 @@ use reifydb_value::error::ValueError;
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) struct RemoteFetchNode {
 	layout: RowLayout,
@@ -87,8 +87,8 @@ impl QueryNode for RemoteFetchNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::remote::next")]
-	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
-		Ok(self.rows.pop_front())
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		Ok(self.rows.pop_front().into())
 	}
 
 	fn describe(&self) -> (&'static str, String) {

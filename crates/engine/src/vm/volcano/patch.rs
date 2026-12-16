@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
-	view::{Row, RowOverlayIndex, RowSlot},
+	view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	expression::{Expression, name::display_label},
@@ -28,7 +28,7 @@ use crate::vm::volcano::{
 	},
 	layout::forwarded,
 	map::{Projection, ProjectionBinder, resolve_enums},
-	query::{QueryContext, QueryNode},
+	query::{Next, QueryContext, QueryNode, pull},
 	udf::UdfEvalNode,
 };
 
@@ -196,12 +196,12 @@ impl QueryNode for PatchNode {
 	}
 
 	#[instrument(name = "volcano::patch::next", level = "trace", skip_all)]
-	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		if let Some(error) = self.unbound.take() {
 			return Err(error);
 		}
-		let Some(row) = self.input.next(rx, ctx)? else {
-			return Ok(None);
+		let Some(row) = pull!(self.input.next(rx, ctx)) else {
+			return Ok(Next::Done);
 		};
 		let mut values = Vec::with_capacity(self.projections.len());
 		for projection in &self.projections {
@@ -209,7 +209,7 @@ impl QueryNode for PatchNode {
 		}
 		let mut row = kept_row(row, self.kept)?;
 		row.extend_overlay(values);
-		Ok(Some(row))
+		Ok(Next::Row(row))
 	}
 
 	fn describe(&self) -> (&'static str, String) {

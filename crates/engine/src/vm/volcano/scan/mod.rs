@@ -38,6 +38,8 @@ pub mod column_encode;
 pub mod column_prune;
 #[cfg(feature = "column")]
 pub mod column_sealed;
+#[cfg(feature = "column")]
+pub(crate) mod column_stream;
 pub mod dictionary;
 pub mod index;
 mod merge;
