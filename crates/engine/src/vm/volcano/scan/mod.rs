@@ -41,6 +41,7 @@ pub mod column_sealed;
 pub mod dictionary;
 pub mod index;
 mod merge;
+pub(crate) mod partition_list;
 pub mod queue;
 pub mod remote;
 mod ring_merge;

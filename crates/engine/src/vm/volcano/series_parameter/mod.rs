@@ -15,13 +15,14 @@ use reifydb_value::{
 };
 
 use crate::vm::volcano::partition_parameter::{
-	choose_partition,
+	choose_partition, choose_partitions,
 	span::{ChosenSpan, choose_span},
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SeriesRange {
 	pub partition: Option<Partition>,
+	pub listed: Option<Vec<Partition>>,
 	pub span: Option<PartitionSpan>,
 	pub start: Option<u64>,
 	pub end: Option<u64>,
@@ -42,6 +43,7 @@ pub(crate) fn choose_series_range(
 	let end = first_end(ends, key, symbols);
 	let range = SeriesRange {
 		partition: None,
+		listed: None,
 		span: None,
 		start,
 		end,
@@ -63,8 +65,12 @@ impl SeriesRange {
 				partition: Some(partition),
 				..self
 			}),
+			Some(ScanPartitions::Many(partitions)) => Some(Self {
+				listed: Some(partitions),
+				..self
+			}),
 			Some(ScanPartitions::Nothing) => Some(Self::nothing()),
-			Some(ScanPartitions::All | ScanPartitions::Many(_)) => None,
+			Some(ScanPartitions::All) => None,
 		}
 	}
 
@@ -82,6 +88,7 @@ impl SeriesRange {
 	fn nothing() -> Self {
 		Self {
 			partition: None,
+			listed: None,
 			span: None,
 			start: None,
 			end: None,
@@ -108,7 +115,13 @@ fn choose_held_partition(
 	rx: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 ) -> Result<Option<ScanPartitions>, ValueError> {
-	partition_keys.map(|keys| choose_partition(keys, catalog, rx, symbols)).transpose()
+	let Some(keys) = partition_keys else {
+		return Ok(None);
+	};
+	match choose_partitions(keys, catalog, rx, symbols)? {
+		Some(chosen) => Ok(Some(chosen)),
+		None => choose_partition(keys, catalog, rx, symbols).map(Some),
+	}
 }
 
 fn last_start(starts: &[SeriesBound], key: &SeriesKey, symbols: &SymbolTable) -> Option<u64> {

@@ -96,7 +96,7 @@ pub(crate) fn plan_layout<'a>(
 	Ok(owned)
 }
 
-fn compile_in<'a>(
+pub(crate) fn compile_in<'a>(
 	plan: RqlQueryPlan,
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,

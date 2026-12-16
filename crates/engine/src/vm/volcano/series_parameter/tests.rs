@@ -63,6 +63,7 @@ fn integer_key() -> SeriesKey {
 fn range(start: Option<u64>, end: Option<u64>) -> Option<SeriesRange> {
 	Some(SeriesRange {
 		partition: None,
+		listed: None,
 		span: None,
 		start,
 		end,

@@ -29,8 +29,8 @@ use crate::vm::volcano::{
 	query::{QueryContext, QueryNode},
 	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys},
 	scan::{
-		ringbuffer::RingBufferScan, series::SeriesScanNode, series_tiered::TieredSeriesScanNode,
-		table::TableScanNode, view::ViewScanNode,
+		partition_list::PartitionListNode, ringbuffer::RingBufferScan, series::SeriesScanNode,
+		series_tiered::TieredSeriesScanNode, table::TableScanNode, view::ViewScanNode,
 	},
 	series_parameter::{SeriesRange, choose_series_range},
 };
@@ -52,11 +52,19 @@ pub(crate) fn compile_partition_parameter_scan(
 		Some(ChosenSpan::All) => ScanPartitions::All,
 		None => booked(mode, || choose_scan_partitions(&node, rx, &context)),
 	};
+	let chosen = match chosen {
+		ScanPartitions::Many(partitions) if partitions.is_empty() => ScanPartitions::Nothing,
+		chosen => chosen,
+	};
 	let scan = pin_partition(*node.scan, &chosen);
 	match (scan, chosen) {
 		(RqlQueryPlan::TableScan(scan), ScanPartitions::Many(partitions)) => {
 			compile_many_partitions(scan, partitions, context, rx)
 		}
+		(
+			scan @ (RqlQueryPlan::RingBufferScan(_) | RqlQueryPlan::ViewScan(_)),
+			ScanPartitions::Many(partitions),
+		) => compile_listed(scan, partitions, context, rx, mode),
 		(RqlQueryPlan::RingBufferScan(scan), ScanPartitions::Nothing) => {
 			compile_exhausted_ringbuffer(scan, context, rx)
 		}
@@ -150,6 +158,23 @@ fn pin_partition(scan: RqlQueryPlan, chosen: &ScanPartitions) -> RqlQueryPlan {
 	}
 }
 
+fn compile_listed(
+	scan: RqlQueryPlan,
+	mut partitions: Vec<Partition>,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	if matches!(scan, RqlQueryPlan::RingBufferScan(_)) {
+		partitions.reverse();
+	}
+	let plans = partitions
+		.into_iter()
+		.map(|partition| pin_partition(scan.clone(), &ScanPartitions::One(partition)))
+		.collect();
+	Ok(Box::new(PartitionListNode::new(plans, context, rx, mode)?))
+}
+
 fn compile_many_partitions(
 	node: RqlTableScanNode,
 	partitions: Vec<Partition>,
@@ -203,6 +228,22 @@ pub(crate) fn compile_series_parameter_scan(
 		(
 			RqlQueryPlan::SeriesScan(scan),
 			Some(SeriesRange {
+				listed: Some(partitions),
+				..
+			}),
+		) if partitions.is_empty() => compile_exhausted_series(scan, context),
+		(
+			scan @ RqlQueryPlan::SeriesScan(_),
+			Some(
+				range @ SeriesRange {
+					listed: Some(_),
+					..
+				},
+			),
+		) => compile_listed_series(scan, range, context, rx, mode),
+		(
+			RqlQueryPlan::SeriesScan(scan),
+			Some(SeriesRange {
 				span: Some(span),
 				..
 			}),
@@ -251,6 +292,28 @@ fn narrow_series(scan: RqlQueryPlan, range: &Option<SeriesRange>) -> RqlQueryPla
 		}),
 		(scan, _) => scan,
 	}
+}
+
+fn compile_listed_series(
+	scan: RqlQueryPlan,
+	range: SeriesRange,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let partitions = range.listed.clone().unwrap_or_default();
+	let plans = partitions
+		.into_iter()
+		.map(|partition| {
+			let one = SeriesRange {
+				partition: Some(partition),
+				listed: None,
+				..range.clone()
+			};
+			narrow_series(scan.clone(), &Some(one))
+		})
+		.collect();
+	Ok(Box::new(PartitionListNode::new(plans, context, rx, mode)?))
 }
 
 fn compile_series_within(
