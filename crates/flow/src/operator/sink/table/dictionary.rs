@@ -227,3 +227,35 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 	}
 	Ok(rows.into_iter().map(|row| SortRun::from_encoded(row.to_encoded_key())).collect())
 }
+
+pub fn dictionary_encode_view_columns<T: Intern + ?Sized>(
+	txn: &mut T,
+	columns: &[Column],
+	values: &[Vec<Value>],
+	known: &mut KnownIds,
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let dict_columns = column_dictionaries(txn, columns)?;
+	encode_dictionary_columns(txn, columns, values, dict_columns, true, known)
+}
+
+pub fn dictionary_lookup_view_columns<T: Intern + ?Sized>(
+	txn: &mut T,
+	columns: &[Column],
+	values: &[Vec<Value>],
+	known: &mut KnownIds,
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let dict_columns = column_dictionaries(txn, columns)?;
+	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
+}
+
+pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
+	txn: &mut T,
+	columns: &[Column],
+	partition_indices: &[usize],
+	values: &[Vec<Value>],
+	known: &mut KnownIds,
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let mut dict_columns = column_dictionaries(txn, columns)?;
+	dict_columns.retain(|(pos, _)| partition_indices.contains(pos));
+	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
+}

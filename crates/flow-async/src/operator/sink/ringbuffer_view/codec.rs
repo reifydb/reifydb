@@ -7,14 +7,16 @@ use reifydb_codec::row::{
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 	ringbuffer::EncodedRingBufferRow,
-	view::Row,
+	shape::RowShape,
+	view::{Row, RowBase, RowSlot},
 };
 use reifydb_core::internal_error;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, system_columns::SystemColumn},
+	value::{Value, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
 };
+use smallvec::{SmallVec, smallvec};
 
 use crate::error::FlowAsyncError;
 
@@ -93,4 +95,41 @@ pub(crate) fn with_sequence(bytes: EncodedBytes, sequence: u64) -> EncodedBytes 
 	let mut row = EncodedRingBufferRow::from(bytes).thaw();
 	row.set_sequence(sequence);
 	row.freeze().into_bytes()
+}
+
+pub(crate) fn stored_rows(
+	layout: &RowLayout,
+	shape: &RowShape,
+	row_numbers: &[RowNumber],
+	bytes: &[EncodedBytes],
+) -> Vec<Row> {
+	let mut overlay: Vec<(usize, Option<ValueType>)> = layout
+		.columns()
+		.iter()
+		.filter_map(|column| match column.slot {
+			RowSlot::Overlay(index) => Some((
+				usize::from(index),
+				match column.name == SystemColumn::RowNumbers.name() {
+					true => None,
+					false => Some(column.field_type.value_type.clone()),
+				},
+			)),
+			_ => None,
+		})
+		.collect();
+	overlay.sort_by_key(|(index, _)| *index);
+	row_numbers
+		.iter()
+		.zip(bytes)
+		.map(|(row_number, bytes)| {
+			let values: SmallVec<[Value; 2]> = overlay
+				.iter()
+				.map(|(_, value_type)| match value_type {
+					None => Value::Uint64(row_number.0),
+					Some(value_type) => Value::none_of(value_type.clone()),
+				})
+				.collect();
+			Row::new(smallvec![RowBase::new(bytes.clone(), shape.clone(), *row_number)], values)
+		})
+		.collect()
 }

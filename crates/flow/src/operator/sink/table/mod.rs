@@ -10,7 +10,6 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	interface::{
 		catalog::{
-			column::Column,
 			flow::OperatorId,
 			object::ObjectId,
 			storage::StorageId,
@@ -31,7 +30,7 @@ use crate::{
 	operator::sink::{
 		RowWrites, SinkPlan,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
-		table::dictionary::{KnownIds, column_dictionaries, encode_dictionary_columns},
+		table::dictionary::KnownIds,
 	},
 	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern, Resolve},
 	writer::table::TableRowAddress,
@@ -178,36 +177,4 @@ impl TableSink {
 		)?;
 		Ok(Some(partitions.rows))
 	}
-}
-
-pub fn dictionary_encode_view_columns<T: Intern + ?Sized>(
-	txn: &mut T,
-	columns: &[Column],
-	values: &[Vec<Value>],
-	known: &mut KnownIds,
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
-	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, true, known)
-}
-
-pub fn dictionary_lookup_view_columns<T: Intern + ?Sized>(
-	txn: &mut T,
-	columns: &[Column],
-	values: &[Vec<Value>],
-	known: &mut KnownIds,
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
-	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
-}
-
-pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
-	txn: &mut T,
-	columns: &[Column],
-	partition_indices: &[usize],
-	values: &[Vec<Value>],
-	known: &mut KnownIds,
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
-	let mut dict_columns = column_dictionaries(txn, columns)?;
-	dict_columns.retain(|(pos, _)| partition_indices.contains(pos));
-	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
 }

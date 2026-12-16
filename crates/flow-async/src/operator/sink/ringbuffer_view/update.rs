@@ -22,7 +22,7 @@ use reifydb_flow::{
 		RowWrite, RowWrites, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
-		table::{
+		table::dictionary::{
 			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
 			dictionary_lookup_view_columns,
 		},

@@ -17,8 +17,7 @@ use crate::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows, sink_rows,
 		table::{
-			TableSink, created_at::remember_created_at, dictionary::value_sort_runs,
-			dictionary_encode_view_columns,
+			TableSink, created_at::remember_created_at, dictionary::{dictionary_encode_view_columns, value_sort_runs},
 		},
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},

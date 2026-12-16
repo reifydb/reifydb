@@ -27,9 +27,10 @@ use crate::{
 		table::{
 			TableSink,
 			created_at::{cached_created_at, remember_created_at},
-			dictionary::value_sort_runs,
-			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
-			dictionary_lookup_view_columns,
+			dictionary::{
+				dictionary_encode_view_columns, dictionary_lookup_partition_columns, dictionary_lookup_view_columns,
+				value_sort_runs,
+			},
 		},
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},

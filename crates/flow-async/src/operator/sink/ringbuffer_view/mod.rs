@@ -8,11 +8,9 @@ use std::slice;
 use reifydb_codec::{
 	key::{encode_u64_asc, encoded::EncodedKey},
 	row::{
-		bytes::EncodedBytes,
 		layout::RowLayout,
 		pod::EncodedPodRow,
 		shape::{RowFamily, RowShape},
-		view::{Row, RowBase, RowSlot},
 	},
 };
 use reifydb_core::{
@@ -52,11 +50,8 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{
-		Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
-	},
+	value::{partition::Partition, row_number::RowNumber},
 };
-use smallvec::{SmallVec, smallvec};
 
 use crate::{
 	operator::sink::{
@@ -382,43 +377,6 @@ impl SinkRingBufferViewOperator {
 		}
 		Ok(())
 	}
-}
-
-pub(crate) fn stored_rows(
-	layout: &RowLayout,
-	shape: &RowShape,
-	row_numbers: &[RowNumber],
-	bytes: &[EncodedBytes],
-) -> Vec<Row> {
-	let mut overlay: Vec<(usize, Option<ValueType>)> = layout
-		.columns()
-		.iter()
-		.filter_map(|column| match column.slot {
-			RowSlot::Overlay(index) => Some((
-				usize::from(index),
-				match column.name == SystemColumn::RowNumbers.name() {
-					true => None,
-					false => Some(column.field_type.value_type.clone()),
-				},
-			)),
-			_ => None,
-		})
-		.collect();
-	overlay.sort_by_key(|(index, _)| *index);
-	row_numbers
-		.iter()
-		.zip(bytes)
-		.map(|(row_number, bytes)| {
-			let values: SmallVec<[Value; 2]> = overlay
-				.iter()
-				.map(|(_, value_type)| match value_type {
-					None => Value::Uint64(row_number.0),
-					Some(value_type) => Value::none_of(value_type.clone()),
-				})
-				.collect();
-			Row::new(smallvec![RowBase::new(bytes.clone(), shape.clone(), *row_number)], values)
-		})
-		.collect()
 }
 
 #[cfg(test)]

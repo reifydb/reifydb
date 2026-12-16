@@ -16,7 +16,7 @@ use reifydb_core::{
 	ring::Ring,
 };
 use reifydb_flow::{
-	operator::sink::{partition::partition_rows, sink_rows, table::dictionary_lookup_view_columns},
+	operator::sink::{partition::partition_rows, sink_rows, table::dictionary::dictionary_lookup_view_columns},
 	txn::Emit,
 	writer::ring::{FlowRingWriter, RingMetadata},
 };

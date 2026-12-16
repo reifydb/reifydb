@@ -18,8 +18,7 @@ use crate::{
 		partition::partition_rows,
 		sink_rows, stored_created_at,
 		table::{
-			TableSink, created_at::cached_created_at, dictionary::value_sort_runs,
-			dictionary_lookup_view_columns,
+			TableSink, created_at::cached_created_at, dictionary::{dictionary_lookup_view_columns, value_sort_runs},
 		},
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},

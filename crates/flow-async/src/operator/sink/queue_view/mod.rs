@@ -31,7 +31,7 @@ use reifydb_flow::{
 		SinkPlan, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
-		table::{dictionary::KnownIds, dictionary_encode_view_columns},
+		table::dictionary::{KnownIds, dictionary_encode_view_columns},
 	},
 	txn::Emit,
 	writer::queue::QueueWriter,

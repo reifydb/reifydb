@@ -10,7 +10,7 @@ use reifydb_core::interface::{
 	change::Diff,
 };
 use reifydb_flow::{
-	operator::sink::{RowWrite, RowWrites, encode_rows, sink_rows, table::dictionary_encode_view_columns},
+	operator::sink::{RowWrite, RowWrites, encode_rows, sink_rows, table::dictionary::dictionary_encode_view_columns},
 	txn::Emit,
 	writer::series::FlowSeriesWriter,
 };
