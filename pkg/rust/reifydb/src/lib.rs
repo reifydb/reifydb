@@ -199,4 +199,4 @@ pub use settle::CaughtUp;
 #[cfg(all(feature = "sub_flow", reifydb_dst))]
 pub use settle::{SettleBudget, Settled};
 pub mod test;
-pub use session::Session;
+pub use session::{AsyncSession, Session};

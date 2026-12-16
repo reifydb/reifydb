@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::HashMap,
+	future::Future,
+	pin::Pin,
+	sync::Arc,
+	task::{Context, Poll},
+};
 
 use reifydb_core::{
 	execution::ExecutionResult,
@@ -18,7 +24,10 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::{
-	engine::StandardEngine,
+	engine::{
+		StandardEngine,
+		run::{QueryRun, Step},
+	},
 	queue::{lookup::find_queue_id, wake::QueueWakeRegistry},
 };
 
@@ -116,6 +125,86 @@ impl Session {
 			deadline,
 		};
 		wait_for_claim(&wait)
+	}
+}
+
+pub struct AsyncSession {
+	engine: StandardEngine,
+	identity: IdentityId,
+	authenticated: bool,
+	token: Option<String>,
+}
+
+impl AsyncSession {
+	pub fn from_token_with_value(engine: StandardEngine, info: &Token) -> Self {
+		Self {
+			engine,
+			identity: info.identity,
+			authenticated: true,
+			token: Some(info.token.clone()),
+		}
+	}
+
+	pub fn trusted(engine: StandardEngine, identity: IdentityId) -> Self {
+		Self {
+			engine,
+			identity,
+			authenticated: false,
+			token: None,
+		}
+	}
+
+	pub fn anonymous(engine: StandardEngine) -> Self {
+		let identity = IdentityId::anonymous();
+		Self::trusted(engine, identity)
+	}
+
+	#[inline]
+	pub fn identity(&self) -> IdentityId {
+		self.identity
+	}
+
+	#[inline]
+	pub fn token(&self) -> Option<&str> {
+		self.token.as_deref()
+	}
+
+	#[inline]
+	pub fn is_authenticated(&self) -> bool {
+		self.authenticated
+	}
+
+	#[instrument(name = "async_session::query", level = "debug", skip(self, params), fields(rql = %rql))]
+	pub async fn query(&self, rql: &str, params: impl Into<Params>) -> ExecutionResult {
+		let run = self.engine.begin_query_run(self.identity, rql, params.into());
+		run_async(run).await
+	}
+}
+
+async fn run_async(mut run: QueryRun) -> ExecutionResult {
+	loop {
+		match run.step() {
+			Step::Wait(_) => YieldOnce::default().await,
+			Step::Done(result) => return result,
+		}
+	}
+}
+
+#[derive(Default)]
+struct YieldOnce {
+	yielded: bool,
+}
+
+impl Future for YieldOnce {
+	type Output = ();
+
+	fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+		if self.yielded {
+			return Poll::Ready(());
+		}
+		self.yielded = true;
+		cx.waker().wake_by_ref();
+		Poll::Pending
 	}
 }
 
@@ -221,3 +310,6 @@ fn remaining_budget(now: &Instant, deadline: &Instant) -> Option<Duration> {
 	}
 	Duration::from_nanoseconds(deadline.duration_since(now).as_nanos().min(i64::MAX as u128) as i64).ok()
 }
+
+#[cfg(test)]
+mod tests;
