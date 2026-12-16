@@ -23,84 +23,58 @@ use reifydb_core::{
 	metrics::sample::MetricKind,
 	retry::RetryStrategy,
 };
-use reifydb_transaction::transaction::{
-	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
-};
-use reifydb_value::{
-	error, error::ValueError, fragment::Fragment, params::Params, reifydb_assertions, value::identity::IdentityId,
-};
+use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};
 use tracing::instrument;
 
-use crate::{
-	engine::StandardEngine,
-	vm::{Admin, Command, Query},
+use crate::engine::{
+	StandardEngine,
+	run::{QueryRun, RunTransaction},
 };
-
-struct Request<'a> {
-	engine: &'a StandardEngine,
-	identity: IdentityId,
-	rql: &'a str,
-	params: Params,
-}
-
-impl Request<'_> {
-	fn admin_once(&self) -> ExecutionResult {
-		if let Some(error) = self.engine.reject_request(self.identity) {
-			return ExecutionResult::from_error(error);
-		}
-		match self.engine.begin_admin(self.identity) {
-			Ok(transaction) => self.run_admin(transaction),
-			Err(error) => fail_begin(error, self.rql),
-		}
-	}
-
-	fn run_admin(&self, mut transaction: AdminTransaction) -> ExecutionResult {
-		let params = self.params.clone();
-		let admin = Admin {
-			rql: self.rql,
-			params,
-		};
-		let mut outcome = self.engine.executor.admin(&mut transaction, admin);
-		strip_unnamed_system_columns(&mut outcome);
-		self.engine.commit_admin(&mut transaction, &mut outcome, self.rql);
-		self.engine.annotate_rql(&mut outcome, self.rql);
-		outcome
-	}
-
-	fn command_once(&self) -> ExecutionResult {
-		if let Some(error) = self.engine.reject_request(self.identity) {
-			return ExecutionResult::from_error(error);
-		}
-		match self.engine.begin_command(self.identity) {
-			Ok(transaction) => self.run_command(transaction),
-			Err(error) => fail_begin(error, self.rql),
-		}
-	}
-
-	fn run_command(&self, mut transaction: CommandTransaction) -> ExecutionResult {
-		let params = self.params.clone();
-		let command = Command {
-			rql: self.rql,
-			params,
-		};
-		let mut outcome = self.engine.executor.command(&mut transaction, command);
-		strip_unnamed_system_columns(&mut outcome);
-		self.engine.commit_command(&mut transaction, &mut outcome, self.rql);
-		self.engine.annotate_rql(&mut outcome, self.rql);
-		outcome
-	}
-}
 
 impl StandardEngine {
 	#[instrument(name = "engine::admin_as", level = "debug", skip(self, params), fields(rql = %rql))]
 	pub fn admin_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		let request = Request {
-			engine: self,
-			identity,
-			rql,
-			params,
-		};
-		RetryStrategy::default().execute(self.rng(), rql, || request.admin_once())
+		RetryStrategy::default()
+			.execute(self.rng(), rql, || self.begin_admin_run(identity, rql, params.clone()).run_to_end())
+	}
+
+	#[instrument(name = "engine::command_as", level = "debug", skip(self, params), fields(rql = %rql))]
+	pub fn command_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
+		RetryStrategy::default()
+			.execute(self.rng(), rql, || self.begin_command_run(identity, rql, params.clone()).run_to_end())
+	}
+
+	#[instrument(name = "engine::query_as", level = "debug", skip(self, params), fields(rql = %rql))]
+	pub fn query_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
+		self.begin_query_run(identity, rql, params).run_to_end()
+	}
+
+	pub fn begin_admin_run(&self, identity: IdentityId, rql: &str, params: Params) -> QueryRun {
+		if let Some(error) = self.reject_request(identity) {
+			return QueryRun::ended(self.executor.clone(), ExecutionResult::from_error(error));
+		}
+		match self.begin_admin(identity) {
+			Ok(txn) => QueryRun::new(self.executor.clone(), RunTransaction::Admin(txn), rql, params),
+			Err(error) => QueryRun::ended(self.executor.clone(), fail_begin(error, rql)),
+		}
+	}
+
+	pub fn begin_command_run(&self, identity: IdentityId, rql: &str, params: Params) -> QueryRun {
+		if let Some(error) = self.reject_request(identity) {
+			return QueryRun::ended(self.executor.clone(), ExecutionResult::from_error(error));
+		}
+		match self.begin_command(identity) {
+			Ok(txn) => QueryRun::new(self.executor.clone(), RunTransaction::Command(txn), rql, params),
+			Err(error) => QueryRun::ended(self.executor.clone(), fail_begin(error, rql)),
+		}
+	}
+
+	pub fn begin_query_run(&self, identity: IdentityId, rql: &str, params: Params) -> QueryRun {
+		match self.begin_query(identity) {
+			Ok(txn) => QueryRun::new(self.executor.clone(), RunTransaction::Query(txn), rql, params),
+			Err(error) => QueryRun::ended(self.executor.clone(), fail_begin(error, rql)),
+		}
 	}
 
 	fn reject_request(&self, identity: IdentityId) -> Option<ValueError> {
@@ -111,68 +85,6 @@ impl StandardEngine {
 			return Some(e);
 		}
 		None
-	}
-
-	#[inline]
-	fn commit_admin(&self, txn: &mut AdminTransaction, outcome: &mut ExecutionResult, rql: &str) {
-		if outcome.is_ok()
-			&& let Err(mut e) = txn.commit()
-		{
-			e.with_rql(rql.to_string());
-			outcome.error = Some(e);
-		}
-	}
-
-	fn annotate_rql(&self, outcome: &mut ExecutionResult, rql: &str) {
-		attach_rql(outcome, rql);
-		reifydb_assertions! {
-			let annotated = outcome.error.as_ref().map(|e| e.rql.is_some());
-			assert!(
-				annotated != Some(false),
-				"annotate_rql is the single catch-all that attaches the originating query to every error leaving admin_as/command_as; an error reaching the user with rql=None (annotated={:?}) would render a diagnostic with no source query, defeating user-facing error reporting",
-				annotated
-			);
-		}
-	}
-
-	#[instrument(name = "engine::command_as", level = "debug", skip(self, params), fields(rql = %rql))]
-	pub fn command_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		let request = Request {
-			engine: self,
-			identity,
-			rql,
-			params,
-		};
-		RetryStrategy::default().execute(self.rng(), rql, || request.command_once())
-	}
-
-	#[inline]
-	fn commit_command(&self, txn: &mut CommandTransaction, outcome: &mut ExecutionResult, rql: &str) {
-		if outcome.is_ok()
-			&& let Err(mut e) = txn.commit()
-		{
-			e.with_rql(rql.to_string());
-			outcome.error = Some(e);
-		}
-	}
-
-	#[instrument(name = "engine::query_as", level = "debug", skip(self, params), fields(rql = %rql))]
-	pub fn query_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		match self.begin_query(identity) {
-			Ok(transaction) => self.run_query(transaction, rql, params),
-			Err(error) => fail_begin(error, rql),
-		}
-	}
-
-	fn run_query(&self, mut transaction: QueryTransaction, rql: &str, params: Params) -> ExecutionResult {
-		let query = Query {
-			rql,
-			params,
-		};
-		let mut outcome = self.executor.query(&mut transaction, query);
-		strip_unnamed_system_columns(&mut outcome);
-		attach_rql(&mut outcome, rql);
-		outcome
 	}
 
 	#[instrument(name = "engine::ephemeral_subscribe_as", level = "debug", skip(self, params, options), fields(query = %query))]
@@ -245,12 +157,6 @@ fn fail_begin(mut error: ValueError, rql: &str) -> ExecutionResult {
 	ExecutionResult::from_error(error)
 }
 
-fn attach_rql(outcome: &mut ExecutionResult, rql: &str) {
-	if let Some(ref mut error) = outcome.error {
-		error.with_rql(rql.to_string());
-	}
-}
-
 fn reject_counter_column(namespace: NamespaceId, name: &str, columns: &[UserVTableColumn]) -> Result<(), ValueError> {
 	if name == "current"
 		&& let Some(column) = columns.iter().find(|column| column.kind == MetricKind::Counter)
@@ -309,12 +215,4 @@ fn convert_vtable_user_columns_to_columns(columns: &[UserVTableColumn]) -> Vec<C
 			}
 		})
 		.collect()
-}
-
-fn strip_unnamed_system_columns(outcome: &mut ExecutionResult) {
-	if let Err(e) = outcome.strip_unnamed_system_columns() {
-		outcome.frames.clear();
-		outcome.named_system_columns.clear();
-		outcome.error = Some(e);
-	}
 }

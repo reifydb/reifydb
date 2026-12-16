@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(crate) mod admin;
 pub(crate) mod durable_subscription;
 pub(crate) mod ephemeral_subscribe;
 pub(crate) mod symbols;
@@ -18,10 +17,10 @@ use reifydb_core::metrics::execution::ExecutionMetrics;
 use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::compiler::{CompilationResult, Compiled, IncrementalCompilation};
-use reifydb_runtime::context::clock::Instant;
+use reifydb_rql::compiler::CompilationResult;
 use reifydb_transaction::transaction::{
-	RqlExecutor, Transaction, command::CommandTransaction, deny_default::DenyDefault, query::QueryTransaction,
+	RqlExecutor, Transaction, admin::AdminTransaction, command::CommandTransaction, deny_default::DenyDefault,
+	query::QueryTransaction,
 };
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
@@ -31,13 +30,11 @@ use tracing::instrument;
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
-		Command, Query,
+		Admin, Command, Query,
 		exec::ddl::ddl_requires_admin_txn,
 		executor::{
 			symbols::{populate_identity, populate_symbols},
-			units::{
-				build_metrics, error_result, execute_compiled_units, select_frames, unexecuted_result,
-			},
+			units::{UnitCursor, unexecuted_result},
 		},
 		services::{EngineConfig, Services},
 	},
@@ -115,63 +112,67 @@ impl Executor {
 
 	#[instrument(name = "executor::rql", level = "debug", skip(self, tx, params), fields(rql = %rql))]
 	pub fn rql(&self, tx: &mut Transaction<'_>, rql: &str, params: Params) -> ExecutionResult {
-		let setup = self.setup_symbols(&params, tx);
-		let request = Query {
-			rql,
-			params,
-		};
-		match setup {
-			Ok(symbols) => self.compile_and_execute(tx, request, symbols),
-			Err(error) => unexecuted_result(error),
+		self.run_blocking(tx, rql, Arc::new(params), None)
+	}
+
+	fn run_blocking(
+		&self,
+		tx: &mut Transaction<'_>,
+		rql: &str,
+		params: Arc<Params>,
+		operation: Option<SessionOp>,
+	) -> ExecutionResult {
+		match self.start(tx, rql, params, operation) {
+			Started::Units(cursor) => cursor.run_to_end(&self.0, tx),
+			Started::Finished(result) => result,
 		}
 	}
 
-	fn compile_and_execute(
+	pub(crate) fn start(
 		&self,
 		tx: &mut Transaction<'_>,
-		request: Query<'_>,
-		symbols: SymbolTable,
-	) -> ExecutionResult {
+		rql: &str,
+		params: Arc<Params>,
+		operation: Option<SessionOp>,
+	) -> Started {
+		let symbols = match self.prepare(tx, &params, operation) {
+			Ok(symbols) => symbols,
+			Err(error) => return Started::Finished(unexecuted_result(error)),
+		};
 		let start_compile = self.0.runtime_context.clock.instant();
-		let compiled = self.compile_query(tx, request.rql);
-		let execution = Execution {
-			params: request.params,
-			symbols,
-			start_compile,
-		};
-		match compiled {
-			Ok(CompilationResult::Ready(units)) => self.execute_ready(tx, &units, execution),
-			Ok(CompilationResult::Incremental(state)) => self.execute_incremental(tx, state, execution),
-			Err(error) => self.handle_rql_compile_error(tx, error, request.rql, execution.params),
-		}
-	}
-
-	fn execute_ready(&self, tx: &mut Transaction<'_>, units: &[Compiled], execution: Execution) -> ExecutionResult {
-		let compile_duration = Duration::from_std(execution.start_compile.elapsed());
-		match execute_compiled_units(&self.0, tx, units, &execution.params, execution.symbols, compile_duration)
-		{
-			Ok((output, last, saw_output, _, metrics)) => {
-				select_frames(saw_output, output, last).into_result(build_metrics(metrics))
+		match self.compile_query(tx, rql) {
+			Ok(CompilationResult::Ready(units)) => {
+				let compile_duration = Duration::from_std(start_compile.elapsed());
+				Started::Units(UnitCursor::ready(units, compile_duration, params, symbols))
 			}
-			Err(failure) => error_result(failure.error, build_metrics(failure.partial_metrics)),
+			Ok(CompilationResult::Incremental(state)) => match tx {
+				Transaction::Admin(_) | Transaction::Test(_) => {
+					Started::Units(UnitCursor::incremental(state, params, symbols))
+				}
+				Transaction::Command(_) | Transaction::Query(_) => {
+					Started::Finished(unexecuted_result(ddl_requires_admin_txn()))
+				}
+			},
+			Err(error) if operation == Some(SessionOp::Command) => {
+				Started::Finished(self.handle_command_compile_error(error))
+			}
+			Err(error) => Started::Finished(self.handle_rql_compile_error(tx, error, rql, &params)),
 		}
 	}
 
-	fn execute_incremental(
+	fn prepare(
 		&self,
 		tx: &mut Transaction<'_>,
-		state: IncrementalCompilation,
-		execution: Execution,
-	) -> ExecutionResult {
-		match tx {
-			Transaction::Admin(admin) => {
-				self.execute_admin_incremental(admin, state, &execution.params, execution.symbols)
-			}
-			Transaction::Test(test) => {
-				self.execute_test_incremental(test, state, &execution.params, execution.symbols)
-			}
-			Transaction::Command(_) | Transaction::Query(_) => unexecuted_result(ddl_requires_admin_txn()),
+		params: &Params,
+		operation: Option<SessionOp>,
+	) -> Result<SymbolTable, ValueError> {
+		let symbols = self.setup_symbols(params, tx)?;
+		if let Some(operation) = operation {
+			let evaluator = PolicyEvaluator::new(&self.0, &symbols);
+			let deny = DenyDefault::new(operation == SessionOp::Admin);
+			evaluator.enforce_session_policy(tx, operation, deny)?;
 		}
+		Ok(symbols)
 	}
 
 	#[inline]
@@ -181,56 +182,13 @@ impl Executor {
 		tx: &mut Transaction<'_>,
 		err: ValueError,
 		rql: &str,
-		params: Params,
+		params: &Params,
 	) -> ExecutionResult {
 		#[cfg(not(reifydb_single_threaded))]
-		if let Ok(Some(frames)) = self.try_forward_remote_query(tx, &err, rql, params) {
+		if let Ok(Some(frames)) = self.try_forward_remote_query(tx, &err, rql, params.clone()) {
 			return forwarded_result(frames);
 		}
 		unexecuted_result(err)
-	}
-
-	#[instrument(name = "executor::command", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
-	pub fn command(&self, txn: &mut CommandTransaction, cmd: Command<'_>) -> ExecutionResult {
-		let mut transaction = Transaction::Command(txn);
-		let prepared = self.prepare(&mut transaction, &cmd.params, SessionOp::Command);
-		match prepared {
-			Ok(symbols) => self.compile_and_execute_command(&mut transaction, cmd, symbols),
-			Err(error) => unexecuted_result(error),
-		}
-	}
-
-	fn prepare(
-		&self,
-		tx: &mut Transaction<'_>,
-		params: &Params,
-		operation: SessionOp,
-	) -> Result<SymbolTable, ValueError> {
-		let symbols = self.setup_symbols(params, tx)?;
-		let evaluator = PolicyEvaluator::new(&self.0, &symbols);
-		let deny = DenyDefault::new(false);
-		evaluator.enforce_session_policy(tx, operation, deny)?;
-		Ok(symbols)
-	}
-
-	fn compile_and_execute_command(
-		&self,
-		tx: &mut Transaction<'_>,
-		cmd: Command<'_>,
-		symbols: SymbolTable,
-	) -> ExecutionResult {
-		let start_compile = self.0.runtime_context.clock.instant();
-		let compiled = self.compile_query(tx, cmd.rql);
-		let execution = Execution {
-			params: cmd.params,
-			symbols,
-			start_compile,
-		};
-		match compiled {
-			Ok(CompilationResult::Ready(units)) => self.execute_ready(tx, &units, execution),
-			Ok(CompilationResult::Incremental(state)) => self.execute_incremental(tx, state, execution),
-			Err(error) => self.handle_command_compile_error(error),
-		}
 	}
 
 	fn handle_command_compile_error(&self, err: ValueError) -> ExecutionResult {
@@ -246,21 +204,28 @@ impl Executor {
 		unexecuted_result(err)
 	}
 
+	#[instrument(name = "executor::command", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
+	pub fn command(&self, txn: &mut CommandTransaction, cmd: Command<'_>) -> ExecutionResult {
+		let mut transaction = Transaction::Command(txn);
+		self.run_blocking(&mut transaction, cmd.rql, Arc::new(cmd.params), Some(SessionOp::Command))
+	}
+
 	#[instrument(name = "executor::query", level = "debug", skip(self, txn, qry), fields(rql = %qry.rql))]
 	pub fn query(&self, txn: &mut QueryTransaction, qry: Query<'_>) -> ExecutionResult {
 		let mut transaction = Transaction::Query(txn);
-		let prepared = self.prepare(&mut transaction, &qry.params, SessionOp::Query);
-		match prepared {
-			Ok(symbols) => self.compile_and_execute(&mut transaction, qry, symbols),
-			Err(error) => unexecuted_result(error),
-		}
+		self.run_blocking(&mut transaction, qry.rql, Arc::new(qry.params), Some(SessionOp::Query))
+	}
+
+	#[instrument(name = "executor::admin", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
+	pub fn admin(&self, txn: &mut AdminTransaction, cmd: Admin<'_>) -> ExecutionResult {
+		let mut transaction = Transaction::Admin(txn);
+		self.run_blocking(&mut transaction, cmd.rql, Arc::new(cmd.params), Some(SessionOp::Admin))
 	}
 }
 
-struct Execution {
-	params: Params,
-	symbols: SymbolTable,
-	start_compile: Instant,
+pub(crate) enum Started {
+	Units(UnitCursor),
+	Finished(ExecutionResult),
 }
 
 #[cfg(not(reifydb_single_threaded))]

@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{iter, mem, sync::Arc};
+use std::{iter, sync::Arc, time::Duration as StdDuration};
 
 use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	execution::ExecutionResult,
+	internal_error,
 	metrics::execution::{ExecutionMetrics, StatementMetrics},
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::{compiler::Compiled, fingerprint::request::fingerprint_request};
+use reifydb_policy::inject_from_policies;
+use reifydb_rql::{
+	compiler::{Compiled, IncrementalCompilation, constrain_policy},
+	fingerprint::request::fingerprint_request,
+};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -23,8 +28,6 @@ use crate::vm::{
 	services::Services,
 	vm::{Vm, suspend::Outcome},
 };
-
-type CompiledUnitsResult = (Emitted, Emitted, bool, SymbolTable, Vec<StatementMetrics>);
 
 #[derive(Default)]
 pub(crate) struct Emitted {
@@ -56,11 +59,6 @@ impl Emitted {
 	}
 }
 
-pub(crate) struct ExecutionFailure {
-	pub(crate) error: ValueError,
-	pub(crate) partial_metrics: Vec<StatementMetrics>,
-}
-
 pub(crate) fn build_metrics(statements: Vec<StatementMetrics>) -> ExecutionMetrics {
 	let fps: Vec<_> = statements.iter().map(|m| m.fingerprint).collect();
 	ExecutionMetrics {
@@ -70,85 +68,78 @@ pub(crate) fn build_metrics(statements: Vec<StatementMetrics>) -> ExecutionMetri
 	}
 }
 
-struct RunUnitOutcome {
-	symbols: SymbolTable,
-	run_result: Result<(), ValueError>,
-	execute_duration: Duration,
-}
-
-#[instrument(
-	name = "executor::execute_units",
-	level = "debug",
-	skip_all,
-	fields(unit_count = compiled_list.len()),
-)]
-pub(crate) fn execute_compiled_units(
-	services: &Arc<Services>,
-	tx: &mut Transaction<'_>,
-	compiled_list: &[Compiled],
-	params: &Params,
-	symbols: SymbolTable,
-	compile_duration: Duration,
-) -> Result<CompiledUnitsResult, ExecutionFailure> {
-	let mut units = CompiledUnits::new(compiled_list, compile_duration);
-	let runner = UnitRunner {
-		services,
-		tx,
-		params: Arc::new(params.clone()),
-	};
-	let symbols = run_units(&mut units, runner, symbols)?;
-	let finished = units.finish(symbols);
-	Ok(finished)
-}
-
-struct UnitRunner<'a, 'b> {
-	services: &'a Arc<Services>,
-	tx: &'a mut Transaction<'b>,
+pub(crate) struct UnitCursor {
+	source: Source,
 	params: Arc<Params>,
-}
-
-impl UnitRunner<'_, '_> {
-	#[instrument(
-		name = "vm::run",
-		level = "debug",
-		skip_all,
-		fields(fingerprint = ?compiled.fingerprint, instr_count = compiled.instructions.len()),
-	)]
-	fn run(&mut self, compiled: &Compiled, symbols: SymbolTable, result: &mut Vec<Frame>) -> RunUnitOutcome {
-		let clock = &self.services.runtime_context.clock;
-		let statement = StatementContext {
-			time: clock.now(),
-		};
-		self.tx.set_context(self.tx.context().with_statement(statement));
-		let mut vm = Vm::from_services(symbols, self.services, Arc::clone(&self.params), self.tx.identity());
-		let start = clock.instant();
-		let run_result =
-			vm.run(self.services, self.tx, &compiled.instructions, result).map(Outcome::expect_done);
-		let execute_duration = Duration::from_std(start.elapsed());
-		RunUnitOutcome {
-			symbols: vm.symbols,
-			run_result,
-			execute_duration,
-		}
-	}
-}
-
-struct CompiledUnits<'a> {
-	compiled_list: &'a [Compiled],
-	compile_duration_per_unit: Duration,
+	symbols: Option<SymbolTable>,
+	active: Option<ActiveUnit>,
+	last: Option<Unit>,
 	result: Vec<Frame>,
 	output: Emitted,
 	saw_output: bool,
 	metrics: Vec<StatementMetrics>,
 }
 
-impl<'a> CompiledUnits<'a> {
-	fn new(compiled_list: &'a [Compiled], compile_duration: Duration) -> Self {
+enum Source {
+	Ready {
+		units: Arc<Vec<Compiled>>,
+		next: usize,
+		compile_duration: Duration,
+	},
+	Incremental(IncrementalCompilation),
+}
+
+enum Unit {
+	Shared(Arc<Vec<Compiled>>, usize),
+	Owned(Compiled),
+}
+
+impl Unit {
+	fn compiled(&self) -> &Compiled {
+		match self {
+			Unit::Shared(units, index) => &units[*index],
+			Unit::Owned(compiled) => compiled,
+		}
+	}
+}
+
+struct ActiveUnit {
+	unit: Unit,
+	compile_duration: Duration,
+	vm: Vm,
+	started: bool,
+	busy: StdDuration,
+}
+
+impl UnitCursor {
+	pub(crate) fn ready(
+		units: Arc<Vec<Compiled>>,
+		compile_duration: Duration,
+		params: Arc<Params>,
+		symbols: SymbolTable,
+	) -> Self {
+		let compile_duration = Duration::from_micros_infallible(
+			compile_duration.to_std().as_micros() as u64 / units.len().max(1) as u64,
+		);
+		let source = Source::Ready {
+			units,
+			next: 0,
+			compile_duration,
+		};
+		Self::new(source, params, symbols)
+	}
+
+	pub(crate) fn incremental(state: IncrementalCompilation, params: Arc<Params>, symbols: SymbolTable) -> Self {
+		Self::new(Source::Incremental(state), params, symbols)
+	}
+
+	fn new(source: Source, params: Arc<Params>, symbols: SymbolTable) -> Self {
 		Self {
-			compiled_list,
-			compile_duration_per_unit: Duration::from_micros_infallible(
-				compile_duration.to_std().as_micros() as u64 / compiled_list.len().max(1) as u64,
-			),
+			source,
+			params,
+			symbols: Some(symbols),
+			active: None,
+			last: None,
 			result: vec![],
 			output: Emitted::default(),
 			saw_output: false,
@@ -156,72 +147,143 @@ impl<'a> CompiledUnits<'a> {
 		}
 	}
 
-	fn record(
-		&mut self,
-		compiled: &Compiled,
-		run_result: Result<(), ValueError>,
-		execute_duration: Duration,
-	) -> Result<(), ValueError> {
-		let rows_affected = self.rows_affected(&run_result)?;
-		self.push_metrics(compiled, execute_duration, rows_affected);
-		run_result?;
-		self.collect_output(compiled);
-		Ok(())
-	}
-
-	fn rows_affected(&self, run_result: &Result<(), ValueError>) -> Result<u64, ValueError> {
-		match run_result {
-			Ok(()) => extract_rows_affected(&self.result),
-			Err(_) => Ok(0),
+	pub(crate) fn run_to_end(mut self, services: &Arc<Services>, tx: &mut Transaction<'_>) -> ExecutionResult {
+		match self.step(services, tx) {
+			Ok(outcome) => {
+				outcome.expect_done();
+				self.finish()
+			}
+			Err(error) => self.fail(error),
 		}
 	}
 
-	fn push_metrics(&mut self, compiled: &Compiled, execute_duration: Duration, rows_affected: u64) {
+	pub(crate) fn step(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+	) -> Result<Outcome, ValueError> {
+		loop {
+			let mut active = match self.active.take() {
+				Some(active) => active,
+				None => match self.next_unit(services, tx)? {
+					Some(active) => active,
+					None => return Ok(Outcome::Done),
+				},
+			};
+			match active.drive(services, tx, &mut self.result) {
+				Ok(Outcome::Paused(wait)) => {
+					self.active = Some(active);
+					return Ok(Outcome::Paused(wait));
+				}
+				Ok(Outcome::Done) => self.record(active, Ok(()))?,
+				Err(error) => self.record(active, Err(error))?,
+			}
+		}
+	}
+
+	fn next_unit(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+	) -> Result<Option<ActiveUnit>, ValueError> {
+		let (unit, compile_duration) = match &mut self.source {
+			Source::Ready {
+				units,
+				next,
+				compile_duration,
+			} => {
+				if *next == units.len() {
+					return Ok(None);
+				}
+				*next += 1;
+				(Unit::Shared(Arc::clone(units), *next - 1), *compile_duration)
+			}
+			Source::Incremental(state) => {
+				let start = services.runtime_context.clock.instant();
+				let policy = constrain_policy(inject_from_policies);
+				let Some(compiled) = services.compiler.compile_next_with_policy(tx, state, &policy)?
+				else {
+					return Ok(None);
+				};
+				(Unit::Owned(compiled), Duration::from_std(start.elapsed()))
+			}
+		};
+		self.result.clear();
+		let statement = StatementContext {
+			time: services.runtime_context.clock.now(),
+		};
+		tx.set_context(tx.context().with_statement(statement));
+		let symbols =
+			self.symbols.take().ok_or_else(|| internal_error!("unit cursor lost its symbol table"))?;
+		let vm = Vm::from_services(symbols, services, Arc::clone(&self.params), tx.identity());
+		Ok(Some(ActiveUnit {
+			unit,
+			compile_duration,
+			vm,
+			started: false,
+			busy: StdDuration::ZERO,
+		}))
+	}
+
+	fn record(&mut self, active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
+		self.symbols = Some(active.vm.symbols);
+		let compiled = active.unit.compiled();
+		let rows_affected = match &run_result {
+			Ok(()) => extract_rows_affected(&self.result)?,
+			Err(_) => 0,
+		};
 		self.metrics.push(StatementMetrics {
 			fingerprint: compiled.fingerprint,
 			normalized_rql: compiled.normalized_rql.clone(),
-			compile_duration: self.compile_duration_per_unit,
-			execute_duration,
+			compile_duration: active.compile_duration,
+			execute_duration: Duration::from_std(active.busy),
 			rows_affected,
 		});
-	}
-
-	fn collect_output(&mut self, compiled: &Compiled) {
+		run_result?;
 		if compiled.is_output {
 			self.saw_output = true;
 			self.output.append(&mut self.result, &compiled.named_system_columns);
 		}
+		self.last = Some(active.unit);
+		Ok(())
 	}
 
-	fn take_failure(&mut self, error: ValueError) -> ExecutionFailure {
-		ExecutionFailure {
-			error,
-			partial_metrics: mem::take(&mut self.metrics),
-		}
-	}
-
-	fn finish(mut self, symbols: SymbolTable) -> CompiledUnitsResult {
+	pub(crate) fn finish(mut self) -> ExecutionResult {
 		let mut last = Emitted::default();
-		if let Some(compiled) = self.compiled_list.last() {
-			last.append(&mut self.result, &compiled.named_system_columns);
+		if let Some(unit) = &self.last {
+			last.append(&mut self.result, &unit.compiled().named_system_columns);
 		}
-		(self.output, last, self.saw_output, symbols, self.metrics)
+		select_frames(self.saw_output, self.output, last).into_result(build_metrics(self.metrics))
+	}
+
+	pub(crate) fn fail(self, error: ValueError) -> ExecutionResult {
+		error_result(error, build_metrics(self.metrics))
 	}
 }
 
-fn run_units(
-	units: &mut CompiledUnits<'_>,
-	mut runner: UnitRunner<'_, '_>,
-	mut symbols: SymbolTable,
-) -> Result<SymbolTable, ExecutionFailure> {
-	for compiled in units.compiled_list {
-		units.result.clear();
-		let outcome = runner.run(compiled, symbols, &mut units.result);
-		symbols = outcome.symbols;
-		units.record(compiled, outcome.run_result, outcome.execute_duration)
-			.map_err(|error| units.take_failure(error))?;
+impl ActiveUnit {
+	#[instrument(
+		name = "vm::run",
+		level = "debug",
+		skip_all,
+		fields(fingerprint = ?self.unit.compiled().fingerprint, instr_count = self.unit.compiled().instructions.len()),
+	)]
+	fn drive(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		result: &mut Vec<Frame>,
+	) -> Result<Outcome, ValueError> {
+		let start = services.runtime_context.clock.instant();
+		let outcome = if self.started {
+			self.vm.resume(services, tx, result)
+		} else {
+			self.started = true;
+			self.vm.run(services, tx, &self.unit.compiled().instructions, result)
+		};
+		self.busy += start.elapsed();
+		outcome
 	}
-	Ok(symbols)
 }
 
 pub(crate) fn select_frames(saw_output: bool, output: Emitted, last: Emitted) -> Emitted {
