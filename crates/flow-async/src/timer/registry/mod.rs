@@ -26,6 +26,10 @@ impl TimerStage {
 	pub fn refresh(&mut self, operator: OperatorId, next: Option<TimerDue>) {
 		self.staged.refresh(self.flow, operator, next);
 	}
+
+	pub fn fold(&mut self, armed: Vec<TimerDue>) {
+		self.staged.fold(self.flow, armed);
+	}
 }
 
 impl TimerRegistry {

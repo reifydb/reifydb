@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod forget_passes_per_dispatch;
 pub mod timer_rounds;
 pub mod timers_per_dispatch;
 
 use std::collections::HashMap;
 
+use forget_passes_per_dispatch::ForgetPassesPerDispatch;
 use reifydb_core::{
 	common::ChangeVersion,
 	flow::dag::FlowDag,
@@ -81,6 +83,8 @@ impl FlowEngineInner {
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
 		let mut budget = TimersPerDispatch::MAX.timers();
+		let mut forget_left = ForgetPassesPerDispatch::MAX.passes();
+		let mut held: Vec<(OperatorId, Timer)> = Vec::new();
 		let mut cursors: HashMap<OperatorId, TimerWheelKey> = HashMap::new();
 		loop {
 			let flow_watermark = SourceWatermarks::flow_watermark(sources, txn)?;
@@ -106,6 +110,13 @@ impl FlowEngineInner {
 				)?;
 				for timer in taken.timers {
 					budget -= 1;
+					if timer.kind == TimerKind::ForgetPass {
+						if forget_left == 0 {
+							held.push((operator_id, timer));
+							continue;
+						}
+						forget_left -= 1;
+					}
 					due.push((operator_id, timer));
 				}
 				if let Some(resume) = taken.resume {
@@ -120,6 +131,15 @@ impl FlowEngineInner {
 				);
 			}
 			if due.is_empty() {
+				let mut rearmed = Vec::with_capacity(held.len());
+				for (operator_id, timer) in held {
+					TimerWheel::arm(operator_id, txn, &timer)?;
+					rearmed.push(TimerDue {
+						operator_id,
+						due: timer.due,
+					});
+				}
+				stage.fold(rearmed);
 				return Ok(fired_total);
 			}
 			rounds += 1;

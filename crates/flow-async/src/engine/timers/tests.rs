@@ -35,7 +35,10 @@ use reifydb_value::{
 #[cfg(reifydb_assertions)]
 use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransaction};
 use crate::{
-	engine::{FlowEngineInner, timers::timers_per_dispatch::TimersPerDispatch},
+	engine::{
+		FlowEngineInner,
+		timers::{forget_passes_per_dispatch::ForgetPassesPerDispatch, timers_per_dispatch::TimersPerDispatch},
+	},
 	operator::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
@@ -180,10 +183,70 @@ fn a_burst_of_seal_timers_all_fire_in_one_dispatch() {
 }
 
 #[test]
-fn a_burst_of_forget_pass_timers_all_fire_in_one_dispatch() {
+fn a_burst_of_forget_pass_timers_fires_at_most_the_cap_per_dispatch_and_loses_none() {
+	// Without the cap one commit runs every due forget pass; without the re-arm a held pass is lost.
 	for count in [64usize, 256, 1_024, 4_096, 8_192] {
-		dispatch_burst(count, TimerKind::ForgetPass);
+		dispatch_forget_burst(count);
 	}
+}
+
+fn dispatch_forget_burst(count: usize) {
+	let cap = ForgetPassesPerDispatch::MAX.passes();
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	for index in 0..count {
+		TimerWheel::arm(OPERATOR, &mut seed, &burst_timer(index, TimerKind::ForgetPass)).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	let fired: Fired = Arc::default();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RecordingProbe {
+			id: OPERATOR,
+			fired: fired.clone(),
+		}),
+	);
+
+	let mut per_dispatch = Vec::new();
+	for _ in 0..count.div_ceil(cap) + 2 {
+		let mut txn = engine.flow_txn().deferred();
+		let dispatched = inner
+			.dispatch_due_timers(
+				&mut txn,
+				&flow,
+				ChangeVersion::from(CommitVersion(1)),
+				flow.topological_order(),
+			)
+			.unwrap() as usize;
+		persist(&store, &txn.take_pending());
+		per_dispatch.push(dispatched);
+		if dispatched == 0 {
+			break;
+		}
+	}
+
+	assert_eq!(per_dispatch[0], count.min(cap), "the first dispatch must fire exactly up to the cap");
+	assert!(
+		per_dispatch.iter().all(|dispatched| *dispatched <= cap),
+		"no dispatch may fire more forget passes than the cap: {per_dispatch:?}"
+	);
+	let mut keys: Vec<Vec<u8>> = fired.lock().unwrap().iter().map(|(_, _, _, key)| key.clone()).collect();
+	keys.sort();
+	let expected: Vec<Vec<u8>> =
+		(0..count).map(|index| burst_timer(index, TimerKind::ForgetPass).key.to_vec()).collect();
+	assert_eq!(keys, expected, "every held forget pass must fire exactly once across the dispatches");
 }
 
 type Fired = Arc<Mutex<Vec<(OperatorId, i64, TimerKind, Vec<u8>)>>>;
