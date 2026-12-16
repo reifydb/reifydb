@@ -473,7 +473,7 @@ impl Catalog {
 		CatalogStore::list_namespaces_all(txn)
 	}
 
-	#[instrument(name = "catalog::namespace::update_grpc", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::namespace::update_grpc", level = "info", skip(self, txn))]
 	pub fn update_namespace_grpc(
 		&self,
 		txn: &mut AdminTransaction,

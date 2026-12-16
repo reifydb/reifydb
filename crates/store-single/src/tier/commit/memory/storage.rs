@@ -116,7 +116,7 @@ impl TierStorage for MemoryRowStorage {
 		Ok(keys.iter().map(|key| rows.map.get(*key).cloned()).collect())
 	}
 
-	#[instrument(name = "store::single::memory::set", level = "debug", skip(self, entries), fields(entry_count = entries.len()))]
+	#[instrument(name = "store::single::memory::set", level = "trace", skip(self, entries), fields(entry_count = entries.len()))]
 	fn set(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
 		let mut rows = self.inner.data.write();
 		for (key, value) in entries {

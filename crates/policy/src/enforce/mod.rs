@@ -78,7 +78,7 @@ impl CompiledWritePolicies {
 	}
 }
 
-#[instrument(name = "policy::compile_write", level = "debug", skip_all)]
+#[instrument(name = "policy::compile_write", level = "trace", skip_all)]
 pub fn compile_write_policies(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,

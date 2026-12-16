@@ -38,7 +38,7 @@ use crate::{
 };
 
 impl JoinOperator {
-	#[instrument(name = "flow::join::forget_pass", level = "debug", skip_all, fields(
+	#[instrument(name = "flow::join::forget_pass", level = "trace", skip_all, fields(
 		outcome = if earliest.is_none() && retry.is_none() { "disarmed" } else { "armed" }
 	))]
 	pub(crate) fn arm_forget_pass(

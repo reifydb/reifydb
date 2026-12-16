@@ -168,7 +168,7 @@ impl<O: ExternCOperator> OperatorWrapper<O> {
 /// - `instance` must be a valid pointer to an `OperatorWrapper<O>` created by `Box::new`.
 /// - `ctx` must be a valid pointer to a `ExternCContextRaw`.
 /// - `input` must be a valid pointer to a `ExternCChange` whose buffer pointers are valid for the duration of the call.
-#[instrument(name = "flow::operator::extern_c::apply", level = "debug", skip_all, fields(
+#[instrument(name = "flow::operator::extern_c::apply", level = "trace", skip_all, fields(
 	operator_type = any::type_name::<O>(),
 ))]
 pub unsafe extern "C" fn extern_c_apply<O: ExternCOperator>(
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn extern_c_apply<O: ExternCOperator>(
 ///
 /// - `instance` must be a valid pointer to an `OperatorWrapper<O>` created by `Box::new`.
 /// - `ctx` must be a valid pointer to a `ExternCContextRaw`.
-#[instrument(name = "flow::operator::extern_c::on_timer", level = "debug", skip_all, fields(
+#[instrument(name = "flow::operator::extern_c::on_timer", level = "trace", skip_all, fields(
 	operator_type = any::type_name::<O>(),
 ))]
 pub unsafe extern "C" fn extern_c_on_timer<O: ExternCOperator>(

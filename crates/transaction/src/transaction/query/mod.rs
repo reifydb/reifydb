@@ -41,7 +41,7 @@ pub struct QueryTransaction {
 }
 
 impl QueryTransaction {
-	#[instrument(name = "transaction::query::new", level = "debug", skip_all)]
+	#[instrument(name = "transaction::query::new", level = "trace", skip_all)]
 	pub fn new(multi: MultiReadTransaction, single: SingleTransaction, context: Arc<TransactionContext>) -> Self {
 		let dictionary_allocators = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(
 			Arc::new(TransactionContext::system(context.runtime.clone())),

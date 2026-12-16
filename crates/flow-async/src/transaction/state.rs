@@ -116,7 +116,7 @@ fn limited<T: FlowTransaction + ?Sized>(
 }
 
 pub trait StateExtension: FlowTransaction {
-	#[instrument(name = "flow::state::get", level = "debug", skip(self, keys), fields(
+	#[instrument(name = "flow::state::get", level = "trace", skip(self, keys), fields(
 		operator_id = id.0,
 		key_count = keys.len()
 	))]
@@ -157,7 +157,7 @@ pub trait StateExtension: FlowTransaction {
 		self.classify(&scoped, exists);
 	}
 
-	#[instrument(name = "flow::state::batch", level = "debug", skip(self, keys), fields(
+	#[instrument(name = "flow::state::batch", level = "trace", skip(self, keys), fields(
 		operator_id = id.0,
 		key_count = keys.len()
 	))]
@@ -169,7 +169,7 @@ pub trait StateExtension: FlowTransaction {
 		Ok(batch)
 	}
 
-	#[instrument(name = "flow::state::write_batch", level = "debug", skip(self, batch), fields(
+	#[instrument(name = "flow::state::write_batch", level = "trace", skip(self, batch), fields(
 		operator_id = id.0,
 		write_count = field::Empty
 	))]
@@ -181,7 +181,7 @@ pub trait StateExtension: FlowTransaction {
 		Ok(())
 	}
 
-	#[instrument(name = "flow::state::set", level = "debug", skip(self, rows), fields(
+	#[instrument(name = "flow::state::set", level = "trace", skip(self, rows), fields(
 		operator_id = id.0,
 		key_count = rows.len()
 	))]
@@ -197,7 +197,7 @@ pub trait StateExtension: FlowTransaction {
 		Ok(())
 	}
 
-	#[instrument(name = "flow::state::remove", level = "debug", skip(self, keys), fields(
+	#[instrument(name = "flow::state::remove", level = "trace", skip(self, keys), fields(
 		operator_id = id.0,
 		key_count = keys.len()
 	))]
@@ -218,7 +218,7 @@ pub trait StateExtension: FlowTransaction {
 		Ok(())
 	}
 
-	#[instrument(name = "flow::state::range", level = "debug", skip(self, query), fields(
+	#[instrument(name = "flow::state::range", level = "trace", skip(self, query), fields(
 		operator_id = id.0,
 		site = query.site,
 		rows_read = field::Empty,
@@ -261,7 +261,7 @@ pub trait StateExtension: FlowTransaction {
 		})
 	}
 
-	#[instrument(name = "flow::state::range", level = "debug", skip(self, range), fields(
+	#[instrument(name = "flow::state::range", level = "trace", skip(self, range), fields(
 		operator_id = id.0,
 		site = site,
 		rows_read = field::Empty,
@@ -377,7 +377,7 @@ pub trait StateExtension: FlowTransaction {
 		})
 	}
 
-	#[instrument(name = "flow::state::last", level = "debug", skip(self, range), fields(
+	#[instrument(name = "flow::state::last", level = "trace", skip(self, range), fields(
 		operator_id = id.0
 	))]
 	fn state_last(

@@ -93,7 +93,7 @@ impl RqlExecutor for Executor {
 }
 
 impl Executor {
-	#[instrument(name = "executor::setup_symbols", level = "debug", skip_all)]
+	#[instrument(name = "executor::setup_symbols", level = "trace", skip_all)]
 	fn setup_symbols(&self, params: &Params, tx: &mut Transaction<'_>) -> Result<SymbolTable, ValueError> {
 		let mut symbols = SymbolTable::new();
 		populate_symbols(&mut symbols, params)?;

@@ -32,7 +32,7 @@ use crate::{
 
 impl SliceComputer {
 	#[allow(clippy::too_many_arguments)]
-	#[instrument(name = "flow::slice::compute_pulled", level = "trace", skip_all, fields(item_count = items.len()))]
+	#[instrument(name = "flow::slice::compute_pulled", level = "debug", skip_all, fields(item_count = items.len()))]
 	pub fn compute_pulled(
 		&self,
 		flow_engine: &mut FlowEngineInner,

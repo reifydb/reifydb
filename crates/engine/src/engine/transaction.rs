@@ -18,7 +18,7 @@ use tracing::instrument;
 use crate::engine::StandardEngine;
 
 impl StandardEngine {
-	#[instrument(name = "engine::transaction::begin_command", level = "debug", skip(self))]
+	#[instrument(name = "engine::transaction::begin_command", level = "trace", skip(self))]
 	pub fn begin_command(&self, identity: IdentityId) -> Result<CommandTransaction, ValueError> {
 		reifydb_assertions! {
 			assert!(
@@ -44,7 +44,7 @@ impl StandardEngine {
 		transaction.set_marker_source(self.executor.ioc.clone(), self.executor.runtime_context.clock.clone());
 	}
 
-	#[instrument(name = "engine::transaction::begin_deferred_flow_commit", level = "debug", skip(self))]
+	#[instrument(name = "engine::transaction::begin_deferred_flow_commit", level = "trace", skip(self))]
 	pub fn begin_deferred_flow_commit(&self) -> Result<DeferredFlowCommit, ValueError> {
 		reifydb_assertions! {
 			assert!(
@@ -60,7 +60,7 @@ impl StandardEngine {
 		)
 	}
 
-	#[instrument(name = "engine::transaction::begin_admin", level = "debug", skip(self))]
+	#[instrument(name = "engine::transaction::begin_admin", level = "trace", skip(self))]
 	pub fn begin_admin(&self, identity: IdentityId) -> Result<AdminTransaction, ValueError> {
 		let id = self.generate_transaction_id();
 		let context = self.transaction_context(id, identity);

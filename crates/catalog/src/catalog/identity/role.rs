@@ -122,7 +122,7 @@ impl Catalog {
 		Ok(())
 	}
 
-	#[instrument(name = "catalog::identity::grant_role", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::identity::grant_role", level = "info", skip(self, txn))]
 	pub fn grant_role(
 		&self,
 		txn: &mut AdminTransaction,
@@ -147,7 +147,7 @@ impl Catalog {
 		Ok(txn.contains(&[GrantedRoleKey::new(identity, role_id).into()])? == [true])
 	}
 
-	#[instrument(name = "catalog::identity::revoke_role", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::identity::revoke_role", level = "info", skip(self, txn))]
 	pub fn revoke_role(
 		&self,
 		txn: &mut AdminTransaction,

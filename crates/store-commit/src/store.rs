@@ -356,7 +356,7 @@ impl<R: Remove> CommitStore<R> {
 }
 
 impl<R: Read + Write> CommitStore<R> {
-	#[instrument(name = "store::commit::collect_evictable_below", level = "debug", skip_all, fields(table = ?table, cutoff = cutoff.0))]
+	#[instrument(name = "store::commit::collect_evictable_below", level = "trace", skip_all, fields(table = ?table, cutoff = cutoff.0))]
 	pub fn collect_evictable_below(
 		&self,
 		table: EntryKind,

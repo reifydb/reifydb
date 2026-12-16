@@ -67,7 +67,7 @@ unsafe fn take_buffer(ctx: &ExternCContext, buffer: ExternCBuffer) -> EncodedByt
 	}
 }
 
-#[instrument(name = "flow::operator::state::extern_c:batch_read", level = "debug", skip(ctx, keys), fields(
+#[instrument(name = "flow::operator::state::extern_c:batch_read", level = "trace", skip(ctx, keys), fields(
 	operator_id = ctx.operator_id().0,
 	key_count = keys.len()
 ))]
@@ -103,7 +103,7 @@ pub(crate) fn batch_read(ctx: &ExternCContext, keys: &[EncodedKey]) -> Result<Ve
 	}
 }
 
-#[instrument(name = "flow::operator::state::extern_c:batch_write", level = "debug", skip(ctx, batch), fields(
+#[instrument(name = "flow::operator::state::extern_c:batch_write", level = "trace", skip(ctx, batch), fields(
 	operator_id = ctx.operator_id().0,
 	slot_count = batch.len()
 ))]
@@ -148,7 +148,7 @@ fn slice(bytes: &[u8]) -> ExternCStateSlice {
 	}
 }
 
-#[instrument(name = "flow::operator::state::extern_c:set", level = "debug", skip(ctx, rows), fields(
+#[instrument(name = "flow::operator::state::extern_c:set", level = "trace", skip(ctx, rows), fields(
 	operator_id = ctx.operator_id().0,
 	row_count = rows.len()
 ))]
@@ -181,7 +181,7 @@ pub(crate) fn set(ctx: &mut ExternCContext, rows: &[(EncodedKey, EncodedBytes)])
 	Ok(())
 }
 
-#[instrument(name = "flow::operator::state::extern_c:remove", level = "debug", skip(ctx, keys), fields(
+#[instrument(name = "flow::operator::state::extern_c:remove", level = "trace", skip(ctx, keys), fields(
 	operator_id = ctx.operator_id().0,
 	key_count = keys.len()
 ))]
@@ -203,7 +203,7 @@ pub(crate) fn remove(ctx: &mut ExternCContext, keys: &[EncodedKey]) -> Result<()
 	Ok(())
 }
 
-#[instrument(name = "flow::operator::state::extern_c:get", level = "debug", skip(ctx, keys), fields(
+#[instrument(name = "flow::operator::state::extern_c:get", level = "trace", skip(ctx, keys), fields(
 	operator_id = ctx.operator_id().0,
 	key_count = keys.len(),
 	result_count
@@ -256,7 +256,7 @@ fn wire_bound(bound: GuestBound<'_>) -> (*const u8, usize, u8) {
 	}
 }
 
-#[instrument(name = "flow::operator::extern_c::binding::state::range", level = "debug", skip(ctx), fields(
+#[instrument(name = "flow::operator::extern_c::binding::state::range", level = "trace", skip(ctx), fields(
 	operator_id = ctx.operator_id().0,
 	result_count
 ))]

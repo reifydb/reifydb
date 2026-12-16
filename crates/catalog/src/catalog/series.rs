@@ -343,7 +343,7 @@ impl Catalog {
 		CatalogStore::find_series_metadata(txn, id, partitions)
 	}
 
-	#[instrument(name = "catalog::series::update_metadata_rebased_txn", level = "debug", skip(self, txn, updates))]
+	#[instrument(name = "catalog::series::update_metadata_rebased_txn", level = "trace", skip(self, txn, updates))]
 	pub fn update_series_metadata_rebased_txn<F>(
 		&self,
 		txn: &mut Transaction<'_>,

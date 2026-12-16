@@ -81,7 +81,7 @@ enum TransactionState {
 }
 
 impl CommandTransaction {
-	#[instrument(name = "transaction::command::new", level = "debug", skip_all)]
+	#[instrument(name = "transaction::command::new", level = "trace", skip_all)]
 	pub fn new(
 		cmd: MultiWriteTransaction,
 		single: SingleTransaction,
@@ -242,7 +242,7 @@ impl CommandTransaction {
 		Ok(())
 	}
 
-	#[instrument(name = "transaction::command::post_commit", level = "trace", skip_all)]
+	#[instrument(name = "transaction::command::post_commit", level = "debug", skip_all)]
 	fn run_post_commit(&self, ctx: PostCommitContext) -> Result<(), ValueError> {
 		self.interceptors.post_commit.execute(ctx)
 	}

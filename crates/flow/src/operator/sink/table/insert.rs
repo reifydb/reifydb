@@ -27,7 +27,7 @@ use crate::{
 
 impl TableSink {
 	#[inline]
-	#[instrument(name = "flow::operator::sink::view::insert", level = "trace", skip_all, fields(rows = post.len()))]
+	#[instrument(name = "flow::operator::sink::view::insert", level = "debug", skip_all, fields(rows = post.len()))]
 	pub(crate) fn apply_insert<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,

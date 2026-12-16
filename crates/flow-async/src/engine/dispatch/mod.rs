@@ -133,7 +133,7 @@ impl FlowEngineInner {
 		Ok((version, OperatorOutput::targeted(result.diffs, changed_at.max(result.changed_at))))
 	}
 
-	#[instrument(name = "flow::engine::apply", level = "trace", skip(self, txn, change, operator), fields(
+	#[instrument(name = "flow::engine::apply", level = "debug", skip(self, txn, change, operator), fields(
 		flow_id = flow_id.0,
 		operator_id = operator.id.0,
 		node_type = operator.ty.label(),

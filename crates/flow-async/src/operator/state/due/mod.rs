@@ -176,7 +176,7 @@ where
 	Ok(out)
 }
 
-#[instrument(name = "flow::seal::due_entries", level = "debug", skip_all)]
+#[instrument(name = "flow::seal::due_entries", level = "trace", skip_all)]
 pub(crate) fn due_entries<K, E>(
 	store: &mut dyn StateStore,
 	threshold: u64,
@@ -208,7 +208,7 @@ where
 	Ok(out)
 }
 
-#[instrument(name = "flow::seal::due_next", level = "debug", skip_all)]
+#[instrument(name = "flow::seal::due_next", level = "trace", skip_all)]
 pub(crate) fn due_next_above<K>(store: &mut dyn StateStore, threshold: u64) -> Result<Option<u64>, ValueError>
 where
 	K: Keyspace,
@@ -228,7 +228,7 @@ where
 	Ok(K::Suffix::from_suffix_bytes(suffix).map(|suffix| suffix.threshold()))
 }
 
-#[instrument(name = "flow::seal::due_earliest", level = "debug", skip_all)]
+#[instrument(name = "flow::seal::due_earliest", level = "trace", skip_all)]
 pub(crate) fn due_earliest<K>(store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>
 where
 	K: Keyspace,

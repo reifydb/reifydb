@@ -17,7 +17,7 @@ use crate::{
 };
 
 impl StandardOperatorStore {
-	#[instrument(name = "store::operator::checkpoint_set", level = "debug", skip(self), fields(flow = flow.0))]
+	#[instrument(name = "store::operator::checkpoint_set", level = "trace", skip(self), fields(flow = flow.0))]
 	pub fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
 		if let Some(current) = self.checkpoint_get(flow)?
 			&& checkpoint.version < current.version

@@ -81,7 +81,7 @@ pub struct DeferredTransaction {
 }
 
 impl DeferredTransaction {
-	#[instrument(name = "flow::transaction::deferred", level = "debug", skip(params), fields(version = params.version.0))]
+	#[instrument(name = "flow::transaction::deferred", level = "trace", skip(params), fields(version = params.version.0))]
 	pub fn new(params: DeferredParams) -> Self {
 		let mut query = params.query;
 		if let Some(query) = query.as_mut() {

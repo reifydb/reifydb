@@ -105,7 +105,7 @@ impl Catalog {
 		Ok((policy, ops))
 	}
 
-	#[instrument(name = "catalog::policy::alter", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::policy::alter", level = "info", skip(self, txn))]
 	pub fn alter_policy(
 		&self,
 		txn: &mut AdminTransaction,

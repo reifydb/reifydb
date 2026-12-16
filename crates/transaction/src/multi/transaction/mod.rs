@@ -431,7 +431,7 @@ impl MultiTransaction {
 }
 
 impl MultiTransaction {
-	#[instrument(name = "transaction::begin_command", level = "debug", skip(self))]
+	#[instrument(name = "transaction::begin_command", level = "trace", skip(self))]
 	pub fn begin_command(&self, id: TransactionId) -> Result<MultiWriteTransaction, ValueError> {
 		MultiWriteTransaction::new(self.clone(), id)
 	}

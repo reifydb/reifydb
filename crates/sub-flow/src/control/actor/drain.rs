@@ -77,7 +77,7 @@ impl FlowActor {
 		);
 	}
 
-	#[instrument(name = "flow::actor::on_drain", level = "trace", skip_all)]
+	#[instrument(name = "flow::actor::on_drain", level = "debug", skip_all)]
 	pub(crate) fn on_drain(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>) {
 		let woken = self.wake_pending.swap(false, Ordering::SeqCst);
 		state.released = self.queue.released();

@@ -144,7 +144,7 @@ impl<K: Keyspace> SqlKey for K {
 	}
 }
 
-#[instrument(name = "store::operator::persistent::sqlite::set_chunked", level = "debug", skip_all, fields(row_count = rows.len()))]
+#[instrument(name = "store::operator::persistent::sqlite::set_chunked", level = "trace", skip_all, fields(row_count = rows.len()))]
 pub fn set_chunked<K: Keyspace>(txn: &Transaction, operator: OperatorId, rows: &[(K::GroupedKey, Vec<u8>)]) {
 	if rows.is_empty() {
 		return;
@@ -180,7 +180,7 @@ pub fn set_chunked<K: Keyspace>(txn: &Transaction, operator: OperatorId, rows: &
 		.expect("operator state write failed");
 }
 
-#[instrument(name = "store::operator::persistent::sqlite::remove_chunked", level = "debug", skip_all, fields(key_count = keys.len()))]
+#[instrument(name = "store::operator::persistent::sqlite::remove_chunked", level = "trace", skip_all, fields(key_count = keys.len()))]
 pub fn remove_chunked<K: Keyspace>(txn: &Transaction, operator: OperatorId, keys: &[K::GroupedKey]) {
 	if keys.is_empty() {
 		return;

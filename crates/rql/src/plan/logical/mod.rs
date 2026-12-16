@@ -96,7 +96,7 @@ pub(crate) struct Compiler<'bump> {
 	pub remote_target: Cell<Option<Namespace>>,
 }
 
-#[instrument(name = "rql::compile::logical", level = "trace", skip(bump, catalog, tx, ast))]
+#[instrument(name = "rql::compile::logical", level = "debug", skip(bump, catalog, tx, ast))]
 pub fn compile_logical<'b>(
 	bump: &'b Bump,
 	catalog: &Catalog,

@@ -373,7 +373,7 @@ impl Catalog {
 		Ok(false)
 	}
 
-	#[instrument(name = "catalog::flow::poison", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::flow::poison", level = "info", skip(self, txn))]
 	pub fn poison_flow(
 		&self,
 		txn: &mut AdminTransaction,

@@ -350,7 +350,7 @@ impl Catalog {
 		CatalogStore::find_partition_metadata(txn, ringbuffer, partitions)
 	}
 
-	#[instrument(name = "catalog::ringbuffer::save_partition_metadata", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::ringbuffer::save_partition_metadata", level = "trace", skip(self, txn))]
 	pub fn save_partition_metadata(
 		&self,
 		txn: &mut Transaction<'_>,
@@ -360,7 +360,7 @@ impl Catalog {
 		CatalogStore::save_partition_metadata(txn, ringbuffer, entries)
 	}
 
-	#[instrument(name = "catalog::ringbuffer::remove_partition_metadata", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::ringbuffer::remove_partition_metadata", level = "trace", skip(self, txn))]
 	pub fn remove_partition_metadata(
 		&self,
 		txn: &mut Transaction<'_>,

@@ -11,7 +11,7 @@ use crate::{
 };
 
 impl Apply for MemoryPersistent {
-	#[instrument(name = "store::operator::persistent::memory::apply", level = "trace", skip_all)]
+	#[instrument(name = "store::operator::persistent::memory::apply", level = "debug", skip_all)]
 	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError> {
 		let mut rows = self.0.rows.lock();
 		let mut checkpoints = self.0.checkpoints.lock();

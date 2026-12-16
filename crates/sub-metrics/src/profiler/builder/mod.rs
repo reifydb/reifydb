@@ -18,7 +18,7 @@ impl Default for ProfilerConfigurator {
 impl ProfilerConfigurator {
 	pub fn new() -> Self {
 		Self {
-			categories: CategorySet::all(),
+			categories: CategorySet::all_at(ProfilerLevel::Debug),
 			accumulator_capacity: 4096,
 			scope_local_capacity: 256,
 		}

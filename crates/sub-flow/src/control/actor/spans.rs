@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::actors::flow::FlowActorMessage;
-use tracing::{Span, trace_span};
+use tracing::{Span, info_span, trace_span};
 
 use crate::control::actor::CommitWait;
 
@@ -99,8 +99,7 @@ impl WaitSpans {
 	}
 
 	pub(crate) fn begin_commit(&mut self, kind: CommitWait) {
-		self.commit =
-			Some((kind, trace_span!(parent: None, "flow::actor::wait::commit", kind = kind.as_str())));
+		self.commit = Some((kind, info_span!(parent: None, "flow::actor::wait::commit", kind = kind.as_str())));
 	}
 
 	pub(crate) fn end_commit(&mut self) {

@@ -51,7 +51,7 @@ impl From<RelationshipToCreate> for StoreRelationshipToCreate {
 }
 
 impl Catalog {
-	#[instrument(name = "catalog::relationship::create", level = "debug", skip(self, txn, to_create))]
+	#[instrument(name = "catalog::relationship::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_relationship(
 		&self,
 		txn: &mut AdminTransaction,
@@ -63,7 +63,7 @@ impl Catalog {
 		Ok(rel)
 	}
 
-	#[instrument(name = "catalog::relationship::drop", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::relationship::drop", level = "info", skip(self, txn))]
 	pub fn drop_relationship(
 		&self,
 		txn: &mut AdminTransaction,

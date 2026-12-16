@@ -35,7 +35,7 @@ use crate::{
 impl Catalog {
 	#[instrument(
 		name = "catalog::row_shape::get_or_create",
-		level = "debug",
+		level = "trace",
 		skip(self, txn, fields),
 		fields(fingerprint = field::Empty, field_count = fields.len())
 	)]
@@ -89,7 +89,7 @@ impl Catalog {
 
 	#[instrument(
 		name = "catalog::row_shape::get_or_load",
-		level = "debug",
+		level = "trace",
 		skip(self, txn),
 		fields(
 			fingerprint = ?fingerprint,

@@ -29,7 +29,7 @@ use crate::expire::{
 
 impl Evictor {
 	#[allow(clippy::too_many_arguments)]
-	#[instrument(name = "lifecycle::expire::evict::ringbuffer", level = "debug", skip_all)]
+	#[instrument(name = "lifecycle::expire::evict::ringbuffer", level = "trace", skip_all)]
 	pub(crate) fn evict_ringbuffer(
 		&self,
 		state: &mut EvictorState,

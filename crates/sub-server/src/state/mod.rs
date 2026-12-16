@@ -288,7 +288,7 @@ impl AppState {
 		&self.auth_service
 	}
 
-	#[instrument(name = "actor::spawn_server", level = "info", skip_all)]
+	#[instrument(name = "actor::spawn_server", level = "trace", skip_all)]
 	pub fn spawn_server_actor(&self) -> (ActorRef<ServerMessage>, ServerActorHandle) {
 		let actor = ServerActor::new(self.engine.clone(), self.auth_service.clone(), self.clock.clone());
 		let handle = self.spawner.spawn_ephemeral("server-req", actor);

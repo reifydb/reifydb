@@ -88,7 +88,7 @@ impl BucketMap {
 		(entries, tombstones, freed)
 	}
 
-	#[instrument(name = "store::operator::bucket::freeze", level = "debug", skip_all)]
+	#[instrument(name = "store::operator::bucket::freeze", level = "trace", skip_all)]
 	pub fn freeze(&mut self) -> Frozen {
 		let mut frozen = Frozen::default();
 		for ((_, keyspace), bucket) in self.buckets.iter_mut() {

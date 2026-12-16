@@ -10,7 +10,7 @@ use crate::{
 };
 
 impl SqlitePersistent {
-	#[instrument(name = "store::operator::persistent::sqlite::occupied_keyspaces", level = "debug", skip(self), fields(operator = operator.0))]
+	#[instrument(name = "store::operator::persistent::sqlite::occupied_keyspaces", level = "trace", skip(self), fields(operator = operator.0))]
 	pub fn occupied_keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
 		let tables = self.inner.tables.mask(operator);
 		let guard = self.read_conn();

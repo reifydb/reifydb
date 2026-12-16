@@ -96,7 +96,7 @@ pub struct MultiWriteTransaction {
 }
 
 impl MultiWriteTransaction {
-	#[instrument(name = "transaction::multi::new", level = "debug", skip(engine))]
+	#[instrument(name = "transaction::multi::new", level = "trace", skip(engine))]
 	pub fn new(engine: MultiTransaction, id: TransactionId) -> Result<Self, ValueError> {
 		let oracle = engine.tm.oracle().clone();
 		let version = oracle.query.register_in_flight_with(|| oracle.version())?;

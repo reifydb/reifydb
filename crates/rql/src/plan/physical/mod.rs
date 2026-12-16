@@ -443,7 +443,7 @@ pub(crate) struct Compiler<'bump> {
 	pub bump: &'bump Bump,
 }
 
-#[instrument(name = "rql::compile::physical", level = "trace", skip(bump, catalog, rx, logical))]
+#[instrument(name = "rql::compile::physical", level = "debug", skip(bump, catalog, rx, logical))]
 pub fn compile_physical<'b>(
 	bump: &'b Bump,
 	catalog: &Catalog,

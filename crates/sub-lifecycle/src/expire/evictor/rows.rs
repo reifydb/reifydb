@@ -42,7 +42,7 @@ fn partition_of(key: &TaggedKey) -> Option<Partition> {
 
 impl Evictor {
 	#[allow(clippy::too_many_arguments)]
-	#[instrument(name = "lifecycle::expire::evict::rows", level = "debug", skip_all)]
+	#[instrument(name = "lifecycle::expire::evict::rows", level = "trace", skip_all)]
 	pub(crate) fn evict_rows(
 		&self,
 		state: &mut EvictorState,

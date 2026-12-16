@@ -75,7 +75,7 @@ enum TransactionState {
 }
 
 impl AdminTransaction {
-	#[instrument(name = "transaction::admin::new", level = "debug", skip_all)]
+	#[instrument(name = "transaction::admin::new", level = "trace", skip_all)]
 	pub fn new(
 		cmd: MultiWriteTransaction,
 		single: SingleTransaction,

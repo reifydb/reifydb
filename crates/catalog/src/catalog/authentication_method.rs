@@ -140,7 +140,7 @@ impl Catalog {
 		Ok(method)
 	}
 
-	#[instrument(name = "catalog::authentication_method::alter", level = "debug", skip(self, txn, method))]
+	#[instrument(name = "catalog::authentication_method::alter", level = "info", skip(self, txn, method))]
 	pub fn alter_authentication_method(
 		&self,
 		txn: &mut AdminTransaction,

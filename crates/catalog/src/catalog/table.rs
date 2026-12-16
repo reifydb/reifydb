@@ -375,7 +375,7 @@ impl Catalog {
 		CatalogStore::get_table_pk_id(txn, table_id)
 	}
 
-	#[instrument(name = "catalog::table::add_column", level = "debug", skip(self, txn, column))]
+	#[instrument(name = "catalog::table::add_column", level = "info", skip(self, txn, column))]
 	pub fn add_table_column(
 		&self,
 		txn: &mut AdminTransaction,
@@ -404,7 +404,7 @@ impl Catalog {
 		})
 	}
 
-	#[instrument(name = "catalog::table::drop_column", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::table::drop_column", level = "info", skip(self, txn))]
 	pub fn drop_table_column(
 		&self,
 		txn: &mut AdminTransaction,
@@ -419,7 +419,7 @@ impl Catalog {
 		})
 	}
 
-	#[instrument(name = "catalog::table::rename_column", level = "debug", skip(self, txn))]
+	#[instrument(name = "catalog::table::rename_column", level = "info", skip(self, txn))]
 	pub fn rename_table_column(
 		&self,
 		txn: &mut AdminTransaction,

@@ -6,11 +6,11 @@ use reifydb_profiler::category::ALL_CATEGORIES;
 use super::*;
 
 #[test]
-fn the_default_enables_all_categories_at_trace() {
+fn the_default_enables_all_categories_at_debug() {
 	let cfg = ProfilerConfigurator::default();
 	for c in ALL_CATEGORIES {
 		assert!(cfg.categories.contains(c));
-		assert_eq!(cfg.categories.level_for(c), Some(ProfilerLevel::Trace));
+		assert_eq!(cfg.categories.level_for(c), Some(ProfilerLevel::Debug));
 	}
 }
 
@@ -31,7 +31,7 @@ fn with_category_level_round_trips() {
 		.with_category_level(ProfilerCategory::Plan, ProfilerLevel::Info);
 	assert_eq!(cfg.categories.level_for(ProfilerCategory::Query), Some(ProfilerLevel::Debug));
 	assert_eq!(cfg.categories.level_for(ProfilerCategory::Plan), Some(ProfilerLevel::Info));
-	assert_eq!(cfg.categories.level_for(ProfilerCategory::Flow), Some(ProfilerLevel::Trace));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Flow), Some(ProfilerLevel::Debug));
 }
 
 #[test]

@@ -38,7 +38,7 @@ impl KeyspaceOccupancy {
 		Self::default()
 	}
 
-	#[instrument(name = "store::operator::occupancy::record", level = "debug", skip_all, fields(write_count = writes.len()))]
+	#[instrument(name = "store::operator::occupancy::record", level = "trace", skip_all, fields(write_count = writes.len()))]
 	pub fn record(&self, writes: &[OperatorWrite]) {
 		let mut masks = self.masks.lock();
 		for write in writes {

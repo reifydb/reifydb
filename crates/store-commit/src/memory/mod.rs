@@ -43,7 +43,7 @@ struct Counts {
 }
 
 impl MemoryRows {
-	#[instrument(name = "store::commit::active_write", level = "debug", skip_all)]
+	#[instrument(name = "store::commit::active_write", level = "trace", skip_all)]
 	fn active_write(&self) -> RwLockWriteGuard<'_, ActiveRows> {
 		self.active.write()
 	}
