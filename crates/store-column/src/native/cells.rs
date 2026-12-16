@@ -96,7 +96,7 @@ pub(crate) fn corrupt(reason: String) -> ValueError {
 }
 
 pub(crate) fn primitive(array: &ArrayRef, ctx: &mut ExecutionCtx) -> Result<PrimitiveArray, ValueError> {
-	array.clone().execute::<PrimitiveArray>(ctx).map_err(vortex("read"))
+	array.clone().execute::<PrimitiveArray>(ctx).map_err(|error| vortex("read").into_error(error))
 }
 
 pub(crate) fn primitive_values<T: NativePType + ToValue>(
@@ -110,7 +110,8 @@ pub(crate) fn primitive_values<T: NativePType + ToValue>(
 }
 
 pub(crate) fn extension_storage(array: &ArrayRef, ctx: &mut ExecutionCtx) -> Result<PrimitiveArray, ValueError> {
-	let extension = array.clone().execute::<ExtensionArray>(ctx).map_err(vortex("read"))?;
+	let extension =
+		array.clone().execute::<ExtensionArray>(ctx).map_err(|error| vortex("read").into_error(error))?;
 	primitive(extension.storage_array(), ctx)
 }
 
@@ -119,7 +120,8 @@ pub(crate) fn fixed_bytes(
 	width: usize,
 	ctx: &mut ExecutionCtx,
 ) -> Result<PrimitiveArray, ValueError> {
-	let list = array.clone().execute::<FixedSizeListArray>(ctx).map_err(vortex("read"))?;
+	let list =
+		array.clone().execute::<FixedSizeListArray>(ctx).map_err(|error| vortex("read").into_error(error))?;
 	let bytes = primitive(list.elements(), ctx)?;
 	if bytes.len() != array.len() * width {
 		return Err(corrupt(format!(
@@ -143,7 +145,7 @@ pub(crate) fn uuid_at(bytes: &[u8], index: usize) -> Result<Uuid, ValueError> {
 }
 
 pub(crate) fn binary(array: &ArrayRef, ctx: &mut ExecutionCtx) -> Result<VarBinViewArray, ValueError> {
-	array.clone().execute::<VarBinViewArray>(ctx).map_err(vortex("read"))
+	array.clone().execute::<VarBinViewArray>(ctx).map_err(|error| vortex("read").into_error(error))
 }
 
 pub(crate) fn text_at(binary: &VarBinViewArray, index: usize) -> Result<String, ValueError> {

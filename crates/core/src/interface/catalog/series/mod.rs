@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice::Iter;
+
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_value::{
 	error::ValueError,
@@ -198,9 +200,12 @@ impl Series {
 		)
 	}
 
-	pub fn data_columns(&self) -> impl Iterator<Item = &Column> {
+	pub fn data_columns(&self) -> DataColumns<'_> {
 		let key_column = self.key.column().to_string();
-		self.columns.iter().filter(move |c| c.name != key_column)
+		DataColumns {
+			columns: self.columns.iter(),
+			key_column,
+		}
 	}
 
 	pub fn encoding_user_fields(&self) -> Vec<(String, FieldType)> {
@@ -310,6 +315,24 @@ pub fn decode_series_partition_metadata(row: &EncodedPodRow) -> Result<SeriesPar
 		dirty_from_key: u64::from_be_bytes(bytes[40..48].try_into().unwrap()),
 		dirty_to_key: u64::from_be_bytes(bytes[48..56].try_into().unwrap()),
 	})
+}
+
+pub struct DataColumns<'series> {
+	columns: Iter<'series, Column>,
+	key_column: String,
+}
+
+impl<'series> Iterator for DataColumns<'series> {
+	type Item = &'series Column;
+
+	fn next(&mut self) -> Option<&'series Column> {
+		self.columns.find(|column| column.name != self.key_column)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.columns.size_hint();
+		(0, upper)
+	}
 }
 
 #[cfg(test)]

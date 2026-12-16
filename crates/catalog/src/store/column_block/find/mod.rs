@@ -60,7 +60,8 @@ pub(crate) fn collect_series_partition_block_ids(
 	partition: Partition,
 ) -> Result<Vec<ColumnBlockId>, ValueError> {
 	let mut ids = Vec::new();
-	let mut stream = rx.range(SeriesColumnBlockKey::partition_scan(series_id, &partition), RangeScope::All, 1024)?;
+	let mut stream =
+		rx.range(SeriesColumnBlockKey::partition_scan(series_id, &partition), RangeScope::All, 1024)?;
 	for entry in stream.by_ref() {
 		let multi = entry?;
 		ids.push(ColumnBlockId(decode_block_link(EncodedPodRow::view(&multi.bytes))?));

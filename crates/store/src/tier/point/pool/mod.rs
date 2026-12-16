@@ -3,6 +3,7 @@
 
 use std::{
 	hash::{Hash, Hasher},
+	slice::Iter,
 	sync::Arc,
 };
 
@@ -52,7 +53,7 @@ impl<D: PointDomain> PointTier<D> {
 		&self.inner.shards[self.shard_index(dimension, key)]
 	}
 
-	pub(crate) fn all_shards(&self) -> impl Iterator<Item = &Mutex<Shard<D>>> {
+	pub(crate) fn all_shards(&self) -> Iter<'_, Mutex<Shard<D>>> {
 		self.inner.shards.iter()
 	}
 

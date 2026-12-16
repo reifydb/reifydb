@@ -33,8 +33,8 @@ use crate::{
 	flow::operator::{
 		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
-			ClassState, CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestState,
-			GuestUpdateEmit, StateTarget, Target, WindowClass, check_row_number_keys,
+			CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestUpdateEmit, StateTarget, Target,
+			WindowClass, check_row_number_keys,
 		},
 		state::{decode_payload, encode_payload},
 	},
@@ -183,6 +183,11 @@ pub struct InProcessState<'a> {
 	host: *mut (dyn HostContext + 'a),
 	class: OperatorClass,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
+}
+
+pub struct InProcessClassState<'a, C> {
+	state: InProcessState<'a>,
+	_class: PhantomData<fn() -> C>,
 }
 
 impl StateTarget for InProcessContext<'_> {
@@ -346,23 +351,36 @@ impl GuestEmitContext for InProcessContext<'_> {
 }
 
 impl<C> GuestContext<C> for InProcessContext<'_> {
+	type State<'s>
+		= InProcessClassState<'s, C>
+	where
+		Self: 's,
+		C: CustomClass;
+	type WindowState<'s>
+		= InProcessState<'s>
+	where
+		Self: 's;
+
 	fn state_forgets_groups(&self) -> bool {
 		// SAFETY: host is the &'a mut dyn HostContext this context was built from, and &self keeps that borrow
 		// live for this read.
 		unsafe { (*self.host).state_forgets_groups() }
 	}
 
-	fn state(&mut self) -> impl ClassState<C> + '_
+	fn state(&mut self) -> InProcessClassState<'_, C>
 	where
 		C: CustomClass,
 	{
-		InProcessState {
-			host: self.host,
-			class: C::CLASS,
-			_marker: PhantomData,
+		InProcessClassState {
+			state: InProcessState {
+				host: self.host,
+				class: C::CLASS,
+				_marker: PhantomData,
+			},
+			_class: PhantomData,
 		}
 	}
-	fn window_state(&mut self) -> impl GuestState + '_
+	fn window_state(&mut self) -> InProcessState<'_>
 	where
 		C: WindowClass,
 	{

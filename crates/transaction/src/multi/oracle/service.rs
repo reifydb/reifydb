@@ -28,10 +28,10 @@ use crate::{
 	multi::{
 		conflict::ConflictManager,
 		oracle::{
-			CommitRebase, CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared,
-			SpanTiming, cleanup::cleanup_old_windows,
+			CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared, SpanTiming,
+			cleanup::cleanup_old_windows,
 		},
-		transaction::version::VersionProvider,
+		transaction::{version::VersionProvider, write::commit::CommitRebase},
 	},
 	wal::check_record_size,
 };
@@ -46,7 +46,7 @@ where
 		version: CommitVersion,
 		conflicts: ConflictManager,
 		deltas: &mut CowVec<Delta>,
-		rebase: Option<CommitRebase>,
+		rebase: Option<Box<CommitRebase>>,
 		prepared: Option<Prepared>,
 		window_size: u64,
 		lsn_step: u64,
@@ -62,7 +62,7 @@ where
 		}
 
 		if let Some(rebase) = rebase {
-			rebase(deltas, self.versions.current()?)?;
+			rebase.run(deltas, self.versions.current()?)?;
 		}
 
 		let fresh = state.last_unchecked <= version;

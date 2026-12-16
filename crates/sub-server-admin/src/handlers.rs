@@ -6,12 +6,11 @@ use axum::{
 	body::Body,
 	extract::{Path, State},
 	http::{Response, StatusCode, header},
-	response::IntoResponse,
 };
 use reifydb_core::actors::admin::{AdminExecuteResponse, AdminLoginResponse, AdminMessage};
 use reifydb_runtime::actor::reply::reply_channel;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{assets, state::AdminState};
 
@@ -50,7 +49,10 @@ pub struct AuthStatusResponse {
 	pub authenticated: bool,
 }
 
-pub async fn handle_login(State(state): State<AdminState>, Json(request): Json<LoginRequest>) -> impl IntoResponse {
+pub async fn handle_login(
+	State(state): State<AdminState>,
+	Json(request): Json<LoginRequest>,
+) -> (StatusCode, Json<LoginResponse>) {
 	let (reply, receiver) = reply_channel();
 	let (actor_ref, _handle) = state.spawn_actor();
 	actor_ref
@@ -92,7 +94,7 @@ pub async fn handle_login(State(state): State<AdminState>, Json(request): Json<L
 	}
 }
 
-pub async fn handle_logout(State(state): State<AdminState>) -> impl IntoResponse {
+pub async fn handle_logout(State(state): State<AdminState>) -> (StatusCode, Json<Value>) {
 	let (reply, receiver) = reply_channel();
 	let (actor_ref, _handle) = state.spawn_actor();
 	actor_ref
@@ -112,7 +114,7 @@ pub async fn handle_logout(State(state): State<AdminState>) -> impl IntoResponse
 	)
 }
 
-pub async fn handle_auth_status(State(state): State<AdminState>) -> impl IntoResponse {
+pub async fn handle_auth_status(State(state): State<AdminState>) -> (StatusCode, Json<AuthStatusResponse>) {
 	let (reply, receiver) = reply_channel();
 	let (actor_ref, _handle) = state.spawn_actor();
 	actor_ref
@@ -137,7 +139,10 @@ pub struct ExecuteRequest {
 	pub query: String,
 }
 
-pub async fn handle_execute(State(state): State<AdminState>, Json(request): Json<ExecuteRequest>) -> impl IntoResponse {
+pub async fn handle_execute(
+	State(state): State<AdminState>,
+	Json(request): Json<ExecuteRequest>,
+) -> (StatusCode, Json<Value>) {
 	let (reply, receiver) = reply_channel();
 	let (actor_ref, _handle) = state.spawn_actor();
 	actor_ref
@@ -177,7 +182,7 @@ pub async fn handle_execute(State(state): State<AdminState>, Json(request): Json
 	}
 }
 
-pub async fn serve_index() -> impl IntoResponse {
+pub async fn serve_index() -> Response<Body> {
 	if let Some(file) = assets::get_embedded_file("index.html") {
 		Response::builder()
 			.status(StatusCode::OK)
@@ -193,7 +198,7 @@ pub async fn serve_index() -> impl IntoResponse {
 	}
 }
 
-pub async fn serve_static(Path(path): Path<String>) -> impl IntoResponse {
+pub async fn serve_static(Path(path): Path<String>) -> Response<Body> {
 	let clean_path = path.strip_prefix('/').unwrap_or(&path);
 	let full_path = format!("assets/{}", clean_path);
 

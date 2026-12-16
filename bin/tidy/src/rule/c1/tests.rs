@@ -141,3 +141,36 @@ fn a_comment_after_an_exempt_one_starts_its_own_breach() {
 	let text = "// one\nfn first() {\n\t// SAFETY: checked.\n\n\t// Then read it.\n\tunsafe { read() }\n}";
 	assert_eq!(lines(text), [1, 5]);
 }
+
+#[test]
+fn a_todo_or_fixme_comment_passes_c1() {
+	// Open work must stay findable in the code, so its markers never count as narrative.
+	assert!(rules("// TODO drop expired rows in one pass.\nfn sweep() {}").is_empty());
+	assert!(rules("// FIXME: the sweep skips the last page.\nfn sweep() {}").is_empty());
+	assert!(rules("fn sweep() {} // FIXME refactor to drop_expired_rows").is_empty());
+	assert!(rules("/* TODO drop expired rows in one pass. */\nfn sweep() {}").is_empty());
+	assert!(rules("// TODO drop expired rows\n// in one pass.\nfn sweep() {}").is_empty());
+}
+
+#[test]
+fn only_an_upper_case_marker_at_the_start_of_a_comment_is_exempt() {
+	// Otherwise any note that mentions the word, or a lower case spelling, becomes an opt-out.
+	assert_eq!(rules("// todo drop expired rows.\nfn sweep() {}"), ["C1"]);
+	assert_eq!(rules("// Drops rows, TODO make it one pass.\nfn sweep() {}"), ["C1"]);
+	assert_eq!(lines("fn sweep() {\n\t// Drops rows.\n\t// TODO make it one pass.\n\tdrop_rows();\n}"), [2]);
+}
+
+#[test]
+fn a_todo_in_a_doc_comment_breaks_c1() {
+	// Doc comments are public text, so a marker must never turn one into a place for open work.
+	assert_eq!(rules("/// TODO drop expired rows.\nfn sweep() {}"), ["C1"]);
+}
+
+#[test]
+fn every_comment_in_the_examples_crate_passes_c1() {
+	// The examples teach users, so their comments must stay while every other package path is still checked.
+	let text = "//! Filters rows.\n\n/// Builds the database.\nfn main() {\n\t// Create the table.\n}";
+	assert!(check(Path::new("pkg/rust/examples/examples/rql/03_filter_operator.rs"), text).unwrap().is_empty());
+	let flagged = check(Path::new("pkg/rust/reifydb/src/settle/mod.rs"), text).unwrap();
+	assert!(flagged.iter().any(|breach| breach.rule == "C1"));
+}

@@ -458,14 +458,22 @@ pub trait GuestEmitContext: StateTarget {
 }
 
 pub trait GuestContext<C = Windowed>: GuestEmitContext {
+	type State<'a>: ClassState<C>
+	where
+		Self: 'a,
+		C: CustomClass;
+	type WindowState<'a>: GuestState
+	where
+		Self: 'a;
+
 	fn state_forgets_groups(&self) -> bool {
 		false
 	}
 
-	fn state(&mut self) -> impl ClassState<C> + '_
+	fn state(&mut self) -> Self::State<'_>
 	where
 		C: CustomClass;
-	fn window_state(&mut self) -> impl GuestState + '_
+	fn window_state(&mut self) -> Self::WindowState<'_>
 	where
 		C: WindowClass;
 	fn forget_group_identities(

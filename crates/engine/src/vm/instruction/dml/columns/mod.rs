@@ -3,7 +3,7 @@
 
 pub(crate) mod cast;
 
-use std::collections::HashMap;
+use std::{collections::HashMap, slice::Iter};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
@@ -85,8 +85,10 @@ impl CastRows {
 		&self.rows[index]
 	}
 
-	pub(crate) fn rows(&self) -> impl Iterator<Item = &[Value]> {
-		self.rows.iter().map(Vec::as_slice)
+	pub(crate) fn rows(&self) -> CastRowValues<'_> {
+		CastRowValues {
+			rows: self.rows.iter(),
+		}
 	}
 
 	pub(crate) fn value(&self, row: usize, column: usize) -> &Value {
@@ -219,6 +221,22 @@ pub(crate) fn row_partitions<'r>(
 		return Ok(BatchPartitions::default());
 	}
 	key_partitions(catalog, txn, &layout, layout.keys_of(rows))
+}
+
+pub(crate) struct CastRowValues<'cast> {
+	rows: Iter<'cast, Vec<Value>>,
+}
+
+impl<'cast> Iterator for CastRowValues<'cast> {
+	type Item = &'cast [Value];
+
+	fn next(&mut self) -> Option<&'cast [Value]> {
+		self.rows.next().map(Vec::as_slice)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.rows.size_hint()
+	}
 }
 
 #[cfg(test)]

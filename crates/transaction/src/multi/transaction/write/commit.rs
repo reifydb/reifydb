@@ -14,6 +14,7 @@ use reifydb_core::{
 	wal::CommitRecord,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_store_multi::MultiStore;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use tracing::{instrument, warn};
@@ -24,11 +25,19 @@ use crate::{
 	error::TransactionError,
 	multi::{
 		lease::VersionLeaseGuard,
-		oracle::{CommitRebase, CreateCommitResult, Prepared},
+		oracle::{CreateCommitResult, Prepared},
 		transaction::write::{MultiWriteTransaction, Phase, Rebase, Rewrite},
 	},
 	wal::check_record_size,
 };
+
+pub(crate) struct CommitRebase {
+	store: MultiStore,
+	context: TransactionContext,
+	base: CommitVersion,
+	rewrites: Vec<(TaggedKey, Rewrite)>,
+	rebases: Vec<(TaggedKey, EncodedBytes, Vec<Rebase>)>,
+}
 
 impl MultiWriteTransaction {
 	#[instrument(name = "transaction::command::commit_pending", level = "debug", skip(self), fields(
@@ -228,7 +237,7 @@ impl MultiWriteTransaction {
 		Ok(())
 	}
 
-	fn take_rebase(&mut self) -> Option<CommitRebase> {
+	fn take_rebase(&mut self) -> Option<Box<CommitRebase>> {
 		let rebases: Vec<(TaggedKey, EncodedBytes, Vec<Rebase>)> = mem::take(&mut self.rebases)
 			.into_iter()
 			.filter(|(key, (written, _))| {
@@ -241,42 +250,14 @@ impl MultiWriteTransaction {
 			return None;
 		}
 		let store = self.engine.store.clone();
-		let ctx = TransactionContext::system(self.engine.runtime_context());
+		let context = TransactionContext::system(self.engine.runtime_context());
 		let base = self.base_version();
-		Some(Box::new(move |deltas: &mut CowVec<Delta>, latest: CommitVersion| {
-			for (key, rewrite) in rewrites {
-				let at_base = MultiVersionGet::get(&store, &ctx, from_ref(&key), base)?
-					.remove(0)
-					.map(|row| row.bytes);
-				let at_latest = MultiVersionGet::get(&store, &ctx, from_ref(&key), latest)?
-					.remove(0)
-					.map(|row| row.bytes);
-				rewrite(deltas, at_base.as_ref(), at_latest.as_ref())?;
-			}
-			for (key, written, steps) in rebases {
-				let Some(found) = MultiVersionGet::get(&store, &ctx, from_ref(&key), latest)?.remove(0)
-				else {
-					continue;
-				};
-				let mut rebased = found.bytes;
-				for step in &steps {
-					rebased = step(&rebased)?;
-				}
-				if rebased == written {
-					continue;
-				}
-				for delta in deltas.make_mut() {
-					if let Delta::Set {
-						key: set_key,
-						bytes,
-						..
-					} = delta && *set_key == key
-					{
-						*bytes = rebased.clone();
-					}
-				}
-			}
-			Ok(())
+		Some(Box::new(CommitRebase {
+			store,
+			context,
+			base,
+			rewrites,
+			rebases,
 		}))
 	}
 
@@ -429,5 +410,44 @@ impl MultiWriteTransaction {
 
 	pub(crate) fn take_self_lease(&mut self) -> Option<VersionLeaseGuard> {
 		self.self_lease.take()
+	}
+}
+
+impl CommitRebase {
+	pub(crate) fn run(self, deltas: &mut CowVec<Delta>, latest: CommitVersion) -> Result<(), ValueError> {
+		for (key, rewrite) in self.rewrites {
+			let at_base = MultiVersionGet::get(&self.store, &self.context, from_ref(&key), self.base)?
+				.remove(0)
+				.map(|row| row.bytes);
+			let at_latest = MultiVersionGet::get(&self.store, &self.context, from_ref(&key), latest)?
+				.remove(0)
+				.map(|row| row.bytes);
+			rewrite(deltas, at_base.as_ref(), at_latest.as_ref())?;
+		}
+		for (key, written, steps) in self.rebases {
+			let Some(found) =
+				MultiVersionGet::get(&self.store, &self.context, from_ref(&key), latest)?.remove(0)
+			else {
+				continue;
+			};
+			let mut rebased = found.bytes;
+			for step in &steps {
+				rebased = step(&rebased)?;
+			}
+			if rebased == written {
+				continue;
+			}
+			for delta in deltas.make_mut() {
+				if let Delta::Set {
+					key: set_key,
+					bytes,
+					..
+				} = delta && *set_key == key
+				{
+					*bytes = rebased.clone();
+				}
+			}
+		}
+		Ok(())
 	}
 }

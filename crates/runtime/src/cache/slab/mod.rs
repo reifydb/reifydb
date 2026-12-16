@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, hash::Hash, mem};
+use std::{collections::HashMap, hash::Hash, mem, slice::Iter};
 
 struct SlabNode<K, V> {
 	key: K,
@@ -17,6 +17,14 @@ pub struct SlabLru<K, V> {
 	head: Option<usize>,
 	tail: Option<usize>,
 	capacity: usize,
+}
+
+pub struct SlabValues<'slab, K, V> {
+	nodes: Iter<'slab, Option<SlabNode<K, V>>>,
+}
+
+pub struct SlabKeys<'slab, K, V> {
+	nodes: Iter<'slab, Option<SlabNode<K, V>>>,
 }
 
 impl<K: Hash + Eq + Clone, V: Clone> SlabLru<K, V> {
@@ -105,12 +113,16 @@ impl<K: Hash + Eq + Clone, V: Clone> SlabLru<K, V> {
 		self.capacity
 	}
 
-	pub fn values(&self) -> impl Iterator<Item = &V> {
-		self.nodes.iter().filter_map(|slot| slot.as_ref().map(|node| &node.value))
+	pub fn values(&self) -> SlabValues<'_, K, V> {
+		SlabValues {
+			nodes: self.nodes.iter(),
+		}
 	}
 
-	pub fn keys(&self) -> impl Iterator<Item = &K> {
-		self.nodes.iter().filter_map(|slot| slot.as_ref().map(|node| &node.key))
+	pub fn keys(&self) -> SlabKeys<'_, K, V> {
+		SlabKeys {
+			nodes: self.nodes.iter(),
+		}
 	}
 
 	pub const fn entry_struct_bytes() -> usize {
@@ -195,6 +207,32 @@ impl<K: Hash + Eq + Clone, V: Clone> SlabLru<K, V> {
 		}
 		self.unlink(idx);
 		self.push_front(idx);
+	}
+}
+
+impl<'slab, K, V> Iterator for SlabValues<'slab, K, V> {
+	type Item = &'slab V;
+
+	fn next(&mut self) -> Option<&'slab V> {
+		self.nodes.find_map(|slot| slot.as_ref().map(|node| &node.value))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.nodes.size_hint();
+		(0, upper)
+	}
+}
+
+impl<'slab, K, V> Iterator for SlabKeys<'slab, K, V> {
+	type Item = &'slab K;
+
+	fn next(&mut self) -> Option<&'slab K> {
+		self.nodes.find_map(|slot| slot.as_ref().map(|node| &node.key))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.nodes.size_hint();
+		(0, upper)
 	}
 }
 

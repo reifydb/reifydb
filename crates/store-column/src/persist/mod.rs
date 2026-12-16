@@ -78,7 +78,9 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 					column.field_type
 				);
 			}
-			let parts = chunk.serialize(&array_ctx, session, &options).map_err(vortex("persist"))?;
+			let parts = chunk
+				.serialize(&array_ctx, session, &options)
+				.map_err(|error| vortex("persist").into_error(error))?;
 			if let Some(first) = parts.first() {
 				align = align.max(first.alignment().as_usize());
 			}
@@ -114,7 +116,11 @@ pub fn serialize_block(data: &BlockData, session: &VortexSession) -> Result<Vec<
 			ty: ty.clone(),
 			nullable: *nullable,
 			field_type: column.field_type.clone(),
-			dtype: dtype.write_flatbuffer_bytes().map_err(vortex("persist"))?.as_slice().to_vec(),
+			dtype: dtype
+				.write_flatbuffer_bytes()
+				.map_err(|error| vortex("persist").into_error(error))?
+				.as_slice()
+				.to_vec(),
 			chunks: borg_chunks,
 		});
 	}
@@ -149,9 +155,11 @@ pub struct BlockHandle<R: Pread + Len> {
 
 impl<R: Pread + Len> BlockHandle<R> {
 	pub fn open(file: R, session: VortexSession) -> Result<Self, ValueError> {
-		let len = file.len().map_err(fs("open"))?;
+		let len = file.len().map_err(|error| fs("open").into_error(error))?;
 		let mut prefix = [0u8; PREFIX];
-		if !read_exact(&file, 0, &mut prefix).map_err(fs("open"))? || &prefix[..4] != MAGIC {
+		if !read_exact(&file, 0, &mut prefix).map_err(|error| fs("open").into_error(error))?
+			|| &prefix[..4] != MAGIC
+		{
 			return Err(corrupt("not a BORG column block"));
 		}
 		let version = u16::from_le_bytes([prefix[4], prefix[5]]);
@@ -167,7 +175,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 			return Err(corrupt("header runs past the end of the block"));
 		}
 		let mut header = vec![0u8; header_len as usize];
-		if !read_exact(&file, PREFIX as u64, &mut header).map_err(fs("open"))? {
+		if !read_exact(&file, PREFIX as u64, &mut header).map_err(|error| fs("open").into_error(error))? {
 			return Err(corrupt("header runs past the end of the block"));
 		}
 		let header: BlockFileHeader =
@@ -221,7 +229,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 				continue;
 			}
 			let stored = DType::from_flatbuffer(FlatBuffer::copy_from(&column.dtype), &self.session)
-				.map_err(vortex("persist"))?;
+				.map_err(|error| vortex("persist").into_error(error))?;
 			let expected = expected_dtype(&column.field_type);
 			if stored != expected {
 				return Err(StoreColumnError::DTypeMismatch {
@@ -235,15 +243,15 @@ impl<R: Pread + Len> BlockHandle<R> {
 			for chunk in &column.chunks {
 				let mut buffer = ByteBufferMut::zeroed_aligned(chunk.len as usize, alignment);
 				if !read_exact(&self.file, self.data_start + chunk.offset, buffer.as_mut_slice())
-					.map_err(fs("read"))?
+					.map_err(|error| fs("read").into_error(error))?
 				{
 					return Err(corrupt("chunk runs past the end of the block"));
 				}
-				let serialized =
-					SerializedArray::try_from(buffer.freeze()).map_err(vortex("persist"))?;
+				let serialized = SerializedArray::try_from(buffer.freeze())
+					.map_err(|error| vortex("persist").into_error(error))?;
 				chunks.push(serialized
 					.decode(&stored, chunk.rows as usize, &read_ctx, &self.session)
-					.map_err(vortex("persist"))?);
+					.map_err(|error| vortex("persist").into_error(error))?);
 			}
 			schema.push((column.name.clone(), column.ty.clone(), column.nullable));
 			out.push(ColumnChunks::new(

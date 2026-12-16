@@ -4,7 +4,7 @@
 use std::{
 	collections::{VecDeque, vec_deque},
 	fmt::{self, Formatter},
-	iter::Map,
+	iter::FusedIterator,
 	marker::PhantomData,
 	mem,
 };
@@ -22,7 +22,9 @@ pub struct FlatMap<K, V> {
 	entries: VecDeque<(K, V)>,
 }
 
-pub type Iter<'a, K, V> = Map<vec_deque::Iter<'a, (K, V)>, fn(&'a (K, V)) -> (&'a K, &'a V)>;
+pub struct Iter<'a, K, V> {
+	entries: vec_deque::Iter<'a, (K, V)>,
+}
 
 pub struct Entry<'a, K, V> {
 	entries: &'a mut VecDeque<(K, V)>,
@@ -32,6 +34,18 @@ pub struct Entry<'a, K, V> {
 
 pub struct FirstEntry<'a, K, V> {
 	entries: &'a mut VecDeque<(K, V)>,
+}
+
+pub struct Keys<'a, K, V> {
+	entries: vec_deque::Iter<'a, (K, V)>,
+}
+
+pub struct Values<'a, K, V> {
+	entries: vec_deque::Iter<'a, (K, V)>,
+}
+
+pub struct IntoKeys<K, V> {
+	entries: vec_deque::IntoIter<(K, V)>,
 }
 
 fn pair<K, V>(entry: &(K, V)) -> (&K, &V) {
@@ -81,19 +95,27 @@ impl<K, V> FlatMap<K, V> {
 	}
 
 	pub fn iter(&self) -> Iter<'_, K, V> {
-		self.entries.iter().map(pair as fn(&(K, V)) -> (&K, &V))
+		Iter {
+			entries: self.entries.iter(),
+		}
 	}
 
-	pub fn keys(&self) -> impl DoubleEndedIterator<Item = &K> + ExactSizeIterator {
-		self.entries.iter().map(|(key, _)| key)
+	pub fn keys(&self) -> Keys<'_, K, V> {
+		Keys {
+			entries: self.entries.iter(),
+		}
 	}
 
-	pub fn values(&self) -> impl DoubleEndedIterator<Item = &V> + ExactSizeIterator {
-		self.entries.iter().map(|(_, value)| value)
+	pub fn values(&self) -> Values<'_, K, V> {
+		Values {
+			entries: self.entries.iter(),
+		}
 	}
 
-	pub fn into_keys(self) -> impl DoubleEndedIterator<Item = K> + ExactSizeIterator {
-		self.entries.into_iter().map(|(key, _)| key)
+	pub fn into_keys(self) -> IntoKeys<K, V> {
+		IntoKeys {
+			entries: self.entries.into_iter(),
+		}
 	}
 }
 
@@ -179,6 +201,46 @@ impl<'a, K, V> IntoIterator for &'a FlatMap<K, V> {
 	}
 }
 
+impl<'a, K, V> Iterator for Iter<'a, K, V> {
+	type Item = (&'a K, &'a V);
+
+	fn next(&mut self) -> Option<(&'a K, &'a V)> {
+		self.entries.next().map(pair)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.entries.size_hint()
+	}
+
+	fn fold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (&'a K, &'a V)) -> B,
+	{
+		self.entries.map(pair).fold(init, step)
+	}
+}
+
+impl<'a, K, V> DoubleEndedIterator for Iter<'a, K, V> {
+	fn next_back(&mut self) -> Option<(&'a K, &'a V)> {
+		self.entries.next_back().map(pair)
+	}
+
+	fn rfold<B, F>(self, init: B, step: F) -> B
+	where
+		F: FnMut(B, (&'a K, &'a V)) -> B,
+	{
+		self.entries.map(pair).rfold(init, step)
+	}
+}
+
+impl<K, V> ExactSizeIterator for Iter<'_, K, V> {
+	fn len(&self) -> usize {
+		self.entries.len()
+	}
+}
+
+impl<K, V> FusedIterator for Iter<'_, K, V> {}
+
 impl<K, V> IntoIterator for FlatMap<K, V> {
 	type Item = (K, V);
 	type IntoIter = vec_deque::IntoIter<(K, V)>;
@@ -202,6 +264,78 @@ impl<K: Serialize, V: Serialize> Serialize for FlatMap<K, V> {
 			map.serialize_entry(key, value)?;
 		}
 		map.end()
+	}
+}
+
+impl<'a, K, V> Iterator for Keys<'a, K, V> {
+	type Item = &'a K;
+
+	fn next(&mut self) -> Option<&'a K> {
+		self.entries.next().map(|(key, _)| key)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.entries.size_hint()
+	}
+}
+
+impl<K, V> DoubleEndedIterator for Keys<'_, K, V> {
+	fn next_back(&mut self) -> Option<Self::Item> {
+		self.entries.next_back().map(|(key, _)| key)
+	}
+}
+
+impl<K, V> ExactSizeIterator for Keys<'_, K, V> {
+	fn len(&self) -> usize {
+		self.entries.len()
+	}
+}
+
+impl<'a, K, V> Iterator for Values<'a, K, V> {
+	type Item = &'a V;
+
+	fn next(&mut self) -> Option<&'a V> {
+		self.entries.next().map(|(_, value)| value)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.entries.size_hint()
+	}
+}
+
+impl<K, V> DoubleEndedIterator for Values<'_, K, V> {
+	fn next_back(&mut self) -> Option<Self::Item> {
+		self.entries.next_back().map(|(_, value)| value)
+	}
+}
+
+impl<K, V> ExactSizeIterator for Values<'_, K, V> {
+	fn len(&self) -> usize {
+		self.entries.len()
+	}
+}
+
+impl<K, V> Iterator for IntoKeys<K, V> {
+	type Item = K;
+
+	fn next(&mut self) -> Option<K> {
+		self.entries.next().map(|(key, _)| key)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.entries.size_hint()
+	}
+}
+
+impl<K, V> DoubleEndedIterator for IntoKeys<K, V> {
+	fn next_back(&mut self) -> Option<K> {
+		self.entries.next_back().map(|(key, _)| key)
+	}
+}
+
+impl<K, V> ExactSizeIterator for IntoKeys<K, V> {
+	fn len(&self) -> usize {
+		self.entries.len()
 	}
 }
 

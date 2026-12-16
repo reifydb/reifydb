@@ -15,7 +15,9 @@ use reifydb_value::{
 
 use crate::interface::{
 	change::{ChangeOrigin, Diff},
-	consolidate::{RowKey, RowsShape, key_rows, kind_bit, number_iter, rows_shape, same_shape},
+	consolidate::{
+		RowKey, RowsShape, key_rows, kind_bit, number_iter, numbers::RowNumbers, rows_shape, same_shape,
+	},
 };
 #[derive(Clone, Copy)]
 enum RowState {
@@ -117,10 +119,7 @@ fn seen_keys<'d>(
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-fn key_numbers<'a>(
-	diff: &'a Diff,
-	key: RowKey<'_>,
-) -> Result<impl Iterator<Item = Result<RowNumber, ValueError>> + use<'a>, ValueError> {
+fn key_numbers<'a>(diff: &'a Diff, key: RowKey<'_>) -> Result<RowNumbers<'a>, ValueError> {
 	let layout = key(diff.origin());
 	match diff {
 		Diff::Insert {

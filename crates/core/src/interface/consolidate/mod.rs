@@ -20,6 +20,7 @@ use crate::{
 		consolidate::{
 			keyed::{consolidate_keyed, is_canonical},
 			merge::merge_adjacent,
+			numbers::RowNumbers,
 			overlap::has_foldable_overlap,
 		},
 	},
@@ -27,6 +28,7 @@ use crate::{
 };
 mod keyed;
 mod merge;
+mod numbers;
 mod overlap;
 
 pub fn coalesce_diffs(diffs: Vec<Diff>, key: RowKey<'_>) -> Result<Vec<Diff>, ValueError> {
@@ -113,16 +115,14 @@ pub(crate) fn row_numbers(rows: &[Row], layout: Option<&RowLayout>) -> Result<Ve
 	Ok(numbers)
 }
 
-pub(crate) fn number_iter<'a>(
-	rows: &'a [Row],
-	layout: Option<&RowLayout>,
-) -> Result<impl Iterator<Item = Result<RowNumber, ValueError>> + use<'a>, ValueError> {
+pub(crate) fn number_iter<'a>(rows: &'a [Row], layout: Option<&RowLayout>) -> Result<RowNumbers<'a>, ValueError> {
 	let column = layout.and_then(row_number_column);
 	let take = match keyed(rows, column)? {
 		true => rows.len(),
 		false => 0,
 	};
-	Ok(rows[..take].iter().filter_map(move |row| row_number_of(row, column).transpose()))
+	let numbers = RowNumbers::new(rows, take, column);
+	Ok(numbers)
 }
 
 fn keyed(rows: &[Row], column: Option<(usize, RowSlot)>) -> Result<bool, ValueError> {

@@ -125,10 +125,6 @@ impl CastExpression {
 			self.to.full_fragment_owned(),
 		])
 	}
-
-	pub fn lazy_fragment(&self) -> impl Fn() -> Fragment {
-		move || self.full_fragment_owned()
-	}
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -142,9 +138,5 @@ pub struct TypeExpression {
 impl TypeExpression {
 	pub fn full_fragment_owned(&self) -> Fragment {
 		self.fragment.clone()
-	}
-
-	pub fn lazy_fragment(&self) -> impl Fn() -> Fragment {
-		move || self.full_fragment_owned()
 	}
 }

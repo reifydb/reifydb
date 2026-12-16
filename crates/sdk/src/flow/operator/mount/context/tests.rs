@@ -9,7 +9,7 @@ use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
 
 use super::*;
-use crate::flow::operator::context::Windowed;
+use crate::flow::operator::context::{GuestState, Windowed};
 
 #[test]
 fn the_byte_accessors_refuse_a_key_that_frames_no_known_keyspace() {

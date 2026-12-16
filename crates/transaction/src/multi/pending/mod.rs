@@ -4,7 +4,7 @@
 pub mod batch_entries;
 
 use std::{
-	collections::BTreeMap,
+	collections::{BTreeMap, btree_map},
 	mem::{self, size_of},
 	ops::RangeBounds,
 };
@@ -94,11 +94,41 @@ impl PendingWrites {
 		self.index.clear();
 	}
 
-	pub fn range<R>(&self, range: R) -> impl DoubleEndedIterator<Item = (&TaggedKeyBound, &DeltaEntry)> + '_
+	pub fn range<R>(&self, range: R) -> PendingWritesRange<'_>
 	where
 		R: RangeBounds<TaggedKeyBound>,
 	{
-		self.index.range(range).filter_map(|(key, slot)| self.entry_at(*slot).map(|entry| (key, entry)))
+		let slots = self.index.range(range);
+		PendingWritesRange {
+			pending: self,
+			slots,
+		}
+	}
+}
+
+pub struct PendingWritesRange<'pending> {
+	pending: &'pending PendingWrites,
+	slots: btree_map::Range<'pending, TaggedKeyBound, u32>,
+}
+
+impl<'pending> Iterator for PendingWritesRange<'pending> {
+	type Item = (&'pending TaggedKeyBound, &'pending DeltaEntry);
+
+	fn next(&mut self) -> Option<(&'pending TaggedKeyBound, &'pending DeltaEntry)> {
+		let pending = self.pending;
+		self.slots.find_map(|(key, slot)| pending.entry_at(*slot).map(|entry| (key, entry)))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.slots.size_hint();
+		(0, upper)
+	}
+}
+
+impl DoubleEndedIterator for PendingWritesRange<'_> {
+	fn next_back(&mut self) -> Option<Self::Item> {
+		let pending = self.pending;
+		self.slots.by_ref().rev().find_map(|(key, slot)| pending.entry_at(*slot).map(|entry| (key, entry)))
 	}
 }
 

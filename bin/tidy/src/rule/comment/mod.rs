@@ -8,6 +8,7 @@ use crate::rule::position::{Line, Offset};
 
 const LICENSE_MARKERS: &[&str] = &["SPDX-License-Identifier", "Copyright"];
 const SAFETY_MARKER: &str = "SAFETY:";
+const OPEN_WORK_MARKERS: &[&str] = &["TODO", "FIXME"];
 const SAFETY_REACH: usize = 2;
 const LINE_OPENER: &str = "//";
 const BLOCK_OPENER: &str = "/*";
@@ -198,6 +199,11 @@ impl Comment {
 		!body.starts_with(SAFETY_MARKER)
 	}
 
+	fn is_open_work(&self) -> bool {
+		let body = self.text.trim_start_matches(['/', '*']).trim_start();
+		OPEN_WORK_MARKERS.iter().any(|marker| body.starts_with(marker))
+	}
+
 	fn join(&mut self, last_line: Line, text: &str) {
 		self.last_line = last_line;
 		self.text.push('\n');
@@ -312,7 +318,7 @@ impl Scan {
 	}
 
 	pub(crate) fn is_source_exempt(&self, comment: &Comment) -> bool {
-		self.is_license(comment) || self.is_safety(comment)
+		self.is_license(comment) || self.is_safety(comment) || comment.is_open_work()
 	}
 
 	fn is_safety(&self, comment: &Comment) -> bool {

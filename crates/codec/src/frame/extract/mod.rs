@@ -4,6 +4,7 @@
 use std::{
 	error,
 	fmt::{self, Display, Formatter},
+	slice::Iter,
 };
 
 use reifydb_value::value::{
@@ -11,7 +12,10 @@ use reifydb_value::value::{
 	try_from::{FromValueError, TryFromValue},
 };
 
-use crate::frame::Frame;
+use crate::{
+	frame::Frame,
+	row::view::{Row, RowSlot},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FrameError {
@@ -58,14 +62,34 @@ impl Display for FrameError {
 
 impl error::Error for FrameError {}
 
-impl Frame {
-	pub fn column(&self, name: &str) -> Option<impl Iterator<Item = Value> + '_> {
-		let column = self.layout.columns().iter().find(|column| column.name == name)?;
-		let slot = column.slot;
-		Some(self.rows.iter().map(move |row| row.value(slot)))
+pub struct ColumnValues<'frame> {
+	rows: Iter<'frame, Row>,
+	slot: RowSlot,
+}
+
+impl Iterator for ColumnValues<'_> {
+	type Item = Value;
+
+	fn next(&mut self) -> Option<Value> {
+		self.rows.next().map(|row| row.value(self.slot))
 	}
 
-	pub fn try_column(&self, name: &str) -> Result<impl Iterator<Item = Value> + '_, FrameError> {
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.rows.size_hint()
+	}
+}
+
+impl Frame {
+	pub fn column(&self, name: &str) -> Option<ColumnValues<'_>> {
+		let column = self.layout.columns().iter().find(|column| column.name == name)?;
+		let slot = column.slot;
+		Some(ColumnValues {
+			rows: self.rows.iter(),
+			slot,
+		})
+	}
+
+	pub fn try_column(&self, name: &str) -> Result<ColumnValues<'_>, FrameError> {
 		self.column(name).ok_or_else(|| FrameError::ColumnNotFound {
 			name: name.to_string(),
 		})

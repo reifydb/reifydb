@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem;
+use std::{mem, slice::Iter};
 
 use reifydb_core::{
 	key::typed::{DenseKey, Edge, Key},
@@ -29,6 +29,10 @@ impl<K: Key> Interval<K> {
 	pub fn is_empty(&self) -> bool {
 		self.start >= self.end
 	}
+}
+
+pub struct Intervals<'set, K> {
+	intervals: Iter<'set, (Edge<K>, Edge<K>)>,
 }
 
 impl<K: DenseKey> CoverageSet<K> {
@@ -248,8 +252,10 @@ impl<K: Key> CoverageSet<K> {
 		holes
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = Interval<K>> + '_ {
-		self.intervals.iter().map(|(start, end)| Interval::new(start.clone(), end.clone()))
+	pub fn iter(&self) -> Intervals<'_, K> {
+		Intervals {
+			intervals: self.intervals.iter(),
+		}
 	}
 
 	pub fn bytes(&self) -> u64 {
@@ -267,6 +273,21 @@ impl<K: Key> CoverageSet<K> {
 	pub fn clear(&mut self) {
 		self.intervals.clear();
 		self.bytes = 0;
+	}
+}
+
+impl<K> Iterator for Intervals<'_, K>
+where
+	K: Key,
+{
+	type Item = Interval<K>;
+
+	fn next(&mut self) -> Option<Interval<K>> {
+		self.intervals.next().map(|(start, end)| Interval::new(start.clone(), end.clone()))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.intervals.size_hint()
 	}
 }
 

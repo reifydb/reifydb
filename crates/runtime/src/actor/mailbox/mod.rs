@@ -5,6 +5,8 @@
 use std::cell::{Cell, RefCell};
 use std::fmt;
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
+use std::mem;
+#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 use std::rc::Rc;
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 use std::sync::Arc;
@@ -190,10 +192,43 @@ impl<M> ActorRef<M> {
 }
 
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
+pub(crate) struct Processor<M> {
+	handler: Option<Box<dyn FnMut(M)>>,
+}
+
+#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
+impl<M> Default for Processor<M> {
+	fn default() -> Self {
+		Self {
+			handler: None,
+		}
+	}
+}
+
+#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
+impl<M> Processor<M> {
+	pub(crate) fn install(&mut self, handler: Box<dyn FnMut(M)>) {
+		self.handler = Some(handler);
+	}
+
+	pub(crate) fn process(&mut self, message: M) -> Option<M> {
+		let Some(handler) = self.handler.as_mut() else {
+			return Some(message);
+		};
+		handler(message);
+		None
+	}
+
+	pub(crate) fn take(&mut self) -> Processor<M> {
+		mem::take(self)
+	}
+}
+
+#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 impl<M> ActorRef<M> {
 	#[inline]
 	pub(crate) fn from_wasm_inner(
-		processor: Rc<RefCell<Option<Box<dyn FnMut(M)>>>>,
+		processor: Rc<RefCell<Processor<M>>>,
 		alive: Arc<AtomicBool>,
 		queue: Rc<RefCell<Vec<M>>>,
 		processing: Rc<Cell<bool>>,
@@ -242,7 +277,7 @@ impl<M> ActorRef<M> {
 	}
 
 	#[inline]
-	pub(crate) fn processor(&self) -> &Rc<RefCell<Option<Box<dyn FnMut(M)>>>> {
+	pub(crate) fn processor(&self) -> &Rc<RefCell<Processor<M>>> {
 		&self.inner.processor
 	}
 }

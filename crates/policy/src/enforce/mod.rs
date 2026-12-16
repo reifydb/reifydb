@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice::Iter;
+
 use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -37,15 +39,33 @@ struct CompiledCondition {
 	reads_row: bool,
 }
 
+pub struct Conditions<'policies> {
+	conditions: Iter<'policies, CompiledCondition>,
+}
+
+impl<'policies> Iterator for Conditions<'policies> {
+	type Item = (&'policies str, &'policies Expression, bool);
+
+	fn next(&mut self) -> Option<(&'policies str, &'policies Expression, bool)> {
+		self.conditions
+			.next()
+			.map(|condition| (condition.policy_name.as_str(), &condition.expr, condition.reads_row))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.conditions.size_hint()
+	}
+}
+
 impl CompiledWritePolicies {
 	pub fn reads_row(&self) -> bool {
 		self.conditions.iter().any(|condition| condition.reads_row)
 	}
 
-	pub fn conditions(&self) -> impl Iterator<Item = (&str, &Expression, bool)> {
-		self.conditions
-			.iter()
-			.map(|condition| (condition.policy_name.as_str(), &condition.expr, condition.reads_row))
+	pub fn conditions(&self) -> Conditions<'_> {
+		Conditions {
+			conditions: self.conditions.iter(),
+		}
 	}
 
 	pub fn denied(&self, policy_name: &str) -> ValueError {

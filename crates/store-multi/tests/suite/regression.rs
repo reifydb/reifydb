@@ -14,6 +14,7 @@ use reifydb_core::{
 	key::row::RowKey,
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, store::CommitStore};
 use reifydb_store_multi::{store::StandardMultiStore, tier::TierStorage};
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
@@ -111,7 +112,7 @@ fn paginated_range_includes_trailing_tombstone_after_filter_skip() {
 }
 
 /// Two full persistent chunks of v1 rows plus one v55 row in the commit buffer.
-fn store_with_two_stale_chunks(stale_from: u64, fresh_row: u64) -> (StandardMultiStore, impl Drop) {
+fn store_with_two_stale_chunks(stale_from: u64, fresh_row: u64) -> (StandardMultiStore, SqliteTempPathGuard) {
 	// Exactly two FULL chunks: a short chunk exhausts the sqlite cursor and hides the defect.
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	let persistent = store.persistent().expect("persistent tier configured");

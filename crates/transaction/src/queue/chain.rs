@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeSet, HashMap},
+	collections::{BTreeSet, HashMap, btree_set},
 	slice::from_ref,
 	sync::Arc,
 };
@@ -29,8 +29,26 @@ pub struct ChainOverlay {
 }
 
 impl ChainOverlay {
-	fn of_key(set: &BTreeSet<(u64, RowNumber)>, key_hash: u64) -> impl Iterator<Item = RowNumber> + '_ {
-		set.range((key_hash, RowNumber(0))..=(key_hash, RowNumber(u64::MAX))).map(|(_, row)| *row)
+	fn of_key(set: &BTreeSet<(u64, RowNumber)>, key_hash: u64) -> KeyRows<'_> {
+		KeyRows {
+			rows: set.range((key_hash, RowNumber(0))..=(key_hash, RowNumber(u64::MAX))),
+		}
+	}
+}
+
+struct KeyRows<'set> {
+	rows: btree_set::Range<'set, (u64, RowNumber)>,
+}
+
+impl Iterator for KeyRows<'_> {
+	type Item = RowNumber;
+
+	fn next(&mut self) -> Option<RowNumber> {
+		self.rows.next().map(|(_, row)| *row)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.rows.size_hint()
 	}
 }
 

@@ -105,7 +105,7 @@ fn read_range(
 	assert!(!ranges.is_empty(), "read_range called with empty range");
 	let mut out = Vec::with_capacity(end - start);
 	for (idx, s, e) in ranges {
-		let sliced = column_chunks.chunks[idx].slice(s..e).map_err(vortex("read"))?;
+		let sliced = column_chunks.chunks[idx].slice(s..e).map_err(|error| vortex("read").into_error(error))?;
 		out.extend(column_values(&sliced, &column_chunks.field_type, session)?);
 	}
 	Ok(out)

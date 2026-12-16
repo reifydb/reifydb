@@ -34,11 +34,11 @@ impl<F: Filesystem + Mkdir + SyncDir> FsColumnStore<F> {
 		match fs.mkdir(&root) {
 			Ok(()) => {
 				if let Some(parent) = root.parent() {
-					fs.sync_dir(parent).map_err(error::fs("new"))?;
+					fs.sync_dir(parent).map_err(|source| error::fs("new").into_error(source))?;
 				}
 			}
 			Err(FsError::AlreadyExists(_)) => {}
-			Err(err) => return Err(error::fs("new")(err)),
+			Err(err) => return Err(error::fs("new").into_error(err)),
 		}
 		Ok(Self {
 			fs,
@@ -72,25 +72,25 @@ where
 		let bytes = serialize_block(data, &self.session)?;
 		let dir = self.dir(key);
 		match self.fs.mkdir(&dir) {
-			Ok(()) => self.fs.sync_dir(&self.root).map_err(fs("write"))?,
+			Ok(()) => self.fs.sync_dir(&self.root).map_err(|error| fs("write").into_error(error))?,
 			Err(FsError::AlreadyExists(_)) => {}
-			Err(err) => return Err(fs("write")(err)),
+			Err(err) => return Err(fs("write").into_error(err)),
 		}
 		let path = self.path(key);
 		let len = bytes.len() as u64;
 		let (file, new) = match self.fs.create(&path, len) {
 			Ok(file) => (file, true),
 			Err(FsError::AlreadyExists(_)) => {
-				let file = self.fs.open_mut(&path).map_err(fs("write"))?;
-				file.truncate(len).map_err(fs("write"))?;
+				let file = self.fs.open_mut(&path).map_err(|error| fs("write").into_error(error))?;
+				file.truncate(len).map_err(|error| fs("write").into_error(error))?;
 				(file, false)
 			}
-			Err(err) => return Err(fs("write")(err)),
+			Err(err) => return Err(fs("write").into_error(err)),
 		};
-		write_all(&file, &path, 0, &bytes).map_err(fs("write"))?;
-		file.sync_data().map_err(fs("write"))?;
+		write_all(&file, &path, 0, &bytes).map_err(|error| fs("write").into_error(error))?;
+		file.sync_data().map_err(|error| fs("write").into_error(error))?;
 		if new {
-			self.fs.sync_dir(&dir).map_err(fs("write"))?;
+			self.fs.sync_dir(&dir).map_err(|error| fs("write").into_error(error))?;
 		}
 		Ok(())
 	}
@@ -103,7 +103,7 @@ impl<F: Filesystem + Open + Send + Sync + 'static> OpenBlock for FsColumnStore<F
 		let file = match self.fs.open(&self.path(key)) {
 			Ok(file) => file,
 			Err(FsError::NotFound(_)) => return Ok(None),
-			Err(err) => return Err(fs("open")(err)),
+			Err(err) => return Err(fs("open").into_error(err)),
 		};
 		BlockHandle::open(file, self.session.clone()).map(Some)
 	}
@@ -111,18 +111,18 @@ impl<F: Filesystem + Open + Send + Sync + 'static> OpenBlock for FsColumnStore<F
 
 impl<F: Filesystem + Unlink + Send + Sync + 'static> RemoveBlock for FsColumnStore<F> {
 	fn remove(&self, key: &BlockFileKey) -> Result<(), ValueError> {
-		self.fs.unlink(&self.path(key)).map_err(fs("remove"))
+		self.fs.unlink(&self.path(key)).map_err(|error| fs("remove").into_error(error))
 	}
 }
 
 impl<F: Filesystem + ReadDir + Send + Sync + 'static> ListBlocks for FsColumnStore<F> {
 	fn list(&self) -> Result<Vec<BlockFileKey>, ValueError> {
 		let mut keys = Vec::new();
-		for dir_path in self.fs.read_dir(&self.root).map_err(fs("list"))? {
+		for dir_path in self.fs.read_dir(&self.root).map_err(|error| fs("list").into_error(error))? {
 			let Some(dir) = number(dir_path.file_name()) else {
 				continue;
 			};
-			for file_path in self.fs.read_dir(&dir_path).map_err(fs("list"))? {
+			for file_path in self.fs.read_dir(&dir_path).map_err(|error| fs("list").into_error(error))? {
 				if file_path.extension().is_some_and(|extension| extension == "borg")
 					&& let Some(name) = number(file_path.file_stem())
 				{

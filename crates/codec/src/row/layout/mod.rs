@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice::Iter;
+
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::value_type::ValueType;
 use reifydb_value::{
@@ -65,8 +67,10 @@ impl RowLayout {
 		self.columns.iter().position(|column| column.name == name)
 	}
 
-	pub fn user_columns(&self) -> impl Iterator<Item = &LayoutColumn> {
-		self.columns.iter().filter(|column| SystemColumn::from_name(&column.name).is_none())
+	pub fn user_columns(&self) -> UserColumns<'_> {
+		UserColumns {
+			columns: self.columns.iter(),
+		}
 	}
 
 	pub fn user_layout(&self) -> Result<RowLayout, ValueError> {
@@ -122,6 +126,23 @@ impl RowLayout {
 				}
 			}
 		}
+	}
+}
+
+pub struct UserColumns<'layout> {
+	columns: Iter<'layout, LayoutColumn>,
+}
+
+impl<'layout> Iterator for UserColumns<'layout> {
+	type Item = &'layout LayoutColumn;
+
+	fn next(&mut self) -> Option<&'layout LayoutColumn> {
+		self.columns.find(|column| SystemColumn::from_name(&column.name).is_none())
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let (_, upper) = self.columns.size_hint();
+		(0, upper)
 	}
 }
 

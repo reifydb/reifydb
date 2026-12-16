@@ -20,8 +20,8 @@ use crate::{
 		column::{
 			row::Row,
 			sink::{
-				ColumnWriter, NoneOnNan, RowSink, column_mismatch, pass_after_push, pass_kind,
-				passed_column,
+				ColumnWriter, RowSink, column_mismatch, pass_after_push, pass_kind, passed_column,
+				value::SinkValue,
 			},
 		},
 		view::{ColumnCursor, ColumnsView, CursorValue},
@@ -144,73 +144,21 @@ fn check_columns(shape: &RowShape, columns: &[(&str, ValueKind, bool)]) -> Resul
 	Ok(())
 }
 
-pub(crate) trait FieldCell {
-	fn check(_shape: &RowShape, _index: usize, _value: &Self) -> Result<(), SdkError> {
-		Ok(())
-	}
-
-	fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self);
-}
-
-macro_rules! fixed_cell {
-	($($t:ty),*) => {$(
-		impl FieldCell for $t {
-			fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self) {
-				shape.set::<$t>(row, index, *value);
-			}
-		}
-	)*};
-}
-
-fixed_cell!(u8, u16, u32, u64, u128, i8, i16, i32, i64, i128, f32, f64, bool, Date, DateTime, Time, Duration);
-
-impl FieldCell for str {
-	fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self) {
-		shape.set_utf8(row, index, value);
-	}
-}
-
-impl FieldCell for [u8] {
-	fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self) {
-		shape.set_blob_from_slice(row, index, value);
-	}
-}
-
-impl FieldCell for Decimal {
-	fn check(shape: &RowShape, index: usize, value: &Self) -> Result<(), SdkError> {
-		if shape.decimal_fits(index, value) {
-			return Ok(());
-		}
-		Err(SdkError::InvalidInput(format!(
-			"decimal {value} does not fit output field {} of {}",
-			shape.fields()[index].name,
-			shape.fields()[index].constraint.get_type()
-		)))
-	}
-
-	fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self) {
-		shape.set_decimal(row, index, value);
-	}
-}
-
-impl FieldCell for DictionaryEntryId {
-	fn set(shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize, value: &Self) {
-		shape.set_dictionary_id(row, index, value);
-	}
-}
-
-pub(crate) struct FieldWriter<'s, T: ?Sized> {
+pub struct FieldWriter<'s, T: ?Sized> {
 	sink: &'s mut ExternCRowSink,
 	col: usize,
 	_value: PhantomData<fn(&T)>,
 }
 
-impl<T: FieldCell + ?Sized> ColumnWriter<T> for FieldWriter<'_, T> {
+impl<T: SinkValue + ?Sized> ColumnWriter<T> for FieldWriter<'_, T> {
 	#[inline]
 	fn push(&mut self, value: &T) -> Result<(), SdkError> {
-		T::check(&self.sink.shape, self.col, value)?;
+		if value.writes_none() {
+			return self.push_none();
+		}
+		value.check_field(&self.sink.shape, self.col)?;
 		let (shape, row) = self.sink.cell(self.col);
-		T::set(shape, row, self.col, value);
+		value.set_field(shape, row, self.col);
 		Ok(())
 	}
 
@@ -222,120 +170,126 @@ impl<T: FieldCell + ?Sized> ColumnWriter<T> for FieldWriter<'_, T> {
 	}
 }
 
-fn push_cell<T: FieldCell + ?Sized>(sink: &mut ExternCRowSink, col: usize, value: Option<&T>) -> Result<(), SdkError> {
+fn push_cell<T: SinkValue + ?Sized>(sink: &mut ExternCRowSink, col: usize, value: Option<&T>) -> Result<(), SdkError> {
 	if let Some(value) = value {
-		T::check(&sink.shape, col, value)?;
+		value.check_field(&sink.shape, col)?;
 	}
 	let (shape, row) = sink.cell(col);
 	match value {
-		Some(value) => T::set(shape, row, col, value),
+		Some(value) => value.set_field(shape, row, col),
 		None => shape.set_none(row, col),
 	}
 	Ok(())
 }
 
 impl RowSink for ExternCRowSink {
+	type Writer<'a, T>
+		= FieldWriter<'a, T>
+	where
+		Self: 'a,
+		T: ?Sized + SinkValue + 'a;
+
 	#[inline]
-	fn u8_column(&mut self, col: usize) -> Result<impl ColumnWriter<u8> + '_, SdkError> {
+	fn u8_column(&mut self, col: usize) -> Result<FieldWriter<'_, u8>, SdkError> {
 		self.writer::<u8>(col, ValueKind::Uint8, "u8")
 	}
 
 	#[inline]
-	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError> {
+	fn u16_column(&mut self, col: usize) -> Result<FieldWriter<'_, u16>, SdkError> {
 		self.writer::<u16>(col, ValueKind::Uint16, "u16")
 	}
 
 	#[inline]
-	fn u32_column(&mut self, col: usize) -> Result<impl ColumnWriter<u32> + '_, SdkError> {
+	fn u32_column(&mut self, col: usize) -> Result<FieldWriter<'_, u32>, SdkError> {
 		self.writer::<u32>(col, ValueKind::Uint32, "u32")
 	}
 
 	#[inline]
-	fn u64_column(&mut self, col: usize) -> Result<impl ColumnWriter<u64> + '_, SdkError> {
+	fn u64_column(&mut self, col: usize) -> Result<FieldWriter<'_, u64>, SdkError> {
 		self.writer::<u64>(col, ValueKind::Uint64, "u64")
 	}
 
 	#[inline]
-	fn u128_column(&mut self, col: usize) -> Result<impl ColumnWriter<u128> + '_, SdkError> {
+	fn u128_column(&mut self, col: usize) -> Result<FieldWriter<'_, u128>, SdkError> {
 		self.writer::<u128>(col, ValueKind::Uint128, "u128")
 	}
 
 	#[inline]
-	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError> {
+	fn i8_column(&mut self, col: usize) -> Result<FieldWriter<'_, i8>, SdkError> {
 		self.writer::<i8>(col, ValueKind::Int8, "i8")
 	}
 
 	#[inline]
-	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError> {
+	fn i16_column(&mut self, col: usize) -> Result<FieldWriter<'_, i16>, SdkError> {
 		self.writer::<i16>(col, ValueKind::Int16, "i16")
 	}
 
 	#[inline]
-	fn i32_column(&mut self, col: usize) -> Result<impl ColumnWriter<i32> + '_, SdkError> {
+	fn i32_column(&mut self, col: usize) -> Result<FieldWriter<'_, i32>, SdkError> {
 		self.writer::<i32>(col, ValueKind::Int32, "i32")
 	}
 
 	#[inline]
-	fn i64_column(&mut self, col: usize) -> Result<impl ColumnWriter<i64> + '_, SdkError> {
+	fn i64_column(&mut self, col: usize) -> Result<FieldWriter<'_, i64>, SdkError> {
 		self.writer::<i64>(col, ValueKind::Int64, "i64")
 	}
 
 	#[inline]
-	fn i128_column(&mut self, col: usize) -> Result<impl ColumnWriter<i128> + '_, SdkError> {
+	fn i128_column(&mut self, col: usize) -> Result<FieldWriter<'_, i128>, SdkError> {
 		self.writer::<i128>(col, ValueKind::Int128, "i128")
 	}
 
 	#[inline]
-	fn f32_column(&mut self, col: usize) -> Result<impl ColumnWriter<f32> + '_, SdkError> {
-		Ok(NoneOnNan(self.writer::<f32>(col, ValueKind::Float32, "f32")?))
+	fn f32_column(&mut self, col: usize) -> Result<FieldWriter<'_, f32>, SdkError> {
+		self.writer::<f32>(col, ValueKind::Float32, "f32")
 	}
 
 	#[inline]
-	fn f64_column(&mut self, col: usize) -> Result<impl ColumnWriter<f64> + '_, SdkError> {
-		Ok(NoneOnNan(self.writer::<f64>(col, ValueKind::Float64, "f64")?))
+	fn f64_column(&mut self, col: usize) -> Result<FieldWriter<'_, f64>, SdkError> {
+		self.writer::<f64>(col, ValueKind::Float64, "f64")
 	}
 
 	#[inline]
-	fn date_column(&mut self, col: usize) -> Result<impl ColumnWriter<Date> + '_, SdkError> {
+	fn date_column(&mut self, col: usize) -> Result<FieldWriter<'_, Date>, SdkError> {
 		self.writer::<Date>(col, ValueKind::Date, "date")
 	}
 
 	#[inline]
-	fn datetime_column(&mut self, col: usize) -> Result<impl ColumnWriter<DateTime> + '_, SdkError> {
+	fn datetime_column(&mut self, col: usize) -> Result<FieldWriter<'_, DateTime>, SdkError> {
 		self.writer::<DateTime>(col, ValueKind::DateTime, "datetime")
 	}
 
 	#[inline]
-	fn time_column(&mut self, col: usize) -> Result<impl ColumnWriter<Time> + '_, SdkError> {
+	fn time_column(&mut self, col: usize) -> Result<FieldWriter<'_, Time>, SdkError> {
 		self.writer::<Time>(col, ValueKind::Time, "time")
 	}
 
 	#[inline]
-	fn duration_column(&mut self, col: usize) -> Result<impl ColumnWriter<Duration> + '_, SdkError> {
+	fn duration_column(&mut self, col: usize) -> Result<FieldWriter<'_, Duration>, SdkError> {
 		self.writer::<Duration>(col, ValueKind::Duration, "duration")
 	}
 
 	#[inline]
-	fn bool_column(&mut self, col: usize) -> Result<impl ColumnWriter<bool> + '_, SdkError> {
+	fn bool_column(&mut self, col: usize) -> Result<FieldWriter<'_, bool>, SdkError> {
 		self.writer::<bool>(col, ValueKind::Bool, "bool")
 	}
 
 	#[inline]
-	fn utf8_column(&mut self, col: usize) -> Result<impl ColumnWriter<str> + '_, SdkError> {
+	fn utf8_column(&mut self, col: usize) -> Result<FieldWriter<'_, str>, SdkError> {
 		self.writer::<str>(col, ValueKind::Utf8, "utf8")
 	}
 
 	#[inline]
-	fn blob_column(&mut self, col: usize) -> Result<impl ColumnWriter<[u8]> + '_, SdkError> {
+	fn blob_column(&mut self, col: usize) -> Result<FieldWriter<'_, [u8]>, SdkError> {
 		self.writer::<[u8]>(col, ValueKind::Blob, "blob")
 	}
 
 	#[inline]
-	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError> {
+	fn decimal_column(&mut self, col: usize) -> Result<FieldWriter<'_, Decimal>, SdkError> {
 		self.writer::<Decimal>(col, ValueKind::Decimal, "decimal")
 	}
 
-	fn dictionary_id_column(&mut self, col: usize) -> Result<impl ColumnWriter<DictionaryEntryId> + '_, SdkError> {
+	fn dictionary_id_column(&mut self, col: usize) -> Result<FieldWriter<'_, DictionaryEntryId>, SdkError> {
 		self.writer::<DictionaryEntryId>(col, ValueKind::DictionaryId, "dictionary id")
 	}
 

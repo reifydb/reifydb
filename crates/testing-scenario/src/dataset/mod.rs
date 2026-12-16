@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Range;
+
 use reifydb_value::value::Value;
 
 pub const INSERT_BATCH_DEFAULT: usize = 1000;
@@ -51,9 +53,33 @@ impl TableSeed {
 		self.count.resolve(scale)
 	}
 
-	pub fn rows(&self, scale: u64) -> impl Iterator<Item = Vec<Value>> + '_ {
+	pub fn rows(&self, scale: u64) -> SeedRows {
 		let generator = self.row;
-		(0..self.row_count(scale)).map(move |index| generator(index, scale))
+		let indexes = 0..self.row_count(scale);
+		SeedRows {
+			generator,
+			indexes,
+			scale,
+		}
+	}
+}
+
+pub struct SeedRows {
+	generator: RowGenerator,
+	indexes: Range<u64>,
+	scale: u64,
+}
+
+impl Iterator for SeedRows {
+	type Item = Vec<Value>;
+
+	fn next(&mut self) -> Option<Vec<Value>> {
+		let index = self.indexes.next()?;
+		Some((self.generator)(index, self.scale))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.indexes.size_hint()
 	}
 }
 

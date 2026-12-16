@@ -1187,7 +1187,8 @@ fn sweep(&mut self) { .. }
 fn drop_expired_rows(&mut self) { .. }
 ```
 
-**Exception.** `// SAFETY:` on `unsafe`, see C2. License headers and tool directives.
+**Exception.** `// SAFETY:` on `unsafe`, see C2. License headers and tool directives. A
+`//` or `/* */` comment that starts with `TODO` or `FIXME`. Every file in `pkg/rust/examples`.
 
 **Enforced by.** `tidy`.
 
@@ -1647,13 +1648,18 @@ where
 
 **Rule.** A return type is always a named type, never `impl Trait`. An iterator gets its
 own struct. A function does not return a closure: the captured values become a struct,
-and the behaviour a method on it.
+and the behaviour a method on it. A `type` alias whose type holds a std iterator adaptor,
+such as `Map` or `Filter`, is no name either.
 
 **Why.** A named type can be looked up, kept in a field and written in another
 signature. `impl Trait` hides from the caller what it holds.
 
 **Bad.**
 ```rust
+use std::iter::Filter;
+
+type LiveRows<'rows> = Filter<Iter<'rows, Row>, fn(&&Row) -> bool>;
+
 fn live_rows(&self) -> impl Iterator<Item = &Row> {
 	self.rows.iter().filter(|row| row.is_live())
 }

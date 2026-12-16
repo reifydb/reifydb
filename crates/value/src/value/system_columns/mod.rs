@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt::{self, Display, Formatter};
+use std::{
+	fmt::{self, Display, Formatter},
+	ops::Range,
+};
 
 use crate::value::{datetime::DateTime, row_number::RowNumber, value_type::ValueType};
 
@@ -72,6 +75,11 @@ pub struct SystemCells<'a, T> {
 	defined: Option<(&'a [u8], usize)>,
 }
 
+pub struct SystemCellValues<'cells, 'a, T> {
+	cells: &'cells SystemCells<'a, T>,
+	indexes: Range<usize>,
+}
+
 impl<'a, T: Copy> SystemCells<'a, T> {
 	pub const EMPTY: Self = Self {
 		values: &[],
@@ -104,8 +112,12 @@ impl<'a, T: Copy> SystemCells<'a, T> {
 		}
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = Option<T>> + '_ {
-		(0..self.len()).map(|index| self.get(index))
+	pub fn iter(&self) -> SystemCellValues<'_, 'a, T> {
+		let indexes = 0..self.len();
+		SystemCellValues {
+			cells: self,
+			indexes,
+		}
 	}
 
 	pub fn values(&self) -> &'a [T] {
@@ -114,5 +126,21 @@ impl<'a, T: Copy> SystemCells<'a, T> {
 
 	pub fn defined(&self) -> Option<(&'a [u8], usize)> {
 		self.defined
+	}
+}
+
+impl<T> Iterator for SystemCellValues<'_, '_, T>
+where
+	T: Copy,
+{
+	type Item = Option<T>;
+
+	fn next(&mut self) -> Option<Option<T>> {
+		let index = self.indexes.next()?;
+		Some(self.cells.get(index))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.indexes.size_hint()
 	}
 }

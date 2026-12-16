@@ -408,7 +408,7 @@ fn rows_of(keys: Vec<TaggedKey>) -> Vec<u64> {
 	rows
 }
 
-fn store_without_read_tier() -> (StandardMultiStore, impl Drop) {
+fn store_without_read_tier() -> (StandardMultiStore, SqliteTempPathGuard) {
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite_tiers(
 		MultiPointConfig {
 			total_bytes: None,

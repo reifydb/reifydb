@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use core::{slice, str};
+use core::{ops::Range, slice, str};
 
 use postcard::from_bytes;
 use reifydb_codec::row::shape::{Inner, RowShape};
@@ -74,8 +74,11 @@ impl<'a> BorrowedChange<'a> {
 		self.extern_c.diff_count
 	}
 
-	pub fn diffs(&self) -> impl Iterator<Item = BorrowedDiff<'a>> + '_ {
-		(0..self.extern_c.diff_count).filter_map(move |i| self.diff_at(i))
+	pub fn diffs(&self) -> BorrowedDiffIter<'_, 'a> {
+		BorrowedDiffIter {
+			change: self,
+			indices: 0..self.extern_c.diff_count,
+		}
 	}
 
 	pub(crate) fn diff_at(&self, index: usize) -> Option<BorrowedDiff<'a>> {
@@ -90,6 +93,24 @@ impl<'a> BorrowedChange<'a> {
 			shape: self.shape.clone(),
 			dictionaries: self.dictionaries,
 		})
+	}
+}
+
+pub struct BorrowedDiffIter<'c, 'a> {
+	change: &'c BorrowedChange<'a>,
+	indices: Range<usize>,
+}
+
+impl<'a> Iterator for BorrowedDiffIter<'_, 'a> {
+	type Item = BorrowedDiff<'a>;
+
+	fn next(&mut self) -> Option<BorrowedDiff<'a>> {
+		let index = self.indices.next()?;
+		self.change.diff_at(index)
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		(0, self.indices.size_hint().1)
 	}
 }
 
@@ -256,11 +277,11 @@ impl<'a> BorrowedColumns<'a> {
 		Ok(())
 	}
 
-	pub fn columns(&self) -> impl Iterator<Item = BorrowedColumn<'a>> + '_ {
-		(0..self.column_count()).map(move |index| BorrowedColumn {
-			rows: self.clone(),
-			index,
-		})
+	pub fn columns(&self) -> BorrowedColumnIter<'_, 'a> {
+		BorrowedColumnIter {
+			rows: self,
+			indices: 0..self.column_count(),
+		}
 	}
 
 	pub fn column(&self, name: &str) -> Option<BorrowedColumn<'a>> {
@@ -268,6 +289,27 @@ impl<'a> BorrowedColumns<'a> {
 			rows: self.clone(),
 			index,
 		})
+	}
+}
+
+pub struct BorrowedColumnIter<'c, 'a> {
+	rows: &'c BorrowedColumns<'a>,
+	indices: Range<usize>,
+}
+
+impl<'a> Iterator for BorrowedColumnIter<'_, 'a> {
+	type Item = BorrowedColumn<'a>;
+
+	fn next(&mut self) -> Option<BorrowedColumn<'a>> {
+		let index = self.indices.next()?;
+		Some(BorrowedColumn {
+			rows: self.rows.clone(),
+			index,
+		})
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.indices.size_hint()
 	}
 }
 

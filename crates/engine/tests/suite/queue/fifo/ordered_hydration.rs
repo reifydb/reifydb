@@ -132,15 +132,11 @@ where
 
 fn crash_before_handoff(t: &TestEngine, queue: &Queue) {
 	for partition in partitions(t, queue) {
-		let keys: Vec<TaggedKey> =
-			keys_in(t, QueueItemStateKey::partition_scan(queue.id, &partition).encode())
-				.into_iter()
-				.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, &partition).encode()))
-				.chain(keys_in(
-					t,
-					QueueKeyActiveKey::partition_scan(queue.id, &partition).encode(),
-				))
-				.collect();
+		let keys: Vec<TaggedKey> = keys_in(t, QueueItemStateKey::partition_scan(queue.id, &partition).encode())
+			.into_iter()
+			.chain(keys_in(t, QueueDueKey::partition_scan(queue.id, &partition).encode()))
+			.chain(keys_in(t, QueueKeyActiveKey::partition_scan(queue.id, &partition).encode()))
+			.collect();
 		if keys.is_empty() {
 			continue;
 		}

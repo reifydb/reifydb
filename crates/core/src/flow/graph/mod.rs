@@ -3,7 +3,8 @@
 
 use std::{
 	cmp::Reverse,
-	collections::{BTreeMap, BinaryHeap, HashSet},
+	collections::{BTreeMap, BinaryHeap, HashSet, btree_map},
+	slice::Iter,
 };
 
 use crate::interface::catalog::flow::{FlowEdge, FlowEdgeId, OperatorId};
@@ -151,11 +152,11 @@ impl<NodeData> DirectedGraph<NodeData> {
 		reachable.contains(source)
 	}
 
-	pub fn nodes(&self) -> impl Iterator<Item = (&OperatorId, &NodeData)> {
+	pub fn nodes(&self) -> btree_map::Iter<'_, OperatorId, NodeData> {
 		self.nodes.iter()
 	}
 
-	pub fn edges(&self) -> impl Iterator<Item = &FlowEdge> {
+	pub fn edges(&self) -> Iter<'_, FlowEdge> {
 		self.edges.iter()
 	}
 

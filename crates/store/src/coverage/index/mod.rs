@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{hash::Hash, mem};
+use std::{collections::hash_map, hash::Hash, mem};
 
 use reifydb_core::{
 	key::typed::{DenseKey, Edge, Key},
@@ -17,6 +17,10 @@ pub struct CoverageIndex<D, K> {
 	heads: FxHashMap<D, Edge<K>>,
 	clock: u64,
 	sets_bytes: u64,
+}
+
+pub struct CoverageSets<'index, D, K> {
+	sets: hash_map::Iter<'index, D, CoverageSet<K>>,
 }
 
 impl<D, K> Default for CoverageIndex<D, K> {
@@ -155,8 +159,10 @@ impl<D: Hash + Eq + Copy, K: Key> CoverageIndex<D, K> {
 		self.sets.values().map(|set| set.len()).sum()
 	}
 
-	pub fn iter(&self) -> impl Iterator<Item = (D, &CoverageSet<K>)> + '_ {
-		self.sets.iter().map(|(dimension, set)| (*dimension, set))
+	pub fn iter(&self) -> CoverageSets<'_, D, K> {
+		CoverageSets {
+			sets: self.sets.iter(),
+		}
 	}
 
 	fn shrink(&mut self, dimension: D, apply: impl FnOnce(&mut CoverageSet<K>)) {
@@ -170,6 +176,21 @@ impl<D: Hash + Eq + Copy, K: Key> CoverageIndex<D, K> {
 		if set.is_empty() {
 			self.discard_set(dimension);
 		}
+	}
+}
+
+impl<'index, D, K> Iterator for CoverageSets<'index, D, K>
+where
+	D: Copy,
+{
+	type Item = (D, &'index CoverageSet<K>);
+
+	fn next(&mut self) -> Option<(D, &'index CoverageSet<K>)> {
+		self.sets.next().map(|(dimension, set)| (*dimension, set))
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		self.sets.size_hint()
 	}
 }
 

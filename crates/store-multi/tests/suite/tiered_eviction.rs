@@ -23,6 +23,7 @@ use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},
 	pool::{PoolConfig, Pools},
 };
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_commit::{MultiVersionScope, VersionedGetResult, store::CommitStore};
 use reifydb_store_multi::{
 	config::{CommitStoreConfig, MultiStoreConfig, PersistentConfig},
@@ -40,12 +41,12 @@ fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
 
-fn store_with_persistent() -> (StandardMultiStore, impl Drop) {
+fn store_with_persistent() -> (StandardMultiStore, SqliteTempPathGuard) {
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	(without_wal(store), guard)
 }
 
-fn store_with_fast_flush() -> (StandardMultiStore, impl Drop) {
+fn store_with_fast_flush() -> (StandardMultiStore, SqliteTempPathGuard) {
 	// The flush engine is wired so a set flush floor plus flush_pending_blocking drives the genuine sweep.
 	let pools = Pools::new(PoolConfig::default());
 	let clock = Clock::Real;
