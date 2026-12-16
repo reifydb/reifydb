@@ -12,6 +12,7 @@ use std::{
 use reifydb_core::{
 	execution::ExecutionResult,
 	interface::catalog::{id::buffer::QueueId, token::Token},
+	retry::RetryStrategy,
 };
 use reifydb_runtime::{
 	context::clock::{Clock, Instant},
@@ -178,6 +179,38 @@ impl AsyncSession {
 	pub async fn query(&self, rql: &str, params: impl Into<Params>) -> ExecutionResult {
 		let run = self.engine.begin_query_run(self.identity, rql, params.into());
 		run_async(run).await
+	}
+
+	#[instrument(name = "async_session::command", level = "debug", skip(self, params), fields(rql = %rql))]
+	pub async fn command(&self, rql: &str, params: impl Into<Params>) -> ExecutionResult {
+		let params = params.into();
+		retry_async(&self.engine, rql, || self.engine.begin_command_run(self.identity, rql, params.clone()))
+			.await
+	}
+
+	#[instrument(name = "async_session::admin", level = "debug", skip(self, params), fields(rql = %rql))]
+	pub async fn admin(&self, rql: &str, params: impl Into<Params>) -> ExecutionResult {
+		let params = params.into();
+		retry_async(&self.engine, rql, || self.engine.begin_admin_run(self.identity, rql, params.clone())).await
+	}
+}
+
+async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut() -> QueryRun) -> ExecutionResult {
+	let strategy = RetryStrategy::default();
+	let mut attempt = 0;
+	loop {
+		let result = run_async(begin()).await;
+		if !result.error.as_ref().is_some_and(|error| strategy.is_retryable(error)) {
+			return result;
+		}
+		let Some(delay) = strategy.after_conflict(attempt, engine.rng(), rql) else {
+			return result;
+		};
+		if !delay.is_zero() {
+			let sleep = engine.services().sleeper.sleep(delay.to_std());
+			sleep.await;
+		}
+		attempt += 1;
 	}
 }
 

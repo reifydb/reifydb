@@ -17,6 +17,8 @@ pub mod pool;
 
 pub mod shutdown;
 
+pub mod sleep;
+
 pub mod sync;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -92,7 +94,7 @@ impl RuntimeConfig {
 	}
 }
 
-use std::fmt;
+use std::{fmt, sync::Arc};
 #[cfg(target_arch = "wasm32")]
 use std::{
 	pin::Pin,
@@ -195,6 +197,21 @@ impl Runtime {
 
 	pub fn rng(&self) -> &context::rng::Rng {
 		&self.rng
+	}
+
+	#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
+	pub fn sleeper(&self) -> Arc<dyn sleep::Sleeper> {
+		Arc::new(sleep::SchedulerSleeper::new(&self.system))
+	}
+
+	#[cfg(all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst)))]
+	pub fn sleeper(&self) -> Arc<dyn sleep::Sleeper> {
+		Arc::new(sleep::TimerSleeper)
+	}
+
+	#[cfg(any(reifydb_dst, all(reifydb_loom, not(reifydb_single_threaded))))]
+	pub fn sleeper(&self) -> Arc<dyn sleep::Sleeper> {
+		Arc::new(sleep::ClockSleeper::new(self.clock.clone()))
 	}
 
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]

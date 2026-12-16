@@ -244,6 +244,7 @@ impl DatabaseBuilder {
 				block_encodings,
 				ioc: self.ioc.clone(),
 				auth_registry: auth_registry.clone(),
+				sleeper: runtime.sleeper(),
 				#[cfg(not(reifydb_single_threaded))]
 				remote_registry: Some(remote_registry),
 			},

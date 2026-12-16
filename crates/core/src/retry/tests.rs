@@ -191,3 +191,44 @@ fn the_default_uses_jittered_backoff() {
 	assert_eq!(base, Duration::from_milliseconds(5).unwrap());
 	assert_eq!(max, Duration::from_milliseconds(200).unwrap());
 }
+
+#[test]
+fn backoff_for_draws_the_same_jitter_as_the_sync_retry_loop() {
+	// The async path must back off exactly like the sync path, otherwise the two would contend differently.
+	let strategy = RetryStrategy::default();
+	let split = Rng::seeded(42);
+	let old = Rng::seeded(42);
+	for attempt in 0..25 {
+		assert_eq!(strategy.backoff_for(attempt, &split), compute_backoff(&strategy.backoff, attempt, &old));
+	}
+	let nanos: Vec<u64> = {
+		let rng = Rng::seeded(42);
+		(0..8).map(|attempt| strategy.backoff_for(attempt, &rng).as_nanos().unwrap() as u64).collect()
+	};
+	assert_eq!(
+		nanos,
+		vec![3_848_394, 113_809, 2_934_288, 23_292_485, 77_680_508, 31_066_617, 36_519_179, 190_866_841]
+	);
+}
+
+#[test]
+fn after_conflict_grants_a_backoff_for_every_attempt_but_the_last() {
+	// One extra or one missing retry would change how often a conflicting command runs.
+	let strategy = RetryStrategy::default();
+	let rng = Rng::seeded(7);
+	let expected = Rng::seeded(7);
+	for attempt in 0..19 {
+		let delay = strategy.after_conflict(attempt, &rng, "");
+		assert_eq!(delay, Some(strategy.backoff_for(attempt, &expected)), "attempt {attempt}");
+	}
+	assert_eq!(strategy.after_conflict(19, &rng, ""), None);
+}
+
+#[test]
+fn only_a_transaction_conflict_is_retryable() {
+	// Retrying a non-conflict error would re-run a command that can never succeed.
+	let strategy = RetryStrategy::default();
+	assert!(strategy.is_retryable(err("TXN_001").error.as_ref().unwrap()));
+	assert!(!strategy.is_retryable(err("TXN_002").error.as_ref().unwrap()));
+	assert!(!strategy.is_retryable(err("CA_002").error.as_ref().unwrap()));
+}

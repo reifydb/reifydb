@@ -183,6 +183,7 @@ impl WasmDB {
 				block_encodings: BlockEncodings::empty(),
 				ioc,
 				auth_registry: auth_registry.clone(),
+				sleeper: runtime.sleeper(),
 				#[cfg(not(reifydb_single_threaded))]
 				remote_registry: None,
 			},

@@ -25,6 +25,7 @@ use reifydb_runtime::{
 		spawner::Spawner,
 	},
 	pool::PoolConfig,
+	sleep::ClockSleeper,
 	version_epoch::VersionEpoch,
 };
 use reifydb_store_multi::MultiStore;
@@ -153,6 +154,7 @@ impl TestEngineBuilder {
 						.with_github_client_secret(secret),
 					None => AuthenticationRegistry::new(clock.clone(), rng.clone()),
 				}),
+				sleeper: Arc::new(ClockSleeper::new(clock.clone())),
 				#[cfg(not(reifydb_single_threaded))]
 				remote_registry: None,
 			},

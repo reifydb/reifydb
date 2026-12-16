@@ -12,7 +12,7 @@ use reifydb_core::util::ioc::IocContainer;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql::compiler::Compiler;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
 
@@ -26,6 +26,7 @@ pub struct EngineConfig {
 	pub block_encodings: BlockEncodings,
 	pub ioc: IocContainer,
 	pub auth_registry: Arc<AuthenticationRegistry>,
+	pub sleeper: Arc<dyn Sleeper>,
 	#[cfg(not(reifydb_single_threaded))]
 	pub remote_registry: Option<RemoteRegistry>,
 }
@@ -40,6 +41,7 @@ pub struct Services {
 	pub virtual_table_registry: UserVTableRegistry,
 	pub ioc: IocContainer,
 	pub auth_registry: Arc<AuthenticationRegistry>,
+	pub sleeper: Arc<dyn Sleeper>,
 	pub view_lineage: ViewLineage,
 	#[cfg(not(reifydb_single_threaded))]
 	pub remote_registry: Option<RemoteRegistry>,
@@ -57,6 +59,7 @@ impl Services {
 			virtual_table_registry: UserVTableRegistry::new(),
 			ioc: config.ioc,
 			auth_registry: config.auth_registry,
+			sleeper: config.sleeper,
 			view_lineage: ViewLineage::default(),
 			#[cfg(not(reifydb_single_threaded))]
 			remote_registry: config.remote_registry,

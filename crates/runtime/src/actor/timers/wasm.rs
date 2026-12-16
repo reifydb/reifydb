@@ -23,6 +23,12 @@ extern "C" {
 	fn global_clear_interval(handle: &JsValue);
 }
 
+pub fn schedule_once<F: FnOnce() + 'static>(delay: Duration, callback: F) {
+	let closure = Closure::once(Box::new(callback) as Box<dyn FnOnce()>);
+	global_set_timeout(closure.as_ref().unchecked_ref(), delay.as_millis() as i32);
+	closure.forget();
+}
+
 pub fn schedule_once_fn<M: Send + 'static, F: FnOnce() -> M + Send + 'static>(
 	actor_ref: ActorRef<M>,
 	delay: Duration,

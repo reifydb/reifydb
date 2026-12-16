@@ -51,6 +51,35 @@ impl RetryStrategy {
 		self.run(rng, operation, f, |result| result.as_ref().is_err_and(is_conflict))
 	}
 
+	pub fn is_retryable(&self, err: &ValueError) -> bool {
+		is_conflict(err)
+	}
+
+	pub fn backoff_for(&self, attempt: u32, rng: &Rng) -> Duration {
+		compute_backoff(&self.backoff, attempt, rng)
+	}
+
+	pub fn after_conflict(&self, attempt: u32, rng: &Rng, rql: &str) -> Option<Duration> {
+		if attempt + 1 >= self.attempts_max.attempts() {
+			warn!(
+				attempt = attempt + 1,
+				max_attempts = self.attempts_max.attempts(),
+				rql = %rql,
+				"Transaction conflict retries exhausted"
+			);
+			return None;
+		}
+		let delay = self.backoff_for(attempt, rng);
+		debug!(
+			attempt = attempt + 1,
+			max_attempts = self.attempts_max.attempts(),
+			delay_us = delay.microseconds().unwrap_or(0) as u64,
+			rql = %rql,
+			"Transaction conflict detected, retrying after backoff"
+		);
+		Some(delay)
+	}
+
 	fn run<R>(&self, rng: &Rng, rql: &str, mut f: impl FnMut() -> R, conflicted: impl Fn(&R) -> bool) -> R {
 		let mut last_result = None;
 		for attempt in 0..self.attempts_max.attempts() {
@@ -59,26 +88,10 @@ impl RetryStrategy {
 				return result;
 			}
 			last_result = Some(result);
-			let is_last_attempt = attempt + 1 >= self.attempts_max.attempts();
-			if is_last_attempt {
-				warn!(
-					attempt = attempt + 1,
-					max_attempts = self.attempts_max.attempts(),
-					rql = %rql,
-					"Transaction conflict retries exhausted"
-				);
-			} else {
-				let delay = compute_backoff(&self.backoff, attempt, rng);
-				debug!(
-					attempt = attempt + 1,
-					max_attempts = self.attempts_max.attempts(),
-					delay_us = delay.microseconds().unwrap_or(0) as u64,
-					rql = %rql,
-					"Transaction conflict detected, retrying after backoff"
-				);
-				if !delay.is_zero() {
-					thread::sleep(delay.to_std());
-				}
+			if let Some(delay) = self.after_conflict(attempt, rng, rql)
+				&& !delay.is_zero()
+			{
+				thread::sleep(delay.to_std());
 			}
 		}
 		last_result.unwrap()

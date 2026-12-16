@@ -187,6 +187,7 @@ impl Bridge {
 				block_encodings: BlockEncodings::empty(),
 				ioc,
 				auth_registry: Arc::new(AuthenticationRegistry::new(clock.clone(), rng.clone())),
+				sleeper: runtime.sleeper(),
 				#[cfg(not(reifydb_single_threaded))]
 				remote_registry: None,
 			},

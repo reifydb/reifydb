@@ -24,6 +24,17 @@ thread_local! {
 	static DRAINING: Cell<bool> = const { Cell::new(false) };
 }
 
+pub fn schedule_once<F: FnOnce() + 'static>(delay: Duration, callback: F) {
+	let fire_at = Instant::now() + delay;
+	TIMER_QUEUE.with(|q| {
+		q.borrow_mut().push(TimerEntry {
+			fire_at,
+			callback: Box::new(callback),
+			cancelled: Arc::new(AtomicBool::new(false)),
+		});
+	});
+}
+
 pub fn schedule_once_fn<M: Send + 'static, F: FnOnce() -> M + Send + 'static>(
 	actor_ref: ActorRef<M>,
 	delay: Duration,
