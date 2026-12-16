@@ -17,7 +17,7 @@ use reifydb_core::{
 		},
 		typed::{BoundedKey, layout::KeyLayout},
 	},
-	state::typed::SuffixBytes,
+	state::typed::{SuffixBytes, pad_suffix},
 };
 use rusqlite::{Connection, Transaction};
 
@@ -32,10 +32,7 @@ fn encode<K: Keyspace>(key: &K::GroupedKey) -> EncodedKey {
 }
 
 fn typed_key<K: Keyspace>(group: GroupId, suffix: &[u8], edge: K::Suffix) -> K::GroupedKey {
-	let template = edge.to_suffix_bytes();
-	let mut bytes = suffix.to_vec();
-	bytes.truncate(template.len());
-	bytes.extend_from_slice(&template[bytes.len()..]);
+	let bytes = pad_suffix(suffix, &edge);
 	K::join(
 		group,
 		<K::Suffix as SuffixBytes>::from_suffix_bytes(&bytes)

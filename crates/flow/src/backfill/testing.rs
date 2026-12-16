@@ -69,6 +69,16 @@ impl<S> TestingScan<S> {
 		&mut self.scan
 	}
 
+	pub fn map<T>(self, f: impl FnOnce(S) -> T) -> TestingScan<T> {
+		TestingScan {
+			scan: f(self.scan),
+			hooks: self.hooks,
+			calls: self.calls,
+			opened: self.opened,
+			pulls: self.pulls,
+		}
+	}
+
 	pub fn calls(&self) -> u64 {
 		self.calls
 	}

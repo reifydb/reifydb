@@ -8,6 +8,7 @@ use crate::{
 	operator::{
 		aggregation::accumulator::{
 			AggregateSlot, DigestSlot, SlotSlice, endpoint,
+			keyed::{Extreme, KeyedExtremum},
 			numeric::{accumulate, is_negative, present, widen},
 			parts,
 		},
@@ -17,6 +18,22 @@ use crate::{
 };
 
 impl AggregateSlot {
+	pub(crate) fn keyed(kind: SlotKind) -> Self {
+		match kind {
+			SlotKind::Min => AggregateSlot::KeyedMin(KeyedExtremum::default()),
+			SlotKind::Max | SlotKind::WindowLast => AggregateSlot::KeyedMax(KeyedExtremum::default()),
+			kind => AggregateSlot::empty(kind, None),
+		}
+	}
+
+	pub(crate) fn refuse_keyed(&self, operation: &str) {
+		if matches!(self, AggregateSlot::KeyedMin(_) | AggregateSlot::KeyedMax(_)) {
+			panic!(
+				"{operation} on a keyed min or max slot, which only the plain aggregate holds and never merges"
+			);
+		}
+	}
+
 	pub(crate) fn empty(kind: SlotKind, immutable: Option<Duration>) -> Self {
 		match kind {
 			SlotKind::Count {
@@ -167,6 +184,8 @@ impl AggregateSlot {
 					}
 				}
 			}
+			AggregateSlot::KeyedMin(extremum) => apply_keyed(extremum, Extreme::Min, index, adding, slice),
+			AggregateSlot::KeyedMax(extremum) => apply_keyed(extremum, Extreme::Max, index, adding, slice),
 			AggregateSlot::MinImmutable(s) => {
 				for event in slice.iter() {
 					let (adding, coord, row) = parts(adding, event);
@@ -229,6 +248,20 @@ impl AggregateSlot {
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+fn apply_keyed(extremum: &mut KeyedExtremum, extreme: Extreme, index: usize, adding: bool, slice: SlotSlice<'_>) {
+	for event in slice.iter() {
+		let (adding, _, row) = parts(adding, event);
+		let cell = row.cell(index);
+		if let Some(v) = present(cell.as_deref()) {
+			if adding {
+				extremum.add(extreme, v);
+			} else {
+				extremum.remove(v);
 			}
 		}
 	}

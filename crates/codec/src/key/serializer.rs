@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use ethnum::I256;
 use reifydb_value::{
 	error::{TypeError, ValueError},
 	value::{
@@ -22,15 +21,16 @@ use reifydb_value::{
 };
 
 use super::{
-	ByteSink, CONTAINER_END, encode_bool, encode_bytes, encode_f32, encode_f64, encode_fixed, encode_i8,
-	encode_i16, encode_i32, encode_i64, encode_i128, encode_i256, encode_u8, encode_u16, encode_u32, encode_u64,
-	encode_u128, encode_u128_varint,
+	ByteSink, CONTAINER_END, DECIMAL_EXPONENT_BIAS, DECIMAL_NEGATIVE, DECIMAL_POSITIVE, DECIMAL_TERMINATOR,
+	DECIMAL_ZERO, encode_bool, encode_bytes, encode_f32, encode_f64, encode_fixed, encode_i8, encode_i16,
+	encode_i32, encode_i64, encode_i128, encode_u8, encode_u16, encode_u32, encode_u64, encode_u128,
+	encode_u128_varint,
 };
 use crate::{
 	key::{buf::KeyBuf, encoded::EncodedKey},
 	tag::ValueKind,
 	typeinfo::encode_value_type,
-	unscaled::{NARROW, decimal_unscaled, width},
+	unscaled::decimal_unscaled,
 };
 
 pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
@@ -231,26 +231,35 @@ impl KeySerializer {
 		precision: Precision,
 		scale: Scale,
 	) -> Result<&mut Self, ValueError> {
-		let unscaled = decimal_unscaled(value, precision, scale).ok_or_else(|| {
+		decimal_unscaled(value, precision, scale).ok_or_else(|| {
 			key_error(format!(
 				"decimal {value} does not fit precision {} and scale {}",
 				precision.value(),
 				scale.value()
 			))
 		})?;
-		self.buffer.push(encode_u8(precision.value()));
-		self.buffer.push(encode_u8(scale.value()));
-		Ok(self.extend_unscaled(unscaled, precision))
-	}
-
-	fn extend_unscaled(&mut self, unscaled: I256, precision: Precision) -> &mut Self {
-		if width(precision) == NARROW {
-			let narrow = i128::try_from(unscaled).expect("a value within precision 38 fits i128");
-			self.buffer.extend_from_slice(&encode_i128(narrow));
-		} else {
-			self.buffer.extend_from_slice(&encode_i256(unscaled));
+		let unscaled = value.unscaled();
+		if value.is_zero() {
+			self.buffer.push(!DECIMAL_ZERO);
+			return Ok(self);
 		}
-		self
+		let (sign, flip) = if unscaled.is_negative() {
+			(DECIMAL_NEGATIVE, 0xff)
+		} else {
+			(DECIMAL_POSITIVE, 0x00)
+		};
+		let digits = unscaled.unsigned_abs().to_string();
+		let significant = digits.trim_end_matches('0');
+		let exponent = digits.len() as i16 - i16::from(value.scale());
+		self.buffer.push(!sign);
+		for byte in ((exponent as u16) ^ DECIMAL_EXPONENT_BIAS).to_be_bytes() {
+			self.buffer.push(!(byte ^ flip));
+		}
+		for digit in significant.bytes() {
+			self.buffer.push(!((digit - b'0' + 1) ^ flip));
+		}
+		self.buffer.push(!(DECIMAL_TERMINATOR ^ flip));
+		Ok(self)
 	}
 
 	pub fn extend_value(&mut self, value: &Value) -> &mut Self {

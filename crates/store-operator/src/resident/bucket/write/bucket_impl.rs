@@ -14,9 +14,12 @@ use reifydb_core::{
 			state::{GroupStateKey, OperatorStateKey, group::GroupId},
 			traits::Keyspace,
 		},
-		typed::layout::KeyLayout,
+		typed::{
+			BoundedKey,
+			layout::{KeyColumn, KeyLayout},
+		},
 	},
-	state::typed::SuffixBytes,
+	state::typed::{SuffixBytes, pad_suffix},
 };
 use reifydb_value::byte_size::ByteSize;
 
@@ -149,7 +152,17 @@ fn suffix_bound<K: Keyspace>(bound: &Bound<Vec<u8>>, fill: u8) -> Bound<K::Suffi
 }
 
 fn padded<K: Keyspace>(bytes: &[u8], fill: u8) -> K::Suffix {
-	let mut out = bytes.to_vec();
-	out.resize(columns_width(<K::Suffix as KeyLayout>::COLUMNS), fill);
+	let columns = <K::Suffix as KeyLayout>::COLUMNS;
+	let out = match KeyColumn::is_variable_layout(columns) {
+		true => match fill {
+			0x00 => pad_suffix(bytes, &<K::Suffix as BoundedKey>::low()),
+			_ => pad_suffix(bytes, &<K::Suffix as KeyLayout>::high()),
+		},
+		false => {
+			let mut out = bytes.to_vec();
+			out.resize(columns_width(columns), fill);
+			out
+		}
+	};
 	K::Suffix::from_suffix_bytes(&out).expect("a padded suffix must decode as its own key type")
 }

@@ -102,6 +102,7 @@ where
 			self,
 			plan,
 			FoldBatch {
+				store: &mut *store,
 				buckets,
 				order,
 				resolved: slot_resolved,

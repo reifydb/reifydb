@@ -67,6 +67,7 @@ use reifydb_wal::sync::WalMode;
 use super::*;
 use crate::{
 	commit::{
+		backfill::Piece,
 		committer::{Committer, CommitterActor, CommitterHandle},
 		quiescence::FlowMaterialization,
 		tests::persist,
@@ -3385,6 +3386,14 @@ fn a_batch_handed_during_backfill_waits_and_goes_out_when_the_backfill_commit_la
 	assert!(no_expire_commit(&ticks), "a hand-off during backfill must wait for its end");
 	assert!(harness.state().expired.is_some(), "a hand-off during backfill must stay parked");
 
+	let mut progress = BackfillProgress::new(Vec::new(), 1);
+	progress.inflight = Some(Piece {
+		consumed: Vec::new(),
+		removed: false,
+		cleared: true,
+		last: true,
+	});
+	harness.state_mut().backfill_progress = Some(progress);
 	harness.state_mut().committing = true;
 	harness.send(FlowActorMessage::SliceCommitted {
 		advance_to: CommitVersion(0),

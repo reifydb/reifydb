@@ -53,9 +53,8 @@ fn assert_descending(label: &str, keys: &[Vec<u8>]) {
 
 #[test]
 fn decimal_keys_sort_descending_across_the_sign_at_both_widths() {
-	for (precision, width) in WIDTHS {
-		// Keys hold the unscaled value at the column scale, so order must follow value, never the literal's own
-		// scale.
+	for (precision, _) in WIDTHS {
+		// Order must follow value across signs and scales, otherwise min/max picks the wrong row.
 		let values: Vec<Decimal> = signed_ladder(precision)
 			.into_iter()
 			.map(|v| Decimal::from_parts(v, 2, Precision::MAX).unwrap())
@@ -65,8 +64,15 @@ fn decimal_keys_sort_descending_across_the_sign_at_both_widths() {
 		sorted.sort();
 		let keys: Vec<Vec<u8>> = sorted.iter().map(|v| decimal_key(v, precision, 2)).collect();
 		assert_descending(&format!("decimal({precision}, 2)"), &keys);
-		for key in &keys {
-			assert_eq!(key.len(), 2 + width, "decimal({precision}, 2) key must be fixed width");
+		for (value, key) in sorted.iter().zip(&keys) {
+			for twin in [Some(value.normalize()), value.rescale(value.scale() + 1)].into_iter().flatten() {
+				assert_eq!(
+					&decimal_key(&twin, precision, 2),
+					key,
+					"decimal({precision}, 2): {value} and {twin} at scale {} must share one key",
+					twin.scale()
+				);
+			}
 		}
 	}
 }
@@ -79,23 +85,8 @@ fn a_value_wider_than_the_key_precision_is_refused() {
 }
 
 #[test]
-fn the_i256_key_layout_is_pinned() {
-	// Stored keys outlive the code, so the flipped sign bit, big-endian order and inversion must never drift.
-	let mut zero = [0xffu8; 32];
-	zero[0] = 0x7f;
-	assert_eq!(reifydb_codec::key::encode_i256(I256::ZERO), zero);
-	let mut minus_one = [0x00u8; 32];
-	minus_one[0] = 0x80;
-	assert_eq!(reifydb_codec::key::encode_i256(I256::MINUS_ONE), minus_one);
-	assert_eq!(reifydb_codec::key::encode_i256(I256::MAX), [0x00u8; 32]);
-	assert_eq!(reifydb_codec::key::encode_i256(I256::MIN), [0xffu8; 32]);
-}
-
-#[test]
-fn a_narrow_int_key_is_the_precision_byte_then_the_i128_encoding() {
-	// Precision 38 must reuse the int128 key bytes, so the header is the only difference from an Int128 key.
+fn a_decimal_key_is_the_sign_exponent_and_digit_bytes_complemented() {
+	// Stored keys outlive the code, so the sign byte, biased exponent, digit bytes and terminator must never drift.
 	let key = decimal_key(&Decimal::parse("1.5").unwrap(), 76, 1);
-	let mut expected = vec![!76u8, !1u8];
-	expected.extend_from_slice(&reifydb_codec::key::encode_i256(I256::new(15)));
-	assert_eq!(key, expected);
+	assert_eq!(key, vec![!0x03u8, !0x80u8, !0x01u8, !0x02u8, !0x06u8, !0x00u8]);
 }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
+	error::diagnostic::flow::aggregate::flow_extremum_input_rejected,
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
 };
@@ -32,6 +33,16 @@ use crate::{
 	},
 	window::{coord::ByDateTime, engine::tumbling::TumblingEngine},
 };
+
+fn keyable_extremum(input: &ValueType) -> bool {
+	!matches!(
+		input,
+		ValueType::Any
+			| ValueType::Digest { .. }
+			| ValueType::List(_) | ValueType::Tuple(_)
+			| ValueType::Record(_)
+	)
+}
 
 impl Aggregation {
 	#[allow(clippy::too_many_arguments)]
@@ -116,6 +127,23 @@ impl Aggregation {
 				.collect::<Result<_, ValueError>>()?,
 			None => Vec::new(),
 		};
+		if let Some(kinds) = &slot_kinds {
+			for (kind, input) in kinds.iter().zip(&slot_types) {
+				let function = match kind {
+					SlotKind::Min => "min",
+					SlotKind::Max => "max",
+					_ => continue,
+				};
+				if let Some(input) = input
+					&& !keyable_extremum(input)
+				{
+					return Err(ValueError(Box::new(flow_extremum_input_rejected(
+						function,
+						input.clone(),
+					))));
+				}
+			}
+		}
 		let output_types = match (&slot_kinds, slot_types.iter().cloned().collect::<Option<Vec<_>>>()) {
 			(Some(_), Some(types)) => {
 				let slot_layout =

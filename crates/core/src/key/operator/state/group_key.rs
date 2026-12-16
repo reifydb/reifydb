@@ -23,7 +23,7 @@ use crate::{
 		},
 		typed::{BoundedKey, layout::KeyLayout},
 	},
-	state::typed::SuffixBytes,
+	state::typed::pad_suffix,
 };
 impl GroupStateKey {
 	pub fn new(group: GroupId, keyspace: KeyspaceId, suffix: impl AsRef<[u8]>) -> Self {
@@ -187,14 +187,10 @@ fn suffix_at_edge(keyspace: KeyspaceId, suffix: &[u8], edge: SuffixEdge) -> Vec<
 		type Output = Vec<u8>;
 
 		fn visit<K: Keyspace>(self) -> Self::Output {
-			let template = match self.edge {
-				SuffixEdge::Low => <K::Suffix as BoundedKey>::low().to_suffix_bytes(),
-				SuffixEdge::High => <K::Suffix as KeyLayout>::high().to_suffix_bytes(),
-			};
-			let mut bytes = self.suffix.to_vec();
-			bytes.truncate(template.len());
-			bytes.extend_from_slice(&template[bytes.len()..]);
-			bytes
+			match self.edge {
+				SuffixEdge::Low => pad_suffix(self.suffix, &<K::Suffix as BoundedKey>::low()),
+				SuffixEdge::High => pad_suffix(self.suffix, &<K::Suffix as KeyLayout>::high()),
+			}
 		}
 	}
 

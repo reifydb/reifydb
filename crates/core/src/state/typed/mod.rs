@@ -16,7 +16,7 @@ use crate::{
 		typed::{
 			Key,
 			direction::Direction,
-			layout::{KeyColumnType, KeyLayout, KeyValue},
+			layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue},
 		},
 	},
 	state::{batch::StateBatch, timer::StateStore},
@@ -34,8 +34,8 @@ impl<T: KeyLayout> SuffixBytes for T {
 	fn to_suffix_bytes(&self) -> Vec<u8> {
 		let values = self.key_values();
 		let mut out = Vec::with_capacity(columns_width(T::COLUMNS));
-		for (value, column) in values.iter().zip(T::COLUMNS) {
-			push_key_value(&mut out, *value, column.direction);
+		for (value, column) in values.into_iter().zip(T::COLUMNS) {
+			push_key_value(&mut out, value, column.direction);
 		}
 		out
 	}
@@ -44,7 +44,10 @@ impl<T: KeyLayout> SuffixBytes for T {
 		let mut values = Vec::with_capacity(T::COLUMNS.len());
 		let mut rest = bytes;
 		for column in T::COLUMNS {
-			let width = column.ty.width();
+			let width = match column.ty.is_variable() {
+				true => rest.len(),
+				false => column.ty.width(),
+			};
 			if rest.len() < width {
 				return None;
 			}
@@ -59,6 +62,17 @@ impl<T: KeyLayout> SuffixBytes for T {
 	}
 }
 
+pub fn pad_suffix<S: KeyLayout>(suffix: &[u8], edge: &S) -> Vec<u8> {
+	if KeyColumn::is_variable_layout(S::COLUMNS) && suffix.len() > columns_width(S::COLUMNS) {
+		return suffix.to_vec();
+	}
+	let template = edge.to_suffix_bytes();
+	let mut bytes = suffix.to_vec();
+	bytes.truncate(template.len());
+	bytes.extend_from_slice(&template[bytes.len()..]);
+	bytes
+}
+
 fn push_key_value(out: &mut Vec<u8>, value: KeyValue, direction: Direction) {
 	let start = out.len();
 	match value {
@@ -66,6 +80,7 @@ fn push_key_value(out: &mut Vec<u8>, value: KeyValue, direction: Direction) {
 		KeyValue::U64(v) => out.extend_from_slice(&v.to_be_bytes()),
 		KeyValue::Blob16(v) => out.extend_from_slice(&v),
 		KeyValue::Blob24(v) => out.extend_from_slice(&v),
+		KeyValue::Bytes(v) => out.extend_from_slice(&v),
 	}
 	if direction == Direction::Desc {
 		for byte in &mut out[start..] {
@@ -115,6 +130,7 @@ fn key_value_from_bytes(ty: KeyColumnType, direction: Direction, bytes: &[u8]) -
 			}
 			Some(KeyValue::Blob24(out))
 		}
+		KeyColumnType::Bytes => Some(KeyValue::Bytes((0..bytes.len()).map(at).collect())),
 	}
 }
 

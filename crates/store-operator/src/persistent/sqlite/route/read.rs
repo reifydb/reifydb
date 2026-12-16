@@ -7,7 +7,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::{KeyspaceVisitor, dispatch, suffix_width_of},
+		keyspace::{KeyspaceVisitor, dispatch, suffix_fits, suffix_width_of},
 		state::{KeyspaceId, group::GroupId},
 		traits::{Keyspace, group_scoped},
 	},
@@ -136,7 +136,7 @@ fn read_many<R: BatchRead>(
 		.map(|(index, key)| {
 			let (group, keyspace, suffix) = parts(key);
 			if let Some(expected) = suffix_width_of(keyspace)
-				&& expected != suffix.len()
+				&& suffix_fits(keyspace, suffix.len()) == Some(false)
 			{
 				return Err(StoreOperatorError::SuffixWidth {
 					operator,

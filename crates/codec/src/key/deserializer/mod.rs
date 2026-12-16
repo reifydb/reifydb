@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod decimal;
+mod value;
+
 use reifydb_value::{
 	error::{TypeError, ValueError},
-	value::{datetime::DateTime, identity::IdentityId, uuid::Uuid7},
+	value::{Value, datetime::DateTime, identity::IdentityId, uuid::Uuid7, value_type::ValueType},
 };
 use uuid::Uuid;
 
-use super::{decode_fixed, decode_i64, decode_u8, decode_u16, decode_u32, decode_u64, decode_u128, decode_u128_varint};
+use super::{
+	CONTAINER_END, decode_fixed, decode_i64, decode_u8, decode_u16, decode_u32, decode_u64, decode_u128,
+	decode_u128_varint,
+};
+use crate::{
+	key::{serializer::keycode_type_descending, sort::SortOrder},
+	reader::Reader,
+	tag::TypeTag,
+	typeinfo::{decode_type_children, decode_value_type},
+};
 
 pub struct KeyDeserializer<'a> {
 	buffer: &'a [u8],
@@ -171,4 +183,105 @@ impl<'a> KeyDeserializer<'a> {
 	pub fn read_raw(&mut self, count: usize) -> Result<&'a [u8], ValueError> {
 		self.read_exact(count)
 	}
+
+	pub(crate) fn read_i8(&mut self) -> Result<i8, ValueError> {
+		Ok((!self.read_exact(1)?[0] ^ 0x80) as i8)
+	}
+
+	pub(crate) fn read_i16(&mut self) -> Result<i16, ValueError> {
+		Ok((!u16::from_be_bytes(self.read_exact(2)?.try_into()?) ^ 0x8000) as i16)
+	}
+
+	pub(crate) fn read_i32(&mut self) -> Result<i32, ValueError> {
+		Ok((!u32::from_be_bytes(self.read_exact(4)?.try_into()?) ^ 0x8000_0000) as i32)
+	}
+
+	pub(crate) fn read_i128(&mut self) -> Result<i128, ValueError> {
+		Ok((!u128::from_be_bytes(self.read_exact(16)?.try_into()?) ^ (1u128 << 127)) as i128)
+	}
+
+	pub(crate) fn read_f32(&mut self) -> Result<f32, ValueError> {
+		let encoded = u32::from_be_bytes(self.read_exact(4)?.try_into()?);
+		let bits = if encoded & 0x8000_0000 != 0 {
+			encoded
+		} else {
+			!encoded ^ 0x8000_0000
+		};
+		Ok(f32::from_bits(bits))
+	}
+
+	pub(crate) fn read_f64(&mut self) -> Result<f64, ValueError> {
+		let encoded = u64::from_be_bytes(self.read_exact(8)?.try_into()?);
+		let bits = if encoded & 0x8000_0000_0000_0000 != 0 {
+			encoded
+		} else {
+			!encoded ^ 0x8000_0000_0000_0000
+		};
+		Ok(f64::from_bits(bits))
+	}
+
+	pub(crate) fn read_uuid(&mut self, kind: &str, versions: [usize; 2]) -> Result<Uuid, ValueError> {
+		let bytes = self.read_bytes()?;
+		let uuid = Uuid::from_slice(&bytes)
+			.map_err(|e| key_error(format!("invalid {kind} at offset {}: {e}", self.offset)))?;
+		if !versions.contains(&uuid.get_version_num()) {
+			return Err(key_error(format!(
+				"invalid {kind} version {} at offset {}",
+				uuid.get_version_num(),
+				self.offset
+			)));
+		}
+		Ok(uuid)
+	}
+
+	pub(crate) fn read_type_children(&mut self, tag: TypeTag) -> Result<ValueType, ValueError> {
+		let mut reader = Reader::new(self.remaining_bytes());
+		let ty = decode_type_children(tag, &mut reader)
+			.map_err(|e| key_error(format!("invalid type in key at offset {}: {e}", self.offset)))?;
+		self.offset += reader.offset();
+		Ok(ty)
+	}
+
+	pub(crate) fn read_type(&mut self) -> Result<ValueType, ValueError> {
+		let mut reader = Reader::new(self.remaining_bytes());
+		let ty = decode_value_type(&mut reader)
+			.map_err(|e| key_error(format!("invalid type in key at offset {}: {e}", self.offset)))?;
+		self.offset += reader.offset();
+		Ok(ty)
+	}
+
+	pub(crate) fn read_container_end(&mut self) -> Result<(), ValueError> {
+		let byte = self.read_exact(1)?[0];
+		if byte != CONTAINER_END {
+			return Err(key_error(format!(
+				"expected container end at offset {}, found 0x{byte:02x}",
+				self.offset - 1
+			)));
+		}
+		Ok(())
+	}
+}
+
+pub fn read_value_with_direction(
+	bytes: &[u8],
+	key_type: &ValueType,
+	direction: SortOrder,
+) -> Result<Value, ValueError> {
+	let raw: Vec<u8> = if matches!(direction, SortOrder::Asc) == keycode_type_descending(key_type) {
+		bytes.iter().map(|byte| !byte).collect()
+	} else {
+		bytes.to_vec()
+	};
+	let mut deserializer = KeyDeserializer::from_bytes(&raw);
+	let value = deserializer.read_value(key_type, false)?;
+	if !deserializer.is_empty() {
+		return Err(key_error(format!("{} trailing bytes after key value", deserializer.remaining())));
+	}
+	Ok(value)
+}
+
+fn key_error(message: String) -> ValueError {
+	ValueError::from(TypeError::SerdeKeycode {
+		message,
+	})
 }

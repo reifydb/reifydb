@@ -689,7 +689,7 @@ fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_pl
 	assert_eq!(cells[0].len(), 3, "one section per member");
 	assert_eq!(
 		calls,
-		BTreeMap::from([("state_get", 4), ("state_last", 6), ("state_set", 5)]),
+		BTreeMap::from([("state_get", 4), ("state_last", 2), ("state_set", 5)]),
 		"a rollover batch must add no read of a plain slot row and write the cell once"
 	);
 }

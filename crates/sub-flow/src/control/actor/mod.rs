@@ -43,7 +43,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	builder::CustomOperators,
 	commit::{
-		backfill::Snapshot,
+		backfill::{BackfillProgress, Snapshot},
 		committer::CommitterMessage,
 		merge::{HeldReads, ReadCache, ReadStream, StreamRead, UpstreamReads},
 		slice::{HoldCache, SliceComputer, SliceConfig},
@@ -195,6 +195,7 @@ pub struct FlowActorState {
 	loading_from: CommitVersion,
 	backfilling: bool,
 	snapshot: Option<Snapshot>,
+	backfill_progress: Option<BackfillProgress>,
 	lookup_lease: Option<VersionLeaseGuard>,
 	hold_cache: Option<HoldCache>,
 	backlog: bool,

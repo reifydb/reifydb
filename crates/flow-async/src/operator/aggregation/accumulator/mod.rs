@@ -13,7 +13,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{
-		aggregation::core::SlotRow,
+		aggregation::{accumulator::keyed::KeyedExtremum, core::SlotRow},
 		state::immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
 	},
 	window::{
@@ -26,6 +26,7 @@ use crate::{
 	},
 };
 
+pub(crate) mod keyed;
 mod merge;
 pub(crate) mod numeric;
 mod slot;
@@ -81,6 +82,8 @@ pub enum AggregateSlot {
 	},
 	Min(Multiset<Value>),
 	Max(Multiset<Value>),
+	KeyedMin(KeyedExtremum),
+	KeyedMax(KeyedExtremum),
 	MinImmutable(ImmutableMin<WindowSlotKey, Value>),
 	MaxImmutable(ImmutableMax<WindowSlotKey, Value>),
 	First(ImmutableEndpoint<WindowSlotKey, Value>),
@@ -268,6 +271,7 @@ impl WindowAccumulator for RowAccumulator {
 
 impl AggregateSlot {
 	fn tail_fits(&self, donor: &Self, start: ByDateTime) -> Option<bool> {
+		self.refuse_keyed("tail share");
 		match (self, donor) {
 			(AggregateSlot::MinImmutable(mine), AggregateSlot::MinImmutable(donor)) => {
 				Some(mine.tail_fits(donor, start))
@@ -289,6 +293,7 @@ impl AggregateSlot {
 	}
 
 	fn clear_tail(&mut self) {
+		self.refuse_keyed("tail clear");
 		match self {
 			AggregateSlot::MinImmutable(mine) => mine.clear_tail(),
 			AggregateSlot::MaxImmutable(mine) => mine.clear_tail(),
@@ -298,6 +303,7 @@ impl AggregateSlot {
 	}
 
 	fn borrow_tail(&mut self, donor: &Self, start: ByDateTime) {
+		self.refuse_keyed("tail borrow");
 		match (self, donor) {
 			(AggregateSlot::MinImmutable(mine), AggregateSlot::MinImmutable(donor)) => {
 				mine.borrow_tail(donor, start)

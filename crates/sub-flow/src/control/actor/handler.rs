@@ -82,6 +82,7 @@ impl Actor for FlowActor {
 			loading_from: self.initial_cursor,
 			backfilling: self.backfill,
 			snapshot: None,
+			backfill_progress: None,
 			lookup_lease,
 			hold_cache: None,
 			backlog: false,

@@ -10,7 +10,7 @@ use reifydb_core::{
 	common::{JoinType, TimeDomain},
 	flow::operator::LookupObject,
 	interface::catalog::{flow::FlowEdge, id::object::TableId},
-	key::any::TaggedKey,
+	key::{any::TaggedKey, ringbuffer::RingBufferMetadataKey},
 	operator_with::LookupWith,
 };
 use reifydb_flow_async::{
@@ -78,7 +78,8 @@ fn backfill_and_commit(te: &TestEngine) -> (CommitVersion, FlowMaterialization) 
 		cuts: HashMap::new(),
 	};
 	let reads = backfill_reads(&flow, &flow_engine, &snapshot, &FlowUpstreams::default());
-	let (slice, _) = compute_unit_backfill(&engine, &mut flow_engine, &flow, &[], &snapshot, &reads)
+	let mut progress = BackfillProgress::new(reads, u64::MAX);
+	let (slice, _) = compute_backfill_piece(&engine, &mut flow_engine, &flow, &[], &snapshot, &mut progress)
 		.expect("compute backfill");
 	drop(snapshot);
 
@@ -160,7 +161,8 @@ fn a_backfill_reset_removes_every_ring_metadata_row_of_the_view() {
 		),
 		lookup: None,
 	});
-	clear_views(&engine, &mut txn, &flow, &lease, query_batch_size(&engine).expect("batch size")).expect("clear");
+	clear_views(&engine, &mut txn, &flow, &lease, query_batch_size(&engine).expect("batch size"), u64::MAX)
+		.expect("clear");
 	for metadata_key in &metadata_keys {
 		assert!(
 			matches!(txn.pending().write_at(&metadata_key.encode()), Some(PendingWrite::Remove { .. })),

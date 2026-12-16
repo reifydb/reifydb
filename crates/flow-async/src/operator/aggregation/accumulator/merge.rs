@@ -13,6 +13,8 @@ use crate::{
 
 impl AggregateSlot {
 	pub(crate) fn merge(&mut self, other: &AggregateSlot) {
+		self.refuse_keyed("merge");
+		other.refuse_keyed("merge");
 		match (self, other) {
 			(
 				AggregateSlot::Count {
@@ -100,6 +102,8 @@ impl AggregateSlot {
 	}
 
 	pub(crate) fn unmerge(&mut self, other: &AggregateSlot) {
+		self.refuse_keyed("unmerge");
+		other.refuse_keyed("unmerge");
 		match (self, other) {
 			(
 				AggregateSlot::Count {
@@ -226,6 +230,7 @@ impl AggregateSlot {
 			),
 			AggregateSlot::Min(set) => set.min().cloned().unwrap_or_else(Value::none),
 			AggregateSlot::Max(set) => set.max().cloned().unwrap_or_else(Value::none),
+			AggregateSlot::KeyedMin(extremum) | AggregateSlot::KeyedMax(extremum) => extremum.finalize(),
 			AggregateSlot::MinImmutable(s) => s.min().unwrap_or_else(Value::none),
 			AggregateSlot::MaxImmutable(s) => s.max().unwrap_or_else(Value::none),
 			AggregateSlot::First(e) => e.open().cloned().unwrap_or_else(Value::none),

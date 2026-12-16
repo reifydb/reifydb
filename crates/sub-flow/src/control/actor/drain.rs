@@ -21,7 +21,10 @@ use tracing::{instrument, warn};
 
 use crate::{
 	commit::{
-		backfill::{Snapshot, UpstreamCut, backfill_reads, compute_unit_backfill, upstream_write_after},
+		backfill::{
+			BackfillProgress, Snapshot, UpstreamCut, backfill_reads, compute_backfill_piece, piece_budget,
+			upstream_write_after,
+		},
 		committer::FlowSlice,
 		merge::{ReadStream, StepScope, StreamRead, UpstreamRead, UpstreamReads, merge},
 	},
@@ -143,42 +146,56 @@ impl FlowActor {
 				}
 			}
 		};
-		if !self.resolve_cuts(state, ctx, safe, &upstreams, &mut snapshot) {
-			state.snapshot = Some(snapshot);
-			return;
-		}
+		if state.backfill_progress.is_none() {
+			if !self.resolve_cuts(state, ctx, safe, &upstreams, &mut snapshot) {
+				state.snapshot = Some(snapshot);
+				return;
+			}
 
-		state.flow_engine.remove_flow(self.flow_id);
-		let mut flow_engine = self.build_flow_engine();
-		if let Err(e) = self.register_flow(&mut flow_engine) {
-			self.retry_or_poison(
-				state,
-				ctx,
-				Strike::Step,
-				format!("flow engine reset before backfill failed: {e}"),
-			);
-			return;
+			state.flow_engine.remove_flow(self.flow_id);
+			for (member, _) in &self.members {
+				state.flow_engine.remove_flow(member.id);
+			}
+			let mut flow_engine = self.build_flow_engine();
+			if let Err(e) = self.register_flow(&mut flow_engine) {
+				self.retry_or_poison(
+					state,
+					ctx,
+					Strike::Step,
+					format!("flow engine reset before backfill failed: {e}"),
+				);
+				return;
+			}
+			state.flow_engine = flow_engine;
+			state.hold_cache = None;
+			let reads = backfill_reads(&self.flow, &state.flow_engine, &snapshot, &upstreams);
+			state.backfill_progress = Some(BackfillProgress::new(reads, piece_budget(&self.engine)));
 		}
-		state.flow_engine = flow_engine;
-		state.hold_cache = None;
-		let reads = backfill_reads(&self.flow, &state.flow_engine, &snapshot, &upstreams);
+		let Some(progress) = state.backfill_progress.as_mut() else {
+			panic!("flow {} is backfilling without its backfill progress", self.flow_id.0);
+		};
 
+		let flow_engine = &mut state.flow_engine;
 		let computed = catch_unwind(AssertUnwindSafe(|| {
-			compute_unit_backfill(
+			compute_backfill_piece(
 				&self.engine,
-				&mut state.flow_engine,
+				flow_engine,
 				&self.flow,
 				&self.members,
 				&snapshot,
-				&reads,
+				progress,
 			)
 		}))
 		.unwrap_or_else(|payload| Err(ValueError(Box::new(flow_step_panicked(describe_payload(&payload))))));
 		let (version, lsn) = (snapshot.version, snapshot.lsn);
-		drop(snapshot);
 		match computed {
-			Ok((slice, holds)) => self.dispatch_commit(state, ctx, slice, version, lsn, true, holds),
+			Ok((slice, holds)) => {
+				state.snapshot = Some(snapshot);
+				self.dispatch_commit(state, ctx, slice, version, lsn, true, holds);
+			}
 			Err(e) => {
+				state.backfill_progress = None;
+				drop(snapshot);
 				self.retry_or_poison(state, ctx, Strike::Step, format!("flow backfill failed: {e}"));
 			}
 		}

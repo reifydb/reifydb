@@ -9,8 +9,6 @@
 // The original Apache License can be found at:
 //   http://www.apache.org/licenses/LICENSE-2.0
 
-use ethnum::I256;
-
 pub mod buf;
 pub mod deserializer;
 pub mod encoded;
@@ -26,6 +24,12 @@ use reifydb_value::error::{TypeError, ValueError};
 use crate::key::buf::KeyBuf;
 
 pub const CONTAINER_END: u8 = 0xff;
+
+pub(crate) const DECIMAL_NEGATIVE: u8 = 0x01;
+pub(crate) const DECIMAL_ZERO: u8 = 0x02;
+pub(crate) const DECIMAL_POSITIVE: u8 = 0x03;
+pub(crate) const DECIMAL_TERMINATOR: u8 = 0x00;
+pub(crate) const DECIMAL_EXPONENT_BIAS: u16 = 0x8000;
 
 pub trait ByteSink {
 	fn push(&mut self, byte: u8);
@@ -98,12 +102,6 @@ pub fn decode_i64(bytes: [u8; 8]) -> i64 {
 
 pub fn encode_i128(value: i128) -> [u8; 16] {
 	(!(value as u128 ^ 0x80000000000000000000000000000000)).to_be_bytes()
-}
-
-pub fn encode_i256(value: I256) -> [u8; 32] {
-	let mut bytes = value.to_be_bytes();
-	bytes[0] ^= 0x80;
-	bytes.map(|byte| !byte)
 }
 
 pub fn encode_u8(value: u8) -> u8 {

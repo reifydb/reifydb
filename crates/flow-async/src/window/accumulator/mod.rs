@@ -223,6 +223,10 @@ impl<A> CountedAccumulator<A> {
 		&self.acc
 	}
 
+	pub fn inner_mut(&mut self) -> &mut A {
+		&mut self.acc
+	}
+
 	pub fn live(&self) -> u64 {
 		self.live
 	}

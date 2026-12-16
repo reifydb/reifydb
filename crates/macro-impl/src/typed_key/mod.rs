@@ -212,6 +212,7 @@ fn column_type(inner: &[TokenTree]) -> Option<&'static str> {
 		"u64" | "i64" | "RowNumber" | "DateTime" | "RowShapeFingerprint" | "ContentVersion" => Some("U64"),
 		"Hash128" | "Partition" => Some("Blob16"),
 		"GroupId" => Some("Blob24"),
+		"KeyBytes" => Some("Bytes"),
 		_ => None,
 	}
 }
@@ -271,7 +272,7 @@ fn expand(name: &str, fields: &[KeyField]) -> TokenStream {
 
 	let mut reads = String::new();
 	for (at, field) in fields.iter().enumerate() {
-		reads.push_str(&format!("\n\t\t\t{}: KeyField::from_key_value(values[{at}])?,", field.name));
+		reads.push_str(&format!("\n\t\t\t{}: KeyField::from_key_value(values[{at}].clone())?,", field.name));
 	}
 
 	let mut bounds = String::new();
@@ -323,7 +324,7 @@ fn expand(name: &str, fields: &[KeyField]) -> TokenStream {
 	out.push_str(&format!("#[automatically_derived]\nimpl KeyLayout for {name} {{\n"));
 	out.push_str(&format!("\tconst COLUMNS: &'static [KeyColumn] = &[{columns}\n\t];\n\n"));
 	out.push_str("\tfn key_values(&self) -> KeyValues {\n");
-	out.push_str(&format!("\t\tKeyValues::from_slice(&[{values}\n\t\t])\n\t}}\n\n"));
+	out.push_str(&format!("\t\tKeyValues::from_iter([{values}\n\t\t])\n\t}}\n\n"));
 	out.push_str("\tfn from_key_values(values: &[KeyValue]) -> Option<Self> {\n");
 	out.push_str(&format!("\t\tif values.len() != {} {{\n\t\t\treturn None;\n\t\t}}\n", fields.len()));
 	out.push_str(&format!("\t\tSome(Self {{{reads}\n\t\t}})\n\t}}\n\n"));
@@ -333,6 +334,7 @@ fn expand(name: &str, fields: &[KeyField]) -> TokenStream {
 	out.push_str(&format!("#[automatically_derived]\nimpl DenseKey for {name} {{\n"));
 	out.push_str("\tfn successor(&self) -> Option<Self> {\n");
 	out.push_str(&format!("{successor}\n\t}}\n}}"));
+	out.push_str(&format!("\n\nconst _: () = KeyColumn::assert_layout(<{name} as KeyLayout>::COLUMNS);"));
 	out.push_str(&sealed);
 
 	out.parse().expect("derived KeyLayout impl must be valid Rust")

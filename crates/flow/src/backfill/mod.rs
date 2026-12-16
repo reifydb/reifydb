@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, BTreeSet},
+	collections::{BTreeMap, BTreeSet, VecDeque},
 	num::NonZeroU64,
 };
 
@@ -64,23 +64,56 @@ pub fn backfill_partitioned<S: Scan>(
 	batch_size: NonZeroU64,
 	mut consume: impl FnMut(&mut S, Change, &RowLayout) -> Result<(), ValueError>,
 ) -> Result<(), ValueError> {
-	let version = ChangeVersion::from(scan.version());
-	for (&source, partitions) in sources {
-		if matches!(partitions, ScanPartitions::Nothing)
-			|| matches!(partitions, ScanPartitions::Many(listed) if listed.is_empty())
-		{
-			continue;
-		}
-		scan.open_partition(source, partitions.clone(), batch_size)?;
-		while let Some((layout, rows)) = scan.next()? {
-			if rows.is_empty() {
-				continue;
-			}
-			let change = snapshot_change(source, version, &layout, rows)?;
-			consume(scan, change, &layout)?;
-		}
+	let mut sources = ScanSources::new(sources.iter().map(|(source, partitions)| (*source, partitions.clone())));
+	while let Some((change, layout)) = sources.next_change(scan, batch_size)? {
+		consume(scan, change, &layout)?;
 	}
 	Ok(())
+}
+
+pub struct ScanSources {
+	pending: VecDeque<(ObjectId, ScanPartitions)>,
+	current: Option<ObjectId>,
+}
+
+impl ScanSources {
+	pub fn new(sources: impl IntoIterator<Item = (ObjectId, ScanPartitions)>) -> Self {
+		Self {
+			pending: sources.into_iter().collect(),
+			current: None,
+		}
+	}
+
+	pub fn next_change<S: Scan>(
+		&mut self,
+		scan: &mut S,
+		batch_size: NonZeroU64,
+	) -> Result<Option<(Change, RowLayout)>, ValueError> {
+		let version = ChangeVersion::from(scan.version());
+		loop {
+			let Some(source) = self.current else {
+				let Some((source, partitions)) = self.pending.pop_front() else {
+					return Ok(None);
+				};
+				if matches!(partitions, ScanPartitions::Nothing)
+					|| matches!(&partitions, ScanPartitions::Many(listed) if listed.is_empty())
+				{
+					continue;
+				}
+				scan.open_partition(source, partitions, batch_size)?;
+				self.current = Some(source);
+				continue;
+			};
+			match scan.next()? {
+				None => self.current = None,
+				Some((_, rows)) if rows.is_empty() => {}
+				Some((layout, rows)) => {
+					let change = snapshot_change(source, version, &layout, rows)?;
+					return Ok(Some((change, layout)));
+				}
+			}
+		}
+	}
 }
 
 fn snapshot_change(

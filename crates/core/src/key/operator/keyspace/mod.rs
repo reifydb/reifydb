@@ -3,6 +3,7 @@
 
 pub mod distinct;
 pub mod due;
+pub mod extremum;
 pub mod join;
 pub mod lookup;
 pub mod ringbuffer;
@@ -23,6 +24,7 @@ use crate::{
 					CustomManagedDue, CustomManagedLatest, ForgetPassQueue, RollingAgeOut,
 					TumblingSeal,
 				},
+				extremum::Extremum,
 				join::{
 					JoinForgetDue, JoinLeft, JoinPin, JoinPublished, JoinRight, JoinRowForget,
 					JoinRowForgetState, JoinRowForgetSuffix, JoinRowMapping, JoinSchema,
@@ -123,6 +125,25 @@ macro_rules! catalogue {
 			bits
 		};
 
+		const _: () = {
+			$(
+				KeyColumn::assert_layout(<<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS);
+				KeyColumn::assert_layout(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS);
+			)*
+		};
+
+		pub fn suffix_fits(id: KeyspaceId, len: usize) -> Option<bool> {
+			$(if id == <$keyspace as Keyspace>::ID {
+				let columns = <<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS;
+				let width = columns_width(columns);
+				return Some(match KeyColumn::is_variable_layout(columns) {
+					true => len >= width,
+					false => len == width,
+				});
+			})*
+			None
+		}
+
 		pub fn suffix_width_of(id: KeyspaceId) -> Option<usize> {
 			$(if id == <$keyspace as Keyspace>::ID {
 				return Some(columns_width(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS));
@@ -175,6 +196,7 @@ catalogue!(
 	ForgetPassQueue,
 	DistinctEntry,
 	DistinctLayout,
+	Extremum,
 	SourceWatermark,
 	SealLedger,
 	NodeCounter,
@@ -203,6 +225,7 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		KeyspaceId::SESSION_MEMBER => session_member_sibling(group, suffix),
 
 		KeyspaceId::ACCUMULATOR
+		| KeyspaceId::EXTREMUM
 		| KeyspaceId::ROLLING_PANE
 		| KeyspaceId::SESSION
 		| KeyspaceId::ROLLING_META

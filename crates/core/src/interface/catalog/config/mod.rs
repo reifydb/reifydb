@@ -84,6 +84,7 @@ pub enum ConfigKey {
 	CommitQueueBytes,
 	FlowPullBatchBytes,
 	FlowLoadBatchBytes,
+	FlowBackfillPieceBytes,
 	EphemeralSubscriptionLoadBatchBytes,
 	EphemeralSubscriptionWaitTimeout,
 	FlowJoinProbeBlockSize,
@@ -150,6 +151,7 @@ impl fmt::Display for ConfigKey {
 			ConfigKey::CommitQueueBytes => write!(f, "COMMIT_QUEUE_BYTES"),
 			ConfigKey::FlowPullBatchBytes => write!(f, "FLOW_PULL_BATCH_BYTES"),
 			ConfigKey::FlowLoadBatchBytes => write!(f, "FLOW_LOAD_BATCH_BYTES"),
+			ConfigKey::FlowBackfillPieceBytes => write!(f, "FLOW_BACKFILL_PIECE_BYTES"),
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
 				write!(f, "EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES")
 			}
@@ -224,6 +226,7 @@ impl FromStr for ConfigKey {
 			"COMMIT_QUEUE_BYTES" => Ok(ConfigKey::CommitQueueBytes),
 			"FLOW_PULL_BATCH_BYTES" => Ok(ConfigKey::FlowPullBatchBytes),
 			"FLOW_LOAD_BATCH_BYTES" => Ok(ConfigKey::FlowLoadBatchBytes),
+			"FLOW_BACKFILL_PIECE_BYTES" => Ok(ConfigKey::FlowBackfillPieceBytes),
 			"EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES" => Ok(ConfigKey::EphemeralSubscriptionLoadBatchBytes),
 			"EPHEMERAL_SUBSCRIPTION_WAIT_TIMEOUT" => Ok(ConfigKey::EphemeralSubscriptionWaitTimeout),
 			"FLOW_JOIN_PROBE_BLOCK_SIZE" => Ok(ConfigKey::FlowJoinProbeBlockSize),

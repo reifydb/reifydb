@@ -12,7 +12,9 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	internal_err,
+	key::operator::state::group::GroupId,
 	metrics::heap::OperatorSample,
+	state::timer::StateStore,
 };
 use reifydb_flow::{
 	aggregate::{AggregateContext, SlotKind},
@@ -196,12 +198,14 @@ fn finish_aggregate_engine(
 			WindowEngineConfig::builder().build(),
 		)));
 	}
-	let results = engines[0].apply(
+	let types = core.slot_types().to_vec();
+	let results = engines[0].apply_settled(
 		host,
 		buckets,
 		&arrival,
 		|hash, window_start| (group_of(groups, *hash, window_start.to_order()), store::empty_key()),
-		|| RowAccumulator::new(kinds, None),
+		|| RowAccumulator::keyed(kinds),
+		|store: &mut dyn StateStore, group: GroupId, acc: &mut RowAccumulator| acc.settle(store, group, &types),
 	)?;
 	*core.tumbling_engines() = engines;
 

@@ -59,6 +59,10 @@ impl ConfigKey {
 				Value::Uint64(0) => Err("FLOW_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
+			ConfigKey::FlowBackfillPieceBytes => match value {
+				Value::Uint64(0) => Err("FLOW_BACKFILL_PIECE_BYTES must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => match value {
 				Value::Uint64(0) => Err("EPHEMERAL_SUBSCRIPTION_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),

@@ -170,6 +170,11 @@ impl ConfigKey {
 				"Byte budget of one catch-up loader read from the commit log on behalf of flows that are \
 				 behind the in-memory commit queue. Identical concurrent requests share a single read."
 			}
+			ConfigKey::FlowBackfillPieceBytes => {
+				"Byte budget of one backfill piece. A view created over stored data fills itself in \
+				 pieces, each committed on its own once its pending writes reach this budget. The budget \
+				 is capped at half the commit log record limit."
+			}
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => {
 				"Byte budget of one catch-up loader read from the commit log on behalf of the subscription \
 				 reader when it is behind the in-memory commit queue. A read always returns at least one \
@@ -320,6 +325,7 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => true,
 			ConfigKey::FlowPullBatchBytes => true,
 			ConfigKey::FlowLoadBatchBytes => true,
+			ConfigKey::FlowBackfillPieceBytes => false,
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => true,
 			ConfigKey::EphemeralSubscriptionWaitTimeout => false,
 			ConfigKey::FlowJoinProbeBlockSize => false,
@@ -386,6 +392,7 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => &[ValueType::Uint64],
 			ConfigKey::FlowPullBatchBytes => &[ValueType::Uint64],
 			ConfigKey::FlowLoadBatchBytes => &[ValueType::Uint64],
+			ConfigKey::FlowBackfillPieceBytes => &[ValueType::Uint64],
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => &[ValueType::Uint64],
 			ConfigKey::EphemeralSubscriptionWaitTimeout => &[ValueType::Duration],
 			ConfigKey::FlowJoinProbeBlockSize => &[ValueType::Uint64],
@@ -452,6 +459,7 @@ impl ConfigKey {
 			ConfigKey::CommitQueueBytes => false,
 			ConfigKey::FlowPullBatchBytes => false,
 			ConfigKey::FlowLoadBatchBytes => false,
+			ConfigKey::FlowBackfillPieceBytes => false,
 			ConfigKey::EphemeralSubscriptionLoadBatchBytes => false,
 			ConfigKey::EphemeralSubscriptionWaitTimeout => false,
 			ConfigKey::FlowJoinProbeBlockSize => false,
